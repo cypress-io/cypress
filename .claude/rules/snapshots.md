@@ -9,7 +9,7 @@ paths:
 # Updating snapshots
 
 Never hand-edit a snapshot file, and never regenerate one to make a failure go away.
-Four mechanisms live in this repo — using the wrong one is a hard error, not a no-op.
+Each kind of snapshot below has its own update mechanism — using the wrong one is a hard error, not a no-op.
 
 - **snap-shot-it `.js`** (root `__snapshots__/`) — `SNAPSHOT_UPDATE=1 <test command>`
 - **`system-tests` `.js`** (`system-tests/__snapshots__/`, compared by

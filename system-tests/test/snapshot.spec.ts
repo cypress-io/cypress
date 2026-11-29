@@ -125,6 +125,18 @@ describe('lib/snapshot', () => {
     })
   })
 
+  it('writes a name that has quotes and line breaks so it loads back', () => {
+    const name = `e2e / it's "flaky"\nwith a line break \\ and a backslash`
+    const source = serializeSnapshots({ [name]: runSummary })
+
+    expect(parseSnapshots(source)).to.deep.eq({ [name]: runSummary })
+  })
+
+  it('names the snapshot when its value has no JSON form', () => {
+    expect(() => snapshot('run summary for e2e/login.cy.ts', () => runSummary))
+    .to.throw('Cannot store snapshot "run summary for e2e/login.cy.ts": its value has no JSON form')
+  })
+
   let attempts = 0
 
   it('lets a retried test check its snapshots again', function () {
@@ -138,5 +150,22 @@ describe('lib/snapshot', () => {
     if (attempts === 1) {
       throw new Error('fails on the first attempt, after its snapshot')
     }
+  })
+
+  describe('two tests with one title', () => {
+    it('stores a run summary', () => {
+      withEnv({ CI: '1', SNAPSHOT_UPDATE: undefined }, () => {
+        snapshot(runSummary)
+      })
+    })
+
+    // Loops and systemTests.it can generate repeated titles that lint never sees
+    // eslint-disable-next-line mocha/no-identical-title
+    it('stores a run summary', () => {
+      withEnv({ CI: '1', SNAPSHOT_UPDATE: undefined }, () => {
+        expect(() => snapshot(runSummary))
+        .to.throw('Duplicate snapshot key "lib/snapshot two tests with one title stores a run summary 1"')
+      })
+    })
   })
 })

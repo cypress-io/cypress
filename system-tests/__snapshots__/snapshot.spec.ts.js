@@ -52,3 +52,10 @@ exports['retried run summary'] = {
   "totalFailed": 1,
   "browserName": "electron"
 }
+
+exports['lib/snapshot two tests with one title stores a run summary 1'] = {
+  "totalTests": 3,
+  "totalPassed": 2,
+  "totalFailed": 1,
+  "browserName": "electron"
+}

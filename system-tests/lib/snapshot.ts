@@ -15,6 +15,7 @@ interface SnapshotOptions {
 interface CurrentTest {
   file?: string
   fullTitle: () => string
+  currentRetry: () => number
 }
 
 // Resolved from this file because tests change process.cwd() while they run
@@ -34,11 +35,11 @@ beforeEach(function () {
   currentTest = this.currentTest
   unnamedCount = 0
 
-  if (!currentTest) {
+  // A retried test starts again, so it may reuse the keys from its failed attempt.
+  if (!currentTest?.currentRetry()) {
     return
   }
 
-  // A retried test starts again, so it may reuse the keys from its failed attempt.
   const title = currentTest.fullTitle().trim()
 
   for (const owners of keyOwners.values()) {
@@ -68,7 +69,7 @@ export const snapshotFileFor = (specFile: string) => {
 // newlines keep the first line of a long snapshot from starting mid-line, so
 // they are stripped again on load.
 const serializeEntry = (key: string, value: unknown) => {
-  const name = key.replace(/[\\']/g, '\\$&')
+  const name = jsesc(key, { quotes: 'single', minimal: true })
 
   if (typeof value === 'string') {
     const text = value
@@ -190,6 +191,7 @@ export function snapshot (value: unknown): void
 
 export function snapshot (name: string, value: unknown, options?: SnapshotOptions): void
 
+// Synchronous so `lib/system-tests.ts` can catch a mismatch in a plain try/catch
 export function snapshot (...args: unknown[]): void {
   if (!currentTest?.file) {
     throw new Error('snapshot() must be called from inside a running Mocha test')
@@ -197,13 +199,14 @@ export function snapshot (...args: unknown[]): void {
 
   const title = currentTest.fullTitle().trim()
   const [key, rawValue, options = {}] = isNamed(args) ? args : [`${title} ${++unnamedCount}`, args[0]]
+  const json = JSON.stringify(rawValue)
 
-  if (rawValue === undefined) {
-    throw new Error(`Cannot store an undefined value for snapshot "${key}"`)
+  if (json === undefined) {
+    throw new Error(`Cannot store snapshot "${key}": its value has no JSON form`)
   }
 
   // Store what a JSON round trip keeps, so the value matches what is read back
-  const value = JSON.parse(JSON.stringify(rawValue))
+  const value = JSON.parse(json)
   const file = snapshotFileFor(currentTest.file)
 
   claimKey(file, key, title, options)
