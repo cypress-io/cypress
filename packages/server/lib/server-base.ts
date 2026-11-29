@@ -446,14 +446,15 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     SocketCtor,
   }: OpenServerOptions) {
     debug('server open')
-    this.testingType = testingType
-    this._openConfig = config
-    this._projectBlockHosts = config.blockHosts
-    this.shouldCorrelatePreRequests = shouldCorrelatePreRequests
 
     if (!_.isPlainObject(config)) {
       throw new Error(`expected plain config object, got ${inspect(config, { depth: 2 })}`)
     }
+
+    this.testingType = testingType
+    this._openConfig = config
+    this._projectBlockHosts = config.blockHosts
+    this.shouldCorrelatePreRequests = shouldCorrelatePreRequests
 
     if (!config.baseUrl && testingType === 'component') {
       throw new Error('Server#open called without config.baseUrl.')

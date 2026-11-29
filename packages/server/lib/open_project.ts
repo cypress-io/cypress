@@ -73,12 +73,12 @@ export class OpenProject extends EventEmitter {
 
     assert(this.projectBase, 'Cannot launch runner if projectBase is undefined!')
 
-    debug('resetting project state, preparing to launch browser %s for spec %o options %o',
-      browser.name, spec, prevOptions)
-
     if (!_.isPlainObject(browser)) {
       throw new Error(`expected browser object, got ${inspect(browser)}`)
     }
+
+    debug('resetting project state, preparing to launch browser %s for spec %o options %o',
+      browser.name, spec, prevOptions)
 
     // reset to reset server and socket state because
     // of potential domain changes, request buffers, etc
