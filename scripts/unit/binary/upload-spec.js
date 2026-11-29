@@ -1,7 +1,7 @@
 require('../../spec-helper')
 
 const snapshot = require('snap-shot-it')
-const la = require('lazy-ass')
+const { expect } = require('chai')
 
 describe('upload', () => {
   const upload = require('../../binary/upload')
@@ -23,7 +23,7 @@ describe('upload', () => {
       }
       const folder = upload.getUploadVersionFolder(aws, '3.3.0')
 
-      la(folder === 'desktop/3.3.0', 'wrong desktop folder', folder)
+      expect(folder).to.equal('desktop/3.3.0')
     })
   })
 })
