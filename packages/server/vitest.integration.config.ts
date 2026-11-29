@@ -2,11 +2,11 @@ import _ from 'lodash'
 import { defineConfig } from 'vitest/config'
 import unitConfig from './vitest.config'
 
-// The sanitize-env global setup strips the X display variables, so the Electron
-// app that integration specs spawn can't reach the X server `xvfb-maybe`
-// started and exits with code 1. `xvfb-run` guards that server with an auth
-// cookie, so XAUTHORITY is needed as well as DISPLAY. This config loads before
-// the setup runs, so it can read both and hand them back to the workers.
+// Hands DISPLAY and XAUTHORITY back to the workers after the sanitize-env
+// global setup strips them. The Electron app that integration specs spawn needs
+// both to reach the X server `xvfb-maybe` starts, since `xvfb-run` guards it
+// with an auth cookie. This config loads before that setup runs, so both are
+// still in `process.env` here.
 const xDisplayEnv = _.pick(process.env, ['DISPLAY', 'XAUTHORITY'])
 
 export default defineConfig({
