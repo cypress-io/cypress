@@ -1,7 +1,7 @@
 // this build utility script posts on the commit in the default branch "develop"
 // telling the user how they can install pre-release build of the Test Runner
 
-import la from 'lazy-ass'
+import assert from 'assert'
 import is from 'check-more-types'
 import os from 'node:os'
 import { Octokit } from '@octokit/core'
@@ -13,25 +13,25 @@ const { getNameAndBinary, getShortCommit, getCIName, getCIBuildUrl } = utils
 
 const { npm, binary } = getNameAndBinary(process.argv)
 
-la(is.unemptyString(npm), 'missing npm url')
-la(is.unemptyString(binary), 'missing binary url')
+assert(is.unemptyString(npm), 'missing npm url')
+assert(is.unemptyString(binary), 'missing binary url')
 
 const commitInfo = getShortCommit()
 
-la(is.object(commitInfo), 'could not determine current commit information')
+assert(is.object(commitInfo), 'could not determine current commit information')
 const { sha } = commitInfo
 
-la(is.commitId(sha), 'could not find commit SHA')
+assert(is.commitId(sha), 'could not find commit SHA')
 
 const appId = process.env.GITHUB_APP_ID
 
-la(appId, 'missing GITHUB_APP_ID')
+assert(appId, 'missing GITHUB_APP_ID')
 const privateKey = process.env.GITHUB_PRIVATE_KEY
 
-la(privateKey, 'missing GITHUB_PRIVATE_KEY')
+assert(privateKey, 'missing GITHUB_PRIVATE_KEY')
 const installationId = process.env.GITHUB_APP_CYPRESS_INSTALLATION_ID
 
-la(installationId, 'missing GITHUB_APP_CYPRESS_INSTALLATION_ID')
+assert(installationId, 'missing GITHUB_APP_CYPRESS_INSTALLATION_ID')
 
 const platform = os.platform()
 const arch = os.arch()

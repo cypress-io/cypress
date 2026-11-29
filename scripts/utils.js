@@ -1,5 +1,5 @@
 const minimist = require('minimist')
-const la = require('lazy-ass')
+const assert = require('assert')
 const is = require('check-more-types')
 const path = require('path')
 const fs = require('fs')
@@ -8,15 +8,15 @@ const execa = require('execa')
 function getNameAndBinary (args = process.argv) {
   const options = minimist(args)
 
-  la(is.unemptyString(options.npm), 'missing --npm option', options)
-  la(is.unemptyString(options.binary), 'missing --binary option', options)
+  assert(is.unemptyString(options.npm), 'missing --npm option')
+  assert(is.unemptyString(options.binary), 'missing --binary option')
 
   let npm = options.npm
 
   if (fs.existsSync(options.npm)) {
     console.log('loading NPM url from', options.npm)
     npm = require(path.resolve(options.npm)).url
-    la(is.url(npm), 'not an url', npm)
+    assert(is.url(npm), `not an url: ${npm}`)
   } else {
     console.log('NPM option "%s" is not a file', options.npm)
   }
@@ -26,7 +26,7 @@ function getNameAndBinary (args = process.argv) {
   if (fs.existsSync(options.binary)) {
     console.log('loading binary url from', options.binary)
     binary = require(path.resolve(options.binary)).url
-    la(is.url(binary), 'not an url', binary)
+    assert(is.url(binary), `not an url: ${binary}`)
   } else {
     console.log('binary option "%s" is not a file', options.binary)
   }
@@ -38,7 +38,7 @@ function getNameAndBinary (args = process.argv) {
 }
 
 function getJustVersion (npmNameOrUrl) {
-  la(is.unemptyString(npmNameOrUrl), 'missing NPM string', npmNameOrUrl)
+  assert(is.unemptyString(npmNameOrUrl), `missing NPM string: ${npmNameOrUrl}`)
 
   if (npmNameOrUrl.startsWith('cypress')) {
     return npmNameOrUrl
