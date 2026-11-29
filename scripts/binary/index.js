@@ -354,7 +354,7 @@ const deploy = {
 
     return askMissingOptions(['version', 'platform', 'zip'])(options)
     .then((options) => {
-      assert(check.unemptyString(options.zip), 'missing zipped filename')
+      assert(check.unemptyString(options.zip), `missing zipped filename: ${options.zip}`)
 
       options.zip = path.resolve(options.zip)
 
@@ -400,7 +400,7 @@ const deploy = {
       },
     })
 
-    assert(check.unemptyString(options.filePath), 'missing file path to url list')
+    assert(check.unemptyString(options.filePath), `missing file path to url list: ${options.filePath}`)
 
     return uploadUtils.purgeUrlsFromCloudflareCache(options.filePath)
   },
@@ -415,7 +415,7 @@ const deploy = {
       },
     })
 
-    assert(check.unemptyString(options.version), 'missing app version to purge')
+    assert(check.unemptyString(options.version), `missing app version to purge: ${options.version}`)
 
     return uploadUtils.purgeDesktopAppAllPlatforms(options.version, upload.zipName)
   },

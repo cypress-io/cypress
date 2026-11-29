@@ -8,8 +8,8 @@ const execa = require('execa')
 function getNameAndBinary (args = process.argv) {
   const options = minimist(args)
 
-  assert(is.unemptyString(options.npm), 'missing --npm option')
-  assert(is.unemptyString(options.binary), 'missing --binary option')
+  assert(is.unemptyString(options.npm), `missing --npm option: ${options.npm}`)
+  assert(is.unemptyString(options.binary), `missing --binary option: ${options.binary}`)
 
   let npm = options.npm
 

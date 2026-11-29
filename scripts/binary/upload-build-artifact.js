@@ -79,7 +79,7 @@ const validateOptions = (options) => {
     options.hash = uploadUtils.formHashFromEnvironment()
   }
 
-  assert(check.unemptyString(options.hash), 'missing hash to give')
+  assert(check.unemptyString(options.hash), `missing hash to give: ${options.hash}`)
 
   options.platformArch = uploadUtils.getUploadNameByOsAndArch(platform || process.platform)
 
