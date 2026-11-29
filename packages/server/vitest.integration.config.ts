@@ -7,7 +7,7 @@ import unitConfig from './vitest.config'
 // started and exits with code 1. `xvfb-run` guards that server with an auth
 // cookie, so XAUTHORITY is needed as well as DISPLAY. This config loads before
 // the setup runs, so it can read both and hand them back to the workers.
-const xDisplayEnv = _.pickBy(_.pick(process.env, ['DISPLAY', 'XAUTHORITY']), _.isString)
+const xDisplayEnv = _.pick(process.env, ['DISPLAY', 'XAUTHORITY'])
 
 export default defineConfig({
   test: {
