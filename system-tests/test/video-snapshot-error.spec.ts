@@ -1,8 +1,9 @@
 import { expect } from 'chai'
 import { isVideoSnapshotError } from '../lib/videoSnapshotError'
+import { formatMismatch } from '../lib/snapshot'
 
-// snap-shot-it mismatch messages, generated with snap-shot-compare from the
-// stdout of a two-spec Firefox run whose video capture failed. Each is cut off
+// Snapshot mismatch messages from the stdout of a two-spec Firefox run whose
+// video capture failed. Each is cut off
 // after the "Saved snapshot text" header, the last part isVideoSnapshotError reads.
 const oneVideoLine = [
   '',
@@ -129,4 +130,26 @@ describe('isVideoSnapshotError', () => {
   it('rejects a diff with no video output lines', () => {
     expect(isVideoSnapshotError(new Error(noVideoLines))).to.be.false
   })
+
+  // Rebuilds the saved and current stdout from each diff, so these cases check
+  // the messages formatMismatch writes as well as the captured ones.
+  const textsFromDiff = (message: string) => {
+    const diffLines = message.split('\n').slice(4, -3)
+    const side = (mark: string) => diffLines.filter((line) => line[0] === ' ' || line[0] === mark).map((line) => line.slice(1)).join('\n')
+
+    return { saved: side('-'), current: side('+') }
+  }
+
+  for (const [title, message, expected] of [
+    ['one video output line', oneVideoLine, true],
+    ['two video output lines', twoVideoLines, true],
+    ['two adjacent video output lines', twoAdjacentVideoLines, true],
+    ['no video output lines', noVideoLines, false],
+  ] as const) {
+    it(`reads the diff formatMismatch writes for ${title}`, () => {
+      const { saved, current } = textsFromDiff(message)
+
+      expect(isVideoSnapshotError(new Error(formatMismatch('e2e video capture', saved, current)))).to.eq(expected)
+    })
+  }
 })
