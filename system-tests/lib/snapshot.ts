@@ -23,8 +23,6 @@ const SNAPSHOTS_DIR = path.join(__dirname, '..', '__snapshots__')
 
 let currentTest: CurrentTest | undefined
 
-// Unnamed snapshots are keyed by test title plus a count, so a test's second
-// unnamed snapshot is stored as `<full title> 2`.
 let unnamedCount = 0
 
 // Which test first used each key, per snapshot file, so two tests can't
@@ -94,8 +92,9 @@ export const parseSnapshots = (source: string): Snapshots => {
 
   vm.runInNewContext(source, sandbox)
 
-  // Copy the values out of the sandbox so they share this realm's prototypes
-  // and compare equal to values built here.
+  // An object built inside the vm sandbox never passes isDeepStrictEqual against
+  // the same object built here, because the sandbox has its own Object.prototype.
+  // The JSON round trip rebuilds every value outside the sandbox.
   const snapshots: Snapshots = JSON.parse(JSON.stringify(sandbox.exports))
 
   for (const [key, value] of Object.entries(snapshots)) {
@@ -123,8 +122,8 @@ const header = (text: string) => {
 
 const withEndNewLine = (text: string) => text.endsWith('\n') ? text : `${text}\n`
 
-// Shows a mismatch as a unified diff followed by both full texts. `lib/videoSnapshotError.ts`
-// reads the diff back out from between the "Difference" and "Saved snapshot text" headers.
+// Keep these headers as they are: `lib/videoSnapshotError.ts` reads the diff
+// from between "Difference" and "Saved snapshot text".
 export const formatMismatch = (key: string, expected: unknown, actual: unknown) => {
   const expectedText = typeof expected === 'string' ? expected : serializeValue(expected)
   const actualText = typeof actual === 'string' ? actual : serializeValue(actual)
@@ -189,7 +188,9 @@ export function snapshot (value: unknown): void
 
 export function snapshot (name: string, value: unknown, options?: SnapshotOptions): void
 
-// Synchronous so `lib/system-tests.ts` can catch a mismatch in a plain try/catch
+// Synchronous so a mismatch always throws inside the calling test. An async
+// version would need every caller to await it, and one missed await would
+// let a mismatch go unreported.
 export function snapshot (...args: unknown[]): void {
   if (!currentTest?.file) {
     throw new Error('snapshot() must be called from inside a running Mocha test')
