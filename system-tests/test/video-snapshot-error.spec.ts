@@ -3,8 +3,8 @@ import { isVideoSnapshotError } from '../lib/videoSnapshotError'
 import { formatMismatch } from '../lib/snapshot'
 
 // Snapshot mismatch messages from the stdout of a two-spec Firefox run whose
-// video capture failed. Each is cut off
-// after the "Saved snapshot text" header, the last part isVideoSnapshotError reads.
+// video capture failed. Each is cut off after the "Saved snapshot text" header,
+// the last part isVideoSnapshotError reads.
 const oneVideoLine = [
   '',
   '----------',

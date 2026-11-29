@@ -17,10 +17,7 @@ interface CurrentTest {
   fullTitle: () => string
 }
 
-// Each spec file gets one snapshot file named after it, so `test/base_url_spec.js`
-// stores its snapshots in `__snapshots__/base_url_spec.js` and
-// `test/tap_open_spec.ts` in `__snapshots__/tap_open_spec.ts.js`. The folder is
-// fixed rather than relative to process.cwd(), because tests change the cwd.
+// Resolved from this file because tests change process.cwd() while they run
 const SNAPSHOTS_DIR = path.join(__dirname, '..', '__snapshots__')
 
 let currentTest: CurrentTest | undefined
@@ -59,6 +56,8 @@ afterEach(function () {
 
 const isTruthyEnv = (name: string) => Boolean(process.env[name])
 
+// `test/base_url_spec.js` stores its snapshots in `__snapshots__/base_url_spec.js`,
+// and `test/tap_open_spec.ts` in `__snapshots__/tap_open_spec.ts.js`.
 export const snapshotFileFor = (specFile: string) => {
   const name = path.basename(specFile)
 
