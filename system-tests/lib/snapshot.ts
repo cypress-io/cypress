@@ -57,8 +57,6 @@ afterEach(function () {
 
 const isTruthyEnv = (name: string) => Boolean(process.env[name])
 
-// `test/base_url_spec.js` stores its snapshots in `__snapshots__/base_url_spec.js`,
-// and `test/tap_open_spec.ts` in `__snapshots__/tap_open_spec.ts.js`.
 export const snapshotFileFor = (specFile: string) => {
   const name = path.basename(specFile)
 
