@@ -4,7 +4,6 @@ import path from 'path'
 import { createRequire } from 'module'
 import type { Jimp as JimpClass } from 'jimp'
 import { Buffer } from 'buffer'
-import dataUriToBuffer from 'data-uri-to-buffer'
 import sizeOf from 'image-size'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
@@ -313,6 +312,7 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
           expect(details.multipart).toBe(false)
 
           expect(details.buffer).toBeInstanceOf(Buffer)
+          expect(details.buffer.type).toBe('image/png')
         })
       })
     })
@@ -641,9 +641,25 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
     })
   })
 
+  describe('.dataUrlToBuffer', () => {
+    it('decodes a captured PNG data URL and keeps its MIME type', () => {
+      const buf = screenshots.dataUrlToBuffer(image)
+
+      expect(buf).toBeInstanceOf(Buffer)
+      expect(buf.type).toBe('image/png')
+      expect(sizeOf(buf)).toMatchObject({ type: 'png', width: 10, height: 10 })
+    })
+
+    // Follows RFC 2397's percent-encoded form; no browser automation returns it.
+    it('throws on a data URL that is not base64-encoded', () => {
+      expect(() => screenshots.dataUrlToBuffer('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E'))
+      .toThrow('Expected the browser to return a base64 data URL for the screenshot, but it returned one starting with: data:image/svg+xml,%3Csvg%20xmlns%3D%22h')
+    })
+  })
+
   describe('.save', () => {
     it('outputs file and returns details', () => {
-      const buf = dataUriToBuffer(image)
+      const buf = screenshots.dataUrlToBuffer(image)
 
       return Jimp.read(buf)
       .then((i) => {
@@ -691,7 +707,7 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
       const details = {
         multipart: false,
         pixelRatio: 1,
-        buffer: dataUriToBuffer(image),
+        buffer: screenshots.dataUrlToBuffer(image),
         takenAt: '1234-date',
       }
 

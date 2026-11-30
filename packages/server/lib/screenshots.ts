@@ -1,7 +1,6 @@
 import _ from 'lodash'
 import Debug from 'debug'
 import mime from 'mime'
-import dataUriToBuffer from 'data-uri-to-buffer'
 import type { Jimp, intToRGBA as jimpIntToRGBA } from 'jimp'
 import sizeOf from 'image-size'
 import colorString from 'color-string'
@@ -84,6 +83,23 @@ const intToRGBA = function (int: number): RGBAWithName {
   return obj
 }
 
+// `data:image/png;base64,iVBORw0…` becomes the decoded PNG bytes, with `type`
+// set to `image/png` for getType to pick the file extension from. Every browser
+// automation returns base64, and decoding anything else as base64 would
+// silently produce garbage, so other data URLs are rejected.
+const dataUrlToBuffer = (dataUrl: string): Buffer & { type: string } => {
+  const commaIndex = dataUrl.indexOf(',')
+  const metadata = commaIndex === -1 ? '' : dataUrl.slice(0, commaIndex)
+
+  if (!metadata.startsWith('data:') || !metadata.endsWith(';base64')) {
+    throw new Error(`Expected the browser to return a base64 data URL for the screenshot, but it returned one starting with: ${dataUrl.slice(0, 40)}`)
+  }
+
+  const type = metadata.slice('data:'.length).split(';')[0]
+
+  return Object.assign(Buffer.from(dataUrl.slice(commaIndex + 1), 'base64'), { type })
+}
+
 // when we hide the runner UI for an app or fullPage capture
 // the browser doesn't paint synchronously, it can take 100+ ms
 // to ensure that the runner UI has been hidden, we put
@@ -155,7 +171,7 @@ const captureAndCheck = function (data: Data, automate, conditionFn) {
     .then((dataUrl) => {
       debug('received screenshot data from automation layer', dataUrl.slice(0, 100))
 
-      return getJimp().Jimp.read(dataUriToBuffer(dataUrl))
+      return getJimp().Jimp.read(dataUrlToBuffer(dataUrl))
     }).then((image) => {
       debug(`read buffer to image ${image.bitmap.width} x ${image.bitmap.height}`)
 
@@ -342,6 +358,8 @@ const screenshots = {
 
   imagesMatch,
 
+  dataUrlToBuffer,
+
   capture (data: Data, automate) {
     __ID__ = _.uniqueId('s')
 
@@ -357,7 +375,7 @@ const screenshots = {
         return {
           takenAt,
           multipart: false,
-          buffer: dataUriToBuffer(dataUrl),
+          buffer: dataUrlToBuffer(dataUrl),
         }
       })
     }
