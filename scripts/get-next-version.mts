@@ -73,8 +73,8 @@ export const getNextVersionForPath = async (path: string): Promise<NextVersion> 
 
   let nextVersion = inc(releasedVersion, releaseType || 'patch')
 
-  // See ../guides/next-version.md for documentation.
-  // for the time being, honoring this ENV -- ideally this will be deleted to remove manually overriding without a PR
+  // NEXT_VERSION overrides the computed version without a PR; see ../guides/next-version.md.
+  // TODO: remove the override so every version change goes through a PR.
   if (process.env.NEXT_VERSION) {
     nextVersion = process.env.NEXT_VERSION
   } else if (!isSentinelVersion && checkedInBinaryVersion !== releasedVersion) {

@@ -85,7 +85,7 @@ describe('get-next-version', () => {
 
       bumpTo('patch', semanticCommits, 2)
 
-      // package version !== release version assumed check in version is correct
+      // package.json holds a real version that differs from the release, so it wins over the computed bump
       getCurrentReleaseDataStub.mockResolvedValue({ version: '12.2.2' })
 
       const { nextVersion, commits } = await getNextVersionForPath('packages')
