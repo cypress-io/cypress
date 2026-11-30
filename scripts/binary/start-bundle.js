@@ -141,6 +141,9 @@ const createStartCypressBundle = async (buildAppDir) => {
       // request-promise loads a private copy of @cypress/request by clearing require.cache, which bundled modules
       // bypass, so in the bundle it would patch the copy that every other request uses and reject non-2xx responses.
       loadFromDisk(bundleDir, /^@cypress\/request-promise(\/|$)/, loadedFromDisk),
+      // `.injected` modules hold functions that are serialized with toString() and run in a page or service worker,
+      // where keepNames' `__name` helper does not exist, so they must keep their compiled source
+      loadFromDisk(bundleDir, /\.injected$/, loadedFromDisk),
       // custom reporters require mocha and the built-in junit and teamcity reporters from the binary's node_modules,
       // so Cypress loads them from there too and both share one instance of each
       loadFromDisk(bundleDir, /^mocha-(7\.2\.0|junit-reporter|teamcity-reporter)(\/|$)/, loadedFromDisk),
