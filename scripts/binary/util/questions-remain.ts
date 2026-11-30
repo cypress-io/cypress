@@ -1,4 +1,4 @@
-import la from 'lazy-ass'
+import assert from 'assert'
 import is from 'check-more-types'
 
 type Question = (currentValue: unknown) => Promise<unknown>
@@ -6,7 +6,7 @@ type Question = (currentValue: unknown) => Promise<unknown>
 // Asks the question for each property the CLI options left unset, one at a
 // time so interactive prompts don't overlap, and resolves with the options.
 function askMissingOptions (propertiesToQuestions: Record<string, Question | undefined>) {
-  la(is.object(propertiesToQuestions), 'expected object property:question')
+  assert(is.object(propertiesToQuestions), 'expected object property:question')
 
   return async (options: Record<string, unknown> = {}) => {
     for (const [property, question] of Object.entries(propertiesToQuestions)) {
