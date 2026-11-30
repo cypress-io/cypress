@@ -15,10 +15,23 @@ const VALIDATION_BASE = resolveDevelopmentCloudWorkspaceUrl(CY_CLOUD_VALIDATION_
 
 const OUTPUT_FOLDER = path.join(__dirname, '../../../system-tests/lib/validations')
 
+async function fetchUrl (url: string) {
+  try {
+    return await fetch(url)
+  } catch (err) {
+    // Native fetch rejects with only "fetch failed" and keeps the network
+    // reason (e.g. ECONNREFUSED) on `cause`, which gulp doesn't print.
+    const cause = err instanceof Error && 'cause' in err ? err.cause : err
+    const reason = cause instanceof Error ? cause.message : String(cause)
+
+    throw new Error(`request to ${url} failed, reason: ${reason}`, { cause: err })
+  }
+}
+
 export async function syncCloudValidations () {
   const [validationsResponse, typesResponse] = await Promise.all([
-    fetch(`${VALIDATION_BASE}/cypress-app/validations`),
-    fetch(`${VALIDATION_BASE}/cypress-app/validations/types`),
+    fetchUrl(`${VALIDATION_BASE}/cypress-app/validations`),
+    fetchUrl(`${VALIDATION_BASE}/cypress-app/validations/types`),
   ])
   const [validations, validationsTypes] = await Promise.all([
     validationsResponse.text(),
