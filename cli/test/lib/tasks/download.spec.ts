@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import { vi, describe, it, beforeEach, afterEach, expect } from 'vitest'
 import { stripVTControlCharacters as stripAnsi } from 'util'
 import { Writable } from 'stream'
+import { createHash } from 'node:crypto'
 import os from 'os'
 import type { Systeminformation } from 'systeminformation'
 import si from 'systeminformation'
@@ -302,8 +303,8 @@ describe('lib/tasks/download', function () {
     let expectedFileSize: number
     let onProgress: Mock
 
-    beforeEach(function () {
-      expectedChecksum = 'a8e18a6e84b57f2705cb52df8df2795d86dcaf3dff11833e485352878ac731f5ffc3e44f5dcb64cb5b7cd2627e8d44574d13526b52a1cda96999ac8562625675'
+    beforeEach(async function () {
+      expectedChecksum = createHash('sha512').update(await fs.readFile(examplePath)).digest('hex')
 
       expectedFileSize = fs.statSync(examplePath).size
 
