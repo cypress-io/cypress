@@ -61,39 +61,6 @@ export function generateFfmpegChaptersConfig (tests) {
   return `;FFMETADATA1\n${configString}`
 }
 
-export function getMsFromDuration (duration) {
-  return utils.timemarkToSeconds(duration) * 1000
-}
-
-type CodecData = {
-  format: string
-  audio: string
-  audio_details: string
-  video: string
-  video_details: string
-  duration: string
-}
-
-export function getCodecData (src): Bluebird<CodecData> {
-  return new Bluebird<CodecData>((resolve, reject) => {
-    return ffmpeg()
-    .on('stderr', (stderr) => {
-      return debug('get codecData stderr log %o', { message: stderr })
-    }).on('codecData', resolve)
-    .input(src)
-    .format('null')
-    .output(new stream.Writable({ write (_chunk, _encoding, callback) { callback() } }))
-    .run()
-  }).tap((data) => {
-    return debug('codecData %o', {
-      src,
-      data,
-    })
-  }).tapCatch((err) => {
-    return debug('getting codecData failed', { err })
-  })
-}
-
 export type StartOptions = {
   // Path to write video to.
   videoName: string
