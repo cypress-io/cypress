@@ -1,7 +1,9 @@
 const sinon = require('sinon')
-const { expect } = require('chai')
+const { expect, use } = require('chai')
 const fs = require('fs')
 const path = require('path')
+
+use(require('sinon-chai'))
 
 const {
   getCDN,
@@ -59,7 +61,7 @@ describe('upload-release-artifact', () => {
     let sandbox
 
     beforeEach(function () {
-      sandbox = sinon.sandbox.create()
+      sandbox = sinon.createSandbox()
       sandbox.stub(uploadUtils, 'getS3Credentials').returns({ bucket: 'beta' })
       sandbox.stub(s3helpers, 'makeS3').returns(s3Client)
       sandbox.stub(s3helpers, 'setUserMetadata')
@@ -150,14 +152,14 @@ describe('upload-release-artifact', () => {
       expect(packageUrl).to.equal('https://cdn.cypress.io/beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
     })
 
-    it('uploads binary to s3 and saves url to json', () => {
+    it('uploads binary to s3 and saves url to json', async () => {
       uploadUtils.formHashFromEnvironment.returns('hash')
       uploadUtils.getUploadNameByOsAndArch.returns('darwin-x64')
       upload.toS3.resolves(true)
 
       const args = ['--file', artifactPath, '--type', 'binary', '--version', '1.0.0']
 
-      uploadArtifactToS3(args)
+      await uploadArtifactToS3(args)
 
       expect(uploadUtils.formHashFromEnvironment).to.have.calledOnce
       expect(uploadUtils.getUploadNameByOsAndArch).to.have.calledOnce
@@ -167,19 +169,22 @@ describe('upload-release-artifact', () => {
       expect(upload.toS3.lastCall.args[0]).to.have.property('file', artifactPath)
       expect(upload.toS3.lastCall.args[0]).to.have.property('uploadPath', 'beta/binary/1.0.0/darwin-x64/hash/cypress.zip')
 
+      expect(s3helpers.setUserMetadata).to.have.been.calledOnce
+      expect(s3helpers.setUserMetadata).to.have.been.calledWith('cdn.cypress.io', 'beta/binary/1.0.0/darwin-x64/hash/cypress.zip')
+
       expect(uploadUtils.saveUrl).to.have.calledOnce
       expect(uploadUtils.saveUrl.lastCall.args).to.have.lengthOf(1)
       expect(uploadUtils.saveUrl.lastCall.args[0]).to.eq('binary-url.json')
     })
 
-    it('uploads npm-package to s3 and saves url to json', () => {
+    it('uploads npm-package to s3 and saves url to json', async () => {
       uploadUtils.formHashFromEnvironment.returns('hash')
       uploadUtils.getUploadNameByOsAndArch.returns('darwin-x64')
       upload.toS3.resolves(true)
 
       const args = ['--file', artifactPath, '--type', 'npm-package', '--version', '1.0.0']
 
-      uploadArtifactToS3(args)
+      await uploadArtifactToS3(args)
 
       expect(uploadUtils.formHashFromEnvironment).to.have.calledOnce
       expect(uploadUtils.getUploadNameByOsAndArch).to.have.calledOnce
@@ -188,6 +193,9 @@ describe('upload-release-artifact', () => {
       expect(upload.toS3.lastCall.args).to.have.lengthOf(1)
       expect(upload.toS3.lastCall.args[0]).to.have.property('file', artifactPath)
       expect(upload.toS3.lastCall.args[0]).to.have.property('uploadPath', 'beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
+
+      expect(s3helpers.setUserMetadata).to.have.been.calledOnce
+      expect(s3helpers.setUserMetadata).to.have.been.calledWith('cdn.cypress.io', 'beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
 
       expect(uploadUtils.saveUrl).to.have.calledOnce
       expect(uploadUtils.saveUrl.lastCall.args).to.have.lengthOf(1)

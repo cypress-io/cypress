@@ -44,7 +44,7 @@ const setChecksum = async (filename, key) => {
     size,
   } = fs.statSync(filename)
 
-  console.log('SHA256 checksum %s', checksum)
+  console.log('SHA512 checksum %s', checksum)
   console.log('size', size)
 
   const aws = await uploadUtils.getS3Credentials()
