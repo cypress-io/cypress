@@ -1,6 +1,5 @@
 import crypto from 'crypto'
 import * as jose from 'jose'
-import base64Url from 'base64url'
 import nock from 'nock'
 import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -77,7 +76,7 @@ const decryptReqBodyAndRespond = ({ reqBody, resBody }, fn) => {
     const decryptedSecretKey = crypto.createSecretKey(
       crypto.privateDecrypt(
         privateKey,
-        Buffer.from(base64Url.toBase64(encReqBody.recipients[0].encrypted_key), 'base64'),
+        Buffer.from(encReqBody.recipients[0].encrypted_key, 'base64url'),
       ),
     )
 
