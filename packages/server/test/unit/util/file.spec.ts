@@ -40,6 +40,14 @@ describe('lib/util/file', () => {
     }).toThrow('Must specify path to file when creating new FileUtil()')
   })
 
+  // Every Cypress process that writes this file must agree on its lock file's name.
+  it('names the lock file after the MD5 hex of the file path', () => {
+    const statePath = '/Users/zoë.lindqvist/Library/Application Support/Cypress/cy/production/projects/café-ordering-013a15938b9c45fab8a4b7c5c376b1f0/state.json'
+    const stateFile = new FileUtil({ path: statePath })
+
+    expect(path.basename(stateFile._lockFilePath)).toBe('6dff3687338c052383b51bc37db36148.lock')
+  })
+
   it('unlocks file on exit', () => {
     const unlockSpy = vi.spyOn(lockFile, 'unlockSync')
     let teardownStep: () => Promise<void>
