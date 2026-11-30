@@ -1,5 +1,6 @@
 // https://github.com/cypress-io/cypress/issues/316
-import tmp from 'tmp'
+import os from 'os'
+import path from 'path'
 import fs from 'fs-extra'
 import openModule from './exec/open'
 import runModule from './exec/run'
@@ -26,24 +27,33 @@ export async function run (options: any = {}): Promise<any> {
   }
 
   options = util.normalizeModuleOptions(options)
-  tmp.setGracefulCleanup()
 
-  const outputPath: string = tmp.fileSync().name
+  const outputDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cypress-run-'))
 
-  options.outputPath = outputPath
+  try {
+    const outputPath = path.join(outputDir, 'results.json')
 
-  const failedTests = await runModule.start(options)
-  const output = await fs.readJson(outputPath, { throws: false })
+    // readJson's `throws: false` only covers parse errors, so the file must
+    // exist for a run that never writes results to reach the fallback below
+    await fs.promises.writeFile(outputPath, '')
 
-  if (!output) {
-    return {
-      status: 'failed',
-      failures: failedTests,
-      message: 'Could not find Cypress test run results',
+    options.outputPath = outputPath
+
+    const failedTests = await runModule.start(options)
+    const output = await fs.readJson(outputPath, { throws: false })
+
+    if (!output) {
+      return {
+        status: 'failed',
+        failures: failedTests,
+        message: 'Could not find Cypress test run results',
+      }
     }
-  }
 
-  return output
+    return output
+  } finally {
+    await fs.promises.rm(outputDir, { recursive: true, force: true })
+  }
 }
 
 export const cli = {

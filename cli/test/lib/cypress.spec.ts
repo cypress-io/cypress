@@ -1,7 +1,6 @@
 import { vi, beforeEach, describe, it, expect } from 'vitest'
 import os from 'os'
 import path from 'path'
-import tmp from 'tmp'
 import fs from 'fs-extra'
 import open from '../../lib/exec/open'
 import run from '../../lib/exec/run'
@@ -17,20 +16,14 @@ vi.mock('fs-extra', async (importActual) => {
       // @ts-expect-error - importActual returns unknown, so .default is untyped
       ...actual.default,
       readJson: vi.fn(),
-    },
-  }
-})
-
-vi.mock('tmp', async (importActual) => {
-  const actual = await importActual()
-
-  return {
-    // @ts-expect-error - importActual returns unknown, which cannot be spread
-    ...actual,
-    default: {
-      // @ts-expect-error - importActual returns unknown, so .default is untyped
-      ...actual.default,
-      fileSync: vi.fn(),
+      // `promises` is a non-enumerable getter on fs-extra, so the spread above drops it
+      promises: {
+        // @ts-expect-error - importActual returns unknown, so .default is untyped
+        ...actual.default.promises,
+        mkdtemp: vi.fn(),
+        writeFile: vi.fn(),
+        rm: vi.fn(),
+      },
     },
   }
 })
@@ -64,9 +57,20 @@ vi.mock('../../lib/exec/run', async (importActual) => {
 })
 
 describe('cypress', function () {
+  const tmpDir = path.join(path.sep, 'mock-tmp')
+  const outputDir = path.join(tmpDir, 'cypress-run-a1b2c3')
+  const outputPath = path.join(outputDir, 'results.json')
+
   beforeEach(function () {
     vi.unstubAllEnvs()
     vi.resetModules()
+    vi.restoreAllMocks()
+    vi.clearAllMocks()
+
+    vi.spyOn(os, 'tmpdir').mockReturnValue(tmpDir)
+    vi.mocked(fs.promises.mkdtemp).mockResolvedValue(outputDir)
+    vi.mocked(fs.promises.writeFile).mockResolvedValue(undefined)
+    vi.mocked(fs.promises.rm).mockResolvedValue(undefined)
   })
 
   describe('.open', function () {
@@ -90,12 +94,6 @@ describe('cypress', function () {
 
   describe('.run fails to write results file', function () {
     it('resolves with error object', async function () {
-      const outputPath = path.join(os.tmpdir(), 'cypress/monorepo/cypress_spec/output.json')
-
-      vi.mocked(tmp.fileSync).mockReturnValue({
-        name: outputPath,
-      } as any)
-
       vi.mocked(run.start).mockResolvedValue(2)
 
       vi.mocked(fs.readJson).mockImplementation(async (args) => {
@@ -113,19 +111,13 @@ describe('cypress', function () {
         failures: 2,
         message: 'Could not find Cypress test run results',
       })
+
+      expect(fs.promises.rm).toHaveBeenCalledWith(outputDir, { recursive: true, force: true })
     })
   })
 
   describe('.run', function () {
-    let outputPath: string
-
     beforeEach(async function () {
-      outputPath = path.join(os.tmpdir(), 'cypress/monorepo/cypress_spec/output.json')
-
-      vi.mocked(tmp.fileSync).mockReturnValue({
-        name: outputPath,
-      } as any)
-
       vi.mocked(run.start).mockResolvedValue(undefined)
 
       vi.mocked(fs.readJson).mockImplementation(async (args) => {
@@ -193,8 +185,13 @@ describe('cypress', function () {
       })
     })
 
-    it('gets random tmp file and passes it to run#start', async () => {
+    it('creates an empty results file in a new temp directory and passes it to run#start', async () => {
       await cypress.run()
+
+      expect(fs.promises.mkdtemp).toHaveBeenCalledWith(path.join(tmpDir, 'cypress-run-'))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(outputPath, '')
+      expect(vi.mocked(fs.promises.writeFile).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(run.start).mock.invocationCallOrder[0])
 
       expect(run.start).toHaveBeenCalledWith(expect.objectContaining({
         outputPath,
@@ -205,6 +202,31 @@ describe('cypress', function () {
       const results = await cypress.run()
 
       expect(results).toMatchSnapshot()
+    })
+
+    it('removes the temp directory after reading the results', async () => {
+      await cypress.run()
+
+      expect(fs.promises.rm).toHaveBeenCalledWith(outputDir, { recursive: true, force: true })
+      expect(vi.mocked(fs.readJson).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(fs.promises.rm).mock.invocationCallOrder[0])
+    })
+
+    it('removes the temp directory and rethrows when run#start rejects', async () => {
+      const error = new Error('The Cypress App could not be found')
+
+      vi.mocked(run.start).mockRejectedValue(error)
+
+      await expect(cypress.run()).rejects.toBe(error)
+
+      expect(fs.readJson).not.toHaveBeenCalled()
+      expect(fs.promises.rm).toHaveBeenCalledWith(outputDir, { recursive: true, force: true })
+    })
+
+    it('does not create a temp directory when the project is invalid', async () => {
+      await expect(cypress.run({ project: '' })).rejects.toThrow()
+
+      expect(fs.promises.mkdtemp).not.toHaveBeenCalled()
     })
 
     it('rejects if project is an empty string', async () => {

@@ -31,7 +31,6 @@
     "@packages/stderr-filtering": "0.0.0-development",
     "@types/sinonjs__fake-timers": "8.1.1",
     "@types/sizzle": "^2.3.2",
-    "@types/tmp": "^0.2.3",
     "arch": "^3.0.0",
     "blob-util": "^2.0.2",
     "bluebird": "^3.7.2",
@@ -62,7 +61,6 @@
     "request-progress": "^3.0.0",
     "supports-color": "^8.1.1",
     "systeminformation": "^5.33.16",
-    "tmp": "~0.2.4",
     "tree-kill": "1.2.2",
     "untildify": "^4.0.0",
     "yauzl": "^3.3.1"
