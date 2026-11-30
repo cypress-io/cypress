@@ -5,6 +5,7 @@ import util from '../../lib/util'
 import logger from '../../lib/logger'
 import type { Systeminformation } from 'systeminformation'
 import path from 'path'
+import mockfs from 'mock-fs'
 
 describe('util', () => {
   beforeEach(() => {
@@ -537,6 +538,130 @@ describe('util', () => {
       expect(util.isSemver('v1.2.3')).toEqual(false)
       expect(util.isSemver('1.2.3-beta.1')).toEqual(false)
       expect(util.isSemver('1.2.')).toEqual(false)
+    })
+  })
+
+  describe('.isExecutableAsync', () => {
+    const binaryDir = '/home/jane/.cache/Cypress/15.0.0/Cypress'
+    const binaryPath = `${binaryDir}/Cypress`
+    const currentUid = 1000
+    const currentGid = 1000
+    const otherUid = 1001
+    const otherGid = 1001
+
+    const binary = (options: { mode: number, uid?: number, gid?: number }) => {
+      mockfs({
+        [binaryDir]: {
+          Cypress: mockfs.file({ uid: otherUid, gid: otherGid, ...options }),
+        },
+      })
+    }
+
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const originalGetuid = Object.getOwnPropertyDescriptor(process, 'getuid')
+    const originalGetgid = Object.getOwnPropertyDescriptor(process, 'getgid')
+
+    const setPlatform = (platform: NodeJS.Platform) => {
+      Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+    }
+
+    const restore = (key: 'platform' | 'getuid' | 'getgid', descriptor?: PropertyDescriptor) => {
+      if (descriptor) {
+        Object.defineProperty(process, key, descriptor)
+      } else {
+        delete process[key]
+      }
+    }
+
+    beforeEach(() => {
+      setPlatform('linux')
+      Object.defineProperty(process, 'getuid', { value: () => currentUid, configurable: true, writable: true })
+      Object.defineProperty(process, 'getgid', { value: () => currentGid, configurable: true, writable: true })
+    })
+
+    afterEach(() => {
+      mockfs.restore()
+      restore('platform', originalPlatform)
+      restore('getuid', originalGetuid)
+      restore('getgid', originalGetgid)
+    })
+
+    it('is true when the owner execute bit is set and the current user owns the file', async () => {
+      binary({ mode: 0o700, uid: currentUid })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(true)
+    })
+
+    it('is false when only the owner execute bit is set and another user owns the file', async () => {
+      binary({ mode: 0o744 })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(false)
+    })
+
+    it('is true when the group execute bit is set and the file belongs to the current group', async () => {
+      binary({ mode: 0o670, gid: currentGid })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(true)
+    })
+
+    it('is false when only the group execute bit is set and the file belongs to another group', async () => {
+      binary({ mode: 0o674 })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(false)
+    })
+
+    it('is true when the other execute bit is set, whoever owns the file', async () => {
+      binary({ mode: 0o601 })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(true)
+    })
+
+    it('treats a file owned by uid and gid 0 as owned by the current user', async () => {
+      binary({ mode: 0o700, uid: 0 })
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(true)
+
+      binary({ mode: 0o670, gid: 0 })
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(true)
+    })
+
+    it('is false when no execute bit is set', async () => {
+      binary({ mode: 0o666, uid: currentUid, gid: currentGid })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(false)
+    })
+
+    it('is false for a directory', async () => {
+      mockfs({
+        [binaryPath]: mockfs.directory({ mode: 0o777 }),
+      })
+
+      await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(false)
+    })
+
+    it('rejects with ENOENT when the path does not exist', async () => {
+      mockfs({ [binaryDir]: {} })
+
+      await expect(util.isExecutableAsync(binaryPath)).rejects.toMatchObject({ code: 'ENOENT' })
+    })
+
+    describe('on Windows', () => {
+      beforeEach(() => {
+        setPlatform('win32')
+      })
+
+      it('is true for any file', async () => {
+        binary({ mode: 0o644 })
+
+        await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(true)
+      })
+
+      it('is false for a directory', async () => {
+        mockfs({
+          [binaryPath]: mockfs.directory({ mode: 0o777 }),
+        })
+
+        await expect(util.isExecutableAsync(binaryPath)).resolves.toBe(false)
+      })
     })
   })
 

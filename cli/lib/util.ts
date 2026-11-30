@@ -13,7 +13,6 @@ import chalk from 'chalk'
 import Bluebird from 'bluebird'
 import cachedir from 'cachedir'
 import logSymbols from 'log-symbols'
-import executable from 'executable'
 import { cwd } from 'process'
 import { stripIndent } from 'common-tags'
 import supportsColor from 'supports-color'
@@ -446,8 +445,28 @@ const util = {
     return /^(?:\d+\.)?(?:\d+\.)?(?:\*|\d+)$/.test(str)
   },
 
-  isExecutableAsync (filePath: string): any {
-    return Promise.resolve(executable(filePath))
+  async isExecutableAsync (filePath: string): Promise<boolean> {
+    const stats = await fs.stat(filePath)
+
+    if (!stats.isFile()) {
+      return false
+    }
+
+    if (process.platform === 'win32') {
+      return true
+    }
+
+    // Checks the mode bits rather than calling `access(X_OK)`, which would
+    // report any file with an execute bit as executable when running as root.
+    // A file owned by uid or gid 0 counts as owned by the current user.
+    const isOwner = !stats.uid || stats.uid === process.getuid?.()
+    const isGroup = !stats.gid || stats.gid === process.getgid?.()
+
+    return Boolean(
+      (stats.mode & 0o001) ||
+      ((stats.mode & 0o010) && isGroup) ||
+      ((stats.mode & 0o100) && isOwner),
+    )
   },
 
   isLinux,
