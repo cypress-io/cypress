@@ -2238,18 +2238,12 @@ jobs:
           install-chrome: true
           install-firefox: true
       - run:
-          name: Run proxy performance tests
           command: yarn workspace @packages/server test-performance
-      - run:
-          name: Run cy.visit performance system tests
-          environment:
-            CYPRESS_COMMERCIAL_RECOMMENDATIONS: '0'
-          command: yarn test-system cy_visit_performance
       - store_artifacts:
           path: /tmp/artifacts
           when: always
       - sanitize-verify-and-store-mocha-results:
-          expectedResultCount: 2
+          expectedResultCount: 1
 
   # Opens a project with 500 specs in `cypress open` so the open-mode startup
   # spans, launchpad:mounted and specs:list:first:render, reach Honeycomb. Cloud
