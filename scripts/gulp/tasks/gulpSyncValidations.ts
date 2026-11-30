@@ -1,6 +1,5 @@
 import fs from 'fs-extra'
 import path from 'path'
-import crossFetch from 'cross-fetch'
 import { resolveDevelopmentCloudWorkspaceUrl } from '../../../packages/config/src/developmentCloudWorkspaceUrl'
 
 const INTERNAL_CLOUD_ENV = process.env.CYPRESS_INTERNAL_ENV || 'production'
@@ -18,8 +17,8 @@ const OUTPUT_FOLDER = path.join(__dirname, '../../../system-tests/lib/validation
 
 export async function syncCloudValidations () {
   const [validationsResponse, typesResponse] = await Promise.all([
-    crossFetch(`${VALIDATION_BASE}/cypress-app/validations`),
-    crossFetch(`${VALIDATION_BASE}/cypress-app/validations/types`),
+    fetch(`${VALIDATION_BASE}/cypress-app/validations`),
+    fetch(`${VALIDATION_BASE}/cypress-app/validations/types`),
   ])
   const [validations, validationsTypes] = await Promise.all([
     validationsResponse.text(),

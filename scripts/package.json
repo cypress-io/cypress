@@ -15,7 +15,6 @@
     "@tooling/system-tests": "0.0.0-development",
     "chalk": "4.1.2",
     "chokidar": "3.6.0",
-    "cross-fetch": "^3.1.5",
     "esbuild": "^0.28.1",
     "fast-json-stable-stringify": "^2.1.0",
     "gulplog": "^1.0.0",
