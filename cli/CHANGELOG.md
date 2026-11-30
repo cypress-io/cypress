@@ -13,7 +13,7 @@
 
 **Dependency Updates:**
 
-- Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
+- Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#35595](https://github.com/cypress-io/cypress/pull/35595).
 
 ## 16.4.0
 
