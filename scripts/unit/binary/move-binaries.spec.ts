@@ -1,5 +1,4 @@
 const sinon = require('sinon')
-const la = require('lazy-ass')
 const is = require('check-more-types')
 
 const uploadUtils = require('../../binary/util/upload')
@@ -20,8 +19,8 @@ describe('move-binaries', () => {
         'beta/binary/3.3.0/darwin-x64/circle-develop-47e98fa1d0b18867a74da91a719d0f1ae73fcbc7-101843/'
       const parsed = parseBuildPath(path)
 
-      la(is.commitId(parsed.commit), 'missing commit', parsed)
-      la(is.positive(parsed.build), 'missing build', parsed)
+      expect(is.commitId(parsed.commit), 'missing commit').toBe(true)
+      expect(parsed.build).toBeGreaterThan(0)
 
       expect({
         path,
@@ -35,7 +34,7 @@ describe('move-binaries', () => {
     const sha = '47e98fa1d0b18867a74da91a719d0f1ae73fcbc7'
 
     it('is a function', () => {
-      la(is.fn(findBuildByCommit))
+      expect(findBuildByCommit).toBeTypeOf('function')
     })
 
     it('finds single matching path', () => {
@@ -44,7 +43,7 @@ describe('move-binaries', () => {
       ]
       const found = findBuildByCommit(sha, paths)
 
-      la(found === paths[0], 'expected to find the only path', found)
+      expect(found).toBe(paths[0])
     })
 
     it('finds single matching path among several', () => {
@@ -56,7 +55,7 @@ describe('move-binaries', () => {
       ]
       const found = findBuildByCommit(sha, paths)
 
-      la(found === paths[0], 'expected to find the only path', found)
+      expect(found).toBe(paths[0])
     })
 
     it('finds last matching build', () => {
@@ -73,7 +72,7 @@ describe('move-binaries', () => {
       ]
       const found = findBuildByCommit(sha, paths)
 
-      la(found === paths[1], 'expected to find the only path', found)
+      expect(found).toBe(paths[1])
     })
   })
 
@@ -85,7 +84,7 @@ describe('move-binaries', () => {
     })
 
     it('is a function', () => {
-      la(is.fn(move))
+      expect(move).toBeTypeOf('function')
     })
 
     it('finds and copies latest build for each platform', () => {
@@ -157,7 +156,7 @@ describe('move-binaries', () => {
       const args = [nodeName, scriptName, '--sha', sha, '--version', version]
 
       return move(args).then((result) => {
-        la(is.object(result), 'expected a result', result)
+        expect(is.object(result), 'expected a result').toBe(true)
 
         sinon.assert.calledWith(uploadUtils.purgeDesktopAppAllPlatforms, version, 'cypress.zip')
 

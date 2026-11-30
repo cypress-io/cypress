@@ -8,7 +8,7 @@ const simpleGit = require('simple-git')
 const chalk = require('chalk')
 const Promise = require('bluebird')
 const minimist = require('minimist')
-const la = require('lazy-ass')
+const assert = require('assert')
 const check = require('check-more-types')
 const debug = require('debug')('cypress:binary')
 const rp = require('@cypress/request-promise')
@@ -78,10 +78,10 @@ async function testExecutableVersion (buildAppExecutable, version) {
 
   const result = await execa(buildAppExecutable, args)
 
-  la(result.stdout, 'missing output when getting built version', result)
+  assert(result.stdout, `missing output when getting built version, stderr: ${result.stderr}`)
 
   console.log('built app version', result.stdout)
-  la(
+  assert(
     result.stdout.trim() === version.trim(),
     `different version reported: '${result.stdout.trim()}' from input version to build '${version.trim()}'`,
   )
@@ -354,8 +354,7 @@ const deploy = {
 
     return askMissingOptions(['version', 'platform', 'zip'])(options)
     .then((options) => {
-      la(check.unemptyString(options.zip),
-        'missing zipped filename', options)
+      assert(check.unemptyString(options.zip), `missing zipped filename: ${options.zip}`)
 
       options.zip = path.resolve(options.zip)
 
@@ -401,7 +400,7 @@ const deploy = {
       },
     })
 
-    la(check.unemptyString(options.filePath), 'missing file path to url list', options)
+    assert(check.unemptyString(options.filePath), `missing file path to url list: ${options.filePath}`)
 
     return uploadUtils.purgeUrlsFromCloudflareCache(options.filePath)
   },
@@ -416,7 +415,7 @@ const deploy = {
       },
     })
 
-    la(check.unemptyString(options.version), 'missing app version to purge', options)
+    assert(check.unemptyString(options.version), `missing app version to purge: ${options.version}`)
 
     return uploadUtils.purgeDesktopAppAllPlatforms(options.version, upload.zipName)
   },
