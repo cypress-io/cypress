@@ -1,3 +1,4 @@
+import os from 'os'
 import path from 'path'
 import Bluebird from 'bluebird'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -508,6 +509,45 @@ John,Chef,1982
           expect(str2).toBe('<html><body>foo</body></html>\n')
         })
       })
+    })
+  })
+
+  describe('extension lookup', () => {
+    const user = { name: 'Jane Doe', email: 'jane.doe@example.com' }
+    const tmpRoot = path.join(os.tmpdir(), 'fixture-spec')
+    const tmpFixtures = path.join(tmpRoot, 'acme', 'cypress', 'fixtures')
+    const globSyntaxFixtures = path.join(tmpRoot, 'acme [web] (v2) {app}', 'cypress', 'fixtures')
+
+    beforeAll(async () => {
+      await fs.ensureDir(tmpFixtures)
+      await fs.ensureDir(globSyntaxFixtures)
+      await fs.writeJson(path.join(globSyntaxFixtures, 'profile.json'), user)
+      await fs.writeFile(path.join(tmpFixtures, 'users.txt'), 'not json')
+      await fs.writeFile(path.join(tmpFixtures, 'users.js'), '{ name: "John Smith" }')
+      await fs.writeJson(path.join(tmpFixtures, 'users.json'), user)
+      await fs.ensureDir(path.join(tmpFixtures, 'accounts.json'))
+      await fs.writeJson(path.join(tmpFixtures, 'accounts.js'), user)
+      await fs.symlink(path.join(tmpFixtures, 'users.json'), path.join(tmpFixtures, 'linked-user.json'))
+    })
+
+    afterAll(() => {
+      return fs.removeAsync(tmpRoot)
+    })
+
+    it('finds a fixture when the fixtures folder path contains glob syntax', async () => {
+      await expect(fixture.get(globSyntaxFixtures, 'profile')).resolves.toStrictEqual(user)
+    })
+
+    it('prefers extensions in their listed order', async () => {
+      await expect(fixture.get(tmpFixtures, 'users')).resolves.toStrictEqual(user)
+    })
+
+    it('skips a directory whose name matches an extension', async () => {
+      await expect(fixture.get(tmpFixtures, 'accounts')).resolves.toStrictEqual(user)
+    })
+
+    it('resolves a symlinked fixture', async () => {
+      await expect(fixture.get(tmpFixtures, 'linked-user')).resolves.toStrictEqual(user)
     })
   })
 })

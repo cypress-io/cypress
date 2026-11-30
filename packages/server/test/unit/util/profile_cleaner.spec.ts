@@ -144,6 +144,20 @@ describe('lib/util/profile_cleaner', () => {
       })
     })
 
+    it('removes dotfiles and keeps ignored matches', async () => {
+      await fs.ensureDir(path.join(rootProfileFolder, 'run-48213'))
+      await fs.ensureDir(path.join(rootProfileFolder, 'interactive'))
+      await fs.ensureDir(path.join(rootProfileFolder, 'chrome-stable'))
+      await fs.writeFileAsync(path.join(rootProfileFolder, '.DS_Store'), '')
+
+      await profileCleaner.removeRootProfile(rootProfileFolder, [
+        path.join(rootProfileFolder, 'run-*'),
+        path.join(rootProfileFolder, 'interactive'),
+      ])
+
+      expect((await fs.readdirAsync(rootProfileFolder)).sort()).toStrictEqual(['interactive', 'run-48213'])
+    })
+
     it('swallows errors when glob throws', () => {
       vi.spyOn(globModule, 'globAsync').mockRejectedValue(new Error('glob error'))
 

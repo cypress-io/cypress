@@ -68,7 +68,7 @@ const removeMatch = (match: string) => {
 
 export const removeInactiveByPid = async (pathToProfiles: string, pidPrefix: string) => {
   const pattern = path.join(pathToProfiles, `${pidPrefix}*`)
-  const folders = await glob(pattern, { absolute: true })
+  const folders = await glob(pattern)
 
   debug('found %d profile folders: %o', folders.length, folders)
 
@@ -84,10 +84,11 @@ export const removeInactiveByPid = async (pathToProfiles: string, pidPrefix: str
 }
 
 export const removeRootProfile = async (pathToProfiles: string, ignore?: string[]): Promise<void> => {
-  const pattern = path.join(pathToProfiles, '*')
+  // fs.glob's `*` never matches dotfiles, so `.*` picks them up
+  const patterns = [path.join(pathToProfiles, '*'), path.join(pathToProfiles, '.*')]
 
   try {
-    const matches = await glob(pattern, { absolute: true, dot: true, ignore })
+    const matches = await glob(patterns, { exclude: ignore })
 
     debug('found %d root level profile matches: %o', matches.length, matches)
 

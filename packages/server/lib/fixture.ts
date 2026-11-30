@@ -56,10 +56,12 @@ export async function get (fixturesFolder: string, filePath: string, options: { 
       throw e
     }
 
-    const pattern = `${p}{${extensions.join(',')}}`
+    // Relative to the fixtures folder, so glob syntax in the folder's own path
+    // (`my [work]/cypress/fixtures`) is not expanded and the walk starts there
+    const pattern = `${path.relative(root, p)}{${extensions.join(',')}}`
 
     const matches = (await glob(pattern, {
-      nosort: true,
+      cwd: root,
       nodir: true,
     })).filter((match) => isInsideDir(root, path.resolve(match)))
 
