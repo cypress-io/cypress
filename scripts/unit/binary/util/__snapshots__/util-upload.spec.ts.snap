@@ -1,0 +1,49 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`upload util > isValidPlatformArch > checks given strings 1`] = `
+{
+  "behavior": [
+    {
+      "expect": true,
+      "given": "darwin-arm64",
+    },
+    {
+      "expect": true,
+      "given": "darwin-x64",
+    },
+    {
+      "expect": true,
+      "given": "linux-x64",
+    },
+    {
+      "expect": true,
+      "given": "linux-arm64",
+    },
+    {
+      "expect": true,
+      "given": "win32-x64",
+    },
+    {
+      "expect": false,
+      "given": "darwin",
+    },
+    {
+      "expect": false,
+      "given": "win32",
+    },
+    {
+      "expect": false,
+      "given": "windows",
+    },
+    {
+      "expect": false,
+      "given": "linux",
+    },
+    {
+      "expect": false,
+      "given": "linux64",
+    },
+  ],
+  "name": "second",
+}
+`;
