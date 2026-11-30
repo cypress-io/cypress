@@ -5,7 +5,7 @@
 
 const Bluebird = require('bluebird')
 const fs = require('fs').promises
-const la = require('lazy-ass')
+const assert = require('assert')
 const path = require('path')
 const { XMLParser } = require('fast-xml-parser')
 
@@ -47,8 +47,8 @@ async function checkReportFile (filename) {
 
   console.log(`Report parsed successfully. Name: ${name}\tTests ran: ${tests}\tFailing: ${failures}\tSkipped: ${skipped}\tTotal time: ${time}`)
 
-  la(tests > 0, 'Expected the total number of tests to be >0, but it was', tests, 'instead.')
-  la(failures === 0, 'Expected the number of failures to be equal to 0, but it was', failures, 'instead. This stage should not have been reached. Check why the failed test stage did not cause this entire build to fail.')
+  assert(tests > 0, `Expected the total number of tests to be >0, but it was ${tests} instead.`)
+  assert(failures === 0, `Expected the number of failures to be equal to 0, but it was ${failures} instead. This stage should not have been reached. Check why the failed test stage did not cause this entire build to fail.`)
 
   total.tests += tests
   total.failures += failures
@@ -88,10 +88,10 @@ async function verifyMochaResults ({ expectedResultCount }) {
 
   if (!expectedResultCount) {
     console.log('Expecting at least 1 report...')
-    la(resultCount > 0, 'Expected at least 1 report, but found', resultCount, 'instead. Verify that all tests ran as expected.')
+    assert(resultCount > 0, `Expected at least 1 report, but found ${resultCount} instead. Verify that all tests ran as expected.`)
   } else {
     console.log(`Expecting exactly ${expectedResultCount} reports...`)
-    la(expectedResultCount === resultCount, 'Expected', expectedResultCount, 'reports, but found', resultCount, 'instead. Verify that all tests ran as expected.')
+    assert(expectedResultCount === resultCount, `Expected ${expectedResultCount} reports, but found ${resultCount} instead. Verify that all tests ran as expected.`)
   }
 
   await checkReportFiles(filenames)

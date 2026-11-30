@@ -1,4 +1,3 @@
-import { waitUntilIconsBuilt } from '../../scripts/ensure-icons'
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import path from 'path'
@@ -85,7 +84,7 @@ const mainInjectionConfig: webpack.Configuration = {
   ...getSimpleConfig(),
   mode: 'production',
   entry: {
-    injection: [path.resolve(__dirname, 'injection/main.js')],
+    injection: [path.resolve(__dirname, 'injection/main.ts')],
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -97,7 +96,7 @@ const crossOriginInjectionConfig: webpack.Configuration = {
   ...getSimpleConfig(),
   mode: 'production',
   entry: {
-    injection_cross_origin: [path.resolve(__dirname, 'injection/cross-origin.js')],
+    injection_cross_origin: [path.resolve(__dirname, 'injection/cross-origin.ts')],
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -161,8 +160,6 @@ const remoteClockConfig: webpack.Configuration = {
 
 export default async function () {
   assertHostModuleVersionsMatch()
-
-  await waitUntilIconsBuilt()
 
   const cyIcons = await import('@packages/icons')
 

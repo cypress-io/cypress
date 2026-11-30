@@ -1,17 +1,22 @@
 const sinon = require('sinon')
-const { expect } = require('chai')
-const hasha = require('hasha')
+const { expect, use } = require('chai')
 const fs = require('fs')
+const path = require('path')
+
+use(require('sinon-chai'))
 
 const {
   getCDN,
   getUploadDirForPlatform,
   getUploadPath,
+  setChecksum,
   uploadArtifactToS3,
 } = require('../../binary/upload-build-artifact')
 const upload = require('../../binary/upload')
 const uploadUtils = require('../../binary/util/upload')
 const { s3helpers } = require('../../binary/s3-api')
+
+const artifactPath = path.join(__dirname, 'fixtures', 'build-artifact.txt')
 
 describe('upload-release-artifact', () => {
   describe('.getCDN', () => {
@@ -51,12 +56,44 @@ describe('upload-release-artifact', () => {
     })
   })
 
+  describe('.setChecksum', () => {
+    const s3Client = { config: { region: 'us-east-1' } }
+    let sandbox
+
+    beforeEach(function () {
+      sandbox = sinon.createSandbox()
+      sandbox.stub(uploadUtils, 'getS3Credentials').returns({ bucket: 'beta' })
+      sandbox.stub(s3helpers, 'makeS3').returns(s3Client)
+      sandbox.stub(s3helpers, 'setUserMetadata')
+    })
+
+    afterEach(function () {
+      sandbox.restore()
+    })
+
+    it('stores the lowercase hex SHA-512 digest and size of the file as S3 metadata', async () => {
+      await setChecksum(artifactPath, 'beta/binary/1.0.0/linux-x64/hash/cypress.zip')
+
+      expect(s3helpers.setUserMetadata).to.have.been.calledOnce
+      expect(s3helpers.setUserMetadata).to.have.been.calledWithExactly(
+        'cdn.cypress.io',
+        'beta/binary/1.0.0/linux-x64/hash/cypress.zip',
+        {
+          checksum: '12e267f0f9508f626f8b808bf57e9a4a6c98f3466ec36c9cd0e331781525b5966f8e237f62d0050c2be5a507efbf71b22288079e1d2ccab62a267ae810330fb0',
+          size: '40',
+        },
+        'application/zip',
+        'public-read',
+        s3Client,
+      )
+    })
+  })
+
   describe('.uploadArtifactToS3', () => {
     let sandbox
 
     beforeEach(function () {
       sandbox = sinon.sandbox.create()
-      sandbox.stub(hasha, 'fromFileSync').returns('checksum')
       sandbox.stub(fs, 'statSync').returns('size')
       sandbox.stub(s3helpers, 'makeS3').returns('size')
       sandbox.stub(s3helpers, 'setUserMetadata')
@@ -115,44 +152,50 @@ describe('upload-release-artifact', () => {
       expect(packageUrl).to.equal('https://cdn.cypress.io/beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
     })
 
-    it('uploads binary to s3 and saves url to json', () => {
+    it('uploads binary to s3 and saves url to json', async () => {
       uploadUtils.formHashFromEnvironment.returns('hash')
       uploadUtils.getUploadNameByOsAndArch.returns('darwin-x64')
       upload.toS3.resolves(true)
 
-      const args = ['--file', 'my.zip', '--type', 'binary', '--version', '1.0.0']
+      const args = ['--file', artifactPath, '--type', 'binary', '--version', '1.0.0']
 
-      uploadArtifactToS3(args)
+      await uploadArtifactToS3(args)
 
       expect(uploadUtils.formHashFromEnvironment).to.have.calledOnce
       expect(uploadUtils.getUploadNameByOsAndArch).to.have.calledOnce
 
       expect(upload.toS3).to.have.been.calledOnce
       expect(upload.toS3.lastCall.args).to.have.lengthOf(1)
-      expect(upload.toS3.lastCall.args[0]).to.have.property('file', 'my.zip')
+      expect(upload.toS3.lastCall.args[0]).to.have.property('file', artifactPath)
       expect(upload.toS3.lastCall.args[0]).to.have.property('uploadPath', 'beta/binary/1.0.0/darwin-x64/hash/cypress.zip')
+
+      expect(s3helpers.setUserMetadata).to.have.been.calledOnce
+      expect(s3helpers.setUserMetadata).to.have.been.calledWith('cdn.cypress.io', 'beta/binary/1.0.0/darwin-x64/hash/cypress.zip')
 
       expect(uploadUtils.saveUrl).to.have.calledOnce
       expect(uploadUtils.saveUrl.lastCall.args).to.have.lengthOf(1)
       expect(uploadUtils.saveUrl.lastCall.args[0]).to.eq('binary-url.json')
     })
 
-    it('uploads npm-package to s3 and saves url to json', () => {
+    it('uploads npm-package to s3 and saves url to json', async () => {
       uploadUtils.formHashFromEnvironment.returns('hash')
       uploadUtils.getUploadNameByOsAndArch.returns('darwin-x64')
       upload.toS3.resolves(true)
 
-      const args = ['--file', 'my.zip', '--type', 'npm-package', '--version', '1.0.0']
+      const args = ['--file', artifactPath, '--type', 'npm-package', '--version', '1.0.0']
 
-      uploadArtifactToS3(args)
+      await uploadArtifactToS3(args)
 
       expect(uploadUtils.formHashFromEnvironment).to.have.calledOnce
       expect(uploadUtils.getUploadNameByOsAndArch).to.have.calledOnce
 
       expect(upload.toS3).to.have.been.calledOnce
       expect(upload.toS3.lastCall.args).to.have.lengthOf(1)
-      expect(upload.toS3.lastCall.args[0]).to.have.property('file', 'my.zip')
+      expect(upload.toS3.lastCall.args[0]).to.have.property('file', artifactPath)
       expect(upload.toS3.lastCall.args[0]).to.have.property('uploadPath', 'beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
+
+      expect(s3helpers.setUserMetadata).to.have.been.calledOnce
+      expect(s3helpers.setUserMetadata).to.have.been.calledWith('cdn.cypress.io', 'beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
 
       expect(uploadUtils.saveUrl).to.have.calledOnce
       expect(uploadUtils.saveUrl.lastCall.args).to.have.lengthOf(1)
