@@ -2,19 +2,9 @@ import systemTests from '../lib/system-tests'
 
 describe('e2e cdp', function () {
   systemTests.setup()
-  let originalPort: string | undefined
 
   beforeEach(() => {
-    originalPort = process.env.CYPRESS_REMOTE_DEBUGGING_PORT
     process.env.CYPRESS_REMOTE_DEBUGGING_PORT = '7777'
-  })
-
-  afterEach(() => {
-    if (originalPort === undefined) {
-      delete process.env.CYPRESS_REMOTE_DEBUGGING_PORT
-    } else {
-      process.env.CYPRESS_REMOTE_DEBUGGING_PORT = originalPort
-    }
   })
 
   // https://github.com/cypress-io/cypress/issues/5685
