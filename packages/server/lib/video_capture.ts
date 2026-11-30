@@ -5,7 +5,6 @@ import ffmpeg from 'fluent-ffmpeg'
 import stream from 'stream'
 import Bluebird from 'bluebird'
 import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
-import BlackHoleStream from 'black-hole-stream'
 import { fs } from './util/fs'
 import type { ProcessOptions, WriteVideoFrame } from '@packages/types'
 
@@ -83,7 +82,7 @@ export function getCodecData (src): Bluebird<CodecData> {
     }).on('codecData', resolve)
     .input(src)
     .format('null')
-    .output(new BlackHoleStream())
+    .output(new stream.Writable({ write (_chunk, _encoding, callback) { callback() } }))
     .run()
   }).tap((data) => {
     return debug('codecData %o', {
