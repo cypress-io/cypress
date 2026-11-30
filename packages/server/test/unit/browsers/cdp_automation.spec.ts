@@ -6,6 +6,11 @@ import { REPORTER_FRAME_NAME, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER, SPEC_FRAME_NAM
 import { CdpAutomation } from '../../../lib/browsers/cdp-protocol/cdp_automation'
 import { normalizeResourceType } from '../../../lib/browsers/cdp-protocol/normalize-resource-type'
 import { CDPDisconnectedError } from '../../../lib/browsers/cdp-protocol/cri-errors'
+import { CdpRemoteAgent } from '../../../lib/automation/commands/remote_agent'
+
+vi.mock('../../../lib/automation/commands/remote_aut_script', async (importOriginal) => {
+  return { ...await importOriginal<typeof import('../../../lib/automation/commands/remote_aut_script')>(), getRemoteAutScript: vi.fn(async () => 'remote AUT script') }
+})
 
 type Impl = (...args: any[]) => unknown
 
@@ -1121,11 +1126,36 @@ describe('lib/browsers/cdp_automation', () => {
       })
     })
 
+    describe('experimental driver events', () => {
+      const remoteEvents = ['Runtime.exceptionThrown', 'Page.javascriptDialogOpening', 'Runtime.bindingCalled', 'Page.frameStoppedLoading', 'Page.navigatedWithinDocument']
+
+      it('does not listen for them without the remote AUT script', () => {
+        remoteEvents.forEach((event) => expect(callsWith(onFn, event)).toHaveLength(0))
+        expect(callsWith(onFn, 'Network.requestWillBeSent')).toHaveLength(1)
+      })
+
+      it('listens for them once the remote AUT script is added', async () => {
+        vi.spyOn(CdpRemoteAgent.prototype, 'preload').mockResolvedValue()
+
+        await cdpAutomation.addRemoteAutScript({ primaryOrigin: 'http://www.foobar.com', namespace: '__cypress' })
+
+        remoteEvents.forEach((event) => expect(callsWith(onFn, event)).toHaveLength(1))
+        expect(callsWith(onFn, 'Network.requestWillBeSent')).toHaveLength(2)
+      })
+    })
+
     describe('Runtime.exceptionThrown', () => {
-      const emit = (event: string, params: unknown) => callsWith(onFn, event)[0][1](params)
+      const emit = async (event: string, params: unknown) => {
+        for (const [, listener] of callsWith(onFn, event)) {
+          await listener(params)
+        }
+      }
 
       beforeEach(async () => {
         automation.push = vi.fn()
+        vi.spyOn(CdpRemoteAgent.prototype, 'preload').mockResolvedValue()
+
+        await cdpAutomation.addRemoteAutScript({ primaryOrigin: 'http://www.foobar.com', namespace: '__cypress' })
 
         const client = {
           send: createStub(() => Promise.resolve({})),

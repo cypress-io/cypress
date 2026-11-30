@@ -113,11 +113,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
     onFn('Runtime.executionContextCreated', this.onExecutionContextCreated)
     onFn('Runtime.executionContextDestroyed', this.onExecutionContextDestroyed)
-    onFn('Runtime.exceptionThrown', this.onExceptionThrown)
-    onFn('Page.javascriptDialogOpening', this.onJavascriptDialogOpening)
-    onFn('Runtime.bindingCalled', this.onBindingCalled)
-    onFn('Page.frameStoppedLoading', this.onFrameStoppedLoading)
-    onFn('Page.navigatedWithinDocument', this.onNavigatedWithinDocument)
 
     this.on = onFn
     this.off = offFn
@@ -186,7 +181,15 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     await this.sendDebuggerCommandFn('Page.startScreencast', screencastOpts)
   }
 
+  // only the experimental driver adds the script, so these stay off for the legacy driver
   async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    this.onFn('Network.requestWillBeSent', this.onAutDocumentRequest)
+    this.onFn('Runtime.exceptionThrown', this.onExceptionThrown)
+    this.onFn('Page.javascriptDialogOpening', this.onJavascriptDialogOpening)
+    this.onFn('Runtime.bindingCalled', this.onBindingCalled)
+    this.onFn('Page.frameStoppedLoading', this.onFrameStoppedLoading)
+    this.onFn('Page.navigatedWithinDocument', this.onNavigatedWithinDocument)
+
     await this.send('Page.addScriptToEvaluateOnNewDocument', { source: await getRemoteAutScript(config, { reportErrors: false }) })
 
     await this.remoteAgent.preload()
@@ -262,11 +265,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
   private onNetworkRequestWillBeSent = async (params: Protocol.Network.RequestWillBeSentEvent) => {
     debugVerbose('received networkRequestWillBeSent %o', params)
-
-    // a document request that starts its own loader is a cross-document navigation
-    if (params.type === 'Document' && params.frameId && params.requestId === params.loaderId) {
-      void this.pushAutNavigation(params.frameId, { event: 'started' })
-    }
 
     const url = params.request.url
 
@@ -450,6 +448,13 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
     } catch (err) {
       debugVerbose('failed to report AUT navigation: %s', err?.message)
+    }
+  }
+
+  // a document request that starts its own loader is a cross-document navigation
+  private onAutDocumentRequest = async ({ type, frameId, requestId, loaderId }: Protocol.Network.RequestWillBeSentEvent) => {
+    if (type === 'Document' && frameId && requestId === loaderId) {
+      await this.pushAutNavigation(frameId, { event: 'started' })
     }
   }
 
