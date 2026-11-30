@@ -1,11 +1,11 @@
 import _ from 'lodash'
 import os from 'os'
 import path from 'path'
-import untildify from 'untildify'
 import Debug from 'debug'
 import { cwd } from 'process'
 import fs from 'fs-extra'
 import util from '../util'
+import { untildify } from '../untildify'
 
 const debug = Debug('cypress:cli')
 

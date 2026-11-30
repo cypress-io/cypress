@@ -130,7 +130,6 @@
     "tough-cookie": "4.1.3",
     "tslib": "2.3.1",
     "tsx": "4.23.12",
-    "untildify": "^4.0.0",
     "url-parse": "1.5.10",
     "webdriver": "9.28.0",
     "webpack-virtual-modules": "0.5.0",

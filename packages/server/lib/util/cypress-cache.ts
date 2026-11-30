@@ -1,6 +1,6 @@
 import path from 'path'
 import cachedir from 'cachedir'
-import untildify from 'untildify'
+import { untildify } from './untildify'
 
 // Captured at module load, before ProjectBase.open() calls process.chdir() to the
 // project root.
