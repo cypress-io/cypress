@@ -1,5 +1,4 @@
 const { expect, use } = require('chai')
-const la = require('lazy-ass')
 const proxyquire = require('proxyquire').noCallThru()
 const sinon = require('sinon')
 
@@ -250,8 +249,8 @@ describe('semantic release', () => {
     it('ends with no output if triggered by a pull request', () => {
       const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleasePullRequest)
 
-      la(currentVersion === undefined, 'Expected current version to be', undefined, 'but got', currentVersion, 'instead')
-      la(nextVersion === undefined, 'Expected current version to be', undefined, 'but got', nextVersion, 'instead')
+      expect(currentVersion).to.equal(undefined)
+      expect(nextVersion).to.equal(undefined)
     })
 
     describe('parses old version number when there are no updates', () => {
@@ -260,8 +259,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseNoUpdate(version))
 
-        la(currentVersion === version, 'Expected current version to be', version, 'but got', currentVersion, 'instead')
-        la(nextVersion === undefined, 'Expected next version to be', undefined, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(version)
+        expect(nextVersion).to.equal(undefined)
       })
 
       it('works with version 0.x.x', () => {
@@ -269,8 +268,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseNoUpdate(version))
 
-        la(currentVersion === version, 'Expected current version to be', version, 'but got', currentVersion, 'instead')
-        la(nextVersion === undefined, 'Expected next version to be', undefined, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(version)
+        expect(nextVersion).to.equal(undefined)
       })
 
       it('works with postfix alpha/beta version', () => {
@@ -278,8 +277,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseNoUpdate(version))
 
-        la(currentVersion === version, 'Expected current version to be', version, 'but got', currentVersion, 'instead')
-        la(nextVersion === undefined, 'Expected next version to be', undefined, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(version)
+        expect(nextVersion).to.equal(undefined)
       })
 
       it('does not work with non-semver version', () => {
@@ -287,8 +286,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseNoUpdate(version))
 
-        la(currentVersion === undefined, 'Expected current version to be', undefined, 'but got', currentVersion, 'instead')
-        la(nextVersion === undefined, 'Expected next version to be', undefined, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(undefined)
+        expect(nextVersion).to.equal(undefined)
       })
     })
 
@@ -299,8 +298,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseUpdate(oldVersion, newVersion))
 
-        la(currentVersion === oldVersion, 'Expected current version to be', oldVersion, 'but got', currentVersion, 'instead')
-        la(nextVersion === newVersion, 'Expected next version to be', newVersion, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(oldVersion)
+        expect(nextVersion).to.equal(newVersion)
       })
 
       it('works with 0.x.x version numbers', () => {
@@ -309,8 +308,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseUpdate(oldVersion, newVersion))
 
-        la(currentVersion === oldVersion, 'Expected current version to be', oldVersion, 'but got', currentVersion, 'instead')
-        la(nextVersion === newVersion, 'Expected next version to be', newVersion, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(oldVersion)
+        expect(nextVersion).to.equal(newVersion)
       })
 
       it('works with 0.x.x -> 1.0.0 version numbers', () => {
@@ -319,8 +318,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseUpdate(oldVersion, newVersion))
 
-        la(currentVersion === oldVersion, 'Expected current version to be', oldVersion, 'but got', currentVersion, 'instead')
-        la(nextVersion === newVersion, 'Expected next version to be', newVersion, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(oldVersion)
+        expect(nextVersion).to.equal(newVersion)
       })
 
       it('works with postfix alpha/beta versions', () => {
@@ -329,8 +328,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseUpdate(oldVersion, newVersion))
 
-        la(currentVersion === oldVersion, 'Expected current version to be', oldVersion, 'but got', currentVersion, 'instead')
-        la(nextVersion === newVersion, 'Expected next version to be', newVersion, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(oldVersion)
+        expect(nextVersion).to.equal(newVersion)
       })
 
       it('works with postfix alpha/beta version -> 1.0.0', () => {
@@ -339,8 +338,8 @@ describe('semantic release', () => {
 
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseUpdate(oldVersion, newVersion))
 
-        la(currentVersion === oldVersion, 'Expected current version to be', oldVersion, 'but got', currentVersion, 'instead')
-        la(nextVersion === newVersion, 'Expected next version to be', newVersion, 'but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(oldVersion)
+        expect(nextVersion).to.equal(newVersion)
       })
     })
 
@@ -348,8 +347,8 @@ describe('semantic release', () => {
       it('reports next version as 1.0.0', () => {
         const { currentVersion, nextVersion } = parseSemanticReleaseOutput(semanticReleaseNew())
 
-        la(currentVersion === undefined, 'Expected current version to be', undefined, 'but got', currentVersion, 'instead')
-        la(nextVersion === '1.0.0', 'Expected next version to be 1.0.0 but got', nextVersion, 'instead')
+        expect(currentVersion).to.equal(undefined)
+        expect(nextVersion).to.equal('1.0.0')
       })
     })
   })

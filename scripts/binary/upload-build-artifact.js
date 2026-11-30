@@ -1,5 +1,5 @@
 const minimist = require('minimist')
-const la = require('lazy-ass')
+const assert = require('assert')
 const check = require('check-more-types')
 const fs = require('fs')
 const hasha = require('hasha')
@@ -36,8 +36,8 @@ const setChecksum = async (filename, key) => {
   console.log('setting checksum for file %s', filename)
   console.log('on s3 object %s', key)
 
-  la(check.unemptyString(filename), 'expected filename', filename)
-  la(check.unemptyString(key), 'expected uploaded S3 key', key)
+  assert(check.unemptyString(filename), `expected filename: ${filename}`)
+  assert(check.unemptyString(key), `expected uploaded S3 key: ${key}`)
 
   const checksum = hasha.fromFileSync(filename, { algorithm: 'sha512' })
   const {
@@ -65,21 +65,21 @@ const validateOptions = (options) => {
   const { type, version, platform } = options
   const supportedUploadTypes = Object.keys(uploadTypes)
 
-  la(check.defined(type) && supportedUploadTypes.includes(type),
-    `specify which upload type you'd like to upload. One of ${supportedUploadTypes.join(',')}`, type)
+  assert(check.defined(type) && supportedUploadTypes.includes(type),
+    `specify which upload type you'd like to upload. One of ${supportedUploadTypes.join(',')}, got ${type}`)
 
   const { uploadFolder, uploadFileName } = uploadTypes[type]
 
   options.uploadFolder = uploadFolder
   options.uploadFileName = uploadFileName
 
-  la(check.unemptyString(version) && check.semver(version), 'invalid version', version)
+  assert(check.unemptyString(version) && check.semver(version), `invalid version: ${version}`)
 
   if (!options.hash) {
     options.hash = uploadUtils.formHashFromEnvironment()
   }
 
-  la(check.unemptyString(options.hash), 'missing hash to give', options)
+  assert(check.unemptyString(options.hash), `missing hash to give: ${options.hash}`)
 
   options.platformArch = uploadUtils.getUploadNameByOsAndArch(platform || process.platform)
 
