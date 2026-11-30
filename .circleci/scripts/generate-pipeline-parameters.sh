@@ -393,7 +393,6 @@ while IFS= read -r file; do
       cli_tests=true
       unit_tests=true
       ;;
-    # server-performance-tests runs these, not the system-tests shards
     system-tests/test/performance/*)
       server_tests=true
       system_tests=true
