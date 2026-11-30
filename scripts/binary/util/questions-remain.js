@@ -1,4 +1,4 @@
-const la = require('lazy-ass')
+const assert = require('assert')
 const is = require('check-more-types')
 const bluebird = require('bluebird')
 
@@ -6,7 +6,7 @@ const bluebird = require('bluebird')
 // resolves with all relevant options set
 // if the property already exists, skips the question
 function askMissingOptions (propertiesToQuestions) {
-  la(is.object(propertiesToQuestions), 'expected object property:question')
+  assert(is.object(propertiesToQuestions), 'expected object property:question')
 
   // options are collected from the CLI
   return (options = {}) => {
@@ -21,7 +21,7 @@ function askMissingOptions (propertiesToQuestions) {
         return memo
       }
 
-      la(is.fn(question), 'cannot find question for property', property)
+      assert(is.fn(question), `cannot find question for property: ${property}`)
 
       return question(memo[property]).then((answer) => {
         memo[property] = answer

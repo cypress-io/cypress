@@ -113,6 +113,10 @@ describe('lib/open_project', () => {
       browser = { name: 'chrome', family: 'chromium' }
     })
 
+    it('throws a descriptive error when browser is not a plain object', async () => {
+      await expect(openProject.launch(undefined, spec)).rejects.toThrow('expected browser object, got undefined')
+    })
+
     it('tells preprocessor to remove file on browser close', () => {
       return openProject.launch(browser, spec)
       .then(() => {
