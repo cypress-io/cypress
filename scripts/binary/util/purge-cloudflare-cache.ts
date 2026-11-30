@@ -1,6 +1,6 @@
 import _ from 'lodash'
 import check from 'check-more-types'
-import la from 'lazy-ass'
+import assert from 'assert'
 import rp from '@cypress/request-promise'
 
 function hasCloudflareEnvironmentVars () {
@@ -11,12 +11,12 @@ function hasCloudflareEnvironmentVars () {
 }
 
 export function purgeCloudflareCache (url) {
-  la(
+  assert(
     hasCloudflareEnvironmentVars(),
     'Cannot purge Cloudflare cache without credentials. Ensure that the CF_TOKEN and CF_ZONEID environment variables are set.',
   )
 
-  la(check.webUrl(url), 'Missing url to purge from Cloudflare.')
+  assert(check.webUrl(url), 'Missing url to purge from Cloudflare.')
 
   console.log(`Found CF_TOKEN and CF_ZONEID, purging Cloudflare cache for ${url}`)
 
