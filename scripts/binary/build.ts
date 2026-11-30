@@ -5,7 +5,7 @@ import _ from 'lodash'
 import del from 'del'
 import chalk from 'chalk'
 import electron from '../../packages/electron'
-import la from 'lazy-ass'
+import assert from 'assert'
 import { promisify } from 'util'
 import glob from 'glob'
 import * as packages from './util/packages'
@@ -405,12 +405,11 @@ async function testDistVersion (distDir: string, version: string) {
     cwd: distDir,
   })
 
-  la(result.stdout, 'missing output when getting built version', result)
+  assert(result.stdout, `missing output when getting built version, stderr: ${result.stderr}`)
 
   console.log('app in %s', distDir)
   console.log('built app version', result.stdout)
-  la(result.stdout.trim() === version.trim(), 'different version reported',
-    result.stdout, 'from input version to build', version)
+  assert(result.stdout.trim() === version.trim(), `different version reported: ${result.stdout} from input version to build ${version}`)
 
   console.log('✅ using node --version works')
 }

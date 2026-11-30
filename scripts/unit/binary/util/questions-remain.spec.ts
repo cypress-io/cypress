@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
-const questionsRemain = require('../../../binary/util/questions-remain')
+const questionsRemain = require('../../../binary/util/questions-remain').default
 
 describe('questions-remain', () => {
   const dontAsk = () => {

@@ -1,17 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const hasha = require('hasha')
 const fs = require('fs')
+const path = require('path')
 
 const {
   getCDN,
   getUploadDirForPlatform,
   getUploadPath,
+  setChecksum,
   uploadArtifactToS3,
 } = require('../../binary/upload-build-artifact')
 const upload = require('../../binary/upload')
 const uploadUtils = require('../../binary/util/upload')
 const { s3helpers } = require('../../binary/s3-api')
+
+const artifactPath = path.join(__dirname, 'fixtures', 'build-artifact.txt')
 
 describe('upload-release-artifact', () => {
   describe('.getCDN', () => {
@@ -51,17 +54,49 @@ describe('upload-release-artifact', () => {
     })
   })
 
+  describe('.setChecksum', () => {
+    const s3Client = { config: { region: 'us-east-1' } }
+    let setUserMetadata
+
+    beforeEach(function () {
+      vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({ bucket: 'beta' })
+      vi.spyOn(s3helpers, 'makeS3').mockReturnValue(s3Client)
+      setUserMetadata = vi.spyOn(s3helpers, 'setUserMetadata').mockReturnValue(undefined)
+    })
+
+    afterEach(function () {
+      vi.restoreAllMocks()
+    })
+
+    it('stores the lowercase hex SHA-512 digest and size of the file as S3 metadata', async () => {
+      await setChecksum(artifactPath, 'beta/binary/1.0.0/linux-x64/hash/cypress.zip')
+
+      expect(setUserMetadata).toHaveBeenCalledOnce()
+      expect(setUserMetadata).toHaveBeenCalledWith(
+        'cdn.cypress.io',
+        'beta/binary/1.0.0/linux-x64/hash/cypress.zip',
+        {
+          checksum: '12e267f0f9508f626f8b808bf57e9a4a6c98f3466ec36c9cd0e331781525b5966f8e237f62d0050c2be5a507efbf71b22288079e1d2ccab62a267ae810330fb0',
+          size: '40',
+        },
+        'application/zip',
+        'public-read',
+        s3Client,
+      )
+    })
+  })
+
   describe('.uploadArtifactToS3', () => {
     let toS3
     let formHashFromEnvironment
     let getUploadNameByOsAndArch
     let saveUrl
+    let setUserMetadata
 
     beforeEach(function () {
-      vi.spyOn(hasha, 'fromFileSync').mockReturnValue('checksum')
       vi.spyOn(fs, 'statSync').mockReturnValue('size')
       vi.spyOn(s3helpers, 'makeS3').mockReturnValue('size')
-      vi.spyOn(s3helpers, 'setUserMetadata').mockReturnValue(undefined)
+      setUserMetadata = vi.spyOn(s3helpers, 'setUserMetadata').mockReturnValue(undefined)
       toS3 = vi.spyOn(upload, 'toS3').mockReturnValue(undefined)
       formHashFromEnvironment = vi.spyOn(uploadUtils, 'formHashFromEnvironment').mockReturnValue(undefined)
       vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({ bucket: 'beta' })
@@ -125,24 +160,24 @@ describe('upload-release-artifact', () => {
       getUploadNameByOsAndArch.mockReturnValue('darwin-x64')
       toS3.mockResolvedValue(true)
 
-      const args = ['--file', 'my.zip', '--type', 'binary', '--version', '1.0.0']
+      const args = ['--file', artifactPath, '--type', 'binary', '--version', '1.0.0']
 
-      const uploaded = uploadArtifactToS3(args)
+      await uploadArtifactToS3(args)
 
       expect(formHashFromEnvironment).toHaveBeenCalledOnce()
       expect(getUploadNameByOsAndArch).toHaveBeenCalledOnce()
 
       expect(toS3).toHaveBeenCalledOnce()
       expect(toS3.mock.lastCall).toHaveLength(1)
-      expect(toS3.mock.lastCall[0]).toHaveProperty('file', 'my.zip')
+      expect(toS3.mock.lastCall[0]).toHaveProperty('file', artifactPath)
       expect(toS3.mock.lastCall[0]).toHaveProperty('uploadPath', 'beta/binary/1.0.0/darwin-x64/hash/cypress.zip')
+
+      expect(setUserMetadata).toHaveBeenCalledOnce()
+      expect(setUserMetadata.mock.lastCall.slice(0, 2)).toStrictEqual(['cdn.cypress.io', 'beta/binary/1.0.0/darwin-x64/hash/cypress.zip'])
 
       expect(saveUrl).toHaveBeenCalledOnce()
       expect(saveUrl.mock.lastCall).toHaveLength(1)
       expect(saveUrl.mock.lastCall[0]).toBe('binary-url.json')
-
-      // lets the upload chain finish before afterEach restores the stubs it calls
-      await uploaded
     })
 
     it('uploads npm-package to s3 and saves url to json', async () => {
@@ -150,23 +185,24 @@ describe('upload-release-artifact', () => {
       getUploadNameByOsAndArch.mockReturnValue('darwin-x64')
       toS3.mockResolvedValue(true)
 
-      const args = ['--file', 'my.zip', '--type', 'npm-package', '--version', '1.0.0']
+      const args = ['--file', artifactPath, '--type', 'npm-package', '--version', '1.0.0']
 
-      const uploaded = uploadArtifactToS3(args)
+      await uploadArtifactToS3(args)
 
       expect(formHashFromEnvironment).toHaveBeenCalledOnce()
       expect(getUploadNameByOsAndArch).toHaveBeenCalledOnce()
 
       expect(toS3).toHaveBeenCalledOnce()
       expect(toS3.mock.lastCall).toHaveLength(1)
-      expect(toS3.mock.lastCall[0]).toHaveProperty('file', 'my.zip')
+      expect(toS3.mock.lastCall[0]).toHaveProperty('file', artifactPath)
       expect(toS3.mock.lastCall[0]).toHaveProperty('uploadPath', 'beta/npm/1.0.0/darwin-x64/hash/cypress.tgz')
+
+      expect(setUserMetadata).toHaveBeenCalledOnce()
+      expect(setUserMetadata.mock.lastCall.slice(0, 2)).toStrictEqual(['cdn.cypress.io', 'beta/npm/1.0.0/darwin-x64/hash/cypress.tgz'])
 
       expect(saveUrl).toHaveBeenCalledOnce()
       expect(saveUrl.mock.lastCall).toHaveLength(1)
       expect(saveUrl.mock.lastCall[0]).toBe('npm-package-url.json')
-
-      await uploaded
     })
   })
 })
