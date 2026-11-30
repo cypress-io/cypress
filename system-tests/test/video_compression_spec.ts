@@ -4,9 +4,8 @@ import fs from 'fs-extra'
 import humanInterval from 'human-interval'
 import systemTests from '../lib/system-tests'
 import { globAsync as glob } from '@packages/server/lib/util/glob'
-import * as videoCapture from '@packages/server/lib/video_capture'
 import Fixtures from '../lib/fixtures'
-import { getChapters } from '../lib/video'
+import { getChapters, getCodecData, getMsFromDuration } from '../lib/video'
 
 import {
   createRoutes,
@@ -81,8 +80,8 @@ describe('e2e video compression', () => {
           throw new Error(`Expected video to have seekable ending frame, but it did not. The video may be corrupted.`)
         })
 
-        const { duration } = await videoCapture.getCodecData(files[0])
-        const durationMs = videoCapture.getMsFromDuration(duration)
+        const { duration } = await getCodecData(files[0])
+        const durationMs = getMsFromDuration(duration)
 
         expect(durationMs).to.be.ok
 
