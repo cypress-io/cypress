@@ -14,7 +14,7 @@ import Debug from 'debug'
 import { telemetry } from '@packages/telemetry'
 import { fs } from '../util/fs'
 import * as extension from '@packages/extension'
-import getPort from 'get-port'
+import { getPort } from '../util/get-port'
 import { DISABLE_NAVIGATION_PRELOAD_WINDOW_EXPRESSION } from '@packages/proxy/lib/http/util/disable-navigation-preload'
 
 declare global {

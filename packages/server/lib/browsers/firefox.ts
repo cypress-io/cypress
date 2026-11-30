@@ -3,7 +3,6 @@ import Bluebird from 'bluebird'
 import EventEmitter from 'events'
 import fs from 'fs-extra'
 import Debug from 'debug'
-import getPort from 'get-port'
 import path from 'path'
 import urlUtil from 'url'
 import { debug as launcherDebug } from '@packages/launcher/lib/browsers'
@@ -12,6 +11,7 @@ import FirefoxProfile from 'firefox-profile'
 import * as errors from '../errors'
 import firefoxUtil from './firefox-util'
 import utils from './utils'
+import { getPorts } from '../util/get-port'
 import type { Browser, BrowserInstance, GracefulShutdownOptions } from './types'
 import os from 'os'
 import mimeDb from 'mime-db'
@@ -592,7 +592,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
   const [
     marionettePort,
     webDriverBiDiPort,
-  ] = await Promise.all([getPort(), getPort()])
+  ] = await getPorts(2)
 
   defaultLaunchOptions.preferences['marionette.port'] = marionettePort
 

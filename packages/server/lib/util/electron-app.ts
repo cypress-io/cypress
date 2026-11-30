@@ -1,4 +1,4 @@
-import getPort from 'get-port'
+import { getPort } from './get-port'
 
 export const scale = async () => {
   try {

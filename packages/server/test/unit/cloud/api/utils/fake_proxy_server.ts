@@ -5,7 +5,7 @@ import express from 'express'
 import Promise from 'bluebird'
 import debugLib from 'debug'
 import DebuggingProxy from '@cypress/debugging-proxy'
-import getPort from 'get-port'
+import { getPort } from '../../../../../lib/util/get-port'
 import { CA } from '@packages/https-proxy'
 import { allowDestroy } from '@packages/network'
 
