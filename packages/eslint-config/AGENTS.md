@@ -237,7 +237,7 @@ These opt in:
 - `server`: `test/**` except `test/unit/**`, which runs on Vitest.
 - `system-tests`: `test/**`, `test-binary/**` and `lib/**` (the mocha harness), plus `projects/**` and `project-fixtures/**`, whose Cypress specs sit wherever each project's `specPattern` points.
 - `tooling/packherd`, `tooling/v8-snapshot`, `tooling/electron-mksnapshot`: `test/**`.
-- `scripts`: `unit/**`, which the root `test-scripts` script runs.
+- `scripts`: `unit/**` except `unit/**/*.spec.{js,ts}`, which runs on Vitest.
 - `app`: `src/**/*.spec.*`, which its component `specPattern` includes.
 
 A workspace whose specs move to another runner drops its opt-in. A new mocha suite outside these globs needs adding, or `mocha/no-exclusive-tests` won't see a `.only` in it.
@@ -310,6 +310,5 @@ graphql-eslint's processor refuses `.vue` files under flat config, and its docum
 ## Known gaps
 
 - No rule reports a duplicate JSX prop, such as two `className`s, in `.js` or `.jsx` files. `eslint-plugin-react`'s `jsx-no-duplicate-props` did; `@eslint-react/eslint-plugin` has no counterpart, and TypeScript only checks `.tsx`.
-- Nothing reports a committed `.only` in `data-context`'s Jest specs. They import `describe`, `it` and `test` from `@jest/globals`, which `mocha/no-exclusive-tests` doesn't recognise, and no Jest lint plugin is installed.
 - Vitest specs get no check for duplicate test titles, exported helpers, nested tests or empty titles. `vitest/no-identical-title` covers the first once the existing duplicates are renamed; `@vitest/eslint-plugin` has no counterpart for `mocha/no-exports` or `mocha/no-nested-tests`, and `vitest/valid-title`, which reports empty titles, is off.
 - `jsonConfig` does not collapse `{ }` to `{}`. `jsonc/object-curly-spacing` skips empty objects, and no off-the-shelf rule covers them.

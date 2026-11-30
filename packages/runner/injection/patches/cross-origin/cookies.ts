@@ -156,7 +156,7 @@ export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie
     'clear:cookies': reset,
   }
 
-  const bindCypressListeners = (Cypress: Cypress.Cypress) => {
+  const bindCypressListeners = (Cypress: typeof globalThis.Cypress) => {
     Cypress.on('test:before:run', reset)
 
     Cypress.on('set:cookie', onCookieCommand['set:cookie'])

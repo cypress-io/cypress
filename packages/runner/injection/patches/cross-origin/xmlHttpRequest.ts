@@ -1,7 +1,7 @@
 import { captureFullRequestUrl, requestSentWithCredentials } from './utils'
 import type { ReportCredentials } from './utils'
 
-export const patchXmlHttpRequest = (window: Window, reportCredentials: ReportCredentials = requestSentWithCredentials) => {
+export const patchXmlHttpRequest = (window: Window & typeof globalThis, reportCredentials: ReportCredentials = requestSentWithCredentials) => {
   // intercept method calls and add cypress headers to determine cookie applications in the proxy
   // for simulated top
 

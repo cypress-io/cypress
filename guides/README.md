@@ -21,6 +21,7 @@ For general contributor information, check out [`CONTRIBUTING.md`](../CONTRIBUTI
 * [Error handling](./error-handling.md)
 * [Experimental driver](./experimental-driver.md)
 * [GraphQL Subscriptions - Overview and Test Guide](./graphql-subscriptions.md)
+* [Installing Chrome for Testing](./installing-chrome-for-testing.md)
 * [Patching packages](./patch-package.md)
 * [Protocol development](./protocol-development.md)
 * [Purging Specific URLs from Cloudflare cache](./purging-cloudflare-cache.md)
