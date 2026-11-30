@@ -11,6 +11,10 @@
 - Fixed an issue where setting up a testing type wrote `import` and `export default` into an empty `cypress.config.cjs` when your `package.json` has `"type": "module"`, so the configuration file then failed to load. Fixed in [#35543](https://github.com/cypress-io/cypress/pull/35543).
 - Fixed an issue where the `junit` reporter, and custom reporters that use `mocha-junit-reporter`, printed `Couldn't determine Mocha version` on every run. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).
 
+**Dependency Updates:**
+
+- Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
+
 ## 16.4.0
 
 **Features:**
