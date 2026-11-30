@@ -6,7 +6,7 @@ const path = require('path')
 const gulp = require('gulp')
 const Promise = require('bluebird')
 const assert = require('assert')
-const check = require('check-more-types')
+const { isUnemptyString, isSemver, isWebUrl, hasExtension } = require('../predicates')
 
 const uploadUtils = require('./util/upload')
 
@@ -27,7 +27,7 @@ module.exports = {
   // returns desktop folder for a given folder without platform
   // something like desktop/0.20.1
   getUploadVersionFolder (aws, version) {
-    assert(check.unemptyString(aws.folder), `aws object is missing desktop folder: ${aws.folder}`)
+    assert(isUnemptyString(aws.folder), `aws object is missing desktop folder: ${aws.folder}`)
     const dirName = [aws.folder, version].join('/')
 
     return dirName
@@ -43,9 +43,9 @@ module.exports = {
       folder = uploadUtils.S3Configuration.releaseFolder
     }
 
-    assert(check.unemptyString(folder), `missing folder: ${folder}`)
-    assert(check.semver(version), `missing or invalid version: ${version}`)
-    assert(check.unemptyString(name), `missing file name: ${name}`)
+    assert(isUnemptyString(folder), `missing folder: ${folder}`)
+    assert(isSemver(version), `missing or invalid version: ${version}`)
+    assert(isUnemptyString(name), `missing file name: ${name}`)
     assert(uploadUtils.isValidPlatformArch(platformArch), `invalid platform and arch: ${platformArch}`)
 
     const fileName = [folder, version, platformArch, name].join('/')
@@ -56,7 +56,7 @@ module.exports = {
   getManifestUrl (folder, version, uploadOsName) {
     const url = uploadUtils.getUploadUrl()
 
-    assert(check.url(url), `could not get upload url: ${url}`)
+    assert(isWebUrl(url), `could not get upload url: ${url}`)
 
     return {
       url: [url, folder, version, uploadOsName, zipName].join('/'),
@@ -64,8 +64,8 @@ module.exports = {
   },
 
   getRemoteManifest (folder, version) {
-    assert(check.unemptyString(folder), `missing manifest folder: ${folder}`)
-    assert(check.semver(version), `invalid manifest version: ${version}`)
+    assert(isUnemptyString(folder), `missing manifest folder: ${folder}`)
+    assert(isSemver(version), `invalid manifest version: ${version}`)
 
     const getUrl = this.getManifestUrl.bind(null, folder, version)
 
@@ -140,9 +140,9 @@ module.exports = {
     console.log('#uploadToS3 ⏳')
     console.log('uploading', file, 'to', uploadPath)
 
-    assert(check.unemptyString(file), `missing file to upload: ${file}`)
+    assert(isUnemptyString(file), `missing file to upload: ${file}`)
     assert(fs.existsSync(file), `cannot find file: ${file}`)
-    assert(check.extension(path.extname(uploadPath))(file), `invalid file to upload extension: ${file}`)
+    assert(hasExtension(path.extname(uploadPath), file), `invalid file to upload extension: ${file}`)
 
     return this.getPublisher()
     .then((publisher) => {

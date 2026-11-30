@@ -9,7 +9,7 @@ const chalk = require('chalk')
 const Promise = require('bluebird')
 const minimist = require('minimist')
 const assert = require('assert')
-const check = require('check-more-types')
+const { isUnemptyString } = require('../predicates')
 const debug = require('debug')('cypress:binary')
 const rp = require('@cypress/request-promise')
 const semver = require('semver')
@@ -354,7 +354,7 @@ const deploy = {
 
     return askMissingOptions(['version', 'platform', 'zip'])(options)
     .then((options) => {
-      assert(check.unemptyString(options.zip), `missing zipped filename: ${options.zip}`)
+      assert(isUnemptyString(options.zip), `missing zipped filename: ${options.zip}`)
 
       options.zip = path.resolve(options.zip)
 
@@ -400,7 +400,7 @@ const deploy = {
       },
     })
 
-    assert(check.unemptyString(options.filePath), `missing file path to url list: ${options.filePath}`)
+    assert(isUnemptyString(options.filePath), `missing file path to url list: ${options.filePath}`)
 
     return uploadUtils.purgeUrlsFromCloudflareCache(options.filePath)
   },
@@ -415,7 +415,7 @@ const deploy = {
       },
     })
 
-    assert(check.unemptyString(options.version), `missing app version to purge: ${options.version}`)
+    assert(isUnemptyString(options.version), `missing app version to purge: ${options.version}`)
 
     return uploadUtils.purgeDesktopAppAllPlatforms(options.version, upload.zipName)
   },

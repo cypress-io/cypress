@@ -2,7 +2,7 @@
 // telling the user how they can install pre-release build of the Test Runner
 
 import assert from 'assert'
-import is from 'check-more-types'
+import { isCommitId, isObject, isUnemptyString } from './predicates.ts'
 import os from 'node:os'
 import { Octokit } from '@octokit/core'
 import { createAppAuth } from '@octokit/auth-app'
@@ -13,15 +13,15 @@ const { getNameAndBinary, getShortCommit, getCIName, getCIBuildUrl } = utils
 
 const { npm, binary } = getNameAndBinary(process.argv)
 
-assert(is.unemptyString(npm), 'missing npm url')
-assert(is.unemptyString(binary), 'missing binary url')
+assert(isUnemptyString(npm), 'missing npm url')
+assert(isUnemptyString(binary), 'missing binary url')
 
 const commitInfo = getShortCommit()
 
-assert(is.object(commitInfo), 'could not determine current commit information')
+assert(isObject(commitInfo), 'could not determine current commit information')
 const { sha } = commitInfo
 
-assert(is.commitId(sha), 'could not find commit SHA')
+assert(isCommitId(sha), 'could not find commit SHA')
 
 const appId = process.env.GITHUB_APP_ID
 

@@ -3,7 +3,7 @@ import _ from 'lodash'
 import { s3helpers } from './s3-api'
 const debug = require('debug')('cypress:binary')
 import assert from 'assert'
-import is from 'check-more-types'
+import { isCommitId, isSemver } from '../predicates'
 
 import minimist from 'minimist'
 import pluralize from 'pluralize'
@@ -122,8 +122,8 @@ export const moveBinaries = async (args = []) => {
 
   debug('moveBinaries with options %o', options)
 
-  assert(is.commitId(options.commit), `missing or invalid commit SHA: ${options.commit}`)
-  assert(is.semver(options.version), `missing version to collect: ${options.version}`)
+  assert(isCommitId(options.commit), `missing or invalid commit SHA: ${options.commit}`)
+  assert(isSemver(options.version), `missing version to collect: ${options.version}`)
 
   const releaseOptions: ReleaseInformation = {
     commit: options.commit,

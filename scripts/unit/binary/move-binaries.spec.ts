@@ -1,5 +1,5 @@
 const sinon = require('sinon')
-const is = require('check-more-types')
+const { isCommitId, isObject } = require('../../predicates')
 
 const uploadUtils = require('../../binary/util/upload')
 const s3helpers = require('../../binary/s3-api').s3helpers
@@ -19,7 +19,7 @@ describe('move-binaries', () => {
         'beta/binary/3.3.0/darwin-x64/circle-develop-47e98fa1d0b18867a74da91a719d0f1ae73fcbc7-101843/'
       const parsed = parseBuildPath(path)
 
-      expect(is.commitId(parsed.commit), 'missing commit').toBe(true)
+      expect(isCommitId(parsed.commit), 'missing commit').toBe(true)
       expect(parsed.build).toBeGreaterThan(0)
 
       expect({
@@ -156,7 +156,7 @@ describe('move-binaries', () => {
       const args = [nodeName, scriptName, '--sha', sha, '--version', version]
 
       return move(args).then((result) => {
-        expect(is.object(result), 'expected a result').toBe(true)
+        expect(isObject(result), 'expected a result').toBe(true)
 
         sinon.assert.calledWith(uploadUtils.purgeDesktopAppAllPlatforms, version, 'cypress.zip')
 

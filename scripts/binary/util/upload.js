@@ -1,7 +1,7 @@
 const awspublish = require('gulp-awspublish')
 const human = require('human-interval')
 const assert = require('assert')
-const check = require('check-more-types')
+const { isUnemptyString, isWebUrl, hasExtension } = require('../../predicates')
 const fse = require('fs-extra')
 const os = require('os')
 const Promise = require('bluebird')
@@ -15,7 +15,7 @@ const CDN_URL = 'https://cdn.cypress.io'
 const getUploadUrl = function () {
   const url = CDN_URL
 
-  assert(check.url(url), `could not get CDN url: ${url}`)
+  assert(isWebUrl(url), `could not get CDN url: ${url}`)
 
   return url
 }
@@ -92,10 +92,10 @@ const purgeDesktopManifest = function () {
 
 // purges desktop application url from Cloudflare cache
 const purgeDesktopAppFromCache = function ({ version, platformArch, zipName }) {
-  assert(check.unemptyString(version), `missing desktop version: ${version}`)
-  assert(check.unemptyString(platformArch), `missing platformArch: ${platformArch}`)
-  assert(check.unemptyString(zipName), 'missing zip filename')
-  assert(check.extension('zip', zipName), `zip filename should end with .zip: ${zipName}`)
+  assert(isUnemptyString(version), `missing desktop version: ${version}`)
+  assert(isUnemptyString(platformArch), `missing platformArch: ${platformArch}`)
+  assert(isUnemptyString(zipName), 'missing zip filename')
+  assert(hasExtension('zip', zipName), `zip filename should end with .zip: ${zipName}`)
 
   const url = getDesktopUrl(version, platformArch, zipName)
 
@@ -108,8 +108,8 @@ const validPlatformArchs = ['darwin-arm64', 'darwin-x64', 'linux-x64', 'linux-ar
 // purges links to desktop app for all platforms
 // for a given version
 const purgeDesktopAppAllPlatforms = function (version, zipName) {
-  assert(check.unemptyString(version), `missing desktop version: ${version}`)
-  assert(check.unemptyString(zipName), `missing zipName: ${zipName}`)
+  assert(isUnemptyString(version), `missing desktop version: ${version}`)
+  assert(isUnemptyString(zipName), `missing zipName: ${zipName}`)
 
   console.log(`purging all desktop links for version ${version} from Cloudflare`)
 
@@ -128,7 +128,7 @@ const purgeUrlsFromCloudflareCache = async function (urlsFilePath) {
 
 // simple check for platform-arch string
 // example: isValidPlatformArch("darwin") // FALSE
-const isValidPlatformArch = check.oneOf(validPlatformArchs)
+const isValidPlatformArch = (platformArch) => validPlatformArchs.includes(platformArch)
 
 const getValidPlatformArchs = () => {
   return validPlatformArchs
@@ -150,8 +150,8 @@ const getUploadNameByOsAndArch = function (platform) {
 
 const saveUrl = (filename) => {
   return (function (url) {
-    assert(check.unemptyString(filename), `missing filename: ${filename}`)
-    assert(check.url(url), `invalid url to save: ${url}`)
+    assert(isUnemptyString(filename), `missing filename: ${filename}`)
+    assert(isWebUrl(url), `invalid url to save: ${url}`)
     const s = JSON.stringify({ url })
 
     return fse.writeFile(filename, s)

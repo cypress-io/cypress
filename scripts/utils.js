@@ -1,6 +1,6 @@
 const minimist = require('minimist')
 const assert = require('assert')
-const is = require('check-more-types')
+const { isUnemptyString, isWebUrl } = require('./predicates.ts')
 const path = require('path')
 const fs = require('fs')
 const execa = require('execa')
@@ -8,15 +8,15 @@ const execa = require('execa')
 function getNameAndBinary (args = process.argv) {
   const options = minimist(args)
 
-  assert(is.unemptyString(options.npm), `missing --npm option: ${options.npm}`)
-  assert(is.unemptyString(options.binary), `missing --binary option: ${options.binary}`)
+  assert(isUnemptyString(options.npm), `missing --npm option: ${options.npm}`)
+  assert(isUnemptyString(options.binary), `missing --binary option: ${options.binary}`)
 
   let npm = options.npm
 
   if (fs.existsSync(options.npm)) {
     console.log('loading NPM url from', options.npm)
     npm = require(path.resolve(options.npm)).url
-    assert(is.url(npm), `not an url: ${npm}`)
+    assert(isWebUrl(npm), `not an url: ${npm}`)
   } else {
     console.log('NPM option "%s" is not a file', options.npm)
   }
@@ -26,7 +26,7 @@ function getNameAndBinary (args = process.argv) {
   if (fs.existsSync(options.binary)) {
     console.log('loading binary url from', options.binary)
     binary = require(path.resolve(options.binary)).url
-    assert(is.url(binary), `not an url: ${binary}`)
+    assert(isWebUrl(binary), `not an url: ${binary}`)
   } else {
     console.log('binary option "%s" is not a file', options.binary)
   }
@@ -38,13 +38,13 @@ function getNameAndBinary (args = process.argv) {
 }
 
 function getJustVersion (npmNameOrUrl) {
-  assert(is.unemptyString(npmNameOrUrl), `missing NPM string: ${npmNameOrUrl}`)
+  assert(isUnemptyString(npmNameOrUrl), `missing NPM string: ${npmNameOrUrl}`)
 
   if (npmNameOrUrl.startsWith('cypress')) {
     return npmNameOrUrl
   }
 
-  if (is.url(npmNameOrUrl)) {
+  if (isWebUrl(npmNameOrUrl)) {
     // try finding semver in the url
     // https://something/0.20.3/something...
     const re = /\/(\d+\.\d+\.\d+(?:-\w+)?)\//

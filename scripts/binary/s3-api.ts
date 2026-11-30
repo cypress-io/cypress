@@ -1,11 +1,11 @@
 const debug = require('debug')('cypress:binary')
 import assert from 'assert'
-import is from 'check-more-types'
+import { isUnemptyString } from '../predicates'
 import type { CopyObjectCommandInput, CopyObjectCommandOutput, ObjectCannedACL } from '@aws-sdk/client-s3'
 import { S3 } from '@aws-sdk/client-s3'
 
 export const hasOnlyStringValues = (o) => {
-  return Object.values(o).every((v) => is.unemptyString(v))
+  return Object.values(o).every((v) => isUnemptyString(v))
 }
 
 /**
@@ -14,12 +14,12 @@ export const hasOnlyStringValues = (o) => {
  */
 export const s3helpers = {
   makeS3 (aws) {
-    assert(is.unemptyString(aws.accessKeyId), 'missing aws accessKeyId')
-    assert(is.unemptyString(aws.secretAccessKey), 'missing aws secretAccessKey')
+    assert(isUnemptyString(aws.accessKeyId), 'missing aws accessKeyId')
+    assert(isUnemptyString(aws.secretAccessKey), 'missing aws secretAccessKey')
 
     if (!process.env.CIRCLECI) {
       // sso is not required for CirceCI
-      assert(is.unemptyString(aws.sessionToken), 'missing aws sessionToken')
+      assert(isUnemptyString(aws.sessionToken), 'missing aws sessionToken')
     }
 
     return new S3({
@@ -59,7 +59,7 @@ export const s3helpers = {
    * Returns list of prefixes in a given folder
    */
   listS3Objects (uploadDir: string, bucket: string, s3: S3): Promise<string[]> {
-    assert(is.unemptyString(uploadDir), `invalid upload dir: ${uploadDir}`)
+    assert(isUnemptyString(uploadDir), `invalid upload dir: ${uploadDir}`)
 
     return new Promise((resolve, reject) => {
       const prefix = `${uploadDir}/`

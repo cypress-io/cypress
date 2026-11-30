@@ -4,7 +4,7 @@ import util from 'util'
 import path from 'path'
 import glob from 'glob'
 import assert from 'assert'
-import check from 'check-more-types'
+import { isUnemptyString } from '../../predicates'
 import execa from 'execa'
 import debugLib from 'debug'
 
@@ -13,7 +13,7 @@ const debug = debugLib('cypress:binary')
 const globAsync = util.promisify(glob)
 
 const pathToPackageJson = function (packageFolder) {
-  assert(check.unemptyString(packageFolder), `expected package path: ${packageFolder}`)
+  assert(isUnemptyString(packageFolder), `expected package path: ${packageFolder}`)
 
   return path.join(packageFolder, 'package.json')
 }
