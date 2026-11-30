@@ -1,4 +1,23 @@
 <!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
+## 16.5.0
+
+**Features:**
+
+- Cypress now finds a `cypress.config.mts` or `cypress.config.cts` configuration file without `--config-file`. Addresses [#24962](https://github.com/cypress-io/cypress/issues/24962).
+
+**Bugfixes:**
+
+- `requestAnimationFrame()` callbacks in your application that come due while [`cy.screenshot()`](https://on.cypress.io/screenshot) takes a screenshot now receive the time they run once the screenshot finishes, as they would in a real frame, instead of the time they came due. Fixed in [#35566](https://github.com/cypress-io/cypress/pull/35566).
+- Fixed an issue where setting up a testing type wrote `import` and `export default` into an empty `cypress.config.cjs` when your `package.json` has `"type": "module"`, so the configuration file then failed to load. Fixed in [#35543](https://github.com/cypress-io/cypress/pull/35543).
+- Fixed a regression in [16.4.0](#16-4-0) where every page logged `ReferenceError` errors to the browser console, service workers failed to register in Electron and Firefox, and clicking a download link waited longer before the download was detected. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).
+- Fixed a regression in [16.4.0](#16-4-0) where a custom reporter could no longer `require` the `mocha-junit-reporter` or `mocha-teamcity-reporter` package that ships with Cypress and failed with `Cannot find module`. Fixes [#35552](https://github.com/cypress-io/cypress/issues/35552).
+- Fixed an issue where the `junit` reporter, and custom reporters that use `mocha-junit-reporter`, printed `Couldn't determine Mocha version` on every run. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).
+
+**Dependency Updates:**
+
+- Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#35595](https://github.com/cypress-io/cypress/pull/35595).
+- Removed the unused `black-hole-stream` dependency (previously `0.0.1`). Addressed in [#35598](https://github.com/cypress-io/cypress/pull/35598).
+
 ## 16.4.0
 
 **Features:**
@@ -19,6 +38,7 @@
 
 **Bugfixes:**
 
+- Fixed a regression in [16.0.0](#16-0-0) where tests in Chromium-based browsers ran slower on pages that load large files, such as a WebAssembly module, and commands such as [`cy.task()`](https://on.cypress.io/task) could take hundreds of milliseconds while the page loaded. You no longer need `forceHttp1: true` to avoid the slowdown. Fixes [#35209](https://github.com/cypress-io/cypress/issues/35209).
 - Selected text in the Cypress App and the Launchpad is now highlighted in a light indigo that is easy to see on both light and dark backgrounds, such as in text inputs, the sidebars and the Command Log. Previously the highlight was a faint gray that was barely visible on white backgrounds. Fixes [#22322](https://github.com/cypress-io/cypress/issues/22322).
 - Fixed an issue where headless Firefox 157 and later showed pages 1 pixel shorter than the 1280x720 browser window, so screenshots taken with `capture: 'runner'`, including the screenshot taken automatically when a test fails, were 1280x719. Fixed in [#33885](https://github.com/cypress-io/cypress/pull/33885).
 - Fixed an issue where, on Apple silicon Macs without Rosetta, `cypress run` could not move the previous run's videos, screenshots, and downloads to the Trash when [`trashAssetsBeforeRuns`](https://on.cypress.io/configuration#Folders--Files) was enabled. It warned `We failed to trash the existing run results` and left the old files in place. The Apple silicon binary also no longer includes programs built only for Intel Macs, so running it no longer triggers the macOS warning about apps that need Rosetta. Fixes [#24582](https://github.com/cypress-io/cypress/issues/24582), [#30131](https://github.com/cypress-io/cypress/issues/30131) and [#35342](https://github.com/cypress-io/cypress/issues/35342).
