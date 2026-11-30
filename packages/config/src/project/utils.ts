@@ -10,7 +10,7 @@ import type {
 import type { ConfigValidationFailureInfo, CypressError } from '@packages/errors'
 import errors from '@packages/errors'
 
-import type { Config } from './types'
+import type { Config, GetFilesByGlob } from './types'
 
 import {
   allowed,
@@ -180,7 +180,7 @@ export function parseEnv (cfg: Record<string, any>, cliEnvs: Record<string, any>
   resolveFrom('env', processEnvs)
   resolveFrom('cli', cliEnvs)
 
-  // configEnvs is from cypress.config.{js,ts,mjs,cjs}
+  // configEnvs is from cypress.config.{js,ts,mjs,cjs,mts,cts}
   // envFile is from cypress.env.json
   // processEnvs is from process env vars
   // cliEnvs is from CLI arguments
@@ -206,7 +206,7 @@ function parseExposed (cfg: Record<string, any>, cliExposeVars: Record<string, a
   resolveFrom('config', configExpose)
   resolveFrom('cli', cliExposeVars)
 
-  // configExpose is from cypress.config.{js,ts,mjs,cjs}
+  // configExpose is from cypress.config.{js,ts,mjs,cjs,mts,cts}
   // cliExposedVars is from CLI arguments
   return _.extend(configExpose, cliExposeVars)
 }
@@ -326,7 +326,7 @@ export function relativeToProjectRoot (projectRoot: string, file: string) {
 }
 
 // async function
-export async function setSupportFileAndFolder (obj: Config, getFilesByGlob: any) {
+export async function setSupportFileAndFolder (obj: Config, getFilesByGlob: GetFilesByGlob) {
   if (!obj.supportFile) {
     return Promise.resolve(obj)
   }
@@ -412,7 +412,7 @@ export function mergeDefaults (
   config: Config = {},
   options: Record<string, any> = {},
   cliConfig: Record<string, any> = {},
-  getFilesByGlob: any,
+  getFilesByGlob: GetFilesByGlob,
 ) {
   const resolved: any = {}
   const { testingType } = options
@@ -448,7 +448,7 @@ export function mergeDefaults (
     // replace multiple slashes at the end of string to single slash
     // so http://localhost/// will be http://localhost/
     // https://regexr.com/48rvt
-    config.baseUrl = url.replace(/\/\/+$/, '/')
+    config.baseUrl = url.replace(/\/{2,}$/, '/')
   }
 
   const defaultsForRuntime = getDefaultValues({

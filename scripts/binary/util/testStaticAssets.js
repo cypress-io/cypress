@@ -1,4 +1,4 @@
-const la = require('lazy-ass')
+const assert = require('assert')
 const fs = require('fs-extra')
 const _ = require('lodash')
 const glob = require('glob')
@@ -22,6 +22,10 @@ const testStaticAssets = async (buildResourcePath) => {
         'react.production.min.js',
         'react-dom.production.min.js',
         '__mobxInstanceCount',
+        // error-stack-parser's function-name regex, which hangs on long lines
+        // with quotes. Present only if patches/error-stack-parser+2.0.6.dev.patch
+        // in @packages/driver was not applied.
+        '[^@]*)?[^@]*)(?:@)',
       ],
       // each host module must be read through its webpack external, not bundled
       goodStrings: [
@@ -54,6 +58,11 @@ const testStaticAssets = async (buildResourcePath) => {
         // only React's development builds carry the full message text
         'Invalid hook call',
       ],
+    }),
+    testPackageStaticAssets({
+      // launchpad ships minified
+      assetGlob: `${buildResourcePath}/packages/launchpad/dist/assets/*.js`,
+      maxLineCount: 10000,
     }),
     testPackageStaticAssets({
       assetGlob: `${buildResourcePath}/packages/runner/dist/injection.js`,
@@ -128,12 +137,14 @@ const testStaticAssets = async (buildResourcePath) => {
 }
 
 const testPackageStaticAssets = async (options = {}) => {
-  la(options.assetGlob, 'missing resourcePath')
+  assert(options.assetGlob, 'missing resourcePath')
   const opts = _.defaults(options, {
     assetGlob: '',
     goodStrings: [],
     badStrings: [],
     testAssetStrings: [],
+    minLineCount: 0,
+    maxLineCount: 0,
     sourceMap: false,
   })
 
@@ -144,7 +155,7 @@ const testPackageStaticAssets = async (options = {}) => {
     opts.goodStrings.forEach((str) => {
       const [passed, count, atLeast] = includesString(fileStr, str)
 
-      la(passed, stripIndent`
+      assert(passed, stripIndent`
       Error in ${path}: expected to find at least ${atLeast} strings of ${chalk.bold(str)}
       contained: ${count}
     `)
@@ -153,28 +164,44 @@ const testPackageStaticAssets = async (options = {}) => {
     opts.badStrings.forEach((str) => {
       const [passed, count, atLeast] = includesString(fileStr, str)
 
-      la(!passed, stripIndent`
+      assert(!passed, stripIndent`
         Error in ${path}: expected ${chalk.bold('not')} to find more than ${atLeast - 1} strings of ${chalk.bold(str)}
         contained: ${count}
       `)
     })
 
     opts.testAssetStrings.forEach(([testFn, errorMsg]) => {
-      la(testFn(fileStr), `Error in ${path}: ${errorMsg}`)
+      assert(testFn(fileStr), `Error in ${path}: ${errorMsg}`)
     })
 
     if (opts.sourceMap) {
       const map = await fs.readJson(`${path}.map`)
 
-      la(map.sources.length && map.sourcesContent?.length === map.sources.length && map.sourcesContent.every(Boolean), stripIndent`
+      assert(map.sources.length && map.sourcesContent?.length === map.sources.length && map.sourcesContent.every(Boolean), stripIndent`
       Error in ${chalk.red(`${path}.map`)}: expected sourcesContent for every source, so DevTools can show the original code.
+      `)
+    }
+
+    const lineCount = (fileStr.match(/\n/g) || '').length + 1
+
+    if (opts.minLineCount) {
+      assert(lineCount > opts.minLineCount, stripIndent`
+      Error in ${chalk.red(path)}: Detected this file was minified, having fewer than ${opts.minLineCount} lines of code.
+      Minified code takes longer to inspect in browser Devtools, so we should leave it un-minified.
+      `)
+    }
+
+    if (opts.maxLineCount) {
+      assert(lineCount <= opts.maxLineCount, stripIndent`
+      Error in ${chalk.red(path)}: Detected this file was not minified, having more than ${opts.maxLineCount} lines of code.
+      Check that build.minify is set in makeConfig in packages/frontend-shared/vite.config.mjs.
       `)
     }
 
     return path
   })
 
-  la(!!foundAssets.length, stripIndent`
+  assert(!!foundAssets.length, stripIndent`
   expected assets to be found in ${chalk.green(opts.assetGlob)}
   `)
 }

@@ -141,6 +141,8 @@ const getDependencyPathsToKeep = async (buildAppDir, additionalEntryPoints = [])
         'uglify-js',
         'esbuild',
         'enhanced-resolve/lib/createInnerCallback',
+        // the server redirects reporters' `require('mocha')` to mocha-7.2.0, which is kept above
+        'mocha',
       ],
     })
 
@@ -174,7 +176,7 @@ const getDependencyPathsToKeep = async (buildAppDir, additionalEntryPoints = [])
 const removeBundledDependencies = async (buildAppDir, { bundledDependencies, loadedFromDisk }) => {
   // 1. Retrieve all dependencies that are loaded from disk and so must be kept in the binary
   const keptDependencies = new Set([
-    ...await getDependencyPathsToKeep(buildAppDir, loadedFromDisk.filter((target) => /\.(c?js|json)$/.test(target))),
+    ...await getDependencyPathsToKeep(buildAppDir, loadedFromDisk.filter((target) => /\.(?:c?js|json)$/.test(target))),
     ...loadedFromDisk,
   ])
 

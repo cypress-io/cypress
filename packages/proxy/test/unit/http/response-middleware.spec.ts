@@ -13,7 +13,7 @@ import { Readable } from 'stream'
 import * as rewriter from '../../../lib/http/util/rewriter'
 import { nonceDirectives, problematicCspDirectives, unsupportedCSPDirectives } from '../../../lib/http/util/csp-header'
 import * as serviceWorkerInjector from '../../../lib/http/util/service-worker-injector'
-import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload'
+import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload.injected'
 import { CookieJar } from '@packages/server/lib/automation/cookie/jar'
 
 async function flushPromises () {
@@ -1332,6 +1332,49 @@ describe('http/response-middleware', function () {
       expect(ctx.simulatedCookies.map(({ name, value, httpOnly }) => ({ name, value, httpOnly }))).toEqual([
         { name: 'visible', value: '1', httpOnly: false },
         { name: 'hidden', value: '', httpOnly: true },
+      ])
+    })
+
+    it('blanks Secure cookie values in the simulated cookies of an insecure page', async function () {
+      const cookieJar = new CookieJar()
+
+      cookieJar.setCookie('visible=1', 'http://www.foobar.com/', 'strict')
+      cookieJar.setCookie('session=k3v9x2; Secure', 'https://www.foobar.com/', 'strict')
+
+      const ctx = prepareContext({
+        cookieJar,
+        res: {
+          wantsInjection: 'fullCrossOrigin',
+        },
+      })
+
+      await testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
+
+      expect(ctx.simulatedCookies.map(({ name, value, secure }) => ({ name, value, secure }))).toEqual([
+        { name: 'visible', value: '1', secure: false },
+        { name: 'session', value: '', secure: true },
+      ])
+    })
+
+    it('keeps Secure cookie values in the simulated cookies of a secure page', async function () {
+      const cookieJar = new CookieJar()
+
+      cookieJar.setCookie('session=k3v9x2; Secure', 'https://www.foobar.com/', 'strict')
+
+      const ctx = prepareContext({
+        cookieJar,
+        req: {
+          proxiedUrl: 'https://www.foobar.com/',
+        },
+        res: {
+          wantsInjection: 'fullCrossOrigin',
+        },
+      })
+
+      await testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
+
+      expect(ctx.simulatedCookies.map(({ name, value, secure }) => ({ name, value, secure }))).toEqual([
+        { name: 'session', value: 'k3v9x2', secure: true },
       ])
     })
 

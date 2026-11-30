@@ -3,6 +3,7 @@ import { expect } from 'chai'
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
+import vm from 'vm'
 
 const { createServerEntryPointBundle, createStartCypressBundle } = require('../../binary/start-bundle')
 
@@ -55,6 +56,43 @@ describe('start-bundle', () => {
       expect(loadedFromDisk).to.deep.equal(['node_modules/consumer/node_modules/@cypress/request-promise/index.js'])
     })
 
+    it('loads .injected modules from disk so their functions serialize without bundler helpers', async () => {
+      const injectedPath = path.join(appDir, 'packages', 'server', 'lib', 'page-script.injected.js')
+
+      await fs.outputFile(path.join(appDir, 'packages', 'server', 'start-cypress.js'), `module.exports = require('./lib/page-script.injected').pageScript`)
+      await fs.outputFile(injectedPath, `exports.pageScript = () => { const createEvent = (type) => ({ type }); return createEvent('download') }`)
+
+      const { loadedFromDisk } = await createStartCypressBundle(appDir)
+      const pageScript = require(path.join(appDir, 'packages', 'server', 'start-cypress.bundle.js'))
+
+      expect(vm.runInNewContext(`(${pageScript})()`)).to.deep.equal({ type: 'download' })
+      expect(loadedFromDisk).to.deep.equal(['packages/server/lib/page-script.injected.js'])
+    })
+
+    it('loads mocha and the built-in junit and teamcity reporters from disk', async () => {
+      const mochaPath = path.join(appDir, 'node_modules', 'mocha-7.2.0', 'index.js')
+      const mochaReportersPath = path.join(appDir, 'node_modules', 'mocha-7.2.0', 'lib', 'reporters', 'index.js')
+      const junitPath = path.join(appDir, 'node_modules', 'mocha-junit-reporter', 'index.js')
+      const teamcityPath = path.join(appDir, 'node_modules', 'mocha-teamcity-reporter', 'lib', 'teamcity.js')
+
+      await fs.outputFile(path.join(appDir, 'packages', 'server', 'start-cypress.js'), `module.exports = [require('mocha-7.2.0'), require('mocha-7.2.0/lib/reporters'), require('mocha-junit-reporter'), require('mocha-teamcity-reporter')]`)
+      await fs.outputFile(mochaPath, `module.exports = __filename`)
+      await fs.outputFile(mochaReportersPath, `module.exports = __filename`)
+      await fs.outputFile(junitPath, `module.exports = __filename`)
+      await fs.outputJson(path.join(appDir, 'node_modules', 'mocha-teamcity-reporter', 'package.json'), { main: 'lib/teamcity.js' })
+      await fs.outputFile(teamcityPath, `module.exports = __filename`)
+
+      const { loadedFromDisk } = await createStartCypressBundle(appDir)
+
+      expect(require(path.join(appDir, 'packages', 'server', 'start-cypress.bundle.js'))).to.deep.equal([mochaPath, mochaReportersPath, junitPath, teamcityPath])
+      expect(loadedFromDisk).to.have.members([
+        'node_modules/mocha-7.2.0/index.js',
+        'node_modules/mocha-7.2.0/lib/reporters/index.js',
+        'node_modules/mocha-junit-reporter/index.js',
+        'node_modules/mocha-teamcity-reporter/lib/teamcity.js',
+      ])
+    })
+
     it('keeps "use strict" in modules that use __dirname', async () => {
       await fs.outputFile(path.join(appDir, 'packages', 'server', 'start-cypress.js'), `module.exports = require('./lib/strict')`)
       await fs.outputFile(path.join(appDir, 'packages', 'server', 'lib', 'strict.js'), `#!/usr/bin/env node\n// header\n"use strict";\nmodule.exports = { dirname: __dirname, strict: (function () { return this })() === undefined }`)
@@ -62,6 +100,15 @@ describe('start-bundle', () => {
       await createStartCypressBundle(appDir)
 
       expect(require(path.join(appDir, 'packages', 'server', 'start-cypress.bundle.js'))).to.deep.equal({ dirname: path.join(appDir, 'packages', 'server', 'lib'), strict: true })
+    })
+
+    it('keeps __filename in modules that use only __filename', async () => {
+      await fs.outputFile(path.join(appDir, 'packages', 'server', 'start-cypress.js'), `module.exports = require('./lib/location')`)
+      await fs.outputFile(path.join(appDir, 'packages', 'server', 'lib', 'location.js'), `module.exports = __filename`)
+
+      await createStartCypressBundle(appDir)
+
+      expect(require(path.join(appDir, 'packages', 'server', 'start-cypress.bundle.js'))).to.equal(path.join(appDir, 'packages', 'server', 'lib', 'location.js'))
     })
 
     it('resolves an aliased require.resolve from the module that calls it', async () => {

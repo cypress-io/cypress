@@ -1,7 +1,8 @@
-import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
+  ...regexpConfig,
   ...jsonConfig,
   ...nodeConfig,
   ...vitestConfig,
@@ -13,4 +14,11 @@ export default [
     },
   },
   noFloatingPromisesConfig(['lib/**/*.ts']),
+  {
+    // Keeps esm/ loadable by anyone importing it through Node's ESM loader, which won't guess a missing extension
+    files: ['lib/**/*.ts'],
+    rules: {
+      'n/file-extension-in-import': ['error', 'always'],
+    },
+  },
 ]

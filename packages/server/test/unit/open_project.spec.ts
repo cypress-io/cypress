@@ -113,6 +113,10 @@ describe('lib/open_project', () => {
       browser = { name: 'chrome', family: 'chromium' }
     })
 
+    it('throws a descriptive error when browser is not a plain object', async () => {
+      await expect(openProject.launch(undefined, spec)).rejects.toThrow('expected browser object, got undefined')
+    })
+
     it('tells preprocessor to remove file on browser close', () => {
       return openProject.launch(browser, spec)
       .then(() => {
@@ -160,6 +164,14 @@ describe('lib/open_project', () => {
 
         expect(browser.isHeadless).toBe(false)
       })
+    })
+
+    it('launches the browser headless with --headless', async () => {
+      vi.spyOn(getCtx(), 'isHeadless', 'get').mockReturnValue(true)
+
+      await openProject.launch(browser, spec)
+
+      expect(browsersOpen().mock.lastCall![0]).toEqual(expect.objectContaining({ isHeaded: false, isHeadless: true }))
     })
 
     describe('spec events', () => {
