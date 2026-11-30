@@ -8,7 +8,6 @@ import si from 'systeminformation'
 import chalk from 'chalk'
 import path from 'path'
 import nock from 'nock'
-import hasha from 'hasha'
 import createDebug from 'debug'
 import execa from 'execa'
 import http from 'http'
@@ -304,7 +303,7 @@ describe('lib/tasks/download', function () {
     let onProgress: Mock
 
     beforeEach(function () {
-      expectedChecksum = hasha.fromFileSync(examplePath)
+      expectedChecksum = 'a8e18a6e84b57f2705cb52df8df2795d86dcaf3dff11833e485352878ac731f5ffc3e44f5dcb64cb5b7cd2627e8d44574d13526b52a1cda96999ac8562625675'
 
       expectedFileSize = fs.statSync(examplePath).size
 

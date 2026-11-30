@@ -2,7 +2,7 @@ const minimist = require('minimist')
 const assert = require('assert')
 const check = require('check-more-types')
 const fs = require('fs')
-const hasha = require('hasha')
+const { createHash } = require('node:crypto')
 const _ = require('lodash')
 
 const upload = require('./upload')
@@ -39,7 +39,7 @@ const setChecksum = async (filename, key) => {
   assert(check.unemptyString(filename), `expected filename: ${filename}`)
   assert(check.unemptyString(key), `expected uploaded S3 key: ${key}`)
 
-  const checksum = hasha.fromFileSync(filename, { algorithm: 'sha512' })
+  const checksum = createHash('sha512').update(fs.readFileSync(filename)).digest('hex')
   const {
     size,
   } = fs.statSync(filename)
