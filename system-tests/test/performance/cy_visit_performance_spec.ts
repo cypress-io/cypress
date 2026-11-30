@@ -1,4 +1,4 @@
-import systemTests from '@tooling/system-tests/lib/system-tests'
+import systemTests from '../../lib/system-tests'
 
 // https://github.com/cypress-io/cypress/issues/4313
 context('cy.visit performance tests', function () {

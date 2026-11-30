@@ -8,7 +8,7 @@ yarn workspace @packages/server start
 
 # NOTE: Full suite is slow (hundreds of tests); always target a specific file or grep pattern
 
-# Unit (test/unit/**/*.spec.ts) and integration (test/integration/**/*.spec.ts) tests run on vitest; performance tests run on mocha
+# Unit (test/unit), integration (test/integration) and performance (test/performance) specs all run on vitest
 
 # Run a specific unit test file
 yarn workspace @packages/server test-unit -- <path-to-spec>

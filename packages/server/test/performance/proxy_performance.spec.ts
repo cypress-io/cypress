@@ -1,10 +1,4 @@
-// Must precede the imports below: `app_data.path()` runs at module load, reached
-// through server-base and socket-e2e, and bakes CYPRESS_INTERNAL_ENV into the app
-// data folder — assigning after the imports would put this suite under `cy/test`.
-process.env.CYPRESS_INTERNAL_ENV = 'development'
-
-import { expect, nock } from '../spec_helper'
-
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import cp from 'child_process'
 import Debug from 'debug'
 import fse from 'fs-extra'
@@ -22,7 +16,7 @@ import HarCapturer from 'chrome-har-capturer'
 import * as performance from '@tooling/system-tests/lib/performance'
 import { CA } from '@packages/https-proxy'
 import { setupFullConfigWithDefaults } from '@packages/config'
-import { getCtx, setCtx, makeDataContext, clearCtx } from '../../lib/makeDataContext'
+import { getCtx, setCtx, makeDataContext } from '../../lib/makeDataContext'
 import { ServerBase } from '../../lib/server-base'
 import { SocketE2E } from '../../lib/socket-e2e'
 import chrome from '../../lib/browsers/chrome'
@@ -239,8 +233,6 @@ function makeTestCase (v: Partial<TestCase> & { name: string }): TestCase {
 
 const startLatencyOrigin = (cert: string, key: string) => {
   // mirrors the hosted test-page-speed page: 1000 unique image fetches.
-  // Lives in support/fixtures because the runner's `test/performance/**` glob
-  // would otherwise hand the .html file to mocha as a spec
   const html = fs.readFileSync(path.join(__dirname, '../support/fixtures/index1000.html'), 'utf8')
   const imageBody = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2044)])
 
@@ -252,7 +244,7 @@ const startLatencyOrigin = (cert: string, key: string) => {
 
   // Chrome is killed with SIGKILL after each measurement, resetting any
   // kept-alive sockets mid-flight — swallow the socket-level errors so they
-  // don't become uncaught exceptions in the mocha process
+  // don't become uncaught exceptions in the test process
   server.on('connection', (socket) => socket.on('error', () => {}))
   server.on('secureConnection', (socket) => socket.on('error', () => {}))
   server.on('tlsClientError', () => {})
@@ -418,7 +410,7 @@ const getResultsFromHar = (har): Record<string, number> => {
   expect(
     entries.length,
     `${requestsStarted} requests started, ${entries.length} recorded in the HAR - ${diagnosis}`,
-  ).to.be.at.least(EXPECTED_IMAGE_COUNT)
+  ).toBeGreaterThanOrEqual(EXPECTED_IMAGE_COUNT)
 
   const first = entries[0]
   const last = entries[entries.length - 1]
@@ -676,7 +668,7 @@ const runBrowserTest = async (urlUnderTest: string, testCase: TestCase, { onHar,
   // The ECONNREFUSED path reconnects to this same process, so this runs once it has settled.
   // SIGTERM first so Chrome closes its sockets cleanly — a hard kill RSTs hundreds of
   // kept-alive loopback sockets at once and the resets surface as uncaught ECONNRESETs
-  // in the mocha process
+  // in the test process
   return runHar().finally(() => {
     proc.kill()
     setTimeout(() => proc.kill(9), 2000).unref()
@@ -686,23 +678,18 @@ const runBrowserTest = async (urlUnderTest: string, testCase: TestCase, { onHar,
 let cyServer
 let proxyDisabledServer
 
-describe('Proxy Performance', function () {
-  // a retried test re-measures the baseline, so this has to cover two full captures
-  this.timeout(2 * CAPTURE_TIMEOUT_MS + (30 * 1000))
-  this.retries(3)
+// a retried test re-measures the baseline, so this has to cover two full captures
+const PROXY_PERFORMANCE_TIMEOUT_MS = 2 * CAPTURE_TIMEOUT_MS + (30 * 1000)
 
+describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 }, function () {
   beforeEach(function () {
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
-    nock.enableNetConnect()
   })
 
-  before(function () {
-    // When this file runs after other specs (e.g. cy_visit_performance_spec.ts loads first
-    // alphabetically), the prior test's spec_helper `afterEach` has already run `clearCtx`.
-    // Nested suite `before` runs before the next test's root `beforeEach`, so the global
-    // DataContext is still unset here unless we call `setCtx` again.
-    return Promise.resolve(clearCtx()).then(() => {
-      setCtx(makeDataContext({}))
+  beforeAll(function () {
+    setCtx(makeDataContext({}))
+
+    return Promise.try(() => {
       const getFilesByGlob = (...args: Parameters<ReturnType<typeof getCtx>['file']['getFilesByGlob']>) => getCtx().file.getFilesByGlob(...args)
 
       return CA.create()
@@ -789,7 +776,7 @@ describe('Proxy Performance', function () {
         )
       })
     })
-  })
+  }, PROXY_PERFORMANCE_TIMEOUT_MS)
 
   URLS_UNDER_TEST.map((urlUnderTest) => {
     // TODO: re-enable once the fixture is served from somewhere that tolerates the load the
@@ -800,18 +787,19 @@ describe('Proxy Performance', function () {
     // Unarchiving cypress-fetch-page and rebuilding it did not help. The synthetic latency
     // origin below is localhost, so it stays on.
     // https://github.com/cypress-io/cypress/issues/34530
-    describe.skip(urlUnderTest, function () {
+    // eslint-disable-next-line vitest/no-disabled-tests
+    describe.skip(urlUnderTest, {
       // the fixture host does not always serve the fixture, and a load that missed it is
       // rejected in about a second, so retrying freely is what gets a run past a bad patch
-      this.retries(15)
-
+      retry: 15,
+    }, function () {
       let baseline
       const testCases = _.cloneDeep(TEST_CASES).filter((testCase) => {
         // HTTP/2 requires TLS, so those cases only run against the https URL
         return !(testCase.proxyDisabled || testCase.http2Control) || urlUnderTest.startsWith('https:')
       })
 
-      before(function () {
+      beforeAll(function () {
         // run baseline test
         return runBrowserTest(urlUnderTest, testCases[0])
         .then((runtime) => {
@@ -819,7 +807,7 @@ describe('Proxy Performance', function () {
 
           baseline = runtime
         })
-      })
+      }, PROXY_PERFORMANCE_TIMEOUT_MS)
 
       // slice(1) since first test is used as baseline above; the HTTP/2-focused
       // cases get dedicated tests below with their own assertions
@@ -832,16 +820,14 @@ describe('Proxy Performance', function () {
           multiplier *= 1.5
         }
 
-        it(`${testCase.name} loads 1000 images less than ${multiplier}x as slowly as Chrome`, function () {
+        it(`${testCase.name} loads 1000 images less than ${multiplier}x as slowly as Chrome`, function ({ task }) {
           debug('Current test: ', testCase.name)
 
           // On retry, re-measure baseline so the ratio stays paired in time with this
-          // scenario. The `before`-hook baseline can drift relative to current machine
+          // scenario. The `beforeAll` baseline can drift relative to current machine
           // load on shared CI; without re-measuring, every retry compares against the
           // same stale baseline. Scoped locally so it doesn't leak to sibling tests.
-          // Inside `it`, the running test is `this.test` (not `this.currentTest`,
-          // which is only defined in hooks).
-          const baselineForAttempt = this.test!.currentRetry() === 0
+          const baselineForAttempt = !task.result?.retryCount
             ? Promise.resolve(baseline)
             : runBrowserTest(urlUnderTest, testCases[0]).then((runtime) => {
               debug('re-measured baseline runtime is: ', runtime)
@@ -851,7 +837,7 @@ describe('Proxy Performance', function () {
 
           return baselineForAttempt.then((currentBaseline) => {
             return runBrowserTest(urlUnderTest, testCase).then((results) => {
-              expect(results['Total']).to.be.lessThan(multiplier * currentBaseline['Total'])
+              expect(results['Total']).toBeLessThan(multiplier * currentBaseline['Total'])
             })
           })
         })
@@ -871,7 +857,7 @@ describe('Proxy Performance', function () {
 
           debug('HTTP/2 control protocols: %o', versions)
 
-          expect(versions['h2'] || 0, 'uninstrumented Chrome negotiated HTTP/2').to.be.at.least(1000)
+          expect(versions['h2'] || 0, 'uninstrumented Chrome negotiated HTTP/2').toBeGreaterThanOrEqual(1000)
         })
 
         it('With proxy disabled, Intercepted (CDP) preserves HTTP/2 and loads 1000 images within 2x of MITM interception', async function () {
@@ -902,9 +888,9 @@ describe('Proxy Performance', function () {
           // status line; with the proxy disabled headersText is unavailable,
           // i.e. not HTTP/1.1 — with QUIC disabled and the control test
           // proving this Chrome + origin negotiate HTTP/2, that means HTTP/2
-          expect(mitmWire.http1_1StatusLines, 'MITM responses received over HTTP/1.1').to.be.at.least(1000)
-          expect(proxyDisabledWire.responses, 'proxy-disabled wire responses observed').to.be.at.least(1000)
-          expect(proxyDisabledWire.http1_1StatusLines, 'proxy-disabled responses received over HTTP/1.1').to.eq(0)
+          expect(mitmWire.http1_1StatusLines, 'MITM responses received over HTTP/1.1').toBeGreaterThanOrEqual(1000)
+          expect(proxyDisabledWire.responses, 'proxy-disabled wire responses observed').toBeGreaterThanOrEqual(1000)
+          expect(proxyDisabledWire.http1_1StatusLines, 'proxy-disabled responses received over HTTP/1.1').toBe(0)
 
           // 2x is a per-request pipeline-floor guard, not a speed race. Two
           // terms decide this comparison:
@@ -915,17 +901,17 @@ describe('Proxy Performance', function () {
           // can legitimately win. A strict HTTP/2-wins assertion would assert
           // that the term this network lacks dominates the one it has; it
           // lives on the synthetic latency origin instead
-          expect(proxyDisabledResults['Total'], 'proxy-disabled HTTP/2 Total vs MITM intercepted Total').to.be.lessThan(2 * mitmResults['Total'])
+          expect(proxyDisabledResults['Total'], 'proxy-disabled HTTP/2 Total vs MITM intercepted Total').toBeLessThan(2 * mitmResults['Total'])
         })
 
-        it('With proxy disabled, Intercepted (CDP) w/o HTTP/2 loads 1000 images less than 3x as slowly as Chrome', async function () {
+        it('With proxy disabled, Intercepted (CDP) w/o HTTP/2 loads 1000 images less than 3x as slowly as Chrome', async function ({ task }) {
           const testCase = testCases.find((currentCase) => currentCase.proxyDisabled && currentCase.disableHttp2)!
           // measured ~0.85x the baseline locally, so 3x (the suite's generic
           // multiplier) leaves ample headroom against CI noise while still
           // catching a real multiplied regression in the CDP HTTP/1.1 path
           const multiplier = 3
 
-          const currentBaseline = this.test!.currentRetry() === 0
+          const currentBaseline = !task.result?.retryCount
             ? baseline
             : await runBrowserTest(urlUnderTest, testCases[0])
 
@@ -935,12 +921,12 @@ describe('Proxy Performance', function () {
             wireEvidence = wire
           } })
 
-          expect(wireEvidence.http1_1StatusLines, 'responses fell back to HTTP/1.1 on the wire').to.be.at.least(1000)
-          expect(results['Total']).to.be.lessThan(multiplier * currentBaseline['Total'])
+          expect(wireEvidence.http1_1StatusLines, 'responses fell back to HTTP/1.1 on the wire').toBeGreaterThanOrEqual(1000)
+          expect(results['Total']).toBeLessThan(multiplier * currentBaseline['Total'])
         })
       }
 
-      after(() => {
+      afterAll(() => {
         debug(`Done in ${Math.round((Number(new Date()) / 1000) - start)}s`)
         process.stdout.write('Note: All times are in milliseconds.\n')
 
@@ -952,20 +938,20 @@ describe('Proxy Performance', function () {
 
           return performance.track('Proxy Performance', testCase)
         })
-      })
+      }, PROXY_PERFORMANCE_TIMEOUT_MS)
     })
   })
 
-  describe('synthetic latency origin', function () {
-    this.retries(15)
+  describe('synthetic latency origin', {
+    retry: 15,
     // each test here is a paired measurement — two full captures per attempt
-    this.timeout(2 * HTTP2_LATENCY_CAPTURE_TIMEOUT_MS + (30 * 1000))
-
+    timeout: 2 * HTTP2_LATENCY_CAPTURE_TIMEOUT_MS + (30 * 1000),
+  }, function () {
     const mitmCase = makeTestCase({ name: 'With Cypress proxy, Intercepted', cyProxy: true, cyIntercept: true })
     const proxyDisabledCase = makeTestCase({ name: 'With proxy disabled, Intercepted (CDP)', proxyDisabled: true })
     const proxyDisabledNoH2Case = makeTestCase({ name: 'With proxy disabled, Intercepted (CDP) w/o HTTP/2', proxyDisabled: true, disableHttp2: true })
 
-    after(() => {
+    afterAll(() => {
       const testCases = [mitmCase, proxyDisabledCase, proxyDisabledNoH2Case]
 
       // eslint-disable-next-line no-console
@@ -976,7 +962,7 @@ describe('Proxy Performance', function () {
 
         return performance.track('Proxy Performance', testCase)
       })
-    })
+    }, PROXY_PERFORMANCE_TIMEOUT_MS)
 
     it('With proxy disabled, Intercepted (CDP) preserves HTTP/2 and loads 1000 delayed images faster than MITM interception', async function () {
       let mitmWire!: WireEvidence
@@ -993,14 +979,14 @@ describe('Proxy Performance', function () {
 
       debug('latency-origin paired totals: mitm %d proxy-disabled %d', mitmResults['Total'], proxyDisabledResults['Total'])
 
-      expect(mitmWire.http1_1StatusLines, 'MITM responses received over HTTP/1.1').to.be.at.least(1000)
-      expect(proxyDisabledWire.responses, 'proxy-disabled wire responses observed').to.be.at.least(1000)
-      expect(proxyDisabledWire.http1_1StatusLines, 'proxy-disabled responses received over HTTP/1.1').to.eq(0)
+      expect(mitmWire.http1_1StatusLines, 'MITM responses received over HTTP/1.1').toBeGreaterThanOrEqual(1000)
+      expect(proxyDisabledWire.responses, 'proxy-disabled wire responses observed').toBeGreaterThanOrEqual(1000)
+      expect(proxyDisabledWire.http1_1StatusLines, 'proxy-disabled responses received over HTTP/1.1').toBe(0)
 
       // the injected per-response delay makes this hold in any environment:
       // ~6 HTTP/1.1 connections pay 1000 x delay / 6 in queueing, HTTP/2
       // multiplexing does not
-      expect(proxyDisabledResults['Total'], 'proxy-disabled HTTP/2 Total vs MITM intercepted Total').to.be.lessThan(mitmResults['Total'])
+      expect(proxyDisabledResults['Total'], 'proxy-disabled HTTP/2 Total vs MITM intercepted Total').toBeLessThan(mitmResults['Total'])
     })
 
     it('With proxy disabled, Intercepted (CDP) w/o HTTP/2 loads 1000 delayed images within 2x of MITM interception', async function () {
@@ -1013,11 +999,11 @@ describe('Proxy Performance', function () {
         wireEvidence = wire
       } })
 
-      expect(wireEvidence.http1_1StatusLines, 'responses fell back to HTTP/1.1 on the wire').to.be.at.least(1000)
+      expect(wireEvidence.http1_1StatusLines, 'responses fell back to HTTP/1.1 on the wire').toBeGreaterThanOrEqual(1000)
 
       // both sides are connection-queueing-bound here; 2x bounds the CDP
       // pipeline's added per-request cost at equal protocol
-      expect(results['Total']).to.be.lessThan(2 * mitmResults['Total'])
+      expect(results['Total']).toBeLessThan(2 * mitmResults['Total'])
     })
   })
 })

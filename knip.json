@@ -116,7 +116,8 @@
       "vitest": {
         "config": [
           "vitest.config.ts",
-          "vitest.integration.config.ts"
+          "vitest.integration.config.ts",
+          "vitest.performance.config.ts"
         ]
       },
       "entry": [
@@ -147,7 +148,6 @@
         "playwright-core",
         "playwright-webkit",
         "tsx",
-        "mocha",
         "zod"
       ]
     },

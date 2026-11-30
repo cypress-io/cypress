@@ -230,11 +230,10 @@ The plugin has no counterpart for `eslint-plugin-react`'s `no-string-refs`, `no-
   ...mochaConfig.map((block) => ({ ...block, files: ['test/**'] })),
   ```
 
-  Keep any `ignores` the blocks already have, as `server` does when it leaves out its Vitest specs: `ignores: [...(block.ignores ?? []), 'test/unit/**']`.
+  Keep any `ignores` the blocks already have, as `scripts` does when it leaves out its Vitest specs: `ignores: [...(block.ignores ?? []), 'unit/**/*.spec.{js,ts}']`.
 
 These opt in:
 
-- `server`: `test/**` except `test/unit/**`, which runs on Vitest.
 - `system-tests`: `test/**`, `test-binary/**` and `lib/**` (the mocha harness), plus `projects/**` and `project-fixtures/**`, whose Cypress specs sit wherever each project's `specPattern` points.
 - `tooling/packherd`, `tooling/v8-snapshot`, `tooling/electron-mksnapshot`: `test/**`.
 - `scripts`: `unit/**` except `unit/**/*.spec.{js,ts}`, which runs on Vitest.
@@ -248,10 +247,10 @@ A file outside `mochaConfig` doesn't load the plugin, so an `eslint-disable` com
 
 ## `vitestConfig`
 
-Every workspace with `vitest` in its `package.json` spreads `vitestConfig` after `baseConfig`. The repo root is the exception: its `vitest.config.ts` only lists the workspace projects, and its ESLint config lints no specs. It applies `@vitest/eslint-plugin`'s `recommended` rules to `**/*.{test,spec}.{ts,tsx,js}` and `test/**`, skipping `fixtures/` and `__fixtures__/` directories. A workspace whose Vitest specs are only part of those globs narrows `files` when it spreads the config. `@packages/server`, whose `test/integration` and `test/performance` specs run on mocha, is the example:
+Every workspace with `vitest` in its `package.json` spreads `vitestConfig` after `baseConfig`. The repo root is the exception: its `vitest.config.ts` only lists the workspace projects, and its ESLint config lints no specs. It applies `@vitest/eslint-plugin`'s `recommended` rules to `**/*.{test,spec}.{ts,tsx,js}` and `test/**`, skipping `fixtures/` and `__fixtures__/` directories. A workspace whose Vitest specs are only part of those globs narrows `files` when it spreads the config. `scripts`, whose other `unit/**` specs run on mocha, is the example:
 
 ```ts
-...vitestConfig.map((block) => ({ ...block, files: ['test/unit/**'] })),
+...vitestConfig.map((block) => ({ ...block, files: ['unit/**/*.spec.{js,ts}'] })),
 ```
 
 On top of `recommended`:
