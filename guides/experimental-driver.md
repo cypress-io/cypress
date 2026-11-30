@@ -14,6 +14,14 @@ This guide records where the experimental driver behaves differently from the le
 - **Driver specs that need it** are listed in `EXPERIMENTAL_DRIVER_SPECS` in `packages/driver/cypress.config.ts`: the `cy/experimental_driver_*` specs that only exercise the experimental driver (`experimental_driver_isolation*` asserts the deviations below against an AUT on baseUrl and on another site), and `e2e/remote_cross_origin/`, which ports the `cy.origin` specs without `cy.origin`. They run with `yarn workspace @packages/driver cypress:run:experimental-driver` (in CI, the `driver-integration-tests-*-experimental-driver` jobs), which sets the environment variable, and the default driver config excludes them. `cy/experimental_driver.cy.ts` runs in both the default and experimental-driver runs, and checks whichever driver is on.
 - **WebKit** launches Playwright in-process, which needs playwright-webkit 1.59.0 or later, and depends on Playwright internals (its utility world).
 
+## Testing a change
+
+A change to the driver, the runner's injection scripts, the proxy, or browser automation under `packages/server/lib/browsers` can break either driver, so check both:
+
+- **Legacy driver:** run the specs for the area you changed with `yarn workspace @packages/driver cypress:run -- --spec <path-to-spec>`.
+- **Experimental driver:** run `yarn workspace @packages/driver cypress:run:experimental-driver`, which runs only the specs in `EXPERIMENTAL_DRIVER_SPECS` plus `cy/experimental_driver.cy.ts`. Pass `--spec` to narrow it to one of those.
+- **Gate experimental-only behavior** on `experimentalDriver` in the resolved config (`isExperimentalDriverEnabled(Cypress)` in the driver), so a run without the environment variable behaves as it does on `develop`. Anything that has to change both drivers goes under [Changes that affect every run](#changes-that-affect-every-run).
+
 ## Cookies and storage
 
 - **The app is first-party only on `baseUrl`'s site.** Any other site the test visits is cross-site to the runner, so Chrome partitions its storage, the same as a site visited inside `cy.origin` with the legacy driver. `baseUrl`'s origin stays the one the proxy treats as top even when a test visits another site first; legacy instead moves the runner to the first site a test visits.
@@ -122,4 +130,3 @@ These ship with the experimental driver work but change behavior without it:
 - **Firefox and WebKit** close leftover tabs before each test, as Chrome does.
 - **WebKit** no longer leaves a new tab's first request hanging, so `target=_blank` tabs open.
 - **`document.cookie` under `cy.origin`** treats a cookie written with a `Domain` attribute as a domain cookie rather than a host-only one, so deleting it through `document.cookie` also removes it from the browser.
-- **Chrome and Electron** answer a dialog from a frame Cypress didn't patch, such as an iframe inside the AUT, instead of leaving it to block the page: it's accepted, and a prompt gets `null`. Without the experimental driver no Cypress events fire for it.
