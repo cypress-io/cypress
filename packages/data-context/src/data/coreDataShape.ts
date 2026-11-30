@@ -6,6 +6,7 @@ import type { NexusGenObjects } from '../gen/nxs.gen'
 import type { App, BrowserWindow } from 'electron'
 import type { SocketIONamespace, SocketIOServer, CDPSocketServer } from '@packages/socket'
 import type { Server } from 'http'
+import type { allowDestroy } from '@packages/network'
 import type { ErrorWrapperSource } from '@packages/errors'
 import type { EventCollectorSource, GitDataSource } from '../sources'
 import { machineId as getMachineId } from 'node-machine-id'
@@ -23,6 +24,8 @@ export interface ProjectShape {
   savedState?: () => Promise<AllowedState>
 }
 
+export type DestroyableServer = ReturnType<typeof allowDestroy<Server>>
+
 interface ServersDataShape {
   appServer?: Maybe<Server>
   appServerPort?: Maybe<number>
@@ -30,11 +33,11 @@ interface ServersDataShape {
   appSocketNamespace?: Maybe<SocketIONamespace>
   cdpSocketServer?: CDPSocketServer | undefined
   cdpSocketNamespace?: CDPSocketServer | undefined
-  gqlServer?: Maybe<Server>
+  gqlServer?: Maybe<DestroyableServer>
   gqlServerPort?: Maybe<number>
   gqlSocketServer?: Maybe<SocketIONamespace>
   /**
-   * graphql-ws `useServer` dispose — must run before `gqlServer` is closed so
+   * graphql-ws `useServer` dispose — must run before `gqlServer.destroy()` so
    * protocol clients close before the HTTP server tears down sockets.
    */
   gqlGraphqlWsDispose?: Maybe<() => Promise<void>>

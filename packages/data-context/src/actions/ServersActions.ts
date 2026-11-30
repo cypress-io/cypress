@@ -1,9 +1,9 @@
 import util from 'util'
 
 import type { AddressInfo } from 'net'
-import type { Server } from 'http'
 import type { SocketIONamespace, SocketIOServer, CDPSocketServer } from '@packages/socket'
 import type { DataContext } from '..'
+import type { DestroyableServer } from '../data/coreDataShape'
 
 export class ServersActions {
   constructor (private ctx: DataContext) {}
@@ -27,7 +27,7 @@ export class ServersActions {
     })
   }
 
-  setGqlServer (srv: Server) {
+  setGqlServer (srv: DestroyableServer) {
     this.ctx.update((d) => {
       d.servers.gqlServer = srv
       d.servers.gqlServerPort = (srv.address() as AddressInfo).port
@@ -59,12 +59,12 @@ export class ServersActions {
 
     gqlSocketServer?.disconnectSockets(true)
 
-    if (!gqlServer) {
+    const destroy = gqlServer?.destroy
+
+    if (!destroy) {
       return
     }
 
-    gqlServer.closeAllConnections()
-
-    return util.promisify(gqlServer.close.bind(gqlServer))()
+    return util.promisify(destroy)()
   }
 }

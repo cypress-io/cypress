@@ -9,6 +9,7 @@ import { SocketIOServer } from '@packages/socket'
 import type { SocketIONamespace } from '@packages/socket'
 import type { IncomingHttpHeaders, Server } from 'http'
 import { graphqlHTTP } from 'express-graphql'
+import { allowDestroy } from '@packages/network'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
 import httpProxy from 'http-proxy'
@@ -19,6 +20,7 @@ import { useServer } from 'graphql-ws/lib/use/ws'
 import { getSpanNames, telemetry } from '@packages/telemetry'
 import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 
+import type { DestroyableServer } from '../src/data/coreDataShape'
 import { graphqlSchema } from './schema'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
 import { execute, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
@@ -30,7 +32,7 @@ const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
 const IS_DEVELOPMENT = process.env.CYPRESS_INTERNAL_ENV !== 'production'
 
 let gqlSocketServer: SocketIONamespace
-let gqlServer: Server
+let gqlServer: DestroyableServer
 /** Keeps graphql-ws teardown in sync when `reinitializeCypress` replaces ctx but reuses the same HTTP server */
 let gqlGraphqlWsDispose: (() => Promise<void>) | undefined
 
@@ -115,7 +117,7 @@ export async function makeGraphQLServer () {
   const ctx = getCtx()
   const graphqlPort = process.env.CYPRESS_INTERNAL_GRAPHQL_PORT
 
-  let srv: Server
+  let srv: DestroyableServer
 
   function listenCallback () {
     const port = (srv.address() as AddressInfo).port
@@ -136,7 +138,7 @@ export async function makeGraphQLServer () {
     dfd.resolve(port)
   }
 
-  srv = app.listen(Number(graphqlPort) || 0, '127.0.0.1', listenCallback)
+  srv = allowDestroy(app.listen(Number(graphqlPort) || 0, '127.0.0.1', listenCallback))
 
   const socketSrv = new SocketIOServer(srv, {
     path: '/__launchpad/socket',

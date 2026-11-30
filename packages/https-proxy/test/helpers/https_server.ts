@@ -16,7 +16,9 @@ const defaultOnRequest = function (req: IncomingMessage, res: ServerResponse) {
   res.end('<html><head></head><body>https server</body></html>')
 }
 
-let servers: https.Server<typeof IncomingMessage, typeof ServerResponse>[] = []
+type DestroyableHttpsServer = ReturnType<typeof allowDestroy<https.Server<typeof IncomingMessage, typeof ServerResponse>>>
+
+let servers: DestroyableHttpsServer[] = []
 
 export const create = (onRequest: (req: IncomingMessage, res: ServerResponse) => void) => {
   return https.createServer(options, onRequest != null ? onRequest : defaultOnRequest)
@@ -24,9 +26,7 @@ export const create = (onRequest: (req: IncomingMessage, res: ServerResponse) =>
 
 export const start = (port: number, onRequest?: (req: IncomingMessage, res: ServerResponse) => void) => {
   return new Promise<https.Server>((resolve) => {
-    const srv = create(onRequest)
-
-    allowDestroy(srv)
+    const srv = allowDestroy(create(onRequest))
 
     servers.push(srv)
 
@@ -39,7 +39,7 @@ export const start = (port: number, onRequest?: (req: IncomingMessage, res: Serv
 }
 
 export const stop = async () => {
-  const stopServer = (srv: https.Server) => {
+  const stopServer = (srv: DestroyableHttpsServer) => {
     return new Promise<Error | undefined>((resolve) => {
       srv.destroy(resolve)
     })
