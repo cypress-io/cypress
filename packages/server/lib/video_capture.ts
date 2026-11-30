@@ -5,7 +5,6 @@ import ffmpeg from 'fluent-ffmpeg'
 import stream from 'stream'
 import Bluebird from 'bluebird'
 import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
-import BlackHoleStream from 'black-hole-stream'
 import { fs } from './util/fs'
 import type { ProcessOptions, WriteVideoFrame } from '@packages/types'
 
@@ -60,39 +59,6 @@ export function generateFfmpegChaptersConfig (tests) {
   }).join('\n')
 
   return `;FFMETADATA1\n${configString}`
-}
-
-export function getMsFromDuration (duration) {
-  return utils.timemarkToSeconds(duration) * 1000
-}
-
-type CodecData = {
-  format: string
-  audio: string
-  audio_details: string
-  video: string
-  video_details: string
-  duration: string
-}
-
-export function getCodecData (src): Bluebird<CodecData> {
-  return new Bluebird<CodecData>((resolve, reject) => {
-    return ffmpeg()
-    .on('stderr', (stderr) => {
-      return debug('get codecData stderr log %o', { message: stderr })
-    }).on('codecData', resolve)
-    .input(src)
-    .format('null')
-    .output(new BlackHoleStream())
-    .run()
-  }).tap((data) => {
-    return debug('codecData %o', {
-      src,
-      data,
-    })
-  }).tapCatch((err) => {
-    return debug('getting codecData failed', { err })
-  })
 }
 
 export type StartOptions = {
