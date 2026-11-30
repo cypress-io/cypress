@@ -30,7 +30,6 @@
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix --no-warn-ignored"
   },
   "dependencies": {
-    "find-up": "6.3.0",
     "fs-extra": "9.1.0",
     "html-webpack-plugin-5": "npm:html-webpack-plugin@^5",
     "local-pkg": "0.4.1",

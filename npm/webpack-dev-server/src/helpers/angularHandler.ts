@@ -8,6 +8,7 @@ import { sourceDefaultWebpackDependencies } from './sourceRelativeWebpackModules
 import debugLib from 'debug'
 import micromatch from 'micromatch'
 import type { logging as AngularLogging } from '@angular-devkit/core'
+import { findUp } from '../findUp'
 
 const debugPrefix = 'cypress:webpack-dev-server:angularHandler'
 const debug = debugLib(debugPrefix)
@@ -222,14 +223,7 @@ export async function getAngularCliModules (projectRoot: string) {
 }
 
 export async function getAngularJson (projectRoot: string): Promise<AngularJson> {
-  // NOTE: @cypress/webpack-dev-server is a CJS package, but find-up +6.0.0 is an ESM only package.
-  // In order to dynamically import the find-up package, we need to use tsx to do so until @cypress/webpack-dev-server is an ESM-only package,
-  // which would be a breaking change to @cypress/webpack-dev-server and cypress.
-  const { tsImport } = require('tsx/esm/api')
-
-  const { findUp } = await tsImport('find-up', __filename) as typeof import('find-up')
-
-  const angularJsonPath = await findUp('angular.json', { cwd: projectRoot })
+  const angularJsonPath = await findUp(['angular.json'], { cwd: projectRoot })
 
   if (!angularJsonPath) {
     throw new Error(`Could not find angular.json. Looked in ${projectRoot} and up.`)

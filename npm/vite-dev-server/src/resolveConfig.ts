@@ -9,6 +9,7 @@ import path from 'path'
 import { createRequire } from 'module'
 import { configFiles } from './constants.js'
 import type { ViteDevServerConfig } from './devServer.js'
+import { findUp } from './findUp.js'
 import { Cypress, CypressSourcemap } from './plugins/index.js'
 import type { Vite } from './getVite.js'
 
@@ -36,8 +37,6 @@ export const createViteDevServerConfig = async (config: ViteDevServerConfig, vit
     // Set "configFile: false" to disable auto resolution of <project-root>/vite.config.js
     resolvedOverrides = { configFile: false, ...resolvedOverrides }
   } else {
-    const { findUp } = await import('find-up')
-
     const configFile = await findUp(configFiles, { cwd: projectRoot })
 
     if (!configFile) {
