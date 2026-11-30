@@ -19,7 +19,7 @@
     "check-ts": "tsc --noEmit && tsc --project cypress/tsconfig.json",
     "clean": "rimraf dist",
     "cypress:open": "yarn cypress:run-cypress-in-cypress gulp open --project . --expose INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true",
-    "cypress:run": "yarn cypress:run-cypress-in-cypress node ../../scripts/cypress run --project . --browser chrome --expose INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true",
+    "cypress:run": "yarn cypress:run-cypress-in-cypress node ../../scripts/cypress.mts run --project . --browser chrome --expose INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true",
     "cypress:run-cypress-in-cypress": "cross-env CYPRESS_INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=1 HTTP_PROXY_TARGET_FOR_ORIGIN_REQUESTS=http://localhost:4455 CYPRESS_REMOTE_DEBUGGING_PORT=6666 TZ=America/New_York",
     "dev": "tsc --watch",
     "lint": "eslint",
@@ -34,6 +34,7 @@
     "fs-extra": "9.1.0",
     "html-webpack-plugin-5": "npm:html-webpack-plugin@^5",
     "local-pkg": "0.4.1",
+    "micromatch": "^4.0.8",
     "semver": "^7.7.3",
     "tslib": "^2.3.1",
     "tsx": "^4.23.12",
@@ -42,16 +43,20 @@
     "webpack-merge": "^5.4.0"
   },
   "devDependencies": {
+    "@angular-devkit/core": "^21.2.7",
     "@packages/eslint-config": "0.0.0-development",
+    "@packages/vitest-setup": "0.0.0-development",
+    "@types/micromatch": "4.0.10",
     "@types/node": "24.10.1",
     "@types/semver": "^7.5.0",
     "@types/webpack-bundle-analyzer": "4.7.0",
     "cross-env": "7.0.3",
     "dedent": "^0.7.0",
-    "eslint": "^9.31.0",
+    "eslint": "^10.14.0",
     "jiti": "^2.4.2",
     "vitest": "^3.2.4",
-    "webpack": "npm:webpack@^5"
+    "webpack": "npm:webpack@^5",
+    "webpack-dev-server-6": "npm:webpack-dev-server@^6"
   },
   "peerDependencies": {
     "cypress": ">=15.0.0"

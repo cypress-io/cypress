@@ -505,6 +505,8 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
         screenshots.clearMultipartState()
 
         vi.restoreAllMocks()
+        // The outer beforeEach replaces composite outright, which restoreAllMocks doesn't undo
+        Jimp.prototype.composite = originalComposite
 
         data1 = {
           titles: ['cy.screenshot() - take a screenshot'],
@@ -565,7 +567,7 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
         }).then((img3) => {
           return Jimp.read(Fixtures.path('img/DPI-1x/stitched.png'))
           .then((img) => {
-            expect(screenshots.imagesMatch(img, img3.image))
+            expect(screenshots.imagesMatch(img, img3.image)).toBe(true)
           })
         })
       })
@@ -586,7 +588,7 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
         }).then((img3) => {
           return Jimp.read(Fixtures.path('img/DPI-2x/stitched.png'))
           .then((img) => {
-            expect(screenshots.imagesMatch(img, img3.image))
+            expect(screenshots.imagesMatch(img, img3.image)).toBe(true)
           })
         })
       })
@@ -742,6 +744,16 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
           'path/to/screenshots/examples/user/list.js/quux/lorem.png',
         )
       })
+    })
+
+    it('splits spec name and name on backslashes and mixed separators', async () => {
+      const p = await screenshots.getPath({
+        specName: 'cypress\\e2e/onboarding.cy.ts',
+        titles: ['onboarding', 'shows the welcome modal on first sign-in'],
+        name: 'onboarding\\step-1/welcome-modal',
+      }, 'png', 'path/to/screenshots')
+
+      expect(p).toBe('path/to/screenshots/cypress/e2e/onboarding.cy.ts/onboarding/step-1/welcome-modal.png')
     })
 
     it('concats spec name, screenshotsFolder, and titles', () => {
@@ -1085,8 +1097,8 @@ describe('lib/automation/screenshot', () => {
   let savedDetails
   let updatedDetails
   let screenshot
-  // left undefined; capture is stubbed and only forwards it
-  let automate
+  // capture is stubbed and only forwards it
+  const automate = undefined
 
   beforeEach(() => {
     details = {}

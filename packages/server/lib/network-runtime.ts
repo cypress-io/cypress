@@ -23,8 +23,9 @@ import type { CdpFetchTransportRequest, CdpFetchTransportResponse } from './brow
 import { InterceptionEscapeDetector } from './browsers/cdp-protocol/interception-escape-detector'
 import type { InterceptionEscape } from './browsers/cdp-protocol/interception-escape-detector'
 import { shouldStreamResponseBody } from './browsers/cdp-protocol/should-stream-response-body'
+import { mayExceedWholeReadLimit } from './browsers/cdp-protocol/read-response-body'
 import { createServeInternalRoutesMiddleware } from './adapters/serve-internal-routes'
-import { CYPRESS_INTERNAL_LOOPBACK_HEADER, CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, getCypressReservedPathPrefixes, isAnsweredByCypress, isReadMethod, resolveProxyUrlBase } from './adapters/internal-routes'
+import { CYPRESS_INTERNAL_LOOPBACK_HEADER, CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, isAnsweredByCypress, isReadMethod, resolveProxyUrlBase } from './adapters/internal-routes'
 
 const debug = Debug('cypress:server:network-runtime')
 
@@ -204,13 +205,13 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
     middleware: defaultMiddleware,
     getRenderedHTMLOrigins: () => ({}),
     // Only the CDP Fetch runtime (browser network interception mode) sets this;
-    // createProxyRuntime (MITM) does not. See
-    // packages/proxy/lib/http/util/disable-navigation-preload.ts (#34652).
+    // createProxyRuntime (MITM) does not. It leaves service worker scripts
+    // unmodified, see getServiceWorkerInstrumentationExpression in
+    // packages/proxy/lib/http/util/service-worker-injector.ts.
     useBrowserNetworkInterception: true,
-    // The proxy cannot reach the route definitions, so hand it the list the
-    // service worker injector needs to make instrumented workers decline them.
-    reservedPathPrefixes: getCypressReservedPathPrefixes(deps.config),
   })
+
+  const readBodyInChunks = (event: Protocol.Fetch.RequestPausedEvent): boolean => mayExceedWholeReadLimit(event.responseHeaders)
 
   // Shared by the main transport and every extra-target transport so a popup
   // can never classify or gate capture differently than the page that opened
@@ -330,6 +331,7 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
     resolveOriginRedirect,
     onRequestCanceled,
     shouldStreamBody,
+    readBodyInChunks,
     shouldCaptureBody,
   })
 
@@ -376,6 +378,7 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
         resolveOriginRedirect,
         onRequestCanceled,
         shouldStreamBody,
+        readBodyInChunks,
         shouldCaptureBody,
       })
 

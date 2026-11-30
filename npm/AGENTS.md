@@ -25,7 +25,7 @@ The `npm/` directory contains the publicly published npm packages for the Cypres
 ### Plugins & Dev Tooling
 
 - **@cypress/grep** — Plugin for filtering Cypress tests by substring or tags at runtime, with options for spec pre-filtering and test burning
-- **@cypress/puppeteer** — Plugin (beta) that runs Puppeteer message handlers registered in `setupNodeEvents` when a spec calls `cy.puppeteer(name, ...args)`; each handler receives a Puppeteer `Browser` connected to the Cypress-launched Chromium browser
+- **@cypress/puppeteer** — Plugin that runs Puppeteer message handlers registered in `setupNodeEvents` when a spec calls `cy.puppeteer(name, ...args)`; each handler receives a Puppeteer `Browser` connected to the Cypress-launched Chromium browser
 - **@cypress/schematic** — Official Angular CLI schematic and builder for scaffolding Cypress configuration into Angular projects (`ng add @cypress/schematic`)
 
 ## Workspace Commands
@@ -43,7 +43,8 @@ yarn test -- "<glob-pattern>"        # vitest packages: target specs matching a 
 What `yarn test` runs depends on the package:
 
 - **vitest** — `grep`, `puppeteer`, `schematic`, `vite-dev-server`, `webpack-dev-server`, `webpack-batteries-included-preprocessor`
-- **Cypress** — `react` and `vue` (`yarn cy:run -- --spec <path-to-spec>`), `vite-plugin-cypress-esm` (`yarn cypress:run`)
+- **Cypress** — `react` and `vue` (`yarn cy:run -- --spec <path-to-spec>`)
+- **Vitest, then Cypress** — `vite-plugin-cypress-esm`: `yarn test-unit` (the plugin's transforms and the browser client's module proxy, run in Node), then `yarn cypress:run`
 - **Custom script** — `webpack-preprocessor` runs `tsx ./scripts/test-webpack-5.ts` (it also has `test-unit` and `test-e2e`)
 - **No `test` script** — `angular`, `svelte`, `mount-utils`
 

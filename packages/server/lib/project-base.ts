@@ -10,7 +10,6 @@ import * as config from './config'
 import * as errors from './errors'
 import preprocessor from './plugins/preprocessor'
 import runEvents from './plugins/run_events'
-import { Reporter } from './reporter'
 import * as savedState from './saved_state'
 import { SocketCt } from './socket-ct'
 import { SocketE2E } from './socket-e2e'
@@ -362,6 +361,9 @@ export class ProjectBase extends EE {
     if (!report) {
       return
     }
+
+    // the reporter loads mocha, which open mode only needs once a spec runs
+    const { Reporter }: typeof import('./reporter') = require('./reporter')
 
     try {
       Reporter.loadReporter(reporter, projectRoot)
@@ -744,7 +746,7 @@ export class ProjectBase extends EE {
     return this._cfg
   }
 
-  // returns project config (user settings + defaults + cypress.config.{js,ts,mjs,cjs})
+  // returns project config (user settings + defaults + cypress.config.{js,ts,mjs,cjs,mts,cts})
   // with additional object "state" which are transient things like
   // window width and height, DevTools open or not, etc.
   getConfig (): Cfg {

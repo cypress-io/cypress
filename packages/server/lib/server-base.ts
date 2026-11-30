@@ -4,14 +4,14 @@ import Debug from 'debug'
 import EventEmitter from 'events'
 import evilDns from 'evil-dns'
 import * as ensureUrl from './util/ensure-url'
-import type { Express } from 'express'
+import type { ErrorRequestHandler, Express } from 'express'
 import express from 'express'
 import http from 'http'
 import httpProxy from 'http-proxy'
 import _ from 'lodash'
 import type { AddressInfo } from 'net'
 import url from 'url'
-import la from 'lazy-ass'
+import { inspect } from 'util'
 import { createProxy as createHttpsProxy } from '@packages/https-proxy'
 import type { Server as HttpsProxyServer } from '@packages/https-proxy'
 import { getRoutesForRequest } from '@packages/network-interception'
@@ -58,21 +58,21 @@ import type { ServiceWorkerClientEvent } from '@packages/proxy/lib/http/util/ser
 import type { Automation } from './automation'
 import type { AutomationCookie } from './automation/cookie/automation'
 import type { ResourceType, RequestCredentialLevel } from '@packages/proxy'
+import { stripCypressCookies } from '@packages/proxy'
 import { GracefulExit } from './util/graceful-exit'
 import { createCdpFetchRuntime, createProxyRuntime } from './network-runtime'
 import type { CreateProxyRuntimeDeps, CdpFetchNetworkRuntime, ProxyNetworkRuntime } from './network-runtime'
 import type { ICriClient } from './browsers/cdp-protocol/cri-client'
-import { CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, getCypressReservedPathPrefixes, getTrustedLoopbackUrl, isTrustedInternalLoopback } from './adapters/internal-routes'
+import { CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, fullyQualifiedRe, getCypressReservedPathPrefixes, getTrustedLoopbackUrl, isLoopbackHost, isTrustedInternalLoopback } from './adapters/internal-routes'
 
 const debug = Debug('cypress:server:server-base')
 
-const fullyQualifiedRe = /^https?:\/\//
 const KEEP_ALIVE_TIMEOUT = 60 * 60 * 1000
 // listen(0) draws a fresh ephemeral port each attempt, so only a handful of
 // retries are needed to move off a port browsers block. The cap keeps a
 // misbehaving port range from looping forever.
 const MAX_PORT_ATTEMPTS = 10
-const htmlContentTypesRe = /^(text\/html|application\/xhtml)/i
+const htmlContentTypesRe = /^(?:text\/html|application\/xhtml)/i
 
 const isResponseHtml = function (contentType, responseBuffer) {
   if (contentType) {
@@ -134,13 +134,6 @@ export const _forceProxyMiddleware = function (clientRoute, namespace = '__cypre
       return next()
     }
 
-    // CDP Fetch owns browser traffic on the browser (CDP) network path, so
-    // path-only requests to the Cypress server are expected — not a sign the
-    // browser was launched outside Cypress.
-    if (isNativeBrowserNetwork()) {
-      return next()
-    }
-
     const trimmedUrl = _.trimEnd(req.proxiedUrl, '/')
 
     // Trusted loopback from serve-internal-routes: path-only HTTP to Express
@@ -150,6 +143,18 @@ export const _forceProxyMiddleware = function (clientRoute, namespace = '__cypre
       return next()
     }
 
+    // On the browser (CDP) network path nothing transits the proxy: browser
+    // traffic for Cypress routes is looped back with the token above, so a
+    // request without it must address this server by a loopback name on its
+    // own port.
+    if (isNativeBrowserNetwork()) {
+      if (isLoopbackHost(req.headers.host, req.socket.localPort) || isAllowedProxyBypass(trimmedUrl, req) || (trimmedUrl === trimmedClientRoute)) {
+        return next()
+      }
+
+      return res.redirect(clientRoute)
+    }
+
     if (_isNonProxiedRequest(req) && !isAllowedProxyBypass(trimmedUrl, req) && (trimmedUrl !== trimmedClientRoute)) {
       // this request is non-proxied and non-allowed, redirect to the runner error page
       return res.redirect(clientRoute)
@@ -157,6 +162,19 @@ export const _forceProxyMiddleware = function (clientRoute, namespace = '__cypre
 
     return next()
   }
+}
+
+// Express's own final handler writes the stack into the response body.
+export const _errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+  console.error(err?.stack || err) // eslint-disable-line no-console
+
+  if (res.headersSent) {
+    req.socket.destroy()
+
+    return
+  }
+
+  res.sendStatus(500)
 }
 
 const setProxiedUrl = function (req) {
@@ -428,12 +446,15 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     SocketCtor,
   }: OpenServerOptions) {
     debug('server open')
+
+    if (!_.isPlainObject(config)) {
+      throw new Error(`expected plain config object, got ${inspect(config, { depth: 2 })}`)
+    }
+
     this.testingType = testingType
     this._openConfig = config
     this._projectBlockHosts = config.blockHosts
     this.shouldCorrelatePreRequests = shouldCorrelatePreRequests
-
-    la(_.isPlainObject(config), 'expected plain config object', config)
 
     if (!config.baseUrl && testingType === 'component') {
       throw new Error('Server#open called without config.baseUrl.')
@@ -472,6 +493,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     const routeOptions: InitializeRoutes = {
       config,
       remoteStates: this._remoteStates,
+      socketAllowed: this.socketAllowed,
       nodeProxy: this.nodeProxy,
       // Lazy: the CDP Fetch runtime swaps NetworkProxy at each launch, so the
       // routes must read whichever instance is current rather than capture one.
@@ -592,7 +614,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     const { morgan, clientRoute, namespace } = config
     const app = express()
 
-    // set the cypress config from the cypress.config.{js,ts,mjs,cjs} file
+    // set the cypress config from the cypress.config.{js,ts,mjs,cjs,mts,cts} file
     app.set('view engine', 'html')
 
     // since we use absolute paths, configure express-handlebars to not automatically find layouts
@@ -622,8 +644,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       app.use(this.useMorgan())
     }
 
-    // errorhandler
-    app.use(require('errorhandler')())
+    app.use(_errorHandler)
 
     // remove the express powered-by header
     app.disable('x-powered-by')
@@ -1053,6 +1074,14 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     const host = req.headers.host
 
     if (host) {
+      const appCookies = stripCypressCookies(req.headers.cookie)
+
+      if (appCookies) {
+        req.headers.cookie = appCookies
+      } else {
+        delete req.headers.cookie
+      }
+
       // get the protocol using req.connection.encrypted
       // get the port & hostname from host header
       const fullUrl = `${req.connection.encrypted ? 'https' : 'http'}://${host}`

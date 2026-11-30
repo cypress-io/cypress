@@ -8,8 +8,10 @@ import type { Protocol } from 'devtools-protocol'
 import { serviceWorkerClientEventHandlerName } from '@packages/proxy/lib/http/util/service-worker-manager'
 import { BrowserCriClient } from '../../../lib/browsers/browser-cri-client'
 import { CriClient } from '../../../lib/browsers/cdp-protocol/cri-client'
+import { FRAGMENT_CHARS } from '../../../lib/browsers/cdp-protocol/send-large-messages-in-fragments'
 import * as protocol from '../../../lib/browsers/protocol'
 import { cypressSessions } from '../../../lib/cypress-sessions'
+import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
 const HOST = '127.0.0.1'
 const PORT = 50505
@@ -188,6 +190,36 @@ describe('lib/browsers/browser-cri-client', function () {
       await expect(getClient()).rejects.toThrow()
     })
 
+    it('stops retrying and reports the exit when the browser exits before connecting', async function () {
+      connectAsync.mockRestore()
+      const getDelayMsForRetry = vi.spyOn(protocol, '_getDelayMsForRetry').mockReturnValue(0)
+      const connect = vi.spyOn(net, 'connect').mockImplementation(() => {
+        const socket = new net.Socket()
+
+        process.nextTick(() => socket.emit('error', Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })))
+
+        return socket
+      })
+      const getBrowserExit = vi.fn()
+      .mockReturnValueOnce(undefined)
+      .mockReturnValue({ code: 21, signal: null })
+
+      await expect(BrowserCriClient.create({ hosts: ['127.0.0.1'], port: PORT, browserName: 'Chrome', getBrowserExit, onAsynchronousError: onError, onServiceWorkerClientEvent }))
+      .rejects.toMatchObject({ type: 'CDP_BROWSER_EXITED_BEFORE_CONNECT' })
+
+      expect(connect).toHaveBeenCalledTimes(2)
+      expect(getDelayMsForRetry).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a connection failure when the browser is still running', async function () {
+      connectAsync.mockImplementation(() => {
+        throw new Error('connect ECONNREFUSED')
+      })
+
+      await expect(BrowserCriClient.create({ hosts: ['127.0.0.1'], port: PORT, browserName: 'Chrome', getBrowserExit: () => undefined, onAsynchronousError: onError, onServiceWorkerClientEvent }))
+      .rejects.toMatchObject({ type: 'CDP_COULD_NOT_CONNECT' })
+    })
+
     it('attempts to connect to multiple hosts', async function () {
       connectAsync.mockRestore()
       const socket = new net.Socket()
@@ -223,6 +255,31 @@ describe('lib/browsers/browser-cri-client', function () {
 
       expect(client.attachToTargetUrl).toBeInstanceOf(Function)
 
+      expect(criImport.Version).toHaveBeenCalledTimes(3)
+    })
+
+    it('stops retrying the handshake and reports the exit when the browser exits after opening its port', async function () {
+      const getDelayMsForRetry = vi.spyOn(protocol, '_getDelayMsForRetry').mockReturnValue(100)
+      const connectionRefused = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:50505'), { code: 'ECONNREFUSED' })
+
+      criImport.Version.withArgs({ host: HOST, port: THROWS_PORT, useHostName: true }).rejects(connectionRefused)
+
+      await expect(BrowserCriClient.create({ hosts: ['127.0.0.1'], port: THROWS_PORT, browserName: 'Chrome', getBrowserExit: () => ({ code: null, signal: 'SIGSEGV' }), onAsynchronousError: onError, onServiceWorkerClientEvent }))
+      .rejects.toMatchObject({ type: 'CDP_BROWSER_EXITED_BEFORE_CONNECT', details: expect.stringContaining('ECONNREFUSED') })
+
+      expect(criImport.Version).toHaveBeenCalledTimes(1)
+      expect(getDelayMsForRetry).not.toHaveBeenCalled()
+    })
+
+    it('keeps retrying a handshake error that is not a connection error after the browser exits', async function () {
+      vi.spyOn(protocol, '_getDelayMsForRetry')
+      .mockReturnValue(undefined)
+      .mockReturnValueOnce(100)
+      .mockReturnValueOnce(100)
+
+      const client = await BrowserCriClient.create({ hosts: ['127.0.0.1'], port: THROWS_PORT, browserName: 'Chrome', getBrowserExit: () => ({ code: 1, signal: null }), onAsynchronousError: onError, onServiceWorkerClientEvent })
+
+      expect(client.attachToTargetUrl).toBeInstanceOf(Function)
       expect(criImport.Version).toHaveBeenCalledTimes(3)
     })
 
@@ -507,6 +564,24 @@ describe('lib/browsers/browser-cri-client', function () {
       expectCalledWith(options.browserClient.send, 'Runtime.runIfWaitingForDebugger', undefined, 'session-id')
     })
 
+    it('sends messages longer than FRAGMENT_CHARS to the extra target as fragments', async () => {
+      const originalSend = vi.fn()
+      const criClient = {
+        send: stub(),
+        on: vi.fn(),
+        _ws: { send: originalSend },
+      }
+
+      options.CriConstructor.mockReturnValue(criClient)
+      options.browserClient.send.withArgs('Runtime.runIfWaitingForDebugger').resolves()
+
+      await BrowserCriClient._onAttachToTarget(options as any)
+
+      criClient._ws.send('a'.repeat(FRAGMENT_CHARS + 1))
+
+      expect(originalSend.mock.calls.length).toBeGreaterThan(1)
+    })
+
     it('does not throw if Fetch.enable on extra target throws', async () => {
       const fetchEnableFailed = Object.assign(new Error(''), { name: 'Fetch.enable failed' })
       const extraTargetCriClient = {
@@ -578,7 +653,7 @@ describe('lib/browsers/browser-cri-client', function () {
         requestId: 'request-id',
         headers: [
           { name: 'X-Another-Custom-Header', value: 'value' },
-          { name: 'X-Cypress-Is-From-Extra-Target', value: 'true' },
+          { name: 'X-Cypress-Is-From-Extra-Target', value: getMetadataHeaderValue() },
         ],
       })
     })
@@ -658,7 +733,7 @@ describe('lib/browsers/browser-cri-client', function () {
       expectCalledWith(criClient.send, 'Fetch.continueRequest', {
         requestId: 'request-id',
         headers: [
-          { name: 'X-Cypress-Is-From-Extra-Target', value: 'true' },
+          { name: 'X-Cypress-Is-From-Extra-Target', value: getMetadataHeaderValue() },
         ],
       })
     })
@@ -1527,7 +1602,7 @@ describe('lib/browsers/browser-cri-client', function () {
       }
 
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }] })
-      criClientCreate.withArgs({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: { on, off, send, close, removeSessionEnablements } }).resolves(mockPageClient)
+      criClientCreate.withArgs(fieldsMatching({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: { on, off, send, close, removeSessionEnablements } })).resolves(mockPageClient)
 
       const browserClient = await getClient()
 
@@ -1547,7 +1622,7 @@ describe('lib/browsers/browser-cri-client', function () {
       }
 
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }] })
-      criClientCreate.withArgs({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager, fullyManageTabs: true, browserClient: { on, off, send, close, removeSessionEnablements } }).resolves(mockPageClient)
+      criClientCreate.withArgs(fieldsMatching({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager, fullyManageTabs: true, browserClient: { on, off, send, close, removeSessionEnablements } })).resolves(mockPageClient)
 
       const browserClient = await getClient({ protocolManager, fullyManageTabs: true })
 
@@ -1571,7 +1646,7 @@ describe('lib/browsers/browser-cri-client', function () {
 
       send.withArgs('Network.enable').throws(new Error('ProtocolError: Inspected target navigated or closed'))
 
-      criClientCreate.withArgs({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager, fullyManageTabs: true, browserClient: { on, off, send, close, removeSessionEnablements } }).resolves(mockPageClient)
+      criClientCreate.withArgs(fieldsMatching({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager, fullyManageTabs: true, browserClient: { on, off, send, close, removeSessionEnablements } })).resolves(mockPageClient)
 
       const browserClient = await getClient({ protocolManager, fullyManageTabs: true })
 
@@ -1600,7 +1675,7 @@ describe('lib/browsers/browser-cri-client', function () {
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }] })
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }] })
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }, { targetId: '3', url: 'http://baz.com' }] })
-      criClientCreate.withArgs({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: { on, off, send, close, removeSessionEnablements } }).resolves(mockPageClient)
+      criClientCreate.withArgs(fieldsMatching({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: { on, off, send, close, removeSessionEnablements } })).resolves(mockPageClient)
 
       const browserClient = await getClient()
 
@@ -1620,11 +1695,94 @@ describe('lib/browsers/browser-cri-client', function () {
 
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }] })
       send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }, { targetId: '2', url: 'http://bar.com' }] })
-      criClientCreate.withArgs({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: { on, off, send, close, removeSessionEnablements } }).resolves(mockPageClient)
+      criClientCreate.withArgs(fieldsMatching({ target: '1', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: { on, off, send, close, removeSessionEnablements } })).resolves(mockPageClient)
 
       const browserClient = await getClient()
 
       await expect(browserClient.attachToTargetUrl('http://baz.com')).rejects.toThrow()
+    })
+  })
+
+  describe('when the page connection is lost', function () {
+    let mockPageClient: { clone: Mock, targetId: string, closed: boolean, crashed: boolean }
+    let browserClient: BrowserCriClient
+    let onPageConnectionLost: MockInstance
+
+    const loseConnection = async () => {
+      const [createOptions] = criClientCreate.mock.calls.find(([options]) => options.target === '1')!
+
+      createOptions.onCriConnectionLost()
+
+      await onPageConnectionLost.mock.results.at(-1)!.value
+    }
+
+    beforeEach(async function () {
+      vi.spyOn(Bluebird, 'delay').mockImplementation(() => Bluebird.resolve() as any)
+
+      mockPageClient = { clone: vi.fn().mockResolvedValue({}), targetId: '1', closed: false, crashed: false }
+
+      send.withArgs('Target.getTargets').resolves({ targetInfos: [{ targetId: '1', url: 'http://foo.com' }] })
+      criClientCreate.withArgs(fieldsMatching({ target: '1' })).resolves(mockPageClient)
+
+      browserClient = await getClient()
+      await browserClient.attachToTargetUrl('http://foo.com')
+
+      onPageConnectionLost = vi.spyOn(browserClient as any, '_onPageConnectionLost')
+    })
+
+    it('fails the run when the tab is still open', async function () {
+      await loseConnection()
+
+      expect(onError).toHaveBeenCalledOnce()
+      expect(onError.mock.calls[0][0]).toMatchObject({ type: 'CDP_PAGE_CONNECTION_LOST', isFatalApiErr: true })
+    })
+
+    it('leaves a closed tab to Target.targetDestroyed', async function () {
+      send.withArgs('Target.getTargets').resolves({ targetInfos: [] })
+
+      await loseConnection()
+
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('does nothing while resetting browser targets', async function () {
+      browserClient.resettingBrowserTargets = true
+
+      await loseConnection()
+
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('does nothing once the page client has been closed', async function () {
+      mockPageClient.closed = true
+
+      await loseConnection()
+
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the page target crashed', async function () {
+      mockPageClient.crashed = true
+
+      await loseConnection()
+
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('does nothing for a target that is no longer the current one', async function () {
+      browserClient.currentlyAttachedTarget = { ...mockPageClient, targetId: '2' } as any
+
+      await loseConnection()
+
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('does nothing when the browser connection cannot list targets', async function () {
+      send.withArgs('Target.getTargets').rejects(new Error('WebSocket connection closed'))
+
+      await loseConnection()
+
+      expect(onError).not.toHaveBeenCalled()
     })
   })
 
@@ -1699,7 +1857,7 @@ describe('lib/browsers/browser-cri-client', function () {
 
       const browserClient = await getClient() as any
 
-      criClientCreate.withArgs({ target: '101', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: browserClient.browserClient }).resolves(mockUpdatedCurrentlyAttachedTarget)
+      criClientCreate.withArgs(fieldsMatching({ target: '101', onAsynchronousError: onError, host: HOST, port: PORT, protocolManager: undefined, fullyManageTabs: undefined, browserClient: browserClient.browserClient })).resolves(mockUpdatedCurrentlyAttachedTarget)
 
       browserClient.currentlyAttachedTarget = mockCurrentlyAttachedTarget
       browserClient.currentlyAttachedProtocolTarget = mockCurrentlyAttachedProtocolTarget

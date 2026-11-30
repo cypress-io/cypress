@@ -11,6 +11,7 @@ import runEvents from '../../lib/plugins/run_events'
 import Fixtures from '@tooling/system-tests'
 import { GracefulExit } from '../../lib/util/graceful-exit'
 import delay from 'lodash/delay'
+import { getCypressReservedPathPrefixes } from '../../lib/adapters/internal-routes'
 
 // Building the real schemas in this worker loads a second `graphql` realm, which
 // `graphql` rejects. Opening a project never queries either schema.
@@ -112,6 +113,10 @@ describe('lib/open_project', () => {
       browser = { name: 'chrome', family: 'chromium' }
     })
 
+    it('throws a descriptive error when browser is not a plain object', async () => {
+      await expect(openProject.launch(undefined, spec)).rejects.toThrow('expected browser object, got undefined')
+    })
+
     it('tells preprocessor to remove file on browser close', () => {
       return openProject.launch(browser, spec)
       .then(() => {
@@ -159,6 +164,14 @@ describe('lib/open_project', () => {
 
         expect(browser.isHeadless).toBe(false)
       })
+    })
+
+    it('launches the browser headless with --headless', async () => {
+      vi.spyOn(getCtx(), 'isHeadless', 'get').mockReturnValue(true)
+
+      await openProject.launch(browser, spec)
+
+      expect(browsersOpen().mock.lastCall![0]).toEqual(expect.objectContaining({ isHeaded: false, isHeadless: true }))
     })
 
     describe('spec events', () => {
@@ -290,6 +303,21 @@ describe('lib/open_project', () => {
           await openProject.launch({ name: 'firefox', family: 'firefox' }, spec)
 
           expect(browsersOpen().mock.lastCall![1].shouldClearPersistedServiceWorkers).toBeUndefined()
+        })
+
+        it('passes the service worker instrumentation, declining the reserved paths, on the browser network path', async () => {
+          await openProject.launch(browser, spec)
+
+          const { serviceWorkerInstrumentation } = browsersOpen().mock.lastCall![1]
+
+          expect(serviceWorkerInstrumentation).toContain('__cypressInjectIntoServiceWorker')
+          expect(serviceWorkerInstrumentation).toContain(JSON.stringify(getCypressReservedPathPrefixes(config)))
+        })
+
+        it('does not pass service worker instrumentation on the MITM path', async () => {
+          await openProject.launch({ name: 'firefox', family: 'firefox' }, spec)
+
+          expect(browsersOpen().mock.lastCall![1].serviceWorkerInstrumentation).toBeUndefined()
         })
 
         it('passes the MITM path to the launcher when forceHttp1 is set', async () => {
