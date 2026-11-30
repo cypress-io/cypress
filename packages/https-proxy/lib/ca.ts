@@ -4,7 +4,7 @@ import debugModule from 'debug'
 import os from 'os'
 import path from 'path'
 import forge from 'node-forge'
-import fs from 'fs-extra'
+import fs from 'fs'
 
 // node-forge is CommonJS, so native ESM can't import its members by name
 const { pki, md } = forge
@@ -117,6 +117,16 @@ const ServerExtensions = [{
   name: 'subjectKeyIdentifier',
 }]
 
+async function outputFile (file: string, data: string) {
+  await fs.promises.mkdir(path.dirname(file), { recursive: true })
+
+  return fs.promises.writeFile(file, data)
+}
+
+function removePath (target: string) {
+  return fs.promises.rm(target, { recursive: true, force: true })
+}
+
 function hostnameToFilename (hostname: string) {
   return hostname.replace(/\*/g, '_')
 }
@@ -140,7 +150,7 @@ export class CA {
 
   async removeAll () {
     try {
-      await fs.remove(this.baseCAFolder)
+      await removePath(this.baseCAFolder)
     } catch (err) {
       if (err.code !== 'ENOENT') {
         throw err
@@ -183,9 +193,9 @@ export class CA {
     const keyPublicPem = pki.publicKeyToPem(keys.publicKey)
 
     await Promise.all([
-      fs.outputFile(this.getCACertPath(), certPem),
-      fs.outputFile(this.getCAPrivateKeyPath(), keyPrivatePem),
-      fs.outputFile(this.getCAPublicKeyPath(), keyPublicPem),
+      outputFile(this.getCACertPath(), certPem),
+      outputFile(this.getCAPrivateKeyPath(), keyPrivatePem),
+      outputFile(this.getCAPublicKeyPath(), keyPublicPem),
       this.writeCAVersion(),
     ])
 
@@ -194,9 +204,9 @@ export class CA {
 
   async loadCA (): Promise<void> {
     const [certPEM, keyPrivatePEM, keyPublicPEM] = await Promise.all([
-      fs.readFile(this.getCACertPath(), 'utf-8'),
-      fs.readFile(this.getCAPrivateKeyPath(), 'utf-8'),
-      fs.readFile(this.getCAPublicKeyPath(), 'utf-8'),
+      fs.promises.readFile(this.getCACertPath(), 'utf-8'),
+      fs.promises.readFile(this.getCAPrivateKeyPath(), 'utf-8'),
+      fs.promises.readFile(this.getCAPublicKeyPath(), 'utf-8'),
     ])
 
     this.CAcert = pki.certificateFromPem(certPEM)
@@ -252,9 +262,9 @@ export class CA {
     const baseFilename = hostnameToFilename(mainHost)
 
     await Promise.all([
-      fs.outputFile(this.getCertPath(baseFilename), certPem),
-      fs.outputFile(this.getPrivateKeyPath(baseFilename), keyPrivatePem),
-      fs.outputFile(this.getPublicKeyPath(baseFilename), keyPublicPem),
+      outputFile(this.getCertPath(baseFilename), certPem),
+      outputFile(this.getPrivateKeyPath(baseFilename), keyPrivatePem),
+      outputFile(this.getPublicKeyPath(baseFilename), keyPublicPem),
     ])
 
     return [certPem, keyPrivatePem]
@@ -264,9 +274,9 @@ export class CA {
     const baseFilename = hostnameToFilename(hostname)
 
     await Promise.all([
-      fs.remove(this.getCertPath(baseFilename)),
-      fs.remove(this.getPrivateKeyPath(baseFilename)),
-      fs.remove(this.getPublicKeyPath(baseFilename)),
+      removePath(this.getCertPath(baseFilename)),
+      removePath(this.getPrivateKeyPath(baseFilename)),
+      removePath(this.getPublicKeyPath(baseFilename)),
     ])
 
     return undefined
@@ -276,8 +286,8 @@ export class CA {
     const baseFilename = hostnameToFilename(hostname)
 
     const [certPem, keyPrivatePem] = await Promise.all([
-      fs.readFile(this.getCertPath(baseFilename)),
-      fs.readFile(this.getPrivateKeyPath(baseFilename)),
+      fs.promises.readFile(this.getCertPath(baseFilename)),
+      fs.promises.readFile(this.getPrivateKeyPath(baseFilename)),
     ])
 
     return [certPem.toString(), keyPrivatePem.toString()]
@@ -313,7 +323,7 @@ export class CA {
 
   async getCAVersion () {
     try {
-      const version = await fs.readFile(this.getCAVersionPath())
+      const version = await fs.promises.readFile(this.getCAVersionPath())
 
       return Number(version)
     } catch (err) {
@@ -324,7 +334,7 @@ export class CA {
   }
 
   writeCAVersion () {
-    return fs.outputFile(this.getCAVersionPath(), String(CA_VERSION))
+    return outputFile(this.getCAVersionPath(), String(CA_VERSION))
   }
 
   async assertMinimumCAVersion () {
@@ -342,7 +352,7 @@ export class CA {
     const ca = new CA(caFolder)
 
     try {
-      await fs.stat(ca.getCACertPath())
+      await fs.promises.stat(ca.getCACertPath())
       try {
         await ca.assertMinimumCAVersion()
       } catch (err) {

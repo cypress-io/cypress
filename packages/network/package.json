@@ -32,7 +32,6 @@
   "dependencies": {
     "concat-stream": "1.6.2",
     "debug": "^4.3.4",
-    "fs-extra": "9.1.0",
     "lodash": "^4.17.21",
     "minimatch": "3.1.5",
     "proxy-from-env": "1.0.0"

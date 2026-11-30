@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { ParsedUrl, UrlMatcher, UrlClientCertificates, ClientCertificateStore, clientCertificateStoreSingleton, ClientCertificates, loadClientCertificateConfig } from '../../lib/client-certificates'
 // import { clientCertificateStore } from '../../lib/agent'
 import urllib from 'url'
-import fs from 'fs-extra'
+import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { execFileSync } from 'child_process'
@@ -256,8 +256,8 @@ function createPfxFiles (
     '-macalg', 'sha256',
   ], { stdio: 'ignore' })
 
-  fs.removeSync(certTmp)
-  fs.removeSync(keyTmp)
+  fs.rmSync(certTmp, { recursive: true, force: true })
+  fs.rmSync(keyTmp, { recursive: true, force: true })
 
   if (passphraseFilepath) {
     fs.writeFileSync(passphraseFilepath, passphrase)
@@ -277,7 +277,7 @@ function createCaFile (filepath: string, algo: CertAlgo = 'rsa') {
     '-subj', testSubject,
   ], { stdio: 'ignore' })
 
-  fs.removeSync(keyTmp)
+  fs.rmSync(keyTmp, { recursive: true, force: true })
 }
 
 function createUniqueUrl (): string {

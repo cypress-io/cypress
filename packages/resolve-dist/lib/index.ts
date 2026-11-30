@@ -1,5 +1,5 @@
 import path from 'path'
-import fs from 'fs-extra'
+import fs from 'fs'
 
 type FoldersWithDist = 'static' | 'driver' | 'app' | 'runner' | 'launchpad'
 
@@ -8,7 +8,7 @@ export const resolveFromPackages = (...args: string[]) => {
 }
 
 const getRunnerContents = (filename: string) => {
-  return fs.readFile(getPathToDist('runner', filename))
+  return fs.promises.readFile(getPathToDist('runner', filename))
 }
 
 export const getPathToDist = (folder: FoldersWithDist, ...args: string[]) => {

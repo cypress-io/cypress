@@ -23,9 +23,6 @@
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix"
   },
-  "dependencies": {
-    "fs-extra": "9.1.0"
-  },
   "devDependencies": {
     "@packages/eslint-config": "0.0.0-development",
     "eslint": "^10.14.0",

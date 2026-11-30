@@ -2,7 +2,7 @@ import type { Url } from 'url'
 import { URL } from 'url'
 import debugModule from 'debug'
 import minimatch from 'minimatch'
-import fs from 'fs-extra'
+import fs from 'fs'
 import { X509Certificate, createPrivateKey } from 'crypto'
 import tls from 'tls'
 

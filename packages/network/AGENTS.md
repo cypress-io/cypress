@@ -35,7 +35,7 @@ lib/
 
 ## Gotchas / Notes
 
-- This package is **Node.js only** — it uses `tls`, `dns`, `net`, `http`/`https` and `fs-extra` directly. For isomorphic networking utilities (browser + Node.js), use **@packages/network-tools** instead.
+- This package is **Node.js only** — it uses `tls`, `dns`, `net`, `http`/`https` and `fs` directly. For isomorphic networking utilities (browser + Node.js), use **@packages/network-tools** instead.
 - Only `cjs/` is emitted. `tsconfig.esm.json` sets `noEmit`, so `build:esm` is an ESM-compatibility type-check — the `module` field points at an `esm/` build that is never produced, since every consumer is CommonJS.
 - Tests use `vitest run`; the `test-debug` script enables `--inspect-brk` for breakpoint debugging.
 - In a worktree without a full root `yarn`, the test suite cannot resolve its first-party dependencies until they are built, in this order — each run only reports the next one:

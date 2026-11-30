@@ -1,20 +1,23 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import os from 'os'
-import fs from 'fs-extra'
+import fs from 'fs'
 import path from 'path'
 import { CA } from '../../lib/ca'
 
-vi.mock('fs-extra', async (importActual) => {
-  const actual = await importActual()
+vi.mock('fs', async (importActual) => {
+  const actual = await importActual<typeof import('fs')>()
 
   return {
     default: {
-      // @ts-expect-error - importActual() returns unknown
-      ...actual.default,
-      readFile: vi.fn(),
-      outputFile: vi.fn(),
-      remove: vi.fn(),
-      stat: vi.fn(),
+      ...actual,
+      promises: {
+        ...actual.promises,
+        readFile: vi.fn(),
+        mkdir: vi.fn(),
+        writeFile: vi.fn(),
+        rm: vi.fn(),
+        stat: vi.fn(),
+      },
     },
   }
 })
@@ -132,11 +135,11 @@ describe('lib/ca', () => {
   beforeEach(async () => {
     vi.useFakeTimers()
     tmpDir = path.join(os.tmpdir(), 'cy-ca')
-    vi.mocked(fs.outputFile).mockClear()
-    vi.mocked(fs.remove).mockClear()
-    vi.mocked(fs.readFile).mockClear()
-    vi.mocked(fs.remove).mockClear()
-    vi.mocked(fs.readFile).mockClear()
+    vi.mocked(fs.promises.writeFile).mockClear()
+    vi.mocked(fs.promises.rm).mockClear()
+    vi.mocked(fs.promises.readFile).mockClear()
+    vi.mocked(fs.promises.rm).mockClear()
+    vi.mocked(fs.promises.readFile).mockClear()
   })
 
   afterEach(() => {
@@ -162,8 +165,8 @@ describe('lib/ca', () => {
       const MOCK_KEY_PRIVATE_PEM = `-----BEGIN RSA PRIVATE KEY-----\r\nMIIEpAIBAAKCAQEA3/Acf8Fy6ECV88Qsz9fVA61cSK5Ki+wS88SYdz41xFp7ssew\r\nwYZvB9Aqii4vu8/to1AItLTV7I5ZEJEZJvlffK7fp15WMEqlpEHVAb3DoNw5ZAPY\r\n56liRHMi0RPV6t/QsyKTP/LYgNaDt+A9HE/My+E/+VfniOOE36tL9UxD+gipffLt\r\n+17c2oeT3Vzin3K4VuxNGtaFwUKUR+XJWcpGxxa/3GT3F6Xfmy1JTnDaFVGHL6ug\r\nW56z8uDyf8UUNaA8HSo2Ak+2Mc32xS0/+5FUSHdp5J8/ghjvnrRl01qmjnKVNSU8\r\n9wYPdoNw0D2N4uOoV2W8J2F76Gq1qlSO6bM1pwIDAQABAoIBAAcN6M/rd6OyWSbv\r\nMJwxh9/QR75wYx/KRYSRVl43QvlXAluM59gI1JmR6K0mrFFFyQ4ieMu8gJqtl0eq\r\n0niEVYo3dgsvMRbfWx10B3JBGJcKKPKqHlyZ3OMcH2Ynsk7uUwQ5nBrhGwnf+BFE\r\nSpiIOQLZKys/JieNR0PGgSOOjfuj2BoS+RMl30tRFOY/4QZP4oyuG/DND77+Cz/z\r\n7vBvF/78HoXfqbSQfLjT+D7kOvTVwF+jDYCUjMpo9uhQfWEA0a0+E8ZdIfzvtEca\r\nzhY18T0hvcDiq+revXjG9uOh7dPls1INdZazM85asife7GVmVEMmAsTXBlPU5wi0\r\nulqso60CgYEA/nRFSASQi5ySyt6De3PKEWc5GhFBVrA5YANKd2olMKvNbkm6W4TZ\r\n9mvJKxHmc2uTIOaRBAgOOZgNrYX2GgFC38IrNPtYBxTl+YmbFX+n4Z7Rp5s+HMz/\r\nVP6e8BLNaSYBT3Cqj1Nb/qfeqHgGmTs2Wk1qWeonyeoXyTO5fWd2JWMCgYEA4Uxh\r\nreKZr6Uz0BWhga7c74fkOg38CWzyW6OBuizlsxUCkzt4gGOXHOqb2O/pN/f2bBDB\r\nME4aErHngRTqW4vSpLPPsgvAxR1Q/dB8YUpesnO1pTFVIcWyVK/HIfo8Fg8ohNpE\r\nyEeemEVvtXz4nLK/Q8/KqV9KCuuCXucaqG4W0+0CgYEAvqTCm7i/y7pdyR16CW6x\r\ngOSDxeITwC18b1FH47xlbNfrrKwUsikRXS1YpapdrTB2JXpaQFkAv2oLJW1u/ADh\r\n5+AEm0eNppCj1Zih1zOzxrlFf3wyx0VYMIgs8NZFjHhrFuflAkmEbYG8syBqYTgZ\r\n+wJxojhr4z4+4AKfATQZMt0CgYATAdenzNs8Z0qUvo5um2sGRkep4i4mOWvE8Wlr\r\nZIhIcHhUJYtIAZ7pEJ3vUmYxk5jViyBRS/WFKD8os7QF3yj5PjZChh1QQ+XmU+V6\r\na8TLd1mWwy+0drJR1LaPFkZlcgfwFV4CK5Cktg7zl8R9q9LZDLnDSke73hyUlxi3\r\npvoEDQKBgQCgJVyo0p3x8bQe8RLKHb6la710I12Px4+sujImdG5+Spqrxyq5ii36\r\nbj/U3txxbqRg8RIzBZ1Zvde8TKt7RyhFqpkCfBQkqd/5/zriHOQZ7lgSNtjq5cYB\r\nEQ/JzKUoa0lAEuAxWQ7eSs8qy+Q36VphSTcNAqCt7rFhWmuASJVObg==\r\n-----END RSA PRIVATE KEY-----\r\n`
       const MOCK_KEY_PUBLIC_PEM = `-----BEGIN PUBLIC KEY-----\r\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3/Acf8Fy6ECV88Qsz9fV\r\nA61cSK5Ki+wS88SYdz41xFp7ssewwYZvB9Aqii4vu8/to1AItLTV7I5ZEJEZJvlf\r\nfK7fp15WMEqlpEHVAb3DoNw5ZAPY56liRHMi0RPV6t/QsyKTP/LYgNaDt+A9HE/M\r\ny+E/+VfniOOE36tL9UxD+gipffLt+17c2oeT3Vzin3K4VuxNGtaFwUKUR+XJWcpG\r\nxxa/3GT3F6Xfmy1JTnDaFVGHL6ugW56z8uDyf8UUNaA8HSo2Ak+2Mc32xS0/+5FU\r\nSHdp5J8/ghjvnrRl01qmjnKVNSU89wYPdoNw0D2N4uOoV2W8J2F76Gq1qlSO6bM1\r\npwIDAQAB\r\n-----END PUBLIC KEY-----\r\n`
 
-      // @ts-expect-error - mock implementation doesn't match fs.readFile's overloads
-      vi.mocked(fs.readFile).mockImplementation((pathToRead: string) => {
+      // @ts-expect-error - mock implementation doesn't match fs.promises.readFile's overloads
+      vi.mocked(fs.promises.readFile).mockImplementation((pathToRead: string) => {
         if (pathToRead === `${tmpDir}/ca_version.txt`) {
           // return version 1 to match current CA_VERSION
           return Promise.resolve('1')
@@ -189,14 +192,14 @@ describe('lib/ca', () => {
       validateCertificate(ca)
 
       // should not attempt to write the certs and keys if discovering cert succeeds version check and can load certs from disk
-      expect(fs.outputFile).not.toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
-      expect(fs.outputFile).not.toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
-      expect(fs.outputFile).not.toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
-      expect(fs.outputFile).not.toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
+      expect(fs.promises.writeFile).not.toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
+      expect(fs.promises.writeFile).not.toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
+      expect(fs.promises.writeFile).not.toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
+      expect(fs.promises.writeFile).not.toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
     })
 
     it('clears out CA folder if no ca_version.txt is found and generates certs and keys', async function () {
-      vi.mocked(fs.readFile).mockImplementation((pathToRead: string) => {
+      vi.mocked(fs.promises.readFile).mockImplementation((pathToRead: string) => {
         // mock failing of loading anything certificate related
 
         return Promise.reject(new Error(`file not found: ${pathToRead}`))
@@ -207,18 +210,18 @@ describe('lib/ca', () => {
       validateCertificate(ca)
 
       // if discovering the version fails or can't discover certs, the temp dir for cy-ca should be removed
-      expect(fs.remove).toHaveBeenCalledWith(tmpDir)
+      expect(fs.promises.rm).toHaveBeenCalledWith(tmpDir, { recursive: true, force: true })
 
       // should attempt to write the certs and keys if discovering cert fails version check or otherwise
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
     })
 
     it('clears out CA folder with old CA_VERSION and regenerates certs and keys', async function () {
-      // @ts-expect-error - mock implementation doesn't match fs.readFile's overloads
-      vi.mocked(fs.readFile).mockImplementation((pathToRead: string) => {
+      // @ts-expect-error - mock implementation doesn't match fs.promises.readFile's overloads
+      vi.mocked(fs.promises.readFile).mockImplementation((pathToRead: string) => {
         if (pathToRead === `${tmpDir}/ca_version.txt`) {
           // return version 0 to return version mismatch
           return Promise.resolve('0')
@@ -232,13 +235,13 @@ describe('lib/ca', () => {
       validateCertificate(ca)
 
       // if discovering the version is a mismatch, the temp dir for cy-ca should be removed
-      expect(fs.remove).toHaveBeenCalledWith(tmpDir)
+      expect(fs.promises.rm).toHaveBeenCalledWith(tmpDir, { recursive: true, force: true })
 
       // should attempt to write the certs and keys if discovering cert fails version check or otherwise
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
-      expect(fs.outputFile).toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
+      expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
     })
   })
 })
