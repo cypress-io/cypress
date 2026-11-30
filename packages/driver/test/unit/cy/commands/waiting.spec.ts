@@ -4,6 +4,7 @@ import { ordinal } from '../../../../src/cy/commands/waiting'
 describe('cy/commands/waiting', () => {
   describe('ordinal', () => {
     it.each([
+      [0, '0th'],
       [1, '1st'],
       [2, '2nd'],
       [3, '3rd'],
@@ -17,6 +18,7 @@ describe('cy/commands/waiting', () => {
       [101, '101st'],
       [111, '111th'],
       [112, '112th'],
+      [1001, '1001st'],
     ])('formats %i as %s', (num, expected) => {
       expect(ordinal(num)).toBe(expected)
     })
