@@ -164,7 +164,7 @@ describe('experimental driver: misc cookie tests in a cross-origin AUT', () => {
       })
 
       it('works with expires=Tues, 01-Jan-1980 00:00:01 GMT', () => {
-        expireCookieFromServer('foo=deleted; Domain=.foobar.com; expires=Tues, 01-Jan-1980 00:00:01 GMT; Max-Age=0;')
+        expireCookieFromServer('foo=deleted; Domain=.foobar.com; expires=Tues, 01-Jan-1980 00:00:01 GMT;')
       })
 
       it('work with expires=Thu, 01-Jan-1970 00:00:01 GMT and Max-Age=0', () => {
