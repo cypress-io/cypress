@@ -15,7 +15,7 @@ import Alert from '@packages/frontend-shared/src/components/Alert.vue'
 import { computed, onMounted, ref, watchEffect, watch } from 'vue'
 import { gql, useMutation, useQuery } from '@urql/vue'
 import { TrackedBanner_StateDocument, TrackedBanner_RecordBannerSeenDocument, TrackedBanner_RecordBannerDismissedDocument, TrackedBanner_SetProjectStateDocument, TrackedBanner_SetGlobalStateDocument } from '../../generated/graphql'
-import { nanoid } from 'nanoid'
+import { randomId } from '../../utils/randomId'
 
 type EventData = {
   campaign: string
@@ -95,7 +95,7 @@ const setProjectStateMutation = useMutation(TrackedBanner_SetProjectStateDocumen
 const setGlobalStateMutation = useMutation(TrackedBanner_SetGlobalStateDocument)
 const reportSeenMutation = useMutation(TrackedBanner_RecordBannerSeenDocument)
 const reportDismissedMutation = useMutation(TrackedBanner_RecordBannerDismissedDocument)
-const bannerInstanceId = ref(nanoid())
+const bannerInstanceId = ref(randomId())
 const isAlertDisplayed = ref(true)
 
 const isCloudBanner = computed(() => props.bannerId.startsWith('cloud:'))

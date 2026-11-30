@@ -1,4 +1,4 @@
-import { nanoid } from 'nanoid'
+import { randomId } from '../utils/randomId'
 import { action, observable, makeObservable } from 'mobx'
 
 export class MobxRunnerStore {
@@ -15,7 +15,7 @@ export class MobxRunnerStore {
 
   setSpec (spec: Cypress.Spec | undefined) {
     this.spec = spec
-    this.specRunId = nanoid()
+    this.specRunId = randomId()
   }
 }
 

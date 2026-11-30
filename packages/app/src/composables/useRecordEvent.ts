@@ -1,6 +1,6 @@
 import { gql, useMutation } from '@urql/vue'
 import { UseRecordEvent_RecordEventDocument } from '../generated/graphql'
-import { nanoid } from 'nanoid'
+import { randomId } from '../utils/randomId'
 import { decodeBase64Unicode } from '@packages/frontend-shared/src/utils/base64'
 
 gql`
@@ -25,7 +25,7 @@ export function useRecordEvent () {
   async function record (params: EventParams) {
     await recordEventMutation.executeMutation({
       ...params,
-      messageId: params.messageId ?? nanoid(),
+      messageId: params.messageId ?? randomId(),
       includeMachineId: params.includeMachineId ?? false,
       cohort: params.cohort ?? null,
       payload: JSON.stringify(params.payload),

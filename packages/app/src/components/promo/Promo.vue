@@ -18,7 +18,7 @@
 <script lang="ts" setup>
 import Slideshow from '../../components/Slideshow.vue'
 import { gql, useMutation, useQuery } from '@urql/vue'
-import { nanoid } from 'nanoid'
+import { randomId } from '../../utils/randomId'
 
 import { PromoDocument, Promo_PromoSeenDocument } from '../../generated/graphql'
 
@@ -52,7 +52,7 @@ const props = defineProps<{
 
 const promoSeenMutation = useMutation(Promo_PromoSeenDocument)
 
-const promoInstanceId = props.instanceId || nanoid()
+const promoInstanceId = props.instanceId || randomId()
 
 useQuery({ query: PromoDocument })
 .then((queryResult) => {

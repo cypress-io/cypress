@@ -174,7 +174,7 @@ import { getUrlWithParams } from '@packages/frontend-shared/src/utils/getUrlWith
 import { IconTestingTypeE2E, IconTestingTypeComponent, IconChevronRightSmall } from '@cypress-design/vue-icon'
 import { gql, useMutation } from '@urql/vue'
 import { TestingTypePromo_RecordEventDocument } from '../generated/graphql'
-import { nanoid } from 'nanoid'
+import { randomId } from '../utils/randomId'
 import { FrameworkBundlerLogos } from '@packages/frontend-shared/src/utils/icons'
 
 gql`
@@ -196,7 +196,7 @@ const E2E_MEDIUM = 'E2E Preview'
 
 const recordEventMutation = useMutation(TestingTypePromo_RecordEventDocument)
 
-const promoInstanceId = nanoid()
+const promoInstanceId = randomId()
 
 const campaign = computed(() => {
   return props.testingType === 'e2e' ? 'Specs Switcher E2E' : 'Specs Switcher Component'
