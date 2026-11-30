@@ -14,7 +14,7 @@
 **Dependency Updates:**
 
 - Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#35595](https://github.com/cypress-io/cypress/pull/35595).
-- Removed the unused `black-hole-stream` dependency (previously `0.0.1`). Addressed in [#TBD](https://github.com/cypress-io/cypress/pull/TBD).
+- Removed the unused `black-hole-stream` dependency (previously `0.0.1`). Addressed in [#35598](https://github.com/cypress-io/cypress/pull/35598).
 
 ## 16.4.0
 
