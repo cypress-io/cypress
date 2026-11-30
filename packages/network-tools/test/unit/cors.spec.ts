@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { parseUrlIntoHostProtocolDomainTldPort, urlOriginsMatch, urlSameSiteMatch, urlMatchesPolicyProps, urlMatchesOriginProtectionSpace, getSuperDomainOrigin, policyFromConfig } from '../../lib'
+import { parseUrlIntoHostProtocolDomainTldPort, urlOriginsMatch, urlSameSiteMatch, urlMatchesPolicyProps, urlMatchesOriginProtectionSpace, getSuperDomainOrigin, policyFromConfig, parsedHostsMatch } from '../../lib'
 import type { Policy } from '../../lib/cors'
 import type { ParsedHostWithProtocolAndHost } from '../../lib/types'
 
@@ -492,6 +492,34 @@ describe('lib/cors', () => {
           })
         })
       })
+    })
+  })
+
+  describe('.parsedHostsMatch', () => {
+    const host: ParsedHostWithProtocolAndHost = { port: '443', protocol: 'https:', subdomain: 'www', domain: 'example', tld: 'com' }
+
+    it('matches when every key is equal', () => {
+      expect(parsedHostsMatch(host, { ...host })).toBe(true)
+    })
+
+    it('does not match when a key differs', () => {
+      expect(parsedHostsMatch(host, { ...host, subdomain: 'app' })).toBe(false)
+    })
+
+    it('ignores keys outside the ones it is given', () => {
+      expect(parsedHostsMatch(host, { ...host, subdomain: 'app' }, ['protocol', 'domain', 'tld'])).toBe(true)
+    })
+
+    it('does not match a key set to undefined against a missing key', () => {
+      const { tld, ...withoutTld } = host
+
+      expect(parsedHostsMatch({ ...host, tld: undefined }, withoutTld)).toBe(false)
+    })
+
+    it('matches when the same key is missing from both', () => {
+      const { tld, ...withoutTld } = host
+
+      expect(parsedHostsMatch(withoutTld, { ...withoutTld })).toBe(true)
     })
   })
 

@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "debug": "^4.3.4",
-    "lodash": "^4.17.21",
     "tldts": "^6.1.32"
   },
   "devDependencies": {

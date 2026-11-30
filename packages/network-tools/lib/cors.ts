@@ -1,4 +1,3 @@
-import _ from 'lodash'
 import { addDefaultPort, getAuthority } from './uri'
 import debugModule from 'debug'
 import { parseDomain } from './parse-domain'
@@ -75,11 +74,28 @@ export function parseUrlIntoHostProtocolDomainTldPort (str: string) {
 }
 
 export function getSuperDomainFromParsedHost (parsedHost: ParsedHost) {
-  return _.compact([parsedHost.domain, parsedHost.tld]).join('.')
+  return [parsedHost.domain, parsedHost.tld].filter(Boolean).join('.')
 }
 
 export function domainPropsToHostname ({ domain, subdomain, tld }: Record<string, any>) {
-  return _.compact([subdomain, domain, tld]).join('.')
+  return [subdomain, domain, tld].filter(Boolean).join('.')
+}
+
+const PARSED_HOST_KEYS = ['port', 'protocol', 'subdomain', 'domain', 'tld'] as const
+
+type ParsedHostKey = typeof PARSED_HOST_KEYS[number]
+
+/**
+ * Whether two parsed hosts agree on every one of `keys`. A key only matches
+ * when both objects have it as an own property with strictly equal values, so
+ * `{ subdomain: undefined }` does not match an object with no `subdomain`.
+ */
+export function parsedHostsMatch (
+  a: ParsedHostWithProtocolAndHost,
+  b: ParsedHostWithProtocolAndHost,
+  keys: readonly ParsedHostKey[] = PARSED_HOST_KEYS,
+): boolean {
+  return keys.every((key) => Object.hasOwn(a, key) === Object.hasOwn(b, key) && a[key] === b[key])
 }
 
 /**
@@ -105,12 +121,12 @@ export function urlMatchesPolicyProps ({ policy, frameUrl, topProps }: {
   switch (policy) {
     case 'same-origin': {
       // if same origin, all parts of the props needs to match, including subdomain and scheme
-      return _.isEqual(urlProps, topProps)
+      return parsedHostsMatch(urlProps, topProps)
     }
     case 'same-super-domain-origin':
     case 'schemeful-same-site': {
-      const { port: port1, subdomain: _unused1, ...parsedUrl } = urlProps
-      const { port: port2, subdomain: _unused2, ...relevantProps } = topProps
+      const { port: port1 } = urlProps
+      const { port: port2 } = topProps
 
       let doPortsPassSameSchemeCheck: boolean
 
@@ -123,7 +139,7 @@ export function urlMatchesPolicyProps ({ policy, frameUrl, topProps }: {
         doPortsPassSameSchemeCheck = port1 !== port2 ? (port1 !== '443' && port2 !== '443') : true
       }
 
-      return doPortsPassSameSchemeCheck && _.isEqual(parsedUrl, relevantProps)
+      return doPortsPassSameSchemeCheck && parsedHostsMatch(urlProps, topProps, ['protocol', 'domain', 'tld'])
     }
     default:
       return false
@@ -179,7 +195,7 @@ export function urlMatchesOriginProtectionSpace (urlStr: string, origin: string)
   const normalizedUrl = addDefaultPort(urlStr)
   const normalizedOrigin = addDefaultPort(origin)
 
-  return _.startsWith(normalizedUrl, normalizedOrigin)
+  return normalizedUrl.startsWith(normalizedOrigin)
 }
 
 /**
@@ -197,5 +213,5 @@ export function getSuperDomainOrigin (url: string) {
 
   // super domain origin is comprised of:
   // protocol + superdomain + port (subdomain is not factored in)
-  return _.compact([`${protocol}//${getSuperDomain(url)}`, port]).join(':')
+  return [`${protocol}//${getSuperDomain(url)}`, port].filter(Boolean).join(':')
 }
