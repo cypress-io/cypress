@@ -213,7 +213,7 @@ describe('cypress', function () {
     })
 
     it('removes the temp directory and rethrows when run#start rejects', async () => {
-      const error = new Error('The Cypress App could not be found')
+      const error = new Error('No version of Cypress is installed in: /root/.cache/Cypress/15.0.0/Cypress')
 
       vi.mocked(run.start).mockRejectedValue(error)
 
@@ -221,6 +221,30 @@ describe('cypress', function () {
 
       expect(fs.readJson).not.toHaveBeenCalled()
       expect(fs.promises.rm).toHaveBeenCalledWith(outputDir, { recursive: true, force: true })
+    })
+
+    describe('when removing the temp directory fails', function () {
+      beforeEach(function () {
+        vi.mocked(fs.promises.rm).mockRejectedValue(Object.assign(
+          new Error(`EBUSY: resource busy or locked, rmdir '${outputDir}'`),
+          { code: 'EBUSY' },
+        ))
+      })
+
+      it('still resolves with the run results', async () => {
+        await expect(cypress.run()).resolves.toEqual({
+          code: 0,
+          failingTests: [],
+        })
+      })
+
+      it('still rethrows the error from run#start', async () => {
+        const error = new Error('No version of Cypress is installed in: /root/.cache/Cypress/15.0.0/Cypress')
+
+        vi.mocked(run.start).mockRejectedValue(error)
+
+        await expect(cypress.run()).rejects.toBe(error)
+      })
     })
 
     it('does not create a temp directory when the project is invalid', async () => {

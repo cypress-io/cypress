@@ -1,11 +1,14 @@
 // https://github.com/cypress-io/cypress/issues/316
 import os from 'os'
 import path from 'path'
+import Debug from 'debug'
 import fs from 'fs-extra'
 import openModule from './exec/open'
 import runModule from './exec/run'
 import util from './util'
 import cliImport from './cli'
+
+const debug = Debug('cypress:cli')
 
   /**
    * Opens Cypress GUI
@@ -52,7 +55,11 @@ export async function run (options: any = {}): Promise<any> {
 
     return output
   } finally {
-    await fs.promises.rm(outputDir, { recursive: true, force: true })
+    // A leftover temp directory must not replace the run's results or hide
+    // the error it threw, e.g. when Windows still holds a handle on the file
+    await fs.promises.rm(outputDir, { recursive: true, force: true }).catch((err) => {
+      debug('failed to remove run output directory %s: %o', outputDir, err)
+    })
   }
 }
 
