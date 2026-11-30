@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderAriaHuman } from '../../../lib/tap/render/aria'
 import type { FrameAriaResult } from '../../../lib/tap/commands/aria'

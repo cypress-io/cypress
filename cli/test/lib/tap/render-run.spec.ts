@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderRunHuman } from '../../../lib/tap/render/run'
 import type { TapRunResult } from '../../../lib/tap/commands/run'

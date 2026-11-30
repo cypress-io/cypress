@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import logger from '../../../lib/logger'
 import { resolveSession } from '../../../lib/cypress-sessions'

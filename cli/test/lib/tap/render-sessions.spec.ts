@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderSessionsHuman } from '../../../lib/tap/render/sessions'
 import type { TapSessionSummary } from '../../../lib/tap/commands/sessions'

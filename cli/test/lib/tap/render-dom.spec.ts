@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderDomHuman } from '../../../lib/tap/render/dom'
 import type { FrameDomResult } from '../../../lib/tap/commands/dom'

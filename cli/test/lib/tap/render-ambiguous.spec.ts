@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderAmbiguousHuman } from '../../../lib/tap/render/ambiguous'
 import type { FrameAmbiguousResult } from '../../../lib/tap/aut/single-match'

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderConsolePropsHuman } from '../../../lib/tap/render/console-props'
 import type { ConsolePropsOptions } from '../../../lib/tap/render/console-props'

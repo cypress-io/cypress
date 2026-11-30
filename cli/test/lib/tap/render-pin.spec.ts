@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import type { ClearResult, PinResult } from '@packages/cypress-sessions'
 import { renderPinHuman } from '../../../lib/tap/render/pin'

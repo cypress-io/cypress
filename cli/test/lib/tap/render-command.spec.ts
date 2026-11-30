@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters as stripAnsi } from 'util'
 
 import { renderCommandHuman } from '../../../lib/tap/render/command'
 import type { TapCommandResult } from '@packages/cypress-sessions'
