@@ -503,7 +503,7 @@ export function mergeDefaults (
   config = setResolvedConfigValues(config, defaultsForRuntime, resolved)
 
   if (config.port) {
-    config = setUrls(config)
+    config = setUrls(config, testingType)
   }
 
   // validate config again here so that we catch configuration errors coming

@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import { toBoolean } from 'underscore.string'
 import { getRemoteRunnerOrigin, origin } from '@packages/network-tools'
+import type { TestingType } from '@packages/types'
 
 export const hideKeys = (token?: string | number | boolean) => {
   if (!token) {
@@ -19,27 +20,27 @@ export const hideKeys = (token?: string | number | boolean) => {
   ].join('...')
 }
 
-const getRootUrl = (obj: any, proxyUrl: string) => {
+const getRootUrl = (obj: any, proxyUrl: string, testingType?: TestingType) => {
   if (!obj.baseUrl) {
     return proxyUrl
   }
 
   // the experimental driver serves the runner on the app's site and never moves it. Component testing
   // keeps it on the dev server's origin, since the spec runs in the AUT and reads `parent.Cypress`
-  if (obj.experimentalDriver === true && obj.testingType !== 'component') {
+  if (obj.experimentalDriver === true && testingType !== 'component') {
     return getRemoteRunnerOrigin(obj.baseUrl, obj.port)
   }
 
   return origin(obj.baseUrl)
 }
 
-export function setUrls (obj: any) {
+export function setUrls (obj: any, testingType?: TestingType) {
   obj = _.clone(obj)
 
   // TODO: rename this to be proxyServer
   const proxyUrl = `http://localhost:${obj.port}`
 
-  const rootUrl = getRootUrl(obj, proxyUrl)
+  const rootUrl = getRootUrl(obj, proxyUrl, testingType)
 
   return {
     ...obj,

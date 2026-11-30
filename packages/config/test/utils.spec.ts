@@ -75,8 +75,7 @@ describe('config/src/utils', () => {
         clientRoute: '/__/',
         reporterRoute: '/__cypress/reporter',
         experimentalDriver: true,
-        testingType: 'component',
-      })
+      }, 'component')
 
       expect(urls.browserUrl).toEqual('http://localhost:5173/__/')
       expect(urls.reporterUrl).toEqual('http://localhost:5173/__cypress/reporter')

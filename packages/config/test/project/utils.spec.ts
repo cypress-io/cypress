@@ -244,6 +244,22 @@ describe('config/src/project/utils', () => {
 
       expect(() => mergeDefaults(cfg, { testingType: 'component' }, {}, getFilesByGlob)).not.toThrow()
     })
+
+    it('serves the runner from the dev server\'s origin in component testing', async () => {
+      vi.stubEnv('CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER', 'true')
+      const cfg = {
+        projectRoot: '/foo/bar/',
+        supportFile: false,
+        port: 4455,
+        baseUrl: 'http://localhost:5173',
+      }
+
+      const getFilesByGlob = vi.fn().mockReturnValue(['path/to/file'])
+
+      const merged = await mergeDefaults(cfg, { testingType: 'component' }, {}, getFilesByGlob)
+
+      expect(merged.browserUrl).toEqual('http://localhost:5173/__/')
+    })
   })
 
   describe('environment name check', () => {

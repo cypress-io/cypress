@@ -151,5 +151,5 @@ export function updateWithPluginValues (cfg: FullConfig, modifiedConfig: any, te
 
   // With a fixed port, the server doesn't recompute the urls once it starts,
   // so a baseUrl returned from setupNodeEvents has to be applied here
-  return merged.port ? setUrls(merged) : merged
+  return merged.port ? setUrls(merged, testingType) : merged
 }
