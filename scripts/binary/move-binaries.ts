@@ -2,7 +2,7 @@ import _ from 'lodash'
 
 import { s3helpers } from './s3-api'
 const debug = require('debug')('cypress:binary')
-import la from 'lazy-ass'
+import assert from 'assert'
 import is from 'check-more-types'
 
 import minimist from 'minimist'
@@ -122,8 +122,8 @@ export const moveBinaries = async (args = []) => {
 
   debug('moveBinaries with options %o', options)
 
-  la(is.commitId(options.commit), 'missing or invalid commit SHA', options)
-  la(is.semver(options.version), 'missing version to collect', options)
+  assert(is.commitId(options.commit), `missing or invalid commit SHA: ${options.commit}`)
+  assert(is.semver(options.version), `missing version to collect: ${options.version}`)
 
   const releaseOptions: ReleaseInformation = {
     commit: options.commit,
@@ -147,15 +147,14 @@ export const moveBinaries = async (args = []) => {
     const onlyPlatform = options.platformArch
 
     console.log('only moving single platform %s', onlyPlatform)
-    la(uploadUtils.isValidPlatformArch(onlyPlatform), 'invalid platform-arch', onlyPlatform)
+    assert(uploadUtils.isValidPlatformArch(onlyPlatform), `invalid platform-arch: ${onlyPlatform}`)
     platforms = platforms.filter((p) => p === onlyPlatform)
   }
 
-  la(platforms.length, 'no platforms to move', platforms)
+  assert(platforms.length, 'no platforms to move')
 
   for (const platformArch of platforms) {
-    la(uploadUtils.isValidPlatformArch(platformArch),
-      'invalid platform arch', platformArch)
+    assert(uploadUtils.isValidPlatformArch(platformArch), `invalid platform arch: ${platformArch}`)
 
     const uploadDir = getUploadDirForPlatform({
       version: releaseOptions.version,
