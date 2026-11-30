@@ -1,16 +1,17 @@
-const snapshot = require('snap-shot-it')
-const la = require('lazy-ass')
+const sinon = require('sinon')
 const is = require('check-more-types')
-const { expect } = require('chai')
 
 const uploadUtils = require('../../binary/util/upload')
 const s3helpers = require('../../binary/s3-api').s3helpers
 
-/* global sinon */
 describe('move-binaries', () => {
+  afterEach(() => {
+    sinon.restore()
+  })
+
   const moveBinaries = require('../../binary/move-binaries')
 
-  context('parseBuildPath', () => {
+  describe('parseBuildPath', () => {
     const parseBuildPath = moveBinaries.parseBuildPath
 
     it('parses into SHA and build', () => {
@@ -18,22 +19,22 @@ describe('move-binaries', () => {
         'beta/binary/3.3.0/darwin-x64/circle-develop-47e98fa1d0b18867a74da91a719d0f1ae73fcbc7-101843/'
       const parsed = parseBuildPath(path)
 
-      la(is.commitId(parsed.commit), 'missing commit', parsed)
-      la(is.positive(parsed.build), 'missing build', parsed)
+      expect(is.commitId(parsed.commit), 'missing commit').toBe(true)
+      expect(parsed.build).toBeGreaterThan(0)
 
-      snapshot({
+      expect({
         path,
         parsed,
-      })
+      }).toMatchSnapshot()
     })
   })
 
-  context('findBuildByCommit', () => {
+  describe('findBuildByCommit', () => {
     const findBuildByCommit = moveBinaries.findBuildByCommit
     const sha = '47e98fa1d0b18867a74da91a719d0f1ae73fcbc7'
 
     it('is a function', () => {
-      la(is.fn(findBuildByCommit))
+      expect(findBuildByCommit).toBeTypeOf('function')
     })
 
     it('finds single matching path', () => {
@@ -42,7 +43,7 @@ describe('move-binaries', () => {
       ]
       const found = findBuildByCommit(sha, paths)
 
-      la(found === paths[0], 'expected to find the only path', found)
+      expect(found).toBe(paths[0])
     })
 
     it('finds single matching path among several', () => {
@@ -54,7 +55,7 @@ describe('move-binaries', () => {
       ]
       const found = findBuildByCommit(sha, paths)
 
-      la(found === paths[0], 'expected to find the only path', found)
+      expect(found).toBe(paths[0])
     })
 
     it('finds last matching build', () => {
@@ -71,11 +72,11 @@ describe('move-binaries', () => {
       ]
       const found = findBuildByCommit(sha, paths)
 
-      la(found === paths[1], 'expected to find the only path', found)
+      expect(found).toBe(paths[1])
     })
   })
 
-  context('moveBinaries', () => {
+  describe('moveBinaries', () => {
     const move = moveBinaries.moveBinaries
 
     beforeEach(() => {
@@ -83,7 +84,7 @@ describe('move-binaries', () => {
     })
 
     it('is a function', () => {
-      la(is.fn(move))
+      expect(move).toBeTypeOf('function')
     })
 
     it('finds and copies latest build for each platform', () => {
@@ -155,11 +156,11 @@ describe('move-binaries', () => {
       const args = [nodeName, scriptName, '--sha', sha, '--version', version]
 
       return move(args).then((result) => {
-        la(is.object(result), 'expected a result', result)
+        expect(is.object(result), 'expected a result').toBe(true)
 
-        expect(uploadUtils.purgeDesktopAppAllPlatforms).to.be.calledWith(version, 'cypress.zip')
+        sinon.assert.calledWith(uploadUtils.purgeDesktopAppAllPlatforms, version, 'cypress.zip')
 
-        snapshot('collected builds and copied desktop', result)
+        expect(result).toMatchSnapshot('collected builds and copied desktop')
       })
     })
   })
