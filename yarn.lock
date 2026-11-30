@@ -23481,16 +23481,6 @@ mock-require@3.0.3:
     get-caller-file "^1.0.2"
     normalize-path "^2.1.1"
 
-mocked-env@1.2.4:
-  version "1.2.4"
-  resolved "https://registry.yarnpkg.com/mocked-env/-/mocked-env-1.2.4.tgz#0b9c5704e512ac497abae0671bfb74058758d277"
-  integrity sha512-YGwsAD8OxTk/xClM+iTtbZljIEXZDRNG2HQD2VnJymj+B37Bw4KRll+2QEmrhk08A/lWXciFrDxEmV6iOW+tXw==
-  dependencies:
-    check-more-types "2.24.0"
-    debug "3.2.6"
-    lazy-ass "1.6.0"
-    ramda "0.26.1"
-
 mockery@2.1.0:
   version "2.1.0"
   resolved "https://registry.yarnpkg.com/mockery/-/mockery-2.1.0.tgz#5b0aef1ff564f0f8139445e165536c7909713470"
@@ -26576,11 +26566,6 @@ ramda@0.25.0:
   version "0.25.0"
   resolved "https://registry.yarnpkg.com/ramda/-/ramda-0.25.0.tgz#8fdf68231cffa90bc2f9460390a0cb74a29b29a9"
   integrity sha512-GXpfrYVPwx3K7RQ6aYT8KPS8XViSXUVJT1ONhoKPE9VAleW42YE+U+8VEyGWt41EnEQW7gwecYJriTI0pKoecQ==
-
-ramda@0.26.1:
-  version "0.26.1"
-  resolved "https://registry.yarnpkg.com/ramda/-/ramda-0.26.1.tgz#8d41351eb8111c55353617fc3bbffad8e4d35d06"
-  integrity sha512-hLWjpy7EnsDBb0p+Z3B7rPi3GDeRG5ZtiI33kJhTt+ORCd38AbAIjB/9zRIUoeTbE/AVX5ZkU7m6bznsvrf8eQ==
 
 ramda@0.27.1:
   version "0.27.1"

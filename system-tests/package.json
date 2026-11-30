@@ -87,7 +87,6 @@
     "mocha": "7.1.0",
     "mocha-banner": "1.1.2",
     "mochawesome-7.1.4": "npm:mochawesome@7.1.4",
-    "mocked-env": "1.2.4",
     "mockery": "2.1.0",
     "morgan": "1.9.1",
     "multer": "2.5.0",
