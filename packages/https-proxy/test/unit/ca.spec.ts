@@ -136,10 +136,10 @@ describe('lib/ca', () => {
     vi.useFakeTimers()
     tmpDir = path.join(os.tmpdir(), 'cy-ca')
     vi.mocked(fs.promises.writeFile).mockClear()
+    vi.mocked(fs.promises.mkdir).mockClear()
     vi.mocked(fs.promises.rm).mockClear()
     vi.mocked(fs.promises.readFile).mockClear()
-    vi.mocked(fs.promises.rm).mockClear()
-    vi.mocked(fs.promises.readFile).mockClear()
+    vi.mocked(fs.promises.stat).mockClear()
   })
 
   afterEach(() => {
@@ -210,13 +210,15 @@ describe('lib/ca', () => {
       validateCertificate(ca)
 
       // if discovering the version fails or can't discover certs, the temp dir for cy-ca should be removed
-      expect(fs.promises.rm).toHaveBeenCalledWith(tmpDir, { recursive: true, force: true })
+      expect(fs.promises.rm).toHaveBeenCalledWith(tmpDir, { recursive: true, force: true, maxRetries: 3 })
 
       // should attempt to write the certs and keys if discovering cert fails version check or otherwise
       expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))
       expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.private.key`, expect.any(String))
       expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/keys/ca.public.key`, expect.any(String))
       expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/ca_version.txt`, '1')
+      expect(fs.promises.mkdir).toHaveBeenCalledWith(`${tmpDir}/certs`, { recursive: true })
+      expect(fs.promises.mkdir).toHaveBeenCalledWith(`${tmpDir}/keys`, { recursive: true })
     })
 
     it('clears out CA folder with old CA_VERSION and regenerates certs and keys', async function () {
@@ -235,7 +237,7 @@ describe('lib/ca', () => {
       validateCertificate(ca)
 
       // if discovering the version is a mismatch, the temp dir for cy-ca should be removed
-      expect(fs.promises.rm).toHaveBeenCalledWith(tmpDir, { recursive: true, force: true })
+      expect(fs.promises.rm).toHaveBeenCalledWith(tmpDir, { recursive: true, force: true, maxRetries: 3 })
 
       // should attempt to write the certs and keys if discovering cert fails version check or otherwise
       expect(fs.promises.writeFile).toHaveBeenCalledWith(`${tmpDir}/certs/ca.pem`, expect.any(String))

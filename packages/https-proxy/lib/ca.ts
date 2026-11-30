@@ -124,7 +124,8 @@ async function outputFile (file: string, data: string) {
 }
 
 function removePath (target: string) {
-  return fs.promises.rm(target, { recursive: true, force: true })
+  // Antivirus and indexers can briefly lock a file (EBUSY/EPERM), so retry instead of failing on the first attempt
+  return fs.promises.rm(target, { recursive: true, force: true, maxRetries: 3 })
 }
 
 function hostnameToFilename (hostname: string) {
