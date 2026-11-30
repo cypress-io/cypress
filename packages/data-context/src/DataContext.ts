@@ -7,8 +7,6 @@ import assert from 'assert'
 import str from 'underscore.string'
 import _ from 'lodash'
 
-import 'server-destroy'
-
 import { DataEmitterActions } from './actions'
 import type { AppApiShape, CohortsApiShape, LocalSettingsApiShape, ProjectApiShape } from './actions'
 import type { NexusGenAbstractTypeMembers } from './gen/nxs.gen'

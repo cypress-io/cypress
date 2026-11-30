@@ -16,10 +16,12 @@ type ServerOptions = {
   onError?: (err: Error, socket: net.Socket, head: Buffer, port: string) => void
 }
 
+type DestroyableHttpsServer = ReturnType<typeof allowDestroy<https.Server<typeof IncomingMessage, typeof ServerResponse>>>
+
 const debug = debugModule('cypress:https-proxy')
 
 let sslServers: Record<string, { port: number }> = {}
-let sslIpServers: Record<string, https.Server<typeof IncomingMessage, typeof ServerResponse>> = {}
+let sslIpServers: Record<string, DestroyableHttpsServer> = {}
 const sslSemaphores: Record<string, semaphore.Semaphore> = {}
 
 // https://en.wikipedia.org/wiki/Transport_Layer_Security#TLS_record
@@ -38,9 +40,9 @@ export class Server {
   _port: number
   _options: ServerOptions
   _onError: (err: Error, browserSocket: net.Socket, head: Buffer, port?: string) => void | null
-  _ipServers: Record<string, https.Server<typeof IncomingMessage, typeof ServerResponse>>
+  _ipServers: Record<string, DestroyableHttpsServer>
   _sniPort: number
-  _sniServer: https.Server<typeof IncomingMessage, typeof ServerResponse>
+  _sniServer: DestroyableHttpsServer
 
   constructor (_ca: CA, _port: number, _options: ServerOptions) {
     this._ca = _ca
@@ -286,14 +288,12 @@ export class Server {
     return this._sniPort
   }
 
-  _listenHttpsServer (data: { key?: string, cert?: string }): Promise<{ server: https.Server<typeof IncomingMessage, typeof ServerResponse>, port: number }> {
+  _listenHttpsServer (data: { key?: string, cert?: string }): Promise<{ server: DestroyableHttpsServer, port: number }> {
     return new Promise((resolve, reject) => {
-      const server = https.createServer({
+      const server = allowDestroy(https.createServer({
         ...data,
         ...httpUtils.lenientOptions,
-      })
-
-      allowDestroy(server)
+      }))
 
       server.once('error', reject)
       server.on('upgrade', this._onUpgrade.bind(this, this._options.onUpgrade))

@@ -34,7 +34,7 @@ interface ServersDataShape {
   gqlServerPort?: Maybe<number>
   gqlSocketServer?: Maybe<SocketIONamespace>
   /**
-   * graphql-ws `useServer` dispose — must run before `gqlServer.destroy()` so
+   * graphql-ws `useServer` dispose — must run before `gqlServer` is closed so
    * protocol clients close before the HTTP server tears down sockets.
    */
   gqlGraphqlWsDispose?: Maybe<() => Promise<void>>

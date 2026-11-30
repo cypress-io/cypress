@@ -59,12 +59,12 @@ export class ServersActions {
 
     gqlSocketServer?.disconnectSockets(true)
 
-    const destroy = gqlServer?.destroy
-
-    if (!destroy) {
+    if (!gqlServer) {
       return
     }
 
-    return util.promisify(destroy)()
+    gqlServer.closeAllConnections()
+
+    return util.promisify(gqlServer.close.bind(gqlServer))()
   }
 }

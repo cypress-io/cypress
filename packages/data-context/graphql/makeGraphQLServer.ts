@@ -9,7 +9,6 @@ import { SocketIOServer } from '@packages/socket'
 import type { SocketIONamespace } from '@packages/socket'
 import type { IncomingHttpHeaders, Server } from 'http'
 import { graphqlHTTP } from 'express-graphql'
-import serverDestroy from 'server-destroy'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
 import httpProxy from 'http-proxy'
@@ -138,8 +137,6 @@ export async function makeGraphQLServer () {
   }
 
   srv = app.listen(Number(graphqlPort) || 0, '127.0.0.1', listenCallback)
-
-  serverDestroy(srv)
 
   const socketSrv = new SocketIOServer(srv, {
     path: '/__launchpad/socket',
