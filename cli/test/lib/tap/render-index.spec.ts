@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import { renderingFor } from '../../../lib/tap/render'
 
@@ -7,7 +7,7 @@ describe('lib/tap/render', () => {
   const renderCommand = (result: unknown, options: Record<string, string>): string | undefined => {
     const rendered = renderingFor('command')!.renderHuman(result, options)
 
-    return rendered === undefined ? undefined : stripAnsi(rendered)
+    return rendered === undefined ? undefined : stripVTControlCharacters(rendered)
   }
 
   it('renders the row, its snapshots, and its console properties as one view', () => {

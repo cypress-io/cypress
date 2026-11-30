@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import { renderInspectHuman } from '../../../lib/tap/render/inspect'
 import type { FrameInspectResult } from '../../../lib/tap/commands/inspect'
 
-const render = (result: FrameInspectResult): string => stripAnsi(renderInspectHuman(result))
+const render = (result: FrameInspectResult): string => stripVTControlCharacters(renderInspectHuman(result))
 
 describe('lib/tap/render/inspect', () => {
   it('renders a found element as attribute/accessibility/box/style sections', () => {

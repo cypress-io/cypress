@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import logger from '../../../lib/logger'
 import { resolveSession } from '../../../lib/cypress-sessions'
@@ -176,7 +176,7 @@ describe('lib/tap/aut/frame withResolvedAutFrame', () => {
   it('renders the ambiguity for a human on stdout too, exiting 1 all the same', async () => {
     expect(await read(ambiguous, {} as TapCliOptions)).to.eq(1)
 
-    expect(stripAnsi(stdout())).toContain('matched 2 elements but must be unique')
+    expect(stripVTControlCharacters(stdout())).toContain('matched 2 elements but must be unique')
     expect(stderr()).to.eq('')
   })
 })

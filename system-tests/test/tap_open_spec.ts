@@ -5,7 +5,7 @@ import path from 'path'
 import os from 'os'
 import cp from 'child_process'
 import fs from 'fs-extra'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 import { TAP_ERROR_COPY } from '@packages/cypress-sessions'
 import type { TapErrorCopy } from '@packages/cypress-sessions'
 import { openTapSession, openDetachedTapSession, openTapSessionViaModuleApi, tapWithoutSession } from '../lib/tap-open'
@@ -78,7 +78,7 @@ const snapshotRendering = (name: string, text: string, extra: Array<[RegExp, str
   globals.CACHED_CWD_FOR_SNAP_SHOT_IT = path.join(__dirname, '..')
 
   // `layout` can leave column padding behind ANSI resets, so trim after stripping them.
-  let normalized = stripAnsi(text)
+  let normalized = stripVTControlCharacters(text)
   .split('\n')
   .map((line) => line.trimEnd())
   .join('\n')

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import { renderDomHuman } from '../../../lib/tap/render/dom'
 import type { FrameDomResult } from '../../../lib/tap/commands/dom'
 
-const render = (result: FrameDomResult): string => stripAnsi(renderDomHuman(result))
+const render = (result: FrameDomResult): string => stripVTControlCharacters(renderDomHuman(result))
 
 describe('lib/tap/render/dom', () => {
   it('renders the whole document as bare HTML, with nothing framing it', () => {

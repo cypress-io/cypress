@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import { renderCommandHuman } from '../../../lib/tap/render/command'
 import type { TapCommandResult } from '@packages/cypress-sessions'
@@ -7,7 +7,7 @@ import type { TapCommandResult } from '@packages/cypress-sessions'
 // chalk's color level depends on where the suite runs, so strip any escape
 // codes before snapshotting — the assertions target the layout, not the colors.
 const renderEntry = (entry: TapCommandResult, options?: { depth?: string, path?: string }): string => {
-  return stripAnsi(renderCommandHuman(entry, options))
+  return stripVTControlCharacters(renderCommandHuman(entry, options))
 }
 
 // The snapshot times render in the running machine's zone, so build them from a

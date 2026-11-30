@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import { renderConsolePropsHuman } from '../../../lib/tap/render/console-props'
 import type { ConsolePropsOptions } from '../../../lib/tap/render/console-props'
@@ -9,7 +9,7 @@ import type { TapConsoleProps } from '@packages/cypress-sessions'
 // chalk's color level depends on where the suite runs, so strip any escape
 // codes before snapshotting — the assertions target the layout, not the colors.
 const renderProps = (props: TapConsoleProps, options: ConsolePropsOptions = {}): string => {
-  return stripAnsi(renderConsolePropsHuman(props, options))
+  return stripVTControlCharacters(renderConsolePropsHuman(props, options))
 }
 
 // The payload shape the deep commands return: a request nested under its

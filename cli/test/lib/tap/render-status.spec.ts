@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stripVTControlCharacters as stripAnsi } from 'util'
+import { stripVTControlCharacters } from 'util'
 
 import { renderStatusHuman } from '../../../lib/tap/render/status'
 import type { TapStatus } from '../../../lib/tap/types'
@@ -8,7 +8,7 @@ import type { TapStatus } from '../../../lib/tap/types'
 // expected reading is written in.
 process.env.TZ = 'UTC'
 
-const render = (status: TapStatus): string => stripAnsi(renderStatusHuman(status))
+const render = (status: TapStatus): string => stripVTControlCharacters(renderStatusHuman(status))
 
 describe('lib/tap/render/status', () => {
   it('renders a mid-run status: the session row, the spec led by its phase icon and trailed by the run start, counts, and the pin', () => {
