@@ -1,4 +1,4 @@
-const la = require('lazy-ass')
+const { expect } = require('chai')
 
 describe('s3-api', () => {
   context('hasOnlyStringValues', () => {
@@ -10,7 +10,7 @@ describe('s3-api', () => {
         baz: 'baz',
       }
 
-      la(hasOnlyStringValues(o))
+      expect(hasOnlyStringValues(o)).to.equal(true)
     })
 
     it('returns false if object has non-string value', () => {
@@ -19,7 +19,7 @@ describe('s3-api', () => {
         baz: 42,
       }
 
-      la(!hasOnlyStringValues(o))
+      expect(hasOnlyStringValues(o)).to.equal(false)
     })
   })
 
@@ -39,13 +39,13 @@ describe('s3-api', () => {
         CommonPrefixes: [{ Prefix: 'beta/binary/15.21.2/darwin-x64/v15-abc/' }],
       }))
 
-      la(list.length === 1 && list[0] === 'beta/binary/15.21.2/darwin-x64/v15-abc/', list)
+      expect(list).to.deep.equal(['beta/binary/15.21.2/darwin-x64/v15-abc/'])
     })
 
     it('resolves an empty list when nothing was uploaded under the upload dir', async () => {
       const list = await s3helpers.listS3Objects('beta/binary/15.21.2/win32-x64', 'bucket', s3Returning({}))
 
-      la(Array.isArray(list) && list.length === 0, list)
+      expect(list).to.deep.equal([])
     })
   })
 })
