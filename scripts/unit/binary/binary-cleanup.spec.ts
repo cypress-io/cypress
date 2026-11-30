@@ -112,5 +112,20 @@ describe('binary-cleanup', () => {
       expect(await exists('node_modules/get-tsconfig/index.js')).toBe(true)
       expect(await exists('node_modules/lodash/lodash.js')).toBe(false)
     })
+
+    it('keeps a reporter loaded from disk that requires mocha', async () => {
+      await fs.outputFile(path.join(buildAppDir, 'node_modules', 'mocha-junit-reporter', 'index.js'), `var Base = require('mocha').reporters.Base\nrequire.resolve('mocha')\nrequire('mocha/lib/stats-collector')\nmodule.exports = require('xml')`)
+      await fs.outputFile(path.join(buildAppDir, 'node_modules', 'xml', 'lib', 'xml.js'), 'module.exports = () => {}')
+      await fs.outputJson(path.join(buildAppDir, 'node_modules', 'xml', 'package.json'), { main: 'lib/xml.js' })
+
+      await removeBundledDependencies(buildAppDir, {
+        bundledDependencies: ['./node_modules/xml/lib/xml.js', './node_modules/lodash/lodash.js'],
+        loadedFromDisk: ['node_modules/mocha-junit-reporter/index.js'],
+      })
+
+      expect(await exists('node_modules/mocha-junit-reporter/index.js')).toBe(true)
+      expect(await exists('node_modules/xml/lib/xml.js')).toBe(true)
+      expect(await exists('node_modules/lodash/lodash.js')).toBe(false)
+    })
   })
 })
