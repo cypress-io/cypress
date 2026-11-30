@@ -2,7 +2,6 @@ import _ from 'lodash'
 import Promise from 'bluebird'
 import { waitForRoute } from '../net-stubbing/wait-for-route'
 import { isDynamicAliasingPossible } from '../net-stubbing/aliasing'
-import ordinal from 'ordinal'
 
 import $errUtils from '../../cypress/error_utils'
 import type { CypressError, InternalCypressError } from '../../cypress/error_utils'
@@ -20,6 +19,19 @@ type waitOptions = {
   responseTimeout?: number
   timeout: number
   type?: 'request' | 'response'
+}
+
+const ordinalRules = new Intl.PluralRules('en-US', { type: 'ordinal' })
+
+const ordinalSuffixes: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: 'st',
+  two: 'nd',
+  few: 'rd',
+  other: 'th',
+}
+
+export const ordinal = (num: number) => {
+  return `${num}${ordinalSuffixes[ordinalRules.select(num)]}`
 }
 
 const getNumRequests = (state: StateFunc, alias: string) => {
