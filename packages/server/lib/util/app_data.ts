@@ -17,6 +17,8 @@ const log = Debug('cypress:server:appdata')
 
 const PRODUCT_NAME = pkg.productName || pkg.name
 
+const UNPAIRED_SURROGATE = /\p{Cs}/u
+
 export const findCommonAncestor = (path1: string, path2: string): string | null => {
   const sep = os.platform() === 'win32' ? '\\' : '/'
 
@@ -69,6 +71,11 @@ export const toHashName = (projectRoot?: string): string => {
 
   if (!isAbsolute(projectRoot)) {
     throw new Error(`Expected project absolute path, not just a name ${projectRoot}`)
+  }
+
+  // update() encodes every unpaired surrogate as U+FFFD, so paths that differ only in those characters would share one directory.
+  if (UNPAIRED_SURROGATE.test(projectRoot)) {
+    throw new Error(`Expected project path to be well-formed UTF-16, found an unpaired surrogate in ${JSON.stringify(projectRoot)}`)
   }
 
   const name = sanitize(basename(projectRoot))

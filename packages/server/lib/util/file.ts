@@ -17,6 +17,7 @@ const debugVerbose = debugModule('cypress-verbose:server:util:file')
 
 const DEBOUNCE_LIMIT = 1000
 const LOCK_TIMEOUT = 2000
+const UNPAIRED_SURROGATE = /\p{Cs}/u
 
 function getUid () {
   try {
@@ -55,6 +56,11 @@ export class File {
   constructor (options: { path?: string } = {}) {
     if (!options.path) {
       throw new Error('Must specify path to file when creating new FileUtil()')
+    }
+
+    // update() encodes every unpaired surrogate as U+FFFD, so files whose paths differ only in those characters would share one lock file.
+    if (UNPAIRED_SURROGATE.test(options.path)) {
+      throw new Error(`Expected file path to be well-formed UTF-16, found an unpaired surrogate in ${JSON.stringify(options.path)}`)
     }
 
     this.path = options.path

@@ -48,6 +48,12 @@ describe('lib/util/file', () => {
     expect(path.basename(stateFile._lockFilePath)).toBe('6dff3687338c052383b51bc37db36148.lock')
   })
 
+  it('rejects a file path with an unpaired surrogate', () => {
+    const statePath = `/Users/zoë.lindqvist/Library/Application Support/Cypress/cy/production/projects/café-ordering-${String.fromCharCode(0xd800)}/state.json`
+
+    expect(() => new FileUtil({ path: statePath })).toThrow('found an unpaired surrogate')
+  })
+
   it('unlocks file on exit', () => {
     const unlockSpy = vi.spyOn(lockFile, 'unlockSync')
     let teardownStep: () => Promise<void>

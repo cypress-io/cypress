@@ -49,6 +49,13 @@ describe('lib/util/app_data', () => {
       expect(AppData.toHashName(root)).toBe(expected)
     })
 
+    it.each([
+      ['high', String.fromCharCode(0xd800)],
+      ['low', String.fromCharCode(0xdc00)],
+    ])('rejects a project path with an unpaired %s surrogate', (_half, surrogate) => {
+      expect(() => AppData.toHashName(`/Users/zoë.lindqvist/Projects/café-ordering-${surrogate}`)).toThrow('found an unpaired surrogate')
+    })
+
     it('does not handle empty project path', () => {
       const tryWithoutPath = () => {
         return AppData.toHashName()
