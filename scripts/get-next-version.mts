@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { gt, inc, major } from 'semver'
@@ -138,8 +139,10 @@ const main = async () => {
   console.log(nextVersion)
 }
 
+// argv[1] keeps any symlinks in the path it was run from, while
+// import.meta.filename is the resolved file, so resolve argv[1] before comparing.
 // Not awaited: top-level await would make `require()` of this module throw
 // ERR_REQUIRE_ASYNC_MODULE in CommonJS callers such as get-binary-release-data.js.
-if (process.argv[1] === import.meta.filename) {
+if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename) {
   void main()
 }

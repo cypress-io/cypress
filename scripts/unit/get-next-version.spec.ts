@@ -3,10 +3,11 @@ import { getNextVersionForBinary, getNextVersionForPath } from '../get-next-vers
 
 const releasedVersion = '12.2.0'
 
-const { bumpStub, getCurrentReleaseDataStub } = vi.hoisted(() => {
+const { bumpStub, getCurrentReleaseDataStub, rootPackageJson } = vi.hoisted(() => {
   return {
     bumpStub: vi.fn(),
     getCurrentReleaseDataStub: vi.fn(),
+    rootPackageJson: { version: '12.2.0' },
   }
 })
 
@@ -19,7 +20,7 @@ vi.mock('../semantic-commits/get-current-release-data.js', () => {
 })
 
 vi.mock('../../package.json', () => {
-  return { default: { version: '12.2.0' } }
+  return { default: rootPackageJson }
 })
 
 type Commit = { type: string, title?: string }
@@ -42,6 +43,7 @@ describe('get-next-version', () => {
 
   afterEach(() => {
     delete process.env.NEXT_VERSION
+    rootPackageJson.version = releasedVersion
   })
 
   describe('#getNextVersionForPath', () => {
@@ -90,6 +92,20 @@ describe('get-next-version', () => {
 
       expect(nextVersion).toBe('12.2.0')
       expect(commits).toEqual(expect.arrayContaining(semanticCommits))
+    })
+
+    it('returns the computed version when package.json holds the sentinel', async () => {
+      rootPackageJson.version = '0.0.0-development'
+      // The script reads package.json once at load, so load a fresh copy that sees the sentinel
+      vi.resetModules()
+      const { getNextVersionForPath: getNextVersionForPathWithSentinel } = await import('../get-next-version.mts')
+
+      bumpTo('patch', [{ type: 'fix' }], 2)
+      getCurrentReleaseDataStub.mockResolvedValue({ version: '12.2.2' })
+
+      const { nextVersion } = await getNextVersionForPathWithSentinel('packages')
+
+      expect(nextVersion).toBe('12.2.3')
     })
 
     it('honors NEXT_VERSION env', async () => {
