@@ -2,7 +2,6 @@ import os from 'os'
 import fs from 'fs-extra'
 import path from 'path'
 import _ from 'lodash'
-import del from 'del'
 import chalk from 'chalk'
 import electron from '../../packages/electron'
 import assert from 'assert'
@@ -14,6 +13,7 @@ import { spawn, execSync } from 'child_process'
 import { transformRequires } from './util/transform-requires'
 import execa from 'execa'
 import { testStaticAssets } from './util/testStaticAssets'
+import { removeGlobs } from './util/remove-globs'
 import * as performanceTracking from '../../system-tests/lib/performance'
 import * as electronBuilder from 'electron-builder'
 
@@ -192,7 +192,7 @@ export async function buildCypressApp (options: BuildCypressAppOpts) {
 
   // Remove extra directories that are large/unneeded
   log('#remove extra dirs')
-  await del([
+  await removeGlobs(meta.distDir(), [
     meta.distDir('**', 'image-q', 'demo'),
     meta.distDir('**', 'gifwrap', 'test'),
     meta.distDir('**', 'pixelmatch', 'test'),
@@ -201,7 +201,7 @@ export async function buildCypressApp (options: BuildCypressAppOpts) {
     meta.distDir('**', 'bmp-js', 'test'),
     meta.distDir('**', 'exif-parser', 'test'),
     meta.distDir('**', 'app-module-path', 'test'),
-  ], { force: true })
+  ])
 
   console.log('Deleted excess directories')
 
@@ -228,14 +228,14 @@ require('./packages/server/index.js')
 
   // removeTypeScript
   log('#remove typescript files and devDep patches')
-  await del([
+  await removeGlobs(meta.distDir(), [
     // include ts files of packages
     meta.distDir('**', '*.ts'),
     // remove dev dep patches
     meta.distDir('**', '*.dev.patch'),
     // except those in node_modules
     `!${meta.distDir('**', 'node_modules', '**', '*.ts')}`,
-  ], { force: true })
+  ])
 
   // cleanJs
   if (!keepBuild) {
@@ -257,11 +257,11 @@ export async function packageElectronApp (options: BuildCypressAppOpts) {
   const { platform, skipSigning = false } = options
 
   log('#removeCyAndBinFolders')
-  await del([
+  await removeGlobs(meta.distDir(), [
     meta.distDir('node_modules', '.bin'),
     meta.distDir('packages', '*', 'node_modules', '.bin'),
     meta.distDir('packages', 'server', '.cy'),
-  ], { force: true })
+  ])
 
   // when we copy packages/electron, we get the "dist" folder with
   // empty Electron app, symlinked to our server folder

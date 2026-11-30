@@ -216,7 +216,6 @@
     "cross-env": "7.0.3",
     "debug": "^4.3.4",
     "dedent": "^0.7.0",
-    "del": "3.0.0",
     "electron": "43.8.4",
     "electron-builder": "^25.1.8",
     "eslint": "^10.14.0",

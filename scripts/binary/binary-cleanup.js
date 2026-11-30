@@ -1,9 +1,9 @@
 const fs = require('fs-extra')
 const path = require('path')
-const del = require('del')
 const glob = require('glob')
 const esbuild = require('esbuild')
 const tempDir = require('temp-dir')
+const { removeGlobs } = require('./util/remove-globs')
 const workingDir = path.join(tempDir, 'binary-cleanup-workdir')
 
 fs.ensureDirSync(workingDir)
@@ -198,7 +198,7 @@ const cleanupUnneededDependencies = async (buildAppDir) => {
   console.log(`removing unnecessary files from the binary to further lean out the distribution.`)
   // 3. Remove various unnecessary files from the binary to further clean things up. Likely, there is additional work that can be done here
   // this is it's own function as we always want to clean out unneeded dependencies
-  await del([
+  await removeGlobs(buildAppDir, [
     // Remove test files
     path.join(buildAppDir, '**', 'test'),
     path.join(buildAppDir, '**', 'tests'),
@@ -252,7 +252,7 @@ const cleanupUnneededDependencies = async (buildAppDir) => {
     path.join(buildAppDir, '**', 'plist', 'dist'),
     // Remove yarn locks
     path.join(buildAppDir, '**', 'yarn.lock'),
-  ], { force: true })
+  ])
 
   // 7. Remove any empty directories as a result of the rest of the cleanup
   await removeEmptyDirectories(buildAppDir)
