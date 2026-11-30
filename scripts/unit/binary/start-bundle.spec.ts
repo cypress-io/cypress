@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
+import vm from 'vm'
 
 const { createServerEntryPointBundle, createStartCypressBundle } = require('../../binary/start-bundle')
 
@@ -52,6 +53,20 @@ describe('start-bundle', () => {
 
       expect(require(path.join(appDir, 'packages', 'server', 'start-cypress.bundle.js'))).toBe(nestedPath)
       expect(loadedFromDisk).toStrictEqual(['node_modules/consumer/node_modules/@cypress/request-promise/index.js'])
+    })
+
+    it('loads .injected modules from disk so their functions serialize without bundler helpers', async () => {
+      const injectedPath = path.join(appDir, 'packages', 'server', 'lib', 'page-script.injected.js')
+
+      await fs.outputFile(path.join(appDir, 'packages', 'server', 'start-cypress.js'), `module.exports = require('./lib/page-script.injected').pageScript`)
+      await fs.outputFile(injectedPath, `exports.pageScript = () => { const createEvent = (type) => ({ type }); return createEvent('download') }`)
+
+      const { loadedFromDisk } = await createStartCypressBundle(appDir)
+      const pageScript = require(path.join(appDir, 'packages', 'server', 'start-cypress.bundle.js'))
+
+      // the object comes from another realm, so it has that realm's Object constructor
+      expect({ ...vm.runInNewContext(`(${pageScript})()`) }).toStrictEqual({ type: 'download' })
+      expect(loadedFromDisk).toStrictEqual(['packages/server/lib/page-script.injected.js'])
     })
 
     it('loads mocha and the built-in junit and teamcity reporters from disk', async () => {
