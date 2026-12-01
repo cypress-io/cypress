@@ -4,6 +4,7 @@
 **Bugfixes:**
 
 - Fixed an issue in component testing with webpack where saving a screenshot, video or download inside a directory that webpack watches rebuilt your bundle. In [`cypress open`](https://on.cypress.io/command-line#cypress-open), each rebuild reran the spec, so a spec that took a screenshot reran endlessly. In [`cypress run`](https://on.cypress.io/command-line#cypress-run), the rebuild could make a later spec fail to load with `ChunkLoadError`. Fixed in [#35624](https://github.com/cypress-io/cypress/pull/35624).
+- Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 
 ## 16.5.0
 
