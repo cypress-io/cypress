@@ -6,3 +6,7 @@ test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
+
+# Harness checks run while other work used the machine; never published.
+results/pilot-*/
+results/dev-*/
