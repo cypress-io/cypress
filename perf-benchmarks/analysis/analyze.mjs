@@ -18,12 +18,14 @@ const RESULTS = `${ROOT}/results`
 const UNPUBLISHED = /^(pilot|dev)/
 
 function loadBatch (dir) {
+  // A finished batch is compressed to runs.jsonl.gz; an --append run after
+  // that writes a new runs.jsonl beside it. Both are read, older first.
   const plain = `${dir}/runs.jsonl`
   const gz = `${dir}/runs.jsonl.gz`
   let text = ''
 
-  if (fs.existsSync(plain)) text = fs.readFileSync(plain, 'utf8')
-  else if (fs.existsSync(gz)) text = zlib.gunzipSync(fs.readFileSync(gz)).toString('utf8')
+  if (fs.existsSync(gz)) text += zlib.gunzipSync(fs.readFileSync(gz)).toString('utf8')
+  if (fs.existsSync(plain)) text += `\n${fs.readFileSync(plain, 'utf8')}`
 
   // A rerun appends a record with the same id; the newest one wins.
   const byId = new Map()

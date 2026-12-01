@@ -16,7 +16,9 @@ export const TYPES_NODE_VERSION = '22.19.1'
 
 export const APP_DIR = `${BENCH_ROOT}/app`
 export const APP_SERVER = `${APP_DIR}/server/index.mjs`
-export const APP_DIST = `${APP_DIR}/dist`
+// BENCH_APP_DIST may point dev-only harness checks at another build; the
+// runner refuses it for publishable batches.
+export const APP_DIST = process.env.BENCH_APP_DIST || `${APP_DIR}/dist`
 export const APP_PORT = 4400
 
 export const E2E_TEMPLATE = `${BENCH_ROOT}/e2e`

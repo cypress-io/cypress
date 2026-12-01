@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import zlib from 'node:zlib'
 import { derive, validate } from '../analysis/derive.mjs'
-import { APP_DIST, BENCH_ROOT, CHROME, CHROME_VERSION, RESULTS, RUNS } from './config.mjs'
+import { APP_DIR, APP_DIST, BENCH_ROOT, CHROME, CHROME_VERSION, RESULTS, RUNS } from './config.mjs'
 import { executeRun } from './scenarios.mjs'
 import { buildPlan } from './plan.mjs'
 import { killStrays, sha256Dir, sleep, waitForIdle } from './lib/sys.mjs'
@@ -79,25 +79,54 @@ function staleAppBuild () {
     }
   }
 
-  for (const d of ['src', 'public']) walk(`${APP_DIST}/../${d}`)
-  if (fs.statSync(`${APP_DIST}/../index.html`).mtimeMs > built) newer.push('index.html')
+  for (const d of ['src', 'public']) walk(`${APP_DIR}/${d}`)
+  if (fs.statSync(`${APP_DIR}/index.html`).mtimeMs > built) newer.push('index.html')
 
   return newer
 }
 
-const stale = staleAppBuild()
+if (!devMode) {
+  if (process.env.BENCH_APP_DIST) {
+    console.error('BENCH_APP_DIST is only for dev-mode checks')
+    process.exit(2)
+  }
 
-if (stale.length && !devMode) {
-  console.error(`app/dist is older than ${stale.length} source file(s), e.g. ${stale[0]}; run npm run build in app/ first`)
-  process.exit(2)
+  const stale = staleAppBuild()
+
+  if (stale.length) {
+    console.error(`app/dist is older than ${stale.length} source file(s), e.g. ${stale[0]}; run npm run build in app/ first`)
+    process.exit(2)
+  }
 }
 
 const resultsDir = `${RESULTS}/${outName}`
 const logsDir = `${resultsDir}/logs`
 
-if (fs.existsSync(`${resultsDir}/runs.jsonl`) && !flag('append')) {
-  console.error(`${resultsDir}/runs.jsonl already exists; pass --append to add to it, or move it aside`)
+const hasResults = fs.existsSync(`${resultsDir}/runs.jsonl`) || fs.existsSync(`${resultsDir}/runs.jsonl.gz`)
+
+if (hasResults && !flag('append')) {
+  console.error(`${resultsDir} already has results; pass --append to resume it, or move it aside`)
   process.exit(2)
+}
+
+// --append resumes an interrupted batch: every planned run that already has a
+// valid record (or a warm-up record) is skipped; the rest run again.
+if (hasResults && flag('append')) {
+  const text = [
+    fs.existsSync(`${resultsDir}/runs.jsonl.gz`) ? zlib.gunzipSync(fs.readFileSync(`${resultsDir}/runs.jsonl.gz`)).toString('utf8') : '',
+    fs.existsSync(`${resultsDir}/runs.jsonl`) ? fs.readFileSync(`${resultsDir}/runs.jsonl`, 'utf8') : '',
+  ].join('\n')
+  const done = new Set()
+
+  for (const l of text.split('\n').filter(Boolean)) {
+    const r = JSON.parse(l)
+
+    if (r.run.warmup || !r.discarded) done.add(r.run.id.replace(/-retry\d+$/, ''))
+  }
+  const before = plan.length
+
+  plan = plan.filter((r) => !done.has(r.id))
+  console.log(`resuming ${batch}: ${before - plan.length} runs already recorded, ${plan.length} to go`)
 }
 
 fs.mkdirSync(logsDir, { recursive: true })
