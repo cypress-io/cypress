@@ -1,6 +1,6 @@
 import path from 'path'
-import tempDir from 'temp-dir'
 import { homedir } from 'os'
+import { tmpDir } from '../fixtures'
 import type { InstallCommand } from './types'
 
 export function getBunCommand (opts: {
@@ -20,7 +20,7 @@ export function getBunCommand (opts: {
   // Bun configures cache directory via BUN_INSTALL_CACHE_DIR environment variable, not a flag
   const cacheDir = opts.isCI
     ? path.join(homedir(), '.bun', 'install', 'cache')
-    : path.join(tempDir, 'cy-system-tests-bun-cache', String(Date.now()))
+    : path.join(tmpDir, 'cy-system-tests-bun-cache', String(Date.now()))
 
   return {
     cmd,

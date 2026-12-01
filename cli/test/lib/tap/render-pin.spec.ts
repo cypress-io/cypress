@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import type { ClearResult, PinResult } from '@packages/cypress-sessions'
 import { renderPinHuman } from '../../../lib/tap/render/pin'
 
-const render = (result: PinResult | ClearResult): string => stripAnsi(renderPinHuman(result))
+const render = (result: PinResult | ClearResult): string => stripVTControlCharacters(renderPinHuman(result))
 
 describe('lib/tap/render/pin', () => {
   it('renders a pin as the reporter row it pinned, under its hook section', () => {
