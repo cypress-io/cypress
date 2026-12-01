@@ -342,6 +342,19 @@ describe('makeWebpackConfig', () => {
         expect(ignored.test(`${projectRoot}/src/components/Button.tsx`)).toBe(false)
       })
 
+      it('replaces glob characters in folders appended to a user glob', async () => {
+        devServerConfig.cypressConfig.screenshotsFolder = '/Users/janelane/[work]/app/cypress/screenshots'
+        devServerConfig.cypressConfig.videosFolder = '/Users/janelane/{client,server}/app/cypress/videos'
+        devServerConfig.cypressConfig.downloadsFolder = '/Users/janelane/shots (1)+/app/cypress/downloads'
+
+        expect(await watchIgnored({ watchOptions: { ignored: '**/node_modules' } })).toEqual([
+          '**/node_modules',
+          '/Users/janelane/?work?/app/cypress/screenshots',
+          '/Users/janelane/?client,server?/app/cypress/videos',
+          '/Users/janelane/shots (1)+/app/cypress/downloads',
+        ])
+      })
+
       it('converts Windows separators to forward slashes', async () => {
         devServerConfig.cypressConfig.screenshotsFolder = 'C:\\Users\\janelane\\app\\cypress\\screenshots'
         devServerConfig.cypressConfig.videosFolder = false

@@ -17,6 +17,9 @@ type WatchIgnored = NonNullable<Configuration['watchOptions']>['ignored']
 
 const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+// `/app/[work]/screenshots` becomes `/app/?work?/screenshots`: watchpack's globs have no escape syntax, and `?` matches any one character, including the original
+const escapeGlob = (str: string) => str.replace(/[[\]{}*?]/g, '?')
+
 // Webpack takes either a RegExp or glob strings for `ignored`, not a mix of the two
 function ignoreCypressOutputFolders (userIgnored: WatchIgnored, folders: (string | false | undefined | null)[]): WatchIgnored {
   // watchpack matches against paths with backslashes converted to forward slashes
@@ -27,7 +30,7 @@ function ignoreCypressOutputFolders (userIgnored: WatchIgnored, folders: (string
   }
 
   if (typeof userIgnored === 'string' || Array.isArray(userIgnored)) {
-    return [userIgnored].flat().concat(posixFolders)
+    return [userIgnored].flat().concat(posixFolders.map(escapeGlob))
   }
 
   const foldersSource = `^(?:${posixFolders.map(escapeRegExp).join('|')})(?:$|/)`
