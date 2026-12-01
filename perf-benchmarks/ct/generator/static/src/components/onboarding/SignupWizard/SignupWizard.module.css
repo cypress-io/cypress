@@ -1,0 +1,112 @@
+.wizard {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.steps {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  flex: 1;
+  padding: 4px;
+  border-bottom: 3px solid #dfe4dc;
+  font-size: 12px;
+  color: #5b6a5f;
+}
+
+.current {
+  border-color: #2f6b45;
+  color: #1f2a24;
+  font-weight: 600;
+}
+
+.complete {
+  border-color: #9fb7a7;
+}
+
+.progress {
+  margin: 0;
+  font-size: 12px;
+  color: #5b6a5f;
+}
+
+.fields {
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.input {
+  padding: 6px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.invalid {
+  border-color: #b33b3b;
+}
+
+.error {
+  color: #8f2d2d;
+  font-size: 12px;
+}
+
+.review {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.review dd {
+  margin: 0;
+}
+
+.terms {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.button {
+  padding: 6px 16px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.primary {
+  border-color: #2f6b45;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.primary:disabled {
+  border-color: #9fb7a7;
+  background: #9fb7a7;
+}

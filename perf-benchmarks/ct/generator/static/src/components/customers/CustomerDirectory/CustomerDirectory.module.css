@@ -1,0 +1,155 @@
+.directory {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: 18px;
+}
+
+.search {
+  flex: 1 1 180px;
+  padding: 6px 10px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.select {
+  padding: 6px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.count {
+  color: #5b6a5f;
+  font-size: 13px;
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  background: #f9faf7;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.row:hover {
+  border-color: #b9c2b4;
+}
+
+.selected {
+  border-color: #2f6b45;
+  background: #eef6f0;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.email {
+  grid-column: 1;
+  color: #5b6a5f;
+  font-size: 12px;
+}
+
+.plan {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.planFree {
+  background: #eceff1;
+}
+
+.planPro {
+  background: #dbeafe;
+}
+
+.planEnterprise {
+  background: #fde68a;
+}
+
+.empty {
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: #5b6a5f;
+}
+
+.detail {
+  padding: 12px;
+  border-left: 4px solid #2f6b45;
+  background: #f4f8f5;
+}
+
+.detailName {
+  margin: 0 0 8px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.status {
+  text-transform: capitalize;
+}
+
+.active {
+  color: #2f6b45;
+}
+
+.trial {
+  color: #8a5a00;
+}
+
+.paused {
+  color: #8f2d2d;
+}
+
+.since {
+  margin: 8px 0;
+  color: #5b6a5f;
+}
+
+.close {
+  padding: 4px 12px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+  background: #fff;
+}

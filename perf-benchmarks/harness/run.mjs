@@ -2,6 +2,7 @@
 // Runs one batch of benchmark runs, strictly one at a time.
 //
 //   node harness/run.mjs --batch run-chrome [--reps 5] [--only <key>,<key>] [--dry]
+//   CYPRESS_RECORD_KEY=… node harness/run.mjs --batch record-replay --project-id <id>
 //
 // Before every run: kill leftover tool processes, pause, then wait until the
 // machine is ≥90% idle over 3 s. After every run: derive metrics, validate the
@@ -36,7 +37,9 @@ if (!batch) {
   process.exit(2)
 }
 
-const record = { key: process.env.CYPRESS_RECORD_KEY, projectId: process.env.BENCH_CYPRESS_PROJECT_ID }
+// The record key only ever comes from the environment (the user adds it to the
+// cloud environment's settings); the project id isn't secret and is a flag.
+const record = { key: process.env.CYPRESS_RECORD_KEY, projectId: opt('project-id') }
 let plan = buildPlan(batch, { reps, record })
 
 if (only) plan = plan.filter((r) => only.some((k) => r.key.startsWith(k)))

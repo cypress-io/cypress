@@ -1,0 +1,121 @@
+.editor {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.header {
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.meta {
+  margin: 0;
+  color: #5b6a5f;
+  font-size: 13px;
+}
+
+.lines {
+  width: 100%;
+}
+
+.lines th {
+  padding: 4px;
+  text-align: left;
+  font-size: 12px;
+  color: #5b6a5f;
+}
+
+.lines td {
+  padding: 4px;
+  border-top: 1px solid #eef1ec;
+}
+
+.input {
+  width: 100%;
+  min-width: 120px;
+  padding: 4px 6px;
+  border: 1px solid #b9c2b4;
+  border-radius: 4px;
+}
+
+.number {
+  width: 72px;
+  padding: 4px 6px;
+  border: 1px solid #b9c2b4;
+  border-radius: 4px;
+  text-align: right;
+}
+
+.amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.remove {
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: #8f2d2d;
+}
+
+.add {
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1px dashed #2f6b45;
+  border-radius: 6px;
+  background: #f4f8f5;
+  color: #2f6b45;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #5b6a5f;
+}
+
+.due {
+  margin: 0;
+  font-size: 13px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 4px 16px;
+  margin: 0 0 0 auto;
+}
+
+.totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.grand {
+  font-weight: 700;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

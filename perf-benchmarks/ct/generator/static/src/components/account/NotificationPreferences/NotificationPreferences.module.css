@@ -1,0 +1,82 @@
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.saved {
+  margin: 0;
+  color: #5b6a5f;
+}
+
+.group {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #dfe4dc;
+  border-radius: 6px;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.hint {
+  display: block;
+  color: #5b6a5f;
+}
+
+.warning {
+  margin: 0;
+  color: #8f2d2d;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.quiet {
+  display: flex;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.button {
+  padding: 6px 14px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.primary {
+  border-color: #2f6b45;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.primary:disabled {
+  border-color: #9fb7a7;
+  background: #9fb7a7;
+}
+
+.status {
+  color: #2f6b45;
+}

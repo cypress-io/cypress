@@ -1,0 +1,25 @@
+{
+  "name": "fernhill-outfitters",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fernhill Outfitters: the storefront and back office used as the system under test by the perf benchmarks",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "node server/index.mjs",
+    "facts": "node server/facts.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "express": "4.21.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-router-dom": "6.30.1",
+    "vite": "5.4.21"
+  }
+}

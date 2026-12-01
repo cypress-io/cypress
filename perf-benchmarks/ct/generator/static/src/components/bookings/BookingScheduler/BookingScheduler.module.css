@@ -1,0 +1,104 @@
+.scheduler {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.header {
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.location {
+  margin: 0;
+  color: #5b6a5f;
+}
+
+.days,
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.day,
+.slot {
+  min-width: 56px;
+  padding: 6px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.slot:disabled {
+  color: #9aa39c;
+  background: #f1f2ef;
+  text-decoration: line-through;
+}
+
+.active {
+  border-color: #2f6b45;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.party {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.primary {
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.primary:disabled {
+  background: #9fb7a7;
+}
+
+.confirmation {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: #e0f2e9;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(20 30 24 / 45%);
+}
+
+.dialog {
+  width: min(360px, 90vw);
+  padding: 16px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
