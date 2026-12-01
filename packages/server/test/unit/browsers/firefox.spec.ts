@@ -304,6 +304,29 @@ describe('lib/browsers/firefox', () => {
       }))
     })
 
+    it('opens target=_blank links and window.open in tabs instead of windows', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+      expectCalledWith(vi.mocked(webdriver.newSession), matchSubset({
+        capabilities: {
+          alwaysMatch: {
+            'moz:firefoxOptions': {
+              prefs: {
+                'browser.link.open_newwindow': 3,
+              },
+            },
+          },
+        },
+      }))
+    })
+
+    it('closes the tabs the app opened when asked to close extra targets', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+      await firefox.closeExtraTargets()
+
+      expect(bidiAutomationClient.closeExtraTabs).toHaveBeenCalledOnce()
+    })
+
     it('uses default preferences if before:browser:launch returns object with non-object preferences', async () => {
       vi.mocked(plugins.has).mockImplementation((event) => event === 'before:browser:launch' ? true : undefined as any)
       vi.mocked(plugins.execute).mockResolvedValue({

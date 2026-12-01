@@ -2479,6 +2479,39 @@ describe('lib/browsers/bidi_automation', () => {
         })
       })
 
+      describe('closeExtraTabs', () => {
+        beforeEach(() => {
+          mockWebdriverClient.browsingContextGetTree = vi.fn().mockResolvedValue({
+            contexts: [
+              { context: 'runner', url: 'http://localhost:3500/__/' },
+              { context: 'popup', url: 'http://login.idp.test/popup' },
+              { context: 'help', url: 'http://www.app.test/help' },
+            ],
+          })
+
+          mockWebdriverClient.browsingContextClose = vi.fn().mockResolvedValue({})
+        })
+
+        it('closes every top-level context but the runner\'s, ignoring errors', async () => {
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextClose).mockRejectedValueOnce(new Error('no such frame'))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expectCalledWith(mockWebdriverClient.browsingContextGetTree, { maxDepth: 0 })
+          expect(vi.mocked(mockWebdriverClient.browsingContextClose).mock.calls).toEqual([[{ context: 'popup' }], [{ context: 'help' }]])
+        })
+
+        it('closes nothing when the runner\'s context is not known', async () => {
+          bidiAutomationInstance.setTopLevelContextId(undefined)
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextGetTree).not.toHaveBeenCalled()
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+      })
+
       describe('get:aut:title', () => {
         it('uses scriptEvaluate to get the AUT title', async () => {
           mockWebdriverClient.scriptEvaluate = vi.fn().mockResolvedValue({

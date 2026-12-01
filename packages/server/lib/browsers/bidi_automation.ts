@@ -156,6 +156,31 @@ export class BidiAutomation {
     this.webDriverClient.on('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
   }
 
+  async closeExtraTabs () {
+    const topLevelContextId = this.topLevelContextId
+
+    // without the runner's context, every tab would count as extra
+    if (!topLevelContextId) {
+      return
+    }
+
+    const { contexts } = await this.webDriverClient.browsingContextGetTree({ maxDepth: 0 })
+
+    for (const { context } of contexts) {
+      if (context === topLevelContextId) {
+        continue
+      }
+
+      debug('closing extra tab %s', context)
+
+      try {
+        await this.webDriverClient.browsingContextClose({ context })
+      } catch (err) {
+        debug('closing extra tab %s errored: %o', context, err)
+      }
+    }
+  }
+
   setTopLevelContextId = (contextId?: string) => {
     debug(`setting top level context ID to: ${contextId}`)
     this.topLevelContextId = contextId

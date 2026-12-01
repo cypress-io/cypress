@@ -260,7 +260,7 @@ const defaultPreferences = {
   'browser.EULA.override': true,
   'browser.EULA.3.accepted': true,
   'browser.link.open_external': 2,
-  'browser.link.open_newwindow': 2,
+  'browser.link.open_newwindow': 3,
   'browser.offline': false,
   'browser.reader.detectedFirstArticle': true,
   'browser.selfsupport.url': '',
@@ -859,8 +859,5 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
 }
 
 export async function closeExtraTargets () {
-  // we're currently holding off on implementing Firefox support in order
-  // to release Chromium support as soon as possible and may add Firefox
-  // support in the future
-  debug('Closing extra targets is not currently supported in Firefox')
+  await browserBidiClient?.closeExtraTabs()
 }
