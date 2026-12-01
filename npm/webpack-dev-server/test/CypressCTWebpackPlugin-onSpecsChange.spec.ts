@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import { CypressCTWebpackPlugin } from '../src/CypressCTWebpackPlugin'
 
-type FoundSpec = Cypress.Spec & { specFileExtension: string, relativeToCommonRoot: string }
+type SpecWithRelativeRoot = Cypress.Spec & { specFileExtension: string, relativeToCommonRoot: string }
 
-const spec = (fileName: string): FoundSpec => {
+const spec = (fileName: string): SpecWithRelativeRoot => {
   return {
     name: `src/components/${fileName}.cy.tsx`,
     relative: `src/components/${fileName}.cy.tsx`,
