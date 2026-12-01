@@ -37,11 +37,16 @@ export class Sampler {
     this.maxProcs = Math.max(this.maxProcs, pids.length)
 
     for (const pid of pids) {
-      if (this.seen.has(pid)) continue
+      // A process caught between fork and exec still shows its parent's
+      // command line, so a pid keeps being re-read for its first 2 s before
+      // its identity is taken as final. Chrome mains are recorded once.
+      const prev = this.seen.get(pid)
+
+      if (prev && (prev.chrome || t - prev.firstMs > 2000)) continue
 
       const argv = readCmdline(pid)
 
-      this.seen.set(pid, argv ? argv[0] : null)
+      this.seen.set(pid, { argv0: argv ? argv[0] : null, firstMs: prev ? prev.firstMs : t, chrome: false })
       if (!argv || !argv[0]) continue
 
       const isChrome = argv[0] === this.chromePath || argv[0].endsWith(`/${this.chromePath.split('/').slice(-2).join('/')}`)
@@ -59,6 +64,7 @@ export class Sampler {
 
         const portArg = argv.find((a) => a.startsWith('--remote-debugging-port='))
 
+        this.seen.get(pid).chrome = true
         this.chromeMains.push({
           pid,
           startMs,
