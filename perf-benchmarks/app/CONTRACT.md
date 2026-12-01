@@ -301,7 +301,7 @@ Parameters are written in the order `q`, `category`, `minPrice`, `maxPrice`, `so
   - `reviews-pagination` with `reviews-prev`, `reviews-page-status` ("Page 1 of 4") and `reviews-next`.
   - States: `reviews-loading` on first load, `reviews-empty` ("No reviews yet. Be the first to share your experience."), `reviews-error` with `reviews-retry`.
 - **Writing a review:**
-  - Signed out: `review-login-prompt` with `review-login-link` (`/login?next=/products/<id>`).
+  - Signed out: `review-login-prompt` with `review-login-link` (`/login?next=%2Fproducts%2F<id>`, the path encoded like every other `next`).
   - Signed in: `review-form` with five radio inputs `review-form-rating` (`data-id`/`value` 1–5), `review-form-title`, `review-form-body` and `review-form-submit` ("Publishing…" while pending).
   - Client-side errors: `review-form-error-rating` "Choose a rating from 1 to 5 stars", `review-form-error-title` "Give your review a title" (under 3 characters), `review-form-error-body` "Tell us a bit more (at least 20 characters)". Other failures show in `review-form-error`.
   - Success: the toast, the form resets, the list reloads at sort `newest`, page 1, with the new review first, and the average, total and histogram update.
