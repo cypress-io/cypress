@@ -28,14 +28,20 @@ async function fetchUrl (url: string) {
   }
 }
 
+async function fetchText (url: string) {
+  const response = await fetchUrl(url)
+
+  if (!response.ok) {
+    throw new Error(`Failed to download ${url}: ${response.status} ${response.statusText}`)
+  }
+
+  return response.text()
+}
+
 export async function syncCloudValidations () {
-  const [validationsResponse, typesResponse] = await Promise.all([
-    fetchUrl(`${VALIDATION_BASE}/cypress-app/validations`),
-    fetchUrl(`${VALIDATION_BASE}/cypress-app/validations/types`),
-  ])
   const [validations, validationsTypes] = await Promise.all([
-    validationsResponse.text(),
-    typesResponse.text(),
+    fetchText(`${VALIDATION_BASE}/cypress-app/validations`),
+    fetchText(`${VALIDATION_BASE}/cypress-app/validations/types`),
   ])
 
   await fs.ensureDir(OUTPUT_FOLDER)
