@@ -30,9 +30,20 @@ declare namespace Cypress {
 
   interface VisitOptions {
     /**
-     * Values passed to `onBeforeLoad` and `onLoad` as their second argument, which they declare as optional
-     * (`onBeforeLoad (win, args?)`). The callbacks run inside the page, so this is how they get values from
-     * the test. They must be serializable as JSON.
+     * Runs inside the page before it loads. `args` is the `args` option; declare it optional,
+     * so the callback also matches the one-argument signature in `cypress.d.ts`.
+     */
+    onBeforeLoad(win: AUTWindow, args?: any): void
+
+    /**
+     * Runs inside the page after it loads. `args` is the `args` option; declare it optional,
+     * so the callback also matches the one-argument signature in `cypress.d.ts`.
+     */
+    onLoad(win: AUTWindow, args?: any): void
+
+    /**
+     * Passed to `onBeforeLoad` and `onLoad` as their second argument. They run inside the page, so this is
+     * how they get values from the test. It must be serializable as JSON.
      */
     args: any
   }
