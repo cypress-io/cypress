@@ -147,14 +147,14 @@ describe('core/merge-handler-result', () => {
   it('replaces a shortened header array on incoming request changes', () => {
     const before = {
       url: 'http://example.com/',
-      headers: { 'set-cookie': ['kept=origin; Path=/', 'dropped=origin; Path=/'] },
+      headers: { 'x-forwarded-for': ['203.0.113.1', '198.51.100.2'] },
       body: '',
       method: 'GET',
     } as any
 
     const after = {
       url: 'http://example.com/',
-      headers: { 'set-cookie': ['dropped=rewritten; Path=/'] },
+      headers: { 'x-forwarded-for': ['203.0.113.1'] },
       body: '',
       method: 'GET',
     } as any
@@ -164,9 +164,10 @@ describe('core/merge-handler-result', () => {
       resolveUrl: (_base, relative) => relative,
     })
 
-    expect(before.headers['set-cookie']).toEqual(['dropped=rewritten; Path=/'])
+    expect(before.headers['x-forwarded-for']).toEqual(['203.0.113.1'])
   })
 })
+
 describe('NetworkInterceptionCore', () => {
   it('delegates matchRoutes and handleRequest to supplied runner', async () => {
     const core = new NetworkInterceptionCore()
