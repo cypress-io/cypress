@@ -136,7 +136,6 @@ export function makeCypressWebpackConfig (
   }
 
   if (isRunMode) {
-    // justInTimeCompile doesn't need the watcher: CypressCTWebpackPlugin invalidates it to compile new specs
     finalConfig.watchOptions = {
       ignored: '**/*',
     }

@@ -134,8 +134,8 @@ export async function makeWebpackConfig (
   debug(`Project root`, projectRoot)
   debug(`Support file`, supportFile)
 
-  // Cypress's `watchOptions.ignored` already includes the user's entries
   const mergedConfig = mergeWithCustomize<Configuration>({
+    // Cypress's `watchOptions.ignored` already includes the user's entries
     customizeArray: customizeArray({ 'watchOptions.ignored': CustomizeRule.Replace }),
   })(
     userAndFrameworkWebpackConfig,
