@@ -16,7 +16,7 @@ import HarCapturer from 'chrome-har-capturer'
 import * as performance from '@tooling/system-tests/lib/performance'
 import { CA } from '@packages/https-proxy'
 import { setupFullConfigWithDefaults } from '@packages/config'
-import { getCtx, setCtx, makeDataContext } from '../../lib/makeDataContext'
+import { getCtx, setCtx, clearCtx, makeDataContext } from '../../lib/makeDataContext'
 import { ServerBase } from '../../lib/server-base'
 import { SocketE2E } from '../../lib/socket-e2e'
 import chrome from '../../lib/browsers/chrome'
@@ -272,11 +272,11 @@ const startLatencyOrigin = (cert: string, key: string) => {
     res.end(html)
   })
 
-  return new Promise<number>((resolve, reject) => {
+  return new Promise<http2.Http2SecureServer>((resolve, reject) => {
     // explicit loopback bind + loud failure: a soft conflict (another
     // process on the IPv4 side) would otherwise misroute every request
     server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port))
+    server.listen(0, '127.0.0.1', () => resolve(server))
   })
 }
 
@@ -677,6 +677,9 @@ const runBrowserTest = async (urlUnderTest: string, testCase: TestCase, { onHar,
 
 let cyServer
 let proxyDisabledServer
+let upstreamProxyServer
+let httpsUpstreamProxyServer
+let latencyOrigin: http2.Http2SecureServer | undefined
 
 // a retried test re-measures the baseline, so this has to cover two full captures
 const PROXY_PERFORMANCE_TIMEOUT_MS = 2 * CAPTURE_TIMEOUT_MS + (30 * 1000)
@@ -697,22 +700,23 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
         return ca.generateServerCertificateKeys('localhost')
       })
       .then(([cert, key]) => {
-        const proxy = new DebuggingProxy()
-        const httpsProxy = new DebuggingProxy({
+        upstreamProxyServer = new DebuggingProxy()
+        httpsUpstreamProxyServer = new DebuggingProxy({
           https: { cert, key },
         })
 
         return Promise.join(
-          proxy.start(ports.proxy).then(() => {
-            ports.proxy = proxy.server.address().port
+          upstreamProxyServer.start(ports.proxy).then(() => {
+            ports.proxy = upstreamProxyServer.server.address().port
           }),
 
-          httpsProxy.start(ports.httpsProxy).then(() => {
-            ports.httpsProxy = httpsProxy.server.address().port
+          httpsUpstreamProxyServer.start(ports.httpsProxy).then(() => {
+            ports.httpsProxy = httpsUpstreamProxyServer.server.address().port
           }),
 
-          startLatencyOrigin(cert, key).then((port) => {
-            ports.latencyOrigin = port
+          startLatencyOrigin(cert, key).then((server) => {
+            latencyOrigin = server
+            ports.latencyOrigin = (server.address() as AddressInfo).port
           }),
 
           setupFullConfigWithDefaults({
@@ -776,6 +780,19 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
         )
       })
     })
+  }, PROXY_PERFORMANCE_TIMEOUT_MS)
+
+  afterAll(async () => {
+    await Promise.all([
+      cyServer?.close(),
+      proxyDisabledServer?.close(),
+      upstreamProxyServer?.stop(),
+      httpsUpstreamProxyServer?.stop(),
+      latencyOrigin && new Promise((resolve) => latencyOrigin!.close(resolve)),
+    ])
+
+    await getCtx()._reset()
+    clearCtx()
   }, PROXY_PERFORMANCE_TIMEOUT_MS)
 
   URLS_UNDER_TEST.map((urlUnderTest) => {

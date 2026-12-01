@@ -22,6 +22,9 @@ yarn workspace @packages/server test-integration -- <path-to-spec>
 # Filter integration tests by name pattern
 yarn workspace @packages/server test-integration -- -t "video capture"
 
+# Run the proxy performance spec (launches Chrome)
+yarn workspace @packages/server test-performance
+
 # Build TypeScript to JS (production)
 yarn workspace @packages/server build-prod
 ```
@@ -51,7 +54,7 @@ Read [`.cursor/skills/server-mocha-to-vitest/SKILL.md`](../../.cursor/skills/ser
 
 - Do not build `.js` files manually during development; `@packages/ts` provides require-time transpilation.
 - To update test snapshots, pass vitest's `-u` flag.
-- E2E/system tests have moved to `system-tests/`; only unit and integration tests live in `test/unit` and `test/integration`.
+- E2E/system tests have moved to `system-tests/`; only unit, integration and performance tests live in `test/unit`, `test/integration` and `test/performance`.
 - `better-sqlite3` requires native compilation; run `yarn workspace @packages/server rebuild-better-sqlite3` after an Electron version upgrade.
 - Several dependencies (e.g., `axios`, `devtools-protocol`, `geckodriver`) are nohoisted to avoid version conflicts.
 - **The config/plugins child runs under the user's Node, not the bundled/dev Node.** `lib/plugins/child/require_async_child.ts` (and everything reachable from it) is forked with the user's resolved Node; its supported range is `engines.node` in `cli/package.json`, which is lower than the dev floor (`.node-version`) or the bundled Electron. Do not use runtime APIs newer than that floor in this path — the rest of the server runs in the bundled Electron main process. See root `AGENTS.md` → Runtime targets.

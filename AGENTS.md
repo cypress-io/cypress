@@ -55,7 +55,7 @@ yarn start
 # Run a single package's tests (go through the workspace, not the root test script —
 # the root script hardcodes its own --scope flags and lerna unions them, so
 # `yarn test --scope <pkg>` runs the whole default suite plus that package)
-yarn workspace @packages/server test
+yarn workspace @packages/config test
 
 # Target a specific vitest spec file (packages that use vitest)
 yarn workspace @packages/config test -- <path-to-spec>
@@ -63,11 +63,11 @@ yarn workspace @packages/config test -- <path-to-spec>
 # Target a specific vitest spec by glob pattern
 yarn workspace @packages/net-stubbing test -- "<glob-pattern>"
 
-# Target a specific mocha spec file (packages that use mocha)
+# Target a spec file in a package with several vitest suites
 yarn workspace @packages/server test-unit -- <path-to-spec>
 
-# Filter mocha tests by name pattern
-yarn workspace @packages/server test-unit -- --grep "<pattern>"
+# Filter vitest tests by name pattern
+yarn workspace @packages/server test-unit -- -t "<pattern>"
 
 # Run system test specs whose file name contains a fragment (not a path);
 # see system-tests/AGENTS.md
