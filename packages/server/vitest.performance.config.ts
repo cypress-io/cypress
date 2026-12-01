@@ -3,16 +3,16 @@ import { defineConfig } from 'vitest/config'
 import unitConfig from './vitest.config'
 
 // The sanitize-env global setup strips these, and the spec reads them in its
-// workers: Chrome path overrides, capture tuning, DEBUG, and what `track()` sends
-// to the performance API (its key and URL, and CircleCI's build and commit details).
-const proxyPerformanceEnv = _.pickBy(process.env, (value, key) => {
-  return /^(?:CIRCLE|PERF_API_|PROXY_PERF_)/.test(key) || [
-    'CHROME_PATH',
-    'DEBUG',
-    'HTTPS_PROXY_PORT',
-    'PROXY_PORT',
-  ].includes(key)
-})
+// workers: Chrome path overrides, capture tuning, and where CI collects HARs.
+const proxyPerformanceEnv = _.pick(process.env, [
+  'CHROME_PATH',
+  'CIRCLE_ARTIFACTS',
+  'DEBUG',
+  'HTTPS_PROXY_PORT',
+  'PROXY_PERF_CAPTURE_TIMEOUT',
+  'PROXY_PERF_CHROME',
+  'PROXY_PORT',
+])
 
 export default defineConfig({
   test: {

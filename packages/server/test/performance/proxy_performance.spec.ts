@@ -13,7 +13,6 @@ import Promise from 'bluebird'
 import sanitizeFilename from 'sanitize-filename'
 import DebuggingProxy from '@cypress/debugging-proxy'
 import HarCapturer from 'chrome-har-capturer'
-import * as performance from '@tooling/system-tests/lib/performance'
 import { CA } from '@packages/https-proxy'
 import { setupFullConfigWithDefaults } from '@packages/config'
 import { getCtx, setCtx, clearCtx, makeDataContext } from '../../lib/makeDataContext'
@@ -952,13 +951,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
 
         // eslint-disable-next-line no-console
         console.table(testCases)
-
-        return Promise.map(testCases, (testCase) => {
-          testCase['URL'] = urlUnderTest
-
-          return performance.track('Proxy Performance', testCase)
-        })
-      }, PROXY_PERFORMANCE_TIMEOUT_MS)
+      })
     })
   })
 
@@ -976,13 +969,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
 
       // eslint-disable-next-line no-console
       console.table(testCases)
-
-      return Promise.map(testCases, (testCase) => {
-        testCase['URL'] = latencyOriginUrl()
-
-        return performance.track('Proxy Performance', testCase)
-      })
-    }, PROXY_PERFORMANCE_TIMEOUT_MS)
+    })
 
     it('With proxy disabled, Intercepted (CDP) preserves HTTP/2 and loads 1000 delayed images faster than MITM interception', async function () {
       let mitmWire!: WireEvidence
