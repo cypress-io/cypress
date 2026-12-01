@@ -223,6 +223,17 @@ export function buildPlan (batch, { reps, record } = {}) {
       return rounds(batch, configs, reps ?? 5)
     }
 
+    // One recorded run of the 3-test smoke spec, to prove the record key,
+    // project id, upload path and Test Replay setting before the real batches.
+    case 'record-check': {
+      if (!record?.projectId) throw new Error('recording batches need --project-id')
+      const v16 = CY.find((t) => t.version === BASE)
+
+      return rounds(batch, [
+        cyRun(v16, { suffix: '-record-check', compareTo: [], run: { spec: smokeSpec, expected: { tests: exp.smokeTests ?? null, specFiles: 1 }, record: true, projectId: record.projectId } }),
+      ], 1, { warmup: false })
+    }
+
     // Each Cypress version records alongside a plain run of itself in the same
     // rotation, so recording overhead is measured against a same-time baseline.
     // The record key is never part of a run descriptor; scenarios.mjs reads it

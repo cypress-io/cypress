@@ -664,6 +664,7 @@ There are 40 more generated customers (ids 4–43, password `Fernhill!2024`), fo
   | 3 | Cascade Crest Backpacking Tent (Tents) | In stock with **zero reviews**. Variants `3-2p` $349.99 (stock 7) and `3-3p` $389.99 (stock 3) |
   | 4 | Basalt Point Titanium Pot (Kitchen) | One variant `4-default`, SKU `FH-0004`, $44.99, stock 30, no option selects; 6 reviews, 4.5 |
   | 157 | Cinder Lake Sun Hoodie (Accessories) | The cheapest product: `157-default`, $9.99, stock 2 |
+  | 1000 | Boulder Basin Headlamp (Accessories) | The highest id, so the first row of `/admin/products`: $52.99, 3 variants (default `1000-moss`), stock 47 in all |
 
 - **Fully out of stock (73 ids):** 2, 6, 28, 34, 38, 54, 82, 94, 95, 104, 113, 118, 131, 151, 152, 155, 158, 184, 194, 231, 235, 240, 251, 255, 257, 270, 275, 285, 326, 350, 374, 375, 385, 453, 467, 490, 524, 525, 558, 565, 566, 569, 570, 607, 610, 629, 639, 643, 667, 671, 677, 702, 710, 726, 729, 758, 762, 773, 774, 800, 835, 843, 845, 869, 879, 882, 883, 896, 914, 929, 937, 942, 977.
 - **Zero reviews (54 ids):** 3, 20, 36, 47, 61, 68, 89, 118, 121, 122, 142, 143, 156, 192, 223, 229, 234, 235, 267, 295, 300, 328, 356, 358, 368, 375, 385, 402, 404, 410, 412, 422, 457, 464, 482, 487, 508, 513, 526, 540, 557, 616, 648, 695, 696, 701, 730, 733, 782, 802, 824, 838, 850, 988.
@@ -713,6 +714,7 @@ All 8 are in stock. "Card price" is the text the card shows; `product-card-price
 
 - **Order 1001:** Freya Brennan, delivered, 2 × Larch Crest Down Sleeping Bag (`226-regular`, $82.99), express, total $180.97.
 - **Order 1500:** Samuel Larsen, processing, 4 lines (8 items), $2,369.92.
+- **Order totals:** the lowest is 1204 ($18.98) and the highest 1449 ($2,868.89); the 500 totals sum to $458,453.67. Ids increase with `createdAt`, so the oldest order is 1001 and the newest 1500.
 - **Dashboard values** after a reset (within the same UTC day):
 
   | Range | Orders | Revenue | Average order | Customers | Previous period |
@@ -808,3 +810,4 @@ All 8 are in stock. "Card price" is the text the card shows; `product-card-price
 - `cy.visit` resolves on the `load` event, before page data arrives. A product view is only stored in `fh_recent` once the product has loaded, so assert `product-title` before visiting the next product. Likewise wait for an element before reading any fetched content.
 - `cy.go('back')` to an entry that `cy.visit` loaded is a full document load. Assert `cy.location()` before the next command; on Cypress 15.21.2 a `cy.visit` sent straight after it was overtaken by the back navigation.
 - Playwright runs one file per worker (`fullyParallel: false`), so `--workers=2` only reaches the second backend when the run has two or more files.
+- Playwright's `dragTo` can't start a drag that has to scroll to reach its target: Chromium drops the pending drag when the page scrolls, and nothing moves. At 1000×660 only the first five `admin-featured-item`s fit in the first viewport of `/admin/featured`, so drag among those.
