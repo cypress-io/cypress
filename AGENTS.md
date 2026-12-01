@@ -224,7 +224,8 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 
 - **Prefer none** — Always prefer no code comment if the code is self-explanatory.
 - **Explain the why** — When a comment is necessary, use it to explain the *why* and anything relevant that is not directly expressed by the code itself.
-- **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step.
+- **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step, or repeat what a nearby comment, label or test name already says.
+- **Match the code** — A comment that says how code behaves, such as which calls take a lock or which runtime runs it, has to be true of that code. Read the code it describes, not only the line it sits above.
 - **Present state only** — Keep comments relevant to the current state of the code. Do not describe what changed or how the code used to be different.
 - **Name the reason, not the predecessor** — "Matches what the old plugin did" is not a *why*, and it rots once that plugin is deleted. State the reason the old code had, and put parity with replaced tooling in the commit message or guide.
 - **Show the effect first** — For code that rewrites a value (a parser, a sanitizer, a name or path normalizer), open with what it does to its input, with a concrete example such as `` `outer/</<` becomes `outer` ``. Background on why the input looks that way comes after, if at all.
