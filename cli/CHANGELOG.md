@@ -5,6 +5,10 @@
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 
+**Misc:**
+
+- In Firefox, `target="_blank"` links and `window.open()` calls that pass no window features, such as `width`, now open a new tab instead of a new window. Cypress now closes the tabs and windows your application opened before each test in Firefox, as it already does in Chrome-based browsers and Electron. Addressed in [#35608](https://github.com/cypress-io/cypress/pull/35608).
+
 **Dependency Updates:**
 
 - Upgraded the `cross-spawn` bundled in the Cypress binary from `7.0.6` to `7.1.2` to address a [Command Injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (CVE-2026-137199) vulnerability reported in security scans. Addresses [#35622](https://github.com/cypress-io/cypress/issues/35622).
@@ -22,10 +26,6 @@
 - Fixed a regression in [16.4.0](#16-4-0) where every page logged `ReferenceError` errors to the browser console, service workers failed to register in Electron and Firefox, and clicking a download link waited longer before the download was detected. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).
 - Fixed a regression in [16.4.0](#16-4-0) where a custom reporter could no longer `require` the `mocha-junit-reporter` or `mocha-teamcity-reporter` package that ships with Cypress and failed with `Cannot find module`. Fixes [#35552](https://github.com/cypress-io/cypress/issues/35552).
 - Fixed an issue where the `junit` reporter, and custom reporters that use `mocha-junit-reporter`, printed `Couldn't determine Mocha version` on every run. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).
-
-**Misc:**
-
-- In Firefox, `target="_blank"` links and `window.open()` calls that pass no window features, such as `width`, now open a new tab instead of a new window. Cypress now closes the tabs and windows your application opened before each test in Firefox, as it already does in Chrome-based browsers and Electron. Addressed in [#35608](https://github.com/cypress-io/cypress/pull/35608).
 
 **Dependency Updates:**
 
