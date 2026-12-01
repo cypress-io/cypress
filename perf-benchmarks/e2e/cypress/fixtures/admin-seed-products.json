@@ -1,0 +1,10 @@
+{
+  "lines": ["Ironbark", "Bramblewood", "Kestrel", "Osprey", "Hawthorn", "Thistle", "Lichen", "Moraine", "Scree", "Tamarack"],
+  "items": [
+    { "type": "Trekking Poles", "category": "Accessories", "price": 89.95, "stock": 40 },
+    { "type": "Rain Shell", "category": "Jackets", "price": 179, "stock": 18 },
+    { "type": "Canister Stove", "category": "Kitchen", "price": 64.5, "stock": 55 },
+    { "type": "Trail Runner", "category": "Footwear", "price": 139.95, "stock": 32 },
+    { "type": "Down Quilt", "category": "Sleeping", "price": 249, "stock": 12 }
+  ]
+}

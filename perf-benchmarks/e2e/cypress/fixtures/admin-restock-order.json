@@ -1,0 +1,17 @@
+{
+  "reference": "PO-2026-1104",
+  "supplier": {
+    "name": "Cascadia Outdoor Supply Co.",
+    "contact": "Hannah Whitaker",
+    "email": "hannah.whitaker@example.com",
+    "phone": "(206) 555-0187"
+  },
+  "requestedBy": "morgan.reyes@example.com",
+  "deliverBy": "2026-11-15",
+  "lines": [
+    { "productId": 1, "variantId": "1-s-slate", "name": "Summit Ridge Shell Jacket", "qty": 12 },
+    { "productId": 3, "variantId": "3-2p", "name": "Cascade Crest Backpacking Tent", "qty": 6 },
+    { "productId": 4, "variantId": "4-default", "name": "Basalt Point Titanium Pot", "qty": 30 },
+    { "productId": 157, "variantId": "157-default", "name": "Cinder Lake Sun Hoodie", "qty": 20 }
+  ]
+}

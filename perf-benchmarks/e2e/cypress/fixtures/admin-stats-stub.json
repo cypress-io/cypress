@@ -1,0 +1,31 @@
+{
+  "range": "7d",
+  "from": "2026-10-26T00:00:00.000Z",
+  "to": "2026-11-01T23:59:59.999Z",
+  "revenue": 38412.65,
+  "orders": 42,
+  "averageOrderValue": 914.59,
+  "customers": 31,
+  "previous": {
+    "revenue": 35118.2,
+    "orders": 45,
+    "averageOrderValue": 780.4,
+    "customers": 31
+  },
+  "series": [
+    { "date": "2026-10-26", "revenue": 5210.4, "orders": 6 },
+    { "date": "2026-10-27", "revenue": 4388.15, "orders": 5 },
+    { "date": "2026-10-28", "revenue": 6120.9, "orders": 7 },
+    { "date": "2026-10-29", "revenue": 3975.35, "orders": 4 },
+    { "date": "2026-10-30", "revenue": 7012.8, "orders": 8 },
+    { "date": "2026-10-31", "revenue": 5893.25, "orders": 6 },
+    { "date": "2026-11-01", "revenue": 5811.8, "orders": 6 }
+  ],
+  "statusCounts": {
+    "pending": 14,
+    "processing": 22,
+    "shipped": 61,
+    "delivered": 371,
+    "cancelled": 32
+  }
+}
