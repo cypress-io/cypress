@@ -115,6 +115,51 @@ test.describe('Product reviews', () => {
     }
   })
 
+  test('the rating link jumps down to the reviews without reloading', async ({ page, baseURL }) => {
+    let productRequests = 0
+    let reviewRequests = 0
+
+    page.on('request', (req) => {
+      const { pathname } = new URL(req.url())
+
+      if (req.method() !== 'GET') return
+      if (pathname === '/api/products/1') productRequests++
+      if (pathname === '/api/products/1/reviews') reviewRequests++
+    })
+
+    const firstPage = page.waitForResponse(isReviewsPage)
+    const scrollState = () => page.evaluate(() => ({
+      scrollY: window.scrollY,
+      innerHeight: window.innerHeight,
+      headingTop: document.getElementById('reviews-title')!.getBoundingClientRect().top,
+    }))
+
+    await page.goto('/products/1')
+    await firstPage
+
+    expect(new URL(page.url()).hash).toBe('')
+
+    const before = await scrollState()
+
+    expect(before.scrollY).toBe(0)
+    expect(before.headingTop).toBeGreaterThan(before.innerHeight)
+
+    const ratingLink = page.getByTestId('product-rating-link')
+
+    await expect(ratingLink).toHaveAttribute('href', '#reviews-title')
+    await ratingLink.click()
+
+    await expect(page).toHaveURL(`${baseURL}/products/1#reviews-title`)
+    await expect.poll(async () => {
+      const { scrollY, headingTop } = await scrollState()
+
+      return scrollY > 0 && Math.abs(headingTop) <= 1
+    }).toBe(true)
+    await expect(page.getByTestId('reviews-total')).toHaveText('37 reviews')
+    expect(productRequests).toBe(1)
+    expect(reviewRequests).toBe(1)
+  })
+
   test('validates the review form before posting', async ({ page, loginAs }) => {
     const createRequests: string[] = []
 

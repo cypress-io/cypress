@@ -92,6 +92,31 @@ describe('Product reviews', () => {
     })
   })
 
+  it('the rating link jumps down to the reviews without reloading', () => {
+    cy.intercept({ method: 'GET', pathname: '/api/products/1' }).as('product')
+    cy.intercept(REVIEWS).as('reviews')
+    cy.visit('/products/1')
+    cy.wait('@reviews')
+
+    cy.hash().should('eq', '')
+    cy.window().should((win) => {
+      expect(win.scrollY).to.equal(0)
+      expect(win.document.getElementById('reviews-title')!.getBoundingClientRect().top).to.be.greaterThan(win.innerHeight)
+    })
+
+    cy.getByTest('product-rating-link').should('have.attr', 'href', '#reviews-title').click()
+
+    cy.hash().should('eq', '#reviews-title')
+    cy.location('pathname').should('eq', '/products/1')
+    cy.window().should((win) => {
+      expect(win.scrollY).to.be.greaterThan(0)
+      expect(win.document.getElementById('reviews-title')!.getBoundingClientRect().top).to.be.closeTo(0, 1)
+    })
+    cy.getByTest('reviews-total').should('have.text', '37 reviews')
+    cy.get('@product.all').should('have.length', 1)
+    cy.get('@reviews.all').should('have.length', 1)
+  })
+
   it('validates the review form before posting', () => {
     cy.login()
     cy.intercept(CREATE_REVIEW, cy.spy().as('createReview'))
