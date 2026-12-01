@@ -1,0 +1,3 @@
+# Test fixtures must reach a fresh clone byte for byte (CSV exports use CRLF).
+e2e/cypress/fixtures/** -text
+ct/templates/** -text
