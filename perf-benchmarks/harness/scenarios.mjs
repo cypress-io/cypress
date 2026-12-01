@@ -87,14 +87,24 @@ function cypressOpenController (run) {
     if (run.mode === 'run') {
       for (const spec of run.specs) {
         const navT = await client.evaluate(`(() => { location.hash = ${JSON.stringify(`#/specs/runner?file=${spec}`)}; return Date.now() })()`)
-        const done = await cdp.pollUntil(client, `(() => {
-          const ev = (window.__bench || []).filter((e) => e.spec === ${JSON.stringify(spec)} && e.t >= ${navT})
-          const d = ev.find((e) => e.ev === 'spec:done')
-          const l = ev.find((e) => e.ev === 'spec:loaded')
-          return d ? { loadedT: l ? l.t : null, doneT: d.t, passed: d.passed, failed: d.failed, pending: d.pending } : null
-        })()`, { timeoutMs: 10 * 60 * 1000, intervalMs: 50 })
 
-        result.specs.push({ spec, navT, seenT: done.t, ...done.value })
+        try {
+          const done = await cdp.pollUntil(client, `(() => {
+            const ev = (window.__bench || []).filter((e) => e.spec === ${JSON.stringify(spec)} && e.t >= ${navT})
+            const d = ev.find((e) => e.ev === 'spec:done')
+            const l = ev.find((e) => e.ev === 'spec:loaded')
+            return d ? { loadedT: l ? l.t : null, doneT: d.t, passed: d.passed, failed: d.failed, pending: d.pending } : null
+          })()`, { timeoutMs: run.specTimeoutMs ?? 10 * 60 * 1000, intervalMs: 50 })
+
+          result.specs.push({ spec, navT, seenT: done.t, ...done.value })
+        } catch (err) {
+          // Keep what finished and name the spec that didn't, so a hang can be
+          // diagnosed; the run is still invalid (validate() sees missing specs).
+          result.timedOutSpec = { spec, navT, after: Date.now() - navT }
+          client.close()
+
+          return result
+        }
       }
     }
 

@@ -329,6 +329,7 @@ export function validate (rec, metrics, { chromeVersion }) {
     }
     case 'cy-open': {
       if (metrics.startup.toSpecListMs == null) problems.push('spec list never seen')
+      if (m.controllerResult?.timedOutSpec) problems.push(`${m.controllerResult.timedOutSpec.spec} did not finish within ${Math.round(m.controllerResult.timedOutSpec.after / 1000)} s`)
       if (run.mode === 'run') {
         if (metrics.totals.failed) problems.push(`${metrics.totals.failed} failed`)
         if (exp.tests != null && metrics.totals.passed !== exp.tests) problems.push(`passed ${metrics.totals.passed} != expected ${exp.tests}`)
