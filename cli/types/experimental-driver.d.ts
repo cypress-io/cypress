@@ -1,4 +1,4 @@
-// Queries that only exist when the experimental driver is enabled with
+// Types that only apply when the experimental driver is enabled with
 // `CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1`. `index.d.ts` leaves this file out, so
 // they only type-check in a project that opts in:
 //
@@ -26,5 +26,14 @@ declare namespace Cypress {
      *    cy.tab(/login\.idp/).find('#username').type('ada')
      */
     tab(url?: string | RegExp, options?: Partial<LogTimeoutOptions>): Chainable<JQuery<HTMLBodyElement>>
+  }
+
+  interface VisitOptions {
+    /**
+     * Values passed to `onBeforeLoad` and `onLoad` as their second argument, which they declare as optional
+     * (`onBeforeLoad (win, args?)`). The callbacks run inside the page, so this is how they get values from
+     * the test. They must be serializable as JSON.
+     */
+    args: any
   }
 }

@@ -1,3 +1,5 @@
+/// <reference types="cypress/types/experimental-driver" />
+
 const AUT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html'
 
 describe('experimental driver: the AUT window', () => {
@@ -145,8 +147,8 @@ describe('experimental driver: the AUT window', () => {
     it('runs onBeforeLoad in the page before its scripts', () => {
       cy.visit(AUT_PAGE, {
         args: { value: 'from the test' },
-        onBeforeLoad (win, args) {
-          Object.assign(win, { presetBeforeLoad: args.value })
+        onBeforeLoad (win, args?: { value: string }) {
+          Object.assign(win, { presetBeforeLoad: args!.value })
         },
       })
 
