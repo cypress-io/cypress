@@ -132,6 +132,9 @@ test.describe('Checkout: happy path', () => {
     await page.getByTestId('checkout-continue-shipping').click()
     await expectPath(page, '/checkout/delivery')
     await expect(page.getByTestId('checkout-shipping-methods')).toBeVisible()
+    // Counted again once the delivery rates have come back from the server, so
+    // a search that the tick had started would have been recorded by now.
+    expect(suggestRequests).toHaveLength(1)
   })
 
   test('updates the total when the delivery method changes', async ({ page, seedCart }) => {

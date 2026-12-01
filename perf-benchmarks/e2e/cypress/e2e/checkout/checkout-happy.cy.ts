@@ -110,6 +110,9 @@ describe('Checkout: happy path', () => {
     cy.getByTest('checkout-continue-shipping').click()
     cy.location('pathname').should('eq', '/checkout/delivery')
     cy.getByTest('checkout-shipping-methods').should('be.visible')
+    // Counted again once the delivery rates have come back from the server, so
+    // a search that the tick had started would have been recorded by now.
+    cy.get('@suggest.all').should('have.length', 1)
   })
 
   it('updates the total when the delivery method changes', () => {

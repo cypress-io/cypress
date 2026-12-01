@@ -67,6 +67,11 @@ export function registerBenchEvents (on: On): void {
       video: results?.video ?? null,
       screenshots: Array.isArray(results?.screenshots) ? results.screenshots.length : 0,
       error: results?.error ?? null,
+      // Which tests failed and why, so a failed run can be traced to its cause.
+      failedTests: tests.filter((t: any) => t.state === 'failed').map((t: any) => ({
+        title: Array.isArray(t.title) ? t.title.join(' > ') : String(t.title),
+        error: String(t.displayError ?? '').slice(0, 800),
+      })),
     })
   })
 

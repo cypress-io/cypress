@@ -51,7 +51,7 @@ test.describe('Checkout: API-seeded', () => {
 
     const response = await placed
 
-    expect(response.request().postDataJSON()).toMatchObject({ lines: carts.jacket, shippingMethod: 'express', shippingAddress: home, paymentToken: 'tok_visa' })
+    expect(response.request().postDataJSON()).toEqual(expect.objectContaining({ lines: carts.jacket, shippingMethod: 'express', shippingAddress: home, paymentToken: 'tok_visa' }))
     expect(response.status()).toBe(201)
     expect(await response.json()).toMatchObject({ id: FIRST_NEW_ORDER_ID, status: 'pending', total: 204.98 })
     await expectPath(page, `/orders/${FIRST_NEW_ORDER_ID}/confirmation`)
