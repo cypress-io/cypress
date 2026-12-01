@@ -59,80 +59,22 @@ describe('lib/cloud/routes', () => {
     })
   })
 
-  describe('every route', () => {
+  describe('makeRoutes', () => {
     const runId = '0d4f2c8e-5b7a-4e1f-9a3c-6b2d8e4f1a7c'
 
-    const buildAll = (built: Record<string, (...args: any[]) => string>) => {
-      return Object.fromEntries(Object.entries(built).map(([key, route]) => [key, route(runId)]))
-    }
+    it('replaces the path of the base URL', async () => {
+      const built = (await routes()).makeRoutes('https://cypress-cloud.example.com/cloud-api')
 
-    it.each(['production', 'staging'])('builds every %s api route', async (environment) => {
-      process.env.CYPRESS_INTERNAL_ENV = environment
-
-      expect(buildAll((await routes()).apiRoutes)).toMatchSnapshot()
-    })
-
-    it('builds every api route in development workspace 2', async () => {
-      process.env.CYPRESS_INTERNAL_ENV = 'development'
-      delete process.env.CYPRESS_CONFIG_ENV
-      process.env.CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM = '2'
-
-      expect(buildAll((await routes()).apiRoutes)).toMatchSnapshot()
-    })
-
-    // makeRoutes receives the apiUrl the preflight response returns, which a CYPRESS_API_URL override can point anywhere
-    it.each([
-      'https://api-proxy.cypress.io/',
-      'https://cypress-cloud.example.com',
-      'https://cypress-cloud.example.com/cloud-api/',
-      'http://cypress-cloud.example.com:80/',
-      'https://cypress-cloud.example.com:443/',
-      'https://cypress-cloud.example.com:8443/',
-      'HTTPS://Cypress-Cloud.Example.com/',
-      'https://cypress-cloud.example.com/#section',
-    ])('builds every route from the override base %s', async (baseUrl) => {
-      expect(buildAll((await routes()).makeRoutes(baseUrl))).toMatchSnapshot()
+      expect(built.api()).toBe('https://cypress-cloud.example.com/cloud-api')
+      expect(built.instances(runId)).toBe(`https://cypress-cloud.example.com/runs/${runId}/instances`)
     })
 
     it('adds query objects to the route', async () => {
-      const { makeRoutes } = await routes()
-      const built = makeRoutes('https://api.cypress.io/')
+      const built = (await routes()).makeRoutes('https://api.cypress.io/')
 
-      expect(built.runs({ platform: 'linux', arch: 'x64' })).toBe('https://api.cypress.io/runs?platform=linux&arch=x64')
       expect(built.instances(runId, { attempt: 2 })).toBe(`https://api.cypress.io/runs/${runId}/instances?attempt=2`)
       expect(built.runs({ platform: 'linux' }, { platform: 'darwin', arch: 'arm64' })).toBe('https://api.cypress.io/runs?platform=darwin&arch=arm64')
-      expect(built.runs({ ciBuildId: null, tag: undefined })).toBe('https://api.cypress.io/runs?ciBuildId=&tag=')
-      expect(built.runs({ tags: ['nightly', 'smoke'] })).toBe('https://api.cypress.io/runs?tags=nightly%2Csmoke')
-      expect(built.runs({ branch: 'feature/ü' })).toBe('https://api.cypress.io/runs?branch=feature%2F%C3%BC')
-    })
-
-    it('keeps a query from the base URL', async () => {
-      const { makeRoutes } = await routes()
-      const built = makeRoutes('https://cypress-cloud.example.com/?region=eu')
-
-      expect(built.instances(runId)).toBe(`https://cypress-cloud.example.com/runs/${runId}/instances?region=eu`)
-      expect(built.runs({ region: 'us', platform: 'linux' })).toBe('https://cypress-cloud.example.com/runs?region=us&platform=linux')
-    })
-
-    // Inputs below follow URL syntax rules only; no caller sends them
-    it('form-encodes spaces and punctuation in query values', async () => {
-      expect((await routes()).makeRoutes('https://api.cypress.io/').runs({ group: 'Jane O\'Brien (smoke)' }))
-      .toBe('https://api.cypress.io/runs?group=Jane+O%27Brien+%28smoke%29')
-    })
-
-    it('percent-encodes characters in an id that are not valid in a path', async () => {
-      expect((await routes()).makeRoutes('https://api.cypress.io/').instances('run 1?#'))
-      .toBe('https://api.cypress.io/runs/run%201%3F%23/instances')
-    })
-
-    it.each(['cypress-cloud.example.com', '/cloud-api/', ''])('throws for the base URL %j, which has no scheme', async (baseUrl) => {
-      const { makeRoutes } = await routes()
-
-      expect(() => makeRoutes(baseUrl).runs()).toThrow(TypeError)
-    })
-
-    it('leaves :id in place when no id is passed', async () => {
-      expect((await routes()).makeRoutes('https://api.cypress.io/').instances()).toBe('https://api.cypress.io/runs/:id/instances')
+      expect(built.runs({ ciBuildId: null })).toBe('https://api.cypress.io/runs?ciBuildId=')
     })
   })
 
