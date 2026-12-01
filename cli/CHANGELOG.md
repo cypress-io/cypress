@@ -1,4 +1,10 @@
 <!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
+## 16.5.1
+
+**Bugfixes:**
+
+- Fixed an issue in component testing with webpack where saving a screenshot, video or download inside a directory that webpack watches rebuilt your bundle. In [`cypress open`](https://on.cypress.io/command-line#cypress-open), each rebuild reran the spec, so a spec that took a screenshot reran endlessly. In [`cypress run`](https://on.cypress.io/command-line#cypress-run), the rebuild could make a later spec fail to load with `ChunkLoadError`. Fixed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
+
 ## 16.5.0
 
 **Features:**

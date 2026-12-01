@@ -13,19 +13,48 @@ const OUTPUT_PATH = path.join(__dirname, 'dist')
 const OsSeparatorRE = RegExp(`\\${path.sep}`, 'g')
 const posixSeparator = '/'
 
+type WatchIgnored = NonNullable<Configuration['watchOptions']>['ignored']
+
+const escapeRegExp = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Webpack takes either a RegExp or glob strings for `ignored`, not a mix of the two
+function ignoreCypressOutputFolders (userIgnored: WatchIgnored, folders: (string | false | undefined | null)[]): WatchIgnored {
+  // watchpack matches against paths with backslashes converted to forward slashes
+  const posixFolders = folders.filter((folder): folder is string => !!folder).map((folder) => folder.replace(/\\/g, posixSeparator))
+
+  if (!posixFolders.length) {
+    return userIgnored
+  }
+
+  if (typeof userIgnored === 'string' || Array.isArray(userIgnored)) {
+    return [userIgnored].flat().concat(posixFolders)
+  }
+
+  const foldersSource = `^(?:${posixFolders.map(escapeRegExp).join('|')})(?:$|/)`
+
+  if (userIgnored instanceof RegExp) {
+    return new RegExp(`(?:${userIgnored.source})|${foldersSource}`, userIgnored.flags)
+  }
+
+  return new RegExp(foldersSource)
+}
+
 export function makeCypressWebpackConfig (
   config: CreateFinalWebpackConfig,
+  userWatchIgnored?: WatchIgnored,
 ): Configuration {
   const {
     devServerConfig: {
       cypressConfig: {
-        justInTimeCompile,
         port,
         projectRoot,
         devServerPublicPathRoute,
         supportFile,
         indexHtmlFile,
         isTextTerminal: isRunMode,
+        screenshotsFolder,
+        videosFolder,
+        downloadsFolder,
       },
       specs: files,
       devServerEvents,
@@ -107,12 +136,15 @@ export function makeCypressWebpackConfig (
   }
 
   if (isRunMode) {
-    // if justInTimeCompile is configured, we need to watch for file changes as the spec entries are going to be updated per test
-    const ignored = justInTimeCompile ? /node_modules/ : '**/*'
-
-    // Disable file watching when executing tests in `run` mode
+    // justInTimeCompile doesn't need the watcher: CypressCTWebpackPlugin invalidates it to compile new specs
     finalConfig.watchOptions = {
-      ignored,
+      ignored: '**/*',
+    }
+  } else {
+    const ignored = ignoreCypressOutputFolders(userWatchIgnored, [screenshotsFolder, videosFolder, downloadsFolder])
+
+    if (ignored) {
+      finalConfig.watchOptions = { ignored }
     }
   }
 
