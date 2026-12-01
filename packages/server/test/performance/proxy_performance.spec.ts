@@ -791,8 +791,11 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
       latencyOrigin && new Promise((resolve) => latencyOrigin!.close(resolve)),
     ])
 
-    await getCtx()._reset()
-    clearCtx()
+    try {
+      await getCtx()._reset()
+    } finally {
+      await clearCtx()
+    }
   }, PROXY_PERFORMANCE_TIMEOUT_MS)
 
   URLS_UNDER_TEST.map((urlUnderTest) => {
