@@ -118,15 +118,15 @@ test.describe('Catalog pagination', () => {
     await page.getByTestId('catalog-page-next').click()
 
     await expectSearch(page, '?page=2')
-    await expect.poll(() => scrollY(page)).toBe(0)
     await expect(page.getByTestId('product-card').first()).toHaveAttribute('data-id', '25')
+    await expect.poll(() => scrollY(page)).toBe(0)
 
     await scrollToBottom(page)
     await expect.poll(() => scrollY(page)).toBeGreaterThan(1000)
     await pageButton(page, 3).click()
 
     await expectSearch(page, '?page=3')
-    await expect.poll(() => scrollY(page)).toBe(0)
     await expect(page.getByTestId('product-card').first()).toHaveAttribute('data-id', '49')
+    await expect.poll(() => scrollY(page)).toBe(0)
   })
 })

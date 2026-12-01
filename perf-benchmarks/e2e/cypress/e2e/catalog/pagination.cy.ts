@@ -111,16 +111,16 @@ describe('Catalog pagination', () => {
     cy.getByTest('catalog-page-next').click()
 
     cy.location('search').should('eq', '?page=2')
-    cy.window().its('scrollY').should('eq', 0)
     cy.getByTest('product-card').first().should('have.attr', 'data-id', '25')
+    cy.window().its('scrollY').should('eq', 0)
 
     cy.scrollTo('bottom')
     cy.window().its('scrollY').should('be.greaterThan', 1000)
     pageButton(3).click()
 
     cy.location('search').should('eq', '?page=3')
-    cy.window().its('scrollY').should('eq', 0)
     cy.getByTest('product-card').first().should('have.attr', 'data-id', '49')
+    cy.window().its('scrollY').should('eq', 0)
   })
 })
 
