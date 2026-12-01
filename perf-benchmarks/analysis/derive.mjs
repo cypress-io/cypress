@@ -7,7 +7,10 @@
 // stamps), the browser (Cypress's stats.startedAt/endedAt, Playwright's test
 // start times) and /proc (Chrome process start, ~10 ms resolution).
 
-export const FOREIGN_CORES_LIMIT = 0.5
+// On the idle machine, CPU outside a run (not the tool, backends or harness)
+// measured 0.02–0.06 cores during the hardening pass; 0.3 leaves headroom for
+// kernel noise while still catching another process competing for the CPUs.
+export const FOREIGN_CORES_LIMIT = 0.3
 
 const ms = (v) => (v == null ? null : Math.round(v))
 const iso = (v) => (v == null ? null : Date.parse(v))
