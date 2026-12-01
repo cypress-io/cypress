@@ -126,13 +126,15 @@ export async function detectThirdPartyCTFrameworks (
     for (const directory of directoryAndAncestors(projectRoot)) {
       debug('searching for third-party dependencies in %s', directory)
 
-      // Keep the directory in `cwd`, not the pattern: glob syntax would read the
-      // brackets and parentheses in a path like `my-app (v2) [beta]` and match nothing.
-      // `followSymlinks` reaches packages that pnpm links into node_modules. Paths use
-      // `/` on every platform, as the errored-framework list in the Launchpad shows them.
       const newPackagePaths: string[] = []
 
+      // Keep the directory in `cwd`, not the pattern: glob syntax would read the
+      // brackets and parentheses in a path like `my-app (v2) [beta]` and match nothing.
+      // Following symlinks finds the packages that pnpm links into node_modules.
       for await (const match of fs.promises.glob(CT_FRAMEWORK_GLOBS, { cwd: directory, followSymlinks: true })) {
+        // `C:\app\node_modules\cypress-ct-qwik\package.json` becomes
+        // `C:/app/node_modules/cypress-ct-qwik/package.json`, so a definition that
+        // fails to load is listed in the Launchpad with the same path on every platform
         newPackagePaths.push(path.resolve(directory, match).replaceAll(path.sep, path.posix.sep))
       }
 
