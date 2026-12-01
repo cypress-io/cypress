@@ -16,7 +16,7 @@ const APP_PORT = Number(process.env.FH_APP_PORT ?? 4400)
 const CART_KEY = 'fh_cart'
 
 interface TestFixtures {
-  /** Signs in through the API; cookies are cached per worker and role (the twin of cy.session). */
+  /** Signs in through the API, cached per worker and role and validated on every use (the twin of cy.login's cy.session). */
   loginAs: (role?: Role) => Promise<void>
   /** Restores the seed on this worker's backend. */
   resetDb: () => Promise<StateCounts>
@@ -41,24 +41,37 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(new Map())
   }, { scope: 'worker' }],
 
+  // Does the same HTTP work as cy.login's cy.session (cacheAcrossSpecs: true):
+  // the first use logs in through the API and then validates with
+  // GET /api/auth/me; every later use restores the cached cookies and
+  // validates again, logging in afresh if validation fails.
   loginAs: async ({ context, baseURL, authCache, playwright }, use) => {
     await use(async (role = 'customer') => {
       const user = users[role]
       const key = `${baseURL}|${role}`
-      let cookies = authCache.get(key)
+      const validate = async () => {
+        const res = await context.request.get('/api/auth/me')
 
-      if (!cookies) {
-        const api = await playwright.request.newContext({ baseURL })
-        const res = await api.post('/api/auth/login', { data: { email: user.email, password: user.password, remember: true } })
+        return res.ok() && (await res.json())?.user?.email === user.email
+      }
+      const cached = authCache.get(key)
 
-        if (res.status() !== 200) throw new Error(`Login as ${role} failed with ${res.status()}: ${await res.text()}`)
-
-        cookies = (await api.storageState()).cookies
-        await api.dispose()
-        authCache.set(key, cookies)
+      if (cached) {
+        await context.addCookies(cached)
+        if (await validate()) return
       }
 
+      const api = await playwright.request.newContext({ baseURL })
+      const res = await api.post('/api/auth/login', { data: { email: user.email, password: user.password, remember: true } })
+
+      if (res.status() !== 200) throw new Error(`Login as ${role} failed with ${res.status()}: ${await res.text()}`)
+
+      const cookies = (await api.storageState()).cookies
+
+      await api.dispose()
+      authCache.set(key, cookies)
       await context.addCookies(cookies)
+      if (!(await validate())) throw new Error(`Session for ${role} did not validate after login`)
     })
   },
 
