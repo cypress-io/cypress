@@ -87,6 +87,9 @@ describe('Notifications', () => {
 
     cy.reload()
     cy.wait('@poll').its('response.body.unread').should('eq', 0)
+    cy.getByTest('notifications-bell').click()
+    cy.getByTest('notification-item').should('have.length', 7)
+    cy.get('[data-test="notification-item"][data-read="false"]').should('not.exist')
     cy.getByTest('notifications-bell').should('have.attr', 'aria-label', 'Notifications')
     cy.getByTest('notifications-badge').should('not.exist')
   })

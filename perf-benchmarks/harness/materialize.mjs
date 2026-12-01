@@ -3,6 +3,7 @@
 // its own node_modules, the way a real project would have it.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import path from 'node:path'
 import { CYPRESS_VERSIONS, E2E_TEMPLATE, PLAYWRIGHT_VERSION, PROJECTS, tools } from './config.mjs'
 import { sha256Dir } from './lib/sys.mjs'
 
@@ -15,8 +16,20 @@ export function e2eProjectDir (tool) {
 export function materializeE2E (tool, { log = console.log } = {}) {
   const dir = e2eProjectDir(tool)
 
+  // Everything but node_modules is replaced, so no stale file survives a
+  // re-materialize; the install itself is redone by `npm install` below.
   fs.mkdirSync(dir, { recursive: true })
-  execFileSync('rsync', ['-a', '--delete', ...EXCLUDES.flatMap((e) => ['--exclude', `/${e}`]), '--exclude', 'node_modules', `${E2E_TEMPLATE}/`, `${dir}/`])
+  for (const entry of fs.readdirSync(dir)) {
+    if (entry !== 'node_modules') fs.rmSync(`${dir}/${entry}`, { recursive: true, force: true })
+  }
+  fs.cpSync(E2E_TEMPLATE, dir, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(E2E_TEMPLATE, src)
+
+      return !rel.split(path.sep).includes('node_modules') && !EXCLUDES.some((e) => rel === e || rel.startsWith(`${e}/`))
+    },
+  })
 
   const pkg = JSON.parse(fs.readFileSync(`${dir}/package.json`, 'utf8'))
 

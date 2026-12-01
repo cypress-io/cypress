@@ -43,9 +43,17 @@ export function procStartEpochMs (pid) {
   return BOOT_EPOCH_MS + (readProcStat(pid).startTicks * 1000) / CLK_TCK
 }
 
+// Chrome rewrites its own process title once it starts, which turns
+// /proc/<pid>/cmdline from NUL-separated arguments into one space-joined
+// string ("/path/chrome --type=renderer --foo …"). Both forms are returned as
+// an argument array; the paths involved here contain no spaces.
 export function readCmdline (pid) {
   try {
-    return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean)
+    const args = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').filter(Boolean)
+
+    if (args.length === 1 && args[0].includes(' --')) return args[0].split(/ (?=--)/)
+
+    return args
   } catch {
     return null
   }
