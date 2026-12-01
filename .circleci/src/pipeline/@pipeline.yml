@@ -2087,6 +2087,7 @@ jobs:
           condition:
             equal: [ *windows-executor, << parameters.executor >> ]
           steps:
+            - windows_reinstall_deps
             - run:
                 name: Test scripts
                 command: yarn test-scripts
