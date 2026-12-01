@@ -76,11 +76,18 @@ export function Profile () {
 
   const { user, setUser } = useAuth()
   const { push } = useToasts()
-  const [form, setForm] = useState({ name: user.name, phone: user.phone ?? '', bio: user.bio ?? '', newsletter: Boolean(user.newsletter) })
+  const saved = { name: user.name, phone: user.phone ?? '', bio: user.bio ?? '', newsletter: Boolean(user.newsletter) }
+  const [form, setForm] = useState(saved)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
+  const dirty = Object.keys(saved).some((key) => form[key] !== saved[key])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
+
+  const discard = () => {
+    setForm(saved)
+    setErrors({})
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -133,6 +140,7 @@ export function Profile () {
           Email me trail reports and members-only offers
         </label>
         <div className="form-actions">
+          <button type="button" className="btn btn-ghost" data-test="profile-cancel" disabled={saving || !dirty} onClick={discard}>Discard changes</button>
           <button type="submit" className="btn" data-test="profile-save" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
         </div>
       </form>

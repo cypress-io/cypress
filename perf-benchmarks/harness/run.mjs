@@ -65,6 +65,33 @@ if (devMode && !/^(pilot|dev)/.test(outName)) {
   process.exit(2)
 }
 
+// The backends serve app/dist. A source file newer than that build means the
+// tests would run against an app that doesn't match the code in git.
+function staleAppBuild () {
+  const built = fs.statSync(`${APP_DIST}/index.html`).mtimeMs
+  const newer = []
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = `${d}/${e.name}`
+
+      if (e.isDirectory()) walk(p)
+      else if (fs.statSync(p).mtimeMs > built) newer.push(p)
+    }
+  }
+
+  for (const d of ['src', 'public']) walk(`${APP_DIST}/../${d}`)
+  if (fs.statSync(`${APP_DIST}/../index.html`).mtimeMs > built) newer.push('index.html')
+
+  return newer
+}
+
+const stale = staleAppBuild()
+
+if (stale.length && !devMode) {
+  console.error(`app/dist is older than ${stale.length} source file(s), e.g. ${stale[0]}; run npm run build in app/ first`)
+  process.exit(2)
+}
+
 const resultsDir = `${RESULTS}/${outName}`
 const logsDir = `${resultsDir}/logs`
 

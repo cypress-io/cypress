@@ -64,6 +64,7 @@ function AddressAutocomplete ({ value, onChange, onPick, error }) {
   const [active, setActive] = useState(-1)
   const [loading, setLoading] = useState(false)
   const typed = useRef(false)
+  const inputRef = useRef(null)
 
   useEffect(() => {
     if (!typed.current) return undefined
@@ -86,7 +87,9 @@ function AddressAutocomplete ({ value, onChange, onPick, error }) {
 
           setItems(data.suggestions)
           setActive(-1)
-          setOpen(true)
+          // A search that finishes after the shopper has moved on must not
+          // open the list over the fields they are now filling in.
+          setOpen(document.activeElement === inputRef.current)
         })
         .catch(() => !stale && setItems([]))
         .finally(() => !stale && setLoading(false))
@@ -125,6 +128,7 @@ function AddressAutocomplete ({ value, onChange, onPick, error }) {
   return (
     <Field id="checkout-address1" label="Street address" error={error} errorTest="checkout-error-address1" className="autocomplete">
       <input
+        ref={inputRef}
         type="text"
         autoComplete="off"
         role="combobox"

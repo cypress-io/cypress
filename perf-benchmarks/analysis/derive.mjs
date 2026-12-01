@@ -346,9 +346,13 @@ export function validate (rec, metrics, { chromeVersion }) {
       if (metrics.startup.toSpecListMs == null) problems.push('test list never seen')
       if (run.mode === 'run') {
         if (metrics.run.runAllMs == null) problems.push('run-all never finished')
-        const want = exp.tests != null ? `${exp.tests}/${exp.tests} (100%) — ${exp.tests} passed` : null
+        const done = metrics.run.doneValue || ''
+        const m = done.match(/^(\d+)\/(\d+) \(100%\) — (\d+) passed$/)
 
-        if (want && metrics.run.doneValue !== want) problems.push(`UI status "${metrics.run.doneValue}" != "${want}"`)
+        // Any status other than "N/N (100%) — N passed" (failures, skips,
+        // flaky, an incomplete run) invalidates the run, expected count or not.
+        if (!m || m[1] !== m[2] || m[1] !== m[3]) problems.push(`UI status "${done}" is not all-passed`)
+        else if (exp.tests != null && Number(m[1]) !== exp.tests) problems.push(`UI ran ${m[1]} tests != expected ${exp.tests}`)
       }
       break
     }

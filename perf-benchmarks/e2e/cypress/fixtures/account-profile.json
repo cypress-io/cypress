@@ -1,0 +1,17 @@
+{
+  "seed": {
+    "name": "Ava Thompson",
+    "phone": "(503) 555-0142",
+    "bio": "Weekend peak bagger and camp-coffee snob based in Portland.",
+    "newsletter": true
+  },
+  "update": {
+    "name": "Avery Thompson",
+    "phone": "(971) 555-0148"
+  },
+  "longBio": "Weekend peak bagger and camp-coffee snob based in Portland. Summited all six Oregon Cascade volcanoes and now working through the Washington list. Usually found on the Timberline Trail with a too-heavy pack, a pour-over kit and a dog named Juniper.",
+  "nearLimitBio": "Weekend peak bagger and camp-coffee snob based in Portland. Summited all six Oregon Cascade volcanoes and now working through the Washington list. Usually found on the Timberline Trail with a too-heavy pack, a pour-over kit and a dog named Juniper. Ask me about Mount Adams.",
+  "bioAddition": " Say hi at the trailhead!",
+  "shortBio": "Section-hiking the Oregon PCT this summer. Ask me about water caches.",
+  "shortPhone": "555-0142"
+}

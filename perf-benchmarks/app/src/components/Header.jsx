@@ -127,7 +127,7 @@ function UserMenu ({ user, onLogout }) {
   return (
     <div className="menu" ref={ref} onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
       <button type="button" className="user-btn" data-test="user-menu-toggle" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="avatar-sm" /> : <span className="avatar-sm" aria-hidden="true">{initials}</span>}
+        {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="avatar-sm" data-test="user-menu-avatar" /> : <span className="avatar-sm" aria-hidden="true" data-test="user-menu-avatar">{initials}</span>}
         <span data-test="user-menu-name">{first}</span>
       </button>
       {open && (
