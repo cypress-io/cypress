@@ -303,6 +303,8 @@ const defaultPreferences = {
   'media.navigator.permission.disabled': true,
 
   'dom.min_background_timeout_value': 4,
+  // the floor Firefox applies instead, since budget throttling is off below
+  'dom.min_background_timeout_value_without_budget_throttling': 4,
   'dom.timeout.enable_budget_timer_throttling': false,
 
   // allow getUserMedia APIs on insecure domains
