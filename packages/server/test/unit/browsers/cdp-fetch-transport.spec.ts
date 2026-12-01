@@ -7,11 +7,13 @@ import { HttpIntercept } from '@packages/network-interception'
 import { digestBody } from '../../../lib/browsers/cdp-protocol/body-digest'
 import { createCdpFetchCodec } from '../../../lib/browsers/cdp-protocol/cdp-fetch-codec'
 import { CdpFetchTransport } from '../../../lib/browsers/cdp-protocol/cdp-fetch-transport'
+import { BODY_READ_CHUNK_BYTES } from '../../../lib/browsers/cdp-protocol/read-response-body'
 import type { CdpFetchTransportRequest } from '../../../lib/browsers/cdp-protocol/cdp-fetch-transport'
 import type { ChromeStoreCookie } from '../../../lib/browsers/cdp-protocol/cdp-set-cookie-sync'
 import { CdpBodyCapture } from '../../../lib/browsers/cdp-protocol/cdp-body-capture'
 import { toNetworkError } from '../../../lib/browsers/cdp-protocol/cdp-network-error'
 import { shouldStreamResponseBody } from '../../../lib/browsers/cdp-protocol/should-stream-response-body'
+import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
 function createPausedRequest (options: {
   requestId: string
@@ -125,6 +127,7 @@ function createTransport (client: ReturnType<typeof createClient>, options: {
   onRequestCanceled?: (requestId: string) => void
   shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean }) => boolean
   shouldCaptureBody?: () => boolean
+  readBodyInChunks?: (event: Protocol.Fetch.RequestPausedEvent) => boolean
   bodyCapture?: CdpBodyCapture
 } = {}) {
   const networkExtraInfo = createNetworkExtraInfo()
@@ -144,6 +147,7 @@ function createTransport (client: ReturnType<typeof createClient>, options: {
     onRequestCanceled: options.onRequestCanceled,
     shouldStreamBody: options.shouldStreamBody ?? defaultShouldStreamBody,
     shouldCaptureBody: options.shouldCaptureBody,
+    readBodyInChunks: options.readBodyInChunks,
   }, networkExtraInfo as any, bodyCapture)
 
   return { transport, networkExtraInfo, bodyCapture }
@@ -758,6 +762,61 @@ describe('CdpFetchTransport', () => {
       expect(encoded.responseHeaders).toBeUndefined()
     })
 
+    // https://github.com/cypress-io/cypress/issues/35256
+    describe('a skipped (stream-shaped) response', () => {
+      const decodeSkippedResponse = (codec: ReturnType<typeof createCdpFetchCodec>) => {
+        const request: CdpFetchTransportRequest = {
+          id: 'network-1',
+          url: 'https://example.test/',
+          method: 'GET',
+          headers: {},
+          initialPriority: 'High',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        }
+
+        codec.decodeRequest(request)
+
+        return codec.decodeResponse({
+          ...request,
+          requestId: 'fetch-request',
+          responseCode: 200,
+          responseStatusText: 'OK',
+          responseHeaders: [{ name: 'content-type', value: 'text/event-stream' }],
+          bodySkipped: true,
+          originalBodyDigest: digestBody(Buffer.alloc(0)),
+        })
+      }
+
+      it('continues when middleware changes only the content-type', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodeSkippedResponse(codec)
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: Buffer.alloc(0),
+          headers: { ...response.headers, 'content-type': 'text/event-stream; charset=utf-8' },
+        })
+
+        expect(encoded.fulfilled).toBe(false)
+        expect(encoded.body).toBeUndefined()
+        expect(encoded.responseHeaders).toEqual([{ name: 'content-type', value: 'text/event-stream; charset=utf-8' }])
+      })
+
+      it('fulfills when middleware sets a body', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodeSkippedResponse(codec)
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: Buffer.from('data: stubbed\n\n'),
+          headers: { ...response.headers, 'content-type': 'text/event-stream; charset=utf-8' },
+        })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.body).toBe(Buffer.from('data: stubbed\n\n').toString('base64'))
+      })
+    })
+
     describe('continuing a response whose headers only changed order', () => {
       const decodePausedResponse = (codec: ReturnType<typeof createCdpFetchCodec>, responseHeaders: Protocol.Fetch.HeaderEntry[]) => {
         const request: CdpFetchTransportRequest = {
@@ -853,6 +912,133 @@ describe('CdpFetchTransport', () => {
 
       expect(encoded.fulfilled).toBe(true)
       expect(encoded.body).toBe(Buffer.from('stubbed').toString('base64'))
+    })
+
+    // https://github.com/cypress-io/cypress/issues/34704
+    // At a redirect pause Chrome follows the redirect as the origin sent it even
+    // when continueResponse overrides its headers, so a changed location or
+    // referrer-policy has to be fulfilled.
+    describe('encoding a redirect', () => {
+      const decodePausedResponse = (codec: ReturnType<typeof createCdpFetchCodec>, options: {
+        responseHeaders?: Protocol.Fetch.HeaderEntry[]
+        redirectPause?: boolean
+      } = {}) => {
+        const request: CdpFetchTransportRequest = {
+          id: 'network-1',
+          url: 'https://example.test/redirect',
+          method: 'GET',
+          headers: {},
+          initialPriority: 'High',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        }
+
+        codec.decodeRequest(request)
+
+        return codec.decodeResponse({
+          ...request,
+          requestId: 'fetch-request',
+          responseCode: 302,
+          responseStatusText: 'Found',
+          responseHeaders: options.responseHeaders ?? [
+            { name: 'Location', value: '/original' },
+            { name: 'Date', value: 'today' },
+          ],
+          ...(options.redirectPause ?? true ? { redirectPause: true } : {}),
+          originalBodyDigest: digestBody(Buffer.alloc(0)),
+        })
+      }
+
+      const toHeaderEntries = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => ({ name, value }))
+
+      it.each([
+        { change: 'changed', headers: { location: '/rewritten', date: 'today' } },
+        { change: 'removed', headers: { date: 'today' } },
+      ])('fulfills a redirect whose location middleware $change', ({ headers }) => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec)
+
+        expect(response.headers).toStrictEqual({ location: '/original', date: 'today' })
+
+        const encoded = codec.encodeResponse({ ...response, body: '', headers })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseCode).toBe(302)
+        expect(encoded.responseHeaders).toStrictEqual(toHeaderEntries(headers))
+        expect(encoded.body).toBe('')
+      })
+
+      // Chrome applies a redirect's Referrer-Policy to the request it follows
+      // the redirect with, and ignores a continueResponse override of it.
+      it.each([
+        { change: 'added', originPolicy: undefined, policy: 'no-referrer' },
+        { change: 'changed', originPolicy: 'unsafe-url', policy: 'no-referrer' },
+        { change: 'removed', originPolicy: 'no-referrer', policy: undefined },
+      ])('fulfills a redirect whose referrer-policy middleware $change', ({ originPolicy, policy }) => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec, {
+          responseHeaders: [
+            { name: 'Location', value: '/original' },
+            ...(originPolicy ? [{ name: 'Referrer-Policy', value: originPolicy }] : []),
+          ],
+        })
+
+        const headers = { location: '/original', ...(policy ? { 'referrer-policy': policy } : {}) }
+        const encoded = codec.encodeResponse({ ...response, body: '', headers })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseHeaders).toStrictEqual(toHeaderEntries(headers))
+        expect(encoded.body).toBe('')
+      })
+
+      // The origin's casing differs from the middleware view, which a plain
+      // string comparison of the header lists would mistake for a change.
+      it('continues a redirect that middleware passed through untouched', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec)
+
+        const encoded = codec.encodeResponse({ ...response, body: '' })
+
+        expect(encoded.fulfilled).toBe(false)
+        expect(encoded.responseHeaders).toBeUndefined()
+      })
+
+      it('continues a redirect when middleware changed a header that does not affect how it is followed', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec)
+
+        const headers = { 'location': '/original', 'date': 'today', 'x-custom': 'yes' }
+        const encoded = codec.encodeResponse({ ...response, body: '', headers })
+
+        expect(encoded.fulfilled).toBe(false)
+        expect(encoded.responseHeaders).toStrictEqual(toHeaderEntries(headers))
+      })
+
+      it('continues a redirect when middleware reported no headers', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec)
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: '',
+          headers: undefined,
+        })
+
+        expect(encoded.fulfilled).toBe(false)
+      })
+
+      // Outside the redirect-received state Chrome applies continueResponse's
+      // headers before it decides whether to redirect. The transport decides
+      // which state a pause is in.
+      it('continues a response not paused as a redirect when middleware changes its location', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec, { redirectPause: false })
+
+        const headers = { location: '/rewritten', date: 'today' }
+        const encoded = codec.encodeResponse({ ...response, body: '', headers })
+
+        expect(encoded.fulfilled).toBe(false)
+        expect(encoded.responseHeaders).toStrictEqual(toHeaderEntries(headers))
+      })
     })
 
     // A body we cannot prove came from the origin has to be fulfilled, or a
@@ -1187,6 +1373,248 @@ describe('CdpFetchTransport', () => {
     })
   })
 
+  describe('reading a body in chunks', () => {
+    const scriptBody = 'function frameBusting(){if(window.top!==window.self){window.top.location=window.location}}\n'
+
+    // Answers Fetch.takeResponseBodyAsStream with a stream handle and IO.read
+    // with the body split into two reads, the second one base64-encoded.
+    const serveTakenBody = (client: ReturnType<typeof createClient>, body: string) => {
+      const half = Math.ceil(body.length / 2)
+
+      client.sendWithArgs('Fetch.takeResponseBodyAsStream').resolves({ stream: 'stream-1' })
+      client.sendWithArgs('IO.read').callsFake(vi.fn()
+      .mockResolvedValueOnce({ data: body.slice(0, half), base64Encoded: false, eof: false })
+      .mockResolvedValueOnce({ data: Buffer.from(body.slice(half)).toString('base64'), base64Encoded: true, eof: true }))
+    }
+
+    const driveScriptPause = async (onRequestPaused: Parameters<typeof driveResponsePause>[0]) => {
+      return driveResponsePause(onRequestPaused, {
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        url: 'https://app.example.test/main.js',
+        resourceType: 'Script',
+      }, {
+        headers: [
+          { name: 'Content-Type', value: 'application/javascript' },
+          { name: 'Content-Encoding', value: 'gzip' },
+        ],
+      })
+    }
+
+    it('fulfills an unchanged body with the bytes it read, since Chrome refuses to continue it', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => true })
+
+      serveTakenBody(client, scriptBody)
+
+      const onRequestPaused = await startTransport(transport, client)
+
+      await driveScriptPause(onRequestPaused)
+
+      expectNotCalledWith(client.send, 'Fetch.getResponseBody')
+      expectCalledWith(client.send, 'IO.read', { handle: 'stream-1', size: BODY_READ_CHUNK_BYTES })
+      expectCalledWith(client.send, 'IO.close', { handle: 'stream-1' })
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 200,
+        responsePhrase: 'OK',
+        responseHeaders: [{ name: 'content-type', value: 'application/javascript' }],
+        body: Buffer.from(scriptBody).toString('base64'),
+      })
+
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
+    })
+
+    it('hands the whole body to the middleware and fulfills its rewrite', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => true })
+      const seenBodies: string[] = []
+
+      serveTakenBody(client, scriptBody)
+
+      httpIntercept.use(async (req, next) => {
+        const response = await next(req)
+        const body = await readStream(response.bodyStream!)
+
+        seenBodies.push(body)
+
+        return { ...response, body: body.replaceAll('window.top', 'window.self') }
+      })
+
+      const onRequestPaused = await startTransport(transport, client)
+
+      await driveScriptPause(onRequestPaused)
+
+      expect(seenBodies).toEqual([scriptBody])
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 200,
+        responsePhrase: 'OK',
+        responseHeaders: [{ name: 'content-type', value: 'application/javascript' }],
+        body: Buffer.from(scriptBody.replaceAll('window.top', 'window.self')).toString('base64'),
+      })
+    })
+
+    it('fails the request when a read breaks off partway, since it can be neither continued nor fulfilled', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => true })
+
+      client.sendWithArgs('Fetch.takeResponseBodyAsStream').resolves({ stream: 'stream-1' })
+      client.sendWithArgs('IO.read').rejects(new Error('Invalid stream handle'))
+
+      const onRequestPaused = await startTransport(transport, client)
+
+      await driveScriptPause(onRequestPaused)
+
+      expectCalledWith(client.send, 'IO.close', { handle: 'stream-1' })
+      expectCalledWith(client.send, 'Fetch.failRequest', { requestId: 'fetch-request', errorReason: 'Failed' })
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
+      expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
+    })
+
+    it('continues the response when taking the body fails, since the body is still Chrome\'s', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => true })
+
+      client.sendWithArgs('Fetch.takeResponseBodyAsStream').rejects(new Error('Invalid InterceptionId.'))
+
+      const onRequestPaused = await startTransport(transport, client)
+
+      await driveScriptPause(onRequestPaused)
+
+      expectCalledWith(client.send, 'Fetch.continueResponse', { requestId: 'fetch-request' })
+      expectNotCalledWith(client.send, 'Fetch.failRequest')
+    })
+
+    it('drops a taken body once a response handler fails the request, so a later pause with the same id does not get it', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      let bodyInChunks = true
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => bodyInChunks })
+      const handlerErrors = [
+        Object.assign(new Error('forceNetworkError called'), { isForceNetworkError: true }),
+        new Error('handler threw'),
+      ]
+
+      serveTakenBody(client, scriptBody)
+      client.sendWithArgs('Fetch.getResponseBody').resolves({ body: 'b3JpZ2lu', base64Encoded: true })
+
+      httpIntercept.use(async (req, next) => {
+        await next(req)
+
+        throw handlerErrors.shift()
+      })
+
+      const onRequestPaused = await startTransport(transport, client)
+
+      await driveScriptPause(onRequestPaused)
+
+      expectCalledWith(client.send, 'Fetch.failRequest', { requestId: 'fetch-request', errorReason: 'Failed' })
+
+      bodyInChunks = false
+      client.send.mockClear()
+
+      await driveScriptPause(onRequestPaused)
+
+      expectCalledWith(client.send, 'Fetch.continueResponse', { requestId: 'fetch-request' })
+      expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
+    })
+
+    it('fulfills the body it read when a reset rejects the flow during the read', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => true })
+      const read = Promise.withResolvers<{ data: string, base64Encoded: boolean, eof: boolean }>()
+
+      client.sendWithArgs('Fetch.takeResponseBodyAsStream').resolves({ stream: 'stream-1' })
+      client.sendWithArgs('IO.read').returns(read.promise)
+
+      const onRequestPaused = await startTransport(transport, client)
+      const handled = onRequestPaused(createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1', resourceType: 'Script' }))
+
+      await tick()
+
+      const responseEvent = createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1', resourceType: 'Script', responseStatusCode: 200 })
+
+      responseEvent.responseHeaders = [{ name: 'Content-Type', value: 'application/javascript' }]
+
+      const responseHandled = onRequestPaused(responseEvent)
+
+      await vi.waitFor(() => expectCalledWith(client.send, 'IO.read'))
+
+      transport.reset()
+      read.resolve({ data: scriptBody, base64Encoded: false, eof: true })
+
+      await responseHandled
+      await handled
+
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 200,
+        responsePhrase: 'OK',
+        responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }],
+        body: Buffer.from(scriptBody).toString('base64'),
+      })
+
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
+    })
+
+    it('releases the body it read when the browser cancels the request during the read', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, readBodyInChunks: () => true })
+      const read = Promise.withResolvers<{ data: string, base64Encoded: boolean, eof: boolean }>()
+
+      // The proxy's error stage runs on Bluebird, which schedules with
+      // setImmediate, so the rejection reaches the transport's catch a turn later.
+      httpIntercept.use(async (req, next) => {
+        try {
+          return await next(req)
+        } catch (err) {
+          await new Promise((resolve) => setImmediate(resolve))
+
+          throw err
+        }
+      })
+
+      client.sendWithArgs('Fetch.takeResponseBodyAsStream').resolves({ stream: 'stream-1' })
+      client.sendWithArgs('IO.read').returns(read.promise)
+
+      const onRequestPaused = await startTransport(transport, client)
+      const handled = onRequestPaused(createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1', resourceType: 'Script' }))
+
+      await tick()
+
+      const responseEvent = createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1', resourceType: 'Script', responseStatusCode: 200 })
+
+      responseEvent.responseHeaders = [{ name: 'Content-Type', value: 'application/javascript' }]
+
+      const responseHandled = onRequestPaused(responseEvent)
+
+      await vi.waitFor(() => expectCalledWith(client.send, 'IO.read'))
+
+      onLoadingFailed(client, { requestId: 'network-1', canceled: true })
+      read.resolve({ data: scriptBody, base64Encoded: false, eof: true })
+
+      await responseHandled
+      await handled
+
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 200,
+        responsePhrase: 'OK',
+        responseHeaders: [{ name: 'Content-Type', value: 'application/javascript' }],
+        body: Buffer.from(scriptBody).toString('base64'),
+      })
+
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
+    })
+  })
+
   describe('request pause handling', () => {
     it('continues the request and resolves the pending flow from a matching response pause', async () => {
       const client = createClient()
@@ -1273,7 +1701,7 @@ describe('CdpFetchTransport', () => {
       await tick()
 
       expectCalledOnceWith(isAUTFrame, 'frame-1')
-      expectCalledWith(seenIsAutFrameHeader, 'true')
+      expectCalledWith(seenIsAutFrameHeader, getMetadataHeaderValue())
       // AUT marker must not leave the process toward the origin.
       expectCalledWith(client.send, 'Fetch.continueRequest', {
         requestId: 'fetch-request',
@@ -1478,7 +1906,7 @@ describe('CdpFetchTransport', () => {
 
       await tick()
 
-      expectCalledWith(seenExtraTargetHeader, 'true')
+      expectCalledWith(seenExtraTargetHeader, getMetadataHeaderValue())
       expectCalledWith(client.send, 'Fetch.continueRequest', {
         requestId: 'fetch-request',
         headers: [{
@@ -1796,6 +2224,79 @@ describe('CdpFetchTransport', () => {
       expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
     })
 
+    // https://github.com/cypress-io/cypress/issues/34704
+    // A redirect is fulfilled with an empty body whether or not its body would
+    // normally be read. EventSource bodies are streamed rather than read, so
+    // that case also checks a redirect never starts Network.streamResourceContent,
+    // even with streaming and capture enabled.
+    it.each([
+      { read: 'read', resourceType: 'Fetch', streamOptions: {} },
+      { read: 'skipped', resourceType: 'EventSource', streamOptions: { shouldStreamBody: () => true, shouldCaptureBody: () => true } },
+    ] as const)('fulfills a redirect whose location header middleware changed, when its body is $read', async ({ resourceType, streamOptions }) => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept, ...streamOptions })
+      const onRequestPaused = await startTransport(transport, client)
+
+      httpIntercept.use(async (req, next) => {
+        const response = await next(req)
+
+        return {
+          ...response,
+          body: await readStream(response.bodyStream!),
+          headers: {
+            ...response.headers,
+            location: '/rewritten',
+          },
+        }
+      })
+
+      await driveResponsePause(onRequestPaused, { requestId: 'fetch-request', networkId: 'network-1', resourceType }, {
+        statusCode: 302,
+        headers: [{ name: 'Location', value: '/original' }],
+      })
+
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 302,
+        responsePhrase: 'Found',
+        responseHeaders: [{ name: 'location', value: '/rewritten' }],
+        body: '',
+      })
+
+      expectNotCalledWith(client.send, 'Fetch.getResponseBody')
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
+      expectNotCalledWith(client.send, 'Network.streamResourceContent')
+    })
+
+    // Chrome pauses these at response-received, where continueResponse's
+    // headers take effect, so a changed location doesn't need a fulfill.
+    it.each([
+      { pause: 'a redirect status with no location', statusCode: 302, headers: [{ name: 'Date', value: 'today' }] },
+      { pause: 'a location on a non-redirect status', statusCode: 201, headers: [{ name: 'Location', value: '/created' }] },
+    ])('continues $pause when middleware changes the location', async ({ statusCode, headers }) => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept })
+      const onRequestPaused = await startTransport(transport, client)
+
+      httpIntercept.use(async (req, next) => {
+        const response = await next(req)
+
+        return { ...response, headers: { ...response.headers, location: '/rewritten' } }
+      })
+
+      await driveResponsePause(onRequestPaused, { requestId: 'fetch-request', networkId: 'network-1' }, { statusCode, headers })
+
+      expectCalledWith(client.send, 'Fetch.getResponseBody', { requestId: 'fetch-request' })
+      expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
+
+      const [[, continued]] = callsMatching(client.send, ['Fetch.continueResponse'])
+
+      expect(continued).toMatchObject({ requestId: 'fetch-request', responseCode: statusCode })
+      expect(continued.responseHeaders).toContainEqual({ name: 'location', value: '/rewritten' })
+    })
+
     it('matches request and response pauses by fetch request id', async () => {
       const client = createClient()
       const { transport } = createTransport(client)
@@ -1931,10 +2432,10 @@ describe('CdpFetchTransport', () => {
       })
     })
 
-    it('does not let a timed out redirect hop reject a newer hop with a distinct fetch request id', async () => {
-      vi.useFakeTimers()
+    it('keeps a newer redirect hop cancelable after an older hop sharing its network id finishes', async () => {
       const client = createClient()
-      const { transport } = createTransport(client)
+      const onRequestCanceled = vi.fn()
+      const { transport } = createTransport(client, { onRequestCanceled })
       const onRequestPaused = await startTransport(transport, client)
 
       const firstHandled = onRequestPaused(createPausedRequest({
@@ -1944,7 +2445,6 @@ describe('CdpFetchTransport', () => {
       }))
 
       await tick()
-      await vi.advanceTimersByTimeAsync(1)
 
       const secondHandled = onRequestPaused(createPausedRequest({
         requestId: 'second-request-pause-id',
@@ -1953,20 +2453,91 @@ describe('CdpFetchTransport', () => {
       }))
 
       await tick()
-      await vi.advanceTimersByTimeAsync(29999)
-      await firstHandled
 
       await onRequestPaused(createPausedRequest({
-        requestId: 'second-request-pause-id',
+        requestId: 'first-request-pause-id',
         networkId: 'shared-network-id',
-        url: 'https://example.test/final',
-        responseStatusCode: 200,
+        url: 'https://example.test/redirect',
+        responseStatusCode: 301,
       }))
+
+      await firstHandled
+
+      onLoadingFailed(client, { requestId: 'shared-network-id', canceled: true })
 
       await secondHandled
 
+      expectCalledOnceWith(onRequestCanceled, 'shared-network-id')
+      expectNotCalledWith(client.send, 'Fetch.continueResponse', { requestId: 'second-request-pause-id' })
+    })
+
+    it('fails the flow with ESOCKETTIMEDOUT when a request handler\'s responseTimeout elapses before headers arrive', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept })
+      const onRequestPaused = await startTransport(transport, client)
+      let upstreamError: (Error & { code?: string }) | undefined
+
+      httpIntercept.use(async (req, next) => {
+        try {
+          return await next({ ...req, responseTimeout: 45000 })
+        } catch (err) {
+          upstreamError = err as Error
+
+          throw err
+        }
+      })
+
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+
+      try {
+        const handled = onRequestPaused(createPausedRequest({
+          requestId: 'fetch-request',
+          networkId: 'network-1',
+          resourceType: 'XHR',
+        }))
+
+        await vi.advanceTimersByTimeAsync(44999)
+
+        expect(upstreamError).toBeUndefined()
+
+        await vi.advanceTimersByTimeAsync(1)
+        await handled
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(upstreamError?.code).toBe('ESOCKETTIMEDOUT')
+      expect(transport['inFlightRequests'].size).toBe(0)
+    })
+
+    it('waits for a response pause however long the origin takes to send headers when no responseTimeout is set', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: false })
+      const client = createClient()
+      const { transport } = createTransport(client)
+      const onRequestPaused = await startTransport(transport, client)
+
+      const handled = onRequestPaused(createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        resourceType: 'XHR',
+      }))
+
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
+
+      await onRequestPaused(createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        resourceType: 'XHR',
+        responseStatusCode: 200,
+      }))
+
+      await handled
+
       expectCalledWith(client.send, 'Fetch.continueResponse', {
-        requestId: 'second-request-pause-id',
+        requestId: 'fetch-request',
         responseCode: 200,
       })
     })
@@ -3317,6 +3888,29 @@ describe('CdpFetchTransport', () => {
         expect(Buffer.concat(chunks).toString()).toBe('captured-chunk')
       })
 
+      it('caps the capture only when the response has no valid content-length', async () => {
+        const capped = async (headers: Protocol.Fetch.HeaderEntry[]) => {
+          const client = createClient()
+          const { transport, bodyCapture } = createTransport(client, {
+            shouldStreamBody: () => true,
+            shouldCaptureBody: () => true,
+          })
+          const armSpy = vi.spyOn(bodyCapture, 'arm')
+          const onRequestPaused = await startTransport(transport, client)
+
+          await driveResponsePause(onRequestPaused, {
+            requestId: 'fetch-request',
+            networkId: 'network-1',
+          }, { headers })
+
+          return armSpy.mock.calls[0][2]?.capped
+        }
+
+        expect(await capped([{ name: 'content-type', value: 'application/wasm' }, { name: 'content-length', value: '62914577' }])).toBe(false)
+        expect(await capped([{ name: 'content-type', value: 'application/x-ndjson' }])).toBe(true)
+        expect(await capped([{ name: 'content-length', value: 'abc' }])).toBe(true)
+      })
+
       it('does not arm the capture pump when shouldCaptureBody is unset (default)', async () => {
         const client = createClient()
         const { transport } = createTransport(client, {
@@ -3507,7 +4101,7 @@ describe('CdpFetchTransport', () => {
       })
     })
 
-    it('does not charge the response body transfer against the response pause timeout', async () => {
+    it('does not charge the response body transfer against the responseTimeout', async () => {
       const client = createClient()
       const httpIntercept = new HttpIntercept(createCdpFetchCodec())
       const { transport } = createTransport(client, { httpIntercept })
@@ -3516,7 +4110,7 @@ describe('CdpFetchTransport', () => {
 
       client.sendWithArgs('Fetch.getResponseBody').returns(slowBody.promise)
 
-      httpIntercept.use(async (req, next) => next(req))
+      httpIntercept.use(async (req, next) => next({ ...req, responseTimeout: 30000 }))
 
       vi.useFakeTimers({ shouldAdvanceTime: false })
 
@@ -3534,8 +4128,6 @@ describe('CdpFetchTransport', () => {
           responseStatusCode: 200,
         }))
 
-        // the pause already arrived, so a body slower than the 30s pause
-        // timeout must not fail the flow
         await vi.advanceTimersByTimeAsync(31000)
 
         slowBody.resolve({ body: '', base64Encoded: false })
@@ -4401,6 +4993,38 @@ describe('CdpFetchTransport', () => {
       // to release — sending one would target a request id CDP no longer knows
       expectNotCalledWith(client.send, 'Fetch.continueResponse')
       expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
+    })
+
+    it('cancels the flow when the browser dropped the pause before it was continued', async () => {
+      const client = createClient()
+      const onRequestCanceled = vi.fn()
+      const { transport } = createTransport(client, { httpIntercept: new HttpIntercept(createCdpFetchCodec()), onRequestCanceled })
+      const onRequestPaused = await startTransport(transport, client)
+
+      client.sendWithArgs('Fetch.continueRequest').rejects(new Error('Invalid InterceptionId.'))
+
+      await onRequestPaused(createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+      }))
+
+      expectCalledOnceWith(onRequestCanceled, 'network-1')
+    })
+
+    it('does not cancel the flow for other continueRequest failures', async () => {
+      const client = createClient()
+      const onRequestCanceled = vi.fn()
+      const { transport } = createTransport(client, { httpIntercept: new HttpIntercept(createCdpFetchCodec()), onRequestCanceled })
+      const onRequestPaused = await startTransport(transport, client)
+
+      client.sendWithArgs('Fetch.continueRequest').rejects(new Error('Invalid header: x-cypress-is-aut-frame'))
+
+      await onRequestPaused(createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+      }))
+
+      expect(onRequestCanceled).not.toHaveBeenCalled()
     })
 
     it('leaves a genuine network failure to the response error pause', async () => {

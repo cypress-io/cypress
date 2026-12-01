@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 import chalk from 'chalk'
 import Debug from 'debug'
 
@@ -160,7 +160,7 @@ describe('lib/tap error registry lookup', () => {
     const copy = tapErrorCopy('SOMETHING_THIS_CLI_HAS_NEVER_HEARD_OF')
 
     expect(copy.description).to.eq(TAP_ERROR_COPY.PROTOCOL_MISMATCH.description)
-    expect(copy.recommendGhIssue).to.be.true
+    expect(copy.recommendGhIssue).toBe(true)
   })
 
   it('falls back for an inherited name rather than a prototype member', () => {
@@ -205,7 +205,7 @@ describe('lib/tap version skew', () => {
 })
 
 describe('lib/tap error rendering', () => {
-  const stderr = (): string => stripAnsi(vi.mocked(console.error).mock.calls.flat().join(' '))
+  const stderr = (): string => stripVTControlCharacters(vi.mocked(console.error).mock.calls.flat().join(' '))
 
   beforeEach(() => {
     logger.reset()
@@ -444,7 +444,7 @@ describe('lib/tap error rendering', () => {
       Debug.disable()
     }
 
-    const logged = stripAnsi(written.mock.calls.flat().join(' '))
+    const logged = stripVTControlCharacters(written.mock.calls.flat().join(' '))
 
     expect(logged).to.contain('read of undefined property')
     expect(logged).to.contain('tap-errors.spec.ts')

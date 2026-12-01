@@ -73,6 +73,7 @@ export function register (): void {
   }
 
   // @ts-expect-error - it is missing only, skip, and retries which are overridden below
+  // eslint-disable-next-line no-global-assign -- @cypress/grep filters tests by replacing the global it
   it = function itGrep (name: string, options: any, callback?: Func | AsyncFunc): Mocha.Test | void[] {
     if (typeof options === 'function') {
       callback = options
@@ -146,6 +147,7 @@ export function register (): void {
   }
 
     // @ts-expect-error - it is missing only and skip which are overridden below
+  // eslint-disable-next-line no-global-assign -- @cypress/grep filters tests by replacing the global describe
   describe = function describeGrep (name: string, options: any, callback?: Func | AsyncFunc): Mocha.Suite {
     if (typeof options === 'function') {
       callback = options
@@ -182,7 +184,9 @@ export function register (): void {
     suiteStack.pop()
   }
 
+  // eslint-disable-next-line no-global-assign -- @cypress/grep filters tests by replacing the global context alias
   context = describe
+  // eslint-disable-next-line no-global-assign -- @cypress/grep filters tests by replacing the global specify alias
   specify = it
 
   // A skipped test has to pass the filter too.  Mocha registers one as

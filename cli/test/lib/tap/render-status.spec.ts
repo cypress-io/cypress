@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderStatusHuman } from '../../../lib/tap/render/status'
 import type { TapStatus } from '../../../lib/tap/types'
@@ -8,7 +8,7 @@ import type { TapStatus } from '../../../lib/tap/types'
 // expected reading is written in.
 process.env.TZ = 'UTC'
 
-const render = (status: TapStatus): string => stripAnsi(renderStatusHuman(status))
+const render = (status: TapStatus): string => stripVTControlCharacters(renderStatusHuman(status))
 
 describe('lib/tap/render/status', () => {
   it('renders a mid-run status: the session row, the spec led by its phase icon and trailed by the run start, counts, and the pin', () => {
@@ -121,6 +121,27 @@ describe('lib/tap/render/status', () => {
     expect(output).toContain('● error')
     expect(output).toContain('/projects/app')
     expect(output).toContain('Your configFile is invalid')
+  })
+
+  it('renders a plugins process crash beneath the phase of a session that keeps running', () => {
+    const output = render({
+      status: 'browser not selected',
+      pid: 111,
+      projectRoot: '/projects/app',
+      testingType: 'e2e',
+      browserAttached: false,
+      browserName: null,
+      pluginsError: 'The plugins process exited unexpectedly',
+    })
+
+    expect(output).toBe([
+      'PID  PROJECT                          TYPE  BROWSER',
+      '111  /projects/app (plugins stopped)  e2e   —',
+      '',
+      '● browser not selected',
+      '',
+      'The plugins process exited unexpectedly',
+    ].join('\n'))
   })
 
   it('renders the minimal not-connected phase as a single line', () => {

@@ -5,7 +5,7 @@ import path from 'path'
 import os from 'os'
 import cp from 'child_process'
 import fs from 'fs-extra'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 import { TAP_ERROR_COPY } from '@packages/cypress-sessions'
 import type { TapErrorCopy } from '@packages/cypress-sessions'
 import { openTapSession, openDetachedTapSession, openTapSessionViaModuleApi, tapWithoutSession } from '../lib/tap-open'
@@ -78,7 +78,7 @@ const snapshotRendering = (name: string, text: string, extra: Array<[RegExp, str
   globals.CACHED_CWD_FOR_SNAP_SHOT_IT = path.join(__dirname, '..')
 
   // `layout` can leave column padding behind ANSI resets, so trim after stripping them.
-  let normalized = stripAnsi(text)
+  let normalized = stripVTControlCharacters(text)
   .split('\n')
   .map((line) => line.trimEnd())
   .join('\n')
@@ -601,7 +601,7 @@ describe('tap CLI against a settled run', function () {
     snapshotRendering('specs listing', [heading, ...rows.sort()].join('\n'), [
       // Each row trails git's relative last-modified time, which drifts with the
       // clock — "a few seconds ago" the moment after scaffolding, more later.
-      [/ {2,}[\w ]+ ago$/gm, '  <modified>'],
+      [/ {2}[\w ]+ ago$/gm, '  <modified>'],
     ])
   })
 
@@ -1635,7 +1635,7 @@ describe('tap CLI debugging a failed run end to end', function () {
     )
 
     snapshotRendering('complete failed run debugging journey', journeyOutput.join('\n\n'), [
-      [/ {2,}[\w ]+ ago$/gm, '  <modified>'],
+      [/ {2}[\w ]+ ago$/gm, '  <modified>'],
       [new RegExp(pid, 'g'), '<pid>'],
       [/x \d+ {3}y \d+/, 'x <x>   y <y>'],
       [/ {2,}/g, '  '],
@@ -2198,6 +2198,65 @@ describe('tap CLI against a spec that cannot be built', function () {
  * A before-all that throws takes its whole suite with it. Skipped is the one
  * outcome the counts strip shows only when it is non-zero.
  */
+/**
+ * A configuration that breaks after the project loaded leaves the server, and the
+ * browser showing the last run, up and answering, so only the `error` stage says
+ * the project is broken. Cypress stops watching the file once it fails to load, so
+ * the session stays broken until it is restarted.
+ */
+describe('tap CLI against a session whose configuration breaks', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let session: TapSession
+
+  before(async () => {
+    session = await openTapSession('tap-retries')
+    await session.runSpec(SPEC)
+
+    await fs.writeFile(path.join(session.projectRoot, 'cypress.config.js'), `throw new Error('this-configuration-is-broken')\n`)
+  })
+
+  after(async () => {
+    await session?.kill()
+  })
+
+  it('reports the error instead of the run the browser still shows', async () => {
+    const broken = await session.waitForStatus((status) => status.status === 'error', 'the broken configuration reported')
+
+    expect(broken.error, 'the reason the project stopped loading').to.include('this-configuration-is-broken')
+    expect(broken.pid).to.be.a('number')
+    expect(broken.spec, 'the last run no longer describes the project').to.be.undefined
+    expect(broken.results).to.be.undefined
+  })
+
+  it('renders the error for humans', async () => {
+    const result = await session.tap(['status'])
+
+    expect(result.exitCode).to.eq(0)
+    expect(result.stdout).to.include('error')
+    expect(result.stdout).to.include('this-configuration-is-broken')
+  })
+
+  it('lists the session as one that could not load', async () => {
+    const broken = await session.waitForStatus((status) => status.status === 'error', 'the broken configuration reported')
+    const listed = (await session.tap(['--json', 'sessions'])).json<Array<{ pid: number, loadError?: string }>>()
+
+    expect(listed.find((entry) => entry.pid === broken.pid)?.loadError).to.include('this-configuration-is-broken')
+  })
+
+  it('refuses the commands that drive the session, pointing them at status', async () => {
+    await session.waitForStatus((status) => status.status === 'error', 'the broken configuration reported')
+
+    const read = await session.tap(['dom'])
+    const run = await session.tap(['run', SPEC])
+
+    expect(read.exitCode).to.eq(1)
+    expect(failureOutput(read)).to.include(copyFor('PROJECT_NOT_LOADED'))
+    expect(run.exitCode).to.eq(1)
+    expect(failureOutput(run)).to.include(copyFor('PROJECT_NOT_LOADED'))
+  })
+})
+
 describe('tap CLI against a suite a hook took down', function () {
   this.timeout(SUITE_TIMEOUT_MS)
 

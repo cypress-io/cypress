@@ -6,8 +6,7 @@
   "main": "lib-dist/index.js",
   "files": [
     "app-dist",
-    "lib-dist",
-    "theme"
+    "lib-dist"
   ],
   "scripts": {
     "build": "gulp build",
@@ -37,9 +36,10 @@
     "@packages/eslint-config": "0.0.0-development",
     "@packages/icons": "0.0.0-development",
     "@packages/socket": "0.0.0-development",
+    "@packages/vitest-setup": "0.0.0-development",
     "@types/webextension-polyfill": "0.12.4",
     "chokidar-cli": "2.1.0",
-    "eslint": "^9.31.0",
+    "eslint": "^10.14.0",
     "fs-extra": "9.1.0",
     "gulp": "4.0.2",
     "jiti": "^2.4.2",

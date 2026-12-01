@@ -5,6 +5,7 @@ import CDP from 'chrome-remote-interface'
 import type { CypressError } from '@packages/errors'
 import type { DebuggableCDPClient } from './debug-cdp-connection'
 import { debugCdpConnection } from './debug-cdp-connection'
+import { sendLargeMessagesInFragments } from './send-large-messages-in-fragments'
 import type { CdpEvent, CdpCommand } from './cdp_automation'
 import { CDPDisconnectedError, CDPTerminatedError, CDPAlreadyConnectedError } from './cri-errors'
 import { asyncRetry } from '../../util/async_retry'
@@ -39,6 +40,9 @@ type CDPConnectionEventListeners = {
   'cdp-connection-reconnect-error': (err: CypressError) => void
   'cdp-connection-reconnect': () => void
   'cdp-connection-closed': () => void
+  // Only for a socket that closed without disconnect() being called, which
+  // 'cdp-connection-closed' can't tell apart from one Cypress closed itself.
+  'cdp-connection-lost': () => void
   'cdp-connection-reconnect-attempt': (attemptNumber: number) => void
 }
 export type CDPConnectionEvent = keyof CDPConnectionEventListeners
@@ -100,6 +104,10 @@ export class CDPConnection {
 
     this._connection = await CDP(this._options) as CdpClient
 
+    // Before the debug logger, which wraps `_ws.send` too and parses each call
+    // as JSON, so it has to see whole messages rather than fragments.
+    sendLargeMessagesInFragments(this._connection)
+
     debugCdpConnection(this.verboseDebug.namespace, this._connection as DebuggableCDPClient)
 
     this._connection.on('event', this._broadcastEvent)
@@ -126,6 +134,7 @@ export class CDPConnection {
     }
 
     this._emitter.emit('cdp-connection-closed')
+    this._emitter.emit('cdp-connection-lost')
   }
 
   async disconnect () {

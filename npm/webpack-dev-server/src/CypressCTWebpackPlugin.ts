@@ -1,16 +1,16 @@
 import type { Compiler, Compilation } from 'webpack'
 import type webpack from 'webpack'
 import type { EventEmitter } from 'events'
-import _ from 'lodash'
 import fs from 'fs-extra'
 import path from 'path'
+import { isDeepStrictEqual } from 'node:util'
 
 interface CypressCTWebpackPluginOptions {
   files: Cypress.Cypress['spec'][]
   projectRoot: string
   supportFile: string | false
   devServerEvents: EventEmitter
-  webpack: Function
+  webpack: typeof webpack
   indexHtmlFile: string
 }
 
@@ -29,7 +29,7 @@ export class CypressCTWebpackPlugin {
   private files: Cypress.Cypress['spec'][] = []
   private supportFile: string | false
   private compilation: Compilation | null = null
-  private webpack: Function
+  private webpack: typeof webpack
   private indexHtmlFile: string
 
   private readonly projectRoot: string
@@ -53,7 +53,7 @@ export class CypressCTWebpackPlugin {
     }
   }
 
-  private beforeCompile = async (compilationParams: object, callback: Function) => {
+  private beforeCompile = async (compilationParams: object, callback: () => void) => {
     if (!this.compilation) {
       callback()
 
@@ -99,7 +99,7 @@ export class CypressCTWebpackPlugin {
    * See https://github.com/cypress-io/cypress/issues/24398
    */
   private onSpecsChange = async ({ specs, options }: { specs: Cypress.Cypress['spec'][], options?: { neededForJustInTimeCompile: boolean } }) => {
-    if (!this.compilation || _.isEqual(specs, this.files)) {
+    if (!this.compilation || isDeepStrictEqual(specs, this.files)) {
       return
     }
 
@@ -122,7 +122,7 @@ export class CypressCTWebpackPlugin {
   private addCompilationHooks = (compilation: Compilation) => {
     this.compilation = compilation
 
-    const loader = (this.webpack as typeof webpack).NormalModule.getCompilationHooks(compilation).loader
+    const loader = this.webpack.NormalModule.getCompilationHooks(compilation).loader
 
     loader.tap('CypressCTPlugin', this.addLoaderContext)
   }

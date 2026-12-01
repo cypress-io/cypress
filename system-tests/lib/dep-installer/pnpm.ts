@@ -1,6 +1,6 @@
 import path from 'path'
-import tempDir from 'temp-dir'
 import { homedir } from 'os'
+import { tmpDir } from '../fixtures'
 import type { InstallCommand } from './types'
 
 export function getPnpmCommand (opts: {
@@ -18,7 +18,7 @@ export function getPnpmCommand (opts: {
   if (!opts.updateLockFile) cmd += ' --frozen-lockfile'
 
   if (opts.isCI) cmd += ` --store-dir=${homedir()}/.pnpm-store`
-  else cmd += ` --store-dir=${path.join(tempDir, 'cy-system-tests-pnpm-store', String(Date.now()))}`
+  else cmd += ` --store-dir=${path.join(tmpDir, 'cy-system-tests-pnpm-store', String(Date.now()))}`
 
   return { cmd }
 }
