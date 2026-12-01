@@ -16,7 +16,7 @@ Each kind of snapshot below has its own update mechanism — using the wrong one
   `system-tests/lib/snapshot.ts`) — `SNAPSHOT_UPDATE=1 yarn test <name-fragment>`
 - **vitest `.snap`** (`cli`, `@packages/{config,launcher}`, `npm/webpack-dev-server`) —
   `yarn test -u` in that workspace
-- **`scripts` vitest `.snap`** — `yarn test-scripts:vitest -u` from the repo root.
+- **`scripts` vitest `.snap`** — `yarn test-scripts -u` from the repo root.
   `internal-scripts` has no `test` script
 - **`npm/webpack-preprocessor` `.snap`** — `yarn test-e2e -u`. Its `test` script is the
   webpack-5 matrix runner, which swallows `-u`, rewrites `package.json`, and reinstalls

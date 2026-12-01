@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderAmbiguousHuman } from '../../../lib/tap/render/ambiguous'
 import type { FrameAmbiguousResult } from '../../../lib/tap/aut/single-match'
 
-const render = (result: FrameAmbiguousResult): string => stripAnsi(renderAmbiguousHuman(result))
+const render = (result: FrameAmbiguousResult): string => stripVTControlCharacters(renderAmbiguousHuman(result))
 
 const numbered = (...selectors: string[]) => selectors.map((selector, index) => ({ index, selector }))
 

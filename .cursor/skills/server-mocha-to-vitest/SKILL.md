@@ -25,8 +25,8 @@ is not covered; you already know it. Parent issue: cypress-io/cypress#34846.
   gone when you finish. Never leave a file half-converted: every `it` in the original is
   ported, or the file is not touched at all.
 - The new file imports from `vitest` explicitly and uses nothing else for test plumbing:
-  no `spec_helper`, `mockery`, `proxyquire`, `sinon`, `chai` or its plugins, `snap-shot-it`,
-  `mocked-env`. Keep `nock`, `supertest`, `express`, `lodash`, `bluebird` where the original
+  no `spec_helper`, `mockery`, `proxyquire`, `sinon`, `chai` or its plugins, `snap-shot-it`.
+  Keep `nock`, `supertest`, `express`, `lodash`, `bluebird` where the original
   used them for real work.
 - Never weaken a test: no `.skip`, no dropped or loosened assertion, no `vitest -u` to make a
   snapshot agree. If a test cannot be made green, leave it failing and say why in the PR.
