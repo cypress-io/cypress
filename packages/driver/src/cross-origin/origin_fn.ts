@@ -13,7 +13,7 @@ interface RunOriginFnOptions {
   file?: string
   fn: string
   skipConfigValidation: boolean
-  state: {}
+  state: Record<string, unknown>
   logCounter: number
 }
 
@@ -22,7 +22,7 @@ interface serializedRunnable {
   type: string
   title: string
   parent: serializedRunnable
-  ctx: {}
+  ctx: Record<string, unknown>
   _currentRetry: number
   _timeout: number
   titlePath: string
@@ -89,7 +89,6 @@ const getCallbackFn = async (fn: string, file?: string) => {
     body: JSON.stringify({
       file,
       fn: `${callbackName} = ${fn};`,
-      projectRoot: Cypress.config('projectRoot'),
     }),
     headers: {
       'Content-Type': 'application/json',

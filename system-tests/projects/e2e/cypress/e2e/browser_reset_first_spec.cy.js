@@ -1,5 +1,5 @@
 /* eslint-disable
-    mocha/no-global-tests,
+    mocha/no-top-level-tests,
     no-undef
 */
 const req = (win) => {
@@ -16,6 +16,10 @@ const req = (win) => {
     return xhr.send()
   })
 }
+
+// Opening a database writes its files to disk, which slows down sharply on a
+// busy CI machine, so these steps get a longer timeout than the default.
+const indexedDBTimeout = 15000
 
 const indexedDB = (win) => {
   return new Promise((resolve, reject) => {
@@ -62,8 +66,8 @@ const iframeIndexedDB = (query) => {
 it('makes cached request', () => {
   cy.visit('http://localhost:1515/browser_reset.html')
   .then(req) // this creates the disk cache
-  .then(indexedDB) // this creates the indexedDB
+  .then({ timeout: indexedDBTimeout }, indexedDB) // this creates the indexedDB
   .then(swReq) // this creates the service worker
-  .then(iframeIndexedDB('?write')) // this creates an indexedDB on an origin that is never visited
+  .then({ timeout: indexedDBTimeout }, iframeIndexedDB('?write')) // this creates an indexedDB on an origin that is never visited
   .should('be.true')
 })

@@ -505,15 +505,17 @@ describe('e2e record', () => {
     })
   })
 
-  context('platform.browserFamily', () => {
+  context('platform browser', () => {
     setupStubbedServer(createRoutes())
 
-    const familyByBrowser = {
-      electron: 'chromium',
-      chrome: 'chromium',
-      'chrome-for-testing': 'chromium',
-      firefox: 'firefox',
-      webkit: 'webkit',
+    // Electron, Chrome and Chrome for Testing share the `chromium` family, so
+    // only the display name shows which of them the run reported.
+    const platformByBrowser = {
+      electron: { browserFamily: 'chromium', browserName: 'Electron' },
+      chrome: { browserFamily: 'chromium', browserName: 'Chrome' },
+      'chrome-for-testing': { browserFamily: 'chromium', browserName: 'Chrome for Testing' },
+      firefox: { browserFamily: 'firefox', browserName: 'Firefox' },
+      webkit: { browserFamily: 'webkit', browserName: 'WebKit' },
     }
 
     systemTests.it('is sent on POST /runs and instance create matching the launched browser', {
@@ -528,22 +530,24 @@ describe('e2e record', () => {
       expectedExitCode: 0,
       onRun (execFn, browser) {
         return execFn().then(() => {
-          const expectedFamily = familyByBrowser[browser]
+          const expected = platformByBrowser[browser]
 
-          expect(expectedFamily, `no browserFamily mapping for browser: ${browser}`).to.exist
+          expect(expected, `no platform mapping for browser: ${browser}`).to.exist
 
           const requests = getRequests()
           const postRun = requests.find((r) => r.url === 'POST /runs')
 
           expect(postRun, 'POST /runs').to.exist
-          expect(postRun.body.platform.browserFamily).to.eq(expectedFamily)
+          expect(postRun.body.platform).to.include(expected)
+          expect(postRun.body.platform.browserVersion).to.be.a('string').and.not.empty
 
           const instanceCreate = requests.find((r) => {
             return r.url.startsWith('POST /runs/') && r.url.endsWith('/instances')
           })
 
           expect(instanceCreate, 'POST /runs/:id/instances').to.exist
-          expect(instanceCreate.body.platform.browserFamily).to.eq(expectedFamily)
+          expect(instanceCreate.body.platform).to.include(expected)
+          expect(instanceCreate.body.platform.browserVersion).to.eq(postRun.body.platform.browserVersion)
         })
       },
     })
@@ -1137,7 +1141,7 @@ describe('e2e record', () => {
         },
       }))
 
-      // the other 422 tests for this are in integration/cypress_spec
+      // the other 422 tests for this are in integration/cypress.spec.ts
       it('errors and exits when group name is in use', function () {
         process.env.CIRCLECI = '1'
 
@@ -1430,7 +1434,7 @@ describe('e2e record', () => {
         })
       })
 
-      it('errors and exits when auto cancel not available in plan', function () {
+      it('errors and exits when auto cancel not available in plan with 1 when posix exit codes are enabled', function () {
         return systemTests.exec(this, {
           key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
           configFile: 'cypress-with-project-id.config.js',
@@ -2142,7 +2146,7 @@ describe('e2e record', () => {
           },
         }))
 
-        // the other 422 tests for this are in integration/cypress_spec
+        // the other 422 tests for this are in integration/cypress.spec.ts
         it('errors and exits when group name is in use', function () {
           process.env.CIRCLECI = '1'
 
@@ -2247,6 +2251,7 @@ describe('e2e record', () => {
           record: true,
           parallel: true,
           ciBuildId: 'ciBuildId123',
+          snapshot: true,
           expectedExitCode: 1,
         })
         .then(() => {
@@ -2268,6 +2273,7 @@ describe('e2e record', () => {
           group: 'foo',
           record: true,
           ciBuildId: 'ciBuildId123',
+          snapshot: true,
           expectedExitCode: 1,
         })
         .then(() => {
@@ -2651,6 +2657,7 @@ describe('e2e record', () => {
 
       describe('passing', () => {
         enableCaptureProtocol()
+
         it('retrieves the capture protocol, uploads the db, and updates the artifact upload report', function () {
           return systemTests.exec(this, {
             key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
@@ -2720,6 +2727,7 @@ describe('e2e record', () => {
 
       describe('when the tab crashes in chrome', () => {
         enableCaptureProtocol()
+
         it('posts accurate test results', function () {
           return systemTests.exec(this, {
             key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
@@ -2758,6 +2766,7 @@ describe('e2e record', () => {
 
       describe('when there is an async error thrown from config file', () => {
         enableCaptureProtocol()
+
         it('posts accurate test results', function () {
           return systemTests.exec(this, {
             key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
@@ -2779,6 +2788,7 @@ describe('e2e record', () => {
 
       describe('protocol runtime errors', () => {
         enableCaptureProtocol()
+
         describe('db size too large', () => {
           beforeEach(() => {
             return fsPromise.writeFile(archiveFile, randomBytes(1024))
@@ -2818,6 +2828,7 @@ describe('e2e record', () => {
 
         describe('db is unreadable', () => {
           enableCaptureProtocol(PROTOCOL_STUB_NO_DB_WRITE)
+
           beforeEach(() => {
             if (fs.existsSync(archiveFile)) {
               return fsPromise.rm(archiveFile)
@@ -3035,6 +3046,7 @@ describe('capture-protocol api errors', () => {
 
   describe('upload 500 - tries 3 times and fails', () => {
     stubbedServerWithErrorOn('putCaptureProtocolUpload')
+
     it('continues', function () {
       process.env.API_RETRY_INTERVALS = '1000'
 
@@ -3075,6 +3087,7 @@ describe('capture-protocol api errors', () => {
     const errorResponseMimeType = 'application/xml'
 
     stubbedServerWithErrorOn('putCaptureProtocolUpload', Number.MAX_SAFE_INTEGER, 503, errorResponseMimeType, errorResponseBody)
+
     it('continues', function () {
       process.env.API_RETRY_INTERVALS = '1000'
 
@@ -3174,6 +3187,7 @@ describe('capture-protocol api errors', () => {
 
   describe('fetch script 500', () => {
     stubbedServerWithErrorOn('getCaptureScript', Infinity, 500, 'text/plain', '500 - Internal Server Error')
+
     it('continues', function () {
       process.env.API_RETRY_INTERVALS = '1000'
 

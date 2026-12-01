@@ -3,7 +3,8 @@ import assert from 'assert'
 import arch from 'arch'
 import os from 'os'
 import ospath from 'ospath'
-import hasha from 'hasha'
+import { createHash } from 'node:crypto'
+import { pipeline } from 'node:stream/promises'
 import tty from 'tty'
 import path from 'path'
 import { isCI as isCi } from 'ci-info'
@@ -22,6 +23,7 @@ import logger from './logger'
 import Debug from 'debug'
 import fs from 'fs-extra'
 import { relativeToRepoRoot } from './relative-to-repo-root'
+import { resolveDevelopmentCloudWorkspaceNumber } from './development-cloud-workspace'
 
 const debug = Debug('cypress:cli')
 
@@ -33,7 +35,9 @@ const issuesUrl = 'https://github.com/cypress-io/cypress/issues'
 const getFileChecksum = (filename: string): any => {
   assert.ok(_.isString(filename) && !_.isEmpty(filename), 'expected filename')
 
-  return hasha.fromFile(filename, { algorithm: 'sha512' })
+  const hash = createHash('sha512')
+
+  return pipeline(fs.createReadStream(filename), hash).then(() => hash.digest('hex'))
 }
 
 const getFileSize = async (filename: string): Promise<any> => {
@@ -253,6 +257,13 @@ const getApplicationDataFolder = (...paths: string[]): string => {
 
   // allow overriding the app_data folder
   let folder = env.CYPRESS_CONFIG_ENV || env.CYPRESS_INTERNAL_ENV || 'development'
+  const cloudWorkspaceNum = resolveDevelopmentCloudWorkspaceNumber(folder, env)
+  const hasCloudWorkspace = cloudWorkspaceNum !== undefined
+
+  if (hasCloudWorkspace) {
+    folder = `${folder}-workspace-${cloudWorkspaceNum}`
+  }
+
   // eslint-disable-next-line no-restricted-syntax
   const pkg = JSON.parse(fs.readFileSync(relativeToRepoRoot('package.json') as string, 'utf8'))
   const PRODUCT_NAME = pkg.productName || pkg.name
@@ -295,6 +306,7 @@ const util = {
       return value ? '1' : '0'
     })
     .extend(this.getOriginalNodeOptions())
+    .extend(this.getTerminalSize())
     .value()
   },
 
@@ -314,6 +326,13 @@ const util = {
       FORCE_STDOUT_TTY: this.isTty(process.stdout.fd),
       FORCE_STDERR_TTY: this.isTty(process.stderr.fd),
     }
+  },
+
+  // On Windows the binary's stdio is always piped, so it cannot measure the terminal itself
+  getTerminalSize (): { FORCE_TTY_COLUMNS?: string, FORCE_TTY_ROWS?: string } {
+    const stream = [process.stdout, process.stderr].find((s) => s.isTTY && s.columns && s.rows)
+
+    return stream ? { FORCE_TTY_COLUMNS: String(stream.columns), FORCE_TTY_ROWS: String(stream.rows) } : {}
   },
 
   getEnvColors (): any {
@@ -391,6 +410,11 @@ const util = {
     return chalk.blue(...args)
   },
 
+  // Download and unzip progress use this to limit how often they update.
+  // In an interactive terminal each update redraws the install task list,
+  // so updating for every chunk or entry slows the install down.
+  progressThrottleMs: 100,
+
   calculateEta (percent: number, elapsed: number): number {
     // returns the number of seconds remaining
 
@@ -422,7 +446,7 @@ const util = {
   },
 
   isSemver (str: string): boolean {
-    return /^(\d+\.)?(\d+\.)?(\*|\d+)$/.test(str)
+    return /^(?:\d+\.)?(?:\d+\.)?(?:\*|\d+)$/.test(str)
   },
 
   isExecutableAsync (filePath: string): any {

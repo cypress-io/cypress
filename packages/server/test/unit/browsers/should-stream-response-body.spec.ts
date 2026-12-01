@@ -117,11 +117,10 @@ describe('shouldStreamResponseBody', () => {
   })
 
   describe('service-worker script request', () => {
+    // the script body is left as the origin served it on this path, so nothing
+    // needs it materialized
     runCases([
-      ['materializes when the service-worker request header is "script"', { requestHeaders: { 'service-worker': 'script' } }, undefined, false],
-      ['matches the service-worker header name case-insensitively', { requestHeaders: { 'Service-Worker': 'script' } }, undefined, false],
-      ['streams when the service-worker header has a different value', { requestHeaders: { 'service-worker': 'navigate' } }, undefined, true],
-      ['matches the service-worker header value case-insensitively', { requestHeaders: { 'service-worker': 'Script' } }, undefined, false],
+      ['streams when the service-worker request header is "script"', { requestHeaders: { 'service-worker': 'script' } }, undefined, true],
     ])
   })
 
@@ -133,21 +132,33 @@ describe('shouldStreamResponseBody', () => {
     ])
   })
 
-  describe('provably finite (content-length)', () => {
-    const cases: Case[] = [
-      ['materializes content-length: 0', { responseHeaders: [{ name: 'content-length', value: '0' }] }, undefined, false],
-      ['materializes a content-length with surrounding whitespace', { responseHeaders: [{ name: 'content-length', value: '  123 ' }] }, undefined, false],
+  // #35209: the repro's 60 MiB .wasm, fetched by the page with nothing reading its body
+  describe('content-length', () => {
+    const wasmResponse: Protocol.Fetch.HeaderEntry[] = [
+      { name: 'content-type', value: 'application/wasm' },
+      { name: 'content-length', value: '62914577' },
     ]
 
-    for (const malformed of ['abc', '-5', '1e3']) {
-      cases.push([`treats "${malformed}" as not finite and falls through`, { responseHeaders: [{ name: 'content-length', value: malformed }] }, undefined, true])
-    }
+    runCases([
+      ['streams a large body nothing reads', { resourceType: 'XHR', responseHeaders: wasmResponse }, undefined, true],
+      ['streams content-length: 0', { responseHeaders: [{ name: 'content-length', value: '0' }] }, undefined, true],
+      ['materializes the same body when a cy.intercept route matches it', { resourceType: 'XHR', responseHeaders: wasmResponse }, { hasMatchingRoute: () => true }, false],
+      ['materializes an html body that has a content-length', { responseHeaders: [{ name: 'content-type', value: 'text/html' }, { name: 'content-length', value: '2048' }] }, undefined, false],
+    ])
+  })
 
-    cases.push(
-      ['uses the first of multiple content-length headers', { responseHeaders: [{ name: 'content-length', value: 'abc' }, { name: 'content-length', value: '123' }] }, undefined, true],
-    )
+  describe('Media resourceType', () => {
+    const rangeResponse: Protocol.Fetch.HeaderEntry[] = [
+      { name: 'content-type', value: 'video/mp4' },
+      { name: 'content-length', value: '104857600' },
+      { name: 'content-range', value: 'bytes 0-104857599/104857600' },
+    ]
 
-    runCases(cases)
+    runCases([
+      ['streams a 206 range response despite a content-length', { resourceType: 'Media', responseStatusCode: 206, responseHeaders: rangeResponse }, undefined, true],
+      ['streams a 200 response despite a content-length', { resourceType: 'Media', responseStatusCode: 200, responseHeaders: [{ name: 'content-length', value: '1024' }] }, undefined, true],
+      ['materializes when hasMatchingRoute returns true', { resourceType: 'Media', responseStatusCode: 206, responseHeaders: rangeResponse }, { hasMatchingRoute: () => true }, false],
+    ])
   })
 
   describe('default options', () => {

@@ -226,6 +226,7 @@ declare namespace Cypress {
     [key: string]: Storable
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- public type; kept an interface because a type alias would stop declaration merging in user code
   interface StorableArray extends Array<Storable> { }
 
   type StorableRecord = Record<string, Storable>
@@ -326,6 +327,7 @@ declare namespace Cypress {
   /**
    * The interface for user-defined properties in Window object under test.
    */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- users declare their AUT window properties by merging into it
   interface ApplicationWindow { } // tslint:disable-line
 
   /**
@@ -535,7 +537,7 @@ declare namespace Cypress {
     config(Object: TestConfigOverrides): void
 
     /**
-     * Returns all exposed public configuration variables set with --expose in the CLI or in "expose" object in "cypress.config.{js,ts,mjs,cjs}"
+     * Returns all exposed public configuration variables set with --expose in the CLI or in "expose" object in "cypress.config.{js,ts,mjs,cjs,mts,cts}"
      *
      * @see https://on.cypress.io/expose
      */
@@ -3630,7 +3632,7 @@ declare namespace Cypress {
     retries: Nullable<number | ({ runMode?: Nullable<number>, openMode?: Nullable<number> }) | RetryStrategyWithModeSpecs>
     /**
      * Enables including elements within the shadow DOM when using querying
-     * commands (e.g. cy.get(), cy.find()). Can be set globally in cypress.config.{js,ts,mjs,cjs},
+     * commands (e.g. cy.get(), cy.find()). Can be set globally in cypress.config.{js,ts,mjs,cjs,mts,cts},
      * per-suite or per-test in the test configuration object, or programmatically
      * with Cypress.config()
      * @default false
@@ -3714,7 +3716,7 @@ declare namespace Cypress {
    */
   interface RuntimeConfigOptions extends Partial<RuntimeServerConfigOptions> {
     /**
-     * Absolute path to the config file (default: <projectRoot>/cypress.config.{js,ts,mjs,cjs})
+     * Absolute path to the config file (default: <projectRoot>/cypress.config.{js,ts,mjs,cjs,mts,cts})
      */
     configFile: string
     /**
@@ -4036,7 +4038,7 @@ declare namespace Cypress {
   }
 
   /**
-   * Config options that can be assigned on cypress.config.{js,ts,mjs,cjs} file
+   * Config options that can be assigned on cypress.config.{js,ts,mjs,cjs,mts,cts} file
    */
   type UserConfigOptions<ComponentDevServerOpts = any> = Omit<ResolvedConfigOptions<ComponentDevServerOpts>, 'baseUrl' | 'excludeSpecPattern' | 'supportFile' | 'specPattern' | 'indexHtmlFile'>
 
@@ -4190,7 +4192,7 @@ declare namespace Cypress {
     ensureScrollable: boolean
   }
 
-  interface ScrollIntoViewOptions extends ScrollToOptions {
+  interface ScrollIntoViewOptions extends Omit<ScrollToOptions, 'ensureScrollable'> {
     /**
      * Amount to scroll after the element has been scrolled into view
      *
@@ -5076,8 +5078,10 @@ declare namespace Cypress {
      * @see http://chaijs.com/api/bdd/#method_throw
      * @see https://on.cypress.io/assertions
      */
+    /* eslint-disable @typescript-eslint/no-unsafe-function-type -- public type; `Function` here is any error constructor, and narrowing it would break users */
     // tslint:disable-next-line ban-types
     (chainer: 'throw', error: Error | Function, expected?: string | RegExp): Chainable<Subject>
+    /* eslint-enable @typescript-eslint/no-unsafe-function-type */
     /**
      * Asserts that the target is a member of the given array list.
      * @example
@@ -5680,8 +5684,10 @@ declare namespace Cypress {
      * @see http://chaijs.com/api/bdd/#method_throw
      * @see https://on.cypress.io/assertions
      */
+    /* eslint-disable @typescript-eslint/no-unsafe-function-type -- public type; `Function` here is any error constructor, and narrowing it would break users */
     // tslint:disable-next-line ban-types
     (chainer: 'not.throw', error: Error | Function, expected?: string | RegExp): Chainable<Subject>
+    /* eslint-enable @typescript-eslint/no-unsafe-function-type */
     /**
      * Asserts that the target is a member of the given array list.
      * @example
@@ -6758,10 +6764,12 @@ declare namespace Cypress {
      */
     (action: 'url:changed', fn: (url: string) => void): Cypress
     /**
-     * Fires when the test has failed. It is technically possible to prevent the test
-     * from actually failing by binding to this event and invoking an async `done` callback.
-     * However this is **strongly discouraged**. Tests should never legitimately fail.
-     *  This event exists because it's extremely useful for debugging purposes.
+     * Fires when the test has failed. Binding to this event without rethrowing the error
+     * prevents the test from failing, and Cypress doesn't run the test's remaining commands.
+     * Throw the error, or another error, from the handler to fail the test.
+     * A test that takes a `done` callback still fails with a timeout unless the handler calls `done`.
+     * Preventing a test from failing is **strongly discouraged**. Tests should never legitimately fail.
+     * This event exists because it's extremely useful for debugging purposes.
      * @see https://on.cypress.io/catalog-of-events#App-Events
      */
     (action: 'fail', fn: (error: CypressError, mocha: Mocha.Runnable) => void): Cypress
@@ -7066,6 +7074,7 @@ declare namespace Cypress {
   }
   ```
    */
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- users add custom properties by merging into it, as documented above
   interface cy extends Chainable<undefined> { }
 }
 

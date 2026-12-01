@@ -3,7 +3,7 @@ import Debug from 'debug'
 import _ from 'lodash'
 import dayjs from 'dayjs'
 import $errUtils from '../cypress/error_utils'
-import { USKeyboard } from '../cypress/UsKeyboardLayout'
+import { USKeyboard } from '@packages/types'
 import $dom from '../dom'
 import $document from '../dom/document'
 import $elements from '../dom/elements'
@@ -30,7 +30,7 @@ interface KeyDetailsPartial extends Partial<KeyDetails> {
 type SimulatedDefault = (
   el: HTMLElement,
   key: KeyDetails,
-  options: typeOptions
+  options: typeOptions,
 ) => void
 
 type KeyInfo = KeyDetails | ShortcutDetails
@@ -63,12 +63,14 @@ interface ShortcutDetails {
 const dateRe = /^\d{4}-\d{2}-\d{2}/
 const monthRe = /^\d{4}-(0\d|1[0-2])/
 const weekRe = /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])/
-const timeRe = /^([0-1]\d|2[0-3]):[0-5]\d(:[0-5]\d)?(\.[0-9]{1,3})?/
-const dateTimeRe = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2})?(\.[0-9]{1,3})?/
-const numberRe = /^-?(\d+|\d+\.\d+|\.\d+)([eE][-+]?\d+)?$/i
-const charsBetweenCurlyBracesRe = /({.+?})/
-const isValidNumberInputChar = /[-+eE\d\.]/
-const arrowKeysRe = /^\{(ArrowUp|ArrowDown)\}$/
+const timeRe = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?(\.\d{1,3})?/
+const dateTimeRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d{1,3})?/
+const numberRe = /^-?(?:\d+|\d+\.\d+|\.\d+)(?:e[-+]?\d+)?$/i
+const charsBetweenCurlyBracesRe = /(\{.+?\})/
+const isValidNumberInputChar = /[-+e\d.]/i
+// Unanchored at the end so that each arrow in a run such as
+// {upArrow}{upArrow} is accepted on its own as typing reaches it
+const arrowKeysRe = /^\{(ArrowUp|ArrowDown)\}/
 
 const INITIAL_MODIFIERS = {
   alt: false,
@@ -296,7 +298,7 @@ const getKeyDetails = (onKeyNotFound) => {
  * @example '{foo}' => 'foo'
  */
 const parseCharsBetweenCurlyBraces = (chars: string) => {
-  return /{(.+?)}/.exec(chars)![1]
+  return /\{(.+?)\}/.exec(chars)![1]
 }
 
 const shouldIgnoreEvent = <
@@ -387,7 +389,7 @@ const validateTyping = (
   el: HTMLElement,
   keys: KeyInfo[],
   currentIndex: number,
-  onFail: Function,
+  onFail: Log | ((err: Error) => unknown),
   skipCheckUntilIndex: number | undefined,
   force: boolean,
 ) => {
@@ -395,7 +397,7 @@ const validateTyping = (
   const allChars = joinKeyArrayToString(keys)
 
   if (skipCheckUntilIndex) {
-    return { skipCheckUntilIndex: skipCheckUntilIndex-- }
+    return { skipCheckUntilIndex }
   }
 
   debug('validateTyping:', chars, el)
@@ -695,16 +697,16 @@ interface typeOptions {
   release?: boolean
   _log?: Log
   delay?: number
-  onError?: Function
-  onEvent?: Function
-  onBeforeEvent?: Function
-  onFocusChange?: Function
-  onBeforeType?: Function
-  onAfterType?: Function
-  onValueChange?: Function
-  onEnterPressed?: Function
-  onNoMatchingSpecialChars?: Function
-  onBeforeSpecialCharAction?: Function
+  onError?: (...args: any[]) => unknown
+  onEvent?: (id: string, key: string, event: Event, dispatched: boolean) => unknown
+  onBeforeEvent?: (...args: any[]) => unknown
+  onFocusChange?: (...args: any[]) => unknown
+  onBeforeType?: (totalKeys: number) => unknown
+  onAfterType?: () => unknown
+  onValueChange?: (originalText: string, el: HTMLElement) => unknown
+  onEnterPressed?: (el: HTMLElement) => unknown
+  onNoMatchingSpecialChars?: (chars: string, allChars: string) => unknown
+  onBeforeSpecialCharAction?: (...args: any[]) => unknown
   prevValue?: string
 }
 

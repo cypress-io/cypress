@@ -1,8 +1,11 @@
-import { baseConfig, jsonConfig } from '@packages/eslint-config'
+import { baseConfig, compatConfig, jsonConfig, noFloatingPromisesConfig, reactConfig, regexpConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
+  ...regexpConfig,
   ...jsonConfig,
+  ...compatConfig,
+  reactConfig(['**/*.{js,jsx,ts,tsx}']),
   {
     languageOptions: {
       parserOptions: {
@@ -10,18 +13,7 @@ export default [
       },
     },
   },
-  {
-    // no-floating-promises needs type information, so the files tsconfig.json covers get a project service
-    files: ['src/**/*.{ts,tsx}', 'cypress/**/*.ts'],
-    languageOptions: {
-      parserOptions: {
-        projectService: true,
-      },
-    },
-    rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-    },
-  },
+  noFloatingPromisesConfig(['src/**/*.{ts,tsx}', 'cypress/**/*.ts']),
   {
     files: ['tailwind.config.js'],
     languageOptions: {

@@ -1,8 +1,15 @@
 import path from 'path'
-import globby from 'globby'
 import { z } from 'zod'
 import fs from 'fs-extra'
 import Debug from 'debug'
+
+// The Node bundled with Electron supports `followSymlinks` (added in v24.16.0),
+// but the pinned `@types/node` predates it
+declare module 'fs' {
+  interface GlobOptionsWithoutFileTypes {
+    followSymlinks?: boolean | undefined
+  }
+}
 
 const debug = Debug('cypress:scaffold-config:ct-detect-third-party')
 
@@ -96,8 +103,10 @@ const ThirdPartyComponentFrameworkSchema = z.object({
   componentIndexHtml: z.optional(z.function()),
 })
 
-const CT_FRAMEWORK_GLOBAL_GLOB = path.join('node_modules', 'cypress-ct-*', 'package.json')
-const CT_FRAMEWORK_NAMESPACED_GLOB = path.join('node_modules', '@*?/cypress-ct-*?', 'package.json')
+const CT_FRAMEWORK_GLOBS = [
+  'node_modules/cypress-ct-*/package.json',
+  'node_modules/@*?/cypress-ct-*?/package.json',
+]
 
 export interface ErroredFramework {
   path: string
@@ -115,14 +124,21 @@ export async function detectThirdPartyCTFrameworks (
     // Start at the project root and check each directory above it until we see
     // an indication that the current directory is the root of the repository.
     for (const directory of directoryAndAncestors(projectRoot)) {
-      const fullPathGlobs = [
-        path.join(directory, CT_FRAMEWORK_GLOBAL_GLOB),
-        path.join(directory, CT_FRAMEWORK_NAMESPACED_GLOB),
-      ].map((x) => x.replaceAll('\\', '/'))
+      debug('searching for third-party dependencies in %s', directory)
 
-      debug('searching for third-party dependencies with globs %o', fullPathGlobs)
+      const newPackagePaths: string[] = []
 
-      const newPackagePaths = await globby(fullPathGlobs)
+      // Keep the directory in `cwd`, not the pattern: glob syntax would read the
+      // brackets and parentheses in a path like `my-app (v2) [beta]` and match nothing.
+      // Following symlinks finds the packages that pnpm links into node_modules.
+      for await (const match of fs.promises.glob(CT_FRAMEWORK_GLOBS, { cwd: directory, followSymlinks: true })) {
+        // `C:\app\node_modules\cypress-ct-qwik\package.json` becomes
+        // `C:/app/node_modules/cypress-ct-qwik/package.json`, so a definition that
+        // fails to load is listed in the Launchpad with the same path on every platform
+        newPackagePaths.push(path.resolve(directory, match).replaceAll(path.sep, path.posix.sep))
+      }
+
+      newPackagePaths.sort()
 
       if (newPackagePaths.length > 0) {
         debug('found third-party dependencies %o', newPackagePaths)
