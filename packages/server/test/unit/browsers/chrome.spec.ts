@@ -1714,20 +1714,6 @@ describe('lib/browsers/chrome', () => {
 
         expect(disableFeatures).toContain('HttpsUpgrades')
       })
-
-      it('disables HttpsFirstBalancedMode on the browser (CDP) network path', () => {
-        const args = chrome._getArgs({} as any, { useBrowserNetworkInterception: true } as any, undefined as any)
-        const disableFeatures = args.find((arg) => arg.startsWith('--disable-features='))
-
-        expect(disableFeatures).toContain('HttpsFirstBalancedMode')
-      })
-
-      it('disables HttpsFirstBalancedMode on the MITM path', () => {
-        const args = chrome._getArgs({} as any, { useBrowserNetworkInterception: false } as any, undefined as any)
-        const disableFeatures = args.find((arg) => arg.startsWith('--disable-features='))
-
-        expect(disableFeatures).toContain('HttpsFirstBalancedMode')
-      })
     })
 
     describe('service worker auto preload', () => {
@@ -2060,6 +2046,10 @@ describe('lib/browsers/chrome', () => {
       expect(defaultPrefs).toHaveProperty('default')
       expect(defaultPrefs).toHaveProperty('defaultSecure')
       expect(defaultPrefs).toHaveProperty('localState')
+    })
+
+    it('disables HTTPS-First balanced mode', () => {
+      expect(chrome._getDefaultChromePreferences().default).toHaveProperty('https_first_balanced_mode_enabled', false)
     })
   })
 
