@@ -1233,6 +1233,7 @@ commands:
       - run:
           name: Post pre-release install comment
           command: |
+            source ./scripts/ensure-node.sh
             node scripts/add-install-comment.mts \
               --npm << parameters.package_url_path >> \
               --binary << parameters.binary_url_path >>
