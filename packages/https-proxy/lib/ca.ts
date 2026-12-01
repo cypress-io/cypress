@@ -117,10 +117,19 @@ const ServerExtensions = [{
   name: 'subjectKeyIdentifier',
 }]
 
+// Reads and writes go through the callback API because the server applies graceful-fs
+// to `fs`, which queues opens on EMFILE, and graceful-fs doesn't patch `fs.promises`.
+// The functions are looked up on each call so they pick up that patch.
+function readFile (file: string): Promise<Buffer>
+function readFile (file: string, encoding: BufferEncoding): Promise<string>
+function readFile (file: string, encoding?: BufferEncoding): Promise<string | Buffer> {
+  return promisify(fs.readFile)(file, encoding)
+}
+
 async function outputFile (file: string, data: string) {
   await fs.promises.mkdir(path.dirname(file), { recursive: true })
 
-  return fs.promises.writeFile(file, data)
+  return promisify(fs.writeFile)(file, data)
 }
 
 function removePath (target: string) {
@@ -199,9 +208,9 @@ export class CA {
 
   async loadCA (): Promise<void> {
     const [certPEM, keyPrivatePEM, keyPublicPEM] = await Promise.all([
-      fs.promises.readFile(this.getCACertPath(), 'utf-8'),
-      fs.promises.readFile(this.getCAPrivateKeyPath(), 'utf-8'),
-      fs.promises.readFile(this.getCAPublicKeyPath(), 'utf-8'),
+      readFile(this.getCACertPath(), 'utf-8'),
+      readFile(this.getCAPrivateKeyPath(), 'utf-8'),
+      readFile(this.getCAPublicKeyPath(), 'utf-8'),
     ])
 
     this.CAcert = pki.certificateFromPem(certPEM)
@@ -281,8 +290,8 @@ export class CA {
     const baseFilename = hostnameToFilename(hostname)
 
     const [certPem, keyPrivatePem] = await Promise.all([
-      fs.promises.readFile(this.getCertPath(baseFilename)),
-      fs.promises.readFile(this.getPrivateKeyPath(baseFilename)),
+      readFile(this.getCertPath(baseFilename)),
+      readFile(this.getPrivateKeyPath(baseFilename)),
     ])
 
     return [certPem.toString(), keyPrivatePem.toString()]
@@ -318,7 +327,7 @@ export class CA {
 
   async getCAVersion () {
     try {
-      const version = await fs.promises.readFile(this.getCAVersionPath())
+      const version = await readFile(this.getCAVersionPath())
 
       return Number(version)
     } catch (err) {

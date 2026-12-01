@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs'
+import { promisify } from 'util'
 
 type FoldersWithDist = 'static' | 'driver' | 'app' | 'runner' | 'launchpad'
 
@@ -8,7 +9,9 @@ export const resolveFromPackages = (...args: string[]) => {
 }
 
 const getRunnerContents = (filename: string) => {
-  return fs.promises.readFile(getPathToDist('runner', filename))
+  // The callback API, looked up on each call, picks up the graceful-fs patch the server
+  // applies to `fs` to queue opens on EMFILE. graceful-fs doesn't patch `fs.promises`.
+  return promisify(fs.readFile)(getPathToDist('runner', filename))
 }
 
 export const getPathToDist = (folder: FoldersWithDist, ...args: string[]) => {
