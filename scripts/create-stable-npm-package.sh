@@ -49,9 +49,59 @@ cat $UNPACKED_PATH/package/package.json
 
 echo "Tarring..."
 cd $UNPACKED_PATH
-tar -czvf $PROD_TGZ_PATH *
+# macOS tar otherwise stores each file's extended attributes, such as
+# com.apple.provenance, as binary PAX headers. pnpm 12.24+ refuses to extract
+# a tarball with those headers.
+if [[ $PLATFORM == "darwin" ]]; then
+  COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czvf $PROD_TGZ_PATH *
+else
+  tar -czvf $PROD_TGZ_PATH *
+fi
 
 set +x
+
+echo "Checking PROD_TGZ_PATH=$PROD_TGZ_PATH for headers package managers reject"
+node - "$PROD_TGZ_PATH" <<'EOF'
+  const fs = require('fs')
+  const zlib = require('zlib')
+
+  const tgzPath = process.argv[2]
+  const data = zlib.gunzipSync(fs.readFileSync(tgzPath))
+  const utf8 = new TextDecoder('utf-8', { fatal: true })
+  const field = (header, start, end) => header.subarray(start, end).toString('latin1').replace(/\0.*$/s, '').trim()
+  const problems = []
+
+  for (let offset = 0; offset + 512 <= data.length;) {
+    const header = data.subarray(offset, offset + 512)
+
+    if (header.every((byte) => byte === 0)) break
+
+    const size = parseInt(field(header, 124, 136) || '0', 8)
+    const type = String.fromCharCode(header[156])
+    const name = field(header, 0, 100)
+
+    if (type === 'x' || type === 'g') {
+      let records
+
+      try {
+        records = utf8.decode(data.subarray(offset + 512, offset + 512 + size))
+      } catch {
+        problems.push(`${name}: PAX header is not UTF-8`)
+      }
+
+      if (records?.includes('\0')) problems.push(`${name}: PAX header contains a NUL byte`)
+
+      if (records && /^\d+ [^=]*xattr/m.test(records)) problems.push(`${name}: PAX header stores extended attributes`)
+    }
+
+    offset += 512 + Math.ceil(size / 512) * 512
+  }
+
+  if (problems.length) {
+    console.error(`${tgzPath} has ${problems.length} PAX header problem(s), first few:\n  ${problems.slice(0, 5).join('\n  ')}`)
+    process.exit(1)
+  }
+EOF
 
 echo "Prod NPM package built at:"
 echo "  $PROD_TGZ_PATH"

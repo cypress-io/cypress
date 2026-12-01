@@ -1,4 +1,10 @@
 <!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
+## 16.5.1
+
+**Bugfixes:**
+
+- Fixed an issue where installing Cypress with pnpm 12.24.0 or later failed with `PAX extended header is not UTF-8` or `PAX extended header value contains a NUL byte`. Fixes [#35619](https://github.com/cypress-io/cypress/issues/35619).
+
 ## 16.5.0
 
 **Features:**
