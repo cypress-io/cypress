@@ -1,0 +1,21 @@
+{
+  "ids": [1497, 1488, 1462, 1431, 1395, 1340, 1287, 1222, 1160, 1103, 1057, 1012],
+  "latestCsvRow": {
+    "order_id": "1497",
+    "date": "2026-10-31",
+    "status": "shipped",
+    "items": "6",
+    "subtotal": "1031.94",
+    "discount": "0.00",
+    "shipping": "0.00",
+    "total": "1031.94"
+  },
+  "byStatus": { "shipped": 2, "delivered": 8, "cancelled": 2 },
+  "lifetimeSpend": 6748.63,
+  "newOrder": {
+    "lines": [{ "productId": 1, "variantId": "1-s-slate", "qty": 1 }],
+    "shippingMethod": "express",
+    "paymentToken": "tok_visa"
+  },
+  "newOrderTotal": 204.98
+}

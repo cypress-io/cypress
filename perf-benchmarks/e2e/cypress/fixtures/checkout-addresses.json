@@ -10,11 +10,11 @@
     "zip": "97703",
     "country": "US"
   },
+  "cabinZipPlusFour": "97703-1104",
   "invalid": {
     "email": "ava.thompson@example",
     "zip": "9770",
-    "zipPlusFourTypo": "97703-12",
-    "zipPlusFour": "97703-1104",
+    "zipPlusFour": "97703-12",
     "phone": "541-555-017"
   }
 }
