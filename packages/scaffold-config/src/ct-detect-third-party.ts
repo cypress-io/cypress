@@ -1,8 +1,15 @@
 import path from 'path'
-import { glob } from 'tinyglobby'
 import { z } from 'zod'
 import fs from 'fs-extra'
 import Debug from 'debug'
+
+// The Node bundled with Electron supports `followSymlinks` (added in v24.16.0),
+// but the pinned `@types/node` predates it
+declare module 'fs' {
+  interface GlobOptionsWithoutFileTypes {
+    followSymlinks?: boolean | undefined
+  }
+}
 
 const debug = Debug('cypress:scaffold-config:ct-detect-third-party')
 
@@ -120,11 +127,16 @@ export async function detectThirdPartyCTFrameworks (
       debug('searching for third-party dependencies in %s', directory)
 
       // Keep the directory in `cwd`, not the pattern: glob syntax would read the
-      // brackets and parentheses in a path like `my-app (v2) [beta]` and match nothing
-      const newPackagePaths = (await glob(CT_FRAMEWORK_GLOBS, {
-        cwd: directory,
-        absolute: true,
-      })).sort()
+      // brackets and parentheses in a path like `my-app (v2) [beta]` and match nothing.
+      // `followSymlinks` reaches packages that pnpm links into node_modules. Paths use
+      // `/` on every platform, as the errored-framework list in the Launchpad shows them.
+      const newPackagePaths: string[] = []
+
+      for await (const match of fs.promises.glob(CT_FRAMEWORK_GLOBS, { cwd: directory, followSymlinks: true })) {
+        newPackagePaths.push(path.resolve(directory, match).replaceAll(path.sep, path.posix.sep))
+      }
+
+      newPackagePaths.sort()
 
       if (newPackagePaths.length > 0) {
         debug('found third-party dependencies %o', newPackagePaths)
