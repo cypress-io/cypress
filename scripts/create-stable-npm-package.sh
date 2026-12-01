@@ -47,16 +47,15 @@ EOF
 echo "New package.json:"
 cat $UNPACKED_PATH/package/package.json
 
-echo "Tarring..."
-cd $UNPACKED_PATH
-# macOS tar otherwise stores each file's extended attributes, such as
-# com.apple.provenance, as binary PAX headers. pnpm 12.24+ refuses to extract
-# a tarball with those headers.
-if [[ $PLATFORM == "darwin" ]]; then
-  COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czvf $PROD_TGZ_PATH *
-else
-  tar -czvf $PROD_TGZ_PATH *
-fi
+echo "Packing..."
+# npm pack writes the same archive whichever OS and tar the releaser has:
+# root owner, a fixed mtime and no extended attributes. A system tar records
+# the releaser's own file metadata, and on macOS that includes binary
+# com.apple.provenance headers, which pnpm 12.24+ refuses to extract.
+PACK_DIR=$(mktemp -d)
+(cd $UNPACKED_PATH/package && npm pack --ignore-scripts --pack-destination $PACK_DIR)
+mv $PACK_DIR/*.tgz $PROD_TGZ_PATH
+rmdir $PACK_DIR
 
 set +x
 
@@ -69,6 +68,9 @@ node - "$PROD_TGZ_PATH" <<'EOF'
   const data = zlib.gunzipSync(fs.readFileSync(tgzPath))
   const utf8 = new TextDecoder('utf-8', { fatal: true })
   const field = (header, start, end) => header.subarray(start, end).toString('latin1').replace(/\0.*$/s, '').trim()
+  // The PAX keys npm writes. Anything else, such as SCHILY.xattr.* or
+  // RHT.security.selinux, is metadata from the machine that built the archive.
+  const allowedPaxKeys = new Set(['path', 'linkpath', 'size', 'mtime', 'uid', 'gid', 'uname', 'gname'])
   const problems = []
 
   for (let offset = 0; offset + 512 <= data.length;) {
@@ -79,26 +81,34 @@ node - "$PROD_TGZ_PATH" <<'EOF'
     const size = parseInt(field(header, 124, 136) || '0', 8)
     const type = String.fromCharCode(header[156])
     const name = field(header, 0, 100)
+    const body = data.subarray(offset + 512, offset + 512 + size)
 
-    if (type === 'x' || type === 'g') {
-      let records
+    // x/g are PAX records; L/K are GNU tar's long path and link names, which
+    // end in a NUL terminator.
+    if (['x', 'g', 'L', 'K'].includes(type)) {
+      const kind = type === 'x' || type === 'g' ? 'PAX header' : 'GNU long name'
+      let text
 
       try {
-        records = utf8.decode(data.subarray(offset + 512, offset + 512 + size))
+        text = utf8.decode(type === 'L' || type === 'K' ? body.subarray(0, body.indexOf(0) === -1 ? body.length : body.indexOf(0)) : body)
       } catch {
-        problems.push(`${name}: PAX header is not UTF-8`)
+        problems.push(`${name}: ${kind} is not UTF-8`)
       }
 
-      if (records?.includes('\0')) problems.push(`${name}: PAX header contains a NUL byte`)
+      if (text?.includes('\0')) problems.push(`${name}: ${kind} contains a NUL byte`)
 
-      if (records && /^\d+ [^=]*xattr/m.test(records)) problems.push(`${name}: PAX header stores extended attributes`)
+      if (text && kind === 'PAX header') {
+        for (const [, key] of text.matchAll(/^\d+ ([^=]*)=/gm)) {
+          if (!allowedPaxKeys.has(key)) problems.push(`${name}: PAX header sets ${key}`)
+        }
+      }
     }
 
     offset += 512 + Math.ceil(size / 512) * 512
   }
 
   if (problems.length) {
-    console.error(`${tgzPath} has ${problems.length} PAX header problem(s), first few:\n  ${problems.slice(0, 5).join('\n  ')}`)
+    console.error(`${tgzPath} has ${problems.length} header problem(s), first few:\n  ${problems.slice(0, 5).join('\n  ')}`)
     process.exit(1)
   }
 EOF
