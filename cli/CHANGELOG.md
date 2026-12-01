@@ -13,6 +13,10 @@
 - Fixed a regression in [16.4.0](#16-4-0) where a custom reporter could no longer `require` the `mocha-junit-reporter` or `mocha-teamcity-reporter` package that ships with Cypress and failed with `Cannot find module`. Fixes [#35552](https://github.com/cypress-io/cypress/issues/35552).
 - Fixed an issue where the `junit` reporter, and custom reporters that use `mocha-junit-reporter`, printed `Couldn't determine Mocha version` on every run. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).
 
+**Misc:**
+
+- In Firefox, `target="_blank"` links and `window.open()` calls that pass no window features, such as `width`, now open a new tab instead of a new window. Cypress now closes the tabs and windows your application opened before each test in Firefox, as it already does in Chrome-based browsers and Electron. Addressed in [#35608](https://github.com/cypress-io/cypress/pull/35608).
+
 **Dependency Updates:**
 
 - Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#35595](https://github.com/cypress-io/cypress/pull/35595).
