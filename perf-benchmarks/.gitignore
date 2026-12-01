@@ -1,11 +1,11 @@
 # Test artifacts written while authoring or running; never part of results.
-cypress/downloads/
-cypress/screenshots/
-cypress/videos/
+**/cypress/downloads/
+**/cypress/screenshots/
+**/cypress/videos/
 test-results/
 playwright-report/
 blob-report/
-playwright/.cache/
+**/playwright/.cache/
 
 # Harness checks run while other work used the machine; never published.
 results/pilot-*/
