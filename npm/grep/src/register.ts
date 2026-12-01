@@ -201,10 +201,6 @@ export function register (): void {
       options = {}
     }
 
-    if (!callback) {
-      return _it.skip(name, options)
-    }
-
     if (omitFiltered) {
       const { nameToGrep, tagsToGrep } = resolveNameAndTags(name, options)
 
@@ -215,13 +211,19 @@ export function register (): void {
       }
     }
 
+    if (!callback) {
+      return _it.skip(name, options)
+    }
+
     return _it.skip(name, options, callback)
   }
 
   // mocha binds xit and xspecify to its own it.skip while setting up the BDD
   // interface, which happens before register() runs, so they still hold the
   // unfiltered skip and have to be pointed at the wrapper by hand.
+  // eslint-disable-next-line no-global-assign
   xit = it.skip
+  // eslint-disable-next-line no-global-assign
   xspecify = it.skip
 
   it.only = _it.only

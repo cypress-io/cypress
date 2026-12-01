@@ -651,7 +651,7 @@ describe('utils', () => {
     describe('it.skip', () => {
       // Stands in for mocha's it/describe so the registrations can be read
       // back without a browser.
-      const setup = ({ grepTags, grepOmitFiltered }: { grepTags?: string, grepOmitFiltered?: boolean }) => {
+      const setup = ({ grep, grepTags, grepOmitFiltered }: { grep?: string, grepTags?: string, grepOmitFiltered?: boolean }) => {
         const pending: string[] = []
         const defined: string[] = []
 
@@ -679,7 +679,7 @@ describe('utils', () => {
         realDescribe.skip = () => {}
         realDescribe.only = () => {}
 
-        const exposed: Record<string, any> = { grepTags, grepOmitFiltered }
+        const exposed: Record<string, any> = { grep, grepTags, grepOmitFiltered }
 
         globalThis.it = realIt
         // mocha binds these to its own it.skip before register() runs
@@ -736,6 +736,23 @@ describe('utils', () => {
         })
 
         expect(pending).toEqual(['inherits'])
+      })
+
+      it('omits a non-matching skipped test declared without a body', () => {
+        const { pending } = setup({ grepTags: '@tag1', grepOmitFiltered: true })
+
+        globalThis.it.skip('only test', { tags: '@tag2' })
+
+        expect(pending).toEqual([])
+      })
+
+      it('omits a skipped test whose title does not match', () => {
+        const { pending } = setup({ grep: 'wanted', grepOmitFiltered: true })
+
+        globalThis.it.skip('the wanted one', () => {})
+        globalThis.it.skip('something else', () => {})
+
+        expect(pending).toEqual(['the wanted one'])
       })
 
       it('omits a non-matching test skipped through xit', () => {
