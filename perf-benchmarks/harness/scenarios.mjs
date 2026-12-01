@@ -77,7 +77,7 @@ function recordEnv (run) {
 // list has rendered. With mode 'run' it then opens every spec in turn through
 // the runner's own route and waits for the open-mode marker to report it done.
 function cypressOpenController (run) {
-  return async ({ sampler }) => {
+  return async ({ sampler, dir }) => {
     const chrome = await waitFor(() => sampler.chromeMains.find((c) => c.debugPort), 180000)
     const target = await cdp.waitForTarget(chrome.debugPort, (t) => t.type === 'page' && t.url.includes('/__/'), { timeoutMs: 180000 })
     const client = await cdp.connect(target.webSocketDebuggerUrl)
@@ -98,9 +98,20 @@ function cypressOpenController (run) {
 
           result.specs.push({ spec, navT, seenT: done.t, ...done.value })
         } catch (err) {
-          // Keep what finished and name the spec that didn't, so a hang can be
-          // diagnosed; the run is still invalid (validate() sees missing specs).
+          // Keep what finished and name the spec that didn't, with what the
+          // runner showed at that moment, so a hang can be diagnosed; the run
+          // is still invalid (validate() sees missing specs).
           result.timedOutSpec = { spec, navT, after: Date.now() - navT }
+          try {
+            result.timedOutSpec.page = await client.evaluate(`(() => ({
+              hash: location.hash,
+              bench: (window.__bench || []).filter((e) => e.spec === ${JSON.stringify(spec)}),
+              reporter: (document.querySelector('.reporter') || document.body).innerText.slice(-3000),
+            }))()`)
+            const shot = await client.send('Page.captureScreenshot', { format: 'png' }, 20000)
+
+            fs.writeFileSync(`${dir}/timeout-${path.basename(spec)}.png`, Buffer.from(shot.data, 'base64'))
+          } catch {}
           client.close()
 
           return result
