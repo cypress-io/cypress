@@ -2502,6 +2502,50 @@ describe('lib/browsers/bidi_automation', () => {
           expect(vi.mocked(mockWebdriverClient.browsingContextClose).mock.calls).toEqual([[{ context: 'popup' }], [{ context: 'help' }]])
         })
 
+        it('closes nothing when the tab query fails', async () => {
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockRejectedValueOnce(new Error('session not created'))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+
+        it('stops waiting on a tab query that never answers', async () => {
+          // @ts-expect-error - closeExtraTabsTimeoutMs is private
+          bidiAutomationInstance.closeExtraTabsTimeoutMs = 50
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockReturnValueOnce(new Promise(() => {}))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+
+        it('closes nothing when the runner\'s tab is replaced during the tab query', async () => {
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockImplementationOnce(async () => {
+            bidiAutomationInstance.setTopLevelContextId('popup')
+
+            return { contexts: [{ context: 'runner' }, { context: 'popup' }] } as any
+          })
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+
+        it('closes the other tabs while one close never answers', async () => {
+          // @ts-expect-error - closeExtraTabsTimeoutMs is private
+          bidiAutomationInstance.closeExtraTabsTimeoutMs = 50
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextClose).mockReturnValueOnce(new Promise(() => {}))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(vi.mocked(mockWebdriverClient.browsingContextClose).mock.calls).toEqual([[{ context: 'popup' }], [{ context: 'help' }]])
+        })
+
         it('closes nothing when the runner\'s context is not known', async () => {
           bidiAutomationInstance.setTopLevelContextId(undefined)
 
