@@ -133,6 +133,7 @@ test.describe('Password reset', () => {
     const token = new URL(link).searchParams.get('token')
     const used = await request.post(`${baseURL}/api/auth/reset`, { data: { token, password: sofia.newPassword } })
 
+    expect(used.status()).toBe(200)
     expect(await used.json()).toEqual({ ok: true })
     await page.goto(link)
 
