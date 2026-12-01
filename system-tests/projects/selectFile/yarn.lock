@@ -5,27 +5,27 @@
 "@swc/helpers@^0.2.13":
   version "0.2.14"
   resolved "https://registry.yarnpkg.com/@swc/helpers/-/helpers-0.2.14.tgz#20288c3627442339dd3d743c944f7043ee3590f0"
-  integrity sha512-wpCQMhf5p5GhNg2MmGKXzUNwxe7zRiCsmqYsamez2beP7mKPCSiu+BjZcdN95yYSzO857kr0VfQewmGpS77nqA==
+  integrity "sha1-ICiMNidEIzndPXQ8lE9wQ+41kPA= sha512-wpCQMhf5p5GhNg2MmGKXzUNwxe7zRiCsmqYsamez2beP7mKPCSiu+BjZcdN95yYSzO857kr0VfQewmGpS77nqA=="
 
 "@transloadit/prettier-bytes@^0.3.4":
   version "0.3.5"
   resolved "https://registry.yarnpkg.com/@transloadit/prettier-bytes/-/prettier-bytes-0.3.5.tgz#0cca83975293e3f4990229914942c69714122ede"
-  integrity sha512-xF4A3d/ZyX2LJWeQZREZQw+qFX4TGQ8bGVP97OLRt6sPO6T0TNHBFTuRHOJh7RNmYOBmQ9MHxpolD9bXihpuVA==
+  integrity "sha1-DMqDl1KT4/SZAimRSULGlxQSLt4= sha512-xF4A3d/ZyX2LJWeQZREZQw+qFX4TGQ8bGVP97OLRt6sPO6T0TNHBFTuRHOJh7RNmYOBmQ9MHxpolD9bXihpuVA=="
 
 "@transloadit/types@^4.1.3":
   version "4.5.0"
   resolved "https://registry.yarnpkg.com/@transloadit/types/-/types-4.5.0.tgz#6cda20320bd79b7f0b0ced3c07ea85dffc9dbca6"
-  integrity sha512-88ORTnR2q/oysKkbvCLVy4QBEGgHRPulY09sv96eXSEK4M3tbEFbAe80P9U1dVHVB0gcUOBPi8aDOC3kGjRqPg==
+  integrity "sha1-bNogMgvXm38LDO08B+qF3/ydvKY= sha512-88ORTnR2q/oysKkbvCLVy4QBEGgHRPulY09sv96eXSEK4M3tbEFbAe80P9U1dVHVB0gcUOBPi8aDOC3kGjRqPg=="
 
 "@types/retry@0.12.2":
   version "0.12.2"
   resolved "https://registry.yarnpkg.com/@types/retry/-/retry-0.12.2.tgz#ed279a64fa438bb69f2480eda44937912bb7480a"
-  integrity sha512-XISRgDJ2Tc5q4TRqvgJtzsRkFYNJzZrhTdtMoGVBttwzzQJkPnS3WWTFc7kuDRoPtPakl+T+OfdEUjYJj7Jbow==
+  integrity "sha1-7SeaZPpDi7afJIDtpEk3kSu3SAo= sha512-XISRgDJ2Tc5q4TRqvgJtzsRkFYNJzZrhTdtMoGVBttwzzQJkPnS3WWTFc7kuDRoPtPakl+T+OfdEUjYJj7Jbow=="
 
 "@uppy/audio@3.1.0":
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/audio/-/audio-3.1.0.tgz#3dbbf62ceab1d4384189ae2ef41b5cd1363d6336"
-  integrity sha512-149eswgMyLA9zQzIvgDzwtA0O2cWV6UUR1ke4vNDyKC8/9Litg1m8iXjri5bmWVVjaAgNpADmucKPt3vL8a/jg==
+  integrity "sha1-Pbv2LOqx1DhBia4u9Btc0TY9YzY= sha512-149eswgMyLA9zQzIvgDzwtA0O2cWV6UUR1ke4vNDyKC8/9Litg1m8iXjri5bmWVVjaAgNpADmucKPt3vL8a/jg=="
   dependencies:
     "@uppy/utils" "^7.1.4"
     preact "^10.5.13"
@@ -33,7 +33,7 @@
 "@uppy/aws-s3@5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/aws-s3/-/aws-s3-5.1.0.tgz#7ffa3534a23ed0a81b7ab0c21a916c1b688cf5fc"
-  integrity sha512-UBz+shrtDbnOf11AboDrkc9Fq2Cdf8HbFftE+gqfxig6fkv5rHpHhBCLkl8wCGAq+X/CxdqvvNhm/OM23Uzw2w==
+  integrity "sha1-f/o1NKI+0KgberDCGpFsG2iM9fw= sha512-UBz+shrtDbnOf11AboDrkc9Fq2Cdf8HbFftE+gqfxig6fkv5rHpHhBCLkl8wCGAq+X/CxdqvvNhm/OM23Uzw2w=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/utils" "^7.1.4"
@@ -41,7 +41,7 @@
 "@uppy/box@4.1.0", "@uppy/box@^4.1.0":
   version "4.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/box/-/box-4.1.0.tgz#8f7a540a6907f44a4cde329dbe3bbdaad611d4bb"
-  integrity sha512-pWYNBobB1QoaBaKJYTZMB2/asGkJirx+YJa6C0s5/GfgsA2kdVKnMpbzC+Kon6Ss6zBW5Cjj+1J+9rRSkih9GQ==
+  integrity "sha1-j3pUCmkH9EpM3jKdvju9qtYR1Ls= sha512-pWYNBobB1QoaBaKJYTZMB2/asGkJirx+YJa6C0s5/GfgsA2kdVKnMpbzC+Kon6Ss6zBW5Cjj+1J+9rRSkih9GQ=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -51,7 +51,7 @@
 "@uppy/companion-client@5.1.1", "@uppy/companion-client@^5.1.1":
   version "5.1.1"
   resolved "https://registry.yarnpkg.com/@uppy/companion-client/-/companion-client-5.1.1.tgz#5bfeda3312ba2b70e94d4fd73a31d0f7757884c0"
-  integrity sha512-DzrOWTbIZHvtgAFXBMYHk2wD27NjpBSVhY2tEiEIUhPd2CxbFRZjHM/N3HOt3VwZEAP471QWFLlJRWPcIY3A2Q==
+  integrity "sha1-W/7aMxK6K3DpTU/XOjHQ93V4hMA= sha512-DzrOWTbIZHvtgAFXBMYHk2wD27NjpBSVhY2tEiEIUhPd2CxbFRZjHM/N3HOt3VwZEAP471QWFLlJRWPcIY3A2Q=="
   dependencies:
     "@uppy/utils" "^7.1.1"
     namespace-emitter "^2.0.1"
@@ -60,7 +60,7 @@
 "@uppy/compressor@3.1.0":
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/compressor/-/compressor-3.1.0.tgz#fcab6be0c13a568702f504b45ecee0f23b4594c1"
-  integrity sha512-EPCU1j/hvey05/ePPzuqaF7p4fORsc3PNvRGDXrT5fiZv0FCAufY5GZf4OUAiKNHkL59wwxAgMySOTJq7WBZtA==
+  integrity "sha1-/Ktr4ME6VocC9QS0Xs7g8jtFlME= sha512-EPCU1j/hvey05/ePPzuqaF7p4fORsc3PNvRGDXrT5fiZv0FCAufY5GZf4OUAiKNHkL59wwxAgMySOTJq7WBZtA=="
   dependencies:
     "@transloadit/prettier-bytes" "^0.3.4"
     "@uppy/utils" "^7.1.4"
@@ -71,7 +71,7 @@
 "@uppy/core@5.2.0":
   version "5.2.0"
   resolved "https://registry.yarnpkg.com/@uppy/core/-/core-5.2.0.tgz#baeb0f9f1ef5bec1882eac912f5a41094af69f84"
-  integrity sha512-uvfNyz4cnaplt7LYJmEZHuqOuav0tKp4a9WKJIaH6iIj7XiqYvS2J5SEByexAlUFlzefOAyjzj4Ja2dd/8aMrw==
+  integrity "sha1-uusPnx71vsGILqyRL1pBCUr2n4Q= sha512-uvfNyz4cnaplt7LYJmEZHuqOuav0tKp4a9WKJIaH6iIj7XiqYvS2J5SEByexAlUFlzefOAyjzj4Ja2dd/8aMrw=="
   dependencies:
     "@transloadit/prettier-bytes" "^0.3.4"
     "@uppy/store-default" "^5.0.0"
@@ -85,7 +85,7 @@
 "@uppy/dashboard@5.1.1", "@uppy/dashboard@^5.1.0":
   version "5.1.1"
   resolved "https://registry.yarnpkg.com/@uppy/dashboard/-/dashboard-5.1.1.tgz#6e95c65c5658e9f85cf5bf8927f544cafe1aa6be"
-  integrity sha512-6H/xVvhhdfwp1+FRMp2C+tudyaedqD5+LMDB8Iw20k9+QCL1eGzOh4wXm6MCqJtNfQ1tLaprGMG1jlo7yS/uyw==
+  integrity "sha1-bpXGXFZY6fhc9b+JJ/VEyv4apr4= sha512-6H/xVvhhdfwp1+FRMp2C+tudyaedqD5+LMDB8Iw20k9+QCL1eGzOh4wXm6MCqJtNfQ1tLaprGMG1jlo7yS/uyw=="
   dependencies:
     "@transloadit/prettier-bytes" "^0.3.4"
     "@uppy/provider-views" "^5.2.2"
@@ -100,7 +100,7 @@
 "@uppy/drag-drop@5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/drag-drop/-/drag-drop-5.1.0.tgz#8ddf101b161ac09c7b3b2c3025ea8a37c4b24e51"
-  integrity sha512-P36E6bBc/U8wxooV9IerPpEbrl8i2N3P+twmm5nPywcKHfjS7BtyHUEs2JmWgyRRibI75c2Ge5wWchKtQclEvw==
+  integrity "sha1-jd8QGxYawJx7OywwJeqKN8SyTlE= sha512-P36E6bBc/U8wxooV9IerPpEbrl8i2N3P+twmm5nPywcKHfjS7BtyHUEs2JmWgyRRibI75c2Ge5wWchKtQclEvw=="
   dependencies:
     "@uppy/utils" "^7.1.4"
     preact "^10.5.13"
@@ -108,14 +108,14 @@
 "@uppy/drop-target@4.1.0":
   version "4.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/drop-target/-/drop-target-4.1.0.tgz#878365d6018c8ec1e7e5c68bb007d4783eac182d"
-  integrity sha512-QPOwlOfYlf4gOzdj75Mx0YxM0d6Jv1ui2aCERse1pwtIeQGQ0QPe5lmTi0o3p8dTnqACUmoM6SJOpAHQozCSkA==
+  integrity "sha1-h4Nl1gGMjsHn5caLsAfUeD6sGC0= sha512-QPOwlOfYlf4gOzdj75Mx0YxM0d6Jv1ui2aCERse1pwtIeQGQ0QPe5lmTi0o3p8dTnqACUmoM6SJOpAHQozCSkA=="
   dependencies:
     "@uppy/utils" "^7.1.4"
 
 "@uppy/dropbox@5.1.0", "@uppy/dropbox@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/dropbox/-/dropbox-5.1.0.tgz#debdcb55ac2c710a979c3cca00772eae8b81747d"
-  integrity sha512-cCSgMIiBEmO3n7mcKMU/UmAYzUxrfKxe8KXMeIl1OPDdOjXWDtcXf08Qs46Nog8FA+4zrDheqaA+FeSzhfnE/Q==
+  integrity "sha1-3r3LVawscQqXnDzKAHcurouBdH0= sha512-cCSgMIiBEmO3n7mcKMU/UmAYzUxrfKxe8KXMeIl1OPDdOjXWDtcXf08Qs46Nog8FA+4zrDheqaA+FeSzhfnE/Q=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -125,7 +125,7 @@
 "@uppy/facebook@5.1.0", "@uppy/facebook@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/facebook/-/facebook-5.1.0.tgz#525ec66cf30225280a3767184ec253a18326f604"
-  integrity sha512-beYH0VInYNLpQ3knhCbS6IJAZGGvtZnLstT8Dfj3rWtGHhTa6clNSqfdGripgBzryLC4bXxkI2y7QonY8+h3gA==
+  integrity "sha1-Ul7GbPMCJSgKN2cYTsJToYMm9gQ= sha512-beYH0VInYNLpQ3knhCbS6IJAZGGvtZnLstT8Dfj3rWtGHhTa6clNSqfdGripgBzryLC4bXxkI2y7QonY8+h3gA=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -135,7 +135,7 @@
 "@uppy/form@5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/form/-/form-5.1.0.tgz#23cecc2965853ea3b26fd8ba1a9b2ee01efa53ba"
-  integrity sha512-wu04XyTeWY8vPf5ERe41hp6wdTWQcM/YczQkqFhuQtj0IEAItqZxt89DcbAT8GkXmwyLjbIe0AeXo/Vz10oUpA==
+  integrity "sha1-I87MKWWFPqOyb9i6Gpsu4B76U7o= sha512-wu04XyTeWY8vPf5ERe41hp6wdTWQcM/YczQkqFhuQtj0IEAItqZxt89DcbAT8GkXmwyLjbIe0AeXo/Vz10oUpA=="
   dependencies:
     "@uppy/utils" "^7.1.4"
     get-form-data "^3.0.0"
@@ -143,7 +143,7 @@
 "@uppy/golden-retriever@5.2.1":
   version "5.2.1"
   resolved "https://registry.yarnpkg.com/@uppy/golden-retriever/-/golden-retriever-5.2.1.tgz#4a95c3c04d52b715a72586937ad277a2c0ede4e1"
-  integrity sha512-R+Lzesfmgu35ViSOxqYxwOVo4ylkIS9xP2ClnhD8k2VTbqdc6RRimaPRqxxI3Vf42qWiRBm4WaG3uHls+wOCqQ==
+  integrity "sha1-SpXDwE1StxWnJYaTetJ3osDt5OE= sha512-R+Lzesfmgu35ViSOxqYxwOVo4ylkIS9xP2ClnhD8k2VTbqdc6RRimaPRqxxI3Vf42qWiRBm4WaG3uHls+wOCqQ=="
   dependencies:
     "@uppy/utils" "^7.1.5"
     lodash "^4.17.21"
@@ -151,7 +151,7 @@
 "@uppy/google-drive-picker@1.1.1":
   version "1.1.1"
   resolved "https://registry.yarnpkg.com/@uppy/google-drive-picker/-/google-drive-picker-1.1.1.tgz#f1a62b7850d60a8c57b7448a463ff094666c1b6f"
-  integrity sha512-vPt8c4bcKsrtBZbbWOG73ac9xH2PMBOGt45jy+9vxV/YhXKYVimC0VzgzLSzD7Z4d2KosIod39mveGpFRBMTvQ==
+  integrity "sha1-8aYreFDWCoxXt0SKRj/wlGZsG28= sha512-vPt8c4bcKsrtBZbbWOG73ac9xH2PMBOGt45jy+9vxV/YhXKYVimC0VzgzLSzD7Z4d2KosIod39mveGpFRBMTvQ=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.2"
@@ -161,7 +161,7 @@
 "@uppy/google-drive@5.1.0", "@uppy/google-drive@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/google-drive/-/google-drive-5.1.0.tgz#31caec8fb18c048c79924b244b2f222eeb9b0efc"
-  integrity sha512-avspyvCfQgpSvry8xXRIazUv9RhwyubSeDsg9BQaNR1BRFSw5PWVuoX7tIUyoDYtzA8TsxcYvqJuSm4HZYkQcA==
+  integrity "sha1-Mcrsj7GMBIx5kkskSy8iLuubDvw= sha512-avspyvCfQgpSvry8xXRIazUv9RhwyubSeDsg9BQaNR1BRFSw5PWVuoX7tIUyoDYtzA8TsxcYvqJuSm4HZYkQcA=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -171,7 +171,7 @@
 "@uppy/google-photos-picker@1.1.0":
   version "1.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/google-photos-picker/-/google-photos-picker-1.1.0.tgz#4d69996de89bad79d3f3b9b255cd64d4e6857ad8"
-  integrity sha512-H7xzxzapivRaoot88fZitkBtq7a70EdTo+4RwkHvsQ/1dRmIAhS24X4lOTONORckjP9Tvr+4FHu+1oaLh1i9kQ==
+  integrity "sha1-TWmZbeibrXnT87myVc1k1OaFetg= sha512-H7xzxzapivRaoot88fZitkBtq7a70EdTo+4RwkHvsQ/1dRmIAhS24X4lOTONORckjP9Tvr+4FHu+1oaLh1i9kQ=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -181,7 +181,7 @@
 "@uppy/image-editor@4.2.0":
   version "4.2.0"
   resolved "https://registry.yarnpkg.com/@uppy/image-editor/-/image-editor-4.2.0.tgz#f27fa679850ccdf8f7643fbf7f3d3efbf70346ee"
-  integrity sha512-7Mn40hQMEwy9lufXYfNhSDuY24LUUSSmumXEoivGgUnXsNgcmppyzVjY94/Q6S6yX7Bg3L/sMvayjPXhYwt64A==
+  integrity "sha1-8n+meYUMzfj3ZD+/fz0++/cDRu4= sha512-7Mn40hQMEwy9lufXYfNhSDuY24LUUSSmumXEoivGgUnXsNgcmppyzVjY94/Q6S6yX7Bg3L/sMvayjPXhYwt64A=="
   dependencies:
     "@uppy/utils" "^7.1.5"
     cropperjs "^1.6.2"
@@ -190,7 +190,7 @@
 "@uppy/image-generator@1.0.0":
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/@uppy/image-generator/-/image-generator-1.0.0.tgz#52fd62afa838a3932107b5be0ca8b77eeacee7fd"
-  integrity sha512-Fz63Jm8EvEdKsoIO/EcYkQTmY1sVEkzkh7pOVjPIB/EpzXY4xiz7/J4x8hH0whp8wZw8DR7PLPtMqhzNhCKYfw==
+  integrity "sha1-Uv1ir6g4o5MhB7W+DKi3furO5/0= sha512-Fz63Jm8EvEdKsoIO/EcYkQTmY1sVEkzkh7pOVjPIB/EpzXY4xiz7/J4x8hH0whp8wZw8DR7PLPtMqhzNhCKYfw=="
   dependencies:
     "@uppy/provider-views" "^5.2.1"
     "@uppy/transloadit" "^5.4.0"
@@ -200,7 +200,7 @@
 "@uppy/instagram@5.1.0", "@uppy/instagram@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/instagram/-/instagram-5.1.0.tgz#ecde1a14f2cfa51e62020a51115f55beb76eb892"
-  integrity sha512-FtAA/24zAI/NKut43l1GTrDyUbeXl4+gWDAWNxSc9iVh1VgwILH3n2HMKE5UuVKb3Um27JYfuHVvc0N4pMM1BA==
+  integrity "sha1-7N4aFPLPpR5iAgpREV9VvrduuJI= sha512-FtAA/24zAI/NKut43l1GTrDyUbeXl4+gWDAWNxSc9iVh1VgwILH3n2HMKE5UuVKb3Um27JYfuHVvc0N4pMM1BA=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -210,14 +210,14 @@
 "@uppy/locales@5.1.1":
   version "5.1.1"
   resolved "https://registry.yarnpkg.com/@uppy/locales/-/locales-5.1.1.tgz#375a17cfeea48921cd7785f26421a518cc773918"
-  integrity sha512-zSbDU27JzfdssRJoa5/xmGOsrEtS+2Z9j41weaoCa/NoK4wqZzkFNQ0Z44etbTg3PDVFakZVDu/Z+c+vsJCfdQ==
+  integrity "sha1-N1oXz+6kiSHNd4XyZCGlGMx3ORg= sha512-zSbDU27JzfdssRJoa5/xmGOsrEtS+2Z9j41weaoCa/NoK4wqZzkFNQ0Z44etbTg3PDVFakZVDu/Z+c+vsJCfdQ=="
   dependencies:
     "@uppy/utils" "^7.1.5"
 
 "@uppy/onedrive@5.1.0", "@uppy/onedrive@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/onedrive/-/onedrive-5.1.0.tgz#baa8c70986aa7a1a3ff97292a1c4112796897b42"
-  integrity sha512-FWAYesLNl6RDu+Lt+8PBvvXAqlTEmzZrbNmcIrDWaZGCA4iyXvH8suOpdn9VYFpV3JJEI3xwpvu8Lr9vrsGg5g==
+  integrity "sha1-uqjHCYaqeho/+XKSocQRJ5aJe0I= sha512-FWAYesLNl6RDu+Lt+8PBvvXAqlTEmzZrbNmcIrDWaZGCA4iyXvH8suOpdn9VYFpV3JJEI3xwpvu8Lr9vrsGg5g=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -227,7 +227,7 @@
 "@uppy/provider-views@5.2.2", "@uppy/provider-views@^5.2.0", "@uppy/provider-views@^5.2.1", "@uppy/provider-views@^5.2.2":
   version "5.2.2"
   resolved "https://registry.yarnpkg.com/@uppy/provider-views/-/provider-views-5.2.2.tgz#81e66f6983121e115d5d385c8a649f3721e9e10d"
-  integrity sha512-NAazIJ5sjrAc6++CeJ/u9dB5gDaaAOLHrYeEmWs/HqLlftlIinRZOybnyzJRXwI8jWI/FK5moluzt2HXu6dPQQ==
+  integrity "sha1-geZvaYMSHhFdXThcimSfNyHp4Q0= sha512-NAazIJ5sjrAc6++CeJ/u9dB5gDaaAOLHrYeEmWs/HqLlftlIinRZOybnyzJRXwI8jWI/FK5moluzt2HXu6dPQQ=="
   dependencies:
     "@uppy/utils" "^7.1.5"
     classnames "^2.2.6"
@@ -239,7 +239,7 @@
 "@uppy/remote-sources@3.1.0":
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/remote-sources/-/remote-sources-3.1.0.tgz#2f7707bceeb458ee5112a9897e816ea91212ca95"
-  integrity sha512-TG1jSQVVQVie7eIxxgLxTDVlX4ujdv4qA7w+FyaUvpleBHylT73EpyNguc097UhNZ5Ez4FKtqbjbvNn7zuJTxw==
+  integrity "sha1-L3cHvO60WO5REqmJfoFuqRISypU= sha512-TG1jSQVVQVie7eIxxgLxTDVlX4ujdv4qA7w+FyaUvpleBHylT73EpyNguc097UhNZ5Ez4FKtqbjbvNn7zuJTxw=="
   dependencies:
     "@uppy/box" "^4.1.0"
     "@uppy/dashboard" "^5.1.0"
@@ -255,7 +255,7 @@
 "@uppy/screen-capture@5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/screen-capture/-/screen-capture-5.1.0.tgz#ca56f26a589d32e789444d80231ef3c781830629"
-  integrity sha512-+/AAU6Uxmup+Pzuy8/8S1ZttDAcMLnQleapxQLVpzSeddFCCeM+t6CfQ5tL/huSolz0o4v5rZWNaoUm+m5+wUw==
+  integrity "sha1-ylbyalidMueJRE2AIx7zx4GDBik= sha512-+/AAU6Uxmup+Pzuy8/8S1ZttDAcMLnQleapxQLVpzSeddFCCeM+t6CfQ5tL/huSolz0o4v5rZWNaoUm+m5+wUw=="
   dependencies:
     "@uppy/utils" "^7.1.4"
     preact "^10.5.13"
@@ -263,7 +263,7 @@
 "@uppy/status-bar@5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/status-bar/-/status-bar-5.1.0.tgz#7b35580c7614267b161b901ab5aacfef53ec06ad"
-  integrity sha512-0rq+t/i++bbWdgXF6VfsLRF49mxtdf8PIZ62rmRbK+X3HvZdCA4RVWeZlMk+hfAP9th9g9a1rn5lkhAImr/XgQ==
+  integrity "sha1-ezVYDHYUJnsWG5AatarP71PsBq0= sha512-0rq+t/i++bbWdgXF6VfsLRF49mxtdf8PIZ62rmRbK+X3HvZdCA4RVWeZlMk+hfAP9th9g9a1rn5lkhAImr/XgQ=="
   dependencies:
     "@transloadit/prettier-bytes" "^0.3.4"
     "@uppy/utils" "^7.1.4"
@@ -273,12 +273,12 @@
 "@uppy/store-default@5.0.0", "@uppy/store-default@^5.0.0":
   version "5.0.0"
   resolved "https://registry.yarnpkg.com/@uppy/store-default/-/store-default-5.0.0.tgz#2466162857a999b8c99051426e5f412e2f34cb26"
-  integrity sha512-hQtCSQ1yGiaval/wVYUWquYGDJ+bpQ7e4FhUUAsRQz1x1K+o7NBtjfp63O9I4Ks1WRoKunpkarZ+as09l02cPw==
+  integrity "sha1-JGYWKFepmbjJkFFCbl9BLi80yyY= sha512-hQtCSQ1yGiaval/wVYUWquYGDJ+bpQ7e4FhUUAsRQz1x1K+o7NBtjfp63O9I4Ks1WRoKunpkarZ+as09l02cPw=="
 
 "@uppy/thumbnail-generator@5.1.0", "@uppy/thumbnail-generator@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/thumbnail-generator/-/thumbnail-generator-5.1.0.tgz#6537f327ba5eeb32b72b681ed667b900c4e26a3a"
-  integrity sha512-QAKJHHkMrD/30GOyUb5U9HyJ7Ie3jiMLp4pVdw27PoA4pNV7fDQz0tyDeRPj2H+BWPEB1NsTSSfHI2pjHNI+OQ==
+  integrity "sha1-ZTfzJ7pe6zK3K2ge1me5AMTiajo= sha512-QAKJHHkMrD/30GOyUb5U9HyJ7Ie3jiMLp4pVdw27PoA4pNV7fDQz0tyDeRPj2H+BWPEB1NsTSSfHI2pjHNI+OQ=="
   dependencies:
     "@uppy/utils" "^7.1.4"
     exifr "^7.0.0"
@@ -286,7 +286,7 @@
 "@uppy/transloadit@5.5.1", "@uppy/transloadit@^5.4.0":
   version "5.5.1"
   resolved "https://registry.yarnpkg.com/@uppy/transloadit/-/transloadit-5.5.1.tgz#406a8bcf6d4062d086e00ec56094912bf9792605"
-  integrity sha512-nzgZ/u90hMzbsCj/44pVepUXtbOvpIbWAHLRLbSTUbQUfwR6o8o5s59IFmFUQ3uLYdunW4DDaOkEdNb7hRLmEw==
+  integrity "sha1-QGqLz21AYtCG4A7FYJSRK/l5JgU= sha512-nzgZ/u90hMzbsCj/44pVepUXtbOvpIbWAHLRLbSTUbQUfwR6o8o5s59IFmFUQ3uLYdunW4DDaOkEdNb7hRLmEw=="
   dependencies:
     "@transloadit/types" "^4.1.3"
     "@uppy/tus" "^5.1.1"
@@ -296,7 +296,7 @@
 "@uppy/tus@5.1.1", "@uppy/tus@^5.1.1":
   version "5.1.1"
   resolved "https://registry.yarnpkg.com/@uppy/tus/-/tus-5.1.1.tgz#2bd6673ac1c2a504685a641736f36c9a8208f798"
-  integrity sha512-316kLQfO5H/uUJIMhBYhBrTpeN0Q+d6ykW3pomCvdTkFGCvg20rF3oH/owE3lf2UZZN7ZqBk+wHO0WlQePoklg==
+  integrity "sha1-K9ZnOsHCpQRoWmQXNvNsmoII95g= sha512-316kLQfO5H/uUJIMhBYhBrTpeN0Q+d6ykW3pomCvdTkFGCvg20rF3oH/owE3lf2UZZN7ZqBk+wHO0WlQePoklg=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/utils" "^7.1.5"
@@ -305,7 +305,7 @@
 "@uppy/unsplash@5.1.0", "@uppy/unsplash@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/unsplash/-/unsplash-5.1.0.tgz#5611835a7a3100339486ece6a7b17afafdeb7c94"
-  integrity sha512-LGWTY54DTWxmQSet0EghRG/MoOabPoCUf1gCyxL9MXhSN+TfjFbQuVVUHqtnVN3shFAZSUv7bVTQlLrrM9hkzg==
+  integrity "sha1-VhGDWnoxADOUhuzmp7F6+v3rfJQ= sha512-LGWTY54DTWxmQSet0EghRG/MoOabPoCUf1gCyxL9MXhSN+TfjFbQuVVUHqtnVN3shFAZSUv7bVTQlLrrM9hkzg=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -315,7 +315,7 @@
 "@uppy/url@5.1.0", "@uppy/url@^5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/url/-/url-5.1.0.tgz#7732a6bb54edd171b99c56f1c9624c321405368a"
-  integrity sha512-MAzSboTDjU7tMP/8AvgDHt+UixxsajI/QWZ6/6d43z6G01+Js8ZNth/j6HStjM5v4K6e3/521SxAaP2hoZk6IQ==
+  integrity "sha1-dzKmu1Tt0XG5nFbxyWJMMhQFNoo= sha512-MAzSboTDjU7tMP/8AvgDHt+UixxsajI/QWZ6/6d43z6G01+Js8ZNth/j6HStjM5v4K6e3/521SxAaP2hoZk6IQ=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/utils" "^7.1.4"
@@ -325,7 +325,7 @@
 "@uppy/utils@^7.1.1", "@uppy/utils@^7.1.4", "@uppy/utils@^7.1.5", "@uppy/utils@^7.2.0":
   version "7.2.0"
   resolved "https://registry.yarnpkg.com/@uppy/utils/-/utils-7.2.0.tgz#10212e92d8b57ff9d854276d056e98fdcd4643c9"
-  integrity sha512-6lC246qszMv6bTyl/+QyHwrudgeguWkA94ME1wHn+a6uRAvmtAEaUManIfGqTJfoKvWAiCJqdJPl5xRJjhAloQ==
+  integrity "sha1-ECEukti1f/nYVCdtBW6Y/c1GQ8k= sha512-6lC246qszMv6bTyl/+QyHwrudgeguWkA94ME1wHn+a6uRAvmtAEaUManIfGqTJfoKvWAiCJqdJPl5xRJjhAloQ=="
   dependencies:
     lodash "^4.17.23"
     preact "^10.26.10"
@@ -333,7 +333,7 @@
 "@uppy/webcam@5.1.0":
   version "5.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/webcam/-/webcam-5.1.0.tgz#9a4d820278fc1923a87013255d23c67140768179"
-  integrity sha512-SHI+yiNrD4JrTFhQPyt7Mi9nL5r5YDwyXtYXuSRM3URB0etKes6u02MKY5GEn2LEpCSqSceXUi84Prig7UWYIw==
+  integrity "sha1-mk2CAnj8GSOocBMlXSPGcUB2gXk= sha512-SHI+yiNrD4JrTFhQPyt7Mi9nL5r5YDwyXtYXuSRM3URB0etKes6u02MKY5GEn2LEpCSqSceXUi84Prig7UWYIw=="
   dependencies:
     "@uppy/utils" "^7.1.4"
     is-mobile "^4.0.0"
@@ -342,7 +342,7 @@
 "@uppy/webdav@1.1.1":
   version "1.1.1"
   resolved "https://registry.yarnpkg.com/@uppy/webdav/-/webdav-1.1.1.tgz#dd6a780fdc5a5aba6282f4a7d0141ef0c3bf2045"
-  integrity sha512-QEtjLjNo5XH16aww0rX2rRNF1eboqtqfnNkRH28+jJe1gt2PH7ZcPkCw3ROFzyxzbQPC9ABo7kvWAEKL3dH72g==
+  integrity "sha1-3Wp4D9xaWrpigvSn0BQe8MO/IEU= sha512-QEtjLjNo5XH16aww0rX2rRNF1eboqtqfnNkRH28+jJe1gt2PH7ZcPkCw3ROFzyxzbQPC9ABo7kvWAEKL3dH72g=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.1"
@@ -352,7 +352,7 @@
 "@uppy/xhr-upload@5.2.0":
   version "5.2.0"
   resolved "https://registry.yarnpkg.com/@uppy/xhr-upload/-/xhr-upload-5.2.0.tgz#f8a6b98bad3ec7678433dc6bfa0b4b5c6855652c"
-  integrity sha512-3LV/X5Of6BINnKplP+CwUJ0a4/7cRFfzxwGyXnW+uCrNQHoo09dttcz3begWHejGvzenQHuUnMO3Fxyc71Pryg==
+  integrity "sha1-+Ka5i60+x2eEM9xr+gtLXGhVZSw= sha512-3LV/X5Of6BINnKplP+CwUJ0a4/7cRFfzxwGyXnW+uCrNQHoo09dttcz3begWHejGvzenQHuUnMO3Fxyc71Pryg=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/utils" "^7.2.0"
@@ -360,7 +360,7 @@
 "@uppy/zoom@4.1.0", "@uppy/zoom@^4.1.0":
   version "4.1.0"
   resolved "https://registry.yarnpkg.com/@uppy/zoom/-/zoom-4.1.0.tgz#a81a042f03f6bf00c79890e2a62047b7c1813898"
-  integrity sha512-roW/Zz0n8WDxSIg5rOO2Kp0rapE2z/U4ZVQdRFYhM3MMMQV0YW6CiUWgWOU4jtsdvAqsNisdEmbPAgSRSZK3ug==
+  integrity "sha1-qBoELwP2vwDHmJDipiBHt8GBOJg= sha512-roW/Zz0n8WDxSIg5rOO2Kp0rapE2z/U4ZVQdRFYhM3MMMQV0YW6CiUWgWOU4jtsdvAqsNisdEmbPAgSRSZK3ug=="
   dependencies:
     "@uppy/companion-client" "^5.1.1"
     "@uppy/provider-views" "^5.2.0"
@@ -370,22 +370,22 @@
 blueimp-canvas-to-blob@^3.29.0:
   version "3.29.0"
   resolved "https://registry.yarnpkg.com/blueimp-canvas-to-blob/-/blueimp-canvas-to-blob-3.29.0.tgz#d965f06cb1a67fdae207a2be56683f55ef531466"
-  integrity sha512-0pcSSGxC0QxT+yVkivxIqW0Y4VlO2XSDPofBAqoJ1qJxgH9eiUDLv50Rixij2cDuEfx4M6DpD9UGZpRhT5Q8qg==
+  integrity "sha1-2WXwbLGmf9riB6K+Vmg/Ve9TFGY= sha512-0pcSSGxC0QxT+yVkivxIqW0Y4VlO2XSDPofBAqoJ1qJxgH9eiUDLv50Rixij2cDuEfx4M6DpD9UGZpRhT5Q8qg=="
 
 buffer-from@^1.1.2:
   version "1.1.2"
   resolved "https://registry.yarnpkg.com/buffer-from/-/buffer-from-1.1.2.tgz#2b146a6fd72e80b4f55d255f35ed59a3a9a41bd5"
-  integrity sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ==
+  integrity "sha1-KxRqb9cugLT1XSVfNe1Zo6mkG9U= sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="
 
 classnames@^2.2.6:
   version "2.5.1"
   resolved "https://registry.yarnpkg.com/classnames/-/classnames-2.5.1.tgz#ba774c614be0f016da105c858e7159eae8e7687b"
-  integrity sha512-saHYOzhIQs6wy2sVxTM6bUDsQO4F50V9RQ22qBpEdCW+I+/Wmke2HOl6lS6dTpdxVhb88/I6+Hs+438c3lfUow==
+  integrity "sha1-undMYUvg8BbaEFyFjnFZ6ujnaHs= sha512-saHYOzhIQs6wy2sVxTM6bUDsQO4F50V9RQ22qBpEdCW+I+/Wmke2HOl6lS6dTpdxVhb88/I6+Hs+438c3lfUow=="
 
 combine-errors@^3.0.3:
   version "3.0.4"
   resolved "https://registry.yarnpkg.com/combine-errors/-/combine-errors-3.0.4.tgz#d96d02022dcceefdde72e38ef3459872c7eb92bd"
-  integrity sha512-o2AO3DWIBbDrJ16unhIe8+9RwqHKh/DbaIMKrNlXjEc1Od0psMLv+Cn3xocQlipmyZ92Eth4TjJFJQWN3VDFBQ==
+  integrity "sha1-2W0CAi3M7v3ecuOO80WYcsfrkr0= sha512-o2AO3DWIBbDrJ16unhIe8+9RwqHKh/DbaIMKrNlXjEc1Od0psMLv+Cn3xocQlipmyZ92Eth4TjJFJQWN3VDFBQ=="
   dependencies:
     custom-error-instance "2.1.1"
     lodash.uniqby "4.5.0"
@@ -393,12 +393,12 @@ combine-errors@^3.0.3:
 component-emitter@^2.0.0:
   version "2.0.0"
   resolved "https://registry.yarnpkg.com/component-emitter/-/component-emitter-2.0.0.tgz#3a137dfe66fcf2efe3eab7cb7d5f51741b3620c6"
-  integrity sha512-4m5s3Me2xxlVKG9PkZpQqHQR7bgpnN7joDMJ4yvVkVXngjoITG76IaZmzmywSeRTeTpc6N6r3H3+KyUurV8OYw==
+  integrity "sha1-OhN9/mb88u/j6rfLfV9RdBs2IMY= sha512-4m5s3Me2xxlVKG9PkZpQqHQR7bgpnN7joDMJ4yvVkVXngjoITG76IaZmzmywSeRTeTpc6N6r3H3+KyUurV8OYw=="
 
 compressorjs@^1.2.1:
   version "1.4.0"
   resolved "https://registry.yarnpkg.com/compressorjs/-/compressorjs-1.4.0.tgz#4f78ce1ba2a40bc50cd785d68c5649342377914a"
-  integrity sha512-cfBWoYc4EkIgsbphT7R0SwSHHY+zGSMBaBK0e0T+iPJejKpsIyco3OoQUdH6ghTVrH2bysXjhlO5zTDPJWzSmQ==
+  integrity "sha1-T3jOG6KkC8UM14XWjFZJNCN3kUo= sha512-cfBWoYc4EkIgsbphT7R0SwSHHY+zGSMBaBK0e0T+iPJejKpsIyco3OoQUdH6ghTVrH2bysXjhlO5zTDPJWzSmQ=="
   dependencies:
     blueimp-canvas-to-blob "^3.29.0"
     is-blob "^2.1.0"
@@ -406,17 +406,17 @@ compressorjs@^1.2.1:
 cropperjs@^1.6.2:
   version "1.7.0"
   resolved "https://registry.yarnpkg.com/cropperjs/-/cropperjs-1.7.0.tgz#5e247697c66b162a80e5f198c6eee1f374bf18ee"
-  integrity sha512-AkGnZxr7xAJBa63ObXq5ZKLkh9c8wisC+Ym8VzIDn3KZ+6qRTbBnOl2w2dFOTMzLP5IcfOpEK9PICDywNXhncg==
+  integrity "sha1-XiR2l8ZrFiqA5fGYxu7h83S/GO4= sha512-AkGnZxr7xAJBa63ObXq5ZKLkh9c8wisC+Ym8VzIDn3KZ+6qRTbBnOl2w2dFOTMzLP5IcfOpEK9PICDywNXhncg=="
 
 custom-error-instance@2.1.1:
   version "2.1.1"
   resolved "https://registry.yarnpkg.com/custom-error-instance/-/custom-error-instance-2.1.1.tgz#3cf6391487a6629a6247eb0ca0ce00081b7e361a"
-  integrity sha512-p6JFxJc3M4OTD2li2qaHkDCw9SfMw82Ldr6OC9Je1aXiGfhx2W8p3GaoeaGrPJTUN9NirTM/KTxHWMUdR1rsUg==
+  integrity "sha1-PPY5FIemYppiR+sMoM4ACBt+Nho= sha512-p6JFxJc3M4OTD2li2qaHkDCw9SfMw82Ldr6OC9Je1aXiGfhx2W8p3GaoeaGrPJTUN9NirTM/KTxHWMUdR1rsUg=="
 
 dropzone@6.0.0-beta.2:
   version "6.0.0-beta.2"
   resolved "https://registry.yarnpkg.com/dropzone/-/dropzone-6.0.0-beta.2.tgz#098be8fa84bdc08674cf0b74f4c889e2679083d6"
-  integrity sha512-k44yLuFFhRk53M8zP71FaaNzJYIzr99SKmpbO/oZKNslDjNXQsBTdfLs+iONd0U0L94zzlFzRnFdqbLcs7h9fQ==
+  integrity "sha1-CYvo+oS9wIZ0zwt09MiJ4meQg9Y= sha512-k44yLuFFhRk53M8zP71FaaNzJYIzr99SKmpbO/oZKNslDjNXQsBTdfLs+iONd0U0L94zzlFzRnFdqbLcs7h9fQ=="
   dependencies:
     "@swc/helpers" "^0.2.13"
     just-extend "^5.0.0"
@@ -424,69 +424,69 @@ dropzone@6.0.0-beta.2:
 eventemitter3@^5.0.1:
   version "5.0.4"
   resolved "https://registry.yarnpkg.com/eventemitter3/-/eventemitter3-5.0.4.tgz#a86d66170433712dde814707ac52b5271ceb1feb"
-  integrity sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==
+  integrity "sha1-qG1mFwQzcS3egUcHrFK1JxzrH+s= sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw=="
 
 exifr@^7.0.0:
   version "7.1.3"
   resolved "https://registry.yarnpkg.com/exifr/-/exifr-7.1.3.tgz#f6218012c36dbb7d843222011b27f065fddbab6f"
-  integrity sha512-g/aje2noHivrRSLbAUtBPWFbxKdKhgj/xr1vATDdUXPOFYJlQ62Ft0oy+72V6XLIpDJfHs6gXLbBLAolqOXYRw==
+  integrity "sha1-9iGAEsNtu32EMiIBGyfwZf3bq28= sha512-g/aje2noHivrRSLbAUtBPWFbxKdKhgj/xr1vATDdUXPOFYJlQ62Ft0oy+72V6XLIpDJfHs6gXLbBLAolqOXYRw=="
 
 get-form-data@^3.0.0:
   version "3.0.0"
   resolved "https://registry.yarnpkg.com/get-form-data/-/get-form-data-3.0.0.tgz#7abbf0e75e5ff155f75ba26eadeb9a4d70bf95dc"
-  integrity sha512-1d53Kn08wlPuLu31/boF1tW2WRYKw3xAWae3mqcjqpDjoqVBtXolbQnudbbEFyFWL7+2SLGRAFdotxNY06V7MA==
+  integrity "sha1-ervw515f8VX3W6JureuaTXC/ldw= sha512-1d53Kn08wlPuLu31/boF1tW2WRYKw3xAWae3mqcjqpDjoqVBtXolbQnudbbEFyFWL7+2SLGRAFdotxNY06V7MA=="
 
 graceful-fs@^4.2.4:
   version "4.2.12"
   resolved "https://registry.yarnpkg.com/graceful-fs/-/graceful-fs-4.2.12.tgz#7f6162dee07bc600281cea1b038e5f7cf215a6c2"
-  integrity sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==
+  integrity "sha1-f2Fi3uB7xgAoHOobA45ffPIVpsI= sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw=="
 
 is-blob@^2.1.0:
   version "2.1.0"
   resolved "https://registry.yarnpkg.com/is-blob/-/is-blob-2.1.0.tgz#e36cd82c90653f1e1b930f11baf9c64216a05385"
-  integrity sha512-SZ/fTft5eUhQM6oF/ZaASFDEdbFVe89Imltn9uZr03wdKMcWNVYSMjQPFtg05QuNkt5l5c135ElvXEQG0rk4tw==
+  integrity "sha1-42zYLJBlPx4bkw8RuvnGQhagU4U= sha512-SZ/fTft5eUhQM6oF/ZaASFDEdbFVe89Imltn9uZr03wdKMcWNVYSMjQPFtg05QuNkt5l5c135ElvXEQG0rk4tw=="
 
 is-mobile@^4.0.0:
   version "4.0.0"
   resolved "https://registry.yarnpkg.com/is-mobile/-/is-mobile-4.0.0.tgz#bba396eb9656e2739afde3053d7191da310fc758"
-  integrity sha512-mlcHZA84t1qLSuWkt2v0I2l61PYdyQDt4aG1mLIXF5FDMm4+haBCxCPYSr/uwqQNRk1MiTizn0ypEuRAOLRAew==
+  integrity "sha1-u6OW65ZW4nOa/eMFPXGR2jEPx1g= sha512-mlcHZA84t1qLSuWkt2v0I2l61PYdyQDt4aG1mLIXF5FDMm4+haBCxCPYSr/uwqQNRk1MiTizn0ypEuRAOLRAew=="
 
 is-network-error@^1.0.0:
   version "1.3.2"
   resolved "https://registry.yarnpkg.com/is-network-error/-/is-network-error-1.3.2.tgz#9460bc30f8419a4bca77114f4de88a3ee5e0c519"
-  integrity sha512-PhBY86zaxNZUuWP6h13Vu5oFe0XY6/UlKzQnYFELzGVHygP3MxmvTfYSG7GN3aIab/iWudSMgjSnG9Dq+nHrgA==
+  integrity "sha1-lGC8MPhBmkvKdxFPTeiKPuXgxRk= sha512-PhBY86zaxNZUuWP6h13Vu5oFe0XY6/UlKzQnYFELzGVHygP3MxmvTfYSG7GN3aIab/iWudSMgjSnG9Dq+nHrgA=="
 
 is-stream@^2.0.0:
   version "2.0.1"
   resolved "https://registry.yarnpkg.com/is-stream/-/is-stream-2.0.1.tgz#fac1e3d53b97ad5a9d0ae9cef2389f5810a5c077"
-  integrity sha512-hFoiJiTl63nn+kstHGBtewWSKnQLpyb155KHheA1l39uvtO9nWIop1p3udqPcUd/xbF1VLMO4n7OI6p7RbngDg==
+  integrity "sha1-+sHj1TuXrVqdCunO8jifWBClwHc= sha512-hFoiJiTl63nn+kstHGBtewWSKnQLpyb155KHheA1l39uvtO9nWIop1p3udqPcUd/xbF1VLMO4n7OI6p7RbngDg=="
 
 js-base64@^3.7.2:
   version "3.9.7"
   resolved "https://registry.yarnpkg.com/js-base64/-/js-base64-3.9.7.tgz#1e785286e6be004a60b976e165d9b82a6e86d942"
-  integrity sha512-UT2XYOCbXOXYoymbytretRDFnb6E6vYPqC1blehA/alnG6vRC0mNTQ6ijXYAPtiCG9o1FDNJXJvQtCwbChFDRQ==
+  integrity "sha1-HnhShua+AEpguXbhZdm4Km6G2UI= sha512-UT2XYOCbXOXYoymbytretRDFnb6E6vYPqC1blehA/alnG6vRC0mNTQ6ijXYAPtiCG9o1FDNJXJvQtCwbChFDRQ=="
 
 just-extend@^5.0.0:
   version "5.1.1"
   resolved "https://registry.yarnpkg.com/just-extend/-/just-extend-5.1.1.tgz#4f33b1fc719964f816df55acc905776694b713ab"
-  integrity sha512-b+z6yF1d4EOyDgylzQo5IminlUmzSeqR1hs/bzjBNjuGras4FXq/6TrzjxfN0j+TmI0ltJzTNlqXUMCniciwKQ==
+  integrity "sha1-TzOx/HGZZPgW31WsyQV3ZpS3E6s= sha512-b+z6yF1d4EOyDgylzQo5IminlUmzSeqR1hs/bzjBNjuGras4FXq/6TrzjxfN0j+TmI0ltJzTNlqXUMCniciwKQ=="
 
 lodash._baseiteratee@~4.7.0:
   version "4.7.0"
   resolved "https://registry.yarnpkg.com/lodash._baseiteratee/-/lodash._baseiteratee-4.7.0.tgz#34a9b5543572727c3db2e78edae3c0e9e66bd102"
-  integrity sha512-nqB9M+wITz0BX/Q2xg6fQ8mLkyfF7MU7eE+MNBNjTHFKeKaZAPEzEg+E8LWxKWf1DQVflNEn9N49yAuqKh2mWQ==
+  integrity "sha1-NKm1VDVycnw9sueO2uPA6eZr0QI= sha512-nqB9M+wITz0BX/Q2xg6fQ8mLkyfF7MU7eE+MNBNjTHFKeKaZAPEzEg+E8LWxKWf1DQVflNEn9N49yAuqKh2mWQ=="
   dependencies:
     lodash._stringtopath "~4.8.0"
 
 lodash._basetostring@~4.12.0:
   version "4.12.0"
   resolved "https://registry.yarnpkg.com/lodash._basetostring/-/lodash._basetostring-4.12.0.tgz#9327c9dc5158866b7fa4b9d42f4638e5766dd9df"
-  integrity sha512-SwcRIbyxnN6CFEEK4K1y+zuApvWdpQdBHM/swxP962s8HIxPO3alBH5t3m/dl+f4CMUug6sJb7Pww8d13/9WSw==
+  integrity "sha1-kyfJ3FFYhmt/pLnUL0Y45XZt2d8= sha512-SwcRIbyxnN6CFEEK4K1y+zuApvWdpQdBHM/swxP962s8HIxPO3alBH5t3m/dl+f4CMUug6sJb7Pww8d13/9WSw=="
 
 lodash._baseuniq@~4.6.0:
   version "4.6.0"
   resolved "https://registry.yarnpkg.com/lodash._baseuniq/-/lodash._baseuniq-4.6.0.tgz#0ebb44e456814af7905c6212fa2c9b2d51b841e8"
-  integrity sha512-Ja1YevpHZctlI5beLA7oc5KNDhGcPixFhcqSiORHNsp/1QTv7amAXzw+gu4YOvErqVlMVyIJGgtzeepCnnur0A==
+  integrity "sha1-DrtE5FaBSveQXGIS+iybLVG4Qeg= sha512-Ja1YevpHZctlI5beLA7oc5KNDhGcPixFhcqSiORHNsp/1QTv7amAXzw+gu4YOvErqVlMVyIJGgtzeepCnnur0A=="
   dependencies:
     lodash._createset "~4.0.0"
     lodash._root "~3.0.0"
@@ -494,29 +494,29 @@ lodash._baseuniq@~4.6.0:
 lodash._createset@~4.0.0:
   version "4.0.3"
   resolved "https://registry.yarnpkg.com/lodash._createset/-/lodash._createset-4.0.3.tgz#0f4659fbb09d75194fa9e2b88a6644d363c9fe26"
-  integrity sha512-GTkC6YMprrJZCYU3zcqZj+jkXkrXzq3IPBcF/fIPpNEAB4hZEtXU8zp/RwKOvZl43NUmwDbyRk3+ZTbeRdEBXA==
+  integrity "sha1-D0ZZ+7CddRlPqeK4imZE02PJ/iY= sha512-GTkC6YMprrJZCYU3zcqZj+jkXkrXzq3IPBcF/fIPpNEAB4hZEtXU8zp/RwKOvZl43NUmwDbyRk3+ZTbeRdEBXA=="
 
 lodash._root@~3.0.0:
   version "3.0.1"
   resolved "https://registry.yarnpkg.com/lodash._root/-/lodash._root-3.0.1.tgz#fba1c4524c19ee9a5f8136b4609f017cf4ded692"
-  integrity sha512-O0pWuFSK6x4EXhM1dhZ8gchNtG7JMqBtrHdoUFUWXD7dJnNSUze1GuyQr5sOs0aCvgGeI3o/OJW8f4ca7FDxmQ==
+  integrity "sha1-+6HEUkwZ7ppfgTa0YJ8BfPTe1pI= sha512-O0pWuFSK6x4EXhM1dhZ8gchNtG7JMqBtrHdoUFUWXD7dJnNSUze1GuyQr5sOs0aCvgGeI3o/OJW8f4ca7FDxmQ=="
 
 lodash._stringtopath@~4.8.0:
   version "4.8.0"
   resolved "https://registry.yarnpkg.com/lodash._stringtopath/-/lodash._stringtopath-4.8.0.tgz#941bcf0e64266e5fc1d66fed0a6959544c576824"
-  integrity sha512-SXL66C731p0xPDC5LZg4wI5H+dJo/EO4KTqOMwLYCH3+FmmfAKJEZCm6ohGpI+T1xwsDsJCfL4OnhorllvlTPQ==
+  integrity "sha1-lBvPDmQmbl/B1m/tCmlZVExXaCQ= sha512-SXL66C731p0xPDC5LZg4wI5H+dJo/EO4KTqOMwLYCH3+FmmfAKJEZCm6ohGpI+T1xwsDsJCfL4OnhorllvlTPQ=="
   dependencies:
     lodash._basetostring "~4.12.0"
 
 lodash.throttle@^4.1.1:
   version "4.1.1"
   resolved "https://registry.yarnpkg.com/lodash.throttle/-/lodash.throttle-4.1.1.tgz#c23e91b710242ac70c37f1e1cda9274cc39bf2f4"
-  integrity sha512-wIkUCfVKpVsWo3JSZlc+8MB5it+2AN5W8J7YVMST30UrvcQNZ1Okbj+rbVniijTWE6FGYy4XJq/rHkas8qJMLQ==
+  integrity "sha1-wj6RtxAkKscMN/HhzaknTMOb8vQ= sha512-wIkUCfVKpVsWo3JSZlc+8MB5it+2AN5W8J7YVMST30UrvcQNZ1Okbj+rbVniijTWE6FGYy4XJq/rHkas8qJMLQ=="
 
 lodash.uniqby@4.5.0:
   version "4.5.0"
   resolved "https://registry.yarnpkg.com/lodash.uniqby/-/lodash.uniqby-4.5.0.tgz#a3a17bbf62eeb6240f491846e97c1c4e2a5e1e21"
-  integrity sha512-IRt7cfTtHy6f1aRVA5n7kT8rgN3N1nH6MOWLcHfpWG2SH19E3JksLK38MktLxZDhlAjCP9jpIXkOnRXlu6oByQ==
+  integrity "sha1-o6F7v2LutiQPSRhG6XwcTipeHiE= sha512-IRt7cfTtHy6f1aRVA5n7kT8rgN3N1nH6MOWLcHfpWG2SH19E3JksLK38MktLxZDhlAjCP9jpIXkOnRXlu6oByQ=="
   dependencies:
     lodash._baseiteratee "~4.7.0"
     lodash._baseuniq "~4.6.0"
@@ -524,29 +524,29 @@ lodash.uniqby@4.5.0:
 lodash@^4.17.21, lodash@^4.17.23:
   version "4.18.1"
   resolved "https://registry.yarnpkg.com/lodash/-/lodash-4.18.1.tgz#ff2b66c1f6326d59513de2407bf881439812771c"
-  integrity sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==
+  integrity "sha1-/ytmwfYybVlRPeJAe/iBQ5gSdxw= sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="
 
 mime-match@^1.0.2:
   version "1.0.2"
   resolved "https://registry.yarnpkg.com/mime-match/-/mime-match-1.0.2.tgz#3f87c31e9af1a5fd485fb9db134428b23bbb7ba8"
-  integrity sha512-VXp/ugGDVh3eCLOBCiHZMYWQaTNUHv2IJrut+yXA6+JbLPXHglHwfS/5A5L0ll+jkCY7fIzRJcH6OIunF+c6Cg==
+  integrity "sha1-P4fDHprxpf1IX7nbE0Qosju7e6g= sha512-VXp/ugGDVh3eCLOBCiHZMYWQaTNUHv2IJrut+yXA6+JbLPXHglHwfS/5A5L0ll+jkCY7fIzRJcH6OIunF+c6Cg=="
   dependencies:
     wildcard "^1.1.0"
 
 namespace-emitter@^2.0.1:
   version "2.0.1"
   resolved "https://registry.yarnpkg.com/namespace-emitter/-/namespace-emitter-2.0.1.tgz#978d51361c61313b4e6b8cf6f3853d08dfa2b17c"
-  integrity sha512-N/sMKHniSDJBjfrkbS/tpkPj4RAbvW3mr8UAzvlMHyun93XEm83IAvhWtJVHo+RHn/oO8Job5YN4b+wRjSVp5g==
+  integrity "sha1-l41RNhxhMTtOa4z284U9CN+isXw= sha512-N/sMKHniSDJBjfrkbS/tpkPj4RAbvW3mr8UAzvlMHyun93XEm83IAvhWtJVHo+RHn/oO8Job5YN4b+wRjSVp5g=="
 
 nanoid@^5.0.9:
   version "5.1.16"
   resolved "https://registry.yarnpkg.com/nanoid/-/nanoid-5.1.16.tgz#fe345c0a1f9007c32fbb5c139e1208bfd3f41ef7"
-  integrity sha512-kVrnsrJqMR8+oLJnGEmSWw9BivK5mt7H3FZatVRjrc5wGqFYuBxX1yG7+A7Gi5AefkX6t/oCkizcQgpu0cY1dQ==
+  integrity "sha1-/jRcCh+QB8Mvu1wTnhIIv9P0Hvc= sha512-kVrnsrJqMR8+oLJnGEmSWw9BivK5mt7H3FZatVRjrc5wGqFYuBxX1yG7+A7Gi5AefkX6t/oCkizcQgpu0cY1dQ=="
 
 p-queue@^8.0.0:
   version "8.1.1"
   resolved "https://registry.yarnpkg.com/p-queue/-/p-queue-8.1.1.tgz#dac3e8c57412fffa18fe6c341b141dbb3a16408b"
-  integrity sha512-aNZ+VfjobsWryoiPnEApGGmf5WmNsCo9xu8dfaYamG5qaLP7ClhLN6NgsFe6SwJ2UbLEBK5dv9x8Mn5+RVhMWQ==
+  integrity "sha1-2sPoxXQS//oY/mw0GxQduzoWQIs= sha512-aNZ+VfjobsWryoiPnEApGGmf5WmNsCo9xu8dfaYamG5qaLP7ClhLN6NgsFe6SwJ2UbLEBK5dv9x8Mn5+RVhMWQ=="
   dependencies:
     eventemitter3 "^5.0.1"
     p-timeout "^6.1.2"
@@ -554,7 +554,7 @@ p-queue@^8.0.0:
 p-retry@^6.1.0:
   version "6.2.1"
   resolved "https://registry.yarnpkg.com/p-retry/-/p-retry-6.2.1.tgz#81828f8dc61c6ef5a800585491572cc9892703af"
-  integrity sha512-hEt02O4hUct5wtwg4H4KcWgDdm+l1bOaEy/hWzd8xtXB9BqxTWBBhb+2ImAtH4Cv4rPjV76xN3Zumqk3k3AhhQ==
+  integrity "sha1-gYKPjcYcbvWoAFhUkVcsyYknA68= sha512-hEt02O4hUct5wtwg4H4KcWgDdm+l1bOaEy/hWzd8xtXB9BqxTWBBhb+2ImAtH4Cv4rPjV76xN3Zumqk3k3AhhQ=="
   dependencies:
     "@types/retry" "0.12.2"
     is-network-error "^1.0.0"
@@ -563,22 +563,22 @@ p-retry@^6.1.0:
 p-timeout@^6.1.2:
   version "6.1.4"
   resolved "https://registry.yarnpkg.com/p-timeout/-/p-timeout-6.1.4.tgz#418e1f4dd833fa96a2e3f532547dd2abdb08dbc2"
-  integrity sha512-MyIV3ZA/PmyBN/ud8vV9XzwTrNtR4jFrObymZYnZqMmW0zA8Z17vnT0rBgFE/TlohB+YCHqXMgZzb3Csp49vqg==
+  integrity "sha1-QY4fTdgz+pai4/UyVH3Sq9sI28I= sha512-MyIV3ZA/PmyBN/ud8vV9XzwTrNtR4jFrObymZYnZqMmW0zA8Z17vnT0rBgFE/TlohB+YCHqXMgZzb3Csp49vqg=="
 
 preact@^10.26.10, preact@^10.5.13:
   version "10.29.8"
   resolved "https://registry.yarnpkg.com/preact/-/preact-10.29.8.tgz#fc85b82dc2474e245b1430b51781d417361f5fc3"
-  integrity sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==
+  integrity "sha1-/IW4LcJHTiRbFDC1F4HUFzYfX8M= sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q=="
 
 promise-queue@^2.2.5:
   version "2.2.5"
   resolved "https://registry.yarnpkg.com/promise-queue/-/promise-queue-2.2.5.tgz#2f6f5f7c0f6d08109e967659c79b88a9ed5e93b4"
-  integrity sha512-p/iXrPSVfnqPft24ZdNNLECw/UrtLTpT3jpAAMzl/o5/rDsGCPo3/CQS2611flL6LkoEJ3oQZw7C8Q80ZISXRQ==
+  integrity "sha1-L29ffA9tCBCelnZZx5uIqe1ek7Q= sha512-p/iXrPSVfnqPft24ZdNNLECw/UrtLTpT3jpAAMzl/o5/rDsGCPo3/CQS2611flL6LkoEJ3oQZw7C8Q80ZISXRQ=="
 
 proper-lockfile@^4.1.2:
   version "4.1.2"
   resolved "https://registry.yarnpkg.com/proper-lockfile/-/proper-lockfile-4.1.2.tgz#c8b9de2af6b2f1601067f98e01ac66baa223141f"
-  integrity sha512-TjNPblN4BwAWMXU8s9AEz4JmQxnD1NNL7bNOY/AKUzyamc379FWASUhc/K1pL2noVb+XmZKLL68cjzLsiOAMaA==
+  integrity "sha1-yLneKvay8WAQZ/mOAaxmuqIjFB8= sha512-TjNPblN4BwAWMXU8s9AEz4JmQxnD1NNL7bNOY/AKUzyamc379FWASUhc/K1pL2noVb+XmZKLL68cjzLsiOAMaA=="
   dependencies:
     graceful-fs "^4.2.4"
     retry "^0.12.0"
@@ -587,37 +587,37 @@ proper-lockfile@^4.1.2:
 querystringify@^2.1.1:
   version "2.2.0"
   resolved "https://registry.yarnpkg.com/querystringify/-/querystringify-2.2.0.tgz#3345941b4153cb9d082d8eee4cda2016a9aef7f6"
-  integrity sha512-FIqgj2EUvTa7R50u0rGsyTftzjYmv/a3hO345bZNrqabNqjtgiDMgmo4mkUjd+nzU5oF3dClKqFIPUKybUyqoQ==
+  integrity "sha1-M0WUG0FTy50ILY7uTNogFqmu9/Y= sha512-FIqgj2EUvTa7R50u0rGsyTftzjYmv/a3hO345bZNrqabNqjtgiDMgmo4mkUjd+nzU5oF3dClKqFIPUKybUyqoQ=="
 
 requires-port@^1.0.0:
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/requires-port/-/requires-port-1.0.0.tgz#925d2601d39ac485e091cf0da5c6e694dc3dcaff"
-  integrity sha512-KigOCHcocU3XODJxsu8i/j8T9tzT4adHiecwORRQ0ZZFcp7ahwXuRU1m+yuO90C5ZUyGeGfocHDI14M3L3yDAQ==
+  integrity "sha1-kl0mAdOaxIXgkc8NpcbmlNw9yv8= sha512-KigOCHcocU3XODJxsu8i/j8T9tzT4adHiecwORRQ0ZZFcp7ahwXuRU1m+yuO90C5ZUyGeGfocHDI14M3L3yDAQ=="
 
 retry@^0.12.0:
   version "0.12.0"
   resolved "https://registry.yarnpkg.com/retry/-/retry-0.12.0.tgz#1b42a6266a21f07421d1b0b54b7dc167b01c013b"
-  integrity sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow==
+  integrity "sha1-G0KmJmoh8HQh0bC1S33BZ7AcATs= sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow=="
 
 retry@^0.13.1:
   version "0.13.1"
   resolved "https://registry.yarnpkg.com/retry/-/retry-0.13.1.tgz#185b1587acf67919d63b357349e03537b2484658"
-  integrity sha512-XQBQ3I8W1Cge0Seh+6gjj03LbmRFWuoszgK9ooCpwYIrhhoO80pfq4cUkU5DkknwfOfFteRwlZ56PYOGYyFWdg==
+  integrity "sha1-GFsVh6z2eRnWOzVzSeA1N7JIRlg= sha512-XQBQ3I8W1Cge0Seh+6gjj03LbmRFWuoszgK9ooCpwYIrhhoO80pfq4cUkU5DkknwfOfFteRwlZ56PYOGYyFWdg=="
 
 shallow-equal@^3.0.0:
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/shallow-equal/-/shallow-equal-3.1.0.tgz#e7a54bac629c7f248eff6c2f5b63122ba4320bec"
-  integrity sha512-pfVOw8QZIXpMbhBWvzBISicvToTiM5WBF1EeAUZDDSb5Dt29yl4AYbyywbJFSEsRUMr7gJaxqCdr4L3tQf9wVg==
+  integrity "sha1-56VLrGKcfySO/2wvW2MSK6QyC+w= sha512-pfVOw8QZIXpMbhBWvzBISicvToTiM5WBF1EeAUZDDSb5Dt29yl4AYbyywbJFSEsRUMr7gJaxqCdr4L3tQf9wVg=="
 
 signal-exit@^3.0.2:
   version "3.0.7"
   resolved "https://registry.yarnpkg.com/signal-exit/-/signal-exit-3.0.7.tgz#a9a1767f8af84155114eaabd73f99273c8f59ad9"
-  integrity sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ==
+  integrity "sha1-qaF2f4r4QVURTqq9c/mSc8j1mtk= sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ=="
 
 tus-js-client@^4.2.3:
   version "4.3.1"
   resolved "https://registry.yarnpkg.com/tus-js-client/-/tus-js-client-4.3.1.tgz#2f9a47fba006206fb0d08c649fa01254944d5d87"
-  integrity sha512-ZLeYmjrkaU1fUsKbIi8JML52uAocjEZtBx4DKjRrqzrZa0O4MYwT6db+oqePlspV+FxXJAyFBc/L5gwUi2OFsg==
+  integrity "sha1-L5pH+6AGIG+w0Ixkn6ASVJRNXYc= sha512-ZLeYmjrkaU1fUsKbIi8JML52uAocjEZtBx4DKjRrqzrZa0O4MYwT6db+oqePlspV+FxXJAyFBc/L5gwUi2OFsg=="
   dependencies:
     buffer-from "^1.1.2"
     combine-errors "^3.0.3"
@@ -630,7 +630,7 @@ tus-js-client@^4.2.3:
 uppy@^5.1.0:
   version "5.2.4"
   resolved "https://registry.yarnpkg.com/uppy/-/uppy-5.2.4.tgz#f55071c3998654fc35b66e0d7e704eb5f38f97a1"
-  integrity sha512-1btgAGUb7Tu7GympmA9XkyGcXBSM93d1FA36J6pY4lr6a0jMXfvFUg66Dbnm/Xaq6sFvm8KwSPJF46d8Ng0E8Q==
+  integrity "sha1-9VBxw5mGVPw1tm4NfnBOtfOPl6E= sha512-1btgAGUb7Tu7GympmA9XkyGcXBSM93d1FA36J6pY4lr6a0jMXfvFUg66Dbnm/Xaq6sFvm8KwSPJF46d8Ng0E8Q=="
   dependencies:
     "@uppy/audio" "3.1.0"
     "@uppy/aws-s3" "5.1.0"
@@ -671,7 +671,7 @@ uppy@^5.1.0:
 url-parse@^1.5.7:
   version "1.5.10"
   resolved "https://registry.yarnpkg.com/url-parse/-/url-parse-1.5.10.tgz#9d3c2f736c1d75dd3bd2be507dcc111f1e2ea9c1"
-  integrity sha512-WypcfiRhfeUP9vvF0j6rw0J3hrWrw6iZv3+22h6iRMJ/8z1Tj6XfLP4DsUix5MhMPnXpiHDoKyoZ/bdCkwBCiQ==
+  integrity "sha1-nTwvc2wddd070r5QfcwRHx4uqcE= sha512-WypcfiRhfeUP9vvF0j6rw0J3hrWrw6iZv3+22h6iRMJ/8z1Tj6XfLP4DsUix5MhMPnXpiHDoKyoZ/bdCkwBCiQ=="
   dependencies:
     querystringify "^2.1.1"
     requires-port "^1.0.0"
@@ -679,4 +679,4 @@ url-parse@^1.5.7:
 wildcard@^1.1.0:
   version "1.1.2"
   resolved "https://registry.yarnpkg.com/wildcard/-/wildcard-1.1.2.tgz#a7020453084d8cd2efe70ba9d3696263de1710a5"
-  integrity sha512-DXukZJxpHA8LuotRwL0pP1+rS6CS7FF2qStDDE1C7DDg2rLud2PXRMuEDYIPhgEezwnlHNL4c+N6MfMTjCGTng==
+  integrity "sha1-pwIEUwhNjNLv5wup02liY94XEKU= sha512-DXukZJxpHA8LuotRwL0pP1+rS6CS7FF2qStDDE1C7DDg2rLud2PXRMuEDYIPhgEezwnlHNL4c+N6MfMTjCGTng=="
