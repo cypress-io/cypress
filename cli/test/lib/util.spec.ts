@@ -1,6 +1,4 @@
 import { vi, describe, it, beforeEach, afterEach, expect } from 'vitest'
-import assert from 'assert'
-import hasha from 'hasha'
 import util from '../../lib/util'
 import logger from '../../lib/logger'
 import type { Systeminformation } from 'systeminformation'
@@ -804,13 +802,14 @@ describe('util', () => {
   })
 
   describe('.getFileChecksum', () => {
-    it('computes same hash as Hasha SHA512', async () => {
-      const [checksum, expectedChecksum] = await Promise.all([
-        util.getFileChecksum(__filename),
-        hasha.fromFile(__filename, { algorithm: 'sha512' }),
-      ])
+    it('resolves with the lowercase hex SHA-512 digest of the file', async () => {
+      const checksum = await util.getFileChecksum(path.join(__dirname, '..', 'fixture', 'example.zip'))
 
-      assert.ok(checksum === expectedChecksum, `checksum ${checksum} is different from expected "${expectedChecksum}"`)
+      expect(checksum).toBe('a8e18a6e84b57f2705cb52df8df2795d86dcaf3dff11833e485352878ac731f5ffc3e44f5dcb64cb5b7cd2627e8d44574d13526b52a1cda96999ac8562625675')
+    })
+
+    it('rejects when the file does not exist', async () => {
+      await expect(util.getFileChecksum(path.join(__dirname, '..', 'fixture', 'missing.zip'))).rejects.toMatchObject({ code: 'ENOENT' })
     })
   })
 
