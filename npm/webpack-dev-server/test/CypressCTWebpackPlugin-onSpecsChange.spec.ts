@@ -18,8 +18,9 @@ const spec = (fileName: string): FoundSpec => {
   }
 }
 
-// Specs reach the plugin over the config process's JSON IPC channel, so each
-// event carries fresh objects even when the list is unchanged.
+// Copies `value` through JSON, so `{ id: undefined, name: 'Button' }` becomes a new
+// `{ name: 'Button' }`. That is how specs cross the config process's IPC channel,
+// so each event carries fresh objects even when the list is unchanged.
 const overIpc = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
 const createPlugin = (files: Cypress.Spec[]) => {
