@@ -150,13 +150,7 @@ export class CA {
   }
 
   async removeAll () {
-    try {
-      await removePath(this.baseCAFolder)
-    } catch (err) {
-      if (err.code !== 'ENOENT') {
-        throw err
-      }
-    }
+    await removePath(this.baseCAFolder)
   }
 
   randomSerialNumber () {

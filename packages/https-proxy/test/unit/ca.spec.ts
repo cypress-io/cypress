@@ -158,6 +158,21 @@ describe('lib/ca', () => {
     })
   })
 
+  describe('#clearDataForHostname', () => {
+    it('removes the cert and keys for the hostname', async function () {
+      const ca = new CA(tmpDir)
+
+      await ca.clearDataForHostname('*.example.com')
+
+      const removeOptions = { recursive: true, force: true, maxRetries: 3 }
+
+      expect(fs.promises.rm).toHaveBeenCalledTimes(3)
+      expect(fs.promises.rm).toHaveBeenCalledWith(`${tmpDir}/certs/_.example.com.pem`, removeOptions)
+      expect(fs.promises.rm).toHaveBeenCalledWith(`${tmpDir}/keys/_.example.com.key`, removeOptions)
+      expect(fs.promises.rm).toHaveBeenCalledWith(`${tmpDir}/keys/_.example.com.public.key`, removeOptions)
+    })
+  })
+
   describe('.create', () => {
     it('loads existing certs and keys if version matches CA_VERSIONand certs can be loaded from disk', async function () {
       // have some mock certs and keys for the tests as a string
