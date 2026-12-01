@@ -1,0 +1,101 @@
+import { useMemo, useState } from 'react'
+import clsx from 'clsx'
+import { formatValue } from '../../../utils/format'
+import { __recordsVar__, __statusesVar__, type __RecordType__, type __StatusType__ } from '../__area__.data'
+import { __useWorkspace__ } from '../__area__.context'
+import * as styles from './__Name__.module.css'
+
+type Measure = 'records' | 'amount'
+
+export interface __Name__Props {
+  /** Heading for the panel. */
+  title?: string
+  /** Records to group by status. */
+  records?: __RecordType__[]
+  /** Whether segments are sized by record count or by total amount. */
+  measure?: Measure
+}
+
+const MEASURES: Array<{ value: Measure, label: string }> = [
+  { value: 'records', label: 'Count' },
+  { value: 'amount', label: 'Value' },
+]
+
+interface Segment {
+  status: __StatusType__
+  value: number
+  share: number
+}
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, measure: initialMeasure = '__measure__' }: __Name__Props) {
+  const { statusFilter, setStatusFilter } = __useWorkspace__()
+  const [hovered, setHovered] = useState<__StatusType__ | null>(null)
+  const [measure, setMeasure] = useState<Measure>(initialMeasure)
+
+  const segments = useMemo<Segment[]>(() => {
+    const totals = __statusesVar__.map((status) => {
+      const rows = records.filter((row) => row.status === status)
+      const value = measure === 'amount' ? rows.reduce((sum, row) => sum + row.amount, 0) : rows.length
+
+      return { status, value }
+    })
+    const grand = totals.reduce((sum, item) => sum + item.value, 0) || 1
+
+    return totals.map((item) => ({ ...item, share: item.value / grand }))
+  }, [records, measure])
+
+  const describe = (segment: Segment) => (measure === 'amount'
+    ? formatValue(segment.value, '__amountFormat__')
+    : `${segment.value} of ${records.length}`)
+
+  return (
+    <section className={styles.panel} aria-label={title} data-component="__Name__">
+      <header className={styles.header}>
+        <h3 className={styles.title}>{title}</h3>
+        <div className={styles.switch} role="radiogroup" aria-label="Size segments by">
+          {MEASURES.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={measure === option.value}
+              className={clsx(styles.switchOption, measure === option.value && styles.switchOn)}
+              onClick={() => setMeasure(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </header>
+      {records.length === 0 && <p className={styles.empty}>No __entities__ yet.</p>}
+      <div className={styles.bar} role="img" aria-label={segments.map((s) => `${s.status} ${formatValue(s.share, 'percent')}`).join(', ')}>
+        {segments.map((segment) => (
+          <span
+            key={segment.status}
+            className={clsx(styles.segment, styles[segment.status], hovered === segment.status && styles.hovered)}
+            style={{ flexGrow: Math.max(segment.share, 0.02) }}
+            onMouseEnter={() => setHovered(segment.status)}
+            onMouseLeave={() => setHovered(null)}
+          />
+        ))}
+      </div>
+      <ul className={styles.legend}>
+        {segments.map((segment) => (
+          <li key={segment.status}>
+            <button
+              type="button"
+              className={clsx(styles.legendItem, statusFilter === segment.status && styles.selected)}
+              aria-pressed={statusFilter === segment.status}
+              onClick={() => setStatusFilter(statusFilter === segment.status ? 'all' : segment.status)}
+            >
+              <span className={clsx(styles.swatch, styles[segment.status])} aria-hidden="true" />
+              <span className={styles.status}>{segment.status}</span>
+              <span className={styles.amount}>{describe(segment)}</span>
+              <span className={styles.share}>{formatValue(segment.share, 'percent')}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

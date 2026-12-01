@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import clsx from 'clsx'
+import { useEscapeKey } from '../../../hooks/useEscapeKey'
+import { formatDay, formatRelative, formatValue } from '../../../utils/format'
+import { __labelsVar__, __recordsVar__, type __RecordType__ } from '../__area__.data'
+import { __useWorkspace__ } from '../__area__.context'
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Text before the record name on the button that opens the dialog. */
+  triggerLabel?: string
+  /** Records the dialog can page through. */
+  records?: __RecordType__[]
+}
+
+type CopyState = 'idle' | 'copied' | 'failed'
+
+export function __Name__ ({ triggerLabel = '__triggerLabel__', records = __recordsVar__ }: __Name__Props) {
+  const { focusedId } = __useWorkspace__()
+  const [open, setOpen] = useState(false)
+  const [offset, setOffset] = useState(0)
+  const [copyState, setCopyState] = useState<CopyState>('idle')
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const focusedIndex = records.findIndex((row) => row.id === focusedId)
+  const baseIndex = focusedIndex >= 0 ? focusedIndex : Math.min(__recordIndex__, records.length - 1)
+  const record = records.length ? records[(baseIndex + offset + records.length) % records.length] : null
+
+  const close = useCallback(() => setOpen(false), [])
+
+  useEscapeKey(open, close)
+
+  useEffect(() => {
+    if (open) closeRef.current?.focus()
+    else setOffset(0)
+  }, [open])
+
+  useEffect(() => setCopyState('idle'), [offset])
+
+  const copyReference = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id)
+      setCopyState('copied')
+    } catch {
+      setCopyState('failed')
+    }
+  }
+
+  if (!record) return null
+
+  const titleId = `__Name__-${record.id}`
+
+  return (
+    <div className={styles.wrapper} data-component="__Name__">
+      <button type="button" className={styles.trigger} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        {triggerLabel}: {record.name}
+      </button>
+      {open && (
+        <div className={styles.backdrop} onClick={close}>
+          <div
+            className={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className={styles.header}>
+              <h3 id={titleId} className={styles.title}>{record.name}</h3>
+              <span className={clsx(styles.status, styles[record.status])}>{record.status}</span>
+            </header>
+            <dl className={styles.facts}>
+              <dt>{__labelsVar__.owner}</dt>
+              <dd>{record.owner}</dd>
+              <dt>Contact</dt>
+              <dd>{record.email}</dd>
+              <dt>{__labelsVar__.date}</dt>
+              <dd>
+                {formatDay(record.date, 'MMMM d, yyyy')} ({formatRelative(record.date)})
+              </dd>
+              <dt>{__labelsVar__.amount}</dt>
+              <dd>{formatValue(record.amount, '__amountFormat__')}</dd>
+              <dt>{__labelsVar__.count}</dt>
+              <dd>{formatValue(record.count)}</dd>
+            </dl>
+            <footer className={styles.footer}>
+              <button type="button" className={styles.reference} onClick={() => copyReference(record.id)}>
+                {copyState === 'copied' ? 'Copied' : copyState === 'failed' ? 'Copy failed' : `Copy ${record.id}`}
+              </button>
+              <span className={styles.paging}>
+                <button type="button" aria-label="Previous record" onClick={() => setOffset((value) => value - 1)}>‹</button>
+                <button type="button" aria-label="Next record" onClick={() => setOffset((value) => value + 1)}>›</button>
+              </span>
+              <button ref={closeRef} type="button" className={styles.close} onClick={close}>Close</button>
+            </footer>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,136 @@
+.tracker {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.budget {
+  display: grid;
+  gap: 4px;
+}
+
+.meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e5e9e2;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: #2f6b45;
+}
+
+.over {
+  background: #b33b3b;
+}
+
+.remaining,
+.overText {
+  margin: 0;
+  font-size: 12px;
+}
+
+.overText {
+  color: #8f2d2d;
+  font-weight: 600;
+}
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.input {
+  flex: 1 1 160px;
+  padding: 6px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.amount {
+  width: 90px;
+  padding: 6px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #8f2d2d;
+  font-size: 12px;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 84px 1fr auto auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 4px;
+  border-bottom: 1px solid #eef1ec;
+  font-size: 13px;
+}
+
+.date {
+  color: #5b6a5f;
+}
+
+.description {
+  font-weight: 600;
+}
+
+.category {
+  font-size: 11px;
+  color: #5b6a5f;
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+}
+
+.delete {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8f2d2d;
+  font-size: 12px;
+}

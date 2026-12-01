@@ -1,0 +1,99 @@
+import { useMemo, useState } from 'react'
+import clsx from 'clsx'
+import { differenceInCalendarDays } from 'date-fns'
+import { useToggle } from '../../../hooks/useToggle'
+import { REFERENCE_NOW, formatDay, toDate } from '../../../utils/format'
+import { __recordsVar__, type __RecordType__ } from '../__area__.data'
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Heading for the tracker. */
+  title?: string
+  /** Records shown as milestones; count drives progress, date drives the deadline. */
+  records?: __RecordType__[]
+  /** Maximum number of milestones. */
+  limit?: number
+}
+
+type Order = 'due' | 'progress'
+
+interface Milestone {
+  id: string
+  label: string
+  owner: string
+  progress: number
+  daysLeft: number
+  due: Date
+}
+
+function describeDue (daysLeft: number): string {
+  if (daysLeft === 0) return 'due today'
+  if (daysLeft > 0) return `due in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
+
+  return `${-daysLeft} ${daysLeft === -1 ? 'day' : 'days'} overdue`
+}
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, limit = __limit__ }: __Name__Props) {
+  const [hideDone, toggleHideDone] = useToggle(false)
+  const [order, setOrder] = useState<Order>('due')
+
+  const milestones = useMemo<Milestone[]>(() => {
+    const peak = Math.max(1, ...records.map((row) => row.count))
+
+    return records.slice(0, limit).map((row) => {
+      const due = toDate(row.date)
+
+      return {
+        id: row.id,
+        label: row.name,
+        owner: row.owner,
+        progress: Math.round((row.count / peak) * 100),
+        daysLeft: differenceInCalendarDays(due, REFERENCE_NOW) + __offsetDays__,
+        due,
+      }
+    })
+  }, [records, limit])
+
+  const shown = useMemo(() => {
+    const filtered = hideDone ? milestones.filter((item) => item.progress < 100) : milestones
+
+    return [...filtered].sort((a, b) => (order === 'due' ? a.daysLeft - b.daysLeft : b.progress - a.progress))
+  }, [milestones, hideDone, order])
+
+  const overdue = milestones.filter((item) => item.daysLeft < 0 && item.progress < 100).length
+
+  return (
+    <section className={styles.tracker} aria-label={title} data-component="__Name__">
+      <header className={styles.header}>
+        <h3 className={styles.title}>{title}</h3>
+        <label className={styles.toggle}>
+          <input type="checkbox" checked={hideDone} onChange={toggleHideDone} />
+          Hide complete
+        </label>
+        <select className={styles.order} aria-label="Order milestones by" value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+          <option value="due">Soonest deadline</option>
+          <option value="progress">Most progress</option>
+        </select>
+      </header>
+      {overdue > 0 && <p className={styles.alert}>{overdue} overdue</p>}
+      <ul className={styles.list}>
+        {shown.map((item) => (
+          <li key={item.id} className={styles.item}>
+            <div className={styles.row}>
+              <span className={styles.label}>{item.label}</span>
+              <span className={clsx(styles.due, item.daysLeft < 0 && item.progress < 100 && styles.overdue)}>
+                {item.progress >= 100 ? 'complete' : describeDue(item.daysLeft)}
+              </span>
+            </div>
+            <div className={styles.track} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progress} aria-label={item.label}>
+              <span className={styles.fill} style={{ width: `${item.progress}%` }} />
+            </div>
+            <span className={styles.meta}>
+              {item.owner} · {formatDay(item.due)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

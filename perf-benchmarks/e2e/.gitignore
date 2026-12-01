@@ -1,0 +1,7 @@
+node_modules/
+cypress/downloads/
+cypress/screenshots/
+cypress/videos/
+test-results/
+playwright-report/
+blob-report/

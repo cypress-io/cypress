@@ -1,0 +1,140 @@
+.ticket {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.meta {
+  margin: 2px 0 0;
+  color: #5b6a5f;
+  font-size: 12px;
+}
+
+.priority {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f8d7d7;
+  color: #8f2d2d;
+}
+
+.thread {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.customer {
+  background: #f1f3ef;
+  margin-right: 32px;
+}
+
+.agent {
+  background: #e3efe7;
+  margin-left: 32px;
+}
+
+.internal {
+  background: #fff4d6;
+}
+
+.messageHeader {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.messageHeader time {
+  margin-left: auto;
+  color: #5b6a5f;
+}
+
+.note {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f6c453;
+  font-size: 11px;
+}
+
+.body {
+  margin: 4px 0 0;
+}
+
+.locked {
+  margin: 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: #f1f3ef;
+  color: #5b6a5f;
+}
+
+.composer {
+  display: grid;
+  gap: 6px;
+}
+
+.reply {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.internalToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.counter {
+  margin-left: auto;
+  color: #5b6a5f;
+  font-size: 12px;
+}
+
+.tooLong {
+  border-color: #b33b3b;
+  color: #8f2d2d;
+}
+
+.send {
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.send:disabled {
+  background: #9fb7a7;
+}

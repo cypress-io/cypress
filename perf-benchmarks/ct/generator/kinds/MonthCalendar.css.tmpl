@@ -1,0 +1,102 @@
+.calendar {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav button {
+  width: 24px;
+  height: 24px;
+  border: 1px solid #b9c2b4;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.monthLabel {
+  min-width: 110px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.weekday {
+  color: #5b6a5f;
+  font-size: 10px;
+  text-align: center;
+}
+
+.day {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 4px;
+  background: #f4f6f2;
+  font-size: 11px;
+}
+
+.outside {
+  color: #a6ada7;
+  background: transparent;
+}
+
+.busy {
+  background: #d9ebdf;
+  font-weight: 600;
+}
+
+.selected {
+  outline: 2px solid __accent__;
+}
+
+.today {
+  width: auto !important;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #5b6a5f;
+  font-size: 11px;
+}
+
+.legendSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #d9ebdf;
+}
+
+.summary {
+  margin: 0;
+  font-size: 12px;
+}

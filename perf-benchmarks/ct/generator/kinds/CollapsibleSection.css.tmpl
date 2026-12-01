@@ -1,0 +1,77 @@
+.section {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #eef1ec;
+}
+
+.compact {
+  gap: 4px;
+  padding: 6px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: 700;
+  text-align: left;
+}
+
+.chevron {
+  width: 12px;
+  color: __accent__;
+}
+
+.chip {
+  padding: 0 8px;
+  border: 1px solid __accent__;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 11px;
+}
+
+.density {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5b6a5f;
+  font-size: 11px;
+  text-decoration: underline;
+}
+
+.badge {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #dfe4dc;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.updated {
+  white-space: nowrap;
+}
+
+.description {
+  margin: 0;
+  color: #5b6a5f;
+  font-size: 12px;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}

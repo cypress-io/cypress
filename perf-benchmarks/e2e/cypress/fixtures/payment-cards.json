@@ -1,0 +1,30 @@
+{
+  "visa": {
+    "number": "4242 4242 4242 4242",
+    "expiry": "12/30",
+    "cvc": "123",
+    "name": "Ava Thompson",
+    "token": "tok_visa",
+    "last4": "4242"
+  },
+  "declined": {
+    "number": "4000 0000 0000 0002",
+    "expiry": "11/29",
+    "cvc": "321",
+    "name": "Ava Thompson",
+    "token": "tok_decline",
+    "last4": "0002"
+  },
+  "invalidLuhn": {
+    "number": "4242 4242 4242 4241",
+    "expiry": "12/30",
+    "cvc": "123",
+    "name": "Ava Thompson"
+  },
+  "expired": {
+    "number": "4242 4242 4242 4242",
+    "expiry": "01/24",
+    "cvc": "123",
+    "name": "Ava Thompson"
+  }
+}

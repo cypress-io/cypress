@@ -1,0 +1,103 @@
+.panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.switch {
+  display: inline-flex;
+  border: 1px solid #b9c2b4;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.switchOption {
+  padding: 1px 8px;
+  border: 0;
+  background: #fff;
+  font-size: 11px;
+}
+
+.switchOn {
+  background: __accent__;
+  color: #fff;
+}
+
+.empty {
+  margin: 0;
+  color: #5b6a5f;
+  font-size: 12px;
+}
+
+.bar {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.segment {
+  transition: opacity 120ms ease;
+}
+
+.hovered {
+  opacity: 0.7;
+}
+
+.legend {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendItem {
+  display: grid;
+  grid-template-columns: 12px 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+}
+
+.selected {
+  background: #eef6f0;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.status {
+  text-transform: capitalize;
+}
+
+.amount,
+.share {
+  font-variant-numeric: tabular-nums;
+}
+
+__statusClasses__

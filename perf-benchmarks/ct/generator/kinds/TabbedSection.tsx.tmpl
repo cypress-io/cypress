@@ -1,0 +1,59 @@
+import { useState, type KeyboardEvent } from 'react'
+import clsx from 'clsx'
+__childImports__
+import * as styles from './__Name__.module.css'
+
+const TABS = [
+__tabs__
+] as const
+
+type TabId = (typeof TABS)[number]['id']
+
+export interface __Name__Props {
+  /** Heading above the tabs. */
+  title?: string
+  /** Tab selected on first render. */
+  initialTab?: TabId
+  /** Called with the new tab id whenever the selection changes. */
+  onTabChange?: (tab: TabId) => void
+}
+
+export function __Name__ ({ title = '__title__', initialTab = TABS[0].id, onTabChange }: __Name__Props) {
+  const [active, setActiveTab] = useState<TabId>(initialTab)
+
+  const setActive = (tab: TabId) => {
+    setActiveTab(tab)
+    onTabChange?.(tab)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = TABS.findIndex((tab) => tab.id === active)
+
+    if (event.key === 'ArrowRight') setActive(TABS[(index + 1) % TABS.length].id)
+    if (event.key === 'ArrowLeft') setActive(TABS[(index - 1 + TABS.length) % TABS.length].id)
+  }
+
+  return (
+    <section className={styles.tabs} aria-label={title} data-component="__Name__">
+      <h3 className={styles.title}>{title}</h3>
+      <div className={styles.tablist} role="tablist" onKeyDown={onKeyDown}>
+        {TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`__Name__-tab-${tab.id}`}
+            aria-selected={active === tab.id}
+            aria-controls={`__Name__-panel-${tab.id}`}
+            tabIndex={active === tab.id ? 0 : -1}
+            className={clsx(styles.tab, active === tab.id && styles.active)}
+            onClick={() => setActive(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+__panels__
+    </section>
+  )
+}

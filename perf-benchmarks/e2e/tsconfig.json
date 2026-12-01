@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["cypress", "node"]
+  },
+  "include": [
+    "cypress.config.ts",
+    "playwright.config.ts",
+    "cypress/**/*.ts",
+    "playwright/**/*.ts",
+    "shared/**/*.ts"
+  ]
+}

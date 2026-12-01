@@ -1,0 +1,11 @@
+{
+  "name": "Ava Thompson",
+  "email": "ava.thompson@example.com",
+  "phone": "(503) 555-0142",
+  "address1": "1428 Alder Street",
+  "address2": "Apt 3B",
+  "city": "Portland",
+  "state": "OR",
+  "zip": "97205",
+  "country": "US"
+}

@@ -33,6 +33,7 @@ const INSTALLS = path.join(PROJECTS_ROOT, '_installs')
 // the copies in ct/templates have drifted from the originals.
 const FIXED_COPIES = [
   ['e2e/cypress/bench/events.ts', 'cypress/cypress/bench/events.ts'],
+  ['e2e/cypress/support/bench-open-mode.ts', 'cypress/cypress/support/bench-open-mode.ts'],
   ['e2e/playwright/bench-reporter.ts', 'playwright/playwright/bench-reporter.ts'],
 ]
 
@@ -246,8 +247,6 @@ ${jit}    setupNodeEvents (on: Parameters<typeof registerBenchEvents>[0]) {
 }
 
 function writeProjectFiles (combo, dir) {
-  copyTree(path.join(TEMPLATES, 'common'), dir)
-
   if (combo.tool === 'cypress') {
     copyTree(path.join(TEMPLATES, 'cypress'), dir)
     fs.writeFileSync(path.join(dir, 'cypress.config.ts'), cypressConfig(combo))

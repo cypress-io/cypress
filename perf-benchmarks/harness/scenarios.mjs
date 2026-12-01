@@ -1,16 +1,43 @@
 // How each kind of run is launched. Every scenario calls the tool's own CLI the
 // way a user would from the project root, with defaults left alone.
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { APP_PORT, CHROME, OPEN_MODE_DISPLAY } from './config.mjs'
+import { APP_PORT, CHROME, CYPRESS_VERSIONS, WORK } from './config.mjs'
 import { startBackends } from './lib/app.mjs'
 import * as cdp from './lib/cdp.mjs'
 import { cleanEnv, runMeasured } from './lib/measure.mjs'
+import { playwrightUiChromeArgs } from './lib/pw-ui-launch.mjs'
 import { sleep } from './lib/sys.mjs'
 
 const cypressBin = (project) => `${project}/node_modules/cypress/bin/cypress`
 const playwrightCli = (project) => `${project}/node_modules/@playwright/test/cli.js`
+
+// Display for open-mode runs. Each run starts its own Xvfb here inside its
+// cgroup; the number is high enough not to collide with xvfb-run or the Xvfb
+// that `cypress run` starts for itself.
+const RUN_DISPLAY = ':120'
+
+// Playwright 1.65.1 records video with its own ffmpeg build (revision 1013),
+// installed here; no browsers are installed in it.
+const PW_BROWSERS_PATH = `${WORK}/pw-browsers`
+
+// A returning user has already dismissed each major version's welcome page.
+// Without this, 13, 14 and 15 stop on that page in `cypress open` and never
+// launch the browser, while 16 skips it only for unattended launches.
+function dismissCypressWelcome () {
+  const file = path.join(os.homedir(), '.config/Cypress/cy/production/projects/__global__/state.json')
+  let state = {}
+
+  try {
+    state = JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {}
+  state.majorVersionWelcomeDismissed = { ...(state.majorVersionWelcomeDismissed || {}) }
+  for (const v of CYPRESS_VERSIONS) state.majorVersionWelcomeDismissed[v.split('.')[0]] ??= 1796000000000
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify(state))
+}
 
 async function waitFor (fn, timeoutMs, intervalMs = 25) {
   const deadline = Date.now() + timeoutMs
@@ -35,6 +62,15 @@ function cypressRunArgs (run) {
   if (run.record) args.push('--record')
 
   return args
+}
+
+// The record key is read from the harness's environment at the moment of the
+// run and never stored in the run descriptor, so it can't reach a results file.
+function recordEnv (run) {
+  if (!run.record) return {}
+  if (!process.env.CYPRESS_RECORD_KEY || !run.projectId) throw new Error('recording needs CYPRESS_RECORD_KEY and a project id')
+
+  return { CYPRESS_RECORD_KEY: process.env.CYPRESS_RECORD_KEY, CYPRESS_PROJECT_ID: run.projectId }
 }
 
 // Opens the runner page Cypress launched in Chrome and waits until the spec
@@ -68,28 +104,22 @@ function cypressOpenController (run) {
   }
 }
 
-// Playwright UI mode served over HTTP (--ui-port), viewed in the same Chrome
-// for Testing build every other scenario uses. The selectors are filled in by
-// the pilot once UI mode's DOM has been inspected for this Playwright version.
+// Playwright UI mode served with --ui-port and shown in the pinned Chrome for
+// Testing build, launched with the same arguments Playwright's own UI window
+// uses (see lib/pw-ui-launch.mjs). The viewer runs inside the run's cgroup, as
+// Cypress's browser does in open mode.
 function playwrightUiController (run) {
-  return async ({ cgroup, sampler, dir }) => {
-    const stdoutFile = `${dir}/stdout.log`
+  return async ({ cgroup, dir, env }) => {
     const url = await waitFor(() => {
-      const m = fs.readFileSync(stdoutFile, 'utf8').match(/https?:\/\/127\.0\.0\.1:\d+\S*/)
+      const m = fs.readFileSync(`${dir}/stdout.log`, 'utf8').match(/https?:\/\/127\.0\.0\.1:\d+\S*/)
 
       return m ? m[0] : null
     }, 120000)
     const urlSeenMs = Date.now()
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-ui-chrome-'))
-    const wrapped = cgroup.wrap(CHROME, [
-      // --no-sandbox because the container runs as root, where Chrome refuses
-      // to start sandboxed; Cypress and Playwright pass it for the same reason.
-      `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--no-first-run', '--no-default-browser-check', '--no-sandbox',
-      '--window-size=1280,800', url,
-    ])
-    const { spawn } = await import('node:child_process')
+    const wrapped = cgroup.wrap(CHROME, playwrightUiChromeArgs({ url, profileDir: profile }))
 
-    spawn(wrapped.cmd, wrapped.args, { env: cleanEnv({ DISPLAY: OPEN_MODE_DISPLAY }), stdio: 'ignore' })
+    spawn(wrapped.cmd, wrapped.args, { env, stdio: 'ignore' })
     const port = await waitFor(() => {
       try {
         return Number(fs.readFileSync(`${profile}/DevToolsActivePort`, 'utf8').split('\n')[0]) || null
@@ -97,16 +127,16 @@ function playwrightUiController (run) {
         return null
       }
     }, 60000)
-    const target = await cdp.waitForTarget(port, (t) => t.type === 'page' && t.url.startsWith(url.split('#')[0].replace(/\/$/, '')), { timeoutMs: 60000 })
+    const origin = new URL(url).origin
+    const target = await cdp.waitForTarget(port, (t) => t.type === 'page' && t.url.startsWith(origin), { timeoutMs: 60000 })
     const client = await cdp.connect(target.webSocketDebuggerUrl)
     const ready = await cdp.pollUntil(client, run.uiReadyExpression, { timeoutMs: 180000 })
-    const result = { url, urlSeenMs, specListVisibleMs: ready.t, readyValue: ready.value }
+    const result = { url, urlSeenMs, specListVisibleMs: ready.t }
 
     if (run.mode === 'run') {
-      const startT = await client.evaluate(run.uiRunAllExpression)
+      result.runStartT = await client.evaluate(run.uiRunAllExpression)
       const done = await cdp.pollUntil(client, run.uiDoneExpression, { timeoutMs: 60 * 60 * 1000, intervalMs: 100 })
 
-      result.runStartT = startT
       result.runDoneT = done.t
       result.doneValue = done.value
     }
@@ -128,7 +158,7 @@ export async function executeRun (run, { runDir }) {
   try {
     for (const p of run.cleanPaths || []) fs.rmSync(path.join(run.project, p), { recursive: true, force: true })
 
-    const common = { id: run.id, dir: runDir, cwd: run.project, chromePath: CHROME }
+    const common = { id: run.id, dir: runDir, cwd: run.project, chromePath: CHROME, backendPids: backends?.pids ?? [] }
 
     switch (run.scenario) {
       case 'cy-run':
@@ -137,15 +167,18 @@ export async function executeRun (run, { runDir }) {
           ...common,
           cmd: process.execPath,
           args: [cypressBin(run.project), ...cypressRunArgs(run)],
-          env: cleanEnv({ CI: 'true', BENCH_EVENTS_FILE: eventsFile, ...run.env }),
+          env: cleanEnv({ CI: 'true', BENCH_EVENTS_FILE: eventsFile, ...run.env, ...recordEnv(run) }),
         })
 
       case 'cy-open':
+        dismissCypressWelcome()
+
         return await runMeasured({
           ...common,
           cmd: process.execPath,
           args: [cypressBin(run.project), 'open', '--e2e', '--browser', CHROME],
-          env: cleanEnv({ DISPLAY: OPEN_MODE_DISPLAY, BENCH_EVENTS_FILE: eventsFile, ...run.env }),
+          env: cleanEnv({ DISPLAY: RUN_DISPLAY, BENCH_EVENTS_FILE: eventsFile, ...run.env }),
+          display: RUN_DISPLAY,
           controller: cypressOpenController(run),
         })
 
@@ -166,7 +199,7 @@ export async function executeRun (run, { runDir }) {
           ...common,
           cmd: process.execPath,
           args: [playwrightCli(run.project), 'test', ...(run.pwArgs || [])],
-          env: cleanEnv({ CI: 'true', BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: CHROME, FH_APP_PORT: String(APP_PORT), ...run.env }),
+          env: cleanEnv({ CI: 'true', BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: CHROME, FH_APP_PORT: String(APP_PORT), PLAYWRIGHT_BROWSERS_PATH: PW_BROWSERS_PATH, ...run.env }),
         })
 
       case 'pw-ui':
@@ -174,7 +207,8 @@ export async function executeRun (run, { runDir }) {
           ...common,
           cmd: process.execPath,
           args: [playwrightCli(run.project), 'test', '--ui-port=0', '--ui-host=127.0.0.1', ...(run.pwArgs || [])],
-          env: cleanEnv({ BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: CHROME, FH_APP_PORT: String(APP_PORT), DISPLAY: OPEN_MODE_DISPLAY, ...run.env }),
+          env: cleanEnv({ DISPLAY: RUN_DISPLAY, BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: CHROME, FH_APP_PORT: String(APP_PORT), PLAYWRIGHT_BROWSERS_PATH: PW_BROWSERS_PATH, ...run.env }),
+          display: RUN_DISPLAY,
           controller: playwrightUiController(run),
         })
 

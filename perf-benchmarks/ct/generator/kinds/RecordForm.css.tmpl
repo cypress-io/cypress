@@ -1,0 +1,78 @@
+.form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.field {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: #3d4a41;
+}
+
+.input {
+  padding: 5px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.invalid {
+  border-color: #b33b3b;
+}
+
+.error {
+  color: #8f2d2d;
+  font-size: 11px;
+}
+
+.checkbox {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.primary,
+.secondary {
+  padding: 5px 12px;
+  border-radius: 6px;
+}
+
+.primary {
+  border: 0;
+  background: __accent__;
+  color: #fff;
+}
+
+.secondary {
+  border: 1px solid #b9c2b4;
+  background: #fff;
+}
+
+.added {
+  margin: 0;
+  padding-left: 18px;
+  color: #3d4a41;
+  font-size: 12px;
+}

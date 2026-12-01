@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Fernhill Outfitters: jackets, boots, packs, tents and camp kitchen gear for every trail." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Fernhill Outfitters</title>
+    <script>
+      // Apply saved preferences before first paint so there is no theme flash.
+      try {
+        var prefs = JSON.parse(localStorage.getItem('fh_prefs') || '{}')
+        if (prefs.theme === 'light' || prefs.theme === 'dark' || prefs.theme === 'system') document.documentElement.setAttribute('data-theme', prefs.theme)
+        if (prefs.compact === true) document.documentElement.classList.add('compact-pending')
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

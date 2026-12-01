@@ -13,9 +13,13 @@ export class RunCgroup {
     this.memDir = `${CG}/memory/bench/${id}`
   }
 
-  create () {
+  // A group left behind by an interrupted harness would carry stale counters,
+  // so an existing group with this id is emptied and removed first.
+  async create () {
+    if (fs.existsSync(this.cpuDir) || fs.existsSync(this.memDir)) await this.destroy()
     fs.mkdirSync(this.cpuDir, { recursive: true })
     fs.mkdirSync(this.memDir, { recursive: true })
+    if (this.cpuNs() !== 0) throw new Error(`cgroup ${this.cpuDir} did not start at zero`)
 
     return this
   }

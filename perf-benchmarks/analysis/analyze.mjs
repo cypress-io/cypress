@@ -3,10 +3,10 @@
 //
 //   node analysis/analyze.mjs            → results/summary.json and RESULTS.md
 //
-// Warm-up runs and discarded (failed-validation) runs are excluded from the
-// statistics but counted in the report. Metrics are recomputed from raw events
-// with derive.mjs rather than trusted from the stored copy, so a change to a
-// metric definition applies to every run.
+// Warm-up and discarded (failed-validation) runs are excluded from statistics
+// but counted per configuration. Metrics are recomputed from raw events with
+// derive.mjs rather than trusted from the stored copy, so a change to a metric
+// definition applies to every run. Pilot batches are never published.
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
@@ -16,6 +16,7 @@ import { derive } from './derive.mjs'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const RESULTS = `${ROOT}/results`
 const BASELINE_CYPRESS = 'cy-16.5.0'
+const UNPUBLISHED = /^(pilot|dev)/
 
 function loadBatch (dir) {
   const plain = `${dir}/runs.jsonl`
@@ -25,7 +26,16 @@ function loadBatch (dir) {
   if (fs.existsSync(plain)) text = fs.readFileSync(plain, 'utf8')
   else if (fs.existsSync(gz)) text = zlib.gunzipSync(fs.readFileSync(gz)).toString('utf8')
 
-  return text.split('\n').filter(Boolean).map((l) => JSON.parse(l))
+  // A rerun appends a record with the same id; the newest one wins.
+  const byId = new Map()
+
+  for (const l of text.split('\n').filter(Boolean)) {
+    const r = JSON.parse(l)
+
+    byId.set(r.id, r)
+  }
+
+  return [...byId.values()]
 }
 
 export function stats (values) {
@@ -38,6 +48,48 @@ export function stats (values) {
   const mid = Math.floor(n / 2)
 
   return { n, median: n % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2, min: xs[0], max: xs[n - 1], mean, sd, values: xs }
+}
+
+// Exact two-sided Mann–Whitney U test: enumerates every way of splitting the
+// pooled values into groups of the original sizes, and counts the splits at
+// least as extreme as the observed one. Exact for small samples, ties handled
+// by mid-ranks. With 3 vs 3 runs the smallest possible p is 0.1, so such a
+// comparison can never be called clear; that is intended.
+export function mannWhitneyP (a, b) {
+  const pooled = [...a.map((v) => [v, 0]), ...b.map((v) => [v, 1])].sort((x, y) => x[0] - y[0])
+  const ranks = new Array(pooled.length)
+
+  for (let i = 0; i < pooled.length;) {
+    let j = i
+
+    while (j + 1 < pooled.length && pooled[j + 1][0] === pooled[i][0]) j++
+    for (let k = i; k <= j; k++) ranks[k] = (i + j) / 2 + 1
+    i = j + 1
+  }
+
+  const n1 = a.length
+  const n2 = b.length
+  const uOf = (rankSum) => rankSum - (n1 * (n1 + 1)) / 2
+  const observed = uOf(pooled.reduce((s, p, i) => s + (p[1] === 0 ? ranks[i] : 0), 0))
+  const center = (n1 * n2) / 2
+  const obsDev = Math.abs(observed - center)
+  let extreme = 0
+  let total = 0
+  const N = ranks.length
+  const pick = (start, left, sum) => {
+    if (left === 0) {
+      total++
+      if (Math.abs(uOf(sum) - center) >= obsDev - 1e-9) extreme++
+
+      return
+    }
+
+    for (let i = start; i <= N - left; i++) pick(i + 1, left - 1, sum + ranks[i])
+  }
+
+  pick(0, n1, 0)
+
+  return extreme / total
 }
 
 const get = (obj, p) => p.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj)
@@ -65,20 +117,27 @@ function specTags () {
   return out
 }
 
-// Which metrics each scenario reports, with a label and unit for the tables.
-const METRICS = {
+// Playwright reports file paths relative to its testDir (playwright/tests);
+// map them to the Cypress twin's path so per-spec and per-tag rows line up.
+export function cypressTwinOf (pwFile) {
+  return `cypress/e2e/${pwFile.replace(/^playwright\/tests\//, '').replace(/\.spec\.ts$/, '.cy.ts')}`
+}
+
+// Which metrics each scenario reports. Metrics with the same path measure the
+// same boundaries in both tools (see derive.mjs).
+export const METRICS = {
   'cy-run': [
     ['wallMs', 'Total wall-clock time', 'ms'],
     ['startup.toBeforeRunMs', 'Command start → config and plugins loaded (before:run)', 'ms'],
-    ['startup.toFirstTestMs', 'Command start → first test running', 'ms'],
-    ['browser.launchToProcessMs', 'before:browser:launch → Chrome process started', 'ms'],
-    ['browser.processToFirstTestMs', 'Chrome process started → first test running', 'ms'],
-    ['browser.launchToFirstTestMs', 'Browser launch → first test running', 'ms'],
+    ['startup.toFirstTestMs', 'Command start → first test executing (browser ready)', 'ms'],
+    ['browser.launchToProcessMs', 'Browser launch requested → Chrome process started', 'ms'],
+    ['browser.processToFirstTestMs', 'Chrome process started → first test executing', 'ms'],
+    ['browser.launchToFirstTestMs', 'Browser launch requested → first test executing', 'ms'],
     ['totals.sumSpecDurationMs', 'Test execution time (sum of spec durations)', 'ms'],
     ['totals.sumSetupMs', 'Per-spec setup, summed (before:spec → first test)', 'ms'],
     ['totals.sumTeardownMs', 'Per-spec teardown, summed (last test → after:spec)', 'ms'],
-    ['gaps.meanMs', 'Mean gap between spec files (end of one → start of next)', 'ms'],
-    ['totals.shutdownMs', 'after:run → process exit', 'ms'],
+    ['gaps.meanMs', 'Mean gap between spec files', 'ms'],
+    ['totals.shutdownMs', 'Last test finished → process exit', 'ms'],
     ['resources.cpuSec', 'CPU time, whole process tree', 's'],
     ['resources.avgCores', 'Average cores busy', 'cores'],
     ['resources.peakCores', 'Peak cores busy (busiest second)', 'cores'],
@@ -87,11 +146,11 @@ const METRICS = {
   'pw-run': [
     ['wallMs', 'Total wall-clock time', 'ms'],
     ['startup.toBeginMs', 'Command start → test run begins (onBegin)', 'ms'],
-    ['startup.toFirstTestMs', 'Command start → first test running', 'ms'],
+    ['startup.toFirstTestMs', 'Command start → first test executing (browser ready)', 'ms'],
     ['browser.browserLaunchMedianMs', 'Browser launch (Playwright `browser` fixture)', 'ms'],
-    ['totals.sumFileDurationMs', 'Test execution time (sum of file durations)', 'ms'],
-    ['gaps.meanMs', 'Mean gap between spec files (same worker)', 'ms'],
-    ['totals.shutdownMs', 'onEnd → process exit', 'ms'],
+    ['totals.sumFileDurationMs', 'Test execution time (sum of spec file durations)', 'ms'],
+    ['gaps.meanMs', 'Mean gap between spec files (within a worker)', 'ms'],
+    ['totals.shutdownMs', 'Last test finished → process exit', 'ms'],
     ['resources.cpuSec', 'CPU time, whole process tree', 's'],
     ['resources.avgCores', 'Average cores busy', 'cores'],
     ['resources.peakCores', 'Peak cores busy (busiest second)', 'cores'],
@@ -101,7 +160,7 @@ const METRICS = {
     ['startup.toBrowserLaunchMs', 'Command start → browser launch requested', 'ms'],
     ['startup.toChromeProcessMs', 'Command start → Chrome process started', 'ms'],
     ['startup.toSpecListMs', 'Command start → spec list visible in Chrome', 'ms'],
-    ['browser.launchToSpecListMs', 'Browser launch → spec list visible', 'ms'],
+    ['browser.launchToSpecListMs', 'Browser launch requested → spec list visible', 'ms'],
     ['totals.sumNavToDoneMs', 'Open-mode run time (sum of per-spec times)', 'ms'],
     ['totals.firstNavToLastDoneMs', 'First spec opened → last spec finished', 'ms'],
     ['resources.cpuSec', 'CPU time, whole process tree', 's'],
@@ -109,7 +168,7 @@ const METRICS = {
   ],
   'pw-ui': [
     ['startup.toSpecListMs', 'Command start → test list visible in UI mode', 'ms'],
-    ['run.runAllMs', 'UI mode "run all" time', 'ms'],
+    ['run.runAllMs', 'UI mode "Run all" → finished', 'ms'],
     ['resources.cpuSec', 'CPU time, whole process tree', 's'],
     ['resources.peakPssMb', 'Peak memory (summed PSS)', 'MB'],
   ],
@@ -122,9 +181,11 @@ METRICS['ct-run'] = METRICS['cy-run']
 METRICS['pw-ct'] = METRICS['pw-run']
 
 export function summarize () {
-  const batches = fs.existsSync(RESULTS) ? fs.readdirSync(RESULTS).filter((d) => fs.statSync(`${RESULTS}/${d}`).isDirectory()) : []
+  const batches = fs.existsSync(RESULTS)
+    ? fs.readdirSync(RESULTS).filter((d) => fs.statSync(`${RESULTS}/${d}`).isDirectory() && !UNPUBLISHED.test(d))
+    : []
   const tags = specTags()
-  const out = { generatedFrom: batches, groups: {}, counts: {} }
+  const out = { generatedFrom: batches, groups: {}, counts: {}, unmappedPlaywrightFiles: [] }
 
   for (const b of batches) {
     const recs = loadBatch(`${RESULTS}/${b}`)
@@ -132,9 +193,15 @@ export function summarize () {
     out.counts[b] = { total: recs.length, warmups: recs.filter((r) => r.run.warmup).length, discarded: recs.filter((r) => r.discarded).length }
 
     for (const rec of recs) {
-      if (rec.run.warmup || rec.discarded || !rec.measurement) continue
       const key = `${b}/${rec.run.key}`
-      const g = out.groups[key] ||= { batch: b, key: rec.run.key, scenario: rec.run.scenario, tool: rec.run.tool, runIds: [], raw: {}, perSpec: {}, perTag: {} }
+      const g = out.groups[key] ||= { batch: b, key: rec.run.key, scenario: rec.run.scenario, tool: rec.run.tool, runIds: [], discardedIds: [], raw: {}, perSpec: {}, perTag: {} }
+
+      if (rec.run.warmup) continue
+      if (rec.discarded || !rec.measurement) {
+        g.discardedIds.push(rec.id)
+        continue
+      }
+
       const m = derive(rec)
 
       g.runIds.push(rec.id)
@@ -143,15 +210,26 @@ export function summarize () {
       // A tag's number is the time one run spent in specs carrying that tag.
       const tagTotals = {}
       const addSpec = (cyName, d) => {
+        if (!(cyName in tags)) {
+          out.unmappedPlaywrightFiles.push(cyName)
+
+          return
+        }
         ;(g.perSpec[cyName] ||= []).push(d)
-        for (const t of tags[cyName] || []) tagTotals[t] = (tagTotals[t] || 0) + (d || 0)
+        for (const t of tags[cyName]) tagTotals[t] = (tagTotals[t] || 0) + (d || 0)
       }
 
-      for (const s of m.specs || []) addSpec(s.spec, s.durationMs ?? s.navToDoneMs)
-      for (const f of m.files || []) addSpec(f.file.replace('playwright/tests/', 'cypress/e2e/').replace('.spec.ts', '.cy.ts'), f.durationMs)
+      if (rec.run.scenario === 'cy-run' || rec.run.scenario === 'cy-open') {
+        for (const s of m.specs || []) addSpec(s.spec, s.durationMs ?? s.navToDoneMs)
+      }
+      if (rec.run.scenario === 'pw-run') {
+        for (const f of m.files || []) addSpec(cypressTwinOf(f.file), f.durationMs)
+      }
       for (const [t, v] of Object.entries(tagTotals)) (g.perTag[t] ||= []).push(v)
     }
   }
+
+  out.unmappedPlaywrightFiles = [...new Set(out.unmappedPlaywrightFiles)]
 
   for (const g of Object.values(out.groups)) {
     g.metrics = Object.fromEntries(Object.entries(g.raw).map(([p, v]) => [p, stats(v)]))
@@ -163,23 +241,26 @@ export function summarize () {
   return out
 }
 
-// "Clear" only when every run of one tool beat every run of the other; with
-// overlapping ranges the difference is reported as within run-to-run noise.
+// `deltaPct` is how much lower `b` is than `a`, as a share of `a` (positive =
+// b is faster/smaller). "Clear" needs an exact Mann–Whitney p < 0.05.
 export function compare (a, b) {
-  if (!a || !b) return null
-  const pct = ((a.median - b.median) / a.median) * 100
+  if (!a || !b || !a.median) return null
+  const p = mannWhitneyP(a.values, b.values)
 
   return {
     from: a.median,
     to: b.median,
-    deltaPct: Number(pct.toFixed(1)),
-    clear: a.max < b.min || b.max < a.min,
+    deltaPct: Number((((a.median - b.median) / a.median) * 100).toFixed(1)),
+    p: Number(p.toFixed(4)),
+    nFrom: a.n,
+    nTo: b.n,
+    clear: p < 0.05,
   }
 }
 
 function fmt (v, unit) {
   if (v == null) return '—'
-  if (unit === 'ms') return v >= 10000 ? `${(v / 1000).toFixed(1)} s` : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`
+  if (unit === 'ms') return Math.abs(v) >= 10000 ? `${(v / 1000).toFixed(1)} s` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`
   if (unit === 's') return `${v.toFixed(1)} s`
   if (unit === 'MB') return `${Math.round(v)} MB`
 
@@ -187,45 +268,57 @@ function fmt (v, unit) {
 }
 
 function markdown (summary) {
-  const lines = ['# Benchmark results', '', 'Generated by `analysis/analyze.mjs` from `results/*/runs.jsonl*`. Medians, with min–max and n. "Clear" means every run of one side beat every run of the other.', '']
+  const lines = [
+    '# Benchmark results',
+    '',
+    'Generated by `analysis/analyze.mjs` from `results/*/runs.jsonl*`. Each cell is the median, with min–max and the number of measured runs. In comparisons, a percentage is how much lower the right-hand side is; "clear" means an exact two-sided Mann–Whitney test gives p < 0.05, otherwise the difference is within run-to-run noise.',
+    '',
+    '## Runs per batch',
+    '',
+    '| Batch | Runs | Warm-ups | Discarded |',
+    '|---|---|---|---|',
+  ]
 
-  lines.push('## Runs per batch', '', '| Batch | Runs | Warm-ups | Discarded |', '|---|---|---|---|')
   for (const [b, c] of Object.entries(summary.counts)) lines.push(`| ${b} | ${c.total} | ${c.warmups} | ${c.discarded} |`)
   lines.push('')
+  if (summary.unmappedPlaywrightFiles.length) lines.push(`**Unmapped Playwright files:** ${summary.unmappedPlaywrightFiles.join(', ')}`, '')
 
-  const byBatch = {}
+  const byBatchScenario = {}
 
-  for (const g of Object.values(summary.groups)) (byBatch[g.batch] ||= []).push(g)
+  for (const g of Object.values(summary.groups)) {
+    if (!g.runIds.length && !g.discardedIds.length) continue
+    ;(byBatchScenario[`${g.batch} — ${g.scenario}`] ||= []).push(g)
+  }
 
-  for (const [b, groups] of Object.entries(byBatch)) {
-    lines.push(`## ${b}`, '')
-    const scen = groups[0].scenario
-    const metricDefs = new Map()
+  for (const [title, groups] of Object.entries(byBatchScenario)) {
+    const defs = METRICS[groups[0].scenario] || []
 
-    for (const g of groups) for (const d of METRICS[g.scenario] || []) metricDefs.set(d[0], d)
+    lines.push(`## ${title}`, '')
     lines.push(`| Metric | ${groups.map((g) => g.key).join(' | ')} |`, `|---|${groups.map(() => '---').join('|')}|`)
-    for (const [p, label, unit] of metricDefs.values()) {
+    for (const [p, label, unit] of defs) {
       lines.push(`| ${label} | ${groups.map((g) => {
         const s = g.metrics[p]
 
         return s ? `${fmt(s.median, unit)} (${fmt(s.min, unit)}–${fmt(s.max, unit)}, n=${s.n})` : '—'
       }).join(' | ')} |`)
     }
+    lines.push(`| Discarded runs | ${groups.map((g) => g.discardedIds.length).join(' | ')} |`, '')
 
-    const base = groups.find((g) => g.key.startsWith(BASELINE_CYPRESS))
+    const base = groups.find((g) => g.key.startsWith(BASELINE_CYPRESS) && !g.key.includes('keystrokeDelay'))
+    const others = groups.filter((g) => g !== base)
 
-    if (base && scen) {
-      lines.push('', `Compared with ${base.key}:`, '')
-      lines.push(`| Metric | ${groups.filter((g) => g !== base).map((g) => `${g.key} → ${base.key}`).join(' | ')} |`, `|---|${groups.filter((g) => g !== base).map(() => '---').join('|')}|`)
-      for (const [p, label] of metricDefs.values()) {
-        lines.push(`| ${label} | ${groups.filter((g) => g !== base).map((g) => {
+    if (base && others.length) {
+      lines.push(`Compared with ${base.key}:`, '')
+      lines.push(`| Metric | ${others.map((g) => `${g.key} → ${base.key}`).join(' | ')} |`, `|---|${others.map(() => '---').join('|')}|`)
+      for (const [p, label] of defs) {
+        lines.push(`| ${label} | ${others.map((g) => {
           const c = compare(g.metrics[p], base.metrics[p])
 
-          return c ? `${c.deltaPct > 0 ? '−' : '+'}${Math.abs(c.deltaPct)}% ${c.clear ? '(clear)' : '(within noise)'}` : '—'
+          return c ? `${c.deltaPct >= 0 ? '−' : '+'}${Math.abs(c.deltaPct)}% (p=${c.p}, n=${c.nFrom}/${c.nTo}${c.clear ? ', clear' : ', within noise'})` : '—'
         }).join(' | ')} |`)
       }
+      lines.push('')
     }
-    lines.push('')
   }
 
   return `${lines.join('\n')}\n`
@@ -237,4 +330,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   fs.writeFileSync(`${RESULTS}/summary.json`, `${JSON.stringify(summary, null, 2)}\n`)
   fs.writeFileSync(`${ROOT}/RESULTS.md`, markdown(summary))
   console.log(`wrote results/summary.json and RESULTS.md from ${summary.generatedFrom.length} batches`)
+  if (summary.unmappedPlaywrightFiles.length) {
+    console.error(`unmapped Playwright files: ${summary.unmappedPlaywrightFiles.join(', ')}`)
+    process.exitCode = 1
+  }
 }

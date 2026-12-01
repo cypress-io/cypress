@@ -1,23 +1,25 @@
 #!/usr/bin/env node
 // Runs one batch of benchmark runs, strictly one at a time.
 //
-//   node harness/run.mjs --batch run-chrome [--reps 5] [--only <key>,<key>] [--dry]
+//   node harness/run.mjs --batch run-chrome [--reps 5] [--only <key>,<key>] [--dry] [--append]
 //   CYPRESS_RECORD_KEY=… node harness/run.mjs --batch record-replay --project-id <id>
 //
 // Before every run: kill leftover tool processes, pause, then wait until the
 // machine is ≥90% idle over 3 s. After every run: derive metrics, validate the
 // run, keep full logs in /home/user/bench-work/runs and a compact record in
 // perf-benchmarks/results/<batch>/runs.jsonl. A measured run that fails
-// validation is kept (marked discarded) and rerun, up to two more times.
-import { execFileSync, spawn } from 'node:child_process'
+// validation is kept (marked discarded) and queued again at the end of the
+// batch, so its replacement still runs among the other tools rather than
+// straight after the failure; each run gets at most `--retries` replacements.
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import zlib from 'node:zlib'
 import { derive, validate } from '../analysis/derive.mjs'
-import { APP_DIST, BENCH_ROOT, CHROME, CHROME_VERSION, OPEN_MODE_DISPLAY, RESULTS, RUNS } from './config.mjs'
+import { APP_DIST, BENCH_ROOT, CHROME, CHROME_VERSION, RESULTS, RUNS } from './config.mjs'
 import { executeRun } from './scenarios.mjs'
 import { buildPlan } from './plan.mjs'
-import { killStrays, listProcesses, sha256Dir, sleep, waitForIdle } from './lib/sys.mjs'
+import { killStrays, sha256Dir, sleep, waitForIdle } from './lib/sys.mjs'
 
 const argv = process.argv.slice(2)
 const opt = (name, def) => {
@@ -33,13 +35,14 @@ const only = opt('only') ? opt('only').split(',') : null
 const maxRetries = Number(opt('retries', '2'))
 
 if (!batch) {
-  console.error('usage: node harness/run.mjs --batch <name> [--reps N] [--only key,key] [--dry]')
+  console.error('usage: node harness/run.mjs --batch <name> [--reps N] [--only key,key] [--dry] [--append]')
   process.exit(2)
 }
 
 // The record key only ever comes from the environment (the user adds it to the
-// cloud environment's settings); the project id isn't secret and is a flag.
-const record = { key: process.env.CYPRESS_RECORD_KEY, projectId: opt('project-id') }
+// cloud environment's settings) and is read at run time by scenarios.mjs; the
+// project id isn't secret and is a flag.
+const record = { projectId: opt('project-id') }
 let plan = buildPlan(batch, { reps, record })
 
 if (only) plan = plan.filter((r) => only.some((k) => r.key.startsWith(k)))
@@ -53,6 +56,11 @@ if (flag('dry')) {
 const resultsDir = `${RESULTS}/${batch}`
 const logsDir = `${resultsDir}/logs`
 
+if (fs.existsSync(`${resultsDir}/runs.jsonl`) && !flag('append')) {
+  console.error(`${resultsDir}/runs.jsonl already exists; pass --append to add to it, or move it aside`)
+  process.exit(2)
+}
+
 fs.mkdirSync(logsDir, { recursive: true })
 const progressFile = `${resultsDir}/progress.log`
 const log = (msg) => {
@@ -60,11 +68,6 @@ const log = (msg) => {
 
   console.log(line)
   fs.appendFileSync(progressFile, `${line}\n`)
-}
-
-function ensureDisplay () {
-  if (listProcesses().some((p) => p.args.includes(`Xvfb ${OPEN_MODE_DISPLAY} `))) return
-  spawn('Xvfb', [OPEN_MODE_DISPLAY, '-screen', '0', '1920x1080x24', '-nolisten', 'tcp'], { detached: true, stdio: 'ignore' }).unref()
 }
 
 function machineInfo () {
@@ -100,64 +103,86 @@ function readEvents (file) {
   return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
 }
 
+// Defence in depth: nothing that leaves this process may contain the key.
+function assertNoSecret (text, where) {
+  const key = process.env.CYPRESS_RECORD_KEY
+
+  if (key && key.length >= 8 && text.includes(key)) {
+    throw new Error(`refusing to write ${where}: it contains the Cypress record key`)
+  }
+}
+
+async function measureOnce (run, attempt, position, total) {
+  const id = attempt ? `${run.id}-retry${attempt}` : run.id
+  const runDir = `${RUNS}/${batch}/${id}`
+
+  killStrays({ log })
+  await sleep(2000)
+  const idle = await waitForIdle({ log })
+
+  log(`[${position}/${total}] ${id} (idle ${(idle * 100).toFixed(1)}%)`)
+
+  let measurement
+  let error = null
+
+  try {
+    measurement = await executeRun({ ...run, id }, { runDir })
+  } catch (err) {
+    error = String(err?.stack || err)
+  }
+
+  const events = readEvents(`${runDir}/events.jsonl`)
+  const rec = { id, batch, run: { ...run, id, attempt }, idleBefore: idle, measurement, events }
+  let metrics = null
+  let problems = []
+
+  if (error) {
+    problems = [`harness error: ${error.split('\n')[0]}`]
+  } else {
+    try {
+      metrics = derive(rec)
+      problems = validate(rec, metrics, { chromeVersion: CHROME_VERSION })
+    } catch (err) {
+      problems = [`derive error: ${String(err?.stack || err).split('\n')[0]}`]
+    }
+  }
+
+  const out = { ...rec, metrics, problems, error, discarded: !run.warmup && problems.length > 0 }
+  const line = JSON.stringify(out)
+
+  assertNoSecret(line, 'the run record')
+  for (const f of ['stdout.log', 'stderr.log']) {
+    if (fs.existsSync(`${runDir}/${f}`)) assertNoSecret(fs.readFileSync(`${runDir}/${f}`, 'utf8'), f)
+  }
+
+  fs.writeFileSync(`${runDir}/record.json`, JSON.stringify(out, null, 2))
+  fs.appendFileSync(`${resultsDir}/runs.jsonl`, `${line}\n`)
+  gzipInto(`${runDir}/stdout.log`, `${logsDir}/${id}.stdout.log.gz`)
+  gzipInto(`${runDir}/stderr.log`, `${logsDir}/${id}.stderr.log.gz`)
+
+  const headline = metrics?.wallMs != null ? `wall ${(metrics.wallMs / 1000).toFixed(1)} s` : metrics?.startup?.toSpecListMs != null ? `ready ${(metrics.startup.toSpecListMs / 1000).toFixed(2)} s` : ''
+
+  log(`    ${problems.length ? `PROBLEMS: ${problems.join('; ')}` : 'ok'} ${headline} cpu ${measurement?.cpuSec ?? '?'} s foreign ${measurement?.foreignCores ?? '?'}`)
+
+  return problems.length === 0
+}
+
 async function main () {
   fs.writeFileSync(`${resultsDir}/machine-${Date.now()}.json`, `${JSON.stringify(machineInfo(), null, 2)}\n`)
-  if (plan.some((r) => r.scenario === 'cy-open' || r.scenario === 'pw-ui')) ensureDisplay()
   log(`batch ${batch}: ${plan.length} runs`)
 
+  const queue = plan.map((run) => ({ run, attempt: 0 }))
   let discarded = 0
+  let done = 0
 
-  for (const [i, run] of plan.entries()) {
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      const id = attempt ? `${run.id}-retry${attempt}` : run.id
-      const runDir = `${RUNS}/${batch}/${id}`
+  while (queue.length) {
+    const { run, attempt } = queue.shift()
+    const ok = await measureOnce(run, attempt, ++done, done + queue.length)
 
-      killStrays({ log })
-      await sleep(2000)
-      const idle = await waitForIdle({ log })
-
-      log(`[${i + 1}/${plan.length}] ${id} (idle ${(idle * 100).toFixed(1)}%)`)
-
-      let measurement
-      let error = null
-
-      try {
-        measurement = await executeRun({ ...run, id }, { runDir })
-      } catch (err) {
-        error = String(err?.stack || err)
-      }
-
-      const events = readEvents(`${runDir}/events.jsonl`)
-      const rec = { id, batch, run: { ...run, id, attempt }, idleBefore: idle, measurement, events }
-      let metrics = null
-      let problems = []
-
-      if (error) {
-        problems = [`harness error: ${error.split('\n')[0]}`]
-      } else {
-        try {
-          metrics = derive(rec)
-          problems = validate(rec, metrics, { chromeVersion: CHROME_VERSION })
-        } catch (err) {
-          problems = [`derive error: ${String(err?.stack || err).split('\n')[0]}`]
-        }
-      }
-
-      const out = { ...rec, metrics, problems, error, discarded: !run.warmup && problems.length > 0 }
-
-      fs.writeFileSync(`${runDir}/record.json`, JSON.stringify(out, null, 2))
-      fs.appendFileSync(`${resultsDir}/runs.jsonl`, `${JSON.stringify(out)}\n`)
-      gzipInto(`${runDir}/stdout.log`, `${logsDir}/${id}.stdout.log.gz`)
-      gzipInto(`${runDir}/stderr.log`, `${logsDir}/${id}.stderr.log.gz`)
-
-      const headline = metrics?.wallMs != null ? `wall ${(metrics.wallMs / 1000).toFixed(1)} s` : metrics?.startup?.toSpecListMs != null ? `ready ${(metrics.startup.toSpecListMs / 1000).toFixed(2)} s` : ''
-
-      log(`    ${problems.length ? `PROBLEMS: ${problems.join('; ')}` : 'ok'} ${headline} cpu ${measurement?.cpuSec ?? '?'} s`)
-
-      if (!problems.length || run.warmup) break
-      discarded++
-      if (attempt === maxRetries) log(`    giving up on ${run.id} after ${maxRetries + 1} attempts`)
-    }
+    if (ok || run.warmup) continue
+    discarded++
+    if (attempt < maxRetries) queue.push({ run, attempt: attempt + 1 })
+    else log(`    giving up on ${run.id} after ${maxRetries + 1} attempts`)
   }
 
   killStrays({ log })

@@ -1,0 +1,114 @@
+import { useMemo, useState } from 'react'
+import clsx from 'clsx'
+import {
+  addMonths,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  startOfMonth,
+  startOfWeek,
+  subMonths,
+} from 'date-fns'
+import { REFERENCE_NOW, formatValue, toDate } from '../../../utils/format'
+import { __recordsVar__, type __RecordType__ } from '../__area__.data'
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Heading for the calendar. */
+  title?: string
+  /** Records placed on the calendar by their date. */
+  records?: __RecordType__[]
+  /** First month shown, as an ISO date. */
+  initialMonth?: string
+  /** Called when a day is picked. */
+  onSelectDay?: (day: Date) => void
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, initialMonth = '__month__', onSelectDay }: __Name__Props) {
+  const [month, setMonth] = useState(() => startOfMonth(toDate(initialMonth)))
+  const [selected, setSelected] = useState<Date | null>(null)
+
+  const days = useMemo(() => eachDayOfInterval({
+    start: startOfWeek(month, { weekStartsOn: 1 }),
+    end: endOfWeek(endOfMonth(month), { weekStartsOn: 1 }),
+  }), [month])
+
+  const byDay = useMemo(() => {
+    const map = new Map<string, __RecordType__[]>()
+
+    for (const row of records) {
+      const key = format(toDate(row.date), 'yyyy-MM-dd')
+
+      map.set(key, [...(map.get(key) ?? []), row])
+    }
+
+    return map
+  }, [records])
+
+  const selectedRows = selected ? byDay.get(format(selected, 'yyyy-MM-dd')) ?? [] : []
+  const busyDays = days.filter((day) => isSameMonth(day, month) && byDay.has(format(day, 'yyyy-MM-dd'))).length
+
+  const choose = (day: Date) => {
+    setSelected(day)
+    onSelectDay?.(day)
+  }
+
+  const goToToday = () => {
+    setMonth(startOfMonth(REFERENCE_NOW))
+    choose(REFERENCE_NOW)
+  }
+
+  return (
+    <section className={styles.calendar} aria-label={title} data-component="__Name__">
+      <header className={styles.header}>
+        <h3 className={styles.title}>{title}</h3>
+        <div className={styles.nav}>
+          <button type="button" aria-label="Previous month" onClick={() => setMonth((value) => subMonths(value, 1))}>‹</button>
+          <span className={styles.monthLabel}>{format(month, 'MMMM yyyy')}</span>
+          <button type="button" aria-label="Next month" onClick={() => setMonth((value) => addMonths(value, 1))}>›</button>
+          <button type="button" className={styles.today} onClick={goToToday}>Today</button>
+        </div>
+      </header>
+      <div className={styles.grid} role="grid">
+        {WEEKDAYS.map((day) => <span key={day} className={styles.weekday} role="columnheader">{day}</span>)}
+        {days.map((day) => {
+          const count = byDay.get(format(day, 'yyyy-MM-dd'))?.length ?? 0
+
+          return (
+            <button
+              key={day.toISOString()}
+              type="button"
+              role="gridcell"
+              className={clsx(
+                styles.day,
+                !isSameMonth(day, month) && styles.outside,
+                count > 0 && styles.busy,
+                selected && isSameDay(day, selected) && styles.selected,
+              )}
+              aria-label={`${format(day, 'EEEE, MMMM d')}${count ? `, ${count} scheduled` : ''}`}
+              onClick={() => choose(day)}
+            >
+              {format(day, 'd')}
+            </button>
+          )
+        })}
+      </div>
+      <p className={styles.legend}>
+        <span className={styles.legendSwatch} aria-hidden="true" /> {busyDays} {busyDays === 1 ? 'day has' : 'days have'} __entities__ this month
+      </p>
+      {selected && (
+        <p className={styles.summary}>
+          {format(selected, 'EEE, MMM d')}:{' '}
+          {selectedRows.length === 0
+            ? 'nothing scheduled'
+            : selectedRows.map((row) => `${row.name} (${formatValue(row.amount, '__amountFormat__')})`).join(', ')}
+        </p>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure card payment</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1b1f23; background: #fbfaf7; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .full { grid-column: 1 / -1; }
+  label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  input { width: 100%; padding: 9px 11px; border: 1px solid #c9d1d9; border-radius: 8px; font: inherit; background: #fff; }
+  input:focus { outline: 2px solid #2a6f5b; border-color: #2a6f5b; }
+  input[aria-invalid="true"] { border-color: #b42318; }
+  .error { color: #b42318; font-size: 13px; margin: 4px 0 0; }
+  .banner { grid-column: 1 / -1; background: #fdecea; color: #8a1c12; border-radius: 8px; padding: 8px 10px; margin: 0; font-size: 14px; }
+  .ok { grid-column: 1 / -1; background: #e7f5ee; color: #135c3a; border-radius: 8px; padding: 8px 10px; margin: 0; font-size: 14px; }
+  button { grid-column: 1 / -1; padding: 10px 14px; border: 0; border-radius: 8px; font: inherit; font-weight: 600; color: #fff; background: #2a6f5b; cursor: pointer; }
+  button[disabled] { opacity: .6; cursor: progress; }
+  .secure { grid-column: 1 / -1; margin: 0; color: #57606a; font-size: 12px; }
+</style>
+<script>
+  // The whole form is built on DOMContentLoaded, so the body stays empty until
+  // the fields and their handlers exist together.
+  (function () {
+    var FIELDS = [
+      { name: 'number', label: 'Card number', autocomplete: 'cc-number', inputmode: 'numeric', placeholder: '1234 1234 1234 1234', full: true },
+      { name: 'expiry', label: 'Expiry (MM/YY)', autocomplete: 'cc-exp', inputmode: 'numeric', placeholder: 'MM/YY' },
+      { name: 'cvc', label: 'CVC', autocomplete: 'cc-csc', inputmode: 'numeric', placeholder: '123' },
+      { name: 'name', label: 'Name on card', autocomplete: 'cc-name', full: true },
+    ]
+
+    function luhn (digits) {
+      var sum = 0
+      for (var i = 0; i < digits.length; i++) {
+        var d = Number(digits[digits.length - 1 - i])
+        if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9 }
+        sum += d
+      }
+      return sum % 10 === 0
+    }
+
+    function validate (v) {
+      var errors = {}
+      var digits = v.number.replace(/[\s-]/g, '')
+      if (!digits) errors.number = 'Enter your card number'
+      else if (!/^\d{12,19}$/.test(digits) || !luhn(digits)) errors.number = 'Your card number is invalid'
+
+      var m = /^(\d{2})\s*\/\s*(\d{2})$/.exec(v.expiry.trim())
+      if (!v.expiry.trim()) errors.expiry = 'Enter the expiry date'
+      else if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) errors.expiry = 'Enter the expiry date as MM/YY'
+      else {
+        var now = new Date()
+        var endOfMonth = new Date(2000 + Number(m[2]), Number(m[1]), 1)
+        if (endOfMonth <= now) errors.expiry = 'Your card has expired'
+      }
+
+      if (!/^\d{3,4}$/.test(v.cvc.trim())) errors.cvc = 'Enter the 3 or 4 digit security code'
+      if (v.name.trim().length < 2) errors.name = 'Enter the name on the card'
+      return errors
+    }
+
+    function build () {
+      var form = document.createElement('form')
+      form.noValidate = true
+      form.setAttribute('data-test', 'payment-form')
+      form.setAttribute('aria-label', 'Card details')
+
+      var banner = document.createElement('p')
+      banner.className = 'banner'
+      banner.setAttribute('role', 'alert')
+      banner.setAttribute('data-test', 'payment-error')
+      banner.hidden = true
+      form.appendChild(banner)
+
+      var inputs = {}
+      var errors = {}
+
+      FIELDS.forEach(function (f) {
+        var wrap = document.createElement('div')
+        if (f.full) wrap.className = 'full'
+        var label = document.createElement('label')
+        label.htmlFor = 'payment-' + f.name
+        label.textContent = f.label
+        var input = document.createElement('input')
+        input.id = 'payment-' + f.name
+        input.name = f.name
+        input.autocomplete = f.autocomplete
+        if (f.inputmode) input.inputMode = f.inputmode
+        if (f.placeholder) input.placeholder = f.placeholder
+        input.setAttribute('data-test', 'payment-' + (f.name === 'number' ? 'card-number' : f.name))
+        input.setAttribute('aria-describedby', 'payment-error-' + f.name)
+        var err = document.createElement('p')
+        err.className = 'error'
+        err.id = 'payment-error-' + f.name
+        err.setAttribute('data-test', 'payment-error-' + f.name)
+        err.hidden = true
+        wrap.appendChild(label)
+        wrap.appendChild(input)
+        wrap.appendChild(err)
+        form.appendChild(wrap)
+        inputs[f.name] = input
+        errors[f.name] = err
+      })
+
+      var ok = document.createElement('p')
+      ok.className = 'ok'
+      ok.setAttribute('role', 'status')
+      ok.setAttribute('data-test', 'payment-success')
+      ok.hidden = true
+      form.appendChild(ok)
+
+      var button = document.createElement('button')
+      button.type = 'submit'
+      button.textContent = 'Pay'
+      button.setAttribute('data-test', 'payment-submit')
+      form.appendChild(button)
+
+      var secure = document.createElement('p')
+      secure.className = 'secure'
+      secure.textContent = 'Test mode. Use 4242 4242 4242 4242 with any future expiry and any CVC.'
+      form.appendChild(secure)
+
+      function showErrors (map) {
+        Object.keys(errors).forEach(function (name) {
+          var msg = map[name]
+          errors[name].textContent = msg || ''
+          errors[name].hidden = !msg
+          inputs[name].setAttribute('aria-invalid', msg ? 'true' : 'false')
+        })
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault()
+        banner.hidden = true
+        ok.hidden = true
+
+        var values = {}
+        Object.keys(inputs).forEach(function (k) { values[k] = inputs[k].value })
+
+        var found = validate(values)
+        showErrors(found)
+        if (Object.keys(found).length) {
+          inputs[Object.keys(found)[0]].focus()
+          return
+        }
+
+        button.disabled = true
+        button.textContent = 'Processing…'
+
+        fetch('/api/payments/tokenize', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(values),
+        })
+          .then(function (res) { return res.json().then(function (body) { return { res: res, body: body } }) })
+          .then(function (r) {
+            if (!r.res.ok) {
+              if (r.body && r.body.fields) showErrors(r.body.fields)
+              banner.textContent = (r.body && r.body.error) || 'We could not verify your card.'
+              banner.hidden = false
+              return
+            }
+            ok.textContent = r.body.brand + ' ending in ' + r.body.last4 + ' verified'
+            ok.hidden = false
+            window.parent.postMessage({ type: 'payment:tokenized', token: r.body.token, brand: r.body.brand, last4: r.body.last4 }, window.location.origin)
+          })
+          .catch(function () {
+            banner.textContent = 'We could not reach the payment service. Try again.'
+            banner.hidden = false
+          })
+          .then(function () {
+            button.disabled = false
+            button.textContent = 'Pay'
+          })
+      })
+
+      document.body.appendChild(form)
+      document.body.setAttribute('data-ready', 'true')
+    }
+
+    document.addEventListener('DOMContentLoaded', build)
+  })()
+</script>
+</head>
+<body></body></html>

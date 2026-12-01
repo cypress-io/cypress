@@ -599,7 +599,7 @@ export function createSeed () {
     { id: 7, userId: 1, kind: 'promo', title: 'Members save 10% this weekend', body: 'Use code SAVE10 at checkout on any order.', link: '/products', read: true, createdAt: iso(NOW - 21 * DAY) },
     { id: 8, userId: 2, kind: 'order', title: 'Order #1495 is being packed', body: 'Our warehouse team is getting your order ready.', link: '/account/orders/1495', read: false, createdAt: iso(NOW - 6 * 60 * 60 * 1000) },
     { id: 9, userId: 2, kind: 'promo', title: 'Members save 10% this weekend', body: 'Use code SAVE10 at checkout on any order.', link: '/products', read: true, createdAt: iso(NOW - 21 * DAY) },
-    { id: 10, userId: 3, kind: 'account', title: '12 orders are waiting to ship', body: 'Review processing orders in the back office.', link: '/admin/orders', read: false, createdAt: iso(NOW - 60 * 60 * 1000) },
+    { id: 10, userId: 3, kind: 'account', title: 'Orders are waiting to ship', body: 'Pending and processing orders need attention in the back office.', link: '/admin/orders', read: false, createdAt: iso(NOW - 60 * 60 * 1000) },
   ]
 
   return {

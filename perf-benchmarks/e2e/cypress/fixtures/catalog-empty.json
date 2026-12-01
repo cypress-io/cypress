@@ -1,0 +1,18 @@
+{
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "pageSize": 24,
+  "totalPages": 1,
+  "sort": "relevance",
+  "facets": {
+    "Jackets": 0,
+    "Footwear": 0,
+    "Packs": 0,
+    "Tents": 0,
+    "Sleeping": 0,
+    "Climbing": 0,
+    "Accessories": 0,
+    "Kitchen": 0
+  }
+}

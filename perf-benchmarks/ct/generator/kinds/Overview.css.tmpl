@@ -1,0 +1,92 @@
+.overview {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border-top: 3px solid __accent__;
+  background: #fbfcfa;
+}
+
+.header {
+  display: grid;
+  gap: 8px;
+}
+
+.heading {
+  display: grid;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.subtitle {
+  margin: 0;
+  color: #5b6a5f;
+  font-size: 12px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.filter {
+  padding: 2px 10px;
+  border: 1px solid #b9c2b4;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.current {
+  border-color: __accent__;
+  background: __accent__;
+  color: #fff;
+}
+
+.count {
+  opacity: 0.75;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.total {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.total dt {
+  color: #5b6a5f;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.total dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.totalCurrent {
+  outline: 2px solid __accent__;
+}
+
+.focus {
+  margin: 0;
+  font-size: 12px;
+}
+
+.grid {
+  display: grid;
+  gap: 12px;
+}

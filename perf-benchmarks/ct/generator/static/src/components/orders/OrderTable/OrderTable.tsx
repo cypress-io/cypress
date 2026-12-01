@@ -54,7 +54,7 @@ export function OrderTable ({ orders = tableOrders, pageSize = 5 }: OrderTablePr
   const filtered = useMemo(() => (status === 'all' ? orders : orders.filter((order) => order.status === status)), [orders, status])
 
   const getValue = useCallback((order: Order, key: SortKey) => (key === 'placed' ? toDate(order.placed) : order[key]), [])
-  const { sorted, toggleSort, ariaSort } = useSortedRows(filtered, getValue, { key: 'number', direction: 'ascending' })
+  const { sorted, toggleSort, ariaSort } = useSortedRows<Order, SortKey>(filtered, getValue, { key: 'number', direction: 'ascending' })
   const pagination = usePagination(sorted, pageSize)
 
   const onSort = (key: SortKey) => {

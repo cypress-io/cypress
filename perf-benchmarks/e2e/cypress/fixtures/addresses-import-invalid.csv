@@ -1,0 +1,5 @@
+label,name,line1,line2,city,state,zip,country,phone
+Gym,Ava Thompson,1200 Couch Street,,Portland,OR,97209,US,(503) 555-0131
+Typo state,Ava Thompson,45 Birch Avenue,,Salem,ZZ,97301,US,(503) 555-0109
+No street,Ava Thompson,,,Eugene,OR,97401,US,(541) 555-0190
+Short zip,Ava Thompson,9 Cedar Lane,,Bend,OR,9770,US,(541) 555-0122

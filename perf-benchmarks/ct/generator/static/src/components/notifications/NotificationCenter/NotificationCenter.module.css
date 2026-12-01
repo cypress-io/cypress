@@ -1,0 +1,123 @@
+.center {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+}
+
+.badge {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #b33b3b;
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2f6b45;
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.link:disabled {
+  color: #9aa39c;
+  text-decoration: none;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid #dfe4dc;
+}
+
+.tab {
+  padding: 6px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+
+.activeTab {
+  border-color: #2f6b45;
+  font-weight: 600;
+}
+
+.empty {
+  margin: 0;
+  padding: 24px;
+  color: #5b6a5f;
+  text-align: center;
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.unread {
+  background: #eef6f0;
+}
+
+.icon {
+  font-size: 16px;
+}
+
+.body {
+  display: grid;
+}
+
+.message {
+  font-size: 13px;
+}
+
+.time {
+  color: #5b6a5f;
+  font-size: 11px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dismiss {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #5b6a5f;
+}

@@ -7,6 +7,8 @@
 // stamps), the browser (Cypress's stats.startedAt/endedAt, Playwright's test
 // start times) and /proc (Chrome process start, ~10 ms resolution).
 
+export const FOREIGN_CORES_LIMIT = 0.5
+
 const ms = (v) => (v == null ? null : Math.round(v))
 const iso = (v) => (v == null ? null : Date.parse(v))
 
@@ -72,8 +74,10 @@ export function deriveCypressRun (rec) {
     if (specs[i].startedAt && specs[i - 1].endedAt) gaps.push(specs[i].startedAt - specs[i - 1].endedAt)
   }
 
-  const chrome = m.sampler.chromeMains[0]
+  // The browser Cypress launches always carries --remote-debugging-port.
+  const chrome = m.sampler.chromeMains.find((c) => c.debugPort && c.startMs != null)
   const firstStart = specs[0]?.startedAt ?? null
+  const lastEnd = specs.at(-1)?.endedAt ?? null
 
   return {
     wallMs: m.wallMs,
@@ -87,7 +91,7 @@ export function deriveCypressRun (rec) {
       name: beforeRun?.browser ?? null,
       version: beforeRun?.browserVersion ?? null,
       launches: bbl.length,
-      chromeProcesses: m.sampler.chromeMains.length,
+      chromeProcesses: m.sampler.chromeMains.filter((c) => c.debugPort).length,
       launchToProcessMs: ms(chrome && bbl[0] ? chrome.startMs - bbl[0].t : null),
       processToFirstTestMs: ms(chrome && firstStart ? firstStart - chrome.startMs : null),
       launchToFirstTestMs: ms(bbl[0] && firstStart ? firstStart - bbl[0].t : null),
@@ -103,8 +107,9 @@ export function deriveCypressRun (rec) {
       sumSpecDurationMs: sum(specs.map((s) => s.durationMs || 0)),
       sumSetupMs: sum(specs.map((s) => s.setupMs || 0)),
       sumTeardownMs: sum(specs.map((s) => s.teardownMs || 0)),
-      firstTestToLastEndMs: ms(firstStart && specs.at(-1)?.endedAt ? specs.at(-1).endedAt - firstStart : null),
-      shutdownMs: ms(afterRun && m.exit ? m.exit.t - afterRun.t : null),
+      firstTestToLastEndMs: ms(firstStart && lastEnd ? lastEnd - firstStart : null),
+      // Same boundary as Playwright: last test finished → process exited.
+      shutdownMs: ms(lastEnd && m.exit ? m.exit.t - lastEnd : null),
       runUrl: afterRun?.runUrl ?? null,
     },
     gaps: { count: gaps.length, meanMs: ms(gaps.length ? sum(gaps) / gaps.length : null), medianMs: ms(median(gaps)), values: gaps.map(ms) },
@@ -117,6 +122,7 @@ export function deriveCypressOpen (rec) {
   const c = m.controllerResult || {}
   const bbl = ev.find((e) => e.ev === 'before:browser:launch')
   const plugins = ev.find((e) => e.ev === 'plugins:loaded')
+  const chrome = c.chrome
   const specs = (c.specs || []).map((s) => ({
     spec: s.spec,
     navToLoadedMs: ms(s.loadedT ? s.loadedT - s.navT : null),
@@ -131,12 +137,12 @@ export function deriveCypressOpen (rec) {
     startup: {
       toPluginsLoadedMs: ms(plugins ? plugins.t - m.spawnMs : null),
       toBrowserLaunchMs: ms(bbl ? bbl.t - m.spawnMs : null),
-      toChromeProcessMs: ms(c.chrome?.startMs ? c.chrome.startMs - m.spawnMs : null),
+      toChromeProcessMs: ms(chrome?.startMs != null ? chrome.startMs - m.spawnMs : null),
       toSpecListMs: ms(c.specListVisibleMs ? c.specListVisibleMs - m.spawnMs : null),
     },
     browser: {
-      launchToProcessMs: ms(c.chrome?.startMs && bbl ? c.chrome.startMs - bbl.t : null),
-      processToSpecListMs: ms(c.chrome?.startMs && c.specListVisibleMs ? c.specListVisibleMs - c.chrome.startMs : null),
+      launchToProcessMs: ms(chrome?.startMs != null && bbl ? chrome.startMs - bbl.t : null),
+      processToSpecListMs: ms(chrome?.startMs != null && c.specListVisibleMs ? c.specListVisibleMs - chrome.startMs : null),
       launchToSpecListMs: ms(bbl && c.specListVisibleMs ? c.specListVisibleMs - bbl.t : null),
     },
     specs,
@@ -145,7 +151,7 @@ export function deriveCypressOpen (rec) {
       passed: sum(specs.map((s) => s.passed || 0)),
       failed: sum(specs.map((s) => s.failed || 0)),
       pending: sum(specs.map((s) => s.pending || 0)),
-      sumNavToDoneMs: sum(specs.map((s) => s.navToDoneMs || 0)),
+      sumNavToDoneMs: specs.length ? sum(specs.map((s) => s.navToDoneMs || 0)) : null,
       firstNavToLastDoneMs: ms(specs.length ? c.specs.at(-1).doneT - c.specs[0].navT : null),
     },
     controllerError: m.controllerError,
@@ -153,21 +159,51 @@ export function deriveCypressOpen (rec) {
   }
 }
 
+// Playwright twin of deriveCypressRun. Boundaries are chosen to match Cypress's:
+//
+// - "First test executing" is the end of the first test's `page` fixture: the
+//   worker has started, the browser has launched and a page is ready, which is
+//   where Cypress's stats.startedAt sits (browser up, runner and spec loaded).
+//   Playwright's own test startTime is earlier, before Before Hooks launch the
+//   browser, so it can't be used for this.
+// - A file runs from its first test's start to its last test's end. For the
+//   first file a worker runs, the worker-scoped browser launch is excluded, as
+//   Cypress spec durations exclude browser launch. A test's end is the wall time
+//   its onTestEnd was reported, which includes afterEach/afterAll hooks and
+//   trace saving; startTime + duration leaves those out.
+const isFixture = (name) => (f) => new RegExp(`(^|")${name}("|$)`, 'i').test(f.title)
+
 export function derivePlaywrightRun (rec) {
   const { events: ev, measurement: m } = rec
   const begin = ev.find((e) => e.ev === 'begin')
   const end = ev.find((e) => e.ev === 'end')
-  const ends = ev.filter((e) => e.ev === 'test:end')
+  const ends = ev.filter((e) => e.ev === 'test:end').sort((a, b) => a.startTime - b.startTime)
+  const workerFirst = new Map()
+
+  for (const t of ends) if (!workerFirst.has(t.workerIndex)) workerFirst.set(t.workerIndex, t)
+
+  const browserFixtureMs = (t) => (t.fixtures || []).find(isFixture('browser'))?.duration ?? 0
+  const readyAt = (t) => {
+    const page = (t.fixtures || []).find(isFixture('page'))
+
+    if (page) return page.startTime + page.duration
+    const fx = t.fixtures || []
+
+    return fx.length ? Math.max(...fx.map((f) => f.startTime + f.duration)) : t.startTime
+  }
+
   const byFile = new Map()
 
   for (const t of ends) {
+    const isWorkerFirst = workerFirst.get(t.workerIndex) === t
+    const start = t.startTime + (isWorkerFirst ? browserFixtureMs(t) : 0)
     const f = byFile.get(t.file) || { file: t.file, start: Infinity, end: -Infinity, tests: 0, passed: 0, failed: 0, other: 0, parallelIndex: t.parallelIndex }
 
-    f.start = Math.min(f.start, t.startTime)
-    f.end = Math.max(f.end, t.startTime + t.duration)
+    f.start = Math.min(f.start, start)
+    f.end = Math.max(f.end, t.t)
     f.tests++
     if (t.status === 'passed') f.passed++
-    else if (t.status === 'failed' || t.status === 'timedOut') f.failed++
+    else if (t.status === 'failed' || t.status === 'timedOut' || t.status === 'interrupted') f.failed++
     else f.other++
     byFile.set(t.file, f)
   }
@@ -182,29 +218,19 @@ export function derivePlaywrightRun (rec) {
     for (let i = 1; i < laneFiles.length; i++) gaps.push(laneFiles[i].start - laneFiles[i - 1].end)
   }
 
-  // The first test each worker runs pays for launching that worker's browser;
-  // Playwright reports it as the `browser` fixture step.
-  const browserLaunch = []
-  const seenWorkers = new Set()
-
-  for (const t of [...ends].sort((a, b) => a.startTime - b.startTime)) {
-    if (seenWorkers.has(t.workerIndex)) continue
-    seenWorkers.add(t.workerIndex)
-    const fx = (t.fixtures || []).find((f) => /browser/i.test(f.title) && !/context|page/i.test(f.title))
-
-    if (fx) browserLaunch.push(fx.duration)
-  }
-
-  const firstStart = ends.length ? Math.min(...ends.map((t) => t.startTime)) : null
+  const browserLaunch = [...workerFirst.values()].map(browserFixtureMs).filter((d) => d > 0)
+  const firstReady = ends.length ? readyAt(ends[0]) : null
+  const lastEnd = ends.length ? Math.max(...ends.map((t) => t.t)) : null
 
   return {
     wallMs: m.wallMs,
     startup: {
       toBeginMs: ms(begin ? begin.t - m.spawnMs : null),
-      toFirstTestMs: ms(firstStart ? firstStart - m.spawnMs : null),
+      toFirstTestMs: ms(firstReady ? firstReady - m.spawnMs : null),
     },
     browser: {
       workers: begin?.workers ?? null,
+      workersUsed: workerFirst.size,
       chromeProcesses: m.sampler.chromeMains.length,
       browserFixtureMs: browserLaunch.map(ms),
       browserLaunchMedianMs: ms(median(browserLaunch)),
@@ -218,8 +244,8 @@ export function derivePlaywrightRun (rec) {
       skipped: ends.filter((t) => t.status === 'skipped').length,
       sumFileDurationMs: sum(files.map((f) => f.durationMs)),
       sumTestDurationMs: sum(ends.map((t) => t.duration)),
-      firstTestToLastEndMs: ms(files.length ? Math.max(...files.map((f) => f.end)) - firstStart : null),
-      shutdownMs: ms(end && m.exit ? m.exit.t - end.t : null),
+      firstTestToLastEndMs: ms(firstReady && lastEnd ? lastEnd - firstReady : null),
+      shutdownMs: ms(lastEnd && m.exit ? m.exit.t - lastEnd : null),
       status: end?.status ?? null,
     },
     gaps: { count: gaps.length, meanMs: ms(gaps.length ? sum(gaps) / gaps.length : null), medianMs: ms(median(gaps)), values: gaps.map(ms) },
@@ -277,6 +303,9 @@ export function validate (rec, metrics, { chromeVersion }) {
 
   if (m.timedOut) problems.push('timed out')
   if (m.controllerError) problems.push(`controller error: ${m.controllerError.split('\n')[0]}`)
+  // CPU used outside the run (not the tool, not the app backends, not the
+  // harness) means something else competed for the machine during the run.
+  if (m.foreignCores != null && m.foreignCores > FOREIGN_CORES_LIMIT) problems.push(`outside CPU load ${m.foreignCores} cores > ${FOREIGN_CORES_LIMIT}`)
 
   switch (run.scenario) {
     case 'cy-run':
@@ -287,6 +316,8 @@ export function validate (rec, metrics, { chromeVersion }) {
       if (exp.tests != null && metrics.totals.tests !== exp.tests) problems.push(`tests ${metrics.totals.tests} != expected ${exp.tests}`)
       if (exp.specFiles != null && metrics.totals.specFiles !== exp.specFiles) problems.push(`spec files ${metrics.totals.specFiles} != expected ${exp.specFiles}`)
       if (run.browser === 'chrome' && metrics.browser.version !== chromeVersion) problems.push(`browser version ${metrics.browser.version} != ${chromeVersion}`)
+      if (run.browser === 'chrome' && !metrics.browser.chromeProcesses) problems.push('no Chrome browser process observed')
+      if (metrics.browser.launchToProcessMs != null && metrics.browser.launchToProcessMs < 0) problems.push(`Chrome started ${metrics.browser.launchToProcessMs} ms before launch was requested`)
       if (metrics.specs.some((s) => s.startedAt == null || s.endedAt == null)) problems.push('missing startedAt/endedAt in after:spec stats')
       break
     }

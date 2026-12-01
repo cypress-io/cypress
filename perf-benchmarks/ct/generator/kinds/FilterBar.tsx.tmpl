@@ -1,0 +1,116 @@
+import { useMemo, useState } from 'react'
+import clsx from 'clsx'
+import { formatValue, pluralize } from '../../../utils/format'
+import { __labelsVar__, __recordsVar__, __statusesVar__, type __RecordType__, type __StatusType__ } from '../__area__.data'
+import { __useWorkspace__ } from '../__area__.context'
+import * as styles from './__Name__.module.css'
+
+type SortOrder = 'amount-desc' | 'amount-asc' | 'name'
+
+export interface __Name__Props {
+  /** Heading for the filter bar. */
+  title?: string
+  /** Records the filters are applied to. */
+  records?: __RecordType__[]
+}
+
+interface SavedView {
+  name: string
+  statuses: __StatusType__[]
+  minimum: string
+  sort: SortOrder
+}
+
+const SORTS: Array<{ value: SortOrder, label: string }> = [
+  { value: 'amount-desc', label: `${__labelsVar__.amount}, high to low` },
+  { value: 'amount-asc', label: `${__labelsVar__.amount}, low to high` },
+  { value: 'name', label: `${__labelsVar__.name}, A–Z` },
+]
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__ }: __Name__Props) {
+  const { setStatusFilter } = __useWorkspace__()
+  const [statuses, setStatuses] = useState<__StatusType__[]>([...__statusesVar__])
+  const [minimum, setMinimum] = useState('')
+  const [sort, setSort] = useState<SortOrder>('__sort__')
+  const [views, setViews] = useState<SavedView[]>([])
+
+  const matches = useMemo(() => {
+    const floor = Number(minimum) || 0
+    const found = records.filter((row) => statuses.includes(row.status) && row.amount >= floor)
+
+    return [...found].sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name)
+
+      return sort === 'amount-asc' ? a.amount - b.amount : b.amount - a.amount
+    })
+  }, [records, statuses, minimum, sort])
+
+  const toggleStatus = (status: __StatusType__) => {
+    const next = statuses.includes(status) ? statuses.filter((item) => item !== status) : [...statuses, status]
+
+    setStatuses(next)
+    setStatusFilter(next.length === 1 ? next[0] : 'all')
+  }
+
+  const reset = () => {
+    setStatuses([...__statusesVar__])
+    setMinimum('')
+    setSort('__sort__')
+    setStatusFilter('all')
+  }
+
+  const saveView = () => {
+    const name = `View ${views.length + 1}`
+
+    setViews((current) => [...current, { name, statuses, minimum, sort }].slice(-4))
+  }
+
+  const applyView = (view: SavedView) => {
+    setStatuses(view.statuses)
+    setMinimum(view.minimum)
+    setSort(view.sort)
+    setStatusFilter(view.statuses.length === 1 ? view.statuses[0] : 'all')
+  }
+
+  return (
+    <section className={styles.bar} aria-label={title} data-component="__Name__">
+      <h3 className={styles.title}>{title}</h3>
+      <fieldset className={styles.statuses}>
+        <legend className={styles.legend}>{__labelsVar__.status}</legend>
+        {__statusesVar__.map((status) => (
+          <label key={status} className={clsx(styles.chip, statuses.includes(status) && styles.on)}>
+            <input type="checkbox" checked={statuses.includes(status)} onChange={() => toggleStatus(status)} />
+            {status}
+          </label>
+        ))}
+      </fieldset>
+      <div className={styles.controls}>
+        <label className={styles.control}>
+          Minimum {__labelsVar__.amount.toLowerCase()}
+          <input type="number" min="0" value={minimum} onChange={(event) => setMinimum(event.target.value)} />
+        </label>
+        <label className={styles.control}>
+          Sort
+          <select value={sort} onChange={(event) => setSort(event.target.value as SortOrder)}>
+            {SORTS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <button type="button" className={styles.reset} onClick={reset}>Reset</button>
+        <button type="button" className={styles.reset} onClick={saveView}>Save view</button>
+      </div>
+      {views.length > 0 && (
+        <div className={styles.views} aria-label="Saved views">
+          {views.map((view) => (
+            <button key={view.name} type="button" className={styles.view} onClick={() => applyView(view)}>
+              {view.name} ({view.statuses.length} statuses)
+            </button>
+          ))}
+        </div>
+      )}
+      <p className={styles.summary}>
+        {pluralize(matches.length, '__entity__', '__entities__')} match
+        {matches.length > 0 && <> · top: {matches[0].name} ({formatValue(matches[0].amount, '__amountFormat__')})</>}
+      </p>
+    </section>
+  )
+}

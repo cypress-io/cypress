@@ -34,21 +34,44 @@ export async function connect (wsUrl) {
     ws.addEventListener('error', (e) => reject(new Error(`CDP connect failed: ${e.message || 'error'}`)), { once: true })
   })
 
+  let closed = null
+
   ws.addEventListener('message', (e) => {
     const msg = JSON.parse(e.data)
 
     if (msg.id && pending.has(msg.id)) {
-      const { resolve, reject } = pending.get(msg.id)
+      const { resolve, reject, timer } = pending.get(msg.id)
 
+      clearTimeout(timer)
       pending.delete(msg.id)
       msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result)
     }
   })
 
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    const id = nextId++
+  // A closed socket fails every outstanding and future call at once, instead
+  // of leaving pollUntil waiting on replies that will never come.
+  const failAll = (reason) => {
+    closed = reason
 
-    pending.set(id, { resolve, reject })
+    for (const [id, { reject, timer }] of pending) {
+      clearTimeout(timer)
+      reject(new Error(reason))
+      pending.delete(id)
+    }
+  }
+
+  ws.addEventListener('close', () => failAll('CDP socket closed'))
+  ws.addEventListener('error', () => failAll('CDP socket error'))
+
+  const send = (method, params = {}, timeoutMs = 30000) => new Promise((resolve, reject) => {
+    if (closed) return reject(new Error(closed))
+    const id = nextId++
+    const timer = setTimeout(() => {
+      pending.delete(id)
+      reject(new Error(`CDP ${method} timed out after ${timeoutMs} ms`))
+    }, timeoutMs)
+
+    pending.set(id, { resolve, reject, timer })
     ws.send(JSON.stringify({ id, method, params }))
   })
 

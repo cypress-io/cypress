@@ -1,0 +1,93 @@
+import { useMemo, useState } from 'react'
+import clsx from 'clsx'
+import { compareDesc, format } from 'date-fns'
+import { useToggle } from '../../../hooks/useToggle'
+import { formatRelative, formatValue, toDate } from '../../../utils/format'
+import { __recordsVar__, type __RecordType__ } from '../__area__.data'
+import { __useWorkspace__ } from '../__area__.context'
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Heading for the feed. */
+  title?: string
+  /** Records turned into feed events, newest first. */
+  records?: __RecordType__[]
+  /** How many events show before "Show all". */
+  initialCount?: number
+}
+
+interface FeedEvent {
+  id: string
+  recordId: string
+  actor: string
+  summary: string
+  at: Date
+}
+
+const VERBS = [__verbs__] as const
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, initialCount = __initialCount__ }: __Name__Props) {
+  const [expanded, toggleExpanded] = useToggle(false)
+  const [actor, setActor] = useState('everyone')
+  const { focusedId, setFocusedId } = __useWorkspace__()
+
+  const events = useMemo<FeedEvent[]>(() => records
+    .map((row, index) => ({
+      id: `${row.id}-event`,
+      recordId: row.id,
+      actor: row.owner,
+      summary: `${VERBS[index % VERBS.length]} ${row.name} (${formatValue(row.amount, '__amountFormat__')})`,
+      at: toDate(row.date),
+    }))
+    .sort((a, b) => compareDesc(a.at, b.at)), [records])
+
+  const actors = useMemo(() => Array.from(new Set(events.map((event) => event.actor))).sort(), [events])
+  const byActor = actor === 'everyone' ? events : events.filter((event) => event.actor === actor)
+  const visible = expanded ? byActor : byActor.slice(0, initialCount)
+
+  const groups = useMemo(() => {
+    const byMonth = new Map<string, FeedEvent[]>()
+
+    for (const event of visible) {
+      const key = format(event.at, 'MMMM yyyy')
+
+      byMonth.set(key, [...(byMonth.get(key) ?? []), event])
+    }
+
+    return Array.from(byMonth.entries())
+  }, [visible])
+
+  return (
+    <section className={styles.feed} aria-label={title} data-component="__Name__">
+      <header className={styles.header}>
+        <h3 className={styles.title}>{title}</h3>
+        <select className={styles.actor} aria-label="Filter by person" value={actor} onChange={(event) => setActor(event.target.value)}>
+          <option value="everyone">Everyone</option>
+          {actors.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </header>
+      {visible.length === 0 && <p className={styles.empty}>No activity from {actor}.</p>}
+      {groups.map(([month, items]) => (
+        <div key={month} className={styles.group}>
+          <h4 className={styles.month}>{month}</h4>
+          <ol className={styles.list}>
+            {items.map((event) => (
+              <li key={event.id} className={clsx(styles.event, event.recordId === focusedId && styles.focused)}>
+                <button type="button" className={styles.eventButton} onClick={() => setFocusedId(event.recordId)}>
+                  <span className={styles.actor}>{event.actor}</span>
+                  <span className={styles.summary}>{event.summary}</span>
+                  <time className={styles.time} dateTime={event.at.toISOString()}>{formatRelative(event.at)}</time>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
+      {byActor.length > initialCount && (
+        <button type="button" className={styles.more} aria-expanded={expanded} onClick={toggleExpanded}>
+          {expanded ? 'Show less' : `Show all ${byActor.length}`}
+        </button>
+      )}
+    </section>
+  )
+}

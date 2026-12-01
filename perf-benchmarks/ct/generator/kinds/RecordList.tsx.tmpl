@@ -1,0 +1,91 @@
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import clsx from 'clsx'
+import { useDebouncedValue } from '../../../hooks/useDebouncedValue'
+import { formatRelative, formatValue } from '../../../utils/format'
+import { __recordsVar__, type __RecordType__ } from '../__area__.data'
+import { __useWorkspace__ } from '../__area__.context'
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Heading for the list. */
+  title?: string
+  /** Records to list; filtered by the search box and the workspace status filter. */
+  records?: __RecordType__[]
+  /** Maximum number of rows to show at once. */
+  limit?: number
+}
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, limit = __limit__ }: __Name__Props) {
+  const [query, setQuery] = useState('')
+  const debouncedQuery = useDebouncedValue(query, 150)
+  const { focusedId, setFocusedId, statusFilter } = __useWorkspace__()
+  const listRef = useRef<HTMLUListElement>(null)
+
+  const matches = useMemo(() => {
+    const needle = debouncedQuery.trim().toLowerCase()
+    const inStatus = statusFilter === 'all' ? records : records.filter((row) => row.status === statusFilter)
+    const found = needle
+      ? inStatus.filter((row) => `${row.name} ${row.owner} ${row.email}`.toLowerCase().includes(needle))
+      : inStatus
+
+    return found.slice(0, limit)
+  }, [records, debouncedQuery, limit, statusFilter])
+
+  // Arrow keys move focus between rows, Home/End jump to the ends.
+  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    const index = buttons.findIndex((button) => button === document.activeElement)
+    const targets: Record<string, number> = {
+      ArrowDown: Math.min(buttons.length - 1, index + 1),
+      ArrowUp: Math.max(0, index - 1),
+      Home: 0,
+      End: buttons.length - 1,
+    }
+
+    if (event.key in targets && buttons.length > 0) {
+      event.preventDefault()
+      buttons[targets[event.key]]?.focus()
+    }
+  }
+
+  return (
+    <section className={styles.panel} aria-label={title} data-component="__Name__">
+      <header className={styles.header}>
+        <h3 className={styles.title}>{title}</h3>
+        <input
+          className={styles.search}
+          type="search"
+          placeholder="Filter…"
+          aria-label={`Filter ${title.toLowerCase()}`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </header>
+      {matches.length === 0
+        ? <p className={styles.empty}>Nothing matches “{debouncedQuery}”.</p>
+        : (
+          <ul className={styles.list} ref={listRef} onKeyDown={onKeyDown}>
+            {matches.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className={clsx(styles.item, row.id === focusedId && styles.focused)}
+                  aria-pressed={row.id === focusedId}
+                  onClick={() => setFocusedId(row.id === focusedId ? null : row.id)}
+                >
+                  <span className={styles.name}>{row.name}</span>
+                  <span className={styles.meta}>
+                    {row.owner} · {formatRelative(row.date)}
+                  </span>
+                  <span className={styles.amount}>{formatValue(row.amount, '__amountFormat__')}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      <footer className={styles.footer}>
+        Showing {matches.length} of {records.length} __entities__
+      </footer>
+    </section>
+  )
+}

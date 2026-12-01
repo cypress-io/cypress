@@ -1,0 +1,104 @@
+.wrapper {
+  display: contents;
+}
+
+.trigger {
+  justify-self: start;
+  padding: 6px 12px;
+  border: 1px solid __accent__;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f2a24;
+  text-align: left;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(20 30 24 / 40%);
+}
+
+.dialog {
+  width: min(420px, 92vw);
+  padding: 16px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.status {
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.facts dt {
+  color: #5b6a5f;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reference {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #5b6a5f;
+  font-size: 11px;
+  text-decoration: underline;
+}
+
+.paging {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: 8px;
+}
+
+.paging button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #b9c2b4;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.close {
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: __accent__;
+  color: #fff;
+}
+
+__statusClasses__

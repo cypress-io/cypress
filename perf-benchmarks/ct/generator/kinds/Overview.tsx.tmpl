@@ -1,0 +1,84 @@
+import { useMemo } from 'react'
+import clsx from 'clsx'
+import { formatValue, pluralize } from '../../../utils/format'
+import { __labelsVar__, __recordsVar__, __statusesVar__ } from '../__area__.data'
+import { __Provider__, __useWorkspace__ } from '../__area__.context'
+__childImports__
+import * as styles from './__Name__.module.css'
+
+function OverviewHeader () {
+  const { statusFilter, setStatusFilter, focusedId } = __useWorkspace__()
+
+  const counts = useMemo(() => Object.fromEntries(
+    __statusesVar__.map((status) => [status, __recordsVar__.filter((row) => row.status === status).length]),
+  ), [])
+
+  const total = useMemo(() => __recordsVar__.reduce((sum, row) => sum + row.amount, 0), [])
+  const focused = __recordsVar__.find((row) => row.id === focusedId)
+
+  const totalsByStatus = useMemo(() => __statusesVar__.map((status) => ({
+    status,
+    amount: __recordsVar__.filter((row) => row.status === status).reduce((sum, row) => sum + row.amount, 0),
+  })), [])
+
+  const largest = useMemo(() => [...__recordsVar__].sort((a, b) => b.amount - a.amount)[0], [])
+
+  return (
+    <header className={styles.header}>
+      <div className={styles.heading}>
+        <h2 className={styles.title}>__Area__ workspace</h2>
+        <p className={styles.subtitle}>
+          {pluralize(__recordsVar__.length, '__entity__', '__entities__')} · {formatValue(total, '__amountFormat__')} {__labelsVar__.amount.toLowerCase()}
+        </p>
+      </div>
+      <nav className={styles.filters} aria-label="__Area__ status filter">
+        <button
+          type="button"
+          className={clsx(styles.filter, statusFilter === 'all' && styles.current)}
+          aria-pressed={statusFilter === 'all'}
+          onClick={() => setStatusFilter('all')}
+        >
+          All
+        </button>
+        {__statusesVar__.map((status) => (
+          <button
+            key={status}
+            type="button"
+            className={clsx(styles.filter, statusFilter === status && styles.current)}
+            aria-pressed={statusFilter === status}
+            onClick={() => setStatusFilter(status)}
+          >
+            {status} <span className={styles.count}>{counts[status]}</span>
+          </button>
+        ))}
+      </nav>
+      <dl className={styles.totals}>
+        {totalsByStatus.map((item) => (
+          <div key={item.status} className={clsx(styles.total, statusFilter === item.status && styles.totalCurrent)}>
+            <dt>{item.status}</dt>
+            <dd>{formatValue(item.amount, '__amountFormat__')}</dd>
+          </div>
+        ))}
+      </dl>
+      {largest && (
+        <p className={styles.focus}>
+          Largest: {largest.name} ({formatValue(largest.amount, '__amountFormat__')}, {largest.owner})
+        </p>
+      )}
+      {focused && <p className={styles.focus}>Focused: {focused.name}</p>}
+    </header>
+  )
+}
+
+export function __Name__ () {
+  return (
+    <__Provider__>
+      <section className={styles.overview} aria-label="__Area__ overview" data-component="__Name__">
+        <OverviewHeader />
+        <div className={styles.grid}>
+__children__
+        </div>
+      </section>
+    </__Provider__>
+  )
+}

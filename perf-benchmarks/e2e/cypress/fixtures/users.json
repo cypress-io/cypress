@@ -1,0 +1,20 @@
+{
+  "customer": {
+    "name": "Ava Thompson",
+    "email": "ava.thompson@example.com",
+    "password": "Fernhill!2024",
+    "id": 1
+  },
+  "secondCustomer": {
+    "name": "Liam Okafor",
+    "email": "liam.okafor@example.com",
+    "password": "Fernhill!2024",
+    "id": 2
+  },
+  "admin": {
+    "name": "Morgan Reyes",
+    "email": "morgan.reyes@example.com",
+    "password": "AdminPass!2024",
+    "id": 3
+  }
+}

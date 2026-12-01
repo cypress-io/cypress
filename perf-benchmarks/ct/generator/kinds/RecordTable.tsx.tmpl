@@ -1,0 +1,113 @@
+import { useCallback, useMemo, useState } from 'react'
+import clsx from 'clsx'
+import { usePagination } from '../../../hooks/usePagination'
+import { useSortedRows } from '../../../hooks/useSortedRows'
+import { formatDay, formatValue, toDate } from '../../../utils/format'
+import { __labelsVar__, __recordsVar__, type __RecordType__ } from '../__area__.data'
+import { __useWorkspace__ } from '../__area__.context'
+import * as styles from './__Name__.module.css'
+
+type SortKey = 'name' | 'owner' | 'date' | 'amount' | 'count'
+
+const COLUMNS: Array<{ key: SortKey, label: string, numeric?: boolean }> = [
+  { key: 'name', label: __labelsVar__.name },
+  { key: 'owner', label: __labelsVar__.owner },
+  { key: 'date', label: __labelsVar__.date },
+  { key: 'amount', label: __labelsVar__.amount, numeric: true },
+  { key: 'count', label: __labelsVar__.count, numeric: true },
+]
+
+export interface __Name__Props {
+  /** Heading for the table. */
+  title?: string
+  /** Rows to show; filtered by the workspace status filter. */
+  records?: __RecordType__[]
+  /** Rows per page. */
+  pageSize?: number
+  /** Called with the selected row ids whenever the selection changes. */
+  onSelectionChange?: (ids: string[]) => void
+}
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, pageSize = __pageSize__, onSelectionChange }: __Name__Props) {
+  const { statusFilter, focusedId, setFocusedId } = __useWorkspace__()
+  const [selected, setSelected] = useState<string[]>([])
+
+  const rows = useMemo(
+    () => (statusFilter === 'all' ? records : records.filter((row) => row.status === statusFilter)),
+    [records, statusFilter],
+  )
+
+  const getValue = useCallback((row: __RecordType__, key: SortKey) => (key === 'date' ? toDate(row.date) : row[key]), [])
+  const { sorted, toggleSort, ariaSort } = useSortedRows<__RecordType__, SortKey>(rows, getValue, { key: '__sortKey__', direction: '__sortDirection__' })
+  const pager = usePagination(sorted, pageSize)
+
+  const totals = useMemo(() => rows.reduce((sum, row) => sum + row.amount, 0), [rows])
+  const pageIds = pager.pageItems.map((row) => row.id)
+  const allOnPage = pageIds.length > 0 && pageIds.every((id) => selected.includes(id))
+
+  const updateSelection = (next: string[]) => {
+    setSelected(next)
+    onSelectionChange?.(next)
+  }
+
+  const toggleRow = (id: string) => updateSelection(selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
+
+  const togglePage = () => updateSelection(allOnPage
+    ? selected.filter((id) => !pageIds.includes(id))
+    : Array.from(new Set([...selected, ...pageIds])))
+
+  return (
+    <section className={styles.panel} aria-label={title} data-component="__Name__">
+      <header className={styles.header}>
+        <h3 className={styles.title}>{title}</h3>
+        <span className={styles.total}>
+          {selected.length > 0 ? `${selected.length} selected · ` : ''}
+          {formatValue(totals, '__amountFormat__')} total
+        </span>
+      </header>
+      <div className={styles.scroller}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col" className={styles.check}>
+                <input type="checkbox" aria-label="Select all rows on this page" checked={allOnPage} onChange={togglePage} />
+              </th>
+              {COLUMNS.map((column) => (
+                <th key={column.key} scope="col" aria-sort={ariaSort(column.key)} className={clsx(column.numeric && styles.numeric)}>
+                  <button type="button" className={styles.sort} onClick={() => toggleSort(column.key)}>
+                    {column.label}
+                  </button>
+                </th>
+              ))}
+              <th scope="col">{__labelsVar__.status}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pager.pageItems.map((row) => (
+              <tr key={row.id} className={clsx(row.id === focusedId && styles.focused)} onClick={() => setFocusedId(row.id)}>
+                <td className={styles.check} onClick={(event) => event.stopPropagation()}>
+                  <input type="checkbox" aria-label={`Select ${row.name}`} checked={selected.includes(row.id)} onChange={() => toggleRow(row.id)} />
+                </td>
+                <td>{row.name}</td>
+                <td>{row.owner}</td>
+                <td>{formatDay(row.date)}</td>
+                <td className={styles.numeric}>{formatValue(row.amount, '__amountFormat__')}</td>
+                <td className={styles.numeric}>{formatValue(row.count)}</td>
+                <td>
+                  <span className={clsx(styles.status, styles[row.status])}>{row.status}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <footer className={styles.pager}>
+        <button type="button" onClick={pager.previous} disabled={!pager.hasPrevious}>Previous</button>
+        <span>
+          {pager.firstIndex}–{pager.lastIndex} of {rows.length}
+        </span>
+        <button type="button" onClick={pager.next} disabled={!pager.hasNext}>Next</button>
+      </footer>
+    </section>
+  )
+}

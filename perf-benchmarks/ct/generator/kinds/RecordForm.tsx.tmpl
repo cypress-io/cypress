@@ -1,0 +1,118 @@
+import { useMemo, useState, type FormEvent } from 'react'
+import clsx from 'clsx'
+import { isValid, parseISO } from 'date-fns'
+import { useFormState, type FieldErrors } from '../../../hooks/useFormState'
+import { formatDay, formatValue } from '../../../utils/format'
+import { __labelsVar__, __recordsVar__, __statusesVar__, type __RecordType__ } from '../__area__.data'
+import * as styles from './__Name__.module.css'
+
+interface FormValues extends Record<string, string | boolean> {
+  name: string
+  owner: string
+  status: string
+  date: string
+  amount: string
+  notify: boolean
+}
+
+export interface __Name__Props {
+  /** Heading for the form. */
+  title?: string
+  /** Existing records; their owners fill the owner select. */
+  records?: __RecordType__[]
+  /** Text on the submit button. */
+  submitLabel?: string
+}
+
+function validate (values: FormValues): FieldErrors<FormValues> {
+  const errors: FieldErrors<FormValues> = {}
+
+  if (values.name.trim().length < 3) errors.name = `${__labelsVar__.name} needs at least 3 characters`
+  if (!values.owner) errors.owner = `Choose ${__labelsVar__.owner.toLowerCase()}`
+  if (!isValid(parseISO(values.date))) errors.date = 'Enter a valid date'
+  if (!(Number(values.amount) >= 0) || values.amount === '') errors.amount = `${__labelsVar__.amount} must be zero or more`
+
+  return errors
+}
+
+export function __Name__ ({ title = '__title__', records = __recordsVar__, submitLabel = '__submitLabel__' }: __Name__Props) {
+  const owners = useMemo(() => Array.from(new Set(records.map((row) => row.owner))).sort(), [records])
+  const initial = useMemo<FormValues>(() => ({
+    name: '',
+    owner: '',
+    status: __statusesVar__[0],
+    date: '__defaultDate__',
+    amount: '',
+    notify: __notify__,
+  }), [])
+  const form = useFormState(initial, validate)
+  const [added, setAdded] = useState<Array<{ name: string, amount: number, date: string }>>([])
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    form.submit((values) => {
+      setAdded((current) => [{ name: values.name.trim(), amount: Number(values.amount), date: values.date }, ...current].slice(0, 3))
+      form.reset()
+    })
+  }
+
+  const error = (key: keyof FormValues & string) => form.errors[key] && (
+    <span className={styles.error} role="alert">{form.errors[key]}</span>
+  )
+
+  return (
+    <form className={styles.form} onSubmit={onSubmit} aria-label={title} noValidate data-component="__Name__">
+      <h3 className={styles.title}>{title}</h3>
+      <label className={styles.field}>
+        {__labelsVar__.name}
+        <input className={clsx(styles.input, form.errors.name && styles.invalid)} {...form.bind('name')} />
+        {error('name')}
+      </label>
+      <div className={styles.row}>
+        <label className={styles.field}>
+          {__labelsVar__.owner}
+          <select className={styles.input} {...form.bind('owner')}>
+            <option value="">Select…</option>
+            {owners.map((owner) => <option key={owner} value={owner}>{owner}</option>)}
+          </select>
+          {error('owner')}
+        </label>
+        <label className={styles.field}>
+          {__labelsVar__.status}
+          <select className={styles.input} {...form.bind('status')}>
+            {__statusesVar__.map((status) => <option key={status} value={status}>{status}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className={styles.row}>
+        <label className={styles.field}>
+          {__labelsVar__.date}
+          <input type="date" className={styles.input} {...form.bind('date')} />
+          {error('date')}
+        </label>
+        <label className={styles.field}>
+          {__labelsVar__.amount}
+          <input type="number" min="0" step="0.01" className={styles.input} {...form.bind('amount')} />
+          {error('amount')}
+        </label>
+      </div>
+      <label className={styles.checkbox}>
+        <input type="checkbox" {...form.bindCheckbox('notify')} />
+        Notify {__labelsVar__.owner.toLowerCase()} when saved
+      </label>
+      <div className={styles.actions}>
+        <button type="button" className={styles.secondary} onClick={form.reset}>Clear</button>
+        <button type="submit" className={styles.primary}>{submitLabel}</button>
+      </div>
+      {added.length > 0 && (
+        <ul className={styles.added} aria-label="Recently added">
+          {added.map((item) => (
+            <li key={`${item.name}-${item.date}`}>
+              {item.name} · {formatValue(item.amount, '__amountFormat__')} · {formatDay(item.date)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  )
+}

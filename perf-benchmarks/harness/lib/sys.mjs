@@ -107,24 +107,41 @@ export function listProcesses () {
   })
 }
 
-// Kills leftover test-tool processes from earlier runs: Cypress binaries,
-// Chrome for Testing, Playwright, and any Xvfb that isn't the persistent one.
+// Kills leftovers from earlier runs before a measured run starts: anything
+// still in a benchmark cgroup, plus (by command line) Cypress binaries, Chrome
+// for Testing, Playwright, app backends and Xvfb. Measured runs bring their own
+// display, so no Xvfb should be alive between runs. Only call this when nothing
+// else on the machine is using these tools.
 export function killStrays ({ log = () => {} } = {}) {
   const self = process.pid
-  const patterns = [/\/\.cache\/Cypress\//, /\/cft-\d+[^/]*\/chrome/, /playwright\/cli\.js|@playwright\/test\/cli\.js/, /node_modules\/\.bin\/cypress/, /node_modules\/cypress\/bin/]
-  const victims = listProcesses().filter((p) => p.pid !== self && (
-    patterns.some((re) => re.test(p.args)) ||
-    (/^Xvfb\b|\/Xvfb\b/.test(p.args) && !p.args.includes(' :99 '))
-  ))
+  const victims = new Set()
 
-  for (const v of victims) {
+  for (const ctl of ['cpuacct', 'memory']) {
+    const root = `/sys/fs/cgroup/${ctl}/bench`
+
+    if (!fs.existsSync(root)) continue
+    for (const d of fs.readdirSync(root)) {
+      try {
+        for (const pid of fs.readFileSync(`${root}/${d}/cgroup.procs`, 'utf8').split('\n').filter(Boolean)) victims.add(Number(pid))
+      } catch {}
+    }
+  }
+
+  const patterns = [/\/\.cache\/Cypress\//, /\/cft-\d+[^/]*\/chrome/, /@playwright\/test\/cli\.js|playwright\/cli\.js/, /node_modules\/\.bin\/cypress/, /node_modules\/cypress\/bin/, /perf-benchmarks\/app\/server\/index\.mjs/, /(^|\/)Xvfb\b/]
+
+  for (const p of listProcesses()) {
+    if (patterns.some((re) => re.test(p.args))) victims.add(p.pid)
+  }
+  victims.delete(self)
+
+  for (const pid of victims) {
     try {
-      process.kill(v.pid, 'SIGKILL')
+      process.kill(pid, 'SIGKILL')
     } catch {}
   }
-  if (victims.length) log(`killed ${victims.length} stray processes`)
+  if (victims.size) log(`killed ${victims.size} stray processes`)
 
-  return victims.length
+  return victims.size
 }
 
 export function sha256File (file) {

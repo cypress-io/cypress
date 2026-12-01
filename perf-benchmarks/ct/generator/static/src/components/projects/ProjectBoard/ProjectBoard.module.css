@@ -1,0 +1,120 @@
+.board {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #dfe4dc;
+  border-radius: 8px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.add {
+  display: flex;
+  gap: 6px;
+}
+
+.input {
+  padding: 6px 8px;
+  border: 1px solid #b9c2b4;
+  border-radius: 6px;
+}
+
+.button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: #2f6b45;
+  color: #fff;
+}
+
+.button:disabled {
+  background: #9fb7a7;
+}
+
+.warning {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #fff4d6;
+  color: #7a5200;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.column {
+  padding: 8px;
+  border-radius: 6px;
+  background: #f1f3ef;
+}
+
+.columnTitle {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.count {
+  min-width: 20px;
+  border-radius: 999px;
+  background: #dfe4dc;
+  text-align: center;
+}
+
+.full {
+  background: #f6c453;
+}
+
+.cards {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  font-size: 12px;
+}
+
+.cardTitle {
+  font-weight: 600;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #cfe3d6;
+  font-size: 10px;
+}
+
+.cardActions {
+  display: flex;
+  gap: 4px;
+}

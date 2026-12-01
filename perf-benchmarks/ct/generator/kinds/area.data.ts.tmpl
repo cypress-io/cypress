@@ -1,0 +1,22 @@
+export type __StatusType__ = __statusUnion__
+
+export interface __RecordType__ {
+  id: string
+  name: string
+  owner: string
+  email: string
+  status: __StatusType__
+  date: string
+  amount: number
+  count: number
+}
+
+export const __statusesVar__: readonly __StatusType__[] = [__statusList__]
+
+export const __labelsVar__ = {
+__labels__
+} as const
+
+export const __recordsVar__: __RecordType__[] = [
+__records__
+]

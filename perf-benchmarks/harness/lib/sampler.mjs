@@ -46,7 +46,11 @@ export class Sampler {
 
       const isChrome = argv[0] === this.chromePath || argv[0].endsWith(`/${this.chromePath.split('/').slice(-2).join('/')}`)
 
-      if (isChrome && !argv.some((a) => a.startsWith('--type='))) {
+      // Cypress runs `<chrome> --version` to identify a `--browser` path; that
+      // ~30 ms probe is not the browser it launches.
+      const isProbe = argv.includes('--version')
+
+      if (isChrome && !isProbe && !argv.some((a) => a.startsWith('--type='))) {
         let startMs = null
 
         try {
@@ -84,12 +88,14 @@ export class Sampler {
   summary () {
     let peakCores = 0
 
-    // Busiest single second, from the 250 ms cumulative samples.
+    // Busiest second, from the 250 ms cumulative samples: for each sample i,
+    // pair it with the latest sample j at least 1000 ms earlier, so every
+    // window spans 1000–1250 ms regardless of timer jitter.
     for (let i = 0, j = 0; i < this.cpu.length; i++) {
-      while (j < i && this.cpu[i][0] - this.cpu[j][0] > 1000) j++
+      while (j + 1 < i && this.cpu[i][0] - this.cpu[j + 1][0] >= 1000) j++
       const dt = this.cpu[i][0] - this.cpu[j][0]
 
-      if (dt >= 900) peakCores = Math.max(peakCores, (this.cpu[i][1] - this.cpu[j][1]) / 1e6 / dt)
+      if (dt >= 1000) peakCores = Math.max(peakCores, (this.cpu[i][1] - this.cpu[j][1]) / 1e6 / dt)
     }
 
     const peakPssKb = this.mem.reduce((m, s) => Math.max(m, s[1]), 0)

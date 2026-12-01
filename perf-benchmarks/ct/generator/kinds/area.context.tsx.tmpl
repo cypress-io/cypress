@@ -1,0 +1,36 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { __StatusType__ } from './__area__.data'
+
+export interface __Area__Workspace {
+  statusFilter: __StatusType__ | 'all'
+  setStatusFilter: (status: __StatusType__ | 'all') => void
+  focusedId: string | null
+  setFocusedId: (id: string | null) => void
+}
+
+const __Area__Context = createContext<__Area__Workspace | null>(null)
+
+const standalone: __Area__Workspace = {
+  statusFilter: 'all',
+  setStatusFilter: () => {},
+  focusedId: null,
+  setFocusedId: () => {},
+}
+
+export function __Provider__ ({ children }: { children: ReactNode }) {
+  const [statusFilter, setStatusFilter] = useState<__StatusType__ | 'all'>('all')
+  const [focusedId, setFocusedId] = useState<string | null>(null)
+
+  const value = useMemo<__Area__Workspace>(
+    () => ({ statusFilter, setStatusFilter, focusedId, setFocusedId }),
+    [statusFilter, focusedId],
+  )
+
+  return <__Area__Context.Provider value={value}>{children}</__Area__Context.Provider>
+}
+
+// Components rendered outside a provider (in isolation, or in another screen)
+// get a read-only workspace instead of throwing.
+export function __useWorkspace__ (): __Area__Workspace {
+  return useContext(__Area__Context) ?? standalone
+}

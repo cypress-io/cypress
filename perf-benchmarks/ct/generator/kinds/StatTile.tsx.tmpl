@@ -1,0 +1,110 @@
+import { useMemo } from 'react'
+import clsx from 'clsx'
+import { useTheme } from '../../../theme/ThemeContext'
+import { formatValue, type ValueFormat } from '../../../utils/format'
+import { __recordsVar__, type __RecordType__ } from '../__area__.data'
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Heading shown above the value. */
+  label?: string
+  /** Records to total; the newer half is compared with the older half. */
+  records?: __RecordType__[]
+  /** Which numeric field to total. */
+  metric?: 'amount' | 'count'
+  /** How the total and the target are formatted. */
+  format?: ValueFormat
+  /** Goal for the current period; drives the progress meter. */
+  target?: number
+  /** Draws a sparkline of the individual records under the value. */
+  showSparkline?: boolean
+}
+
+const SPARK_WIDTH = 120
+const SPARK_HEIGHT = 28
+
+function sparklinePoints (values: number[]): string {
+  if (values.length < 2) return ''
+
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const span = max - min || 1
+
+  return values
+    .map((value, index) => {
+      const x = (index / (values.length - 1)) * SPARK_WIDTH
+      const y = SPARK_HEIGHT - ((value - min) / span) * SPARK_HEIGHT
+
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
+}
+
+type Trend = 'up' | 'down' | 'flat'
+
+function trendOf (delta: number): Trend {
+  if (delta > 0.005) return 'up'
+  if (delta < -0.005) return 'down'
+
+  return 'flat'
+}
+
+const ARROWS: Record<Trend, string> = { up: '▲', down: '▼', flat: '■' }
+
+export function __Name__ ({
+  label = '__label__',
+  records = __recordsVar__,
+  metric = '__metric__',
+  format = '__format__',
+  target = __target__,
+  showSparkline = __sparkline__,
+}: __Name__Props) {
+  const { density } = useTheme()
+
+  const { value, previous } = useMemo(() => {
+    const half = Math.floor(records.length / 2)
+    const total = (rows: __RecordType__[]) => rows.reduce((sum, row) => sum + row[metric], 0)
+
+    return { value: total(records.slice(half)), previous: total(records.slice(0, half)) }
+  }, [records, metric])
+
+  const delta = previous ? (value - previous) / previous : 0
+  const trend = trendOf(delta)
+  const progress = target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0
+  const points = useMemo(() => sparklinePoints(records.map((row) => row[metric])), [records, metric])
+
+  return (
+    <article
+      className={clsx(styles.tile, density === 'compact' && styles.compact)}
+      aria-label={`${label}: ${formatValue(value, format)}`}
+      data-component="__Name__"
+    >
+      <header className={styles.header}>
+        <span className={styles.label}>{label}</span>
+        <span className={clsx(styles.trend, styles[trend])} title="Change from the previous period">
+          {ARROWS[trend]} {formatValue(Math.abs(delta), 'percent')}
+        </span>
+      </header>
+      <strong className={styles.value}>{formatValue(value, format)}</strong>
+      {showSparkline && points && (
+        <svg className={styles.sparkline} viewBox={`0 0 ${SPARK_WIDTH} ${SPARK_HEIGHT}`} aria-hidden="true" focusable="false">
+          <polyline points={points} fill="none" strokeWidth={1.5} />
+        </svg>
+      )}
+      <div
+        className={styles.meter}
+        role="meter"
+        aria-label={`${label} against target`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={progress}
+      >
+        <span className={styles.fill} style={{ width: `${progress}%` }} />
+      </div>
+      <footer className={styles.footer}>
+        <span>Previous {formatValue(previous, format)}</span>
+        <span>Target {formatValue(target, format)}</span>
+      </footer>
+    </article>
+  )
+}

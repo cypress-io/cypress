@@ -1,0 +1,61 @@
+import clsx from 'clsx'
+import { formatRelative } from '../../../utils/format'
+import { useToggle } from '../../../hooks/useToggle'
+import { useTheme } from '../../../theme/ThemeContext'
+import { __useWorkspace__ } from '../__area__.context'
+__childImports__
+import * as styles from './__Name__.module.css'
+
+export interface __Name__Props {
+  /** Heading on the collapse toggle. */
+  title?: string
+  /** One line under the heading. */
+  description?: string
+  /** Whether the section starts expanded. */
+  defaultOpen?: boolean
+  /** When the section's data was last refreshed, as an ISO timestamp. */
+  updatedAt?: string
+}
+
+const PANEL_COUNT = __childCount__
+
+export function __Name__ ({
+  title = '__title__',
+  description = '__description__',
+  defaultOpen = true,
+  updatedAt = '__updatedAt__',
+}: __Name__Props) {
+  const [open, toggle] = useToggle(defaultOpen)
+  const { density, setDensity } = useTheme()
+  const { statusFilter, setStatusFilter } = __useWorkspace__()
+
+  return (
+    <section className={clsx(styles.section, density === 'compact' && styles.compact)} data-component="__Name__">
+      <header className={styles.header}>
+        <button type="button" className={styles.toggle} aria-expanded={open} onClick={toggle}>
+          <span className={styles.chevron} aria-hidden="true">{open ? '▾' : '▸'}</span>
+          {title}
+          <span className={styles.badge}>{PANEL_COUNT}</span>
+        </button>
+        {statusFilter !== 'all' && (
+          <button type="button" className={styles.chip} onClick={() => setStatusFilter('all')} aria-label={`Clear ${statusFilter} filter`}>
+            {statusFilter} ×
+          </button>
+        )}
+        <button
+          type="button"
+          className={styles.density}
+          onClick={() => setDensity(density === 'compact' ? 'comfortable' : 'compact')}
+        >
+          {density === 'compact' ? 'Comfortable' : 'Compact'} view
+        </button>
+      </header>
+      <p className={styles.description}>
+        {description} <span className={styles.updated}>Updated {formatRelative(updatedAt)}.</span>
+      </p>
+      <div className={styles.body} hidden={!open}>
+__children__
+      </div>
+    </section>
+  )
+}

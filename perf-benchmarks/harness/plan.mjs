@@ -144,16 +144,21 @@ export function buildPlan (batch, { reps, record } = {}) {
       ], reps ?? 3)
     }
 
+    // Each Cypress version records alongside a plain run of itself in the same
+    // rotation, so recording overhead is measured against a same-time baseline.
+    // The record key is never part of a run descriptor; scenarios.mjs reads it
+    // from the environment when the run starts.
     case 'record-replay':
     case 'record-video': {
-      if (!record?.key || !record?.projectId) throw new Error('recording batches need CYPRESS_RECORD_KEY and a project id')
+      if (!record?.projectId) throw new Error('recording batches need --project-id')
       const video = batch === 'record-video'
-      const recEnv = { CYPRESS_RECORD_KEY: record.key, CYPRESS_PROJECT_ID: record.projectId }
 
       return rounds(batch, [
-        ...CY.map((t) => cyRun(t, { keySuffix: video ? '-record-video' : '-record-replay', run: { record: true, config: video ? 'video=true' : undefined, env: recEnv } })),
+        ...CY.map((t) => cyRun(t, { keySuffix: video ? '-record-video' : '-record-replay', run: { record: true, projectId: record.projectId, config: video ? 'video=true' : undefined } })),
+        ...CY.map((t) => cyRun(t, { keySuffix: '-baseline' })),
         pwRun(1, { keySuffix: video ? '-video' : '-trace', run: { env: video ? { PW_VIDEO: 'on' } : { PW_TRACE: 'on' } } }),
-      ], reps ?? 3, { warmup: false })
+        pwRun(1, { keySuffix: '-baseline' }),
+      ], reps ?? 3)
     }
 
     default:

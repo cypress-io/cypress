@@ -229,7 +229,7 @@ Every interactive or asserted element carries a `data-test="<area>-<thing>"` att
     - `screenshot: 'only-on-failure'`, `acceptDownloads: true`.
 - **`playwright/fixtures.ts`** extends `test` with:
   - A test-scoped `baseURL` of `http://localhost:${FH_APP_PORT ?? 4400} + 2 * testInfo.parallelIndex`, so each worker has its own backend.
-  - `loginAs(role)`: an API login whose cookies are cached per worker and role, then added to the context. This is the twin of `cy.session` caching.
+  - `loginAs(role)`: the twin of `cy.login(role)`, and it must do the same HTTP work. `cy.session` (default `cacheAcrossSpecs: false`) caches per spec file and calls its `validate` (`GET /api/auth/me`) on every restore. So `loginAs` caches cookies per spec file and role, logs in through the API on the first use in a file, and on every later use adds the cached cookies and calls `GET /api/auth/me`, logging in again if that fails.
   - `resetDb()`, `seedCart(lines)` and `ssoOrigin`.
 - **`shared/node-helpers.ts`** holds the HTTP and CSV helpers that both the Cypress tasks and Playwright tests call, so both tools do the same Node-side work.
 - **The example pair:** `cypress/e2e/smoke/home.cy.ts` and `playwright/tests/smoke/home.spec.ts`, 3 tests each, set the pattern for everyone else.
