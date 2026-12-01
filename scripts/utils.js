@@ -1,5 +1,7 @@
 const minimist = require('minimist')
 const assert = require('assert')
+// The `.ts` extension lets plain `node` load this through its built-in type
+// stripping: `npm-release.js` and `add-install-comment.mts` run without ts-node.
 const { isUnemptyString, isWebUrl } = require('./predicates.ts')
 const path = require('path')
 const fs = require('fs')
