@@ -1,12 +1,12 @@
 import os from 'os'
 import { parse, normalize, join, dirname, relative, basename, isAbsolute } from 'path'
 import ospath from 'ospath'
-import la from 'lazy-ass'
+import assert from 'assert'
 import Debug from 'debug'
 import pkg from '@packages/root'
 import { fs } from '../util/fs'
 import { getCwd } from '../cwd'
-import md5 from 'md5'
+import { createHash } from 'node:crypto'
 import sanitize from 'sanitize-filename'
 import replace from 'lodash/replace'
 import { resolveDevelopmentCloudWorkspaceNumber } from '@packages/config'
@@ -16,6 +16,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const log = Debug('cypress:server:appdata')
 
 const PRODUCT_NAME = pkg.productName || pkg.name
+
+const UNPAIRED_SURROGATE = /\p{Cs}/u
 
 export const findCommonAncestor = (path1: string, path2: string): string | null => {
   const sep = os.platform() === 'win32' ? '\\' : '/'
@@ -71,8 +73,13 @@ export const toHashName = (projectRoot?: string): string => {
     throw new Error(`Expected project absolute path, not just a name ${projectRoot}`)
   }
 
+  // update() encodes every unpaired surrogate as U+FFFD, so paths that differ only in those characters would share one directory.
+  if (UNPAIRED_SURROGATE.test(projectRoot)) {
+    throw new Error(`Expected project path to be well-formed UTF-16, found an unpaired surrogate in ${JSON.stringify(projectRoot)}`)
+  }
+
   const name = sanitize(basename(projectRoot))
-  const hash = md5(projectRoot)
+  const hash = createHash('md5').update(projectRoot).digest('hex')
 
   return `${name}-${hash}`
 }
@@ -149,11 +156,10 @@ export const removeSymlink = (): Promise<void> => {
 export const path = (...paths: string[]): string => {
   const { env } = process
 
-  la(typeof env.CYPRESS_INTERNAL_ENV === 'string' && Boolean(env.CYPRESS_INTERNAL_ENV),
-    'expected CYPRESS_INTERNAL_ENV, found', env.CYPRESS_INTERNAL_ENV)
+  assert(env.CYPRESS_INTERNAL_ENV, `expected CYPRESS_INTERNAL_ENV, found ${env.CYPRESS_INTERNAL_ENV}`)
 
   // allow overriding the app_data folder
-  const internalEnv = env.CYPRESS_INTERNAL_ENV as string
+  const internalEnv = env.CYPRESS_INTERNAL_ENV
   let folder: string = env.CYPRESS_CONFIG_ENV || internalEnv
   const cloudWorkspaceNum = resolveDevelopmentCloudWorkspaceNumber(folder, env)
   const hasCloudWorkspace = cloudWorkspaceNum !== undefined

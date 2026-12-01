@@ -1,5 +1,5 @@
 const debug = require('debug')('cypress:binary')
-import la from 'lazy-ass'
+import assert from 'assert'
 import is from 'check-more-types'
 import type { CopyObjectCommandInput, CopyObjectCommandOutput, ObjectCannedACL } from '@aws-sdk/client-s3'
 import { S3 } from '@aws-sdk/client-s3'
@@ -14,12 +14,12 @@ export const hasOnlyStringValues = (o) => {
  */
 export const s3helpers = {
   makeS3 (aws) {
-    la(is.unemptyString(aws.accessKeyId), 'missing aws accessKeyId')
-    la(is.unemptyString(aws.secretAccessKey), 'missing aws secretAccessKey')
+    assert(is.unemptyString(aws.accessKeyId), 'missing aws accessKeyId')
+    assert(is.unemptyString(aws.secretAccessKey), 'missing aws secretAccessKey')
 
     if (!process.env.CIRCLECI) {
       // sso is not required for CirceCI
-      la(is.unemptyString(aws.sessionToken), 'missing aws sessionToken')
+      assert(is.unemptyString(aws.sessionToken), 'missing aws sessionToken')
     }
 
     return new S3({
@@ -59,7 +59,7 @@ export const s3helpers = {
    * Returns list of prefixes in a given folder
    */
   listS3Objects (uploadDir: string, bucket: string, s3: S3): Promise<string[]> {
-    la(is.unemptyString(uploadDir), 'invalid upload dir', uploadDir)
+    assert(is.unemptyString(uploadDir), `invalid upload dir: ${uploadDir}`)
 
     return new Promise((resolve, reject) => {
       const prefix = `${uploadDir}/`
@@ -146,8 +146,7 @@ export const s3helpers = {
   */
   setUserMetadata (bucket: string, key: string, metadata: Record<string, string>,
     contentType: string, acl: ObjectCannedACL, s3: S3): Promise<CopyObjectCommandOutput> {
-    la(hasOnlyStringValues(metadata),
-      'metadata object can only have string values', metadata)
+    assert(hasOnlyStringValues(metadata), `metadata object can only have string values: ${JSON.stringify(metadata)}`)
 
     return new Promise((resolve, reject) => {
       debug('setting metadata to %o for %s %s', metadata, bucket, key)
