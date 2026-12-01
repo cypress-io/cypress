@@ -1233,6 +1233,7 @@ commands:
       - run:
           name: Post pre-release install comment
           command: |
+            source ./scripts/ensure-node.sh
             node scripts/add-install-comment.mts \
               --npm << parameters.package_url_path >> \
               --binary << parameters.binary_url_path >>
@@ -2087,6 +2088,7 @@ jobs:
           condition:
             equal: [ *windows-executor, << parameters.executor >> ]
           steps:
+            - windows_reinstall_deps
             - run:
                 name: Test scripts
                 command: yarn test-scripts
