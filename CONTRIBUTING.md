@@ -33,6 +33,7 @@ Thanks for taking the time to contribute! :smile:
       - [Cypress and Packages](#cypress-and-packages)
     - [Requirements](#requirements)
       - [Debian/Ubuntu](#debianubuntu)
+      - [openSUSE](#opensuse)
       - [Windows](#windows)
       - [Corepack](#corepack)
     - [Getting Started](#getting-started)
@@ -256,6 +257,10 @@ echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 ```
 
 If you do not disable these restrictions for the affected Ubuntu versions, then Cypress may exit with a fatal error when you try to run Cypress after building Cypress from source. The error message includes the text `FATAL:setuid_sandbox_host.cc`.
+
+#### openSUSE
+
+`sudo zypper install -t pattern devel_basis` meets the additional requirements to run `node-gyp` in the context of building Cypress from source.
 
 #### Windows
 
