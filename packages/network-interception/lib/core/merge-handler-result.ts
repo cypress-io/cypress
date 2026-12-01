@@ -13,9 +13,9 @@ export function mergeDeletedHeaders (before: CyHttpMessages.BaseMessage, after: 
 }
 
 export function mergeWithPreservedBuffers (before: CyHttpMessages.BaseMessage, after: Partial<CyHttpMessages.BaseMessage>) {
- // Return a Buffer or array from the handler as-is instead of letting lodash merge it:
- // lodash converts a Buffer into an array (https://github.com/lodash/lodash/issues/2964, #15898),
- // and merges arrays index by index, so a shorter header array would keep the origin's trailing values (#35257).
+  // Return a Buffer or array from the handler as-is instead of letting lodash merge it:
+  // lodash converts a Buffer into an array (https://github.com/lodash/lodash/issues/2964, #15898),
+  // and merges arrays index by index, so a shorter header array would keep the origin's trailing values (#35257).
   _.mergeWith(before, after, (_a, b) => {
     if (b instanceof Buffer || Array.isArray(b)) {
       return b
