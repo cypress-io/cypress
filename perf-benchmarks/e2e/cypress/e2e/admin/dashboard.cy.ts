@@ -164,8 +164,9 @@ describe('Admin dashboard', () => {
       })
     })
 
-    cy.getByTest('admin-status-count').then(($counts) => Cypress._.map($counts, (el) => el.textContent))
-      .should('deep.equal', ['pending 14', 'processing 22', 'shipped 61', 'delivered 371', 'cancelled 32'])
+    cy.getByTest('admin-status-count').should(($counts) => {
+      expect(Cypress._.map($counts, 'textContent')).to.deep.equal(['pending 14', 'processing 22', 'shipped 61', 'delivered 371', 'cancelled 32'])
+    })
 
     cy.getByTest('admin-sales-chart')
       .should('have.attr', 'data-points', '7')

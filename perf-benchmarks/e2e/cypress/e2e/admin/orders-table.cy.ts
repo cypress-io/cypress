@@ -119,7 +119,9 @@ describe('Admin orders table', () => {
     })
 
     cy.getByTest('admin-orders-status').select('pending')
-    cy.getByTest('admin-orders-row').then(dataIds).should('deep.equal', PENDING_IDS)
+    cy.getByTest('admin-orders-row').should(($rows) => {
+      expect(dataIds($rows)).to.deep.equal(PENDING_IDS)
+    })
 
     cy.getByTest('admin-orders-status').select('all')
     cy.getByTest('admin-orders-count').should('have.text', 'Showing 500 of 500 orders')

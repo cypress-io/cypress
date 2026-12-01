@@ -2,6 +2,7 @@
 import { cents, dataIds } from './admin-helpers'
 
 const CSV_HEADER = 'order_id,date,customer,email,status,items,total'
+const CSV_START = /^order_id,date,customer,email,status,items,total\r\n/
 const FILE_NAME = /^fernhill-admin-orders-(all|pending|processing|shipped|delivered|cancelled)\.csv$/
 
 type CsvRow = Record<string, string>
@@ -56,6 +57,9 @@ describe('Admin orders export', () => {
     cy.getByTest('admin-orders-count').should('have.text', 'Showing 54 of 500 orders')
     cy.getByTest('admin-orders-export').should('have.attr', 'href', '/api/admin/orders.csv?status=shipped').click()
 
+    // The click doesn't wait for the download, and cy.task doesn't retry, so
+    // wait for Chrome to save the file before parsing it.
+    cy.readFile(downloaded('fernhill-admin-orders-shipped.csv')).should('match', CSV_START)
     cy.task<CsvRow[]>('csv:parse', { path: downloaded('fernhill-admin-orders-shipped.csv') }).then((rows) => {
       expect(rows).to.have.length(54)
       expect(Cypress._.uniq(rows.map((row) => row.status))).to.deep.equal(['shipped'])
@@ -69,6 +73,7 @@ describe('Admin orders export', () => {
 
   it('has CSV totals that add up to the API', () => {
     cy.getByTest('admin-orders-export').click()
+    cy.readFile(downloaded('fernhill-admin-orders-all.csv')).should('match', CSV_START)
 
     cy.request('/api/admin/orders').its('body').then(({ items, total }: { items: OrderSummary[], total: number }) => {
       cy.task<CsvRow[]>('csv:parse', { path: downloaded('fernhill-admin-orders-all.csv') }).then((rows) => {
@@ -88,7 +93,7 @@ describe('Admin orders export', () => {
     ;['pending', 'cancelled', 'all'].forEach((status) => {
       cy.getByTest('admin-orders-status').select(status)
       cy.getByTest('admin-orders-export').click()
-      cy.readFile(downloaded(`fernhill-admin-orders-${status}.csv`)).should('match', /^order_id,date,customer,email,status,items,total\r\n/)
+      cy.readFile(downloaded(`fernhill-admin-orders-${status}.csv`)).should('match', CSV_START)
     })
 
     cy.task<string[]>('downloads:list').should('deep.equal', [

@@ -56,6 +56,7 @@ describe('Account preferences', () => {
     cy.getByTest('prefs-currency-example').should('have.text', '£79.00')
 
     cy.getByTest('header-search-input').type('summit{enter}')
+    cy.location('pathname').should('eq', '/products')
     cy.location('search').should('eq', '?q=summit')
     cy.get('[data-test="product-card"][data-id="1"]').getByTest('product-card-price').should('have.text', '£150.09')
     expectStoredPrefs({ ...DEFAULT_PREFS, currency: 'GBP' })

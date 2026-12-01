@@ -39,7 +39,9 @@ describe('Admin featured products', () => {
   it('reorders the list with HTML5 drag and drop', () => {
     cy.title().should('eq', 'Featured products · Back office · Fernhill Outfitters')
     expectOrder(FEATURED_IDS)
-    cy.getByTest('admin-featured-item').should('have.attr', 'draggable', 'true')
+    cy.getByTest('admin-featured-item').each(($item) => {
+      expect($item).to.have.attr('draggable', 'true')
+    })
     cy.getByTest('admin-featured-status').should('not.exist')
     cy.getByTest('admin-featured-save').should('be.disabled')
     cy.getByTest('admin-featured-reset').should('be.disabled')
@@ -48,8 +50,9 @@ describe('Admin featured products', () => {
     dragOnto(1, 27)
     expectOrder([14, 27, 1, 101, 233, 342, 518, 777])
     item(1).should('have.attr', 'data-dragging', 'false').getByTest('admin-featured-position').should('have.text', '3')
-    cy.getByTest('admin-featured-position').then(($positions) => Cypress._.map($positions, 'textContent'))
-      .should('deep.equal', ['1', '2', '3', '4', '5', '6', '7', '8'])
+    cy.getByTest('admin-featured-position').should(($positions) => {
+      expect(Cypress._.map($positions, 'textContent')).to.deep.equal(['1', '2', '3', '4', '5', '6', '7', '8'])
+    })
     cy.getByTest('admin-featured-announce').should('have.text', 'Summit Ridge Shell Jacket moved to position 3 of 8')
     cy.getByTest('admin-featured-status').should('have.text', 'Unsaved changes')
     cy.getByTest('admin-featured-save').should('be.enabled')

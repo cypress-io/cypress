@@ -239,6 +239,8 @@ describe('Admin products', () => {
     cy.getByTest('admin-products-search').type('Ironbark')
     cy.location('search').should('eq', '?q=Ironbark')
     cy.getByTest('admin-products-count').should('have.text', '5 products')
-    cy.getByTest('admin-products-row').then(dataIds).should('deep.equal', [1005, 1004, 1003, 1002, 1001])
+    cy.getByTest('admin-products-row').should(($rows) => {
+      expect(dataIds($rows)).to.deep.equal([1005, 1004, 1003, 1002, 1001])
+    })
   })
 })

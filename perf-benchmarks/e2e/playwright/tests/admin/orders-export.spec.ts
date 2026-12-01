@@ -6,6 +6,7 @@ import { readCsvFile } from '../../../shared/node-helpers'
 import { cents, dataIds, download } from './admin-helpers'
 
 const CSV_HEADER = 'order_id,date,customer,email,status,items,total'
+const CSV_START = /^order_id,date,customer,email,status,items,total\r\n/
 const FILE_NAME = /^fernhill-admin-orders-(all|pending|processing|shipped|delivered|cancelled)\.csv$/
 
 interface OrderSummary {
@@ -65,7 +66,11 @@ test.describe('Admin orders export', () => {
     await expect(page.getByTestId('admin-orders-count')).toHaveText('Showing 54 of 500 orders')
     await expect(page.getByTestId('admin-orders-export')).toHaveAttribute('href', '/api/admin/orders.csv?status=shipped')
 
-    const rows = readCsvFile((await exportCsv(page, 'fernhill-admin-orders-shipped.csv')).path)
+    const file = await exportCsv(page, 'fernhill-admin-orders-shipped.csv')
+
+    expect(fs.readFileSync(file.path, 'utf8')).toMatch(CSV_START)
+
+    const rows = readCsvFile(file.path)
 
     expect(rows).toHaveLength(54)
     expect([...new Set(rows.map((row) => row.status))]).toEqual(['shipped'])
@@ -77,6 +82,9 @@ test.describe('Admin orders export', () => {
 
   test('has CSV totals that add up to the API', async ({ page, baseURL }) => {
     const file = await exportCsv(page, 'fernhill-admin-orders-all.csv')
+
+    expect(fs.readFileSync(file.path, 'utf8')).toMatch(CSV_START)
+
     const { items, total }: { items: OrderSummary[], total: number } = await (await page.request.get(`${baseURL}/api/admin/orders`)).json()
     const rows = readCsvFile(file.path)
     const csvCents = rows.reduce((sum, row) => sum + cents(Number(row.total)), 0)
@@ -97,7 +105,7 @@ test.describe('Admin orders export', () => {
 
       const file = await exportCsv(page, `fernhill-admin-orders-${status}.csv`)
 
-      expect(fs.readFileSync(file.path, 'utf8')).toMatch(/^order_id,date,customer,email,status,items,total\r\n/)
+      expect(fs.readFileSync(file.path, 'utf8')).toMatch(CSV_START)
       names.push(file.name)
     }
 

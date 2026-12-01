@@ -149,17 +149,19 @@ export function buildPlan (batch, { reps, record } = {}) {
         make: () => ({ scenario: 'cy-verify', tool, project: e2eProjectDir(tool) }),
       })), reps ?? 5)
 
-    // How much of 15 → 16's change comes from 16's keystrokeDelay default
-    // (10 ms → 0): each version is also run with the other's default.
+    // How much of 15 → 16's change comes from 16's typing default (10 ms per
+    // keystroke → 0): each version also runs with the other's effective delay,
+    // set through Cypress.Keyboard.defaults() in a variant project (see
+    // VARIANTS in materialize.mjs for why config can't do it on 15).
     case 'ablation': {
       const v15 = CY.find((t) => t.version === '15.21.2')
       const v16 = CY.find((t) => t.version === BASE)
 
       return rounds(batch, [
         cyRun(v15, { compareTo: [`cy-${BASE}`, `cy-${BASE}-keystrokeDelay10`, 'cy-15.21.2-keystrokeDelay0'] }),
-        cyRun(v15, { suffix: '-keystrokeDelay0', compareTo: [`cy-${BASE}`], run: { config: 'keystrokeDelay=0' } }),
+        cyRun(v15, { suffix: '-keystrokeDelay0', compareTo: [`cy-${BASE}`], run: { project: e2eProjectDir(v15, 'keystrokeDelay0') } }),
         cyRun(v16, { compareTo: [] }),
-        cyRun(v16, { suffix: '-keystrokeDelay10', compareTo: [`cy-${BASE}`], run: { config: 'keystrokeDelay=10' } }),
+        cyRun(v16, { suffix: '-keystrokeDelay10', compareTo: [`cy-${BASE}`], run: { project: e2eProjectDir(v16, 'keystrokeDelay10') } }),
       ], reps ?? 4)
     }
 

@@ -9,12 +9,23 @@ import { sha256Dir } from './lib/sys.mjs'
 
 const EXCLUDES = ['node_modules', 'cypress/downloads', 'cypress/screenshots', 'cypress/videos', 'test-results', 'playwright-report', 'blob-report', '.cache']
 
-export function e2eProjectDir (tool) {
-  return `${PROJECTS}/e2e/${tool.id}`
+// Ablation variants: a copy of a Cypress project whose support file sets the
+// keyboard's per-keystroke delay. In 13.17–15.21 the driver resolves the delay
+// as `config('keystrokeDelay') || Keyboard.getConfig().keystrokeDelay` (keyboard
+// default 10), so `keystrokeDelay: 0` in config falls back to 10 ms; only
+// Cypress.Keyboard.defaults() can make it 0. 16.5 resolves it with `??` and a
+// null keyboard default (so 0). Cypress.Keyboard.defaults() works in both.
+export const VARIANTS = {
+  'cy-15.21.2': [{ id: 'keystrokeDelay0', support: 'Cypress.Keyboard.defaults({ keystrokeDelay: 0 })' }],
+  'cy-16.5.0': [{ id: 'keystrokeDelay10', support: 'Cypress.Keyboard.defaults({ keystrokeDelay: 10 })' }],
 }
 
-export function materializeE2E (tool, { log = console.log } = {}) {
-  const dir = e2eProjectDir(tool)
+export function e2eProjectDir (tool, variant) {
+  return `${PROJECTS}/e2e/${tool.id}${variant ? `-${variant}` : ''}`
+}
+
+export function materializeE2E (tool, { log = console.log, variant } = {}) {
+  const dir = e2eProjectDir(tool, variant?.id)
 
   // Everything but node_modules is replaced, so no stale file survives a
   // re-materialize; the install itself is redone by `npm install` below.
@@ -46,6 +57,11 @@ export function materializeE2E (tool, { log = console.log } = {}) {
     for (const p of ['cypress/e2e', 'cypress/support', 'cypress/bench', 'cypress.config.ts']) fs.rmSync(`${dir}/${p}`, { recursive: true, force: true })
   }
 
+  if (variant) {
+    fs.writeFileSync(`${dir}/cypress/support/bench-ablation.ts`, `// Benchmark ablation variant "${variant.id}": the only difference from the normal project.\n${variant.support}\n\nexport {}\n`)
+    fs.appendFileSync(`${dir}/cypress/support/e2e.ts`, `\nimport './bench-ablation'\n`)
+  }
+
   fs.writeFileSync(`${dir}/package.json`, `${JSON.stringify(pkg, null, 2)}\n`)
   fs.rmSync(`${dir}/package-lock.json`, { force: true })
   log(`installing ${tool.id} into ${dir}`)
@@ -58,6 +74,7 @@ export function materializeE2E (tool, { log = console.log } = {}) {
   const installed = JSON.parse(execFileSync('npm', ['ls', '--depth=0', '--json'], { cwd: dir, encoding: 'utf8' })).dependencies
   const manifest = {
     tool,
+    variant: variant ?? null,
     templateHash: sha256Dir(`${E2E_TEMPLATE}/cypress`),
     installed: Object.fromEntries(Object.entries(installed).map(([k, v]) => [k, v.version])),
   }
@@ -71,5 +88,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const only = process.argv.slice(2)
   const all = [...CYPRESS_VERSIONS.map(tools.cypress), tools.playwright(PLAYWRIGHT_VERSION)]
 
-  for (const tool of all.filter((t) => !only.length || only.includes(t.id))) materializeE2E(tool)
+  for (const tool of all.filter((t) => !only.length || only.includes(t.id))) {
+    materializeE2E(tool)
+    for (const variant of VARIANTS[tool.id] || []) materializeE2E(tool, { variant })
+  }
 }

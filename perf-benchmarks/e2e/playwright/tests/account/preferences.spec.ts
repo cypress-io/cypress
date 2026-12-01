@@ -131,7 +131,7 @@ test.describe('Account preferences', () => {
     await expect(page.getByTestId('prefs-currency')).toHaveValue('USD')
     await expect(page.getByTestId('prefs-compact')).not.toBeChecked()
     await expect(page.getByTestId('prefs-currency-example')).toHaveText('$100.00')
-    expect(await storedItem(page, 'fh_prefs')).toBeNull()
+    await expect.poll(() => storedItem(page, 'fh_prefs')).toBeNull()
     // Clearing storage leaves the session cookie alone, so Ava is still signed in.
     await expect(page.getByTestId('account-email')).toHaveText(ava.email)
   })
