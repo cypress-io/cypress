@@ -7,7 +7,7 @@ import is from 'check-more-types'
 
 import minimist from 'minimist'
 import pluralize from 'pluralize'
-import confirm from 'inquirer-confirm'
+import { createInterface } from 'node:readline/promises'
 import uploadUtils from './util/upload'
 import { getUploadDirForPlatform } from './upload-build-artifact'
 import { zipName, getFullUploadPath } from './upload'
@@ -89,10 +89,17 @@ export const findBuildByCommit = (commit: commit, s3paths: string[]) => {
  */
 export const prompts = {
   async shouldCopy () {
-    await confirm({
-      question: 'Would you like to proceed? This will overwrite existing files',
-      default: false,
-    })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+
+    try {
+      const answer = await rl.question('Would you like to proceed? This will overwrite existing files (y/N) ')
+
+      if (!['y', 'yes'].includes(answer.trim().toLowerCase())) {
+        throw new Error('Copying was not confirmed')
+      }
+    } finally {
+      rl.close()
+    }
   },
 }
 
