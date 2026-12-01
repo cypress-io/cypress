@@ -42,10 +42,7 @@ describe('Admin orders export', () => {
       expect(Object.keys(rows[0])).to.deep.equal(CSV_HEADER.split(','))
       expect(rows[0]).to.deep.equal({ order_id: '1500', date: '2026-11-01', customer: 'Samuel Larsen', email: 'samuel.larsen@example.com', status: 'processing', items: '8', total: '2369.92' })
       expect(rows[499]).to.deep.equal({ order_id: '1001', date: '2026-07-04', customer: 'Freya Brennan', email: 'freya.brennan@example.com', status: 'delivered', items: '2', total: '180.97' })
-      rows.forEach((row) => {
-        expect(row.date).to.match(/^\d{4}-\d{2}-\d{2}$/)
-        expect(row.total).to.match(/^\d+\.\d{2}$/)
-      })
+      expect(rows.filter((row) => !/^\d{4}-\d{2}-\d{2}$/.test(row.date) || !/^\d+\.\d{2}$/.test(row.total)), 'rows with a malformed date or total').to.deep.equal([])
 
       // Same orders, in the same order, as the table.
       cy.getByTest('admin-orders-row').then(dataIds).should('deep.equal', rows.map((row) => Number(row.order_id)))

@@ -60,7 +60,7 @@ test.describe('Admin orders table', () => {
     const totals = await page.getByTestId('admin-orders-total').allTextContents()
 
     expect(totals).toHaveLength(500)
-    for (const total of totals) expect(total).toMatch(MONEY)
+    expect(totals.filter((text) => !MONEY.test(text)), 'totals not formatted as money').toEqual([])
 
     // The default order is id descending, so the newest order comes first.
     await expect(sortHeader(page, 'id')).toHaveAttribute('aria-sort', 'descending')
@@ -130,9 +130,9 @@ test.describe('Admin orders table', () => {
       await expect(page.getByTestId('admin-orders-count')).toHaveText(`Showing ${counts[status]} of 500 orders`)
       await expect(rows).toHaveCount(counts[status])
 
-      const statuses = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-status')))
+      const statuses = await rows.evaluateAll((els) => els.map((el) => ({ id: el.getAttribute('data-id'), status: el.getAttribute('data-status') })))
 
-      for (const rowStatus of statuses) expect(rowStatus).toBe(status)
+      expect(statuses.filter(({ status: rowStatus }) => rowStatus !== status), `rows not ${status}`).toEqual([])
       await expect(page.getByTestId('admin-orders-export')).toHaveAttribute('href', `/api/admin/orders.csv?status=${status}`)
     }
 
@@ -254,7 +254,10 @@ test.describe('Admin orders table', () => {
     await selectAll.click()
     await expect(selectedCount).toHaveText('500 selected')
     await expect(page.getByTestId('admin-orders-select')).toHaveCount(500)
-    expect(await page.getByTestId('admin-orders-select').evaluateAll((boxes) => boxes.filter((box) => !(box as HTMLInputElement).checked).length)).toBe(0)
+
+    const unchecked = await page.getByTestId('admin-orders-select').evaluateAll((boxes) => boxes.filter((box) => !box.matches(':checked')).map((box) => box.getAttribute('aria-label')))
+
+    expect(unchecked, 'unchecked rows').toEqual([])
     await expect(page.locator('[data-test="admin-orders-row"].selected')).toHaveCount(500)
 
     // Clearing one row leaves select all indeterminate.

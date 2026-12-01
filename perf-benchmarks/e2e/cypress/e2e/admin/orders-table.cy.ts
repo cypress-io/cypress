@@ -46,8 +46,11 @@ describe('Admin orders table', () => {
   it('renders all 500 orders with a formatted total on every row', () => {
     cy.title().should('eq', 'Orders · Back office · Fernhill Outfitters')
     cy.getByTest('admin-orders-row').should('have.length', 500)
-    cy.getByTest('admin-orders-total').should('have.length', 500).each(($total) => {
-      expect($total.text()).to.match(MONEY)
+    cy.getByTest('admin-orders-total').should(($totals) => {
+      const totals = Cypress._.map($totals, (el) => el.textContent!)
+
+      expect(totals).to.have.length(500)
+      expect(totals.filter((text) => !MONEY.test(text)), 'totals not formatted as money').to.deep.equal([])
     })
 
     // The default order is id descending, so the newest order comes first.
@@ -111,8 +114,11 @@ describe('Admin orders table', () => {
       ORDER_STATUSES.forEach((status) => {
         cy.getByTest('admin-orders-status').select(status)
         cy.getByTest('admin-orders-count').should('have.text', `Showing ${counts[status]} of 500 orders`)
-        cy.getByTest('admin-orders-row').should('have.length', counts[status]).each(($row) => {
-          expect($row).to.have.attr('data-status', status)
+        cy.getByTest('admin-orders-row').should(($rows) => {
+          const statuses = Cypress._.map($rows, (el) => ({ id: el.getAttribute('data-id'), status: el.getAttribute('data-status') }))
+
+          expect(statuses).to.have.length(counts[status])
+          expect(statuses.filter(({ status: rowStatus }) => rowStatus !== status), `rows not ${status}`).to.deep.equal([])
         })
         cy.getByTest('admin-orders-export').should('have.attr', 'href', `/api/admin/orders.csv?status=${status}`)
       })
@@ -217,8 +223,11 @@ describe('Admin orders table', () => {
 
     cy.getByTest('admin-orders-select-all').click()
     cy.getByTest('admin-orders-selected-count').should('have.text', '500 selected')
-    cy.getByTest('admin-orders-select').should('have.length', 500).each(($box) => {
-      expect($box).to.be.checked
+    cy.getByTest('admin-orders-select').should(($boxes) => {
+      const unchecked = Cypress._.filter($boxes, (box) => !box.matches(':checked')).map((box) => box.getAttribute('aria-label'))
+
+      expect($boxes).to.have.length(500)
+      expect(unchecked, 'unchecked rows').to.deep.equal([])
     })
     cy.get('[data-test="admin-orders-row"].selected').should('have.length', 500)
 

@@ -52,10 +52,7 @@ test.describe('Admin orders export', () => {
     expect(Object.keys(rows[0])).toEqual(CSV_HEADER.split(','))
     expect(rows[0]).toEqual({ order_id: '1500', date: '2026-11-01', customer: 'Samuel Larsen', email: 'samuel.larsen@example.com', status: 'processing', items: '8', total: '2369.92' })
     expect(rows[499]).toEqual({ order_id: '1001', date: '2026-07-04', customer: 'Freya Brennan', email: 'freya.brennan@example.com', status: 'delivered', items: '2', total: '180.97' })
-    for (const row of rows) {
-      expect(row.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-      expect(row.total).toMatch(/^\d+\.\d{2}$/)
-    }
+    expect(rows.filter((row) => !/^\d{4}-\d{2}-\d{2}$/.test(row.date) || !/^\d+\.\d{2}$/.test(row.total)), 'rows with a malformed date or total').toEqual([])
 
     // Same orders, in the same order, as the table.
     expect(await dataIds(page.getByTestId('admin-orders-row'))).toEqual(rows.map((row) => Number(row.order_id)))
