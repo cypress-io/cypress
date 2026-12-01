@@ -8,6 +8,7 @@
 **Dependency Updates:**
 
 - Upgraded the `cross-spawn` bundled in the Cypress binary from `7.0.6` to `7.1.2` to address a [Command Injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (CVE-2026-137199) vulnerability reported in security scans. Addresses [#35622](https://github.com/cypress-io/cypress/issues/35622).
+- Upgraded the transitive `@babel/plugin-transform-modules-systemjs` dependency of `@babel/preset-env` in `@cypress/webpack-batteries-included-preprocessor` from `7.27.1` to `7.29.16` to address a [Type Confusion](https://security.snyk.io/vuln/SNYK-JS-BABELPLUGINTRANSFORMMODULESSYSTEMJS-16624576) (CVE-2026-44728) vulnerability reported in security scans. Addressed in [#35609](https://github.com/cypress-io/cypress/pull/35609).
 
 ## 16.5.0
 
@@ -28,7 +29,6 @@
 - Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#35595](https://github.com/cypress-io/cypress/pull/35595).
 - Upgraded `babel-plugin-add-module-exports` from `1.0.2` to `1.0.4`, which removes the transitive `braces`, `micromatch`, `glob-parent` and `decode-uri-component` dependencies of `chokidar` from the default preprocessor, to address [Excessive Platform Resource Consumption within a Loop](https://security.snyk.io/vuln/SNYK-JS-BRACES-6838727) (CVE-2024-4068), [ReDoS](https://security.snyk.io/vuln/SNYK-JS-DECODEURICOMPONENT-21802484) (CVE-2026-118664), [ReDoS](https://security.snyk.io/vuln/SNYK-JS-GLOBPARENT-1016905) (CVE-2020-28469), and [Inefficient Regular Expression Complexity](https://security.snyk.io/vuln/SNYK-JS-MICROMATCH-6838728) (CVE-2024-4067) vulnerabilities reported in security scans. Addressed in [#35558](https://github.com/cypress-io/cypress/pull/35558).
 - Removed the unused `black-hole-stream` dependency (previously `0.0.1`). Addressed in [#35598](https://github.com/cypress-io/cypress/pull/35598).
-- Upgraded the transitive `@babel/plugin-transform-modules-systemjs` dependency of `@babel/preset-env` in `@cypress/webpack-batteries-included-preprocessor` from `7.27.1` to `7.29.16` to address a [Type Confusion](https://security.snyk.io/vuln/SNYK-JS-BABELPLUGINTRANSFORMMODULESSYSTEMJS-16624576) (CVE-2026-44728) vulnerability reported in security scans. Addressed in [#35609](https://github.com/cypress-io/cypress/pull/35609).
 
 ## 16.4.0
 
