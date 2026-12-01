@@ -1,0 +1,13 @@
+{
+  "jacket": [
+    { "productId": 1, "variantId": "1-s-slate", "qty": 1 }
+  ],
+  "titaniumPot": [
+    { "productId": 4, "variantId": "4-default", "qty": 1 }
+  ],
+  "tripKit": [
+    { "productId": 1, "variantId": "1-m-moss", "qty": 1 },
+    { "productId": 4, "variantId": "4-default", "qty": 2 },
+    { "productId": 157, "variantId": "157-default", "qty": 1 }
+  ]
+}

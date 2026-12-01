@@ -1,0 +1,10 @@
+{
+  "mastercard": {
+    "number": "5555 5555 5555 4444",
+    "expiry": "08/29",
+    "cvc": "737",
+    "name": "Ava Thompson",
+    "brand": "Mastercard",
+    "last4": "4444"
+  }
+}

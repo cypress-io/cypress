@@ -1,0 +1,20 @@
+{
+  "cabin": {
+    "name": "Ava Thompson",
+    "email": "ava.thompson@example.com",
+    "phone": "(541) 555-0178",
+    "address1": "61520 Skyliner Road",
+    "address2": "Cabin 4",
+    "city": "Bend",
+    "state": "OR",
+    "zip": "97703",
+    "country": "US"
+  },
+  "invalid": {
+    "email": "ava.thompson@example",
+    "zip": "9770",
+    "zipPlusFourTypo": "97703-12",
+    "zipPlusFour": "97703-1104",
+    "phone": "541-555-017"
+  }
+}
