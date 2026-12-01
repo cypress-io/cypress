@@ -1,0 +1,8 @@
+# Test artifacts written while authoring or running; never part of results.
+cypress/downloads/
+cypress/screenshots/
+cypress/videos/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
