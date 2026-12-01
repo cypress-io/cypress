@@ -168,10 +168,14 @@ describe('Product detail', () => {
   it('recently viewed products are stored in localStorage', () => {
     const origin = new URL(String(Cypress.config('baseUrl'))).origin
 
+    // The page records a view after it renders, so wait for the stored list
+    // before the next visit unloads the page.
     cy.visit('/products/4')
     cy.getByTest('product-title').should('have.text', 'Basalt Point Titanium Pot')
+    cy.window().its('localStorage').invoke('getItem', 'fh_recent').should('eq', '[4]')
     cy.visit('/products/3')
     cy.getByTest('product-title').should('have.text', 'Cascade Crest Backpacking Tent')
+    cy.window().its('localStorage').invoke('getItem', 'fh_recent').should('eq', '[3,4]')
     cy.visit('/products/1')
     cy.getByTest('product-title').should('have.text', 'Summit Ridge Shell Jacket')
 

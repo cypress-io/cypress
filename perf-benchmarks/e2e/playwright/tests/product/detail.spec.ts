@@ -197,11 +197,16 @@ test.describe('Product detail', () => {
   test('recently viewed products are stored in localStorage', async ({ page, context, baseURL }) => {
     const title = page.getByTestId('product-title')
     const items = page.getByTestId('recently-viewed-item')
+    const storedRecent = () => page.evaluate(() => window.localStorage.getItem('fh_recent'))
 
+    // The page records a view after it renders, so wait for the stored list
+    // before the next goto unloads the page.
     await page.goto('/products/4')
     await expect(title).toHaveText('Basalt Point Titanium Pot')
+    await expect.poll(storedRecent).toBe('[4]')
     await page.goto('/products/3')
     await expect(title).toHaveText('Cascade Crest Backpacking Tent')
+    await expect.poll(storedRecent).toBe('[3,4]')
     await page.goto('/products/1')
     await expect(title).toHaveText('Summit Ridge Shell Jacket')
 
@@ -216,7 +221,7 @@ test.describe('Product detail', () => {
     await expect(page).toHaveURL(/\/products\/4$/)
     await expect(title).toHaveText('Basalt Point Titanium Pot')
     await expect.poll(() => dataIds(items)).toEqual(['1', '3'])
-    expect(await page.evaluate(() => window.localStorage.getItem('fh_recent'))).toBe('[4,1,3]')
+    await expect.poll(storedRecent).toBe('[4,1,3]')
   })
 
   test('breadcrumbs navigate back to the category', async ({ page }) => {
