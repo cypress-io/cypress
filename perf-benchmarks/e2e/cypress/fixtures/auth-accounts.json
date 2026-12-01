@@ -1,0 +1,24 @@
+{
+  "lockout": {
+    "name": "Zara Osei",
+    "email": "zara.osei@example.com",
+    "password": "Fernhill!2024"
+  },
+  "passwordReset": {
+    "name": "Sofia Andersen",
+    "email": "sofia.andersen@example.com",
+    "password": "Fernhill!2024",
+    "newPassword": "Switchback#Trail88",
+    "mismatchedConfirm": "Switchback#Trail89",
+    "laterPassword": "Ridgeline#Camp42"
+  },
+  "unknownEmail": "nadia.farouk@example.com",
+  "wrongPasswords": [
+    "Fernhill!2023",
+    "fernhill!2024",
+    "Fernhil!2024",
+    "Fernhill2024",
+    "Fernhill!2025"
+  ],
+  "forgedSsoState": "5d0f7c2a9e4b4c1f8a6e3b7d2c9f1a04"
+}

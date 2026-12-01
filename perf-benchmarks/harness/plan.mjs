@@ -1,13 +1,21 @@
 // Builds the ordered list of runs for a batch.
 //
-// Within every repetition the tool order rotates by one (13, 14, 15, 16, PW;
-// then 14, 15, 16, PW, 13; …) so no tool always runs first or last and slow
-// drift in the machine's speed spreads evenly across tools. Each batch starts
-// with one discarded warm-up run per tool configuration.
+// Within every repetition the configuration order rotates by one (13, 14, 15,
+// 16, PW; then 14, 15, 16, PW, 13; …) so no configuration always runs first or
+// last and slow drift in the machine's speed spreads evenly. Each batch starts
+// with one discarded warm-up run per configuration.
+//
+// Every configuration names the configurations it is compared against
+// (`compareTo`), so the published comparisons are exactly the ones listed here.
 import fs from 'node:fs'
 import path from 'node:path'
+import { COMBOS as CT_COMBOS, SIZES as CT_SIZES, projectDir as ctProjectDir } from '../ct/materialize.mjs'
 import { CYPRESS_VERSIONS, E2E_TEMPLATE, tools } from './config.mjs'
 import { e2eProjectDir } from './materialize.mjs'
+
+// Every CT project has the same 12 specs with 5 tests each (ct/README.md).
+const CT_EXPECTED = { tests: 60, specFiles: 12 }
+const BASE = '16.5.0'
 
 const EXPECTED_FILE = new URL('./expected.json', import.meta.url)
 
@@ -39,15 +47,15 @@ function rotate (arr, r) {
   return [...arr.slice(k), ...arr.slice(0, k)]
 }
 
-// `configs` are tool configurations ({ key, make(rep) }); returns warm-ups then
-// `reps` rotated rounds.
+// `configs` are { key, compareTo?, make(rep) }; returns warm-ups, then `reps`
+// rotated rounds.
 function rounds (batch, configs, reps, { warmup = true } = {}) {
   const runs = []
   let seq = 0
   const push = (cfg, rep, isWarmup) => {
     const r = cfg.make(rep)
 
-    runs.push({ ...r, batch, key: cfg.key, rep, warmup: isWarmup, id: `${batch}-${String(seq++).padStart(3, '0')}-${cfg.key}-${isWarmup ? 'warmup' : `r${rep}`}` })
+    runs.push({ ...r, batch, key: cfg.key, compareTo: cfg.compareTo || [], rep, warmup: isWarmup, id: `${batch}-${String(seq++).padStart(3, '0')}-${cfg.key}-${isWarmup ? 'warmup' : `r${rep}`}` })
   }
 
   if (warmup) for (const cfg of configs) push(cfg, 0, true)
@@ -58,11 +66,12 @@ function rounds (batch, configs, reps, { warmup = true } = {}) {
 
 const CY = CYPRESS_VERSIONS.map(tools.cypress)
 const PW = tools.playwright()
+const isBase = (tool) => tool.version === BASE
 
-// Playwright 1.65.1 UI mode, inspected over CDP during the pilot: the test
-// tree renders `[role="treeitem"]` rows only once the test list has loaded;
-// "Run all — F5" starts a run; `.status-line` reads "Running n/N (x%)" while
-// running and "N/N (100%) — N passed" when done, with Run all re-enabled.
+// Playwright 1.65.1 UI mode, inspected over CDP: the test tree renders
+// `[role="treeitem"]` rows only once the test list has loaded; "Run all — F5"
+// starts a run; `.status-line` reads "Running n/N (x%)" while running and
+// "N/N (100%) — N passed" when done, with Run all re-enabled.
 const PW_UI = {
   uiReadyExpression: `(() => document.querySelectorAll('[role="treeitem"]').length > 0)()`,
   uiRunAllExpression: `(() => { document.querySelector('button[title^="Run all"]').click(); return Date.now() })()`,
@@ -82,13 +91,15 @@ export function buildPlan (batch, { reps, record } = {}) {
   const smokeSpec = specs.find((s) => s.includes('/smoke/'))
   const readyText = path.basename(specs[0], '.cy.ts')
 
-  const cyRun = (tool, extra = {}) => ({
-    key: `${tool.id}${extra.keySuffix || ''}`,
-    make: () => ({ scenario: 'cy-run', tool, project: e2eProjectDir(tool), browser: 'chrome', backends: 1, expected: e2eExpected, cleanPaths: ['cypress/downloads', 'cypress/screenshots', 'cypress/videos'], ...extra.run }),
+  const cyRun = (tool, { suffix = '', compareTo, run = {} } = {}) => ({
+    key: `${tool.id}${suffix}`,
+    compareTo: compareTo ?? (isBase(tool) ? [] : [`cy-${BASE}${suffix}`]),
+    make: () => ({ scenario: 'cy-run', tool, project: e2eProjectDir(tool), browser: 'chrome', backends: 1, expected: e2eExpected, cleanPaths: ['cypress/downloads', 'cypress/screenshots', 'cypress/videos'], ...run }),
   })
-  const pwRun = (workers, extra = {}) => ({
-    key: `${PW.id}-w${workers}${extra.keySuffix || ''}`,
-    make: () => ({ scenario: 'pw-run', tool: PW, project: e2eProjectDir(PW), workers, backends: workers, pwArgs: [`--workers=${workers}`], expected: e2eExpected, cleanPaths: ['test-results', 'playwright-report'], ...extra.run }),
+  const pwRun = (workers, { suffix = '', compareTo, run = {} } = {}) => ({
+    key: `${PW.id}-w${workers}${suffix}`,
+    compareTo: compareTo ?? [`cy-${BASE}${suffix}`],
+    make: () => ({ scenario: 'pw-run', tool: PW, project: e2eProjectDir(PW), workers, backends: workers, pwArgs: [`--workers=${workers}`], expected: e2eExpected, cleanPaths: ['test-results', 'playwright-report'], ...run }),
   })
 
   switch (batch) {
@@ -98,15 +109,18 @@ export function buildPlan (batch, { reps, record } = {}) {
     case 'run-chrome':
       return rounds(batch, [...CY.map((t) => cyRun(t)), pwRun(1), pwRun(2)], reps ?? 5)
 
+    // Electron is the default browser of `cypress run`, and is relaunched for
+    // every spec, so this is where "time between specs" includes a relaunch.
     case 'run-electron':
-      return rounds(batch, CY.map((t) => cyRun(t, { keySuffix: '-electron', run: { browser: 'electron' } })), reps ?? 3)
+      return rounds(batch, CY.map((t) => cyRun(t, { suffix: '-electron', run: { browser: 'electron' } })), reps ?? 4)
 
     case 'startup-run': {
       const one = { tests: exp.smokeTests ?? null, specFiles: 1 }
+      const pwSmoke = smokeSpec.replace('cypress/e2e/', 'playwright/tests/').replace('.cy.ts', '.spec.ts')
 
       return rounds(batch, [
-        ...CY.map((t) => cyRun(t, { keySuffix: '-one-spec', run: { spec: smokeSpec, expected: one } })),
-        pwRun(1, { keySuffix: '-one-spec', run: { pwArgs: ['--workers=1', smokeSpec.replace('cypress/e2e/', 'playwright/tests/').replace('.cy.ts', '.spec.ts')], expected: one } }),
+        ...CY.map((t) => cyRun(t, { suffix: '-one-spec', run: { spec: smokeSpec, expected: one } })),
+        pwRun(1, { suffix: '-one-spec', run: { pwArgs: ['--workers=1', pwSmoke], expected: one } }),
       ], reps ?? 10)
     }
 
@@ -115,49 +129,120 @@ export function buildPlan (batch, { reps, record } = {}) {
       const mode = batch === 'open-run' ? 'run' : 'startup'
       const configs = CY.map((tool) => ({
         key: `${tool.id}-open-${mode}`,
+        compareTo: isBase(tool) ? [] : [`cy-${BASE}-open-${mode}`],
         make: () => ({ scenario: 'cy-open', mode, tool, project: e2eProjectDir(tool), backends: 1, specs, readyText, expected: mode === 'run' ? e2eExpected : {}, cleanPaths: ['cypress/downloads', 'cypress/screenshots', 'cypress/videos'] }),
       }))
 
       configs.push({
         key: `${PW.id}-ui-${mode}`,
+        compareTo: [`cy-${BASE}-open-${mode}`],
         make: () => ({ scenario: 'pw-ui', mode, tool: PW, project: e2eProjectDir(PW), backends: 1, pwArgs: ['--workers=1'], ...PW_UI, expected: mode === 'run' ? e2eExpected : {} }),
       })
 
-      return rounds(batch, configs, reps ?? (mode === 'run' ? 3 : 10))
+      return rounds(batch, configs, reps ?? (mode === 'run' ? 5 : 10))
     }
 
     case 'verify':
       return rounds(batch, CY.map((tool) => ({
         key: `${tool.id}-verify`,
+        compareTo: isBase(tool) ? [] : [`cy-${BASE}-verify`],
         make: () => ({ scenario: 'cy-verify', tool, project: e2eProjectDir(tool) }),
       })), reps ?? 5)
 
+    // How much of 15 → 16's change comes from 16's keystrokeDelay default
+    // (10 ms → 0): each version is also run with the other's default.
     case 'ablation': {
       const v15 = CY.find((t) => t.version === '15.21.2')
-      const v16 = CY.find((t) => t.version === '16.5.0')
+      const v16 = CY.find((t) => t.version === BASE)
 
       return rounds(batch, [
-        cyRun(v15),
-        cyRun(v15, { keySuffix: '-keystrokeDelay0', run: { config: 'keystrokeDelay=0' } }),
-        cyRun(v16),
-        cyRun(v16, { keySuffix: '-keystrokeDelay10', run: { config: 'keystrokeDelay=10' } }),
-      ], reps ?? 3)
+        cyRun(v15, { compareTo: [`cy-${BASE}`, `cy-${BASE}-keystrokeDelay10`, 'cy-15.21.2-keystrokeDelay0'] }),
+        cyRun(v15, { suffix: '-keystrokeDelay0', compareTo: [`cy-${BASE}`], run: { config: 'keystrokeDelay=0' } }),
+        cyRun(v16, { compareTo: [] }),
+        cyRun(v16, { suffix: '-keystrokeDelay10', compareTo: [`cy-${BASE}`], run: { config: 'keystrokeDelay=10' } }),
+      ], reps ?? 4)
+    }
+
+    // Component testing, webpack track. webpack keeps no cache on disk by
+    // default, so every run compiles from scratch; nothing to make cold.
+    case 'ct-webpack': {
+      const configs = []
+
+      for (const size of CT_SIZES) {
+        for (const combo of CT_COMBOS.filter((c) => c.tool === 'cypress' && c.bundler === 'webpack')) {
+          configs.push({
+            key: `${combo.id}-${size}`,
+            compareTo: combo.version === BASE ? [] : [`cy-${BASE}-webpack-${size}`],
+            make: () => ({ scenario: 'ct-run', testingType: 'component', browser: 'chrome', tool: tools.cypress(combo.version), combo: combo.id, size, project: ctProjectDir(combo.id, size), expected: CT_EXPECTED, cleanPaths: ['node_modules/.cache', 'cypress/screenshots', 'cypress/videos'] }),
+          })
+        }
+      }
+
+      return rounds(batch, configs, reps ?? 5)
+    }
+
+    // Component testing on Vite (Cypress) and Playwright CT. Both keep a cache
+    // on disk by default: Vite's pre-bundled dependencies in node_modules/.vite,
+    // Playwright CT's whole component build in playwright/.cache. "cold" runs
+    // delete it first (a fresh CI checkout); "warm" runs keep the one the
+    // previous run of that project left (a developer's second run). 15.21.2
+    // runs on both Vite 5 and Vite 8, which separates Vite's effect from
+    // Cypress's.
+    case 'ct-vite': {
+      const configs = []
+
+      for (const size of CT_SIZES) {
+        for (const temp of ['cold', 'warm']) {
+          const base = `cy-${BASE}-vite8-${size}-${temp}`
+
+          for (const combo of CT_COMBOS.filter((c) => c.bundler !== 'webpack')) {
+            const project = ctProjectDir(combo.id, size)
+
+            if (combo.tool === 'cypress') {
+              const compareTo = combo.version === BASE ? [] : [base]
+
+              if (combo.id === 'cy-15.21.2-vite5') compareTo.push(`cy-15.21.2-vite8-${size}-${temp}`)
+              configs.push({
+                key: `${combo.id}-${size}-${temp}`,
+                compareTo,
+                make: () => ({ scenario: 'ct-run', testingType: 'component', browser: 'chrome', tool: tools.cypress(combo.version), combo: combo.id, size, temp, project, expected: CT_EXPECTED, cleanPaths: [...(temp === 'cold' ? ['node_modules/.vite'] : []), 'cypress/screenshots', 'cypress/videos'] }),
+              })
+            } else {
+              for (const workers of [1, 2]) {
+                configs.push({
+                  key: `${combo.id}-${size}-${temp}-w${workers}`,
+                  compareTo: [base],
+                  make: () => ({ scenario: 'pw-ct', tool: { id: combo.id, kind: 'playwright-ct', version: combo.version }, combo: combo.id, size, temp, workers, project, pwArgs: [`--workers=${workers}`], expected: CT_EXPECTED, cleanPaths: [...(temp === 'cold' ? ['playwright/.cache'] : []), 'test-results'] }),
+                })
+              }
+            }
+          }
+        }
+      }
+
+      return rounds(batch, configs, reps ?? 5)
     }
 
     // Each Cypress version records alongside a plain run of itself in the same
     // rotation, so recording overhead is measured against a same-time baseline.
     // The record key is never part of a run descriptor; scenarios.mjs reads it
-    // from the environment when the run starts.
+    // from the environment when the run starts. Playwright's local trace and
+    // video are measured against Playwright's own baseline only: they upload
+    // nothing, so they are not compared with Cypress Cloud recording.
     case 'record-replay':
     case 'record-video': {
       if (!record?.projectId) throw new Error('recording batches need --project-id')
-      const video = batch === 'record-video'
+      const mode = batch === 'record-video' ? 'video' : 'replay'
 
       return rounds(batch, [
-        ...CY.map((t) => cyRun(t, { keySuffix: video ? '-record-video' : '-record-replay', run: { record: true, projectId: record.projectId, config: video ? 'video=true' : undefined } })),
-        ...CY.map((t) => cyRun(t, { keySuffix: '-baseline' })),
-        pwRun(1, { keySuffix: video ? '-video' : '-trace', run: { env: video ? { PW_VIDEO: 'on' } : { PW_TRACE: 'on' } } }),
-        pwRun(1, { keySuffix: '-baseline' }),
+        ...CY.map((t) => cyRun(t, {
+          suffix: `-record-${mode}`,
+          compareTo: [`${t.id}-baseline`, ...(isBase(t) ? [] : [`cy-${BASE}-record-${mode}`])],
+          run: { record: true, projectId: record.projectId, config: mode === 'video' ? 'video=true' : undefined },
+        })),
+        ...CY.map((t) => cyRun(t, { suffix: '-baseline' })),
+        pwRun(1, { suffix: mode === 'video' ? '-video' : '-trace', compareTo: [`${PW.id}-w1-baseline`], run: { env: mode === 'video' ? { PW_VIDEO: 'on' } : { PW_TRACE: 'on' } } }),
+        pwRun(1, { suffix: '-baseline', compareTo: [] }),
       ], reps ?? 3)
     }
 

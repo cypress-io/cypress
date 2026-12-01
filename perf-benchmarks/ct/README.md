@@ -182,6 +182,26 @@ Things to know when running:
 
 ## Verification
 
-Each combination was run once in this container with `verify.mjs`: Cypress through `/home/user/bench-work/tools/cypress-<version>`, Playwright with `--workers=1`, all on Chrome for Testing 157.0.8103.78. Every run had to report 60 tests, 60 passed, 0 failed and exit code 0. Wall seconds are rough: other agents were running Cypress on the same 4-core machine, and the runs were cold (fresh project, empty caches).
+Every combination was run with `verify.mjs` in this container, on Chrome for Testing 157.0.8103.78 (the version each run's `before:run` event reports). A run counts as green only if it exits with code 0 and its event file reports 60 tests, 60 passed and 0 failed.
 
-VERIFICATION_TABLE
+- **S and L:** Cypress through `/home/user/bench-work/tools/cypress-<version>`.
+- **M:** Cypress through each project's own `node_modules/.bin/cypress` (`--project-cli`), the way the harness calls it.
+- **Playwright:** `@playwright/test`'s CLI from the project, with `--workers=1`.
+
+S was run twice, before and after `e2e/` updated `bench-open-mode.ts` (a no-op in `cypress run`). Wall seconds are rough: each run is a cold start of a freshly materialized project, and other agents were running Cypress and Playwright on the same 4-core machine.
+
+| Combo | S | M | L |
+| --- | --- | --- | --- |
+| `cy-13.17.0-webpack` | 2/2 runs green (60/60 tests), 57 s, 52 s | 1/1 runs green (60/60 tests), 62 s | 1/1 runs green (60/60 tests), 86 s |
+| `cy-13.17.0-webpack-jit` | 2/2 runs green (60/60 tests), 56 s, 54 s | 1/1 runs green (60/60 tests), 56 s | 1/1 runs green (60/60 tests), 67 s |
+| `cy-14.5.4-webpack` | 2/2 runs green (60/60 tests), 54 s, 54 s | 1/1 runs green (60/60 tests), 55 s | 1/1 runs green (60/60 tests), 65 s |
+| `cy-15.21.2-webpack` | 2/2 runs green (60/60 tests), 56 s, 51 s | 1/1 runs green (60/60 tests), 53 s | 1/1 runs green (60/60 tests), 69 s |
+| `cy-16.5.0-webpack` | 2/2 runs green (60/60 tests), 43 s, 45 s | 1/1 runs green (60/60 tests), 46 s | 1/1 runs green (60/60 tests), 62 s |
+| `cy-13.17.0-vite5` | 2/2 runs green (60/60 tests), 52 s, 52 s | 1/1 runs green (60/60 tests), 56 s | 5/6 runs green (60/60 tests), 72 s, 69 s, 68 s, 65 s, 63 s; 1 crashed |
+| `cy-14.5.4-vite5` | 2/2 runs green (60/60 tests), 52 s, 50 s | 1/1 runs green (60/60 tests), 55 s | 1/1 runs green (60/60 tests), 62 s |
+| `cy-15.21.2-vite5` | 2/2 runs green (60/60 tests), 48 s, 48 s | 1/1 runs green (60/60 tests), 54 s | 1/1 runs green (60/60 tests), 69 s |
+| `cy-15.21.2-vite8` | 2/2 runs green (60/60 tests), 46 s, 46 s | 1/1 runs green (60/60 tests), 52 s | 1/1 runs green (60/60 tests), 66 s |
+| `cy-16.5.0-vite8` | 2/2 runs green (60/60 tests), 40 s, 40 s | 1/1 runs green (60/60 tests), 44 s | 1/1 runs green (60/60 tests), 55 s |
+| `pw-ct-1.62.1` | 2/2 runs green (60/60 tests), 18 s, 19 s | 1/1 runs green (60/60 tests), 19 s | 1/1 runs green (60/60 tests), 28 s |
+
+One `cy-13.17.0-vite5` L run crashed: the Cypress 13.17.0 server process exited with an unhandled `Error: read ECONNRESET at TCP.onStreamRead` during the second test of `Feature02.cy.tsx`, after `Feature01.cy.tsx` had passed. The five runs after it were green, and no other combination crashed. Expect this combination to crash occasionally during measurement, and count crashed runs rather than dropping them.

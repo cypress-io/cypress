@@ -1,0 +1,32 @@
+{
+  "items": [
+    {
+      "id": 501,
+      "kind": "order",
+      "title": "Order #1504 is out for delivery",
+      "body": "Your Glacier Mesa Backpacking Tent arrives today between 1 PM and 5 PM.",
+      "link": "/account/orders/1504",
+      "read": false,
+      "createdAt": "2026-11-02T08:15:00.000Z"
+    },
+    {
+      "id": 498,
+      "kind": "price-drop",
+      "title": "Price drop on the Driftwood Divide Daypack",
+      "body": "The 30 L Driftwood Divide Daypack you viewed is now $84.99.",
+      "link": "/products/27",
+      "read": false,
+      "createdAt": "2026-11-01T17:40:00.000Z"
+    },
+    {
+      "id": 476,
+      "kind": "account",
+      "title": "Your password was changed",
+      "body": "If this wasn't you, reset your password and contact Fernhill support.",
+      "link": "/account",
+      "read": true,
+      "createdAt": "2026-10-28T21:05:00.000Z"
+    }
+  ],
+  "unread": 2
+}

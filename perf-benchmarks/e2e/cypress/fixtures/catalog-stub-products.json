@@ -1,0 +1,61 @@
+{
+  "items": [
+    {
+      "id": 1201,
+      "name": "Ptarmigan Ridge 2P Tent",
+      "slug": "ptarmigan-ridge-2p-tent",
+      "category": "Tents",
+      "price": 279,
+      "priceVaries": true,
+      "rating": 4.6,
+      "reviewCount": 31,
+      "inStock": true,
+      "image": "/images/categories/tents.svg",
+      "defaultVariantId": "1201-2p",
+      "createdAt": "2026-10-28T09:15:00.000Z"
+    },
+    {
+      "id": 1202,
+      "name": "Ouzel Creek 45L Pack",
+      "slug": "ouzel-creek-45l-pack",
+      "category": "Packs",
+      "price": 149.5,
+      "priceVaries": false,
+      "rating": null,
+      "reviewCount": 0,
+      "inStock": true,
+      "image": "/images/categories/packs.svg",
+      "defaultVariantId": "1202-default",
+      "createdAt": "2026-10-30T14:40:00.000Z"
+    },
+    {
+      "id": 1203,
+      "name": "Kestrel Point Merino Hoodie",
+      "slug": "kestrel-point-merino-hoodie",
+      "category": "Accessories",
+      "price": 89.95,
+      "priceVaries": false,
+      "rating": 3.9,
+      "reviewCount": 12,
+      "inStock": false,
+      "image": "/images/categories/accessories.svg",
+      "defaultVariantId": "1203-m",
+      "createdAt": "2026-10-31T08:05:00.000Z"
+    }
+  ],
+  "total": 3,
+  "page": 1,
+  "pageSize": 24,
+  "totalPages": 1,
+  "sort": "relevance",
+  "facets": {
+    "Jackets": 0,
+    "Footwear": 0,
+    "Packs": 1,
+    "Tents": 1,
+    "Sleeping": 0,
+    "Climbing": 0,
+    "Accessories": 1,
+    "Kitchen": 0
+  }
+}

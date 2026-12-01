@@ -16,7 +16,7 @@ node server/index.mjs --port 5002 --sso-port 5003 &         # second backend for
 - `--port` (default 4400): the app, reached as `http://localhost:<port>`. Serves `dist`, `/api`, `/images/*`, `/payment-frame.html`, and `index.html` for every other path.
 - `--sso-port` (default `port + 1`): FernID, reached as `http://127.0.0.1:<sso-port>`. A different origin, so Cypress needs `cy.origin`.
 - `--dist <dir>`: serve a private build instead of `app/dist` (`npx vite build --outDir /home/user/bench-work/scratch/<name>/dist`). The server reads `index.html` once at startup, so restart it after rebuilding.
-- `GET /api/health` returns `{ ok: true, port, ssoPort }` once the server is listening.
+- `GET /api/health` returns `{ ok: true, port, ssoPort }` and `GET /api/config` returns `{ ssoOrigin }` once the server is listening.
 - The server injects `window.__FH_CONFIG__ = { ssoOrigin: "http://127.0.0.1:<sso-port>" }` into `index.html`.
 
 **Environment quirk (Cypress 13.17.0):** this container exports `DISABLE_SNAPSHOT_REQUIRE=1`, which makes the packaged Cypress 13.17.0 binary die at startup with `Error: Cannot find module './start-cypress'`. Unset it as well as `ELECTRON_RUN_AS_NODE`:
@@ -117,7 +117,7 @@ await page.clock.runFor(10_000)   // the twin of cy.tick(10000)
 - Signed in:
   - `notifications-bell` (`aria-expanded`), with `notifications-badge` showing the unread count. The badge is absent when nothing is unread.
   - `notifications-dropdown` (only while open) contains `notifications-mark-all` (disabled when nothing is unread; marks all read with `POST /api/notifications/read-all`), `notifications-list`, and one `notification-item` button per notification, newest first, with `data-id` and `data-read="true|false"`. Each has `notification-title`, `notification-body` and `notification-time`. Clicking an item marks it read (`POST /api/notifications/:id/read`), closes the dropdown and navigates to its link. When there are none: `notifications-empty` ("No notifications yet"); on a failed first load: `notifications-error`. Escape or a click outside closes it.
-  - `user-menu-toggle` shows `user-menu-name` (first name). `user-menu` (only while open) holds `user-menu-email`, `user-menu-account` (`/account`), `user-menu-orders` (`/account/orders`), `user-menu-admin` (`/admin`, admins only) and `user-menu-logout`. Signing out calls `POST /api/auth/logout`, shows the toast "You have been signed out" (info), stops the poll and navigates to `/`.
+  - `user-menu-toggle` shows `user-menu-name` (first name). `user-menu` (only while open) holds `user-menu-email`, `user-menu-account` (`/account`), `user-menu-orders` (`/account/orders`), `user-menu-admin` (`/admin`, admins only) and `user-menu-logout`. Signing out calls `POST /api/auth/logout`, shows the toast "You have been signed out" (info), stops the poll and navigates to `/`, from any page, including signed-in-only ones such as `/account` (it does not end on `/login?next=`).
 - **Below 768 px:** `nav-toggle` (hamburger) opens `nav-drawer` (a dialog inside `nav-drawer-backdrop`). It contains `nav-drawer-close`, a search form `nav-drawer-search` (`nav-drawer-search-input`, `nav-drawer-search-submit`) and `nav-drawer-link` items with `data-id` = `products`, `journal`, `about`, `faq`, `contact`, `cart`, and `account` (signed in) or `login` (signed out). The drawer closes on navigation, Escape or a backdrop click.
 
 ### Command palette
@@ -245,7 +245,7 @@ Parameters are written in the order `q`, `category`, `minPrice`, `maxPrice`, `so
 
 - **Filters:** `catalog-filters`.
   - `catalog-search` (300 ms debounce).
-  - `catalog-categories` with 8 `catalog-category` checkboxes (`data-id` and `value` = category). Each label has `catalog-category-count`, the facet count for the current `q` and price filters, ignoring the category filter.
+  - `catalog-categories` with 8 `catalog-category` checkboxes (`data-id` and `value` = category). Each label has `catalog-category-count`, the facet count for the current `q` and price filters, ignoring the category filter. A checkbox changes state with the click itself, before the URL update renders, so Playwright's `check()`/`uncheck()` can verify it; the URL lists categories in the order they were checked.
   - `catalog-min-price` and `catalog-max-price` (number inputs, 300 ms debounce). While `catalog-price-error` shows ("Min price can't be more than max price", "Enter a valid minimum price", "Enter a valid maximum price"), the URL isn't updated.
   - `catalog-clear-filters` (shown when q, category or price is set): clears them but keeps `sort` and `pageSize`.
 - **Heading:** `catalog-query` holds the trimmed `q` inside "Results for “…”"; without a query the heading reads "Shop all gear".
@@ -804,3 +804,6 @@ All 8 are in stock. "Card price" is the text the card shows; `product-card-price
 - An expiry in the payment frame is checked against the real date, not a mocked clock. Use `12/30`.
 - Debounced fields update the URL 300 ms after the last keystroke. Assert on `cy.location`/`toHaveURL` (both retry) rather than waiting.
 - `GET /api/auth/me` returns 401 for signed-out visitors on every page load; that console error is expected.
+- `cy.visit` resolves on the `load` event, before page data arrives. A product view is only stored in `fh_recent` once the product has loaded, so assert `product-title` before visiting the next product. Likewise wait for an element before reading any fetched content.
+- `cy.go('back')` to an entry that `cy.visit` loaded is a full document load. Assert `cy.location()` before the next command; on Cypress 15.21.2 a `cy.visit` sent straight after it was overtaken by the back navigation.
+- Playwright runs one file per worker (`fullyParallel: false`), so `--workers=2` only reaches the second backend when the run has two or more files.

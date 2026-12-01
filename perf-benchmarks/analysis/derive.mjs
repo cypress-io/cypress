@@ -154,6 +154,8 @@ export function deriveCypressOpen (rec) {
       sumNavToDoneMs: specs.length ? sum(specs.map((s) => s.navToDoneMs || 0)) : null,
       firstNavToLastDoneMs: ms(specs.length ? c.specs.at(-1).doneT - c.specs[0].navT : null),
     },
+    // Shared with Playwright UI mode: running every spec interactively.
+    run: { totalMs: ms(specs.length ? c.specs.at(-1).doneT - c.specs[0].navT : null) },
     controllerError: m.controllerError,
     resources: resources(m),
   }
@@ -264,6 +266,7 @@ export function derivePlaywrightUi (rec) {
     },
     run: {
       runAllMs: ms(c.runDoneT && c.runStartT ? c.runDoneT - c.runStartT : null),
+      totalMs: ms(c.runDoneT && c.runStartT ? c.runDoneT - c.runStartT : null),
       doneValue: c.doneValue ?? null,
     },
     controllerError: m.controllerError,

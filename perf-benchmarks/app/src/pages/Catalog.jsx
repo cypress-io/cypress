@@ -68,10 +68,16 @@ export function Catalog () {
   const filters = useMemo(() => readFilters(params), [params])
   const [qInput, setQInput] = useState(filters.q)
   const [price, setPrice] = useState({ min: filters.minPrice, max: filters.maxPrice })
+  // Location updates render in a transition (v7_startTransition), so a checkbox
+  // bound straight to the URL would snap back to its old state after each click
+  // until that transition commits. Local state updates with the click itself.
+  const [checkedCategories, setCheckedCategories] = useState(filters.categories)
+  const categoriesKey = filters.categories.join('|')
 
   // The URL can change from outside the form (header search, back button).
   useEffect(() => setQInput(filters.q), [filters.q])
   useEffect(() => setPrice({ min: filters.minPrice, max: filters.maxPrice }), [filters.minPrice, filters.maxPrice])
+  useEffect(() => setCheckedCategories(filters.categories), [categoriesKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const latest = useRef(filters)
   latest.current = filters
@@ -107,12 +113,16 @@ export function Catalog () {
   const hasFilters = Boolean(filters.q.trim() || filters.categories.length || filters.minPrice || filters.maxPrice)
 
   const toggleCategory = (name, checked) => {
-    apply({ categories: checked ? [...filters.categories, name] : filters.categories.filter((c) => c !== name) })
+    const next = checked ? [...checkedCategories.filter((c) => c !== name), name] : checkedCategories.filter((c) => c !== name)
+
+    setCheckedCategories(next)
+    apply({ categories: next })
   }
 
   const clearAll = () => {
     setQInput('')
     setPrice({ min: '', max: '' })
+    setCheckedCategories([])
     setParams(toParams({ ...readFilters(new URLSearchParams()), sort: filters.sort, pageSize: filters.pageSize }))
   }
 
@@ -139,7 +149,7 @@ export function Catalog () {
             <legend>Category</legend>
             {CATEGORIES.map((name) => (
               <label key={name} className="checkbox">
-                <input type="checkbox" checked={filters.categories.includes(name)} onChange={(e) => toggleCategory(name, e.target.checked)} data-test="catalog-category" data-id={name} value={name} />
+                <input type="checkbox" checked={checkedCategories.includes(name)} onChange={(e) => toggleCategory(name, e.target.checked)} data-test="catalog-category" data-id={name} value={name} />
                 <span>{name}</span>
                 {facets && <span className="facet-count" data-test="catalog-category-count" data-id={name}>{facets[name]}</span>}
               </label>

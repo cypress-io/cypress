@@ -15,7 +15,6 @@ import { derive } from './derive.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const RESULTS = `${ROOT}/results`
-const BASELINE_CYPRESS = 'cy-16.5.0'
 const UNPUBLISHED = /^(pilot|dev)/
 
 function loadBatch (dir) {
@@ -159,16 +158,16 @@ export const METRICS = {
   'cy-open': [
     ['startup.toBrowserLaunchMs', 'Command start → browser launch requested', 'ms'],
     ['startup.toChromeProcessMs', 'Command start → Chrome process started', 'ms'],
-    ['startup.toSpecListMs', 'Command start → spec list visible in Chrome', 'ms'],
+    ['startup.toSpecListMs', 'Command start → spec / test list visible', 'ms'],
     ['browser.launchToSpecListMs', 'Browser launch requested → spec list visible', 'ms'],
-    ['totals.sumNavToDoneMs', 'Open-mode run time (sum of per-spec times)', 'ms'],
-    ['totals.firstNavToLastDoneMs', 'First spec opened → last spec finished', 'ms'],
+    ['run.totalMs', 'Interactive mode: run every spec (first started → last finished)', 'ms'],
+    ['totals.sumNavToDoneMs', 'Sum of per-spec times (spec opened → finished)', 'ms'],
     ['resources.cpuSec', 'CPU time, whole process tree', 's'],
     ['resources.peakPssMb', 'Peak memory (summed PSS)', 'MB'],
   ],
   'pw-ui': [
-    ['startup.toSpecListMs', 'Command start → test list visible in UI mode', 'ms'],
-    ['run.runAllMs', 'UI mode "Run all" → finished', 'ms'],
+    ['startup.toSpecListMs', 'Command start → spec / test list visible', 'ms'],
+    ['run.totalMs', 'Interactive mode: run every spec (first started → last finished)', 'ms'],
     ['resources.cpuSec', 'CPU time, whole process tree', 's'],
     ['resources.peakPssMb', 'Peak memory (summed PSS)', 'MB'],
   ],
@@ -194,7 +193,7 @@ export function summarize () {
 
     for (const rec of recs) {
       const key = `${b}/${rec.run.key}`
-      const g = out.groups[key] ||= { batch: b, key: rec.run.key, scenario: rec.run.scenario, tool: rec.run.tool, runIds: [], discardedIds: [], raw: {}, perSpec: {}, perTag: {} }
+      const g = out.groups[key] ||= { batch: b, key: rec.run.key, scenario: rec.run.scenario, tool: rec.run.tool, compareTo: rec.run.compareTo || [], runIds: [], discardedIds: [], raw: {}, perSpec: {}, perTag: {} }
 
       if (rec.run.warmup) continue
       if (rec.discarded || !rec.measurement) {
@@ -236,6 +235,31 @@ export function summarize () {
     delete g.raw
     g.perSpec = Object.fromEntries(Object.entries(g.perSpec).map(([k, v]) => [k, stats(v)]))
     g.perTag = Object.fromEntries(Object.entries(g.perTag).map(([k, v]) => [k, stats(v)]))
+  }
+
+  // Only the comparisons the plan lists, over metrics both sides define (the
+  // same path means the same boundaries in both tools; see derive.mjs).
+  out.comparisons = []
+  for (const g of Object.values(out.groups)) {
+    for (const targetKey of g.compareTo) {
+      const t = out.groups[`${g.batch}/${targetKey}`]
+
+      if (!t) continue
+      const shared = (METRICS[g.scenario] || []).filter(([p]) => (METRICS[t.scenario] || []).some(([q]) => q === p))
+      const metrics = {}
+
+      for (const [p, label, unit] of shared) {
+        const c = compare(g.metrics[p], t.metrics[p])
+
+        if (c) metrics[p] = { label, unit, ...c }
+      }
+      for (const tag of Object.keys(g.perTag)) {
+        const c = compare(g.perTag[tag], t.perTag[tag])
+
+        if (c) metrics[`tag:${tag}`] = { label: `Time in specs tagged "${tag}"`, unit: 'ms', ...c }
+      }
+      out.comparisons.push({ batch: g.batch, from: g.key, to: t.key, metrics })
+    }
   }
 
   return out
@@ -303,19 +327,17 @@ function markdown (summary) {
       }).join(' | ')} |`)
     }
     lines.push(`| Discarded runs | ${groups.map((g) => g.discardedIds.length).join(' | ')} |`, '')
+  }
 
-    const base = groups.find((g) => g.key.startsWith(BASELINE_CYPRESS) && !g.key.includes('keystrokeDelay'))
-    const others = groups.filter((g) => g !== base)
+  const byBatch = {}
 
-    if (base && others.length) {
-      lines.push(`Compared with ${base.key}:`, '')
-      lines.push(`| Metric | ${others.map((g) => `${g.key} → ${base.key}`).join(' | ')} |`, `|---|${others.map(() => '---').join('|')}|`)
-      for (const [p, label] of defs) {
-        lines.push(`| ${label} | ${others.map((g) => {
-          const c = compare(g.metrics[p], base.metrics[p])
-
-          return c ? `${c.deltaPct >= 0 ? '−' : '+'}${Math.abs(c.deltaPct)}% (p=${c.p}, n=${c.nFrom}/${c.nTo}${c.clear ? ', clear' : ', within noise'})` : '—'
-        }).join(' | ')} |`)
+  for (const c of summary.comparisons) (byBatch[c.batch] ||= []).push(c)
+  for (const [batch, comps] of Object.entries(byBatch)) {
+    lines.push(`## ${batch} — comparisons`, '', 'A percentage is how much lower the right-hand side is than the left (− = right side lower).', '')
+    for (const c of comps) {
+      lines.push(`### ${c.from} → ${c.to}`, '', '| Metric | From | To | Change | p | n | Verdict |', '|---|---|---|---|---|---|---|')
+      for (const m of Object.values(c.metrics)) {
+        lines.push(`| ${m.label} | ${fmt(m.from, m.unit)} | ${fmt(m.to, m.unit)} | ${m.deltaPct >= 0 ? '−' : '+'}${Math.abs(m.deltaPct)}% | ${m.p} | ${m.nFrom}/${m.nTo} | ${m.clear ? 'clear' : 'within noise'} |`)
       }
       lines.push('')
     }

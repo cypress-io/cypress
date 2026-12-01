@@ -1,0 +1,20 @@
+{
+  "contact": {
+    "name": "Liam Okafor",
+    "email": "liam.okafor@example.com",
+    "topic": "returns",
+    "topicLabel": "Returns and repairs",
+    "message": "The hip belt buckle on my Driftwood Divide Daypack cracked on the second trip. Can you repair or replace it?"
+  },
+  "incompleteContact": {
+    "name": "Liam Okafor",
+    "email": "liam.okafor@example",
+    "topic": "product",
+    "message": "Is it waterproof?"
+  },
+  "newsletter": {
+    "newSubscriber": "nadia.farouk@example.com",
+    "existingSubscriber": "ava.thompson@example.com",
+    "invalidEmail": "nadia.farouk@example"
+  }
+}

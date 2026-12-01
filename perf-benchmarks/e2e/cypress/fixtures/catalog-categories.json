@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "name": "Sleeping", "slug": "sleeping", "count": 42, "image": "/images/categories/sleeping.svg" },
+    { "name": "Tents", "slug": "tents", "count": 18, "image": "/images/categories/tents.svg" },
+    { "name": "Kitchen", "slug": "kitchen", "count": 1, "image": "/images/categories/kitchen.svg" }
+  ]
+}

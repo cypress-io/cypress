@@ -1,0 +1,13 @@
+{
+  "jacketAndPots": [
+    { "productId": 1, "variantId": "1-s-slate", "qty": 1 },
+    { "productId": 4, "variantId": "4-default", "qty": 2 }
+  ],
+  "twoJackets": [
+    { "productId": 1, "variantId": "1-s-slate", "qty": 2 }
+  ],
+  "onePot": [
+    { "productId": 4, "variantId": "4-default", "qty": 1 }
+  ],
+  "unknownPromoCode": "TRAILHEAD25"
+}

@@ -53,7 +53,18 @@ if (flag('dry')) {
   process.exit(0)
 }
 
-const resultsDir = `${RESULTS}/${batch}`
+// --no-kill and --no-idle exist only for checking the harness while other work
+// is using the machine. Their output can only go to a pilot-*/dev-* folder,
+// which the analysis never publishes.
+const outName = opt('out', batch)
+const devMode = flag('no-kill') || flag('no-idle')
+
+if (devMode && !/^(pilot|dev)/.test(outName)) {
+  console.error('--no-kill/--no-idle need --out pilot-… or --out dev-…, which are never published')
+  process.exit(2)
+}
+
+const resultsDir = `${RESULTS}/${outName}`
 const logsDir = `${resultsDir}/logs`
 
 if (fs.existsSync(`${resultsDir}/runs.jsonl`) && !flag('append')) {
@@ -114,13 +125,13 @@ function assertNoSecret (text, where) {
 
 async function measureOnce (run, attempt, position, total) {
   const id = attempt ? `${run.id}-retry${attempt}` : run.id
-  const runDir = `${RUNS}/${batch}/${id}`
+  const runDir = `${RUNS}/${outName}/${id}`
 
-  killStrays({ log })
+  if (!flag('no-kill')) killStrays({ log })
   await sleep(2000)
-  const idle = await waitForIdle({ log })
+  const idle = flag('no-idle') ? null : await waitForIdle({ log })
 
-  log(`[${position}/${total}] ${id} (idle ${(idle * 100).toFixed(1)}%)`)
+  log(`[${position}/${total}] ${id} (idle ${idle == null ? 'not checked' : `${(idle * 100).toFixed(1)}%`})`)
 
   let measurement
   let error = null
@@ -185,7 +196,7 @@ async function main () {
     else log(`    giving up on ${run.id} after ${maxRetries + 1} attempts`)
   }
 
-  killStrays({ log })
+  if (!flag('no-kill')) killStrays({ log })
   log(`batch ${batch} done; ${discarded} discarded attempts`)
 }
 

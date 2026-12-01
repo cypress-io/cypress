@@ -189,9 +189,8 @@ export function Header ({ onOpenPalette }) {
   }, [drawer])
 
   const onLogout = async () => {
-    await logout()
+    await logout(() => navigate('/'))
     push('You have been signed out', 'info')
-    navigate('/')
   }
 
   return (

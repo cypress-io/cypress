@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 
 const AuthContext = createContext(null)
@@ -43,11 +43,18 @@ export function AuthProvider ({ children }) {
 
       return user
     },
-    async logout () {
+    // `onSignedOut` runs in the same transition as clearing the user. The router
+    // navigates in a transition (v7_startTransition), so a navigation started
+    // there commits together with the signed-out state; otherwise RequireAuth
+    // renders first and its redirect to /login replaces the new entry.
+    async logout (onSignedOut) {
       try {
         await api('/api/auth/logout', { method: 'POST' })
       } finally {
-        apply(null)
+        startTransition(() => {
+          apply(null)
+          onSignedOut?.()
+        })
       }
     },
   }), [state, refresh, apply])
