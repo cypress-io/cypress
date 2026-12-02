@@ -156,7 +156,19 @@ export class HtmlDataSource {
     return `window.__CYPRESS_TELEMETRY__ = ${JSON.stringify({ context: telemetry.getActiveContextObject(), resources: telemetry.getResources(), isVerbose: telemetry.isVerbose() })}`
   }
 
-  private replaceBody (html: string, serveConfig: object, isBrowserNetworkMode: boolean) {
+  private replaceBody (html: string, serveConfig: { namespace: string }, isBrowserNetworkMode: boolean) {
+    // Start fetching the runner bundle with the page instead of when main.ts
+    // calls injectBundle(), which waits for the whole entry graph to download
+    // and evaluate. injectBundle() still appends the <script> after
+    // publishHostModules(), and reuses this response.
+    const { namespace } = serveConfig
+
+    html = html.replace('</head>', () => {
+      return `  <link rel="preload" as="script" href="/${namespace}/runner/cypress_runner.js">
+  <link rel="preload" as="style" href="/${namespace}/runner/cypress_runner.css">
+</head>`
+    })
+
     return html.replace('<body>', `
       <body>
         <script>

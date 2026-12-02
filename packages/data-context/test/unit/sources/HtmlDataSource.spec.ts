@@ -149,6 +149,29 @@ describe('HtmlDataSource', () => {
     })
   })
 
+  describe('#appHtml', () => {
+    let ctx: DataContext
+
+    beforeEach(() => {
+      ctx = createTestDataContext('run')
+      vi.spyOn(ctx.html, 'fetchAppHtml').mockResolvedValue('<html><head><title>my-project</title></head><body><div id="app"></div></body></html>')
+      vi.spyOn(ctx.html, 'makeServeConfig').mockResolvedValue({ projectName: 'my-project', namespace: '__cypress', base64Config: 'e30=', hideCommandLog: false, hideRunnerUi: false })
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('preloads the runner bundle and stylesheet from the served namespace in <head>', async () => {
+      const html = await ctx.html.appHtml(false, true)
+      const head = html.slice(0, html.indexOf('</head>'))
+
+      expect(head).toContain('<link rel="preload" as="script" href="/__cypress/runner/cypress_runner.js">')
+      expect(head).toContain('<link rel="preload" as="style" href="/__cypress/runner/cypress_runner.css">')
+      expect(html).toContain('window.__CYPRESS_CONFIG__ = {"projectName":"my-project","namespace":"__cypress"')
+    })
+  })
+
   describe('#makeServeConfig', () => {
     let ctx: DataContext
     let cachedConfig: Record<string, any>
