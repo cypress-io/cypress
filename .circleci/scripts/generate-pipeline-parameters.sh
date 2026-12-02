@@ -242,7 +242,7 @@ done <<< "$CHANGED"
 # ----- targeted path mapping --------------------------------------------------
 # The unit-tests job runs the root `yarn test`, so every workspace in that
 # script's --scope list must set unit_tests=true here.
-# scripts/unit/generate-pipeline-parameters-spec.ts fails when one doesn't.
+# scripts/unit/generate-pipeline-parameters.spec.ts fails when one doesn't.
 while IFS= read -r file; do
   case "$file" in
     # Documentation, assets, and repo-metadata — must be first so that e.g.

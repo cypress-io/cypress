@@ -949,7 +949,9 @@ describe('lib/cloud/api', () => {
     })
 
     it('sets timeout to 10 seconds', () => {
-      vi.spyOn(api.rp, 'post').mockResolvedValue({ runId: 'foo' })
+      vi.spyOn(api.rp, 'post')
+      .mockResolvedValueOnce({ encrypt: false, apiUrl: `${API_BASEURL}/` })
+      .mockResolvedValueOnce({ runId: 'foo' })
 
       const project = {
         set protocolManager (val) {
