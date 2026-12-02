@@ -8,6 +8,7 @@
 **Bugfixes:**
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
+- On macOS, Cypress now detects browsers that are not installed directly in the `/Applications` folder, such as a browser in a subfolder of `/Applications`, in `~/Applications`, on another drive, or in another location managed by your organization. Previously, `cypress open`, `cypress run --browser` and `cypress info` only found a browser at `/Applications/<Browser>.app` and reported other installs as not found. Cypress still uses `/Applications/<Browser>.app` when it exists. Otherwise it prefers copies in `/Applications` or `~/Applications` over other locations, picks the highest version among copies in the same kind of location, and ignores copies in the Trash. Fixes [#35437](https://github.com/cypress-io/cypress/issues/35437).
 
 **Dependency Updates:**
 
