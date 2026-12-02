@@ -20,9 +20,12 @@ async function fetchUrl (url: string) {
     return await fetch(url)
   } catch (err) {
     // Native fetch rejects with only "fetch failed" and keeps the network
-    // reason (e.g. ECONNREFUSED) on `cause`, which gulp doesn't print.
+    // reason (e.g. ECONNREFUSED) on `cause`, which gulp doesn't print. When a
+    // host resolves to both IPv6 and IPv4, as localhost often does, `cause` is
+    // an AggregateError with an empty message and one error per address.
     const cause = err instanceof Error && 'cause' in err ? err.cause : err
-    const reason = cause instanceof Error ? cause.message : String(cause)
+    const causes = cause instanceof AggregateError ? cause.errors : [cause]
+    const reason = causes.map((c) => c instanceof Error ? c.message : String(c)).join('; ')
 
     throw new Error(`request to ${url} failed, reason: ${reason}`, { cause: err })
   }
