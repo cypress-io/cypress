@@ -10,3 +10,9 @@ blob-report/
 # Harness checks run while other work used the machine; never published.
 results/pilot-*/
 results/dev-*/
+
+# The root .gitignore ignores *.log, *.log.* and logs/; benchmark results keep
+# their per-run logs and progress logs as evidence.
+!results/*/logs/
+!results/*/logs/*.log.gz
+!results/*/progress.log
