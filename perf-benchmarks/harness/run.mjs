@@ -48,6 +48,10 @@ let plan = buildPlan(batch, { reps, record })
 if (only) plan = plan.filter((r) => only.some((k) => r.key.startsWith(k)))
 if (flag('no-warmup')) plan = plan.filter((r) => !r.warmup)
 if (opt('spec-timeout')) plan = plan.map((r) => ({ ...r, specTimeoutMs: Number(opt('spec-timeout')) * 1000 }))
+// Dev-only experiments: reverse the open-mode spec order, or pass a Cypress
+// config override to every run.
+if (opt('spec-order') === 'reverse') plan = plan.map((r) => (r.specs ? { ...r, specs: [...r.specs].reverse() } : r))
+if (opt('cy-config')) plan = plan.map((r) => ({ ...r, config: [r.config, opt('cy-config')].filter(Boolean).join(',') }))
 // Dev-only: limit open-mode runs to specs whose path contains this text.
 if (opt('spec-filter')) {
   plan = plan.map((r) => (r.specs ? { ...r, specs: r.specs.filter((s) => s.includes(opt('spec-filter'))), expected: { tests: null, specFiles: r.specs.filter((s) => s.includes(opt('spec-filter'))).length } } : r))
@@ -63,7 +67,7 @@ if (flag('dry')) {
 // is using the machine. Their output can only go to a pilot-*/dev-* folder,
 // which the analysis never publishes.
 const outName = opt('out', batch)
-const devMode = flag('no-kill') || flag('no-idle') || flag('no-warmup') || Boolean(opt('spec-timeout')) || Boolean(opt('spec-filter'))
+const devMode = flag('no-kill') || flag('no-idle') || flag('no-warmup') || Boolean(opt('spec-timeout')) || Boolean(opt('spec-filter')) || Boolean(opt('spec-order')) || Boolean(opt('cy-config'))
 
 if (devMode && !/^(pilot|dev)/.test(outName)) {
   console.error('--no-kill/--no-idle/--no-warmup need --out pilot-… or --out dev-…, which are never published')

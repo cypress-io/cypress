@@ -197,7 +197,7 @@ export async function executeRun (run, { runDir }) {
         return await runMeasured({
           ...common,
           cmd: process.execPath,
-          args: [cypressBin(run.project), 'open', '--e2e', '--browser', CHROME],
+          args: [cypressBin(run.project), 'open', '--e2e', '--browser', CHROME, ...(run.config ? ['--config', run.config] : [])],
           env: cleanEnv({ DISPLAY: RUN_DISPLAY, BENCH_EVENTS_FILE: eventsFile, ...run.env }),
           display: RUN_DISPLAY,
           controller: cypressOpenController(run),
