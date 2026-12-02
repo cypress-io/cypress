@@ -4,10 +4,12 @@ import path from 'path'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
 
-// The production build writes `.br` and `.gz` siblings of the runner bundles.
-// Serving those bypasses the `compression` middleware, which otherwise
-// compresses about 10 MB again for every spec and, with Brotli's default
-// window, sends nothing until most of the file is compressed.
+// A request for `cypress_runner.js` gets `cypress_runner.js.br` (or `.gz`) when
+// the browser accepts that encoding and the production build wrote the file.
+// Setting `Content-Encoding` makes the `compression` middleware skip the
+// response, so the bundle isn't compressed again for every spec. With
+// Brotli's default window, that middleware sends nothing until most of the
+// file is compressed.
 const EXTENSION_BY_ENCODING = { br: '.br', gzip: '.gz' }
 const CONTENT_TYPE_BY_EXTENSION = {
   '.js': 'application/javascript; charset=UTF-8',
