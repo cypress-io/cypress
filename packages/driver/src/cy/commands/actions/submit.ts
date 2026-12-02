@@ -65,8 +65,7 @@ export default (Commands, Cypress, cy) => {
       try {
         const dispatched = form.dispatchEvent(submit)
 
-        // now we need to check to see if we should actually submit the form!
-        // dont submit the form if our dispatched event was canceled (false)
+        // dispatchEvent returns false when a listener cancels the submission
         if (dispatched) {
           form.submit()
         }

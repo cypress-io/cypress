@@ -542,8 +542,7 @@ export default function (Commands, Cypress, cy, state, config) {
     .tapCatch(formSubmission.stop)
     .then(formSubmission.settle)
     .then(() => {
-      // command which consume cy.type may
-      // want to handle verification themselves
+      // commands that call cy.type may verify the subject themselves
       if (options.verify === false) {
         return options.$el
       }
