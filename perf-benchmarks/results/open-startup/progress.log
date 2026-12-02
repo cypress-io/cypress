@@ -1,1 +1,112 @@
 2026-12-02T12:46:13.763Z batch open-startup: 55 runs on host 6a8c6ddc (Intel(R) Xeon(R) Processor @ 2.30GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
+2026-12-02T12:46:18.778Z [1/55] open-startup-000-cy-13.17.0-open-startup-warmup (idle 96.8%)
+2026-12-02T12:46:27.407Z     ok ready 8.08 s cpu 5.288 s foreign 0.106
+2026-12-02T12:46:32.416Z [2/55] open-startup-001-cy-14.5.4-open-startup-warmup (idle 100.0%)
+2026-12-02T12:46:37.196Z     ok ready 4.25 s cpu 4.722 s foreign 0.04
+2026-12-02T12:46:42.206Z [3/55] open-startup-002-cy-15.21.2-open-startup-warmup (idle 99.8%)
+2026-12-02T12:46:52.022Z     ok ready 4.30 s cpu 4.104 s foreign 0.019
+2026-12-02T12:46:57.035Z [4/55] open-startup-003-cy-16.5.0-open-startup-warmup (idle 99.7%)
+2026-12-02T12:47:06.366Z     ok ready 3.76 s cpu 4.082 s foreign 0.049
+2026-12-02T12:47:11.379Z [5/55] open-startup-004-pw-1.65.1-ui-startup-warmup (idle 99.8%)
+2026-12-02T12:47:14.058Z     ok ready 2.16 s cpu 2.417 s foreign 0.023
+2026-12-02T12:47:19.069Z [6/55] open-startup-005-cy-13.17.0-open-startup-r1 (idle 99.8%)
+2026-12-02T12:47:22.222Z     ok ready 2.56 s cpu 5.263 s foreign 0.023
+2026-12-02T12:47:27.233Z [7/55] open-startup-006-cy-14.5.4-open-startup-r1 (idle 100.0%)
+2026-12-02T12:47:30.163Z     ok ready 2.41 s cpu 5.155 s foreign 0.016
+2026-12-02T12:47:35.176Z [8/55] open-startup-007-cy-15.21.2-open-startup-r1 (idle 99.9%)
+2026-12-02T12:47:43.560Z     ok ready 2.77 s cpu 5.88 s foreign 0.025
+2026-12-02T12:47:48.573Z [9/55] open-startup-008-cy-16.5.0-open-startup-r1 (idle 99.8%)
+2026-12-02T12:47:56.541Z     ok ready 2.47 s cpu 5.207 s foreign 0.059
+2026-12-02T12:48:01.554Z [10/55] open-startup-009-pw-1.65.1-ui-startup-r1 (idle 100.0%)
+2026-12-02T12:48:03.399Z     ok ready 1.32 s cpu 2.214 s foreign 0.033
+2026-12-02T12:48:08.408Z [11/55] open-startup-010-cy-14.5.4-open-startup-r2 (idle 99.9%)
+2026-12-02T12:48:12.082Z     ok ready 3.14 s cpu 6.598 s foreign 0.026
+2026-12-02T12:48:17.091Z [12/55] open-startup-011-cy-15.21.2-open-startup-r2 (idle 99.7%)
+2026-12-02T12:48:25.730Z     ok ready 3.13 s cpu 5.96 s foreign 0.045
+2026-12-02T12:48:30.745Z [13/55] open-startup-012-cy-16.5.0-open-startup-r2 (idle 99.8%)
+2026-12-02T12:48:38.466Z     ok ready 2.21 s cpu 4.166 s foreign 0.045
+2026-12-02T12:48:43.481Z [14/55] open-startup-013-pw-1.65.1-ui-startup-r2 (idle 100.0%)
+2026-12-02T12:48:45.397Z     ok ready 1.39 s cpu 2.284 s foreign 0.016
+2026-12-02T12:48:50.408Z [15/55] open-startup-014-cy-13.17.0-open-startup-r2 (idle 99.9%)
+2026-12-02T12:48:53.251Z     ok ready 2.32 s cpu 4.731 s foreign 0.053
+2026-12-02T12:48:58.262Z [16/55] open-startup-015-cy-15.21.2-open-startup-r3 (idle 99.8%)
+2026-12-02T12:49:06.458Z     ok ready 2.69 s cpu 5.691 s foreign 0.02
+2026-12-02T12:49:11.471Z [17/55] open-startup-016-cy-16.5.0-open-startup-r3 (idle 100.0%)
+2026-12-02T12:49:19.789Z     ok ready 2.78 s cpu 5.662 s foreign 0.034
+2026-12-02T12:49:24.803Z [18/55] open-startup-017-pw-1.65.1-ui-startup-r3 (idle 99.6%)
+2026-12-02T12:49:26.685Z     ok ready 1.37 s cpu 2.223 s foreign 0.121
+2026-12-02T12:49:31.696Z [19/55] open-startup-018-cy-13.17.0-open-startup-r3 (idle 99.8%)
+2026-12-02T12:49:34.734Z     ok ready 2.49 s cpu 5.18 s foreign 0.078
+2026-12-02T12:49:39.748Z [20/55] open-startup-019-cy-14.5.4-open-startup-r3 (idle 99.9%)
+2026-12-02T12:49:42.837Z     ok ready 2.55 s cpu 5.292 s foreign 0.035
+2026-12-02T12:49:47.849Z [21/55] open-startup-020-cy-16.5.0-open-startup-r4 (idle 100.0%)
+2026-12-02T12:49:55.841Z     ok ready 2.48 s cpu 5.311 s foreign 0.014
+2026-12-02T12:50:00.854Z [22/55] open-startup-021-pw-1.65.1-ui-startup-r4 (idle 99.8%)
+2026-12-02T12:50:02.834Z     ok ready 1.46 s cpu 2.298 s foreign 0.054
+2026-12-02T12:50:07.843Z [23/55] open-startup-022-cy-13.17.0-open-startup-r4 (idle 99.9%)
+2026-12-02T12:50:10.629Z     ok ready 2.20 s cpu 4.356 s foreign 0.082
+2026-12-02T12:50:15.639Z [24/55] open-startup-023-cy-14.5.4-open-startup-r4 (idle 100.0%)
+2026-12-02T12:50:18.692Z     ok ready 2.53 s cpu 5.407 s foreign 0.041
+2026-12-02T12:50:23.702Z [25/55] open-startup-024-cy-15.21.2-open-startup-r4 (idle 99.9%)
+2026-12-02T12:50:31.929Z     ok ready 2.71 s cpu 5.433 s foreign 0.031
+2026-12-02T12:50:36.942Z [26/55] open-startup-025-pw-1.65.1-ui-startup-r5 (idle 100.0%)
+2026-12-02T12:50:38.873Z     ok ready 1.42 s cpu 2.312 s foreign 0.028
+2026-12-02T12:50:43.883Z [27/55] open-startup-026-cy-13.17.0-open-startup-r5 (idle 100.0%)
+2026-12-02T12:50:46.762Z     ok ready 2.33 s cpu 4.646 s foreign 0.056
+2026-12-02T12:50:51.773Z [28/55] open-startup-027-cy-14.5.4-open-startup-r5 (idle 99.8%)
+2026-12-02T12:50:54.592Z     ok ready 2.23 s cpu 4.702 s foreign 0.056
+2026-12-02T12:50:59.605Z [29/55] open-startup-028-cy-15.21.2-open-startup-r5 (idle 99.8%)
+2026-12-02T12:51:08.097Z     ok ready 2.96 s cpu 6.055 s foreign 0.021
+2026-12-02T12:51:13.111Z [30/55] open-startup-029-cy-16.5.0-open-startup-r5 (idle 99.8%)
+2026-12-02T12:51:21.050Z     ok ready 2.44 s cpu 4.994 s foreign 0.024
+2026-12-02T12:51:26.065Z [31/55] open-startup-030-cy-13.17.0-open-startup-r6 (idle 99.8%)
+2026-12-02T12:51:29.418Z     ok ready 2.77 s cpu 5.747 s foreign 0.048
+2026-12-02T12:51:34.430Z [32/55] open-startup-031-cy-14.5.4-open-startup-r6 (idle 99.8%)
+2026-12-02T12:51:37.250Z     ok ready 2.30 s cpu 4.779 s foreign 0.025
+2026-12-02T12:51:42.260Z [33/55] open-startup-032-cy-15.21.2-open-startup-r6 (idle 99.8%)
+2026-12-02T12:51:50.905Z     ok ready 3.06 s cpu 6.168 s foreign 0.018
+2026-12-02T12:51:55.920Z [34/55] open-startup-033-cy-16.5.0-open-startup-r6 (idle 99.9%)
+2026-12-02T12:52:03.529Z     ok ready 2.08 s cpu 3.92 s foreign 0.063
+2026-12-02T12:52:08.542Z [35/55] open-startup-034-pw-1.65.1-ui-startup-r6 (idle 99.8%)
+2026-12-02T12:52:10.341Z     ok ready 1.28 s cpu 2.082 s foreign 0.044
+2026-12-02T12:52:15.349Z [36/55] open-startup-035-cy-14.5.4-open-startup-r7 (idle 99.9%)
+2026-12-02T12:52:17.993Z     ok ready 2.11 s cpu 4.363 s foreign 0.036
+2026-12-02T12:52:23.004Z [37/55] open-startup-036-cy-15.21.2-open-startup-r7 (idle 99.8%)
+2026-12-02T12:52:32.048Z     ok ready 3.48 s cpu 6.57 s foreign 0.014
+2026-12-02T12:52:37.058Z [38/55] open-startup-037-cy-16.5.0-open-startup-r7 (idle 100.0%)
+2026-12-02T12:52:44.276Z     ok ready 1.69 s cpu 3.644 s foreign 0.03
+2026-12-02T12:52:49.290Z [39/55] open-startup-038-pw-1.65.1-ui-startup-r7 (idle 99.9%)
+2026-12-02T12:52:51.296Z     ok ready 1.42 s cpu 2.263 s foreign -0.019
+2026-12-02T12:52:56.306Z [40/55] open-startup-039-cy-13.17.0-open-startup-r7 (idle 99.6%)
+2026-12-02T12:52:59.601Z     ok ready 2.72 s cpu 5.399 s foreign 0.02
+2026-12-02T12:53:04.612Z [41/55] open-startup-040-cy-15.21.2-open-startup-r8 (idle 100.0%)
+2026-12-02T12:53:13.091Z     ok ready 2.92 s cpu 5.888 s foreign 0.054
+2026-12-02T12:53:18.104Z [42/55] open-startup-041-cy-16.5.0-open-startup-r8 (idle 99.8%)
+2026-12-02T12:53:26.467Z     ok ready 2.74 s cpu 5.694 s foreign 0.044
+2026-12-02T12:53:31.481Z [43/55] open-startup-042-pw-1.65.1-ui-startup-r8 (idle 99.8%)
+2026-12-02T12:53:33.273Z     ok ready 1.22 s cpu 1.976 s foreign 0.033
+2026-12-02T12:53:38.284Z [44/55] open-startup-043-cy-13.17.0-open-startup-r8 (idle 100.0%)
+2026-12-02T12:53:41.022Z     ok ready 2.19 s cpu 4.319 s foreign 0.044
+2026-12-02T12:53:46.032Z [45/55] open-startup-044-cy-14.5.4-open-startup-r8 (idle 99.9%)
+2026-12-02T12:53:49.418Z     ok ready 2.83 s cpu 5.755 s foreign 0.054
+2026-12-02T12:53:54.430Z [46/55] open-startup-045-cy-16.5.0-open-startup-r9 (idle 99.8%)
+2026-12-02T12:54:02.824Z     ok ready 2.76 s cpu 5.336 s foreign 0.02
+2026-12-02T12:54:07.837Z [47/55] open-startup-046-pw-1.65.1-ui-startup-r9 (idle 99.9%)
+2026-12-02T12:54:09.860Z     ok ready 1.43 s cpu 2.232 s foreign 0.089
+2026-12-02T12:54:14.870Z [48/55] open-startup-047-cy-13.17.0-open-startup-r9 (idle 99.9%)
+2026-12-02T12:54:17.662Z     ok ready 2.27 s cpu 4.532 s foreign 0.073
+2026-12-02T12:54:22.673Z [49/55] open-startup-048-cy-14.5.4-open-startup-r9 (idle 99.9%)
+2026-12-02T12:54:25.724Z     ok ready 2.50 s cpu 5.507 s foreign 0.017
+2026-12-02T12:54:30.737Z [50/55] open-startup-049-cy-15.21.2-open-startup-r9 (idle 99.9%)
+2026-12-02T12:54:39.304Z     ok ready 3.06 s cpu 5.864 s foreign 0.041
+2026-12-02T12:54:44.318Z [51/55] open-startup-050-pw-1.65.1-ui-startup-r10 (idle 99.9%)
+2026-12-02T12:54:46.247Z     ok ready 1.41 s cpu 2.292 s foreign -0.003
+2026-12-02T12:54:51.258Z [52/55] open-startup-051-cy-13.17.0-open-startup-r10 (idle 99.8%)
+2026-12-02T12:54:54.057Z     ok ready 2.26 s cpu 4.582 s foreign 0.069
+2026-12-02T12:54:59.072Z [53/55] open-startup-052-cy-14.5.4-open-startup-r10 (idle 100.0%)
+2026-12-02T12:55:02.638Z     ok ready 2.95 s cpu 5.998 s foreign 0.051
+2026-12-02T12:55:07.651Z [54/55] open-startup-053-cy-15.21.2-open-startup-r10 (idle 99.9%)
+2026-12-02T12:55:16.295Z     ok ready 3.12 s cpu 5.808 s foreign 0.036
+2026-12-02T12:55:21.310Z [55/55] open-startup-054-cy-16.5.0-open-startup-r10 (idle 99.8%)
+2026-12-02T12:55:29.195Z     ok ready 2.38 s cpu 4.796 s foreign 0.047
+2026-12-02T12:55:29.202Z batch open-startup done; 0 discarded attempts
