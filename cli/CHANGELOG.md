@@ -9,6 +9,7 @@
 
 **Bugfixes:**
 
+- Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) to an `http://` URL could hang in Chrome until the run was killed, well past `pageLoadTimeout`, because Chrome's HTTPS-First mode silently upgraded the navigation to `https://`. Fixes [#35520](https://github.com/cypress-io/cypress/issues/35520).
 - Fixed a regression in [16.0.0](#16-0-0) where [`cy.screenshot()`](https://on.cypress.io/screenshot) timed out in the Electron browser on Linux when Cypress ran in a Wayland desktop session, such as the default session on Ubuntu 26.04. This affected `cypress run` without `--headed`, and `cypress open --headless`. Fixes [#35508](https://github.com/cypress-io/cypress/issues/35508).
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 - Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) and [`cy.request()`](https://on.cypress.io/request) followed a redirect to a full URL containing `.` or `..` path segments, such as `Location: http://localhost:3000/./hello`, by requesting that path as written instead of `/hello` as browsers do. Servers that route by exact path answered with a 404. Fixes [#31890](https://github.com/cypress-io/cypress/issues/31890).
