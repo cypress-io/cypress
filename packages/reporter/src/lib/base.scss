@@ -136,6 +136,19 @@ legend {
     vertical-align: initial;
   }
 
+  // An em square whose bottom sits 0.125em below the baseline, where the icon
+  // font's descender put these glyphs. The font rounded that descent up to a
+  // whole pixel for layout but drew the glyph at the exact offset, so lay out
+  // with the rounded value and translate the drawing back by the difference.
+  .font-awesome-icon {
+    box-sizing: content-box;
+    height: 1em;
+    overflow: visible;
+    transform: translateY(calc(round(down, -0.125em, 1px) + 0.125em));
+    vertical-align: round(down, -0.125em, 1px);
+    width: 1em;
+  }
+
   em {
     font-style: italic;
   }

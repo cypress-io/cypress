@@ -183,25 +183,27 @@
     .command-message {
       overflow: hidden;
 
-      .fa-circle {
+      .command-message-indicator {
         padding: 4px;
         padding-right: 2px;
-        display: inline-block;
+        // An inline SVG sits on its bottom edge, padding included, so lower it
+        // by the padding as well for the circle to land where the glyph did
+        vertical-align: calc(round(down, -0.125em, 1px) - 4px);
       }
 
-      .fa-circle.command-message-indicator-successful {
+      .command-message-indicator-successful {
         color: $jade-400;
       }
 
-      .fa-circle.command-message-indicator-aborted {
+      .command-message-indicator-aborted {
         color: $orange-400;
       }
 
-      .fa-circle.command-message-indicator-bad {
+      .command-message-indicator-bad {
         color: $red-500;
       }
 
-      .fa-circle.command-message-indicator-pending {
+      .command-message-indicator-pending {
         color: $indigo-400;
       }
     }
@@ -251,15 +253,6 @@
     .command-number-column {
       padding-top: 4px;
       padding-bottom: 4px;
-
-      .fa-circle {
-        line-height: 18px;
-        display: inline-block;
-
-        .icon-light {
-          stroke: $gray-800;
-        }
-      }
     }
   }
 
@@ -569,5 +562,21 @@
     min-height: 28px;
     padding: 9px;
     margin: 8px 0;
+  }
+}
+
+.command-running-icon {
+  animation: command-running-spin 2s linear infinite;
+}
+
+@keyframes command-running-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .command-running-icon {
+    animation: none;
   }
 }
