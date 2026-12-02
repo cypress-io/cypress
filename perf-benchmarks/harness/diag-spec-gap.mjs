@@ -4,6 +4,7 @@
 //
 //   node harness/diag-spec-gap.mjs --label plain
 //   node harness/diag-spec-gap.mjs --label debug --debug
+//   node harness/diag-spec-gap.mjs --label trace --trace [--trace-at 8,16,24]
 //
 // Runs Cypress 16.5.0 on the benchmark's e2e project exactly as the run-chrome
 // batch does, and alongside it:
@@ -17,6 +18,7 @@
 //
 // Output goes to /home/user/bench-work/runs/dev-gap/<label>-<time>/.
 import fs from 'node:fs'
+import zlib from 'node:zlib'
 import { APP_PORT, CHROME, RUNS, WORK } from './config.mjs'
 import { startBackends } from './lib/app.mjs'
 import { cleanEnv, runMeasured } from './lib/measure.mjs'
@@ -34,8 +36,17 @@ const label = opt('label', flag('debug') ? 'debug' : 'plain')
 const project = `${WORK}/projects/e2e/cy-16.5.0`
 const runDir = `${RUNS}/dev-gap/${label}-${new Date().toISOString().replace(/[:.]/g, '-')}`
 const CAPTURE_DELAY_MS = Number(opt('capture-delay', '2500'))
+const TRACE_AT = flag('trace') ? new Set(opt('trace-at', '8,16,24').split(',').map(Number)) : null
+const TRACE_MS = 1600
+// Light categories only: stack-trace capture (disabled-by-default-devtools.timeline)
+// makes V8 re-parse scripts to collect source positions, inflating script times.
+const TRACE_CATEGORIES = (opt('trace-categories') ?? 'toplevel,devtools.timeline,v8.execute,loading').split(',')
 
 const DEBUG_NAMESPACES = [
+  // Enabling cypress:electron makes the CLI pass the binary's stderr through
+  // unfiltered; otherwise its filter keeps only indented (coloured) debug lines
+  // and drops the timestamped ones.
+  'cypress:electron',
   'cypress:server:run',
   'cypress:server:browsers:*',
   'cypress:server:project',
@@ -117,7 +128,7 @@ const PERF_EXPRESSION = `(() => {
 
 function observeTargets ({ sampler, exited }) {
   return (async () => {
-    const obs = { targets: [], perf: [], errors: [] }
+    const obs = { targets: [], perf: [], errors: [], traces: [] }
     let chrome = null
 
     while (!chrome) {
@@ -148,10 +159,48 @@ function observeTargets ({ sampler, exited }) {
         obs.errors.push({ targetId, t: Date.now(), error: String(err) })
       }
     }
+    // --trace: record a Chrome performance trace for TRACE_MS from the moment
+    // Cypress creates the blank tab of each listed boundary (1 = the tab for
+    // the second spec), saved as trace-<n>.json.gz.
+    let blankTabs = 0
+    let onTraceComplete = null
+    const traceOne = async (n) => {
+      try {
+        await cdp.send('Tracing.start', { transferMode: 'ReturnAsStream', traceConfig: { recordMode: 'recordUntilFull', includedCategories: TRACE_CATEGORIES } })
+        obs.traces.push({ n, startedT: Date.now() })
+        await sleep(TRACE_MS)
+        const complete = new Promise((resolve) => {
+          onTraceComplete = resolve
+        })
+
+        await cdp.send('Tracing.end')
+        const { stream } = await complete
+        const chunks = []
+
+        for (;;) {
+          const r = await cdp.send('IO.read', { handle: stream, size: 4 * 1024 * 1024 })
+
+          chunks.push(r.base64Encoded ? Buffer.from(r.data, 'base64') : Buffer.from(r.data))
+          if (r.eof) break
+        }
+        await cdp.send('IO.close', { handle: stream })
+        fs.writeFileSync(`${runDir}/trace-${n}.json.gz`, zlib.gzipSync(Buffer.concat(chunks)))
+      } catch (err) {
+        obs.errors.push({ trace: n, t: Date.now(), error: String(err) })
+      }
+    }
+
+    cdp.on('Tracing.tracingComplete', (p) => onTraceComplete?.(p))
+
     const record = (kind) => (p, t) => {
       const info = p.targetInfo ?? { targetId: p.targetId }
 
       obs.targets.push({ kind, t, targetId: info.targetId, type: info.type, url: info.url })
+
+      if (kind === 'created' && info.type === 'page' && info.url === 'about:blank' && obs.targets.some((x) => x.url?.includes('/__/'))) {
+        blankTabs++
+        if (TRACE_AT?.has(blankTabs)) traceOne(blankTabs)
+      }
 
       if (info.type === 'page' && info.url?.includes('/__/') && !scheduled.has(info.targetId)) {
         scheduled.add(info.targetId)
@@ -186,7 +235,10 @@ async function main () {
   const backends = await startBackends({ basePort: APP_PORT, count: 1, logDir: runDir })
 
   try {
-    const debugEnv = flag('debug') ? { DEBUG: DEBUG_NAMESPACES, DEBUG_DEPTH: '2', DEBUG_COLORS: '0' } : {}
+    // With CI set, the cypress CLI forces DEBUG_COLORS on unless NO_COLOR is
+    // set, and coloured debug output carries per-namespace +Nms deltas instead
+    // of the absolute ISO timestamps this analysis needs.
+    const debugEnv = flag('debug') ? { DEBUG: DEBUG_NAMESPACES, DEBUG_DEPTH: '2', NO_COLOR: '1' } : {}
     const spec = opt('spec')
     const m = await runMeasured({
       id: `dev-gap-${label}`,

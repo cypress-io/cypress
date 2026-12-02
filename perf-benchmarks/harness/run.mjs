@@ -12,6 +12,7 @@
 // batch, so its replacement still runs among the other tools rather than
 // straight after the failure; each run gets at most `--retries` replacements.
 import { execFileSync } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import zlib from 'node:zlib'
@@ -118,24 +119,37 @@ if (hasResults && !flag('append')) {
   process.exit(2)
 }
 
+// A container restart can bring the session back on a different machine type
+// (the CPU model string changes, and the same suite costs ~25% more CPU), so
+// every record carries the host it ran on and runs are only ever compared
+// with runs from the same host.
+const HOST = hostFingerprint()
+
 // --append resumes an interrupted batch: every planned run that already has a
-// valid record (or a warm-up record) is skipped; the rest run again.
+// valid record (or a warm-up record) *from this host* is skipped; the rest run
+// again here, so a batch that moves host builds a complete set on the new one.
 if (hasResults && flag('append')) {
   const text = [
     fs.existsSync(`${resultsDir}/runs.jsonl.gz`) ? zlib.gunzipSync(fs.readFileSync(`${resultsDir}/runs.jsonl.gz`)).toString('utf8') : '',
     fs.existsSync(`${resultsDir}/runs.jsonl`) ? fs.readFileSync(`${resultsDir}/runs.jsonl`, 'utf8') : '',
   ].join('\n')
   const done = new Set()
+  const hostOf = recordHostResolver(resultsDir)
+  let otherHost = 0
 
   for (const l of text.split('\n').filter(Boolean)) {
     const r = JSON.parse(l)
 
+    if (hostOf(r) !== HOST.key) {
+      otherHost++
+      continue
+    }
     if (r.run.warmup || !r.discarded) done.add(r.run.id.replace(/-retry\d+$/, ''))
   }
   const before = plan.length
 
   plan = plan.filter((r) => !done.has(r.id))
-  console.log(`resuming ${batch}: ${before - plan.length} runs already recorded, ${plan.length} to go`)
+  console.log(`resuming ${batch} on ${HOST.key}: ${before - plan.length} runs already recorded on this host, ${plan.length} to go (${otherHost} records from other hosts kept, not reused)`)
 }
 
 fs.mkdirSync(logsDir, { recursive: true })
@@ -145,6 +159,35 @@ const log = (msg) => {
 
   console.log(line)
   fs.appendFileSync(progressFile, `${line}\n`)
+}
+
+function hostFingerprint () {
+  let cpuModel = os.cpus()[0]?.model ?? 'unknown'
+
+  try {
+    cpuModel = fs.readFileSync('/proc/cpuinfo', 'utf8').match(/^model name\s*:\s*(.*)$/m)?.[1] ?? cpuModel
+  } catch {}
+  const cpus = os.cpus().length
+  const memGb = Number((os.totalmem() / 2 ** 30).toFixed(1))
+  const key = `${cpuModel} x${cpus} ${memGb}GB`
+
+  return { key, tag: crypto.createHash('sha256').update(key).digest('hex').slice(0, 8), cpuModel, cpus, memGb, kernel: os.release() }
+}
+
+// Records written before hosts were tagged get the host from the batch's
+// machine-<ms>.json files: the last one written before the run started.
+function recordHostResolver (dir) {
+  const machines = fs.readdirSync(dir).filter((f) => /^machine-\d+\.json$/.test(f))
+  .map((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, 'utf8')))
+  .map((m) => ({ t: Date.parse(m.recordedAt), key: `${m.cpuModel} x${m.cpus} ${m.memGb}GB` }))
+  .sort((a, b) => a.t - b.t)
+
+  return (r) => {
+    if (r.host?.key) return r.host.key
+    const t = r.measurement?.spawnMs
+
+    return t == null ? null : machines.filter((m) => m.t <= t).at(-1)?.key ?? null
+  }
 }
 
 function machineInfo () {
@@ -191,7 +234,7 @@ function assertNoSecret (text, where) {
 
 async function measureOnce (run, attempt, position, total) {
   const id = attempt ? `${run.id}-retry${attempt}` : run.id
-  const runDir = `${RUNS}/${outName}/${id}`
+  const runDir = `${RUNS}/${outName}/${HOST.tag}/${id}`
 
   if (!flag('no-kill')) killStrays({ log })
   await sleep(2000)
@@ -209,7 +252,7 @@ async function measureOnce (run, attempt, position, total) {
   }
 
   const events = readEvents(`${runDir}/events.jsonl`)
-  const rec = { id, batch, run: { ...run, id, attempt }, idleBefore: idle, measurement, events }
+  const rec = { id, batch, host: HOST, run: { ...run, id, attempt }, idleBefore: idle, measurement, events }
   let metrics = null
   let problems = []
 
@@ -234,8 +277,8 @@ async function measureOnce (run, attempt, position, total) {
 
   fs.writeFileSync(`${runDir}/record.json`, JSON.stringify(out, null, 2))
   fs.appendFileSync(`${resultsDir}/runs.jsonl`, `${line}\n`)
-  gzipInto(`${runDir}/stdout.log`, `${logsDir}/${id}.stdout.log.gz`)
-  gzipInto(`${runDir}/stderr.log`, `${logsDir}/${id}.stderr.log.gz`)
+  gzipInto(`${runDir}/stdout.log`, `${logsDir}/${id}.${HOST.tag}.stdout.log.gz`)
+  gzipInto(`${runDir}/stderr.log`, `${logsDir}/${id}.${HOST.tag}.stderr.log.gz`)
 
   const headline = metrics?.wallMs != null ? `wall ${(metrics.wallMs / 1000).toFixed(1)} s` : metrics?.startup?.toSpecListMs != null ? `ready ${(metrics.startup.toSpecListMs / 1000).toFixed(2)} s` : ''
 
@@ -246,7 +289,7 @@ async function measureOnce (run, attempt, position, total) {
 
 async function main () {
   fs.writeFileSync(`${resultsDir}/machine-${Date.now()}.json`, `${JSON.stringify(machineInfo(), null, 2)}\n`)
-  log(`batch ${batch}: ${plan.length} runs`)
+  log(`batch ${batch}: ${plan.length} runs on host ${HOST.tag} (${HOST.key}, kernel ${HOST.kernel})`)
 
   const queue = plan.map((run) => ({ run, attempt: 0 }))
   let discarded = 0
