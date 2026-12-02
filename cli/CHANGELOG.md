@@ -4,6 +4,7 @@
 **Bugfixes:**
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
+- On macOS, Cypress now detects browsers that are not installed directly in the `/Applications` folder, such as a browser in a subfolder of `/Applications`, in `~/Applications`, on another drive, or in another location managed by your organization. Previously, `cypress open`, `cypress run --browser` and `cypress info` only found a browser at `/Applications/<Browser>.app` and reported other installs as not found. Cypress still uses `/Applications/<Browser>.app` when it exists. Otherwise it prefers copies in `/Applications` or `~/Applications` over other locations, picks the highest version among copies in the same kind of location, and ignores copies in the Trash. Fixes [#35437](https://github.com/cypress-io/cypress/issues/35437).
 
 **Dependency Updates:**
 
@@ -91,7 +92,6 @@
 - Fixed an issue where run mode durations of 24 hours or more dropped the whole days, so a run that took exactly 24 hours was reported as `0ms` and a run of 26 hours as `2:00:00`. Fixes [#34976](https://github.com/cypress-io/cypress/issues/34976).
 - Fixed a regression in [16.3.0](#16-3-0) where privileged commands such as [`cy.task()`](https://on.cypress.io/task) and [`cy.origin()`](https://on.cypress.io/origin) failed with "must only be invoked from the spec file or support file" when the project set a fixed [`port`](https://on.cypress.io/configuration#Global) and `setupNodeEvents` returned a `baseUrl`. Fixed in [#35513](https://github.com/cypress-io/cypress/pull/35513).
 - Fixed an issue where Angular component tests with webpack failed with "`<spec>` is missing from the TypeScript compilation" when [`specPattern`](https://on.cypress.io/configuration#component) was left at its default or used braces, such as `{src,projects}/**/*.cy.ts`. Fixed in [#35531](https://github.com/cypress-io/cypress/pull/35531).
-- On macOS, Cypress now detects browsers that are not installed directly in the `/Applications` folder, such as a browser in a subfolder of `/Applications`, in `~/Applications`, or in another location managed by your organization. Previously, `cypress open`, `cypress run --browser` and `cypress info` only found a browser at `/Applications/<Browser>.app` and reported other installs as not found. When macOS knows of more than one copy of a browser, Cypress uses the one in `/Applications` if there is one, and ignores copies in the Trash or on a mounted disk image. Fixes [#35437](https://github.com/cypress-io/cypress/issues/35437).
 
 **Misc:**
 
