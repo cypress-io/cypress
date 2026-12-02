@@ -71,7 +71,8 @@ const config = makeConfig({
     Legacy({
       targets: ['last 3 major versions'],
       // Rolldown ignores the plugin's write of the polyfill chunk into the
-      // bundle, so the chunk is never emitted and its <script> tag 404s.
+      // bundle, so turning this on only adds a <script> tag for a file that
+      // is never emitted.
       modernPolyfills: false,
       renderLegacyChunks: false,
     }),

@@ -157,10 +157,10 @@ export class HtmlDataSource {
   }
 
   private replaceBody (html: string, serveConfig: { namespace: string }, isBrowserNetworkMode: boolean) {
-    // Start fetching the runner bundle with the page instead of when main.ts
-    // calls injectBundle(), which waits for the whole entry graph to download
-    // and evaluate. injectBundle() still appends the <script> after
-    // publishHostModules(), and reuses this response.
+    // Adds preload links for the runner bundle and stylesheet to <head>, so
+    // they download while the app's entry graph loads. main.ts only calls
+    // injectBundle() once that graph has evaluated; it still appends the
+    // <script> after publishHostModules(), and the browser reuses this response.
     const { namespace } = serveConfig
 
     html = html.replace('</head>', () => {
