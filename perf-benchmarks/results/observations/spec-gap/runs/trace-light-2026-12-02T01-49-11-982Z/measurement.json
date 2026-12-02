@@ -1,0 +1,43 @@
+{
+  "label": "trace-light",
+  "idle": 1,
+  "debug": false,
+  "captureDelayMs": 2500,
+  "spawnMs": 1796176157206,
+  "endMs": 1796176328211,
+  "wallMs": 171005,
+  "exit": {
+    "code": 0,
+    "signal": null,
+    "t": 1796176328210,
+    "error": null
+  },
+  "timedOut": false,
+  "cpuSec": 238.137,
+  "cpuUserSec": 191.47,
+  "cpuSystemSec": 46.65,
+  "cgroupMemMaxMb": 1125.7,
+  "backendCpuSec": 11.36,
+  "harnessCpuSec": 5.649,
+  "foreignCores": 0.075,
+  "leftoverProcs": 0,
+  "sampler": {
+    "peakCores": 2.509,
+    "peakPssMb": 1420.1,
+    "maxProcs": 21,
+    "processesSeen": 75,
+    "chromeMains": [
+      {
+        "pid": 10121,
+        "startMs": 1796176158592,
+        "seenMs": 1796176158707,
+        "debugPort": 37219,
+        "pipe": false,
+        "headless": "--headless=new",
+        "userDataDir": "/root/.config/Cypress/cy/production/browsers/chrome-for-testing-stable/run-9783",
+        "argc": 65
+      }
+    ]
+  },
+  "controllerError": null
+}

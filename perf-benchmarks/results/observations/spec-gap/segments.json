@@ -1,0 +1,518 @@
+{
+ "host230": {
+  "perPass": {
+   "plain": {
+    "dir": "plain-2026-12-02T01-19-49-772Z",
+    "wallS": 155.095,
+    "boundaries": 30,
+    "captures": 28,
+    "medianGapMs": 1140.5
+   },
+   "plain2": {
+    "dir": "plain2-2026-12-02T01-33-20-254Z",
+    "wallS": 145.157,
+    "boundaries": 30,
+    "captures": 28,
+    "medianGapMs": 1038.5
+   },
+   "debug": {
+    "dir": "debug-2026-12-02T01-30-12-428Z",
+    "wallS": 143.458,
+    "boundaries": 30,
+    "captures": 27,
+    "medianGapMs": 1021
+   },
+   "debug2": {
+    "dir": "debug2-2026-12-02T01-35-55-596Z",
+    "wallS": 147.914,
+    "boundaries": 30,
+    "captures": 28,
+    "medianGapMs": 1079.5
+   }
+  },
+  "boundaries": 120,
+  "boundariesWithAllMarkers": 111,
+  "medianGapMs": 1058.5,
+  "gapP10": 972,
+  "gapP90": 1194,
+  "sumOfSegmentMediansMs": 1058.2001953125,
+  "runnerTabLoadMs": 844,
+  "runnerTabShare": 0.7975806503709405,
+  "segments": [
+   {
+    "from": "lastTestEnd",
+    "to": "afterSpec",
+    "name": "Last test ends → after:spec",
+    "medianMs": 3,
+    "p10": 2,
+    "p90": 5,
+    "share": 0.002835002311745049
+   },
+   {
+    "from": "afterSpec",
+    "to": "browser.navStart",
+    "name": "Server teardown, new tab, reset, navigate",
+    "medianMs": 60.39990234375,
+    "p10": 52,
+    "p90": 74.10009765625,
+    "share": 0.05707795425790215
+   },
+   {
+    "from": "browser.navStart",
+    "to": "browser.runnerJsStart",
+    "name": "Runner HTML + app shell (≈60 files) until injectBundle",
+    "medianMs": 152.5,
+    "p10": 133.89990234375,
+    "p90": 179.5,
+    "share": 0.14411261751370666
+   },
+   {
+    "from": "browser.runnerJsStart",
+    "to": "browser.runnerJsEnd",
+    "name": "cypress_runner.js download (10.1 MB, Brotli on the fly)",
+    "medianMs": 316.300048828125,
+    "p10": 283,
+    "p90": 362.699951171875,
+    "share": 0.2989037898776021
+   },
+   {
+    "from": "browser.runnerJsEnd",
+    "to": "beforeSpec",
+    "name": "Evaluate runner bundle, init, app:connect, before:spec",
+    "medianMs": 375.199951171875,
+    "p10": 342.39990234375,
+    "p90": 408.300048828125,
+    "share": 0.35456424297963174
+   },
+   {
+    "from": "beforeSpec",
+    "to": "browser.specFrameNavStart",
+    "name": "Driver created, spec iframe inserted",
+    "medianMs": 69,
+    "p10": 57.10009765625,
+    "p90": 91.39990234375,
+    "share": 0.06520505317013613
+   },
+   {
+    "from": "browser.specFrameNavStart",
+    "to": "browser.specFrameLoad",
+    "name": "Spec iframe loads spec + support bundle",
+    "medianMs": 35.10009765625,
+    "p10": 28,
+    "p90": 50.39990234375,
+    "share": 0.03316961933264858
+   },
+   {
+    "from": "browser.specFrameLoad",
+    "to": "firstTestStart",
+    "name": "Mocha starts, first test begins",
+    "medianMs": 46.7001953125,
+    "p10": 36,
+    "p90": 62.800048828125,
+    "share": 0.044131720556627604
+   }
+  ],
+  "sub": [
+   {
+    "from": "afterSpec",
+    "to": "closeTabStart",
+    "n": 60,
+    "medianMs": 1,
+    "p10": 1,
+    "p90": 2
+   },
+   {
+    "from": "closeTabStart",
+    "to": "resetTabsDone",
+    "n": 60,
+    "medianMs": 42.5,
+    "p10": 38,
+    "p90": 55
+   },
+   {
+    "from": "resetTabsDone",
+    "to": "connectNewTab",
+    "n": 60,
+    "medianMs": 1,
+    "p10": 1,
+    "p90": 2
+   },
+   {
+    "from": "connectNewTab",
+    "to": "navigating",
+    "n": 60,
+    "medianMs": 13,
+    "p10": 11,
+    "p90": 16
+   },
+   {
+    "from": "navigating",
+    "to": "browser.navStart",
+    "n": 55,
+    "medianMs": 2.10009765625,
+    "p10": 1.5,
+    "p90": 2.800048828125
+   },
+   {
+    "from": "browser.runnerJsEnd",
+    "to": "socketConnected",
+    "n": 55,
+    "medianMs": 345,
+    "p10": 317.199951171875,
+    "p90": 365.099853515625
+   },
+   {
+    "from": "socketConnected",
+    "to": "beforeSpec",
+    "n": 60,
+    "medianMs": 22,
+    "p10": 19,
+    "p90": 27
+   }
+  ],
+  "transfer": {
+   "runnerJs": [
+    2142299
+   ],
+   "totalPerCapture": [
+    2989005,
+    2989005
+   ],
+   "resources": [
+    63,
+    70
+   ],
+   "cachedResources": 0
+  }
+ },
+ "host210": {
+  "perPass": {
+   "plain3": {
+    "dir": "plain3-2026-12-02T01-41-45-773Z",
+    "wallS": 188.588,
+    "boundaries": 30,
+    "captures": 28,
+    "medianGapMs": 1344.5
+   }
+  },
+  "boundaries": 30,
+  "boundariesWithAllMarkers": 28,
+  "medianGapMs": 1344.5,
+  "gapP10": 1272,
+  "gapP90": 1415,
+  "sumOfSegmentMediansMs": 1332.949951171875,
+  "runnerTabLoadMs": 1060.1500244140625,
+  "runnerTabShare": 0.7953412080341217,
+  "segments": [
+   {
+    "from": "lastTestEnd",
+    "to": "afterSpec",
+    "name": "Last test ends → after:spec",
+    "medianMs": 4,
+    "p10": 3,
+    "p90": 5,
+    "share": 0.0030008628579665454
+   },
+   {
+    "from": "afterSpec",
+    "to": "browser.navStart",
+    "name": "Server teardown, new tab, reset, navigate",
+    "medianMs": 74.9000244140625,
+    "p10": 66.89990234375,
+    "p90": 88.39990234375,
+    "share": 0.0561911753312369
+   },
+   {
+    "from": "browser.navStart",
+    "to": "browser.runnerJsStart",
+    "name": "Runner HTML + app shell (≈60 files) until injectBundle",
+    "medianMs": 189.6500244140625,
+    "p10": 174.39990234375,
+    "p90": 225.60009765625,
+    "share": 0.14227842856915218
+   },
+   {
+    "from": "browser.runnerJsStart",
+    "to": "browser.runnerJsEnd",
+    "name": "cypress_runner.js download (10.1 MB, Brotli on the fly)",
+    "medianMs": 412,
+    "p10": 389.60009765625,
+    "p90": 432.89990234375,
+    "share": 0.30908887437055416
+   },
+   {
+    "from": "browser.runnerJsEnd",
+    "to": "beforeSpec",
+    "name": "Evaluate runner bundle, init, app:connect, before:spec",
+    "medianMs": 458.5,
+    "p10": 423.5,
+    "p90": 487,
+    "share": 0.3439739050944153
+   },
+   {
+    "from": "beforeSpec",
+    "to": "browser.specFrameNavStart",
+    "name": "Driver created, spec iframe inserted",
+    "medianMs": 89.0999755859375,
+    "p10": 76.89990234375,
+    "p90": 108.10009765625,
+    "share": 0.06684420184539146
+   },
+   {
+    "from": "browser.specFrameNavStart",
+    "to": "browser.specFrameLoad",
+    "name": "Spec iframe loads spec + support bundle",
+    "medianMs": 44.5499267578125,
+    "p10": 34.89990234375,
+    "p90": 52.10009765625,
+    "share": 0.033422055133162376
+   },
+   {
+    "from": "browser.specFrameLoad",
+    "to": "firstTestStart",
+    "name": "Mocha starts, first test begins",
+    "medianMs": 60.25,
+    "p10": 49,
+    "p90": 70.89990234375,
+    "share": 0.04520049679812109
+   }
+  ],
+  "sub": [
+   {
+    "from": "afterSpec",
+    "to": "closeTabStart",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "closeTabStart",
+    "to": "resetTabsDone",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "resetTabsDone",
+    "to": "connectNewTab",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "connectNewTab",
+    "to": "navigating",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "navigating",
+    "to": "browser.navStart",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "browser.runnerJsEnd",
+    "to": "socketConnected",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "socketConnected",
+    "to": "beforeSpec",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   }
+  ],
+  "transfer": {
+   "runnerJs": [
+    2142299
+   ],
+   "totalPerCapture": [
+    2989005,
+    2989005
+   ],
+   "resources": [
+    63,
+    67
+   ],
+   "cachedResources": 0
+  }
+ },
+ "host210-trace": {
+  "perPass": {
+   "trace-light": {
+    "dir": "trace-light-2026-12-02T01-49-11-982Z",
+    "wallS": 171.005,
+    "boundaries": 30,
+    "captures": 28,
+    "medianGapMs": 1330.5
+   }
+  },
+  "boundaries": 30,
+  "boundariesWithAllMarkers": 28,
+  "medianGapMs": 1330.5,
+  "gapP10": 1259,
+  "gapP90": 1422,
+  "sumOfSegmentMediansMs": 1322.4000244140625,
+  "runnerTabLoadMs": 1051.5,
+  "runnerTabShare": 0.7951451758826951,
+  "segments": [
+   {
+    "from": "lastTestEnd",
+    "to": "afterSpec",
+    "name": "Last test ends → after:spec",
+    "medianMs": 4,
+    "p10": 3,
+    "p90": 6,
+    "share": 0.0030248033319360728
+   },
+   {
+    "from": "afterSpec",
+    "to": "browser.navStart",
+    "name": "Server teardown, new tab, reset, navigate",
+    "medianMs": 76.3499755859375,
+    "p10": 66.10009765625,
+    "p90": 87.10009765625,
+    "share": 0.05773591513639539
+   },
+   {
+    "from": "browser.navStart",
+    "to": "browser.runnerJsStart",
+    "name": "Runner HTML + app shell (≈60 files) until injectBundle",
+    "medianMs": 191.2000732421875,
+    "p10": 171.699951171875,
+    "p90": 220.199951171875,
+    "share": 0.14458565465234746
+   },
+   {
+    "from": "browser.runnerJsStart",
+    "to": "browser.runnerJsEnd",
+    "name": "cypress_runner.js download (10.1 MB, Brotli on the fly)",
+    "medianMs": 402.5999755859375,
+    "p10": 386.400146484375,
+    "p90": 428.39990234375,
+    "share": 0.3044464368974313
+   },
+   {
+    "from": "browser.runnerJsEnd",
+    "to": "beforeSpec",
+    "name": "Evaluate runner bundle, init, app:connect, before:spec",
+    "medianMs": 457.699951171875,
+    "p10": 436.199951171875,
+    "p90": 478.5,
+    "share": 0.3461130843329163
+   },
+   {
+    "from": "beforeSpec",
+    "to": "browser.specFrameNavStart",
+    "name": "Driver created, spec iframe inserted",
+    "medianMs": 93.550048828125,
+    "p10": 72.89990234375,
+    "p90": 122.699951171875,
+    "share": 0.07074262484952369
+   },
+   {
+    "from": "browser.specFrameNavStart",
+    "to": "browser.specFrameLoad",
+    "name": "Spec iframe loads spec + support bundle",
+    "medianMs": 39.1500244140625,
+    "p10": 34.199951171875,
+    "p90": 50.300048828125,
+    "share": 0.02960528107325871
+   },
+   {
+    "from": "browser.specFrameLoad",
+    "to": "firstTestStart",
+    "name": "Mocha starts, first test begins",
+    "medianMs": 57.8499755859375,
+    "p10": 48,
+    "p90": 77.199951171875,
+    "share": 0.04374619972619105
+   }
+  ],
+  "sub": [
+   {
+    "from": "afterSpec",
+    "to": "closeTabStart",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "closeTabStart",
+    "to": "resetTabsDone",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "resetTabsDone",
+    "to": "connectNewTab",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "connectNewTab",
+    "to": "navigating",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "navigating",
+    "to": "browser.navStart",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "browser.runnerJsEnd",
+    "to": "socketConnected",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   },
+   {
+    "from": "socketConnected",
+    "to": "beforeSpec",
+    "n": 0,
+    "medianMs": null,
+    "p10": null,
+    "p90": null
+   }
+  ],
+  "transfer": {
+   "runnerJs": [
+    2142299
+   ],
+   "totalPerCapture": [
+    2989005,
+    2989005
+   ],
+   "resources": [
+    63,
+    66
+   ],
+   "cachedResources": 0
+  }
+ }
+}

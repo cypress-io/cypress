@@ -1,0 +1,2383 @@
+{
+ "dir": "/home/user/bench-work/runs/dev-gap/plain-2026-12-02T01-19-49-772Z",
+ "boundaries": 30,
+ "medianGapMs": 1140.5,
+ "medianAfterToBeforeMs": 983,
+ "medianBeforeToStartMs": 166,
+ "runnerJsTransferBytes": 2142299,
+ "browserCaptures": 28,
+ "offsets": [
+  {
+   "key": "lastTestEnd",
+   "n": 30,
+   "medianMs": 0
+  },
+  {
+   "key": "afterSpec",
+   "n": 30,
+   "medianMs": 3
+  },
+  {
+   "key": "browser.navStart",
+   "n": 28,
+   "medianMs": 69.8
+  },
+  {
+   "key": "browser.htmlResponseEnd",
+   "n": 28,
+   "medianMs": 76
+  },
+  {
+   "key": "browser.runnerJsStart",
+   "n": 28,
+   "medianMs": 230.3
+  },
+  {
+   "key": "browser.domContentLoaded",
+   "n": 28,
+   "medianMs": 240.1
+  },
+  {
+   "key": "browser.appJsLastEnd",
+   "n": 28,
+   "medianMs": 329.8
+  },
+  {
+   "key": "browser.runnerJsEnd",
+   "n": 28,
+   "medianMs": 583.8
+  },
+  {
+   "key": "beforeSpec",
+   "n": 30,
+   "medianMs": 987
+  },
+  {
+   "key": "browser.load",
+   "n": 28,
+   "medianMs": 1000.6
+  },
+  {
+   "key": "browser.specFrameNavStart",
+   "n": 28,
+   "medianMs": 1063
+  },
+  {
+   "key": "browser.specFrameLoad",
+   "n": 28,
+   "medianMs": 1095.8
+  },
+  {
+   "key": "firstTestStart",
+   "n": 30,
+   "medianMs": 1140.5
+  }
+ ],
+ "cdpSummary": [],
+ "perBoundary": [
+  {
+   "from": "cypress/e2e/account/addresses-import.cy.ts",
+   "to": "cypress/e2e/account/avatar-upload.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174400613,
+    "afterSpec": 1796174400616,
+    "beforeSpec": 1796174401585,
+    "firstTestStart": 1796174401740,
+    "browser.navStart": 1796174400685.6,
+    "browser.htmlResponseEnd": 1796174400691.6,
+    "browser.runnerJsStart": 1796174400854.2002,
+    "browser.runnerJsEnd": 1796174401196.7002,
+    "browser.appJsLastEnd": 1796174400949.2002,
+    "browser.domContentLoaded": 1796174400864.2002,
+    "browser.load": 1796174401592.5,
+    "browser.specFrameNavStart": 1796174401653.1,
+    "browser.specFrameLoad": 1796174401701.2002
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/account/avatar-upload.cy.ts",
+    "navStart": 1796174400685.6,
+    "htmlResponseEnd": 1796174400691.6,
+    "domContentLoaded": 1796174400864.2002,
+    "load": 1796174401592.5,
+    "runnerJsStart": 1796174400854.2002,
+    "runnerJsEnd": 1796174401196.7002,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174400949.2002,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174401653.1,
+    "specFrameLoad": 1796174401701.2002,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174401694.7002,
+      "end": 1796174401702.9001,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/account/avatar-upload.cy.ts",
+      "start": 1796174401695.2002,
+      "end": 1796174401703.1,
+      "transfer": 6463,
+      "decoded": 21581
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174401767.6,
+      "end": 1796174401777.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174402075.3,
+      "end": 1796174402078.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174402200.1,
+      "end": 1796174402202.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174402338.1,
+      "end": 1796174402341.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174402426.5,
+      "end": 1796174402429.5,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174403185.9001,
+      "end": 1796174403188.9001,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/account/avatar-upload.cy.ts",
+   "to": "cypress/e2e/account/data-export.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174403895,
+    "afterSpec": 1796174403900,
+    "beforeSpec": 1796174404879,
+    "firstTestStart": 1796174405014,
+    "browser.navStart": 1796174403972.7,
+    "browser.htmlResponseEnd": 1796174403978.4,
+    "browser.runnerJsStart": 1796174404139.2,
+    "browser.runnerJsEnd": 1796174404478.8,
+    "browser.appJsLastEnd": 1796174404242.8,
+    "browser.domContentLoaded": 1796174404150,
+    "browser.load": 1796174404885.8,
+    "browser.specFrameNavStart": 1796174404941.1,
+    "browser.specFrameLoad": 1796174404965.8
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/account/data-export.cy.ts",
+    "navStart": 1796174403972.7,
+    "htmlResponseEnd": 1796174403978.4,
+    "domContentLoaded": 1796174404150,
+    "load": 1796174404885.8,
+    "runnerJsStart": 1796174404139.2,
+    "runnerJsEnd": 1796174404478.8,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174404242.8,
+    "resources": 67,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174404941.1,
+    "specFrameLoad": 1796174404965.8,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174404962.8,
+      "end": 1796174404972.4001,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/account/data-export.cy.ts",
+      "start": 1796174404963.2002,
+      "end": 1796174404972.6,
+      "transfer": 10576,
+      "decoded": 30983
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405035,
+      "end": 1796174405040.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405073.7002,
+      "end": 1796174405076.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405361.9001,
+      "end": 1796174405364.4001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405431,
+      "end": 1796174405433.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405466.9001,
+      "end": 1796174405468.9001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405638.1,
+      "end": 1796174405640.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405656.9001,
+      "end": 1796174405658.9001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405705.6,
+      "end": 1796174405707.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405742.6,
+      "end": 1796174405746.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405907.6,
+      "end": 1796174405910.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405925.5,
+      "end": 1796174405928.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405932,
+      "end": 1796174405934.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174405972.8,
+      "end": 1796174405974.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174406005.2002,
+      "end": 1796174406007.1,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174406184.5,
+      "end": 1796174406186.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174406280.1,
+      "end": 1796174406282,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174406297.3,
+      "end": 1796174406299.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174406326.4001,
+      "end": 1796174406329.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174406361.3,
+      "end": 1796174406363,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/account/data-export.cy.ts",
+   "to": "cypress/e2e/account/preferences.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174406688,
+    "afterSpec": 1796174406691,
+    "beforeSpec": 1796174407560,
+    "firstTestStart": 1796174407735,
+    "browser.navStart": 1796174406745.5,
+    "browser.htmlResponseEnd": 1796174406750,
+    "browser.runnerJsStart": 1796174406881.1,
+    "browser.runnerJsEnd": 1796174407191.3,
+    "browser.appJsLastEnd": 1796174406971.4,
+    "browser.domContentLoaded": 1796174406890.4,
+    "browser.load": 1796174407578,
+    "browser.specFrameNavStart": 1796174407620.7,
+    "browser.specFrameLoad": 1796174407664.4
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/account/preferences.cy.ts",
+    "navStart": 1796174406745.5,
+    "htmlResponseEnd": 1796174406750,
+    "domContentLoaded": 1796174406890.4,
+    "load": 1796174407578,
+    "runnerJsStart": 1796174406881.1,
+    "runnerJsEnd": 1796174407191.3,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174406971.4,
+    "resources": 67,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174407620.7,
+    "specFrameLoad": 1796174407664.4,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174407658.0999,
+      "end": 1796174407661.5999,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/account/preferences.cy.ts",
+      "start": 1796174407658.7,
+      "end": 1796174407663.2,
+      "transfer": 8291,
+      "decoded": 29593
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174407760.9,
+      "end": 1796174407768,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174408241.5999,
+      "end": 1796174408244.0999,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174409130.5999,
+      "end": 1796174409133,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/account/preferences.cy.ts",
+   "to": "cypress/e2e/account/profile.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174411101,
+    "afterSpec": 1796174411104,
+    "beforeSpec": 1796174412091,
+    "firstTestStart": 1796174412258,
+    "browser.navStart": 1796174411178.4,
+    "browser.htmlResponseEnd": 1796174411184.2,
+    "browser.runnerJsStart": 1796174411333.7,
+    "browser.runnerJsEnd": 1796174411698.5,
+    "browser.appJsLastEnd": 1796174411440.5,
+    "browser.domContentLoaded": 1796174411341.7998,
+    "browser.load": 1796174412118.0999,
+    "browser.specFrameNavStart": 1796174412173.3,
+    "browser.specFrameLoad": 1796174412216.4001
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/account/profile.cy.ts",
+    "navStart": 1796174411178.4,
+    "htmlResponseEnd": 1796174411184.2,
+    "domContentLoaded": 1796174411341.7998,
+    "load": 1796174412118.0999,
+    "runnerJsStart": 1796174411333.7,
+    "runnerJsEnd": 1796174411698.5,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174411440.5,
+    "resources": 64,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174412173.3,
+    "specFrameLoad": 1796174412216.4001,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174412210.7,
+      "end": 1796174412218.7,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/account/profile.cy.ts",
+      "start": 1796174412211.5,
+      "end": 1796174412220,
+      "transfer": 8349,
+      "decoded": 33061
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174412286.4001,
+      "end": 1796174412293.9001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174413108.5,
+      "end": 1796174413111.6,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/account/profile.cy.ts",
+   "to": "cypress/e2e/admin/dashboard.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174417547,
+    "afterSpec": 1796174417550,
+    "beforeSpec": 1796174418518,
+    "firstTestStart": 1796174418683,
+    "browser.navStart": 1796174417652.3,
+    "browser.htmlResponseEnd": 1796174417657.6,
+    "browser.runnerJsStart": 1796174417799.5,
+    "browser.runnerJsEnd": 1796174418138.5,
+    "browser.appJsLastEnd": 1796174417882.7,
+    "browser.domContentLoaded": 1796174417807.9001,
+    "browser.load": 1796174418531.8,
+    "browser.specFrameNavStart": 1796174418604.6,
+    "browser.specFrameLoad": 1796174418633.4001
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/admin/dashboard.cy.ts",
+    "navStart": 1796174417652.3,
+    "htmlResponseEnd": 1796174417657.6,
+    "domContentLoaded": 1796174417807.9001,
+    "load": 1796174418531.8,
+    "runnerJsStart": 1796174417799.5,
+    "runnerJsEnd": 1796174418138.5,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174417882.7,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174418604.6,
+    "specFrameLoad": 1796174418633.4001,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174418629.2002,
+      "end": 1796174418636.8,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/admin/dashboard.cy.ts",
+      "start": 1796174418629.6,
+      "end": 1796174418637.7002,
+      "transfer": 13301,
+      "decoded": 40849
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174418703,
+      "end": 1796174418705.5,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174419059.9001,
+      "end": 1796174419062.2002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174419249.9001,
+      "end": 1796174419252.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174419929.7002,
+      "end": 1796174419932.2002,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/admin/dashboard.cy.ts",
+   "to": "cypress/e2e/admin/featured-dnd.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174420462,
+    "afterSpec": 1796174420467,
+    "beforeSpec": 1796174421321,
+    "firstTestStart": 1796174421488,
+    "browser.navStart": 1796174420519.1,
+    "browser.htmlResponseEnd": 1796174420524.2002,
+    "browser.runnerJsStart": 1796174420655.9001,
+    "browser.runnerJsEnd": 1796174420944.4001,
+    "browser.appJsLastEnd": 1796174420737.1,
+    "browser.domContentLoaded": 1796174420664.9001,
+    "browser.load": 1796174421327.6,
+    "browser.specFrameNavStart": 1796174421397.5,
+    "browser.specFrameLoad": 1796174421432.4
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/admin/featured-dnd.cy.ts",
+    "navStart": 1796174420519.1,
+    "htmlResponseEnd": 1796174420524.2002,
+    "domContentLoaded": 1796174420664.9001,
+    "load": 1796174421327.6,
+    "runnerJsStart": 1796174420655.9001,
+    "runnerJsEnd": 1796174420944.4001,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174420737.1,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174421397.5,
+    "specFrameLoad": 1796174421432.4,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174421424.8,
+      "end": 1796174421433.8,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/admin/featured-dnd.cy.ts",
+      "start": 1796174421425,
+      "end": 1796174421436.3,
+      "transfer": 10736,
+      "decoded": 32200
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174421513.6,
+      "end": 1796174421520.4,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174422115.1,
+      "end": 1796174422117.7,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174422519.9,
+      "end": 1796174422523.5,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/admin/featured-dnd.cy.ts",
+   "to": "cypress/e2e/admin/orders-export.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174423659,
+    "afterSpec": 1796174423662,
+    "beforeSpec": 1796174424636,
+    "firstTestStart": 1796174424798,
+    "browser.navStart": 1796174423728.4,
+    "browser.htmlResponseEnd": 1796174423734.5999,
+    "browser.runnerJsStart": 1796174423892.5,
+    "browser.runnerJsEnd": 1796174424236.4,
+    "browser.appJsLastEnd": 1796174423977.7,
+    "browser.domContentLoaded": 1796174423900.7998,
+    "browser.load": 1796174424649,
+    "browser.specFrameNavStart": 1796174424697.7,
+    "browser.specFrameLoad": 1796174424735.2
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/admin/orders-export.cy.ts",
+    "navStart": 1796174423728.4,
+    "htmlResponseEnd": 1796174423734.5999,
+    "domContentLoaded": 1796174423900.7998,
+    "load": 1796174424649,
+    "runnerJsStart": 1796174423892.5,
+    "runnerJsEnd": 1796174424236.4,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174423977.7,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174424697.7,
+    "specFrameLoad": 1796174424735.2,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174424730.8,
+      "end": 1796174424739.8,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/admin/orders-export.cy.ts",
+      "start": 1796174424731.2,
+      "end": 1796174424739.7,
+      "transfer": 10881,
+      "decoded": 30995
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174424822.5999,
+      "end": 1796174424831.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174424868.7,
+      "end": 1796174424871,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174425317.0999,
+      "end": 1796174425319.9,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174425340.8,
+      "end": 1796174425343.5,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174425430.4,
+      "end": 1796174425432.9,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174425464.5,
+      "end": 1796174425466.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174425999.8,
+      "end": 1796174426003.2,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174426018.8,
+      "end": 1796174426021.5999,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174426083.7,
+      "end": 1796174426086.4,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174426125.0999,
+      "end": 1796174426131.2,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/admin/orders-export.cy.ts",
+   "to": "cypress/e2e/admin/orders-table.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174427951,
+    "afterSpec": 1796174427955,
+    "beforeSpec": 1796174429033,
+    "firstTestStart": 1796174429238,
+    "browser.navStart": 1796174428042.5,
+    "browser.htmlResponseEnd": 1796174428050,
+    "browser.runnerJsStart": 1796174428222,
+    "browser.runnerJsEnd": 1796174428597,
+    "browser.appJsLastEnd": 1796174428321,
+    "browser.domContentLoaded": 1796174428231.9,
+    "browser.load": 1796174429045.5,
+    "browser.specFrameNavStart": 1796174429121.3,
+    "browser.specFrameLoad": 1796174429178.6
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/admin/orders-table.cy.ts",
+    "navStart": 1796174428042.5,
+    "htmlResponseEnd": 1796174428050,
+    "domContentLoaded": 1796174428231.9,
+    "load": 1796174429045.5,
+    "runnerJsStart": 1796174428222,
+    "runnerJsEnd": 1796174428597,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174428321,
+    "resources": 64,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174429121.3,
+    "specFrameLoad": 1796174429178.6,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174429174,
+      "end": 1796174429183.5,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/admin/orders-table.cy.ts",
+      "start": 1796174429174.7,
+      "end": 1796174429184,
+      "transfer": 16004,
+      "decoded": 60478
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174429265.2,
+      "end": 1796174429274.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174429781,
+      "end": 1796174429783.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174430471.9001,
+      "end": 1796174430474.9001,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/admin/orders-table.cy.ts",
+   "to": "cypress/e2e/admin/products-admin.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174436808,
+    "afterSpec": 1796174436812,
+    "beforeSpec": 1796174437814,
+    "firstTestStart": 1796174438014,
+    "browser.navStart": 1796174436881.1,
+    "browser.htmlResponseEnd": 1796174436886.7002,
+    "browser.runnerJsStart": 1796174437105.4001,
+    "browser.runnerJsEnd": 1796174437427,
+    "browser.appJsLastEnd": 1796174437192,
+    "browser.domContentLoaded": 1796174437114.4001,
+    "browser.load": 1796174437829.6,
+    "browser.specFrameNavStart": 1796174437918.3,
+    "browser.specFrameLoad": 1796174437948.1
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/admin/products-admin.cy.ts",
+    "navStart": 1796174436881.1,
+    "htmlResponseEnd": 1796174436886.7002,
+    "domContentLoaded": 1796174437114.4001,
+    "load": 1796174437829.6,
+    "runnerJsStart": 1796174437105.4001,
+    "runnerJsEnd": 1796174437427,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174437192,
+    "resources": 64,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174437918.3,
+    "specFrameLoad": 1796174437948.1,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174437944.7,
+      "end": 1796174437950.9001,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/admin/products-admin.cy.ts",
+      "start": 1796174437945.1,
+      "end": 1796174437952.4001,
+      "transfer": 16158,
+      "decoded": 59678
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174438038.4001,
+      "end": 1796174438046.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174439229.5,
+      "end": 1796174439232.2,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/admin/products-admin.cy.ts",
+   "to": "cypress/e2e/auth/login-ui.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174443983,
+    "afterSpec": 1796174443986,
+    "beforeSpec": 1796174445021,
+    "firstTestStart": 1796174445185,
+    "browser.navStart": 1796174444042.5,
+    "browser.htmlResponseEnd": 1796174444048.8,
+    "browser.runnerJsStart": 1796174444206.8,
+    "browser.runnerJsEnd": 1796174444584.2,
+    "browser.appJsLastEnd": 1796174444313.9,
+    "browser.domContentLoaded": 1796174444219.7,
+    "browser.load": 1796174445029.8,
+    "browser.specFrameNavStart": 1796174445093.7,
+    "browser.specFrameLoad": 1796174445129.5
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/auth/login-ui.cy.ts",
+    "navStart": 1796174444042.5,
+    "htmlResponseEnd": 1796174444048.8,
+    "domContentLoaded": 1796174444219.7,
+    "load": 1796174445029.8,
+    "runnerJsStart": 1796174444206.8,
+    "runnerJsEnd": 1796174444584.2,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174444313.9,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174445093.7,
+    "specFrameLoad": 1796174445129.5,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174445124.5999,
+      "end": 1796174445131.4,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/auth/login-ui.cy.ts",
+      "start": 1796174445125,
+      "end": 1796174445131.5999,
+      "transfer": 10004,
+      "decoded": 39462
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174445219.3,
+      "end": 1796174445228.5999,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174445856.9,
+      "end": 1796174445861.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174446371.5,
+      "end": 1796174446374.4,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/auth/login-ui.cy.ts",
+   "to": "cypress/e2e/auth/password-reset.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174451498,
+    "afterSpec": 1796174451502,
+    "beforeSpec": 1796174452519,
+    "firstTestStart": 1796174452710,
+    "browser.navStart": 1796174451568.3,
+    "browser.htmlResponseEnd": 1796174451574.4001,
+    "browser.runnerJsStart": 1796174451770,
+    "browser.runnerJsEnd": 1796174452130,
+    "browser.appJsLastEnd": 1796174451870.1,
+    "browser.domContentLoaded": 1796174451779.4001,
+    "browser.load": 1796174452535.8,
+    "browser.specFrameNavStart": 1796174452600.6,
+    "browser.specFrameLoad": 1796174452644.3
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/auth/password-reset.cy.ts",
+    "navStart": 1796174451568.3,
+    "htmlResponseEnd": 1796174451574.4001,
+    "domContentLoaded": 1796174451779.4001,
+    "load": 1796174452535.8,
+    "runnerJsStart": 1796174451770,
+    "runnerJsEnd": 1796174452130,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174451870.1,
+    "resources": 64,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174452600.6,
+    "specFrameLoad": 1796174452644.3,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174452637.5,
+      "end": 1796174452645.5,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/auth/password-reset.cy.ts",
+      "start": 1796174452637.9001,
+      "end": 1796174452646.4001,
+      "transfer": 9429,
+      "decoded": 31700
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174452739.4001,
+      "end": 1796174452752.4001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174453556.8,
+      "end": 1796174453561.4001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174453688.4001,
+      "end": 1796174453692.5,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174454002.8,
+      "end": 1796174454005.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174454048.8,
+      "end": 1796174454051.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174454099.4001,
+      "end": 1796174454102,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/auth/password-reset.cy.ts",
+   "to": "cypress/e2e/auth/session-api.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174456482,
+    "afterSpec": 1796174456487,
+    "beforeSpec": 1796174457451,
+    "firstTestStart": 1796174457614,
+    "browser.navStart": 1796174456548.9,
+    "browser.htmlResponseEnd": 1796174456554.9,
+    "browser.runnerJsStart": 1796174456718.2,
+    "browser.runnerJsEnd": 1796174457069.7998,
+    "browser.appJsLastEnd": 1796174456816.2,
+    "browser.domContentLoaded": 1796174456727.7998,
+    "browser.load": 1796174457470.9,
+    "browser.specFrameNavStart": 1796174457519.4,
+    "browser.specFrameLoad": 1796174457567.2998
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/auth/session-api.cy.ts",
+    "navStart": 1796174456548.9,
+    "htmlResponseEnd": 1796174456554.9,
+    "domContentLoaded": 1796174456727.7998,
+    "load": 1796174457470.9,
+    "runnerJsStart": 1796174456718.2,
+    "runnerJsEnd": 1796174457069.7998,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174456816.2,
+    "resources": 68,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174457519.4,
+    "specFrameLoad": 1796174457567.2998,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174457563.4,
+      "end": 1796174457572.5,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/auth/session-api.cy.ts",
+      "start": 1796174457563.9,
+      "end": 1796174457575.7,
+      "transfer": 10856,
+      "decoded": 35960
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174457637,
+      "end": 1796174457644.2998,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174458090.5999,
+      "end": 1796174458099.2,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174458167.2,
+      "end": 1796174458170,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174458378.2998,
+      "end": 1796174458380.9,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174459036.4,
+      "end": 1796174459038.9,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/auth/session-api.cy.ts",
+   "to": "cypress/e2e/auth/sso-origin.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174460378,
+    "afterSpec": 1796174460380,
+    "beforeSpec": 1796174461241,
+    "firstTestStart": 1796174461372,
+    "browser.navStart": 1796174460435,
+    "browser.htmlResponseEnd": 1796174460440,
+    "browser.runnerJsStart": 1796174460578,
+    "browser.runnerJsEnd": 1796174460879.5,
+    "browser.appJsLastEnd": 1796174460672.6,
+    "browser.domContentLoaded": 1796174460585.9,
+    "browser.load": 1796174461254.2,
+    "browser.specFrameNavStart": 1796174461305.1,
+    "browser.specFrameLoad": 1796174461337.1
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/auth/sso-origin.cy.ts",
+    "navStart": 1796174460435,
+    "htmlResponseEnd": 1796174460440,
+    "domContentLoaded": 1796174460585.9,
+    "load": 1796174461254.2,
+    "runnerJsStart": 1796174460578,
+    "runnerJsEnd": 1796174460879.5,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174460672.6,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174461305.1,
+    "specFrameLoad": 1796174461337.1,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174461332.5,
+      "end": 1796174461340.6,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/auth/sso-origin.cy.ts",
+      "start": 1796174461333,
+      "end": 1796174461341.1,
+      "transfer": 10711,
+      "decoded": 34368
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174461399.2002,
+      "end": 1796174461405.9001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174461649.8,
+      "end": 1796174461652.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "http://127.0.0.1:4401/__cypress/automation/setLocalStorage?http://127.0.0.1:4401",
+      "start": 1796174462825.8,
+      "end": 1796174462843.1,
+      "transfer": 0,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174462848,
+      "end": 1796174462850,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/auth/sso-origin.cy.ts",
+   "to": "cypress/e2e/cart/cart.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174465250,
+    "afterSpec": 1796174465254,
+    "beforeSpec": 1796174466180,
+    "firstTestStart": 1796174466370,
+    "browser.navStart": 1796174465318.7,
+    "browser.htmlResponseEnd": 1796174465323.5,
+    "browser.runnerJsStart": 1796174465461.5999,
+    "browser.runnerJsEnd": 1796174465803.2,
+    "browser.appJsLastEnd": 1796174465550.9,
+    "browser.domContentLoaded": 1796174465469.0999,
+    "browser.load": 1796174466202.9,
+    "browser.specFrameNavStart": 1796174466278.6,
+    "browser.specFrameLoad": 1796174466318.7002
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/cart/cart.cy.ts",
+    "navStart": 1796174465318.7,
+    "htmlResponseEnd": 1796174465323.5,
+    "domContentLoaded": 1796174465469.0999,
+    "load": 1796174466202.9,
+    "runnerJsStart": 1796174465461.5999,
+    "runnerJsEnd": 1796174465803.2,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174465550.9,
+    "resources": 67,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174466278.6,
+    "specFrameLoad": 1796174466318.7002,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174466314.8,
+      "end": 1796174466320.5,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/cart/cart.cy.ts",
+      "start": 1796174466315.4001,
+      "end": 1796174466320.6,
+      "transfer": 11193,
+      "decoded": 47553
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174466391.2002,
+      "end": 1796174466399.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174467238.6,
+      "end": 1796174467241.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174467543,
+      "end": 1796174467545.5,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174467750.2002,
+      "end": 1796174467752.6,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/cart/cart.cy.ts",
+   "to": "cypress/e2e/catalog/filters-sort.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174469829,
+    "afterSpec": 1796174469832,
+    "beforeSpec": 1796174470666,
+    "firstTestStart": 1796174470813,
+    "browser.navStart": 1796174469879.8,
+    "browser.htmlResponseEnd": 1796174469884.5,
+    "browser.runnerJsStart": 1796174470011.1,
+    "browser.runnerJsEnd": 1796174470309.3,
+    "browser.appJsLastEnd": 1796174470096.3,
+    "browser.domContentLoaded": 1796174470019.6,
+    "browser.load": 1796174470679,
+    "browser.specFrameNavStart": 1796174470735.4,
+    "browser.specFrameLoad": 1796174470774.0999
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/catalog/filters-sort.cy.ts",
+    "navStart": 1796174469879.8,
+    "htmlResponseEnd": 1796174469884.5,
+    "domContentLoaded": 1796174470019.6,
+    "load": 1796174470679,
+    "runnerJsStart": 1796174470011.1,
+    "runnerJsEnd": 1796174470309.3,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174470096.3,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174470735.4,
+    "specFrameLoad": 1796174470774.0999,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174470772.4,
+      "end": 1796174470777.9,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/catalog/filters-sort.cy.ts",
+      "start": 1796174470773.0999,
+      "end": 1796174470780,
+      "transfer": 8857,
+      "decoded": 39787
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174470832.7,
+      "end": 1796174470835,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174471331.4,
+      "end": 1796174471333.7,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174471771.2,
+      "end": 1796174471775.2,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/catalog/filters-sort.cy.ts",
+   "to": "cypress/e2e/catalog/pagination.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174475192,
+    "afterSpec": 1796174475197,
+    "beforeSpec": 1796174476205,
+    "firstTestStart": 1796174476367,
+    "browser.navStart": 1796174475265.5,
+    "browser.htmlResponseEnd": 1796174475271.4,
+    "browser.runnerJsStart": 1796174475419.8,
+    "browser.runnerJsEnd": 1796174475775.3,
+    "browser.appJsLastEnd": 1796174475511.5,
+    "browser.domContentLoaded": 1796174475431.5,
+    "browser.load": 1796174476230.3,
+    "browser.specFrameNavStart": 1796174476296.4,
+    "browser.specFrameLoad": 1796174476324.4
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/catalog/pagination.cy.ts",
+    "navStart": 1796174475265.5,
+    "htmlResponseEnd": 1796174475271.4,
+    "domContentLoaded": 1796174475431.5,
+    "load": 1796174476230.3,
+    "runnerJsStart": 1796174475419.8,
+    "runnerJsEnd": 1796174475775.3,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174475511.5,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174476296.4,
+    "specFrameLoad": 1796174476324.4,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174476320.5,
+      "end": 1796174476327.7,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/catalog/pagination.cy.ts",
+      "start": 1796174476320.9,
+      "end": 1796174476328.0999,
+      "transfer": 5740,
+      "decoded": 23509
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174476398.7,
+      "end": 1796174476408.5999,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174476922.2,
+      "end": 1796174476925.2,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174477296.2,
+      "end": 1796174477299.0999,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/catalog/pagination.cy.ts",
+   "to": "cypress/e2e/catalog/search.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174478736,
+    "afterSpec": 1796174478739,
+    "beforeSpec": 1796174479736,
+    "firstTestStart": 1796174479899,
+    "browser.navStart": 1796174478812.3,
+    "browser.htmlResponseEnd": 1796174478818.3,
+    "browser.runnerJsStart": 1796174478998.1,
+    "browser.runnerJsEnd": 1796174479338.3,
+    "browser.appJsLastEnd": 1796174479087.2,
+    "browser.domContentLoaded": 1796174479011.3,
+    "browser.load": 1796174479754.9001,
+    "browser.specFrameNavStart": 1796174479809.1,
+    "browser.specFrameLoad": 1796174479839.3
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/catalog/search.cy.ts",
+    "navStart": 1796174478812.3,
+    "htmlResponseEnd": 1796174478818.3,
+    "domContentLoaded": 1796174479011.3,
+    "load": 1796174479754.9001,
+    "runnerJsStart": 1796174478998.1,
+    "runnerJsEnd": 1796174479338.3,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174479087.2,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174479809.1,
+    "specFrameLoad": 1796174479839.3,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174479836.2002,
+      "end": 1796174479854.7002,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/catalog/search.cy.ts",
+      "start": 1796174479836.6,
+      "end": 1796174479854.8,
+      "transfer": 8435,
+      "decoded": 33738
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174479921.5,
+      "end": 1796174479931.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174480519.1,
+      "end": 1796174480521.4001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174481146.8,
+      "end": 1796174481149.3,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/catalog/search.cy.ts",
+   "to": "cypress/e2e/catalog/stubbed-responses.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174485338,
+    "afterSpec": 1796174485340,
+    "beforeSpec": 1796174486263,
+    "firstTestStart": 1796174486438,
+    "browser.navStart": 1796174485404.4,
+    "browser.htmlResponseEnd": 1796174485411.2,
+    "browser.runnerJsStart": 1796174485561.2998,
+    "browser.runnerJsEnd": 1796174485894.5,
+    "browser.appJsLastEnd": 1796174485653.2998,
+    "browser.domContentLoaded": 1796174485570.9,
+    "browser.load": 1796174486274.9,
+    "browser.specFrameNavStart": 1796174486349.6,
+    "browser.specFrameLoad": 1796174486381.4001
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/catalog/stubbed-responses.cy.ts",
+    "navStart": 1796174485404.4,
+    "htmlResponseEnd": 1796174485411.2,
+    "domContentLoaded": 1796174485570.9,
+    "load": 1796174486274.9,
+    "runnerJsStart": 1796174485561.2998,
+    "runnerJsEnd": 1796174485894.5,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174485653.2998,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174486349.6,
+    "specFrameLoad": 1796174486381.4001,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174486377,
+      "end": 1796174486382.6,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/catalog/stubbed-responses.cy.ts",
+      "start": 1796174486377.4001,
+      "end": 1796174486384.3,
+      "transfer": 10097,
+      "decoded": 37273
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174486468.1,
+      "end": 1796174486479.7002,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174486787.8,
+      "end": 1796174486791.5,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174487043.5,
+      "end": 1796174487045.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174487244.3,
+      "end": 1796174487246.3,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/catalog/stubbed-responses.cy.ts",
+   "to": "cypress/e2e/checkout/checkout-api-seeded.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174489991,
+    "afterSpec": 1796174489995,
+    "beforeSpec": 1796174491023,
+    "firstTestStart": 1796174491248,
+    "browser.navStart": 1796174490067.4,
+    "browser.htmlResponseEnd": 1796174490073.7998,
+    "browser.runnerJsStart": 1796174490247,
+    "browser.runnerJsEnd": 1796174490590.7998,
+    "browser.appJsLastEnd": 1796174490339.7,
+    "browser.domContentLoaded": 1796174490257.4,
+    "browser.load": 1796174491045.5,
+    "browser.specFrameNavStart": 1796174491114.9,
+    "browser.specFrameLoad": 1796174491204.7
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/checkout/checkout-api-seeded.cy.ts",
+    "navStart": 1796174490067.4,
+    "htmlResponseEnd": 1796174490073.7998,
+    "domContentLoaded": 1796174490257.4,
+    "load": 1796174491045.5,
+    "runnerJsStart": 1796174490247,
+    "runnerJsEnd": 1796174490590.7998,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174490339.7,
+    "resources": 65,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174491114.9,
+    "specFrameLoad": 1796174491204.7,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174491193.7998,
+      "end": 1796174491198,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/checkout/checkout-api-seeded.cy.ts",
+      "start": 1796174491195.0999,
+      "end": 1796174491203.5,
+      "transfer": 14889,
+      "decoded": 51340
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174491274.5999,
+      "end": 1796174491284.7998,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174491746.4,
+      "end": 1796174491750,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174492083.5999,
+      "end": 1796174492086.2998,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/checkout/checkout-api-seeded.cy.ts",
+   "to": "cypress/e2e/checkout/checkout-happy.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174493745,
+    "afterSpec": 1796174493747,
+    "beforeSpec": 1796174494778,
+    "firstTestStart": 1796174494965,
+    "browser.navStart": 1796174493819.7,
+    "browser.htmlResponseEnd": 1796174493826.8,
+    "browser.runnerJsStart": 1796174493982.9,
+    "browser.runnerJsEnd": 1796174494369.5,
+    "browser.appJsLastEnd": 1796174494076.5,
+    "browser.domContentLoaded": 1796174493994.5999,
+    "browser.load": 1796174494802.2,
+    "browser.specFrameNavStart": 1796174494873.5,
+    "browser.specFrameLoad": 1796174494904.6
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/checkout/checkout-happy.cy.ts",
+    "navStart": 1796174493819.7,
+    "htmlResponseEnd": 1796174493826.8,
+    "domContentLoaded": 1796174493994.5999,
+    "load": 1796174494802.2,
+    "runnerJsStart": 1796174493982.9,
+    "runnerJsEnd": 1796174494369.5,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174494076.5,
+    "resources": 63,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174494873.5,
+    "specFrameLoad": 1796174494904.6,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174494900,
+      "end": 1796174494910.7,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/checkout/checkout-happy.cy.ts",
+      "start": 1796174494900.4,
+      "end": 1796174494910.8,
+      "transfer": 17158,
+      "decoded": 64109
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174494991.6,
+      "end": 1796174495000.7,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/checkout/checkout-happy.cy.ts",
+   "to": "cypress/e2e/checkout/checkout-validation.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174502341,
+    "afterSpec": 1796174502345,
+    "beforeSpec": 1796174503372,
+    "firstTestStart": 1796174503552,
+    "browser.navStart": 1796174502415.1,
+    "browser.htmlResponseEnd": 1796174502421.3,
+    "browser.runnerJsStart": 1796174502566.4001,
+    "browser.runnerJsEnd": 1796174502965.3,
+    "browser.appJsLastEnd": 1796174502666.3,
+    "browser.domContentLoaded": 1796174502574.9001,
+    "browser.load": 1796174503387.4001,
+    "browser.specFrameNavStart": 1796174503455.7,
+    "browser.specFrameLoad": 1796174503489.7
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/checkout/checkout-validation.cy.ts",
+    "navStart": 1796174502415.1,
+    "htmlResponseEnd": 1796174502421.3,
+    "domContentLoaded": 1796174502574.9001,
+    "load": 1796174503387.4001,
+    "runnerJsStart": 1796174502566.4001,
+    "runnerJsEnd": 1796174502965.3,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174502666.3,
+    "resources": 63,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174503455.7,
+    "specFrameLoad": 1796174503489.7,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174503484.8,
+      "end": 1796174503492.8,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/checkout/checkout-validation.cy.ts",
+      "start": 1796174503485.5,
+      "end": 1796174503496.5,
+      "transfer": 14392,
+      "decoded": 50820
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174503586.9,
+      "end": 1796174503594.0999,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/checkout/checkout-validation.cy.ts",
+   "to": "cypress/e2e/misc/command-palette.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174515209,
+    "afterSpec": 1796174515212,
+    "beforeSpec": 1796174516217,
+    "firstTestStart": 1796174516362,
+    "browser.navStart": 1796174515276.9,
+    "browser.htmlResponseEnd": 1796174515282.4,
+    "browser.runnerJsStart": 1796174515470.9,
+    "browser.runnerJsEnd": 1796174515801.5,
+    "browser.appJsLastEnd": 1796174515561.2998,
+    "browser.domContentLoaded": 1796174515480,
+    "browser.load": 1796174516223.2,
+    "browser.specFrameNavStart": 1796174516277.4,
+    "browser.specFrameLoad": 1796174516312.5
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/misc/command-palette.cy.ts",
+    "navStart": 1796174515276.9,
+    "htmlResponseEnd": 1796174515282.4,
+    "domContentLoaded": 1796174515480,
+    "load": 1796174516223.2,
+    "runnerJsStart": 1796174515470.9,
+    "runnerJsEnd": 1796174515801.5,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174515561.2998,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174516277.4,
+    "specFrameLoad": 1796174516312.5,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174516308.5999,
+      "end": 1796174516316.5,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/misc/command-palette.cy.ts",
+      "start": 1796174516309,
+      "end": 1796174516318.9,
+      "transfer": 8469,
+      "decoded": 31913
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174516384.0999,
+      "end": 1796174516394.2,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174516881.0999,
+      "end": 1796174516884.7998,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174517249.7,
+      "end": 1796174517252.0999,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174517654.7998,
+      "end": 1796174517659.2,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/misc/command-palette.cy.ts",
+   "to": "cypress/e2e/misc/content-pages.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174519415,
+    "afterSpec": 1796174519418,
+    "beforeSpec": 1796174520416,
+    "firstTestStart": 1796174520620,
+    "browser.navStart": 1796174519485.8,
+    "browser.htmlResponseEnd": 1796174519492.4001,
+    "browser.runnerJsStart": 1796174519641.8,
+    "browser.runnerJsEnd": 1796174519975.9001,
+    "browser.appJsLastEnd": 1796174519743.6,
+    "browser.domContentLoaded": 1796174519650.4001,
+    "browser.load": 1796174520425.4001,
+    "browser.specFrameNavStart": 1796174520526.6,
+    "browser.specFrameLoad": 1796174520571.4001
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/misc/content-pages.cy.ts",
+    "navStart": 1796174519485.8,
+    "htmlResponseEnd": 1796174519492.4001,
+    "domContentLoaded": 1796174519650.4001,
+    "load": 1796174520425.4001,
+    "runnerJsStart": 1796174519641.8,
+    "runnerJsEnd": 1796174519975.9001,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174519743.6,
+    "resources": 64,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174520526.6,
+    "specFrameLoad": 1796174520571.4001,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174520566.7002,
+      "end": 1796174520574.6,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/misc/content-pages.cy.ts",
+      "start": 1796174520567.3,
+      "end": 1796174520574.8,
+      "transfer": 10047,
+      "decoded": 36613
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174520644.6,
+      "end": 1796174520654.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174521348.7002,
+      "end": 1796174521352.1,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/misc/content-pages.cy.ts",
+   "to": "cypress/e2e/misc/fixtures-and-files.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174524690,
+    "afterSpec": 1796174524692,
+    "beforeSpec": 1796174525617,
+    "firstTestStart": 1796174525754
+   },
+   "cdp": []
+  },
+  {
+   "from": "cypress/e2e/misc/fixtures-and-files.cy.ts",
+   "to": "cypress/e2e/misc/journal-infinite-scroll.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174526530,
+    "afterSpec": 1796174526533,
+    "beforeSpec": 1796174527443,
+    "firstTestStart": 1796174527578,
+    "browser.navStart": 1796174526593.4,
+    "browser.htmlResponseEnd": 1796174526598.2,
+    "browser.runnerJsStart": 1796174526739.5999,
+    "browser.runnerJsEnd": 1796174527034.7,
+    "browser.appJsLastEnd": 1796174526813.0999,
+    "browser.domContentLoaded": 1796174526746.5999,
+    "browser.load": 1796174527455.7,
+    "browser.specFrameNavStart": 1796174527504.4,
+    "browser.specFrameLoad": 1796174527535.5999
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/misc/journal-infinite-scroll.cy.ts",
+    "navStart": 1796174526593.4,
+    "htmlResponseEnd": 1796174526598.2,
+    "domContentLoaded": 1796174526746.5999,
+    "load": 1796174527455.7,
+    "runnerJsStart": 1796174526739.5999,
+    "runnerJsEnd": 1796174527034.7,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174526813.0999,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174527504.4,
+    "specFrameLoad": 1796174527535.5999,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174527532.4,
+      "end": 1796174527540.4,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/misc/journal-infinite-scroll.cy.ts",
+      "start": 1796174527532.7,
+      "end": 1796174527540.5999,
+      "transfer": 6068,
+      "decoded": 20869
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/misc/journal-infinite-scroll.cy.ts",
+   "to": "cypress/e2e/misc/notifications.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174530653,
+    "afterSpec": 1796174530656,
+    "beforeSpec": 1796174531522,
+    "firstTestStart": 1796174531686,
+    "browser.navStart": 1796174530709.2,
+    "browser.htmlResponseEnd": 1796174530713.9,
+    "browser.runnerJsStart": 1796174530847,
+    "browser.runnerJsEnd": 1796174531136.8,
+    "browser.appJsLastEnd": 1796174530934.7,
+    "browser.domContentLoaded": 1796174530857,
+    "browser.load": 1796174531532.5,
+    "browser.specFrameNavStart": 1796174531603.8,
+    "browser.specFrameLoad": 1796174531646.3
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/misc/notifications.cy.ts",
+    "navStart": 1796174530709.2,
+    "htmlResponseEnd": 1796174530713.9,
+    "domContentLoaded": 1796174530857,
+    "load": 1796174531532.5,
+    "runnerJsStart": 1796174530847,
+    "runnerJsEnd": 1796174531136.8,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174530934.7,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174531603.8,
+    "specFrameLoad": 1796174531646.3,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174531639.4001,
+      "end": 1796174531644.5,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/misc/notifications.cy.ts",
+      "start": 1796174531639.9001,
+      "end": 1796174531645.3,
+      "transfer": 9908,
+      "decoded": 36859
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174531713.5,
+      "end": 1796174531723.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174532152.4001,
+      "end": 1796174532155.8,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174532408.1,
+      "end": 1796174532410.4001,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174532947.8,
+      "end": 1796174532950.6,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/misc/notifications.cy.ts",
+   "to": "cypress/e2e/misc/responsive.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174534231,
+    "afterSpec": 1796174534233,
+    "beforeSpec": 1796174535131,
+    "firstTestStart": 1796174535312,
+    "browser.navStart": 1796174534298,
+    "browser.htmlResponseEnd": 1796174534304.2,
+    "browser.runnerJsStart": 1796174534448.5,
+    "browser.runnerJsEnd": 1796174534738.6,
+    "browser.appJsLastEnd": 1796174534529.7,
+    "browser.domContentLoaded": 1796174534459.7,
+    "browser.load": 1796174535146.3,
+    "browser.specFrameNavStart": 1796174535196.4,
+    "browser.specFrameLoad": 1796174535266.2998
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/misc/responsive.cy.ts",
+    "navStart": 1796174534298,
+    "htmlResponseEnd": 1796174534304.2,
+    "domContentLoaded": 1796174534459.7,
+    "load": 1796174535146.3,
+    "runnerJsStart": 1796174534448.5,
+    "runnerJsEnd": 1796174534738.6,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174534529.7,
+    "resources": 67,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174535196.4,
+    "specFrameLoad": 1796174535266.2998,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174535261.9,
+      "end": 1796174535267,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/misc/responsive.cy.ts",
+      "start": 1796174535262.5,
+      "end": 1796174535270.4,
+      "transfer": 10645,
+      "decoded": 34909
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/misc/responsive.cy.ts",
+   "to": "cypress/e2e/product/detail.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174537541,
+    "afterSpec": 1796174537544,
+    "beforeSpec": 1796174538546,
+    "firstTestStart": 1796174538736,
+    "browser.navStart": 1796174537602.9,
+    "browser.htmlResponseEnd": 1796174537609.5999,
+    "browser.runnerJsStart": 1796174537761.9,
+    "browser.runnerJsEnd": 1796174538113.4,
+    "browser.appJsLastEnd": 1796174537858.2998,
+    "browser.domContentLoaded": 1796174537771.0999,
+    "browser.load": 1796174538556.7,
+    "browser.specFrameNavStart": 1796174538634.2,
+    "browser.specFrameLoad": 1796174538670
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/product/detail.cy.ts",
+    "navStart": 1796174537602.9,
+    "htmlResponseEnd": 1796174537609.5999,
+    "domContentLoaded": 1796174537771.0999,
+    "load": 1796174538556.7,
+    "runnerJsStart": 1796174537761.9,
+    "runnerJsEnd": 1796174538113.4,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174537858.2998,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174538634.2,
+    "specFrameLoad": 1796174538670,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174538665.2,
+      "end": 1796174538673.3,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/product/detail.cy.ts",
+      "start": 1796174538665.5999,
+      "end": 1796174538677.0999,
+      "transfer": 11033,
+      "decoded": 43659
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174538764.5,
+      "end": 1796174538774,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174539114.9,
+      "end": 1796174539117.5999,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174539413.2,
+      "end": 1796174539416,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174540021.4,
+      "end": 1796174540024.2,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/product/detail.cy.ts",
+   "to": "cypress/e2e/product/reviews.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174542949,
+    "afterSpec": 1796174542953,
+    "beforeSpec": 1796174543956,
+    "firstTestStart": 1796174544158,
+    "browser.navStart": 1796174543025.1,
+    "browser.htmlResponseEnd": 1796174543032,
+    "browser.runnerJsStart": 1796174543190.7002,
+    "browser.runnerJsEnd": 1796174543550,
+    "browser.appJsLastEnd": 1796174543293.1,
+    "browser.domContentLoaded": 1796174543200.7002,
+    "browser.load": 1796174543979.8,
+    "browser.specFrameNavStart": 1796174544054.3,
+    "browser.specFrameLoad": 1796174544109.3
+   },
+   "cdp": [],
+   "browser": {
+    "url": "http://localhost:4400/__/#/specs/runner?file=cypress/e2e/product/reviews.cy.ts",
+    "navStart": 1796174543025.1,
+    "htmlResponseEnd": 1796174543032,
+    "domContentLoaded": 1796174543200.7002,
+    "load": 1796174543979.8,
+    "runnerJsStart": 1796174543190.7002,
+    "runnerJsEnd": 1796174543550,
+    "runnerJsTransferBytes": 2142299,
+    "runnerJsDecodedBytes": 10086568,
+    "appJsCount": 27,
+    "appJsLastEnd": 1796174543293.1,
+    "resources": 66,
+    "totalTransferBytes": 2989005,
+    "cachedResources": 0,
+    "specFrameNavStart": 1796174544054.3,
+    "specFrameLoad": 1796174544109.3,
+    "specFrameResources": [
+     {
+      "name": "/__cypress/tests?p=cypress/support/e2e.ts",
+      "start": 1796174544101.5,
+      "end": 1796174544107.9001,
+      "transfer": 7120,
+      "decoded": 15903
+     },
+     {
+      "name": "/__cypress/tests?p=cypress/e2e/product/reviews.cy.ts",
+      "start": 1796174544102.1,
+      "end": 1796174544109.5,
+      "transfer": 11752,
+      "decoded": 44029
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174544182.5,
+      "end": 1796174544193.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174544779.6,
+      "end": 1796174544782.3,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174545318.9001,
+      "end": 1796174545321.6,
+      "transfer": 300,
+      "decoded": 0
+     },
+     {
+      "name": "/__cypress/add-verified-command",
+      "start": 1796174545482.4001,
+      "end": 1796174545484.9001,
+      "transfer": 300,
+      "decoded": 0
+     }
+    ]
+   }
+  },
+  {
+   "from": "cypress/e2e/product/reviews.cy.ts",
+   "to": "cypress/e2e/smoke/home.cy.ts",
+   "t": {
+    "lastTestEnd": 1796174548061,
+    "afterSpec": 1796174548064,
+    "beforeSpec": 1796174549056,
+    "firstTestStart": 1796174549203
+   },
+   "cdp": []
+  }
+ ]
+}

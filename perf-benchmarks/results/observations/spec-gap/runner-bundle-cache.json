@@ -1,0 +1,414 @@
+{
+ "chrome": "/home/user/bench-work/chrome/cft-157.0.8103.78/chrome",
+ "bundleBytes": 10086568,
+ "results": [
+  {
+   "name": "cache wiped before every load",
+   "loads": 10,
+   "medianTotalMs": 188,
+   "medianCompileAndRunMs": 100.8,
+   "medianFetchMs": 88.9,
+   "fromCache": 0,
+   "pageErrors": 10,
+   "unifiedRunnerDefined": false,
+   "rows": [
+    {
+     "totalMs": 188.2,
+     "afterResponseMs": 102.4,
+     "fetchMs": 88.7,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 187.9,
+     "afterResponseMs": 97.9,
+     "fetchMs": 92.8,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 183.9,
+     "afterResponseMs": 102.7,
+     "fetchMs": 87,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 178.1,
+     "afterResponseMs": 94.7,
+     "fetchMs": 86.3,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 207.9,
+     "afterResponseMs": 117.7,
+     "fetchMs": 93.8,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 190.9,
+     "afterResponseMs": 96.1,
+     "fetchMs": 99.3,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 180.9,
+     "afterResponseMs": 97.9,
+     "fetchMs": 87,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 183.2,
+     "afterResponseMs": 99.6,
+     "fetchMs": 89.1,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 192.1,
+     "afterResponseMs": 102.1,
+     "fetchMs": 92.4,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 195,
+     "afterResponseMs": 112.8,
+     "fetchMs": 84.9,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    }
+   ]
+  },
+  {
+   "name": "cache kept (HTTP + V8 code cache warm)",
+   "loads": 10,
+   "medianTotalMs": 0.6,
+   "medianCompileAndRunMs": 0.6,
+   "medianFetchMs": 0,
+   "fromCache": 10,
+   "pageErrors": 10,
+   "unifiedRunnerDefined": false,
+   "rows": [
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.5,
+     "afterResponseMs": 0.5,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.5,
+     "afterResponseMs": 0.5,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.5,
+     "afterResponseMs": 0.5,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    }
+   ]
+  },
+  {
+   "name": "cache wiped before every load",
+   "loads": 10,
+   "medianTotalMs": 183.4,
+   "medianCompileAndRunMs": 99.9,
+   "medianFetchMs": 88.5,
+   "fromCache": 0,
+   "pageErrors": 10,
+   "unifiedRunnerDefined": false,
+   "rows": [
+    {
+     "totalMs": 179.5,
+     "afterResponseMs": 96.2,
+     "fetchMs": 86.6,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 175.8,
+     "afterResponseMs": 90,
+     "fetchMs": 88,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 176.1,
+     "afterResponseMs": 90.2,
+     "fetchMs": 89.8,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 205.6,
+     "afterResponseMs": 116,
+     "fetchMs": 92.1,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 201.2,
+     "afterResponseMs": 101.4,
+     "fetchMs": 103.5,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 190.6,
+     "afterResponseMs": 100.9,
+     "fetchMs": 92.6,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 183,
+     "afterResponseMs": 99,
+     "fetchMs": 88,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 183.8,
+     "afterResponseMs": 97.9,
+     "fetchMs": 88.9,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 178.6,
+     "afterResponseMs": 100.7,
+     "fetchMs": 81.6,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 196,
+     "afterResponseMs": 117.7,
+     "fetchMs": 81,
+     "transfer": 10086868,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    }
+   ]
+  },
+  {
+   "name": "cache kept (HTTP + V8 code cache warm)",
+   "loads": 10,
+   "medianTotalMs": 0.6,
+   "medianCompileAndRunMs": 0.6,
+   "medianFetchMs": 0,
+   "fromCache": 10,
+   "pageErrors": 10,
+   "unifiedRunnerDefined": false,
+   "rows": [
+    {
+     "totalMs": 0.5,
+     "afterResponseMs": 0.5,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.4,
+     "afterResponseMs": 0.4,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 1.2,
+     "afterResponseMs": 1.2,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.5,
+     "afterResponseMs": 0.5,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.4,
+     "afterResponseMs": 0.4,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    },
+    {
+     "totalMs": 0.6,
+     "afterResponseMs": 0.6,
+     "fetchMs": 0,
+     "transfer": 0,
+     "errors": 1,
+     "firstError": "Uncaught Error: cypress_runner.js needs window.__CYPRESS_HOST_MODULES__ to provide react, react-dom, react-dom/client, mobx. Load it through the app's injectBundle, which publishes them first.",
+     "defined": "undefined"
+    }
+   ]
+  }
+ ]
+}
