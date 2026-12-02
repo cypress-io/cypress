@@ -38,3 +38,5 @@
 2026-12-02T14:20:01.077Z [19/36] open-run-018-cy-15.21.2-open-run-r3 (idle 99.9%)
 2026-12-02T14:23:23.660Z     ok ready 3.42 s cpu 238.801 s foreign 0.041
 2026-12-02T14:23:28.674Z [20/36] open-run-019-cy-16.5.0-open-run-r3 (idle 99.9%)
+2026-12-02T14:35:38.247Z     ok ready 2.03 s cpu 944.466 s foreign 0.033
+2026-12-02T14:35:43.260Z [21/36] open-run-020-cy-16.5.0-open-run-manageBrowserMemory-false-r3 (idle 99.9%)
