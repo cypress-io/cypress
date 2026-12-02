@@ -179,7 +179,10 @@ export async function executeRun (run, { runDir }) {
   try {
     for (const p of run.cleanPaths || []) fs.rmSync(path.join(run.project, p), { recursive: true, force: true })
 
-    const common = { id: run.id, dir: runDir, cwd: run.project, chromePath: CHROME, backendPids: backends?.pids ?? [] }
+    // browserPath: the binary a Playwright run is meant to launch (a headless
+    // shell, say), so the sampler records that process instead of Chrome for Testing.
+    const common = { id: run.id, dir: runDir, cwd: run.project, chromePath: run.browserPath ?? CHROME, backendPids: backends?.pids ?? [] }
+    const pwBrowserEnv = run.pwBrowser ? { BENCH_PW_BROWSER: run.pwBrowser } : {}
 
     switch (run.scenario) {
       case 'cy-run':
@@ -220,7 +223,7 @@ export async function executeRun (run, { runDir }) {
           ...common,
           cmd: process.execPath,
           args: [playwrightCli(run.project), 'test', ...(run.pwArgs || [])],
-          env: cleanEnv({ CI: 'true', BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: CHROME, FH_APP_PORT: String(APP_PORT), PLAYWRIGHT_BROWSERS_PATH: PW_BROWSERS_PATH, ...run.env }),
+          env: cleanEnv({ CI: 'true', BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: run.browserPath ?? CHROME, FH_APP_PORT: String(APP_PORT), PLAYWRIGHT_BROWSERS_PATH: PW_BROWSERS_PATH, ...pwBrowserEnv, ...run.env }),
         })
 
       case 'pw-ui':
@@ -228,7 +231,7 @@ export async function executeRun (run, { runDir }) {
           ...common,
           cmd: process.execPath,
           args: [playwrightCli(run.project), 'test', '--ui-port=0', '--ui-host=127.0.0.1', ...(run.pwArgs || [])],
-          env: cleanEnv({ DISPLAY: RUN_DISPLAY, BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: CHROME, FH_APP_PORT: String(APP_PORT), PLAYWRIGHT_BROWSERS_PATH: PW_BROWSERS_PATH, ...run.env }),
+          env: cleanEnv({ DISPLAY: RUN_DISPLAY, BENCH_EVENTS_FILE: eventsFile, BENCH_CHROME: run.browserPath ?? CHROME, FH_APP_PORT: String(APP_PORT), PLAYWRIGHT_BROWSERS_PATH: PW_BROWSERS_PATH, ...pwBrowserEnv, ...run.env }),
           display: RUN_DISPLAY,
           controller: playwrightUiController(run),
         })

@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { COMBOS as CT_COMBOS, SIZES as CT_SIZES, projectDir as ctProjectDir } from '../ct/materialize.mjs'
-import { CYPRESS_VERSIONS, E2E_TEMPLATE, tools } from './config.mjs'
+import { CYPRESS_VERSIONS, E2E_TEMPLATE, PW_CT_SHELL_151, PW_SHELL_159, SHELL_157, tools } from './config.mjs'
 import { e2eProjectDir } from './materialize.mjs'
 
 // Every CT project has the same 12 specs with 5 tests each (ct/README.md).
@@ -271,6 +271,79 @@ export function buildPlan (batch, { reps, record } = {}) {
         pwRun(1, { suffix: mode === 'video' ? '-video' : '-trace', compareTo: [`${PW.id}-w1-baseline`], run: { env: mode === 'video' ? { PW_VIDEO: 'on' } : { PW_TRACE: 'on' } } }),
         pwRun(1, { suffix: '-baseline', compareTo: [] }),
       ], reps ?? 3)
+    }
+
+    // Cypress 16.5.0 against Playwright as installed by default. Out of the
+    // box, Playwright's headless runs launch its bundled Chrome Headless Shell
+    // (159 for 1.65.1, 151 for Playwright CT 1.62.1), not Chrome for Testing.
+    // Each batch interleaves fresh 16.5.0 runs with three Playwright variants:
+    // Chrome for Testing 157 as in the main batches, the bundled shell, and
+    // Chrome Headless Shell 157 to separate the binary from the version.
+    case 'shell-run-chrome':
+    case 'shell-startup-run': {
+      const startup = batch === 'shell-startup-run'
+      const one = { tests: exp.smokeTests ?? null, specFiles: 1 }
+      const pwSmoke = smokeSpec.replace('cypress/e2e/', 'playwright/tests/').replace('.cy.ts', '.spec.ts')
+      const s = startup ? '-one-spec' : ''
+      const extra = startup ? { pwArgs: ['--workers=1', pwSmoke], expected: one } : {}
+      const v16 = CY.find(isBase)
+      const cyKey = `cy-${BASE}${s}`
+      const configs = [cyRun(v16, { suffix: s, run: startup ? { spec: smokeSpec, expected: one } : {} })]
+
+      for (const workers of startup ? [1] : [1, 2]) {
+        const cft = `${PW.id}-w${workers}${s}`
+
+        configs.push(
+          pwRun(workers, { suffix: s, compareTo: [cyKey], run: extra }),
+          pwRun(workers, { suffix: `${s}-shell159-bundled`, compareTo: [cyKey, cft], run: { ...extra, pwBrowser: 'bundled', browserPath: PW_SHELL_159 } }),
+          pwRun(workers, { suffix: `${s}-shell157`, compareTo: [cft, `${PW.id}-w${workers}${s}-shell159-bundled`], run: { ...extra, browserPath: SHELL_157 } }),
+        )
+      }
+
+      return rounds(batch, configs, reps ?? (startup ? 10 : 5))
+    }
+
+    case 'shell-open-run': {
+      const v16 = CY.find(isBase)
+      const cyKey = `cy-${BASE}-open-run`
+      const ui = (suffix, run) => ({
+        key: `${PW.id}-ui-run${suffix}`,
+        compareTo: suffix ? [cyKey, `${PW.id}-ui-run`] : [cyKey],
+        make: () => ({ scenario: 'pw-ui', mode: 'run', tool: PW, project: e2eProjectDir(PW), backends: 1, pwArgs: ['--workers=1'], ...PW_UI, expected: e2eExpected, ...run }),
+      })
+
+      return rounds(batch, [
+        { key: cyKey, compareTo: [], make: () => ({ scenario: 'cy-open', mode: 'run', tool: v16, project: e2eProjectDir(v16), backends: 1, specs, readyText, expected: e2eExpected, cleanPaths: ['cypress/downloads', 'cypress/screenshots', 'cypress/videos'] }) },
+        ui('', {}),
+        ui('-shell159-bundled', { pwBrowser: 'bundled', browserPath: PW_SHELL_159 }),
+      ], reps ?? 5)
+    }
+
+    case 'shell-ct': {
+      const configs = []
+      const v16 = CT_COMBOS.find((c) => c.tool === 'cypress' && c.version === BASE && c.bundler !== 'webpack')
+      const pw = CT_COMBOS.find((c) => c.tool !== 'cypress')
+
+      for (const size of CT_SIZES) {
+        for (const temp of ['cold', 'warm']) {
+          const base = `${v16.id}-${size}-${temp}`
+
+          configs.push({
+            key: base,
+            compareTo: [],
+            make: () => ({ scenario: 'ct-run', testingType: 'component', browser: 'chrome', tool: tools.cypress(v16.version), combo: v16.id, size, temp, project: ctProjectDir(v16.id, size), expected: CT_EXPECTED, cleanPaths: [...(temp === 'cold' ? ['node_modules/.vite'] : []), 'cypress/screenshots', 'cypress/videos'] }),
+          })
+          for (const workers of [1, 2]) {
+            configs.push({
+              key: `${pw.id}-${size}-${temp}-w${workers}-shell151-bundled`,
+              compareTo: [base],
+              make: () => ({ scenario: 'pw-ct', tool: { id: pw.id, kind: 'playwright-ct', version: pw.version }, combo: pw.id, size, temp, workers, project: ctProjectDir(pw.id, size), pwArgs: [`--workers=${workers}`], pwBrowser: 'bundled', browserPath: PW_CT_SHELL_151, expected: CT_EXPECTED, cleanPaths: [...(temp === 'cold' ? ['playwright/.cache'] : []), 'test-results'] }),
+            })
+          }
+        }
+      }
+
+      return rounds(batch, configs, reps ?? 5)
     }
 
     default:

@@ -15,7 +15,10 @@ export default defineConfig({
   use: {
     testIdAttribute: 'data-test',
     viewport: { width: 1000, height: 660 },
-    launchOptions: {
+    // BENCH_PW_BROWSER=bundled launches the way a default install does: no
+    // executablePath, so headless runs use Playwright's bundled Chrome
+    // Headless Shell. Otherwise the pinned Chrome for Testing (or BENCH_CHROME).
+    launchOptions: process.env.BENCH_PW_BROWSER === 'bundled' ? {} : {
       executablePath: process.env.BENCH_CHROME || CHROME_FOR_TESTING_157,
     },
     trace: (process.env.PW_TRACE || 'off') as TraceMode,

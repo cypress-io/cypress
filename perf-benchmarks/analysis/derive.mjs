@@ -343,6 +343,7 @@ export function validate (rec, metrics, { chromeVersion }) {
     case 'pw-run':
     case 'pw-ct': {
       if (m.exit?.code !== 0) problems.push(`exit code ${m.exit?.code}`)
+      if (run.browserPath && !m.sampler?.chromeMains?.length) problems.push(`${run.browserPath.split('/').pop()} never launched`)
       if (metrics.totals.failed) problems.push(`${metrics.totals.failed} failed`)
       if (metrics.totals.skipped) problems.push(`${metrics.totals.skipped} skipped`)
       if (exp.tests != null && metrics.totals.passed !== exp.tests) problems.push(`passed ${metrics.totals.passed} != expected ${exp.tests}`)
@@ -351,6 +352,7 @@ export function validate (rec, metrics, { chromeVersion }) {
     }
     case 'pw-ui': {
       if (metrics.startup.toSpecListMs == null) problems.push('test list never seen')
+      if (run.mode === 'run' && run.browserPath && !m.sampler?.chromeMains?.length) problems.push(`${run.browserPath.split('/').pop()} never launched`)
       if (run.mode === 'run') {
         if (metrics.run.runAllMs == null) problems.push('run-all never finished')
         const done = metrics.run.doneValue || ''

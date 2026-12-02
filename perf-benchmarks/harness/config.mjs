@@ -8,6 +8,14 @@ export const WORK = '/home/user/bench-work'
 export const CHROME_VERSION = '157.0.8103.78'
 export const CHROME = `${WORK}/chrome/cft-${CHROME_VERSION}/chrome`
 
+// Chrome Headless Shell builds, for comparing against Playwright as installed
+// by default: 1.65.1 and Playwright CT 1.62.1 each launch their own bundled
+// shell for headless runs. SHELL_157 matches CHROME_VERSION, to separate the
+// binary from the version.
+export const PW_SHELL_159 = `${WORK}/pw-browsers/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell`
+export const PW_CT_SHELL_151 = `${WORK}/pw-browsers/chromium_headless_shell-1234/chrome-headless-shell-linux64/chrome-headless-shell`
+export const SHELL_157 = `${WORK}/chrome/shell-${CHROME_VERSION}/chrome-headless-shell-linux64/chrome-headless-shell`
+
 export const CYPRESS_VERSIONS = ['13.17.0', '14.5.4', '15.21.2', '16.5.0']
 export const PLAYWRIGHT_VERSION = '1.65.1'
 export const PLAYWRIGHT_CT_VERSION = '1.62.1'
