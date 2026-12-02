@@ -657,6 +657,15 @@ describe('src/cy/commands/actions/click', () => {
       })
     })
 
+    it('runs the next command against the page a submit button loads', () => {
+      cy.$$('<form id="navigating-form" action="/fixtures/generic.html"><button id="navigating-submit">Sign in</button></form>').appendTo(cy.$$('body'))
+
+      cy.get('#navigating-submit').click()
+      cy.window().then((win) => {
+        expect(win.location.pathname).to.eq('/fixtures/generic.html')
+      })
+    })
+
     it('resolves without an artificial delay after clicking', () => {
       cy.$$('button:first').on('click', () => {
         cy.spy(Promise, 'delay')

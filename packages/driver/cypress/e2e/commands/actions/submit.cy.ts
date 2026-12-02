@@ -95,6 +95,50 @@ describe('src/cy/commands/actions/submit', () => {
       })
     })
 
+    describe('when the submission navigates', () => {
+      const addForm = (attrs = '') => {
+        cy.$$(`<form id="navigating-form" action="/fixtures/generic.html" ${attrs}><input name="email" value="jordan.reyes@example.com"></form>`).appendTo(cy.$$('body'))
+      }
+
+      it('runs the next command against the submitted page', () => {
+        addForm()
+
+        cy.get('#navigating-form').submit()
+        cy.window().then((win) => {
+          expect(win.location.pathname).to.eq('/fixtures/generic.html')
+        })
+      })
+
+      it('does not wait when the submission is cancelled', () => {
+        addForm()
+        cy.$$('#navigating-form').on('submit', (e) => e.preventDefault())
+        cy.spy(cy, 'timeout')
+
+        cy.get('#navigating-form').submit().then(() => {
+          expect(cy.timeout).not.to.be.calledWith(1000, true)
+        })
+      })
+
+      it('does not wait when the form targets another browsing context', () => {
+        cy.$$('<iframe name="results-frame"></iframe>').appendTo(cy.$$('body'))
+        addForm('target="results-frame"')
+        cy.spy(cy, 'timeout')
+
+        cy.get('#navigating-form').submit().then(() => {
+          expect(cy.timeout).not.to.be.calledWith(1000, true)
+        })
+      })
+
+      it('does not wait for a dialog form', () => {
+        addForm('method="dialog"')
+        cy.spy(cy, 'timeout')
+
+        cy.get('#navigating-form').submit().then(() => {
+          expect(cy.timeout).not.to.be.calledWith(1000, true)
+        })
+      })
+    })
+
     it('actually submits the form.', () => {
       let beforeunload = false
 

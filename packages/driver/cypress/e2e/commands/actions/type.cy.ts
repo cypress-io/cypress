@@ -136,6 +136,15 @@ describe('src/cy/commands/actions/type - #type', () => {
     })
   })
 
+  it('runs the next command against the page an {enter} submission loads', () => {
+    cy.$$('<form id="navigating-form" action="/fixtures/generic.html"><input id="navigating-input" name="email"><button>Sign in</button></form>').appendTo(cy.$$('body'))
+
+    cy.get('#navigating-input').type('jordan.reyes@example.com{enter}')
+    cy.window().then((win) => {
+      expect(win.location.pathname).to.eq('/fixtures/generic.html')
+    })
+  })
+
   it('resolves without an artificial delay after typing', () => {
     cy.$$(':text:first').on('change', (e) => {
       cy.spy(Promise, 'delay')

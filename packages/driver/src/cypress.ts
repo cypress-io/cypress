@@ -159,6 +159,7 @@ class $Cypress {
   isCrossOriginSpecBridge: boolean
   on: any
   once: any
+  removeListener: any
   stackUtils: typeof $stackUtils | null = null
 
   // attach to $Cypress to access

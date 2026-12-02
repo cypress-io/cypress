@@ -7,6 +7,7 @@ import $selection from '../../../dom/selection'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
+import { watchFormSubmission } from '../../form_submission'
 import $Keyboard from '../../../cy/keyboard'
 
 import debugFn from 'debug'
@@ -535,7 +536,11 @@ export default function (Commands, Cypress, cy, state, config) {
       })
     }
 
-    return handleFocused()
+    const formSubmission = watchFormSubmission(Cypress, cy)
+
+    return Promise.try(handleFocused)
+    .tapCatch(formSubmission.stop)
+    .then(formSubmission.settle)
     .then(() => {
       // command which consume cy.type may
       // want to handle verification themselves
