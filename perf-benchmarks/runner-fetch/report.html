@@ -1,0 +1,231 @@
+<title>Runner Fetch Findings</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an engineering write-up shown to colleagues
+   IDEA a lab notebook result page: finding first, then the evidence table
+   PICTURE ranked bars of the median gap between specs, p10–p90 whiskers, baseline marked
+   COLOUR white ground, near-black ink, signal green for the recommendation, red for breakage
+   TYPE Space Grotesk 500 for headings + Inter for text
+   LAYOUT laptop: title and key figures across the top, gap chart full width beneath; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1110);--ink:light-dark(#0b0b10,#e8efec);--mute:light-dark(#5b6168,#9aa6a1);--rule:light-dark(#e3e6e8,#26302d);--go:light-dark(#00a862,#2fd08a);--goPale:light-dark(#eafaf2,#0f2a1e);--bad:light-dark(#c8102e,#ff6b7d);--bar:light-dark(#c9cfd3,#3a4542);--code:light-dark(#f5f7f8,#141b19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px);max-width:22ch}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px}
+h3{font-size:19px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:18px;margin-top:16px;max-width:66ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:26px}
+.fig1{border-top:3px solid var(--go);padding-top:10px}
+.fig1 b{display:block;font:600 clamp(26px,3vw,34px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.fig1 span{color:var(--mute);font-size:14px}
+.chart{margin-top:30px}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 5.5em;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule)}
+.row .lab{font-size:14px;line-height:1.3}
+.row .lab small{display:block;color:var(--mute);font-size:13px}
+.track{position:relative;height:22px}
+.bar{position:absolute;top:4px;height:14px;left:0;background:var(--bar);border-radius:2px}
+.whisk{position:absolute;top:10px;height:2px;background:var(--ink);opacity:.55}
+.base{position:absolute;top:-4px;bottom:-4px;width:0;border-left:1px dashed var(--mute)}
+.row.go .bar{background:var(--go)}
+.row.bad .bar{background:repeating-linear-gradient(135deg,var(--bad) 0 4px,transparent 4px 7px);opacity:.75}
+.val{font-variant-numeric:tabular-nums;font-size:14px;text-align:right;white-space:nowrap}
+.note{color:var(--mute);font-size:13px;margin-top:8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;background:var(--code)}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.rec td{background:var(--goPale)}
+.tag{display:inline-block;font-size:12px;padding:1px 6px;border-radius:3px;border:1px solid var(--rule);color:var(--mute);white-space:nowrap}
+.tag.m{border-color:var(--go);color:var(--go)}
+.tag.s{border-color:#5b7cfa;color:#5b7cfa}
+.tag.i{border-color:#b58105;color:#b58105}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30em),1fr));gap:28px}
+pre{background:var(--code);padding:12px 14px;border-radius:4px;font:13px/1.5 ui-monospace,Menlo,monospace;overflow-x:auto;margin:8px 0 14px}
+code{font:0.92em ui-monospace,Menlo,monospace}
+ul{padding-left:20px;margin:0 0 12px}li{margin-bottom:6px;max-width:72ch}
+.alt{background:var(--code)}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 4.6em}.row .track{grid-column:1/-1;grid-row:2}table{font-size:13px}th,td{padding:6px 5px}}
+</style>
+
+<section class="band"><div class="wrap">
+<h1>Precompressing the runner bundle and preloading it cuts the gap between specs by 28%</h1>
+<p class="lede">The first byte of <code>cypress_runner.js</code> waited 285 ms because the server re-compressed the 10 MB bundle for every spec, and Brotli at the middleware’s defaults sends nothing until 8 MiB of input is read. Serving build-time <code>.br</code>/<code>.gz</code> files and starting the request from the HTML takes the median gap from 944 ms to 680 ms and halves server CPU per spec. Both changes are on <code>claude/runner-js-fetch-perf-f2m91c</code>. Minification looked promising, but it breaks privileged commands in <code>cy.origin</code> and was slower once the bundle arrived, so I’d leave it out for now.</p>
+<div class="figs">
+<div class="fig1"><b>944 → 680 ms</b><span>median gap between specs (batch B)</span></div>
+<div class="fig1"><b>284 → 2 ms</b><span>runner bundle time to first byte</span></div>
+<div class="fig1"><b>146 → 13 ms</b><span>runner request start after navigation</span></div>
+<div class="fig1"><b>510 → 220 ms</b><span>server CPU per spec boundary</span></div>
+</div>
+
+<div class="chart" id="chart"></div>
+<p class="note">Batch A, 145 spec boundaries per option (5 interleaved runs of 30 specs). Bars show the median gap from one spec’s <code>stats.endedAt</code> to the next one’s <code>stats.startedAt</code>, with whiskers from p10 to p90; the dashed line is 16.5.0. Hatched options break something. Machine: Intel Xeon @ 2.10 GHz, 4 vCPU; Chrome for Testing 158; shipped 16.5.0 binary, patched per option.</p>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>Ranked options</h2>
+<p><span class="tag m">measured</span> on this machine, batch A unless noted. <span class="tag s">source</span> read from code. <span class="tag i">inferred</span> not proven. Every p-value is a two-sided Mann–Whitney test against 16.5.0, below 1e-30 unless shown.</p>
+<div class="scroll"><table>
+<thead><tr><th>#</th><th>Option</th><th>Request start</th><th>Time to first byte</th><th>Transfer</th><th>Fetch done</th><th>Median gap (p10–p90)</th><th>Server CPU / spec</th><th>Bundle on disk</th></tr></thead>
+<tbody>
+<tr><td>—</td><td>16.5.0 as shipped</td><td class="n">150 ms</td><td class="n">285 ms</td><td class="n">2,142,299 B</td><td class="n">531 ms</td><td class="n">958 (898–1,023)</td><td class="n">510 ms</td><td class="n">10.09 MB</td></tr>
+<tr class="rec"><td>1</td><td><b>Precompress + static preload</b></td><td class="n">13 ms</td><td class="n">2 ms</td><td class="n">1,602,732 B</td><td class="n">192 ms</td><td class="n">677 (638–717)</td><td class="n">240 ms</td><td class="n">10.09 MB + 7.3 MB siblings</td></tr>
+<tr><td>2</td><td>No compression + static preload <span class="tag">batch B</span></td><td class="n">13 ms</td><td class="n">2 ms</td><td class="n">10,086,868 B</td><td class="n">197 ms</td><td class="n">695 (651–730); +15 vs #1, p=0.006</td><td class="n">260 ms</td><td class="n">10.09 MB</td></tr>
+<tr><td>3</td><td>No compression for <code>/__cypress/runner/*</code></td><td class="n">150 ms</td><td class="n">2 ms</td><td class="n">10,086,868 B</td><td class="n">299 ms</td><td class="n">714 (680–775)</td><td class="n">230 ms</td><td class="n">10.09 MB</td></tr>
+<tr><td>4</td><td>Precompress alone</td><td class="n">153 ms</td><td class="n">2 ms</td><td class="n">1,602,732 B</td><td class="n">302 ms</td><td class="n">730 (685–784)</td><td class="n">220 ms</td><td class="n">10.09 MB + 7.3 MB</td></tr>
+<tr><td>5</td><td>Static preload alone</td><td class="n">13 ms</td><td class="n">333 ms</td><td class="n">2,142,299 B</td><td class="n">454 ms</td><td class="n">869 (810–931)</td><td class="n">520 ms, p=0.004</td><td class="n">10.09 MB</td></tr>
+<tr><td>6</td><td>Minify, default terser <span class="tag" style="color:var(--bad);border-color:var(--bad)">breaks cy.origin</span></td><td class="n">156 ms</td><td class="n">158 ms</td><td class="n">1,162,400 B</td><td class="n">346 ms</td><td class="n">820 (769–876)</td><td class="n">340 ms</td><td class="n">4.14 MB</td></tr>
+<tr><td>7</td><td>Minify, comments and whitespace only</td><td class="n">152 ms</td><td class="n">209 ms</td><td class="n">1,401,589 B</td><td class="n">442 ms</td><td class="n">918 (868–972)</td><td class="n">390 ms</td><td class="n">6.34 MB</td></tr>
+<tr><td>—</td><td>#1 + minify, names kept <span class="tag">batch B</span></td><td class="n">13 ms</td><td class="n">2 ms</td><td class="n">911,806 B</td><td class="n">135 ms</td><td class="n">701 (664–746); +21 vs #1, p=4e-7</td><td class="n">220 ms</td><td class="n">4.33 MB</td></tr>
+<tr><td>—</td><td>Skip the cache wipe (upper bound only) <span class="tag" style="color:var(--bad);border-color:var(--bad)">breaks AUT isolation</span></td><td class="n">125 ms</td><td class="n">2 ms</td><td class="n">300 B (304)</td><td class="n">244 ms</td><td class="n">570 (531–608)</td><td class="n">110 ms</td><td class="n">10.09 MB</td></tr>
+</tbody></table></div>
+<p class="note">Batch B repeated the baseline and option #1: 944 ms (903–1,005) against 680 ms (644–729). Batch C checked the committed form of the preload (script only, no stylesheet link): 673 ms against 690 ms for #1, both on 58 boundaries. A 30-spec run took 40 s with 16.5.0 and 32 s with option #1.</p>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div>
+<h2>Why the first byte was late</h2>
+<ul>
+<li><span class="tag s">source</span> <code>compression@1.8.0</code> negotiates <code>br</code> for Chrome’s <code>gzip, deflate, br, zstd</code>, with Brotli quality 4 and the default 4 MiB window (lines 44–68, 199). <code>send@0.19.0</code> streams the file in 64 KiB reads, and nothing ever calls <code>res.flush()</code>.</li>
+<li><span class="tag m">measured</span> In Node 24, Brotli quality 4 piped from a 10 MiB file read 8,388,608 bytes before it produced output: first output at 254 ms out of 292 ms. Gzip produced output after 64 KiB, at 5 ms.</li>
+<li><span class="tag i">inferred</span> At quality 4 and above the encoder builds one metablock of up to <code>1 &lt;&lt; (lgwin + 1)</code> bytes, which is 8 MiB at a window of 22.</li>
+<li><span class="tag m">measured</span> Once compression is skipped, time to first byte drops from 285 ms to 2 ms, so almost none of it was CDP interception or event-loop contention.</li>
+<li><span class="tag m">measured</span> Server CPU from <code>after:spec</code> to the next <code>before:spec</code> fell by 290 ms per spec. That is the cost of compressing the runner bundle on every spec.</li>
+</ul>
+</div>
+<div>
+<h2>What I’d ship first</h2>
+<p>Option #1 is the fastest option measured that keeps every guarantee. It has no isolation change and no effect on the browser floor, and an old bundle can’t leak across an upgrade, because each binary carries its siblings next to the file they were made from. It beats skipping compression by 15 ms and 40 ms of CPU, and it also helps Firefox and non-localhost AUTs, which only advertise gzip <span class="tag i">inferred</span>.</p>
+<p>If 7.3 MB of extra binary and about 29 s of build time are too much, option #2 is a one-line filter change that gets you 95% of the win. Brotli quality 9 or 10 would also cut the build cost for a slightly larger file. <span class="tag i">inferred</span></p>
+<p><b>Costs</b> <span class="tag m">measured</span> Brotli at quality 11 takes 15.5 s for <code>cypress_runner.js</code> and 13.1 s for <code>cypress_cross_origin_runner.js</code>, single-threaded; gzip at level 9 takes 0.5 s. The <code>build-prod</code> of the runner, siblings included, took 46 s.</p>
+</div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>The prototype</h2>
+<p>Three commits on <code>claude/runner-js-fetch-perf-f2m91c</code>, all checks passing (<code>check-ts</code>, <code>lint</code>, <code>health-check</code>, 5 new unit tests). The benchmark patched the same behaviour into the shipped binary.</p>
+<div class="cols">
+<div>
+<h3>Server: <code>packages/server/lib/controllers/runner.ts</code></h3>
+<pre>const encoding = contentType &amp;&amp; Object.keys(EXTENSION_BY_ENCODING).find((encoding) =&gt; {
+  return req.acceptsEncodings(encoding) &amp;&amp;
+    fs.existsSync(path.join(root, `${file}${EXTENSION_BY_ENCODING[encoding]}`))
+})
+
+if (encoding) {
+  res.setHeader('Vary', 'Accept-Encoding')
+  res.setHeader('Content-Encoding', encoding)  // compression skips it
+  res.setHeader('Content-Type', contentType)
+  return send(req, encodeURI(`${file}${EXTENSION_BY_ENCODING[encoding]}`), { root }).pipe(res)
+}
+return send(req, encodeURI(file), { root }).pipe(res)</pre>
+<p>It asks about one encoding at a time on purpose. Given a list, <code>acceptsEncodings</code> returns the browser’s first-listed match, and Chrome lists gzip first. The unit test caught that in my first draft.</p>
+</div>
+<div>
+<h3>Build: <code>packages/runner/webpack.config.ts</code></h3>
+<pre>class PrecompressPlugin {  // production builds only
+  apply (compiler) {
+    compiler.hooks.thisCompilation.tap('PrecompressPlugin', (compilation) =&gt; {
+      compilation.hooks.processAssets.tap({ name: 'PrecompressPlugin',
+        stage: webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER }, (assets) =&gt; {
+        // emit `${name}.br` (quality 11) and `${name}.gz` (level 9) for .js and .css
+      })
+    })
+  }
+}</pre>
+<h3>HTML: <code>packages/app/index.html</code></h3>
+<pre>&lt;link rel="preload" as="script" href="/__cypress/runner/cypress_runner.js"&gt;</pre>
+<p><span class="tag s">source</span> <code>namespace</code> is internal and fixed at <code>__cypress</code>, and the file already hardcodes it for the favicon. <span class="tag m">measured</span> The browser still makes one request for the bundle, which <code>injectBundle</code> reuses.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+<div>
+<h2>Risks of option #1</h2>
+<ul>
+<li><b>Isolation</b> <span class="tag s">source</span> No change. The cookie, cache, storage and service-worker resets all run as before.</li>
+<li><b>Upgrades</b> <span class="tag s">source</span> Siblings ship in <code>runner/dist</code> (the binary copies each package’s <code>files: ["dist"]</code>). The ETag is <code>send</code>’s weak size-plus-mtime tag of the sibling, and the cache is wiped between specs anyway. <span class="tag i">inferred</span> One dev-only trap: <code>yarn watch</code> doesn’t clear <code>dist</code>, so <code>.br</code> files left by an earlier <code>build-prod</code> would be served stale. Clearing siblings when <code>NODE_ENV</code> isn’t production fixes it.</li>
+<li><b>Browsers</b> <span class="tag m">measured</span> Chrome only. <span class="tag s">source</span> Electron (a new window plus <code>session.clearCache()</code> per spec), Firefox (<code>browsingData.remove</code> with <code>cache</code>) and WebKit (a new context per spec) all refetch on every spec, so they should benefit too. <span class="tag i">inferred</span> Their exact gains aren’t measured.</li>
+<li><b>Other paths</b> <span class="tag s">source</span> <code>cypress open</code> doesn’t reload between specs, so it gains only on first load and Run All Specs. Component testing uses the same route. <span class="tag m">measured</span> <code>cy.origin</code>, including <code>cy.task</code> inside it, passes with the precompressed cross-origin runner.</li>
+<li><b>Debuggability</b> Unchanged. DevTools shows the same unminified file.</li>
+</ul>
+</div>
+<div>
+<h2>Why not minification yet</h2>
+<ul>
+<li><span class="tag s">source</span> The runner has been unminified since the first webpack build (<code>7857dac90</code>, 2019, #4103). The only stated reason is a binary-build check, <code>minLineCount: 5000</code>, whose message says minified code is slower to inspect in DevTools.</li>
+<li><span class="tag m">measured</span> With default terser, <code>cy.task</code> inside <code>cy.origin</code> fails with “must only be invoked from the spec file or support file”. <span class="tag s">source</span> The privileged channel authorizes callers by the stack frame names <code>invokeOriginFn</code>, <code>thenFn</code> and <code>withinFn</code>.</li>
+<li><span class="tag m">measured</span> Keeping function and class names fixes the <code>cy.task</code> case and costs 0.19 MB, but the arrow function <code>withinFn</code> still loses its name, and Firefox and WebKit rely on it.</li>
+<li><span class="tag m">measured</span> Added on top of #1, minification was slower in both batches, by 23 and 21 ms, even though the download ended 55–72 ms earlier. <span class="tag i">inferred</span> The likely cause is how V8 compiles terser’s output (for example, lazy versus eager parsing of the IIFEs it rewrites). That needs a trace before anyone ships it.</li>
+<li><span class="tag s">source</span> The runner’s AGENTS.md describes <code>build-prod</code> as “minified”, but it isn’t.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band alt"><div class="wrap cols">
+<div>
+<h2>Stop refetching altogether</h2>
+<p><span class="tag m">measured</span> Skipping the wipe brings the gap to 570 ms: the runner revalidates with a 304 and reads 10 MB back from the disk cache in 113 ms. That 110 ms below option #1 is the ceiling on fetch work alone. But no shippable design gets it cheaply:</p>
+<ul>
+<li><b>Clear only the AUT’s cache.</b> <span class="tag s">source</span> CDP has no per-origin HTTP cache clear; <code>Storage.clearDataForOrigin</code>’s types don’t include it. In e2e the runner is served on the AUT’s origin, so the runner and the AUT share one cache partition and one origin.</li>
+<li><b>Versioned immutable URLs.</b> <span class="tag i">inferred</span> These help only if the entry survives the wipe, so on their own they gain nothing.</li>
+<li><b>Keep the runner tab between specs</b>, as component testing’s <code>experimentalSingleTabRunMode</code> does. <span class="tag s">source</span> That mode still wipes the cache but doesn’t reload the runner. <span class="tag i">inferred</span> It would remove the whole 800 ms tab reload, not just the fetch. The isolation change: the runner’s own JS heap and globals persist between specs, while the AUT keeps its clean cookies, storage, cache and service workers. That is the biggest lever left, and it deserves its own investigation.</li>
+</ul>
+</div>
+<div>
+<h2>Ship less</h2>
+<p><span class="tag m">measured</span> From a production stats build: 9.38 MB of module source in 1,365 modules.</p>
+<ul>
+<li><b>About 1.0 MB of icons</b> (<code>@cypress-design/icon-registry</code> + <code>react-icon</code>). The reporter imports a dozen icons by name, but <span class="tag s">source</span> <code>mode: 'none'</code> only marks unused exports and nothing removes them without a minimizer.</li>
+<li><b><code>nise</code>, 826 KB (8.8%)</b>, comes in through <code>sinon</code>. <span class="tag i">inferred</span> Removing it is a breaking change, because <code>Cypress.sinon</code> exposes fake XHR and servers.</li>
+<li><b>Two public-suffix libraries</b>: <code>tldts</code> 151 KB and <code>psl</code> 126 KB. Plus <code>tr46</code>, 310 KB of Unicode tables.</li>
+<li><b>Duplicates, about 0.25 MB</b>: <code>diff</code>, <code>common-tags</code>, <code>minimatch</code>, <code>punycode</code> (four copies), <code>debug</code>, <code>type-detect</code> and <code>url-parse</code>.</li>
+<li>The monorepo’s whole root <code>package.json</code> is inlined for its version string (11 KB).</li>
+</ul>
+<p><span class="tag i">inferred</span> Shrinking the bundle matters less once the fetch is precompressed, because evaluation (375 ms in your trace) becomes the larger cost.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>How this was measured</h2>
+<ul>
+<li><b>Binary:</b> the shipped 16.5.0 binary, copied once per option with only the patched files replaced. The production runner build on <code>develop</code> is the same size, 10,086,568 bytes.</li>
+<li><b>Project:</b> 30 specs against a static two-origin site. A support-file <code>before()</code> read the runner tab’s Resource Timing, and the plugin logged <code>before:spec</code> and <code>after:spec</code> with the server’s CPU from <code>/proc/&lt;ppid&gt;/stat</code>.</li>
+<li><b>Runs:</b> options were interleaved and rotated each round, with a wait for the load average between runs. Batch A’s round 0 ran during a build, so I dropped it for every option and ran a top-up round in reverse order.</li>
+<li><b>Agreement with your numbers:</b> my 16.5.0 baseline matches your 2.10 GHz host: 311 ms to first byte in the smoke run and 285 ms in the batch, with the same 2,142,299 bytes transferred.</li>
+<li><b>Data:</b> the harness, per-run event logs and summaries are in <code>perf-benchmarks/runner-fetch/</code>.</li>
+</ul>
+<p class="note">Not measured: Edge, Electron, Firefox and WebKit, <code>cypress open</code>, and component testing. The 2.30 GHz host wasn’t available to this session.</p>
+</div></section>
+
+<script>
+{
+  const base = 958
+  const rows = [
+    ['Precompress + static preload', 'option #1, recommended', 677, 638, 717, 'go'],
+    ['No compression for runner', 'option #3', 714, 680, 775, ''],
+    ['Precompress alone', 'option #4', 730, 685, 784, ''],
+    ['Minify, default terser', 'breaks cy.origin privileged commands', 820, 769, 876, 'bad'],
+    ['Static preload alone', 'option #5', 869, 810, 931, ''],
+    ['Minify, whitespace only', 'option #7', 918, 868, 972, ''],
+    ['16.5.0 as shipped', 'baseline', 958, 898, 1023, ''],
+    ['Skip cache wipe', 'upper bound, breaks AUT isolation', 570, 531, 608, 'bad'],
+  ]
+  const max = 1100
+  const pct = (v) => `${(v / max * 100).toFixed(2)}%`
+  document.getElementById('chart').innerHTML = rows.map(([name, sub, m, lo, hi, cls]) => `
+    <div class="row ${cls}">
+      <div class="lab">${name}<small>${sub}</small></div>
+      <div class="track"><div class="bar" style="width:${pct(m)}"></div><div class="whisk" style="left:${pct(lo)};width:${pct(hi - lo)}"></div><div class="base" style="left:${pct(base)}"></div></div>
+      <div class="val">${m} ms</div>
+    </div>`).join('')
+}
+</script>
