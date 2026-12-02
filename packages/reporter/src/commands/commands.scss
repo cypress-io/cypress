@@ -186,8 +186,8 @@
       .command-message-indicator {
         padding: 4px;
         padding-right: 2px;
-        // An inline SVG sits on its bottom edge, padding included, so lower it
-        // by the bottom padding as well
+        // An inline SVG sits on its bottom edge, padding included, so add the
+        // bottom padding to the offset `.font-awesome-icon` uses
         vertical-align: calc(round(down, -0.125em, 1px) - 4px);
       }
 

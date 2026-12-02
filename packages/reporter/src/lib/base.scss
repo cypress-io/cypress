@@ -136,11 +136,10 @@ legend {
     vertical-align: initial;
   }
 
-  // The glyphs are drawn on a 512-unit grid whose baseline is 64 units (0.125em)
-  // above the bottom, so the em square hangs 0.125em below the text baseline.
-  // A fractional vertical-align makes the line box a pixel taller, so lay out
-  // on a whole pixel and let the transform, which isn't pixel-snapped, move
-  // the drawing to the exact offset.
+  // Font Awesome aligns these glyphs as a 1em square set 0.125em below the text
+  // baseline. A fractional vertical-align can make the line box a pixel
+  // taller, so lay out on a whole pixel and let the transform, which isn't
+  // pixel-snapped, move the drawing to the exact offset.
   .font-awesome-icon {
     box-sizing: content-box;
     height: 1em;

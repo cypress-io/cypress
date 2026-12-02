@@ -4,7 +4,7 @@ import React from 'react'
 // License - https://fontawesome.com/license/free (Icons: CC BY 4.0)
 // Copyright 2022 Fonticons, Inc.
 //
-// Inline SVGs, so three glyphs don't need an icon font and its stylesheet.
+// Inline SVGs, so these glyphs don't need an icon font and its stylesheet.
 // `.font-awesome-icon` in `base.scss` sizes and aligns them to the text.
 
 type IconProps = React.SVGProps<SVGSVGElement>
