@@ -56,18 +56,6 @@ const syncSetCookieToJar = (cookie: SerializableAutomationCookie) => {
     // would write to a key nothing reads. `getCookieUrl` strips the dot for the same reason
     const toughCookie = automationCookieToToughCookie({ ...cookie, domain: cookie.domain?.replace(/^\./, '') }, hostname)
 
-    // a set:cookie payload carries no maxAge, which the conversion turns into
-    // 'Infinity'. tough-cookie reads maxAge ahead of expires, so the jar copy would
-    // outlive the one the browser holds. Infinity is its sentinel for "never expires",
-    // and expiryTime() throws on undefined
-    if (cookie.maxAge == null) {
-      // null is tough-cookie's own default for a cookie without Max-Age, and every
-      // read of maxAge guards with `!= null`, but its types do not admit it
-      // @ts-expect-error - tough-cookie types maxAge as number | 'Infinity' | '-Infinity', without null
-      toughCookie.maxAge = null
-      toughCookie.expires = toughCookie.expires ?? Infinity
-    }
-
     // browsers treat an unspecified SameSite as Lax, which is what `CookieJar.parse`
     // applies to cookies arriving on a response. `cy.setCookie()` also accepts the
     // extension vocabulary's literal 'unspecified', which means the same thing but
@@ -231,7 +219,7 @@ export class Automation {
           return this.cookies.clearCookie(data, automate)
           .then(async (cleared) => {
             // the browser clears one cookie, which may be one set for a parent domain
-            const domain = canonicalDomain(cleared?.domain?.replace(/^\./, '') || data.domain)
+            const domain = canonicalDomain(cleared?.domain?.replace(/^\./, '') || data.domain) ?? ''
             const inJar = cookieJar.getAllCookies().filter((cookie) => cookie.key === data.name && cookie.domain === domain)
 
             if (!cleared?.path || inJar.every((cookie) => cookie.path === cleared.path)) {

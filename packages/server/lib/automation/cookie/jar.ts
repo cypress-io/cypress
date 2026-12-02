@@ -1,9 +1,10 @@
 import { Cookie, CookieJar as ToughCookieJar, canonicalDomain } from 'tough-cookie'
 import type { AutomationCookie } from './automation'
 
-interface SerializableAutomationCookie extends Omit<AutomationCookie, 'expiry'> {
+interface SerializableAutomationCookie extends Omit<AutomationCookie, 'expiry' | 'sameSite'> {
   expiry: 'Infinity' | '-Infinity' | number | null
   maxAge: 'Infinity' | '-Infinity' | number | null
+  sameSite: string | undefined
 }
 
 export { SerializableAutomationCookie, Cookie }
@@ -16,10 +17,14 @@ interface CookieData {
 
 export type SameSiteContext = 'strict' | 'lax' | 'none' | undefined
 
+// tough-cookie's expiryTime() returns undefined for a cookie whose expires has been
+// cleared and that has no maxAge, which is a session cookie
+export const expiryTime = (cookie: Pick<Cookie, 'expiryTime'>) => cookie.expiryTime() ?? Infinity
+
 export const toughCookieToAutomationCookie = (toughCookie: Cookie, defaultDomain: string): SerializableAutomationCookie => {
   // tough-cookie is smart enough to determine the expiryTime based on maxAge and expiry
   // meaning the expiry property should be a catch all for determining expiry time
-  const expiry = toughCookie.expiryTime()
+  const expiry = expiryTime(toughCookie)
 
   return {
     domain: toughCookie.domain || defaultDomain,
@@ -52,11 +57,15 @@ export const automationCookieToToughCookie = (automationCookie: SerializableAuto
     // accomplishes an Infinite expire time
   }
 
+  const maxAge = automationCookie.maxAge || 'Infinity'
+
   return new Cookie({
     domain: automationCookie.domain || defaultDomain,
     // tough-cookie reads maxAge ahead of expires and counts it from when this cookie is made,
-    // and the expiry already counts it from when the original was
-    ...(expiry ? { expires: expiry } : { maxAge: automationCookie.maxAge || 'Infinity' }),
+    // and the expiry already counts it from when the original was. its expiryTime() also
+    // reads a maxAge of 'Infinity' as already expired, so a cookie that never expires
+    // leaves maxAge unset and keeps the default expires of 'Infinity'
+    ...(expiry ? { expires: expiry } : maxAge === 'Infinity' ? {} : { maxAge }),
     httpOnly: automationCookie.httpOnly,
     // we want to make sure the hostOnly property is respected when syncing with CDP/extension to prevent duplicates
     hostOnly: automationCookie.hostOnly || false,
@@ -93,13 +102,20 @@ export class CookieJar {
   }
 
   constructor () {
-    this._cookieJar = new ToughCookieJar(undefined, { allowSpecialUseDomain: true })
+    // a Domain that is a public suffix, such as `Domain=herokuapp.com`, is stored
+    // rather than rejected. getCookies() still never sends it to that suffix's hosts,
+    // since it only looks up the domains from the registrable domain down
+    this._cookieJar = new ToughCookieJar(undefined, { allowSpecialUseDomain: true, rejectPublicSuffixes: false })
   }
 
   // `secure` defaults to whether the url is https
   getCookies (url: string, sameSiteContext: SameSiteContext = undefined, { http = true, secure }: { http?: boolean, secure?: boolean } = {}) {
-    // @ts-expect-error - tough-cookie supports sameSiteContext, but GetCookiesOptions does not declare it
-    return this._cookieJar.getCookiesSync(url, { sameSiteContext, http, secure })
+    // tough-cookie only takes whether the request is secure from the url's scheme
+    const requestUrl = secure === undefined ? url : url.replace(/^[a-z][a-z\d+.-]*:/i, secure ? 'https:' : 'http:')
+
+    // tough-cookie orders the cookies for the Cookie header, longest path first, only
+    // when `sort` is among the options
+    return this._cookieJar.getCookiesSync(requestUrl, { sameSiteContext, http, sort: true })
   }
 
   getAllCookies () {
@@ -107,8 +123,7 @@ export class CookieJar {
 
     // have to use the internal memstore. looks like an async api, but
     // it's actually synchronous
-    // @ts-expect-error - store is internal to tough-cookie and not on CookieJar's public type
-    this._cookieJar.store.getAllCookies((_err, _cookies: Cookie[]) => {
+    this._cookieJar.store.getAllCookies((_err, _cookies) => {
       cookies = _cookies
     })
 
@@ -116,7 +131,6 @@ export class CookieJar {
   }
 
   setCookie (cookie: string | Cookie, url: string, sameSiteContext: SameSiteContext, { http = true }: { http?: boolean } = {}) {
-    // @ts-expect-error - tough-cookie supports sameSiteContext, but SetCookieOptions does not declare it
     return this._cookieJar.setCookieSync(cookie, url, { sameSiteContext, http })
   }
 
@@ -131,7 +145,6 @@ export class CookieJar {
     paths.forEach((cookiePath) => {
       // have to use the internal memstore. looks like an async api, but
       // it's actually synchronous
-      // @ts-expect-error - store is internal to tough-cookie and not on CookieJar's public type
       this._cookieJar.store.removeCookie(domain, cookiePath, name, () => {})
     })
   }

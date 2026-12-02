@@ -2,7 +2,7 @@ import _ from 'lodash'
 import cypressRequest from '@cypress/request'
 import cypressRequestPromise from '@cypress/request-promise'
 import url from 'url'
-import tough from 'tough-cookie'
+import { Cookie, domainMatch } from 'tough-cookie'
 import debugModule from 'debug'
 import Promise from 'bluebird'
 import stream from 'stream'
@@ -606,7 +606,7 @@ export class Request {
     debug('setting cookies on browser %o', { url: parsedUrl.href, defaultDomain, cookies })
 
     return Promise.map(cookies as string[], (cyCookie) => {
-      let cookie: any = tough.Cookie.parse(cyCookie, { loose: true } as tough.Cookie.ParseOptions)
+      let cookie: any = Cookie.parse(cyCookie, { loose: true })
 
       debug('parsing cookie %o', { cyCookie, toughCookie: cookie })
 
@@ -626,7 +626,7 @@ export class Request {
         cookie.hostOnly = true
       }
 
-      if (!tough.domainMatch(defaultDomain!, cookie.domain)) {
+      if (!domainMatch(defaultDomain!, cookie.domain)) {
         debug('domain match failed:', { defaultDomain })
 
         return
