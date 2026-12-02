@@ -1,7 +1,8 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import path from 'path'
-import type webpack from 'webpack'
+import zlib from 'zlib'
+import webpack from 'webpack'
 
 const commonConfig = getCommonConfig()
 const CopyWebpackPlugin = getCopyWebpackPlugin()
@@ -19,6 +20,34 @@ const prismPlugin = [require.resolve('babel-plugin-prismjs'), {
 
 // @ts-expect-error - plugins is typed from web-config's own entries, none of which take prism's options
 babelLoader.options.plugins.push(prismPlugin)
+
+// Writes `<asset>.br` and `<asset>.gz` next to each JS and CSS asset, which
+// the server's runner controller serves instead of compressing on every
+// request. Only production builds pay for maximum-quality compression.
+class PrecompressPlugin {
+  apply (compiler: webpack.Compiler) {
+    compiler.hooks.thisCompilation.tap('PrecompressPlugin', (compilation) => {
+      compilation.hooks.processAssets.tap({ name: 'PrecompressPlugin', stage: webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER }, (assets) => {
+        for (const [name, asset] of Object.entries(assets)) {
+          if (!/\.(?:js|css)$/.test(name)) continue
+
+          const source = asset.buffer()
+
+          compilation.emitAsset(`${name}.br`, new webpack.sources.RawSource(zlib.brotliCompressSync(source, {
+            params: {
+              [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY,
+              [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
+            },
+          })))
+
+          compilation.emitAsset(`${name}.gz`, new webpack.sources.RawSource(zlib.gzipSync(source, { level: zlib.constants.Z_BEST_COMPRESSION })))
+        }
+      })
+    })
+  }
+}
+
+const precompressPlugins = process.env.NODE_ENV === 'production' ? [new PrecompressPlugin()] : []
 
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
@@ -78,6 +107,7 @@ const crossOriginConfig: webpack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
   },
+  plugins: [...commonConfig.plugins, ...precompressPlugins],
 }
 
 const mainInjectionConfig: webpack.Configuration = {
@@ -111,6 +141,7 @@ export default async function () {
 
   mainConfig.plugins = [
     ...mainConfig.plugins,
+    ...precompressPlugins,
     new CopyWebpackPlugin({
       patterns: [{
         from: cyIcons.getPathToFavicon('favicon.ico'),
