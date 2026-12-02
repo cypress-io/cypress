@@ -30,3 +30,5 @@
 2026-12-02T22:33:52.808Z [15/20] ablation-014-cy-15.21.2-r3 (idle 100.0%)
 2026-12-02T22:37:41.057Z     ok wall 227.8 s cpu 278.944 s foreign 0.096
 2026-12-02T22:37:46.075Z [16/20] ablation-015-cy-15.21.2-keystrokeDelay0-r3 (idle 100.0%)
+2026-12-02T22:40:48.046Z     ok wall 181.5 s cpu 254.216 s foreign 0.006
+2026-12-02T22:40:53.062Z [17/20] ablation-016-cy-16.5.0-keystrokeDelay10-r4 (idle 99.8%)
