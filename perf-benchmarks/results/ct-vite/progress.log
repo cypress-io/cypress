@@ -376,3 +376,69 @@
 2026-12-02T19:40:21.540Z [188/252] ct-vite-187-cy-14.5.4-vite5-M-warm-r4 (idle 99.9%)
 2026-12-02T19:41:15.180Z     ok wall 53.6 s cpu 73.319 s foreign 0.025
 2026-12-02T19:41:20.193Z [189/252] ct-vite-188-cy-15.21.2-vite5-M-warm-r4 (idle 99.9%)
+2026-12-02T19:42:12.368Z     ok wall 52.2 s cpu 71.791 s foreign 0.056
+2026-12-02T19:42:17.383Z [190/252] ct-vite-189-cy-15.21.2-vite8-M-warm-r4 (idle 99.9%)
+2026-12-02T19:43:07.089Z     ok wall 49.7 s cpu 65.608 s foreign 0.024
+2026-12-02T19:43:12.103Z [191/252] ct-vite-190-cy-16.5.0-vite8-M-warm-r4 (idle 99.8%)
+2026-12-02T19:43:53.338Z     ok wall 41.2 s cpu 62.695 s foreign 0.012
+2026-12-02T19:43:58.349Z [192/252] ct-vite-191-pw-ct-1.62.1-M-warm-w1-r4 (idle 100.0%)
+2026-12-02T19:44:17.425Z     ok wall 19.1 s cpu 31.797 s foreign -0.006
+2026-12-02T19:44:22.440Z [193/252] ct-vite-192-pw-ct-1.62.1-M-warm-w2-r4 (idle 100.0%)
+2026-12-02T19:44:34.453Z     ok wall 12.0 s cpu 30.482 s foreign -0.013
+2026-12-02T19:44:39.465Z [194/252] ct-vite-193-cy-13.17.0-vite5-L-cold-r4 (idle 99.5%)
+2026-12-02T19:45:39.828Z     ok wall 60.4 s cpu 90.656 s foreign 0.014
+2026-12-02T19:45:44.842Z [195/252] ct-vite-194-cy-14.5.4-vite5-L-cold-r4 (idle 99.8%)
+2026-12-02T19:46:40.830Z     ok wall 56.0 s cpu 77.763 s foreign 0.022
+2026-12-02T19:46:45.841Z [196/252] ct-vite-195-cy-15.21.2-vite5-L-cold-r4 (idle 99.8%)
+2026-12-02T19:47:40.020Z     ok wall 54.2 s cpu 75.747 s foreign 0.015
+2026-12-02T19:47:45.033Z [197/252] ct-vite-196-cy-15.21.2-vite8-L-cold-r4 (idle 99.9%)
+2026-12-02T19:48:43.071Z     ok wall 58.0 s cpu 83.472 s foreign 0.009
+2026-12-02T19:48:48.086Z [198/252] ct-vite-197-cy-16.5.0-vite8-L-cold-r4 (idle 99.9%)
+2026-12-02T19:49:35.817Z     ok wall 47.7 s cpu 75.805 s foreign 0.018
+2026-12-02T19:49:40.831Z [199/252] ct-vite-198-pw-ct-1.62.1-L-cold-w1-r4 (idle 100.0%)
+2026-12-02T19:50:03.393Z     ok wall 22.5 s cpu 36.996 s foreign 0.039
+2026-12-02T19:50:08.407Z [200/252] ct-vite-199-pw-ct-1.62.1-L-cold-w2-r4 (idle 99.8%)
+2026-12-02T19:50:22.751Z     ok wall 14.3 s cpu 36.748 s foreign 0.005
+2026-12-02T19:50:27.764Z [201/252] ct-vite-200-cy-13.17.0-vite5-L-warm-r4 (idle 99.8%)
+2026-12-02T19:51:27.275Z     ok wall 59.5 s cpu 87.348 s foreign 0.027
+2026-12-02T19:51:32.287Z [202/252] ct-vite-201-cy-14.5.4-vite5-L-warm-r4 (idle 99.9%)
+2026-12-02T19:52:32.328Z     ok wall 60.0 s cpu 86.081 s foreign 0.027
+2026-12-02T19:52:37.343Z [203/252] ct-vite-202-cy-15.21.2-vite5-L-warm-r4 (idle 99.8%)
+2026-12-02T19:53:39.745Z     ok wall 62.4 s cpu 92.79 s foreign 0.009
+2026-12-02T19:53:44.758Z [204/252] ct-vite-203-cy-15.21.2-vite8-L-warm-r4 (idle 99.9%)
+2026-12-02T19:54:42.622Z     ok wall 57.9 s cpu 83.279 s foreign 0.023
+2026-12-02T19:54:47.635Z [205/252] ct-vite-204-cy-16.5.0-vite8-L-warm-r4 (idle 100.0%)
+2026-12-02T19:55:35.240Z     ok wall 47.6 s cpu 77.256 s foreign 0.018
+2026-12-02T19:55:40.254Z [206/252] ct-vite-205-pw-ct-1.62.1-L-warm-w1-r4 (idle 99.9%)
+2026-12-02T19:56:03.426Z     ok wall 23.2 s cpu 38.515 s foreign 0.017
+2026-12-02T19:56:08.438Z [207/252] ct-vite-206-pw-ct-1.62.1-L-warm-w2-r4 (idle 99.9%)
+2026-12-02T19:56:22.964Z     ok wall 14.5 s cpu 37.933 s foreign -0.004
+2026-12-02T19:56:27.978Z [208/252] ct-vite-207-cy-13.17.0-vite5-S-cold-r4 (idle 100.0%)
+2026-12-02T19:57:18.223Z     ok wall 50.2 s cpu 67.714 s foreign 0.035
+2026-12-02T19:57:23.237Z [209/252] ct-vite-208-cy-14.5.4-vite5-S-cold-r4 (idle 100.0%)
+2026-12-02T19:58:13.543Z     ok wall 50.3 s cpu 64.528 s foreign 0.027
+2026-12-02T19:58:18.556Z [210/252] ct-vite-209-cy-15.21.2-vite5-S-cold-r4 (idle 99.8%)
+2026-12-02T19:59:05.645Z     ok wall 47.1 s cpu 60.101 s foreign 0.033
+2026-12-02T19:59:10.658Z [211/252] ct-vite-210-cy-16.5.0-vite8-S-cold-r5 (idle 99.9%)
+2026-12-02T19:59:46.976Z     ok wall 36.3 s cpu 51.896 s foreign 0.028
+2026-12-02T19:59:51.988Z [212/252] ct-vite-211-pw-ct-1.62.1-S-cold-w1-r5 (idle 99.9%)
+2026-12-02T20:00:07.794Z     ok wall 15.8 s cpu 25.611 s foreign 0.022
+2026-12-02T20:00:12.806Z [213/252] ct-vite-212-pw-ct-1.62.1-S-cold-w2-r5 (idle 99.8%)
+2026-12-02T20:00:22.789Z     ok wall 10.0 s cpu 24.092 s foreign 0.001
+2026-12-02T20:00:27.803Z [214/252] ct-vite-213-cy-13.17.0-vite5-S-warm-r5 (idle 99.9%)
+2026-12-02T20:01:14.298Z     ok wall 46.5 s cpu 58.906 s foreign 0.025
+2026-12-02T20:01:19.311Z [215/252] ct-vite-214-cy-14.5.4-vite5-S-warm-r5 (idle 100.0%)
+2026-12-02T20:02:05.264Z     ok wall 46.0 s cpu 54.712 s foreign 0.037
+2026-12-02T20:02:10.277Z [216/252] ct-vite-215-cy-15.21.2-vite5-S-warm-r5 (idle 100.0%)
+2026-12-02T20:02:55.813Z     ok wall 45.5 s cpu 55.576 s foreign 0.019
+2026-12-02T20:03:00.827Z [217/252] ct-vite-216-cy-15.21.2-vite8-S-warm-r5 (idle 99.8%)
+2026-12-02T20:03:46.304Z     ok wall 45.5 s cpu 55.649 s foreign 0.026
+2026-12-02T20:03:51.318Z [218/252] ct-vite-217-cy-16.5.0-vite8-S-warm-r5 (idle 99.8%)
+2026-12-02T20:04:28.982Z     ok wall 37.7 s cpu 53.935 s foreign 0.009
+2026-12-02T20:04:33.996Z [219/252] ct-vite-218-pw-ct-1.62.1-S-warm-w1-r5 (idle 99.8%)
+2026-12-02T20:04:49.891Z     ok wall 15.9 s cpu 25.584 s foreign 0.018
+2026-12-02T20:04:54.903Z [220/252] ct-vite-219-pw-ct-1.62.1-S-warm-w2-r5 (idle 99.9%)
+2026-12-02T20:05:05.335Z     ok wall 10.4 s cpu 26.145 s foreign -0.026
+2026-12-02T20:05:10.349Z [221/252] ct-vite-220-cy-13.17.0-vite5-M-cold-r5 (idle 99.9%)
+2026-12-02T20:06:01.547Z     ok wall 51.2 s cpu 69.667 s foreign 0.023
+2026-12-02T20:06:06.561Z [222/252] ct-vite-221-cy-14.5.4-vite5-M-cold-r5 (idle 99.8%)
