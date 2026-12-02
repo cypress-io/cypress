@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderSpecsHuman } from '../../../lib/tap/render/specs'
 import type { TapSpecEntry } from '../../../lib/tap/commands/specs'
 
-const render = (specs: TapSpecEntry[]): string => stripAnsi(renderSpecsHuman(specs))
+const render = (specs: TapSpecEntry[]): string => stripVTControlCharacters(renderSpecsHuman(specs))
 
 describe('lib/tap/render/specs', () => {
   it('lists specs with git times aligned into a column, and no time when absent', () => {
