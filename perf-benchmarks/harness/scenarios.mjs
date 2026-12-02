@@ -56,7 +56,7 @@ function cypressRunArgs (run) {
   const args = ['run']
 
   if (run.testingType === 'component') args.push('--component')
-  if (run.browser === 'chrome') args.push('--browser', CHROME)
+  if (run.browser === 'chrome') args.push('--browser', run.browserPath ?? CHROME)
   if (run.spec) args.push('--spec', run.spec)
   if (run.config) args.push('--config', run.config)
   if (run.record) args.push('--record')

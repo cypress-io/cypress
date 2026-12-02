@@ -60,6 +60,14 @@ for batch in "${BATCHES[@]}"; do
   fi
   code=$?
 
+  # A batch with a harness/gate-<batch>.mjs only counts as done once its gate
+  # passes; a failed gate stops the chain for a person to look at.
+  if [ $code -eq 0 ] && [ -f "harness/gate-$batch.mjs" ] && ! node "harness/gate-$batch.mjs"; then
+    commit_batch "$batch" "gate failed"
+    echo "batch $batch gate failed; giving up" >&2
+    exit 3
+  fi
+
   if [ $code -eq 0 ]; then
     date -u +%FT%TZ > "results/$batch/DONE"
     commit_batch "$batch" complete

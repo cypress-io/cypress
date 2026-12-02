@@ -346,6 +346,52 @@ export function buildPlan (batch, { reps, record } = {}) {
       return rounds(batch, configs, reps ?? 5)
     }
 
+    // Can Cypress itself run on Chrome Headless Shell? One full-suite run each
+    // on the shell and on Chrome for Testing, both recording video, with
+    // artifacts kept in per-variant folders so harness/gate-dev-cy-shell-smoke.mjs
+    // can compare them. Never published (dev- prefix).
+    case 'dev-cy-shell-smoke': {
+      const v16 = CY.find(isBase)
+      const smoke = (variant, run) => {
+        const dir = `cypress/smoke-${variant}`
+
+        return cyRun(v16, {
+          suffix: `-${variant}-video`,
+          compareTo: [],
+          run: { config: `video=true,videosFolder=${dir}/videos,screenshotsFolder=${dir}/screenshots`, cleanPaths: ['cypress/downloads', dir], ...run },
+        })
+      }
+
+      return rounds(batch, [smoke('cft157', {}), smoke('shell157', { browserPath: SHELL_157 })], 1, { warmup: false })
+    }
+
+    // Cypress 16.5.0 on Chrome Headless Shell 157 against itself on Chrome for
+    // Testing 157 and against Playwright out of the box, interleaved in one
+    // batch. Only runs once the smoke gate has passed.
+    case 'cy-shell-run-chrome':
+    case 'cy-shell-startup-run': {
+      if (!fs.existsSync(new URL('../results/dev-cy-shell-smoke/GATE-PASS', import.meta.url))) {
+        throw new Error('dev-cy-shell-smoke has not passed its gate (results/dev-cy-shell-smoke/GATE-PASS)')
+      }
+
+      const startup = batch === 'cy-shell-startup-run'
+      const one = { tests: exp.smokeTests ?? null, specFiles: 1 }
+      const pwSmoke = smokeSpec.replace('cypress/e2e/', 'playwright/tests/').replace('.cy.ts', '.spec.ts')
+      const s = startup ? '-one-spec' : ''
+      const cyExtra = startup ? { spec: smokeSpec, expected: one } : {}
+      const pwExtra = startup ? { pwArgs: ['--workers=1', pwSmoke], expected: one } : {}
+      const v16 = CY.find(isBase)
+      const cyKey = `cy-${BASE}${s}`
+      const workerCounts = startup ? [1] : [1, 2]
+      const pwShellKeys = workerCounts.map((w) => `${PW.id}-w${w}${s}-shell159-bundled`)
+
+      return rounds(batch, [
+        cyRun(v16, { suffix: s, compareTo: [], run: cyExtra }),
+        cyRun(v16, { suffix: `${s}-shell157`, compareTo: [cyKey, ...pwShellKeys], run: { ...cyExtra, browserPath: SHELL_157 } }),
+        ...workerCounts.map((w) => pwRun(w, { suffix: `${s}-shell159-bundled`, compareTo: [cyKey], run: { ...pwExtra, pwBrowser: 'bundled', browserPath: PW_SHELL_159 } })),
+      ], reps ?? (startup ? 10 : 5))
+    }
+
     default:
       throw new Error(`unknown batch ${batch}`)
   }
