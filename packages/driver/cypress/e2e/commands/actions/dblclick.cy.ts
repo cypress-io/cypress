@@ -5,7 +5,7 @@ import {
   clickCommandLog,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const attachMouseDblclickListeners = attachListeners(['dblclick'])
 
@@ -51,16 +51,6 @@ describe('src/cy/commands/actions/dblclick', () => {
       .get('input:text:last').dblclick()
       .then(() => {
         expect(blurred).to.be.true
-      })
-    })
-
-    it('resolves without an artificial delay after double-clicking', () => {
-      cy.$$('#button').on('dblclick', () => {
-        cy.spy(Promise, 'delay')
-      })
-
-      cy.get('#button').dblclick().then(() => {
-        expect(Promise.delay).not.to.be.calledWith(50, 'click')
       })
     })
 

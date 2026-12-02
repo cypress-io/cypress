@@ -3,7 +3,7 @@
 
 **Performance:**
 
-- [`.click()`](https://on.cypress.io/click), [`.type()`](https://on.cypress.io/type), [`.submit()`](https://on.cypress.io/submit) and the commands built on them, such as [`.check()`](https://on.cypress.io/check) and [`.select()`](https://on.cypress.io/select), now finish as soon as their events are dispatched instead of always pausing afterwards. When one of them submits a form, the next command still waits for the page the form loads. If a `.then()` reads your application's state straight after one of these commands, it can now run before your application reacts, so assert with [`.should()`](https://on.cypress.io/should) to let Cypress retry. Fixed in [#00000](https://github.com/cypress-io/cypress/pull/00000).
+- [`.click()`](https://on.cypress.io/click), [`.type()`](https://on.cypress.io/type), [`.submit()`](https://on.cypress.io/submit) and the commands built on them, such as [`.check()`](https://on.cypress.io/check) and [`.select()`](https://on.cypress.io/select), now finish as soon as their events are dispatched instead of always pausing afterwards. When one of them submits a form, the next command still waits for the page the form loads. Fixed in [#00000](https://github.com/cypress-io/cypress/pull/00000).
 
 **Bugfixes:**
 

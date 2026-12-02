@@ -2,6 +2,7 @@ import Promise from 'bluebird'
 import type { ICypress } from '../cypress'
 import type { $Cy } from '../cypress/cy'
 import type { GuardedEvent } from './top_attr_guards'
+import { callNativeMethod } from '../dom/elements/nativeProps'
 
 type SubmitEvent = GuardedEvent & { submitter?: HTMLElement | null }
 
@@ -9,9 +10,14 @@ type SubmitEvent = GuardedEvent & { submitter?: HTMLElement | null }
 // the app cancels beforeunload to show a "leave site?" prompt.
 const UNLOAD_TIMEOUT = 1000
 
-// `_top` and `_parent` count as the AUT frame because the target guard in
-// top_attr_guards.ts retargets them to it.
+// `_top` and `_parent` navigate a frame that contains the AUT, so it unloads too.
 const SAME_FRAME_TARGETS = new Set(['', '_self', '_top', '_parent'])
+
+// The target guard in top_attr_guards.ts replaces a submitted form's
+// getAttribute, so read the attribute the browser actually navigates with.
+const nativeAttr = (el: Element | null | undefined, name: string): string | null => {
+  return el ? callNativeMethod(el, 'getAttribute', name) : null
+}
 
 const unloadsThisPage = (e: SubmitEvent) => {
   if (e.defaultPrevented) {
@@ -20,15 +26,15 @@ const unloadsThisPage = (e: SubmitEvent) => {
 
   const { target: form, submitter } = e
 
-  const method = submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? ''
+  const method = nativeAttr(submitter, 'formmethod') ?? nativeAttr(form, 'method') ?? ''
 
   if (method.toLowerCase() === 'dialog') {
     return false
   }
 
-  const target = submitter?.getAttribute('formtarget')
-    ?? form.getAttribute('target')
-    ?? form.ownerDocument.querySelector('base[target]')?.getAttribute('target')
+  const target = nativeAttr(submitter, 'formtarget')
+    ?? nativeAttr(form, 'target')
+    ?? nativeAttr(form.ownerDocument.querySelector('base[target]'), 'target')
     ?? ''
 
   return SAME_FRAME_TARGETS.has(target.toLowerCase())
@@ -45,37 +51,42 @@ const unloadsThisPage = (e: SubmitEvent) => {
  */
 export const watchFormSubmission = (Cypress: ICypress, cy: $Cy) => {
   let submitEvent: SubmitEvent | undefined
+  let unloaded = false
+  let onUnloaded: (() => void) | undefined
 
   const onSubmitted = (e: SubmitEvent) => {
     submitEvent = e
+    unloaded = false
+  }
+
+  const onBeforeUnload = () => {
+    unloaded = true
+    onUnloaded?.()
   }
 
   const stop = () => {
     Cypress.removeListener('form:submitted', onSubmitted)
+    Cypress.removeListener('window:before:unload', onBeforeUnload)
   }
 
   Cypress.on('form:submitted', onSubmitted)
+  Cypress.on('window:before:unload', onBeforeUnload)
 
   const settle = (): Promise<void> => {
-    stop()
+    if (!submitEvent || unloaded || !unloadsThisPage(submitEvent)) {
+      stop()
 
-    if (!submitEvent || cy.state('isStable') === false || !unloadsThisPage(submitEvent)) {
       return Promise.resolve()
     }
 
     cy.timeout(UNLOAD_TIMEOUT, true)
 
-    let onBeforeUnload
-
     return new Promise<void>((resolve) => {
-      onBeforeUnload = () => resolve()
-      Cypress.once('window:before:unload', onBeforeUnload)
+      onUnloaded = resolve
     })
     .timeout(UNLOAD_TIMEOUT)
     .catch(Promise.TimeoutError, () => {})
-    .finally(() => {
-      Cypress.removeListener('window:before:unload', onBeforeUnload)
-    })
+    .finally(stop)
   }
 
   return { settle, stop }

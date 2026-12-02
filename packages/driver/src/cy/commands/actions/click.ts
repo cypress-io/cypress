@@ -216,12 +216,12 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
             flagModifiers(true)
 
             onReadyProps = onReady(fromElViewport, forceEl)
-
-            flagModifiers(false)
           } catch (err) {
             formSubmission.stop()
 
             throw err
+          } finally {
+            flagModifiers(false)
           }
 
           return createLog({

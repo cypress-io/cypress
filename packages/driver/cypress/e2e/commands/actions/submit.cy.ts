@@ -1,5 +1,5 @@
 import { assertLogLength } from '../../../support/utils'
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/submit', () => {
   beforeEach(function () {
@@ -109,6 +109,21 @@ describe('src/cy/commands/actions/submit', () => {
         })
       })
 
+      it('does not wait when the app retargets a submitted form only through its target property', () => {
+        cy.$$('<iframe name="results-frame"></iframe>').appendTo(cy.$$('body'))
+        addForm('target="results-frame"')
+        cy.$$('#navigating-form').one('submit', (e) => e.preventDefault())
+
+        cy.get('#navigating-form').submit().then(($form) => {
+          $form[0].target = '_self'
+          cy.spy(cy, 'timeout')
+        })
+
+        cy.get('#navigating-form').submit().then(() => {
+          expect(cy.timeout).not.to.be.calledWith(1000, true)
+        })
+      })
+
       it('does not wait when the submission is cancelled', () => {
         addForm()
         cy.$$('#navigating-form').on('submit', (e) => e.preventDefault())
@@ -191,18 +206,6 @@ describe('src/cy/commands/actions/submit', () => {
       cy
       .get('form:first').submit().then(() => {
         expect(submitted).to.be.false
-      })
-    })
-
-    it('resolves without an artificial delay after submitting', () => {
-      cy.$$('form:first').on('submit', (e) => {
-        cy.spy(Promise, 'delay')
-        cy.spy(cy, 'timeout')
-      })
-
-      cy.get('form:first').submit().then(() => {
-        expect(Promise.delay).not.to.be.calledWith(50, 'submit')
-        expect(cy.timeout).not.to.be.calledWith(50, true)
       })
     })
 

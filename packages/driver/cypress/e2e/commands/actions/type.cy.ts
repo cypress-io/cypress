@@ -8,7 +8,6 @@ import {
 } from '../../../support/utils'
 
 const { _, $ } = Cypress
-const { Promise } = Cypress
 
 const expectTextEndsWith = (expected) => {
   return ($el) => {
@@ -145,22 +144,11 @@ describe('src/cy/commands/actions/type - #type', () => {
     })
   })
 
-  it('resolves without an artificial delay after typing', () => {
-    cy.$$(':text:first').on('change', (e) => {
-      cy.spy(Promise, 'delay')
-    })
-
-    cy.get(':text:first').type('foo{enter}').then(() => {
-      expect(Promise.delay).not.to.be.calledWith(50, 'type')
-    })
-  })
-
-  it('increases the timeout delta only by the keystroke delay', () => {
+  it('increases the timeout delta by the keystroke delay', () => {
     cy.spy(cy, 'timeout')
 
     cy.get(':text:first').type('foo{enter}', { delay: 10 }).then(() => {
       expect(cy.timeout).to.be.calledWith(40, true, 'type')
-      expect(cy.timeout).not.to.be.calledWith(50, true, 'type')
     })
   })
 

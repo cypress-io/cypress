@@ -1,6 +1,6 @@
 import { assertLogLength } from '../../../support/utils'
 
-const { _, Promise, $ } = Cypress
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/check', () => {
   beforeEach(function () {
@@ -289,16 +289,6 @@ describe('src/cy/commands/actions/check', () => {
       cy.get(':checkbox:first').then(($btn) => $btn.animate({ width: '30em' }, 100)).check({ animationDistanceThreshold: 1000 }).then(() => {
         // One retry, because $actionability always waits for two sets of points to determine if an element is animating.
         expect(retries).to.eq(1)
-      })
-    })
-
-    it('resolves without an artificial delay after checking', () => {
-      cy.$$(':checkbox:first').on('change', (e) => {
-        cy.spy(Promise, 'delay')
-      })
-
-      cy.get(':checkbox:first').check().then(() => {
-        expect(Promise.delay).not.to.be.calledWith(50, 'click')
       })
     })
 

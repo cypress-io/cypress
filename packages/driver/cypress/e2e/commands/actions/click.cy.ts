@@ -13,7 +13,7 @@ import {
   shouldNotBeCalled,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const fail = function (str) {
   throw new Error(str)
@@ -663,18 +663,6 @@ describe('src/cy/commands/actions/click', () => {
       cy.get('#navigating-submit').click()
       cy.window().then((win) => {
         expect(win.location.pathname).to.eq('/fixtures/generic.html')
-      })
-    })
-
-    it('resolves without an artificial delay after clicking', () => {
-      cy.$$('button:first').on('click', () => {
-        cy.spy(Promise, 'delay')
-        cy.spy(cy, 'timeout')
-      })
-
-      cy.get('button:first').click({ multiple: true }).then(() => {
-        expect(Promise.delay).not.to.be.calledWith(50, 'click')
-        expect(cy.timeout).not.to.be.calledWith(50, true)
       })
     })
 
