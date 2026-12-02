@@ -23,6 +23,20 @@ describe('lib/browsers/utils', () => {
       expect(criClient.send).toHaveBeenCalledWith('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
     })
 
+    it('carries on when the browser rejects Runtime.setMaxCallStackSizeToCapture', async () => {
+      const criClient = createCriClient()
+
+      criClient.send.mockImplementation(async (command: string) => {
+        if (command === 'Runtime.setMaxCallStackSizeToCapture') {
+          throw new Error(`'Runtime.setMaxCallStackSizeToCapture' wasn't found`)
+        }
+      })
+
+      await utils.initializeCDP(criClient as any, {} as any, false)
+
+      expect(criClient.send).toHaveBeenCalledWith('Runtime.addBinding', { name: 'cypressUtilityBinding' })
+    })
+
     it('includes the window navigation-preload expression in the new-document bootstrap script when useBrowserNetworkInterception is true', async () => {
       const criClient = createCriClient()
 

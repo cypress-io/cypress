@@ -412,8 +412,12 @@ const initializeCDP = async (criClient: CriClient, automation: Automation, useBr
   // those positions re-parses each function on the stack, and while the runner
   // bundle evaluates that includes the whole bundle. Cypress never reads these
   // traces. V8 uses the largest size any session asks for, so DevTools and the
-  // protocol's own session keep their stack traces.
-  await criClient.send('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
+  // protocol's own session keep their stack traces. The method is experimental,
+  // so a browser that rejects it only loses the speedup.
+  await criClient.send('Runtime.setMaxCallStackSizeToCapture', { size: 0 }).catch((err) => {
+    debug('could not set Runtime.setMaxCallStackSizeToCapture: %s', err?.message ?? err)
+  })
+
   await criClient.send('Runtime.addBinding', {
     name: 'cypressUtilityBinding',
   })
