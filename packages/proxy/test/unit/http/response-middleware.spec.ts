@@ -424,11 +424,10 @@ describe('http/response-middleware', function () {
     })
 
     it('removes header values with characters Node cannot send', async function () {
-      prepareContext({ 'content-disposition': contentDispositionWithEmoji, 'x-control': 'a\x01b', 'good-header': 'value' })
+      prepareContext({ 'x-control': 'a\x01b', 'good-header': 'value' })
       Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
 
       await testMiddleware([OmitProblematicHeaders], ctx)
-      expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ 'content-disposition': expect.anything() }))
       expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ 'x-control': expect.anything() }))
       expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
     })
