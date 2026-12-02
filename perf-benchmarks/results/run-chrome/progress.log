@@ -111,3 +111,10 @@
 2026-12-02T04:36:46.823Z [22/26] run-chrome-031-pw-1.65.1-w2-r5 (idle 99.8%)
 2026-12-02T04:37:54.995Z     ok wall 67.7 s cpu 179.108 s foreign 0.018
 2026-12-02T04:38:00.010Z [23/26] run-chrome-032-cy-13.17.0-r5 (idle 99.9%)
+2026-12-02T04:41:42.610Z     ok wall 222.2 s cpu 274.459 s foreign 0.09
+2026-12-02T04:41:47.623Z [24/26] run-chrome-033-cy-14.5.4-r5 (idle 99.9%)
+2026-12-02T04:45:29.242Z     ok wall 221.2 s cpu 266.498 s foreign 0.053
+2026-12-02T04:45:34.256Z [25/26] run-chrome-034-cy-15.21.2-r5 (idle 99.9%)
+2026-12-02T04:49:09.707Z     ok wall 215.0 s cpu 259.585 s foreign 0.075
+2026-12-02T04:52:19.679Z batch run-chrome: 1 runs on host accce593 (Intel(R) Xeon(R) Processor @ 2.10GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
+2026-12-02T04:52:24.690Z [1/1] run-chrome-035-cy-16.5.0-r5 (idle 98.4%)

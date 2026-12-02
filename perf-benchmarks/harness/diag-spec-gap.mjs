@@ -5,6 +5,7 @@
 //   node harness/diag-spec-gap.mjs --label plain
 //   node harness/diag-spec-gap.mjs --label debug --debug
 //   node harness/diag-spec-gap.mjs --label trace --trace [--trace-at 8,16,24]
+//   node harness/diag-spec-gap.mjs --label profile --profile [--profile-at 4,8,12]
 //
 // Runs Cypress 16.5.0 on the benchmark's e2e project exactly as the run-chrome
 // batch does, and alongside it:
@@ -36,6 +37,13 @@ const label = opt('label', flag('debug') ? 'debug' : 'plain')
 const project = `${WORK}/projects/e2e/cy-16.5.0`
 const runDir = `${RUNS}/dev-gap/${label}-${new Date().toISOString().replace(/[:.]/g, '-')}`
 const CAPTURE_DELAY_MS = Number(opt('capture-delay', '2500'))
+// --profile: a V8 CPU profile of the runner tab of each listed boundary,
+// started as the tab navigates to the runner, saved as profile-<n>.json.gz
+// with an hrtime/epoch pair (both CLOCK_MONOTONIC-based on Linux) so samples
+// can be put on the epoch clock.
+const PROFILE_AT = flag('profile') ? new Set(opt('profile-at', '4,8,12,16,20,24').split(',').map(Number)) : null
+const PROFILE_MS = 2200
+const PROFILE_INTERVAL_US = Number(opt('profile-interval', '100'))
 const TRACE_AT = flag('trace') ? new Set(opt('trace-at', '8,16,24').split(',').map(Number)) : null
 const TRACE_MS = 1600
 // Light categories only: stack-trace capture (disabled-by-default-devtools.timeline)
@@ -192,6 +200,26 @@ function observeTargets ({ sampler, exited }) {
 
     cdp.on('Tracing.tracingComplete', (p) => onTraceComplete?.(p))
 
+    const profiled = new Set()
+    const profileOne = async (targetId, n) => {
+      try {
+        const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true })
+
+        await cdp.send('Profiler.enable', {}, sessionId)
+        await cdp.send('Profiler.setSamplingInterval', { interval: PROFILE_INTERVAL_US }, sessionId)
+        const clock = { hrtimeNs: String(process.hrtime.bigint()), epochMs: Date.now() }
+
+        await cdp.send('Profiler.start', {}, sessionId)
+        await sleep(PROFILE_MS)
+        const { profile } = await cdp.send('Profiler.stop', {}, sessionId)
+
+        fs.writeFileSync(`${runDir}/profile-${n}.json.gz`, zlib.gzipSync(JSON.stringify({ n, targetId, clock, intervalUs: PROFILE_INTERVAL_US, profile })))
+        await cdp.send('Target.detachFromTarget', { sessionId }).catch(() => {})
+      } catch (err) {
+        obs.errors.push({ profile: n, t: Date.now(), error: String(err) })
+      }
+    }
+
     const record = (kind) => (p, t) => {
       const info = p.targetInfo ?? { targetId: p.targetId }
 
@@ -200,6 +228,11 @@ function observeTargets ({ sampler, exited }) {
       if (kind === 'created' && info.type === 'page' && info.url === 'about:blank' && obs.targets.some((x) => x.url?.includes('/__/'))) {
         blankTabs++
         if (TRACE_AT?.has(blankTabs)) traceOne(blankTabs)
+      }
+
+      if (PROFILE_AT?.has(blankTabs) && info.type === 'page' && info.url?.includes('/__/') && !profiled.has(info.targetId)) {
+        profiled.add(info.targetId)
+        profileOne(info.targetId, blankTabs)
       }
 
       if (info.type === 'page' && info.url?.includes('/__/') && !scheduled.has(info.targetId)) {
