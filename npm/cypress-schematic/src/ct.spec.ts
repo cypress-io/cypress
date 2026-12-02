@@ -23,6 +23,18 @@ const copyAngularMount = async (projectPath: string) => {
     )
 }
 
+// The released `cypress` the schematic installs may not compile specs that `tsconfig.app.json`
+// excludes, and `ng new` apps don't exclude them.
+const removeCypressSpecExclude = async (projectPath: string) => {
+  const tsconfigPath = path.join(projectPath, 'tsconfig.app.json')
+  const tsconfig = await fs.readJson(tsconfigPath)
+
+  if (!tsconfig.exclude) return
+
+  tsconfig.exclude = tsconfig.exclude.filter((pattern: string) => !pattern.endsWith('.cy.ts'))
+  await fs.writeJson(tsconfigPath, tsconfig, { spaces: 2 })
+}
+
 const cypressSchematicPackagePath = path.join(__dirname, '..')
 
 const ANGULAR_PROJECTS: ProjectFixtureDir[] = ['angular-21', 'angular-22']
@@ -37,6 +49,7 @@ describe('ng add @cypress/schematic / e2e and ct', function () {
       beforeEach(async () => {
         await Fixtures.scaffoldProject(project)
         await FixturesScaffold.scaffoldProjectNodeModules({ project })
+        await removeCypressSpecExclude(projectPath)
         await fs.remove(path.join(projectPath, 'cypress.config.ts'))
         await fs.remove(path.join(projectPath, 'cypress'))
 
