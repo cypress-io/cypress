@@ -175,6 +175,7 @@ export class BidiAutomation {
   // up to this long for the context to (re)resolve before failing (#34705).
   // Instance fields rather than constants so unit tests can shrink the wait.
   private autContextResolveTimeoutMs = 4000
+  private closeExtraTabsTimeoutMs = 2000
   private autContextPollIntervalMs = 250
 
   private constructor (webDriverClient: WebDriverClient, automation: Automation) {
@@ -337,16 +338,49 @@ export class BidiAutomation {
     return contexts.filter((tab) => tab.context !== this.topLevelContextId)
   }
 
-  async closeExtraTabs () {
-    for (const tab of await this.getExtraTabs()) {
-      debug('closing extra tab %s', tab.context)
+  // runs before every test, so a hung query or close must not hold up the test
+  private async withinCloseExtraTabsTimeout<T> (promise: Promise<T>, description: string): Promise<T | undefined> {
+    let timeout!: NodeJS.Timeout
 
-      try {
-        await this.webDriverClient.browsingContextClose({ context: tab.context })
-      } catch (err) {
-        debug('closing extra tab %s errored: %o', tab.context, err)
-      }
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<undefined>((resolve) => {
+          timeout = setTimeout(() => {
+            debug('%s timed out after %dms', description, this.closeExtraTabsTimeoutMs)
+            resolve(undefined)
+          }, this.closeExtraTabsTimeoutMs)
+        }),
+      ])
+    } catch (err) {
+      debug('%s errored: %o', description, err)
+
+      return undefined
+    } finally {
+      clearTimeout(timeout)
     }
+  }
+
+  async closeExtraTabs () {
+    const topLevelContextId = this.topLevelContextId
+
+    // without the runner's context, every tab would count as extra
+    if (!topLevelContextId) {
+      return
+    }
+
+    const tree = await this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextGetTree({ maxDepth: 0 }), 'getting the tabs to close')
+
+    // the runner's tab was replaced during the query, so the tree may list the new one as extra
+    if (!tree || this.topLevelContextId !== topLevelContextId) {
+      return
+    }
+
+    await Promise.all(tree.contexts.filter(({ context }) => context !== topLevelContextId).map(({ context }) => {
+      debug('closing extra tab %s', context)
+
+      return this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextClose({ context }), `closing extra tab ${context}`)
+    }))
   }
 
   setTopLevelContextId = (contextId?: string) => {

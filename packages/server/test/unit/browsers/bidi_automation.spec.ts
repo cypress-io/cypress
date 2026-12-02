@@ -2595,21 +2595,82 @@ describe('lib/browsers/bidi_automation', () => {
           expectCalledWith(mockWebdriverClient.browsingContextGetTree, { maxDepth: 0 })
           expect(vi.mocked(mockWebdriverClient.scriptEvaluate).mock.calls[0][0].target).toEqual({ context: 'popup', sandbox: '__cypress_remote_agent' })
         })
+      })
 
-        it('closes every top-level context but the runner\'s, ignoring errors', async () => {
-          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockResolvedValue({
+      describe('closeExtraTabs', () => {
+        beforeEach(() => {
+          mockWebdriverClient.browsingContextGetTree = vi.fn().mockResolvedValue({
             contexts: [
               { context: 'runner', url: 'http://localhost:3500/__/' },
               { context: 'popup', url: 'http://login.idp.test/popup' },
               { context: 'help', url: 'http://www.app.test/help' },
             ],
-          } as any)
+          })
 
+          mockWebdriverClient.browsingContextClose = vi.fn().mockResolvedValue({})
+        })
+
+        it('closes every top-level context but the runner\'s, ignoring errors', async () => {
+          bidiAutomationInstance.setTopLevelContextId('runner')
           vi.mocked(mockWebdriverClient.browsingContextClose).mockRejectedValueOnce(new Error('no such frame'))
 
           await bidiAutomationInstance.closeExtraTabs()
 
+          expectCalledWith(mockWebdriverClient.browsingContextGetTree, { maxDepth: 0 })
           expect(vi.mocked(mockWebdriverClient.browsingContextClose).mock.calls).toEqual([[{ context: 'popup' }], [{ context: 'help' }]])
+        })
+
+        it('closes nothing when the tab query fails', async () => {
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockRejectedValueOnce(new Error('session not created'))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+
+        it('stops waiting on a tab query that never answers', async () => {
+          // @ts-expect-error - closeExtraTabsTimeoutMs is private
+          bidiAutomationInstance.closeExtraTabsTimeoutMs = 50
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockReturnValueOnce(new Promise(() => {}))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+
+        it('closes nothing when the runner\'s tab is replaced during the tab query', async () => {
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextGetTree).mockImplementationOnce(async () => {
+            bidiAutomationInstance.setTopLevelContextId('popup')
+
+            return { contexts: [{ context: 'runner' }, { context: 'popup' }] } as any
+          })
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
+        })
+
+        it('closes the other tabs while one close never answers', async () => {
+          // @ts-expect-error - closeExtraTabsTimeoutMs is private
+          bidiAutomationInstance.closeExtraTabsTimeoutMs = 50
+          bidiAutomationInstance.setTopLevelContextId('runner')
+          vi.mocked(mockWebdriverClient.browsingContextClose).mockReturnValueOnce(new Promise(() => {}))
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(vi.mocked(mockWebdriverClient.browsingContextClose).mock.calls).toEqual([[{ context: 'popup' }], [{ context: 'help' }]])
+        })
+
+        it('closes nothing when the runner\'s context is not known', async () => {
+          bidiAutomationInstance.setTopLevelContextId(undefined)
+
+          await bidiAutomationInstance.closeExtraTabs()
+
+          expect(mockWebdriverClient.browsingContextGetTree).not.toHaveBeenCalled()
+          expect(mockWebdriverClient.browsingContextClose).not.toHaveBeenCalled()
         })
       })
 
