@@ -1,1 +1,7 @@
 2026-12-02T12:55:32.422Z batch open-run: 36 runs on host 6a8c6ddc (Intel(R) Xeon(R) Processor @ 2.30GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
+2026-12-02T12:55:37.434Z [1/36] open-run-000-cy-13.17.0-open-run-warmup (idle 97.2%)
+2026-12-02T12:58:54.286Z     ok ready 2.42 s cpu 235.212 s foreign 0.039
+2026-12-02T12:58:59.300Z [2/36] open-run-001-cy-14.5.4-open-run-warmup (idle 99.8%)
+2026-12-02T13:02:19.725Z     ok ready 2.66 s cpu 239.029 s foreign 0.032
+2026-12-02T13:02:24.738Z [3/36] open-run-002-cy-15.21.2-open-run-warmup (idle 99.7%)
+2026-12-02T13:05:44.144Z     ok ready 2.97 s cpu 233.33 s foreign 0.033
