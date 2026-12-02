@@ -78,6 +78,14 @@ const crossOriginConfig: webpack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
   },
+  resolve: {
+    ...commonConfig.resolve,
+    // The root copy carries patches/bluebird+3.5.3.patch; the driver's own
+    // copy (its workspace hoists nothing) does not.
+    alias: {
+      'bluebird': require.resolve('bluebird'),
+    },
+  },
 }
 
 const mainInjectionConfig: webpack.Configuration = {

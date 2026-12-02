@@ -407,6 +407,13 @@ const throwBrowserNotFound = function (browserName, browsers: FoundBrowser[] = [
 
 const initializeCDP = async (criClient: CriClient, automation: Automation, useBrowserNetworkInterception: boolean) => {
   await criClient.send('Runtime.enable')
+  // With `Runtime` enabled, V8 records a 200-frame stack trace with line and
+  // column for every exception thrown in the page, caught or not. Computing
+  // those positions re-parses each function on the stack, and while the runner
+  // bundle evaluates that includes the whole bundle. Cypress never reads these
+  // traces. V8 uses the largest size any session asks for, so DevTools and the
+  // protocol's own session keep their stack traces.
+  await criClient.send('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
   await criClient.send('Runtime.addBinding', {
     name: 'cypressUtilityBinding',
   })

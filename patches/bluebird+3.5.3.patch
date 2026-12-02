@@ -1,0 +1,54 @@
+diff --git a/node_modules/bluebird/js/release/async.js b/node_modules/bluebird/js/release/async.js
+index 73cdc61..342a340 100644
+--- a/node_modules/bluebird/js/release/async.js
++++ b/node_modules/bluebird/js/release/async.js
+@@ -1,6 +1,6 @@
+ "use strict";
+ var firstLineError;
+-try {throw new Error(); } catch (e) {firstLineError = e;}
++firstLineError = new Error();
+ var schedule = require("./schedule");
+ var Queue = require("./queue");
+ var util = require("./util");
+diff --git a/node_modules/bluebird/js/release/debuggability.js b/node_modules/bluebird/js/release/debuggability.js
+index 213d4ac..caff81a 100644
+--- a/node_modules/bluebird/js/release/debuggability.js
++++ b/node_modules/bluebird/js/release/debuggability.js
+@@ -887,7 +887,7 @@ if (typeof console !== "undefined" && typeof console.warn !== "undefined") {
+             var color = isSoft ? "\u001b[33m" : "\u001b[31m";
+             console.warn(color + message + "\u001b[0m\n");
+         };
+-    } else if (!util.isNode && typeof (new Error().stack) === "string") {
++    } else if (!util.isNode) {
+         printWarning = function(message, isSoft) {
+             console.warn("%c" + message,
+                         isSoft ? "color: darkorange" : "color: red");
+diff --git a/node_modules/bluebird/js/release/promise.js b/node_modules/bluebird/js/release/promise.js
+index f28d2f0..19a8fb4 100644
+--- a/node_modules/bluebird/js/release/promise.js
++++ b/node_modules/bluebird/js/release/promise.js
+@@ -770,7 +770,12 @@ require('./any.js')(Promise);
+     fillTypes(undefined);                                                    
+     fillTypes(false);                                                        
+     fillTypes(new Promise(INTERNAL));                                        
+-    debug.setBounds(Async.firstLineError, util.lastLineError);               
++    // Cypress: setBounds formats two stacks while the module loads. Under a
++    // DevTools-protocol client, V8 then re-parses every function on them,
++    // which in the runner bundle includes the whole bundle. setBounds only
++    // takes effect when both errors come from one file with async.js above
++    // util.js: in Node they are separate files, and the runner bundle puts
++    // util.js first, so the call has no effect in either.
+     return Promise;                                                          
+ 
+ };
+diff --git a/node_modules/bluebird/js/release/util.js b/node_modules/bluebird/js/release/util.js
+index c5617ee..02b3501 100644
+--- a/node_modules/bluebird/js/release/util.js
++++ b/node_modules/bluebird/js/release/util.js
+@@ -380,5 +380,5 @@ ret.isRecentNode = ret.isNode && (function() {
+ 
+ if (ret.isNode) ret.toFastProperties(process);
+ 
+-try {throw new Error(); } catch (e) {ret.lastLineError = e;}
++ret.lastLineError = new Error();
+ module.exports = ret;
