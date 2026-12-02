@@ -4,7 +4,7 @@
 **Bugfixes:**
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
-- When testing across origins, cookies scoped to a hosting platform's shared domain, such as `vercel.app`, `netlify.app` or `pages.dev`, are now refused and withheld as browsers do: a site on the platform can no longer set one through `document.cookie`, and one is no longer sent to the platform's other sites.
+- When testing across origins, the domains a cookie can be scoped to now follow the Public Suffix List as of October 2024 instead of March 2020, closer to what browsers use. A cookie for a domain added to the list since, such as `vercel.app`, `netlify.app` or `pages.dev`, can no longer be set through `document.cookie` and is no longer sent to that domain's other sites. A cookie for a domain removed from the list since, such as `netlify.com`, is now accepted and sent.
 
 **Dependency Updates:**
 
