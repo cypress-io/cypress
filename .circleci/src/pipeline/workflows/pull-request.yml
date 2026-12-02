@@ -177,7 +177,7 @@ jobs:
       filters: *runDriverTests
       parallelism: 1
       resource_class: large.gen2
-      workers: auto
+      workers: '3'
       record-group-suffix: -workers
       requires:
         - ready-to-test

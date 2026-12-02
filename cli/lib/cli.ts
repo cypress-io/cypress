@@ -154,7 +154,7 @@ const descriptions: any = {
   spec: 'runs specific spec file(s). defaults to "all"',
   tag: 'named tag(s) for recorded runs in Cypress Cloud',
   version: 'prints Cypress version',
-  workers: 'runs specs across this many local Cypress processes, or "auto" to pick a count from the available CPUs and memory',
+  workers: 'runs specs across this many local Cypress processes',
 }
 
 const knownCommands = [
@@ -353,7 +353,7 @@ const castCypressOptions = (opts: any): any => {
     castOpts.port = coerceAnyStringToInt(opts.port)
   }
 
-  if (_.has(opts, 'workers') && opts.workers !== 'auto') {
+  if (_.has(opts, 'workers')) {
     castOpts.workers = coerceAnyStringToInt(opts.workers)
   }
 

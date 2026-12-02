@@ -26,7 +26,7 @@ export interface RunModeOptions extends CommonModeOptions {
   tag?: (string)[] | null
   isBrowserGivenByCli: boolean
   posixExitCodes?: boolean | null
-  workers?: number | 'auto' | null
+  workers?: number | null
   workerIndex?: number | null
 }
 

@@ -109,9 +109,9 @@ declare namespace CypressCommandLine {
      */
     enableGpu: boolean
     /**
-     * Run specs across this many local Cypress processes, or "auto" to pick a count from the available CPUs and memory
+     * Run specs across this many local Cypress processes
      */
-    workers: number | 'auto'
+    workers: number
   }
 
   /**

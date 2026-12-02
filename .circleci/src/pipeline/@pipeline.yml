@@ -1446,7 +1446,7 @@ commands:
         type: string
         default: "npm run e2e"
       run-args:
-        description: Arguments added after --browser, such as "--workers auto"
+        description: Arguments added after --browser, such as "--workers 3"
         type: string
         default: ""
       build-project:
@@ -2972,7 +2972,7 @@ jobs:
           command: node scripts/lerna-build.js --scope=@cypress/react
       - run:
           name: Run tests with --workers
-          command: yarn cy:run --workers auto
+          command: yarn cy:run --workers 3
           working_directory: npm/react
       - sanitize-verify-and-store-mocha-results:
           testResultsPath: npm/react/test_results
@@ -3464,7 +3464,7 @@ jobs:
         default: large.gen2
       workers:
         type: string
-        default: auto
+        default: '3'
     resource_class: << parameters.resource_class >>
     steps:
       - test-binary-against-repo:

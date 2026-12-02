@@ -3,10 +3,7 @@ import { EventEmitter } from 'events'
 import path from 'path'
 import fs from 'fs/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import * as errors from '../../../lib/errors'
-import * as gpu from '../../../lib/util/gpu'
 import {
-  availableMemoryMb,
   BlockPrinter,
   bundleFromCoordinator,
   devServerSpecsToCoordinator,
@@ -185,97 +182,15 @@ describe('lib/modes/run-workers', () => {
   })
 
   describe('resolveWorkerCount', () => {
-    beforeEach(() => {
-      vi.spyOn(errors, 'warning').mockImplementation(() => undefined)
+    it('returns a positive integer count', () => {
+      expect(resolveWorkerCount(1)).toBe(1)
+      expect(resolveWorkerCount(6)).toBe(6)
     })
 
-    afterEach(() => {
-      vi.restoreAllMocks()
-    })
-
-    it('throws for anything other than a positive integer or "auto"', async () => {
-      for (const value of [0, -1, 1.5, 'three', true]) {
-        await expect(resolveWorkerCount(value, 10, { availableMb: 99999 })).rejects.toMatchObject({ type: 'INVALID_WORKERS' })
+    it('throws for anything other than a positive integer', () => {
+      for (const value of [0, -1, 1.5, 'three', 'auto', true]) {
+        expect(() => resolveWorkerCount(value)).toThrow(expect.objectContaining({ type: 'INVALID_WORKERS' }))
       }
-    })
-
-    it('picks the smallest of cpus - 1, what fits in memory, and the spec count for "auto"', async () => {
-      expect(await resolveWorkerCount('auto', 10, { cpus: 8, availableMb: 3000, perWorkerMb: 1000 })).toBe(3)
-      expect(await resolveWorkerCount('auto', 10, { cpus: 4, availableMb: 99999, perWorkerMb: 1000 })).toBe(3)
-      expect(await resolveWorkerCount('auto', 2, { cpus: 16, availableMb: 99999, perWorkerMb: 1000 })).toBe(2)
-      expect(await resolveWorkerCount('auto', 10, { cpus: 1, availableMb: 100, perWorkerMb: 1000 })).toBe(1)
-    })
-
-    it('counts the CPUs a container is limited to rather than the host\'s', async () => {
-      vi.spyOn(os, 'cpus').mockReturnValue(new Array(18).fill(os.cpus()[0]))
-      vi.spyOn(os, 'availableParallelism').mockReturnValue(4)
-
-      expect(await resolveWorkerCount('auto', 20, { availableMb: 99999, perWorkerMb: 1000 })).toBe(3)
-    })
-
-    it('fits more workers in the same memory when rendering in software', async () => {
-      const isSoftwareRendering = vi.spyOn(gpu, 'isSoftwareRendering').mockReturnValue(false)
-
-      expect(await resolveWorkerCount('auto', 10, { cpus: 16, availableMb: 3600 })).toBe(2)
-
-      isSoftwareRendering.mockReturnValue(true)
-
-      expect(await resolveWorkerCount('auto', 10, { cpus: 16, availableMb: 3600 })).toBe(3)
-    })
-
-    it('warns but keeps an explicit count that exceeds available memory', async () => {
-      expect(await resolveWorkerCount(6, 10, { availableMb: 2500, perWorkerMb: 1000 })).toBe(6)
-      expect(errors.warning).toHaveBeenCalledWith('WORKERS_EXCEED_MEMORY', 6, 2, 2500)
-    })
-
-    it('does not warn when the explicit count fits', async () => {
-      expect(await resolveWorkerCount(2, 10, { availableMb: 2500, perWorkerMb: 1000 })).toBe(2)
-      expect(errors.warning).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('availableMemoryMb', () => {
-    let root: string
-
-    beforeEach(async () => {
-      root = await fs.mkdtemp(path.join(os.tmpdir(), 'cy-cgroup-'))
-      vi.spyOn(os, 'totalmem').mockReturnValue(128 * 1024 ** 3)
-    })
-
-    afterEach(async () => {
-      vi.restoreAllMocks()
-      await fs.rm(root, { recursive: true, force: true })
-    })
-
-    it('uses the cgroup v2 limit minus usage inside a container', async () => {
-      await fs.writeFile(path.join(root, 'memory.max'), `${4 * 1024 ** 3}\n`)
-      await fs.writeFile(path.join(root, 'memory.current'), `${1024 ** 3}\n`)
-
-      expect(await availableMemoryMb(root, async () => 64 * 1024 ** 3)).toBe(3072)
-    })
-
-    it('counts inactive page cache in the container as available', async () => {
-      await fs.writeFile(path.join(root, 'memory.max'), `${8 * 1024 ** 3}\n`)
-      await fs.writeFile(path.join(root, 'memory.current'), `${7 * 1024 ** 3}\n`)
-      await fs.writeFile(path.join(root, 'memory.stat'), `anon ${1024 ** 3}\nfile ${6 * 1024 ** 3}\ninactive_file ${5 * 1024 ** 3}\n`)
-
-      expect(await availableMemoryMb(root, async () => 64 * 1024 ** 3)).toBe(6144)
-    })
-
-    it('uses the cgroup v1 limit when v2 is absent', async () => {
-      await fs.mkdir(path.join(root, 'memory'))
-      await fs.writeFile(path.join(root, 'memory', 'memory.limit_in_bytes'), `${2 * 1024 ** 3}`)
-      await fs.writeFile(path.join(root, 'memory', 'memory.usage_in_bytes'), `${1024 ** 3}`)
-      await fs.writeFile(path.join(root, 'memory', 'memory.stat'), `inactive_file 0\ntotal_inactive_file ${512 * 1024 ** 2}\n`)
-
-      expect(await availableMemoryMb(root, async () => 64 * 1024 ** 3)).toBe(1536)
-    })
-
-    it('uses system available memory when the cgroup is unlimited', async () => {
-      await fs.writeFile(path.join(root, 'memory.max'), 'max\n')
-      await fs.writeFile(path.join(root, 'memory.current'), `${1024 ** 3}`)
-
-      expect(await availableMemoryMb(root, async () => 64 * 1024 ** 3)).toBe(64 * 1024)
     })
   })
 

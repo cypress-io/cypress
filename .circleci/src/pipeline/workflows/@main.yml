@@ -139,7 +139,7 @@ linux-x64:
         context: test-runner:cypress-record-key
         parallelism: 1
         resource_class: large.gen2
-        workers: auto
+        workers: '3'
         record-group-suffix: -workers
         requires:
           - build

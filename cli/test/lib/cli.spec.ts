@@ -705,11 +705,6 @@ describe('cli', () => {
       expect(run.start).toBeCalledWith({ workers: '2', enableGpu: true })
     })
 
-    it('calls run with --workers auto', async () => {
-      await exec('run --workers auto')
-      expect(run.start).toBeCalledWith({ workers: 'auto' })
-    })
-
     describe('component-testing', () => {
       it('passes to run.start the correct args for component-testing', async () => {
         await exec('run --component --dev')

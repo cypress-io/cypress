@@ -274,8 +274,7 @@ export type ErrorTypeEnum =
   | 'VIDEO_COMPRESSION_FAILED'
   | 'VIDEO_RECORDING_FAILED'
   | 'VIDEO_UPLOAD_ON_PASSES_REMOVED'
-  | 'VISIBILITY_STRATEGY_DEPRECATION'
-  | 'WORKERS_EXCEED_MEMORY';
+  | 'VISIBILITY_STRATEGY_DEPRECATION';
 
 export interface FileDetailsInput {
   readonly column: InputMaybe<Scalars['Int']>;

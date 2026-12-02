@@ -1122,7 +1122,7 @@ export interface ReadyOptions {
   testingType: TestingType
   webSecurity: boolean
   passWithNoTests: boolean
-  workers?: number | 'auto'
+  workers?: number
   workerIndex?: number
 }
 
@@ -1265,7 +1265,7 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
-  const workers = isWorker || options.workers == null ? 1 : await resolveWorkerCount(options.workers, specs.length)
+  const workers = isWorker || options.workers == null ? 1 : resolveWorkerCount(options.workers)
   const durationsFile = specDurationsPath(projectRoot)
   const durations = workers > 1 && !record ? await readSpecDurations(durationsFile) : undefined
   const coordinator = workers > 1 ? startCoordinator({

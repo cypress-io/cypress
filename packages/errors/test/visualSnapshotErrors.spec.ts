@@ -448,11 +448,6 @@ describe('visual error templates', () => {
         default: ['zero'],
       }
     },
-    WORKERS_EXCEED_MEMORY: () => {
-      return {
-        default: [8, 3, 6144],
-      }
-    },
     INCORRECT_CI_BUILD_ID_USAGE: () => {
       return {
         default: [{ ciBuildId: 'ciBuildId123' }],

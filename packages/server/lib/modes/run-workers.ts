@@ -5,13 +5,11 @@ import path from 'path'
 import fs from 'fs/promises'
 import Debug from 'debug'
 import chalk from 'chalk'
-import si from 'systeminformation'
 import * as errors from '../errors'
 import type { SpecWithRelativeRoot } from '@packages/types'
 import { defaultStats } from '../util/graceful_crash_handling'
 import type { RunResult } from './results'
 import { WORKER_INDEX_ENV } from '../util/worker_index'
-import { isSoftwareRendering } from '../util/gpu'
 import * as appData from '../util/app_data'
 import type { SpecsChangedOptions } from '../plugins/dev-server'
 
@@ -50,81 +48,9 @@ const toBundleError = (err: any): BundleError => {
   return { message: String(err?.message ?? err), stack: err?.stack, originalStack: err?.originalStack, filePath: err?.filePath, annotated: err?.annotated }
 }
 
-// Peak memory of one worker's process tree with headroom for heavier apps; the GPU processes are its largest part
-export const perWorkerMemoryMb = () => isSoftwareRendering() ? 1200 : 1600
-
-const readNumber = async (file: string) => {
-  try {
-    const value = (await fs.readFile(file, 'utf8')).trim()
-
-    return /^\d+$/.test(value) ? Number(value) : undefined
-  } catch {
-    return undefined
-  }
-}
-
-const systemAvailableBytes = async () => (await si.mem()).available
-
-// os.freemem() counts reclaimable cache as used on macOS, and inside a container
-// the system figures describe the host rather than the container's limit
-const readStat = async (file: string, key: string) => {
-  try {
-    const line = (await fs.readFile(file, 'utf8')).split('\n').find((l) => l.startsWith(`${key} `))
-
-    return line ? Number(line.split(' ')[1]) || 0 : 0
-  } catch {
-    return 0
-  }
-}
-
-export async function availableMemoryMb (cgroupRoot = '/sys/fs/cgroup', getSystemAvailable = systemAvailableBytes): Promise<number> {
-  const v1 = path.join(cgroupRoot, 'memory')
-  const limits: [string, string, string, string][] = [
-    [path.join(cgroupRoot, 'memory.max'), path.join(cgroupRoot, 'memory.current'), path.join(cgroupRoot, 'memory.stat'), 'inactive_file'],
-    [path.join(v1, 'memory.limit_in_bytes'), path.join(v1, 'memory.usage_in_bytes'), path.join(v1, 'memory.stat'), 'total_inactive_file'],
-  ]
-
-  const available = await getSystemAvailable()
-
-  for (const [limitFile, usageFile, statFile, inactiveFileKey] of limits) {
-    const limit = await readNumber(limitFile)
-    const usage = await readNumber(usageFile)
-
-    // an unlimited cgroup v1 reports a huge sentinel rather than "max"
-    if (limit !== undefined && usage !== undefined && limit < os.totalmem()) {
-      // usage counts page cache the kernel reclaims under pressure, such as files left by an install
-      const reclaimable = await readStat(statFile, inactiveFileKey)
-
-      return Math.floor(Math.min(limit - usage + reclaimable, available) / 1024 / 1024)
-    }
-  }
-
-  return Math.floor(available / 1024 / 1024)
-}
-
-export async function resolveWorkerCount (requested: unknown, specCount: number, {
-  // os.cpus() lists the host's CPUs inside a container; this respects its CPU quota
-  cpus = os.availableParallelism(),
-  availableMb,
-  perWorkerMb = perWorkerMemoryMb(),
-}: { cpus?: number, availableMb?: number, perWorkerMb?: number } = {}): Promise<number> {
-  const isAuto = requested === 'auto'
-
-  if (!isAuto && !(Number.isInteger(requested) && (requested as number) >= 1)) {
+export function resolveWorkerCount (requested: unknown): number {
+  if (!(Number.isInteger(requested) && (requested as number) >= 1)) {
     errors.throwErr('INVALID_WORKERS', requested)
-  }
-
-  if (!isAuto && requested === 1) return 1
-
-  const memoryMb = availableMb ?? await availableMemoryMb()
-  const fitsInMemory = Math.max(1, Math.floor(memoryMb / perWorkerMb))
-
-  if (isAuto) {
-    return Math.max(1, Math.min(cpus - 1, fitsInMemory, specCount))
-  }
-
-  if ((requested as number) > fitsInMemory) {
-    errors.warning('WORKERS_EXCEED_MEMORY', requested as number, fitsInMemory, memoryMb)
   }
 
   return requested as number

@@ -231,7 +231,7 @@ type ExecOptions = {
   /**
    * Split the run across this many local Cypress processes.
    */
-  workers?: number | 'auto'
+  workers?: number
   /**
    * Set a run tag.
    */
