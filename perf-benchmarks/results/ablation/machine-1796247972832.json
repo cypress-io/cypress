@@ -1,0 +1,12 @@
+{
+  "recordedAt": "2026-12-02T21:46:12.832Z",
+  "cpus": 4,
+  "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "memGb": 15.7,
+  "kernel": "6.18.44-fc-v1098",
+  "node": "v22.23.5",
+  "chrome": "Google Chrome for Testing 157.0.8103.78",
+  "appDistHash": "9bb141af3de54bdec3b6f6609d3e4e607a238273552d6ffb547d5dd75a1fda13",
+  "gitSha": "5e9be7f84246829a1e27268b159078a0ffaa0142",
+  "gitDirty": "0"
+}
