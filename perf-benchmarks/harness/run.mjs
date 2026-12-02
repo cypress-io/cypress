@@ -109,6 +109,30 @@ if (!devMode) {
   }
 }
 
+// Only one harness may measure at a time: each one kills the other's
+// processes as strays and doubles the load. A lock file holds the owner's
+// pid; a stale one (its process gone) is taken over.
+const LOCK = `${RUNS}/.harness.lock`
+
+fs.mkdirSync(RUNS, { recursive: true })
+try {
+  const owner = Number(fs.readFileSync(LOCK, 'utf8'))
+
+  if (owner && owner !== process.pid) {
+    try {
+      process.kill(owner, 0)
+      console.error(`another harness (pid ${owner}) is running; refusing to start`)
+      process.exit(2)
+    } catch {}
+  }
+} catch {}
+fs.writeFileSync(LOCK, String(process.pid))
+process.on('exit', () => {
+  try {
+    if (Number(fs.readFileSync(LOCK, 'utf8')) === process.pid) fs.rmSync(LOCK)
+  } catch {}
+})
+
 const resultsDir = `${RESULTS}/${outName}`
 const logsDir = `${resultsDir}/logs`
 
