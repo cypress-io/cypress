@@ -54,11 +54,13 @@ describe('src/cy/commands/actions/dblclick', () => {
       })
     })
 
-    it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
+    it('resolves without an artificial delay after double-clicking', () => {
+      cy.$$('#button').on('dblclick', () => {
+        cy.spy(Promise, 'delay')
+      })
 
-      cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
+      cy.get('#button').dblclick().then(() => {
+        expect(Promise.delay).not.to.be.calledWith(50, 'click')
       })
     })
 

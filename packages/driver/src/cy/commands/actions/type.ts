@@ -537,26 +537,19 @@ export default function (Commands, Cypress, cy, state, config) {
 
     return handleFocused()
     .then(() => {
-      cy.timeout($actionability.delay, true, 'type')
+      // command which consume cy.type may
+      // want to handle verification themselves
+      if (options.verify === false) {
+        return options.$el
+      }
 
-      return Promise
-      .delay($actionability.delay, 'type')
-      .then(() => {
-        // command which consume cy.type may
-        // want to handle verification themselves
+      const verifyAssertions = () => {
+        return cy.verifyUpcomingAssertions(options.$el, options, {
+          onRetry: verifyAssertions,
+        })
+      }
 
-        if (options.verify === false) {
-          return options.$el
-        }
-
-        const verifyAssertions = () => {
-          return cy.verifyUpcomingAssertions(options.$el, options, {
-            onRetry: verifyAssertions,
-          })
-        }
-
-        return verifyAssertions()
-      })
+      return verifyAssertions()
     })
   }
 

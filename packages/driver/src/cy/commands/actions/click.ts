@@ -135,10 +135,6 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
         })
       }
 
-      // add this delay delta to the runnables timeout because we delay
-      // by it below before performing each click
-      cy.timeout($actionability.delay, true)
-
       const createLog = (domEvents, fromElWindow, fromAutWindow) => {
         const elClicked = domEvents.moveEvents.el
 
@@ -164,8 +160,7 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
         }
 
         return Promise
-        .delay($actionability.delay, 'click')
-        .then(() => {
+        .try(() => {
           // display the red dot at these coords
           // because we snapshot and output a command per click
           // we need to manually snapshot + end them

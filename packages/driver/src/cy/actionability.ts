@@ -13,8 +13,6 @@ const debug = debugFn('cypress:driver:actionability')
 // for logs emitted on every retry iteration of an actionability check
 const debugVerbose = debugFn('cypress-verbose:driver:actionability')
 
-const delay = 50
-
 const getFixedOrStickyEl = $dom.getFirstFixedOrStickyPositionParent
 const getStickyEl = $dom.getFirstStickyPositionParent
 
@@ -658,7 +656,6 @@ const verify = function (cy, $el, config, options, callbacks: VerifyCallbacks) {
 }
 
 export default {
-  delay,
   verify,
   dispatchPrimedChangeEvents,
   getPositionFromArguments,

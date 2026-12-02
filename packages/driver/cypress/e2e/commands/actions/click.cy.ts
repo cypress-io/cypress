@@ -657,21 +657,15 @@ describe('src/cy/commands/actions/click', () => {
       })
     })
 
-    it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
-
-      cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
-      })
-    })
-
-    it('delays 50ms before resolving', () => {
+    it('resolves without an artificial delay after clicking', () => {
       cy.$$('button:first').on('click', () => {
         cy.spy(Promise, 'delay')
+        cy.spy(cy, 'timeout')
       })
 
       cy.get('button:first').click({ multiple: true }).then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(Promise.delay).not.to.be.calledWith(50, 'click')
+        expect(cy.timeout).not.to.be.calledWith(50, true)
       })
     })
 

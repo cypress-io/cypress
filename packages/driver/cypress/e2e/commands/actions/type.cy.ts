@@ -136,23 +136,22 @@ describe('src/cy/commands/actions/type - #type', () => {
     })
   })
 
-  it('delays 50ms before resolving', () => {
+  it('resolves without an artificial delay after typing', () => {
     cy.$$(':text:first').on('change', (e) => {
       cy.spy(Promise, 'delay')
     })
 
     cy.get(':text:first').type('foo{enter}').then(() => {
-      expect(Promise.delay).to.be.calledWith(50, 'type')
+      expect(Promise.delay).not.to.be.calledWith(50, 'type')
     })
   })
 
-  it('increases the timeout delta', () => {
+  it('increases the timeout delta only by the keystroke delay', () => {
     cy.spy(cy, 'timeout')
 
     cy.get(':text:first').type('foo{enter}', { delay: 10 }).then(() => {
       expect(cy.timeout).to.be.calledWith(40, true, 'type')
-
-      expect(cy.timeout).to.be.calledWith(50, true, 'type')
+      expect(cy.timeout).not.to.be.calledWith(50, true, 'type')
     })
   })
 

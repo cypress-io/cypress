@@ -1,10 +1,8 @@
 import _ from 'lodash'
-import Promise from 'bluebird'
 
 import $dom from '../../../dom'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
-import $actionability from '../../actionability'
 import type { Log } from '../../../cypress/log'
 
 interface InternalSubmitOptions extends Partial<Cypress.Loggable & Cypress.Timeoutable> {
@@ -69,19 +67,13 @@ export default (Commands, Cypress, cy) => {
         form.submit()
       }
 
-      cy.timeout($actionability.delay, true)
+      const verifyAssertions = () => {
+        return cy.verifyUpcomingAssertions(options.$el, options, {
+          onRetry: verifyAssertions,
+        })
+      }
 
-      return Promise
-      .delay($actionability.delay, 'submit')
-      .then(() => {
-        const verifyAssertions = () => {
-          return cy.verifyUpcomingAssertions(options.$el, options, {
-            onRetry: verifyAssertions,
-          })
-        }
-
-        return verifyAssertions()
-      })
+      return verifyAssertions()
     },
   })
 }

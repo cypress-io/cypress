@@ -292,13 +292,13 @@ describe('src/cy/commands/actions/check', () => {
       })
     })
 
-    it('delays 50ms before resolving', () => {
+    it('resolves without an artificial delay after checking', () => {
       cy.$$(':checkbox:first').on('change', (e) => {
         cy.spy(Promise, 'delay')
       })
 
       cy.get(':checkbox:first').check().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(Promise.delay).not.to.be.calledWith(50, 'click')
       })
     })
 

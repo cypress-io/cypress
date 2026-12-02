@@ -150,21 +150,15 @@ describe('src/cy/commands/actions/submit', () => {
       })
     })
 
-    it('delays 50ms before resolving', () => {
+    it('resolves without an artificial delay after submitting', () => {
       cy.$$('form:first').on('submit', (e) => {
         cy.spy(Promise, 'delay')
+        cy.spy(cy, 'timeout')
       })
 
       cy.get('form:first').submit().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'submit')
-      })
-    })
-
-    it('increases the timeout delta', () => {
-      cy.spy(cy, 'timeout')
-
-      cy.get('form:first').submit().then(() => {
-        expect(cy.timeout).to.be.calledWith(50, true)
+        expect(Promise.delay).not.to.be.calledWith(50, 'submit')
+        expect(cy.timeout).not.to.be.calledWith(50, true)
       })
     })
 
