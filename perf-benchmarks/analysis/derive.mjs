@@ -323,7 +323,10 @@ export function validate (rec, metrics, { chromeVersion }) {
       if (exp.specFiles != null && metrics.totals.specFiles !== exp.specFiles) problems.push(`spec files ${metrics.totals.specFiles} != expected ${exp.specFiles}`)
       if (run.browser === 'chrome' && metrics.browser.version !== chromeVersion) problems.push(`browser version ${metrics.browser.version} != ${chromeVersion}`)
       if (run.browser === 'chrome' && !metrics.browser.chromeProcesses) problems.push('no Chrome browser process observed')
-      if (metrics.browser.launchToProcessMs != null && metrics.browser.launchToProcessMs < 0) problems.push(`Chrome started ${metrics.browser.launchToProcessMs} ms before launch was requested`)
+      // Chrome's start comes from /proc in 10 ms clock ticks via a boot-time
+      // offset good to about ±10 ms, and launch → process start is a few ms,
+      // so only a value beyond two ticks means the wrong process was matched.
+      if (metrics.browser.launchToProcessMs != null && metrics.browser.launchToProcessMs < -20) problems.push(`Chrome started ${metrics.browser.launchToProcessMs} ms before launch was requested`)
       if (metrics.specs.some((s) => s.startedAt == null || s.endedAt == null)) problems.push('missing startedAt/endedAt in after:spec stats')
       break
     }
