@@ -1,2 +1,50 @@
 2026-12-02T17:17:35.548Z batch ct-vite: 252 runs on host 6a8c6ddc (Intel(R) Xeon(R) Processor @ 2.30GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
 2026-12-02T17:17:40.559Z [1/252] ct-vite-000-cy-13.17.0-vite5-S-cold-warmup (idle 98.5%)
+2026-12-02T17:18:33.726Z     ok wall 53.2 s cpu 63.168 s foreign 0.047
+2026-12-02T17:18:38.740Z [2/252] ct-vite-001-cy-14.5.4-vite5-S-cold-warmup (idle 99.8%)
+2026-12-02T17:19:31.977Z     ok wall 53.2 s cpu 61.112 s foreign 0.021
+2026-12-02T17:19:36.992Z [3/252] ct-vite-002-cy-15.21.2-vite5-S-cold-warmup (idle 99.9%)
+2026-12-02T17:20:28.714Z     ok wall 51.7 s cpu 62.256 s foreign 0.037
+2026-12-02T17:20:33.727Z [4/252] ct-vite-003-cy-15.21.2-vite8-S-cold-warmup (idle 99.8%)
+2026-12-02T17:21:26.117Z     ok wall 52.4 s cpu 64.806 s foreign 0.03
+2026-12-02T17:21:31.131Z [5/252] ct-vite-004-cy-16.5.0-vite8-S-cold-warmup (idle 99.8%)
+2026-12-02T17:22:14.453Z     ok wall 43.0 s cpu 58.933 s foreign 0.028
+2026-12-02T17:22:19.469Z [6/252] ct-vite-005-pw-ct-1.62.1-S-cold-w1-warmup (idle 99.9%)
+2026-12-02T17:22:42.898Z     ok wall 23.2 s cpu 31.329 s foreign 0.025
+2026-12-02T17:22:47.911Z [7/252] ct-vite-006-pw-ct-1.62.1-S-cold-w2-warmup (idle 99.8%)
+2026-12-02T17:22:58.153Z     ok wall 10.2 s cpu 24.993 s foreign 0.035
+2026-12-02T17:23:03.167Z [8/252] ct-vite-007-cy-13.17.0-vite5-S-warm-warmup (idle 99.8%)
+2026-12-02T17:23:52.661Z     ok wall 49.5 s cpu 65.64 s foreign 0.035
+2026-12-02T17:23:57.675Z [9/252] ct-vite-008-cy-14.5.4-vite5-S-warm-warmup (idle 99.9%)
+2026-12-02T17:24:45.867Z     ok wall 48.2 s cpu 59.864 s foreign 0.024
+2026-12-02T17:24:50.883Z [10/252] ct-vite-009-cy-15.21.2-vite5-S-warm-warmup (idle 99.9%)
+2026-12-02T17:25:38.471Z     ok wall 47.6 s cpu 59.625 s foreign 0.041
+2026-12-02T17:25:43.483Z [11/252] ct-vite-010-cy-15.21.2-vite8-S-warm-warmup (idle 99.9%)
+2026-12-02T17:26:32.136Z     ok wall 48.6 s cpu 63.217 s foreign 0.014
+2026-12-02T17:26:37.149Z [12/252] ct-vite-011-cy-16.5.0-vite8-S-warm-warmup (idle 99.8%)
+2026-12-02T17:27:14.860Z     ok wall 37.7 s cpu 54.74 s foreign 0.025
+2026-12-02T17:27:19.876Z [13/252] ct-vite-012-pw-ct-1.62.1-S-warm-w1-warmup (idle 99.9%)
+2026-12-02T17:27:37.250Z     ok wall 17.4 s cpu 29.809 s foreign 0.028
+2026-12-02T17:27:42.265Z [14/252] ct-vite-013-pw-ct-1.62.1-S-warm-w2-warmup (idle 99.9%)
+2026-12-02T17:27:53.782Z     ok wall 11.5 s cpu 29.146 s foreign -0.017
+2026-12-02T17:27:58.794Z [15/252] ct-vite-014-cy-13.17.0-vite5-M-cold-warmup (idle 99.8%)
+2026-12-02T17:28:52.767Z     ok wall 54.0 s cpu 75.702 s foreign 0.014
+2026-12-02T17:28:57.779Z [16/252] ct-vite-015-cy-14.5.4-vite5-M-cold-warmup (idle 100.0%)
+2026-12-02T17:29:51.729Z     ok wall 53.9 s cpu 73.749 s foreign 0.02
+2026-12-02T17:29:56.742Z [17/252] ct-vite-016-cy-15.21.2-vite5-M-cold-warmup (idle 99.9%)
+2026-12-02T17:30:48.208Z     ok wall 51.5 s cpu 71.36 s foreign 0.007
+2026-12-02T17:30:53.223Z [18/252] ct-vite-017-cy-15.21.2-vite8-M-cold-warmup (idle 99.9%)
+2026-12-02T17:31:43.203Z     ok wall 50.0 s cpu 67.217 s foreign 0.019
+2026-12-02T17:31:48.214Z [19/252] ct-vite-018-cy-16.5.0-vite8-M-cold-warmup (idle 99.9%)
+2026-12-02T17:32:29.717Z     ok wall 41.5 s cpu 63.499 s foreign 0.014
+2026-12-02T17:32:34.730Z [20/252] ct-vite-019-pw-ct-1.62.1-M-cold-w1-warmup (idle 99.8%)
+2026-12-02T17:32:55.417Z     ok wall 20.7 s cpu 34.995 s foreign 0.015
+2026-12-02T17:33:00.431Z [21/252] ct-vite-020-pw-ct-1.62.1-M-cold-w2-warmup (idle 99.8%)
+2026-12-02T17:33:13.461Z     ok wall 13.0 s cpu 32.297 s foreign -0.012
+2026-12-02T17:33:18.475Z [22/252] ct-vite-021-cy-13.17.0-vite5-M-warm-warmup (idle 99.8%)
+2026-12-02T17:34:09.772Z     ok wall 51.3 s cpu 69.93 s foreign 0.011
+2026-12-02T17:34:14.786Z [23/252] ct-vite-022-cy-14.5.4-vite5-M-warm-warmup (idle 100.0%)
+2026-12-02T17:35:07.105Z     ok wall 52.3 s cpu 69.62 s foreign 0.026
+2026-12-02T17:35:12.118Z [24/252] ct-vite-023-cy-15.21.2-vite5-M-warm-warmup (idle 99.9%)
+2026-12-02T17:36:01.422Z     ok wall 49.3 s cpu 65.266 s foreign 0.027
+2026-12-02T17:36:06.435Z [25/252] ct-vite-024-cy-15.21.2-vite8-M-warm-warmup (idle 99.8%)
