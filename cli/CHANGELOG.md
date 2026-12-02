@@ -3,6 +3,7 @@
 
 **Bugfixes:**
 
+- [`cy.intercept()`](https://on.cypress.io/intercept) request handlers could read `req.headers['content-type']` as `undefined` even when the browser sent a `Content-Type` header, because header names were not normalized to lowercase. Fixed in [#35626](https://github.com/cypress-io/cypress/pull/35626).
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 
 **Dependency Updates:**
