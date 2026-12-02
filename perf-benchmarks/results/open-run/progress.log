@@ -70,3 +70,5 @@
 2026-12-02T15:27:42.729Z [35/36] open-run-034-cy-15.21.2-open-run-r5 (idle 100.0%)
 2026-12-02T15:31:03.733Z     ok ready 3.44 s cpu 235.837 s foreign 0.027
 2026-12-02T15:31:08.747Z [36/36] open-run-035-cy-16.5.0-open-run-r5 (idle 99.9%)
+2026-12-02T15:42:59.128Z     ok ready 2.79 s cpu 923.655 s foreign 0.033
+2026-12-02T15:42:59.136Z batch open-run done; 0 discarded attempts
