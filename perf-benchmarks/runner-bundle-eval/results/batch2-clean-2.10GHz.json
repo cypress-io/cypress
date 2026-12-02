@@ -1,0 +1,377 @@
+{
+  "base": {
+    "runs": 5,
+    "failedTests": 0,
+    "passedTests": 945,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "foreign": [
+      0.082,
+      0.076,
+      0.051,
+      0.069,
+      0.067
+    ],
+    "metrics": {
+      "gap": {
+        "n": 75,
+        "p10": 1294.8,
+        "median": 1379,
+        "p90": 1455.4
+      },
+      "afterSpecToBeforeSpec": {
+        "n": 65,
+        "p10": 1112.2,
+        "median": 1164,
+        "p90": 1260
+      },
+      "responseEndToConnect": {
+        "n": 65,
+        "p10": 437.02001953125,
+        "median": 460.599853515625,
+        "p90": 504.76010742187503
+      },
+      "connectToBeforeSpec": {
+        "n": 65,
+        "p10": 21,
+        "median": 25,
+        "p90": 31
+      },
+      "evaluateMs": {
+        "n": 75,
+        "p10": 339.92,
+        "median": 352.434,
+        "p90": 398.3154
+      },
+      "download": {
+        "n": 140,
+        "p10": 386.4000000002794,
+        "median": 413.65000000037253,
+        "p90": 460.39999999869616
+      },
+      "runnerTransfer": {
+        "n": 140,
+        "p10": 2142299,
+        "median": 2142299,
+        "p90": 2142299
+      },
+      "wallMs": {
+        "n": 5,
+        "p10": 168989.4,
+        "median": 175046,
+        "p90": 178507.4
+      },
+      "firstToLastMs": {
+        "n": 5,
+        "p10": 165119.4,
+        "median": 171179,
+        "p90": 174545.2
+      },
+      "specMs": {
+        "n": 5,
+        "p10": 124832,
+        "median": 128699,
+        "p90": 131194
+      },
+      "cpuSec": {
+        "n": 5,
+        "p10": 233.8852,
+        "median": 247.609,
+        "p90": 256.8564
+      }
+    }
+  },
+  "fix": {
+    "runs": 5,
+    "failedTests": 0,
+    "passedTests": 945,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "foreign": [
+      0.067,
+      0.052,
+      0.07,
+      0.071,
+      0.067
+    ],
+    "metrics": {
+      "gap": {
+        "n": 75,
+        "p10": 1000.4,
+        "median": 1065,
+        "p90": 1139,
+        "mannWhitneyP": 1.1596580849745342e-25
+      },
+      "afterSpecToBeforeSpec": {
+        "n": 65,
+        "p10": 818.4,
+        "median": 860,
+        "p90": 917.2,
+        "mannWhitneyP": 8.983588976623379e-23
+      },
+      "responseEndToConnect": {
+        "n": 65,
+        "p10": 164.45986328125,
+        "median": 175,
+        "p90": 193.380078125,
+        "mannWhitneyP": 7.838861731185861e-23
+      },
+      "connectToBeforeSpec": {
+        "n": 65,
+        "p10": 22,
+        "median": 25,
+        "p90": 30.6,
+        "mannWhitneyP": 0.636681635373957
+      },
+      "evaluateMs": {
+        "n": 75,
+        "p10": 68.0482,
+        "median": 74.043,
+        "p90": 96.72000000000001,
+        "mannWhitneyP": 4.0431619542643546e-26
+      },
+      "download": {
+        "n": 140,
+        "p10": 379.54999999981374,
+        "median": 410.45000000018626,
+        "p90": 445.68999999966474,
+        "mannWhitneyP": 0.034473350131062376
+      },
+      "runnerTransfer": {
+        "n": 140,
+        "p10": 2143392,
+        "median": 2143392,
+        "p90": 2143392,
+        "mannWhitneyP": 1.240266045666546e-62
+      },
+      "wallMs": {
+        "n": 5,
+        "p10": 159109.6,
+        "median": 163816,
+        "p90": 164120,
+        "mannWhitneyP": 0.009023438441301683
+      },
+      "firstToLastMs": {
+        "n": 5,
+        "p10": 154962.6,
+        "median": 159363,
+        "p90": 159660.2,
+        "mannWhitneyP": 0.009023438441301683
+      },
+      "specMs": {
+        "n": 5,
+        "p10": 123135,
+        "median": 126040,
+        "p90": 126539.4,
+        "mannWhitneyP": 0.0758001690330946
+      },
+      "cpuSec": {
+        "n": 5,
+        "p10": 225.54399999999998,
+        "median": 234.927,
+        "p90": 236.80519999999999,
+        "mannWhitneyP": 0.04720176301382485
+      }
+    }
+  },
+  "fixmin": {
+    "runs": 5,
+    "failedTests": 0,
+    "passedTests": 945,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "foreign": [
+      0.059,
+      0.066,
+      0.067,
+      0.061,
+      0.066
+    ],
+    "metrics": {
+      "gap": {
+        "n": 75,
+        "p10": 872.6,
+        "median": 929,
+        "p90": 1034.0000000000002,
+        "mannWhitneyP": 4.034257271186509e-26
+      },
+      "afterSpecToBeforeSpec": {
+        "n": 65,
+        "p10": 690.4,
+        "median": 738,
+        "p90": 833.2,
+        "mannWhitneyP": 7.811704544752374e-23
+      },
+      "responseEndToConnect": {
+        "n": 65,
+        "p10": 168.1400390625,
+        "median": 183.199951171875,
+        "p90": 206.260009765625,
+        "mannWhitneyP": 7.838861731185861e-23
+      },
+      "connectToBeforeSpec": {
+        "n": 65,
+        "p10": 22,
+        "median": 25,
+        "p90": 35,
+        "mannWhitneyP": 0.3641578557218814
+      },
+      "evaluateMs": {
+        "n": 75,
+        "p10": 66.366,
+        "median": 71.462,
+        "p90": 89.39580000000001,
+        "mannWhitneyP": 4.0431619542643546e-26
+      },
+      "download": {
+        "n": 140,
+        "p10": 255.35000000037252,
+        "median": 277.6000000005588,
+        "p90": 311.4599999986589,
+        "mannWhitneyP": 1.9986600462340993e-47
+      },
+      "runnerTransfer": {
+        "n": 140,
+        "p10": 1373209,
+        "median": 1373209,
+        "p90": 1373209,
+        "mannWhitneyP": 1.240266045666546e-62
+      },
+      "wallMs": {
+        "n": 5,
+        "p10": 156181.6,
+        "median": 160849,
+        "p90": 161764.2,
+        "mannWhitneyP": 0.009023438441301683
+      },
+      "firstToLastMs": {
+        "n": 5,
+        "p10": 152040.2,
+        "median": 156150,
+        "p90": 157347,
+        "mannWhitneyP": 0.009023438441301683
+      },
+      "specMs": {
+        "n": 5,
+        "p10": 124144.6,
+        "median": 126866,
+        "p90": 128026.8,
+        "mannWhitneyP": 0.3472076307676538
+      },
+      "cpuSec": {
+        "n": 5,
+        "p10": 221.5674,
+        "median": 231.179,
+        "p90": 234.5052,
+        "mannWhitneyP": 0.04720176301382485
+      }
+    }
+  },
+  "singletab": {
+    "runs": 5,
+    "failedTests": 0,
+    "passedTests": 945,
+    "exits": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "foreign": [
+      0.049,
+      0.067,
+      0.044,
+      0.077,
+      0.063
+    ],
+    "metrics": {
+      "gap": {
+        "n": 150,
+        "p10": 112.8,
+        "median": 139,
+        "p90": 169.1,
+        "mannWhitneyP": 2.39461965739799e-34
+      },
+      "afterSpecToBeforeSpec": {
+        "n": 0,
+        "p10": null,
+        "median": null,
+        "p90": null
+      },
+      "responseEndToConnect": {
+        "n": 0,
+        "p10": null,
+        "median": null,
+        "p90": null
+      },
+      "connectToBeforeSpec": {
+        "n": 0,
+        "p10": null,
+        "median": null,
+        "p90": null
+      },
+      "evaluateMs": {
+        "n": 0,
+        "p10": null,
+        "median": null,
+        "p90": null
+      },
+      "download": {
+        "n": 0,
+        "p10": null,
+        "median": null,
+        "p90": null
+      },
+      "runnerTransfer": {
+        "n": 0,
+        "p10": null,
+        "median": null,
+        "p90": null
+      },
+      "wallMs": {
+        "n": 5,
+        "p10": 124988.2,
+        "median": 129994,
+        "p90": 133623.4,
+        "mannWhitneyP": 0.009023438441301683
+      },
+      "firstToLastMs": {
+        "n": 5,
+        "p10": 120518.8,
+        "median": 125330,
+        "p90": 128983.8,
+        "mannWhitneyP": 0.009023438441301683
+      },
+      "specMs": {
+        "n": 5,
+        "p10": 116563.6,
+        "median": 121050,
+        "p90": 124544.4,
+        "mannWhitneyP": 0.0162936023718832
+      },
+      "cpuSec": {
+        "n": 5,
+        "p10": 145.2326,
+        "median": 156.859,
+        "p90": 165.9966,
+        "mannWhitneyP": 0.009023438441301683
+      }
+    }
+  }
+}

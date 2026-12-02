@@ -1,0 +1,34 @@
+// Builds the runner's main and cross-origin bundles from packages/runner's own
+// webpack config into OUT, optionally with module concatenation and
+// name-keeping minification. Copied into packages/runner to resolve modules.
+//   OUT=/dir CONCAT=1 MINIFY=1 NODE_ENV=production npx tsx ./zz-build-variant.ts
+import webpack from 'webpack'
+import TerserPlugin from 'terser-webpack-plugin'
+import makeConfig from './webpack.config'
+
+;(async () => {
+  const configs = await makeConfig()
+  const out = process.env.OUT as string
+  const pick = [configs[0], configs[2]].map((c) => {
+    const optimization: webpack.Configuration['optimization'] = { ...c.optimization }
+
+    if (process.env.CONCAT) {
+      optimization.concatenateModules = true
+    }
+
+    if (process.env.MINIFY) {
+      optimization.minimize = true
+      optimization.minimizer = [new TerserPlugin({
+        extractComments: false,
+        terserOptions: { compress: false, mangle: false, keep_classnames: true, keep_fnames: true, format: { comments: false } },
+      })]
+    }
+
+    return { ...c, optimization, output: { ...c.output, path: out } }
+  })
+
+  webpack(pick, (err, stats) => {
+    if (err || !stats) throw err
+    console.log('errors', stats.hasErrors(), stats.toString({ all: false, errors: true, assets: true }).slice(0, 2000))
+  })
+})()

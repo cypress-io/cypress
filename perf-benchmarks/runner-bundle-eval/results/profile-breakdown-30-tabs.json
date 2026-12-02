@@ -1,0 +1,1575 @@
+{
+  "profiles": 30,
+  "phases": {
+    "evaluate": {
+      "medianMsPerProfile": 104.30700000000016,
+      "meanMsPerProfile": 108.3243666666669,
+      "special": [
+        {
+          "kind": "(program)",
+          "ms": 24.269500000000104
+        },
+        {
+          "kind": "(garbage collector)",
+          "ms": 3.801666666666676
+        },
+        {
+          "kind": "other script: mobx.esm-8Vifksh9.js",
+          "ms": 1.7062999999999984
+        },
+        {
+          "kind": "(anonymous)",
+          "ms": 0.22129999999999994
+        },
+        {
+          "kind": "native: createElement",
+          "ms": 0.08020000000000001
+        },
+        {
+          "kind": "native: atob",
+          "ms": 0.07726666666666665
+        },
+        {
+          "kind": "native: postMessage",
+          "ms": 0.07496666666666667
+        },
+        {
+          "kind": "other script: hostModules-BKDMM5MD.js",
+          "ms": 0.034699999999999995
+        },
+        {
+          "kind": "other script: react-Bb3IsNbi.js",
+          "ms": 0.033499999999999995
+        },
+        {
+          "kind": "native: appendChild",
+          "ms": 0.029133333333333337
+        },
+        {
+          "kind": "native: RegExp: ^[^\\S\\n]*(?=\\S)",
+          "ms": 0.02806666666666667
+        },
+        {
+          "kind": "native: set webkitSpeechRecognitionEvent",
+          "ms": 0.0256
+        }
+      ],
+      "packagesBySelf": [
+        {
+          "pkg": "jquery",
+          "selfMs": 6.51870000000001,
+          "totalMs": 6.51870000000001
+        },
+        {
+          "pkg": "lodash",
+          "selfMs": 6.37926666666668,
+          "totalMs": 6.591433333333346
+        },
+        {
+          "pkg": "tldts",
+          "selfMs": 4.943900000000012,
+          "totalMs": 5.026900000000012
+        },
+        {
+          "pkg": "aria-query",
+          "selfMs": 3.698966666666673,
+          "totalMs": 3.9203333333333403
+        },
+        {
+          "pkg": "(webpack runtime)",
+          "selfMs": 3.6976666666666747,
+          "totalMs": 80.24683333333132
+        },
+        {
+          "pkg": "nise",
+          "selfMs": 3.469333333333337,
+          "totalMs": 3.469333333333337
+        },
+        {
+          "pkg": "bluebird",
+          "selfMs": 2.556099999999999,
+          "totalMs": 2.623999999999999
+        },
+        {
+          "pkg": "prismjs",
+          "selfMs": 2.3865666666666665,
+          "totalMs": 2.3865666666666665
+        },
+        {
+          "pkg": "tr46",
+          "selfMs": 2.002999999999996,
+          "totalMs": 2.019766666666663
+        },
+        {
+          "pkg": "linkify-it",
+          "selfMs": 1.9782666666666642,
+          "totalMs": 1.9782666666666642
+        },
+        {
+          "pkg": "debug",
+          "selfMs": 1.9469999999999967,
+          "totalMs": 1.9529999999999967
+        },
+        {
+          "pkg": "chai",
+          "selfMs": 1.8983000000000005,
+          "totalMs": 2.7440666666666713
+        },
+        {
+          "pkg": "entities",
+          "selfMs": 1.8319666666666652,
+          "totalMs": 1.8713999999999982
+        },
+        {
+          "pkg": "common-tags",
+          "selfMs": 1.551533333333332,
+          "totalMs": 1.6044333333333323
+        },
+        {
+          "pkg": "markdown-it",
+          "selfMs": 1.3911999999999993,
+          "totalMs": 5.422533333333344
+        },
+        {
+          "pkg": "../reporter/src/lib/app-state.ts",
+          "selfMs": 1.2464999999999997,
+          "totalMs": 1.2523666666666662
+        },
+        {
+          "pkg": "mocha",
+          "selfMs": 1.163833333333333,
+          "totalMs": 4.399266666666677
+        },
+        {
+          "pkg": "psl",
+          "selfMs": 1.0351000000000001,
+          "totalMs": 1.0351000000000001
+        },
+        {
+          "pkg": "lolex",
+          "selfMs": 1.0318000000000007,
+          "totalMs": 1.0318000000000007
+        },
+        {
+          "pkg": "mime",
+          "selfMs": 1.022666666666667,
+          "totalMs": 1.0282333333333338
+        },
+        {
+          "pkg": "diff",
+          "selfMs": 0.9852000000000001,
+          "totalMs": 1.126133333333333
+        },
+        {
+          "pkg": "arraybuffer-loader",
+          "selfMs": 0.9411333333333334,
+          "totalMs": 0.9411333333333334
+        },
+        {
+          "pkg": "sinon",
+          "selfMs": 0.9020333333333336,
+          "totalMs": 6.594466666666674
+        },
+        {
+          "pkg": "@opentelemetry/api",
+          "selfMs": 0.886766666666667,
+          "totalMs": 0.9590666666666672
+        },
+        {
+          "pkg": "get-intrinsic",
+          "selfMs": 0.8498666666666673,
+          "totalMs": 0.8893333333333339
+        }
+      ],
+      "modulesBySelf": [
+        {
+          "id": 49,
+          "name": "driver/node_modules/jquery/dist/jquery.js",
+          "pkg": "jquery",
+          "bytes": 286646,
+          "selfMs": 6.51870000000001,
+          "totalMs": 6.51870000000001
+        },
+        {
+          "id": 53,
+          "name": "node_modules/lodash/lodash.js",
+          "pkg": "lodash",
+          "bytes": 546056,
+          "selfMs": 6.37926666666668,
+          "totalMs": 6.591433333333346
+        },
+        {
+          "id": 348,
+          "name": "node_modules/tldts/dist/es6/src/data/trie.js",
+          "pkg": "tldts",
+          "bytes": 145715,
+          "selfMs": 4.887533333333345,
+          "totalMs": 4.887533333333345
+        },
+        {
+          "id": "bootstrap",
+          "name": "webpack bootstrap/runtime",
+          "pkg": "(webpack runtime)",
+          "bytes": null,
+          "selfMs": 3.6976666666666747,
+          "totalMs": 80.24683333333132
+        },
+        {
+          "id": 244,
+          "name": "driver/node_modules/nise/nise.js",
+          "pkg": "nise",
+          "bytes": 825978,
+          "selfMs": 3.469333333333337,
+          "totalMs": 3.469333333333337
+        },
+        {
+          "id": 692,
+          "name": "driver/node_modules/aria-query/lib/rolesMap.js",
+          "pkg": "aria-query",
+          "bytes": 6455,
+          "selfMs": 2.457700000000001,
+          "totalMs": 2.9723666666666673
+        },
+        {
+          "id": 1309,
+          "name": "reporter/node_modules/linkify-it/index.mjs",
+          "pkg": "linkify-it",
+          "bytes": 18045,
+          "selfMs": 1.8907333333333312,
+          "totalMs": 1.9782666666666642
+        },
+        {
+          "id": 1330,
+          "name": "node_modules/prismjs/components/prism-core.js",
+          "pkg": "prismjs",
+          "bytes": 38545,
+          "selfMs": 1.653366666666666,
+          "totalMs": 1.653366666666666
+        },
+        {
+          "id": 507,
+          "name": "driver/node_modules/tr46/lib/mappingTable.json",
+          "pkg": "tr46",
+          "bytes": 243939,
+          "selfMs": 1.6048333333333313,
+          "totalMs": 1.6048333333333313
+        },
+        {
+          "id": 13,
+          "name": "node_modules/bluebird/js/release/promise.js",
+          "pkg": "bluebird",
+          "bytes": 44638,
+          "selfMs": 1.5025666666666646,
+          "totalMs": 2.3295333333333303
+        },
+        {
+          "id": 361,
+          "name": "driver/node_modules/chai/lib/chai.js",
+          "pkg": "chai",
+          "bytes": 1306,
+          "selfMs": 1.2936999999999999,
+          "totalMs": 2.731366666666672
+        },
+        {
+          "id": 1256,
+          "name": "reporter/node_modules/entities/lib/esm/generated/decode-data-html.js",
+          "pkg": "entities",
+          "bytes": 48065,
+          "selfMs": 1.2557333333333338,
+          "totalMs": 1.2557333333333338
+        },
+        {
+          "id": 1194,
+          "name": "reporter/src/lib/app-state.ts",
+          "pkg": "../reporter/src/lib/app-state.ts",
+          "bytes": 5583,
+          "selfMs": 1.2464999999999997,
+          "totalMs": 1.2523666666666662
+        },
+        {
+          "id": 222,
+          "name": "node_modules/lolex/lolex.js",
+          "pkg": "lolex",
+          "bytes": 66527,
+          "selfMs": 1.0318000000000007,
+          "totalMs": 1.0318000000000007
+        },
+        {
+          "id": 521,
+          "name": "node_modules/arraybuffer-loader/lib/to-array-buffer.js",
+          "pkg": "arraybuffer-loader",
+          "bytes": 568,
+          "selfMs": 0.9411333333333334,
+          "totalMs": 0.9411333333333334
+        },
+        {
+          "id": 538,
+          "name": "driver/node_modules/mime/Mime.js",
+          "pkg": "mime",
+          "bytes": 2937,
+          "selfMs": 0.9096666666666674,
+          "totalMs": 0.9096666666666674
+        },
+        {
+          "id": 274,
+          "name": "node_modules/get-intrinsic/index.js",
+          "pkg": "get-intrinsic",
+          "bytes": 14412,
+          "selfMs": 0.8498666666666673,
+          "totalMs": 0.8893333333333339
+        },
+        {
+          "id": 976,
+          "name": "node_modules/diff/dist/diff.js",
+          "pkg": "diff",
+          "bytes": 3173,
+          "selfMs": 0.8042,
+          "totalMs": 0.9451333333333335
+        },
+        {
+          "id": 439,
+          "name": "driver/src/cypress/error_messages.ts",
+          "pkg": "../driver/src/cypress/error_messages.ts",
+          "bytes": 107317,
+          "selfMs": 0.7344000000000002,
+          "totalMs": 6.613200000000009
+        },
+        {
+          "id": 1055,
+          "name": "node_modules/psl/index.js",
+          "pkg": "psl",
+          "bytes": 6134,
+          "selfMs": 0.6933999999999999,
+          "totalMs": 1.0351000000000001
+        },
+        {
+          "id": 1196,
+          "name": "reporter/src/runnables/runnables-store.ts",
+          "pkg": "../reporter/src/runnables/runnables-store.ts",
+          "bytes": 8133,
+          "selfMs": 0.6179000000000002,
+          "totalMs": 0.7799666666666665
+        },
+        {
+          "id": 65,
+          "name": "driver/node_modules/debug/src/browser.js",
+          "pkg": "debug",
+          "bytes": 6245,
+          "selfMs": 0.6174999999999999,
+          "totalMs": 0.7244666666666667
+        },
+        {
+          "id": 56,
+          "name": "driver/src/dom/elements/index.ts",
+          "pkg": "../driver/src/dom/elements/index.ts",
+          "bytes": 6732,
+          "selfMs": 0.5142333333333332,
+          "totalMs": 1.456166666666666
+        },
+        {
+          "id": 442,
+          "name": "driver/node_modules/common-tags/es/TemplateTag/TemplateTag.js",
+          "pkg": "common-tags",
+          "bytes": 18642,
+          "selfMs": 0.5106333333333332,
+          "totalMs": 0.8915000000000002
+        },
+        {
+          "id": 981,
+          "name": "node_modules/he/he.js",
+          "pkg": "he",
+          "bytes": 100850,
+          "selfMs": 0.5089999999999999,
+          "totalMs": 0.5089999999999999
+        },
+        {
+          "id": 1233,
+          "name": "node_modules/@cypress-design/icon-registry/dist/index.es.mjs",
+          "pkg": "@cypress-design/icon-registry",
+          "bytes": 559338,
+          "selfMs": 0.4957333333333333,
+          "totalMs": 0.507
+        },
+        {
+          "id": 1241,
+          "name": "reporter/node_modules/markdown-it/lib/index.mjs",
+          "pkg": "markdown-it",
+          "bytes": 19812,
+          "selfMs": 0.47723333333333307,
+          "totalMs": 5.410833333333344
+        },
+        {
+          "id": 834,
+          "name": "driver/node_modules/aria-query/lib/elementRoleMap.js",
+          "pkg": "aria-query",
+          "bytes": 5582,
+          "selfMs": 0.47103333333333325,
+          "totalMs": 0.7758333333333336
+        },
+        {
+          "id": 406,
+          "name": "node_modules/chalk/source/index.js",
+          "pkg": "chalk",
+          "bytes": 6175,
+          "selfMs": 0.44273333333333315,
+          "totalMs": 0.807066666666667
+        },
+        {
+          "id": 970,
+          "name": "driver/node_modules/mocha/lib/mocha.js",
+          "pkg": "mocha",
+          "bytes": 31277,
+          "selfMs": 0.42480000000000007,
+          "totalMs": 3.5605333333333395
+        },
+        {
+          "id": 563,
+          "name": "node_modules/semver/internal/re.js",
+          "pkg": "semver",
+          "bytes": 8223,
+          "selfMs": 0.4137333333333336,
+          "totalMs": 0.4137333333333336
+        },
+        {
+          "id": 874,
+          "name": "node_modules/isomorphic-rslog/dist/browser/index.cjs",
+          "pkg": "isomorphic-rslog",
+          "bytes": 7983,
+          "selfMs": 0.39863333333333334,
+          "totalMs": 0.39863333333333334
+        },
+        {
+          "id": 506,
+          "name": "driver/node_modules/tr46/lib/regexes.js",
+          "pkg": "tr46",
+          "bytes": 59441,
+          "selfMs": 0.39263333333333333,
+          "totalMs": 0.39263333333333333
+        },
+        {
+          "id": 915,
+          "name": "driver/node_modules/is-valid-domain/data/sldMap.json",
+          "pkg": "is-valid-domain",
+          "bytes": 21020,
+          "selfMs": 0.3850666666666667,
+          "totalMs": 0.3850666666666667
+        },
+        {
+          "id": 66,
+          "name": "driver/node_modules/debug/src/common.js",
+          "pkg": "debug",
+          "bytes": 7015,
+          "selfMs": 0.37396666666666667,
+          "totalMs": 0.7205333333333336
+        },
+        {
+          "id": 512,
+          "name": "node_modules/lodash.sortby/index.js",
+          "pkg": "lodash.sortby",
+          "bytes": 72781,
+          "selfMs": 0.3500666666666668,
+          "totalMs": 0.3500666666666668
+        },
+        {
+          "id": 247,
+          "name": "driver/node_modules/@sinonjs/fake-timers/src/fake-timers-src.js",
+          "pkg": "@sinonjs/fake-timers",
+          "bytes": 75051,
+          "selfMs": 0.3455666666666666,
+          "totalMs": 0.48090000000000005
+        },
+        {
+          "id": 1056,
+          "name": "node_modules/psl/data/rules.json",
+          "pkg": "psl",
+          "bytes": 120068,
+          "selfMs": 0.34169999999999984,
+          "totalMs": 0.34169999999999984
+        },
+        {
+          "id": 1210,
+          "name": "reporter/src/header/stats-store.ts",
+          "pkg": "../reporter/src/header/stats-store.ts",
+          "bytes": 3082,
+          "selfMs": 0.3414333333333333,
+          "totalMs": 0.3414333333333333
+        },
+        {
+          "id": 1260,
+          "name": "reporter/node_modules/entities/lib/esm/generated/encode-html.js",
+          "pkg": "entities",
+          "bytes": 27380,
+          "selfMs": 0.3335333333333333,
+          "totalMs": 0.3335333333333333
+        }
+      ],
+      "modulesByTotal": [
+        {
+          "id": "bootstrap",
+          "name": "webpack bootstrap/runtime",
+          "pkg": "(webpack runtime)",
+          "totalMs": 80.24683333333132,
+          "selfMs": 3.6976666666666747
+        },
+        {
+          "id": 2,
+          "name": "src/index.ts",
+          "pkg": "./src/index.ts",
+          "totalMs": 79.83456666666476,
+          "selfMs": 0.011733333333333333
+        },
+        {
+          "id": 3,
+          "name": "src/main.ts",
+          "pkg": "./src/main.ts",
+          "totalMs": 79.82899999999809,
+          "selfMs": 0.029433333333333332
+        },
+        {
+          "id": 4,
+          "name": "unified-runner.tsx",
+          "pkg": "./unified-runner.tsx",
+          "totalMs": 79.81083333333142,
+          "selfMs": 0.06926666666666666
+        },
+        {
+          "id": 7,
+          "name": "driver/index.ts",
+          "pkg": "../driver/index.ts",
+          "totalMs": 66.33356666666475,
+          "selfMs": 0.0167
+        },
+        {
+          "id": 8,
+          "name": "driver/src/main.ts",
+          "pkg": "../driver/src/main.ts",
+          "totalMs": 66.32686666666476,
+          "selfMs": 0.04443333333333333
+        },
+        {
+          "id": 150,
+          "name": "driver/src/cypress.ts",
+          "pkg": "../driver/src/cypress.ts",
+          "totalMs": 49.4833333333321,
+          "selfMs": 0.035133333333333336
+        },
+        {
+          "id": 324,
+          "name": "driver/src/cypress/browser.ts",
+          "pkg": "../driver/src/cypress/browser.ts",
+          "totalMs": 18.764899999999997,
+          "selfMs": 0.0055000000000000005
+        },
+        {
+          "id": 325,
+          "name": "driver/src/cypress/utils.ts",
+          "pkg": "../driver/src/cypress/utils.ts",
+          "totalMs": 18.759466666666665,
+          "selfMs": 0.18853333333333333
+        },
+        {
+          "id": 48,
+          "name": "driver/src/config/jquery.ts",
+          "pkg": "../driver/src/config/jquery.ts",
+          "totalMs": 13.434099999999955,
+          "selfMs": 0.028200000000000003
+        },
+        {
+          "id": 1173,
+          "name": "reporter/src/main.tsx",
+          "pkg": "../reporter/src/main.tsx",
+          "totalMs": 13.341666666666628,
+          "selfMs": 0
+        },
+        {
+          "id": 526,
+          "name": "driver/src/cypress/commands.ts",
+          "pkg": "../driver/src/cypress/commands.ts",
+          "totalMs": 13.069199999999967,
+          "selfMs": 0.25060000000000004
+        },
+        {
+          "id": 358,
+          "name": "driver/src/cypress/error_utils.ts",
+          "pkg": "../driver/src/cypress/error_utils.ts",
+          "totalMs": 12.493999999999943,
+          "selfMs": 0.05123333333333333
+        },
+        {
+          "id": 527,
+          "name": "driver/src/cy/commands/index.ts",
+          "pkg": "../driver/src/cy/commands/index.ts",
+          "totalMs": 11.695866666666644,
+          "selfMs": 0.17903333333333332
+        },
+        {
+          "id": 1238,
+          "name": "reporter/src/runnables/runnables.tsx",
+          "pkg": "../reporter/src/runnables/runnables.tsx",
+          "totalMs": 8.404133333333347,
+          "selfMs": 0
+        },
+        {
+          "id": 51,
+          "name": "driver/src/dom/index.ts",
+          "pkg": "../driver/src/dom/index.ts",
+          "totalMs": 6.857966666666679,
+          "selfMs": 0.09249999999999999
+        },
+        {
+          "id": 439,
+          "name": "driver/src/cypress/error_messages.ts",
+          "pkg": "../driver/src/cypress/error_messages.ts",
+          "totalMs": 6.613200000000009,
+          "selfMs": 0.7344000000000002
+        },
+        {
+          "id": 53,
+          "name": "node_modules/lodash/lodash.js",
+          "pkg": "lodash",
+          "totalMs": 6.591433333333346,
+          "selfMs": 6.37926666666668
+        },
+        {
+          "id": 157,
+          "name": "driver/node_modules/sinon/lib/sinon.js",
+          "pkg": "sinon",
+          "totalMs": 6.571866666666674,
+          "selfMs": 0.08673333333333333
+        },
+        {
+          "id": 49,
+          "name": "driver/node_modules/jquery/dist/jquery.js",
+          "pkg": "jquery",
+          "totalMs": 6.51870000000001,
+          "selfMs": 6.51870000000001
+        },
+        {
+          "id": 184,
+          "name": "driver/node_modules/sinon/lib/sinon/sandbox.js",
+          "pkg": "sinon",
+          "totalMs": 6.088133333333335,
+          "selfMs": 0.09013333333333333
+        },
+        {
+          "id": 183,
+          "name": "driver/node_modules/sinon/lib/sinon/create-sandbox.js",
+          "pkg": "sinon",
+          "totalMs": 6.020600000000002,
+          "selfMs": 0
+        },
+        {
+          "id": 329,
+          "name": "driver/src/cypress/location.ts",
+          "pkg": "../driver/src/cypress/location.ts",
+          "totalMs": 5.81380000000001,
+          "selfMs": 0
+        },
+        {
+          "id": 333,
+          "name": "network-tools/cjs/index.js",
+          "pkg": "../network-tools/cjs/index.js",
+          "totalMs": 5.778966666666677,
+          "selfMs": 0.1372333333333333
+        },
+        {
+          "id": 1241,
+          "name": "reporter/node_modules/markdown-it/lib/index.mjs",
+          "pkg": "markdown-it",
+          "totalMs": 5.410833333333344,
+          "selfMs": 0.47723333333333307
+        },
+        {
+          "id": 335,
+          "name": "network-tools/cjs/parse-domain.js",
+          "pkg": "../network-tools/cjs/parse-domain.js",
+          "totalMs": 5.0444333333333455,
+          "selfMs": 0.0118
+        },
+        {
+          "id": 336,
+          "name": "node_modules/tldts/dist/es6/index.js",
+          "pkg": "tldts",
+          "totalMs": 5.026900000000012,
+          "selfMs": 0.05090000000000001
+        },
+        {
+          "id": 347,
+          "name": "node_modules/tldts/dist/es6/src/suffix-trie.js",
+          "pkg": "tldts",
+          "totalMs": 4.893000000000011,
+          "selfMs": 0.0054666666666666665
+        },
+        {
+          "id": 348,
+          "name": "node_modules/tldts/dist/es6/src/data/trie.js",
+          "pkg": "tldts",
+          "totalMs": 4.887533333333345,
+          "selfMs": 4.887533333333345
+        },
+        {
+          "id": 481,
+          "name": "driver/src/cypress/stack_utils.ts",
+          "pkg": "../driver/src/cypress/stack_utils.ts",
+          "totalMs": 4.7345000000000095,
+          "selfMs": 0.06226666666666667
+        },
+        {
+          "id": 1239,
+          "name": "reporter/src/runnables/runnable-error.tsx",
+          "pkg": "../reporter/src/runnables/runnable-error.tsx",
+          "totalMs": 4.456766666666682,
+          "selfMs": 0.06006666666666665
+        },
+        {
+          "id": 947,
+          "name": "driver/src/cypress/mocha.ts",
+          "pkg": "../driver/src/cypress/mocha.ts",
+          "totalMs": 4.427366666666677,
+          "selfMs": 0.011366666666666666
+        },
+        {
+          "id": 948,
+          "name": "driver/node_modules/mocha/browser-entry.js",
+          "pkg": "mocha",
+          "totalMs": 4.399266666666677,
+          "selfMs": 0.19650000000000004
+        },
+        {
+          "id": 52,
+          "name": "driver/src/dom/jquery.ts",
+          "pkg": "../driver/src/dom/jquery.ts",
+          "totalMs": 4.367466666666683,
+          "selfMs": 0.013566666666666668
+        },
+        {
+          "id": 679,
+          "name": "driver/src/cy/commands/querying/index.ts",
+          "pkg": "../driver/src/cy/commands/querying/index.ts",
+          "totalMs": 4.3625000000000105,
+          "selfMs": 0.017
+        },
+        {
+          "id": 681,
+          "name": "driver/src/cy/commands/querying/get_by_role.ts",
+          "pkg": "../driver/src/cy/commands/querying/get_by_role.ts",
+          "totalMs": 4.300466666666677,
+          "selfMs": 0.0161
+        },
+        {
+          "id": 683,
+          "name": "driver/src/dom/accessibility/index.ts",
+          "pkg": "../driver/src/dom/accessibility/index.ts",
+          "totalMs": 4.254866666666676,
+          "selfMs": 0.012033333333333333
+        },
+        {
+          "id": 686,
+          "name": "driver/src/dom/accessibility/roles.ts",
+          "pkg": "../driver/src/dom/accessibility/roles.ts",
+          "totalMs": 4.219433333333343,
+          "selfMs": 0
+        },
+        {
+          "id": 402,
+          "name": "errors/esm/index.js",
+          "pkg": "../errors/esm/index.js",
+          "totalMs": 4.121433333333348,
+          "selfMs": 0.012
+        },
+        {
+          "id": 490,
+          "name": "driver/src/cypress/source_map_utils.ts",
+          "pkg": "../driver/src/cypress/source_map_utils.ts",
+          "totalMs": 4.093933333333346,
+          "selfMs": 0.0163
+        }
+      ]
+    },
+    "afterEval": {
+      "medianMsPerProfile": 525.7149999999983,
+      "meanMsPerProfile": 515.4289333333323,
+      "special": [
+        {
+          "kind": "(other scripts / idle)",
+          "ms": 376.1521333333119
+        },
+        {
+          "kind": "(program)",
+          "ms": 194.166166666664
+        },
+        {
+          "kind": "(garbage collector)",
+          "ms": 31.871266666666624
+        },
+        {
+          "kind": "other script: mobx.esm-8Vifksh9.js",
+          "ms": 22.897899999999982
+        },
+        {
+          "kind": "native: appendChild",
+          "ms": 8.98236666666666
+        },
+        {
+          "kind": "(anonymous)",
+          "ms": 6.445433333333338
+        },
+        {
+          "kind": "other script: index-Dp1VSUmU.js",
+          "ms": 5.621166666666675
+        },
+        {
+          "kind": "other script: runner-BsZxQSJ1.js",
+          "ms": 3.0219333333333367
+        },
+        {
+          "kind": "other script: hostModules-BKDMM5MD.js",
+          "ms": 1.8953999999999995
+        },
+        {
+          "kind": "other script: 0002f8d6",
+          "ms": 1.430533333333332
+        },
+        {
+          "kind": "other script: react-Bb3IsNbi.js",
+          "ms": 1.1828666666666667
+        },
+        {
+          "kind": "native: setTimeout",
+          "ms": 0.9554666666666662
+        }
+      ],
+      "packagesBySelf": [
+        {
+          "pkg": "lodash",
+          "selfMs": 45.73103333333342,
+          "totalMs": 89.74313333333212
+        },
+        {
+          "pkg": "jquery",
+          "selfMs": 29.181933333333347,
+          "totalMs": 35.12556666666673
+        },
+        {
+          "pkg": "bluebird",
+          "selfMs": 17.46413333333333,
+          "totalMs": 175.26406666666122
+        },
+        {
+          "pkg": "eventemitter2",
+          "selfMs": 9.547633333333339,
+          "totalMs": 38.60196666666677
+        },
+        {
+          "pkg": "../driver/src/cypress/stack_utils.ts",
+          "selfMs": 9.350000000000012,
+          "totalMs": 15.442099999999982
+        },
+        {
+          "pkg": "../driver/src/cypress/cy.ts",
+          "selfMs": 8.244266666666675,
+          "totalMs": 68.87983333333297
+        },
+        {
+          "pkg": "../driver/src/cypress/log.ts",
+          "selfMs": 7.699766666666676,
+          "totalMs": 61.04996666666682
+        },
+        {
+          "pkg": "../reporter/src/commands/command-model.ts",
+          "selfMs": 7.496300000000002,
+          "totalMs": 10.183866666666653
+        },
+        {
+          "pkg": "../driver/src/cypress/events.ts",
+          "selfMs": 7.085366666666674,
+          "totalMs": 50.37600000000016
+        },
+        {
+          "pkg": "../driver/src/cy/keyboard.ts",
+          "selfMs": 6.665200000000013,
+          "totalMs": 12.382633333333324
+        },
+        {
+          "pkg": "../reporter/src/attempts/attempt-model.ts",
+          "selfMs": 4.996433333333338,
+          "totalMs": 16.854899999999983
+        },
+        {
+          "pkg": "../driver/src/dom/jquery.ts",
+          "selfMs": 4.908866666666677,
+          "totalMs": 7.76776666666667
+        },
+        {
+          "pkg": "mocha",
+          "selfMs": 4.623966666666678,
+          "totalMs": 26.904633333333305
+        },
+        {
+          "pkg": "mobx-react-lite",
+          "selfMs": 4.520066666666668,
+          "totalMs": 11.260100000000017
+        },
+        {
+          "pkg": "../reporter/src/test/test-model.ts",
+          "selfMs": 4.281733333333337,
+          "totalMs": 23.099466666666686
+        },
+        {
+          "pkg": "whatwg-url",
+          "selfMs": 4.22950000000001,
+          "totalMs": 6.575766666666672
+        },
+        {
+          "pkg": "../driver/src/cy/mouse.ts",
+          "selfMs": 4.160200000000012,
+          "totalMs": 8.510433333333332
+        },
+        {
+          "pkg": "../driver/src/cypress.ts",
+          "selfMs": 4.03170000000001,
+          "totalMs": 58.926800000000064
+        },
+        {
+          "pkg": "../driver/src/cypress/script_utils.ts",
+          "selfMs": 3.887166666666675,
+          "totalMs": 15.768833333333315
+        },
+        {
+          "pkg": "source-map",
+          "selfMs": 3.5890000000000075,
+          "totalMs": 10.164766666666674
+        },
+        {
+          "pkg": "../driver/src/cypress/runner.ts",
+          "selfMs": 3.2103000000000015,
+          "totalMs": 20.84413333333335
+        },
+        {
+          "pkg": "../driver/src/cypress/command_queue.ts",
+          "selfMs": 3.010100000000001,
+          "totalMs": 61.97473333333323
+        },
+        {
+          "pkg": "../driver/src/cypress/utils.ts",
+          "selfMs": 2.845933333333337,
+          "totalMs": 15.693899999999983
+        },
+        {
+          "pkg": "../reporter/src/instruments/instrument-model.ts",
+          "selfMs": 2.737800000000002,
+          "totalMs": 2.737800000000002
+        },
+        {
+          "pkg": "chai",
+          "selfMs": 2.4689000000000028,
+          "totalMs": 27.31026666666674
+        }
+      ],
+      "modulesBySelf": [
+        {
+          "id": 53,
+          "name": "node_modules/lodash/lodash.js",
+          "pkg": "lodash",
+          "bytes": 546056,
+          "selfMs": 45.73103333333342,
+          "totalMs": 89.74313333333212
+        },
+        {
+          "id": 49,
+          "name": "driver/node_modules/jquery/dist/jquery.js",
+          "pkg": "jquery",
+          "bytes": 286646,
+          "selfMs": 29.181933333333347,
+          "totalMs": 35.12556666666673
+        },
+        {
+          "id": 927,
+          "name": "driver/node_modules/eventemitter2/lib/eventemitter2.js",
+          "pkg": "eventemitter2",
+          "bytes": 44556,
+          "selfMs": 9.547633333333339,
+          "totalMs": 38.60196666666677
+        },
+        {
+          "id": 481,
+          "name": "driver/src/cypress/stack_utils.ts",
+          "pkg": "../driver/src/cypress/stack_utils.ts",
+          "bytes": 25328,
+          "selfMs": 9.350000000000012,
+          "totalMs": 15.442099999999982
+        },
+        {
+          "id": 917,
+          "name": "driver/src/cypress/cy.ts",
+          "pkg": "../driver/src/cypress/cy.ts",
+          "bytes": 50986,
+          "selfMs": 8.244266666666675,
+          "totalMs": 68.87983333333297
+        },
+        {
+          "id": 650,
+          "name": "driver/src/cypress/log.ts",
+          "pkg": "../driver/src/cypress/log.ts",
+          "bytes": 31407,
+          "selfMs": 7.699766666666676,
+          "totalMs": 61.04996666666682
+        },
+        {
+          "id": 1202,
+          "name": "reporter/src/commands/command-model.ts",
+          "pkg": "../reporter/src/commands/command-model.ts",
+          "bytes": 9209,
+          "selfMs": 7.496300000000002,
+          "totalMs": 10.183866666666653
+        },
+        {
+          "id": 926,
+          "name": "driver/src/cypress/events.ts",
+          "pkg": "../driver/src/cypress/events.ts",
+          "bytes": 4123,
+          "selfMs": 7.085366666666674,
+          "totalMs": 50.37600000000016
+        },
+        {
+          "id": 556,
+          "name": "driver/src/cy/keyboard.ts",
+          "pkg": "../driver/src/cy/keyboard.ts",
+          "bytes": 42513,
+          "selfMs": 6.665200000000013,
+          "totalMs": 12.382633333333324
+        },
+        {
+          "id": 13,
+          "name": "node_modules/bluebird/js/release/promise.js",
+          "pkg": "bluebird",
+          "bytes": 44638,
+          "selfMs": 6.224333333333342,
+          "totalMs": 161.1988666666624
+        },
+        {
+          "id": 1199,
+          "name": "reporter/src/attempts/attempt-model.ts",
+          "pkg": "../reporter/src/attempts/attempt-model.ts",
+          "bytes": 10473,
+          "selfMs": 4.996433333333338,
+          "totalMs": 16.854899999999983
+        },
+        {
+          "id": 52,
+          "name": "driver/src/dom/jquery.ts",
+          "pkg": "../driver/src/dom/jquery.ts",
+          "bytes": 2224,
+          "selfMs": 4.908866666666677,
+          "totalMs": 7.76776666666667
+        },
+        {
+          "id": 1198,
+          "name": "reporter/src/test/test-model.ts",
+          "pkg": "../reporter/src/test/test-model.ts",
+          "bytes": 8059,
+          "selfMs": 4.281733333333337,
+          "totalMs": 23.099466666666686
+        },
+        {
+          "id": 929,
+          "name": "driver/src/cy/mouse.ts",
+          "pkg": "../driver/src/cy/mouse.ts",
+          "bytes": 28962,
+          "selfMs": 4.160200000000012,
+          "totalMs": 8.510433333333332
+        },
+        {
+          "id": 150,
+          "name": "driver/src/cypress.ts",
+          "pkg": "../driver/src/cypress.ts",
+          "bytes": 39540,
+          "selfMs": 4.03170000000001,
+          "totalMs": 58.926800000000064
+        },
+        {
+          "id": 524,
+          "name": "driver/src/cypress/script_utils.ts",
+          "pkg": "../driver/src/cypress/script_utils.ts",
+          "bytes": 4606,
+          "selfMs": 3.887166666666675,
+          "totalMs": 15.768833333333315
+        },
+        {
+          "id": 1030,
+          "name": "driver/src/cypress/runner.ts",
+          "pkg": "../driver/src/cypress/runner.ts",
+          "bytes": 76590,
+          "selfMs": 3.2103000000000015,
+          "totalMs": 20.84413333333335
+        },
+        {
+          "id": 14,
+          "name": "node_modules/bluebird/js/release/util.js",
+          "pkg": "bluebird",
+          "bytes": 18682,
+          "selfMs": 3.014599999999999,
+          "totalMs": 166.31179999999532
+        },
+        {
+          "id": 502,
+          "name": "driver/node_modules/source-map/node_modules/whatwg-url/lib/url-state-machine.js",
+          "pkg": "whatwg-url",
+          "bytes": 32977,
+          "selfMs": 3.012100000000001,
+          "totalMs": 5.163833333333342
+        },
+        {
+          "id": 938,
+          "name": "driver/src/cypress/command_queue.ts",
+          "pkg": "../driver/src/cypress/command_queue.ts",
+          "bytes": 22253,
+          "selfMs": 3.010100000000001,
+          "totalMs": 61.97473333333323
+        },
+        {
+          "id": 1181,
+          "name": "node_modules/mobx-react-lite/es/useObserver.js",
+          "pkg": "mobx-react-lite",
+          "bytes": 5218,
+          "selfMs": 2.9158000000000004,
+          "totalMs": 11.109766666666681
+        },
+        {
+          "id": 515,
+          "name": "driver/node_modules/source-map/lib/source-map-consumer.js",
+          "pkg": "source-map",
+          "bytes": 33413,
+          "selfMs": 2.9123666666666694,
+          "totalMs": 10.017400000000007
+        },
+        {
+          "id": 325,
+          "name": "driver/src/cypress/utils.ts",
+          "pkg": "../driver/src/cypress/utils.ts",
+          "bytes": 18245,
+          "selfMs": 2.845933333333337,
+          "totalMs": 15.693899999999983
+        },
+        {
+          "id": 1201,
+          "name": "reporter/src/instruments/instrument-model.ts",
+          "pkg": "../reporter/src/instruments/instrument-model.ts",
+          "bytes": 2332,
+          "selfMs": 2.737800000000002,
+          "totalMs": 2.737800000000002
+        },
+        {
+          "id": 330,
+          "name": "driver/node_modules/url-parse/index.js",
+          "pkg": "url-parse",
+          "bytes": 16743,
+          "selfMs": 2.3143333333333325,
+          "totalMs": 2.3409666666666658
+        },
+        {
+          "id": 931,
+          "name": "driver/src/cy/assertions.ts",
+          "pkg": "../driver/src/cy/assertions.ts",
+          "bytes": 16039,
+          "selfMs": 2.1670666666666634,
+          "totalMs": 39.833333333333485
+        },
+        {
+          "id": 73,
+          "name": "driver/src/dom/visibility/modernIsHidden.ts",
+          "pkg": "../driver/src/dom/visibility/modernIsHidden.ts",
+          "bytes": 1489,
+          "selfMs": 2.164566666666665,
+          "totalMs": 2.1872666666666656
+        },
+        {
+          "id": 918,
+          "name": "driver/src/cy/chai.ts",
+          "pkg": "../driver/src/cy/chai.ts",
+          "bytes": 19904,
+          "selfMs": 1.9017333333333297,
+          "totalMs": 27.964600000000083
+        },
+        {
+          "id": 947,
+          "name": "driver/src/cypress/mocha.ts",
+          "pkg": "../driver/src/cypress/mocha.ts",
+          "bytes": 24310,
+          "selfMs": 1.8872999999999986,
+          "totalMs": 23.408833333333327
+        },
+        {
+          "id": 1197,
+          "name": "reporter/src/lib/scroller.ts",
+          "pkg": "../reporter/src/lib/scroller.ts",
+          "bytes": 5238,
+          "selfMs": 1.8453333333333317,
+          "totalMs": 1.8453333333333317
+        },
+        {
+          "id": 1049,
+          "name": "driver/node_modules/js-cookie/dist/js.cookie.mjs",
+          "pkg": "js-cookie",
+          "bytes": 3649,
+          "selfMs": 1.8233333333333326,
+          "totalMs": 1.8233333333333326
+        },
+        {
+          "id": 922,
+          "name": "driver/src/cy/chai/inspect.ts",
+          "pkg": "../driver/src/cy/chai/inspect.ts",
+          "bytes": 13083,
+          "selfMs": 1.8172333333333326,
+          "totalMs": 1.8684999999999994
+        },
+        {
+          "id": 531,
+          "name": "driver/src/cy/actionability.ts",
+          "pkg": "../driver/src/cy/actionability.ts",
+          "bytes": 26055,
+          "selfMs": 1.7780333333333318,
+          "totalMs": 16.46146666666662
+        },
+        {
+          "id": 21,
+          "name": "node_modules/bluebird/js/release/promise_array.js",
+          "pkg": "bluebird",
+          "bytes": 5303,
+          "selfMs": 1.7239666666666649,
+          "totalMs": 22.074199999999987
+        },
+        {
+          "id": 1205,
+          "name": "reporter/src/hooks/hook-model.ts",
+          "pkg": "../reporter/src/hooks/hook-model.ts",
+          "bytes": 5089,
+          "selfMs": 1.720133333333334,
+          "totalMs": 2.3239666666666667
+        },
+        {
+          "id": 675,
+          "name": "driver/src/cy/commands/navigation.ts",
+          "pkg": "../driver/src/cy/commands/navigation.ts",
+          "bytes": 41570,
+          "selfMs": 1.6547666666666663,
+          "totalMs": 13.436700000000007
+        },
+        {
+          "id": 1188,
+          "name": "node_modules/mobx-react-lite/es/observer.js",
+          "pkg": "mobx-react-lite",
+          "bytes": 4993,
+          "selfMs": 1.597733333333333,
+          "totalMs": 10.964300000000017
+        },
+        {
+          "id": 63,
+          "name": "driver/src/dom/elements/nativeProps.ts",
+          "pkg": "../driver/src/dom/elements/nativeProps.ts",
+          "bytes": 9163,
+          "selfMs": 1.5645666666666669,
+          "totalMs": 1.6932333333333331
+        },
+        {
+          "id": 988,
+          "name": "driver/node_modules/mocha/lib/runner.js",
+          "pkg": "mocha",
+          "bytes": 33746,
+          "selfMs": 1.5630999999999997,
+          "totalMs": 7.655733333333339
+        },
+        {
+          "id": 358,
+          "name": "driver/src/cypress/error_utils.ts",
+          "pkg": "../driver/src/cypress/error_utils.ts",
+          "bytes": 26097,
+          "selfMs": 1.5212999999999994,
+          "totalMs": 2.998666666666668
+        }
+      ],
+      "modulesByTotal": [
+        {
+          "id": 14,
+          "name": "node_modules/bluebird/js/release/util.js",
+          "pkg": "bluebird",
+          "totalMs": 166.31179999999532,
+          "selfMs": 3.014599999999999
+        },
+        {
+          "id": 13,
+          "name": "node_modules/bluebird/js/release/promise.js",
+          "pkg": "bluebird",
+          "totalMs": 161.1988666666624,
+          "selfMs": 6.224333333333342
+        },
+        {
+          "id": 16,
+          "name": "node_modules/bluebird/js/release/async.js",
+          "pkg": "bluebird",
+          "totalMs": 159.22546666666184,
+          "selfMs": 1.2397666666666656
+        },
+        {
+          "id": 53,
+          "name": "node_modules/lodash/lodash.js",
+          "pkg": "lodash",
+          "totalMs": 89.74313333333212,
+          "selfMs": 45.73103333333342
+        },
+        {
+          "id": 917,
+          "name": "driver/src/cypress/cy.ts",
+          "pkg": "../driver/src/cypress/cy.ts",
+          "totalMs": 68.87983333333297,
+          "selfMs": 8.244266666666675
+        },
+        {
+          "id": 27,
+          "name": "node_modules/bluebird/js/release/method.js",
+          "pkg": "bluebird",
+          "totalMs": 63.75286666666635,
+          "selfMs": 0.2740333333333333
+        },
+        {
+          "id": 938,
+          "name": "driver/src/cypress/command_queue.ts",
+          "pkg": "../driver/src/cypress/command_queue.ts",
+          "totalMs": 61.97473333333323,
+          "selfMs": 3.010100000000001
+        },
+        {
+          "id": 650,
+          "name": "driver/src/cypress/log.ts",
+          "pkg": "../driver/src/cypress/log.ts",
+          "totalMs": 61.04996666666682,
+          "selfMs": 7.699766666666676
+        },
+        {
+          "id": 150,
+          "name": "driver/src/cypress.ts",
+          "pkg": "../driver/src/cypress.ts",
+          "totalMs": 58.926800000000064,
+          "selfMs": 4.03170000000001
+        },
+        {
+          "id": 42,
+          "name": "node_modules/bluebird/js/release/reduce.js",
+          "pkg": "bluebird",
+          "totalMs": 56.79016666666657,
+          "selfMs": 0.5124
+        },
+        {
+          "id": 926,
+          "name": "driver/src/cypress/events.ts",
+          "pkg": "../driver/src/cypress/events.ts",
+          "totalMs": 50.37600000000016,
+          "selfMs": 7.085366666666674
+        },
+        {
+          "id": 931,
+          "name": "driver/src/cy/assertions.ts",
+          "pkg": "../driver/src/cy/assertions.ts",
+          "totalMs": 39.833333333333485,
+          "selfMs": 2.1670666666666634
+        },
+        {
+          "id": 927,
+          "name": "driver/node_modules/eventemitter2/lib/eventemitter2.js",
+          "pkg": "eventemitter2",
+          "totalMs": 38.60196666666677,
+          "selfMs": 9.547633333333339
+        },
+        {
+          "id": 49,
+          "name": "driver/node_modules/jquery/dist/jquery.js",
+          "pkg": "jquery",
+          "totalMs": 35.12556666666673,
+          "selfMs": 29.181933333333347
+        },
+        {
+          "id": 918,
+          "name": "driver/src/cy/chai.ts",
+          "pkg": "../driver/src/cy/chai.ts",
+          "totalMs": 27.964600000000083,
+          "selfMs": 1.9017333333333297
+        },
+        {
+          "id": 579,
+          "name": "driver/src/cy/commands/asserting.ts",
+          "pkg": "../driver/src/cy/commands/asserting.ts",
+          "totalMs": 25.11446666666672,
+          "selfMs": 0.9370999999999996
+        },
+        {
+          "id": 947,
+          "name": "driver/src/cypress/mocha.ts",
+          "pkg": "../driver/src/cypress/mocha.ts",
+          "totalMs": 23.408833333333327,
+          "selfMs": 1.8872999999999986
+        },
+        {
+          "id": 1198,
+          "name": "reporter/src/test/test-model.ts",
+          "pkg": "../reporter/src/test/test-model.ts",
+          "totalMs": 23.099466666666686,
+          "selfMs": 4.281733333333337
+        },
+        {
+          "id": 1195,
+          "name": "reporter/src/lib/events.ts",
+          "pkg": "../reporter/src/lib/events.ts",
+          "totalMs": 22.22853333333331,
+          "selfMs": 0.4590666666666666
+        },
+        {
+          "id": 21,
+          "name": "node_modules/bluebird/js/release/promise_array.js",
+          "pkg": "bluebird",
+          "totalMs": 22.074199999999987,
+          "selfMs": 1.7239666666666649
+        },
+        {
+          "id": 1196,
+          "name": "reporter/src/runnables/runnables-store.ts",
+          "pkg": "../reporter/src/runnables/runnables-store.ts",
+          "totalMs": 21.564299999999957,
+          "selfMs": 0.9296000000000004
+        },
+        {
+          "id": 1030,
+          "name": "driver/src/cypress/runner.ts",
+          "pkg": "../driver/src/cypress/runner.ts",
+          "totalMs": 20.84413333333335,
+          "selfMs": 3.2103000000000015
+        },
+        {
+          "id": 383,
+          "name": "driver/node_modules/chai/lib/chai/utils/addMethod.js",
+          "pkg": "chai",
+          "totalMs": 19.26933333333327,
+          "selfMs": 0.36813333333333315
+        },
+        {
+          "id": 33,
+          "name": "node_modules/bluebird/js/release/map.js",
+          "pkg": "bluebird",
+          "totalMs": 19.158699999999975,
+          "selfMs": 1.3564666666666663
+        },
+        {
+          "id": 1199,
+          "name": "reporter/src/attempts/attempt-model.ts",
+          "pkg": "../reporter/src/attempts/attempt-model.ts",
+          "totalMs": 16.854899999999983,
+          "selfMs": 4.996433333333338
+        },
+        {
+          "id": 531,
+          "name": "driver/src/cy/actionability.ts",
+          "pkg": "../driver/src/cy/actionability.ts",
+          "totalMs": 16.46146666666662,
+          "selfMs": 1.7780333333333318
+        },
+        {
+          "id": 524,
+          "name": "driver/src/cypress/script_utils.ts",
+          "pkg": "../driver/src/cypress/script_utils.ts",
+          "totalMs": 15.768833333333315,
+          "selfMs": 3.887166666666675
+        },
+        {
+          "id": 325,
+          "name": "driver/src/cypress/utils.ts",
+          "pkg": "../driver/src/cypress/utils.ts",
+          "totalMs": 15.693899999999983,
+          "selfMs": 2.845933333333337
+        },
+        {
+          "id": 481,
+          "name": "driver/src/cypress/stack_utils.ts",
+          "pkg": "../driver/src/cypress/stack_utils.ts",
+          "totalMs": 15.442099999999982,
+          "selfMs": 9.350000000000012
+        },
+        {
+          "id": 530,
+          "name": "driver/src/cy/commands/actions/click.ts",
+          "pkg": "../driver/src/cy/commands/actions/click.ts",
+          "totalMs": 13.62639999999997,
+          "selfMs": 0.7745666666666668
+        },
+        {
+          "id": 675,
+          "name": "driver/src/cy/commands/navigation.ts",
+          "pkg": "../driver/src/cy/commands/navigation.ts",
+          "totalMs": 13.436700000000007,
+          "selfMs": 1.6547666666666663
+        },
+        {
+          "id": 937,
+          "name": "driver/src/cy/stability.ts",
+          "pkg": "../driver/src/cy/stability.ts",
+          "totalMs": 12.801366666666658,
+          "selfMs": 0.07583333333333334
+        },
+        {
+          "id": 556,
+          "name": "driver/src/cy/keyboard.ts",
+          "pkg": "../driver/src/cy/keyboard.ts",
+          "totalMs": 12.382633333333324,
+          "selfMs": 6.665200000000013
+        },
+        {
+          "id": 920,
+          "name": "driver/src/cypress/chai_jquery.ts",
+          "pkg": "../driver/src/cypress/chai_jquery.ts",
+          "totalMs": 11.96176666666663,
+          "selfMs": 0.37183333333333335
+        },
+        {
+          "id": 847,
+          "name": "driver/src/cy/commands/querying/querying.ts",
+          "pkg": "../driver/src/cy/commands/querying/querying.ts",
+          "totalMs": 11.890366666666653,
+          "selfMs": 0.5176333333333332
+        },
+        {
+          "id": 584,
+          "name": "driver/src/cy/commands/connectors.ts",
+          "pkg": "../driver/src/cy/commands/connectors.ts",
+          "totalMs": 11.494166666666674,
+          "selfMs": 0.8910000000000003
+        },
+        {
+          "id": 1181,
+          "name": "node_modules/mobx-react-lite/es/useObserver.js",
+          "pkg": "mobx-react-lite",
+          "totalMs": 11.109766666666681,
+          "selfMs": 2.9158000000000004
+        },
+        {
+          "id": 36,
+          "name": "node_modules/bluebird/js/release/timers.js",
+          "pkg": "bluebird",
+          "totalMs": 11.05033333333333,
+          "selfMs": 0.44156666666666666
+        },
+        {
+          "id": 1188,
+          "name": "node_modules/mobx-react-lite/es/observer.js",
+          "pkg": "mobx-react-lite",
+          "totalMs": 10.964300000000017,
+          "selfMs": 1.597733333333333
+        },
+        {
+          "id": 921,
+          "name": "driver/src/cypress/assertions/assert.ts",
+          "pkg": "../driver/src/cypress/assertions/assert.ts",
+          "totalMs": 10.715099999999966,
+          "selfMs": 0.1244
+        }
+      ]
+    }
+  }
+}
