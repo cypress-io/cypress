@@ -36,7 +36,7 @@ Gap medians; each row is compared with the base in its own batch.
 | bluebird patch alone | 340–396 ms (smoke, n=3) | — | — | 2.14 MB | smoke |
 
 - `cy.origin` spec bridge, `cypress_cross_origin_runner.js`: 313–325 ms → 70–88 ms with the fix (traces, n=3 and n=2).
-- Electron: A/B batch in progress; results to follow on this branch.
+- Electron 43 (2.30 GHz, 5 interleaved runs each): `EvaluateScript` 331 → 70 ms, `responseEnd` → connect 411 → 162 ms, gap 1,389 → 1,160 ms (−229, p 2e-20), whole run −10 s.
 - A V8 code cache can’t be injected: `Page.addCompilationCache` returns “Permission denied” over the debugging port. Chromium allows it only through `--remote-debugging-pipe` (read from source).
 
 ## Files
