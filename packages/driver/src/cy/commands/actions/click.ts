@@ -203,7 +203,7 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
 
           const forceEl = options.force && $elToClick.get(0)
 
-          const formSubmission = watchFormSubmission(Cypress, cy)
+          const formSubmission = watchFormSubmission(cy)
 
           let moveEvents
           let onReadyProps

@@ -60,7 +60,7 @@ export default (Commands, Cypress, cy) => {
       // a submit event, so we need to dispatch this manually so
       // native event listeners and jquery can bind to it
       const submit = new Event('submit', { bubbles: true, cancelable: true })
-      const formSubmission = watchFormSubmission(Cypress, cy)
+      const formSubmission = watchFormSubmission(cy)
 
       try {
         const dispatched = form.dispatchEvent(submit)

@@ -1,5 +1,4 @@
 import Promise from 'bluebird'
-import type { ICypress } from '../cypress'
 import type { $Cy } from '../cypress/cy'
 
 // Browsers start a submitted form's navigation in a later task, after the action
@@ -12,23 +11,26 @@ const SUBMIT_NAVIGATION_DELAY = 50
  * Watches for a form submission caused by an action command. `settle()` pauses
  * after an uncancelled submission and resolves immediately otherwise.
  */
-export const watchFormSubmission = (Cypress: ICypress, cy: $Cy) => {
+export const watchFormSubmission = (cy: $Cy) => {
+  const win: Window | undefined = cy.state('window')
   let submitEvent: Event | undefined
 
-  const onSubmitted = (e: Event) => {
+  const onSubmit = (e: Event) => {
     submitEvent = e
   }
 
   const stop = () => {
-    Cypress.removeListener('form:submitted', onSubmitted)
+    win?.removeEventListener('submit', onSubmit, true)
   }
 
-  Cypress.on('form:submitted', onSubmitted)
+  // Capture runs before the app's own listeners, so a handler that stops the
+  // submit event's propagation without cancelling it can't hide the submission.
+  win?.addEventListener('submit', onSubmit, true)
 
   const settle = (): Promise<void> => {
     stop()
 
-    // a listener that runs after Cypress's can still cancel the submission
+    // checked now rather than when the event fires, since app listeners run after ours
     if (!submitEvent || submitEvent.defaultPrevented) {
       return Promise.resolve()
     }

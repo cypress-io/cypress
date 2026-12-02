@@ -536,7 +536,7 @@ export default function (Commands, Cypress, cy, state, config) {
       })
     }
 
-    const formSubmission = watchFormSubmission(Cypress, cy)
+    const formSubmission = watchFormSubmission(cy)
 
     // `finally` rather than `catch`, since a cancelled command runs neither `then` nor `catch`
     return Promise.try(handleFocused)

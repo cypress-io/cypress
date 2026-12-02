@@ -109,6 +109,16 @@ describe('src/cy/commands/actions/submit', () => {
         })
       })
 
+      it('runs the next command against the submitted page when a handler stops the submit event propagating', () => {
+        addForm()
+        cy.$$('#navigating-form')[0].addEventListener('submit', (e) => e.stopPropagation())
+
+        cy.get('#navigating-form').submit()
+        cy.window().then((win) => {
+          expect(win.location.pathname).to.eq('/fixtures/generic.html')
+        })
+      })
+
       it('does not wait when the submission is cancelled', () => {
         addForm()
         cy.$$('#navigating-form').on('submit', (e) => e.preventDefault())
