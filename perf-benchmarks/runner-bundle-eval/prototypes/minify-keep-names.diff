@@ -1,0 +1,43 @@
+--- a/packages/runner/webpack.config.ts
++++ b/packages/runner/webpack.config.ts
+@@ -1,7 +1,8 @@
+ import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
+ import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
+ import path from 'path'
+-import type webpack from 'webpack'
++import webpack from 'webpack'
++import TerserPlugin from 'terser-webpack-plugin'
+ 
+ const commonConfig = getCommonConfig()
+ const CopyWebpackPlugin = getCopyWebpackPlugin()
+@@ -20,8 +21,22 @@
+ // @ts-expect-error - plugins is typed from web-config's own entries, none of which take prism's options
+ babelLoader.options.plugins.push(prismPlugin)
+ 
++// Drops comments and whitespace but keeps every identifier: the driver filters
++// Cypress frames out of stack traces by function and class name
++// (normalizedUserInvocationStack), and the reporter matches cypress_runner.js
++// frames by file name.
++const minifyKeepingNames = {
++  ...commonConfig.optimization,
++  minimize: true,
++  minimizer: [new TerserPlugin({
++    extractComments: false,
++    terserOptions: { compress: false, mangle: false, keep_classnames: true, keep_fnames: true, format: { comments: false } },
++  })],
++}
++
+ const mainConfig: webpack.Configuration = {
+   ...commonConfig,
++  optimization: minifyKeepingNames,
+   entry: {
+     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
+   },
+@@ -71,6 +86,7 @@
+ 
+ const crossOriginConfig: webpack.Configuration = {
+   ...commonConfig,
++  optimization: minifyKeepingNames,
+   entry: {
+     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
+   },

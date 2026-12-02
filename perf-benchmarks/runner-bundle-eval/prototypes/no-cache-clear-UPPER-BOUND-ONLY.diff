@@ -1,0 +1,12 @@
+diff --git a/packages/server/lib/browsers/cdp-protocol/cdp_automation.ts b/packages/server/lib/browsers/cdp-protocol/cdp_automation.ts
+index 8c4ef33..ddd4619 100644
+--- a/packages/server/lib/browsers/cdp-protocol/cdp_automation.ts
++++ b/packages/server/lib/browsers/cdp-protocol/cdp_automation.ts
+@@ -245,7 +245,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
+ 
+     const clears: [string, Promise<unknown>][] = [
+       ['Network.clearBrowserCookies', this.sendDebuggerCommandFn('Network.clearBrowserCookies')],
+-      ['Network.clearBrowserCache', this.sendDebuggerCommandFn('Network.clearBrowserCache')],
+       ...origins.map((origin): [string, Promise<unknown>] => {
+         return [`Storage.clearDataForOrigin for ${origin}`, this.sendDebuggerCommandFn('Storage.clearDataForOrigin', { origin, storageTypes: RESET_STORAGE_TYPES })
+         .catch((err) => {

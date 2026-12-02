@@ -1,0 +1,47 @@
+diff --git a/packages/config/src/options.ts b/packages/config/src/options.ts
+index 4e5349b..35beef4 100644
+--- a/packages/config/src/options.ts
++++ b/packages/config/src/options.ts
+@@ -768,11 +768,6 @@ export const breakingRootOptions: Array<BreakingOption> = [
+ 
+ export const testingTypeBreakingOptions: { e2e: Array<BreakingOption>, component: Array<BreakingOption> } = {
+   e2e: [
+-    {
+-      name: 'experimentalSingleTabRunMode',
+-      errorKey: 'EXPERIMENTAL_SINGLE_TAB_RUN_MODE',
+-      isWarning: false,
+-    },
+     {
+       name: 'indexHtmlFile',
+       errorKey: 'CONFIG_FILE_INVALID_TESTING_TYPE_CONFIG_E2E',
+diff --git a/packages/server/lib/modes/run.ts b/packages/server/lib/modes/run.ts
+index fcaab22..b3461b1 100644
+--- a/packages/server/lib/modes/run.ts
++++ b/packages/server/lib/modes/run.ts
+@@ -514,7 +514,7 @@ async function waitForBrowserToConnect (options: { project: Project, socketId: s
+ 
+   // WebKit + video recycles the tab per spec via the standard new-tab path (connectToNewSpec, see
+   // isWebKitRecordingVideo), so skip the in-place single-tab navigation and fall through to it.
+-  if (options.experimentalSingleTabRunMode && options.testingType === 'component' && !options.isFirstSpecInBrowser && !isWebKitRecordingVideo(browser, options.videoRecording)) {
++  if (options.experimentalSingleTabRunMode && !options.isFirstSpecInBrowser && !isWebKitRecordingVideo(browser, options.videoRecording)) {
+     // reset browser state to match default behavior when opening/closing a new tab
+     const resetBrowserStateStartedAt = Date.now()
+ 
+@@ -737,7 +737,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
+   }
+ 
+   // @ts-expect-error experimentalSingleTabRunMode only exists on the CT-specific config type
+-  const usingExperimentalSingleTabMode = testingType === 'component' && config.experimentalSingleTabRunMode
++  const usingExperimentalSingleTabMode = config.experimentalSingleTabRunMode
+ 
+   debug('post-spec teardown %o', { usingExperimentalSingleTabMode, isLastSpec, testingType, videoExists, isWebKitRecordingVideo: isWebKitRecordingVideo(browser, videoRecording) })
+ 
+@@ -760,7 +760,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
+     project.server.reset()
+   }
+ 
+-  // we do not support experimentalSingleTabRunMode for e2e. We always want to close the tab on the last spec to ensure that things get cleaned up properly at the end of the run
++  // Always close the tab on the last spec so things get cleaned up at the end of the run
+   if (!usingExperimentalSingleTabMode || isLastSpec) {
+     debug('attempting to close the browser tab')
+ 

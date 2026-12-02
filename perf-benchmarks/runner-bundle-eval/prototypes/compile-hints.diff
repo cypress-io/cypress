@@ -1,0 +1,22 @@
+--- a/packages/runner/webpack.config.ts
++++ b/packages/runner/webpack.config.ts
+@@ -1,7 +1,7 @@
+ import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
+ import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
+ import path from 'path'
+-import type webpack from 'webpack'
++import webpack from 'webpack'
+ 
+ const commonConfig = getCommonConfig()
+ const CopyWebpackPlugin = getCopyWebpackPlugin()
+@@ -119,6 +119,10 @@
+ 
+   mainConfig.plugins = [
+     ...mainConfig.plugins,
++    // Chrome 136+ compiles every function in the file eagerly, on the
++    // streaming thread while the bundle downloads, instead of lazily on the
++    // main thread when first called. Other engines ignore the comment.
++    new webpack.BannerPlugin({ banner: '//# allFunctionsCalledOnLoad', raw: true, entryOnly: true }),
+     new CopyWebpackPlugin({
+       patterns: [{
+         from: cyIcons.getPathToFavicon('favicon.ico'),
