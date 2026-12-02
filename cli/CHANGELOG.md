@@ -3,7 +3,7 @@
 
 **Performance:**
 
-- The scripts Cypress loads into the browser to run your tests are smaller, so the Test Runner starts slightly sooner, as do pages visited inside [`cy.origin()`](https://on.cypress.io/origin).
+- The scripts Cypress loads into the browser to run your tests are smaller, so the Test Runner starts slightly sooner, as do pages visited inside [`cy.origin()`](https://on.cypress.io/origin). Fixed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
 
 **Bugfixes:**
 

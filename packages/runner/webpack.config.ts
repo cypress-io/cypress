@@ -36,9 +36,28 @@ const driverBundleModule: webpack.ModuleOptions = {
   rules: [...commonConfig.module.rules, sourceMapNativeUrlRule],
 }
 
+// Fails the build if whatwg-url is bundled again, which happens silently when
+// sourceMapNativeUrlRule's `include` stops matching where source-map is installed.
+const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    compiler.hooks.compilation.tap('AssertNoWhatwgUrl', (compilation) => {
+      compilation.hooks.finishModules.tap('AssertNoWhatwgUrl', (modules) => {
+        for (const module of modules) {
+          if (/[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/.test(module.identifier())) {
+            compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule's include path.`))
+
+            return
+          }
+        }
+      })
+    })
+  },
+}
+
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
   },
@@ -89,6 +108,7 @@ mainConfig.resolve = {
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },
