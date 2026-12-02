@@ -133,6 +133,20 @@ export function buildPlan (batch, { reps, record } = {}) {
         make: () => ({ scenario: 'cy-open', mode, tool, project: e2eProjectDir(tool), backends: 1, specs, readyText, expected: mode === 'run' ? e2eExpected : {}, cleanPaths: ['cypress/downloads', 'cypress/screenshots', 'cypress/videos'] }),
       }))
 
+      // 16.0 turned manageBrowserMemory on by default. In a long open-mode
+      // session it forces garbage collection before tests once the renderer
+      // passes 50% of its memory budget, which the hardening pass showed
+      // dominating 16.5's open-mode time; this measures 16.5 without it.
+      if (mode === 'run') {
+        const v16 = CY.find(isBase)
+
+        configs.push({
+          key: `${v16.id}-open-run-manageBrowserMemory-false`,
+          compareTo: [`cy-${BASE}-open-run`],
+          make: () => ({ scenario: 'cy-open', mode, tool: v16, project: e2eProjectDir(v16), backends: 1, specs, readyText, config: 'manageBrowserMemory=false', expected: e2eExpected, cleanPaths: ['cypress/downloads', 'cypress/screenshots', 'cypress/videos'] }),
+        })
+      }
+
       configs.push({
         key: `${PW.id}-ui-${mode}`,
         compareTo: [`cy-${BASE}-open-${mode}`],
