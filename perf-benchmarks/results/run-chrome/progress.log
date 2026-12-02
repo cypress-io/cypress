@@ -43,3 +43,27 @@
 2026-12-02T01:11:51.942Z     ok wall 208.8 s cpu 240.789 s foreign 0.055
 2026-12-02T01:11:56.955Z [8/25] run-chrome-018-cy-15.21.2-r3 (idle 100.0%)
 2026-12-02T01:15:16.211Z     ok wall 198.9 s cpu 223.366 s foreign 0.026
+2026-12-02T02:48:23.238Z batch run-chrome: 36 runs on host accce593 (Intel(R) Xeon(R) Processor @ 2.10GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
+2026-12-02T02:48:28.250Z [1/36] run-chrome-000-cy-13.17.0-warmup (idle 99.8%)
+2026-12-02T02:52:25.248Z     ok wall 236.5 s cpu 274.893 s foreign 0.087
+2026-12-02T02:52:30.265Z [2/36] run-chrome-001-cy-14.5.4-warmup (idle 99.9%)
+2026-12-02T02:56:24.071Z     ok wall 233.4 s cpu 262.952 s foreign 0.076
+2026-12-02T02:56:29.085Z [3/36] run-chrome-002-cy-15.21.2-warmup (idle 99.9%)
+2026-12-02T03:00:14.434Z     ok wall 224.9 s cpu 261.637 s foreign 0.055
+2026-12-02T03:00:19.447Z [4/36] run-chrome-003-cy-16.5.0-warmup (idle 99.9%)
+2026-12-02T03:03:09.366Z     ok wall 169.5 s cpu 233.255 s foreign 0.043
+2026-12-02T03:03:14.380Z [5/36] run-chrome-004-pw-1.65.1-w1-warmup (idle 100.0%)
+2026-12-02T03:05:07.700Z     ok wall 112.9 s cpu 185.89 s foreign 0.053
+2026-12-02T03:05:12.714Z [6/36] run-chrome-005-pw-1.65.1-w2-warmup (idle 99.9%)
+2026-12-02T03:06:23.513Z     ok wall 70.4 s cpu 191.528 s foreign 0.036
+2026-12-02T03:06:28.526Z [7/36] run-chrome-006-cy-13.17.0-r1 (idle 99.8%)
+2026-12-02T03:10:16.946Z     ok wall 228.0 s cpu 289.372 s foreign 0.059
+2026-12-02T03:10:21.959Z [8/36] run-chrome-007-cy-14.5.4-r1 (idle 100.0%)
+2026-12-02T03:14:09.768Z     ok wall 227.4 s cpu 280.758 s foreign 0.057
+2026-12-02T03:14:14.782Z [9/36] run-chrome-008-cy-15.21.2-r1 (idle 99.9%)
+2026-12-02T03:17:54.017Z     ok wall 218.9 s cpu 267.392 s foreign 0.057
+2026-12-02T03:17:59.031Z [10/36] run-chrome-009-cy-16.5.0-r1 (idle 99.9%)
+2026-12-02T03:20:50.197Z     ok wall 170.8 s cpu 239.31 s foreign 0.058
+2026-12-02T03:20:55.210Z [11/36] run-chrome-010-pw-1.65.1-w1-r1 (idle 100.0%)
+2026-12-02T03:39:57.296Z batch run-chrome: 26 runs on host accce593 (Intel(R) Xeon(R) Processor @ 2.10GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
+2026-12-02T03:40:02.307Z [1/26] run-chrome-010-pw-1.65.1-w1-r1 (idle 99.8%)
