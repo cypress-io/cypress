@@ -28,6 +28,10 @@ const mainConfig: webpack.Configuration = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
+    // Every config here emits into dist/, so prefix lazy chunks with their
+    // entry's name to keep the main and cross-origin chunks from overwriting
+    // each other.
+    chunkFilename: 'cypress_runner.[name].js',
   },
   externalsType: 'window',
   externals: Object.fromEntries(HOST_MODULE_SPECIFIERS.map((specifier) => [specifier, [HOST_MODULES_GLOBAL, specifier]])),
@@ -77,6 +81,7 @@ const crossOriginConfig: webpack.Configuration = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
+    chunkFilename: 'cypress_cross_origin_runner.[name].js',
   },
 }
 

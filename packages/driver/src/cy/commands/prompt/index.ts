@@ -1,4 +1,3 @@
-import { init, loadRemote } from '@module-federation/runtime'
 import type { CypressInternal, CyPromptDriverDefaultShape, CyPromptMoreInfoNeededOptions } from './prompt-driver-types'
 import type Emitter from 'component-emitter'
 import $errUtils from '../../../cypress/error_utils'
@@ -68,6 +67,10 @@ const initializeModule = async (Cypress: Cypress.Cypress): Promise<CyPromptDrive
   // Once the cy prompt bundle is downloaded and ready,
   // we can initialize it via the module federation runtime
   try {
+    // Loaded on demand so the runner bundles don't ship the federation runtime
+    // to every session that never reaches a ready cy.prompt bundle.
+    const { init, loadRemote } = await import(/* webpackChunkName: "module-federation-runtime" */ '@module-federation/runtime')
+
     init({
       remotes: [{
         alias: 'cy-prompt',
