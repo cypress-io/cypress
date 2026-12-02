@@ -34,7 +34,7 @@ import { isUnsafePort } from '@packages/config'
 import type { Cfg } from './project-base'
 import type { Browser } from './browsers/types'
 import type { InitializeRoutes } from './routes'
-import { createCommonRoutes } from './routes'
+import { createCommonRoutes, isNetworkProxyResponse } from './routes'
 import { SESSIONS_ROUTE_PREFIX, TAP_GRAPHQL_ROUTE_PREFIX } from '@packages/cypress-sessions'
 import { cypressSessions } from './cypress-sessions'
 import type { FoundSpec, ProtocolManagerShape, TestingType, ExtraTargetDetach } from '@packages/types'
@@ -60,6 +60,7 @@ import type { AutomationCookie } from './automation/cookie/automation'
 import type { ResourceType, RequestCredentialLevel } from '@packages/proxy'
 import { stripCypressCookies } from '@packages/proxy'
 import { GracefulExit } from './util/graceful-exit'
+import { RequestEventFilter } from './util/request-event-filter'
 import { createCdpFetchRuntime, createProxyRuntime } from './network-runtime'
 import type { CreateProxyRuntimeDeps, CdpFetchNetworkRuntime, ProxyNetworkRuntime } from './network-runtime'
 import type { ICriClient } from './browsers/cdp-protocol/cri-client'
@@ -213,7 +214,18 @@ const setProxiedUrl = function (req) {
   req.url = getPath(req.url)
 }
 
-const notSSE = (req, res) => {
+const shouldCompress = (req, res) => {
+  // Network proxy responses go out as the pipeline wrote them. The pipeline
+  // keeps the origin's own content-encoding, identity included, because
+  // CompressBody re-applies an encoding it decoded. Compressing an identity
+  // response here would add Content-Encoding and Vary headers the origin never
+  // sent, hold a streamed body back until zlib's buffer fills or the response
+  // ends, and cost a compression here and a decompression in the browser, which
+  // is on this machine anyway.
+  if (isNetworkProxyResponse(res)) {
+    return false
+  }
+
   return (req.headers.accept !== 'text/event-stream') && compression.filter(req, res)
 }
 
@@ -258,6 +270,13 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
   protected _netStubbingState?: NetStubbingState
   protected _cdpFetchRuntime?: CdpFetchNetworkRuntime
   protected _proxyRuntime?: ProxyNetworkRuntime
+
+  // Every network runtime announces requests to the driver through this, so it
+  // knows which browser request events the driver has a use for.
+  protected readonly requestEvents = new RequestEventFilter({
+    toDriver: (event, ...args) => this.socket.toDriver(event, ...args),
+  })
+
   protected _openConfig?: Cfg
   // Resolved per launch, not at open: the browser is unknown until then (Chrome
   // with `forceHttp1: false` takes the browser path, Firefox the proxy path).
@@ -657,7 +676,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     app.use(_forceProxyMiddleware(clientRoute, namespace, this.isBrowserNetworkMode))
 
     app.use(require('cookie-parser')())
-    app.use(compression({ filter: notSSE }))
+    app.use(compression({ filter: shouldCompress }))
     if (morgan) {
       app.use(this.useMorgan())
     }
@@ -700,7 +719,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       remoteStates,
       getFileServerToken,
       getCookieJar: () => cookieJar,
-      socket: this.socket,
+      socket: this.requestEvents,
       request: this.request,
       serverBus: this._eventBus,
       getCurrentBrowser,
@@ -753,7 +772,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       remoteStates: this._remoteStates,
       getFileServerToken: () => this._fileServer?.token,
       getCookieJar: () => cookieJar,
-      socket: this.socket,
+      socket: this.requestEvents,
       request: this.request,
       serverBus: this._eventBus,
       getCurrentBrowser: this.getCurrentBrowser ?? (() => {
@@ -931,7 +950,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
   }
 
   emitRequestEvent (eventName, data) {
-    this.socket.toDriver('request:event', eventName, data)
+    this.requestEvents.toDriver('request:event', eventName, data)
   }
 
   addPendingUrlWithoutPreRequest (downloadUrl: string) {
@@ -1136,6 +1155,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
   reset () {
     this._networkProxy?.reset({ resetBetweenSpecs: true })
     this.resetCdpFetchRuntime()
+    this.requestEvents.reset()
     this._networkProxy?.clearCredentials()
 
     // discard any per-test blockHosts override so it can't leak into the next spec
