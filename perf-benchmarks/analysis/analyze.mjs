@@ -27,16 +27,38 @@ function loadBatch (dir) {
   if (fs.existsSync(gz)) text += zlib.gunzipSync(fs.readFileSync(gz)).toString('utf8')
   if (fs.existsSync(plain)) text += `\n${fs.readFileSync(plain, 'utf8')}`
 
-  // A rerun appends a record with the same id; the newest one wins.
+  // A rerun on the same host appends a record with the same id; the newest one
+  // wins. Runs from another host are kept separately (see hostResolver).
+  const hostOf = hostResolver(dir)
   const byId = new Map()
 
   for (const l of text.split('\n').filter(Boolean)) {
     const r = JSON.parse(l)
+    const host = hostOf(r)
 
-    byId.set(r.id, r)
+    byId.set(`${r.id}|${host}`, { ...r, hostKey: host })
   }
 
   return [...byId.values()]
+}
+
+// A container restart can bring the session back on a different machine
+// type, so runs are only ever compared with runs from the same host. Records
+// carry their host since harness/run.mjs started tagging them; older ones get
+// it from the batch's machine-<ms>.json files (the last one written before the
+// run started).
+function hostResolver (dir) {
+  const machines = fs.readdirSync(dir).filter((f) => /^machine-\d+\.json$/.test(f))
+  .map((f) => JSON.parse(fs.readFileSync(`${dir}/${f}`, 'utf8')))
+  .map((m) => ({ t: Date.parse(m.recordedAt), key: `${m.cpuModel} x${m.cpus} ${m.memGb}GB` }))
+  .sort((a, b) => a.t - b.t)
+
+  return (r) => {
+    if (r.host?.key) return r.host.key
+    const t = r.measurement?.spawnMs ?? r.events?.[0]?.t
+
+    return (t == null ? null : machines.filter((m) => m.t <= t).at(-1)?.key) ?? 'unknown host'
+  }
 }
 
 export function stats (values) {
@@ -188,45 +210,52 @@ export function summarize () {
   const tags = specTags()
   const out = { generatedFrom: batches, groups: {}, counts: {}, unmappedPlaywrightFiles: [] }
 
-  for (const b of batches) {
-    const recs = loadBatch(`${RESULTS}/${b}`)
+  for (const batchDir of batches) {
+    const all = loadBatch(`${RESULTS}/${batchDir}`)
 
-    out.counts[b] = { total: recs.length, warmups: recs.filter((r) => r.run.warmup).length, discarded: recs.filter((r) => r.discarded).length }
+    // Each (batch, host) pair is analysed as its own batch, so no group,
+    // count or comparison ever mixes machines.
+    for (const host of [...new Set(all.map((r) => r.hostKey))]) {
+      const b = `${batchDir} [${host}]`
+      const recs = all.filter((r) => r.hostKey === host)
 
-    for (const rec of recs) {
-      const key = `${b}/${rec.run.key}`
-      const g = out.groups[key] ||= { batch: b, key: rec.run.key, scenario: rec.run.scenario, tool: rec.run.tool, compareTo: rec.run.compareTo || [], runIds: [], discardedIds: [], raw: {}, perSpec: {}, perTag: {} }
+      out.counts[b] = { total: recs.length, warmups: recs.filter((r) => r.run.warmup).length, discarded: recs.filter((r) => r.discarded).length }
 
-      if (rec.run.warmup) continue
-      if (rec.discarded || !rec.measurement) {
-        g.discardedIds.push(rec.id)
-        continue
-      }
+      for (const rec of recs) {
+        const key = `${b}/${rec.run.key}`
+        const g = out.groups[key] ||= { batch: b, batchDir, host, key: rec.run.key, scenario: rec.run.scenario, tool: rec.run.tool, compareTo: rec.run.compareTo || [], runIds: [], discardedIds: [], raw: {}, perSpec: {}, perTag: {} }
 
-      const m = derive(rec)
-
-      g.runIds.push(rec.id)
-      for (const [p] of METRICS[rec.run.scenario] || []) (g.raw[p] ||= []).push(get(m, p))
-
-      // A tag's number is the time one run spent in specs carrying that tag.
-      const tagTotals = {}
-      const addSpec = (cyName, d) => {
-        if (!(cyName in tags)) {
-          out.unmappedPlaywrightFiles.push(cyName)
-
-          return
+        if (rec.run.warmup) continue
+        if (rec.discarded || !rec.measurement) {
+          g.discardedIds.push(rec.id)
+          continue
         }
-        ;(g.perSpec[cyName] ||= []).push(d)
-        for (const t of tags[cyName]) tagTotals[t] = (tagTotals[t] || 0) + (d || 0)
-      }
 
-      if (rec.run.scenario === 'cy-run' || rec.run.scenario === 'cy-open') {
-        for (const s of m.specs || []) addSpec(s.spec, s.durationMs ?? s.navToDoneMs)
+        const m = derive(rec)
+
+        g.runIds.push(rec.id)
+        for (const [p] of METRICS[rec.run.scenario] || []) (g.raw[p] ||= []).push(get(m, p))
+
+        // A tag's number is the time one run spent in specs carrying that tag.
+        const tagTotals = {}
+        const addSpec = (cyName, d) => {
+          if (!(cyName in tags)) {
+            out.unmappedPlaywrightFiles.push(cyName)
+
+            return
+          }
+          ;(g.perSpec[cyName] ||= []).push(d)
+          for (const t of tags[cyName]) tagTotals[t] = (tagTotals[t] || 0) + (d || 0)
+        }
+
+        if (rec.run.scenario === 'cy-run' || rec.run.scenario === 'cy-open') {
+          for (const s of m.specs || []) addSpec(s.spec, s.durationMs ?? s.navToDoneMs)
+        }
+        if (rec.run.scenario === 'pw-run') {
+          for (const f of m.files || []) addSpec(cypressTwinOf(f.file), f.durationMs)
+        }
+        for (const [t, v] of Object.entries(tagTotals)) (g.perTag[t] ||= []).push(v)
       }
-      if (rec.run.scenario === 'pw-run') {
-        for (const f of m.files || []) addSpec(cypressTwinOf(f.file), f.durationMs)
-      }
-      for (const [t, v] of Object.entries(tagTotals)) (g.perTag[t] ||= []).push(v)
     }
   }
 
