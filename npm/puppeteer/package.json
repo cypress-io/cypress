@@ -29,8 +29,8 @@
     "build": "rimraf dist && tsc || echo 'built, with errors'",
     "build-prod": "yarn build",
     "check-ts": "tsc --noEmit",
-    "cypress:open": "node ../../scripts/cypress.js open",
-    "cypress:run": "node ../../scripts/cypress.js run --browser chrome",
+    "cypress:open": "node ../../scripts/cypress.mts open",
+    "cypress:run": "node ../../scripts/cypress.mts run --browser chrome",
     "lint": "eslint",
     "semantic-release": "semantic-release",
     "test": "vitest run",
@@ -47,6 +47,7 @@
   },
   "devDependencies": {
     "@packages/eslint-config": "0.0.0-development",
+    "@packages/vitest-setup": "0.0.0-development",
     "@types/node": "^24.10.1",
     "eslint": "^10.14.0",
     "express": "4.21.0",

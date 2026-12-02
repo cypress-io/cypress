@@ -136,6 +136,19 @@ legend {
     vertical-align: initial;
   }
 
+  // Font Awesome aligns these glyphs as a 1em square set 0.125em below the text
+  // baseline. A fractional vertical-align can make the line box a pixel
+  // taller, so lay out on a whole pixel and let the transform, which isn't
+  // pixel-snapped, move the drawing to the exact offset.
+  .font-awesome-icon {
+    box-sizing: content-box;
+    height: 1em;
+    overflow: visible;
+    transform: translateY(calc(round(down, -0.125em, 1px) + 0.125em));
+    vertical-align: round(down, -0.125em, 1px);
+    width: 1em;
+  }
+
   em {
     font-style: italic;
   }

@@ -1,4 +1,20 @@
 <!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
+## 16.5.1
+
+**Performance:**
+
+- The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
+
+**Bugfixes:**
+
+- Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
+- Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) and [`cy.request()`](https://on.cypress.io/request) followed a redirect to a full URL containing `.` or `..` path segments, such as `Location: http://localhost:3000/./hello`, by requesting that path as written instead of `/hello` as browsers do. Servers that route by exact path answered with a 404. Fixes [#31890](https://github.com/cypress-io/cypress/issues/31890).
+
+**Dependency Updates:**
+
+- Upgraded the `cross-spawn` bundled in the Cypress binary from `7.0.6` to `7.1.2` to address a [Command Injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (CVE-2026-137199) vulnerability reported in security scans. Addresses [#35622](https://github.com/cypress-io/cypress/issues/35622).
+- Upgraded the transitive `@babel/plugin-transform-modules-systemjs` dependency of `@babel/preset-env` in `@cypress/webpack-batteries-included-preprocessor` from `7.27.1` to `7.29.16` to address a [Type Confusion](https://security.snyk.io/vuln/SNYK-JS-BABELPLUGINTRANSFORMMODULESSYSTEMJS-16624576) (CVE-2026-44728) vulnerability reported in security scans. Addressed in [#35609](https://github.com/cypress-io/cypress/pull/35609).
+
 ## 16.5.0
 
 **Features:**
@@ -7,8 +23,17 @@
 
 **Bugfixes:**
 
+- `requestAnimationFrame()` callbacks in your application that come due while [`cy.screenshot()`](https://on.cypress.io/screenshot) takes a screenshot now receive the time they run once the screenshot finishes, as they would in a real frame, instead of the time they came due. Fixed in [#35566](https://github.com/cypress-io/cypress/pull/35566).
 - Fixed an issue where setting up a testing type wrote `import` and `export default` into an empty `cypress.config.cjs` when your `package.json` has `"type": "module"`, so the configuration file then failed to load. Fixed in [#35543](https://github.com/cypress-io/cypress/pull/35543).
-- Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) and [`cy.request()`](https://on.cypress.io/request) followed a redirect to a full URL containing `.` or `..` path segments, such as `Location: http://localhost:3000/./hello`, by requesting that path as written instead of `/hello` as browsers do. Servers that route by exact path answered with a 404. Fixes [#31890](https://github.com/cypress-io/cypress/issues/31890).
+- Fixed a regression in [16.4.0](#16-4-0) where every page logged `ReferenceError` errors to the browser console, service workers failed to register in Electron and Firefox, and clicking a download link waited longer before the download was detected. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).
+- Fixed a regression in [16.4.0](#16-4-0) where a custom reporter could no longer `require` the `mocha-junit-reporter` or `mocha-teamcity-reporter` package that ships with Cypress and failed with `Cannot find module`. Fixes [#35552](https://github.com/cypress-io/cypress/issues/35552).
+- Fixed an issue where the `junit` reporter, and custom reporters that use `mocha-junit-reporter`, printed `Couldn't determine Mocha version` on every run. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).
+
+**Dependency Updates:**
+
+- Removed `hasha` (previously `5.2.2`) from the `cypress` package's runtime dependencies. Addressed in [#35595](https://github.com/cypress-io/cypress/pull/35595).
+- Upgraded `babel-plugin-add-module-exports` from `1.0.2` to `1.0.4`, which removes the transitive `braces`, `micromatch`, `glob-parent` and `decode-uri-component` dependencies of `chokidar` from the default preprocessor, to address [Excessive Platform Resource Consumption within a Loop](https://security.snyk.io/vuln/SNYK-JS-BRACES-6838727) (CVE-2024-4068), [ReDoS](https://security.snyk.io/vuln/SNYK-JS-DECODEURICOMPONENT-21802484) (CVE-2026-118664), [ReDoS](https://security.snyk.io/vuln/SNYK-JS-GLOBPARENT-1016905) (CVE-2020-28469), and [Inefficient Regular Expression Complexity](https://security.snyk.io/vuln/SNYK-JS-MICROMATCH-6838728) (CVE-2024-4067) vulnerabilities reported in security scans. Addressed in [#35558](https://github.com/cypress-io/cypress/pull/35558).
+- Removed the unused `black-hole-stream` dependency (previously `0.0.1`). Addressed in [#35598](https://github.com/cypress-io/cypress/pull/35598).
 
 ## 16.4.0
 

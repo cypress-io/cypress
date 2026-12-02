@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderRunHuman } from '../../../lib/tap/render/run'
 import type { TapRunResult } from '../../../lib/tap/commands/run'
 
-const render = (result: TapRunResult): string => stripAnsi(renderRunHuman(result))
+const render = (result: TapRunResult): string => stripVTControlCharacters(renderRunHuman(result))
 
 describe('lib/tap/render/run', () => {
   it('acknowledges the requested spec as running and points at tap status', () => {
