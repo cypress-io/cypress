@@ -9,6 +9,7 @@
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 - Fixed a regression in [16.0.0](#16-0-0) where, in Chrome, Edge, and other Chromium-based browsers except Electron, Cypress removed response headers that the browser accepted but that contained characters such as an emoji. A download whose `Content-Disposition` filename contained one was saved under the last segment of its URL instead. Fixes [#35618](https://github.com/cypress-io/cypress/issues/35618).
+- Fixed an issue where tests in Chrome, Edge and Electron could fail when the browser window lost focus, for example when you switched to another application during `cypress open`. The application under test saw the focused element lose focus, so menus that close on blur closed and `:focus` styles stopped applying. The page now stays focused while tests run. Fixes [#5023](https://github.com/cypress-io/cypress/issues/5023).
 
 **Dependency Updates:**
 
@@ -24,7 +25,6 @@
 
 **Bugfixes:**
 
-- Fixed an issue where tests in Chrome, Edge and Electron could fail when the browser window lost focus, for example when you switched to another application during `cypress open`. The application under test saw the focused element lose focus, so menus that close on blur closed and `:focus` styles stopped applying. The page now stays focused while tests run. Fixes [#5023](https://github.com/cypress-io/cypress/issues/5023).
 - `requestAnimationFrame()` callbacks in your application that come due while [`cy.screenshot()`](https://on.cypress.io/screenshot) takes a screenshot now receive the time they run once the screenshot finishes, as they would in a real frame, instead of the time they came due. Fixed in [#35566](https://github.com/cypress-io/cypress/pull/35566).
 - Fixed an issue where setting up a testing type wrote `import` and `export default` into an empty `cypress.config.cjs` when your `package.json` has `"type": "module"`, so the configuration file then failed to load. Fixed in [#35543](https://github.com/cypress-io/cypress/pull/35543).
 - Fixed a regression in [16.4.0](#16-4-0) where every page logged `ReferenceError` errors to the browser console, service workers failed to register in Electron and Firefox, and clicking a download link waited longer before the download was detected. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).
