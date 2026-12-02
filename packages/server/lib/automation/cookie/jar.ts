@@ -17,8 +17,8 @@ interface CookieData {
 
 export type SameSiteContext = 'strict' | 'lax' | 'none' | undefined
 
-// tough-cookie's expiryTime() returns undefined for a cookie whose expires has been
-// cleared and that has no maxAge, which is a session cookie
+// a session cookie never expires. tough-cookie's expiryTime() returns undefined for
+// one whose expires has been cleared and that has no maxAge
 export const expiryTime = (cookie: Pick<Cookie, 'expiryTime'>) => cookie.expiryTime() ?? Infinity
 
 export const toughCookieToAutomationCookie = (toughCookie: Cookie, defaultDomain: string): SerializableAutomationCookie => {
@@ -110,7 +110,9 @@ export class CookieJar {
 
   // `secure` defaults to whether the url is https
   getCookies (url: string, sameSiteContext: SameSiteContext = undefined, { http = true, secure }: { http?: boolean, secure?: boolean } = {}) {
-    // tough-cookie only takes whether the request is secure from the url's scheme
+    // `secure: true` turns `http://www.foobar.com/` into `https://www.foobar.com/`, and
+    // `secure: false` the reverse. tough-cookie only takes whether the request is secure
+    // from the url's scheme
     const requestUrl = secure === undefined ? url : url.replace(/^[a-z][a-z\d+.-]*:/i, secure ? 'https:' : 'http:')
 
     // tough-cookie orders the cookies for the Cookie header, longest path first, only
@@ -121,8 +123,7 @@ export class CookieJar {
   getAllCookies () {
     let cookies: Cookie[] = []
 
-    // have to use the internal memstore. looks like an async api, but
-    // it's actually synchronous
+    // the store takes a callback, which MemoryCookieStore calls before returning
     this._cookieJar.store.getAllCookies((_err, _cookies) => {
       cookies = _cookies
     })
@@ -143,8 +144,6 @@ export class CookieJar {
     .map((cookie) => cookie.path)
 
     paths.forEach((cookiePath) => {
-      // have to use the internal memstore. looks like an async api, but
-      // it's actually synchronous
       this._cookieJar.store.removeCookie(domain, cookiePath, name, () => {})
     })
   }
