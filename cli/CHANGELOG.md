@@ -3,7 +3,7 @@
 
 **Performance:**
 
-- [`.click()`](https://on.cypress.io/click), [`.type()`](https://on.cypress.io/type), [`.submit()`](https://on.cypress.io/submit) and the commands built on them, such as [`.check()`](https://on.cypress.io/check) and [`.select()`](https://on.cypress.io/select), now finish as soon as their events are dispatched instead of always pausing afterwards. They still pause briefly when they submit a form, such as by clicking a submit button or pressing Enter in a field, so the next command waits for the page the form loads. Fixed in [#00000](https://github.com/cypress-io/cypress/pull/00000).
+- [`.click()`](https://on.cypress.io/click), [`.type()`](https://on.cypress.io/type), [`.submit()`](https://on.cypress.io/submit) and the commands built on them, such as [`.check()`](https://on.cypress.io/check) and [`.select()`](https://on.cypress.io/select), now finish as soon as their events are dispatched instead of always pausing afterwards. They still pause briefly when they submit a form, such as by clicking a submit button or pressing Enter in a field, so the next command waits for the page the form loads. Fixed in [#35627](https://github.com/cypress-io/cypress/pull/35627).
 
 **Bugfixes:**
 
