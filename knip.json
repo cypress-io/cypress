@@ -7,7 +7,7 @@
         "scripts/after-pack-hook.js",
         "scripts/after-sign-hook.js",
         "scripts/gulp/tasks/gulpGraphql.ts",
-        "scripts/add-install-comment.js",
+        "scripts/add-install-comment.mts",
         "scripts/semantic-commits/get-binary-release-data.js"
       ],
       "ignoreDependencies": [
@@ -40,7 +40,6 @@
         "semantic-release-monorepo",
         "shelljs",
         "sinon-chai",
-        "snap-shot-it",
         "tar",
         "term-to-html",
         "through",
@@ -113,6 +112,12 @@
       ]
     },
     "packages/server": {
+      "vitest": {
+        "config": [
+          "vitest.config.ts",
+          "vitest.integration.config.ts"
+        ]
+      },
       "entry": [
         "start-cypress.js",
         "lib/cypress.ts",
@@ -233,7 +238,6 @@
         "*.{ts,tsx,js,jsx}"
       ],
       "ignoreDependencies": [
-        "@fortawesome/fontawesome-free",
         "@fontsource/open-sans",
         "@reach/dialog",
         "cypress-multi-reporters",
@@ -409,6 +413,11 @@
       ]
     },
     "packages/eslint-config": {
+      "project": [
+        "src/**/*.{ts,tsx,js,jsx}"
+      ]
+    },
+    "packages/vitest-setup": {
       "project": [
         "src/**/*.{ts,tsx,js,jsx}"
       ]
