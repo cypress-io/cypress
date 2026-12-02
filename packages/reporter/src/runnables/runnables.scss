@@ -14,12 +14,6 @@ $dotted-line-left-padding: 19px;
   z-index: 1;
 }
 
-.fa {
-  &:not(.fa-spin) {
-    animation: none;
-  }
-}
-
 .reporter {
   min-height: 0; // needed for firefox or else scrolling gets funky
 
