@@ -1,4 +1,0 @@
-2026-12-02T23:08:23.909Z batch shell-run-chrome: 42 runs on host 6a8c6ddc (Intel(R) Xeon(R) Processor @ 2.30GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
-2026-12-02T23:08:23.923Z killed 8 stray processes
-2026-12-02T23:08:28.929Z [1/42] shell-run-chrome-000-cy-16.5.0-warmup (idle 99.7%)
-2026-12-02T23:08:46.484Z     PROBLEMS: outside CPU load 1.268 cores > 0.3; exit code null; null failed; tests 13 != expected 189; spec files 3 != expected 31 wall 17.1 s cpu 22.322 s foreign 1.268
