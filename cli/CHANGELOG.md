@@ -4,6 +4,7 @@
 **Performance:**
 
 - The scripts Cypress loads into the browser to run your tests are smaller, so the Test Runner starts slightly sooner, as do pages visited inside [`cy.origin()`](https://on.cypress.io/origin). Fixed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
+- The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
 
 **Bugfixes:**
 
