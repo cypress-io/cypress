@@ -538,9 +538,10 @@ export default function (Commands, Cypress, cy, state, config) {
 
     const formSubmission = watchFormSubmission(Cypress, cy)
 
+    // `finally` rather than `catch`, since a cancelled command runs neither `then` nor `catch`
     return Promise.try(handleFocused)
-    .tapCatch(formSubmission.stop)
     .then(formSubmission.settle)
+    .finally(formSubmission.stop)
     .then(() => {
       // commands that call cy.type may verify the subject themselves
       if (options.verify === false) {

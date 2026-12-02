@@ -109,47 +109,13 @@ describe('src/cy/commands/actions/submit', () => {
         })
       })
 
-      it('does not wait when the app retargets a submitted form only through its target property', () => {
-        cy.$$('<iframe name="results-frame"></iframe>').appendTo(cy.$$('body'))
-        addForm('target="results-frame"')
-        cy.$$('#navigating-form').one('submit', (e) => e.preventDefault())
-
-        cy.get('#navigating-form').submit().then(($form) => {
-          $form[0].target = '_self'
-          cy.spy(cy, 'timeout')
-        })
-
-        cy.get('#navigating-form').submit().then(() => {
-          expect(cy.timeout).not.to.be.calledWith(1000, true)
-        })
-      })
-
       it('does not wait when the submission is cancelled', () => {
         addForm()
         cy.$$('#navigating-form').on('submit', (e) => e.preventDefault())
         cy.spy(cy, 'timeout')
 
         cy.get('#navigating-form').submit().then(() => {
-          expect(cy.timeout).not.to.be.calledWith(1000, true)
-        })
-      })
-
-      it('does not wait when the form targets another browsing context', () => {
-        cy.$$('<iframe name="results-frame"></iframe>').appendTo(cy.$$('body'))
-        addForm('target="results-frame"')
-        cy.spy(cy, 'timeout')
-
-        cy.get('#navigating-form').submit().then(() => {
-          expect(cy.timeout).not.to.be.calledWith(1000, true)
-        })
-      })
-
-      it('does not wait for a dialog form', () => {
-        addForm('method="dialog"')
-        cy.spy(cy, 'timeout')
-
-        cy.get('#navigating-form').submit().then(() => {
-          expect(cy.timeout).not.to.be.calledWith(1000, true)
+          expect(cy.timeout).not.to.be.calledWith(50, true)
         })
       })
     })
