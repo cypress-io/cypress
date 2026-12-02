@@ -1,1 +1,50 @@
 2026-12-02T21:43:39.251Z batch verify: 24 runs on host 6a8c6ddc (Intel(R) Xeon(R) Processor @ 2.30GHz x4 15.7GB, kernel 6.18.44-fc-v1098)
+2026-12-02T21:43:44.264Z [1/24] verify-000-cy-13.17.0-verify-warmup (idle 95.6%)
+2026-12-02T21:43:46.059Z     ok wall 1.7 s cpu 1.313 s foreign 0.032
+2026-12-02T21:43:51.069Z [2/24] verify-001-cy-14.5.4-verify-warmup (idle 99.8%)
+2026-12-02T21:43:52.769Z     ok wall 1.7 s cpu 1.115 s foreign 0.03
+2026-12-02T21:43:57.781Z [3/24] verify-002-cy-15.21.2-verify-warmup (idle 99.8%)
+2026-12-02T21:43:58.687Z     ok wall 0.9 s cpu 1.119 s foreign 0.032
+2026-12-02T21:44:03.700Z [4/24] verify-003-cy-16.5.0-verify-warmup (idle 100.0%)
+2026-12-02T21:44:04.823Z     ok wall 0.8 s cpu 1.048 s foreign 0.083
+2026-12-02T21:44:09.837Z [5/24] verify-004-cy-13.17.0-verify-r1 (idle 99.9%)
+2026-12-02T21:44:11.518Z     ok wall 1.7 s cpu 1.273 s foreign 0.024
+2026-12-02T21:44:16.535Z [6/24] verify-005-cy-14.5.4-verify-r1 (idle 100.0%)
+2026-12-02T21:44:18.239Z     ok wall 1.7 s cpu 1.257 s foreign 0.016
+2026-12-02T21:44:23.252Z [7/24] verify-006-cy-15.21.2-verify-r1 (idle 100.0%)
+2026-12-02T21:44:24.360Z     ok wall 1.1 s cpu 1.364 s foreign 0.046
+2026-12-02T21:44:29.375Z [8/24] verify-007-cy-16.5.0-verify-r1 (idle 99.9%)
+2026-12-02T21:44:30.115Z     ok wall 0.7 s cpu 0.942 s foreign 0.09
+2026-12-02T21:44:35.129Z [9/24] verify-008-cy-14.5.4-verify-r2 (idle 99.8%)
+2026-12-02T21:44:36.785Z     ok wall 1.7 s cpu 1.054 s foreign 0.019
+2026-12-02T21:44:41.798Z [10/24] verify-009-cy-15.21.2-verify-r2 (idle 99.9%)
+2026-12-02T21:44:42.719Z     ok wall 0.9 s cpu 1.085 s foreign 0.036
+2026-12-02T21:44:47.732Z [11/24] verify-010-cy-16.5.0-verify-r2 (idle 100.0%)
+2026-12-02T21:44:48.442Z     ok wall 0.7 s cpu 0.886 s foreign 0.073
+2026-12-02T21:44:53.455Z [12/24] verify-011-cy-13.17.0-verify-r2 (idle 100.0%)
+2026-12-02T21:44:55.138Z     ok wall 1.7 s cpu 1.329 s foreign 0.053
+2026-12-02T21:45:00.151Z [13/24] verify-012-cy-15.21.2-verify-r3 (idle 99.7%)
+2026-12-02T21:45:01.065Z     ok wall 0.9 s cpu 1.122 s foreign 0.007
+2026-12-02T21:45:06.077Z [14/24] verify-013-cy-16.5.0-verify-r3 (idle 100.0%)
+2026-12-02T21:45:07.017Z     ok wall 0.9 s cpu 1.124 s foreign 0.025
+2026-12-02T21:45:12.031Z [15/24] verify-014-cy-13.17.0-verify-r3 (idle 100.0%)
+2026-12-02T21:45:13.698Z     ok wall 1.7 s cpu 1.107 s foreign 0.018
+2026-12-02T21:45:18.711Z [16/24] verify-015-cy-14.5.4-verify-r3 (idle 99.9%)
+2026-12-02T21:45:20.363Z     ok wall 1.6 s cpu 1.013 s foreign -0.01
+2026-12-02T21:45:25.376Z [17/24] verify-016-cy-16.5.0-verify-r4 (idle 99.9%)
+2026-12-02T21:45:26.074Z     ok wall 0.7 s cpu 0.867 s foreign -0.013
+2026-12-02T21:45:31.087Z [18/24] verify-017-cy-13.17.0-verify-r4 (idle 99.9%)
+2026-12-02T21:45:32.731Z     ok wall 1.6 s cpu 1.084 s foreign 0.032
+2026-12-02T21:45:37.742Z [19/24] verify-018-cy-14.5.4-verify-r4 (idle 100.0%)
+2026-12-02T21:45:39.422Z     ok wall 1.7 s cpu 0.966 s foreign 0.054
+2026-12-02T21:45:44.433Z [20/24] verify-019-cy-15.21.2-verify-r4 (idle 99.9%)
+2026-12-02T21:45:45.336Z     ok wall 0.9 s cpu 1.15 s foreign -0.002
+2026-12-02T21:45:50.350Z [21/24] verify-020-cy-13.17.0-verify-r5 (idle 100.0%)
+2026-12-02T21:45:52.010Z     ok wall 1.7 s cpu 1.148 s foreign 0.028
+2026-12-02T21:45:57.022Z [22/24] verify-021-cy-14.5.4-verify-r5 (idle 100.0%)
+2026-12-02T21:45:58.678Z     ok wall 1.7 s cpu 1.009 s foreign 0.047
+2026-12-02T21:46:03.687Z [23/24] verify-022-cy-15.21.2-verify-r5 (idle 99.9%)
+2026-12-02T21:46:04.566Z     ok wall 0.9 s cpu 1.063 s foreign 0.063
+2026-12-02T21:46:09.577Z [24/24] verify-023-cy-16.5.0-verify-r5 (idle 100.0%)
+2026-12-02T21:46:10.283Z     ok wall 0.7 s cpu 0.89 s foreign -0.035
+2026-12-02T21:46:10.291Z batch verify done; 0 discarded attempts
