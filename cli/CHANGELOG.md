@@ -4,6 +4,7 @@
 **Performance:**
 
 - The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
+- Pages that request many files, such as an app served by a Vite dev server, now load faster. Fixed in [#35547](https://github.com/cypress-io/cypress/pull/35547).
 
 **Bugfixes:**
 
