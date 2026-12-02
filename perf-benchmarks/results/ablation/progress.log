@@ -12,3 +12,11 @@
 2026-12-02T22:03:41.521Z [6/20] ablation-005-cy-15.21.2-keystrokeDelay0-r1 (idle 99.9%)
 2026-12-02T22:06:49.198Z     ok wall 187.3 s cpu 269.738 s foreign 0.007
 2026-12-02T22:06:54.213Z [7/20] ablation-006-cy-16.5.0-r1 (idle 100.0%)
+2026-12-02T22:09:48.550Z     ok wall 174.0 s cpu 249.19 s foreign 0.03
+2026-12-02T22:09:53.565Z [8/20] ablation-007-cy-16.5.0-keystrokeDelay10-r1 (idle 100.0%)
+2026-12-02T22:13:23.915Z     ok wall 210.0 s cpu 263.818 s foreign 0.017
+2026-12-02T22:13:28.926Z [9/20] ablation-008-cy-15.21.2-keystrokeDelay0-r2 (idle 99.8%)
+2026-12-02T22:16:27.573Z     ok wall 178.3 s cpu 244.819 s foreign 0.012
+2026-12-02T22:16:32.589Z [10/20] ablation-009-cy-16.5.0-r2 (idle 98.4%)
+2026-12-02T22:19:33.603Z     ok wall 180.6 s cpu 264.667 s foreign 0.02
+2026-12-02T22:19:38.616Z [11/20] ablation-010-cy-16.5.0-keystrokeDelay10-r2 (idle 99.9%)
