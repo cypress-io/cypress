@@ -27,9 +27,10 @@ import PinIcon from '@packages/frontend-shared/src/assets/icons/object-pin_x16.s
 import RunningIcon from '@packages/frontend-shared/src/assets/icons/status-running_x16.svg'
 import { IconGeneralChatBubble, IconTechnologyAngleBrackets } from '@cypress-design/react-icon'
 import { SelfHealedBadge } from '../lib/selfHealedBadge'
+import { CircleRegularIcon, CircleSolidIcon } from '../lib/font-awesome-icons'
 
 const displayName = (model: CommandModel) => model.displayName || model.name
-const nameClassName = (name: string) => name.replace(/(\s+)/g, '-')
+const nameClassName = (name: string) => name.replace(/\s+/g, '-')
 
 const md = new Markdown()
 const mdOnlyHTML = new Markdown('zero').enable(['html_inline', 'html_block'])
@@ -128,7 +129,7 @@ interface NavColumnsProps {
 const NavColumns: React.FC<NavColumnsProps> = observer(({ model, isPinned, toggleColumnPin }) => (
   <>
     <div className='command-number-column' onClick={toggleColumnPin}>
-      {model._isPending() && <RunningIcon data-cy="reporter-running-icon" className='fa-spin' />}
+      {model._isPending() && <RunningIcon data-cy="reporter-running-icon" className='command-running-icon' />}
       {(!model._isPending() && isPinned) && <PinIcon className='command-pin' />}
       {(!model._isPending() && !isPinned) && model.number}
     </div>
@@ -264,6 +265,12 @@ const Aliases: React.FC<AliasesProps> = observer(({ model }: AliasesProps) => {
 
 Aliases.displayName = 'Aliases'
 
+const MessageIndicator = ({ indicator, wentToOrigin }: Pick<RenderProps, 'indicator' | 'wentToOrigin'>) => {
+  const Icon = wentToOrigin ? CircleSolidIcon : CircleRegularIcon
+
+  return <Icon className={`command-message-indicator command-message-indicator-${indicator}`} />
+}
+
 interface MessageProps {
   model: CommandModel
 }
@@ -271,15 +278,7 @@ interface MessageProps {
 const Message: React.FC<MessageProps> = observer(({ model }: MessageProps) => (
   <span className='command-message'>
     {!!model.renderProps.indicator && (
-      <i
-        className={
-          cs(
-            model.renderProps.wentToOrigin ? 'fas' : 'far',
-            'fa-circle',
-            `command-message-indicator-${model.renderProps.indicator}`,
-          )
-        }
-      />
+      <MessageIndicator indicator={model.renderProps.indicator} wentToOrigin={model.renderProps.wentToOrigin} />
     )}
     {!!model.displayMessage && <span
       className='command-message-text'

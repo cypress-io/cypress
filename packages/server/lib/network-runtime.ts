@@ -23,6 +23,7 @@ import type { CdpFetchTransportRequest, CdpFetchTransportResponse } from './brow
 import { InterceptionEscapeDetector } from './browsers/cdp-protocol/interception-escape-detector'
 import type { InterceptionEscape } from './browsers/cdp-protocol/interception-escape-detector'
 import { shouldStreamResponseBody } from './browsers/cdp-protocol/should-stream-response-body'
+import { mayExceedWholeReadLimit } from './browsers/cdp-protocol/read-response-body'
 import { createServeInternalRoutesMiddleware } from './adapters/serve-internal-routes'
 import { CYPRESS_INTERNAL_LOOPBACK_HEADER, CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, isAnsweredByCypress, isReadMethod, resolveProxyUrlBase } from './adapters/internal-routes'
 
@@ -129,7 +130,7 @@ export function createProxyRuntime (deps: CreateProxyRuntimeDeps): ProxyNetworkR
     getRenderedHTMLOrigins: () => ({}),
     // Explicit, like the createServeInternalRoutesMiddleware call just below
     // (which keeps its own isBrowserNetworkMode name): the MITM path never
-    // uses CDP Fetch, so it never needs disable-navigation-preload.ts's seam
+    // uses CDP Fetch, so it never needs disable-navigation-preload.injected.ts's seam
     // (#34652). Left undefined here would still behave the same downstream
     // (falsy), but a general discriminator field should say what a path is,
     // not leave it unset.
@@ -209,6 +210,8 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
     // packages/proxy/lib/http/util/service-worker-injector.ts.
     useBrowserNetworkInterception: true,
   })
+
+  const readBodyInChunks = (event: Protocol.Fetch.RequestPausedEvent): boolean => mayExceedWholeReadLimit(event.responseHeaders)
 
   // Shared by the main transport and every extra-target transport so a popup
   // can never classify or gate capture differently than the page that opened
@@ -328,6 +331,7 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
     resolveOriginRedirect,
     onRequestCanceled,
     shouldStreamBody,
+    readBodyInChunks,
     shouldCaptureBody,
   })
 
@@ -374,6 +378,7 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
         resolveOriginRedirect,
         onRequestCanceled,
         shouldStreamBody,
+        readBodyInChunks,
         shouldCaptureBody,
       })
 

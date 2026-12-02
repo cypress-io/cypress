@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import _ from 'lodash'
 import EE from 'events'
-import la from 'lazy-ass'
 import { Automation } from '../../../lib/automation'
 import { BrowserCriClient } from '../../../lib/browsers/browser-cri-client'
 import * as electronApp from '../../../lib/util/electron-app'
@@ -175,7 +174,7 @@ describe('lib/browsers/electron', () => {
 
       return savedState.create()
       .then((savedStateInstance) => {
-        la(_.isFunction(savedStateInstance.get), 'state is missing .get to stub', savedStateInstance)
+        expect(savedStateInstance.get).toBeTypeOf('function')
 
         return vi.spyOn(savedStateInstance, 'get').mockResolvedValue(state)
       })
@@ -1097,12 +1096,54 @@ describe('lib/browsers/electron', () => {
       expect(captureScreenshot.mock.invocationCallOrder[0]).toBeLessThan(pageCriClient.send.mock.invocationCallOrder[1])
     })
 
-    it('leaves the run-mode screencast running when video is disabled', async () => {
+    it('swaps the run-mode no-op screencast for a real one around the screenshot and restores it when video is disabled', async () => {
       const result = await takeScreenshot({ isTextTerminal: true })
 
       expect(result).toBe('data:image/png;base64,iVBORw0KGgo=')
-      expectNotCalledWith(pageCriClient.send, 'Page.startScreencast', anyArg)
-      expectNotCalledWith(pageCriClient.send, 'Page.stopScreencast')
+      expect(pageCriClient.send.mock.calls).toStrictEqual([
+        ['Page.stopScreencast'],
+        ['Page.startScreencast', screencastOpts()],
+        ['Page.stopScreencast'],
+        ['Page.startScreencast', { format: 'jpeg', everyNthFrame: 2 ** 31 - 1, quality: 0 }],
+      ])
+
+      expect(pageCriClient.send.mock.invocationCallOrder[1]).toBeLessThan(captureScreenshot.mock.invocationCallOrder[0])
+      expect(captureScreenshot.mock.invocationCallOrder[0]).toBeLessThan(pageCriClient.send.mock.invocationCallOrder[2])
+    })
+
+    it('keeps the real screencast running until the last overlapping screenshot finishes', async () => {
+      let finishFirstCapture: (dataUrl: string) => void = () => {}
+
+      captureScreenshot
+      .mockImplementationOnce(() => new Promise((resolve) => finishFirstCapture = resolve))
+      .mockResolvedValueOnce('data:image/png;base64,c2Vjb25k')
+
+      // @ts-expect-error - partial launch options
+      const automationInstance = await electron._getAutomation(win, { onError: () => {}, isTextTerminal: true }, automation)
+      const firstScreenshot = automationInstance.onRequest('take:screenshot', {} as any)
+
+      await vi.waitFor(() => expect(captureScreenshot).toHaveBeenCalledTimes(1))
+
+      await expect(automationInstance.onRequest('take:screenshot', {} as any)).resolves.toBe('data:image/png;base64,c2Vjb25k')
+
+      finishFirstCapture('data:image/png;base64,Zmlyc3Q=')
+
+      await expect(firstScreenshot).resolves.toBe('data:image/png;base64,Zmlyc3Q=')
+      expect(pageCriClient.send.mock.calls).toStrictEqual([
+        ['Page.stopScreencast'],
+        ['Page.startScreencast', screencastOpts()],
+        ['Page.stopScreencast'],
+        ['Page.startScreencast', { format: 'jpeg', everyNthFrame: 2 ** 31 - 1, quality: 0 }],
+      ])
+
+      expect(captureScreenshot.mock.invocationCallOrder[1]).toBeLessThan(pageCriClient.send.mock.invocationCallOrder[2])
+    })
+
+    it('restores the run-mode no-op screencast when the screenshot fails', async () => {
+      captureScreenshot.mockRejectedValue(new Error('The browser responded with an error when Cypress attempted to take a screenshot.'))
+
+      await expect(takeScreenshot({ isTextTerminal: true })).rejects.toThrow('attempted to take a screenshot')
+      expect(pageCriClient.send.mock.calls.at(-1)).toStrictEqual(['Page.startScreencast', { format: 'jpeg', everyNthFrame: 2 ** 31 - 1, quality: 0 }])
     })
 
     it('leaves the video screencast running when video is enabled', async () => {

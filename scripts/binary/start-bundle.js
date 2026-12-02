@@ -57,6 +57,7 @@ const REQUIRE_RESOLVE_LITERAL = /\brequire\.resolve\(\s*(['"`])([^'"`]+)\1/g
 // `require.resolve` as a value, so aliases and `require.resolve.paths` are covered too, but not `x.require.resolve`
 const REQUIRE_RESOLVE = /(?<![\w$.])require\.resolve\b/g
 // a shebang and a directive prologue such as "use strict" must stay ahead of the header to keep their meaning
+// eslint-disable-next-line regexp/no-super-linear-backtracking -- the pattern is optional after `^`, so it never fails and never backtracks into earlier iterations, and `yarn check-regex` rates it safe
 const FILE_PROLOGUE = /^(#!.*\n)?(?:\s*(?:\/\/.*\n|\/\*[\s\S]*?\*\/)|\s*(['"])use strict\2\s*;?)*/
 
 // Every module keeps its original __filename/__dirname and require.resolve base, so code that reads
@@ -69,7 +70,7 @@ const keepModuleLocation = (buildAppDir, requireResolveTargets) => {
         let contents = await fs.readFile(args.path, 'utf8')
         const usesRequireResolve = contents.search(REQUIRE_RESOLVE) !== -1
 
-        if (!usesRequireResolve && !/\b__(dirname|filename)\b/.test(contents)) {
+        if (!usesRequireResolve && !/\b__(?:dirname|filename)\b/.test(contents)) {
           return { contents, loader: 'js' }
         }
 
@@ -97,9 +98,7 @@ const keepModuleLocation = (buildAppDir, requireResolveTargets) => {
   }
 }
 
-// request-promise loads a private copy of @cypress/request by clearing require.cache, which bundled modules
-// bypass, so in the bundle it would patch the copy that every other request uses and reject non-2xx responses.
-// The bundle requires the exact file resolved here, which is the one kept on disk.
+// The bundle requires the exact file resolved here, which binary cleanup then keeps on disk.
 const loadFromDisk = (bundleDir, filter, loadedFromDisk) => {
   return {
     name: 'load-from-disk',
@@ -139,7 +138,15 @@ const createStartCypressBundle = async (buildAppDir) => {
     external: ['electron'],
     banner: { js: `const __cypressAppDir = require('path').join(__dirname, '..', '..');` },
     plugins: [
+      // request-promise loads a private copy of @cypress/request by clearing require.cache, which bundled modules
+      // bypass, so in the bundle it would patch the copy that every other request uses and reject non-2xx responses.
       loadFromDisk(bundleDir, /^@cypress\/request-promise(\/|$)/, loadedFromDisk),
+      // `.injected` modules hold functions that are serialized with toString() and run in a page or service worker,
+      // where keepNames' `__name` helper does not exist, so they must keep their compiled source
+      loadFromDisk(bundleDir, /\.injected$/, loadedFromDisk),
+      // custom reporters require mocha and the built-in junit and teamcity reporters from the binary's node_modules,
+      // so Cypress loads them from there too and both share one instance of each
+      loadFromDisk(bundleDir, /^mocha-(7\.2\.0|junit-reporter|teamcity-reporter)(\/|$)/, loadedFromDisk),
       externalizeUnresolvable(bundleDir, unresolved),
       keepModuleLocation(unixBuildAppDir, loadedFromDisk),
     ],

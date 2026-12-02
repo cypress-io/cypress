@@ -25,6 +25,7 @@ src/
   mochaConfig.ts        eslint-plugin-mocha's rules, which `baseConfig` applies to Cypress specs and mocha workspaces add for their Node-side suites
   nodeConfig.ts         Opt-in Node runtime-floor and dependency checks (eslint-plugin-n) for Node-side workspaces, plus `userNodeConfig` for code on the user's Node
   reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given. Requires the plugin on call
+  regexpConfig.ts       Opt-in regular expression checks (eslint-plugin-regexp) for every workspace's JS, TS and .vue scripts
   typeAwareConfig.ts    `noFloatingPromisesConfig(files)`: opt-in `@typescript-eslint/no-floating-promises` with a project service, scoped to the files given
   vitestConfig.ts       Opt-in linting of Vitest specs (@vitest/eslint-plugin), for workspaces whose unit tests run on Vitest
   rules/                Cypress-authored rules, registered under the `@cypress/dev` namespace
@@ -39,20 +40,21 @@ src/
 - Prefer adding an override here over repeating it in several packages. A rule only one package needs goes in that package's `eslint.config.ts`, after the shared configs.
 - Flat config replaces a rule's options rather than merging them. A package that redefines a rule already set here drops the shared options, so extend the shared block instead. `frontendOverrides`'s `no-restricted-imports` is the usual case.
 - `baseConfig`, `jsonConfig` and the other blocks are named exports; `src/index.ts` has no default export.
-- Test files lint unused expressions with `chai-friendly/no-unused-expressions` instead of `@typescript-eslint/no-unused-expressions`, so chai property assertions like `expect(x).to.be.true` pass. Test code outside the shared test globs (`test/`, `cypress/`, `*.spec.*`, `*.cy.*`) opts in with `chaiFriendlyConfig([...globs])` after `baseConfig`, as `scripts` and `system-tests` do. A disable comment in a test file has to name the `chai-friendly` rule.
+- Test files lint unused expressions with `chai-friendly/no-unused-expressions` instead of `@typescript-eslint/no-unused-expressions`, so chai property assertions like `expect(x).to.be.true` pass. Test code outside the shared test globs (`test/`, `cypress/`, `*.spec.*`, `*.cy.*`) opts in with `chaiFriendlyConfig([...globs])` after `baseConfig`, as `system-tests` does. A disable comment in a test file has to name the `chai-friendly` rule.
 - The repo root has its own `eslint.config.ts`, which lints only repo-root files and ignores every subdirectory except the top level of `.claude/` and `.cursor/`, whose settings files belong to no workspace. Each workspace lints itself. `lerna run lint` only reaches workspaces, so the root `lint` and `lint:fix` scripts run `lint:root` first, which is how CI's `linux-lint` job covers the root files.
 
 ## Adding a workspace
 
 A new workspace lints itself with its own config:
 
-1. Create `eslint.config.ts` at the workspace root, spreading `baseConfig`, then `jsonConfig` to lint JSON, then `nodeConfig` unless the workspace is a browser bundle (see [`nodeConfig`](#nodeconfig)), or `compatConfig` if it is one that ships to the supported browsers (see [`compatConfig`](#compatconfig)), `vitestConfig` if its unit tests run on Vitest, and `mochaConfig` narrowed to its specs if they run on mocha (see [`mochaConfig`](#mochaconfig)):
+1. Create `eslint.config.ts` at the workspace root, spreading `baseConfig`, then `regexpConfig` (see [`regexpConfig`](#regexpconfig)), then `jsonConfig` to lint JSON, then `nodeConfig` unless the workspace is a browser bundle (see [`nodeConfig`](#nodeconfig)), or `compatConfig` if it is one that ships to the supported browsers (see [`compatConfig`](#compatconfig)), `vitestConfig` if its unit tests run on Vitest, and `mochaConfig` narrowed to its specs if they run on mocha (see [`mochaConfig`](#mochaconfig)):
 
    ```ts
-   import { baseConfig, jsonConfig, nodeConfig, vitestConfig } from '@packages/eslint-config'
+   import { baseConfig, jsonConfig, nodeConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
 
    export default [
      ...baseConfig,
+     ...regexpConfig,
      ...jsonConfig,
      ...nodeConfig,
      ...vitestConfig,
@@ -60,7 +62,7 @@ A new workspace lints itself with its own config:
    ```
 
 2. Add `@packages/eslint-config` (`0.0.0-development`), `eslint` (`^10.14.0`) and `jiti` (`^2.4.2`) to `devDependencies`, and set the `lint` script to plain `eslint`, which finds the config and file extensions itself. ESLint loads `eslint.config.ts` through jiti at runtime, so no source file imports it. Declaring it keeps Yarn from resolving an older hoisted copy, which fails with `You are using an outdated version of the 'jiti' library`. Knip treats jiti as config infrastructure, so `yarn health-check` does not flag it.
-3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged-spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
+3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged.spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
 4. Add the workspace to the `--scope` list of the root `lint:fix` script.
 
 If the parser reports a file `was not found by the project service`, add the file to the workspace's `tsconfig.json` `include` (or `cypress/tsconfig.json` for Cypress specs), or set `parserOptions.allowDefaultProject` for those files in the workspace's config.
@@ -137,6 +139,26 @@ Opted in: `driver`, `app`, `frontend-shared`, `reporter` and `runner`. Not opted
 - It checks API calls, not syntax, and treats an API behind a feature check (`if ('getBattery' in navigator)`) as guarded.
 
 A hit that is intentional, such as an API used only behind a feature check the plugin doesn't recognise, takes `// eslint-disable-next-line compat/compat -- <reason>`.
+
+## `regexpConfig`
+
+`regexpConfig` applies `eslint-plugin-regexp`'s `recommended` rules to every `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts` and `.vue` file a workspace lints. Spread it after `baseConfig`. It reports regexes that are wrong, slower than they need to be, or written in a longer form than necessary:
+
+- **Mistakes**: alternatives or character class members that duplicate each other, assertions that can never match, backreferences that can be empty, obscure ranges such as `A-z`, and flags that change nothing (a `g` on a regex passed to `split`).
+- **Run time**: `regexp/no-super-linear-backtracking` reports quantifiers that can trade characters with each other, which makes matching polynomial or exponential on crafted input. Treat a hit as a real bug when the regex runs on user, network or file content.
+- **Capturing groups**: `regexp/no-unused-capturing-group` reports a group nothing reads; make it non-capturing (`(?:…)`). The rule follows match results it can see, so check by hand that no caller reads the group by index before converting one whose result leaves the function. `regexp/no-misleading-capturing-group` reports a group that captures less than its pattern suggests, because a neighbouring quantifier takes the characters first.
+- **Style**, all autofixed: `\d` over `[0-9]`, `\w` over its class, `i` over `[aA]`, sorted flags, and no redundant classes, groups or lazy quantifiers.
+
+The preset also turns on the core rules `no-control-regex`, `no-misleading-character-class`, `no-regex-spaces` and `prefer-regex-literals`, and turns off `no-invalid-regexp`, `no-useless-backreference` and `no-empty-character-class`, whose `regexp/` counterparts cover the same ground.
+
+A hit that is intentional takes `// eslint-disable-next-line <rule> -- <reason>`.
+
+Every workspace opts in. Not covered:
+
+- The repo root's `eslint.config.ts`, which lints only the config and tool files at the top of the repo.
+- `packages/proxy`'s `lib/http/util/regex-rewriter.ts` and `lib/http/util/rewriter.ts`. They rewrite every script the proxy serves, so changes to their regexes are reviewed on their own against the rewriter's specs, and `proxy` passes them in the block's `ignores`.
+
+`eslint-plugin-regexp` is ESM-only and needs ESLint 9.38 or later.
 
 ## `noFloatingPromisesConfig`
 
@@ -215,7 +237,6 @@ These opt in:
 - `server`: `test/**` except `test/unit/**`, which runs on Vitest.
 - `system-tests`: `test/**`, `test-binary/**` and `lib/**` (the mocha harness), plus `projects/**` and `project-fixtures/**`, whose Cypress specs sit wherever each project's `specPattern` points.
 - `tooling/packherd`, `tooling/v8-snapshot`, `tooling/electron-mksnapshot`: `test/**`.
-- `scripts`: `unit/**`, which the root `test-scripts` script runs.
 - `app`: `src/**/*.spec.*`, which its component `specPattern` includes.
 
 A workspace whose specs move to another runner drops its opt-in. A new mocha suite outside these globs needs adding, or `mocha/no-exclusive-tests` won't see a `.only` in it.
@@ -288,6 +309,5 @@ graphql-eslint's processor refuses `.vue` files under flat config, and its docum
 ## Known gaps
 
 - No rule reports a duplicate JSX prop, such as two `className`s, in `.js` or `.jsx` files. `eslint-plugin-react`'s `jsx-no-duplicate-props` did; `@eslint-react/eslint-plugin` has no counterpart, and TypeScript only checks `.tsx`.
-- Nothing reports a committed `.only` in `data-context`'s Jest specs. They import `describe`, `it` and `test` from `@jest/globals`, which `mocha/no-exclusive-tests` doesn't recognise, and no Jest lint plugin is installed.
 - Vitest specs get no check for duplicate test titles, exported helpers, nested tests or empty titles. `vitest/no-identical-title` covers the first once the existing duplicates are renamed; `@vitest/eslint-plugin` has no counterpart for `mocha/no-exports` or `mocha/no-nested-tests`, and `vitest/valid-title`, which reports empty titles, is off.
 - `jsonConfig` does not collapse `{ }` to `{}`. `jsonc/object-curly-spacing` skips empty objects, and no off-the-shelf rule covers them.
