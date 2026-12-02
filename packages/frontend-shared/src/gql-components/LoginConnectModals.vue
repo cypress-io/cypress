@@ -27,11 +27,16 @@
   />
 </template>
 <script setup lang="ts">
-import LoginConnectModalsContent from './LoginConnectModalsContent.vue'
+import { defineAsyncComponent } from 'vue'
 import { gql, useQuery } from '@urql/vue'
 import { LoginConnectModals_LoginConnectModalsQueryDocument } from '../generated/graphql'
 import { useUserProjectStatusStore } from '../store/user-project-status-store'
 import { whenever } from '@vueuse/core'
+
+// The modals pull in Shiki, floating-vue and the full icon registry, so they
+// load the first time the flow opens instead of with every page.
+const LoginConnectModalsContent = defineAsyncComponent(() => import('./LoginConnectModalsContent.vue'))
+
 const userProjectStatusStore = useUserProjectStatusStore()
 
 gql`

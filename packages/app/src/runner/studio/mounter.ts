@@ -1,7 +1,4 @@
 import { createApp } from 'vue'
-import AssertionsMenu from './AssertionsMenu.ce.vue'
-import AssertionType from './AssertionType.ce.vue'
-import AssertionOptions from './AssertionOptions.ce.vue'
 import { getOrCreateHelperDom, getSelectorHighlightStyles } from '../dom'
 import type { PossibleAssertions, AddAssertion } from './types'
 import type { App, StyleValue } from 'vue'
@@ -24,16 +21,31 @@ interface EventTarget extends HTMLElement {
 // Constants
 const EVENT_THROTTLE_MS = 100
 
+// The menu's components pull in the whole @cypress-design icon registry, so
+// they load the first time the menu opens instead of with the runner page.
+let components: ReturnType<typeof importComponents> | undefined
+
+function importComponents () {
+  return Promise.all([
+    import('./AssertionsMenu.ce.vue'),
+    import('./AssertionType.ce.vue'),
+    import('./AssertionOptions.ce.vue'),
+  ]).then(([menu, type, options]) => ({ AssertionsMenu: menu.default, AssertionType: type.default, AssertionOptions: options.default }))
+}
+
 // State
+let openRequest = 0
 let app: App<Element> | null = null
 let lastTarget: EventTarget | null = null
 let lastTimeStamp = -1
 
 // Helper functions
-function getStudioAssertionsMenuDom (body: HTMLElement) {
+const MENU_CLASS = '__cypress-studio-assertions-menu'
+
+function getStudioAssertionsMenuDom (body: HTMLElement, { AssertionsMenu, AssertionType, AssertionOptions }: Awaited<ReturnType<typeof importComponents>>) {
   return getOrCreateHelperDom({
     body,
-    className: '__cypress-studio-assertions-menu',
+    className: MENU_CLASS,
     css: `${AssertionsMenu.styles}\n${AssertionType.styles}\n${AssertionOptions.styles}`,
     studioActive: true,
   })
@@ -108,6 +120,7 @@ function setupVueContainerListeners (vueContainer: HTMLElement, closeMenu: () =>
 
 // Component mounting
 function mountAssertionsMenu (
+  AssertionsMenu: Awaited<ReturnType<typeof importComponents>>['AssertionsMenu'],
   container: Element,
   jqueryElement: JQuery<HTMLElement>,
   possibleAssertions: PossibleAssertions,
@@ -134,14 +147,23 @@ function unmountAssertionsMenu (): void {
 }
 
 // Public API
-export function openStudioAssertionsMenu ({ $el, $body, props }: StudioAssertionsMenuArgs): void {
-  const { vueContainer } = getStudioAssertionsMenuDom($body.get(0))
+export async function openStudioAssertionsMenu ({ $el, $body, props }: StudioAssertionsMenuArgs): Promise<void> {
+  const request = ++openRequest
+  const loaded = await (components ??= importComponents())
+
+  // Closed, or opened again, while the components were loading
+  if (request !== openRequest) {
+    return
+  }
+
+  const { vueContainer } = getStudioAssertionsMenuDom($body.get(0), loaded)
 
   setupVueContainerListeners(vueContainer, props.closeMenu)
 
   const selectorHighlightStyles = getSelectorHighlightStyles([$el.get(0)])[0]
 
   mountAssertionsMenu(
+    loaded.AssertionsMenu,
     vueContainer,
     $el,
     props.possibleAssertions,
@@ -152,8 +174,7 @@ export function openStudioAssertionsMenu ({ $el, $body, props }: StudioAssertion
 }
 
 export function closeStudioAssertionsMenu ($body: JQuery<HTMLElement>): void {
-  const { container } = getStudioAssertionsMenuDom($body.get(0))
-
+  openRequest++
   unmountAssertionsMenu()
-  container.remove()
+  $body.get(0).querySelector(`.${MENU_CLASS}`)?.remove()
 }

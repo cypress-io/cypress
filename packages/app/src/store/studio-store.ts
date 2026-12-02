@@ -320,7 +320,7 @@ export const useStudioStore = defineStore('studioRecorder', {
 
       this._closeAssertionsMenu(body)
 
-      openStudioAssertionsMenu({
+      void openStudioAssertionsMenu({
         $el,
         $body: window.UnifiedRunner.CypressJQuery(body),
         props: {

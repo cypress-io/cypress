@@ -70,7 +70,9 @@ const config = makeConfig({
     }),
     Legacy({
       targets: ['last 3 major versions'],
-      modernPolyfills: true,
+      // Rolldown ignores the plugin's write of the polyfill chunk into the
+      // bundle, so the chunk is never emitted and its <script> tag 404s.
+      modernPolyfills: false,
       renderLegacyChunks: false,
     }),
   ],
