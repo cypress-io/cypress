@@ -17,16 +17,16 @@ interface CookieData {
 
 export type SameSiteContext = 'strict' | 'lax' | 'none' | undefined
 
-// Max-Age counts from when the cookie was set, and a session cookie never expires.
-// tough-cookie's own expiryTime() counts Max-Age from the last read, which every
-// getCookies() moves to now, and returns undefined for a cookie whose expires has
-// been cleared and that has no maxAge
+// Max-Age counts from the cookie's creation, which a replacement keeps from the cookie
+// it replaces, and a session cookie never expires. tough-cookie's own expiryTime()
+// counts Max-Age from the last read, which every getCookies() moves to now, and
+// returns undefined for a cookie whose expires has been cleared and that has no maxAge
 export const expiryTime = (cookie: Pick<Cookie, 'expiryTime' | 'creation'>) => {
   return cookie.expiryTime(cookie.creation instanceof Date ? cookie.creation : undefined) ?? Infinity
 }
 
-// undefined for a domain that URL parsing rejects, such as `bü%cher.de`, for which
-// tough-cookie's canonicalDomain() throws
+// a domain that URL parsing rejects, such as `bü%cher.de`, canonicalizes to undefined
+// and matches nothing, where tough-cookie's canonicalDomain() and domainMatch() throw
 export const tryCanonicalDomain = (domain: string | null | undefined) => {
   try {
     return canonicalDomain(domain)
@@ -35,8 +35,6 @@ export const tryCanonicalDomain = (domain: string | null | undefined) => {
   }
 }
 
-// false for a domain that URL parsing rejects, such as `bü%cher.de`, for which
-// tough-cookie's domainMatch() throws
 export const tryDomainMatch = (domain: string | null | undefined, cookieDomain: string | null | undefined) => {
   try {
     return !!domainMatch(domain, cookieDomain)
@@ -46,8 +44,7 @@ export const tryDomainMatch = (domain: string | null | undefined, cookieDomain: 
 }
 
 export const toughCookieToAutomationCookie = (toughCookie: Cookie, defaultDomain: string): SerializableAutomationCookie => {
-  // tough-cookie is smart enough to determine the expiryTime based on maxAge and expiry
-  // meaning the expiry property should be a catch all for determining expiry time
+  // expiryTime() accounts for both Max-Age and Expires, so expiry carries either
   const expiry = expiryTime(toughCookie)
 
   return {
@@ -85,10 +82,10 @@ export const automationCookieToToughCookie = (automationCookie: SerializableAuto
 
   return new Cookie({
     domain: automationCookie.domain || defaultDomain,
-    // tough-cookie reads maxAge ahead of expires and counts it from when this cookie is made,
-    // and the expiry already counts it from when the original was. its expiryTime() also
-    // reads a maxAge of 'Infinity' as already expired, so a cookie that never expires
-    // leaves maxAge unset and keeps the default expires of 'Infinity'
+    // maxAge takes precedence over expires and counts from when this cookie is made, and
+    // the expiry already counts it from when the original was. tough-cookie also reads a
+    // maxAge of 'Infinity' as already expired, so a cookie that never expires leaves
+    // maxAge unset and keeps the default expires of 'Infinity'
     ...(expiry ? { expires: expiry } : maxAge === 'Infinity' ? {} : { maxAge }),
     httpOnly: automationCookie.httpOnly,
     // we want to make sure the hostOnly property is respected when syncing with CDP/extension to prevent duplicates
@@ -141,8 +138,7 @@ export class CookieJar {
 
     // tough-cookie orders the cookies for the Cookie header, longest path first, only
     // when `sort` is among the options. expired cookies are dropped here by
-    // `expiryTime` rather than by tough-cookie, whose own check never expires a
-    // Max-Age cookie that keeps being read
+    // `expiryTime` rather than by tough-cookie's own check
     return this._cookieJar.getCookiesSync(requestUrl, { sameSiteContext, http, sort: true, expire: false })
     .filter((cookie) => {
       if (expiryTime(cookie) > Date.now()) return true
