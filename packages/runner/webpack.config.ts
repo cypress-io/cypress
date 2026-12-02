@@ -80,10 +80,10 @@ const crossOriginConfig: webpack.Configuration = {
   },
   resolve: {
     ...commonConfig.resolve,
-    // The root copy carries patches/bluebird+3.5.3.patch; the driver's own
-    // copy (its workspace hoists nothing) does not.
+    // The same browser build the driver's own copy resolves to, but from the
+    // root copy, which carries patches/bluebird+3.5.3.patch.
     alias: {
-      'bluebird': require.resolve('bluebird'),
+      'bluebird': require.resolve('bluebird/js/browser/bluebird.js'),
     },
   },
 }
