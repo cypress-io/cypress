@@ -7,6 +7,7 @@
 
 **Bugfixes:**
 
+- Fixed a regression in [16.0.0](#16-0-0) where [`cy.screenshot()`](https://on.cypress.io/screenshot) timed out in the Electron browser on Linux when Cypress ran in a Wayland desktop session, such as the default session on Ubuntu 26.04. This affected `cypress run` without `--headed`, and `cypress open --headless`. Fixes [#35508](https://github.com/cypress-io/cypress/issues/35508).
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 
 **Dependency Updates:**
@@ -54,7 +55,6 @@
 
 **Bugfixes:**
 
-- Fixed a regression in [16.0.0](#16-0-0) where [`cy.screenshot()`](https://on.cypress.io/screenshot) timed out in the Electron browser on Linux when Cypress ran in a Wayland desktop session, such as the default session on Ubuntu 26.04. This affected `cypress run` without `--headed`, and `cypress open --headless`. Fixes [#35508](https://github.com/cypress-io/cypress/issues/35508).
 - Fixed a regression in [16.0.0](#16-0-0) where tests in Chromium-based browsers ran slower on pages that load large files, such as a WebAssembly module, and commands such as [`cy.task()`](https://on.cypress.io/task) could take hundreds of milliseconds while the page loaded. You no longer need `forceHttp1: true` to avoid the slowdown. Fixes [#35209](https://github.com/cypress-io/cypress/issues/35209).
 - Selected text in the Cypress App and the Launchpad is now highlighted in a light indigo that is easy to see on both light and dark backgrounds, such as in text inputs, the sidebars and the Command Log. Previously the highlight was a faint gray that was barely visible on white backgrounds. Fixes [#22322](https://github.com/cypress-io/cypress/issues/22322).
 - Fixed an issue where headless Firefox 157 and later showed pages 1 pixel shorter than the 1280x720 browser window, so screenshots taken with `capture: 'runner'`, including the screenshot taken automatically when a test fails, were 1280x719. Fixed in [#33885](https://github.com/cypress-io/cypress/pull/33885).
