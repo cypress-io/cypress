@@ -48,10 +48,6 @@ echo "New package.json:"
 cat $UNPACKED_PATH/package/package.json
 
 echo "Packing..."
-# npm pack writes the same archive whichever OS and tar the releaser has:
-# root owner, a fixed mtime and no extended attributes. A system tar records
-# the releaser's own file metadata, and on macOS that includes binary
-# com.apple.provenance headers, which pnpm 12.24+ refuses to extract.
 PACK_DIR=$(mktemp -d)
 (cd $UNPACKED_PATH/package && npm pack --ignore-scripts --pack-destination $PACK_DIR)
 mv $PACK_DIR/*.tgz $PROD_TGZ_PATH
