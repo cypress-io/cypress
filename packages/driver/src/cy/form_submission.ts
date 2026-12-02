@@ -1,3 +1,4 @@
+import _ from 'lodash'
 import Promise from 'bluebird'
 import type { $Cy } from '../cypress/cy'
 
@@ -8,24 +9,34 @@ import type { $Cy } from '../cypress/cy'
 const SUBMIT_NAVIGATION_DELAY = 50
 
 /**
- * Watches for a form submission caused by an action command. `settle()` pauses
- * after an uncancelled submission and resolves immediately otherwise.
+ * Watches for a form submission caused by an action command on `el`. `settle()`
+ * pauses after an uncancelled submission and resolves immediately otherwise.
  */
-export const watchFormSubmission = (cy: $Cy) => {
+export const watchFormSubmission = (cy: $Cy, el: Element | undefined) => {
   const win: Window | undefined = cy.state('window')
   let submitEvent: Event | undefined
+
+  // A submit event is not composed, so one from a form in a shadow root never
+  // reaches the window, and one from an iframe reaches only that iframe's window.
+  // Listening on the element's root node as well covers both.
+  const root = el?.getRootNode()
+  const targets: EventTarget[] = _.compact([win, root !== win?.document && root])
 
   const onSubmit = (e: Event) => {
     submitEvent = e
   }
 
   const stop = () => {
-    win?.removeEventListener('submit', onSubmit, true)
+    for (const target of targets) {
+      target.removeEventListener('submit', onSubmit, true)
+    }
   }
 
   // Capture runs before the app's own listeners, so a handler that stops the
   // submit event's propagation without cancelling it can't hide the submission.
-  win?.addEventListener('submit', onSubmit, true)
+  for (const target of targets) {
+    target.addEventListener('submit', onSubmit, true)
+  }
 
   const settle = (): Promise<void> => {
     stop()

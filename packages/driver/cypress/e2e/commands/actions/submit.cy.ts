@@ -119,6 +119,17 @@ describe('src/cy/commands/actions/submit', () => {
         })
       })
 
+      it('runs the next command against the submitted page for a form in a shadow root', () => {
+        const host = cy.$$('<div id="login-host"></div>').appendTo(cy.$$('body'))[0]
+
+        host.attachShadow({ mode: 'open' }).innerHTML = '<form id="shadow-form" action="/fixtures/generic.html"><input name="email" value="jordan.reyes@example.com"></form>'
+
+        cy.get('#login-host').shadow().find('#shadow-form').submit()
+        cy.window().then((win) => {
+          expect(win.location.pathname).to.eq('/fixtures/generic.html')
+        })
+      })
+
       it('does not wait when the submission is cancelled', () => {
         addForm()
         cy.$$('#navigating-form').on('submit', (e) => e.preventDefault())

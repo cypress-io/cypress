@@ -657,6 +657,17 @@ describe('src/cy/commands/actions/click', () => {
       })
     })
 
+    it('runs the next command against the page a submit button in a shadow root loads', () => {
+      const host = cy.$$('<div id="login-host"></div>').appendTo(cy.$$('body'))[0]
+
+      host.attachShadow({ mode: 'open' }).innerHTML = '<form action="/fixtures/generic.html"><button id="shadow-submit">Sign in</button></form>'
+
+      cy.get('#login-host').shadow().find('#shadow-submit').click()
+      cy.window().then((win) => {
+        expect(win.location.pathname).to.eq('/fixtures/generic.html')
+      })
+    })
+
     it('runs the next command against the page a submit button loads', () => {
       cy.$$('<form id="navigating-form" action="/fixtures/generic.html"><button id="navigating-submit">Sign in</button></form>').appendTo(cy.$$('body'))
 
