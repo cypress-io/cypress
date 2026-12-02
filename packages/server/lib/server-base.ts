@@ -639,7 +639,15 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     app.use(_forceProxyMiddleware(clientRoute, namespace, this.isBrowserNetworkMode))
 
     app.use(require('cookie-parser')())
-    app.use(compression({ filter: notSSE }))
+    // The runner page's own files are sent uncompressed. The browser is on the
+    // same machine, so compressing saves no transfer time, while compressing
+    // the multi-megabyte runner bundle again for every spec delays it.
+    const cypressStaticPrefixes = [`${clientRoute}assets/`, `/${namespace}/runner/`]
+
+    app.use(compression({
+      filter: (req, res) => !cypressStaticPrefixes.some((prefix) => req.path.startsWith(prefix)) && notSSE(req, res),
+    }))
+
     if (morgan) {
       app.use(this.useMorgan())
     }

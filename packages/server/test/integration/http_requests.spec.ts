@@ -590,6 +590,29 @@ describe('Routes', () => {
       })
     })
 
+    it('sends cypress_runner.js uncompressed when the browser accepts compression', function () {
+      return t.rp({
+        url: 'http://localhost:8443/__cypress/runner/cypress_runner.js',
+        headers: { 'accept-encoding': 'gzip, deflate, br, zstd' },
+      })
+      .then((res) => {
+        expect(res.statusCode).toBe(200)
+        expect(res.headers['content-encoding']).toBeUndefined()
+        expect(res.body).toMatch(/React/)
+      })
+    })
+
+    it('still compresses the runner page html', function () {
+      return t.rp({
+        url: 'http://localhost:8443/__/',
+        headers: { 'accept-encoding': 'gzip, deflate, br, zstd' },
+      })
+      .then((res) => {
+        expect(res.statusCode).toBe(200)
+        expect(res.headers['content-encoding']).toBe('br')
+      })
+    })
+
     it('refuses a path that escapes the runner dist', function () {
       return t.rp(`http://localhost:8443/__cypress/runner/${traversalTo(repoPackageJson)}`)
       .then((res) => {
