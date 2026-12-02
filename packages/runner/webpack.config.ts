@@ -61,10 +61,11 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
-// The driver's mocha and sinon each pull in their own major of `diff`. Only
-// sinon's use is reachable: it formats `sinon.assert.calledWith` mismatches. Mocha uses
-// `diff` only in its reporters, and the driver runs mocha with a no-op
-// reporter, so both resolve to the copy sinon depends on.
+// Resolves every `diff` import to the copy sinon depends on, so the bundle
+// carries one major instead of the two the driver's mocha and sinon ask for.
+// Sinon uses it to format `sinon.assert.calledWith` mismatches. Mocha calls it
+// only from its reporters, which the driver never runs: it gives mocha a no-op
+// reporter.
 const sinonDir = path.dirname(require.resolve('sinon/package.json', { paths: [path.resolve(__dirname, '../driver')] }))
 const diffAlias = {
   'diff': path.dirname(require.resolve('diff/package.json', { paths: [sinonDir] })),
