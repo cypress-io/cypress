@@ -5,11 +5,12 @@ import path from 'path'
 import os from 'os'
 import cp from 'child_process'
 import fs from 'fs-extra'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 import { TAP_ERROR_COPY } from '@packages/cypress-sessions'
 import type { TapErrorCopy } from '@packages/cypress-sessions'
 import { openTapSession, openDetachedTapSession, openTapSessionViaModuleApi, tapWithoutSession } from '../lib/tap-open'
 import type { TapSession, DetachedTapSession } from '../lib/tap-open'
+import { snapshot } from '../lib/snapshot'
 
 const SPEC = 'cypress/e2e/aut-content.cy.js'
 const SLOW_SPEC = 'cypress/e2e/slow.cy.js'
@@ -65,20 +66,9 @@ const copyFor = (code: keyof typeof TAP_ERROR_COPY): string => {
  * represent rendering changes rather than environment differences.
  */
 
-const snapshot = require('snap-shot-it')
-
 const snapshotRendering = (name: string, text: string, extra: Array<[RegExp, string]> = []): void => {
-  // The patched snap-shot-core resolves the snapshot file from this global (see
-  // patches/snap-shot-core*), but still creates the directory relative to the real
-  // process.cwd() — so the two only agree when this equals the cwd the runner uses,
-  // the workspace root. That is what `systemTests.snapshot` sets, and setting it any
-  // deeper makes the write fail with ENOENT.
-  const globals = global as unknown as { CACHED_CWD_FOR_SNAP_SHOT_IT: string }
-
-  globals.CACHED_CWD_FOR_SNAP_SHOT_IT = path.join(__dirname, '..')
-
   // `layout` can leave column padding behind ANSI resets, so trim after stripping them.
-  let normalized = stripAnsi(text)
+  let normalized = stripVTControlCharacters(text)
   .split('\n')
   .map((line) => line.trimEnd())
   .join('\n')

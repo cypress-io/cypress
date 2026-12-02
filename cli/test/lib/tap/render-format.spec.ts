@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { countsLine, definitionList, emptyState, heading, indent, layout, quoted, stateBadge, table, titleLine } from '../../../lib/tap/render/format'
 
 // chalk's color level depends on where the suite runs, so strip escape codes
 // before asserting — these target the shared layout, not the colors.
-const plain = (value: string): string => stripAnsi(value)
+const plain = (value: string): string => stripVTControlCharacters(value)
 const plainLines = (lines: string[]): string[] => lines.map(plain)
 
 describe('lib/tap/render/format', () => {
