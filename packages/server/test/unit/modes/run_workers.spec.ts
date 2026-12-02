@@ -139,28 +139,27 @@ describe('lib/modes/run-workers', () => {
   })
 
   describe('workerEnv', () => {
-    it('gives each worker its index and downloads folder, and leaves the fixed debugging port to the coordinator', () => {
-      const env = workerEnv({ PATH: '/bin', ELECTRON_RUN_AS_NODE: '1', CYPRESS_REMOTE_DEBUGGING_PORT: '9222', FORCE_COLOR: '0' }, 2, '/project/downloads', true)
+    it('gives each worker its index and leaves the fixed debugging port to the coordinator', () => {
+      const env = workerEnv({ PATH: '/bin', ELECTRON_RUN_AS_NODE: '1', CYPRESS_REMOTE_DEBUGGING_PORT: '9222', FORCE_COLOR: '0' }, 2, true)
 
       expect(env).toEqual({
         PATH: '/bin',
         FORCE_COLOR: '1',
         CYPRESS_WORKER_INDEX: '2',
-        CYPRESS_DOWNLOADS_FOLDER: path.join('/project/downloads', 'worker-2'),
       })
     })
 
     it('points a worker at the coordinator\'s component testing dev server', () => {
-      expect(workerEnv({}, 1, '/project/downloads', false, false, 61234)).toMatchObject({ CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT: '61234' })
-      expect(workerEnv({}, 1, '/project/downloads', false)).not.toHaveProperty('CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT')
+      expect(workerEnv({}, 1, false, false, 61234)).toMatchObject({ CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT: '61234' })
+      expect(workerEnv({}, 1, false)).not.toHaveProperty('CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT')
     })
 
     it('runs Electron as plain Node for a worker that does not need Electron', () => {
-      expect(workerEnv({}, 1, '/d', false, true).ELECTRON_RUN_AS_NODE).toBe('1')
+      expect(workerEnv({}, 1, false, true).ELECTRON_RUN_AS_NODE).toBe('1')
     })
 
     it('keeps the inherited FORCE_COLOR when stdout is not a terminal', () => {
-      expect(workerEnv({ FORCE_COLOR: '0' }, 1, '/d', false).FORCE_COLOR).toBe('0')
+      expect(workerEnv({ FORCE_COLOR: '0' }, 1, false).FORCE_COLOR).toBe('0')
     })
   })
 
@@ -259,7 +258,7 @@ describe('lib/modes/run-workers', () => {
           capture?.mockRestore()
         }),
       }
-      const coordinator = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, downloadsFolder: '/downloads', record: {}, bundle: vi.fn(), write: () => {} })
+      const coordinator = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, record: {}, bundle: vi.fn(), write: () => {} })
       const hooks = coordinator.hooks(cloud)
 
       expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts', instanceId: 'cloud-1' })
@@ -340,7 +339,7 @@ describe('lib/modes/run-workers', () => {
     it('compiles every spec in the run once, whichever spec a worker asks for', async () => {
       const updateSpecs = vi.fn()
       const specs = [spec('a.cy.tsx'), spec('b.cy.tsx'), spec('c.cy.tsx')]
-      const coordinator = startCoordinator({ specs, workers: 1, downloadsFolder: '/downloads', bundle: vi.fn(), devServer: { port: 8080, updateSpecs }, write: () => {} })
+      const coordinator = startCoordinator({ specs, workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs }, write: () => {} })
 
       await coordinator.compileDevServerSpecs()
       await coordinator.compileDevServerSpecs()

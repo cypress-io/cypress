@@ -524,6 +524,11 @@ export function mergeDefaults (
 
   config = setAbsolutePaths(config)
 
+  // concurrent workers downloading the same file name would overwrite each other
+  if (config.downloadsFolder && (options.workerIndex != null || Number(options.workers) > 1)) {
+    config.downloadsFolder = path.join(config.downloadsFolder, `worker-${options.workerIndex ?? 0}`)
+  }
+
   config = setNodeBinary(config, options.userNodePath, options.userNodeVersion)
 
   debug('validate that there is no breaking config options before setupNodeEvents')

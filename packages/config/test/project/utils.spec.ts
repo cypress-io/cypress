@@ -1179,6 +1179,18 @@ describe('config/src/project/utils', () => {
       expect(cfg.workerIndex).toBe(2)
     })
 
+    it('keeps downloadsFolder without --workers', async function () {
+      await defaults('downloadsFolder', '/foo/bar/cypress/downloads', {}, { isTextTerminal: true, workers: 1 })
+    })
+
+    it('gives the --workers coordinator its own downloadsFolder', async function () {
+      await defaults('downloadsFolder', '/foo/bar/cypress/downloads/worker-0', {}, { isTextTerminal: true, workers: 3 })
+    })
+
+    it('gives a spawned worker its own downloadsFolder', async function () {
+      await defaults('downloadsFolder', '/foo/bar/custom/worker-2', { downloadsFolder: 'custom' }, { isTextTerminal: true, workerIndex: 2 })
+    })
+
     it('can override socketId in options', async function () {
       const cfg = await defaults('socketId', '1234', { projectRoot: '/foo/bar/', supportFile: false }, { socketId: '1234' })
 

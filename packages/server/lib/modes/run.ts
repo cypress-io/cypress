@@ -227,7 +227,7 @@ const removeOldProfiles = (browser) => {
   })
 }
 
-async function trashAssets (config: Cfg) {
+async function trashAssets (config: Cfg, workers: number) {
   if (config.trashAssetsBeforeRuns !== true) {
     return
   }
@@ -236,7 +236,8 @@ async function trashAssets (config: Cfg) {
     await Promise.all([
       trash.folder(config.videosFolder),
       typeof config.screenshotsFolder === 'string' ? trash.folder(config.screenshotsFolder) : Promise.resolve(),
-      trash.folder(config.downloadsFolder),
+      // with workers, downloadsFolder is this process's own worker-0 subfolder
+      trash.folder(workers > 1 ? path.dirname(config.downloadsFolder) : config.downloadsFolder),
     ])
   } catch (err) {
     // dont make trashing assets fail the build
@@ -1213,6 +1214,8 @@ async function ready (options: ReadyOptions) {
 
   specPattern = relativeSpecPattern(projectRoot, specPattern)
 
+  const workers = isWorker || options.workers == null ? 1 : resolveWorkerCount(options.workers)
+
   const [sys, browser] = await Promise.all([
     system.info(),
     (async () => {
@@ -1222,7 +1225,7 @@ async function ready (options: ReadyOptions) {
 
       return browser
     })(),
-    isWorker ? undefined : trashAssets(config),
+    isWorker ? undefined : trashAssets(config, workers),
   ])
 
   const specs = project.ctx.project.specs
@@ -1265,13 +1268,11 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
-  const workers = isWorker || options.workers == null ? 1 : resolveWorkerCount(options.workers)
   const durationsFile = specDurationsPath(projectRoot)
   const durations = workers > 1 && !record ? await readSpecDurations(durationsFile) : undefined
   const coordinator = workers > 1 ? startCoordinator({
     specs,
     workers,
-    downloadsFolder: config.downloadsFolder,
     durations,
     record: record ? { ciBuildId } : undefined,
     bundle: (filePath) => preprocessor.getFile(filePath, config),

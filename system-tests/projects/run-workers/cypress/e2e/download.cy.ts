@@ -9,5 +9,5 @@ it('downloads a file', () => {
     link.click()
   })
 
-  cy.wait(4000)
+  cy.readFile(`${Cypress.config('downloadsFolder')}/hello.txt`).should('eq', 'hello')
 })

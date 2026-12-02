@@ -60,7 +60,7 @@ describe('cypress run --workers', () => {
       // TODO(webkit): check the download once Cypress supports downloads in WebKit
       if (browser !== 'webkit') {
         const downloadWorker = specWorkers.get('cypress/e2e/download.cy.ts')
-        const downloadsFolder = downloadWorker === '0' ? 'downloads' : path.join('downloads', `worker-${downloadWorker}`)
+        const downloadsFolder = path.join('downloads', `worker-${downloadWorker}`)
 
         expect(await fs.pathExistsAsync(path.join(projectPath, 'cypress', downloadsFolder, 'hello.txt'))).to.be.true
       }

@@ -172,12 +172,11 @@ export const crashedSpecResult = (spec: SpecWithRelativeRoot, error: Error): Run
 
 export const SHARED_DEV_SERVER_PORT_ENV = 'CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT'
 
-export const workerEnv = (base: NodeJS.ProcessEnv, workerIndex: number, downloadsFolder: string, colors: boolean, runAsNode = false, devServerPort?: number): NodeJS.ProcessEnv => {
+export const workerEnv = (base: NodeJS.ProcessEnv, workerIndex: number, colors: boolean, runAsNode = false, devServerPort?: number): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = {
     ...base,
     FORCE_COLOR: colors ? '1' : base.FORCE_COLOR,
     [WORKER_INDEX_ENV]: String(workerIndex),
-    CYPRESS_DOWNLOADS_FOLDER: path.join(downloadsFolder, `worker-${workerIndex}`),
   }
 
   if (devServerPort) {
@@ -353,10 +352,9 @@ export const workerExitNotice = (index: number, { code, signal, abandoned, finis
   return undefined
 }
 
-export function startCoordinator ({ specs, workers, downloadsFolder, durations, record, bundle, devServer, runAsNode = false, write = process.stdout.write.bind(process.stdout) }: {
+export function startCoordinator ({ specs, workers, durations, record, bundle, devServer, runAsNode = false, write = process.stdout.write.bind(process.stdout) }: {
   specs: SpecWithRelativeRoot[]
   workers: number
-  downloadsFolder: string
   durations?: SpecDurations
   /** Set when recording: every worker joins the same Cloud run and gets its specs from Cloud. */
   record?: RecordSettings
@@ -418,7 +416,7 @@ export function startCoordinator ({ specs, workers, downloadsFolder, durations, 
       stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
       // keeps Dates and other non-JSON values in per-spec results intact
       serialization: 'advanced',
-      env: workerEnv(process.env, index, downloadsFolder, Boolean(process.stdout.isTTY), Boolean(entryScript), devServer?.port),
+      env: workerEnv(process.env, index, Boolean(process.stdout.isTTY), Boolean(entryScript), devServer?.port),
     })
 
     children.push(child)
