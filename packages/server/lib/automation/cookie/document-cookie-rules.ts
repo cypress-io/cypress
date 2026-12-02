@@ -1,5 +1,5 @@
 import { Cookie, canonicalDomain, defaultPath, domainMatch, getPublicSuffix, pathMatch } from 'tough-cookie'
-import { expiryTime } from './jar'
+import { expiryTime, tryCanonicalDomain } from './jar'
 
 // Shared with the cross-origin AUT injection, so both apply the rules a browser
 // applies to a document.cookie write that tough-cookie does not.
@@ -78,7 +78,12 @@ export const parseDocumentCookie = (cookieString: string, pathname: string): Coo
   }
 
   if (cookie.domain) {
-    cookie.domain = canonicalDomain(cookie.domain) ?? null
+    const domain = tryCanonicalDomain(cookie.domain)
+
+    // browsers ignore a write whose Domain they can't parse
+    if (domain === undefined) return
+
+    cookie.domain = domain
   }
 
   if (!cookie.path) {
@@ -115,7 +120,7 @@ export const meetsDocumentCookieRules = (cookie: Pick<Cookie, 'key' | 'value' | 
 
 // document.cookie can't replace an HttpOnly cookie, and an insecure page can't shadow a Secure one
 // TTL() does not count the time since a Max-Age cookie was created
-export const isExpired = (cookie: Pick<Cookie, 'expiryTime'>) => expiryTime(cookie) <= Date.now()
+export const isExpired = (cookie: Pick<Cookie, 'expiryTime' | 'creation'>) => expiryTime(cookie) <= Date.now()
 
 // browsers report an IPv6 host in brackets and a domain cookie with a leading dot
 export const isSameCookie = (existing: ExistingCookie, cookie: StoredCookie) => {

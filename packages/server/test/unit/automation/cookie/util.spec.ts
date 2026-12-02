@@ -59,6 +59,13 @@ describe('lib/automation/cookie/util', () => {
 
       expect(cookieMatches(cookie, filter, { strictDomain: true })).toBe(false)
     })
+
+    it('does not match a filter domain that URL parsing rejects', () => {
+      const cookie = { domain: 'www.example.com' } as CyCookie
+      const filter = { domain: 'bü%cher.de' }
+
+      expect(cookieMatches(cookie, filter)).toBe(false)
+    })
   })
 
   describe('.isHostOnlyCookie', () => {

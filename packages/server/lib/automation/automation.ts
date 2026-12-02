@@ -5,10 +5,9 @@ import { Screenshot } from './screenshot'
 import type { BrowserPreRequest } from '@packages/proxy'
 import type { AutomationCommands, AutomationMiddleware, OnRequestEvent, OnServiceWorkerClientSideRegistrationUpdated, OnServiceWorkerRegistrationUpdated, OnServiceWorkerVersionUpdated } from '@packages/types'
 import type { SerializableAutomationCookie } from './cookie/jar'
-import { automationCookieToToughCookie, cookieJar, writtenToJar } from './cookie/jar'
+import { automationCookieToToughCookie, cookieJar, tryCanonicalDomain, writtenToJar } from './cookie/jar'
 import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/service-worker-manager'
 import Debug from 'debug'
-import { canonicalDomain } from 'tough-cookie'
 import { AutomationNotImplemented } from './automation_not_implemented'
 
 const debug = Debug('cypress:server:automation')
@@ -219,7 +218,7 @@ export class Automation {
           return this.cookies.clearCookie(data, automate)
           .then(async (cleared) => {
             // the browser clears one cookie, which may be one set for a parent domain
-            const domain = canonicalDomain(cleared?.domain?.replace(/^\./, '') || data.domain) ?? ''
+            const domain = tryCanonicalDomain(cleared?.domain?.replace(/^\./, '') || data.domain) ?? ''
             const inJar = cookieJar.getAllCookies().filter((cookie) => cookie.key === data.name && cookie.domain === domain)
 
             if (!cleared?.path || inJar.every((cookie) => cookie.path === cleared.path)) {
@@ -234,7 +233,7 @@ export class Automation {
               // without the browser's answer, only the cookie it returned is known to be cleared
               if (!remaining) return path !== cleared.path
 
-              return remaining.some((cookie) => cookie && cookie.name === data.name && cookie.path === path && canonicalDomain(cookie.domain.replace(/^\./, '')) === domain)
+              return remaining.some((cookie) => cookie && cookie.name === data.name && cookie.path === path && tryCanonicalDomain(cookie.domain.replace(/^\./, '')) === domain)
             }
 
             inJar.forEach(({ path }) => {

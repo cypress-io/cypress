@@ -263,6 +263,14 @@ describe('lib/request', () => {
       expect(await sameSiteSentFor('sid=tok_7f3a; SameSite="None"')).toBeUndefined()
     })
 
+    it('skips a cookie whose Domain URL parsing rejects, and sets the rest', async () => {
+      const automationFn = makeAutomationFn()
+
+      await (request as any).setCookiesOnBrowser({ headers: { 'set-cookie': ['sid=tok_7f3a; Domain=bü%cher.de', 'csrf=tok_91c2'] } }, 'https://www.foobar.com/login', automationFn)
+
+      expect(automationFn.mock.calls.map(([msg, cookie]) => `${msg} ${cookie.name}`)).toEqual(['set:cookie csrf'])
+    })
+
     it('passes Lax and Strict through', async () => {
       expect(await sameSiteSentFor('sid=tok_7f3a; SameSite=Lax')).toEqual('lax')
       expect(await sameSiteSentFor('sid=tok_7f3a; SameSite=Strict')).toEqual('strict')

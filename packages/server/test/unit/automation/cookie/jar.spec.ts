@@ -30,6 +30,12 @@ describe('lib/automation/cookie/jar', () => {
       expect(stored()).toEqual([])
     })
 
+    it('removes nothing for a domain that URL parsing rejects', () => {
+      jar.removeCookie({ name: 'foo', domain: 'bü%cher.de' })
+
+      expect(stored()).toHaveLength(4)
+    })
+
     it('removes the cookie at every path when none is given', () => {
       jar.removeCookie({ name: 'foo', domain: 'www.foobar.com' })
 
@@ -79,6 +85,24 @@ describe('lib/automation/cookie/jar', () => {
       jar.setCookie('sid=4; Path=/generic/specific', 'https://app.foobar.com/generic/specific', undefined)
 
       expect(seenBy('https://app.foobar.com/generic/specific')).toEqual(['sid=4', 'sid=2', 'sid=1', 'sid=3'])
+    })
+
+    it('stops sending a Max-Age cookie once it expires, however often it is read', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
+
+      try {
+        jar.setCookie('sid=tok_7f3a; Max-Age=60', 'https://www.foobar.com/', undefined)
+
+        vi.setSystemTime(new Date('2026-11-20T12:00:30Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual(['sid=tok_7f3a'])
+
+        vi.setSystemTime(new Date('2026-11-20T12:01:01Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual([])
+        expect(stored()).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('withholds a Secure cookie by the given `secure` rather than the url\'s scheme', () => {

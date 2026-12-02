@@ -1,4 +1,4 @@
-import { Cookie, CookieJar as ToughCookieJar, canonicalDomain } from 'tough-cookie'
+import { Cookie, CookieJar as ToughCookieJar, canonicalDomain, domainMatch } from 'tough-cookie'
 import type { AutomationCookie } from './automation'
 
 interface SerializableAutomationCookie extends Omit<AutomationCookie, 'expiry' | 'sameSite'> {
@@ -17,9 +17,33 @@ interface CookieData {
 
 export type SameSiteContext = 'strict' | 'lax' | 'none' | undefined
 
-// a session cookie never expires. tough-cookie's expiryTime() returns undefined for
-// one whose expires has been cleared and that has no maxAge
-export const expiryTime = (cookie: Pick<Cookie, 'expiryTime'>) => cookie.expiryTime() ?? Infinity
+// Max-Age counts from when the cookie was set, and a session cookie never expires.
+// tough-cookie's own expiryTime() counts Max-Age from the last read, which every
+// getCookies() moves to now, and returns undefined for a cookie whose expires has
+// been cleared and that has no maxAge
+export const expiryTime = (cookie: Pick<Cookie, 'expiryTime' | 'creation'>) => {
+  return cookie.expiryTime(cookie.creation instanceof Date ? cookie.creation : undefined) ?? Infinity
+}
+
+// undefined for a domain that URL parsing rejects, such as `bü%cher.de`, for which
+// tough-cookie's canonicalDomain() throws
+export const tryCanonicalDomain = (domain: string | null | undefined) => {
+  try {
+    return canonicalDomain(domain)
+  } catch {
+    return undefined
+  }
+}
+
+// false for a domain that URL parsing rejects, such as `bü%cher.de`, for which
+// tough-cookie's domainMatch() throws
+export const tryDomainMatch = (domain: string | null | undefined, cookieDomain: string | null | undefined) => {
+  try {
+    return !!domainMatch(domain, cookieDomain)
+  } catch {
+    return false
+  }
+}
 
 export const toughCookieToAutomationCookie = (toughCookie: Cookie, defaultDomain: string): SerializableAutomationCookie => {
   // tough-cookie is smart enough to determine the expiryTime based on maxAge and expiry
@@ -116,8 +140,17 @@ export class CookieJar {
     const requestUrl = secure === undefined ? url : url.replace(/^[a-z][a-z\d+.-]*:/i, secure ? 'https:' : 'http:')
 
     // tough-cookie orders the cookies for the Cookie header, longest path first, only
-    // when `sort` is among the options
-    return this._cookieJar.getCookiesSync(requestUrl, { sameSiteContext, http, sort: true })
+    // when `sort` is among the options. expired cookies are dropped here by
+    // `expiryTime` rather than by tough-cookie, whose own check never expires a
+    // Max-Age cookie that keeps being read
+    return this._cookieJar.getCookiesSync(requestUrl, { sameSiteContext, http, sort: true, expire: false })
+    .filter((cookie) => {
+      if (expiryTime(cookie) > Date.now()) return true
+
+      this._cookieJar.store.removeCookie(cookie.domain, cookie.path, cookie.key, () => {})
+
+      return false
+    })
   }
 
   getAllCookies () {
@@ -138,7 +171,10 @@ export class CookieJar {
   // without a path, removes the cookie at every path
   removeCookie ({ name, domain: givenDomain, path }: CookieData) {
     // the jar stores an IPv6 host without its brackets
-    const domain = canonicalDomain(givenDomain)
+    const domain = tryCanonicalDomain(givenDomain)
+
+    if (domain === undefined) return
+
     const paths = path ? [path] : this.getAllCookies()
     .filter((cookie) => cookie.key === name && cookie.domain === domain)
     .map((cookie) => cookie.path)

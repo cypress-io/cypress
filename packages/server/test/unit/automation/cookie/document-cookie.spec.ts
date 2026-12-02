@@ -87,10 +87,10 @@ describe('lib/automation/cookie/document-cookie', () => {
     })
 
     it('a parent Domain within a registrable domain under a private or multi-label suffix, or a TLD the list does not know', async () => {
-      await write('foo=bar; Domain=myapp.herokuapp.com', 'https://staging.myapp.herokuapp.com/')
-      await write('foo=bar; Domain=cypress-io.github.io', 'https://docs.cypress-io.github.io/')
-      await write('foo=bar; Domain=example.co.uk', 'https://www.example.co.uk/')
-      await write('foo=bar; Domain=foobar.customtld', 'http://www.foobar.customtld/')
+      await write('sid=tok_7f3a; Domain=myapp.herokuapp.com', 'https://staging.myapp.herokuapp.com/')
+      await write('sid=tok_7f3a; Domain=cypress-io.github.io', 'https://docs.cypress-io.github.io/')
+      await write('sid=tok_7f3a; Domain=example.co.uk', 'https://www.example.co.uk/')
+      await write('sid=tok_7f3a; Domain=foobar.customtld', 'http://www.foobar.customtld/')
 
       expect(automation.setCookie.mock.calls.map(([cookie]) => cookie.domain)).toEqual(['myapp.herokuapp.com', 'cypress-io.github.io', 'example.co.uk', 'foobar.customtld'])
     })
@@ -187,9 +187,11 @@ describe('lib/automation/cookie/document-cookie', () => {
     it('a cookie for a public suffix', () => expectIgnored('foo=bar; Domain=com'))
 
     it('a cookie for a private or multi-label public suffix', async () => {
-      await expectIgnored('foo=bar; Domain=herokuapp.com', 'https://myapp.herokuapp.com/')
-      await expectIgnored('foo=bar; Domain=co.uk', 'https://www.example.co.uk/')
+      await expectIgnored('sid=tok_7f3a; Domain=herokuapp.com', 'https://myapp.herokuapp.com/')
+      await expectIgnored('sid=tok_7f3a; Domain=co.uk', 'https://www.example.co.uk/')
     })
+
+    it('a Domain that URL parsing rejects', () => expectIgnored('sid=tok_7f3a; Domain=bü%cher.de', 'https://www.bücher.de/'))
 
     it('a Domain with no registrable part that is not the page host', async () => {
       await expectIgnored('foo=bar; Domain=localhost', 'http://app.localhost:3500/')

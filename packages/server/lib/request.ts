@@ -2,7 +2,7 @@ import _ from 'lodash'
 import cypressRequest from '@cypress/request'
 import cypressRequestPromise from '@cypress/request-promise'
 import url from 'url'
-import { Cookie, domainMatch } from 'tough-cookie'
+import { Cookie } from 'tough-cookie'
 import debugModule from 'debug'
 import Promise from 'bluebird'
 import stream from 'stream'
@@ -10,6 +10,7 @@ import duplexify from 'duplexify'
 import { agent } from '@packages/network'
 import * as statusCode from './util/status_code'
 import { streamBuffer } from './util/stream_buffer'
+import { tryDomainMatch } from './automation/cookie/jar'
 
 const debug = debugModule('cypress:server:request')
 
@@ -613,7 +614,7 @@ export class Request {
         cookie.hostOnly = true
       }
 
-      if (!domainMatch(defaultDomain!, cookie.domain)) {
+      if (!tryDomainMatch(defaultDomain!, cookie.domain)) {
         debug('domain match failed:', { defaultDomain })
 
         return
