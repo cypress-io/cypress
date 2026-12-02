@@ -9,7 +9,6 @@ import type { RecordSchemaVersions } from './validations/cloudValidations'
 import { getExample, assertSchema } from './validations/cloudValidations'
 
 import * as jose from 'jose'
-import base64Url from 'base64url'
 
 import systemTests from './system-tests'
 
@@ -415,7 +414,7 @@ const onServer = (routes) => {
           return crypto.createSecretKey(
             crypto.privateDecrypt(
               TEST_PRIVATE,
-              Buffer.from(base64Url.toBase64(jwe.recipients[0].encrypted_key), 'base64'),
+              Buffer.from(jwe.recipients[0].encrypted_key, 'base64url'),
             ),
           )
         }
