@@ -4,6 +4,7 @@
 **Bugfixes:**
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
+- Fixed a regression in [16.0.0](#16-0-0) where, in Chrome, Edge, and other Chromium-based browsers except Electron, Cypress removed response headers that the browser accepted but that contained characters such as an emoji. A download whose `Content-Disposition` filename contained one was saved under the last segment of its URL instead. Fixes [#35618](https://github.com/cypress-io/cypress/issues/35618).
 
 **Dependency Updates:**
 
