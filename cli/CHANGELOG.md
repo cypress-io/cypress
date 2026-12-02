@@ -1,6 +1,10 @@
 <!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
 ## 16.5.1
 
+**Performance:**
+
+- Test pages load less JavaScript when a spec starts, including inside [`cy.origin()`](https://on.cypress.io/origin), because the code that [`cy.prompt()`](https://on.cypress.io/prompt) uses to load its Cloud code now loads only once that Cloud code is ready. Fixed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
+
 **Bugfixes:**
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
