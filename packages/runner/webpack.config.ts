@@ -61,11 +61,22 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
+// The driver's sinon reaches nise, whose `module` field points webpack at a
+// prebuilt bundle with its own copies of lolex, samsam and a text-encoding
+// polyfill. Bundling nise from source lets it share sinon's copies. Its only
+// use of the polyfill is a fallback for browsers without `TextEncoder`, which
+// every supported browser has, so that module is left out.
+const niseAliases = {
+  'nise$': require.resolve('nise/lib/index.js', { paths: [path.resolve(__dirname, '../driver')] }),
+  '@sinonjs/text-encoding$': false as const,
+}
+
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
     'lodash': require.resolve('lodash'),
+    ...niseAliases,
   },
 }
 
@@ -77,6 +88,10 @@ const crossOriginConfig: webpack.Configuration = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
+  },
+  resolve: {
+    ...commonConfig.resolve,
+    alias: niseAliases,
   },
 }
 
