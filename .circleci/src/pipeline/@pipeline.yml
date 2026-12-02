@@ -616,16 +616,6 @@ commands:
       - run:
           name: print yarn version
           command: yarn versions
-      - run:
-          name: Check terminal variables
-          ## make sure the TERM is set to 'xterm' in node (Linux only)
-          ## else colors (and tests) will fail
-          ## See the following information
-          ##   * http://andykdocs.de/development/Docker/Fixing+the+Docker+TERM+variable+issue
-          ##   * https://unix.stackexchange.com/questions/43945/whats-the-difference-between-various-term-variables
-          command: |
-            source ./scripts/ensure-node.sh
-            yarn check-terminal
 
   install-required-node:
     # https://discuss.circleci.com/t/switch-nodejs-version-on-machine-executor-solved/26675/2
@@ -1243,7 +1233,8 @@ commands:
       - run:
           name: Post pre-release install comment
           command: |
-            node scripts/add-install-comment.js \
+            source ./scripts/ensure-node.sh
+            node scripts/add-install-comment.mts \
               --npm << parameters.package_url_path >> \
               --binary << parameters.binary_url_path >>
 
@@ -1596,13 +1587,31 @@ commands:
                         source ./ci-ensure-node.sh
                         <<parameters.command>>
 
+  # A second pipeline on an already-built commit (a rerun, or one triggered
+  # through the API) downloads that commit's binary and npm package instead of
+  # rebuilding them, and hands them to the jobs that test them in the same
+  # workspace paths a build would.
+  # The paths are relative to the working directory so Windows' bash passes
+  # Node a native path rather than an MSYS one such as /c/Users/...
   check-if-binary-exists:
     steps:
       - run:
-          name: Check if binary exists, exit if it does
+          name: Download the binary if this commit already has one
           command: |
             source ./scripts/ensure-node.sh
-            yarn check-binary-on-cdn --version $(node ./scripts/get-next-version.js) --type binary --file cypress.zip
+            yarn check-binary-on-cdn --version $(node ./scripts/get-next-version.js) --out cdn-reuse/cypress
+      - persist_to_workspace:
+          root: cdn-reuse
+          paths:
+            - cypress
+      - run:
+          name: Skip the build if the binary was downloaded
+          command: |
+            if [[ -f cdn-reuse/cypress/cypress.zip ]]; then
+              circleci-agent step halt
+            else
+              rm -rf cdn-reuse
+            fi
 
   build-and-package-binary:
     steps:
@@ -1889,6 +1898,8 @@ jobs:
 
   lint:
     <<: *defaults
+    # Two workspaces linting at once (e.g. server and system-tests) peak above 4 GB
+    resource_class: medium+.gen2
     steps:
       - restore_cached_workspace
       - run:
@@ -2075,11 +2086,12 @@ jobs:
       - restore_cached_workspace
       - when:
           condition:
-            # several snapshots fails for windows due to paths.
-            # until these are fixed, run the tests that are working.
             equal: [ *windows-executor, << parameters.executor >> ]
           steps:
-            - run: yarn test-scripts scripts/**/*spec.js
+            - windows_reinstall_deps
+            - run:
+                name: Test scripts
+                command: yarn test-scripts
             - sanitize-verify-and-store-mocha-results
       - unless:
           condition:

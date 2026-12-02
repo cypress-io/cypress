@@ -5,7 +5,8 @@ import {
   fork,
   spawn,
 } from 'child_process'
-import through2 from 'through2'
+import { Transform } from 'node:stream'
+import type { TransformOptions } from 'node:stream'
 import util from 'util'
 
 import { prefixLog, prefixStream } from './prefixStream'
@@ -20,8 +21,8 @@ export type AllSpawnableApps =
   | `cy:${string}`
 
 interface TapThroughConfig {
-  tapOut?: through2.TransformFunction
-  tapErr?: through2.TransformFunction
+  tapOut?: TransformOptions['transform']
+  tapErr?: TransformOptions['transform']
 }
 
 interface SpawnedOptions extends TapThroughConfig, SpawnOptions {
@@ -199,23 +200,27 @@ function streamHandler (cp: ChildProcess, config: StreamHandlerConfig) {
   const dfd = Promise.withResolvers<ChildProcess>()
   const { command, tapErr = null, tapOut = null, prefix, waitForExit, waitForData = true } = config
   const prefixedStdout = cp.stdout?.pipe(
-    through2(function (chunk, enc, cb) {
-      if (tapOut) {
-        tapOut.call(this, chunk, enc, cb)
-      } else {
-        cb(null, chunk)
-      }
+    new Transform({
+      transform (chunk, enc, cb) {
+        if (tapOut) {
+          tapOut.call(this, chunk, enc, cb)
+        } else {
+          cb(null, chunk)
+        }
+      },
     }),
   )
   .pipe(prefixStream(`${prefix}:${cp.pid}`))
 
   const prefixedStderr = cp.stderr?.pipe(
-    through2(function (chunk, enc, cb) {
-      if (tapErr) {
-        tapErr.call(this, chunk, enc, cb)
-      } else {
-        cb(null, chunk)
-      }
+    new Transform({
+      transform (chunk, enc, cb) {
+        if (tapErr) {
+          tapErr.call(this, chunk, enc, cb)
+        } else {
+          cb(null, chunk)
+        }
+      },
     }),
   )
   .pipe(prefixStream(`${prefix}:${cp.pid}`))
