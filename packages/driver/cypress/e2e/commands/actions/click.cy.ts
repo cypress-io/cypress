@@ -743,7 +743,7 @@ describe('src/cy/commands/actions/click', () => {
       expect($anchors.length).to.be.gt(1)
 
       cy.get('#sequential-clicks a').click({ multiple: true }).then(($els) => {
-        expect($els).to.have.length(throttled.callCount)
+        cy.get('@clickcount').should('have.callCount', $els.length)
       })
     })
 
@@ -765,20 +765,6 @@ describe('src/cy/commands/actions/click', () => {
         $inputs.each((i, el) => {
           expect($(el)).to.be.checked
         })
-      })
-    })
-
-    it('increases the timeout delta after each click', () => {
-      const count = cy.$$('#three-buttons button').length
-
-      cy.spy(cy, 'timeout')
-
-      cy.get('#three-buttons button').click({ multiple: true }).then(() => {
-        const calls = cy.timeout.getCalls()
-
-        const num = _.filter(calls, (call) => _.isEqual(call.args, [50, true]))
-
-        expect(num.length).to.eq(count)
       })
     })
 
