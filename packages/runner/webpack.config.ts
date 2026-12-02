@@ -61,13 +61,19 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
-mainConfig.resolve = {
-  ...mainConfig.resolve,
+// The driver nohoists all of its dependencies, so packages it shares with
+// hoisted dependencies such as @packages/config are installed twice at the same
+// version. Point both bundles at the root copy so each holds one.
+const resolve: webpack.ResolveOptions = {
+  ...commonConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
+    'common-tags': path.dirname(require.resolve('common-tags/package.json')),
     'lodash': require.resolve('lodash'),
   },
 }
+
+mainConfig.resolve = resolve
 
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
@@ -78,6 +84,7 @@ const crossOriginConfig: webpack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
   },
+  resolve,
 }
 
 const mainInjectionConfig: webpack.Configuration = {
