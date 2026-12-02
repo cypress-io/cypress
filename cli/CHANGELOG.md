@@ -7,13 +7,16 @@
 
 **Bugfixes:**
 
+- Fixed a regression in [16.0.0](#16-0-0) where [`cy.screenshot()`](https://on.cypress.io/screenshot) timed out in the Electron browser on Linux when Cypress ran in a Wayland desktop session, such as the default session on Ubuntu 26.04. This affected `cypress run` without `--headed`, and `cypress open --headless`. Fixes [#35508](https://github.com/cypress-io/cypress/issues/35508).
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 - Fixed an issue where Angular component tests with webpack failed with "`<spec>` is missing from the TypeScript compilation" when the project's build tsconfig, such as `tsconfig.app.json`, listed the specs in `exclude` to keep them out of `ng build`. Fixed in [#35542](https://github.com/cypress-io/cypress/pull/35542).
+- Fixed a regression in [16.0.0](#16-0-0) where, in Chrome, Edge, and other Chromium-based browsers except Electron, Cypress removed response headers that the browser accepted but that contained characters such as an emoji. A download whose `Content-Disposition` filename contained one was saved under the last segment of its URL instead. Fixes [#35618](https://github.com/cypress-io/cypress/issues/35618).
 
 **Dependency Updates:**
 
 - Upgraded the `cross-spawn` bundled in the Cypress binary from `7.0.6` to `7.1.2` to address a [Command Injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (CVE-2026-137199) vulnerability reported in security scans. Addresses [#35622](https://github.com/cypress-io/cypress/issues/35622).
 - Upgraded the transitive `@babel/plugin-transform-modules-systemjs` dependency of `@babel/preset-env` in `@cypress/webpack-batteries-included-preprocessor` from `7.27.1` to `7.29.16` to address a [Type Confusion](https://security.snyk.io/vuln/SNYK-JS-BABELPLUGINTRANSFORMMODULESSYSTEMJS-16624576) (CVE-2026-44728) vulnerability reported in security scans. Addressed in [#35609](https://github.com/cypress-io/cypress/pull/35609).
+- Upgraded the transitive `websocket-driver` dependency of `sockjs` in `@cypress/webpack-dev-server` from `0.7.5` to `0.8.3`, along with its `websocket-extensions` dependency from `0.1.4` to `0.3.0`, to address [Data Amplification](https://security.snyk.io/vuln/SNYK-JS-WEBSOCKETDRIVER-22743215) (CVE-2026-134813), [Allocation of Resources Without Limits or Throttling](https://security.snyk.io/vuln/SNYK-JS-WEBSOCKETDRIVER-23188800) (CVE-2026-140000, CVE-2026-140001, CVE-2026-140002) and [Uncaught Exception](https://security.snyk.io/vuln/SNYK-JS-WEBSOCKETDRIVER-23188806) (CVE-2026-140003, CVE-2026-140004, CVE-2026-140005) vulnerabilities reported in security scans. Addressed in [#35630](https://github.com/cypress-io/cypress/pull/35630).
 
 ## 16.5.0
 
