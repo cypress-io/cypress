@@ -644,6 +644,7 @@
     }
   },
   "ignore": [
+    "perf-benchmarks/**",
     "**/dist/**",
     "**/build/**",
     "**/cjs/**",
