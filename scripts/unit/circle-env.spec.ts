@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 
-const { _checkCanaries } = require('../circle-env')
+const { _checkCanaries } = require('../circle-env.mts')
 
 describe('circle-env', () => {
   const cachedEnv = { ...process.env }
