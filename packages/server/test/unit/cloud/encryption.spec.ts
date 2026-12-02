@@ -27,10 +27,11 @@ describe('encryption', () => {
     vi.restoreAllMocks()
   })
 
-  // Cypress Cloud decodes every field of the JWE, so each one is pinned to a
-  // known unpadded base64url value. A fixed iv and secret key make the
-  // ciphertext and tag reproducible. The iv is `Tg+yPHoN/yu1fneX` in standard
-  // base64, so its expected value also covers the `-` and `_` alphabet.
+  // Cypress Cloud decodes every field of the JWE. The header and iv are pinned
+  // to known values, and the iv is `Tg+yPHoN/yu1fneX` in standard base64, so it
+  // also covers the `-` and `_` alphabet. Passing a secret key leaves the iv as
+  // the only randomBytes call. The ciphertext and tag depend on zlib's output,
+  // so each is compared with its own bytes re-encoded by hand.
   it('encodes each JWE field as unpadded base64url', async () => {
     vi.spyOn(crypto, 'randomBytes').mockImplementationOnce(() => Buffer.from('4e0fb23c7a0dff2bb57e7797', 'hex'))
 
@@ -44,8 +45,11 @@ describe('encryption', () => {
 
     expect(jwe.protected).toBe('eyJhbGciOiJSU0EtT0FFUCIsImVuYyI6IkEyNTZHQ00iLCJ6aXAiOiJERUYifQ')
     expect(jwe.iv).toBe('Tg-yPHoN_yu1fneX')
-    expect(jwe.ciphertext).toBe('MX19KUrUPePO4K_g-Z0lyoHMZnqexdgc3Z5_f-AIOzUIkAMhqjMtXzmZ774')
-    expect(jwe.tag).toBe('u_Kiwif4WLs4uItEoCRKZQ')
+
+    const toUnpaddedBase64url = (bytes: Buffer) => bytes.toString('base64').replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')
+
+    expect(jwe.ciphertext).toBe(toUnpaddedBase64url(Buffer.from(jwe.ciphertext, 'base64url')))
+    expect(jwe.tag).toBe(toUnpaddedBase64url(Buffer.from(jwe.tag, 'base64url')))
     // RSA-OAEP padding is random, so the wrapped key changes on every call.
     // 256 bytes encode to 342 characters once the `==` padding is dropped.
     expect(jwe.recipients[0].encrypted_key).toMatch(/^[\w-]{342}$/)
