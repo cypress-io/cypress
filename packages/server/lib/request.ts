@@ -18,26 +18,13 @@ const NETWORK_ERRORS = 'ECONNREFUSED ECONNRESET EPIPE EHOSTUNREACH EAI_AGAIN ENO
 const VERBOSE_REQUEST_OPTS = 'followRedirect strictSSL'.split(' ')
 const HTTP_CLIENT_REQUEST_EVENTS = 'abort connect continue information socket timeout upgrade'.split(' ')
 const TLS_VERSION_ERROR_RE = /TLSV1_ALERT_PROTOCOL_VERSION|UNSUPPORTED_PROTOCOL/
-const SAMESITE_NONE_RE = /; +samesite=(?:'none'|"none"|none)/i
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
-const convertSameSiteToughToExtension = (sameSite, setCookie) => {
-  // tough-cookie@4.0.0 uses 'none' as a default, so run this regex to detect if
-  // SameSite=None was not explicitly set
-  // @see https://github.com/salesforce/tough-cookie/issues/191
-  const isUnspecified = (sameSite === 'none') && !SAMESITE_NONE_RE.test(setCookie)
-
-  if (isUnspecified) {
-    // not explicitly set, so fall back to the browser's default
-    return undefined
-  }
-
-  if (sameSite === 'none') {
-    return 'no_restriction'
-  }
-
-  return sameSite
+// SameSite=None becomes 'no_restriction', the extension's name for it. A cookie
+// without a SameSite stays undefined, so the browser applies its default
+const convertSameSiteToughToExtension = (sameSite) => {
+  return sameSite === 'none' ? 'no_restriction' : sameSite
 }
 
 const getOriginalHeaders = (req: Record<string, any> = {}) => {
@@ -638,7 +625,7 @@ export class Request {
         cookie.expiry = expiry / 1000
       }
 
-      cookie.sameSite = convertSameSiteToughToExtension(cookie.sameSite, cyCookie)
+      cookie.sameSite = convertSameSiteToughToExtension(cookie.sameSite)
 
       cookie = _.pick(cookie, SERIALIZABLE_COOKIE_PROPS)
 

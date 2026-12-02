@@ -234,6 +234,41 @@ describe('lib/request', () => {
     })
   })
 
+  describe('#setCookiesOnBrowser', () => {
+    const sameSiteSentFor = async (setCookie: string) => {
+      const automationFn = makeAutomationFn()
+
+      await (request as any).setCookiesOnBrowser({ headers: { 'set-cookie': setCookie } }, 'https://www.foobar.com/login', automationFn)
+
+      const [msg, cookie] = automationFn.mock.calls[0]
+
+      expect(msg).toEqual('set:cookie')
+
+      return cookie.sameSite
+    }
+
+    it('sends an explicit SameSite=None as no_restriction, however the attribute is spaced or cased', async () => {
+      for (const setCookie of [
+        'sid=tok_7f3a; Secure; SameSite=None',
+        'sid=tok_7f3a; Secure;SameSite=None',
+        'sid=tok_7f3a; Secure; SameSite = None',
+        'sid=tok_7f3a; Secure; samesite=NONE',
+      ]) {
+        expect(await sameSiteSentFor(setCookie), setCookie).toEqual('no_restriction')
+      }
+    })
+
+    it('leaves SameSite unset when the header does not give a valid one', async () => {
+      expect(await sameSiteSentFor('sid=tok_7f3a')).toBeUndefined()
+      expect(await sameSiteSentFor('sid=tok_7f3a; SameSite="None"')).toBeUndefined()
+    })
+
+    it('passes Lax and Strict through', async () => {
+      expect(await sameSiteSentFor('sid=tok_7f3a; SameSite=Lax')).toEqual('lax')
+      expect(await sameSiteSentFor('sid=tok_7f3a; SameSite=Strict')).toEqual('strict')
+    })
+  })
+
   describe('#normalizeResponse', () => {
     let push: Mock
 

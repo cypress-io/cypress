@@ -5,6 +5,7 @@
 
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
 - When testing across origins, the domains a cookie can be scoped to now follow the Public Suffix List as of October 2024 instead of March 2020, closer to what browsers use. A cookie for a domain added to the list since, such as `vercel.app`, `netlify.app` or `pages.dev`, can no longer be set through `document.cookie` and is no longer sent to that domain's other sites. A cookie for a domain removed from the list since, such as `netlify.com`, is now accepted and sent.
+- A cookie set by a response to [`cy.request()`](https://on.cypress.io/request) or [`cy.visit()`](https://on.cypress.io/visit) with `;SameSite=None` or `SameSite = None` now keeps `SameSite=None` instead of the browser's default.
 
 **Dependency Updates:**
 
