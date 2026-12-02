@@ -18,3 +18,13 @@
 2026-12-02T13:30:20.181Z [9/36] open-run-008-cy-15.21.2-open-run-r1 (idle 100.0%)
 2026-12-02T13:33:46.637Z     ok ready 3.05 s cpu 247.482 s foreign 0.024
 2026-12-02T13:33:51.652Z [10/36] open-run-009-cy-16.5.0-open-run-r1 (idle 99.9%)
+2026-12-02T13:46:04.825Z     ok ready 2.51 s cpu 948.217 s foreign 0.037
+2026-12-02T13:46:09.841Z [11/36] open-run-010-cy-16.5.0-open-run-manageBrowserMemory-false-r1 (idle 99.8%)
+2026-12-02T13:48:45.467Z     ok ready 2.59 s cpu 197.453 s foreign 0.032
+2026-12-02T13:48:50.481Z [12/36] open-run-011-pw-1.65.1-ui-run-r1 (idle 99.8%)
+2026-12-02T13:51:35.088Z     ok ready 1.49 s cpu 325.222 s foreign -0.001
+2026-12-02T13:51:40.102Z [13/36] open-run-012-cy-14.5.4-open-run-r2 (idle 99.9%)
+2026-12-02T13:54:55.597Z     ok ready 2.55 s cpu 235.559 s foreign 0.032
+2026-12-02T13:55:00.609Z [14/36] open-run-013-cy-15.21.2-open-run-r2 (idle 99.8%)
+2026-12-02T13:58:23.564Z     ok ready 2.35 s cpu 239.705 s foreign 0.033
+2026-12-02T13:58:28.578Z [15/36] open-run-014-cy-16.5.0-open-run-r2 (idle 99.9%)
