@@ -337,6 +337,10 @@ describe('lib/server-base', () => {
       expect(server.createServer).toHaveBeenCalledWith(app, config, expect.any(Function))
     })
 
+    it('throws a descriptive error when config is not a plain object', () => {
+      expect(() => server.open(null, getOpenOptions())).toThrow('expected plain config object, got null')
+    })
+
     // The browser is unknown at open, so the MITM runtime must always be built:
     // a later Firefox/WebKit launch has nothing else to fall back to.
     it('creates networkProxy regardless of forceHttp1', async () => {

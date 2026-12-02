@@ -40,7 +40,7 @@ src/
 - Prefer adding an override here over repeating it in several packages. A rule only one package needs goes in that package's `eslint.config.ts`, after the shared configs.
 - Flat config replaces a rule's options rather than merging them. A package that redefines a rule already set here drops the shared options, so extend the shared block instead. `frontendOverrides`'s `no-restricted-imports` is the usual case.
 - `baseConfig`, `jsonConfig` and the other blocks are named exports; `src/index.ts` has no default export.
-- Test files lint unused expressions with `chai-friendly/no-unused-expressions` instead of `@typescript-eslint/no-unused-expressions`, so chai property assertions like `expect(x).to.be.true` pass. Test code outside the shared test globs (`test/`, `cypress/`, `*.spec.*`, `*.cy.*`) opts in with `chaiFriendlyConfig([...globs])` after `baseConfig`, as `scripts` and `system-tests` do. A disable comment in a test file has to name the `chai-friendly` rule.
+- Test files lint unused expressions with `chai-friendly/no-unused-expressions` instead of `@typescript-eslint/no-unused-expressions`, so chai property assertions like `expect(x).to.be.true` pass. Test code outside the shared test globs (`test/`, `cypress/`, `*.spec.*`, `*.cy.*`) opts in with `chaiFriendlyConfig([...globs])` after `baseConfig`, as `system-tests` does. A disable comment in a test file has to name the `chai-friendly` rule.
 - The repo root has its own `eslint.config.ts`, which lints only repo-root files and ignores every subdirectory except the top level of `.claude/` and `.cursor/`, whose settings files belong to no workspace. Each workspace lints itself. `lerna run lint` only reaches workspaces, so the root `lint` and `lint:fix` scripts run `lint:root` first, which is how CI's `linux-lint` job covers the root files.
 
 ## Adding a workspace
@@ -62,7 +62,7 @@ A new workspace lints itself with its own config:
    ```
 
 2. Add `@packages/eslint-config` (`0.0.0-development`), `eslint` (`^10.14.0`) and `jiti` (`^2.4.2`) to `devDependencies`, and set the `lint` script to plain `eslint`, which finds the config and file extensions itself. ESLint loads `eslint.config.ts` through jiti at runtime, so no source file imports it. Declaring it keeps Yarn from resolving an older hoisted copy, which fails with `You are using an outdated version of the 'jiti' library`. Knip treats jiti as config infrastructure, so `yarn health-check` does not flag it.
-3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged-spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
+3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged.spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
 4. Add the workspace to the `--scope` list of the root `lint:fix` script.
 
 If the parser reports a file `was not found by the project service`, add the file to the workspace's `tsconfig.json` `include` (or `cypress/tsconfig.json` for Cypress specs), or set `parserOptions.allowDefaultProject` for those files in the workspace's config.
@@ -237,7 +237,6 @@ These opt in:
 - `server`: `test/**` except `test/unit/**`, which runs on Vitest.
 - `system-tests`: `test/**`, `test-binary/**` and `lib/**` (the mocha harness), plus `projects/**` and `project-fixtures/**`, whose Cypress specs sit wherever each project's `specPattern` points.
 - `tooling/packherd`, `tooling/v8-snapshot`, `tooling/electron-mksnapshot`: `test/**`.
-- `scripts`: `unit/**`, which the root `test-scripts` script runs.
 - `app`: `src/**/*.spec.*`, which its component `specPattern` includes.
 
 A workspace whose specs move to another runner drops its opt-in. A new mocha suite outside these globs needs adding, or `mocha/no-exclusive-tests` won't see a `.only` in it.
@@ -310,6 +309,5 @@ graphql-eslint's processor refuses `.vue` files under flat config, and its docum
 ## Known gaps
 
 - No rule reports a duplicate JSX prop, such as two `className`s, in `.js` or `.jsx` files. `eslint-plugin-react`'s `jsx-no-duplicate-props` did; `@eslint-react/eslint-plugin` has no counterpart, and TypeScript only checks `.tsx`.
-- Nothing reports a committed `.only` in `data-context`'s Jest specs. They import `describe`, `it` and `test` from `@jest/globals`, which `mocha/no-exclusive-tests` doesn't recognise, and no Jest lint plugin is installed.
 - Vitest specs get no check for duplicate test titles, exported helpers, nested tests or empty titles. `vitest/no-identical-title` covers the first once the existing duplicates are renamed; `@vitest/eslint-plugin` has no counterpart for `mocha/no-exports` or `mocha/no-nested-tests`, and `vitest/valid-title`, which reports empty titles, is off.
 - `jsonConfig` does not collapse `{ }` to `{}`. `jsonc/object-curly-spacing` skips empty objects, and no off-the-shelf rule covers them.

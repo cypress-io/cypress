@@ -11,7 +11,7 @@ import httpProxy from 'http-proxy'
 import _ from 'lodash'
 import type { AddressInfo } from 'net'
 import url from 'url'
-import la from 'lazy-ass'
+import { inspect } from 'util'
 import { createProxy as createHttpsProxy } from '@packages/https-proxy'
 import type { Server as HttpsProxyServer } from '@packages/https-proxy'
 import { getRoutesForRequest } from '@packages/network-interception'
@@ -446,12 +446,15 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     SocketCtor,
   }: OpenServerOptions) {
     debug('server open')
+
+    if (!_.isPlainObject(config)) {
+      throw new Error(`expected plain config object, got ${inspect(config, { depth: 2 })}`)
+    }
+
     this.testingType = testingType
     this._openConfig = config
     this._projectBlockHosts = config.blockHosts
     this.shouldCorrelatePreRequests = shouldCorrelatePreRequests
-
-    la(_.isPlainObject(config), 'expected plain config object', config)
 
     if (!config.baseUrl && testingType === 'component') {
       throw new Error('Server#open called without config.baseUrl.')
@@ -611,7 +614,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     const { morgan, clientRoute, namespace } = config
     const app = express()
 
-    // set the cypress config from the cypress.config.{js,ts,mjs,cjs} file
+    // set the cypress config from the cypress.config.{js,ts,mjs,cjs,mts,cts} file
     app.set('view engine', 'html')
 
     // since we use absolute paths, configure express-handlebars to not automatically find layouts

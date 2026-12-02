@@ -1,7 +1,7 @@
 import fs from 'fs-extra'
 import _path from 'path'
 import chokidar from 'chokidar'
-import tempDir from 'temp-dir'
+import os from 'os'
 import type { ProjectFixtureDir } from './fixtureDirs'
 
 export const root = _path.join(__dirname, '..')
@@ -16,7 +16,11 @@ export const projects = _path.join(root, 'projects')
 
 export const projectFixtures = _path.join(root, 'project-fixtures')
 
-export const cyTmpDir = _path.join(tempDir, 'cy-projects')
+// Resolve symlinks so paths built from this match the real paths that tools report:
+// on macOS, `/var/folders/...` becomes `/private/var/folders/...`
+export const tmpDir = fs.realpathSync(os.tmpdir())
+
+export const cyTmpDir = _path.join(tmpDir, 'cy-projects')
 
 const projectFixtureDirs = fs.readdirSync(projectFixtures, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name)
 
