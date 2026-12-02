@@ -3,7 +3,7 @@
 
 **Performance:**
 
-- The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#TODO](https://github.com/cypress-io/cypress/pull/TODO).
+- The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
 
 **Bugfixes:**
 
