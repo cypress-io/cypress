@@ -151,6 +151,7 @@ const descriptions: any = {
   reporterOptions: 'options for the mocha reporter. defaults to "null"',
   runnerUi: 'displays the Cypress Runner UI',
   noRunnerUi: 'hides the Cypress Runner UI',
+  shard: 'runs one share of the specs, such as 2/4 for the 2nd of 4 machines',
   spec: 'runs specific spec file(s). defaults to "all"',
   tag: 'named tag(s) for recorded runs in Cypress Cloud',
   version: 'prints Cypress version',
@@ -289,6 +290,7 @@ const addCypressRunCommand = (program: any): any => {
   .option('--runner-ui', text('runnerUi'))
   .option('--no-runner-ui', text('noRunnerUi'))
   .option('-o, --reporter-options <reporter-options>', text('reporterOptions'))
+  .option('--shard <index/total>', text('shard'))
   .option('-s, --spec <spec>', text('spec'))
   .option('-t, --tag <tag>', text('tag'))
   .option('--workers <count>', text('workers'))

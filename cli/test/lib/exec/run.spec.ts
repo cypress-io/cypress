@@ -154,6 +154,10 @@ describe('exec run', () => {
     it('adds --workers with a count', () => {
       expect(run.processRunOptions({ workers: 3 })).toEqual(expect.arrayContaining(['--workers', 3]))
     })
+
+    it('adds --shard', () => {
+      expect(run.processRunOptions({ shard: '2/4' })).toEqual(expect.arrayContaining(['--shard', '2/4']))
+    })
   })
 
   describe('.start', () => {

@@ -443,6 +443,16 @@ describe('visual error templates', () => {
         default: [{ parallel: 'true' }],
       }
     },
+    INVALID_SHARD: () => {
+      return {
+        default: ['5/4'],
+      }
+    },
+    SHARD_WITH_RECORD: () => {
+      return {
+        default: [],
+      }
+    },
     INVALID_WORKERS: () => {
       return {
         default: ['zero'],

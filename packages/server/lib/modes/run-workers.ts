@@ -10,7 +10,6 @@ import type { SpecWithRelativeRoot } from '@packages/types'
 import { defaultStats } from '../util/graceful_crash_handling'
 import type { RunResult } from './results'
 import { WORKER_INDEX_ENV } from '../util/worker_index'
-import * as appData from '../util/app_data'
 import type { SpecsChangedOptions } from '../plugins/dev-server'
 
 const debug = Debug('cypress:server:workers')
@@ -58,7 +57,15 @@ export function resolveWorkerCount (requested: unknown): number {
 
 export type SpecDurations = Record<string, number>
 
-export const specDurationsPath = (projectRoot: string) => appData.projectsPath(appData.toHashName(projectRoot), 'spec-durations.json')
+export const specDurationsPath = (projectRoot: string) => path.join(projectRoot, 'cypress', 'spec-durations.json')
+
+// keyed with `/` so a file committed on Windows matches on macOS and Linux
+const durationKey = (spec: SpecWithRelativeRoot) => spec.relative.replace(/\\/g, '/')
+
+const durationOf = (spec: SpecWithRelativeRoot, durations: SpecDurations): number | undefined => durations[durationKey(spec)]
+
+// a small change in a spec's time isn't worth a change to a file people commit
+const DURATION_CHANGE_THRESHOLD = 0.1
 
 export async function readSpecDurations (file: string): Promise<SpecDurations> {
   try {
@@ -70,17 +77,29 @@ export async function readSpecDurations (file: string): Promise<SpecDurations> {
 
 export async function writeSpecDurations (file: string, previous: SpecDurations, runs: RunResult[]) {
   const durations = { ...previous }
+  let changed = false
 
   for (const run of runs) {
+    const duration = run.stats.wallClockDuration
+    const key = durationKey(run.spec)
+    const known = previous[key]
+
     // a spec that never ran its tests has no useful duration
-    if (run.tests?.length && run.stats.wallClockDuration) {
-      durations[run.spec.relative] = run.stats.wallClockDuration
+    if (!run.tests?.length || !duration) continue
+
+    if (known == null || Math.abs(duration - known) > known * DURATION_CHANGE_THRESHOLD) {
+      durations[key] = duration
+      changed = true
     }
   }
 
+  if (!changed) return
+
+  const sorted = Object.fromEntries(Object.keys(durations).sort().map((key) => [key, durations[key]]))
+
   try {
     await fs.mkdir(path.dirname(file), { recursive: true })
-    await fs.writeFile(file, JSON.stringify(durations))
+    await fs.writeFile(file, `${JSON.stringify(sorted, null, 2)}\n`)
   } catch (err) {
     debug('could not save spec durations: %o', err)
   }
@@ -88,9 +107,51 @@ export async function writeSpecDurations (file: string, previous: SpecDurations,
 
 /** Longest specs first so a slow spec doesn't start last; specs with no recorded duration go first. */
 export const orderByDuration = (specs: SpecWithRelativeRoot[], durations: SpecDurations) => {
-  const duration = (spec: SpecWithRelativeRoot) => durations[spec.relative] ?? Infinity
+  const duration = (spec: SpecWithRelativeRoot) => durationOf(spec, durations) ?? Infinity
 
   return [...specs].sort((a, b) => duration(b) - duration(a))
+}
+
+export interface Shard {
+  index: number
+  total: number
+}
+
+export function parseShard (value: unknown): Shard {
+  const match = /^(\d+)\/(\d+)$/.exec(String(value).trim())
+  const index = Number(match?.[1])
+  const total = Number(match?.[2])
+
+  if (!match || total < 1 || index < 1 || index > total) {
+    errors.throwErr('INVALID_SHARD', value)
+  }
+
+  return { index, total }
+}
+
+/**
+ * Every machine has to arrive at the same split on its own, so this depends only on the
+ * spec list and the durations file: longest spec first, each to the shard with the least
+ * time so far. A spec with no recorded time counts as the average, or 1 when none are known.
+ */
+export function shardSpecs (specs: SpecWithRelativeRoot[], { index, total }: Shard, durations: SpecDurations): SpecWithRelativeRoot[] {
+  const known = specs.map((spec) => durationOf(spec, durations)).filter((duration): duration is number => duration != null)
+  const fallback = known.length ? known.reduce((sum, duration) => sum + duration, 0) / known.length : 1
+  const weight = (spec: SpecWithRelativeRoot) => durationOf(spec, durations) ?? fallback
+
+  const sorted = [...specs].sort((a, b) => weight(b) - weight(a) || (durationKey(a) < durationKey(b) ? -1 : 1))
+  const totals = new Array(total).fill(0)
+  const mine: SpecWithRelativeRoot[] = []
+
+  for (const spec of sorted) {
+    const shard = totals.indexOf(Math.min(...totals))
+
+    totals[shard] += weight(spec)
+
+    if (shard === index - 1) mine.push(spec)
+  }
+
+  return mine
 }
 
 export class SpecQueue {

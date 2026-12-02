@@ -55,6 +55,7 @@ const allowList = [
   'runnerUi',
   'noRunnerUi',
   'runProject',
+  'shard',
   'smokeTest',
   'spec',
   'tag',
@@ -376,7 +377,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   let options = minimist(argv, {
     alias,
     // never cast the following CLI arguments
-    string: ['ci-build-id'],
+    string: ['ci-build-id', 'shard'],
   }) as ParsedCypressArgv
 
   debug('parsed argv options %o', { options })

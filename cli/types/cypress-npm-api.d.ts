@@ -112,6 +112,10 @@ declare namespace CypressCommandLine {
      * Run specs across this many local Cypress processes
      */
     workers: number
+    /**
+     * Run one share of the specs, such as `'2/4'` for the 2nd of 4 machines
+     */
+    shard: string
   }
 
   /**

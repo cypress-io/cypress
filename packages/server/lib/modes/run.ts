@@ -8,7 +8,7 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
-import { bundleFromCoordinator, devServerSpecsToCoordinator, readSpecDurations, reportWorkerFinished, resolveWorkerCount, SHARED_DEV_SERVER_PORT_ENV, specDurationsPath, startCoordinator, workerHooks, writeSpecDurations } from './run-workers'
+import { bundleFromCoordinator, devServerSpecsToCoordinator, parseShard, readSpecDurations, reportWorkerFinished, resolveWorkerCount, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, specDurationsPath, startCoordinator, workerHooks, writeSpecDurations } from './run-workers'
 import preprocessor from '../plugins/preprocessor'
 import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
 import * as ciProvider from '../util/ci_provider'
@@ -31,6 +31,7 @@ import type { Cfg, ProjectBase } from '../project-base'
 import type { Browser } from '../browsers/types'
 import type { Data } from '../util/fs'
 import * as printResults from '../util/print-run'
+import type { ShardSummary } from '../util/print-run'
 import { telemetry } from '@packages/telemetry'
 import type { CypressRunResult } from './results'
 import { createPublicBrowser, createPublicConfig, createPublicRunResults, createPublicSpec, createPublicSpecResults } from './results'
@@ -849,10 +850,10 @@ function screenshotMetadata (data: any, resp: any) {
   }
 }
 
-async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]> } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
+async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
   if (globalThis.CY_TEST_MOCK?.runSpecs) return globalThis.CY_TEST_MOCK.runSpecs
 
-  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns } = options
+  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, shard } = options
 
   const isHeadless = !headed
 
@@ -870,6 +871,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
       parallel,
       specPattern,
       autoCancelAfterFailures,
+      shard,
     })
   }
 
@@ -1125,6 +1127,7 @@ export interface ReadyOptions {
   passWithNoTests: boolean
   workers?: number
   workerIndex?: number
+  shard?: string
 }
 
 async function ready (options: ReadyOptions) {
@@ -1148,6 +1151,12 @@ async function ready (options: ReadyOptions) {
   options.projectRoot = options.projectRoot ?? String(options.cwd ?? process.cwd())
   const projectRoot = options.projectRoot
   const isWorker = options.workerIndex != null
+  // spawned workers run whatever the coordinator hands them, so only it splits the specs
+  const shard = !isWorker && options.shard != null ? parseShard(options.shard) : undefined
+
+  if (shard && options.record) {
+    errors.throwErr('SHARD_WITH_RECORD')
+  }
 
   // recorded workers each join the same Cloud run as a separate machine
   if (options.record && !isWorker && options.workers != null && options.workers !== 1) {
@@ -1228,16 +1237,22 @@ async function ready (options: ReadyOptions) {
     isWorker ? undefined : trashAssets(config, workers),
   ])
 
-  const specs = project.ctx.project.specs
+  const allSpecs = project.ctx.project.specs
+  const durationsFile = specDurationsPath(projectRoot)
+  const durations = (shard || workers > 1) && !record ? await readSpecDurations(durationsFile) : undefined
+  const specs = shard ? shardSpecs(allSpecs, shard, durations ?? {}) : allSpecs
+  const shardSummary = shard ? { ...shard, of: allSpecs.length } : undefined
 
   if (!specs.length) {
-    if (options.passWithNoTests) {
+    // with more shards than specs, some shards have nothing to run
+    if (options.passWithNoTests || (shard && allSpecs.length)) {
       const results = await passWithNoTests({
         ...options,
         specs,
         specPattern,
         config,
         browser,
+        shard: shardSummary,
       } as EmptyRunOptions)
 
       await writeOutput(options.outputPath, createPublicRunResults(results))
@@ -1253,7 +1268,7 @@ async function ready (options: ReadyOptions) {
     // relativeSpecPattern uses a forward-slash concat and may not strip Windows absolute paths;
     // fall back to path.relative for any pattern that remains absolute.
     const relativePatterns = rawPatterns.map((p) => path.isAbsolute(p) ? path.relative(projectRoot, p) : p)
-    const unmatchedPatterns = project.ctx.project.getUnmatchedPatterns(relativePatterns, specs)
+    const unmatchedPatterns = project.ctx.project.getUnmatchedPatterns(relativePatterns, allSpecs)
 
     if (unmatchedPatterns.length > 0) {
       errors.warning('SPEC_FILE_NOT_FOUND', projectRoot, unmatchedPatterns)
@@ -1268,8 +1283,6 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
-  const durationsFile = specDurationsPath(projectRoot)
-  const durations = workers > 1 && !record ? await readSpecDurations(durationsFile) : undefined
   const coordinator = workers > 1 ? startCoordinator({
     specs,
     workers,
@@ -1330,6 +1343,7 @@ async function ready (options: ReadyOptions) {
       protocolManager: project.protocolManager,
       isWorker,
       collectRuns: coordinatorHooks?.collectRuns,
+      shard: shardSummary,
     })
 
     if (isWorker) {
@@ -1371,7 +1385,8 @@ async function ready (options: ReadyOptions) {
     })
   }
 
-  if (durations) {
+  // a shard only reads the durations: rewriting them would change the split for the next shard
+  if (durations && !shard) {
     const results = await runAllSpecs({ parallel: false })
 
     await writeSpecDurations(durationsFile, durations, results.runs)

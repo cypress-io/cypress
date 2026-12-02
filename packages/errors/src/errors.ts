@@ -474,6 +474,20 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/record-params-without-recording`
   },
+  INVALID_SHARD: (arg1: unknown) => {
+    return errTemplate`\
+        The ${fmt.flag(`--shard`)} flag must be ${fmt.highlightSecondary(`<index>/<total>`)}, such as ${fmt.highlightSecondary(`2/4`)}, where the index is between 1 and the total.
+
+        You passed: ${fmt.highlight(String(arg1))}`
+  },
+  SHARD_WITH_RECORD: () => {
+    return errTemplate`\
+        The ${fmt.flag(`--shard`)} flag can't be used with ${fmt.flag(`--record`)}.
+
+        Cypress Cloud balances specs across machines in a recorded run. Run the same command on each machine with ${fmt.flag(`--parallel`)} instead.
+
+        https://on.cypress.io/parallelization`
+  },
   INVALID_WORKERS: (arg1: unknown) => {
     return errTemplate`\
         The ${fmt.flag(`--workers`)} flag must be a whole number of 1 or more.

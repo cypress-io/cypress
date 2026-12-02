@@ -28,6 +28,7 @@ export interface RunModeOptions extends CommonModeOptions {
   posixExitCodes?: boolean | null
   workers?: number | null
   workerIndex?: number | null
+  shard?: string | null
 }
 
 export type TestingType = 'e2e' | 'component'

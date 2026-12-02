@@ -700,6 +700,11 @@ describe('cli', () => {
       expect(run.start).toBeCalledWith({ workers: '3' })
     })
 
+    it('calls run with --shard as a string', async () => {
+      await exec('run --shard 2/4')
+      expect(run.start).toBeCalledWith({ shard: '2/4' })
+    })
+
     it('calls run with --enable-gpu', async () => {
       await exec('run --workers 2 --enable-gpu')
       expect(run.start).toBeCalledWith({ workers: '2', enableGpu: true })

@@ -11,7 +11,9 @@ import {
   reportWorkerFinished,
   startCoordinator,
   orderByDuration,
+  parseShard,
   readSpecDurations,
+  shardSpecs,
   writeSpecDurations,
   resolveWorkerCount,
   SPEC_END_DELIMITER,
@@ -205,16 +207,98 @@ describe('lib/modes/run-workers', () => {
       expect(orderByDuration([spec('b.cy.ts'), spec('a.cy.ts')], {}).map((s) => s.relative)).toEqual(['b.cy.ts', 'a.cy.ts'])
     })
 
+    const ran = (relative: string, wallClockDuration: number) => ({ spec: spec(relative), tests: [{}], stats: { wallClockDuration } }) as unknown as RunResult
+    const durationsFile = async () => path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'cy-durations-')), 'nested', 'spec-durations.json')
+
     it('round-trips durations, keeping earlier entries and skipping specs whose tests never ran', async () => {
-      const file = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'cy-durations-')), 'nested', 'spec-durations.json')
-      const ran = { spec: spec('a.cy.ts'), tests: [{}], stats: { wallClockDuration: 1200 } } as unknown as RunResult
+      const file = await durationsFile()
       const crashed = { spec: spec('b.cy.ts'), tests: [], stats: { wallClockDuration: 0 } } as unknown as RunResult
 
       expect(await readSpecDurations(file)).toEqual({})
 
-      await writeSpecDurations(file, { 'b.cy.ts': 900, 'old.cy.ts': 10 }, [ran, crashed])
+      await writeSpecDurations(file, { 'b.cy.ts': 900, 'old.cy.ts': 10 }, [ran('a.cy.ts', 1200), crashed])
 
       expect(await readSpecDurations(file)).toEqual({ 'a.cy.ts': 1200, 'b.cy.ts': 900, 'old.cy.ts': 10 })
+    })
+
+    it('writes sorted, pretty-printed keys with forward slashes', async () => {
+      const file = await durationsFile()
+
+      await writeSpecDurations(file, {}, [ran('cypress\\e2e\\b.cy.ts', 2000), ran('cypress/e2e/a.cy.ts', 1000)])
+
+      expect(await fs.readFile(file, 'utf8')).toBe('{\n  "cypress/e2e/a.cy.ts": 1000,\n  "cypress/e2e/b.cy.ts": 2000\n}\n')
+    })
+
+    it('leaves the file alone when no spec\'s time changed by more than 10%', async () => {
+      const file = await durationsFile()
+
+      await writeSpecDurations(file, { 'a.cy.ts': 1000 }, [ran('a.cy.ts', 1100)])
+      await expect(fs.readFile(file, 'utf8')).rejects.toThrow()
+
+      await writeSpecDurations(file, { 'a.cy.ts': 1000 }, [ran('a.cy.ts', 1101)])
+      expect(await readSpecDurations(file)).toEqual({ 'a.cy.ts': 1101 })
+    })
+  })
+
+  describe('parseShard', () => {
+    it('reads <index>/<total>', () => {
+      expect(parseShard('2/4')).toEqual({ index: 2, total: 4 })
+      expect(parseShard('1/1')).toEqual({ index: 1, total: 1 })
+    })
+
+    it('throws for an index outside 1 to the total, or any other shape', () => {
+      for (const value of ['0/4', '5/4', '1/0', 'a/b', '2', '2/4/6', '-1/4', '1.5/4', true]) {
+        expect(() => parseShard(value)).toThrow(expect.objectContaining({ type: 'INVALID_SHARD' }))
+      }
+    })
+  })
+
+  describe('shardSpecs', () => {
+    const names = (specs) => specs.map((s) => s.relative)
+    const allShards = (specs, total: number, durations = {}) => {
+      return Array.from({ length: total }, (_, i) => names(shardSpecs(specs, { index: i + 1, total }, durations)))
+    }
+
+    it('puts every spec in exactly one shard', () => {
+      const specs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((name) => spec(`${name}.cy.ts`))
+      const shards = allShards(specs, 3, { 'c.cy.ts': 9000, 'f.cy.ts': 50 })
+
+      expect(shards.flat().sort()).toEqual(names(specs))
+    })
+
+    it('splits evenly by count, in path order, when no durations are recorded', () => {
+      const specs = ['d', 'b', 'a', 'c', 'e'].map((name) => spec(`${name}.cy.ts`))
+
+      expect(allShards(specs, 2)).toEqual([['a.cy.ts', 'c.cy.ts', 'e.cy.ts'], ['b.cy.ts', 'd.cy.ts']])
+    })
+
+    it('balances the shards by recorded time', () => {
+      const specs = [spec('long.cy.ts'), spec('mid.cy.ts'), spec('short-1.cy.ts'), spec('short-2.cy.ts')]
+      const durations = { 'long.cy.ts': 6000, 'mid.cy.ts': 3000, 'short-1.cy.ts': 2000, 'short-2.cy.ts': 1000 }
+
+      expect(allShards(specs, 2, durations)).toEqual([['long.cy.ts'], ['mid.cy.ts', 'short-1.cy.ts', 'short-2.cy.ts']])
+    })
+
+    it('counts a spec with no recorded time as the average of the known times', () => {
+      const specs = [spec('a.cy.ts'), spec('b.cy.ts'), spec('new.cy.ts')]
+
+      expect(allShards(specs, 2, { 'a.cy.ts': 1000, 'b.cy.ts': 3000 })).toEqual([['b.cy.ts'], ['new.cy.ts', 'a.cy.ts']])
+    })
+
+    it('matches durations recorded with forward slashes to Windows paths', () => {
+      const specs = [spec('e2e\\long.cy.ts'), spec('e2e\\a.cy.ts'), spec('e2e\\b.cy.ts')]
+
+      expect(allShards(specs, 2, { 'e2e/long.cy.ts': 5000, 'e2e/a.cy.ts': 1000, 'e2e/b.cy.ts': 1000 })[0]).toEqual(['e2e\\long.cy.ts'])
+    })
+
+    it('splits the same way whatever order the specs are found in', () => {
+      const specs = ['a', 'b', 'c', 'd'].map((name) => spec(`${name}.cy.ts`))
+
+      expect(allShards([...specs].reverse(), 3)).toEqual(allShards(specs, 3))
+    })
+
+    it('leaves the shards beyond the number of specs empty', () => {
+      expect(allShards([spec('a.cy.ts')], 3)).toEqual([['a.cy.ts'], [], []])
     })
   })
 

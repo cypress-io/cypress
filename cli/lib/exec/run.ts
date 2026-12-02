@@ -138,6 +138,10 @@ const processRunOptions = (options: any = {}): string[] => {
     args.push('--workers', options.workers)
   }
 
+  if (options.shard != null) {
+    args.push('--shard', options.shard)
+  }
+
   // if record is defined and we're not
   // already in ci mode, then send it up
   if (options.record != null) {

@@ -4,6 +4,7 @@ import type { CypressRunResult } from './results'
 import type { Cfg } from '../project-base'
 import type { FoundBrowser, SpecFile } from '@packages/types'
 import { renderSummaryTable, displayRunStarting } from '../util/print-run'
+import type { ShardSummary } from '../util/print-run'
 import * as errors from '../errors'
 import type { Browser } from '../browsers/types'
 
@@ -19,6 +20,7 @@ export interface EmptyRunOptions {
   outputPath?: string
   specs: SpecFile[]
   specPattern: string | RegExp | string[]
+  shard?: ShardSummary
 }
 
 export async function passWithNoTests (

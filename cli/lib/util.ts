@@ -226,6 +226,7 @@ const parseOpts = (opts: any): any => {
     'record',
     'runnerUi',
     'runProject',
+    'shard',
     'spec',
     'tag',
     'workers')
