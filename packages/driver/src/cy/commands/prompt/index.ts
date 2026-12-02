@@ -67,8 +67,8 @@ const initializeModule = async (Cypress: Cypress.Cypress): Promise<CyPromptDrive
   // Once the cy prompt bundle is downloaded and ready,
   // we can initialize it via the module federation runtime
   try {
-    // Loaded on demand so the runner bundles don't ship the federation runtime
-    // to every session that never reaches a ready cy.prompt bundle.
+    // A dynamic import keeps the runtime out of cypress_runner.js and
+    // cypress_cross_origin_runner.js, which every test page loads.
     const { init, loadRemote } = await import(/* webpackChunkName: "module-federation-runtime" */ '@module-federation/runtime')
 
     init({

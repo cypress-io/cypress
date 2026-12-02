@@ -28,9 +28,9 @@ const mainConfig: webpack.Configuration = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
-    // Every config here emits into dist/, so prefix lazy chunks with their
-    // entry's name to keep the main and cross-origin chunks from overwriting
-    // each other.
+    // Names lazy chunks after their entry, e.g.
+    // `cypress_runner.module-federation-runtime.js`. Every config here emits
+    // into dist/, and the cross-origin runner builds the same chunks.
     chunkFilename: 'cypress_runner.[name].js',
   },
   externalsType: 'window',
