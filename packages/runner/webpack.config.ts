@@ -61,11 +61,21 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
+// The driver's mocha and sinon each pull in their own major of `diff`. Only
+// sinon's use is reachable: it formats `sinon.assert.calledWith` mismatches. Mocha uses
+// `diff` only in its reporters, and the driver runs mocha with a no-op
+// reporter, so both resolve to the copy sinon depends on.
+const sinonDir = path.dirname(require.resolve('sinon/package.json', { paths: [path.resolve(__dirname, '../driver')] }))
+const diffAlias = {
+  'diff': path.dirname(require.resolve('diff/package.json', { paths: [sinonDir] })),
+}
+
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
     'lodash': require.resolve('lodash'),
+    ...diffAlias,
   },
 }
 
@@ -77,6 +87,10 @@ const crossOriginConfig: webpack.Configuration = {
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
+  },
+  resolve: {
+    ...commonConfig.resolve,
+    alias: diffAlias,
   },
 }
 
