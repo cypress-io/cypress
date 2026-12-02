@@ -1,3 +1,6 @@
 2026-12-02T00:12:24.652Z batch run-chrome: 36 runs
 2026-12-02T00:12:29.662Z [1/36] run-chrome-000-cy-13.17.0-warmup (idle 100.0%)
 2026-12-02T00:16:12.247Z     ok wall 221.7 s cpu 202.602 s foreign 0.024
+2026-12-02T00:16:17.257Z [2/36] run-chrome-001-cy-14.5.4-warmup (idle 96.8%)
+2026-12-02T00:19:48.707Z     PROBLEMS: Chrome started -4 ms before launch was requested wall 211.0 s cpu 204.343 s foreign 0.014
+2026-12-02T00:19:53.719Z [3/36] run-chrome-002-cy-15.21.2-warmup (idle 100.0%)
