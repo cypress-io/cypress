@@ -61,19 +61,78 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
+const rootDir = path.resolve(__dirname, '../..')
+const driverDir = path.resolve(__dirname, '../driver')
+
+function packageDir (name: string, fromDir: string) {
+  return path.dirname(require.resolve(`${name}/package.json`, { paths: [fromDir] }))
+}
+
+// Swapping one copy for another only keeps behavior while both are the same
+// version, so fail the build once a dependency bump makes them diverge.
+function assertSameVersion (name: string, fromDir: string, toDir: string) {
+  const fromVersion = require(path.join(fromDir, 'package.json')).version
+  const toVersion = require(path.join(toDir, 'package.json')).version
+
+  if (fromVersion !== toVersion) {
+    throw new Error(`${name} is deduplicated from ${fromDir} (${fromVersion}) to ${toDir} (${toVersion}). Remove or update its entry in the runner's webpack config.`)
+  }
+}
+
 // The driver nohoists all of its dependencies, so packages it shares with
 // hoisted dependencies such as @packages/config are installed twice at the same
 // version. Point both bundles at the root copy so each holds one.
+const globalDedupes = ['bluebird', 'common-tags', 'lodash']
+
+for (const name of globalDedupes) {
+  assertSameVersion(name, packageDir(name, driverDir), packageDir(name, __dirname))
+}
+
 const resolve: webpack.ResolveOptions = {
   ...commonConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
-    'common-tags': path.dirname(require.resolve('common-tags/package.json')),
+    'common-tags': packageDir('common-tags', __dirname),
     'lodash': require.resolve('lodash'),
   },
 }
 
+// These are also installed twice at the same version, but another version of
+// each is bundled or installed alongside, so a bundle-wide alias would swap
+// it. Each redirect applies only to modules under `issuer`: their requests
+// for `name` load the copy that `target` resolves. For example, the driver's
+// `import debug from 'debug'` loads the root debug@4, and mocha keeps its own
+// nested debug@3.
+const scopedDedupes = [
+  { name: 'debug', issuer: path.join(driverDir, 'src'), target: rootDir },
+  { name: 'minimatch', issuer: path.join(driverDir, 'src'), target: rootDir },
+  { name: 'url-parse', issuer: path.join(driverDir, 'src'), target: rootDir },
+  { name: 'ms', issuer: packageDir('debug', packageDir('mocha', driverDir)), target: rootDir },
+  { name: 'supports-color', issuer: packageDir('sinon', driverDir), target: rootDir },
+  { name: 'punycode', issuer: packageDir('tr46', driverDir), target: rootDir },
+  { name: 'punycode', issuer: packageDir('url', rootDir), target: driverDir },
+  {
+    name: 'type-detect',
+    issuer: packageDir('@sinonjs/commons', packageDir('@sinonjs/fake-timers', driverDir)),
+    target: packageDir('@sinonjs/commons', rootDir),
+  },
+]
+
+const dedupeRules: webpack.RuleSetRule[] = scopedDedupes.map(({ name, issuer, target }) => {
+  const to = packageDir(name, target)
+
+  assertSameVersion(name, packageDir(name, issuer), to)
+
+  return { include: issuer, resolve: { alias: { [name]: to } } }
+})
+
+const moduleOptions: webpack.ModuleOptions = {
+  ...commonConfig.module,
+  rules: [...commonConfig.module.rules, ...dedupeRules],
+}
+
 mainConfig.resolve = resolve
+mainConfig.module = moduleOptions
 
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
@@ -84,6 +143,7 @@ const crossOriginConfig: webpack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
   },
+  module: moduleOptions,
   resolve,
 }
 
