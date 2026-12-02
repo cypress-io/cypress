@@ -1017,6 +1017,9 @@ export default {
 
   mocha: {
     async_timed_out: 'Timed out after `{{ms}}ms`. The `done()` callback was never invoked!',
+    test_time_limit: 'The {{runnable}} was stopped because it ran longer than `testTimeout` (`{{ms}}ms`).',
+    test_time_limit_before_each_and_test: 'The test was stopped because it and its `beforeEach` hooks ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+    test_time_limit_after_each: 'The test\'s `afterEach` hooks were stopped because they ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
     invalid_interface: 'Invalid mocha interface `{{name}}`',
     overspecified: {
       message: stripIndent`\

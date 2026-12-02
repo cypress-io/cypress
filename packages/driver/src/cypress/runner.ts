@@ -225,6 +225,88 @@ const getHookName = (hook) => {
   return name && name[1]
 }
 
+// SPIKE: per-test time limit prototype. The clock runs while a hook or the test
+// function runs, and stops while the run is paused at cy.pause(). The limit
+// fails the test through cy.fail, so `fail` handlers see it. A test waiting on
+// its own promise has no command to fail, so Mocha's timer ends it as today.
+
+// `beforeEach` hooks and the test share one deadline per attempt and
+// `afterEach` hooks a second, so cleanup still gets time after a slow test.
+// `before` and `after` hooks get a full budget each.
+const spikeBudget = (hookName: string | null) => {
+  if (hookName === 'before all' || hookName === 'after all') {
+    return { group: 'own', errPath: 'mocha.test_time_limit' }
+  }
+
+  if (hookName === 'after each') {
+    return { group: 'after each', errPath: 'mocha.test_time_limit_after_each' }
+  }
+
+  return { group: 'before each + test', errPath: 'mocha.test_time_limit_before_each_and_test' }
+}
+
+const createSpikeTimeLimit = (Cypress, cy, runnable, test) => {
+  const hookName = runnable.type === 'hook' ? getHookName(runnable) : null
+  const { group, errPath } = spikeBudget(hookName)
+  // Read resolved overrides directly: for the first runnable of a test this
+  // runs before cy.reset(test) applies them to Cypress.config, which may still
+  // hold the previous test's overrides. Cypress runs before() and after() as
+  // part of the suite's first and last test, but they belong to their
+  // describe, so they take its overrides rather than that test's.
+  const overrides = group === 'own'
+    ? getResolvedTestConfigOverride(runnable.parent).unverifiedTestConfig
+    : test._testConfig?.unverifiedTestConfig
+  const limit = overrides?.testTimeout ?? Cypress.originalConfig.testTimeout
+
+  if (!limit) {
+    return null
+  }
+
+  // A shared group's deadline lives on the test, for the group's next runnable.
+  const deadlines = group === 'own' ? {} : (test._spikeDeadlines ??= {})
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let remainingWhilePaused: number | null = null
+
+  const arm = (ms: number) => {
+    deadlines[group] = Date.now() + ms
+    timer = setTimeout(() => {
+      const err = $errUtils.errByPath(errPath, { runnable: hookName ? `\`${hookName}\` hook` : 'test', ms: limit })
+
+      // cy.fail rejects the running command chain, or calls done(), even when
+      // a `fail` handler rethrows.
+      cy.fail(err, { async: true })
+    }, ms)
+  }
+
+  const onPaused = () => {
+    clearTimeout(timer)
+    remainingWhilePaused = deadlines[group] - Date.now()
+  }
+
+  const onResume = () => {
+    if (remainingWhilePaused !== null) {
+      arm(remainingWhilePaused)
+      remainingWhilePaused = null
+    }
+  }
+
+  return {
+    start () {
+      arm(Math.max(0, (deadlines[group] ?? Date.now() + limit) - Date.now()))
+      Cypress.on('paused', onPaused)
+      Cypress.on('resume:next', onResume)
+      Cypress.on('resume:all', onResume)
+    },
+    clear () {
+      clearTimeout(timer)
+      Cypress.removeListener('paused', onPaused)
+      Cypress.removeListener('resume:next', onResume)
+      Cypress.removeListener('resume:all', onResume)
+    },
+  }
+}
+
 const forceGc = (obj) => {
   // aggressively forces GC by purging
   // references to ctx, and removes callback
@@ -1695,6 +1777,8 @@ export default {
         // including all of its hooks
         const wallClockStartedAt = new Date()
 
+        const spikeTimeLimit = createSpikeTimeLimit(Cypress, cy, runnable, test)
+
         if (!test.wallClockStartedAt) {
           // if we don't have lifecycle timings yet
           lifecycleStart = wallClockStartedAt
@@ -1771,6 +1855,8 @@ export default {
         }
 
         const onNext = (err) => {
+          spikeTimeLimit?.clear()
+
           if (err) {
             cy.cancelPendingCommands()
           }
@@ -1887,6 +1973,8 @@ export default {
           // this tells us we are now running test execution code
           // since all test:before:run:async listeners have completed
           cy.state('duringUserTestExecution', true)
+
+          spikeTimeLimit?.start()
 
           return runnableRun.call(runnable, onNext)
         })

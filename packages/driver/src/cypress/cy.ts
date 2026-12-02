@@ -396,6 +396,26 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     if (err && err.hasFailed) {
       delete err.hasFailed
 
+      // A `fail` handler rethrew an error raised outside the promise chain
+      // (a server event, the test time limit). Throwing here would surface it
+      // as an uncaught error from the timer or socket callback, so finish the
+      // test the way the first pass would have with no handler: done() if the
+      // test takes one (its command chain may have settled already), otherwise
+      // reject the chain.
+      if (options.async) {
+        const done = this.state('done')
+
+        if (done) {
+          return done(err)
+        }
+
+        const reject = this.state('reject')
+
+        if (reject) {
+          return reject(err)
+        }
+      }
+
       throw err
     }
 
@@ -481,7 +501,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       // and if any of these throw synchronously immediately error
       cyFailErr.isCyFailErr = true
 
-      return this.fail(cyFailErr)
+      return this.fail(cyFailErr, options)
     }
 
     // bail if we had callbacks attached

@@ -428,6 +428,11 @@ const driverConfigOptions: Array<DriverConfigOption> = [
     validation: validate.isNumber,
     overrideLevel: 'any',
   }, {
+    name: 'testTimeout',
+    defaultValue: 0,
+    validation: validate.isNumber,
+    overrideLevel: 'suiteOrTest',
+  }, {
     name: 'scrollBehavior',
     defaultValue: 'top',
     validation: validate.isValidScrollBehavior,
