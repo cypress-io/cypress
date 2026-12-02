@@ -1,0 +1,90 @@
+
+gapMs
+  base             n= 145  944 (903–1005)
+  combokn          n= 145  701 (664–746) p=4.6e-49
+  ship0            n= 145  695 (651–730) p=4.6e-49
+  ship1            n= 145  680 (644–729) p=4.6e-49
+
+afterToBeforeSpecMs
+  base             n= 145  799 (751–852)
+  combokn          n= 145  549 (521–596) p=4.6e-49
+  ship0            n= 145  544 (511–578) p=4.6e-49
+  ship1            n= 145  533 (498–576) p=4.6e-49
+
+gapServerCpuMs
+  base             n= 145  510 (470–570)
+  combokn          n= 145  220 (190–320) p=3.6e-49
+  ship0            n= 145  260 (210–360) p=3.9e-49
+  ship1            n= 145  220 (190–310) p=6.5e-49
+
+runnerRequestStartMs
+  base             n= 145  146 (135–164)
+  combokn          n= 145  13 (11–15) p=4.6e-49
+  ship0            n= 145  13 (11–15) p=4.6e-49
+  ship1            n= 145  13 (11–15) p=4.6e-49
+
+runnerTtfbMs
+  base             n= 145  284 (266–310)
+  combokn          n= 145  2 (1–4) p=4.6e-49
+  ship0            n= 145  2 (1–5) p=4.6e-49
+  ship1            n= 145  2 (1–5) p=4.6e-49
+
+runnerDownloadMs
+  base             n= 145  91 (80–111)
+  combokn          n= 145  105 (91–127) p=1.4e-17
+  ship0            n= 145  163 (145–192) p=4.7e-49
+  ship1            n= 145  160 (143–186) p=4.7e-49
+
+runnerTotalMs
+  base             n= 145  382 (357–415)
+  combokn          n= 145  122 (107–145) p=4.7e-49
+  ship0            n= 145  183 (161–211) p=4.7e-49
+  ship1            n= 145  176 (159–207) p=4.7e-49
+
+runnerEndMs
+  base             n= 145  529 (499–571)
+  combokn          n= 145  135 (119–159) p=4.7e-49
+  ship0            n= 145  197 (174–225) p=4.7e-49
+  ship1            n= 145  190 (172–219) p=4.7e-49
+
+runnerTransferB
+  base             n= 145  2142299 (2142299–2142299)
+  combokn          n= 145  911806 (911806–911806) p=8.3e-65
+  ship0            n= 145  10086868 (10086868–10086868) p=8.3e-65
+  ship1            n= 145  1602732 (1602732–1602732) p=8.3e-65
+
+runnerDecodedB
+  base             n= 145  10086568 (10086568–10086568)
+  combokn          n= 145  4330494 (4330494–4330494) p=8.3e-65
+  ship0            n= 145  10086568 (10086568–10086568) p=NaN
+  ship1            n= 145  10086568 (10086568–10086568) p=NaN
+
+ownTransferB
+  base             n= 145  2989005 (2989005–2989005)
+  combokn          n= 145  1752107 (1752107–1752107) p=8.3e-65
+  ship0            n= 145  11110253 (11110253–11110253) p=8.3e-65
+  ship1            n= 145  2443033 (2443033–2443033) p=8.3e-65
+
+ownCount
+  base             n= 145  62 (62–62)
+  combokn          n= 145  62 (62–62) p=NaN
+  ship0            n= 145  62 (62–62) p=NaN
+  ship1            n= 145  62 (62–62) p=NaN
+
+ownFromCache
+  base             n= 145  2 (2–2)
+  combokn          n= 145  2 (2–2) p=NaN
+  ship0            n= 145  2 (2–2) p=NaN
+  ship1            n= 145  2 (2–2) p=NaN
+
+runnerEntries
+  base             n= 145  1 (1–1)
+  combokn          n= 145  1 (1–1) p=NaN
+  ship0            n= 145  1 (1–1) p=NaN
+  ship1            n= 145  1 (1–1) p=NaN
+
+runWallS
+  base             n=   5  39 (39–41)
+  combokn          n=   5  33 (32–33) p=1.2e-2
+  ship0            n=   5  33 (32–33) p=1.2e-2
+  ship1            n=   5  32 (32–33) p=1.2e-2

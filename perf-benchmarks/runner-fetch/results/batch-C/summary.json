@@ -1,0 +1,207 @@
+{
+  "ship1": {
+    "runs": 2,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "browser": "chrome-for-testing 158.0.8127.36",
+    "gapMs": {
+      "n": 58,
+      "p10": 661.2,
+      "median": 690,
+      "p90": 728.2
+    },
+    "afterToBeforeSpecMs": {
+      "n": 58,
+      "p10": 508.9,
+      "median": 542.5,
+      "p90": 576.7
+    },
+    "gapServerCpuMs": {
+      "n": 58,
+      "p10": 190,
+      "median": 220,
+      "p90": 266.0000000000001
+    },
+    "runnerRequestStartMs": {
+      "n": 58,
+      "p10": 11.470000000111758,
+      "median": 13.25,
+      "p90": 16.5
+    },
+    "runnerTtfbMs": {
+      "n": 58,
+      "p10": 1.099999999627471,
+      "median": 1.5499999998137355,
+      "p90": 5.430000000260771
+    },
+    "runnerDownloadMs": {
+      "n": 58,
+      "p10": 147.08999999910594,
+      "median": 159.5,
+      "p90": 181.63000000026082
+    },
+    "runnerTotalMs": {
+      "n": 58,
+      "p10": 163.67000000011177,
+      "median": 180.1499999994412,
+      "p90": 201.7800000000745
+    },
+    "runnerEndMs": {
+      "n": 58,
+      "p10": 177.31000000014902,
+      "median": 193.59999999962747,
+      "p90": 215.79000000022353
+    },
+    "runnerTransferB": {
+      "n": 58,
+      "p10": 1602732,
+      "median": 1602732,
+      "p90": 1602732
+    },
+    "runnerDecodedB": {
+      "n": 58,
+      "p10": 10086568,
+      "median": 10086568,
+      "p90": 10086568
+    },
+    "ownTransferB": {
+      "n": 58,
+      "p10": 2443033,
+      "median": 2443033,
+      "p90": 2443033
+    },
+    "ownCount": {
+      "n": 58,
+      "p10": 62,
+      "median": 62,
+      "p90": 62
+    },
+    "ownFromCache": {
+      "n": 58,
+      "p10": 2,
+      "median": 2,
+      "p90": 2
+    },
+    "runnerEntries": {
+      "n": 58,
+      "p10": 1,
+      "median": 1,
+      "p90": 1
+    },
+    "runWallS": {
+      "n": 2,
+      "p10": 32.654,
+      "median": 32.714,
+      "p90": 32.774
+    }
+  },
+  "ship1js": {
+    "runs": 2,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "browser": "chrome-for-testing 158.0.8127.36",
+    "gapMs": {
+      "n": 58,
+      "p10": 639,
+      "median": 672.5,
+      "p90": 711,
+      "pVsBase": 0.0033036949879398578
+    },
+    "afterToBeforeSpecMs": {
+      "n": 58,
+      "p10": 496.7,
+      "median": 517.5,
+      "p90": 556.3,
+      "pVsBase": 0.0007178554685498264
+    },
+    "gapServerCpuMs": {
+      "n": 58,
+      "p10": 190,
+      "median": 225,
+      "p90": 330,
+      "pVsBase": 0.5396076730786215
+    },
+    "runnerRequestStartMs": {
+      "n": 58,
+      "p10": 10.900000000372529,
+      "median": 12.599999999627471,
+      "p90": 14.730000001005829,
+      "pVsBase": 0.0015374262242896022
+    },
+    "runnerTtfbMs": {
+      "n": 58,
+      "p10": 1.5699999997392298,
+      "median": 2.75,
+      "p90": 5.8299999993294485,
+      "pVsBase": 0.0002397605336814775
+    },
+    "runnerDownloadMs": {
+      "n": 58,
+      "p10": 137.87000000048428,
+      "median": 157.90000000037253,
+      "p90": 184.68000000044702,
+      "pVsBase": 0.22026628073535642
+    },
+    "runnerTotalMs": {
+      "n": 58,
+      "p10": 155.7000000005588,
+      "median": 176.5,
+      "p90": 200.9200000006706,
+      "pVsBase": 0.2462298909174483
+    },
+    "runnerEndMs": {
+      "n": 58,
+      "p10": 169.15000000018625,
+      "median": 188.70000000018626,
+      "p90": 213.16000000052156,
+      "pVsBase": 0.164080786599447
+    },
+    "runnerTransferB": {
+      "n": 58,
+      "p10": 1602732,
+      "median": 1602732,
+      "p90": 1602732,
+      "pVsBase": null
+    },
+    "runnerDecodedB": {
+      "n": 58,
+      "p10": 10086568,
+      "median": 10086568,
+      "p90": 10086568,
+      "pVsBase": null
+    },
+    "ownTransferB": {
+      "n": 58,
+      "p10": 2443033,
+      "median": 2443033,
+      "p90": 2443033,
+      "pVsBase": null
+    },
+    "ownCount": {
+      "n": 58,
+      "p10": 62,
+      "median": 62,
+      "p90": 62,
+      "pVsBase": null
+    },
+    "ownFromCache": {
+      "n": 58,
+      "p10": 2,
+      "median": 2,
+      "p90": 2,
+      "pVsBase": null
+    },
+    "runnerEntries": {
+      "n": 58,
+      "p10": 1,
+      "median": 1,
+      "p90": 1,
+      "pVsBase": null
+    },
+    "runWallS": {
+      "n": 2,
+      "p10": 31.6178,
+      "median": 32.625,
+      "p90": 33.6322,
+      "pVsBase": 1.0000000300000005
+    }
+  }
+}

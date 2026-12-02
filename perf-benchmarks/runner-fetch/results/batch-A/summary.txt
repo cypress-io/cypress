@@ -1,0 +1,165 @@
+
+gapMs
+  base             n= 145  958 (898–1023)
+  combo            n= 145  700 (656–747) p=4.6e-49
+  minify           n= 145  820 (769–876) p=3.0e-46
+  minifyws         n= 145  918 (868–972) p=5.3e-12
+  nocomp           n= 145  714 (680–775) p=5.8e-49
+  nowipe           n= 145  570 (531–608) p=4.6e-49
+  precomp          n= 145  730 (685–784) p=4.6e-49
+  preload          n= 145  869 (810–931) p=3.2e-33
+  ship1            n= 145  677 (638–717) p=4.6e-49
+
+afterToBeforeSpecMs
+  base             n= 145  797 (755–865)
+  combo            n= 145  552 (513–601) p=4.6e-49
+  minify           n= 145  667 (632–722) p=1.9e-47
+  minifyws         n= 145  768 (723–811) p=2.3e-14
+  nocomp           n= 145  571 (537–612) p=4.7e-49
+  nowipe           n= 145  423 (396–453) p=4.6e-49
+  precomp          n= 145  579 (544–623) p=4.6e-49
+  preload          n= 145  724 (670–786) p=7.0e-34
+  ship1            n= 145  532 (491–567) p=4.6e-49
+
+gapServerCpuMs
+  base             n= 145  510 (470–586)
+  combo            n= 145  220 (190–310) p=3.6e-49
+  minify           n= 145  340 (310–456) p=1.1e-37
+  minifyws         n= 145  390 (360–456) p=1.7e-39
+  nocomp           n= 145  230 (200–310) p=1.6e-48
+  nowipe           n= 145  110 (90–130) p=2.5e-49
+  precomp          n= 145  220 (190–296) p=3.5e-49
+  preload          n= 145  520 (470–636) p=3.7e-3
+  ship1            n= 145  240 (190–320) p=3.7e-49
+
+runnerRequestStartMs
+  base             n= 145  150 (138–169)
+  combo            n= 145  12 (11–15) p=4.6e-49
+  minify           n= 145  156 (140–178) p=6.3e-4
+  minifyws         n= 145  152 (139–172) p=1.2e-1
+  nocomp           n= 145  150 (136–169) p=9.7e-1
+  nowipe           n= 145  125 (115–139) p=2.8e-40
+  precomp          n= 145  153 (140–175) p=4.3e-2
+  preload          n= 145  13 (11–15) p=4.6e-49
+  ship1            n= 145  13 (11–15) p=4.6e-49
+
+runnerTtfbMs
+  base             n= 145  285 (265–317)
+  combo            n= 145  2 (1–5) p=4.6e-49
+  minify           n= 145  158 (143–176) p=4.7e-49
+  minifyws         n= 145  209 (193–224) p=4.9e-49
+  nocomp           n= 145  2 (1–3) p=4.6e-49
+  nowipe           n= 145  2 (1–3) p=4.6e-49
+  precomp          n= 145  2 (2–3) p=4.6e-49
+  preload          n= 145  333 (309–369) p=3.2e-35
+  ship1            n= 145  2 (1–4) p=4.6e-49
+
+runnerDownloadMs
+  base             n= 145  90 (82–107)
+  combo            n= 145  89 (76–113) p=1.7e-1
+  minify           n= 145  30 (25–38) p=4.7e-49
+  minifyws         n= 145  75 (65–83) p=2.4e-36
+  nocomp           n= 145  144 (125–166) p=4.1e-48
+  nowipe           n= 145  113 (101–129) p=4.2e-35
+  precomp          n= 145  143 (128–160) p=4.4e-48
+  preload          n= 145  92 (81–104) p=3.3e-1
+  ship1            n= 145  161 (142–185) p=7.2e-49
+
+runnerTotalMs
+  base             n= 145  380 (357–418)
+  combo            n= 145  107 (92–133) p=4.7e-49
+  minify           n= 145  192 (179–214) p=4.7e-49
+  minifyws         n= 145  289 (267–305) p=6.9e-49
+  nocomp           n= 145  149 (130–172) p=4.7e-49
+  nowipe           n= 145  119 (107–137) p=4.7e-49
+  precomp          n= 145  148 (133–166) p=4.7e-49
+  preload          n= 145  439 (407–478) p=3.3e-35
+  ship1            n= 145  178 (159–204) p=4.7e-49
+
+runnerEndMs
+  base             n= 145  531 (497–575)
+  combo            n= 145  120 (105–144) p=4.7e-49
+  minify           n= 145  346 (325–387) p=4.7e-49
+  minifyws         n= 145  442 (411–472) p=5.3e-48
+  nocomp           n= 145  299 (273–327) p=4.7e-49
+  nowipe           n= 145  244 (225–269) p=4.7e-49
+  precomp          n= 145  302 (281–338) p=4.7e-49
+  preload          n= 145  454 (419–493) p=1.0e-43
+  ship1            n= 145  192 (171–217) p=4.7e-49
+
+runnerTransferB
+  base             n= 145  2142299 (2142299–2142299)
+  combo            n= 145  886422 (886422–886422) p=8.3e-65
+  minify           n= 145  1162400 (1162400–1162400) p=8.3e-65
+  minifyws         n= 145  1401589 (1401589–1401589) p=8.3e-65
+  nocomp           n= 145  10086868 (10086868–10086868) p=8.3e-65
+  nowipe           n= 145  300 (300–300) p=8.3e-65
+  precomp          n= 145  1602732 (1602732–1602732) p=8.3e-65
+  preload          n= 145  2142299 (2142299–2142299) p=NaN
+  ship1            n= 145  1602732 (1602732–1602732) p=8.3e-65
+
+runnerDecodedB
+  base             n= 145  10086568 (10086568–10086568)
+  combo            n= 145  4141578 (4141578–4141578) p=8.3e-65
+  minify           n= 145  4141578 (4141578–4141578) p=8.3e-65
+  minifyws         n= 145  6335126 (6335126–6335126) p=8.3e-65
+  nocomp           n= 145  10086568 (10086568–10086568) p=NaN
+  nowipe           n= 145  10086568 (10086568–10086568) p=NaN
+  precomp          n= 145  10086568 (10086568–10086568) p=NaN
+  preload          n= 145  10086568 (10086568–10086568) p=NaN
+  ship1            n= 145  10086568 (10086568–10086568) p=NaN
+
+ownTransferB
+  base             n= 145  2989005 (2989005–2989005)
+  combo            n= 145  1726723 (1726723–1726723) p=8.3e-65
+  minify           n= 145  2009106 (2009106–2009106) p=8.3e-65
+  minifyws         n= 145  2248295 (2248295–2248295) p=8.3e-65
+  nocomp           n= 145  11110253 (11110253–11110253) p=8.3e-65
+  nowipe           n= 145  17700 (17700–17700) p=8.3e-65
+  precomp          n= 145  2443033 (2443033–2443033) p=8.3e-65
+  preload          n= 145  2989005 (2989005–2989005) p=NaN
+  ship1            n= 145  2443033 (2443033–2443033) p=8.3e-65
+
+ownCount
+  base             n= 145  62 (62–62)
+  combo            n= 145  62 (62–62) p=NaN
+  minify           n= 145  62 (62–62) p=NaN
+  minifyws         n= 145  62 (62–62) p=NaN
+  nocomp           n= 145  62 (62–62) p=NaN
+  nowipe           n= 145  60 (60–60) p=8.3e-65
+  precomp          n= 145  62 (62–62) p=NaN
+  preload          n= 145  62 (62–62) p=NaN
+  ship1            n= 145  62 (62–62) p=NaN
+
+ownFromCache
+  base             n= 145  2 (2–2)
+  combo            n= 145  2 (2–2) p=NaN
+  minify           n= 145  2 (2–2) p=NaN
+  minifyws         n= 145  2 (2–2) p=NaN
+  nocomp           n= 145  2 (2–2) p=NaN
+  nowipe           n= 145  1 (1–1) p=8.3e-65
+  precomp          n= 145  2 (2–2) p=NaN
+  preload          n= 145  2 (2–2) p=NaN
+  ship1            n= 145  2 (2–2) p=NaN
+
+runnerEntries
+  base             n= 145  1 (1–1)
+  combo            n= 145  1 (1–1) p=NaN
+  minify           n= 145  1 (1–1) p=NaN
+  minifyws         n= 145  1 (1–1) p=NaN
+  nocomp           n= 145  1 (1–1) p=NaN
+  nowipe           n= 145  1 (1–1) p=NaN
+  precomp          n= 145  1 (1–1) p=NaN
+  preload          n= 145  1 (1–1) p=NaN
+  ship1            n= 145  1 (1–1) p=NaN
+
+runWallS
+  base             n=   5  40 (40–42)
+  combo            n=   5  33 (32–34) p=1.2e-2
+  minify           n=   5  36 (36–36) p=1.2e-2
+  minifyws         n=   5  39 (39–40) p=3.7e-2
+  nocomp           n=   5  33 (33–34) p=1.2e-2
+  nowipe           n=   5  30 (29–30) p=1.2e-2
+  precomp          n=   5  34 (33–35) p=1.2e-2
+  preload          n=   5  38 (36–39) p=1.2e-2
+  ship1            n=   5  32 (31–33) p=1.2e-2

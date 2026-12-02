@@ -1,0 +1,60 @@
+
+gapMs
+  ship1            n=  58  690 (661–728)
+  ship1js          n=  58  673 (639–711) p=3.3e-3
+
+afterToBeforeSpecMs
+  ship1            n=  58  543 (509–577)
+  ship1js          n=  58  518 (497–556) p=7.2e-4
+
+gapServerCpuMs
+  ship1            n=  58  220 (190–266)
+  ship1js          n=  58  225 (190–330) p=5.4e-1
+
+runnerRequestStartMs
+  ship1            n=  58  13 (11–17)
+  ship1js          n=  58  13 (11–15) p=1.5e-3
+
+runnerTtfbMs
+  ship1            n=  58  2 (1–5)
+  ship1js          n=  58  3 (2–6) p=2.4e-4
+
+runnerDownloadMs
+  ship1            n=  58  160 (147–182)
+  ship1js          n=  58  158 (138–185) p=2.2e-1
+
+runnerTotalMs
+  ship1            n=  58  180 (164–202)
+  ship1js          n=  58  177 (156–201) p=2.5e-1
+
+runnerEndMs
+  ship1            n=  58  194 (177–216)
+  ship1js          n=  58  189 (169–213) p=1.6e-1
+
+runnerTransferB
+  ship1            n=  58  1602732 (1602732–1602732)
+  ship1js          n=  58  1602732 (1602732–1602732) p=NaN
+
+runnerDecodedB
+  ship1            n=  58  10086568 (10086568–10086568)
+  ship1js          n=  58  10086568 (10086568–10086568) p=NaN
+
+ownTransferB
+  ship1            n=  58  2443033 (2443033–2443033)
+  ship1js          n=  58  2443033 (2443033–2443033) p=NaN
+
+ownCount
+  ship1            n=  58  62 (62–62)
+  ship1js          n=  58  62 (62–62) p=NaN
+
+ownFromCache
+  ship1            n=  58  2 (2–2)
+  ship1js          n=  58  2 (2–2) p=NaN
+
+runnerEntries
+  ship1            n=  58  1 (1–1)
+  ship1js          n=  58  1 (1–1) p=NaN
+
+runWallS
+  ship1            n=   2  33 (33–33)
+  ship1js          n=   2  33 (32–34) p=1.0e+0
