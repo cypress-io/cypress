@@ -266,8 +266,8 @@ describe('open', () => {
 
       it.each([
         ['a run', runArgv],
-        ['a run with --headless', [...runArgv, '--headed=false', '--headless=true']],
-        ['cypress open --headless', [...openArgv, '--headless=true']],
+        ['a run with --headless', [...runArgv, '--headed=false']],
+        ['cypress open --headless', [...openArgv, '--headed=false', '--headless=true']],
       ])('spawns with --ozone-platform=x11 for %s', async (_name, argv) => {
         await open(appPath, argv)
         expect(spawn).toHaveBeenCalledWith(execPath, expect.arrayContaining(['--ozone-platform=x11']), { stdio: 'pipe' })
