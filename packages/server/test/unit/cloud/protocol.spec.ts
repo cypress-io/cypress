@@ -76,6 +76,16 @@ describe('lib/cloud/protocol', () => {
     mockPutProtocolArtifact.mockReset()
   })
 
+  describe('.prepareProtocol', () => {
+    // The SHA-256 is `mjl9xRolwjdsF69oLsnGXMOA0UZ8EAU/6hU+TqMZMgE=` in standard
+    // base64, so the expected hash covers dropped padding and the `-` and `_` alphabet
+    it('records the capture hash as the unpadded base64url SHA-256 of the script', async () => {
+      await protocolManager.prepareProtocol('module.exports = { AppCaptureProtocol: class AppCaptureProtocol {} }\n', protocolManager['options'])
+
+      expect(protocolManager['_captureHash']).toBe('mjl9xRolwjdsF69oLsnGXMOA0UZ8EAU_6hU-TqMZMgE')
+    })
+  })
+
   it('should be able to connect to the browser', async () => {
     const mockCdpClient = new TestClient()
 
@@ -137,19 +147,19 @@ describe('lib/cloud/protocol', () => {
 
   it('uses event+listener composite key so same listener on multiple events does not leak wrappers', async () => {
     const mockCdpClient = new TestClient()
-    const onCalls: Array<{ event: string, listener: Function }> = []
-    const offCalls: Array<{ event: string, listener: Function }> = []
+    const onCalls: Array<{ event: string, listener: (...args: any[]) => void }> = []
+    const offCalls: Array<{ event: string, listener: (...args: any[]) => void }> = []
 
     const originalOn = mockCdpClient.on.bind(mockCdpClient)
     const originalOff = mockCdpClient.off.bind(mockCdpClient)
 
-    mockCdpClient.on = function (event: string, listener: Function) {
+    mockCdpClient.on = function (event: string, listener: (...args: any[]) => void) {
       onCalls.push({ event, listener })
 
       return originalOn(event, listener)
     }
 
-    mockCdpClient.off = function (event: string, listener: Function) {
+    mockCdpClient.off = function (event: string, listener: (...args: any[]) => void) {
       offCalls.push({ event, listener })
 
       return originalOff(event, listener)
@@ -231,7 +241,7 @@ describe('lib/cloud/protocol', () => {
     })
 
     expect(mockDatabase).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'protocol', 'instanceId.db'), {
-      nativeBinding: path.join(require.resolve('better-sqlite3/build/Release/better_sqlite3.node')),
+      nativeBinding: path.join(path.dirname(require.resolve('better-sqlite3/package.json')), 'build', 'Release', 'better_sqlite3.node'),
       verbose: expect.any(Function),
     })
 
@@ -606,9 +616,9 @@ describe('lib/cloud/protocol', () => {
               ...expectedAfterSpecDurations.durations,
             })
 
-            // @ts-ignore
+            // @ts-expect-error - specAccess is optional on the result
             expect(res?.specAccess.offset).toBe(offset)
-            // @ts-ignore
+            // @ts-expect-error - specAccess is optional on the result
             expect(res?.specAccess.size).toBe(size)
 
             expect(fs.unlink).toHaveBeenCalled()
@@ -627,7 +637,7 @@ describe('lib/cloud/protocol', () => {
           })
 
           afterEach(() => {
-            // @ts-ignore
+            // @ts-expect-error - uploadStallSamplingInterval is not optional
             protocol.uploadStallSamplingInterval = undefined
           })
 

@@ -1,16 +1,16 @@
 import type { Compiler, Compilation } from 'webpack'
 import type webpack from 'webpack'
 import type { EventEmitter } from 'events'
-import _ from 'lodash'
 import fs from 'fs-extra'
 import path from 'path'
+import { isDeepStrictEqual } from 'node:util'
 
 interface CypressCTWebpackPluginOptions {
   files: Cypress.Cypress['spec'][]
   projectRoot: string
   supportFile: string | false
   devServerEvents: EventEmitter
-  webpack: Function
+  webpack: typeof webpack
   indexHtmlFile: string
 }
 
@@ -29,7 +29,7 @@ export class CypressCTWebpackPlugin {
   private files: Cypress.Cypress['spec'][] = []
   private supportFile: string | false
   private compilation: Compilation | null = null
-  private webpack: Function
+  private webpack: typeof webpack
   private indexHtmlFile: string
 
   private readonly projectRoot: string
@@ -53,25 +53,33 @@ export class CypressCTWebpackPlugin {
     }
   }
 
-  private beforeCompile = async (compilationParams: object, callback: Function) => {
+  private beforeCompile = async (compilationParams: object, callback: () => void) => {
     if (!this.compilation) {
       callback()
 
       return
     }
 
-    // Ensure we don't try to load files that have been removed from the file system
-    // but have not yet been detected by the onSpecsChange handler
+    let files: Cypress.Spec[]
+    let foundFiles: (Cypress.Spec | null)[]
 
-    const foundFiles = (await Promise.all(this.files.map(async (file) => {
-      try {
-        const exists = await fs.pathExists(file.absolute)
+    // onSpecsChange can replace the list while the checks are pending. Checking again until
+    // the list holds still means this compile builds the newest list, filtered.
+    do {
+      files = this.files
 
-        return exists ? file : null
-      } catch (e) {
-        return null
-      }
-    })))
+      // Ensure we don't try to load files that have been removed from the file system
+      // but have not yet been detected by the onSpecsChange handler
+      foundFiles = await Promise.all(files.map(async (file) => {
+        try {
+          const exists = await fs.pathExists(file.absolute)
+
+          return exists ? file : null
+        } catch (e) {
+          return null
+        }
+      }))
+    } while (this.files !== files)
 
     this.files = foundFiles.filter((file) => file !== null) as Cypress.Spec[]
 
@@ -90,8 +98,8 @@ export class CypressCTWebpackPlugin {
    *
    * See https://github.com/cypress-io/cypress/issues/24398
    */
-  private onSpecsChange = async ({ specs, options }: { specs: Cypress.Cypress['spec'][], options?: { neededForJustInTimeCompile: boolean}}) => {
-    if (!this.compilation || _.isEqual(specs, this.files)) {
+  private onSpecsChange = async ({ specs, options }: { specs: Cypress.Cypress['spec'][], options?: { neededForJustInTimeCompile: boolean } }) => {
+    if (!this.compilation || isDeepStrictEqual(specs, this.files)) {
       return
     }
 
@@ -114,7 +122,7 @@ export class CypressCTWebpackPlugin {
   private addCompilationHooks = (compilation: Compilation) => {
     this.compilation = compilation
 
-    const loader = (this.webpack as typeof webpack).NormalModule.getCompilationHooks(compilation).loader
+    const loader = this.webpack.NormalModule.getCompilationHooks(compilation).loader
 
     loader.tap('CypressCTPlugin', this.addLoaderContext)
   }

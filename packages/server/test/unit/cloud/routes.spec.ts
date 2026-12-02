@@ -12,6 +12,7 @@ describe('lib/cloud/routes', () => {
   // A plain-object env keeps `undefined` as-is; the real process.env would coerce it to 'undefined'
   beforeEach(() => {
     process.env = { ...processEnv }
+    delete process.env.CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM
   })
 
   afterEach(() => {
@@ -58,6 +59,25 @@ describe('lib/cloud/routes', () => {
     })
   })
 
+  describe('makeRoutes', () => {
+    const runId = '0d4f2c8e-5b7a-4e1f-9a3c-6b2d8e4f1a7c'
+
+    it('replaces the path of the base URL', async () => {
+      const built = (await routes()).makeRoutes('https://cypress-cloud.example.com/cloud-api')
+
+      expect(built.api()).toBe('https://cypress-cloud.example.com/cloud-api')
+      expect(built.instances(runId)).toBe(`https://cypress-cloud.example.com/runs/${runId}/instances`)
+    })
+
+    it('adds query objects to the route', async () => {
+      const built = (await routes()).makeRoutes('https://api.cypress.io/')
+
+      expect(built.instances(runId, { attempt: 2 })).toBe(`https://api.cypress.io/runs/${runId}/instances?attempt=2`)
+      expect(built.runs({ platform: 'linux' }, { platform: 'darwin', arch: 'arm64' })).toBe('https://api.cypress.io/runs?platform=darwin&arch=arm64')
+      expect(built.runs({ ciBuildId: null })).toBe('https://api.cypress.io/runs?ciBuildId=')
+    })
+  })
+
   describe('api url', () => {
     let oldCypressInternalEnv
 
@@ -77,6 +97,47 @@ describe('lib/cloud/routes', () => {
       process.env.CYPRESS_INTERNAL_ENV = 'development'
 
       expect((await routes()).apiRoutes.api()).toBe('http://localhost:1234/')
+    })
+
+    it.each([0, 1, 2, 3, 4, 5])('targets the API in development workspace %s', async (workspace) => {
+      process.env.CYPRESS_INTERNAL_ENV = 'development'
+      delete process.env.CYPRESS_CONFIG_ENV
+      process.env.CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM = String(workspace)
+
+      const loaded = await routes()
+
+      expect(loaded.apiUrl).toBe(`http://localhost:${workspace * 10000 + 1234}/`)
+      expect(loaded.apiRoutes.instances(123)).toBe(`http://localhost:${workspace * 10000 + 1234}/runs/123/instances`)
+    })
+
+    it('uses the workspace when development is selected by default', async () => {
+      delete process.env.CYPRESS_CONFIG_ENV
+      delete process.env.CYPRESS_INTERNAL_ENV
+      process.env.CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM = '4'
+
+      expect((await routes()).apiUrl).toBe('http://localhost:41234/')
+    })
+
+    it.each(['production', 'staging', 'test'])('ignores the workspace when CYPRESS_CONFIG_ENV selects %s', async (environment) => {
+      process.env.CYPRESS_INTERNAL_ENV = 'development'
+      process.env.CYPRESS_CONFIG_ENV = environment
+      process.env.CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM = 'invalid'
+
+      const expected = {
+        production: 'https://api.cypress.io/',
+        staging: 'https://api-staging.cypress.io/',
+        test: 'http://localhost:1234/',
+      }
+
+      expect((await routes()).apiUrl).toBe(expected[environment])
+    })
+
+    it.each(['', '6', '7'])('rejects an invalid workspace %j in development', async (workspace) => {
+      process.env.CYPRESS_INTERNAL_ENV = 'development'
+      delete process.env.CYPRESS_CONFIG_ENV
+      process.env.CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM = workspace
+
+      await expect(routes()).rejects.toThrow('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM must be an integer from 0 to 5')
     })
 
     it('supports staging environment', async () => {
@@ -110,19 +171,6 @@ describe('lib/cloud/routes', () => {
       ;(process.env as Record<string, string | undefined>)['CYPRESS_INTERNAL_ENV'] = 'test'
 
       expect((await routes()).apiRoutes.api()).toBe('https://api-staging.cypress.io/')
-    })
-
-    it('resolves per call rather than when the module is evaluated', async () => {
-      process.env.CYPRESS_INTERNAL_ENV = 'staging'
-
-      const loaded = await routes()
-
-      expect(loaded.apiRoutes.api()).toBe('https://api-staging.cypress.io/')
-
-      process.env.CYPRESS_INTERNAL_ENV = 'production'
-
-      expect(loaded.apiRoutes.api()).toBe('https://api.cypress.io/')
-      expect(loaded.getApiUrl()).toBe('https://api.cypress.io/')
     })
   })
 })

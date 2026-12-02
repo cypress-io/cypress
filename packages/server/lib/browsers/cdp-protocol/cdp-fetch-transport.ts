@@ -2,26 +2,39 @@ import type { Protocol } from 'devtools-protocol'
 import debugModule from 'debug'
 import { STATUS_CODES } from 'http'
 import { Readable } from 'stream'
-import type { ForHttpIntercept } from '@packages/network-interception'
-import { HttpIntercept } from '@packages/network-interception'
+import type { ForHttpIntercept, HttpRequest } from '@packages/network-interception'
+import { HttpIntercept, isRedirectStatus } from '@packages/network-interception'
 import type { ResourceType } from '@packages/proxy'
 import type { BodyDigest } from './body-digest'
 import { digestBody } from './body-digest'
 import type { ICriClient } from './cri-client'
-import { createCdpFetchCodec } from './cdp-fetch-codec'
+import { createCdpFetchCodec, toUnchangedFulfilledHeaders } from './cdp-fetch-codec'
 import { CDPNetworkExtraInfo } from './cdp-network-extra-info'
-import { CdpBodyCapture } from './cdp-body-capture'
+import { CdpBodyCapture, isProvablyFinite } from './cdp-body-capture'
 import { toNetworkError } from './cdp-network-error'
-import { AUT_FRAME_HEADER, EXTRA_TARGET_HEADER } from '../constants'
+import { AUT_FRAME_HEADER, EXTRA_TARGET_HEADER, getMetadataHeaderValue } from '../constants'
 import { normalizeResourceType } from './normalize-resource-type'
+import type { CookiesBeforeIntercept } from './cdp-set-cookie-sync'
+import { planSetCookieSync } from './cdp-set-cookie-sync'
+import { isTakenBodyReadError, readResponseBody } from './read-response-body'
 
 const debug = debugModule('cypress:server:browsers:cdp-fetch-transport')
 
 type CdpFetchClient = Pick<ICriClient, 'send' | 'on' | 'off'>
 
 type CdpFetchRequest = Protocol.Fetch.RequestPausedEvent['request']
-const RESPONSE_PAUSE_TIMEOUT_MS = 30000
-const REDIRECT_STATUS_CODES = [301, 302, 303, 307, 308]
+const INVALID_INTERCEPTION_ID = /Invalid InterceptionId/
+
+const setCookieHeaders = (headers: Protocol.Fetch.HeaderEntry[]): string[] => {
+  return headers
+  .filter(({ name }) => name.toLowerCase() === 'set-cookie')
+  // devtools folds multiple Set-Cookie values into one newline-separated string
+  .flatMap(({ value }) => value.split('\n'))
+}
+
+const hasCookieHeader = (headers: Protocol.Network.Headers): boolean => {
+  return Object.keys(headers).some((name) => name.toLowerCase() === 'cookie')
+}
 
 // Shared by every session this transport enables so none of them can drift
 // into pausing a different set of requests than the others.
@@ -42,7 +55,7 @@ const FETCH_PATTERNS: Protocol.Fetch.EnableRequest = {
 // so an untouched 3xx continues natively while a middleware that writes a body
 // onto one falls back to fulfill.
 const isRedirectPause = (event: Protocol.Fetch.RequestPausedEvent): boolean => {
-  return REDIRECT_STATUS_CODES.includes(event.responseStatusCode as number)
+  return isRedirectStatus(event.responseStatusCode)
     && !!event.responseHeaders?.some(({ name }) => name.toLowerCase() === 'location')
 }
 
@@ -96,12 +109,14 @@ type CdpFetchTransportOptions = {
    * When set for a URL, the transport releases the request pause with a
    * page-invisible `Fetch.continueRequest` url override (plus the returned
    * headers) and releases the response pause untouched. No middleware runs
-   * on the CDP side. Used to send strategy:file requests to the Cypress
-   * origin regardless of what origin the page believes it is on — the wire
-   * request lands on our Express server (which runs the pipeline exactly
-   * once) while the page keeps its impersonated URL.
+   * on the CDP side. Used to send strategy:file requests and internal-route
+   * reads to the Cypress origin regardless of what origin the page believes it
+   * is on — the wire request lands on our Express server (which runs the
+   * pipeline exactly once) while the page keeps its impersonated URL. Receives
+   * the request as the middleware onion would see it. If the browser rejects
+   * the override, the pause goes through the normal interception flow.
    */
-  resolveOriginRedirect?: (url: string) => { url: string, headers: Record<string, string> } | undefined
+  resolveOriginRedirect?: (request: HttpRequest) => { url: string, headers: Record<string, string> } | undefined
   /**
    * Called with the HttpIntercept request id when the browser cancels a
    * request that is still paused in the middleware onion, so the pipeline can
@@ -118,6 +133,13 @@ type CdpFetchTransportOptions = {
    * the authoritative match, not a response-time re-match.
    */
   shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean }) => boolean
+  /**
+   * True when a body the transport reads should be read in chunks with
+   * Fetch.takeResponseBodyAsStream instead of one Fetch.getResponseBody. A
+   * taken body is then always fulfilled, never continued. False (the default)
+   * reads it whole.
+   */
+  readBodyInChunks?: (event: Protocol.Fetch.RequestPausedEvent) => boolean
   /**
    * Gates whether a stream-classified response arms CdpBodyCapture. False
    * (the default) when Test Replay is not recording — arming would just pump
@@ -141,11 +163,15 @@ export interface CdpFetchTransportRequest extends CdpFetchRequest {
   // Request-stage route-match result, threaded from the neutral request —
   // see the `next` callback in `interceptRequest`.
   hadMatchingRoutes?: boolean
+  responseTimeout?: number
 }
 
 export interface CdpFetchTransportResponse extends CdpFetchTransportRequest {
   body?: string
   bodySkipped?: boolean
+  // The body was read with Fetch.takeResponseBodyAsStream, after which Chrome
+  // only accepts Fetch.fulfillRequest or Fetch.failRequest for this pause.
+  bodyTaken?: boolean
   bodyStream?: Readable
   // Side-channel capture of the bytes the browser delivered for a
   // stream-classified response (origin bytes when continued, the stubbed body
@@ -155,6 +181,12 @@ export interface CdpFetchTransportResponse extends CdpFetchTransportRequest {
   captureStream?: Readable
   fulfilled?: boolean
   originalBodyDigest?: BodyDigest
+  // Paused in the redirect-received state, where Chrome ignores
+  // continueResponse overrides
+  redirectPause?: boolean
+  // Chrome's cookie handling before cy.intercept ran: the baseline the
+  // response's final Set-Cookie headers are synced against
+  cookiesBeforeIntercept?: CookiesBeforeIntercept
   requestId: string
   responseCode: number
   responseStatusText?: string
@@ -163,9 +195,9 @@ export interface CdpFetchTransportResponse extends CdpFetchTransportRequest {
 
 /**
  * `headersReady` settles once the response pause has arrived and its headers
- * are resolved. RESPONSE_PAUSE_TIMEOUT_MS is bounded on that rather than on the
- * whole response so the body transfer, which can legitimately outlast the time
- * the browser took to respond, is not charged against a pause that arrived.
+ * are resolved. A request's `responseTimeout` is bounded on that rather than on
+ * the whole response so the body transfer, which can legitimately outlast the
+ * time the browser took to respond, is not charged against a pause that arrived.
  */
 type ResponsePauseDeferred = PromiseWithResolvers<CdpFetchTransportResponse> & {
   headersReady: PromiseWithResolvers<void>
@@ -175,6 +207,10 @@ type ResponsePauseDeferred = PromiseWithResolvers<CdpFetchTransportResponse> & {
   // back from the middleware onion — read by resolveResponse's shouldStreamBody
   // call so classification agrees with the interception that actually ran.
   hadMatchingRoutes?: boolean
+  // Chrome's cookie store as it was when the request was continued, read for
+  // requests a cy.intercept route matched. Resolves to undefined when the read
+  // failed.
+  cookieStoreWhenContinued?: Promise<Protocol.Network.Cookie[] | undefined>
 }
 
 export class CdpFetchTransport {
@@ -209,6 +245,12 @@ export class CdpFetchTransport {
    *   arrives (navigation away) has nothing else to remove its entry.
    */
   private readonly originRedirectedRequests = new Set<string>()
+
+  // Bodies read with Fetch.takeResponseBodyAsStream, by Fetch request id, kept
+  // until their pause is released: an error path that would otherwise continue
+  // the response fulfills it with the origin's body instead. Not cleared by
+  // reset(), since the flows reset() rejects still release their pauses after.
+  private readonly takenBodies = new Map<string, { body: Buffer, event: Protocol.Fetch.RequestPausedEvent, sessionId?: string }>()
 
   private isStarted = false
 
@@ -252,8 +294,8 @@ export class CdpFetchTransport {
    * enables. Enabling alongside `cdp_automation._handlePausedRequests` on one
    * session clobbers patterns and races `continueRequest` calls, which can
    * drop the `X-Cypress-Is-AUT-Frame` header or hang document requests until
-   * the response-pause timeout. Coordinating two owners is out of scope; do
-   * not enable both on one session.
+   * the response times out or the transport resets. Coordinating two owners
+   * is out of scope; do not enable both on one session.
    */
   private async enableFetch (sessionId?: string): Promise<void> {
     debug('enabling CDP Fetch on session %s', sessionId ?? '<own>')
@@ -279,8 +321,8 @@ export class CdpFetchTransport {
     // The Fetch domain reports nothing when a paused request is canceled, so
     // the Network domain is the only signal that a flow is never coming back.
     this.client.on('Network.loadingFailed', this.onLoadingFailed)
-    // Set-Cookie never appears on Fetch response pauses — the raw cookie
-    // headers only arrive on the Network extraInfo events tracked here.
+    // Fetch response pauses carry no Set-Cookie, sent request cookies or blocked
+    // Set-Cookie lines. Only the Network extraInfo events tracked here do.
     this.networkExtraInfo.start()
     this.bodyCapture.start()
     // Set ahead of the own-session enable below settling, not after - the
@@ -412,6 +454,8 @@ export class CdpFetchTransport {
       this.client.off('Fetch.requestPaused', this.resolveResponse)
       this.client.off('Network.loadingFailed', this.onLoadingFailed)
       this.rejectAll(new Error('CDP Fetch transport stopped'))
+      // Fetch.disable has released every pause, taken or not.
+      this.takenBodies.clear()
       this.networkExtraInfo.stop()
       this.bodyCapture.stop()
       debug('CDP Fetch transport stopped')
@@ -462,26 +506,49 @@ export class CdpFetchTransport {
       return
     }
 
+    // Fetch.requestId is unique per redirect hop and stable across that hop's
+    // request-stage and response-stage pauses — it keys pause pairing only.
+    // networkId (Network.requestWillBeSent id) is optional and shared across
+    // hops; it joins Network-domain state (pre-requests, extraInfo), not the
+    // in-flight Fetch map. Pre-request correlation is handled separately by the
+    // addPendingUrlWithoutPreRequest registration below when networkId is absent.
+    const fetchRequestId = event.requestId
+    const networkRequestId = event.networkId ?? event.requestId
+
+    // The request as the middleware onion sees it, so the resolver can make the
+    // same decisions the middleware would.
+    const request: CdpFetchTransportRequest = {
+      ...event.request,
+      headers: {
+        ...event.request.headers,
+      },
+      id: `${this.requestIdPrefix}${networkRequestId}`,
+      requestId: event.requestId,
+      resourceType: normalizeResourceType(event.resourceType),
+      sessionId,
+    }
+
     let originRedirect: { url: string, headers: Record<string, string> } | undefined
 
     try {
-      originRedirect = this.options.resolveOriginRedirect?.(event.request.url)
+      originRedirect = this.options.resolveOriginRedirect?.(request)
     } catch (err) {
       // A resolver failure must not strand the pause — fall through to the
       // normal interception flow.
       debug('resolveOriginRedirect failed for %s: %s', event.request.url, (err as Error).message)
     }
 
+    // Without networkId there will never be a matching browser pre-request.
+    // Register the URL so CorrelateBrowserPreRequest does not burn ~2s waiting.
+    // A redirected strategy:file request needs it too: the Express-side
+    // pipeline correlates the direct request, keyed on the page URL (Network
+    // events report it, not the override).
+    if (!event.networkId) {
+      this.options.addPendingUrlWithoutPreRequest?.(event.request.url)
+    }
+
     if (originRedirect) {
       debug('redirecting %s to the Cypress origin (%s) — page keeps its URL', event.request.url, originRedirect.url)
-
-      // The Express-side pipeline still runs pre-request correlation for the
-      // direct request, so pauses without networkId (download-manager) must be
-      // pre-registered here just like intercepted ones. Correlation keys on
-      // the page URL — Network events report it, not the override.
-      if (!event.networkId) {
-        this.options.addPendingUrlWithoutPreRequest?.(event.request.url)
-      }
 
       this.originRedirectedRequests.add(event.requestId)
 
@@ -496,29 +563,18 @@ export class CdpFetchTransport {
             ...Object.entries(originRedirect.headers).map(([name, value]) => ({ name, value })),
           ],
         }, sessionId)
+
+        return
       } catch (err) {
-        debug('origin-redirect continueRequest failed for %s, releasing untouched: %s', event.request.url, (err as Error).message)
+        // Releasing the pause untouched would send an internal route to the
+        // site under test, which cannot serve it. The normal flow answers it
+        // through the middleware onion instead.
+        debug('origin-redirect continueRequest failed for %s, intercepting instead: %s', event.request.url, (err as Error).message)
 
-        // If CDP rejected the override params, a bare release still frees the
-        // pause. The set entry stays valid: the un-overridden request reaches
-        // the same origin (the override is identity today), and its response
-        // pause must still be released untouched.
-        await this.safeSend('Fetch.continueRequest', {
-          requestId: event.requestId,
-        }, sessionId)
+        this.originRedirectedRequests.delete(event.requestId)
       }
-
-      return
     }
 
-    // Fetch.requestId is unique per redirect hop and stable across that hop's
-    // request-stage and response-stage pauses — it keys pause pairing only.
-    // networkId (Network.requestWillBeSent id) is optional and shared across
-    // hops; it joins Network-domain state (pre-requests, extraInfo), not the
-    // in-flight Fetch map. Pre-request correlation is handled separately by the
-    // addPendingUrlWithoutPreRequest registration below when networkId is absent.
-    const fetchRequestId = event.requestId
-    const networkRequestId = event.networkId ?? event.requestId
     let requestContinued = false
     let response: CdpFetchTransportResponse | undefined
     let responseRequestId: string | undefined
@@ -533,23 +589,6 @@ export class CdpFetchTransport {
         networkRequestId,
         event.resourceType)
 
-      // Without networkId there will never be a matching browser pre-request.
-      // Register the URL so CorrelateBrowserPreRequest does not burn ~2s waiting.
-      if (!event.networkId) {
-        this.options.addPendingUrlWithoutPreRequest?.(event.request.url)
-      }
-
-      const request: CdpFetchTransportRequest = {
-        ...event.request,
-        headers: {
-          ...event.request.headers,
-        },
-        id: `${this.requestIdPrefix}${networkRequestId}`,
-        requestId: event.requestId,
-        resourceType: normalizeResourceType(event.resourceType),
-        sessionId,
-      }
-
       // Mark AUT documents for the intercept/legacy pipeline the same way the
       // MITM path does (header in, stripped before upstream). Never send this
       // internal marker to the origin on Fetch.continueRequest.
@@ -561,7 +600,7 @@ export class CdpFetchTransport {
         debug('marking AUT frame document %s', event.request.url)
         // Node's IncomingMessage lowercases headers on the MITM path; the
         // synthetic CDP codec does not. Use the lowercase form ExtractCypressMetadataHeaders reads.
-        request.headers[AUT_FRAME_HEADER.toLowerCase()] = 'true'
+        request.headers[AUT_FRAME_HEADER.toLowerCase()] = getMetadataHeaderValue()
       }
 
       // Extra-target sessions (popups / _blank) share this transport with
@@ -569,7 +608,7 @@ export class CdpFetchTransport {
       // network path (the MITM proxy never sees those requests).
       if (this.options.isFromExtraTarget) {
         debug('marking extra-target request %s', event.request.url)
-        request.headers[EXTRA_TARGET_HEADER.toLowerCase()] = 'true'
+        request.headers[EXTRA_TARGET_HEADER.toLowerCase()] = getMetadataHeaderValue()
       }
 
       const responseDeferred: ResponsePauseDeferred = {
@@ -615,6 +654,15 @@ export class CdpFetchTransport {
             headersChanged: !!headers,
           })
 
+        // The cookie sync restores what the origin's Set-Cookie overwrote from
+        // this read. Only a cy.intercept handler can drop those lines, so it is
+        // skipped when no route matched. Nothing may be awaited between the
+        // read and continueRequest, or Chrome stores the response's cookies
+        // before answering it.
+        if (outbound.hadMatchingRoutes) {
+          responseDeferred.cookieStoreWhenContinued = this.readCookieStore(outbound.sessionId)
+        }
+
         await this.client.send('Fetch.continueRequest', {
           requestId: event.requestId,
           ...(outbound.url !== event.request.url ? { url: outbound.url } : {}),
@@ -628,21 +676,38 @@ export class CdpFetchTransport {
             ? { postData: (outbound.postDataBuffer ?? Buffer.from(outbound.postData ?? '', 'utf8')).toString('base64') }
             : {}),
           ...(headers ? { headers } : {}),
-        }, outbound.sessionId)
+        }, outbound.sessionId).catch((err: Error) => {
+          // The page aborting a paused request drops the pause, sometimes before Network.loadingFailed arrives
+          if (INVALID_INTERCEPTION_ID.test(err.message)) {
+            this.options.onRequestCanceled?.(request.id)
+          }
+
+          throw err
+        })
 
         requestContinued = true
 
+        // Like the MITM path, only a request handler's responseTimeout bounds
+        // the wait; otherwise the origin may take any time to send headers.
+        // Abandoned flows settle on a canceled Network.loadingFailed (not
+        // emitted for service workers or downloads) or on reset()/stop().
         let timeout: NodeJS.Timeout | undefined
 
         try {
-          await Promise.race([
-            responseDeferred.headersReady.promise,
-            new Promise<never>((_resolve, reject) => {
-              timeout = setTimeout(() => {
-                reject(new Error(`Timed out waiting for CDP Fetch response pause for ${event.request.url}`))
-              }, RESPONSE_PAUSE_TIMEOUT_MS)
-            }),
-          ])
+          if (outbound.responseTimeout) {
+            const responseTimeout = outbound.responseTimeout
+
+            await Promise.race([
+              responseDeferred.headersReady.promise,
+              new Promise<never>((_resolve, reject) => {
+                timeout = setTimeout(() => {
+                  // The code the MITM path's upstream request fails with, which
+                  // the driver reports as a responseTimeout error.
+                  reject(Object.assign(new Error(`ESOCKETTIMEDOUT waiting ${responseTimeout}ms for a response to ${event.request.url}`), { code: 'ESOCKETTIMEDOUT' }))
+                }, responseTimeout)
+              }),
+            ])
+          }
 
           const pausedResponse = await responseDeferred.promise
 
@@ -651,11 +716,11 @@ export class CdpFetchTransport {
 
           return pausedResponse
         } finally {
-          if (timeout) {
-            clearTimeout(timeout)
-          }
+          clearTimeout(timeout)
         }
       })
+
+      await this.syncSetCookies(response, responseDeferred.cookieStoreWhenContinued)
 
       if (response.fulfilled) {
         // base64 of the gzip magic bytes starts with 'H4sI' — an encoded body
@@ -671,7 +736,9 @@ export class CdpFetchTransport {
           // codes with the phrase "unknown"; mirror that.
           responsePhrase: STATUS_CODES[response.responseCode] ?? 'unknown',
           ...(response.responseHeaders ? { responseHeaders: response.responseHeaders } : {}),
-          ...(response.body !== undefined ? { body: response.body } : {}),
+          ...(response.body !== undefined
+            ? { body: response.body }
+            : response.bodyTaken ? { body: this.takenBodies.get(response.requestId)?.body.toString('base64') ?? '' } : {}),
         }, response.sessionId)
       } else {
         debug('continuing response %s: status %s', event.request.url, response.responseCode)
@@ -687,6 +754,7 @@ export class CdpFetchTransport {
         }, response.sessionId)
       }
 
+      this.takenBodies.delete(response.requestId)
       this.cleanup(fetchRequestId, deferred)
     } catch (err) {
       if (requestContinued) {
@@ -720,17 +788,19 @@ export class CdpFetchTransport {
         // (res.send({ forceNetworkError: true })) must reach the page as one
         // too. The request stage already continued, so the pause in hand is the
         // response — fail it rather than releasing the origin's response.
+        const failRequestId = response?.requestId ?? responseRequestId ?? event.requestId
+
+        this.takenBodies.delete(failRequestId)
+
         await this.safeSend('Fetch.failRequest', {
-          requestId: response?.requestId ?? responseRequestId ?? event.requestId,
+          requestId: failRequestId,
           errorReason: 'Failed',
         }, response?.sessionId ?? responseSessionId ?? sessionId)
       } else {
         const continueRequestId = response?.requestId ?? responseRequestId
 
         if (continueRequestId) {
-          await this.safeSend('Fetch.continueResponse', {
-            requestId: continueRequestId,
-          }, response?.sessionId ?? responseSessionId ?? sessionId)
+          await this.releaseResponseUnchanged(continueRequestId, response?.sessionId ?? responseSessionId ?? sessionId)
         }
       }
 
@@ -818,13 +888,15 @@ export class CdpFetchTransport {
 
     debug('response pause for %s: status %s, header names %o', event.request.url, event.responseStatusCode, event.responseHeaders?.map(({ name }) => name))
 
-    const responseHeaders = await this.withSetCookieHeaders(event, sessionId)
+    const { responseHeaders, cookiesBeforeIntercept } = await this.resolveCookieHeaders(event, sessionId)
 
     deferred.headersReady.resolve()
 
     // no predicate composed → materialize everything
     const bodySkipped = this.options.shouldStreamBody?.(event, { hasMatchingRoute: deferred.hadMatchingRoutes ?? false }) ?? false
+    const redirectPause = isRedirectPause(event)
     let originalBody: Buffer
+    let bodyTaken = false
     let captureStream: Readable | undefined
 
     if (bodySkipped) {
@@ -835,8 +907,8 @@ export class CdpFetchTransport {
       // already be listening before that happens or its opening bytes are lost.
       // Redirect pauses never arm: their hop emits no loadingFinished, so an
       // armed entry would sit unread until the transport resets.
-      if (event.networkId && !isRedirectPause(event) && this.options.shouldCaptureBody?.()) {
-        captureStream = await this.bodyCapture.arm(event.networkId, sessionId)
+      if (event.networkId && !redirectPause && this.options.shouldCaptureBody?.()) {
+        captureStream = await this.bodyCapture.arm(event.networkId, sessionId, { capped: !isProvablyFinite(event) })
 
         // The flow may have been rejected while arming awaited CDP, by
         // reset()/stop() or by a browser cancel. Those leave different traces:
@@ -866,26 +938,40 @@ export class CdpFetchTransport {
       originalBody = Buffer.alloc(0)
     } else {
       try {
-        originalBody = await this.fetchResponseBody(event, sessionId)
+        ({ body: originalBody, taken: bodyTaken } = await this.fetchResponseBody(event, redirectPause, sessionId))
       } catch (err) {
         deferred.reject(new Error(`CDP Fetch response body unavailable for ${event.request.url}: ${(err as Error).message}`))
 
-        await this.safeSend('Fetch.continueResponse', {
-          requestId: event.requestId,
-        }, sessionId)
+        if (isTakenBodyReadError(err)) {
+          await this.safeSend('Fetch.failRequest', {
+            requestId: event.requestId,
+            errorReason: 'Failed',
+          }, sessionId)
+        } else {
+          await this.safeSend('Fetch.continueResponse', {
+            requestId: event.requestId,
+          }, sessionId)
+        }
 
         return
       }
+
+      if (bodyTaken) {
+        this.takenBodies.set(event.requestId, { body: originalBody, event, sessionId })
+      }
     }
 
-    // reset() may have rejected this flow while the merge/fetch awaited CDP.
-    // The resolve below would be a no-op and nothing else owns this pause —
-    // release it, or the browser stays paused (reset keeps Fetch enabled).
-    if (this.inFlightRequests.get(fetchRequestId) !== deferred) {
+    // reset() or a browser cancel may have rejected this flow while the awaits
+    // above were pending. The resolve below would be a no-op and nothing else
+    // owns this pause — release it, or the browser stays paused (reset keeps
+    // Fetch enabled) and a taken body stays in takenBodies. A cancel only drops
+    // the network key, and the fetch-id entry lingers until the proxy's error
+    // stage finishes. `.has` rather than `!== deferred`, because redirect hops
+    // share a network id and a newer hop's entry replaces an older hop's.
+    if (this.inFlightRequests.get(fetchRequestId) !== deferred ||
+      (deferred.networkKey !== undefined && !this.inFlightByNetworkId.has(deferred.networkKey))) {
       debug('releasing response pause rejected while awaiting CDP: %s', event.request.url)
-      await this.safeSend('Fetch.continueResponse', {
-        requestId: event.requestId,
-      }, sessionId)
+      await this.releaseResponseUnchanged(event.requestId, sessionId)
 
       return
     }
@@ -904,43 +990,160 @@ export class CdpFetchTransport {
       responseHeaders,
       bodyStream: Readable.from(originalBody.length ? [originalBody] : []),
       originalBodyDigest: digestBody(originalBody),
+      ...(cookiesBeforeIntercept ? { cookiesBeforeIntercept } : {}),
       sessionId,
       ...(bodySkipped ? { bodySkipped: true } : {}),
+      ...(bodyTaken ? { bodyTaken: true } : {}),
+      ...(redirectPause ? { redirectPause: true } : {}),
       ...(captureStream ? { captureStream } : {}),
     })
   }
 
-  private withSetCookieHeaders = async (event: Protocol.Fetch.RequestPausedEvent, sessionId?: string): Promise<Protocol.Fetch.HeaderEntry[] | undefined> => {
+  private resolveCookieHeaders = async (event: Protocol.Fetch.RequestPausedEvent, sessionId?: string): Promise<{
+    responseHeaders?: Protocol.Fetch.HeaderEntry[]
+    cookiesBeforeIntercept?: CookiesBeforeIntercept
+  }> => {
     const extraInfo = event.networkId
       ? await this.networkExtraInfo.responseExtraInfo(event.networkId, sessionId)
       : undefined
-    const setCookieValues = Object.entries(extraInfo?.headers ?? {})
-    .filter(([name]) => name.toLowerCase() === 'set-cookie')
-    // devtools folds multiple Set-Cookie values into one newline-separated string
-    .flatMap(([, value]) => value.split('\n'))
 
-    if (!setCookieValues.length) {
-      return event.responseHeaders
+    // Without extraInfo there's no record of what Chrome stored from the origin.
+    // An empty baseline would write every handler cookie past Chrome's checks,
+    // blocked ones included. HTTP-cache and service-worker responses never get
+    // extraInfo, so a Set-Cookie a handler adds to one is stored only if the
+    // handler fulfills the response, not if it continues it.
+    if (!extraInfo) {
+      return { responseHeaders: event.responseHeaders }
     }
 
-    debug('merged %d set-cookie header(s) from Network extraInfo for %s', setCookieValues.length, event.request.url)
+    const setCookieHeadersFromOrigin = setCookieHeaders(Object.entries(extraInfo.headers).map(([name, value]) => ({ name, value })))
 
-    return [
-      ...(event.responseHeaders ?? []).filter(({ name }) => name.toLowerCase() !== 'set-cookie'),
-      ...setCookieValues.map((value) => ({ name: 'set-cookie', value })),
-    ]
+    const cookiesBeforeIntercept: CookiesBeforeIntercept = {
+      setCookieHeadersFromOrigin,
+      setCookieHeadersBlockedByChrome: extraInfo.blockedCookies?.map(({ cookieLine }) => cookieLine) ?? [],
+      ...(extraInfo.cookiePartitionKey && !extraInfo.cookiePartitionKeyOpaque
+        ? { partitionKey: extraInfo.cookiePartitionKey }
+        : {}),
+    }
+
+    if (!setCookieHeadersFromOrigin.length) {
+      return { responseHeaders: event.responseHeaders, cookiesBeforeIntercept }
+    }
+
+    debug('merged %d set-cookie header(s) from Network extraInfo for %s', setCookieHeadersFromOrigin.length, event.request.url)
+
+    return {
+      responseHeaders: [
+        ...(event.responseHeaders ?? []).filter(({ name }) => name.toLowerCase() !== 'set-cookie'),
+        ...setCookieHeadersFromOrigin.map((value) => ({ name: 'set-cookie', value })),
+      ],
+      cookiesBeforeIntercept,
+    }
   }
 
-  private fetchResponseBody = async (event: Protocol.Fetch.RequestPausedEvent, sessionId?: string): Promise<Buffer> => {
-    if (isRedirectPause(event)) {
-      return Buffer.alloc(0)
+  /**
+   * Syncs Chrome's cookie store to the response's final Set-Cookie headers
+   * before the response is released, so the page and any following redirect
+   * hop already see the result.
+   */
+  private syncSetCookies = async (
+    response: CdpFetchTransportResponse,
+    cookieStoreWhenContinued?: Promise<Protocol.Network.Cookie[] | undefined>,
+  ): Promise<void> => {
+    // Skip the sync in two cases:
+    // - No cookiesBeforeIntercept: there's no safe baseline to compare against
+    //   (see resolveCookieHeaders).
+    // - No responseHeaders: the codec leaves them unset when no response
+    //   middleware (a cy.intercept handler or Cypress's own) changed a header.
+    //   What Chrome stored from the origin's cookies is already correct.
+    if (!response.cookiesBeforeIntercept || !response.responseHeaders) {
+      return
     }
 
-    const response = await this.client.send('Fetch.getResponseBody', {
-      requestId: event.requestId,
-    }, sessionId) as Protocol.Fetch.GetResponseBodyResponse
+    // The URL Chrome actually fetched (after any request-handler rewrite), taken
+    // from the response pause and passed through the middleware unchanged. Chrome
+    // stored the cookies against it.
+    const { url } = response
+    // Awaited here, so a read that never answers only holds up responses that
+    // sync. No read means no route matched, so there is nothing to restore. A
+    // failed read skips the sync, since removing the origin's cookie without
+    // the one it overwrote would delete a cookie the page still has.
+    const cookiesWhenRequestSent = cookieStoreWhenContinued ? await cookieStoreWhenContinued : []
 
-    return Buffer.from(response.body, response.base64Encoded ? 'base64' : 'utf8')
+    if (!cookiesWhenRequestSent) {
+      debug('set-cookie sync for %s skipped, could not read Chrome\'s cookie store when the request was continued', url)
+
+      return
+    }
+
+    const commands = await planSetCookieSync({
+      url,
+      cookiesWhenRequestSent,
+      cookiesBeforeIntercept: response.cookiesBeforeIntercept,
+      setCookieHeadersAfterIntercept: setCookieHeaders(response.responseHeaders),
+      includeWrites: !response.fulfilled,
+      getChromeCookieStore: async () => {
+        try {
+          const { cookies } = await this.client.send('Network.getAllCookies', undefined, response.sessionId)
+
+          return cookies
+        } catch (err) {
+          // an empty store makes the planner skip every write and removal it would
+          // need the store to verify
+          debug('set-cookie sync for %s skipped, could not read Chrome\'s cookie store (only cookies the origin expired are restored): %s', url, (err as Error).message)
+
+          return []
+        }
+      },
+    })
+
+    for (const { method, params } of commands) {
+      debug('syncing set-cookie for %s with %s: %o', url, method, { name: params.name, domain: params.domain, path: params.path, partitioned: !!params.partitionKey })
+
+      await this.safeSend(method, params, response.sessionId)
+    }
+  }
+
+  // Not async: the read must be sent before this returns, so it reaches Chrome
+  // ahead of the caller's continueRequest.
+  private readCookieStore (sessionId?: string): Promise<Protocol.Network.Cookie[] | undefined> {
+    return this.client.send('Network.getAllCookies', undefined, sessionId).then(({ cookies }) => cookies, (err) => {
+      debug('could not read Chrome\'s cookie store when continuing the request: %s', (err as Error).message)
+
+      return undefined
+    })
+  }
+
+  private fetchResponseBody = async (event: Protocol.Fetch.RequestPausedEvent, redirectPause: boolean, sessionId?: string): Promise<{ body: Buffer, taken: boolean }> => {
+    if (redirectPause) {
+      return { body: Buffer.alloc(0), taken: false }
+    }
+
+    return readResponseBody(this.client, event, { inChunks: this.options.readBodyInChunks?.(event) ?? false, sessionId })
+  }
+
+  /**
+   * Releases a response pause without the middleware's changes: continued, or,
+   * when its body was taken, fulfilled with the origin's body and headers.
+   */
+  private releaseResponseUnchanged = async (requestId: string, sessionId?: string): Promise<void> => {
+    const taken = this.takenBodies.get(requestId)
+
+    if (!taken) {
+      await this.safeSend('Fetch.continueResponse', { requestId }, sessionId)
+
+      return
+    }
+
+    this.takenBodies.delete(requestId)
+
+    await this.safeSend('Fetch.fulfillRequest', {
+      requestId,
+      responseCode: taken.event.responseStatusCode ?? 200,
+      responsePhrase: STATUS_CODES[taken.event.responseStatusCode ?? 200] ?? 'unknown',
+      ...(taken.event.responseHeaders ? { responseHeaders: toUnchangedFulfilledHeaders(taken.event.responseHeaders) } : {}),
+      body: taken.body.toString('base64'),
+    }, taken.sessionId ?? sessionId)
   }
 
   private toContinueRequestHeaders (headers: Protocol.Network.Headers): Protocol.Fetch.HeaderEntry[] {
@@ -998,7 +1201,18 @@ export class CdpFetchTransport {
       return
     }
 
-    return this.toContinueRequestHeaders(withoutMarkers.kept)
+    const headers = this.toContinueRequestHeaders(withoutMarkers.kept)
+
+    // Chrome adds its stored cookies back when Cookie is missing from the list,
+    // so an empty value is the only way to send the request without them. The
+    // first check is that Chrome was going to send cookies, and the second is
+    // that a request handler deleted them. A request that had no cookies leaves
+    // Chrome none to add back, so it gets no empty header.
+    if (hasCookieHeader(original.kept) && !hasCookieHeader(withoutMarkers.kept)) {
+      headers.push({ name: 'Cookie', value: '' })
+    }
+
+    return headers
   }
 
   // Must NOT clear extraInfo tracking on success — the next response under a

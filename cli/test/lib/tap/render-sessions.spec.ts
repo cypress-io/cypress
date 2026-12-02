@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderSessionsHuman } from '../../../lib/tap/render/sessions'
 import type { TapSessionSummary } from '../../../lib/tap/commands/sessions'
 
-const render = (sessions: TapSessionSummary[]): string => stripAnsi(renderSessionsHuman(sessions))
+const render = (sessions: TapSessionSummary[]): string => stripVTControlCharacters(renderSessionsHuman(sessions))
 
 describe('lib/tap/render/sessions', () => {
   it('renders a padded table; missing testing type and detached browser show a dash', () => {
@@ -18,6 +18,31 @@ describe('lib/tap/render/sessions', () => {
       '  PID  PROJECT          TYPE  BROWSER',
       '  111  /projects/app    e2e   Chrome',
       '  222  /projects/other  —     —',
+    ].join('\n'))
+  })
+
+  // Every command but status refuses it, so it must not read as a session to pick
+  it('marks a project that stopped loading after the session started', () => {
+    const output = render([
+      { pid: 111, projectRoot: '/projects/app', testingType: 'e2e', browserAttached: true, browserName: 'Chrome', browserSupported: true, loadError: 'Your configFile is invalid' },
+    ])
+
+    expect(output).toBe([
+      'SESSIONS (1)',
+      '  PID  PROJECT                         TYPE  BROWSER',
+      '  111  /projects/app (could not load)  e2e   Chrome',
+    ].join('\n'))
+  })
+
+  it('marks a session whose plugins process stopped after it started', () => {
+    const output = render([
+      { pid: 111, projectRoot: '/projects/app', testingType: 'e2e', browserAttached: true, browserName: 'Chrome', browserSupported: true, pluginsError: 'The plugins process exited unexpectedly' },
+    ])
+
+    expect(output).toBe([
+      'SESSIONS (1)',
+      '  PID  PROJECT                          TYPE  BROWSER',
+      '  111  /projects/app (plugins stopped)  e2e   Chrome',
     ].join('\n'))
   })
 

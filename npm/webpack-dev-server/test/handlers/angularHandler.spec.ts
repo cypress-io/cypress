@@ -1,6 +1,5 @@
 import { expect, it, describe } from 'vitest'
 import * as fs from 'fs-extra'
-import cloneDeep from 'lodash/cloneDeep'
 import * as path from 'path'
 import type {
   AngularWebpackDevServerConfig,
@@ -141,6 +140,40 @@ describe('angularHandler', { timeout: 60000 }, function () {
   })
 })
 
+describe('generateTsConfig', () => {
+  const projectRoot = path.join(path.sep, 'home', 'mara.lindqvist', 'projects', 'storefront')
+
+  const readInclude = async (specPattern: string | string[]) => {
+    const devServerConfig = {
+      framework: 'angular',
+      cypressConfig: {
+        projectRoot,
+        specPattern,
+      } as Cypress.PluginConfigOptions,
+    } as AngularWebpackDevServerConfig
+
+    const tsConfigPath = await generateTsConfig(devServerConfig, { tsConfig: 'tsconfig.app.json' })
+
+    return JSON.parse(await fs.readFile(tsConfigPath, 'utf8')).include
+  }
+
+  it('expands the braces in the default specPattern, which TypeScript include does not support', async () => {
+    expect(await readInclude('**/*.cy.{js,jsx,ts,tsx}')).toEqual([
+      toPosix(path.join(projectRoot, '**/*.cy.js')),
+      toPosix(path.join(projectRoot, '**/*.cy.jsx')),
+      toPosix(path.join(projectRoot, '**/*.cy.ts')),
+      toPosix(path.join(projectRoot, '**/*.cy.tsx')),
+    ])
+  })
+
+  it('expands braces in each entry of a specPattern array and drops duplicates', async () => {
+    expect(await readInclude(['{src,projects}/**/*.cy.ts', 'src/**/*.cy.ts'])).toEqual([
+      toPosix(path.join(projectRoot, 'src/**/*.cy.ts')),
+      toPosix(path.join(projectRoot, 'projects/**/*.cy.ts')),
+    ])
+  })
+})
+
 describe('getTempDir', () => {
   it('returns a directory keyed on the project name when no projectRoot is provided', async () => {
     const tempDir = await getTempDir('my-project')
@@ -192,7 +225,7 @@ const expectLoadsAngularCLiModules = async (projectRoot: string) => {
 }
 const expectLoadsAngularBuildOptions = (buildOptions: BuildOptions) => {
   const tsConfig = 'tsconfig.cypress.json'
-  let finalBuildOptions = getAngularBuildOptions(buildOptions, tsConfig)
+  const finalBuildOptions = getAngularBuildOptions(buildOptions, tsConfig)
 
   expect(finalBuildOptions.aot).toBe(false)
   expect(finalBuildOptions.optimization).toBe(false)
@@ -229,12 +262,12 @@ const expectGeneratesTsConfig = async (devServerConfig: AngularWebpackDevServerC
     ],
   })
 
-  const modifiedBuildOptions = cloneDeep(buildOptions)
+  const modifiedBuildOptions = structuredClone(buildOptions)
 
   delete modifiedBuildOptions.polyfills
   modifiedBuildOptions.tsConfig = 'tsconfig.cy.json'
 
-  const modifiedDevServerConfig = cloneDeep(devServerConfig)
+  const modifiedDevServerConfig = structuredClone(devServerConfig)
   const supportFile = path.join(projectRoot, 'cypress', 'support', 'component.ts')
 
   modifiedDevServerConfig.cypressConfig.supportFile = supportFile

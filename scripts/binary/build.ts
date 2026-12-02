@@ -5,7 +5,7 @@ import _ from 'lodash'
 import del from 'del'
 import chalk from 'chalk'
 import electron from '../../packages/electron'
-import la from 'lazy-ass'
+import assert from 'assert'
 import { promisify } from 'util'
 import glob from 'glob'
 import * as packages from './util/packages'
@@ -14,7 +14,7 @@ import { spawn, execSync } from 'child_process'
 import { transformRequires } from './util/transform-requires'
 import execa from 'execa'
 import { testStaticAssets } from './util/testStaticAssets'
-import performanceTracking from '../../system-tests/lib/performance'
+import * as performanceTracking from '../../system-tests/lib/performance'
 import * as electronBuilder from 'electron-builder'
 
 const globAsync = promisify(glob)
@@ -67,6 +67,23 @@ async function checkMaxPathLength () {
   }
 
   log(`All paths are short enough (${allRelPaths.length} checked)`)
+}
+
+/**
+ * Cypress resolves TypeScript from the user's project at runtime, so a copy in the binary
+ * is never used and only adds size. It gets installed when a package lists it in `dependencies`.
+ */
+async function checkNoTypeScript () {
+  log('#checkNoTypeScript')
+
+  const found = await globAsync('**/node_modules/typescript/package.json', { cwd: meta.distDir() })
+
+  if (found.length) {
+    throw new Error([
+      'typescript was installed into the binary. Move it to devDependencies in the package that depends on it:',
+      ...found.map((p) => ` - ${p}`),
+    ].join('\n'))
+  }
 }
 
 // For debugging the flow without rebuilding each time
@@ -162,6 +179,8 @@ export async function buildCypressApp (options: BuildCypressAppOpts) {
     cwd: DIST_DIR,
     stdio: 'inherit',
   })
+
+  await checkNoTypeScript()
 
   log('#copying better-sqlite3')
   fs.copySync(
@@ -386,12 +405,11 @@ async function testDistVersion (distDir: string, version: string) {
     cwd: distDir,
   })
 
-  la(result.stdout, 'missing output when getting built version', result)
+  assert(result.stdout, `missing output when getting built version, stderr: ${result.stderr}`)
 
   console.log('app in %s', distDir)
   console.log('built app version', result.stdout)
-  la(result.stdout.trim() === version.trim(), 'different version reported',
-    result.stdout, 'from input version to build', version)
+  assert(result.stdout.trim() === version.trim(), `different version reported: ${result.stdout} from input version to build ${version}`)
 
   console.log('✅ using node --version works')
 }

@@ -5,7 +5,7 @@ import type { BrowserPreRequest } from '@packages/proxy'
 import { NetworkProxy, createProxyNetworkInterception, createSyntheticProxyCodec, defaultMiddleware } from '@packages/proxy'
 import type { NetStubbingState } from '@packages/net-stubbing'
 import { HttpIntercept, registerDefaultNetworkPolicies } from '@packages/network-interception'
-import type { NetworkInterceptionRuntime, ForNetworkPolicyRegistration, NetworkInterceptionCore, TransportCodecPort } from '@packages/network-interception'
+import type { NetworkInterceptionRuntime, ForNetworkPolicyRegistration, NetworkInterceptionCore, HttpRequest, TransportCodecPort } from '@packages/network-interception'
 import { blocked } from '@packages/network'
 import type { SocketBroadcaster } from '@packages/socket'
 import type { RemoteStates } from '@packages/network-tools'
@@ -23,8 +23,9 @@ import type { CdpFetchTransportRequest, CdpFetchTransportResponse } from './brow
 import { InterceptionEscapeDetector } from './browsers/cdp-protocol/interception-escape-detector'
 import type { InterceptionEscape } from './browsers/cdp-protocol/interception-escape-detector'
 import { shouldStreamResponseBody } from './browsers/cdp-protocol/should-stream-response-body'
+import { mayExceedWholeReadLimit } from './browsers/cdp-protocol/read-response-body'
 import { createServeInternalRoutesMiddleware } from './adapters/serve-internal-routes'
-import { CYPRESS_INTERNAL_LOOPBACK_HEADER, CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, getCypressReservedPathPrefixes, resolveProxyUrlBase } from './adapters/internal-routes'
+import { CYPRESS_INTERNAL_LOOPBACK_HEADER, CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken, isAnsweredByCypress, isReadMethod, resolveProxyUrlBase } from './adapters/internal-routes'
 
 const debug = Debug('cypress:server:network-runtime')
 
@@ -129,7 +130,7 @@ export function createProxyRuntime (deps: CreateProxyRuntimeDeps): ProxyNetworkR
     getRenderedHTMLOrigins: () => ({}),
     // Explicit, like the createServeInternalRoutesMiddleware call just below
     // (which keeps its own isBrowserNetworkMode name): the MITM path never
-    // uses CDP Fetch, so it never needs disable-navigation-preload.ts's seam
+    // uses CDP Fetch, so it never needs disable-navigation-preload.injected.ts's seam
     // (#34652). Left undefined here would still behave the same downstream
     // (falsy), but a general discriminator field should say what a path is,
     // not leave it unset.
@@ -204,13 +205,13 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
     middleware: defaultMiddleware,
     getRenderedHTMLOrigins: () => ({}),
     // Only the CDP Fetch runtime (browser network interception mode) sets this;
-    // createProxyRuntime (MITM) does not. See
-    // packages/proxy/lib/http/util/disable-navigation-preload.ts (#34652).
+    // createProxyRuntime (MITM) does not. It leaves service worker scripts
+    // unmodified, see getServiceWorkerInstrumentationExpression in
+    // packages/proxy/lib/http/util/service-worker-injector.ts.
     useBrowserNetworkInterception: true,
-    // The proxy cannot reach the route definitions, so hand it the list the
-    // service worker injector needs to make instrumented workers decline them.
-    reservedPathPrefixes: getCypressReservedPathPrefixes(deps.config),
   })
+
+  const readBodyInChunks = (event: Protocol.Fetch.RequestPausedEvent): boolean => mayExceedWholeReadLimit(event.responseHeaders)
 
   // Shared by the main transport and every extra-target transport so a popup
   // can never classify or gate capture differently than the page that opened
@@ -290,22 +291,33 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
   // Releasing both pauses untouched leaves Express as the single owner of
   // the middleware. The loopback headers mark the request as ours so the
   // catch-all serves it under the URL the page actually asked for.
+  // Internal-route reads (spec bundles, runner assets) get the same treatment
+  // when the page requests them from the AUT origin. Fulfilling them here
+  // would carry the whole body in one CDP message, which the browser drops
+  // once it is large enough. Other methods keep the Node loopback. The inner
+  // Cypress in cypress-in-cypress also keeps it: it shares the page's
+  // interception with the parent, and its overridden requests never load
+  // (component specs and spec bridges stall). Its bundles are small.
   // Shared with extra-target transports: popup file traffic reaches Express
   // the same way, so it needs the same single-owner release.
-  const resolveOriginRedirect = (url: string) => {
-    if (!toFileServerUrl(url, deps.remoteStates.current())) {
+  const resolveOriginRedirect = (request: HttpRequest) => {
+    const isInternalRouteRead = !process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF
+      && isReadMethod(request.method)
+      && isAnsweredByCypress(request, deps.config, true)
+
+    if (!toFileServerUrl(request.url, deps.remoteStates.current()) && !isInternalRouteRead) {
       return undefined
     }
 
-    const parsed = new URL(url)
+    const parsed = new URL(request.url)
 
     return {
-      // Identity today — a strategy:file remote state always resolves to our
-      // own origin — but this keeps the request pointed at us if that stops
-      // holding, rather than letting it escape to a host we do not serve.
+      // Identity for strategy:file, whose remote state always resolves to our
+      // own origin. For an internal route requested from the AUT origin this
+      // is what points the request at us.
       url: new URL(`${parsed.pathname}${parsed.search}`, resolveProxyUrlBase(deps.config)).href,
       headers: {
-        [CYPRESS_INTERNAL_LOOPBACK_HEADER]: url,
+        [CYPRESS_INTERNAL_LOOPBACK_HEADER]: request.url,
         [CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER]: cypressInternalLoopbackToken,
       },
     }
@@ -319,6 +331,7 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
     resolveOriginRedirect,
     onRequestCanceled,
     shouldStreamBody,
+    readBodyInChunks,
     shouldCaptureBody,
   })
 
@@ -365,6 +378,7 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
         resolveOriginRedirect,
         onRequestCanceled,
         shouldStreamBody,
+        readBodyInChunks,
         shouldCaptureBody,
       })
 

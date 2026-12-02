@@ -13,10 +13,8 @@ import fs from 'fs/promises'
 import { createReadStream } from 'fs'
 import { pipeline } from 'stream/promises'
 import crypto from 'crypto'
-import { flipFuses, FuseVersion, FuseV1Options } from '@electron/fuses'
 import { move, remove } from 'fs-extra'
 import * as cyIcons from '@packages/icons'
-// @ts-ignore
 import pkg from '@packages/root'
 
 const debug = Debug('cypress:electron:install')
@@ -141,18 +139,43 @@ interface PkgElectronAppOptions {
   overwrite: boolean
   electronVersion: string
   icon: string
+  electronZipDir?: string
+}
+
+// @electron/packager would fetch this through @electron/get, which never
+// retries and re-fetches SHASUMS256.txt even on cache hits. Calling it here
+// lets us retry; electronZipDir then points the packager at the result.
+async function downloadElectronZipWithRetries (options: { version: string, platform: string, arch: string }): Promise<string> {
+  // required dynamically for the same bundling reason as @electron/packager below
+  const e = 'electron'
+  const { downloadArtifact } = require(`@${e}/get`)
+  const retryDelaysMs = [2000, 4000, 8000, 16000, 32000]
+
+  // same env var the `electron` package's own installer honors, so CI can point
+  // both at one cacheable directory. Undefined falls back to the platform default.
+  const cacheRoot = process.env.electron_config_cache
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await downloadArtifact({ artifactName: 'electron', cacheRoot, ...options })
+    } catch (err) {
+      const delayMs = retryDelaysMs[attempt]
+
+      if (delayMs === undefined) throw err
+
+      debug('electron zip download failed %o', { attempt, err })
+      console.log(`Electron download failed (${(err as Error).message}), retrying in ${delayMs / 1000}s (attempt ${attempt + 1} of ${retryDelaysMs.length})`)
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+    }
+  }
 }
 
 async function pkgElectronApp (
   options: Partial<PkgElectronAppOptions> = {},
 ) {
   /**
-   * NOTE: electron-packager as of v16.0.0 does not play well with
-   * our mksnapshot. Requiring the package in this way, dynamically, will
-   * make it undiscoverable by mksnapshot, which is OK since electron-packager
-   * is a build dependency.
-   * Converted to use @electron/packager for >= v18.x.x.
-   * This is the renamed electron-packager.
+   * NOTE: Requiring @electron/packager dynamically keeps this build dependency
+   * out of the binary's start bundle.
    *
    * TODO: split this into two libs; one being the build tool, and the other as
    * the runtime lib for opening Electron. This will allow us to import these
@@ -185,6 +208,14 @@ async function pkgElectronApp (
     ...options,
   }
 
+  const zipPath = await downloadElectronZipWithRetries({
+    version: resolvedOptions.electronVersion,
+    platform: resolvedOptions.platform,
+    arch: resolvedOptions.arch,
+  })
+
+  resolvedOptions.electronZipDir = path.dirname(zipPath)
+
   debug('packager options %j', resolvedOptions)
   const [appPath] = await pkgr(resolvedOptions)
 
@@ -193,20 +224,6 @@ async function pkgElectronApp (
     await move(appPath, resolvedOptions.dist)
     debug('removed app', path.dirname(appPath))
     await remove(path.dirname(appPath))
-  }
-
-  try {
-    if (!['1', 'true'].includes(process.env.DISABLE_SNAPSHOT_REQUIRE ?? '')) {
-      await flipFuses(getPathToExec(), {
-        version: FuseVersion.V1,
-        resetAdHocDarwinSignature: platform === 'darwin' && arch === 'arm64',
-        [FuseV1Options.LoadBrowserProcessSpecificV8Snapshot]: true,
-      })
-    }
-  } catch (err) {
-    console.log((err as Error).stack)
-
-    return process.exit(1)
   }
 }
 

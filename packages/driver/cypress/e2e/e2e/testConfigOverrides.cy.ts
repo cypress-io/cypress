@@ -1,5 +1,3 @@
-/* eslint-disable @cypress/dev/skip-comment,mocha/no-exclusive-tests */
-
 // Cypress resolves user-defined config values alongside its own, but `Cypress.Config`
 // enumerates only the options Cypress owns. Read the user-defined ones back through here.
 const userConfig = () => Cypress.config() as Record<string, any>
@@ -8,6 +6,7 @@ describe('per-test config', () => {
   const testState = {
     ranFirefox: false,
     ranChrome: false,
+    ranChromeForTesting: false,
     ranChromium: false,
     ranElectron: false,
     ranWebKit: false,
@@ -20,6 +19,7 @@ describe('per-test config', () => {
 
     expect(testState).deep.eq({
       ranChrome: name === 'chrome',
+      ranChromeForTesting: name === 'chrome-for-testing',
       ranChromium: name === 'chromium',
       ranFirefox: name === 'firefox',
       ranElectron: name === 'electron',
@@ -59,6 +59,13 @@ describe('per-test config', () => {
   }, () => {
     testState.ranChrome = true
     expect(Cypress.browser.name).eq('chrome')
+  })
+
+  it('can specify only run in chrome for testing', {
+    browser: 'chrome-for-testing',
+  }, () => {
+    testState.ranChromeForTesting = true
+    expect(Cypress.browser.name).eq('chrome-for-testing')
   })
 
   it('can specify only run in chromium', {
@@ -156,15 +163,15 @@ describe('per-test config', () => {
     describe('config in suite', {
       defaultCommandTimeout: 200,
     }, () => {
-      it('test', () => {
+      it('applies suite config to the first test', () => {
         expect(Cypress.config().defaultCommandTimeout).eq(200)
       })
 
-      it('test', () => {
+      it('applies suite config to the second test', () => {
         expect(Cypress.config().defaultCommandTimeout).eq(200)
       })
 
-      it('test', () => {
+      it('applies suite config to the third test', () => {
         expect(Cypress.config().defaultCommandTimeout).eq(200)
       })
     })
@@ -174,15 +181,15 @@ describe('per-test config', () => {
     context('config in suite', {
       defaultCommandTimeout: 200,
     }, () => {
-      it('test', () => {
+      it('applies suite config to the first test', () => {
         expect(Cypress.config().defaultCommandTimeout).eq(200)
       })
 
-      it('test', () => {
+      it('applies suite config to the second test', () => {
         expect(Cypress.config().defaultCommandTimeout).eq(200)
       })
 
-      it('test', () => {
+      it('applies suite config to the third test', () => {
         expect(Cypress.config().defaultCommandTimeout).eq(200)
       })
     })
@@ -258,7 +265,7 @@ describe('per-test config', () => {
     })
   })
 
-  describe('in multiple nested suites', () => {
+  describe('in multiple nested suites without outer config', () => {
     describe('config in suite', {
       foo: true,
     } as Cypress.SuiteConfigOverrides, () => {
@@ -270,7 +277,7 @@ describe('per-test config', () => {
       })
 
       describe('inner suite 2', { baz: true } as Cypress.SuiteConfigOverrides, () => {
-        it('has config.bar', () => {
+        it('has config.baz', () => {
           expect(userConfig().bar).not.ok
           expect(userConfig().baz).ok
           expect(userConfig().foo).ok
@@ -306,13 +313,15 @@ describe('per-test config', () => {
   })
 
   describe('xit, xdescribe', () => {
-    xit('should be skipped', {}, () => {})
-    xspecify('should be skipped', {}, () => {})
-    xdescribe('suite should be skipped', {}, () => {
+    xit('xit should be skipped', {}, () => {})
+
+    xspecify('xspecify should be skipped', {}, () => {})
+
+    xdescribe('xdescribe suite should be skipped', {}, () => {
       it('skipped')
     })
 
-    xcontext('suite should be skipped', {}, () => {
+    xcontext('xcontext suite should be skipped', {}, () => {
       it('skipped')
     })
 
@@ -375,7 +384,7 @@ describe('cannot set override configuration options that', () => {
       done()
     })
 
-    // @ts-expect-error
+    // @ts-expect-error - deliberately sets a config value that cannot be overridden at runtime
     Cypress.config('chromeWebSecurity', false)
   })
 
@@ -417,13 +426,13 @@ describe('cannot set override configuration options that', () => {
       done()
     })
 
-    // @ts-expect-error
+    // @ts-expect-error - deliberately sets a config value that cannot be overridden at runtime
     Cypress.config('env', { FOO: 'bar' })
   })
 
   it('does not throw for non-Cypress config values', () => {
     expect(() => {
-      // @ts-expect-error
+      // @ts-expect-error - deliberately sets a non-Cypress config key
       Cypress.config('foo', 'bar')
     }).to.not.throw()
   })

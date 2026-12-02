@@ -33,8 +33,8 @@ async function getNextJsPackages (devServerConfig: WebpackDevServerConfig) {
   const resolvePaths = { paths: [devServerConfig.cypressConfig.projectRoot] }
   const packages = {} as {
     loadConfig: (phase: 'development', dir: string) => Promise<any>
-    getNextJsBaseWebpackConfig: Function
-    nextLoadJsConfig: Function
+    getNextJsBaseWebpackConfig: (dir: string, options: Record<string, unknown>) => Promise<Configuration>
+    nextLoadJsConfig: (dir: string, nextConfig: unknown) => Promise<{ jsConfig: unknown, resolvedBaseUrl: unknown }>
     getSupportedBrowsers: (dir: string, isDevelopment: boolean, nextJsConfig: any) => Promise<string[] | undefined>
   }
 
@@ -55,7 +55,7 @@ async function getNextJsPackages (devServerConfig: WebpackDevServerConfig) {
 
     packages.loadConfig = require(loadConfigPath).default
   } catch (e: any) {
-    throw new Error(`Failed to load "next/dist/server/config" with error: ${e.message ?? e}`)
+    throw new Error(`Failed to load "next/dist/server/config" with error: ${e.message ?? e}`, { cause: e })
   }
 
   try {
@@ -63,7 +63,7 @@ async function getNextJsPackages (devServerConfig: WebpackDevServerConfig) {
 
     packages.getNextJsBaseWebpackConfig = require(getNextJsBaseWebpackConfigPath).default
   } catch (e: any) {
-    throw new Error(`Failed to load "next/dist/build/webpack-config" with error: ${ e.message ?? e}`)
+    throw new Error(`Failed to load "next/dist/build/webpack-config" with error: ${ e.message ?? e}`, { cause: e })
   }
 
   try {
@@ -71,7 +71,7 @@ async function getNextJsPackages (devServerConfig: WebpackDevServerConfig) {
 
     packages.nextLoadJsConfig = require(loadJsConfigPath).default
   } catch (e: any) {
-    throw new Error(`Failed to load "next/dist/build/load-jsconfig" with error: ${ e.message ?? e}`)
+    throw new Error(`Failed to load "next/dist/build/load-jsconfig" with error: ${ e.message ?? e}`, { cause: e })
   }
 
   // Does not exist prior to Next 13.
@@ -80,7 +80,7 @@ async function getNextJsPackages (devServerConfig: WebpackDevServerConfig) {
 
     packages.getSupportedBrowsers = require(getUtilsPath).getSupportedBrowsers ?? (() => Promise.resolve([]))
   } catch (e: any) {
-    throw new Error(`Failed to load "next/dist/build/utils" with error: ${ e.message ?? e}`)
+    throw new Error(`Failed to load "next/dist/build/utils" with error: ${ e.message ?? e}`, { cause: e })
   }
 
   return packages
@@ -187,22 +187,28 @@ const exists = async (file: string) => {
 /**
  * Next allows the `pages` directory to be located at either
  * `${projectRoot}/pages` or `${projectRoot}/src/pages`.
- * If neither is found, return projectRoot
+ * App Router-only projects have neither, so return `${projectRoot}/pages/` even
+ * though it doesn't exist. Next treats every file under `pagesDir` as a page and
+ * rejects `export *` in pages, so the project root would break dependencies such
+ * as `@mui/material`. Next's Babel loader also needs a path here when the project
+ * has a Babel config, so `undefined` won't do. The trailing separator keeps Next's
+ * `filename.startsWith(pagesDir)` check from matching siblings like `pages-legacy/`.
  */
 async function findPagesDir (projectRoot: string) {
   // prioritize ./pages over ./src/pages
-  let pagesDir = path.join(projectRoot, 'pages')
+  const pagesDir = path.join(projectRoot, 'pages')
 
   if (await exists(pagesDir)) {
     return pagesDir
   }
 
-  pagesDir = path.join(projectRoot, 'src', 'pages')
-  if (await exists(pagesDir)) {
-    return pagesDir
+  const srcPagesDir = path.join(projectRoot, 'src', 'pages')
+
+  if (await exists(srcPagesDir)) {
+    return srcPagesDir
   }
 
-  return projectRoot
+  return `${pagesDir}${path.sep}`
 }
 
 // 'next/dist/trace/trace' has been the trace location since Next.js 12.0
@@ -222,7 +228,7 @@ const originalModuleLoad = (Module as ModuleClass)._load
 function sourceNextWebpackDeps (devServerConfig: WebpackDevServerConfig) {
   const framework = sourceFramework(devServerConfig)!
   const webpack = sourceNextWebpack(devServerConfig, framework)
-  const webpackDevServer = sourceWebpackDevServer(devServerConfig, webpack.majorVersion, framework)
+  const webpackDevServer = sourceWebpackDevServer(devServerConfig, webpack, framework)
   const htmlWebpackPlugin = sourceHtmlWebpackPlugin(devServerConfig, framework, webpack)
 
   return {

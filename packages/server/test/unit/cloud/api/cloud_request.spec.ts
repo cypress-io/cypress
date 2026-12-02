@@ -65,7 +65,7 @@ describe('CloudRequest', () => {
   })
 
   describe('Proxy Requests', () => {
-    let prevEnv = {
+    const prevEnv = {
       HTTP_PROXY: undefined,
       HTTPS_PROXY: undefined,
       CYPRESS_INTERNAL_ENV: undefined,
@@ -480,7 +480,7 @@ describe('CloudRequest', () => {
     it('handles https requests properly', async () => {
       nock.restore()
 
-      // @ts-ignore
+      // @ts-expect-error - addRequest is typed as async but the mock is sync
       const addRequestSpy = vi.spyOn(strictAgent.httpsAgent, 'addRequest').mockImplementation((req, options) => {
         // fake IncomingMessage
         const res = new PassThrough() as any
@@ -518,6 +518,13 @@ describe('CloudRequest', () => {
     })
   })
 
+  // The API URL is read when routes loads, so each environment needs a fresh import
+  const freshCreateCloudRequest = async () => {
+    vi.resetModules()
+
+    return (await import('../../../../lib/cloud/api/cloud_request')).createCloudRequest
+  }
+
   ;[undefined, 'development', 'test', 'staging', 'production'].forEach((env) => {
     describe(`base url for CYPRESS_CONFIG_ENV "${env}"`, () => {
       let prevEnv
@@ -539,11 +546,8 @@ describe('CloudRequest', () => {
         }
       })
 
-      it('sets to the value defined in app config', () => {
-        createCloudRequest()
-        const cfg = getCreatedConfig()
-
-        expect(cfg.baseURL).toBe(app_config[env ?? 'development']?.api_url)
+      it('sets to the value defined in app config', async () => {
+        expect((await freshCreateCloudRequest())().defaults.baseURL).toBe(app_config[env ?? 'development']?.api_url)
       })
     })
 
@@ -567,11 +571,8 @@ describe('CloudRequest', () => {
         }
       })
 
-      it('sets to the value defined in app config', () => {
-        createCloudRequest()
-        const cfg = getCreatedConfig()
-
-        expect(cfg.baseURL).toBe(app_config[env ?? 'development']?.api_url)
+      it('sets to the value defined in app config', async () => {
+        expect((await freshCreateCloudRequest())().defaults.baseURL).toBe(app_config[env ?? 'development']?.api_url)
       })
     })
   })

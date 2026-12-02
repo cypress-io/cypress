@@ -108,6 +108,161 @@ describe('lib/cypress-sessions', () => {
     })
   })
 
+  describe('.setLoadError', () => {
+    it('writes a starting record that names no server and carries the load error', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', testingType: 'component', loadError: 'Your configFile is invalid' })
+
+      expect(await fs.readJson(recordPath)).toEqual(expect.objectContaining({
+        schemaVersion: 1,
+        pid: process.pid,
+        projectRoot: path.resolve('/some/project'),
+        serverPort: 0,
+        testingType: 'component',
+        status: 'starting',
+        loadError: { message: 'Your configFile is invalid' },
+      }))
+    })
+
+    it('is replaced by the session record when the server starts', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+      await cypressSessions.addSession({ projectRoot: '/some/project', serverPort: 4455, testingType: 'e2e' })
+
+      const record = await fs.readJson(recordPath)
+
+      expect(record.serverPort).toBe(4455)
+      expect(record.status).toBeUndefined()
+      expect(record.loadError).toBeUndefined()
+    })
+
+    it('does not replace a record for a running session', async () => {
+      await cypressSessions.addSession({ projectRoot: '/some/project', serverPort: 4455, testingType: 'e2e' })
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+
+      const record = await fs.readJson(recordPath)
+
+      expect(record.serverPort).toBe(4455)
+      expect(record.loadError).toBeUndefined()
+    })
+
+    it('puts the error on the live state of a running session, which the probe serves', async () => {
+      await cypressSessions.addSession({ projectRoot: '/some/project', serverPort: 4455, testingType: 'e2e' })
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'Your configFile is invalid' })
+
+      expect(cypressSessions.getCurrent()).toEqual(expect.objectContaining({
+        serverPort: 4455,
+        loadError: { message: 'Your configFile is invalid' },
+      }))
+    })
+
+    it('is withdrawn from the live state of a running session by clearLoadError', async () => {
+      await cypressSessions.addSession({ projectRoot: '/some/project', serverPort: 4455, testingType: 'e2e' })
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+      await cypressSessions.clearLoadError()
+
+      expect(cypressSessions.getCurrent()?.loadError).toBeUndefined()
+      expect(JSON.parse(JSON.stringify(cypressSessions.getCurrent()))).not.toHaveProperty('loadError')
+    })
+
+    it('keeps the browser the running session has open when the error comes and goes', async () => {
+      await cypressSessions.addSession({ projectRoot: '/some/project', serverPort: 4455, testingType: 'e2e' })
+      cypressSessions.setBrowser({ displayName: 'Chrome', family: 'chromium' })
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+      await cypressSessions.clearLoadError()
+
+      expect(cypressSessions.getCurrent()?.browserName).toBe('Chrome')
+    })
+
+    it('is removed with the session on shutdown', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+      await cypressSessions.remove()
+
+      expect(await fs.pathExists(recordPath)).toBe(false)
+    })
+
+    it('is withdrawn by clearLoadError once the error is gone', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+      await cypressSessions.clearLoadError()
+
+      expect(await fs.pathExists(recordPath)).toBe(false)
+    })
+
+    it('is not touched by clearLoadError when a session is running', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+      await cypressSessions.addSession({ projectRoot: '/some/project', serverPort: 4455, testingType: 'e2e' })
+      await cypressSessions.clearLoadError()
+
+      expect((await fs.readJson(recordPath)).serverPort).toBe(4455)
+    })
+
+    it('is not withdrawn by a clearLoadError that began before a newer pending record was written', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'first' })
+
+      const clearing = cypressSessions.clearLoadError()
+      const writing = cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'second' })
+
+      await Promise.all([clearing, writing])
+
+      expect((await fs.readJson(recordPath)).loadError.message).toBe('second')
+    })
+
+    it('is not removed by a remove that began before a newer pending record was written', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'first' })
+
+      const removing = cypressSessions.remove()
+      const writing = cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'second' })
+
+      await Promise.all([removing, writing])
+
+      expect((await fs.readJson(recordPath)).loadError.message).toBe('second')
+    })
+
+    it('has nothing to withdraw when no pending record was written', async () => {
+      await expect(cypressSessions.clearLoadError()).resolves.toBeUndefined()
+    })
+
+    it('leaves no temp files behind', async () => {
+      await cypressSessions.setLoadError({ projectRoot: '/some/project', loadError: 'boom' })
+
+      expect(await fs.readdir(path.dirname(recordPath))).toEqual([`${process.pid}.json`])
+    })
+  })
+
+  describe('.setPluginsError', () => {
+    it('puts the error on the live state without touching the disk record or the load error', async () => {
+      await cypressSessions.addSession({ projectRoot: '/p', serverPort: 4455, testingType: 'e2e' })
+
+      const onDiskBefore = await fs.readJson(recordPath)
+
+      cypressSessions.setPluginsError('The plugins process exited unexpectedly')
+
+      expect(cypressSessions.getCurrent()?.pluginsError).toEqual({ message: 'The plugins process exited unexpectedly' })
+      expect(cypressSessions.getCurrent()?.loadError).toBeUndefined()
+      expect(await fs.readJson(recordPath)).toStrictEqual(onDiskBefore)
+    })
+
+    it('is withdrawn with null', async () => {
+      await cypressSessions.addSession({ projectRoot: '/p', serverPort: 4455, testingType: 'e2e' })
+      cypressSessions.setPluginsError('boom')
+      cypressSessions.setPluginsError(null)
+
+      expect(JSON.parse(JSON.stringify(cypressSessions.getCurrent()))).not.toHaveProperty('pluginsError')
+    })
+
+    it('does not carry over to the next session', async () => {
+      await cypressSessions.addSession({ projectRoot: '/p', serverPort: 4455, testingType: 'e2e' })
+      cypressSessions.setPluginsError('boom')
+      await cypressSessions.addSession({ projectRoot: '/p', serverPort: 4456, testingType: 'e2e' })
+
+      expect(cypressSessions.getCurrent()?.pluginsError).toBeUndefined()
+    })
+
+    it('is a no-op when no session is running', () => {
+      cypressSessions.setPluginsError('boom')
+
+      expect(cypressSessions.getCurrent()).toBeNull()
+    })
+  })
+
   describe('.setBrowser', () => {
     it('records the open browser without touching the disk record', async () => {
       await cypressSessions.addSession({ projectRoot: '/p', serverPort: 4455 })

@@ -3,7 +3,7 @@ import path from 'path'
 import fs from 'fs-extra'
 import Debug from 'debug'
 import type { Browser, TestingType } from '@packages/types'
-import { SCHEMA_VERSION, cypressSessionsDir, recordPath } from '@packages/cypress-sessions'
+import { SCHEMA_VERSION, SESSION_ID_HEADER, cypressSessionsDir, recordPath } from '@packages/cypress-sessions'
 import type { CypressSession, LiveSessionState } from '@packages/cypress-sessions'
 import { resolveCypressCacheRoot } from './util/cypress-cache'
 
@@ -20,6 +20,11 @@ const getRecordPath = (pid: number): string => {
 }
 
 let currentState: LiveSessionState | null = null
+
+// Set while the record on disk is the one written before the server started. A record
+// has the same file name every time this process writes one, so the id is what tells a
+// newer pending record from the one a slow caller meant to remove.
+let pendingId: string | null = null
 
 let persistChain: Promise<void> = Promise.resolve()
 const persist = (record: CypressSession): Promise<void> => {
@@ -43,6 +48,93 @@ const persist = (record: CypressSession): Promise<void> => {
 }
 
 export const cypressSessions = {
+  /**
+   * Records that the project could not load, so `cypress tap status` can say why. Before the
+   * server starts, it writes a record that names no server, which `addSession` replaces once
+   * one starts; without it, status would report that Cypress cannot be reached. Once a session
+   * is running, the error goes on the live state the probe route serves instead, since the
+   * record on disk only has to find the session.
+   */
+  async setLoadError ({ projectRoot, testingType = null, loadError }: { projectRoot: string, testingType?: TestingType | null, loadError: string }): Promise<void> {
+    if (currentState) {
+      currentState = { ...currentState, loadError: { message: loadError } }
+      debug('running cypress session has a load error')
+
+      return
+    }
+
+    const record: CypressSession = {
+      schemaVersion: SCHEMA_VERSION,
+      pid: process.pid,
+      projectRoot: path.resolve(projectRoot),
+      serverPort: 0,
+      sessionId: crypto.randomUUID(),
+      testingType,
+      status: 'starting',
+      loadError: { message: loadError },
+    }
+
+    pendingId = record.sessionId
+
+    try {
+      await persist(record)
+      debug('wrote pending cypress sessions record %o', record)
+    } catch (err) {
+      debug('failed to write pending cypress sessions record: %o', err)
+    }
+  },
+
+  /**
+   * Withdraws the error `setLoadError` recorded, once it is gone: from the live state of a
+   * running session, or by removing the record written before the server started.
+   */
+  async clearLoadError (): Promise<void> {
+    if (currentState) {
+      if (currentState.loadError) {
+        currentState = { ...currentState, loadError: undefined }
+        debug('running cypress session no longer has a load error')
+      }
+
+      return
+    }
+
+    const pending = pendingId
+
+    if (pending === null) {
+      return
+    }
+
+    try {
+      await persistChain
+
+      // A session or a newer pending record may have taken over the file while this waited
+      if (currentState || pendingId !== pending) {
+        debug('skipping clearing the pending cypress sessions record; it was replaced')
+
+        return
+      }
+
+      pendingId = null
+      await fs.remove(getRecordPath(process.pid))
+      debug('cleared pending cypress sessions record')
+    } catch (err) {
+      debug('failed to clear pending cypress sessions record: %o', err)
+    }
+  },
+
+  /**
+   * Records, on the live state, that the plugins process exited after the session started,
+   * or withdraws that record with `null` once the configuration has loaded again
+   */
+  setPluginsError (message: string | null): void {
+    if (!currentState) {
+      return
+    }
+
+    currentState = { ...currentState, pluginsError: message === null ? undefined : { message } }
+    debug('running cypress session %s a plugins error', message === null ? 'no longer has' : 'has')
+  },
+
   async addSession ({ projectRoot, serverPort, testingType = null }: { projectRoot: string, serverPort: number, testingType?: TestingType | null }): Promise<void> {
     const record: CypressSession = {
       schemaVersion: SCHEMA_VERSION,
@@ -56,6 +148,7 @@ export const cypressSessions = {
     // machineId/userId are read fresh from the data context when the probe route
     // answers; the in-memory state only carries the browser attachment.
     currentState = { ...record, cdpBrowserWsUrl: null, browserName: null, browserFamily: null, machineId: null, userId: null }
+    pendingId = null
 
     try {
       await persist(record)
@@ -90,12 +183,30 @@ export const cypressSessions = {
     return currentState
   },
 
+  hasCurrentSessionIdHeader (headers: Record<string, string | string[] | undefined>): boolean {
+    const provided = headers[SESSION_ID_HEADER]
+    const current = cypressSessions.getCurrent()?.sessionId
+
+    return Boolean(current) && typeof provided === 'string' && provided === current
+  },
+
   async remove (): Promise<void> {
     const state = currentState
+    const pending = pendingId
 
     currentState = null
+    pendingId = null
 
     if (!state) {
+      if (pending !== null) {
+        await persistChain
+
+        // A session or a newer pending record written while this waited owns the file now
+        if (!currentState && pendingId === null) {
+          await fs.remove(getRecordPath(process.pid)).catch((err) => debug('failed to remove pending cypress sessions record: %o', err))
+        }
+      }
+
       return
     }
 
@@ -118,5 +229,6 @@ export const cypressSessions = {
 
 export const _resetForTesting = (): void => {
   currentState = null
+  pendingId = null
   persistChain = Promise.resolve()
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import os from 'os'
 import osPath from 'ospath'
 import path from 'path'
@@ -38,12 +38,91 @@ describe('lib/util/app_data', () => {
       expect(hash).toBe(expected)
     })
 
+    // These hashes name per-project app data directories that already exist on users' machines, so they must stay the same.
+    it.each([
+      ['accented Latin letters', '/Users/zoë.lindqvist/Projects/café-ordering', 'café-ordering-013a15938b9c45fab8a4b7c5c376b1f0'],
+      // macOS HFS+ returns paths in this form, so hashing must not normalize them.
+      ['decomposed (NFD) accented Latin letters', '/Users/zoe\u0308.lindqvist/Projects/cafe\u0301-ordering', 'cafe\u0301-ordering-56057b1fda9f09a4363c204789a3e469'],
+      ['Japanese', '/home/tanaka.yui/プロジェクト/在庫管理', '在庫管理-7d5befebab8b0f1148350421192347af'],
+      ['an emoji outside the BMP', '/Users/priya.raman/Code/🚀-launch-site', '🚀-launch-site-ec5232ca0f404263d0a233d29fe94930'],
+    ])('hashes the UTF-8 bytes of a path with %s', (_label, root, expected) => {
+      expect(AppData.toHashName(root)).toBe(expected)
+    })
+
+    it.each([
+      ['high', String.fromCharCode(0xd800)],
+      ['low', String.fromCharCode(0xdc00)],
+    ])('rejects a project path with an unpaired %s surrogate', (_half, surrogate) => {
+      expect(() => AppData.toHashName(`/Users/zoë.lindqvist/Projects/café-ordering-${surrogate}`)).toThrow('found an unpaired surrogate')
+    })
+
     it('does not handle empty project path', () => {
       const tryWithoutPath = () => {
         return AppData.toHashName()
       }
 
       expect(tryWithoutPath).toThrow('Missing project path')
+    })
+  })
+
+  describe('#path development workspace', () => {
+    beforeEach(() => {
+      vi.spyOn(osPath, 'data').mockReturnValue('/app-data')
+      vi.stubEnv('CYPRESS_INTERNAL_ENV', 'development')
+      vi.stubEnv('CYPRESS_CONFIG_ENV', undefined)
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', undefined)
+      vi.stubEnv('CYPRESS_INTERNAL_E2E_TESTING_SELF', undefined)
+    })
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it.each([1, 2, 3, 4, 5])('isolates cached user data for workspace %s', (workspace) => {
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', String(workspace))
+
+      expect(AppData.path('cache')).toBe(path.join('/app-data', 'Cypress', 'cy', `development-workspace-${workspace}`, 'cache'))
+    })
+
+    it.each([undefined, '0'])('preserves the default folder with selector %s', (workspace) => {
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', workspace)
+
+      expect(AppData.path('cache')).toBe(path.join('/app-data', 'Cypress', 'cy', 'development', 'cache'))
+    })
+
+    it.each(['production', 'staging', 'test'])('does not alter the %s folder', (environment) => {
+      vi.stubEnv('CYPRESS_INTERNAL_ENV', environment)
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', 'invalid')
+
+      expect(AppData.path('cache')).toBe(path.join('/app-data', 'Cypress', 'cy', environment, 'cache'))
+    })
+
+    it('honors CYPRESS_CONFIG_ENV when it selects development', () => {
+      vi.stubEnv('CYPRESS_INTERNAL_ENV', 'production')
+      vi.stubEnv('CYPRESS_CONFIG_ENV', 'development')
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', '4')
+
+      expect(AppData.path('cache')).toBe(path.join('/app-data', 'Cypress', 'cy', 'development-workspace-4', 'cache'))
+    })
+
+    it('ignores the workspace when CYPRESS_CONFIG_ENV overrides development', () => {
+      vi.stubEnv('CYPRESS_CONFIG_ENV', 'staging')
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', 'invalid')
+
+      expect(AppData.path('cache')).toBe(path.join('/app-data', 'Cypress', 'cy', 'staging', 'cache'))
+    })
+
+    it('keeps the self-testing suffix after the workspace suffix', () => {
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', '4')
+      vi.stubEnv('CYPRESS_INTERNAL_E2E_TESTING_SELF', '1')
+
+      expect(AppData.path('cache')).toBe(path.join('/app-data', 'Cypress', 'cy', 'development-workspace-4-e2e-test', 'cache'))
+    })
+
+    it.each(['', '6', '7'])('rejects invalid development workspace %j', (workspace) => {
+      vi.stubEnv('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM', workspace)
+
+      expect(() => AppData.path('cache')).toThrow('CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM must be an integer from 0 to 5')
     })
   })
 

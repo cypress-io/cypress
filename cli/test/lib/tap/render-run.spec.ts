@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderRunHuman } from '../../../lib/tap/render/run'
 import type { TapRunResult } from '../../../lib/tap/commands/run'
 
-const render = (result: TapRunResult): string => stripAnsi(renderRunHuman(result))
+const render = (result: TapRunResult): string => stripVTControlCharacters(renderRunHuman(result))
 
 describe('lib/tap/render/run', () => {
   it('acknowledges the requested spec as running and points at tap status', () => {
@@ -12,6 +12,18 @@ describe('lib/tap/render/run', () => {
 
     expect(output).toBe([
       '● cypress/e2e/login.cy.ts is running',
+      '',
+      'use tap status to check progress',
+    ].join('\n'))
+  })
+
+  it('warns that the plugins process has stopped between the acknowledgement and the pointer', () => {
+    const output = render({ spec: 'cypress/e2e/login.cy.ts', status: 'running', pluginsError: 'The plugins process exited unexpectedly' })
+
+    expect(output).toBe([
+      '● cypress/e2e/login.cy.ts is running',
+      '',
+      'The plugins process exited unexpectedly',
       '',
       'use tap status to check progress',
     ].join('\n'))
