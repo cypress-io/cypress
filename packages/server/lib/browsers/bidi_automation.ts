@@ -876,6 +876,15 @@ export class BidiAutomation {
     this.webDriverClient.off('network.fetchError', this.onFetchError)
     this.webDriverClient.off('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.off('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
+    this.webDriverClient.off('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.off('script.message', this.onScriptMessage)
+    this.webDriverClient.off('browsingContext.navigationStarted', this.onNavigationStarted)
+    this.webDriverClient.off('browsingContext.load', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.navigationFailed', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.navigationAborted', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.downloadWillBegin', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.fragmentNavigated', this.onFragmentNavigated)
+    this.webDriverClient.off('browsingContext.historyUpdated', this.onHistoryUpdated)
   }
 
   // not tied to a context, so it covers every tab of the session

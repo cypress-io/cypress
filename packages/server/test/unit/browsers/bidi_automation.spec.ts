@@ -80,19 +80,16 @@ describe('lib/browsers/bidi_automation', () => {
       expectCalledWith(mockWebdriverClient.on, 'script.message')
     })
 
-    it('unbinds BIDI_EVENTS when close() is called', () => {
+    it('unbinds every handler it bound when close() is called', () => {
+      mockWebdriverClient.on = vi.fn()
       mockWebdriverClient.off = vi.fn()
 
       const bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
 
       bidiAutomationInstance.close()
 
-      expectCalledWith(mockWebdriverClient.off, 'network.beforeRequestSent')
-      expectCalledWith(mockWebdriverClient.off, 'network.responseStarted')
-      expectCalledWith(mockWebdriverClient.off, 'network.responseCompleted')
-      expectCalledWith(mockWebdriverClient.off, 'network.fetchError')
-      expectCalledWith(mockWebdriverClient.off, 'browsingContext.contextCreated')
-      expectCalledWith(mockWebdriverClient.off, 'browsingContext.contextDestroyed')
+      expect(vi.mocked(mockWebdriverClient.on).mock.calls.length).toBeGreaterThan(0)
+      expect(vi.mocked(mockWebdriverClient.off).mock.calls).toEqual(vi.mocked(mockWebdriverClient.on).mock.calls)
     })
 
     describe('experimental driver dialogs and stubs', () => {
