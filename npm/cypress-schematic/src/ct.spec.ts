@@ -23,6 +23,19 @@ const copyAngularMount = async (projectPath: string) => {
     )
 }
 
+// `ng add` installs the released Cypress, so component tests compile through the
+// webpack-dev-server bundled in that release rather than this checkout's. angular-21
+// excludes `src/**/*.cy.ts` from tsconfig.app.json to cover a dev server fix, and a
+// release without that fix drops the specs from the compilation.
+// TODO: remove once the released Cypress includes #35542 (16.5.1)
+const removeAppTsConfigExclude = async (projectPath: string) => {
+  const tsConfigPath = path.join(projectPath, 'tsconfig.app.json')
+  const tsConfig = await fs.readJson(tsConfigPath)
+
+  delete tsConfig.exclude
+  await fs.writeJson(tsConfigPath, tsConfig, { spaces: 2 })
+}
+
 const cypressSchematicPackagePath = path.join(__dirname, '..')
 
 const ANGULAR_PROJECTS: ProjectFixtureDir[] = ['angular-21', 'angular-22']
@@ -36,6 +49,7 @@ describe('ng add @cypress/schematic / e2e and ct', function () {
 
       beforeEach(async () => {
         await Fixtures.scaffoldProject(project)
+        await removeAppTsConfigExclude(projectPath)
         await FixturesScaffold.scaffoldProjectNodeModules({ project })
         await fs.remove(path.join(projectPath, 'cypress.config.ts'))
         await fs.remove(path.join(projectPath, 'cypress'))
