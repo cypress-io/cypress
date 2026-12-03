@@ -20,8 +20,44 @@ const prismPlugin = [require.resolve('babel-plugin-prismjs'), {
 // @ts-expect-error - plugins is typed from web-config's own entries, none of which take prism's options
 babelLoader.options.plugins.push(prismPlugin)
 
+// Scoped to requests made from source-map's own files, so any other
+// package that needs the rest of whatwg-url's API still gets it.
+const sourceMapNativeUrlRule: webpack.RuleSetRule = {
+  include: path.dirname(require.resolve('source-map/package.json', { paths: [path.dirname(require.resolve('@packages/driver/package.json'))] })),
+  resolve: {
+    alias: {
+      'whatwg-url': path.resolve(__dirname, 'src/native-url.ts'),
+    },
+  },
+}
+
+const driverBundleModule: webpack.ModuleOptions = {
+  ...commonConfig.module,
+  rules: [...commonConfig.module.rules, sourceMapNativeUrlRule],
+}
+
+// Fails the build if whatwg-url is bundled again, which happens silently when
+// sourceMapNativeUrlRule's `include` stops matching where source-map is installed.
+const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    compiler.hooks.compilation.tap('AssertNoWhatwgUrl', (compilation) => {
+      compilation.hooks.finishModules.tap('AssertNoWhatwgUrl', (modules) => {
+        for (const module of modules) {
+          if (/[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/.test(module.identifier())) {
+            compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule's include path.`))
+
+            return
+          }
+        }
+      })
+    })
+  },
+}
+
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
+  module: driverBundleModule,
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
   },
@@ -71,6 +107,8 @@ mainConfig.resolve = {
 
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
+  module: driverBundleModule,
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },

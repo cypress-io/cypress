@@ -4,15 +4,32 @@
 **Performance:**
 
 - The browser now downloads and parses less JavaScript when a spec starts and when [`cy.origin()`](https://on.cypress.io/origin) loads a new origin. Fixed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
+- The scripts Cypress loads into the browser to run your tests are smaller, so the Test Runner starts slightly sooner, as do pages visited inside [`cy.origin()`](https://on.cypress.io/origin). Fixed in [#35633](https://github.com/cypress-io/cypress/pull/35633) and [#35636](https://github.com/cypress-io/cypress/pull/35636).
+- The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
+- [`cy.reload()`](https://on.cypress.io/reload) is faster on pages that load many files the Command Log doesn't show, such as the modules of an app served by a Vite dev server. Fixed in [#35548](https://github.com/cypress-io/cypress/pull/35548).
+- Pages that request many files, such as an app served by a Vite dev server, now load faster. Fixed in [#35547](https://github.com/cypress-io/cypress/pull/35547).
 
 **Bugfixes:**
 
+- Fixed an issue where installing Cypress with pnpm 12.24.0 or later failed with `PAX extended header is not UTF-8` or `PAX extended header value contains a NUL byte`. Fixes [#35619](https://github.com/cypress-io/cypress/issues/35619).
+- Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) to an `http://` URL could hang in Chrome until the run was killed, well past `pageLoadTimeout`, because Chrome's HTTPS-First mode silently upgraded the navigation to `https://`. Fixes [#35520](https://github.com/cypress-io/cypress/issues/35520).
+- Fixed a regression in [16.0.0](#16-0-0) where [`cy.screenshot()`](https://on.cypress.io/screenshot) timed out in the Electron browser on Linux when Cypress ran in a Wayland desktop session, such as the default session on Ubuntu 26.04. This affected `cypress run` without `--headed`, and `cypress open --headless`. Fixes [#35508](https://github.com/cypress-io/cypress/issues/35508).
 - Fixed an issue where Next.js component tests with webpack failed with "Using `export * from '...'` in a page is disallowed" when the project had no `pages` directory, as in App Router projects, and a dependency such as `@mui/material` used `export *`. Fixes [#31385](https://github.com/cypress-io/cypress/issues/31385).
+- Fixed an issue where Angular component tests with webpack failed with "`<spec>` is missing from the TypeScript compilation" when the project's build tsconfig, such as `tsconfig.app.json`, listed the specs in `exclude` to keep them out of `ng build`. Fixed in [#35542](https://github.com/cypress-io/cypress/pull/35542).
+- Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) and [`cy.request()`](https://on.cypress.io/request) followed a redirect to a full URL containing `.` or `..` path segments, such as `Location: http://localhost:3000/./hello`, by requesting that path as written instead of `/hello` as browsers do. Servers that route by exact path answered with a 404. Fixes [#31890](https://github.com/cypress-io/cypress/issues/31890).
+- Fixed a regression in [16.0.0](#16-0-0) where, in Chrome, Edge, and other Chromium-based browsers except Electron, Cypress removed response headers that the browser accepted but that contained characters such as an emoji. A download whose `Content-Disposition` filename contained one was saved under the last segment of its URL instead. Fixes [#35618](https://github.com/cypress-io/cypress/issues/35618).
+
+**Misc:**
+
+- In Firefox, `target="_blank"` links and `window.open()` calls that pass no window features, such as `width`, now open a new tab instead of a new window. Cypress now closes the tabs and windows your application opened before each test in Firefox, as it already does in Chrome-based browsers and Electron. Addressed in [#35608](https://github.com/cypress-io/cypress/pull/35608).
 
 **Dependency Updates:**
 
 - Upgraded the `cross-spawn` bundled in the Cypress binary from `7.0.6` to `7.1.2` to address a [Command Injection](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (CVE-2026-137199) vulnerability reported in security scans. Addresses [#35622](https://github.com/cypress-io/cypress/issues/35622).
 - Upgraded the transitive `@babel/plugin-transform-modules-systemjs` dependency of `@babel/preset-env` in `@cypress/webpack-batteries-included-preprocessor` from `7.27.1` to `7.29.16` to address a [Type Confusion](https://security.snyk.io/vuln/SNYK-JS-BABELPLUGINTRANSFORMMODULESSYSTEMJS-16624576) (CVE-2026-44728) vulnerability reported in security scans. Addressed in [#35609](https://github.com/cypress-io/cypress/pull/35609).
+- Upgraded the transitive `websocket-driver` dependency of `sockjs` in `@cypress/webpack-dev-server` from `0.7.5` to `0.8.3`, along with its `websocket-extensions` dependency from `0.1.4` to `0.3.0`, to address [Data Amplification](https://security.snyk.io/vuln/SNYK-JS-WEBSOCKETDRIVER-22743215) (CVE-2026-134813), [Allocation of Resources Without Limits or Throttling](https://security.snyk.io/vuln/SNYK-JS-WEBSOCKETDRIVER-23188800) (CVE-2026-140000, CVE-2026-140001, CVE-2026-140002) and [Uncaught Exception](https://security.snyk.io/vuln/SNYK-JS-WEBSOCKETDRIVER-23188806) (CVE-2026-140003, CVE-2026-140004, CVE-2026-140005) vulnerabilities reported in security scans. Addressed in [#35630](https://github.com/cypress-io/cypress/pull/35630).
+- Upgraded the transitive `http-proxy-middleware` dependency of `webpack-dev-server` in `@cypress/webpack-dev-server` from `2.0.9` to `2.0.12` to address [Uncaught Exception](https://security.snyk.io/vuln/SNYK-JS-HTTPPROXYMIDDLEWARE-23188842) (CVE-2026-140102), [Partial String Comparison](https://security.snyk.io/vuln/SNYK-JS-HTTPPROXYMIDDLEWARE-17375053) (CVE-2026-55602) and [HTTP Request Smuggling](https://security.snyk.io/vuln/SNYK-JS-HTTPPROXYMIDDLEWARE-23188845) (CVE-2026-140103) vulnerabilities reported in security scans. Addressed in [#35632](https://github.com/cypress-io/cypress/pull/35632).
+- Upgraded `engine.io` from `6.6.9` to `6.6.12` to address [Uncaught Exception](https://security.snyk.io/vuln/SNYK-JS-ENGINEIO-20335255) (CVE-2026-102599, CVE-2026-137200) vulnerabilities reported in security scans. Addressed in [#35637](https://github.com/cypress-io/cypress/pull/35637).
 
 ## 16.5.0
 
