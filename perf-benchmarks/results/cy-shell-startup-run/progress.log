@@ -13,3 +13,56 @@
 2026-12-03T02:22:51.593Z     ok wall 2.2 s cpu 3.228 s foreign 0.159
 2026-12-03T02:22:56.608Z [7/33] cy-shell-startup-run-006-cy-16.5.0-one-spec-shell157-r2 (idle 99.7%)
 2026-12-03T02:23:02.146Z     ok wall 5.1 s cpu 8.316 s foreign 0.13
+2026-12-03T02:23:07.161Z [8/33] cy-shell-startup-run-007-pw-1.65.1-w1-one-spec-shell159-bundled-r2 (idle 95.8%)
+2026-12-03T02:23:09.618Z     ok wall 2.1 s cpu 2.987 s foreign 0.093
+2026-12-03T02:23:14.636Z [9/33] cy-shell-startup-run-008-cy-16.5.0-one-spec-r2 (idle 99.3%)
+2026-12-03T02:23:19.753Z     ok wall 4.7 s cpu 7.929 s foreign 0.064
+2026-12-03T02:23:24.765Z [10/33] cy-shell-startup-run-009-pw-1.65.1-w1-one-spec-shell159-bundled-r3 (idle 99.8%)
+2026-12-03T02:23:27.238Z     ok wall 2.1 s cpu 2.988 s foreign 0.113
+2026-12-03T02:23:32.252Z [11/33] cy-shell-startup-run-010-cy-16.5.0-one-spec-r3 (idle 99.5%)
+2026-12-03T02:23:37.600Z     ok wall 4.9 s cpu 8.453 s foreign 0.104
+2026-12-03T02:23:42.615Z [12/33] cy-shell-startup-run-011-cy-16.5.0-one-spec-shell157-r3 (idle 97.4%)
+2026-12-03T02:23:47.591Z     ok wall 4.6 s cpu 7.455 s foreign 0.096
+2026-12-03T02:23:52.607Z [13/33] cy-shell-startup-run-012-cy-16.5.0-one-spec-r4 (idle 97.6%)
+2026-12-03T02:23:57.679Z     ok wall 4.7 s cpu 8.23 s foreign 0.062
+2026-12-03T02:24:02.692Z [14/33] cy-shell-startup-run-013-cy-16.5.0-one-spec-shell157-r4 (idle 99.8%)
+2026-12-03T02:24:07.653Z     ok wall 4.5 s cpu 7.433 s foreign 0.079
+2026-12-03T02:24:12.667Z [15/33] cy-shell-startup-run-014-pw-1.65.1-w1-one-spec-shell159-bundled-r4 (idle 99.4%)
+2026-12-03T02:24:15.259Z     ok wall 2.2 s cpu 3.132 s foreign 0.114
+2026-12-03T02:24:20.273Z [16/33] cy-shell-startup-run-015-cy-16.5.0-one-spec-shell157-r5 (idle 99.3%)
+2026-12-03T02:24:25.503Z     ok wall 4.8 s cpu 7.83 s foreign 0.067
+2026-12-03T02:24:30.516Z [17/33] cy-shell-startup-run-016-pw-1.65.1-w1-one-spec-shell159-bundled-r5 (idle 99.7%)
+2026-12-03T02:24:33.128Z     ok wall 2.2 s cpu 3.098 s foreign 0.136
+2026-12-03T02:24:38.143Z [18/33] cy-shell-startup-run-017-cy-16.5.0-one-spec-r5 (idle 98.8%)
+2026-12-03T02:24:43.528Z     ok wall 5.0 s cpu 8.512 s foreign 0.111
+2026-12-03T02:24:48.545Z [19/33] cy-shell-startup-run-018-pw-1.65.1-w1-one-spec-shell159-bundled-r6 (idle 99.8%)
+2026-12-03T02:24:51.070Z     ok wall 2.1 s cpu 3.076 s foreign 0.118
+2026-12-03T02:24:56.089Z [20/33] cy-shell-startup-run-019-cy-16.5.0-one-spec-r6 (idle 99.7%)
+2026-12-03T02:25:01.408Z     ok wall 4.9 s cpu 8.477 s foreign 0.106
+2026-12-03T02:25:06.427Z [21/33] cy-shell-startup-run-020-cy-16.5.0-one-spec-shell157-r6 (idle 99.3%)
+2026-12-03T02:25:11.677Z     ok wall 4.8 s cpu 7.958 s foreign 0.05
+2026-12-03T02:25:16.690Z [22/33] cy-shell-startup-run-021-cy-16.5.0-one-spec-r7 (idle 99.2%)
+2026-12-03T02:25:21.901Z     ok wall 4.8 s cpu 8.254 s foreign 0.095
+2026-12-03T02:25:26.917Z [23/33] cy-shell-startup-run-022-cy-16.5.0-one-spec-shell157-r7 (idle 99.2%)
+2026-12-03T02:25:31.995Z     ok wall 4.7 s cpu 7.613 s foreign 0.058
+2026-12-03T02:25:37.008Z [24/33] cy-shell-startup-run-023-pw-1.65.1-w1-one-spec-shell159-bundled-r7 (idle 99.3%)
+2026-12-03T02:25:39.605Z     ok wall 2.2 s cpu 3.257 s foreign 0.104
+2026-12-03T02:25:44.622Z [25/33] cy-shell-startup-run-024-cy-16.5.0-one-spec-shell157-r8 (idle 99.7%)
+2026-12-03T02:25:50.052Z     ok wall 5.1 s cpu 8.433 s foreign 0.109
+2026-12-03T02:25:55.068Z [26/33] cy-shell-startup-run-025-pw-1.65.1-w1-one-spec-shell159-bundled-r8 (idle 99.0%)
+2026-12-03T02:25:57.870Z     ok wall 2.4 s cpu 3.539 s foreign 0.077
+2026-12-03T02:26:02.887Z [27/33] cy-shell-startup-run-026-cy-16.5.0-one-spec-r8 (idle 99.9%)
+2026-12-03T02:26:08.543Z     ok wall 5.2 s cpu 9.132 s foreign 0.112
+2026-12-03T02:26:13.557Z [28/33] cy-shell-startup-run-027-pw-1.65.1-w1-one-spec-shell159-bundled-r9 (idle 97.8%)
+2026-12-03T02:26:16.213Z     ok wall 2.3 s cpu 3.343 s foreign 0.117
+2026-12-03T02:26:21.226Z [29/33] cy-shell-startup-run-028-cy-16.5.0-one-spec-r9 (idle 99.8%)
+2026-12-03T02:26:26.477Z     ok wall 4.8 s cpu 8.339 s foreign 0.082
+2026-12-03T02:26:31.488Z [30/33] cy-shell-startup-run-029-cy-16.5.0-one-spec-shell157-r9 (idle 98.2%)
+2026-12-03T02:26:36.687Z     ok wall 4.8 s cpu 7.723 s foreign 0.09
+2026-12-03T02:26:41.700Z [31/33] cy-shell-startup-run-030-cy-16.5.0-one-spec-r10 (idle 99.0%)
+2026-12-03T02:26:46.821Z     ok wall 4.7 s cpu 8.432 s foreign 0.11
+2026-12-03T02:26:51.838Z [32/33] cy-shell-startup-run-031-cy-16.5.0-one-spec-shell157-r10 (idle 99.8%)
+2026-12-03T02:26:56.921Z     ok wall 4.7 s cpu 7.703 s foreign 0.071
+2026-12-03T02:27:01.935Z [33/33] cy-shell-startup-run-032-pw-1.65.1-w1-one-spec-shell159-bundled-r10 (idle 99.3%)
+2026-12-03T02:27:04.678Z     ok wall 2.3 s cpu 3.41 s foreign 0.067
+2026-12-03T02:27:04.688Z batch cy-shell-startup-run done; 0 discarded attempts
