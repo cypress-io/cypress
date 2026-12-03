@@ -1,5 +1,3 @@
-const snapshot = require('snap-shot-it')
-
 import type { SpawnOptions, ChildProcess } from 'child_process'
 import stream from 'stream'
 import { expect } from './spec_helper'
@@ -9,6 +7,7 @@ import Express from 'express'
 import Fixtures from './fixtures'
 import * as DepInstaller from './dep-installer'
 import { isVideoSnapshotError } from './videoSnapshotError'
+import { snapshot } from './snapshot'
 import {
   DEFAULT_BROWSERS,
   replaceStackTraceLines,
@@ -850,14 +849,7 @@ const systemTests = {
 
   it: localItFn,
 
-  snapshot (...args) {
-    args = _.compact(args)
-
-    // avoid snapshot cwd issue - see /patches/snap-shot* for more information
-    global.CACHED_CWD_FOR_SNAP_SHOT_IT = path.join(__dirname, '..')
-
-    return snapshot(...args)
-  },
+  snapshot,
 
   setup (options: SetupOptions = {}) {
     beforeEach(async function () {

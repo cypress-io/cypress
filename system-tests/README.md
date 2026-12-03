@@ -108,11 +108,13 @@ These tests run in the `binary-system-tests` CI job.
 
 ### Updating Snapshots
 
-Prepend `SNAPSHOT_UPDATE=1` to any test command. See [`snap-shot-it` instructions](https://github.com/bahmutov/snap-shot-it#advanced-use) for more info.
+Snapshots are stored in `__snapshots__/`, one file per spec, and are compared by [`lib/snapshot.ts`](./lib/snapshot.ts). To overwrite the stored snapshots with the current output, prepend `SNAPSHOT_UPDATE=1` to any test command:
 
 ```bash
 SNAPSHOT_UPDATE=1 yarn test go_spec
 ```
+
+A test that has no stored snapshot records one when it runs locally, but fails when `CI` is set, so commit every new snapshot. Snapshots are never deleted automatically: when you rename or remove a test, delete its entry from the snapshot file by hand.
 
 If you are on a Retina device, you may get mismatching screenshot dimensions when updating snapshots. To resolve this, you can set the `SNAPSHOT_BROWSER` environment variable to `chrome` when you update the snapshots.
 

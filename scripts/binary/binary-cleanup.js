@@ -3,8 +3,8 @@ const path = require('path')
 const del = require('del')
 const glob = require('glob')
 const esbuild = require('esbuild')
-const tempDir = require('temp-dir')
-const workingDir = path.join(tempDir, 'binary-cleanup-workdir')
+const os = require('os')
+const workingDir = path.join(fs.realpathSync(os.tmpdir()), 'binary-cleanup-workdir')
 
 fs.ensureDirSync(workingDir)
 
