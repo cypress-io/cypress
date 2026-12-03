@@ -9,3 +9,7 @@
 2026-12-03T02:22:33.807Z     ok wall 5.3 s cpu 9.11 s foreign 0.134
 2026-12-03T02:22:38.821Z [5/33] cy-shell-startup-run-004-cy-16.5.0-one-spec-shell157-r1 (idle 98.6%)
 2026-12-03T02:22:43.949Z     ok wall 4.8 s cpu 7.733 s foreign 0.105
+2026-12-03T02:22:48.962Z [6/33] cy-shell-startup-run-005-pw-1.65.1-w1-one-spec-shell159-bundled-r1 (idle 97.7%)
+2026-12-03T02:22:51.593Z     ok wall 2.2 s cpu 3.228 s foreign 0.159
+2026-12-03T02:22:56.608Z [7/33] cy-shell-startup-run-006-cy-16.5.0-one-spec-shell157-r2 (idle 99.7%)
+2026-12-03T02:23:02.146Z     ok wall 5.1 s cpu 8.316 s foreign 0.13
