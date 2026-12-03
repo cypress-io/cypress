@@ -2047,6 +2047,10 @@ describe('lib/browsers/chrome', () => {
       expect(defaultPrefs).toHaveProperty('defaultSecure')
       expect(defaultPrefs).toHaveProperty('localState')
     })
+
+    it('disables HTTPS-First balanced mode', () => {
+      expect(chrome._getDefaultChromePreferences().default).toHaveProperty('https_first_balanced_mode_enabled', false)
+    })
   })
 
   describe('#_getChromePreferencesWithDefaults', () => {
