@@ -144,6 +144,14 @@ const summary = {
 
 fs.mkdirSync(RESULTS, { recursive: true })
 fs.writeFileSync(`${RESULTS}/gate.json`, `${JSON.stringify(summary, null, 1)}\n`)
+
+// results/dev-* is never committed, but the published cy-shell-* numbers rest on
+// this verdict, so a copy goes where git keeps it. GATE-PASS stays untracked:
+// every machine has to pass the gate itself.
+const EVIDENCE = fileURLToPath(new URL('../results/observations/cy-shell-gate/', import.meta.url))
+
+fs.mkdirSync(EVIDENCE, { recursive: true })
+fs.writeFileSync(`${EVIDENCE}/gate.json`, `${JSON.stringify({ ...summary, at: new Date().toISOString() }, null, 1)}\n`)
 for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'} ${c.name}${c.ok ? '' : ` — ${JSON.stringify(c.detail)}`}`)
 
 if (pass) {
