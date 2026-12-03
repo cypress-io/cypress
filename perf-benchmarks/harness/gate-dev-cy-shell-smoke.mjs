@@ -72,6 +72,19 @@ function lumaRange (file, atS) {
   return { ymin: get('YMIN'), ymax: get('YMAX'), yavg: get('YAVG') }
 }
 
+// Seconds at the end of a video in which no frame changes. ffmpeg writes mp4 at
+// a constant frame rate and repeats the last frame to fill time, so a screencast
+// that stalls mid-spec still yields a long, non-blank video: only its tail is
+// frozen. freezedetect prints freeze_start without a matching freeze_end for a
+// freeze that lasts to the end.
+function frozenTailS (file, durationS) {
+  const out = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-an', '-vf', 'freezedetect=n=-60dB:d=1,metadata=print:file=-', '-f', 'null', '-']).toString()
+  const starts = [...out.matchAll(/lavfi\.freezedetect\.freeze_start=([\d.]+)/g)].map((m) => Number(m[1]))
+  const ends = [...out.matchAll(/lavfi\.freezedetect\.freeze_end=([\d.]+)/g)].map((m) => Number(m[1]))
+
+  return starts.length > ends.length ? Number((durationS - starts.at(-1)).toFixed(2)) : 0
+}
+
 function pngSize (file) {
   const b = fs.readFileSync(file)
 
@@ -91,7 +104,9 @@ for (const v of VARIANTS) {
   check(`${v}: run passed validation`, !r.problems?.length && !r.error, r.problems?.join('; ') || r.error || 'ok')
   check(`${v}: all tests passed`, r.metrics?.totals?.passed != null && r.metrics.totals.failed === 0, r.metrics?.totals)
   check(`${v}: Cypress reports Chrome for Testing 157`, r.metrics?.browser?.version === '157.0.8103.78', r.metrics?.browser)
-  check(`${v}: the intended binary ran with a debugging port`, r.metrics?.browser?.chromeProcesses >= 1, { chromeProcesses: r.metrics?.browser?.chromeProcesses, binary: v === 'shell157' ? SHELL_157 : 'chrome for testing' })
+  // The sampler counts only browser processes whose executable is this
+  // variant's binary, so a wrong binary shows as 0 and a relaunch as 2.
+  check(`${v}: the intended binary ran exactly once, with a debugging port`, r.metrics?.browser?.chromeProcesses === 1 && r.metrics?.browser?.launches === 1, { chromeProcesses: r.metrics?.browser?.chromeProcesses, launches: r.metrics?.browser?.launches, binary: v === 'shell157' ? SHELL_157 : 'chrome for testing' })
 }
 
 const media = {}
@@ -102,7 +117,7 @@ for (const v of VARIANTS) {
     const p = probe(f)
     const mid = lumaRange(f, p.durationS / 2)
 
-    return { file: path.relative(dir, f), bytes: fs.statSync(f).size, ...p, mid }
+    return { file: path.relative(dir, f), bytes: fs.statSync(f).size, ...p, mid, frozenTailS: frozenTailS(f, p.durationS) }
   })
   const shots = walk(path.join(dir, 'screenshots'), '.png').map((f) => ({ file: path.relative(path.join(dir, 'screenshots'), f), ...pngSize(f), luma: lumaRange(f) }))
 
@@ -119,6 +134,19 @@ const dims = (list) => [...new Set(list.map((x) => `${x.width}x${x.height}`))]
 
 for (const v of VARIANTS) check(`${v}: every spec's video has the same dimensions`, media[v].videos.length > 0 && dims(media[v].videos).length === 1, dims(media[v].videos))
 check('video widths match the Chrome for Testing control', a.videos.length > 0 && b.videos.length > 0 && a.videos[0].width === b.videos[0].width, { cft157: dims(a.videos), shell157: dims(b.videos) })
+// A spec's ending can legitimately sit still (a final assertion, the runner's
+// last paint), equally on both binaries. A stalled screencast freezes far more.
+const stalled = b.videos.filter((y) => {
+  const x = a.videos.find((c) => c.file === y.file)
+
+  return !x || y.frozenTailS > x.frozenTailS + Math.max(3, 0.2 * y.durationS)
+}).map((y) => {
+  const x = a.videos.find((c) => c.file === y.file)
+
+  return `${y.file}: frozen for the last ${y.frozenTailS} s of ${y.durationS} s (Chrome for Testing: ${x ? `${x.frozenTailS} s of ${x.durationS} s` : 'missing'})`
+})
+
+check('no shell video freezes much earlier than its Chrome for Testing twin', b.videos.length > 0 && stalled.length === 0, stalled)
 check('the same screenshots were taken', a.shots.length > 0 && JSON.stringify(a.shots.map((x) => x.file)) === JSON.stringify(b.shots.map((x) => x.file)), { cft157: a.shots.map((x) => x.file), shell157: b.shots.map((x) => x.file) })
 
 const shotMismatch = a.shots.filter((x) => {
