@@ -1,6 +1,6 @@
 const _ = require('lodash')
 
-// extract the 'Difference' section from a snap-shot-it error message
+// extract the 'Difference' section from a snapshot mismatch message (see formatMismatch in ./snapshot)
 const diffRe = /Difference\n-{10}\n([\s\S]*)\n-{19}\nSaved snapshot text/
 const videoRe = /-\s\sVideo\soutput:\s.+mp4/
 const expectedAddedVideoSnapshotLines = [

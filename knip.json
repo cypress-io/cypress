@@ -40,7 +40,6 @@
         "semantic-release-monorepo",
         "shelljs",
         "sinon-chai",
-        "snap-shot-it",
         "tar",
         "term-to-html",
         "through",
@@ -239,7 +238,6 @@
         "*.{ts,tsx,js,jsx}"
       ],
       "ignoreDependencies": [
-        "@fortawesome/fontawesome-free",
         "@fontsource/open-sans",
         "@reach/dialog",
         "cypress-multi-reporters",
@@ -277,6 +275,9 @@
       ]
     },
     "packages/runner": {
+      "entry": [
+        "src/native-url.ts"
+      ],
       "project": [
         "src/**/*.{ts,tsx,js,jsx}",
         "*.{ts,tsx,js,jsx}"
