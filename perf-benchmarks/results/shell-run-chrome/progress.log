@@ -54,3 +54,16 @@
 2026-12-02T23:51:22.362Z [27/42] shell-run-chrome-026-cy-16.5.0-r3 (idle 99.8%)
 2026-12-02T23:54:17.021Z     ok wall 174.2 s cpu 243.987 s foreign 0.125
 2026-12-02T23:54:22.035Z [28/42] shell-run-chrome-027-pw-1.65.1-w1-r3 (idle 98.4%)
+2026-12-02T23:56:07.404Z     ok wall 105.0 s cpu 171.206 s foreign 0.097
+2026-12-02T23:56:12.421Z waiting for idle CPU (86.3% idle)
+2026-12-02T23:56:15.425Z [29/42] shell-run-chrome-028-pw-1.65.1-w1-shell157-r4 (idle 99.3%)
+2026-12-02T23:57:59.020Z     ok wall 103.2 s cpu 134.558 s foreign 0.029
+2026-12-02T23:58:04.036Z [30/42] shell-run-chrome-029-pw-1.65.1-w2-r4 (idle 97.3%)
+2026-12-02T23:59:13.299Z     ok wall 68.8 s cpu 180.645 s foreign 0.064
+2026-12-02T23:59:18.316Z [31/42] shell-run-chrome-030-pw-1.65.1-w2-shell159-bundled-r4 (idle 98.4%)
+2026-12-03T00:00:05.898Z     ok wall 47.1 s cpu 99.2 s foreign 0.05
+2026-12-03T00:00:10.910Z [32/42] shell-run-chrome-031-pw-1.65.1-w2-shell157-r4 (idle 98.8%)
+2026-12-03T00:00:58.475Z     ok wall 47.1 s cpu 100.857 s foreign 0.003
+2026-12-03T00:01:03.487Z [33/42] shell-run-chrome-032-cy-16.5.0-r4 (idle 98.6%)
+2026-12-03T00:03:29.066Z     ok wall 145.2 s cpu 176.495 s foreign 0.121
+2026-12-03T00:03:34.078Z [34/42] shell-run-chrome-033-pw-1.65.1-w1-r4 (idle 99.4%)

@@ -135,7 +135,7 @@ export function killStrays ({ log = () => {} } = {}) {
     }
   }
 
-  const patterns = [/\/\.cache\/Cypress\//, /\/cft-\d+[^/]*\/chrome/, /@playwright\/test\/cli\.js|playwright\/cli\.js/, /node_modules\/\.bin\/cypress/, /node_modules\/cypress\/bin/, /perf-benchmarks\/app\/server\/index\.mjs/, /(^|\/)Xvfb\b/]
+  const patterns = [/\/\.cache\/Cypress\//, /\/cft-\d+[^/]*\/chrome/, /@playwright\/test\/cli\.js|playwright\/cli\.js/, /node_modules\/\.bin\/cypress/, /node_modules\/cypress\/bin/, /chrome-headless-shell/, /perf-benchmarks\/app\/server\/index\.mjs/, /(^|\/)Xvfb\b/]
 
   for (const p of listProcesses()) {
     if (patterns.some((re) => re.test(p.args))) victims.add(p.pid)
