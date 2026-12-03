@@ -1,4 +1,7 @@
 import type { SinonStub } from 'sinon'
+import RelevantRunsDataSource_RunsByCommitShas from '../fixtures/gql-RelevantRunsDataSource_RunsByCommitShas.json'
+import DebugDataFailing from '../fixtures/debug-Failing/gql-Debug.json'
+import DebugDataPassing from '../fixtures/debug-Passing/gql-Debug.json'
 
 function moveToRunsPage (): void {
   cy.findByTestId('sidebar-link-runs-page').click()
@@ -1004,6 +1007,61 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
       }
 
       completeNext(1)
+    })
+  })
+
+  describe('refetching when the relevant runs change', () => {
+    it('shows a run finishing when only the relevant-runs poll reports it', () => {
+      cy.scaffoldProject('cypress-in-cypress')
+      cy.openProject('cypress-in-cypress', ['--component'])
+      cy.startAppServer('component')
+      cy.loginUser()
+      cy.withCtx((ctx, o) => {
+        ctx.git?.__setGitHashesForTesting(['commit1', 'commit2'])
+        o.sinon.stub(ctx.lifecycleManager.git!, 'currentBranch').value('fakeBranch')
+      })
+
+      cy.remoteGraphQLIntercept((obj, testState, options) => {
+        const status = testState.run136Status ?? 'RUNNING'
+        const run136 = { ...options.DebugDataFailing.data.currentProject.cloudProject.runByNumber, tags: [], status }
+        const passingRun = options.DebugDataPassing.data.currentProject.cloudProject.runByNumber
+        const run134 = {
+          ...passingRun,
+          tags: [],
+          id: 'Q2xvdWRSdW46ckdXb2wzbzJHVg==',
+          runNumber: 134,
+          commitInfo: { ...passingRun.commitInfo, sha: '37fa5bfb9e774d00a03fe8f0d439f06ec70f533d' },
+        }
+
+        if (obj.operationName === 'RunsGitTree_cloudNodesByIds' && obj.result.data?.cloudNodesByIds) {
+          obj.result.data.cloudNodesByIds = [run136, run134].slice(0, obj.result.data.cloudNodesByIds.length)
+        }
+
+        if (obj.operationName === 'RelevantRunsDataSource_RunsByCommitShas') {
+          const data = JSON.parse(JSON.stringify(options.RelevantRunsDataSource_RunsByCommitShas.data))
+
+          data.cloudProjectBySlug.runsByCommitShas[0].status = status
+          data.pollingIntervals = { __typename: 'CloudPollingIntervals', runsByCommitShas: 1 }
+          obj.result.data = data
+        }
+
+        // Slow the per-run poller behind each RunCard's own subscription, so
+        // only the relevant-runs poll can report the run finishing
+        if (obj.operationName === 'RelevantRunSpecsDataSource_Specs' && obj.result.data) {
+          obj.result.data.pollingIntervals = { __typename: 'CloudPollingIntervals', runByNumber: 1000 }
+        }
+
+        return obj.result
+      }, { RelevantRunsDataSource_RunsByCommitShas, DebugDataFailing, DebugDataPassing })
+
+      cy.visitApp('/runs')
+      cy.contains('[data-cy^="runNumber-status-"]', '#136').should('have.attr', 'data-cy', 'runNumber-status-RUNNING')
+
+      cy.withCtx((_ctx, o) => {
+        o.testState.run136Status = 'PASSED'
+      })
+
+      cy.contains('[data-cy^="runNumber-status-"]', '#136', { timeout: 15000 }).should('have.attr', 'data-cy', 'runNumber-status-PASSED')
     })
   })
 })
