@@ -10,6 +10,7 @@
 
 **Bugfixes:**
 
+- Fixed an issue where a [`fail`](https://on.cypress.io/catalog-of-events) handler that rethrew an error from a [`cy.intercept()`](https://on.cypress.io/intercept) route handler, such as a failed assertion or a `fixture` that doesn't exist, failed the test with an uncaught exception error ("The following error originated from your application code" or "your test code") instead of the error itself, and ran the handler a second time. Fixed in [#TODO](https://github.com/cypress-io/cypress/pull/TODO).
 - Fixed an issue where installing Cypress with pnpm 12.24.0 or later failed with `PAX extended header is not UTF-8` or `PAX extended header value contains a NUL byte`. Fixes [#35619](https://github.com/cypress-io/cypress/issues/35619).
 - Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) to an `http://` URL could hang in Chrome until the run was killed, well past `pageLoadTimeout`, because Chrome's HTTPS-First mode silently upgraded the navigation to `https://`. Fixes [#35520](https://github.com/cypress-io/cypress/issues/35520).
 - Fixed a regression in [16.0.0](#16-0-0) where [`cy.screenshot()`](https://on.cypress.io/screenshot) timed out in the Electron browser on Linux when Cypress ran in a Wayland desktop session, such as the default session on Ubuntu 26.04. This affected `cypress run` without `--headed`, and `cypress open --headless`. Fixes [#35508](https://github.com/cypress-io/cypress/issues/35508).
