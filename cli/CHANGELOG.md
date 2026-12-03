@@ -21,7 +21,7 @@
 **Misc:**
 
 - In Firefox, `target="_blank"` links and `window.open()` calls that pass no window features, such as `width`, now open a new tab instead of a new window. Cypress now closes the tabs and windows your application opened before each test in Firefox, as it already does in Chrome-based browsers and Electron. Addressed in [#35608](https://github.com/cypress-io/cypress/pull/35608).
-- Cypress now closes the tabs and windows your application opened before each test in WebKit, as it already does in Chrome-based browsers, Electron, and Firefox. Addressed in [#PRNUM](https://github.com/cypress-io/cypress/pull/PRNUM).
+- Cypress now closes the tabs and windows your application opened before each test in WebKit, as it already does in Chrome-based browsers, Electron, and Firefox. Addressed in [#35654](https://github.com/cypress-io/cypress/pull/35654).
 
 **Dependency Updates:**
 
