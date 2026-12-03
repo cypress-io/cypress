@@ -27,6 +27,7 @@ export function getCodecData (src): Bluebird<CodecData> {
     .on('stderr', (stderr) => {
       return debug('get codecData stderr log %o', { message: stderr })
     }).on('codecData', resolve)
+    .on('error', reject)
     .input(src)
     .format('null')
     .output(new Writable({ write (_chunk, _encoding, callback) { callback() } }))

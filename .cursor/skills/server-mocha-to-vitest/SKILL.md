@@ -10,7 +10,7 @@ description: >-
 
 # Migrate a `@packages/server` spec from mocha to vitest
 
-Scope: `packages/server/test/unit` and `test/integration`. The performance suite stays on mocha.
+Scope: `packages/server/test`. Every server spec now runs on vitest; this skill documents how they were ported, for reviewing those ports and for porting mocha specs elsewhere.
 
 This skill lists the things that go wrong *silently*: a converted spec that is green while
 its mocks never engaged, or that asserts less than the mocha original did. Plain API
@@ -19,8 +19,9 @@ is not covered; you already know it. Parent issue: cypress-io/cypress#34846.
 
 ## The contract
 
-- `*_spec.ts` runs on mocha via `test/scripts/run.js`. `*.spec.ts` runs on vitest via
-  `packages/server/vitest.config.ts` (unit) or `vitest.integration.config.ts` (integration).
+- A mocha original is named `*_spec.ts`. Its port is `*.spec.ts` and runs on vitest via
+  `packages/server/vitest.config.ts` (unit), `vitest.integration.config.ts` (integration) or
+  `vitest.performance.config.ts` (performance).
 - Convert by `git mv foo_spec.ts foo.spec.ts` and rewriting the file. The mocha file must be
   gone when you finish. Never leave a file half-converted: every `it` in the original is
   ported, or the file is not touched at all.

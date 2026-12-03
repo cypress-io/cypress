@@ -1,3 +1,17 @@
+# [@[secure]/webpack-dev-server-v6.2.3](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.2...@[secure]/webpack-dev-server-v6.2.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* compile Angular [secure] specs that the app build tsconfig excludes ([#35542](https://github.com/[secure]-io/[secure]/issues/35542)) ([277544c](https://github.com/[secure]-io/[secure]/commit/277544ccd68b9970ab495cf52bfad79bf94afe42))
+
+# [@[secure]/webpack-dev-server-v6.2.2](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.1...@[secure]/webpack-dev-server-v6.2.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* compile `export *` in Next.js [secure] tests for projects with no pages directory ([#35546](https://github.com/[secure]-io/[secure]/issues/35546)) ([d001bcc](https://github.com/[secure]-io/[secure]/commit/d001bcc6d9a8cd84fda7e02a148ebc54e8adc25b))
+
 # [@[secure]/webpack-dev-server-v6.2.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.0...@[secure]/webpack-dev-server-v6.2.1) (2026-11-24)
 
 
