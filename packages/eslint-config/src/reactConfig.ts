@@ -1,4 +1,5 @@
 import type { Linter } from 'eslint'
+import vue from 'eslint-plugin-vue'
 
 const isObject = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null
@@ -52,6 +53,36 @@ export const reactConfig = (files: string[]): Linter.Config => {
       // APIs rather than a misuse of them
       '@eslint-react/no-children-only': 'off',
       '@eslint-react/no-clone-element': 'off',
+    },
+  }
+}
+
+/**
+ * The Vue JSX files in app, launchpad and frontend-shared. Every other `.tsx`
+ * file there is React. Keep in step with `vueJsxIds` in
+ * `packages/frontend-shared/vite.config.mjs`, which picks the JSX compiler by
+ * the same names.
+ */
+const vueJsxFiles = ['**/*.vue.tsx', '**/*.vue.cy.tsx', '**/*.vue.spec.tsx']
+
+/**
+ * `reactConfig` for the Vue packages, app, launchpad and frontend-shared, which
+ * hold React and Vue JSX side by side: React rules for every `.tsx` file except
+ * the Vue JSX ones.
+ */
+export const frontendReactConfig = (): Linter.Config => {
+  const react = reactConfig(['**/*.tsx'])
+
+  return {
+    ...react,
+    name: '@packages/eslint-config/frontend-react',
+    ignores: vueJsxFiles,
+    rules: {
+      // eslint-plugin-vue's preset applies its script rules to every file, not
+      // only `.vue`, so without this React components would be checked for
+      // Vue's component options, render functions and refs
+      ...Object.fromEntries(Object.keys(vue.rules).map((ruleId) => [`vue/${ruleId}`, 'off'] as const)),
+      ...react.rules,
     },
   }
 }
