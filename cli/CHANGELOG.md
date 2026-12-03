@@ -3,8 +3,7 @@
 
 **Performance:**
 
-- Test pages load less JavaScript when a spec starts, including inside [`cy.origin()`](https://on.cypress.io/origin), because the code that [`cy.prompt()`](https://on.cypress.io/prompt) uses to load its Cloud code now loads only once that Cloud code is ready. Fixed in [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
-- The scripts Cypress loads into the browser to run your tests are smaller, so the Test Runner starts slightly sooner, as do pages visited inside [`cy.origin()`](https://on.cypress.io/origin). Fixed in [#35633](https://github.com/cypress-io/cypress/pull/35633) and [#35636](https://github.com/cypress-io/cypress/pull/35636).
+- The scripts Cypress loads into the browser to run your tests are smaller, so the Test Runner starts slightly sooner, as do pages visited inside [`cy.origin()`](https://on.cypress.io/origin). Fixed in [#35633](https://github.com/cypress-io/cypress/pull/35633), [#35636](https://github.com/cypress-io/cypress/pull/35636) and [#XXXXX](https://github.com/cypress-io/cypress/pull/XXXXX).
 - The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
 - [`cy.reload()`](https://on.cypress.io/reload) is faster on pages that load many files the Command Log doesn't show, such as the modules of an app served by a Vite dev server. Fixed in [#35548](https://github.com/cypress-io/cypress/pull/35548).
 - Pages that request many files, such as an app served by a Vite dev server, now load faster. Fixed in [#35547](https://github.com/cypress-io/cypress/pull/35547).
