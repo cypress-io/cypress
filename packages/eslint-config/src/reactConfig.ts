@@ -8,7 +8,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => {
 /**
  * React rules, from `@eslint-react/eslint-plugin`'s `recommended-typescript`.
  * Add the block it returns after `baseConfig`, scoped to the workspace's React
- * files. Vue packages write components in Vue JSX, which React rules misread,
+ * files. Vue JSX is still written in `.tsx` files, and React rules misread it,
  * so the rules are opt-in rather than part of `baseConfig`.
  */
 export const reactConfig = (files: string[]): Linter.Config => {
@@ -59,7 +59,8 @@ export const reactConfig = (files: string[]): Linter.Config => {
 
 /**
  * `vueJsxIds` in `packages/frontend-shared/vite.config.mjs` compiles these
- * names as Vue JSX rather than React, so change the two together.
+ * names as Vue JSX rather than React, and each Vue package's `tsconfig.json`
+ * and `tsconfig.react.json` type-check them as Vue, so change them together.
  */
 const vueJsxFiles = ['**/*.vue.tsx', '**/*.vue.cy.tsx', '**/*.vue.spec.tsx']
 

@@ -201,7 +201,7 @@ The rules are opt-in because Vue JSX, which React rules misread (`class`, for ex
 These opt in:
 
 - `npm/react` and `reporter`: every file.
-- `app`, `launchpad` and `frontend-shared`: every `.tsx` file except Vue JSX, through `frontendReactConfig()`. Vue JSX is named `*.vue.tsx`, `*.vue.cy.tsx` or `*.vue.spec.tsx`, the names `vueJsxIds` in `frontend-shared/vite.config.mjs` compiles with `@vitejs/plugin-vue-jsx` instead of `@vitejs/plugin-react`, so the two lists must change together. Vue JSX gets `baseConfig`'s rules, Vue's included, and no React ones. The React files get no `vue/` rules: eslint-plugin-vue's preset applies its script rules to every file, not only `.vue`, so `frontendReactConfig()` turns them all off. A `.tsx` file without the `.vue` infix is linted as React even if it renders Vue, which fails at runtime anyway.
+- `app`, `launchpad` and `frontend-shared`: every `.tsx` file except Vue JSX, through `frontendReactConfig()`. Vue JSX is named `*.vue.tsx`, `*.vue.cy.tsx` or `*.vue.spec.tsx`, the names `vueJsxIds` in `frontend-shared/vite.config.mjs` compiles with `@vitejs/plugin-vue-jsx` instead of `@vitejs/plugin-react`, and that each Vue package's `tsconfig.json` and `tsconfig.react.json` type-check as Vue. Change `vueJsxFiles` in `reactConfig.ts` together with all of them. Vue JSX gets `baseConfig`'s rules, Vue's included, and no React ones. The React files get no `vue/` rules: eslint-plugin-vue's preset applies its script rules to every file, not only `.vue`, so `frontendReactConfig()` turns them all off. A `.tsx` file without the `.vue` infix is linted as React even if it renders Vue, which fails at runtime anyway.
 - `runner`: `unified-runner.tsx`.
 - `vite-plugin-cypress-esm`: its component tests, `cypress/**/*.tsx`.
 - `webpack-batteries-included-preprocessor`: the JSX fixtures under `test/fixtures`.
@@ -267,7 +267,7 @@ On top of `recommended`:
 
 `app`, `launchpad` and `frontend-shared` spread `frontendOverrides` after `baseConfig` (and `jsonConfig`), add `frontendReactConfig()` after it (see [`reactConfig`](#reactconfig)), and add `vue` to their `lint-staged` glob. Without `vue` in the glob, a staged `.vue` file matches no task and is committed unlinted. `vue-eslint-parser` 10 defines the `<script setup>` compiler macros (`defineProps`, `defineEmits`, `defineExpose`, `withDefaults`), so they need no globals.
 
-`frontendOverrides` limits imports from `@packages/data-context` to `import type` in components: `.vue` and `.tsx` files, React and Vue JSX alike, but not specs (`*.cy.tsx`, `*.spec.tsx`), which mount components with its test stubs, nor `.ts` modules such as the urql client, which import browser-safe values from it.
+`frontendOverrides` limits imports from `@packages/data-context` to `import type` in components: `.vue` and `.tsx` files, React and Vue JSX alike, but not specs (`*.cy.tsx`, `*.spec.tsx`) or Cypress support files (`cypress/**`), which mount components with its test stubs, nor `.ts` modules such as the urql client, which import browser-safe values from it.
 
 `vue/no-v-html` is an error. Render text with `{{ }}` interpolation. Where a component renders HTML built to be rendered (markdown-it via `useMarkdown`, Shiki, `ansi-to-html` with `escapeXML: true`, bundled SVG icons), wrap it in `<!-- eslint-disable vue/no-v-html -->` / `<!-- eslint-enable vue/no-v-html -->` with a note on where the HTML comes from. A `disable-next-line` comment does not reach a `v-html` attribute on a later line of the tag.
 
