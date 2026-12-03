@@ -1,9 +1,9 @@
-/* eslint-disable no-dupe-class-members */
 import Bluebird from 'bluebird'
 import { EventEmitter } from 'events'
 import type { MobxRunnerStore } from '../store/mobx-runner-store'
 import type { LocalBusEmitsMap, LocalBusEventMap, DriverToLocalBus, SocketToDriverMap } from './event-manager-types'
 import type { RunState, CachedTestState, AutomationElementId, FileDetails, ReporterStartInfo, ReporterRunState } from '@packages/types'
+import { SPEC_BRIDGE_FRAME_NAME_IDENTIFIER } from '@packages/types'
 
 import { logger } from './logger'
 import type { SocketShape } from '@packages/socket/browser/client'
@@ -29,14 +29,48 @@ type $Cypress = any
 
 const noop = () => {}
 
-let crossOriginOnMessageRef = ({ data, source }: MessageEvent<{
-  data: any
-  source: Window
-}>) => {
+let crossOriginOnMessageRef = (event: MessageEvent) => {
   return undefined
 }
-let crossOriginLogs: {[key: string]: Cypress.Log} = {}
+let crossOriginLogs: { [key: string]: Cypress.Log } = {}
 let hasMochaRunEnded: boolean = false
+
+// Posted by the cross-origin AUT injection before a spec bridge attaches to it.
+const AUT_CROSS_ORIGIN_EVENTS = ['cross:origin:before:unload', 'cross:origin:aut:throw:error']
+
+// The posted url must be the sender's own page, since the server checks the cookie against it.
+const isCookieForOrigin = (data: { cookieString?: unknown, url?: unknown } | undefined, origin: string) => {
+  if (typeof data?.cookieString !== 'string') return false
+
+  try {
+    return new URL(String(data.url)).origin === origin
+  } catch {
+    return false
+  }
+}
+
+const isFromSpecBridge = ({ data, source, origin }: MessageEvent) => {
+  const iframe = document.getElementById(`${SPEC_BRIDGE_FRAME_NAME_IDENTIFIER}: ${data.origin}`)
+
+  return iframe instanceof HTMLIFrameElement
+    && iframe.classList.contains('spec-bridge-iframe')
+    && !!source
+    && iframe.contentWindow === source
+    && new URL(iframe.src).origin === origin
+}
+
+const isFromAut = ({ data, source, origin }: MessageEvent) => {
+  if (!source || document.querySelector<HTMLIFrameElement>('iframe.aut-iframe')?.contentWindow !== source) {
+    return false
+  }
+
+  if (data.event === 'cross:origin:aut:set:cookie') {
+    return isCookieForOrigin(data.data, origin)
+  }
+
+  return AUT_CROSS_ORIGIN_EVENTS.includes(data.event)
+    || (data.event === 'cross:origin:backend:request' && data.data?.args?.[0] === 'request:sent:with:credentials')
+}
 
 interface AddGlobalListenerOptions {
   element: AutomationElementId
@@ -45,7 +79,7 @@ interface AddGlobalListenerOptions {
 
 const driverToLocalAndReporterEvents = 'run:start run:end'.split(' ')
 const driverToSocketEvents = 'backend:request automation:request mocha recorder:frame dev-server:on-spec-update'.split(' ')
-const driverToLocalEvents = 'viewport:changed config stop url:changed page:loading visit:failed visit:blank cypress:in:cypress:runner:event'.split(' ')
+const driverToLocalEvents = 'viewport:changed config stop url:changed page:loading visit:failed visit:blank spec:load:error cypress:in:cypress:runner:event'.split(' ')
 const socketToDriverEvents = 'net:stubbing:event request:event script:error cross:origin:cookies dev-server:on-spec-updated'.split(' ')
 const localToReporterEvents = 'reporter:log:add reporter:log:state:changed reporter:log:remove'.split(' ')
 
@@ -196,10 +230,6 @@ export class EventManager {
       logCommand(testId, logId)
     })
 
-    this.reporterBus.on('set:user:editor', (editor) => {
-      this.ws.emit('set:user:editor', editor)
-    })
-
     this.reporterBus.on('runner:restart', rerun)
 
     const sendEventIfSnapshotProps = (testId, logId, event) => {
@@ -251,10 +281,6 @@ export class EventManager {
 
     this.reporterBus.on('open:login:connect:modal', (args) => {
       this.localBus.emit('open:login:connect:modal', args)
-    })
-
-    this.reporterBus.on('get:user:editor', (cb) => {
-      this.ws.emit('get:user:editor', cb)
     })
 
     this.reporterBus.on('open:file:unified', (file: FileDetails) => {
@@ -341,7 +367,6 @@ export class EventManager {
       this.ws.emit('aut:destroy:complete')
     })
 
-    // @ts-ignore
     const $window = this.$CypressDriver.$(window)
 
     // This is a test-only event. It's used to
@@ -702,8 +727,8 @@ export class EventManager {
           return
         }
 
-        // @ts-ignore
         // TODO: UNIFY-1318 - strongly typed event emitter.
+        // @ts-expect-error - the event args are an array, not the tuple emit expects
         return this.emit(event, ...args)
       })
     })
@@ -754,8 +779,8 @@ export class EventManager {
     })
 
     // Reflect back to the requesting origin the status of the 'duringUserTestExecution' state.
-    // Prefer `toSource(source)` so replies work even when `crossOriginDriverWindows` was cleared
-    // (e.g. after test isolation); `toSpecBridge(origin)` would no-op without a map entry.
+    // Prefer `toSource(source)` so replies work even when `crossOriginDriverWindows` has no entry
+    // for the origin; `toSpecBridge(origin)` would no-op without one.
     Cypress.primaryOriginCommunicator.on('sync:during:user:test:execution', (_data, { origin, source, responseEvent }) => {
       const value = cy.state('duringUserTestExecution')
 
@@ -829,15 +854,11 @@ export class EventManager {
     // This message comes from the AUT, not the spec bridge. This is called in
     // the event that cookies are set via document.cookie in a cross origin
     // AUT prior to attaching a spec bridge.
-    Cypress.primaryOriginCommunicator.on(
-      'aut:set:cookie',
-      (options: { cookie, url: string, sameSiteContext: string }) => {
-        // unlikely there will be errors, but ignore them in any case, since
-        // they're not user-actionable
-        Cypress.automation('set:cookie', options.cookie).catch(() => {})
-        Cypress.backend('cross:origin:set:cookie', options).catch(() => {})
-      },
-    )
+    Cypress.primaryOriginCommunicator.on('aut:set:cookie', ({ cookieString, url }: { cookieString: string, url: string }) => {
+      // unlikely there will be errors, but ignore them in any case, since
+      // they're not user-actionable
+      Cypress.backend('cross:origin:set:cookie', { cookieString, url }).catch(() => {})
+    })
 
     Cypress.handlePrimaryOriginSocketEvent(Cypress, 'backend:request')
 
@@ -866,7 +887,17 @@ export class EventManager {
      */
     try {
       window.top.removeEventListener('message', crossOriginOnMessageRef, false)
-      crossOriginOnMessageRef = ({ data, source }) => {
+      crossOriginOnMessageRef = (event) => {
+        const { data, source } = event
+
+        if (typeof data?.event !== 'string' || !data.event.startsWith('cross:origin:')) {
+          return undefined
+        }
+
+        if (!isFromSpecBridge(event) && !isFromAut(event)) {
+          return undefined
+        }
+
         Cypress?.primaryOriginCommunicator.onMessage({ data, source })
 
         return undefined
@@ -1009,8 +1040,8 @@ export class EventManager {
 
   notifyCrossOriginBridgeReady (origin) {
     // Any multi-origin event appends the origin as the third parameter and we do the same here for this short circuit.
-    // When the spec-bridge iframe already exists, the driver may have cleared
-    // `crossOriginDriverWindows` (e.g. after test isolation). Re-run the same
+    // When the spec-bridge iframe already exists, `crossOriginDriverWindows` may
+    // have been cleared by `removeAllListeners()`. Re-run the same
     // path as a real postMessage (`onMessage`) so the map is repopulated before
     // `bridge:ready` listeners run; emitting alone would leave `toSpecBridge` a no-op.
     const id = `Spec Bridge: ${origin}`

@@ -5,18 +5,19 @@ import { PassThrough } from 'stream'
 import { URL } from 'url'
 import zlib from 'zlib'
 import { InterceptResponse } from '@packages/net-stubbing'
+import { isRedirectStatus } from '@packages/network-interception'
 import { concatStream, httpUtils } from '@packages/network'
 import { telemetry } from '@packages/telemetry'
 import { hasServiceWorkerHeader, isVerboseTelemetry as isVerbose } from '.'
 
 import type { CookieOptions } from 'express'
-import type { CypressOutgoingResponseLike } from '../types'
+import type { CypressIncomingRequest, CypressOutgoingResponseLike } from '../types'
 import type { HttpMiddleware } from '.'
 import type { IncomingMessage } from 'http'
 
 import { cspHeaderNames, generateCspDirectives, parseCspHeaders, problematicCspDirectives, unsupportedCSPDirectives } from './util/csp-header'
 import { injectIntoServiceWorker } from './util/service-worker-injector'
-import { validateHeaderName, validateHeaderValue } from 'http'
+import { ServerResponse, validateHeaderName, validateHeaderValue } from 'http'
 import error from '@packages/errors'
 
 interface ResponseMiddlewareProps {
@@ -99,9 +100,7 @@ const zlibBrotliCompressOptions = {
   },
 }
 
-const SUPPORTED_CONTENT_ENCODINGS = ['gzip', 'br'] as const
-
-type SupportedContentEncoding = typeof SUPPORTED_CONTENT_ENCODINGS[number]
+type SupportedContentEncoding = 'gzip' | 'br'
 
 /**
  * Returns the content-encoding list in application order (first = applied first = innermost).
@@ -116,7 +115,8 @@ function getOrderedContentEncodings (res: IncomingMessage): SupportedContentEnco
   const order: SupportedContentEncoding[] = []
 
   for (const part of raw.split(',')) {
-    const enc = part.trim()
+    const token = part.trim()
+    const enc = token === 'x-gzip' ? 'gzip' : token
 
     if ((enc === 'gzip' || enc === 'br') && !order.includes(enc)) {
       order.push(enc)
@@ -135,7 +135,7 @@ function setCookie (res: CypressOutgoingResponseLike, k: string, v: string, doma
   // `cookie`'s serializer rejects an IPv6 literal Domain (e.g. `[::1]`), crashing
   // the proxy. Browsers scope cookies for IP hosts to that host anyway, so omit
   // Domain and let the cookie default to host-only. See #34143.
-  let opts: CookieOptions = isIPv6Host(domain) ? {} : { domain }
+  const opts: CookieOptions = isIPv6Host(domain) ? {} : { domain }
 
   if (!v) {
     v = ''
@@ -311,7 +311,6 @@ const PatchExpressSetHeader: ResponseMiddleware = function () {
 
   const ctxDebug = this.debug
 
-  // @ts-expect-error
   this.res.setHeader = function (name, value) {
     // express.Response.setHeader does all kinds of silly/nasty stuff to the content-type...
     // but we don't want to change it at all!
@@ -342,10 +341,44 @@ const PatchExpressSetHeader: ResponseMiddleware = function () {
       }
 
       headers[name.toLowerCase()] = [name, value]
+
+      return this
     }
   }
 
   this.next()
+}
+
+function omitInvalidHeaders (headers: IncomingMessage['headers'], req: CypressIncomingRequest): IncomingMessage['headers'] {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([key, value]) => {
+      try {
+        validateHeaderName(key)
+        if (Array.isArray(value)) {
+          value.forEach((v) => validateHeaderValue(key, v))
+        } else if (value !== undefined) {
+          validateHeaderValue(key, value)
+        } else {
+          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, req.method, req.originalUrl, new TypeError('Header value is undefined while expecting string'))
+
+          return false
+        }
+
+        return true
+      } catch (err) {
+        if (err.code === 'ERR_INVALID_HTTP_TOKEN') {
+          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_NAME', { [key]: value }, req.method, req.originalUrl, err)
+        } else if (err.code === 'ERR_INVALID_CHAR') {
+          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, req.method, req.originalUrl, err)
+        } else {
+          // rethrow any other errors
+          throw err
+        }
+
+        return false
+      }
+    }),
+  )
 }
 
 const OmitProblematicHeaders: ResponseMiddleware = function () {
@@ -363,36 +396,9 @@ const OmitProblematicHeaders: ResponseMiddleware = function () {
 
   this.debug('The headers are %o', headers)
 
-  // Filter for invalid headers
-  const filteredHeaders = Object.fromEntries(
-    Object.entries(headers).filter(([key, value]) => {
-      try {
-        validateHeaderName(key)
-        if (Array.isArray(value)) {
-          value.forEach((v) => validateHeaderValue(key, v))
-        } else if (value !== undefined) {
-          validateHeaderValue(key, value)
-        } else {
-          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, this.req.method, this.req.originalUrl, new TypeError('Header value is undefined while expecting string'))
-
-          return false
-        }
-
-        return true
-      } catch (err) {
-        if (err.code === 'ERR_INVALID_HTTP_TOKEN') {
-          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_NAME', { [key]: value }, this.req.method, this.req.originalUrl, err)
-        } else if (err.code === 'ERR_INVALID_CHAR') {
-          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, this.req.method, this.req.originalUrl, err)
-        } else {
-          // rethrow any other errors
-          throw err
-        }
-
-        return false
-      }
-    }),
-  )
+  // Node's ServerResponse throws on invalid header names and values. The CDP Fetch
+  // path's synthetic response hands headers back to Chrome, which already accepted them.
+  const filteredHeaders = this.res instanceof ServerResponse ? omitInvalidHeaders(headers, this.req) : headers
 
   this.res.set(filteredHeaders)
 
@@ -505,8 +511,6 @@ const MaybeCopyCookiesFromIncomingRes: ResponseMiddleware = async function () {
   return this.networkInterceptionCore.copyCookiesFromResponse(this)
 }
 
-const REDIRECT_STATUS_CODES: any[] = [301, 302, 303, 307, 308]
-
 // TODO: this shouldn't really even be necessary?
 const MaybeSendRedirectToClient: ResponseMiddleware = async function () {
   const span = telemetry.startSpan({ name: 'maybe:send:redirect:to:client', parentSpan: this.resMiddlewareSpan, isVerbose })
@@ -514,7 +518,7 @@ const MaybeSendRedirectToClient: ResponseMiddleware = async function () {
   const { statusCode, headers } = this.incomingRes
   const newUrl = headers['location']
 
-  const isRedirectNeeded = !REDIRECT_STATUS_CODES.includes(statusCode) || !newUrl
+  const isRedirectNeeded = !isRedirectStatus(statusCode) || !newUrl
 
   span?.setAttributes({
     isRedirectNeeded,
@@ -611,8 +615,10 @@ const MaybeInjectServiceWorker: ResponseMiddleware = function () {
 
   span?.setAttributes({ hasServiceWorkerHeader: hasHeader })
 
-  // skip if we don't have the header or we're not in chromium
-  if (!hasHeader || this.getCurrentBrowser().family !== 'chromium') {
+  // skip if we don't have the header or we're not in chromium. On the browser
+  // network path the worker is instrumented over its CDP session instead, so the
+  // script keeps the origin's bytes (see getServiceWorkerInstrumentationExpression).
+  if (!hasHeader || this.getCurrentBrowser().family !== 'chromium' || this.useBrowserNetworkInterception) {
     span?.end()
 
     return this.next()
@@ -623,10 +629,7 @@ const MaybeInjectServiceWorker: ResponseMiddleware = function () {
   this.incomingResStream.setEncoding('utf8')
 
   this.incomingResStream.pipe(concatStream(async (body) => {
-    const updatedBody = injectIntoServiceWorker(body, {
-      disableServiceWorkerNavigationPreload: this.useBrowserNetworkInterception,
-      reservedPathPrefixes: this.useBrowserNetworkInterception ? this.reservedPathPrefixes : undefined,
-    })
+    const updatedBody = injectIntoServiceWorker(body)
 
     const pt = new PassThrough
 

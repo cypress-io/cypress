@@ -47,12 +47,10 @@ if (!run || !run.length) {
 
     It should look something like this:
 
-      $ yarn test ./test/unit/api_spec.js
+      $ yarn test ./test/performance/cy_visit_performance_spec.ts
 
     If you want to run all a specific group of tests:
 
-      $ yarn test-unit
-      $ yarn test-integration
       $ yarn test-performance
   `)
 }
@@ -97,20 +95,6 @@ if (!isWindows()) {
   )
 
   commandAndArguments.args = commandAndArguments.args.concat(run)
-}
-
-const globInDir = options['glob-in-dir'] && String(options['glob-in-dir']).replace(/\\/g, '/')
-
-if (globInDir && globInDir.endsWith('test/unit')) {
-  // Unit specs named `*.spec.*` belong to vitest (see vitest.config.ts). The
-  // include glob above is left for the shell to expand into directories that
-  // mocha recurses, so the exclusion has to be a mocha `--ignore`, quoted on
-  // POSIX so the shell hands the glob through intact.
-  ['*.spec.js', '*.spec.ts'].forEach((pattern) => {
-    const ignore = path.posix.join(globInDir, '**', pattern)
-
-    commandAndArguments.args.push('--ignore', isWindows() ? ignore : `'${ignore}'`)
-  })
 }
 
 if (options.fgrep) {

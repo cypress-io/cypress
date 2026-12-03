@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderAriaHuman } from '../../../lib/tap/render/aria'
 import type { FrameAriaResult } from '../../../lib/tap/commands/aria'
 
-const render = (result: FrameAriaResult): string => stripAnsi(renderAriaHuman(result))
+const render = (result: FrameAriaResult): string => stripVTControlCharacters(renderAriaHuman(result))
 
 describe('lib/tap/render/aria', () => {
   it('renders a role tree rooted flush, with names, values, states, and a truncation note', () => {

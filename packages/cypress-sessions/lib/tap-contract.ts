@@ -1,3 +1,4 @@
+import { MissingCompanionOptionTapError } from './tap-errors'
 import type { TapErrorPayload } from './tap-errors'
 
 export const TAP_SCHEMA_VERSION = 1
@@ -24,6 +25,18 @@ interface TapCommandOptionBase {
   alias?: string
   required: boolean
   description: string
+  requires?: TapOptionDependency
+}
+
+// Another option of the same command that this one means nothing without, unless
+// a third option makes it moot. Both the CLI and the session reject a call that
+// breaks it (see `unmetDependency`), and the CLI's help names it, so neither the
+// handler nor the description restates it. The remedy is the pair's own: what
+// dropping either flag leaves you with differs from one pair to the next.
+interface TapOptionDependency {
+  option: string
+  unless?: string
+  remedy: string
 }
 
 // `defaultValue` is the value a command sees when the flag is absent, so a
@@ -32,12 +45,32 @@ interface TapCommandOptionBase {
 // description must not spell the default out a second time. Pairing it with
 // `type` keeps the two from disagreeing: a boolean flag is already
 // absent-means-false, so it takes none, and a required option can't need one.
+// For the same reason a boolean flag can't be required: leaving it out is how a
+// caller says false.
 type TapCommandOptionDefault =
   | { type: 'string', defaultValue?: string }
   | { type: 'number', defaultValue?: number }
-  | { type: 'boolean', defaultValue?: never }
+  | { type: 'boolean', required: false, defaultValue?: never }
 
 export type TapCommandOptionSchema = TapCommandOptionBase & TapCommandOptionDefault
+
+/**
+ * The first option `supplied` passes without the companion it requires, raised as
+ * the failure both sides answer it with. `supplied` holds only the options the
+ * caller actually gave, keyed by schema name; a switch given as false was not
+ * really given.
+ */
+export const unmetDependency = (options: readonly TapCommandOptionSchema[], supplied: Readonly<Record<string, unknown>>): MissingCompanionOptionTapError | undefined => {
+  const given = (name: string): boolean => supplied[name] !== undefined && supplied[name] !== false
+
+  for (const { name, requires } of options) {
+    if (requires && given(name) && !given(requires.option) && !(requires.unless && given(requires.unless))) {
+      return new MissingCompanionOptionTapError(`--${name}`, `--${requires.option}`, requires.remedy)
+    }
+  }
+
+  return undefined
+}
 
 export interface TapCommandSchema {
   name: string
@@ -142,19 +175,24 @@ wrong. Add --attempt to view an earlier retry.`,
   params: [],
   options: [
     { ...testIdField, required: false },
-    attemptField,
+    { ...attemptField, requires: { option: 'test-id', remedy: 'Pass `--test-id` to specify the test, or omit `--attempt` to review the latest attempt for every test in the spec.' } },
   ],
 } as const satisfies TapCommandSchema
+
+// What a pin needs, said once for the call that names half a target and the one
+// that names none.
+export const PIN_TARGET_REMEDY = 'Pass `--test-id` and `--command-id`, as listed by `cypress tap reporter`, or `--clear` to release the current pin.'
 
 const pinMeta = {
   name: 'pin',
   description: 'pin a command’s DOM snapshot into the live application-under-test frame',
   details: `Pins a command's DOM snapshot into the live application-under-test frame so the
-dom/aria/inspect commands can read it. Pass --clear to release.`,
+dom/aria/inspect commands can read it. Name the command with --test-id and
+--command-id, or pass --clear to release the current pin.`,
   params: [],
   options: [
-    { ...testIdField, required: false },
-    { ...commandIdField, required: false },
+    { ...testIdField, required: false, requires: { option: 'command-id', unless: 'clear', remedy: PIN_TARGET_REMEDY } },
+    { ...commandIdField, required: false, requires: { option: 'test-id', unless: 'clear', remedy: PIN_TARGET_REMEDY } },
     attemptField,
     { name: 'at', type: 'string', required: false, description: 'which snapshot to pin: a name like "before"/"after" or a 1-based index; defaults to the last (the command’s final state). Re-run on the pinned command to switch snapshots without releasing the pin' },
     { name: 'clear', type: 'boolean', required: false, description: 'release the current pin and restore the app to its pre-pin state' },
@@ -231,7 +269,12 @@ has started or finished.
 
 Poll the 'status' command for progress. Read status first and keep its
 startedAt: a verdict still carrying that same startedAt describes the spec
-before this one, so wait for a verdict whose startedAt differs.`,
+before this one, so wait for a verdict whose startedAt differs.
+
+If the session's plugins process has stopped, the output also carries
+\`pluginsError\`. An end-to-end spec then fails to build with that reason as
+its error. In component testing the dev server stops with the plugins process,
+so the spec may not load at all.`,
   params: [
     { name: 'spec', type: 'string', required: true, description: 'project-relative spec path, as listed by the specs command' },
   ],
@@ -246,7 +289,18 @@ session can be targeted by its PID in other commands using \`--session\`.
 
 tap only supports Chromium based browsers (Chrome, Chromium, Edge, Electron).
 A session running any other browser is listed as unsupported, and every other
-tap command refuses it.`,
+tap command refuses it.
+
+A session whose project stopped loading, for example because its configuration
+file became invalid, is listed as "could not load", with the reason as
+\`loadError\` in the JSON. Every tap command but \`status\` refuses it.
+
+A session whose plugins process stopped after the project loaded is listed as
+"plugins stopped", with the reason as \`pluginsError\` in the JSON. Other tap
+commands still work on it, but \`cy.task\` fails with that reason, an end-to-end
+spec fails to build with it, and a component spec may not load at all, since
+the dev server stops with the plugins process. Save the configuration file to
+load it again, or stop Cypress and start it again.`,
 } as const satisfies TapNativeCommandSchema
 
 const statusMeta = {
@@ -254,10 +308,15 @@ const statusMeta = {
   description: 'report where a Cypress session is in its lifecycle',
   details: `Reports where a Cypress session is in its lifecycle, as JSON — for polling and
 "where am I?" checks. Always exits 0 for a determinable stage (including "not
-connected"); a poller branches on the \`status\` field.
+connected" and "error"); a poller branches on the \`status\` field.
 
 Stages:
 - not connected: Cypress cannot be reached.
+- error: Cypress is running but could not load the project, for example because
+  its configuration file is invalid. \`error\` carries the reason; fix the
+  project, then stop Cypress and start it again. A configuration file that
+  becomes invalid after the project loaded also reports error, and needs the
+  same: fix it, then stop Cypress and start it again.
 - browser not selected: Cypress does not have a supported browser open.
 - spec not selected: Cypress has a browser open but no spec is selected.
 - loading: Cypress is loading the spec.
@@ -270,13 +329,24 @@ Statuses other than passed and failed are intermediate states, indicating that
 Cypress requires additional instruction or is still processing. Loading stays
 loading for as long as the spec takes to build, so a poller needs its own
 timeout; a spec whose build fails reports failed and carries the reason as
-error — it ran no tests, so it reports no counts either.
+error — it ran no tests, so it reports no counts either. A spec that throws
+while loading, such as a component spec that fails to compile, also carries
+error, beside the counts of its run.
 
 From loading onwards the output carries \`startedAt\`, the spec every other field
 describes (null while loading). In the event of a rerun the previous spec's
 verdict remains visible until the new one begins, identical on every other
 field, so use \`startedAt\` to validate whether output describes the previous
-spec or the new one.`,
+spec or the new one.
+
+If the session's plugins process exits after the project loaded, every stage
+from browser not selected onwards also carries \`pluginsError\` with the reason.
+The session can still be driven, but \`cy.task\` fails with that reason, and an
+end-to-end spec fails to build and reports failed with it as the error. In
+component testing the dev server stops with the plugins process, so a spec may
+stay loading instead. Save the configuration file to load it again, or stop
+Cypress and start it again;
+\`pluginsError\` is gone once the configuration has loaded.`,
 } as const satisfies TapNativeCommandSchema
 
 const specsMeta = {

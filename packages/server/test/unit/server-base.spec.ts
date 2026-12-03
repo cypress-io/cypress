@@ -1,7 +1,11 @@
 import { createRequire } from 'module'
+import { EventEmitter } from 'events'
 import express from 'express'
+import fs from 'fs/promises'
+import http from 'http'
 import _ from 'lodash'
 import nock from 'nock'
+import path from 'path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { Address } from 'net'
@@ -11,14 +15,20 @@ import { clearCtx, setCtx } from '@packages/data-context'
 import { connect } from '@packages/network'
 import type { NetworkProxy } from '@packages/proxy'
 
+import { CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER, cypressInternalLoopbackToken } from '../../lib/adapters/internal-routes'
 import { cache } from '../../lib/cache'
 import { cypressSessions } from '../../lib/cypress-sessions'
 import * as serverErrors from '../../lib/errors'
 import * as fileServer from '../../lib/file_server'
-import { ServerBase, _forceProxyMiddleware } from '../../lib/server-base'
+import { ServerBase, _errorHandler, _forceProxyMiddleware } from '../../lib/server-base'
+import { graphqlWS } from '@packages/data-context/graphql/makeGraphQLServer'
+import { runnerMutationRule } from '@packages/data-context/graphql/rootFieldRules'
+import { subscriptionOnlyRule } from '@packages/data-context/graphql/subscriptionOnlyRule'
 import { SocketE2E } from '../../lib/socket-e2e'
 import * as ensureUrl from '../../lib/util/ensure-url'
 import { GracefulExit } from '../../lib/util/graceful-exit'
+// Captured from `proxy-logging.cy.ts` in Chromium.
+import requestEvents from '../support/fixtures/server/driver-request-events.json'
 
 // Loading the real module here builds the GraphQL schema a second time in this
 // worker and `graphql` rejects the duplicate realm. No test asserts on the
@@ -26,7 +36,7 @@ import { GracefulExit } from '../../lib/util/graceful-exit'
 vi.mock('@packages/data-context/graphql/makeGraphQLServer', () => {
   return {
     graphqlWS: vi.fn(),
-    graphQLHTTP: vi.fn(),
+    tapGraphQLHTTP: vi.fn(),
   }
 })
 
@@ -148,7 +158,7 @@ afterAll(() => {
 describe('lib/server-base', () => {
   let config: any
   let server: TestServer
-  let fileServerMock: { close: () => void, port: () => number }
+  let fileServerMock: { close: Mock, port: () => number }
   let oldFileServer: any
   let createFileServer: Mock
 
@@ -168,7 +178,7 @@ describe('lib/server-base', () => {
     await cache.remove()
 
     fileServerMock = {
-      close () {},
+      close: vi.fn(),
       port () {
         return 1111
       },
@@ -219,6 +229,81 @@ describe('lib/server-base', () => {
       server.createExpressApp({ morgan: true })
 
       expect(useMorganStub).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('response compression', () => {
+    let moduleSource: Buffer
+    let origin: http.Server
+    let originPort: number
+
+    // Asks the way a browser asks a proxy: the absolute URL in the request line.
+    function getThroughServer (url: string) {
+      return new Promise<{ headers: http.IncomingHttpHeaders, body: Buffer }>((resolve, reject) => {
+        http.get({
+          host: 'localhost',
+          port: server._port(),
+          path: url,
+          headers: { 'accept-encoding': 'gzip, deflate, br' },
+        }, (res) => {
+          const chunks: Buffer[] = []
+
+          res.on('data', (chunk) => chunks.push(chunk))
+          res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }))
+          res.on('error', reject)
+        }).on('error', reject)
+      })
+    }
+
+    beforeEach(async () => {
+      // a module Vite 8's dev server served, over compression's 1 KB threshold
+      moduleSource = await fs.readFile(path.join(__dirname, '../support/fixtures/server/vite-dev-server-module.js'))
+
+      origin = http.createServer((req, res) => {
+        // the headers Vite set on it; Node adds Date, Connection and Keep-Alive
+        res.writeHead(200, {
+          'Vary': 'Origin',
+          'Content-Type': 'text/javascript',
+          'Cache-Control': 'no-cache',
+          'Etag': 'W/"343-sChoqqytW39AeGdPqlsiUKVRF7c"',
+          'Content-Length': moduleSource.length,
+        })
+
+        res.end(moduleSource)
+      })
+
+      await new Promise<void>((resolve) => origin.listen(0, 'localhost', resolve))
+
+      const address = origin.address()
+
+      if (!address || typeof address === 'string') {
+        throw new Error('the origin is not listening on a TCP port')
+      }
+
+      originPort = address.port
+
+      // the morgan stub never hands the request on
+      _.extend(config, { morgan: false })
+
+      await server.open(config, getOpenOptions())
+    })
+
+    afterEach(async () => {
+      await new Promise((resolve) => origin.close(resolve))
+    })
+
+    it('passes a proxied response through with the encoding the origin sent', async () => {
+      const { headers, body } = await getThroughServer(`http://localhost:${originPort}/src/team.ts`)
+
+      expect(headers['content-encoding']).toBeUndefined()
+      expect(headers['vary']).toBe('Origin')
+      expect(body.equals(moduleSource), 'the body arrives as the origin sent it').toBe(true)
+    })
+
+    it('still compresses the files Cypress serves itself', async () => {
+      const { headers } = await getThroughServer(`http://localhost:${originPort}/__cypress/socket.io.js`)
+
+      expect(headers['content-encoding']).toBe('br')
     })
   })
 
@@ -296,10 +381,6 @@ describe('lib/server-base', () => {
         expect(skip('/__cypress/tap/graphql/TapSpecs', { 'x-cypress-session-id': 'nope' })).toBe(false)
       })
 
-      it('logs a graphql request from the app, which sends no session id header', () => {
-        expect(skip('/__cypress/graphql/Specs')).toBe(false)
-      })
-
       it('logs a proxied request that mimics the probe path', () => {
         expect(skip('http://example.com/__cypress/sessions/abc')).toBe(false)
       })
@@ -334,6 +415,10 @@ describe('lib/server-base', () => {
       await server.open(config, getOpenOptions())
 
       expect(server.createServer).toHaveBeenCalledWith(app, config, expect.any(Function))
+    })
+
+    it('throws a descriptive error when config is not a plain object', () => {
+      expect(() => server.open(null, getOpenOptions())).toThrow('expected plain config object, got null')
     })
 
     // The browser is unknown at open, so the MITM runtime must always be built:
@@ -458,6 +543,16 @@ describe('lib/server-base', () => {
     })
   })
 
+  describe('#createServer', () => {
+    it('restricts the graphql-ws endpoint to subscriptions and the mutations the runner sends', async () => {
+      const app = server.createExpressApp({ morgan: false })
+
+      await server.createServer(app, { socketIoRoute: '/__socket' })
+
+      expect(graphqlWS).toHaveBeenCalledWith(expect.anything(), '/__socket-graphql', { enforceOrigin: false, validationRules: [runnerMutationRule, subscriptionOnlyRule] })
+    })
+  })
+
   describe('#ensureHttpsProxy', () => {
     it('creates the https proxy once, on demand', async () => {
       const app = server.createExpressApp({ morgan: false })
@@ -578,7 +673,7 @@ describe('lib/server-base', () => {
       await server.createCdpFetchNetworkRuntime(client, isAUTFrame)
 
       expect(callsFor(client.on, 'Fetch.requestPaused')).not.toHaveLength(0)
-      expect(callsFor(client.send, 'Fetch.enable')[0][1]).toEqual({
+      expect(callsFor(client.send, 'Fetch.enable')[0][1]).toStrictEqual({
         patterns: [{
           requestStage: 'Request',
         }, {
@@ -593,6 +688,22 @@ describe('lib/server-base', () => {
       // observes.
       expect(server._networkProxy).toBe(server._cdpFetchRuntime.networkProxy)
       expect(server._networkProxy.http.networkInterceptionCore).toBe(server._cdpFetchRuntime.networkInterceptionCore)
+    })
+
+    it('sends the driver a browser response only for a request the runtime announced', async () => {
+      const { interceptedImageRequest, interceptedImageResponse, unloggedStylesheetResponse } = requestEvents
+
+      await server.createCdpFetchNetworkRuntime(createClient())
+
+      // as the proxy's SendToDriver middleware announces a request it logs
+      server._networkProxy.http.socket.toDriver('request:event', interceptedImageRequest.eventName, interceptedImageRequest.data)
+      server.emitRequestEvent(interceptedImageResponse.eventName, interceptedImageResponse.data)
+      server.emitRequestEvent(unloggedStylesheetResponse.eventName, unloggedStylesheetResponse.data)
+
+      expect(server._socket.toDriver.mock.calls).toStrictEqual([
+        ['request:event', interceptedImageRequest.eventName, interceptedImageRequest.data],
+        ['request:event', interceptedImageResponse.eventName, interceptedImageResponse.data],
+      ])
     })
 
     // Publishing the mode any earlier would point the request-time gates at a
@@ -613,7 +724,7 @@ describe('lib/server-base', () => {
 
       expect(server.isBrowserNetworkMode()).toBe(true)
       expect(server._networkProxy).toBe(server._cdpFetchRuntime.networkProxy)
-      expect(modeDuringStart).toEqual([true])
+      expect(modeDuringStart).toStrictEqual([true])
     })
 
     // DriverInterceptRegistrationAdapter binds to the state object created at open,
@@ -1103,7 +1214,101 @@ describe('lib/server-base', () => {
           type: 'PORT_IN_USE_SHORT',
           message: expect.stringContaining(String(port)),
         })
+
+        // the file server created for the failed attempt is still listening,
+        // so it has to be closed rather than left holding its port
+        expect(fileServerMock.close).toHaveBeenCalled()
       })
+    })
+  })
+
+  describe('#_listen', () => {
+    // Stands in for an http.Server whose listen() always succeeds and whose
+    // address reports the next port. Keeps the port sequence deterministic so
+    // the browser-blocked-port retry can be exercised without a real bind.
+    function fakeListeningServer (ports: number[]) {
+      const srv: any = new EventEmitter()
+      let nextPort = 0
+
+      srv.listen = vi.fn((_port: number, _host: string, cb: () => void) => {
+        process.nextTick(cb)
+
+        return srv
+      })
+
+      // the server keeps reporting its last port after the sequence runs out,
+      // since teardown reads address() again
+      srv.address = vi.fn(() => ({ address: '127.0.0.1', family: 'IPv4', port: ports[Math.min(nextPort++, ports.length - 1)] }))
+      srv.close = vi.fn((cb: (err?: Error) => void) => {
+        process.nextTick(() => cb())
+      })
+
+      srv.destroyAsync = vi.fn()
+
+      return srv
+    }
+
+    it('listens on the configured port when browsers allow it', async () => {
+      server._server = fakeListeningServer([54321])
+
+      await expect(server._listen(54321)).resolves.toBe(54321)
+
+      expect(server._server.listen).toHaveBeenCalledWith(54321, '127.0.0.1', expect.any(Function))
+    })
+
+    it('redraws an ephemeral port that browsers block instead of failing to load it', async () => {
+      server._server = fakeListeningServer([10080, 54321])
+
+      await expect(server._listen(null)).resolves.toBe(54321)
+
+      expect(server._server.listen).toHaveBeenCalledTimes(2)
+      expect(server._server.listen).toHaveBeenLastCalledWith(0, '127.0.0.1', expect.any(Function))
+      expect(server._server.close).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects a bind failure other than EADDRINUSE instead of leaving the run hanging', async () => {
+      const srv: any = new EventEmitter()
+
+      srv.listen = vi.fn(() => {
+        const err = Object.assign(new Error('listen EACCES: permission denied'), { code: 'EACCES' })
+
+        process.nextTick(() => srv.emit('error', err))
+
+        return srv
+      })
+
+      srv.destroyAsync = vi.fn()
+
+      server._server = srv
+
+      await expect(server._listen(null)).rejects.toMatchObject({ code: 'EACCES' })
+    })
+
+    it('rejects with the close error instead of retrying when the blocked port cannot be released', async () => {
+      const srv = fakeListeningServer([10080, 54321])
+      const closeErr = Object.assign(new Error('close failed'), { code: 'EBADF' })
+
+      srv.close = vi.fn((cb: (err?: Error) => void) => {
+        process.nextTick(() => cb(closeErr))
+      })
+
+      server._server = srv
+
+      await expect(server._listen(null)).rejects.toBe(closeErr)
+
+      // a server that is still bound cannot listen again
+      expect(srv.listen).toHaveBeenCalledTimes(1)
+    })
+
+    it('gives up after repeated blocked ephemeral ports instead of listening forever', async () => {
+      server._server = fakeListeningServer(Array(10).fill(10080))
+
+      await expect(server._listen(null)).rejects.toMatchObject({
+        type: 'PORT_BLOCKED_BY_BROWSER',
+        message: expect.stringContaining('could not find a port that browsers allow'),
+      })
+
+      expect(server._server.listen).toHaveBeenCalledTimes(10)
     })
   })
 
@@ -1158,7 +1363,7 @@ describe('lib/server-base', () => {
       it('applies the blockHosts value the driver resolved for the upcoming test', () => {
         websocketOptions.onResetServerState({ blockHosts: ['*.pendo.io'] })
 
-        expect(server._openConfig.blockHosts).toEqual(['*.pendo.io'])
+        expect(server._openConfig.blockHosts).toStrictEqual(['*.pendo.io'])
       })
 
       it('applies null so an override can clear blocking', () => {
@@ -1182,7 +1387,7 @@ describe('lib/server-base', () => {
       it('is read by the network runtime, which shares the config object', () => {
         websocketOptions.onResetServerState({ blockHosts: ['*.pendo.io'] })
 
-        expect(server._networkProxy.http.config.blockHosts).toEqual(['*.pendo.io'])
+        expect(server._networkProxy.http.config.blockHosts).toStrictEqual(['*.pendo.io'])
       })
     })
 
@@ -1197,11 +1402,11 @@ describe('lib/server-base', () => {
 
       server._networkProxy.http.getRenderedHTMLOrigins()['http://example.com'] = true
 
-      expect(options.getRenderedHTMLOrigins()).toEqual({ 'http://example.com': true })
+      expect(options.getRenderedHTMLOrigins()).toStrictEqual({ 'http://example.com': true })
 
       server._networkProxy = undefined
 
-      expect(options.getRenderedHTMLOrigins()).toEqual({})
+      expect(options.getRenderedHTMLOrigins()).toStrictEqual({})
     })
   })
 
@@ -1220,6 +1425,19 @@ describe('lib/server-base', () => {
       server.reset()
 
       expect(buffers.reset).toHaveBeenCalled()
+    })
+
+    it('forgets the requests announced to the driver', () => {
+      const { interceptedImageRequest, interceptedImageResponse } = requestEvents
+      const toDriver = vi.spyOn(server.socket, 'toDriver').mockReturnValue(undefined)
+
+      server._networkProxy.http.socket.toDriver('request:event', interceptedImageRequest.eventName, interceptedImageRequest.data)
+      server.reset()
+      server.emitRequestEvent(interceptedImageResponse.eventName, interceptedImageResponse.data)
+
+      expect(toDriver.mock.calls).toStrictEqual([
+        ['request:event', interceptedImageRequest.eventName, interceptedImageRequest.data],
+      ])
     })
 
     it('restores the project-level blockHosts so an override cannot leak into the next spec', () => {
@@ -1310,9 +1528,12 @@ describe('lib/server-base', () => {
     })
 
     it('is noop if req.url startsWith socketIoRoute', () => {
+      server.remoteStates.set('http://localhost:3000')
+
       const remotePort = 12345
       const req = {
         url: '/foobarbaz',
+        headers: { origin: 'http://localhost:3000' },
         socket: { remotePort, remoteAddress: '127.0.0.1' },
       }
 
@@ -1330,21 +1551,23 @@ describe('lib/server-base', () => {
     // stretch on the browser (CDP) network path (which never CONNECTs) leaves it
     // empty. A MITM browser repopulates it via onConnect before it upgrades, so
     // nothing needs to clear it on a switch.
-    it('switches gates between loopback and the CONNECT allow-list', async () => {
+    it('switches gates between Origin alone and the CONNECT allow-list', async () => {
       server._openConfig = config
+      server.remoteStates.set('http://localhost:3000')
 
       const remotePort = 12345
       const req = {
         url: '/foo/bar',
+        headers: { origin: 'http://localhost:3000' },
         socket: { remotePort, remoteAddress: '127.0.0.1' },
       }
       const write = vi.fn()
 
       await enterBrowserNetworkMode(server)
 
-      server.proxyWebsockets(proxy, '/foo', req, { ...socket, write }, head)
+      server.proxyWebsockets(proxy, '/foo', { ...req, url: '/foo-graphql' }, { ...socket, write }, head)
 
-      expect(write, 'loopback is the only gate on the browser (CDP) network path').not.toHaveBeenCalled()
+      expect(write, 'the Origin is the only gate on the browser (CDP) network path').not.toHaveBeenCalled()
       expect(server.socketAllowed.allowedLocalPorts).toHaveLength(0)
 
       vi.spyOn(server, 'ensureHttpsProxy').mockResolvedValue(undefined)
@@ -1360,6 +1583,106 @@ describe('lib/server-base', () => {
       server.proxyWebsockets(proxy, '/foo', req, { ...socket, write }, head)
 
       expect(write, 'the CONNECT that precedes the upgrade re-registers the port').not.toHaveBeenCalled()
+    })
+
+    describe('on the browser (CDP) network path', () => {
+      const upgrade = (url: string, origin = 'http://localhost:3000') => {
+        const write = vi.fn()
+        const end = vi.fn()
+
+        server.proxyWebsockets(proxy, '/__socket', { url, headers: { origin }, socket: { remotePort: 12345, remoteAddress: '127.0.0.1' } }, { end, write }, head)
+
+        return { write, end }
+      }
+
+      beforeEach(async () => {
+        server._openConfig = config
+        server.remoteStates.set('http://localhost:3000')
+        await enterBrowserNetworkMode(server)
+      })
+
+      it('refuses socket.io upgrades from the primary origin', () => {
+        const { write, end } = upgrade('/__socket/?EIO=4&transport=websocket')
+
+        expect(write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'))
+        expect(end).toHaveBeenCalled()
+      })
+
+      it('lets graphql-ws upgrades from the primary origin through', () => {
+        const { write, end } = upgrade('/__socket-graphql')
+
+        expect(write).not.toHaveBeenCalled()
+        expect(end).not.toHaveBeenCalled()
+      })
+
+      it('refuses graphql-ws upgrades from another origin', () => {
+        const { write } = upgrade('/__socket-graphql', 'https://other.example.com')
+
+        expect(write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'))
+      })
+    })
+
+    it('refuses a socket upgrade from any origin but the primary, or the Firefox extension on the proxy path', async () => {
+      server._openConfig = config
+      server.remoteStates.set('http://localhost:3000')
+
+      const remotePort = 12345
+      const write = vi.fn()
+      const upgrade = (origin?: string) => {
+        write.mockClear()
+        server.proxyWebsockets(proxy, '/foo', {
+          url: '/foo-graphql',
+          headers: origin ? { origin } : {},
+          socket: { remotePort, remoteAddress: '127.0.0.1' },
+        }, { ...socket, write }, head)
+
+        return write.mock.calls.length > 0 ? 'refused' : 'allowed'
+      }
+
+      server.socketAllowed.add({ localPort: remotePort, once: _.noop })
+
+      for (const mode of ['proxy', 'browser'] as const) {
+        if (mode === 'browser') await enterBrowserNetworkMode(server)
+
+        expect(upgrade('http://localhost:3000'), `${mode}: primary`).toBe('allowed')
+        expect(upgrade('https://www.localhost:3000'), `${mode}: other protocol`).toBe('refused')
+        expect(upgrade('https://other.example.com'), `${mode}: other origin`).toBe('refused')
+        expect(upgrade('http://localhost:4000'), `${mode}: other port`).toBe('refused')
+        expect(upgrade(undefined), `${mode}: no origin`).toBe('refused')
+        // Firefox only runs on the proxy path, so a moz-extension origin on the browser path is some other Firefox
+        expect(upgrade('moz-extension://3f1c2b2e-0000-4000-8000-000000000000'), `${mode}: firefox extension`).toBe(mode === 'proxy' ? 'allowed' : 'refused')
+      }
+    })
+
+    it('accepts a socket upgrade from the server\'s own origin when the primary is a component testing dev server', async () => {
+      server._openConfig = config
+      server.remoteStates.set('http://localhost:4456')
+
+      const serverPort = 4455
+
+      server._server = { address: () => ({ port: serverPort }) }
+      const remotePort = 12345
+      const write = vi.fn()
+      const upgrade = (origin: string) => {
+        write.mockClear()
+        server.proxyWebsockets(proxy, '/foo', {
+          url: '/foo-graphql',
+          headers: { origin },
+          socket: { remotePort, remoteAddress: '127.0.0.1' },
+        }, { ...socket, write }, head)
+
+        return write.mock.calls.length > 0 ? 'refused' : 'allowed'
+      }
+
+      server.socketAllowed.add({ localPort: remotePort, once: _.noop })
+
+      for (const mode of ['proxy', 'browser'] as const) {
+        if (mode === 'browser') await enterBrowserNetworkMode(server)
+
+        expect(upgrade(`http://localhost:${serverPort}`), `${mode}: runner at the server's own origin`).toBe('allowed')
+        expect(upgrade('http://localhost:4456'), `${mode}: dev server primary`).toBe('allowed')
+        expect(upgrade('http://localhost:4000'), `${mode}: other localhost port`).toBe('refused')
+      }
     })
 
     it('calls proxy.ws with hostname + port', () => {
@@ -1391,6 +1714,25 @@ describe('lib/server-base', () => {
         }),
         expect.any(Function),
       )
+    })
+
+    it('removes Cypress cookies from the upgrade request', () => {
+      server.remoteStates.set('https://www.foobar.com')
+
+      const upgradeWith = (cookie: string) => {
+        const req = {
+          connection: { encrypted: true },
+          url: '/',
+          headers: { host: 'www.foobar.com', cookie },
+        }
+
+        server.proxyWebsockets(proxy, '/foo', req, socket, head)
+
+        return req.headers
+      }
+
+      expect(upgradeWith('session_id=8f2c1e9a40b7; __cypress.unload=true').cookie).toEqual('session_id=8f2c1e9a40b7')
+      expect(upgradeWith('__cypress.unload=true')).not.toHaveProperty('cookie')
     })
 
     it('ends the socket if its writable and there is no __cypress.remoteHost', () => {
@@ -1505,6 +1847,92 @@ describe('lib/server-base', () => {
 
       expect(next).toHaveBeenCalledTimes(1)
       expect(res.redirect).not.toHaveBeenCalled()
+    })
+
+    describe('on the browser (CDP) network path', () => {
+      const listenPort = 2020
+
+      const runNative = (req) => {
+        const res = { redirect: vi.fn() }
+        const next = vi.fn()
+
+        _forceProxyMiddleware(clientRoute, undefined, () => true)(req, res, next)
+
+        return { res, next }
+      }
+
+      const direct = (proxiedUrl: string, host: string | undefined, headers = {}) => {
+        return { proxiedUrl, headers: { ...(host ? { host } : {}), ...headers }, socket: { localPort: listenPort } }
+      }
+
+      it('lets a loopback-token request through under any host', () => {
+        const { res, next } = runNative(direct('/__cypress/iframes/spec.cy.js', 'other.example.com', {
+          [CYPRESS_INTERNAL_LOOPBACK_TOKEN_HEADER]: cypressInternalLoopbackToken,
+        }))
+
+        expect(next).toHaveBeenCalledTimes(1)
+        expect(res.redirect).not.toHaveBeenCalled()
+      })
+
+      it('lets a request addressed to this server by a loopback name on its port through', () => {
+        for (const host of ['localhost:2020', '127.0.0.1:2020', '[::1]:2020', 'app.localhost:2020']) {
+          const { res, next } = runNative(direct('/__cypress/iframes/spec.cy.js', host))
+
+          expect(next, host).toHaveBeenCalledTimes(1)
+          expect(res.redirect, host).not.toHaveBeenCalled()
+        }
+      })
+
+      it('redirects a request under another host, or another port, to clientRoute', () => {
+        for (const host of ['other.example.com:2020', 'localhost:4000', 'localhost', undefined]) {
+          const { res, next } = runNative(direct('/__cypress/iframes/spec.cy.js', host))
+
+          expect(res.redirect, String(host)).toHaveBeenCalledWith(clientRoute)
+          expect(next, String(host)).not.toHaveBeenCalled()
+        }
+      })
+
+      it('still lets clientRoute and the runner bundles through under another host, so the runner page answers', () => {
+        for (const url of ['/__/', '/__cypress/runner/cypress_runner.js']) {
+          const { res, next } = runNative(direct(url, 'other.example.com:2020'))
+
+          expect(next, url).toHaveBeenCalledTimes(1)
+          expect(res.redirect, url).not.toHaveBeenCalled()
+        }
+      })
+    })
+  })
+
+  describe('#_errorHandler', () => {
+    const err = new Error('boom')
+
+    err.stack = 'Error: boom\n    at handler (/packages/server/lib/server-base.ts:1:1)'
+
+    let logError: Mock
+
+    beforeEach(() => {
+      logError = vi.spyOn(console, 'error').mockImplementation(() => {}) as unknown as Mock
+    })
+
+    it('logs the stack to stderr and answers 500 without a body', () => {
+      const res = { headersSent: false, sendStatus: vi.fn() }
+      const req = { socket: { destroy: vi.fn() } }
+
+      _errorHandler(err, req as any, res as any, vi.fn())
+
+      expect(logError).toHaveBeenCalledWith(err.stack)
+      expect(res.sendStatus).toHaveBeenCalledWith(500)
+      expect(req.socket.destroy).not.toHaveBeenCalled()
+    })
+
+    it('destroys the socket when the response has already started', () => {
+      const res = { headersSent: true, sendStatus: vi.fn() }
+      const req = { socket: { destroy: vi.fn() } }
+
+      _errorHandler(err, req as any, res as any, vi.fn())
+
+      expect(req.socket.destroy).toHaveBeenCalledTimes(1)
+      expect(res.sendStatus).not.toHaveBeenCalled()
     })
   })
 

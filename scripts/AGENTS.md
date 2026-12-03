@@ -9,6 +9,7 @@ This workspace (`internal-scripts`) contains the monorepo's build tooling, relea
 - `node scripts/npm-release.js` — orchestrate an npm package release
 - `node scripts/prepare-release-artifacts.js` — prepare binary artifacts for a release
 - `node scripts/binary.js` — entry point for binary build/upload/smoke-test operations
+- `yarn check-regex '/<source>/<flags>'` — static ReDoS check and timing table for a regex; see [Writing performant regular expressions](../guides/writing-performant-regular-expressions.md)
 
 **Architecture**
 
@@ -16,8 +17,8 @@ This workspace (`internal-scripts`) contains the monorepo's build tooling, relea
 - `binary/` — Cypress binary lifecycle: `build.ts` (electron-builder packaging), `upload.js` / `upload-build-artifact.js` (S3 upload), `move-binaries.ts` (post-release artifact moves), `smoke.js` (smoke-test the built binary), `zip.js` (zip/unzip), `util/` (packages manifest, upload helpers, CloudFlare cache purge)
 - `semantic-commits/` — Conventional commit helpers: `get-current-release-data.js`, `get-linked-issues.js`, `validate-binary-changelog.js`
 - `github-actions/semantic-pull-request/` — GitHub Action that validates PR titles against the conventional commit format
-- `unit/` — Mocha unit tests for the scripts themselves (mirrors the top-level directory structure)
-- Top-level loose scripts — one-off utilities: `circle-env.js`, `circle-cache.js`, `sanitize-mocha-results.js`, `verify-mocha-results.js`, `windows-sign.js`, `after-sign-hook.js`, `after-pack-hook.js`, `sync-exported-npm-with-cli.js`, etc.
+- `unit/` — Vitest unit tests for the scripts themselves (mirrors the top-level directory structure), named `*.spec.ts` and configured in `vitest.config.ts`. From the repo root, `yarn test-scripts` runs them, `yarn test-scripts <path>` narrows the run (paths are relative to `scripts/`), and `yarn test-scripts-watch` watches.
+- Top-level loose scripts — one-off utilities: `circle-env.mts`, `circle-cache.js`, `sanitize-mocha-results.js`, `verify-mocha-results.js`, `windows-sign.js`, `after-sign-hook.js`, `after-pack-hook.js`, `sync-exported-npm-with-cli.js`, etc.
 
 **Gotchas / Notes**
 

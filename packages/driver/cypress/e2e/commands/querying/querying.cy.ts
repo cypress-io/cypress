@@ -95,8 +95,7 @@ describe('src/cy/commands/querying', () => {
           expect(retrys).to.eq(2)
 
           done()
-        }
-        , 100)
+        }, 100)
       })
 
       cy.on('command:retry', () => {
@@ -1025,15 +1024,22 @@ describe('src/cy/commands/querying', () => {
       })
 
       it('throws when alias property is `0`', (done) => {
+        let start: number
+
         cy.on('fail', (err) => {
           expect(err.message).to.include('`0` is not a valid alias property. Are you trying to ask for the first response? If so write `@getUsers.1`')
+          // retrying can never make `0` a valid index, so it should fail without waiting out the timeout
+          expect(Date.now() - start).to.be.lessThan(1000)
 
           done()
         })
 
         cy
         .intercept(/users/, {}).as('getUsers')
-        .get('@getUsers.0')
+        .then(() => {
+          start = Date.now()
+        })
+        .get('@getUsers.0', { timeout: 10000 })
       })
 
       it('throws when alias property isnt just a digit', (done) => {
@@ -1223,14 +1229,12 @@ describe('src/cy/commands/querying', () => {
       const bText = 'Boruto'
 
       cy.contains('a, button', aText).then(($el) => {
-        $el as unknown as JQuery<HTMLAnchorElement>
         expect($el?.length).to.eq(1)
         expect($el).to.match('a')
         expect($el.text()).to.eq(aText)
       })
 
       cy.contains('a, button', bText).then(($el) => {
-        $el as unknown as JQuery<HTMLButtonElement>
         expect($el?.length).to.eq(1)
         expect($el).to.match('button')
         expect($el.text()).to.eq(bText)
@@ -1346,8 +1350,7 @@ describe('src/cy/commands/querying', () => {
           expect(retrys).to.eq(2)
 
           done()
-        }
-        , 50)
+        }, 50)
       })
 
       cy.on('command:retry', () => {
@@ -1362,7 +1365,7 @@ describe('src/cy/commands/querying', () => {
     // https://github.com/cypress-io/cypress/issues/8626
     it(`works correctly with ' character inside Regexp.`, () => {
       $(`<button>'</button>`).appendTo($('body'))
-      cy.contains(/\'/)
+      cy.contains(/'/)
     })
 
     // https://github.com/cypress-io/cypress/issues/19116
@@ -1927,6 +1930,36 @@ space
         return null
       })
 
+      describe('in a document without a <body>', () => {
+        beforeEach(() => {
+          cy.document().then((doc) => {
+            doc.body.remove()
+          })
+        })
+
+        it('throws when there is no filter', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.name).to.eq('AssertionError')
+            expect(err.message).to.include('Expected to find content: \'brand new content\' but never did.')
+
+            done()
+          })
+
+          cy.contains('brand new content')
+        })
+
+        it('throws when there is a filter', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.name).to.eq('AssertionError')
+            expect(err.message).to.include('Expected to find content: \'brand new content\' within the selector: \'span\' but never did.')
+
+            done()
+          })
+
+          cy.contains('span', 'brand new content')
+        })
+      })
+
       _.each([undefined, null], (val) => {
         it(`throws when text is ${val}`, (done) => {
           cy.on('fail', (err) => {
@@ -2037,7 +2070,7 @@ space
           const containsLog = this.logs[0]
           const assertionLog = this.logs[1]
 
-          expect(err.message).to.contain(`Expected not to find content: \'button\' but continuously found it.`)
+          expect(err.message).to.contain(`Expected not to find content: 'button' but continuously found it.`)
 
           expect(containsLog.get('state')).to.eq('passed')
           expect(containsLog.get('error')).to.be.undefined

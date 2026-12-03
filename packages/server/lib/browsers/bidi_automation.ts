@@ -25,7 +25,7 @@ import { bidiReloadFrame } from '../automation/commands/reload_frame'
 import { bidiNavigateHistory } from '../automation/commands/navigate_history'
 import { bidiGetFrameTitle } from '../automation/commands/get_frame_title'
 import { bidiPerformUserGesture } from '../automation/commands/user_gesture'
-import { AUT_FRAME_HEADER } from './constants'
+import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
 import type { StorageCookieFilter, StoragePartialCookie as BidiStoragePartialCookie } from 'webdriver/build/bidi/remoteTypes'
 
 const BIDI_DEBUG_NAMESPACE = 'cypress:server:browsers:bidi_automation'
@@ -139,6 +139,7 @@ export class BidiAutomation {
   // up to this long for the context to (re)resolve before failing (#34705).
   // Instance fields rather than constants so unit tests can shrink the wait.
   private autContextResolveTimeoutMs = 4000
+  private closeExtraTabsTimeoutMs = 2000
   private autContextPollIntervalMs = 250
 
   private constructor (webDriverClient: WebDriverClient, automation: Automation) {
@@ -147,13 +148,58 @@ export class BidiAutomation {
     this.webDriverClient = webDriverClient
     // bind Bidi Events to update the standard automation client
     // Error here is expected until webdriver adds initiatorType and destination to the request object
-    // @ts-expect-error
+    // @ts-expect-error - webdriver types request.destination as string, wider than our RequestDestination
     this.webDriverClient.on('network.beforeRequestSent', this.onBeforeRequestSent)
     this.webDriverClient.on('network.responseStarted', this.onResponseStarted)
     this.webDriverClient.on('network.responseCompleted', this.onResponseComplete)
     this.webDriverClient.on('network.fetchError', this.onFetchError)
     this.webDriverClient.on('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.on('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
+  }
+
+  // runs before every test, so a hung query or close must not hold up the test
+  private async withinCloseExtraTabsTimeout<T> (promise: Promise<T>, description: string): Promise<T | undefined> {
+    let timeout!: NodeJS.Timeout
+
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<undefined>((resolve) => {
+          timeout = setTimeout(() => {
+            debug('%s timed out after %dms', description, this.closeExtraTabsTimeoutMs)
+            resolve(undefined)
+          }, this.closeExtraTabsTimeoutMs)
+        }),
+      ])
+    } catch (err) {
+      debug('%s errored: %o', description, err)
+
+      return undefined
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  async closeExtraTabs () {
+    const topLevelContextId = this.topLevelContextId
+
+    // without the runner's context, every tab would count as extra
+    if (!topLevelContextId) {
+      return
+    }
+
+    const tree = await this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextGetTree({ maxDepth: 0 }), 'getting the tabs to close')
+
+    // the runner's tab was replaced during the query, so the tree may list the new one as extra
+    if (!tree || this.topLevelContextId !== topLevelContextId) {
+      return
+    }
+
+    await Promise.all(tree.contexts.filter(({ context }) => context !== topLevelContextId).map(({ context }) => {
+      debug('closing extra tab %s', context)
+
+      return this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextClose({ context }), `closing extra tab ${context}`)
+    }))
   }
 
   setTopLevelContextId = (contextId?: string) => {
@@ -204,7 +250,7 @@ export class BidiAutomation {
     // identify the AUT by its window.name (seeded with AUT_FRAME_NAME_IDENTIFIER
     // for exactly this purpose) rather than assuming it is the first child
     // created.
-    let contextName = ''
+    let contextName: string
 
     const identification = { contextId, destroyed: false }
 
@@ -420,7 +466,7 @@ export class BidiAutomation {
   private onBeforeRequestSent = async (params: NetworkBeforeRequestSentParametersModified) => {
     debugVerbose('received network.beforeRequestSend %o', params)
 
-    let url = params.request.url
+    const url = params.request.url
 
     const parsedHeaders = {}
 
@@ -470,7 +516,7 @@ export class BidiAutomation {
           name: AUT_FRAME_HEADER,
           value: {
             type: 'string',
-            value: 'true',
+            value: getMetadataHeaderValue(),
           },
         })
       }
@@ -525,7 +571,9 @@ export class BidiAutomation {
       headers: parsedHeaders,
     }
 
-    this.automation.onRequestEvent?.('response:received', browserResponseReceived)
+    this.automation.onRequestEvent?.('response:received', browserResponseReceived)?.catch((error) => {
+      debugVerbose('error handling response:received %o', { requestId: params.request.request, error })
+    })
   }
 
   private onFetchError = (params: NetworkFetchErrorParameters) => {
@@ -620,11 +668,13 @@ export class BidiAutomation {
       name,
     } = cookie
     // get the cookie we are clearing from the BiDi API to make sure it exists
-    const cookieToBeCleared = (await this.getAllCookiesMatchingFilter({
+    const matching = await this.getAllCookiesMatchingFilter({
       domain,
       path,
       name,
-    }))[0]
+    })
+    // a cookie at a parent path or domain matches as well, and must not be cleared in place of this one
+    const cookieToBeCleared = matching.find((match) => match.path === path && match.domain === domain) ?? matching[0]
 
     debugCookies(`found cookie matching %o filter: %o`, { domain, name, path }, cookieToBeCleared)
 

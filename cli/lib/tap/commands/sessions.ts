@@ -1,4 +1,4 @@
-import { TAP_TARGET, isTapSupportedBrowser, listLiveSessions } from '../../cypress-sessions'
+import { TAP_TARGET, isTapSupportedBrowser, listLiveSessions, findStartingSession } from '../../cypress-sessions'
 import type { LiveSessionState, ReadySessionState } from '../../cypress-sessions'
 import { renderOutcome, renderResult } from '../output'
 import { withTapConnection } from '../tap-connection'
@@ -7,6 +7,9 @@ import { defineNativeCommand } from './definition'
 import type { TapCliOptions } from '../types'
 
 const NO_SESSIONS_GUIDANCE = `No running ${TAP_TARGET} found. Start Cypress in open mode (e.g. \`cypress open\`) and select a testing type to get started.`
+
+// Cypress is running, so telling the reader to start it would start a second one
+const PROJECT_NOT_LOADED_GUIDANCE = `Cypress is running, but its project could not load, so there is no ${TAP_TARGET} to list. Run \`cypress tap status\` to see why.`
 
 /** One row of `cypress tap sessions`: a reachable open-mode Cypress session. */
 export interface TapSessionSummary {
@@ -22,6 +25,17 @@ export interface TapSessionSummary {
   browserName: string | null
   /** Whether tap can drive the browser the session has open — tap supports only Chromium based browsers. */
   browserSupported: boolean
+  /**
+   * Why the project stopped loading after the session started, when it did. Every command but
+   * `status` refuses the session until the project is fixed and Cypress is started again.
+   */
+  loadError?: string
+  /**
+   * Why the session's plugins process exited after it started, when it did. The session can still
+   * be driven, but `cy.task`, `setupNodeEvents`, the spec preprocessor and, in component testing,
+   * the dev server do not work until the configuration loads again.
+   */
+  pluginsError?: string
   /**
    * Whether the runner page answered. `browserAttached` only says the browser
    * process is reachable, so this is what separates a healthy session from one
@@ -50,7 +64,9 @@ const listSessions = async (options: TapCliOptions): Promise<number> => {
   const sessions = await listLiveSessions({ session: options.session })
 
   if (sessions.length === 0) {
-    renderResult(NO_SESSIONS_GUIDANCE)
+    const starting = await findStartingSession({ session: options.session, cwd: process.cwd() })
+
+    renderResult(starting ? PROJECT_NOT_LOADED_GUIDANCE : NO_SESSIONS_GUIDANCE)
 
     return 0
   }
@@ -66,6 +82,8 @@ const listSessions = async (options: TapCliOptions): Promise<number> => {
       browserAttached: session.cdpBrowserWsUrl !== null,
       browserName: session.browserName,
       browserSupported: isTapSupportedBrowser(session.browserFamily),
+      ...(session.loadError ? { loadError: session.loadError.message } : {}),
+      ...(session.pluginsError ? { pluginsError: session.pluginsError.message } : {}),
       ...(responsive[index] === undefined ? {} : { rendererResponsive: responsive[index] }),
     }
   })

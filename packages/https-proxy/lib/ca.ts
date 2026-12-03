@@ -1,10 +1,12 @@
-import _ from 'lodash'
 import { promisify } from 'util'
 import debugModule from 'debug'
 import os from 'os'
 import path from 'path'
-import { pki, md } from 'node-forge'
+import forge from 'node-forge'
 import fs from 'fs-extra'
+
+// node-forge is CommonJS, so native ESM can't import its members by name
+const { pki, md } = forge
 
 const debug = debugModule('cypress:https-proxy:ca')
 
@@ -15,7 +17,7 @@ const CA_VERSION = 1
 
 const generateKeyPairAsync = promisify(pki.rsa.generateKeyPair)
 
-const ipAddressRe = /^[\d\.]+$/
+const ipAddressRe = /^[\d.]+$/
 
 const CAattrs = [{
   name: 'commonName',
@@ -122,8 +124,8 @@ export class CA {
   baseCAFolder: string
   certsFolder: string
   keysFolder: string
-  CAcert: pki.Certificate
-  CAkeys: pki.rsa.KeyPair
+  CAcert: forge.pki.Certificate
+  CAkeys: forge.pki.rsa.KeyPair
 
   constructor (caFolder?: string) {
     if (!caFolder) {
@@ -219,7 +221,7 @@ export class CA {
     certServer.validity.notAfter = new Date
     certServer.validity.notAfter.setFullYear(certServer.validity.notBefore.getFullYear() + 2)
 
-    const attrsServer = _.clone(ServerAttrs)
+    const attrsServer = ServerAttrs.slice()
 
     attrsServer.unshift({
       name: 'commonName',
@@ -230,7 +232,7 @@ export class CA {
     certServer.setIssuer(this.CAcert.issuer.attributes)
     certServer.setExtensions(ServerExtensions.concat([{
       name: 'subjectAltName',
-      // @ts-expect-error
+      // @ts-expect-error - concat() is held to ServerExtensions' inferred element type, which has no altNames
       altNames: hosts.map((host: string) => {
         if (host.match(ipAddressRe)) {
           return { type: 7, ip: host }
@@ -345,7 +347,7 @@ export class CA {
       } catch (err) {
         debug('CA version mismatch or is missing, removing all certs and keys in the CA folder')
         await ca.removeAll()
-        throw new Error('CA version mismatch or is missing, catch below and regenerate certs and keys')
+        throw new Error('CA version mismatch or is missing, catch below and regenerate certs and keys', { cause: err })
       }
 
       await ca.loadCA()
