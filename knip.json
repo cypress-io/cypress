@@ -275,6 +275,9 @@
       ]
     },
     "packages/runner": {
+      "entry": [
+        "src/native-url.ts"
+      ],
       "project": [
         "src/**/*.{ts,tsx,js,jsx}",
         "*.{ts,tsx,js,jsx}"
