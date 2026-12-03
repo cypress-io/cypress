@@ -271,23 +271,21 @@ export class WebKitAutomation {
   }
 
   private async getCookie (filter: CyCookieFilter) {
-    const cookies = await this.context.cookies()
+    // playwright keeps returning a cookie past its expiry, which would shadow a live one with the same name
+    const cookies = (await this.context.cookies()).filter((cookie) => cookie.expires === -1 || cookie.expires * 1000 > Date.now())
 
     if (!cookies.length) return null
 
-    // first attempt to match cookie on strict domain
-    let cookie = cookies.find((cookie) => {
+    // first attempt to match cookie on strict domain, preferring the host-only cookie over a domain cookie for the same host
+    const strictMatches = cookies.filter((cookie) => {
       return cookieMatches(cookie, filter, { strictDomain: true })
     })
+    const cookie = strictMatches.find((cookie) => cookie.domain === filter.domain) ?? strictMatches.at(0) ?? cookies.find((cookie) => {
+      // if unable to match closest via strict domain, then return a cookie that matches the apex domain
+      return cookieMatches(cookie, filter)
+    })
 
-    if (!cookie) {
-      cookie = cookies.find((cookie) => {
-        // if unable to match closest via strict domain, then return a cookie that matches the apex domain
-        return cookieMatches(cookie, filter)
-      })
-
-      if (!cookie) return null
-    }
+    if (!cookie) return null
 
     return convertPlaywrightCookieToCyCookie(cookie)
   }
