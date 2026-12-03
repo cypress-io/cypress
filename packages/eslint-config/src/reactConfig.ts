@@ -58,10 +58,8 @@ export const reactConfig = (files: string[]): Linter.Config => {
 }
 
 /**
- * The Vue JSX files in app, launchpad and frontend-shared. Every other `.tsx`
- * file there is React. Keep in step with `vueJsxIds` in
- * `packages/frontend-shared/vite.config.mjs`, which picks the JSX compiler by
- * the same names.
+ * `vueJsxIds` in `packages/frontend-shared/vite.config.mjs` compiles these
+ * names as Vue JSX rather than React, so change the two together.
  */
 const vueJsxFiles = ['**/*.vue.tsx', '**/*.vue.cy.tsx', '**/*.vue.spec.tsx']
 

@@ -18,7 +18,7 @@ src/
   compatConfig.ts       Opt-in browser-API compatibility checks (eslint-plugin-compat) for the browser bundles' shipped source
   eslint-plugin-mocha.d.ts
                         Ambient types for eslint-plugin-mocha, which `node` resolution can't find (see Dependency pins)
-  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue files and React components
+  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue and .tsx components
   graphqlConfig.ts      `graphqlConfig()`: opt-in linting of `gql` templates against data-context's schema, for app, launchpad, frontend-shared and data-context. Requires graphqlBlocks on call
   graphqlBlocks.ts      The blocks and processors behind `graphqlConfig()`, built on @graphql-eslint/eslint-plugin. Never import it statically: that loads the plugin for every consumer
   jsonConfig.ts         Opt-in JSON linting (eslint-plugin-jsonc, eslint-plugin-package-json), including package.json ordering
@@ -267,7 +267,7 @@ On top of `recommended`:
 
 `app`, `launchpad` and `frontend-shared` spread `frontendOverrides` after `baseConfig` (and `jsonConfig`), add `frontendReactConfig()` after it (see [`reactConfig`](#reactconfig)), and add `vue` to their `lint-staged` glob. Without `vue` in the glob, a staged `.vue` file matches no task and is committed unlinted. `vue-eslint-parser` 10 defines the `<script setup>` compiler macros (`defineProps`, `defineEmits`, `defineExpose`, `withDefaults`), so they need no globals.
 
-`frontendOverrides` limits imports from `@packages/data-context` to `import type` in components: `.vue` files and React `.tsx` files, but not specs (`*.cy.tsx`, `*.spec.tsx`), which mount components with its test stubs, nor `.ts` modules such as the urql client, which import browser-safe values from it.
+`frontendOverrides` limits imports from `@packages/data-context` to `import type` in components: `.vue` and `.tsx` files, React and Vue JSX alike, but not specs (`*.cy.tsx`, `*.spec.tsx`), which mount components with its test stubs, nor `.ts` modules such as the urql client, which import browser-safe values from it.
 
 `vue/no-v-html` is an error. Render text with `{{ }}` interpolation. Where a component renders HTML built to be rendered (markdown-it via `useMarkdown`, Shiki, `ansi-to-html` with `escapeXML: true`, bundled SVG icons), wrap it in `<!-- eslint-disable vue/no-v-html -->` / `<!-- eslint-enable vue/no-v-html -->` with a note on where the HTML comes from. A `disable-next-line` comment does not reach a `v-html` attribute on a later line of the tag.
 

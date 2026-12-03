@@ -3,9 +3,8 @@ import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 
 export const frontendOverrides = [
   {
-    // Components only: `.vue` files and React `.tsx` components. Not `.ts`,
-    // because modules like the urql client import browser-safe values from
-    // data-context, and not specs, which mount components with its test stubs
+    // Not `.ts`: modules like the urql client import browser-safe values from
+    // data-context. Not specs: they mount components with its test stubs
     files: ['**/*.vue', '**/*.tsx'],
     ignores: ['**/*.cy.tsx', '**/*.spec.tsx'],
     rules: {
