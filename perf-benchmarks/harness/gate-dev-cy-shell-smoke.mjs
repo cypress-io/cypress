@@ -7,17 +7,27 @@
 //
 // Checks: both runs pass validation (all tests, all spec files, Cypress's
 // reported browser, the intended binary seen running); one non-empty video per
-// spec file in each, with matching dimensions and a non-blank middle frame; the
-// same screenshots in each, with matching dimensions and non-blank pixels.
+// spec file in each, every spec recorded at one size, with a non-blank middle
+// frame; the same screenshots in each, with matching dimensions and non-blank
+// pixels.
+//
+// Video height legitimately differs between the two binaries. Cypress sizes the
+// page only through --window-size=1280,720. New headless Chrome lays out its
+// (invisible) toolbar and tab strip inside that window, leaving a 1280x633 page
+// (Cypress's own retries_spec snapshot records 1280x633 for Chrome); the shell
+// has no browser frame, so its page is the full 1280x720. ffmpeg crops to even
+// sizes. So the gate requires one size per binary and equal widths, not equal
+// heights. Screenshots crop to the app's viewport, so they must still match.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import zlib from 'node:zlib'
 import { SHELL_157, tools } from './config.mjs'
 import { e2eProjectDir } from './materialize.mjs'
 import { e2eSpecs } from './plan.mjs'
 
-const RESULTS = new URL('../results/dev-cy-shell-smoke/', import.meta.url).pathname
+const RESULTS = fileURLToPath(new URL('../results/dev-cy-shell-smoke/', import.meta.url))
 const project = e2eProjectDir(tools.cypress('16.5.0'))
 const VARIANTS = ['cft157', 'shell157']
 const specCount = e2eSpecs().length
@@ -68,11 +78,12 @@ function pngSize (file) {
   return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
 }
 
-const recs = records().filter((r) => !r.warmup && !r.discarded)
+// run.mjs nests the plan entry (key, warmup, …) under `run`.
+const recs = records().filter((r) => !r.run?.warmup && !r.discarded)
 const byVariant = {}
 
 for (const v of VARIANTS) {
-  const r = recs.findLast((x) => x.key === `cy-16.5.0-${v}-video`)
+  const r = recs.findLast((x) => x.run?.key === `cy-16.5.0-${v}-video`)
 
   byVariant[v] = r
   check(`${v}: run recorded`, r, r?.id)
@@ -106,7 +117,8 @@ for (const v of VARIANTS) {
 const [a, b] = VARIANTS.map((v) => media[v])
 const dims = (list) => [...new Set(list.map((x) => `${x.width}x${x.height}`))]
 
-check('video dimensions match the Chrome for Testing control', a.videos.length > 0 && JSON.stringify(dims(a.videos)) === JSON.stringify(dims(b.videos)), { cft157: dims(a.videos), shell157: dims(b.videos) })
+for (const v of VARIANTS) check(`${v}: every spec's video has the same dimensions`, media[v].videos.length > 0 && dims(media[v].videos).length === 1, dims(media[v].videos))
+check('video widths match the Chrome for Testing control', a.videos.length > 0 && b.videos.length > 0 && a.videos[0].width === b.videos[0].width, { cft157: dims(a.videos), shell157: dims(b.videos) })
 check('the same screenshots were taken', a.shots.length > 0 && JSON.stringify(a.shots.map((x) => x.file)) === JSON.stringify(b.shots.map((x) => x.file)), { cft157: a.shots.map((x) => x.file), shell157: b.shots.map((x) => x.file) })
 
 const shotMismatch = a.shots.filter((x) => {
