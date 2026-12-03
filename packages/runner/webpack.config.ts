@@ -1,6 +1,7 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import path from 'path'
+import TerserPlugin from 'terser-webpack-plugin'
 import type webpack from 'webpack'
 
 const commonConfig = getCommonConfig()
@@ -118,9 +119,26 @@ const crossOriginConfig: webpack.Configuration = {
   },
 }
 
+// Escapes every non-ASCII character, so `公司:a` becomes `\u516c\u53f8:a`. The
+// proxy inlines these bundles into the AUT document and re-encodes the page in its
+// own charset, which is latin1 when the page declares none. Each character latin1
+// can't hold, such as those in the Public Suffix List's unquoted keys, becomes `?`
+// and leaves a syntax error that stops the injection from running.
+const getInjectionConfig = (): webpack.Configuration => {
+  const simpleConfig = getSimpleConfig()
+
+  return {
+    ...simpleConfig,
+    mode: 'production',
+    optimization: {
+      ...simpleConfig.optimization,
+      minimizer: [new TerserPlugin({ terserOptions: { format: { ascii_only: true } } })],
+    },
+  }
+}
+
 const mainInjectionConfig: webpack.Configuration = {
-  ...getSimpleConfig(),
-  mode: 'production',
+  ...getInjectionConfig(),
   entry: {
     injection: [path.resolve(__dirname, 'injection/main.ts')],
   },
@@ -131,8 +149,7 @@ const mainInjectionConfig: webpack.Configuration = {
 }
 
 const crossOriginInjectionConfig: webpack.Configuration = {
-  ...getSimpleConfig(),
-  mode: 'production',
+  ...getInjectionConfig(),
   entry: {
     injection_cross_origin: [path.resolve(__dirname, 'injection/cross-origin.ts')],
   },
