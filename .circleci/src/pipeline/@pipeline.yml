@@ -334,14 +334,12 @@ commands:
     steps:
       - run:
           name: Generate Electron version key
-          command: node -p "require('./package.json').devDependencies.electron" >
-            electron_version
+          command: node -p "require('./package.json').devDependencies.electron" > electron_version
       - restore_cache:
           name: Restore Electron download cache
           keys:
-            - v{{ checksum ".circleci/cache-version.txt" }}-{{ checksum
-              "platform_key" }}-electron-download-cache-{{ checksum
-              "electron_version" }}
+            - v{{ checksum ".circleci/cache-version.txt" }}-{{ checksum "platform_key"
+              }}-electron-download-cache-{{ checksum "electron_version" }}
       - run:
           name: Build packages
           command: |
@@ -557,8 +555,7 @@ commands:
           condition: <<parameters.only-cache-for-root-user>> # we don't move to /tmp since we don't need to worry about different users
           steps:
             - save_cache:
-                name: Saving node modules for root, cli, system-tests, scripts, and all globbed
-                  workspace packages
+                name: Saving node modules for root, cli, system-tests, scripts, and all globbed workspace packages
                 key: v{{ checksum ".circleci/cache-version.txt" }}-{{ checksum "platform_key"
                   }}-node-modules-cache-{{ checksum "circle_cache_key" }}
                 paths:
@@ -571,8 +568,7 @@ commands:
           condition: <<parameters.only-cache-for-root-user>>
           steps:
             - save_cache:
-                name: Saving node modules for root, cli, system-tests, scripts, and all globbed
-                  workspace packages
+                name: Saving node modules for root, cli, system-tests, scripts, and all globbed workspace packages
                 key: v{{ checksum ".circleci/cache-version.txt" }}-{{ checksum "platform_key"
                   }}-node-modules-cache-{{ checksum "circle_cache_key" }}
                 paths:
@@ -733,9 +729,8 @@ commands:
     steps:
       - setup_remote_docker
       - restore_cache:
-          key: v{{ checksum ".circleci/cache-version.txt" }}-better-sqlite3-{{ checksum
-            "node_modules/better-sqlite3/package.json" }}-{{ checksum
-            "node_modules/electron/package.json" }}
+          key: v{{ checksum ".circleci/cache-version.txt" }}-better-sqlite3-{{ checksum "node_modules/better-sqlite3/package.json" }}-{{
+            checksum "node_modules/electron/package.json" }}
       - run:
           name: Build better-sqlite3 for glibc 2.31
           environment:
@@ -754,9 +749,8 @@ commands:
               cp ~/cypress/better_sqlite3.node ~/cypress/node_modules/better-sqlite3/build/Release/better_sqlite3.node
             fi
       - save_cache:
-          key: v{{ checksum ".circleci/cache-version.txt" }}-better-sqlite3-{{ checksum
-            "node_modules/better-sqlite3/package.json" }}-{{ checksum
-            "node_modules/electron/package.json" }}
+          key: v{{ checksum ".circleci/cache-version.txt" }}-better-sqlite3-{{ checksum "node_modules/better-sqlite3/package.json" }}-{{
+            checksum "node_modules/electron/package.json" }}
           paths:
             - better_sqlite3.node
       - run:
@@ -3485,8 +3479,7 @@ jobs:
       # skips the full install.
       - run:
           name: Install markdown-link-check
-          command: npm install --global "markdown-link-check@$(node -p
-            "require('./package.json').devDependencies['markdown-link-check']")"
+          command: npm install --global "markdown-link-check@$(node -p "require('./package.json').devDependencies['markdown-link-check']")"
       - run:
           name: Check Markdown links 🔗
           command: yarn check-markdown-links
