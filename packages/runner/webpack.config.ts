@@ -38,9 +38,10 @@ function assertSameVersion (name: string, fromDir: string, toDir: string) {
   }
 }
 
-// The driver nohoists all of its dependencies, so packages it shares with
-// hoisted dependencies such as @packages/config are installed twice at the same
-// version. Point both bundles at the root copy so each holds one.
+// The driver nohoists all of its dependencies, so a package it shares with a
+// hoisted one, such as common-tags with @packages/config, is installed twice at
+// the same version. Only that version of each package below is bundled, so both
+// bundles alias every request for it to the copy the runner resolves.
 const globalDedupes = ['bluebird', 'common-tags', 'lodash']
 
 for (const name of globalDedupes) {
@@ -56,12 +57,11 @@ const resolve: webpack.ResolveOptions = {
   },
 }
 
-// These are also installed twice at the same version, but another version of
-// each is bundled or installed alongside, so a bundle-wide alias would swap
-// it. Each redirect applies only to modules under `issuer`: their requests
-// for `name` load the copy that `target` resolves. For example, the driver's
-// `import debug from 'debug'` loads the root debug@4, and mocha keeps its own
-// nested debug@3.
+// More packages the driver installs twice at the same version. Each redirect
+// applies only to modules under `issuer`: their requests for `name` load the
+// copy that `target` resolves, so the driver's `import debug from 'debug'`
+// loads the root copy. Requests from anywhere else are untouched, so mocha
+// still loads its own nested debug.
 const scopedDedupes = [
   { name: 'debug', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'minimatch', issuer: path.join(driverDir, 'src'), target: rootDir },
