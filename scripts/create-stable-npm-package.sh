@@ -47,11 +47,67 @@ EOF
 echo "New package.json:"
 cat $UNPACKED_PATH/package/package.json
 
-echo "Tarring..."
-cd $UNPACKED_PATH
-tar -czvf $PROD_TGZ_PATH *
+echo "Packing..."
+PACK_DIR=$(mktemp -d)
+(cd $UNPACKED_PATH/package && npm pack --ignore-scripts --pack-destination $PACK_DIR)
+mv $PACK_DIR/*.tgz $PROD_TGZ_PATH
+rmdir $PACK_DIR
 
 set +x
+
+echo "Checking PROD_TGZ_PATH=$PROD_TGZ_PATH for headers package managers reject"
+node - "$PROD_TGZ_PATH" <<'EOF'
+  const fs = require('fs')
+  const zlib = require('zlib')
+
+  const tgzPath = process.argv[2]
+  const data = zlib.gunzipSync(fs.readFileSync(tgzPath))
+  const utf8 = new TextDecoder('utf-8', { fatal: true })
+  const field = (header, start, end) => header.subarray(start, end).toString('latin1').replace(/\0.*$/s, '').trim()
+  // The PAX keys npm writes. Anything else, such as SCHILY.xattr.* or
+  // RHT.security.selinux, is metadata from the machine that built the archive.
+  const allowedPaxKeys = new Set(['path', 'linkpath', 'size', 'mtime', 'uid', 'gid', 'uname', 'gname'])
+  const problems = []
+
+  for (let offset = 0; offset + 512 <= data.length;) {
+    const header = data.subarray(offset, offset + 512)
+
+    if (header.every((byte) => byte === 0)) break
+
+    const size = parseInt(field(header, 124, 136) || '0', 8)
+    const type = String.fromCharCode(header[156])
+    const name = field(header, 0, 100)
+    const body = data.subarray(offset + 512, offset + 512 + size)
+
+    // x/g are PAX records; L/K are GNU tar's long path and link names, which
+    // end in a NUL terminator.
+    if (['x', 'g', 'L', 'K'].includes(type)) {
+      const kind = type === 'x' || type === 'g' ? 'PAX header' : 'GNU long name'
+      let text
+
+      try {
+        text = utf8.decode(type === 'L' || type === 'K' ? body.subarray(0, body.indexOf(0) === -1 ? body.length : body.indexOf(0)) : body)
+      } catch {
+        problems.push(`${name}: ${kind} is not UTF-8`)
+      }
+
+      if (text?.includes('\0')) problems.push(`${name}: ${kind} contains a NUL byte`)
+
+      if (text && kind === 'PAX header') {
+        for (const [, key] of text.matchAll(/^\d+ ([^=]*)=/gm)) {
+          if (!allowedPaxKeys.has(key)) problems.push(`${name}: PAX header sets ${key}`)
+        }
+      }
+    }
+
+    offset += 512 + Math.ceil(size / 512) * 512
+  }
+
+  if (problems.length) {
+    console.error(`${tgzPath} has ${problems.length} header problem(s), first few:\n  ${problems.slice(0, 5).join('\n  ')}`)
+    process.exit(1)
+  }
+EOF
 
 echo "Prod NPM package built at:"
 echo "  $PROD_TGZ_PATH"

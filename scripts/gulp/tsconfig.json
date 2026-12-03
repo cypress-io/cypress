@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2018",
+    "lib": ["ES2018", "ES2021.Promise", "ES2022.Error", "DOM", "DOM.Iterable", "DOM.AsyncIterable", "WebWorker.ImportScripts", "ScriptHost"],
     "moduleResolution": "node",
     "noEmit": true,
     "strict": true,
