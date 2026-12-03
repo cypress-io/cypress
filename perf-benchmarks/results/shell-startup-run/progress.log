@@ -8,3 +8,83 @@
 2026-12-03T02:27:38.832Z [4/44] shell-startup-run-003-pw-1.65.1-w1-one-spec-shell157-warmup (idle 99.4%)
 2026-12-03T02:27:41.536Z     ok wall 2.3 s cpu 3.37 s foreign 0.092
 2026-12-03T02:27:46.551Z [5/44] shell-startup-run-004-cy-16.5.0-one-spec-r1 (idle 98.7%)
+2026-12-03T02:27:51.851Z     ok wall 4.8 s cpu 8.311 s foreign 0.238
+2026-12-03T02:27:56.865Z [6/44] shell-startup-run-005-pw-1.65.1-w1-one-spec-r1 (idle 98.8%)
+2026-12-03T02:28:00.034Z     ok wall 2.7 s cpu 4.58 s foreign 0.035
+2026-12-03T02:28:05.048Z [7/44] shell-startup-run-006-pw-1.65.1-w1-one-spec-shell159-bundled-r1 (idle 99.8%)
+2026-12-03T02:28:07.796Z     ok wall 2.3 s cpu 3.389 s foreign 0.125
+2026-12-03T02:28:12.809Z [8/44] shell-startup-run-007-pw-1.65.1-w1-one-spec-shell157-r1 (idle 99.9%)
+2026-12-03T02:28:15.405Z     ok wall 2.2 s cpu 3.157 s foreign 0.079
+2026-12-03T02:28:20.416Z [9/44] shell-startup-run-008-pw-1.65.1-w1-one-spec-r2 (idle 99.2%)
+2026-12-03T02:28:23.371Z     ok wall 2.5 s cpu 4.284 s foreign 0.083
+2026-12-03T02:28:28.385Z [10/44] shell-startup-run-009-pw-1.65.1-w1-one-spec-shell159-bundled-r2 (idle 99.4%)
+2026-12-03T02:28:31.164Z     ok wall 2.4 s cpu 3.441 s foreign 0.177
+2026-12-03T02:28:36.180Z [11/44] shell-startup-run-010-pw-1.65.1-w1-one-spec-shell157-r2 (idle 99.9%)
+2026-12-03T02:28:39.008Z     ok wall 2.3 s cpu 3.499 s foreign 0.056
+2026-12-03T02:28:44.024Z [12/44] shell-startup-run-011-cy-16.5.0-one-spec-r2 (idle 99.7%)
+2026-12-03T02:28:49.410Z     ok wall 5.0 s cpu 8.697 s foreign 0.049
+2026-12-03T02:28:54.426Z [13/44] shell-startup-run-012-pw-1.65.1-w1-one-spec-shell159-bundled-r3 (idle 99.4%)
+2026-12-03T02:28:57.086Z     ok wall 2.2 s cpu 3.23 s foreign 0.113
+2026-12-03T02:29:02.102Z [14/44] shell-startup-run-013-pw-1.65.1-w1-one-spec-shell157-r3 (idle 100.0%)
+2026-12-03T02:29:04.733Z     ok wall 2.2 s cpu 3.176 s foreign 0.06
+2026-12-03T02:29:09.747Z [15/44] shell-startup-run-014-cy-16.5.0-one-spec-r3 (idle 99.8%)
+2026-12-03T02:29:15.290Z     ok wall 5.1 s cpu 8.839 s foreign 0.086
+2026-12-03T02:29:20.304Z [16/44] shell-startup-run-015-pw-1.65.1-w1-one-spec-r3 (idle 99.8%)
+2026-12-03T02:29:23.390Z     ok wall 2.6 s cpu 4.589 s foreign 0.048
+2026-12-03T02:29:28.403Z [17/44] shell-startup-run-016-pw-1.65.1-w1-one-spec-shell157-r4 (idle 99.7%)
+2026-12-03T02:29:30.957Z     ok wall 2.2 s cpu 3.208 s foreign 0.088
+2026-12-03T02:29:35.969Z [18/44] shell-startup-run-017-cy-16.5.0-one-spec-r4 (idle 99.7%)
+2026-12-03T02:29:41.326Z     ok wall 4.9 s cpu 8.731 s foreign 0.105
+2026-12-03T02:29:46.339Z [19/44] shell-startup-run-018-pw-1.65.1-w1-one-spec-r4 (idle 99.8%)
+2026-12-03T02:29:49.369Z     ok wall 2.6 s cpu 4.323 s foreign 0.044
+2026-12-03T02:29:54.384Z [20/44] shell-startup-run-019-pw-1.65.1-w1-one-spec-shell159-bundled-r4 (idle 100.0%)
+2026-12-03T02:29:57.149Z     ok wall 2.3 s cpu 3.322 s foreign 0.017
+2026-12-03T02:30:02.164Z [21/44] shell-startup-run-020-cy-16.5.0-one-spec-r5 (idle 100.0%)
+2026-12-03T02:30:07.619Z     ok wall 5.0 s cpu 8.731 s foreign 0.121
+2026-12-03T02:30:12.633Z [22/44] shell-startup-run-021-pw-1.65.1-w1-one-spec-r5 (idle 97.1%)
+2026-12-03T02:30:15.615Z     ok wall 2.6 s cpu 4.31 s foreign 0.128
+2026-12-03T02:30:20.631Z [23/44] shell-startup-run-022-pw-1.65.1-w1-one-spec-shell159-bundled-r5 (idle 98.8%)
+2026-12-03T02:30:23.270Z     ok wall 2.2 s cpu 3.145 s foreign 0.132
+2026-12-03T02:30:28.284Z [24/44] shell-startup-run-023-pw-1.65.1-w1-one-spec-shell157-r5 (idle 99.8%)
+2026-12-03T02:30:30.864Z     ok wall 2.2 s cpu 3.158 s foreign 0.078
+2026-12-03T02:30:35.877Z [25/44] shell-startup-run-024-pw-1.65.1-w1-one-spec-r6 (idle 99.1%)
+2026-12-03T02:30:38.811Z     ok wall 2.5 s cpu 4.266 s foreign 0.094
+2026-12-03T02:30:43.824Z [26/44] shell-startup-run-025-pw-1.65.1-w1-one-spec-shell159-bundled-r6 (idle 98.5%)
+2026-12-03T02:30:46.691Z     ok wall 2.4 s cpu 3.521 s foreign 0.078
+2026-12-03T02:30:51.706Z [27/44] shell-startup-run-026-pw-1.65.1-w1-one-spec-shell157-r6 (idle 99.4%)
+2026-12-03T02:30:54.326Z     ok wall 2.2 s cpu 3.208 s foreign 0.028
+2026-12-03T02:30:59.343Z [28/44] shell-startup-run-027-cy-16.5.0-one-spec-r6 (idle 100.0%)
+2026-12-03T02:31:04.584Z     ok wall 4.9 s cpu 8.468 s foreign 0.141
+2026-12-03T02:31:09.598Z [29/44] shell-startup-run-028-pw-1.65.1-w1-one-spec-shell159-bundled-r7 (idle 97.4%)
+2026-12-03T02:31:12.253Z     ok wall 2.2 s cpu 3.137 s foreign 0.13
+2026-12-03T02:31:17.268Z [30/44] shell-startup-run-029-pw-1.65.1-w1-one-spec-shell157-r7 (idle 97.6%)
+2026-12-03T02:31:19.944Z     ok wall 2.3 s cpu 3.279 s foreign 0.078
+2026-12-03T02:31:24.960Z [31/44] shell-startup-run-030-cy-16.5.0-one-spec-r7 (idle 99.8%)
+2026-12-03T02:31:30.081Z     ok wall 4.7 s cpu 8.092 s foreign 0.106
+2026-12-03T02:31:35.095Z [32/44] shell-startup-run-031-pw-1.65.1-w1-one-spec-r7 (idle 99.9%)
+2026-12-03T02:31:37.955Z     ok wall 2.5 s cpu 4.16 s foreign 0.043
+2026-12-03T02:31:42.971Z [33/44] shell-startup-run-032-pw-1.65.1-w1-one-spec-shell157-r8 (idle 99.9%)
+2026-12-03T02:31:45.571Z     ok wall 2.2 s cpu 3.234 s foreign 0.08
+2026-12-03T02:31:50.587Z [34/44] shell-startup-run-033-cy-16.5.0-one-spec-r8 (idle 99.8%)
+2026-12-03T02:31:55.994Z     ok wall 5.0 s cpu 8.533 s foreign 0.124
+2026-12-03T02:32:01.009Z [35/44] shell-startup-run-034-pw-1.65.1-w1-one-spec-r8 (idle 97.4%)
+2026-12-03T02:32:03.912Z     ok wall 2.5 s cpu 4.419 s foreign 0.181
+2026-12-03T02:32:08.926Z [36/44] shell-startup-run-035-pw-1.65.1-w1-one-spec-shell159-bundled-r8 (idle 97.1%)
+2026-12-03T02:32:11.563Z     ok wall 2.2 s cpu 3.216 s foreign 0.149
+2026-12-03T02:32:16.580Z [37/44] shell-startup-run-036-cy-16.5.0-one-spec-r9 (idle 96.8%)
+2026-12-03T02:32:21.800Z     ok wall 4.8 s cpu 8.44 s foreign 0.207
+2026-12-03T02:32:26.813Z [38/44] shell-startup-run-037-pw-1.65.1-w1-one-spec-r9 (idle 97.8%)
+2026-12-03T02:32:29.615Z     ok wall 2.4 s cpu 4.064 s foreign 0.087
+2026-12-03T02:32:34.635Z [39/44] shell-startup-run-038-pw-1.65.1-w1-one-spec-shell159-bundled-r9 (idle 97.1%)
+2026-12-03T02:32:37.296Z     ok wall 2.2 s cpu 3.144 s foreign 0.177
+2026-12-03T02:32:42.310Z [40/44] shell-startup-run-039-pw-1.65.1-w1-one-spec-shell157-r9 (idle 96.9%)
+2026-12-03T02:32:44.954Z     ok wall 2.2 s cpu 3.178 s foreign 0.162
+2026-12-03T02:32:49.964Z [41/44] shell-startup-run-040-pw-1.65.1-w1-one-spec-r10 (idle 97.2%)
+2026-12-03T02:32:52.849Z     ok wall 2.5 s cpu 4.153 s foreign 0.168
+2026-12-03T02:32:57.864Z [42/44] shell-startup-run-041-pw-1.65.1-w1-one-spec-shell159-bundled-r10 (idle 97.9%)
+2026-12-03T02:33:00.467Z     ok wall 2.2 s cpu 3.133 s foreign 0.165
+2026-12-03T02:33:05.480Z [43/44] shell-startup-run-042-pw-1.65.1-w1-one-spec-shell157-r10 (idle 96.5%)
+2026-12-03T02:33:08.056Z     ok wall 2.2 s cpu 3.187 s foreign 0.144
+2026-12-03T02:33:13.069Z [44/44] shell-startup-run-043-cy-16.5.0-one-spec-r10 (idle 97.9%)
+2026-12-03T02:33:18.236Z     ok wall 4.7 s cpu 8.103 s foreign 0.155
+2026-12-03T02:33:18.247Z batch shell-startup-run done; 0 discarded attempts
