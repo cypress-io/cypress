@@ -20,47 +20,6 @@ const prismPlugin = [require.resolve('babel-plugin-prismjs'), {
 // @ts-expect-error - plugins is typed from web-config's own entries, none of which take prism's options
 babelLoader.options.plugins.push(prismPlugin)
 
-const mainConfig: webpack.Configuration = {
-  ...commonConfig,
-  entry: {
-    cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
-  },
-  output: {
-    path: path.resolve(__dirname, 'dist'),
-    filename: '[name].js',
-  },
-  externalsType: 'window',
-  externals: Object.fromEntries(HOST_MODULE_SPECIFIERS.map((specifier) => [specifier, [HOST_MODULES_GLOBAL, specifier]])),
-}
-
-// The runner and reporter compile against their own react, react-dom and mobx
-// but run against the app's copies, so all three packages must resolve the
-// same versions.
-function assertHostModuleVersionsMatch () {
-  const packageName = (specifier: string) => specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/')
-  const packageNames = [...new Set(HOST_MODULE_SPECIFIERS.map(packageName))]
-  const consumers = ['app', 'runner', 'reporter']
-
-  for (const name of packageNames) {
-    const versions = consumers.map((consumer) => {
-      const manifest = require.resolve(`${name}/package.json`, { paths: [path.resolve(__dirname, '..', consumer)] })
-      const { version } = require(manifest)
-
-      if (typeof version !== 'string') {
-        throw new Error(`${manifest} has no version`)
-      }
-
-      return { consumer, version }
-    })
-
-    if (new Set(versions.map(({ version }) => version)).size > 1) {
-      const found = versions.map(({ consumer, version }) => `${consumer}: ${version}`).join(', ')
-
-      throw new Error(`${name} must resolve to one version for app, runner and reporter, which share it at runtime. Found ${found}`)
-    }
-  }
-}
-
 const rootDir = path.resolve(__dirname, '../..')
 const driverDir = path.resolve(__dirname, '../driver')
 
@@ -108,8 +67,6 @@ const scopedDedupes = [
   { name: 'minimatch', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'url-parse', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'ms', issuer: packageDir('debug', packageDir('mocha', driverDir)), target: rootDir },
-  { name: 'supports-color', issuer: packageDir('sinon', driverDir), target: rootDir },
-  { name: 'punycode', issuer: packageDir('tr46', driverDir), target: rootDir },
   { name: 'punycode', issuer: packageDir('url', rootDir), target: driverDir },
   {
     name: 'type-detect',
@@ -126,16 +83,88 @@ const dedupeRules: webpack.RuleSetRule[] = scopedDedupes.map(({ name, issuer, ta
   return { include: issuer, resolve: { alias: { [name]: to } } }
 })
 
-const moduleOptions: webpack.ModuleOptions = {
-  ...commonConfig.module,
-  rules: [...commonConfig.module.rules, ...dedupeRules],
+// Scoped to requests made from source-map's own files, so any other
+// package that needs the rest of whatwg-url's API still gets it.
+const sourceMapNativeUrlRule: webpack.RuleSetRule = {
+  include: path.dirname(require.resolve('source-map/package.json', { paths: [path.dirname(require.resolve('@packages/driver/package.json'))] })),
+  resolve: {
+    alias: {
+      'whatwg-url': path.resolve(__dirname, 'src/native-url.ts'),
+    },
+  },
 }
 
-mainConfig.resolve = resolve
-mainConfig.module = moduleOptions
+const driverBundleModule: webpack.ModuleOptions = {
+  ...commonConfig.module,
+  rules: [...commonConfig.module.rules, ...dedupeRules, sourceMapNativeUrlRule],
+}
+
+// Fails the build if whatwg-url is bundled again, which happens silently when
+// sourceMapNativeUrlRule's `include` stops matching where source-map is installed.
+const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    compiler.hooks.compilation.tap('AssertNoWhatwgUrl', (compilation) => {
+      compilation.hooks.finishModules.tap('AssertNoWhatwgUrl', (modules) => {
+        for (const module of modules) {
+          if (/[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/.test(module.identifier())) {
+            compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule's include path.`))
+
+            return
+          }
+        }
+      })
+    })
+  },
+}
+
+const mainConfig: webpack.Configuration = {
+  ...commonConfig,
+  module: driverBundleModule,
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
+  entry: {
+    cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
+  },
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+  },
+  externalsType: 'window',
+  externals: Object.fromEntries(HOST_MODULE_SPECIFIERS.map((specifier) => [specifier, [HOST_MODULES_GLOBAL, specifier]])),
+  resolve,
+}
+
+// The runner and reporter compile against their own react, react-dom and mobx
+// but run against the app's copies, so all three packages must resolve the
+// same versions.
+function assertHostModuleVersionsMatch () {
+  const packageName = (specifier: string) => specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/')
+  const packageNames = [...new Set(HOST_MODULE_SPECIFIERS.map(packageName))]
+  const consumers = ['app', 'runner', 'reporter']
+
+  for (const name of packageNames) {
+    const versions = consumers.map((consumer) => {
+      const manifest = require.resolve(`${name}/package.json`, { paths: [path.resolve(__dirname, '..', consumer)] })
+      const { version } = require(manifest)
+
+      if (typeof version !== 'string') {
+        throw new Error(`${manifest} has no version`)
+      }
+
+      return { consumer, version }
+    })
+
+    if (new Set(versions.map(({ version }) => version)).size > 1) {
+      const found = versions.map(({ consumer, version }) => `${consumer}: ${version}`).join(', ')
+
+      throw new Error(`${name} must resolve to one version for app, runner and reporter, which share it at runtime. Found ${found}`)
+    }
+  }
+}
 
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
+  module: driverBundleModule,
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },
@@ -143,7 +172,6 @@ const crossOriginConfig: webpack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
   },
-  module: moduleOptions,
   resolve,
 }
 
