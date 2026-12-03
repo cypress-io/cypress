@@ -4,6 +4,7 @@ import { WebKitAutomation } from '../../../lib/browsers/webkit-automation'
 import { WebKitCDPBridge } from '../../../lib/browsers/webkit-cdp-bridge'
 import type { RunModeVideoApi } from '@packages/types'
 import { REPORTER_FRAME_NAME, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER, SPEC_FRAME_NAME_IDENTIFIER } from '@packages/types'
+import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
 // sinon's calledBefore: the first call of `first` precedes the last call of `second`
 const expectCalledBefore = (first: Mock, second: Mock) => {
@@ -208,6 +209,72 @@ describe('lib/browsers/webkit-automation', () => {
       mock.getLastContext().pages = () => []
 
       await wk.onRequest('focus:browser:window', {})
+    })
+  })
+
+  describe('AUT request marking', () => {
+    const getRouteHandler = () => mock.getLastContext().route.mock.calls[0][1]
+
+    it('marks requests for the AUT iframe', async () => {
+      await createAutomation()
+
+      const route = { continue: vi.fn() }
+      const runnerFrame = { parentFrame: () => null }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/index.html',
+        headers: () => ({ accept: 'text/html' }),
+        frame: () => ({ parentFrame: () => runnerFrame }),
+      }
+
+      await getRouteHandler()(route, request)
+
+      expect(route.continue).toHaveBeenCalledWith({ headers: { 'accept': 'text/html', 'X-Cypress-Is-AUT-Frame': getMetadataHeaderValue() } })
+    })
+
+    it('lets a new tab\'s first navigation through, though its frame does not exist yet', async () => {
+      await createAutomation()
+
+      const route = { continue: vi.fn() }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/help.html',
+        headers: () => ({}),
+        frame: () => {
+          throw new Error('Frame for this navigation request is not available')
+        },
+      }
+
+      await getRouteHandler()(route, request)
+
+      expect(route.continue).toHaveBeenCalledWith()
+    })
+  })
+
+  describe('tabs the app opened', () => {
+    it('closes every page but the runner\'s', async () => {
+      const wk = await createAutomation()
+      const runner = mock.getLastPage()
+      const popup = { close: vi.fn(async () => {}) }
+
+      mock.getLastContext().pages = () => [runner, popup]
+      await wk.closeExtraPages()
+
+      expect(popup.close).toHaveBeenCalledOnce()
+      expect(runner.close).not.toHaveBeenCalled()
+    })
+
+    it('closes the remaining pages when one fails to close', async () => {
+      const wk = await createAutomation()
+      const closed = { close: vi.fn(async () => {}) }
+      const crashed = { close: vi.fn(async () => {
+        throw new Error('Target page, context or browser has been closed')
+      }) }
+
+      mock.getLastContext().pages = () => [mock.getLastPage(), crashed, closed]
+
+      await expect(wk.closeExtraPages()).resolves.toBeUndefined()
+      expect(closed.close).toHaveBeenCalledOnce()
     })
   })
 
