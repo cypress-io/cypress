@@ -95,22 +95,24 @@ describe('@packages/driver/src/cypress/command_queue', () => {
   })
 
   describe('runnable timer before each command', () => {
-    it('keeps it when no page load has happened in the test yet', async () => {
+    it('restarts it when no page load has happened in the test yet', async () => {
       setup({ isStable: undefined })
       queue.add(createCommand(() => new Promise(() => {})))
       void queue.run()
       await flush()
 
       expect(cy.clearTimeout).not.toHaveBeenCalled()
+      expect(runnable.resetTimeout).toHaveBeenCalled()
     })
 
-    it('keeps it when the page is stable', async () => {
+    it('restarts it when the page is stable', async () => {
       setup({ isStable: true })
       queue.add(createCommand(() => new Promise(() => {})))
       void queue.run()
       await flush()
 
       expect(cy.clearTimeout).not.toHaveBeenCalled()
+      expect(runnable.resetTimeout).toHaveBeenCalled()
     })
 
     it('clears it while a page is loading, in favor of the page load timeout', async () => {
@@ -120,6 +122,7 @@ describe('@packages/driver/src/cypress/command_queue', () => {
       await flush()
 
       expect(cy.clearTimeout).toHaveBeenCalled()
+      expect(runnable.resetTimeout).not.toHaveBeenCalled()
     })
   })
 })
