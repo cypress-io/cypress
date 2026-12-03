@@ -24,7 +24,7 @@ export const snapshotReporter = () => {
           $el.attr('style', 'display: none !important')
         },
         '[data-cy=reporter-running-icon]': ($el) => {
-          // remove 'fa-spin' class so that the icon is not animated
+          // clear the icon's classes so its spin animation doesn't play
           $el.attr('class', '')
         },
         '.command-progress': ($el) => {
