@@ -1716,6 +1716,27 @@ describe('lib/server-base', () => {
       )
     })
 
+    it('forwards an absolute-form upgrade to the AUT with only its path', () => {
+      server.remoteStates.set('http://localhost:3000')
+
+      const req = {
+        connection: {},
+        url: 'http://localhost:3000/live-updates?room=orders',
+        headers: { host: 'localhost:3000' },
+      }
+
+      server.proxyWebsockets(proxy, '/__socket', req, socket, head)
+
+      expect(req.url).toBe('/live-updates?room=orders')
+      expect(proxy.ws).toHaveBeenCalledWith(
+        req,
+        socket,
+        head,
+        expect.objectContaining({ target: { host: 'localhost', port: '3000', protocol: 'http:' } }),
+        expect.any(Function),
+      )
+    })
+
     it('removes Cypress cookies from the upgrade request', () => {
       server.remoteStates.set('https://www.foobar.com')
 

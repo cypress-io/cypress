@@ -1069,15 +1069,24 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
   }
 
   proxyWebsockets (proxy, socketIoRoute, req, socket, head) {
-    // bail if this is our own namespaced socket.io / graphql-ws request
+    // `GET http://localhost:3000/__socket-graphql` becomes `GET /__socket-graphql`,
+    // so this check and the graphql-ws and socket.io upgrade listeners after it
+    // recognize Cypress's own routes. WebKit on Linux sends a ws:// upgrade to its
+    // proxy in this absolute form instead of tunnelling it through CONNECT.
+    const isAbsoluteForm = fullyQualifiedRe.test(req.url)
 
+    if (isAbsoluteForm) {
+      req.url = getPath(req.url)
+    }
+
+    // bail if this is our own namespaced socket.io / graphql-ws request
     if (req.url.startsWith(socketIoRoute)) {
-      // Without the proxy, upgrades arrive on direct connections the CONNECT
-      // port allow-list never saw, so the Origin is the only gate. The runner
-      // reaches socket.io over the automation binding on that path, so only
-      // graphql-ws upgrades remain. Firefox always takes the proxy path, so
-      // only there can its extension connect.
-      const isAllowed = this.isBrowserNetworkMode()
+      // Without the proxy, or without a CONNECT tunnel, upgrades arrive on
+      // direct connections the CONNECT port allow-list never saw, so the Origin
+      // is the only gate. Chromium and WebKit reach socket.io over the
+      // automation binding, so only graphql-ws upgrades remain. Firefox always
+      // tunnels through CONNECT, so only there can its extension connect.
+      const isAllowed = this.isBrowserNetworkMode() || isAbsoluteForm
         ? req.url.startsWith(`${socketIoRoute}-graphql`) && this.socketAllowed.isRequestFromTrustedOrigin(req)
         : this.socketAllowed.isRequestAllowed(req) && this.socketAllowed.isRequestFromTrustedOrigin(req, { allowExtension: true })
 

@@ -1,3 +1,4 @@
+import net from 'net'
 import ws from 'ws'
 import HttpsProxyAgent from 'https-proxy-agent'
 import evilDns from 'evil-dns'
@@ -448,6 +449,65 @@ describe('Web Sockets', () => {
 
       expect(result.opened).toBe(false)
       expect(result.statusCode).toBe(400)
+    })
+
+    // WebKit on Linux sends a ws:// upgrade to its proxy as an absolute-form
+    // request instead of opening a CONNECT tunnel first.
+    describe('absolute-form upgrade without a CONNECT tunnel', () => {
+      const sendAbsoluteFormUpgrade = (target: string, origin: string): Promise<string> => {
+        return new Promise((resolve, reject) => {
+          const socket = net.connect(cyPort, '127.0.0.1', () => {
+            socket.write([
+              `GET ${target} HTTP/1.1`,
+              `Host: ${new URL(target).host}`,
+              'Connection: Upgrade',
+              'Upgrade: websocket',
+              'Sec-WebSocket-Version: 13',
+              'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+              'Sec-WebSocket-Protocol: graphql-transport-ws',
+              `Origin: ${origin}`,
+              '',
+              '',
+            ].join('\r\n'))
+          })
+
+          socket.once('data', (data) => {
+            resolve(data.toString().split('\r\n')[0])
+            socket.destroy()
+          })
+
+          socket.once('error', reject)
+        })
+      }
+
+      let autConnections: number
+
+      beforeEach(() => {
+        autConnections = 0
+        wsServer.on('connection', () => autConnections++)
+        server.remoteStates.set(`http://localhost:${wsPort}`)
+      })
+
+      it('upgrades on the Cypress server instead of forwarding to the AUT', async () => {
+        const statusLine = await sendAbsoluteFormUpgrade(`http://localhost:${wsPort}/__socket-graphql`, `http://localhost:${wsPort}`)
+
+        expect(statusLine).toBe('HTTP/1.1 101 Switching Protocols')
+        expect(autConnections).toBe(0)
+      })
+
+      it('refuses upgrade when Origin is not the primary origin', async () => {
+        const statusLine = await sendAbsoluteFormUpgrade(`http://localhost:${wsPort}/__socket-graphql`, 'http://foobar.com:4455')
+
+        expect(statusLine).toBe('HTTP/1.1 400 Bad Request')
+        expect(autConnections).toBe(0)
+      })
+
+      it('refuses socket.io upgrades, which only arrive through a CONNECT tunnel', async () => {
+        const statusLine = await sendAbsoluteFormUpgrade(`http://localhost:${wsPort}/__socket/?EIO=4&transport=websocket`, `http://localhost:${wsPort}`)
+
+        expect(statusLine).toBe('HTTP/1.1 400 Bad Request')
+        expect(autConnections).toBe(0)
+      })
     })
   })
 })

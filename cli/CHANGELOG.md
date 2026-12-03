@@ -17,6 +17,7 @@
 - Fixed an issue where Angular component tests with webpack failed with "`<spec>` is missing from the TypeScript compilation" when the project's build tsconfig, such as `tsconfig.app.json`, listed the specs in `exclude` to keep them out of `ng build`. Fixed in [#35542](https://github.com/cypress-io/cypress/pull/35542).
 - Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) and [`cy.request()`](https://on.cypress.io/request) followed a redirect to a full URL containing `.` or `..` path segments, such as `Location: http://localhost:3000/./hello`, by requesting that path as written instead of `/hello` as browsers do. Servers that route by exact path answered with a 404. Fixes [#31890](https://github.com/cypress-io/cypress/issues/31890).
 - Fixed a regression in [16.0.0](#16-0-0) where, in Chrome, Edge, and other Chromium-based browsers except Electron, Cypress removed response headers that the browser accepted but that contained characters such as an emoji. A download whose `Content-Disposition` filename contained one was saved under the last segment of its URL instead. Fixes [#35618](https://github.com/cypress-io/cypress/issues/35618).
+- Fixed an issue where, in WebKit on Linux, Cypress forwarded the Test Runner's own WebSocket connection, a request for `/__socket-graphql`, to your application's server. That server answered with a 404, and some servers, such as `serve`, then exited with `ECONNRESET`, so [`cy.visit()`](https://on.cypress.io/visit) failed. Fixes [#35639](https://github.com/cypress-io/cypress/issues/35639).
 
 **Misc:**
 
