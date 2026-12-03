@@ -9,30 +9,39 @@ import * as fs from 'fs-extra'
 const runCommandInProject = (command: string, projectPath: string) => {
   const [ex, ...args] = command.split(' ')
 
-  return execa(ex, args, { cwd: projectPath, stdio: 'inherit' })
+  return execa(ex, args, {
+    cwd: projectPath,
+    stdio: 'inherit',
+    env: {
+      // The tests run this repo's build, so skip downloading the binary of the released `cypress` that `ng add` installs
+      CYPRESS_INSTALL_BINARY: '0',
+      // Makes the schematic's builder run Cypress in dev mode
+      CYPRESS_ENV: 'test',
+    },
+  })
 }
 
-// Since the schematic downloads a new version of cypress, the latest changes of
-// @cypress/angular won't exist in the tmp project. To fix this, we replace the
-// contents of the <project-path>/node_modules/cypress/angular with the latest
-// contents of cli/angular
-const copyAngularMount = async (projectPath: string) => {
-    await fs.copy(
-      path.join(__dirname, '..', '..', '..', 'cli', 'angular'),
-      path.join(projectPath, 'node_modules', 'cypress', 'angular'),
-    )
-}
+// Replaces the released `cypress` that `ng add` installs with this repo's `cli`
+const useRepoCypress = async (projectPath: string) => {
+  const cliPath = path.join(__dirname, '..', '..', '..', 'cli')
+  const installedCypress = path.join(projectPath, 'node_modules', 'cypress')
 
-// The released `cypress` the schematic installs may not compile specs that `tsconfig.app.json`
-// excludes, and `ng new` apps don't exclude them.
-const removeCypressSpecExclude = async (projectPath: string) => {
-  const tsconfigPath = path.join(projectPath, 'tsconfig.app.json')
-  const tsconfig = await fs.readJson(tsconfigPath)
+  await fs.remove(installedCypress)
+  await fs.ensureDir(installedCypress)
 
-  if (!tsconfig.exclude) return
+  for (const entry of await fs.readdir(cliPath)) {
+    if (entry === 'node_modules') continue
 
-  tsconfig.exclude = tsconfig.exclude.filter((pattern: string) => !pattern.endsWith('.cy.ts'))
-  await fs.writeJson(tsconfigPath, tsconfig, { spaces: 2 })
+    const from = path.join(cliPath, entry)
+    const to = path.join(installedCypress, entry)
+
+    // A symlinked `cypress/angular` would resolve `@angular/*` from the monorepo instead of the project
+    if (entry === 'angular') {
+      await fs.copy(from, to)
+    } else {
+      await fs.symlink(from, to)
+    }
+  }
 }
 
 const cypressSchematicPackagePath = path.join(__dirname, '..')
@@ -49,7 +58,6 @@ describe('ng add @cypress/schematic / e2e and ct', function () {
       beforeEach(async () => {
         await Fixtures.scaffoldProject(project)
         await FixturesScaffold.scaffoldProjectNodeModules({ project })
-        await removeCypressSpecExclude(projectPath)
         await fs.remove(path.join(projectPath, 'cypress.config.ts'))
         await fs.remove(path.join(projectPath, 'cypress'))
 
@@ -62,13 +70,13 @@ describe('ng add @cypress/schematic / e2e and ct', function () {
 
       it('should install ct files with option and no component specs', async () => {
         await runCommandInProject('yarn ng add @cypress/schematic --e2e --component', projectPath)
-        await copyAngularMount(projectPath)
+        await useRepoCypress(projectPath)
         await runCommandInProject('yarn ng run angular:ct --watch false --spec src/app/app.component.cy.ts', projectPath)
       }, timeout)
 
       it('should generate component alongside component spec', async () => {
         await runCommandInProject('yarn ng add @cypress/schematic --e2e --component', projectPath)
-        await copyAngularMount(projectPath)
+        await useRepoCypress(projectPath)
         await runCommandInProject('yarn ng generate c foo --standalone', projectPath)
 
         await runCommandInProject('yarn ng run angular:ct --watch false --spec src/app/foo/foo.component.cy.ts', projectPath)

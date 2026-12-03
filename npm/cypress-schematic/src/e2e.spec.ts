@@ -21,7 +21,39 @@ const scaffoldAngularProject = async (project: string) => {
 const runCommandInProject = (command: string, projectPath: string) => {
   const [ex, ...args] = command.split(' ')
 
-  return execa(ex, args, { cwd: projectPath, stdio: 'inherit' })
+  return execa(ex, args, {
+    cwd: projectPath,
+    stdio: 'inherit',
+    env: {
+      // The tests run this repo's build, so skip downloading the binary of the released `cypress` that `ng add` installs
+      CYPRESS_INSTALL_BINARY: '0',
+      // Makes the schematic's builder run Cypress in dev mode
+      CYPRESS_ENV: 'test',
+    },
+  })
+}
+
+// Replaces the released `cypress` that `ng add` installs with this repo's `cli`
+const useRepoCypress = async (projectPath: string) => {
+  const cliPath = path.join(__dirname, '..', '..', '..', 'cli')
+  const installedCypress = path.join(projectPath, 'node_modules', 'cypress')
+
+  await fs.remove(installedCypress)
+  await fs.ensureDir(installedCypress)
+
+  for (const entry of await fs.readdir(cliPath)) {
+    if (entry === 'node_modules') continue
+
+    const from = path.join(cliPath, entry)
+    const to = path.join(installedCypress, entry)
+
+    // A symlinked `cypress/angular` would resolve `@angular/*` from the monorepo instead of the project
+    if (entry === 'angular') {
+      await fs.copy(from, to)
+    } else {
+      await fs.symlink(from, to)
+    }
+  }
 }
 
 const cypressSchematicPackagePath = path.join(__dirname, '..')
@@ -35,6 +67,7 @@ describe('ng add @cypress/schematic / only e2e', { timeout: 1000 * 60 * 5 }, fun
 
       await runCommandInProject(`yarn add @cypress/schematic@file:${cypressSchematicPackagePath}`, projectPath)
       await runCommandInProject('yarn ng add @cypress/schematic --e2e --component --add-ct-specs false', projectPath)
+      await useRepoCypress(projectPath)
 
       await runCommandInProject('yarn ng e2e --watch false', projectPath)
     })
