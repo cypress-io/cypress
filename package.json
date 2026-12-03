@@ -175,7 +175,7 @@
     "@graphql-codegen/typescript-resolvers": "^2.6.4",
     "@graphql-codegen/typescript-urql-graphcache": "2.2.3",
     "@graphql-tools/delegate": "8.2.1",
-    "@graphql-tools/utils": "8.2.3",
+    "@graphql-tools/utils": "8.6.9",
     "@graphql-tools/wrap": "8.1.1",
     "@npmcli/arborist": "9.9.1",
     "@octokit/auth-app": "6.0.3",
