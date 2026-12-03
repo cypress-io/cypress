@@ -6,3 +6,27 @@
 2026-12-03T03:41:38.777Z [3/18] shell-open-run-002-pw-1.65.1-ui-run-shell159-bundled-warmup (idle 98.3%)
 2026-12-03T03:43:57.612Z     ok ready 1.57 s cpu 227.173 s foreign 0.096
 2026-12-03T03:44:02.623Z [4/18] shell-open-run-003-cy-16.5.0-open-run-r1 (idle 96.5%)
+2026-12-03T03:54:48.912Z     ok ready 2.60 s cpu 820.96 s foreign 0.105
+2026-12-03T03:54:53.927Z [5/18] shell-open-run-004-pw-1.65.1-ui-run-r1 (idle 99.9%)
+2026-12-03T03:57:30.521Z     ok ready 1.71 s cpu 294.443 s foreign 0.043
+2026-12-03T03:57:35.532Z [6/18] shell-open-run-005-pw-1.65.1-ui-run-shell159-bundled-r1 (idle 99.8%)
+2026-12-03T03:59:52.107Z     ok ready 1.61 s cpu 224.994 s foreign 0.041
+2026-12-03T03:59:57.119Z [7/18] shell-open-run-006-pw-1.65.1-ui-run-r2 (idle 100.0%)
+2026-12-03T04:02:38.164Z     ok ready 1.58 s cpu 304.134 s foreign 0.043
+2026-12-03T04:02:43.179Z [8/18] shell-open-run-007-pw-1.65.1-ui-run-shell159-bundled-r2 (idle 99.7%)
+2026-12-03T04:05:02.613Z     ok ready 1.60 s cpu 230.152 s foreign 0.069
+2026-12-03T04:05:07.625Z [9/18] shell-open-run-008-cy-16.5.0-open-run-r2 (idle 97.7%)
+2026-12-03T04:16:00.384Z     ok ready 2.75 s cpu 829.779 s foreign 0.103
+2026-12-03T04:16:05.399Z [10/18] shell-open-run-009-pw-1.65.1-ui-run-shell159-bundled-r3 (idle 99.1%)
+2026-12-03T04:18:31.129Z     ok ready 1.65 s cpu 243.935 s foreign 0.082
+2026-12-03T04:18:36.142Z [11/18] shell-open-run-010-cy-16.5.0-open-run-r3 (idle 98.7%)
+2026-12-03T04:29:28.609Z     ok ready 2.64 s cpu 822.677 s foreign 0.102
+2026-12-03T04:29:33.626Z [12/18] shell-open-run-011-pw-1.65.1-ui-run-r3 (idle 99.3%)
+2026-12-03T04:32:10.715Z     ok ready 1.71 s cpu 295.536 s foreign 0.081
+2026-12-03T04:32:15.727Z [13/18] shell-open-run-012-cy-16.5.0-open-run-r4 (idle 99.3%)
+2026-12-03T04:43:07.986Z     ok ready 2.63 s cpu 823.735 s foreign 0.072
+2026-12-03T04:43:13.000Z [14/18] shell-open-run-013-pw-1.65.1-ui-run-r4 (idle 99.9%)
+2026-12-03T04:45:56.771Z     ok ready 1.64 s cpu 311.409 s foreign 0.054
+2026-12-03T04:46:01.786Z [15/18] shell-open-run-014-pw-1.65.1-ui-run-shell159-bundled-r4 (idle 99.9%)
+2026-12-03T05:44:39.235Z batch shell-open-run: 4 runs on host accce593 (Intel(R) Xeon(R) Processor @ 2.10GHz x4 15.7GB, kernel 6.18.44-fc-v1157)
+2026-12-03T05:44:44.247Z [1/4] shell-open-run-014-pw-1.65.1-ui-run-shell159-bundled-r4 (idle 99.3%)
