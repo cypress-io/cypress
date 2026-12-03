@@ -212,3 +212,7 @@
 2026-12-03T03:26:30.188Z [106/108] shell-ct-105-pw-ct-1.62.1-S-cold-w1-shell151-bundled-r5 (idle 96.1%)
 2026-12-03T03:26:45.553Z     ok wall 15.4 s cpu 22.027 s foreign 0.126
 2026-12-03T03:26:50.568Z [107/108] shell-ct-106-pw-ct-1.62.1-S-cold-w2-shell151-bundled-r5 (idle 96.8%)
+2026-12-03T03:27:00.057Z     ok wall 9.5 s cpu 21.222 s foreign 0.117
+2026-12-03T03:27:05.070Z [108/108] shell-ct-107-cy-16.5.0-vite8-S-warm-r5 (idle 96.7%)
+2026-12-03T03:27:43.170Z     ok wall 38.1 s cpu 52.759 s foreign 0.087
+2026-12-03T03:27:43.181Z batch shell-ct done; 0 discarded attempts
