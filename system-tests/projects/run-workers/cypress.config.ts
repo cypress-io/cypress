@@ -28,6 +28,9 @@ export default {
           return null
         },
       })
+
+      // returning a changed config is the common case, and it goes through the plugin config merge
+      return { ...config, env: { ...config.env, workerIndex } }
     },
   },
 }

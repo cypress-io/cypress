@@ -153,10 +153,12 @@ export function updateWithPluginValues (cfg: FullConfig, modifiedConfig: any, te
   debug('merged plugins config %o', merged)
 
   const workerFolder = cfg.workerIndex != null ? workerFolderName(cfg.workerIndex) : null
+  const pluginDownloadsFolder = diffsClone.downloadsFolder
 
   // a downloadsFolder from setupNodeEvents would otherwise drop this worker's subfolder
-  if (diffs?.downloadsFolder && workerFolder && cfg.downloadsFolder && path.basename(cfg.downloadsFolder) === workerFolder) {
-    merged.downloadsFolder = path.join(merged.downloadsFolder, workerFolder)
+  if (pluginDownloadsFolder && workerFolder && cfg.downloadsFolder && path.basename(cfg.downloadsFolder) === workerFolder
+    && path.basename(pluginDownloadsFolder) !== workerFolder) {
+    merged.downloadsFolder = path.join(pluginDownloadsFolder, workerFolder)
   }
 
   // With a fixed port, the server doesn't recompute the urls once it starts,
