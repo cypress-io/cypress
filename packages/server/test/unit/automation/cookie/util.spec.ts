@@ -61,7 +61,7 @@ describe('lib/automation/cookie/util', () => {
     })
 
     it('does not match a filter domain that URL parsing rejects', () => {
-      const cookie = { domain: 'www.example.com' } as CyCookie
+      const cookie: CyCookie = { name: 'sid', value: 'tok_7f3a', domain: 'www.example.com', path: '/', secure: true, httpOnly: true }
       const filter = { domain: 'bü%cher.de' }
 
       expect(cookieMatches(cookie, filter)).toBe(false)

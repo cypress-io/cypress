@@ -10,7 +10,7 @@ import duplexify from 'duplexify'
 import { agent } from '@packages/network'
 import * as statusCode from './util/status_code'
 import { streamBuffer } from './util/stream_buffer'
-import { tryDomainMatch } from './automation/cookie/jar'
+import { expiryTime, tryDomainMatch } from './automation/cookie/jar'
 
 const debug = debugModule('cypress:server:request')
 
@@ -632,7 +632,7 @@ export class Request {
         return
       }
 
-      const expiry = cookie.expiryTime()
+      const expiry = expiryTime(cookie)
 
       if (isFinite(expiry)) {
         cookie.expiry = expiry / 1000
