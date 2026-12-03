@@ -208,7 +208,7 @@ describe('lib/modes/run-workers', () => {
     })
 
     const ran = (relative: string, wallClockDuration: number) => ({ spec: spec(relative), tests: [{}], stats: { wallClockDuration } }) as unknown as RunResult
-    const durationsFile = async () => path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'cy-durations-')), 'nested', 'spec-durations.json')
+    const durationsFile = async () => path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'cy-durations-')), 'spec-durations.json')
 
     it('round-trips durations, keeping earlier entries and skipping specs whose tests never ran', async () => {
       const file = await durationsFile()
@@ -219,6 +219,26 @@ describe('lib/modes/run-workers', () => {
       await writeSpecDurations(file, { 'b.cy.ts': 900, 'old.cy.ts': 10 }, [ran('a.cy.ts', 1200), crashed])
 
       expect(await readSpecDurations(file)).toEqual({ 'a.cy.ts': 1200, 'b.cy.ts': 900, 'old.cy.ts': 10 })
+    })
+
+    it('drops entries that are not a time, and reads anything but an object as empty', async () => {
+      const file = await durationsFile()
+
+      await fs.writeFile(file, JSON.stringify({ 'a.cy.ts': 1200, 'b.cy.ts': '900', 'c.cy.ts': null, 'd.cy.ts': -5 }))
+      expect(await readSpecDurations(file)).toEqual({ 'a.cy.ts': 1200 })
+
+      for (const contents of ['null', '[1200]', '1200']) {
+        await fs.writeFile(file, contents)
+        expect(await readSpecDurations(file)).toEqual({})
+      }
+    })
+
+    it('does not create a missing folder for the file', async () => {
+      const file = path.join(path.dirname(await durationsFile()), 'missing', 'spec-durations.json')
+
+      await writeSpecDurations(file, {}, [ran('a.cy.ts', 1000)])
+
+      await expect(fs.stat(path.dirname(file))).rejects.toThrow()
     })
 
     it('writes sorted, pretty-printed keys with forward slashes', async () => {
@@ -247,7 +267,7 @@ describe('lib/modes/run-workers', () => {
     })
 
     it('throws for an index outside 1 to the total, or any other shape', () => {
-      for (const value of ['0/4', '5/4', '1/0', 'a/b', '2', '2/4/6', '-1/4', '1.5/4', true]) {
+      for (const value of ['0/4', '5/4', '1/0', 'a/b', '2', '2/4/6', '-1/4', '1.5/4', '1/99999999999999999999', true]) {
         expect(() => parseShard(value)).toThrow(expect.objectContaining({ type: 'INVALID_SHARD' }))
       }
     })
@@ -299,6 +319,13 @@ describe('lib/modes/run-workers', () => {
 
     it('leaves the shards beyond the number of specs empty', () => {
       expect(allShards([spec('a.cy.ts')], 3)).toEqual([['a.cy.ts'], [], []])
+    })
+
+    it('handles a total far larger than the spec count', () => {
+      const specs = [spec('a.cy.ts'), spec('b.cy.ts')]
+
+      expect(names(shardSpecs(specs, { index: 2, total: 1_000_000 }, {}))).toEqual(['b.cy.ts'])
+      expect(shardSpecs(specs, { index: 1_000_000, total: 1_000_000 }, {})).toEqual([])
     })
   })
 

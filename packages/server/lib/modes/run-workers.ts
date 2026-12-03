@@ -68,11 +68,20 @@ const durationOf = (spec: SpecWithRelativeRoot, durations: SpecDurations): numbe
 const DURATION_CHANGE_THRESHOLD = 0.1
 
 export async function readSpecDurations (file: string): Promise<SpecDurations> {
+  let parsed: unknown
+
   try {
-    return JSON.parse(await fs.readFile(file, 'utf8'))
+    parsed = JSON.parse(await fs.readFile(file, 'utf8'))
   } catch {
     return {}
   }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+
+  // a non-numeric time would make the split skip specs
+  return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] => {
+    return typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] >= 0
+  }))
 }
 
 export async function writeSpecDurations (file: string, previous: SpecDurations, runs: RunResult[]) {
@@ -98,7 +107,6 @@ export async function writeSpecDurations (file: string, previous: SpecDurations,
   const sorted = Object.fromEntries(Object.keys(durations).sort().map((key) => [key, durations[key]]))
 
   try {
-    await fs.mkdir(path.dirname(file), { recursive: true })
     await fs.writeFile(file, `${JSON.stringify(sorted, null, 2)}\n`)
   } catch (err) {
     debug('could not save spec durations: %o', err)
@@ -122,29 +130,28 @@ export function parseShard (value: unknown): Shard {
   const index = Number(match?.[1])
   const total = Number(match?.[2])
 
-  if (!match || total < 1 || index < 1 || index > total) {
+  if (!match || !Number.isSafeInteger(total) || total < 1 || index < 1 || index > total) {
     errors.throwErr('INVALID_SHARD', value)
   }
 
   return { index, total }
 }
 
-/**
- * Every machine has to arrive at the same split on its own, so this depends only on the
- * spec list and the durations file: longest spec first, each to the shard with the least
- * time so far. A spec with no recorded time counts as the average, or 1 when none are known.
- */
+// Depends only on the spec list and durations file, so every machine computes the same split.
 export function shardSpecs (specs: SpecWithRelativeRoot[], { index, total }: Shard, durations: SpecDurations): SpecWithRelativeRoot[] {
   const known = specs.map((spec) => durationOf(spec, durations)).filter((duration): duration is number => duration != null)
   const fallback = known.length ? known.reduce((sum, duration) => sum + duration, 0) / known.length : 1
   const weight = (spec: SpecWithRelativeRoot) => durationOf(spec, durations) ?? fallback
 
+  // shards past the spec count always come out empty
+  if (index > specs.length) return []
+
   const sorted = [...specs].sort((a, b) => weight(b) - weight(a) || (durationKey(a) < durationKey(b) ? -1 : 1))
-  const totals = new Array(total).fill(0)
+  const totals = new Array(Math.min(total, specs.length)).fill(0)
   const mine: SpecWithRelativeRoot[] = []
 
   for (const spec of sorted) {
-    const shard = totals.indexOf(Math.min(...totals))
+    const shard = totals.reduce((least, sum, i) => sum < totals[least] ? i : least, 0)
 
     totals[shard] += weight(spec)
 

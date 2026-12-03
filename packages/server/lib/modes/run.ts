@@ -228,6 +228,11 @@ const removeOldProfiles = (browser) => {
   })
 }
 
+// with workers, downloadsFolder is this process's worker-<n> subfolder; clear every worker's
+const downloadsRoot = (downloadsFolder: string, workers: number) => {
+  return workers > 1 && /^worker-\d+$/.test(path.basename(downloadsFolder)) ? path.dirname(downloadsFolder) : downloadsFolder
+}
+
 async function trashAssets (config: Cfg, workers: number) {
   if (config.trashAssetsBeforeRuns !== true) {
     return
@@ -237,8 +242,7 @@ async function trashAssets (config: Cfg, workers: number) {
     await Promise.all([
       trash.folder(config.videosFolder),
       typeof config.screenshotsFolder === 'string' ? trash.folder(config.screenshotsFolder) : Promise.resolve(),
-      // with workers, downloadsFolder is this process's own worker-0 subfolder
-      trash.folder(workers > 1 ? path.dirname(config.downloadsFolder) : config.downloadsFolder),
+      trash.folder(downloadsRoot(config.downloadsFolder, workers)),
     ])
   } catch (err) {
     // dont make trashing assets fail the build

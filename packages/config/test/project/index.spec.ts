@@ -27,6 +27,18 @@ describe('config/src/project/index', () => {
       })
     })
 
+    it('keeps the worker subfolder on a downloadsFolder from setupNodeEvents', () => {
+      const cfg = { workerIndex: 2, downloadsFolder: '/proj/cypress/downloads/worker-2', resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { downloadsFolder: '/proj/artifacts' }, 'e2e').downloadsFolder).toBe('/proj/artifacts/worker-2')
+    })
+
+    it('leaves a downloadsFolder from setupNodeEvents alone outside --workers', () => {
+      const cfg = { workerIndex: 0, downloadsFolder: '/proj/cypress/downloads', resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { downloadsFolder: '/proj/artifacts' }, 'e2e').downloadsFolder).toBe('/proj/artifacts')
+    })
+
     it('updates resolved config values and returns config with overrides', () => {
       const cfg = {
         foo: 'bar',

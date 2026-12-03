@@ -151,11 +151,11 @@ const descriptions: any = {
   reporterOptions: 'options for the mocha reporter. defaults to "null"',
   runnerUi: 'displays the Cypress Runner UI',
   noRunnerUi: 'hides the Cypress Runner UI',
-  shard: 'runs one share of the specs, such as 2/4 for the 2nd of 4 machines',
+  shard: 'runs one share of the specs, such as 2/4 for the 2nd of 4 machines, balanced by the times in cypress/spec-durations.json',
   spec: 'runs specific spec file(s). defaults to "all"',
   tag: 'named tag(s) for recorded runs in Cypress Cloud',
   version: 'prints Cypress version',
-  workers: 'runs specs across this many local Cypress processes',
+  workers: 'runs specs across this many local Cypress processes, saving spec times to cypress/spec-durations.json',
 }
 
 const knownCommands = [

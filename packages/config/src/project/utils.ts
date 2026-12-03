@@ -408,6 +408,8 @@ export async function setSupportFileAndFolder (obj: Config, getFilesByGlob: GetF
   return obj
 }
 
+export const workerFolderName = (workerIndex: number) => `worker-${workerIndex}`
+
 export function mergeDefaults (
   config: Config = {},
   options: Record<string, any> = {},
@@ -526,7 +528,7 @@ export function mergeDefaults (
 
   // concurrent workers downloading the same file name would overwrite each other
   if (config.downloadsFolder && (options.workerIndex != null || Number(options.workers) > 1)) {
-    config.downloadsFolder = path.join(config.downloadsFolder, `worker-${options.workerIndex ?? 0}`)
+    config.downloadsFolder = path.join(config.downloadsFolder, workerFolderName(options.workerIndex ?? 0))
   }
 
   config = setNodeBinary(config, options.userNodePath, options.userNodeVersion)
