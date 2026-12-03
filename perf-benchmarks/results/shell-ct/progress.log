@@ -40,3 +40,11 @@
 2026-12-03T02:43:19.428Z [20/108] shell-ct-019-pw-ct-1.62.1-S-cold-w1-shell151-bundled-r1 (idle 96.7%)
 2026-12-03T02:43:35.369Z     ok wall 15.9 s cpu 22.725 s foreign 0.165
 2026-12-03T02:43:40.385Z [21/108] shell-ct-020-pw-ct-1.62.1-S-cold-w2-shell151-bundled-r1 (idle 97.9%)
+2026-12-03T02:43:50.755Z     ok wall 10.4 s cpu 22.993 s foreign 0.095
+2026-12-03T02:43:55.768Z [22/108] shell-ct-021-cy-16.5.0-vite8-S-warm-r1 (idle 96.6%)
+2026-12-03T02:44:34.706Z     ok wall 38.9 s cpu 53.916 s foreign 0.154
+2026-12-03T02:44:39.719Z [23/108] shell-ct-022-pw-ct-1.62.1-S-warm-w1-shell151-bundled-r1 (idle 99.4%)
+2026-12-03T02:44:55.287Z     ok wall 15.6 s cpu 22.032 s foreign 0.119
+2026-12-03T02:45:00.300Z [24/108] shell-ct-023-pw-ct-1.62.1-S-warm-w2-shell151-bundled-r1 (idle 97.8%)
+2026-12-03T02:45:11.083Z     ok wall 10.8 s cpu 24.391 s foreign 0.07
+2026-12-03T02:45:16.096Z [25/108] shell-ct-024-cy-16.5.0-vite8-M-cold-r1 (idle 99.8%)
