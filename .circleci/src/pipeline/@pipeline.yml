@@ -6,13 +6,13 @@ version: 2.1
 # - ./scripts/github-actions/update-browser-versions.js
 
 chrome-stable-version: &chrome-stable-version "158.0.8127.107"
-chrome-beta-version: &chrome-beta-version "159.0.8154.33"
+chrome-beta-version: &chrome-beta-version "160.0.8195.7"
 # Pin from https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json (channels.Stable)
-chrome-for-testing-stable-version: &chrome-for-testing-stable-version "158.0.8127.91"
+chrome-for-testing-stable-version: &chrome-for-testing-stable-version "158.0.8127.107"
 # Pin from https://product-details.mozilla.org/1.0/firefox_versions.json (LATEST_FIREFOX_VERSION, LATEST_FIREFOX_RELEASED_DEVEL_VERSION).
 # Mozilla's product-details field name uses "DEVEL"; their public-facing channel is called Beta.
-firefox-stable-version: &firefox-stable-version "161.0"
-firefox-beta-version: &firefox-beta-version "162.0b4"
+firefox-stable-version: &firefox-stable-version "161.0.1"
+firefox-beta-version: &firefox-beta-version "162.0b5"
 base-internal-trixie: &base-internal-trixie cypress/base-internal:24.22.1-trixie
 base-internal-yarn-berry: &base-internal-yarn-berry cypress/base-internal:24.22.1-yarn-berry
 # Lowest Node.js version we support of the minimum major version supported
