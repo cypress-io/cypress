@@ -2,3 +2,11 @@
 2026-12-03T01:29:52.864Z [1/24] cy-shell-run-chrome-000-cy-16.5.0-warmup (idle 97.5%)
 2026-12-03T01:32:44.723Z     ok wall 171.4 s cpu 227.2 s foreign 0.089
 2026-12-03T01:32:49.736Z [2/24] cy-shell-run-chrome-001-cy-16.5.0-shell157-warmup (idle 97.6%)
+2026-12-03T01:35:36.446Z     ok wall 166.3 s cpu 208.987 s foreign 0.088
+2026-12-03T01:35:41.462Z [3/24] cy-shell-run-chrome-002-pw-1.65.1-w1-shell159-bundled-warmup (idle 99.4%)
+2026-12-03T01:37:18.103Z     ok wall 96.2 s cpu 119.101 s foreign 0.086
+2026-12-03T01:37:23.118Z [4/24] cy-shell-run-chrome-003-pw-1.65.1-w2-shell159-bundled-warmup (idle 100.0%)
+2026-12-03T01:38:18.714Z     ok wall 55.2 s cpu 119.518 s foreign 0.071
+2026-12-03T01:38:23.727Z [5/24] cy-shell-run-chrome-004-cy-16.5.0-r1 (idle 100.0%)
+2026-12-03T01:41:15.273Z     ok wall 171.1 s cpu 230.183 s foreign 0.093
+2026-12-03T01:41:20.287Z [6/24] cy-shell-run-chrome-005-cy-16.5.0-shell157-r1 (idle 99.7%)
