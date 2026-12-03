@@ -109,6 +109,7 @@ describe('@packages/driver/src/cypress/command_queue', () => {
     describe('when a runnable fails', () => {
       it('stops a pending command chain from resuming when its command settles late', async () => {
         await runPendingChain()
+        runnable.resetTimeout.mockClear()
 
         queue.endEarly({ canceled: false })
 
@@ -145,6 +146,7 @@ describe('@packages/driver/src/cypress/command_queue', () => {
     describe('when the run is canceled', () => {
       it('cancels the pending command chain and emits cy:canceled', async () => {
         await runPendingChain()
+        runnable.resetTimeout.mockClear()
 
         queue.endEarly({ canceled: true })
 
