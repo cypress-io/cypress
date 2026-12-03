@@ -1,15 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtemp, remove } from 'fs-extra'
+import { mkdtemp, pathExists, readFile, remove } from 'fs-extra'
 import { Readable } from 'stream'
 import os from 'os'
 import path from 'path'
+import { Pack, WriteEntry } from 'tar'
 import { BundleError } from '../../../../lib/cloud/bundles/bundle_error'
 import { SystemError } from '../../../../lib/cloud/network/system_error'
 import { HttpError } from '../../../../lib/cloud/network/http_error'
 import { streamDownloadVerifyExtract } from '../../../../lib/cloud/bundles/stream_download_verify_extract'
 
-const { fetchStub } = vi.hoisted(() => {
-  return { fetchStub: vi.fn() }
+const { fetchStub, verifiedChunks } = vi.hoisted(() => {
+  return { fetchStub: vi.fn(), verifiedChunks: [] as Uint8Array[] }
+})
+
+vi.mock('../../../../lib/cloud/encryption', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../lib/cloud/encryption')>()
+
+  return {
+    ...actual,
+    createStreamingSignatureVerifier: () => {
+      return {
+        update: (chunk: Uint8Array) => verifiedChunks.push(chunk),
+        verify: () => true,
+      }
+    },
+  }
 })
 
 vi.mock('cross-fetch', async (importOriginal) => {
@@ -48,6 +63,7 @@ describe('streamDownloadVerifyExtract', () => {
 
   beforeEach(async () => {
     fetchStub.mockReset()
+    verifiedChunks.length = 0
     tmp = await mkdtemp(path.join(os.tmpdir(), 'cy-stream-test-'))
   })
 
@@ -268,6 +284,45 @@ describe('streamDownloadVerifyExtract', () => {
       expect(SystemError.isSystemError(cause as any)).toBe(false)
       expect(HttpError.isHttpError(cause as any)).toBe(false)
     })
+  })
+
+  it('extracts the files, skips entries outside staging, and verifies every byte of the body', async () => {
+    const pack = new Pack()
+      .add(new WriteEntry({ path: 'server/index.js' }, 'module.exports = {}'))
+      .add(new WriteEntry({ path: 'manifest.json' }, '{"server/index.js":"5d41402abc4b2a76"}'))
+      .add(new WriteEntry({ path: '../outside.js' }, 'module.exports = {}'))
+      .end()
+
+    const archive: Uint8Array[] = []
+
+    for await (const chunk of pack) archive.push(chunk)
+
+    const trailing = Buffer.alloc(4096)
+    const chunks = [...archive, trailing]
+
+    fetchStub.mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: {
+        get: (h: string) => {
+          if (h === 'x-cypress-signature') return 'sig'
+
+          if (h === 'x-cypress-manifest-signature') return 'manifest-sig'
+
+          return null
+        },
+      },
+      body: Readable.from(chunks),
+    })
+
+    const staging = path.join(tmp, 'staging')
+    const manifestSig = await streamDownloadVerifyExtract({ url: 'https://cdn.cypress.io/studio/abc123.tar', staging, kind: 'studio' })
+
+    expect(manifestSig).toBe('manifest-sig')
+    expect(await readFile(path.join(staging, 'server/index.js'), 'utf8')).toBe('module.exports = {}')
+    expect(await readFile(path.join(staging, 'manifest.json'), 'utf8')).toBe('{"server/index.js":"5d41402abc4b2a76"}')
+    expect(await pathExists(path.join(tmp, 'outside.js'))).toBe(false)
+    expect(Buffer.concat(verifiedChunks)).toEqual(Buffer.concat(chunks))
   })
 
   it('sends the correct bundle request headers', async () => {
