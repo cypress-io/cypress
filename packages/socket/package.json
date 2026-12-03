@@ -46,7 +46,7 @@
   "dependencies": {
     "@socket.io/component-emitter": "3.1.2",
     "debug": "^4.4.0",
-    "engine.io": "6.6.9",
+    "engine.io": "6.6.12",
     "engine.io-client": "6.6.6",
     "engine.io-parser": "5.2.3",
     "flatted": "3.4.2",
