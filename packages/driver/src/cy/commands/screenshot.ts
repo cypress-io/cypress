@@ -11,8 +11,9 @@ import $utils from '../../cypress/utils'
 import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
-import { callAgent, isExperimentalDriverEnabled, isRemoteSubject } from '../remote'
+import { isRemoteSubject } from '../remote'
 import type { RemoteLocator } from '../remote/remote_element'
+import type { Driver } from '../driver/types'
 
 interface InternalScreenshotOptions extends Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.ScreenshotOptions> {
   _log?: Log
@@ -115,7 +116,7 @@ const automateScreenshot = (state: StateFunc, options: TakeScreenshotOptions) =>
 
 // What cy.screenshot does to the AUT's document around a capture. The legacy driver reaches into
 // the AUT's window; the experimental driver's AUT is cross-origin to the runner, so its agent does.
-interface ScreenshotPage {
+export interface ScreenshotPage {
   prepare: (blackout: string[], disableAnimations: boolean) => Promise<unknown>
   cleanup: (disableAnimations: boolean) => Promise<unknown>
   // resolves with null when there's no document to scroll
@@ -125,7 +126,7 @@ interface ScreenshotPage {
   elementPosition: () => Promise<ScreenshotElementPosition>
 }
 
-const logDomError = (err) => {
+export const logDomError = (err) => {
   /* eslint-disable no-console */
   console.error('Failed to modify app dom:')
   console.error(err)
@@ -212,22 +213,6 @@ const createLegacyPage = (state: StateFunc, $el: JQuery<HTMLElement>): Screensho
     resetScroll: () => Promise.resolve(reset?.()),
     scrollTo: (y) => Promise.resolve(state('window').scrollTo(0, y)),
     elementPosition: () => Promise.resolve($dom.getElementPositioning($el)),
-  }
-}
-
-const createRemotePage = (Cypress: Cypress.Cypress, subject?: RemoteLocator): ScreenshotPage => {
-  const steps = subject?.steps ?? []
-
-  // like the legacy driver, a capture goes ahead when the AUT's document can't be changed
-  const quietly = (call: PromiseLike<unknown>) => Promise.resolve(call).catch(logDomError)
-
-  return {
-    prepare: (blackout, disableAnimations) => quietly(callAgent(Cypress, 'screenshotPrepare', { steps, index: 0, element: !!subject, blackout, disableAnimations })),
-    cleanup: (disableAnimations) => quietly(callAgent(Cypress, 'screenshotCleanup', { steps: [], disableAnimations })),
-    overrideScroll: () => Promise.resolve(callAgent(Cypress, 'screenshotOverrideScroll', { steps: [] })),
-    resetScroll: () => quietly(callAgent(Cypress, 'screenshotResetScroll', { steps: [] })),
-    scrollTo: (y) => Promise.resolve(callAgent(Cypress, 'screenshotScrollTo', { steps: [], y })),
-    elementPosition: () => Promise.resolve(callAgent(Cypress, 'screenshotElementPosition', { steps, index: 0 })),
   }
 }
 
@@ -419,6 +404,7 @@ const getBlackout = ({ capture, blackout }: {
 
 const takeScreenshot = (
   Cypress: Cypress.Cypress,
+  driver: Driver,
   state: StateFunc,
   screenshotConfig: Partial<Cypress.ScreenshotOptions> & Pick<Cypress.ScreenshotOptions, 'capture' | 'scale' | 'blackout' | 'overwrite'>,
   options: TakeScreenshotOptions,
@@ -463,16 +449,12 @@ const takeScreenshot = (
     }
   }
 
-  const isRemoteElement = isRemoteSubject(subject)
-
   // use the subject as $el or yield the wrapped documentElement, which is empty for a cross-origin AUT
   const $el: JQuery<HTMLElement> = $dom.isElement(subject)
     ? subject
     : $dom.wrap(state('document')?.documentElement)
 
-  const page = isExperimentalDriverEnabled(Cypress)
-    ? createRemotePage(Cypress, isRemoteElement ? subject : undefined)
-    : createLegacyPage(state, $el)
+  const page = driver.createScreenshotPage?.(subject) ?? createLegacyPage(state, $el)
 
   const before = () => {
     return Promise.try(() => {
@@ -529,7 +511,7 @@ const takeScreenshot = (
 
     $Screenshot.onBeforeScreenshot($el)
 
-    if ($dom.isElement(subject) || isRemoteElement) {
+    if ($dom.isElement(subject) || isRemoteSubject(subject)) {
       return takeElementScreenshot(page, state, automationOptions)
     }
 
@@ -575,7 +557,7 @@ export default function (Commands, Cypress, cy, state, config) {
 
     screenshotConfig.capture = 'runner'
 
-    return takeScreenshot(Cypress, state, screenshotConfig, {
+    return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
       runnable,
       simple,
       testFailure: true,
@@ -651,7 +633,7 @@ export default function (Commands, Cypress, cy, state, config) {
 
       state('screenshotTaken', true)
 
-      return takeScreenshot(Cypress, state, screenshotConfig, {
+      return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
         name,
         subject,
         runnable,

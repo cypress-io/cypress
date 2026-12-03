@@ -8,13 +8,13 @@ import type { Log } from '../../../cypress/log'
 import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import { getAliasedRequests, isDynamicAliasingPossible } from '../../net-stubbing/aliasing'
 import { aliasRe, aliasIndexRe, aliasDisplayName } from '../../aliases'
-import { extendRemoteSubject, getRemoteWithinSubject, isExperimentalDriverEnabled, isRemoteSubject, throwUnsupportedOption } from '../../remote'
+import { extendRemoteSubject, isRemoteSubject } from '../../remote'
 
-type GetOptions = Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.Withinable & Cypress.Shadow & {
+export type GetOptions = Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.Withinable & Cypress.Shadow & {
   _log?: Log
 }>
 
-type ContainsOptions = Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.CaseMatchable & Cypress.Shadow>
+export type ContainsOptions = Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.CaseMatchable & Cypress.Shadow>
 
 type QueryCommandOptions = 'get' | 'contains' | 'shadow' | ''
 
@@ -152,50 +152,147 @@ function validateTimeoutFromOpts (options: GetOptions | ContainsOptions | Cypres
   }
 }
 
-export default (Commands, Cypress, cy, state) => {
-  Commands.addQuery('get', function get (selector, userOptions: GetOptions = {}) {
-    if ((userOptions === null) || _.isArray(userOptions) || !_.isPlainObject(userOptions)) {
-      $errUtils.throwErrByPath('get.invalid_options', {
-        args: { options: userOptions },
-      })
+export function setUpGet (this, Cypress, cy, selector, userOptions: GetOptions) {
+  if ((userOptions === null) || _.isArray(userOptions) || !_.isPlainObject(userOptions)) {
+    $errUtils.throwErrByPath('get.invalid_options', {
+      args: { options: userOptions },
+    })
+  }
+
+  validateTimeoutFromOpts(userOptions, 'get')
+
+  const log = userOptions._log || Cypress.log({
+    message: selector,
+    type: 'parent',
+    hidden: userOptions.log === false,
+    timeout: userOptions.timeout,
+    consoleProps: () => ({}),
+  })
+
+  this.set('timeout', userOptions.timeout)
+  this.set('_log', log)
+
+  return { log, aliasQuery: aliasRe.test(selector) ? getAlias.call(this, selector, log, cy) : undefined }
+}
+
+export function setUpContains (this, Cypress, cy, filter, text, userOptions: ContainsOptions) {
+  if (_.isRegExp(text)) {
+    // .contains(filter, text)
+    // Do nothing
+  } else if (_.isObject(text)) {
+    // .contains(text, userOptions)
+    userOptions = text
+    text = filter
+    filter = ''
+  } else if (_.isUndefined(text)) {
+    // .contains(text)
+    text = filter
+    filter = ''
+  }
+
+  // https://github.com/cypress-io/cypress/issues/1119
+  if (text === 0) {
+    // text can be 0 but should not be falsy
+    text = '0'
+  }
+
+  if (userOptions.matchCase === true && _.isRegExp(text) && text.flags.includes('i')) {
+    $errUtils.throwErrByPath('contains.regex_conflict')
+  }
+
+  if (!(_.isString(text) || _.isFinite(text) || _.isRegExp(text))) {
+    $errUtils.throwErrByPath('contains.invalid_argument')
+  }
+
+  if (_.isBlank(text)) {
+    $errUtils.throwErrByPath('contains.empty_string')
+  }
+
+  validateTimeoutFromOpts(userOptions, 'contains')
+
+  // find elements by the :cy-contains pseudo selector
+  // and any submit inputs with the attributeContainsWord selector
+  const selector = $dom.getContainsSelector(text, filter, { matchCase: true, ...userOptions })
+  const displayName = $utils.stringify(_.compact([filter, text]))
+
+  const log = Cypress.log({
+    message: displayName,
+    type: this.hasPreviouslyLinkedCommand() ? 'child' : 'parent',
+    hidden: userOptions.log === false,
+    timeout: userOptions.timeout,
+    consoleProps: () => ({}),
+  })
+
+  const getOptions = _.extend({ _log: log }, userOptions) as GetOptions
+
+  const getPhrase = () => {
+    // `withinSubject` is unset until a subject element has been searched, which never
+    // happens when the subject is empty: a page without a <body>, or a `.within()`
+    // element missing from the page. onFail runs before every retry, so
+    // throwing here would also stop `contains` from retrying.
+    const isWithinElement = !!getOptions.withinSubject && !cy.$$(getOptions.withinSubject).is('body')
+
+    if (filter && isWithinElement) {
+      const node = $dom.stringify(getOptions.withinSubject, 'short')
+
+      return `within the element: ${node} and with the selector: '${filter}' `
     }
 
-    validateTimeoutFromOpts(userOptions, 'get')
+    if (filter) {
+      return `within the selector: '${filter}' `
+    }
 
-    const log = userOptions._log || Cypress.log({
-      message: selector,
-      type: 'parent',
-      hidden: userOptions.log === false,
-      timeout: userOptions.timeout,
-      consoleProps: () => ({}),
-    })
+    if (isWithinElement) {
+      const node = $dom.stringify(getOptions.withinSubject, 'short')
 
-    this.set('timeout', userOptions.timeout)
-    this.set('_log', log)
+      return `within the element: ${node} `
+    }
 
-    if (aliasRe.test(selector)) {
-      return getAlias.call(this, selector, log, cy)
+    return ''
+  }
+
+  this.set('timeout', userOptions.timeout)
+  this.set('onFail', (err) => {
+    switch (err.type) {
+      case 'length':
+        if (err.expected > 1) {
+          const { message, docsUrl, docsUrlTitle, triggerAction } = $errUtils.cypressErrByPath('contains.length_option')
+
+          err.message = message
+          err.docsUrl = docsUrl
+          err.docsUrlTitle = docsUrlTitle
+          err.triggerAction = triggerAction
+          err.retry = false
+        }
+
+        break
+      case 'existence':
+        if (err.negated) {
+          err.message = `Expected not to find content: '${text}' ${getPhrase()}but continuously found it.`
+        } else {
+          err.message = `Expected to find content: '${text}' ${getPhrase()}but never did.`
+        }
+
+        break
+      default:
+        break
+    }
+  })
+
+  return { selector, text, displayName, log, getOptions }
+}
+
+export default (Commands, Cypress, cy, state) => {
+  Commands.addQuery('get', function get (selector, userOptions: GetOptions = {}) {
+    const { log, aliasQuery } = setUpGet.call(this, Cypress, cy, selector, userOptions)
+
+    if (aliasQuery) {
+      return aliasQuery
     }
 
     const withinSubject = cy.state('withinSubjectChain')
 
     const includeShadowDom = resolveShadowDomInclusion(Cypress, userOptions.includeShadowDom)
-
-    if (isExperimentalDriverEnabled(Cypress)) {
-      if (userOptions.withinSubject !== undefined) {
-        throwUnsupportedOption('get', 'within')
-      }
-
-      return () => {
-        if (withinSubject) {
-          const within = getRemoteWithinSubject(() => cy.getSubjectFromChain(withinSubject), 'get')
-
-          return extendRemoteSubject('get', within, { type: 'traversal', method: 'find', args: [selector], includeShadowDom }, selector)
-        }
-
-        return extendRemoteSubject('get', undefined, { type: 'get', selector, includeShadowDom }, selector)
-      }
-    }
 
     return () => {
       Cypress.ensure.commandCanCommunicateWithAUT(cy)
@@ -249,120 +346,11 @@ export default (Commands, Cypress, cy, state) => {
     }
   })
 
-  Commands.addQuery('contains', function contains (filter, text, userOptions: ContainsOptions = {}) {
-    if (_.isRegExp(text)) {
-      // .contains(filter, text)
-      // Do nothing
-    } else if (_.isObject(text)) {
-      // .contains(text, userOptions)
-      userOptions = text
-      text = filter
-      filter = ''
-    } else if (_.isUndefined(text)) {
-      // .contains(text)
-      text = filter
-      filter = ''
-    }
-
-    // https://github.com/cypress-io/cypress/issues/1119
-    if (text === 0) {
-      // text can be 0 but should not be falsy
-      text = '0'
-    }
-
-    if (userOptions.matchCase === true && _.isRegExp(text) && text.flags.includes('i')) {
-      $errUtils.throwErrByPath('contains.regex_conflict')
-    }
-
-    if (!(_.isString(text) || _.isFinite(text) || _.isRegExp(text))) {
-      $errUtils.throwErrByPath('contains.invalid_argument')
-    }
-
-    if (_.isBlank(text)) {
-      $errUtils.throwErrByPath('contains.empty_string')
-    }
-
-    validateTimeoutFromOpts(userOptions, 'contains')
-
-    // find elements by the :cy-contains pseudo selector
-    // and any submit inputs with the attributeContainsWord selector
-    const selector = $dom.getContainsSelector(text, filter, { matchCase: true, ...userOptions })
-    const displayName = $utils.stringify(_.compact([filter, text]))
-
-    const log = Cypress.log({
-      message: displayName,
-      type: this.hasPreviouslyLinkedCommand() ? 'child' : 'parent',
-      hidden: userOptions.log === false,
-      timeout: userOptions.timeout,
-      consoleProps: () => ({}),
-    })
-
-    const getOptions = _.extend({ _log: log }, userOptions) as GetOptions
+  Commands.addQuery('contains', function contains (filter, textArg, userOptions: ContainsOptions = {}) {
+    const { selector, text, displayName, log, getOptions } = setUpContains.call(this, Cypress, cy, filter, textArg, userOptions)
     const getFn = cy.now('get', selector, getOptions)
 
-    const getPhrase = () => {
-      // `withinSubject` is unset until a subject element has been searched, which never
-      // happens when the subject is empty: a page without a <body>, or a `.within()`
-      // element missing from the page. onFail runs before every retry, so
-      // throwing here would also stop `contains` from retrying.
-      const isWithinElement = !!getOptions.withinSubject && !cy.$$(getOptions.withinSubject).is('body')
-
-      if (filter && isWithinElement) {
-        const node = $dom.stringify(getOptions.withinSubject, 'short')
-
-        return `within the element: ${node} and with the selector: '${filter}' `
-      }
-
-      if (filter) {
-        return `within the selector: '${filter}' `
-      }
-
-      if (isWithinElement) {
-        const node = $dom.stringify(getOptions.withinSubject, 'short')
-
-        return `within the element: ${node} `
-      }
-
-      return ''
-    }
-
-    this.set('timeout', userOptions.timeout)
-    this.set('onFail', (err) => {
-      switch (err.type) {
-        case 'length':
-          if (err.expected > 1) {
-            const { message, docsUrl, docsUrlTitle, triggerAction } = $errUtils.cypressErrByPath('contains.length_option')
-
-            err.message = message
-            err.docsUrl = docsUrl
-            err.docsUrlTitle = docsUrlTitle
-            err.triggerAction = triggerAction
-            err.retry = false
-          }
-
-          break
-        case 'existence':
-          if (err.negated) {
-            err.message = `Expected not to find content: '${text}' ${getPhrase()}but continuously found it.`
-          } else {
-            err.message = `Expected to find content: '${text}' ${getPhrase()}but never did.`
-          }
-
-          break
-        default:
-          break
-      }
-    })
-
     const withinSubject = cy.state('withinSubjectChain')
-
-    if (isExperimentalDriverEnabled(Cypress)) {
-      return (subject) => {
-        const scope = subject ?? (withinSubject ? getRemoteWithinSubject(() => cy.getSubjectFromChain(withinSubject), 'contains') : undefined)
-
-        return extendRemoteSubject('contains', scope, { type: 'contains', selector }, displayName)
-      }
-    }
 
     return (subject) => {
       Cypress.ensure.isType(subject, ['optional', 'element', 'window', 'document'], this.get('name'), cy)
@@ -407,38 +395,6 @@ export default (Commands, Cypress, cy, state) => {
     }
   })
 
-  // tabs and cross-origin frames are only reachable through the experimental driver's automation, so the
-  // legacy driver doesn't register these at all
-  if (isExperimentalDriverEnabled(Cypress)) {
-    Commands.addQuery('tab', function tab (url?: string | RegExp, userOptions: Partial<Cypress.LogTimeoutOptions> = {}) {
-      const displayName = url === undefined ? 'a tab' : `a tab matching ${String(url)}`
-
-      if (userOptions.log !== false) {
-        Cypress.log({ message: url === undefined ? '' : String(url), timeout: userOptions.timeout })
-      }
-
-      this.set('timeout', userOptions.timeout)
-
-      const tabUrl = _.isRegExp(url) ? { source: url.source, flags: url.flags } : url
-
-      return () => extendRemoteSubject('tab', undefined, { type: 'tab', url: tabUrl }, displayName)
-    })
-
-    Commands.addQuery('frame', function frame (userOptions: Partial<Cypress.LogTimeoutOptions> = {}) {
-      const log = userOptions.log !== false && Cypress.log({ timeout: userOptions.timeout })
-
-      this.set('timeout', userOptions.timeout)
-
-      return (subject) => {
-        if (!isRemoteSubject(subject)) {
-          $errUtils.throwErrByPath('experimental_driver.unsupported_subject', { onFail: log, args: { cmd: 'frame' } })
-        }
-
-        return extendRemoteSubject('frame', subject, { type: 'frame', selector: subject.selector }, `${subject.selector} (frame)`)
-      }
-    })
-  }
-
   Commands.addQuery('shadow', function contains (userOptions: Cypress.LogTimeoutOptions) {
     userOptions = userOptions || {}
     const log = Cypress.log({
@@ -467,7 +423,7 @@ export default (Commands, Cypress, cy, state) => {
     })
 
     return (subject) => {
-      if (isExperimentalDriverEnabled(Cypress) && isRemoteSubject(subject)) {
+      if (isRemoteSubject(subject)) {
         return extendRemoteSubject('shadow', subject, { type: 'shadow' }, 'shadow')
       }
 

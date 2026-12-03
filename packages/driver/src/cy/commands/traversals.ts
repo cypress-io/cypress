@@ -5,7 +5,7 @@ import { resolveShadowDomInclusion } from '../../cypress/shadow_dom_utils'
 import $errUtils from '../../cypress/error_utils'
 import type { QueryStep } from '../../remote/protocol'
 import { subjectChainToString } from '../../cypress/error_messages'
-import { extendRemoteSubject, isExperimentalDriverEnabled, isRemoteSubject } from '../remote'
+import { extendRemoteSubject, isRemoteSubject } from '../remote'
 import { TRAVERSALS, traverse } from '../../dom/traversal'
 
 type TraversalOptions = Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.Shadow>
@@ -63,7 +63,7 @@ export default (Commands, Cypress, cy) => {
       const includeShadowDom = resolveShadowDomInclusion(Cypress, userOptions.includeShadowDom)
 
       return (subject) => {
-        if (isExperimentalDriverEnabled(Cypress) && isRemoteSubject(subject)) {
+        if (isRemoteSubject(subject)) {
           return extendRemoteSubject(traversal, subject, getRemoteStep(traversal, includeShadowDom, arg1, arg2), selector || traversal)
         }
 

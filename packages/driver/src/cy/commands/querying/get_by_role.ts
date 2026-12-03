@@ -13,7 +13,6 @@ import {
 } from '../../../dom/accessibility'
 import { explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
 import { isNativeOnly, matchesRole } from './role_match'
-import { extendRemoteSubject, getRemoteWithinSubject, isExperimentalDriverEnabled } from '../../remote'
 import type { GetByRoleOptions } from './role_match'
 import type { GetByQuery, GetByRoot, Search } from './get_by'
 
@@ -88,7 +87,7 @@ const validateNative = (role: string, { native }: GetByRoleOptions) => {
   }
 }
 
-const describeQuery = (role: string, { name, hidden = false, native }: GetByRoleOptions) => {
+export const describeQuery = (role: string, { name, hidden = false, native }: GetByRoleOptions) => {
   const nameHint = name === undefined ? '' : ` and name ${describeMatcher(name)}`
   const noun = _.compact([!hidden && 'accessible', isNativeOnly(role, native) && 'native', 'element']).join(' ')
 
@@ -120,35 +119,24 @@ const getNotFoundHint = (roots: GetByRoot[], role: string, options: GetByRoleOpt
   }).message
 }
 
+export function setUpGetByRole (command, Cypress, cy, role: unknown, userOptions: unknown) {
+  validateRole(role)
+  validateOptions(GET_BY_ROLE, userOptions)
+
+  const options = pickOptions(GET_BY_ROLE, userOptions)
+
+  validateNative(role, options)
+
+  const includeShadowDom = resolveShadowDomInclusion(Cypress, userOptions.includeShadowDom)
+  const withinSubject = cy.state('withinSubjectChain')
+  const log = logQuery(command, Cypress, role, options, userOptions)
+
+  return { role, options, includeShadowDom, withinSubject, log }
+}
+
 export default (Commands, Cypress, cy) => {
-  Commands.addQuery('getByRole', function getByRole (role: unknown, userOptions: unknown = {}) {
-    validateRole(role)
-    validateOptions(GET_BY_ROLE, userOptions)
-
-    const options = pickOptions(GET_BY_ROLE, userOptions)
-
-    validateNative(role, options)
-
-    const includeShadowDom = resolveShadowDomInclusion(Cypress, userOptions.includeShadowDom)
-    const withinSubject = cy.state('withinSubjectChain')
-    const log = logQuery(this, Cypress, role, options, userOptions)
-
-    // the matching runs in the AUT, so the name has to cross as JSON; a failure there has no search to describe
-    if (isExperimentalDriverEnabled(Cypress)) {
-      const { name: matcher } = options
-
-      if (typeof matcher === 'function') {
-        return $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd: 'getByRole' } })
-      }
-
-      const name = _.isRegExp(matcher) ? { source: matcher.source, flags: matcher.flags } : matcher
-
-      return (subject) => {
-        const scope = subject ?? (withinSubject ? getRemoteWithinSubject(() => cy.getSubjectFromChain(withinSubject), 'getByRole') : undefined)
-
-        return extendRemoteSubject('getByRole', scope, { type: 'role', role, name, hidden: options.hidden, native: options.native, includeShadowDom }, describeQuery(role, options))
-      }
-    }
+  Commands.addQuery('getByRole', function getByRole (roleArg: unknown, userOptions: unknown = {}) {
+    const { role, options, includeShadowDom, withinSubject, log } = setUpGetByRole(this, Cypress, cy, roleArg, userOptions)
 
     // Kept from the most recent attempt so a failure can describe it.
     let lastSearch: Search | undefined

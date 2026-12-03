@@ -20,7 +20,7 @@ A change to the driver, the runner's injection scripts, the proxy, or browser au
 
 - **Legacy driver:** run the specs for the area you changed with `yarn workspace @packages/driver cypress:run -- --spec <path-to-spec>`.
 - **Experimental driver:** run `yarn workspace @packages/driver cypress:run:experimental-driver`, which runs only the specs in `EXPERIMENTAL_DRIVER_SPECS` plus `cy/experimental_driver.cy.ts`. Pass `--spec` to narrow it to one of those.
-- **Gate experimental-only behavior** on `experimentalDriver` in the resolved config (`isExperimentalDriverEnabled(Cypress)` in the driver), so a run without the environment variable behaves as it does on `develop`. Anything that has to change both drivers goes under [Changes that affect every run](#changes-that-affect-every-run).
+- **Put experimental-only behavior in the experimental driver** (`packages/driver/src/cy/remote/experimental_driver.ts`), so a run without the environment variable behaves as it does on `develop`. `createDriver` in `cy/driver/index.ts` is the one place the driver reads `experimentalDriver`; it sets `cy.driver` once per spec. A command that works differently under the experimental driver goes in `cy/remote/commands/`, which registers ahead of the built-ins and replaces the built-in of the same name. A difference inside a shared command goes through a hook on the `Driver` interface (`cy/driver/types.ts`) that the legacy driver leaves out. Anything that has to change both drivers goes under [Changes that affect every run](#changes-that-affect-every-run).
 
 ## Cookies and storage
 

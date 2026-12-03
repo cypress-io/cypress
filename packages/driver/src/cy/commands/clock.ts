@@ -4,8 +4,6 @@ import Promise from 'bluebird'
 import type { Clock } from '../../cypress/clock'
 import { create as createClock } from '../../cypress/clock'
 import $errUtils from '../../cypress/error_utils'
-import { isExperimentalDriverEnabled } from '../remote'
-import { createRemoteClock } from '../remote/clock'
 import type { RemoteClock } from '../remote/clock'
 
 // what the legacy clock and the experimental driver's clock share
@@ -109,7 +107,7 @@ export default function (Commands, Cypress, cy, state) {
         })
       }
 
-      const remoteClock = isExperimentalDriverEnabled(Cypress) ? createRemoteClock(Cypress, now, methods) : undefined
+      const remoteClock: RemoteClock | undefined = cy.driver.createClock?.(now, methods)
 
       clock = remoteClock ?? createClock(state('window'), now, methods)
 
