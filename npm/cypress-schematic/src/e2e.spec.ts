@@ -41,17 +41,17 @@ const useRepoCypress = async (projectPath: string) => {
   await fs.remove(installedCypress)
   await fs.ensureDir(installedCypress)
 
-  for (const entry of await fs.readdir(cliPath)) {
-    if (entry === 'node_modules') continue
+  for (const entry of await fs.readdir(cliPath, { withFileTypes: true })) {
+    if (entry.name === 'node_modules') continue
 
-    const from = path.join(cliPath, entry)
-    const to = path.join(installedCypress, entry)
+    const from = path.join(cliPath, entry.name)
+    const to = path.join(installedCypress, entry.name)
 
     // A symlinked `cypress/angular` would resolve `@angular/*` from the monorepo instead of the project
-    if (entry === 'angular') {
+    if (entry.name === 'angular') {
       await fs.copy(from, to)
     } else {
-      await fs.symlink(from, to)
+      await fs.symlink(from, to, entry.isDirectory() ? 'junction' : 'file')
     }
   }
 }
