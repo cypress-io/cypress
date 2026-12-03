@@ -117,7 +117,6 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     * the binaries for `<commit sha>` are moved from `beta` to the `desktop` folder for `<new target version>` in S3
     * the Cloudflare cache for this version is purged
     * the pre-prod `cypress.tgz` NPM package is converted to a stable NPM package ready for release
-    * if on MacOS, you will need to prefix the command with `COPYFILE_DISABLE=1` as OSX may include hidden files in the `.tgz` file of the binary
 
     ```shell
     yarn prepare-release-artifacts --sha <commit sha> --version <new target version>

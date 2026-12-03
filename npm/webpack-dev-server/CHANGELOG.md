@@ -1,3 +1,10 @@
+# [@[secure]/webpack-dev-server-v6.2.3](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.2...@[secure]/webpack-dev-server-v6.2.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* compile Angular [secure] specs that the app build tsconfig excludes ([#35542](https://github.com/[secure]-io/[secure]/issues/35542)) ([277544c](https://github.com/[secure]-io/[secure]/commit/277544ccd68b9970ab495cf52bfad79bf94afe42))
+
 # [@[secure]/webpack-dev-server-v6.2.2](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.1...@[secure]/webpack-dev-server-v6.2.2) (2026-12-01)
 
 
