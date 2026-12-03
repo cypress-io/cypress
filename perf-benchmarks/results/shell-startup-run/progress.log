@@ -4,3 +4,7 @@
 2026-12-03T02:27:23.051Z [2/44] shell-startup-run-001-pw-1.65.1-w1-one-spec-warmup (idle 97.5%)
 2026-12-03T02:27:26.116Z     ok wall 2.6 s cpu 4.438 s foreign 0.167
 2026-12-03T02:27:31.130Z [3/44] shell-startup-run-002-pw-1.65.1-w1-one-spec-shell159-bundled-warmup (idle 99.4%)
+2026-12-03T02:27:33.817Z     ok wall 2.3 s cpu 3.258 s foreign 0.271
+2026-12-03T02:27:38.832Z [4/44] shell-startup-run-003-pw-1.65.1-w1-one-spec-shell157-warmup (idle 99.4%)
+2026-12-03T02:27:41.536Z     ok wall 2.3 s cpu 3.37 s foreign 0.092
+2026-12-03T02:27:46.551Z [5/44] shell-startup-run-004-cy-16.5.0-one-spec-r1 (idle 98.7%)
