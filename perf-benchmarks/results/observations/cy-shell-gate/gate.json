@@ -1,0 +1,1165 @@
+{
+ "pass": true,
+ "project": "/home/user/bench-work/projects/e2e/cy-16.5.0",
+ "runs": {
+  "cft157": {
+   "id": "dev-cy-shell-smoke-000-cy-16.5.0-cft157-video-r1",
+   "wallMs": 217748,
+   "browser": {
+    "name": "chrome-for-testing",
+    "version": "157.0.8103.78",
+    "launches": 1,
+    "chromeProcesses": 1,
+    "launchToProcessMs": -2,
+    "processToFirstTestMs": 3981,
+    "launchToFirstTestMs": 3979
+   },
+   "totals": {
+    "specFiles": 31,
+    "tests": 189,
+    "passed": 189,
+    "failed": 0,
+    "pending": 0,
+    "skipped": 0,
+    "sumSpecDurationMs": 130559,
+    "sumSetupMs": 6915,
+    "sumTeardownMs": 37875,
+    "firstTestToLastEndMs": 210182,
+    "shutdownMs": 1340,
+    "runUrl": null
+   },
+   "problems": []
+  },
+  "shell157": {
+   "id": "dev-cy-shell-smoke-001-cy-16.5.0-shell157-video-r1",
+   "wallMs": 210935,
+   "browser": {
+    "name": "chrome-for-testing",
+    "version": "157.0.8103.78",
+    "launches": 1,
+    "chromeProcesses": 1,
+    "launchToProcessMs": 4,
+    "processToFirstTestMs": 2324,
+    "launchToFirstTestMs": 2328
+   },
+   "totals": {
+    "specFiles": 31,
+    "tests": 189,
+    "passed": 189,
+    "failed": 0,
+    "pending": 0,
+    "skipped": 0,
+    "sumSpecDurationMs": 127419,
+    "sumSetupMs": 6278,
+    "sumTeardownMs": 38212,
+    "firstTestToLastEndMs": 205853,
+    "shutdownMs": 1270,
+    "runUrl": null
+   },
+   "problems": []
+  }
+ },
+ "checks": [
+  {
+   "name": "cft157: run recorded",
+   "ok": true,
+   "detail": "dev-cy-shell-smoke-000-cy-16.5.0-cft157-video-r1"
+  },
+  {
+   "name": "cft157: run passed validation",
+   "ok": true,
+   "detail": "ok"
+  },
+  {
+   "name": "cft157: all tests passed",
+   "ok": true,
+   "detail": {
+    "specFiles": 31,
+    "tests": 189,
+    "passed": 189,
+    "failed": 0,
+    "pending": 0,
+    "skipped": 0,
+    "sumSpecDurationMs": 130559,
+    "sumSetupMs": 6915,
+    "sumTeardownMs": 37875,
+    "firstTestToLastEndMs": 210182,
+    "shutdownMs": 1340,
+    "runUrl": null
+   }
+  },
+  {
+   "name": "cft157: Cypress reports Chrome for Testing 157",
+   "ok": true,
+   "detail": {
+    "name": "chrome-for-testing",
+    "version": "157.0.8103.78",
+    "launches": 1,
+    "chromeProcesses": 1,
+    "launchToProcessMs": -2,
+    "processToFirstTestMs": 3981,
+    "launchToFirstTestMs": 3979
+   }
+  },
+  {
+   "name": "cft157: the intended binary ran exactly once, with a debugging port",
+   "ok": true,
+   "detail": {
+    "chromeProcesses": 1,
+    "launches": 1,
+    "binary": "chrome for testing"
+   }
+  },
+  {
+   "name": "shell157: run recorded",
+   "ok": true,
+   "detail": "dev-cy-shell-smoke-001-cy-16.5.0-shell157-video-r1"
+  },
+  {
+   "name": "shell157: run passed validation",
+   "ok": true,
+   "detail": "ok"
+  },
+  {
+   "name": "shell157: all tests passed",
+   "ok": true,
+   "detail": {
+    "specFiles": 31,
+    "tests": 189,
+    "passed": 189,
+    "failed": 0,
+    "pending": 0,
+    "skipped": 0,
+    "sumSpecDurationMs": 127419,
+    "sumSetupMs": 6278,
+    "sumTeardownMs": 38212,
+    "firstTestToLastEndMs": 205853,
+    "shutdownMs": 1270,
+    "runUrl": null
+   }
+  },
+  {
+   "name": "shell157: Cypress reports Chrome for Testing 157",
+   "ok": true,
+   "detail": {
+    "name": "chrome-for-testing",
+    "version": "157.0.8103.78",
+    "launches": 1,
+    "chromeProcesses": 1,
+    "launchToProcessMs": 4,
+    "processToFirstTestMs": 2324,
+    "launchToFirstTestMs": 2328
+   }
+  },
+  {
+   "name": "shell157: the intended binary ran exactly once, with a debugging port",
+   "ok": true,
+   "detail": {
+    "chromeProcesses": 1,
+    "launches": 1,
+    "binary": "/home/user/bench-work/chrome/shell-157.0.8103.78/chrome-headless-shell-linux64/chrome-headless-shell"
+   }
+  },
+  {
+   "name": "cft157: one video per spec file",
+   "ok": true,
+   "detail": "31 videos, 31 spec files"
+  },
+  {
+   "name": "cft157: every video is non-empty",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "cft157: every video's middle frame is non-blank",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "cft157: screenshots taken",
+   "ok": true,
+   "detail": "1 screenshots"
+  },
+  {
+   "name": "cft157: every screenshot is non-blank",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "shell157: one video per spec file",
+   "ok": true,
+   "detail": "31 videos, 31 spec files"
+  },
+  {
+   "name": "shell157: every video is non-empty",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "shell157: every video's middle frame is non-blank",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "shell157: screenshots taken",
+   "ok": true,
+   "detail": "1 screenshots"
+  },
+  {
+   "name": "shell157: every screenshot is non-blank",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "cft157: every spec's video has the same dimensions",
+   "ok": true,
+   "detail": [
+    "1280x632"
+   ]
+  },
+  {
+   "name": "shell157: every spec's video has the same dimensions",
+   "ok": true,
+   "detail": [
+    "1280x720"
+   ]
+  },
+  {
+   "name": "video widths match the Chrome for Testing control",
+   "ok": true,
+   "detail": {
+    "cft157": [
+     "1280x632"
+    ],
+    "shell157": [
+     "1280x720"
+    ]
+   }
+  },
+  {
+   "name": "shell videos keep moving like their Chrome for Testing twins",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "the same screenshots were taken",
+   "ok": true,
+   "detail": {
+    "cft157": [
+     "misc/responsive.cy.ts/responsive-mobile-catalog.png"
+    ],
+    "shell157": [
+     "misc/responsive.cy.ts/responsive-mobile-catalog.png"
+    ]
+   }
+  },
+  {
+   "name": "screenshot dimensions match the Chrome for Testing control",
+   "ok": true,
+   "detail": []
+  }
+ ],
+ "media": {
+  "cft157": {
+   "videos": [
+    {
+     "file": "videos/account/addresses-import.cy.ts.mp4",
+     "bytes": 482906,
+     "width": 1280,
+     "height": 632,
+     "frames": 92,
+     "durationS": 3.68,
+     "mid": {
+      "ymin": 1,
+      "ymax": 255,
+      "yavg": 156.261
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/avatar-upload.cy.ts.mp4",
+     "bytes": 420244,
+     "width": 1280,
+     "height": 632,
+     "frames": 72,
+     "durationS": 2.88,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 156.24
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/data-export.cy.ts.mp4",
+     "bytes": 328603,
+     "width": 1280,
+     "height": 632,
+     "frames": 61,
+     "durationS": 2.44,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.42
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/preferences.cy.ts.mp4",
+     "bytes": 925024,
+     "width": 1280,
+     "height": 632,
+     "frames": 99,
+     "durationS": 3.96,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 156.914
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/profile.cy.ts.mp4",
+     "bytes": 919953,
+     "width": 1280,
+     "height": 632,
+     "frames": 142,
+     "durationS": 5.68,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.76
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/dashboard.cy.ts.mp4",
+     "bytes": 462205,
+     "width": 1280,
+     "height": 632,
+     "frames": 59,
+     "durationS": 2.36,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.756
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/featured-dnd.cy.ts.mp4",
+     "bytes": 551752,
+     "width": 1280,
+     "height": 632,
+     "frames": 65,
+     "durationS": 2.6,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.86
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/orders-export.cy.ts.mp4",
+     "bytes": 919866,
+     "width": 1280,
+     "height": 632,
+     "frames": 88,
+     "durationS": 3.52,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.642
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/orders-table.cy.ts.mp4",
+     "bytes": 2230161,
+     "width": 1280,
+     "height": 632,
+     "frames": 216,
+     "durationS": 8.64,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 157.132
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/products-admin.cy.ts.mp4",
+     "bytes": 1676738,
+     "width": 1280,
+     "height": 632,
+     "frames": 182,
+     "durationS": 7.28,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 152.278
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/login-ui.cy.ts.mp4",
+     "bytes": 1168512,
+     "width": 1280,
+     "height": 632,
+     "frames": 169,
+     "durationS": 6.76,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.125
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/password-reset.cy.ts.mp4",
+     "bytes": 706006,
+     "width": 1280,
+     "height": 632,
+     "frames": 104,
+     "durationS": 4.16,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 153.384
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/session-api.cy.ts.mp4",
+     "bytes": 577940,
+     "width": 1280,
+     "height": 632,
+     "frames": 82,
+     "durationS": 3.28,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 102.055
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/sso-origin.cy.ts.mp4",
+     "bytes": 756456,
+     "width": 1280,
+     "height": 632,
+     "frames": 119,
+     "durationS": 4.76,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 76.2721
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/cart/cart.cy.ts.mp4",
+     "bytes": 942771,
+     "width": 1280,
+     "height": 632,
+     "frames": 102,
+     "durationS": 4.08,
+     "mid": {
+      "ymin": 1,
+      "ymax": 255,
+      "yavg": 154.933
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/filters-sort.cy.ts.mp4",
+     "bytes": 1228314,
+     "width": 1280,
+     "height": 632,
+     "frames": 130,
+     "durationS": 5.2,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 152.529
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/pagination.cy.ts.mp4",
+     "bytes": 646723,
+     "width": 1280,
+     "height": 632,
+     "frames": 67,
+     "durationS": 2.68,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 121.459
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/search.cy.ts.mp4",
+     "bytes": 1278252,
+     "width": 1280,
+     "height": 632,
+     "frames": 164,
+     "durationS": 6.56,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 126.907
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/stubbed-responses.cy.ts.mp4",
+     "bytes": 936255,
+     "width": 1280,
+     "height": 632,
+     "frames": 112,
+     "durationS": 4.48,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 152.981
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/checkout/checkout-api-seeded.cy.ts.mp4",
+     "bytes": 618264,
+     "width": 1280,
+     "height": 632,
+     "frames": 68,
+     "durationS": 2.72,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 153.775
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/checkout/checkout-happy.cy.ts.mp4",
+     "bytes": 1400515,
+     "width": 1280,
+     "height": 632,
+     "frames": 195,
+     "durationS": 7.8,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.287
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/checkout/checkout-validation.cy.ts.mp4",
+     "bytes": 1797583,
+     "width": 1280,
+     "height": 632,
+     "frames": 304,
+     "durationS": 12.16,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 157.875
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/command-palette.cy.ts.mp4",
+     "bytes": 858962,
+     "width": 1280,
+     "height": 632,
+     "frames": 84,
+     "durationS": 3.36,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 158.147
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/content-pages.cy.ts.mp4",
+     "bytes": 838030,
+     "width": 1280,
+     "height": 632,
+     "frames": 109,
+     "durationS": 4.36,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 156.098
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/fixtures-and-files.cy.ts.mp4",
+     "bytes": 144254,
+     "width": 1280,
+     "height": 632,
+     "frames": 31,
+     "durationS": 1.24,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.548
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/journal-infinite-scroll.cy.ts.mp4",
+     "bytes": 906616,
+     "width": 1280,
+     "height": 632,
+     "frames": 90,
+     "durationS": 3.6,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 149.289
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/notifications.cy.ts.mp4",
+     "bytes": 853991,
+     "width": 1280,
+     "height": 632,
+     "frames": 78,
+     "durationS": 3.12,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 90.8024
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/responsive.cy.ts.mp4",
+     "bytes": 501238,
+     "width": 1280,
+     "height": 632,
+     "frames": 69,
+     "durationS": 2.76,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 151.269
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/product/detail.cy.ts.mp4",
+     "bytes": 1020677,
+     "width": 1280,
+     "height": 632,
+     "frames": 118,
+     "durationS": 4.72,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 152.634
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/product/reviews.cy.ts.mp4",
+     "bytes": 1205686,
+     "width": 1280,
+     "height": 632,
+     "frames": 105,
+     "durationS": 4.2,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.401
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/smoke/home.cy.ts.mp4",
+     "bytes": 257459,
+     "width": 1280,
+     "height": 632,
+     "frames": 25,
+     "durationS": 1,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 107.237
+     },
+     "frozenTailS": 0
+    }
+   ],
+   "shots": [
+    {
+     "file": "misc/responsive.cy.ts/responsive-mobile-catalog.png",
+     "width": 320,
+     "height": 568,
+     "luma": {
+      "ymin": 42,
+      "ymax": 235,
+      "yavg": 225.575
+     }
+    }
+   ]
+  },
+  "shell157": {
+   "videos": [
+    {
+     "file": "videos/account/addresses-import.cy.ts.mp4",
+     "bytes": 505005,
+     "width": 1280,
+     "height": 720,
+     "frames": 60,
+     "durationS": 2.4,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 157.124
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/avatar-upload.cy.ts.mp4",
+     "bytes": 375975,
+     "width": 1280,
+     "height": 720,
+     "frames": 60,
+     "durationS": 2.4,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 157.671
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/data-export.cy.ts.mp4",
+     "bytes": 271348,
+     "width": 1280,
+     "height": 720,
+     "frames": 54,
+     "durationS": 2.16,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.711
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/preferences.cy.ts.mp4",
+     "bytes": 900708,
+     "width": 1280,
+     "height": 720,
+     "frames": 97,
+     "durationS": 3.88,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 157.098
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/account/profile.cy.ts.mp4",
+     "bytes": 981551,
+     "width": 1280,
+     "height": 720,
+     "frames": 139,
+     "durationS": 5.56,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.883
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/dashboard.cy.ts.mp4",
+     "bytes": 527265,
+     "width": 1280,
+     "height": 720,
+     "frames": 89,
+     "durationS": 3.56,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 149.503
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/featured-dnd.cy.ts.mp4",
+     "bytes": 558295,
+     "width": 1280,
+     "height": 720,
+     "frames": 64,
+     "durationS": 2.56,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.831
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/orders-export.cy.ts.mp4",
+     "bytes": 923725,
+     "width": 1280,
+     "height": 720,
+     "frames": 87,
+     "durationS": 3.48,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.415
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/orders-table.cy.ts.mp4",
+     "bytes": 2228670,
+     "width": 1280,
+     "height": 720,
+     "frames": 211,
+     "durationS": 8.44,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.265
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/admin/products-admin.cy.ts.mp4",
+     "bytes": 1721456,
+     "width": 1280,
+     "height": 720,
+     "frames": 165,
+     "durationS": 6.6,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 152.937
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/login-ui.cy.ts.mp4",
+     "bytes": 1119358,
+     "width": 1280,
+     "height": 720,
+     "frames": 166,
+     "durationS": 6.64,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.479
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/password-reset.cy.ts.mp4",
+     "bytes": 666495,
+     "width": 1280,
+     "height": 720,
+     "frames": 107,
+     "durationS": 4.28,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 153.46
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/session-api.cy.ts.mp4",
+     "bytes": 583632,
+     "width": 1280,
+     "height": 720,
+     "frames": 75,
+     "durationS": 3,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 108.709
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/auth/sso-origin.cy.ts.mp4",
+     "bytes": 809164,
+     "width": 1280,
+     "height": 720,
+     "frames": 113,
+     "durationS": 4.52,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 85.7973
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/cart/cart.cy.ts.mp4",
+     "bytes": 966328,
+     "width": 1280,
+     "height": 720,
+     "frames": 100,
+     "durationS": 4,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.154
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/filters-sort.cy.ts.mp4",
+     "bytes": 1171557,
+     "width": 1280,
+     "height": 720,
+     "frames": 127,
+     "durationS": 5.08,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 155.151
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/pagination.cy.ts.mp4",
+     "bytes": 684388,
+     "width": 1280,
+     "height": 720,
+     "frames": 74,
+     "durationS": 2.96,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 125.76
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/search.cy.ts.mp4",
+     "bytes": 1247564,
+     "width": 1280,
+     "height": 720,
+     "frames": 161,
+     "durationS": 6.44,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 130.484
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/catalog/stubbed-responses.cy.ts.mp4",
+     "bytes": 832708,
+     "width": 1280,
+     "height": 720,
+     "frames": 104,
+     "durationS": 4.16,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 153.796
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/checkout/checkout-api-seeded.cy.ts.mp4",
+     "bytes": 651608,
+     "width": 1280,
+     "height": 720,
+     "frames": 68,
+     "durationS": 2.72,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.132
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/checkout/checkout-happy.cy.ts.mp4",
+     "bytes": 1323101,
+     "width": 1280,
+     "height": 720,
+     "frames": 193,
+     "durationS": 7.72,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.828
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/checkout/checkout-validation.cy.ts.mp4",
+     "bytes": 1861549,
+     "width": 1280,
+     "height": 720,
+     "frames": 295,
+     "durationS": 11.8,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 157.819
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/command-palette.cy.ts.mp4",
+     "bytes": 896738,
+     "width": 1280,
+     "height": 720,
+     "frames": 89,
+     "durationS": 3.56,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.826
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/content-pages.cy.ts.mp4",
+     "bytes": 866028,
+     "width": 1280,
+     "height": 720,
+     "frames": 110,
+     "durationS": 4.4,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 156.569
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/fixtures-and-files.cy.ts.mp4",
+     "bytes": 156023,
+     "width": 1280,
+     "height": 720,
+     "frames": 32,
+     "durationS": 1.28,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.812
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/journal-infinite-scroll.cy.ts.mp4",
+     "bytes": 887174,
+     "width": 1280,
+     "height": 720,
+     "frames": 93,
+     "durationS": 3.72,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 150.196
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/notifications.cy.ts.mp4",
+     "bytes": 801964,
+     "width": 1280,
+     "height": 720,
+     "frames": 71,
+     "durationS": 2.84,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 117.067
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/misc/responsive.cy.ts.mp4",
+     "bytes": 568804,
+     "width": 1280,
+     "height": 720,
+     "frames": 66,
+     "durationS": 2.64,
+     "mid": {
+      "ymin": 1,
+      "ymax": 255,
+      "yavg": 147.764
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/product/detail.cy.ts.mp4",
+     "bytes": 991994,
+     "width": 1280,
+     "height": 720,
+     "frames": 116,
+     "durationS": 4.64,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 153.152
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/product/reviews.cy.ts.mp4",
+     "bytes": 1290195,
+     "width": 1280,
+     "height": 720,
+     "frames": 113,
+     "durationS": 4.52,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 154.751
+     },
+     "frozenTailS": 0
+    },
+    {
+     "file": "videos/smoke/home.cy.ts.mp4",
+     "bytes": 247167,
+     "width": 1280,
+     "height": 720,
+     "frames": 25,
+     "durationS": 1,
+     "mid": {
+      "ymin": 0,
+      "ymax": 255,
+      "yavg": 102.489
+     },
+     "frozenTailS": 0
+    }
+   ],
+   "shots": [
+    {
+     "file": "misc/responsive.cy.ts/responsive-mobile-catalog.png",
+     "width": 320,
+     "height": 568,
+     "luma": {
+      "ymin": 42,
+      "ymax": 235,
+      "yavg": 225.575
+     }
+    }
+   ]
+  }
+ },
+ "at": "2026-12-03T01:29:47.108Z"
+}

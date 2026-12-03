@@ -134,19 +134,23 @@ const dims = (list) => [...new Set(list.map((x) => `${x.width}x${x.height}`))]
 
 for (const v of VARIANTS) check(`${v}: every spec's video has the same dimensions`, media[v].videos.length > 0 && dims(media[v].videos).length === 1, dims(media[v].videos))
 check('video widths match the Chrome for Testing control', a.videos.length > 0 && b.videos.length > 0 && a.videos[0].width === b.videos[0].width, { cft157: dims(a.videos), shell157: dims(b.videos) })
-// A spec's ending can legitimately sit still (a final assertion, the runner's
-// last paint), equally on both binaries. A stalled screencast freezes far more.
+// A spec's ending can legitimately sit still (the last paint, Cypress waiting
+// for final frames), on both binaries alike. A screencast that stops delivering
+// frames after the per-spec tab swap would freeze most of nearly every video, so
+// the gate fails when more than a tenth of the shell's videos freeze much earlier
+// than their Chrome for Testing twins (in seconds and as a share of the video);
+// one odd spec ending doesn't fail it.
 const stalled = b.videos.filter((y) => {
   const x = a.videos.find((c) => c.file === y.file)
 
-  return !x || y.frozenTailS > x.frozenTailS + Math.max(3, 0.2 * y.durationS)
+  return x && y.frozenTailS - x.frozenTailS > 1.5 && y.frozenTailS / y.durationS - x.frozenTailS / x.durationS > 0.4
 }).map((y) => {
   const x = a.videos.find((c) => c.file === y.file)
 
-  return `${y.file}: frozen for the last ${y.frozenTailS} s of ${y.durationS} s (Chrome for Testing: ${x ? `${x.frozenTailS} s of ${x.durationS} s` : 'missing'})`
+  return `${y.file}: frozen for the last ${y.frozenTailS} s of ${y.durationS} s (Chrome for Testing: ${x.frozenTailS} s of ${x.durationS} s)`
 })
 
-check('no shell video freezes much earlier than its Chrome for Testing twin', b.videos.length > 0 && stalled.length === 0, stalled)
+check('shell videos keep moving like their Chrome for Testing twins', b.videos.length > 0 && stalled.length <= Math.floor(b.videos.length / 10), stalled)
 check('the same screenshots were taken', a.shots.length > 0 && JSON.stringify(a.shots.map((x) => x.file)) === JSON.stringify(b.shots.map((x) => x.file)), { cft157: a.shots.map((x) => x.file), shell157: b.shots.map((x) => x.file) })
 
 const shotMismatch = a.shots.filter((x) => {

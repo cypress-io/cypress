@@ -1,0 +1,4 @@
+2026-12-03T01:29:47.850Z batch cy-shell-run-chrome: 24 runs on host accce593 (Intel(R) Xeon(R) Processor @ 2.10GHz x4 15.7GB, kernel 6.18.44-fc-v1157)
+2026-12-03T01:29:52.864Z [1/24] cy-shell-run-chrome-000-cy-16.5.0-warmup (idle 97.5%)
+2026-12-03T01:32:44.723Z     ok wall 171.4 s cpu 227.2 s foreign 0.089
+2026-12-03T01:32:49.736Z [2/24] cy-shell-run-chrome-001-cy-16.5.0-shell157-warmup (idle 97.6%)
