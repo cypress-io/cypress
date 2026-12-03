@@ -18,13 +18,13 @@ src/
   compatConfig.ts       Opt-in browser-API compatibility checks (eslint-plugin-compat) for the browser bundles' shipped source
   eslint-plugin-mocha.d.ts
                         Ambient types for eslint-plugin-mocha, which `node` resolution can't find (see Dependency pins)
-  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue files
+  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue and .tsx components
   graphqlConfig.ts      `graphqlConfig()`: opt-in linting of `gql` templates against data-context's schema, for app, launchpad, frontend-shared and data-context. Requires graphqlBlocks on call
   graphqlBlocks.ts      The blocks and processors behind `graphqlConfig()`, built on @graphql-eslint/eslint-plugin. Never import it statically: that loads the plugin for every consumer
   jsonConfig.ts         Opt-in JSON linting (eslint-plugin-jsonc, eslint-plugin-package-json), including package.json ordering
   mochaConfig.ts        eslint-plugin-mocha's rules, which `baseConfig` applies to Cypress specs and mocha workspaces add for their Node-side suites
   nodeConfig.ts         Opt-in Node runtime-floor and dependency checks (eslint-plugin-n) for Node-side workspaces, plus `userNodeConfig` for code on the user's Node
-  reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given. Requires the plugin on call
+  reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given, and `frontendReactConfig()`, the same rules for every `.tsx` file in the Vue packages except their Vue JSX. Requires the plugin on call
   regexpConfig.ts       Opt-in regular expression checks (eslint-plugin-regexp) for every workspace's JS, TS and .vue scripts
   typeAwareConfig.ts    `noFloatingPromisesConfig(files)`: opt-in `@typescript-eslint/no-floating-promises` with a project service, scoped to the files given
   vitestConfig.ts       Opt-in linting of Vitest specs (@vitest/eslint-plugin), for workspaces whose unit tests run on Vitest
@@ -196,11 +196,12 @@ Specs are left out (`config` and `reporter` predate this and keep theirs): they 
 reactConfig(['**/*.{js,jsx,ts,tsx}']),
 ```
 
-The rules are opt-in because the Vue packages write components in Vue JSX, which React rules misread: `class`, for example, is reported as an unknown property. Nothing in `app`, `launchpad` or `frontend-shared` needs to turn them off. `reactConfig` requires the plugin when it is called rather than importing it, so the workspaces that don't opt in start ESLint without loading it. The plugin is ESM-only and its `exports` map has only an `import` condition, so Node's own `require` refuses it with `ERR_PACKAGE_PATH_NOT_EXPORTED`: the call works because ESLint loads `eslint.config.ts` through jiti, whose `require` resolves ESM. A loader other than jiti needs the plugin imported instead.
+The rules are opt-in because Vue JSX, which React rules misread (`class`, for example, is reported as an unknown property), is still written in `.tsx` files. `reactConfig` requires the plugin when it is called rather than importing it, so the workspaces that don't opt in start ESLint without loading it. The plugin is ESM-only and its `exports` map has only an `import` condition, so Node's own `require` refuses it with `ERR_PACKAGE_PATH_NOT_EXPORTED`: the call works because ESLint loads `eslint.config.ts` through jiti, whose `require` resolves ESM. A loader other than jiti needs the plugin imported instead.
 
 These opt in:
 
 - `npm/react` and `reporter`: every file.
+- `app`, `launchpad` and `frontend-shared`: every `.tsx` file except Vue JSX, through `frontendReactConfig()`. Vue JSX is named `*.vue.tsx`, `*.vue.cy.tsx` or `*.vue.spec.tsx`, the names `vueJsxIds` in `frontend-shared/vite.config.mjs` compiles with `@vitejs/plugin-vue-jsx` instead of `@vitejs/plugin-react`, and that each Vue package's `tsconfig.json` and `tsconfig.react.json` type-check as Vue. Change `vueJsxFiles` in `reactConfig.ts` together with all of them. Vue JSX gets `baseConfig`'s rules, Vue's included, and no React ones. The React files get no `vue/` rules: eslint-plugin-vue's preset applies its script rules to every file, not only `.vue`, so `frontendReactConfig()` turns them all off. A `.tsx` file without the `.vue` infix is linted as React even if it renders Vue, which fails at runtime anyway.
 - `runner`: `unified-runner.tsx`.
 - `vite-plugin-cypress-esm`: its component tests, `cypress/**/*.tsx`.
 - `webpack-batteries-included-preprocessor`: the JSX fixtures under `test/fixtures`.
@@ -264,7 +265,9 @@ On top of `recommended`:
 
 ## Vue packages
 
-`app`, `launchpad` and `frontend-shared` spread `frontendOverrides` after `baseConfig` (and `jsonConfig`), and add `vue` to their `lint-staged` glob. Without `vue` in the glob, a staged `.vue` file matches no task and is committed unlinted. `vue-eslint-parser` 10 defines the `<script setup>` compiler macros (`defineProps`, `defineEmits`, `defineExpose`, `withDefaults`), so they need no globals.
+`app`, `launchpad` and `frontend-shared` spread `frontendOverrides` after `baseConfig` (and `jsonConfig`), add `frontendReactConfig()` after it (see [`reactConfig`](#reactconfig)), and add `vue` to their `lint-staged` glob. Without `vue` in the glob, a staged `.vue` file matches no task and is committed unlinted. `vue-eslint-parser` 10 defines the `<script setup>` compiler macros (`defineProps`, `defineEmits`, `defineExpose`, `withDefaults`), so they need no globals.
+
+`frontendOverrides` limits imports from `@packages/data-context` to `import type` in components: `.vue` and `.tsx` files, React and Vue JSX alike, but not specs (`*.cy.tsx`, `*.spec.tsx`) or Cypress support files (`cypress/**`), which mount components with its test stubs, nor `.ts` modules such as the urql client, which import browser-safe values from it.
 
 `vue/no-v-html` is an error. Render text with `{{ }}` interpolation. Where a component renders HTML built to be rendered (markdown-it via `useMarkdown`, Shiki, `ansi-to-html` with `escapeXML: true`, bundled SVG icons), wrap it in `<!-- eslint-disable vue/no-v-html -->` / `<!-- eslint-enable vue/no-v-html -->` with a note on where the HTML comes from. A `disable-next-line` comment does not reach a `v-html` attribute on a later line of the tag.
 
