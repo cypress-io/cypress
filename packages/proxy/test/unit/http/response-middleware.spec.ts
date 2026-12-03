@@ -772,7 +772,7 @@ describe('http/response-middleware', function () {
         },
         req: {
           proxiedUrl: 'http://127.0.0.1:3501/',
-          isAUTFrame: true,
+          isAUTFrame: false,
           cookies: {},
           headers: {
             'accept': [
@@ -792,7 +792,7 @@ describe('http/response-middleware', function () {
       expect(ctx.res.wantsInjection).toEqual('partial')
     })
 
-    it('injects partial when request is for top-level origin', async function () {
+    it('injects full for an AUT frame document without the initial cookie', async function () {
       prepareContext({
         renderedHTMLOrigins: {},
         getRenderedHTMLOrigins () {
@@ -817,7 +817,7 @@ describe('http/response-middleware', function () {
       })
 
       await testMiddleware([SetInjectionLevel], ctx)
-      expect(ctx.res.wantsInjection).toEqual('partial')
+      expect(ctx.res.wantsInjection).toEqual('full')
     })
 
     it('does not set Origin-Agent-Cluster header to false when injection is not expected', async function () {
