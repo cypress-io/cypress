@@ -61,11 +61,11 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
-// The driver's sinon reaches nise, whose `module` field points webpack at a
-// prebuilt bundle with its own copies of lolex, samsam and a text-encoding
-// polyfill. Bundling nise from source lets it share sinon's copies. Its only
-// use of the polyfill is a fallback for browsers without `TextEncoder`, which
-// every supported browser has, so that module is left out.
+// Points `nise` at its source instead of the prebuilt `nise.js` its `module`
+// field names, which inlines its own lolex, samsam and text-encoding polyfill.
+// From source, nise shares sinon's lolex and samsam. The polyfill resolves to
+// an empty module: nise only loads it when `TextEncoder` is missing, and every
+// supported browser has `TextEncoder`.
 const niseAliases = {
   'nise$': require.resolve('nise/lib/index.js', { paths: [path.resolve(__dirname, '../driver')] }),
   '@sinonjs/text-encoding$': false as const,
