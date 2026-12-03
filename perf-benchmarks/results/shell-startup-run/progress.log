@@ -1,0 +1,6 @@
+2026-12-03T02:27:07.432Z batch shell-startup-run: 44 runs on host accce593 (Intel(R) Xeon(R) Processor @ 2.10GHz x4 15.7GB, kernel 6.18.44-fc-v1157)
+2026-12-03T02:27:12.445Z [1/44] shell-startup-run-000-cy-16.5.0-one-spec-warmup (idle 98.3%)
+2026-12-03T02:27:18.034Z     ok wall 5.2 s cpu 9.025 s foreign 0.069
+2026-12-03T02:27:23.051Z [2/44] shell-startup-run-001-pw-1.65.1-w1-one-spec-warmup (idle 97.5%)
+2026-12-03T02:27:26.116Z     ok wall 2.6 s cpu 4.438 s foreign 0.167
+2026-12-03T02:27:31.130Z [3/44] shell-startup-run-002-pw-1.65.1-w1-one-spec-shell159-bundled-warmup (idle 99.4%)
