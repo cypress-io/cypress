@@ -211,6 +211,7 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **No `console`** — `no-console: 'error'`; use the logger utilities instead.
 - **TypeScript**: `strict: true` base, but `noImplicitAny: false` (implicit `any` allowed for pragmatic reasons).
 - **Type-only imports**: `importsNotUsedAsValues: "error"` — use `import type` for type-only imports.
+- **Call built-ins by their own name** — When a Node or browser built-in replaces a dependency, import it under its real name and call it directly (`stripVTControlCharacters(text)`), not aliased to the package it replaced (`stripVTControlCharacters as stripAnsi`). The alias reads as the old dependency and hides that the runtime now provides the behavior.
 - **Type guards over `as`** — Narrow with a type guard, an `asserts` function or an `in` check rather than an `as` assertion, and explain any assertion that remains with a "Safe because" comment. See [Type Assertions](./guides/typescript.md#type-assertions).
 - **Unused vars**: Unused variables and imports are errors. Unused function parameters and caught errors are allowed, since callbacks often have to accept arguments they ignore. In packages on the flat config, prefix a variable that exists only to be type-checked with `_`.
 - **No `.only` in tests** — `mocha/no-exclusive-tests: 'error'` (ESLint). Caught by `yarn lint` and by pre-commit ESLint (`lint-staged`). For intentional `.only` in fixtures or type samples, use `eslint-disable-next-line mocha/no-exclusive-tests` (with a short comment). In a Vitest spec, disable `vitest/no-focused-tests` instead: mocha's rules only apply where mocha runs the tests (see [`mochaConfig`](./packages/eslint-config/AGENTS.md#mochaconfig)).
@@ -223,7 +224,8 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 
 - **Prefer none** — Always prefer no code comment if the code is self-explanatory.
 - **Explain the why** — When a comment is necessary, use it to explain the *why* and anything relevant that is not directly expressed by the code itself.
-- **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step.
+- **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step, or repeat what a nearby comment, label or test name already says.
+- **Match the code** — A comment that says how code behaves, such as which calls take a lock or which runtime runs it, has to be true of that code. Read the code it describes, not only the line it sits above.
 - **Present state only** — Keep comments relevant to the current state of the code. Do not describe what changed or how the code used to be different.
 - **Carried-over comments count too** — When you convert, rename or move a file, hold its existing comments to these rules as if they were new: drop any that restate the code, explain how to set up something that is already set up, or only credit a source.
 - **Name the reason, not the predecessor** — "Matches what the old plugin did" is not a *why*, and it rots once that plugin is deleted. State the reason the old code had, and put parity with replaced tooling in the commit message or guide.

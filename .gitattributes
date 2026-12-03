@@ -7,5 +7,9 @@ cli/CHANGELOG.md merge=union
 
 *.json text eol=lf
 
+# Specs pin these fixtures' exact bytes with a checksum and size, which a CRLF
+# checkout on Windows would change.
+scripts/unit/binary/fixtures/** -text
+
 packages/errors/__snapshot-html__/** linguist-generated=true
 system-tests/lib/validations/** linguist-generated=true

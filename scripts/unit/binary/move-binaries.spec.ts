@@ -1,12 +1,11 @@
-const sinon = require('sinon')
-const is = require('check-more-types')
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const uploadUtils = require('../../binary/util/upload')
 const s3helpers = require('../../binary/s3-api').s3helpers
 
 describe('move-binaries', () => {
   afterEach(() => {
-    sinon.restore()
+    vi.restoreAllMocks()
   })
 
   const moveBinaries = require('../../binary/move-binaries')
@@ -19,7 +18,8 @@ describe('move-binaries', () => {
         'beta/binary/3.3.0/darwin-x64/circle-develop-47e98fa1d0b18867a74da91a719d0f1ae73fcbc7-101843/'
       const parsed = parseBuildPath(path)
 
-      expect(is.commitId(parsed.commit), 'missing commit').toBe(true)
+      expect(parsed.commit).toMatch(/^[0-9a-f]{40}$/)
+      expect(parsed.build).toBeTypeOf('number')
       expect(parsed.build).toBeGreaterThan(0)
 
       expect({
@@ -80,7 +80,7 @@ describe('move-binaries', () => {
     const move = moveBinaries.moveBinaries
 
     beforeEach(() => {
-      sinon.stub(uploadUtils, 'purgeDesktopAppAllPlatforms').resolves()
+      vi.spyOn(uploadUtils, 'purgeDesktopAppAllPlatforms').mockResolvedValue(undefined)
     })
 
     it('is a function', () => {
@@ -98,7 +98,7 @@ describe('move-binaries', () => {
       const version = '3.3.0'
 
       // limit ourselves to single platform
-      sinon.stub(uploadUtils, 'getValidPlatformArchs').returns(['darwin-x64'])
+      vi.spyOn(uploadUtils, 'getValidPlatformArchs').mockReturnValue(['darwin-x64'])
 
       // Mac builds for several commits in the beta folder
       // below is the latest build matching the commit
@@ -122,33 +122,36 @@ describe('move-binaries', () => {
         folder: 'desktop', // destination for test runner downloads
       }
 
-      sinon.stub(uploadUtils, 'getS3Credentials').returns(aws)
+      vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue(aws)
 
       // fake S3 api
       const s3 = {}
 
-      sinon.stub(s3helpers, 'makeS3').returns(s3)
-      sinon
-      .stub(s3helpers, 'listS3Objects')
-      .withArgs('beta/binary/3.3.0/darwin-x64', aws.bucket)
-      .resolves(darwinBuilds)
+      vi.spyOn(s3helpers, 'makeS3').mockReturnValue(s3)
+      vi.spyOn(s3helpers, 'listS3Objects').mockImplementation((prefix, bucket) => {
+        if (prefix === 'beta/binary/3.3.0/darwin-x64' && bucket === aws.bucket) {
+          return Promise.resolve(darwinBuilds)
+        }
+      })
 
-      sinon
-      .stub(s3helpers, 'verifyZipFileExists')
-      .withArgs(`${latestMacBuild}cypress.zip`, aws.bucket)
-      .resolves()
+      vi.spyOn(s3helpers, 'verifyZipFileExists').mockImplementation((zipFile, bucket) => {
+        if (zipFile === `${latestMacBuild}cypress.zip` && bucket === aws.bucket) {
+          return Promise.resolve()
+        }
+      })
 
       // our method will ask user to confirm copying
-      sinon.stub(moveBinaries.prompts, 'shouldCopy').resolves()
+      vi.spyOn(moveBinaries.prompts, 'shouldCopy').mockResolvedValue(undefined)
 
-      sinon
-      .stub(s3helpers, 'copyS3')
-      .withArgs(
-        `${latestMacBuild}cypress.zip`,
-        'desktop/3.3.0/darwin-x64/cypress.zip',
-        aws.bucket,
-      )
-      .resolves()
+      vi.spyOn(s3helpers, 'copyS3').mockImplementation((sourceKey, destinationKey, bucket) => {
+        if (
+          sourceKey === `${latestMacBuild}cypress.zip` &&
+          destinationKey === 'desktop/3.3.0/darwin-x64/cypress.zip' &&
+          bucket === aws.bucket
+        ) {
+          return Promise.resolve()
+        }
+      })
 
       // first two arguments are sliced anyway
       const nodeName = null
@@ -156,9 +159,10 @@ describe('move-binaries', () => {
       const args = [nodeName, scriptName, '--sha', sha, '--version', version]
 
       return move(args).then((result) => {
-        expect(is.object(result), 'expected a result').toBe(true)
+        expect(result).toBeTypeOf('object')
+        expect(result).not.toBeNull()
 
-        sinon.assert.calledWith(uploadUtils.purgeDesktopAppAllPlatforms, version, 'cypress.zip')
+        expect(uploadUtils.purgeDesktopAppAllPlatforms).toHaveBeenCalledWith(version, 'cypress.zip')
 
         expect(result).toMatchSnapshot('collected builds and copied desktop')
       })
