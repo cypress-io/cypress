@@ -213,10 +213,14 @@ function navigateAboutBlank ({ inBetweenTestsAndNextTestHasTestIsolationOn }: { 
   return new Promise((resolve) => {
     cy.once('window:load', resolve)
 
-    // between tests there's no test for a throwing url:changed listener to fail, and the page must still reset
     try {
       Cypress.action('cy:url:changed', '')
     } catch (err) {
+      // between tests there's no test for a throwing url:changed listener to fail, and the page must still reset
+      if (!inBetweenTestsAndNextTestHasTestIsolationOn) {
+        throw err
+      }
+
       debug('url:changed listener threw while resetting the page: %o', err)
     }
 
