@@ -61,6 +61,9 @@ const config = makeConfig({
     // Without an explicit resolver, the plugin switches to React routes as
     // soon as any `vite:react*` plugin is present and stops serving
     // `virtual:generated-pages`.
+    // Nothing imports the route files these two plugins load, so knip.json
+    // lists them as entries by extension. Change those globs with `extensions`,
+    // or knip reports a routed page as unused or misses a dead one.
     Pages({ extensions: ['vue'], resolver: 'vue' }),
     Copy({
       targets: [{
