@@ -39,6 +39,7 @@ import type {
   ClickArgs,
   ElementArgs,
   EvaluateArgs,
+  EvaluatedPath,
   EvaluateResult,
   ScreenshotCleanupArgs,
   ScreenshotElementPosition,
@@ -682,6 +683,11 @@ const toDriverValue = ($subject: JQuery<any>, value: unknown) => {
       return String($dom.stringify($value, 'short'))
     }
 
+    // a DOMRect or DOMPoint keeps its fields in prototype getters, which only its toJSON() reads
+    if (!Array.isArray(value) && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+      return walk((value as { toJSON: () => unknown }).toJSON(), depth)
+    }
+
     if (seen.has(value) || depth > 5) {
       return '[Circular]'
     }
@@ -710,13 +716,9 @@ const fromDriverValue = (value: unknown) => {
   return value
 }
 
-const evaluate = (context: AgentContext, { steps, kind, path, args }: EvaluateArgs): EvaluateResult => {
-  const $subject = runSteps(steps)
-  // like the legacy driver's cy.document(), a document subject is the document itself
-  const target = _.last(steps)?.type === 'document' ? document : $subject
-
+const evaluatePath = ($subject: JQuery<any>, target: any, { kind, path, args }: EvaluateArgs): EvaluatedPath => {
   if (kind === 'its') {
-    return { value: toDriverValue($subject, _.get(target, path)), has: _.has(target, path) }
+    return { value: toDriverValue($subject, _.get(target, path)), has: _.hasIn(target, path) }
   }
 
   const parts = path.split('.')
@@ -729,6 +731,23 @@ const evaluate = (context: AgentContext, { steps, kind, path, args }: EvaluateAr
   }
 
   return { value: toDriverValue($subject, fn.apply(parent, args.map(fromDriverValue))), has: true }
+}
+
+const evaluate = (context: AgentContext, evaluateArgs: EvaluateArgs): EvaluateResult => {
+  const { steps, multiple } = evaluateArgs
+  const $subject = runSteps(steps)
+  // a single element, or an array of several, rather than a jQuery object, so `.invoke('getBoundingClientRect')`
+  // calls the element's method; like the legacy driver's cy.document(), a document subject is the document itself
+  const target = _.last(steps)?.type === 'document' ? document : $subject.length === 1 ? $subject[0] : $subject.toArray()
+
+  const isArray = Array.isArray(target)
+
+  if (!multiple) {
+    return { isArray, results: [evaluatePath($subject, target, evaluateArgs)] }
+  }
+
+  // an element one item returns doesn't stand for the whole subject, so it's described rather than tagged as the subject
+  return { isArray, results: isArray ? target.map((item) => evaluatePath($(), item, evaluateArgs)) : [] }
 }
 
 // the agent shares the AUT's origin, and so its localStorage

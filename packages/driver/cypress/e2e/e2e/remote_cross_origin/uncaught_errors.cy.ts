@@ -78,8 +78,8 @@ describe('experimental driver: uncaught errors in a cross-origin AUT', () => {
       cy.once('uncaught:exception', () => false)
 
       cy.get('.trigger-sync-error').click()
-      cy.get('.error-one').invoke('text').should('equal', 'sync error')
-      cy.get('.error-two').invoke('text').should('equal', 'sync error')
+      cy.get('.error-one').its('textContent').should('equal', 'sync error')
+      cy.get('.error-two').its('textContent').should('equal', 'sync error')
     })
   })
 
@@ -138,8 +138,8 @@ describe('experimental driver: uncaught errors in a cross-origin AUT', () => {
       cy.once('uncaught:exception', () => false)
 
       cy.get('.trigger-unhandled-rejection').click()
-      cy.get('.error-one').invoke('text').should('equal', 'promise rejection')
-      cy.get('.error-two').invoke('text').should('equal', 'promise rejection')
+      cy.get('.error-one').its('textContent').should('equal', 'promise rejection')
+      cy.get('.error-two').its('textContent').should('equal', 'promise rejection')
     })
 
     it('fails gracefully with an unknown error message when the AUT rejects a promise with undefined', () => {
