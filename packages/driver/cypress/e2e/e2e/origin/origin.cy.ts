@@ -10,7 +10,7 @@ describe('cy.origin', { browser: '!webkit' }, () => {
     })
   })
 
-  // Cypress inlines its injection into the page, so the browser decodes it with the page's charset
+  // the proxy re-encodes the page, its injection included, in the page's own charset
   it('controls a cross-origin page served in a charset other than UTF-8', () => {
     cy.intercept('http://www.foobar.com:3500/fixtures/latin1.html', {
       headers: { 'content-type': 'text/html; charset=iso-8859-1' },

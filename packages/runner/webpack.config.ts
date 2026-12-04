@@ -119,20 +119,26 @@ const crossOriginConfig: webpack.Configuration = {
   },
 }
 
-// Writes every character outside ASCII as an escape, so `aéroport` in tldts' suffix
-// data becomes `aéroport`. The proxy inlines the injection bundles into the
-// AUT's HTML, where the browser decodes them with the page's charset rather than as
-// UTF-8. A page served without one, such as a cy.intercept() stub, is decoded as
-// windows-1252, which turns `é` into `Ã©`, a syntax error in an identifier.
-const injectionOptimization: webpack.Configuration['optimization'] = {
-  ...getSimpleConfig().optimization,
-  minimizer: [new TerserPlugin({ terserOptions: { compress: { passes: 2 }, format: { ascii_only: true } } })],
+// Escapes every non-ASCII character, so `公司:a` becomes `\u516c\u53f8:a`. The
+// proxy inlines these bundles into the AUT document and re-encodes the page in its
+// own charset, which is latin1 when the page declares none. Each character latin1
+// can't hold, such as those in the Public Suffix List's unquoted keys, becomes `?`
+// and leaves a syntax error that stops the injection from running.
+const getInjectionConfig = (): webpack.Configuration => {
+  const simpleConfig = getSimpleConfig()
+
+  return {
+    ...simpleConfig,
+    mode: 'production',
+    optimization: {
+      ...simpleConfig.optimization,
+      minimizer: [new TerserPlugin({ terserOptions: { format: { ascii_only: true } } })],
+    },
+  }
 }
 
 const mainInjectionConfig: webpack.Configuration = {
-  ...getSimpleConfig(),
-  optimization: injectionOptimization,
-  mode: 'production',
+  ...getInjectionConfig(),
   entry: {
     injection: [path.resolve(__dirname, 'injection/main.ts')],
   },
@@ -143,9 +149,7 @@ const mainInjectionConfig: webpack.Configuration = {
 }
 
 const crossOriginInjectionConfig: webpack.Configuration = {
-  ...getSimpleConfig(),
-  optimization: injectionOptimization,
-  mode: 'production',
+  ...getInjectionConfig(),
   entry: {
     injection_cross_origin: [path.resolve(__dirname, 'injection/cross-origin.ts')],
   },
