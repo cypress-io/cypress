@@ -2,7 +2,7 @@
 
 Cypress prefers hand tailored release notes over auto generated release notes, primarily, user experience is highly valued at Cypress.
 
-The changelog for the Cypress App lives in [changelog.mdx](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/references/changelog.mdx) in the [cypress-documentation](https://github.com/cypress-io/cypress-documentation) repository and is published on the [doc site](https://docs.cypress.io/app/references/changelog). Pull requests to this repository do not add changelog entries. Each release's section is drafted at release time from the pull requests merged since the last release, and this guide is the style guide for that draft.
+The changelog for the Cypress App lives in [changelog.mdx](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) in the [cypress-documentation](https://github.com/cypress-io/cypress-documentation) repository and is published on the [doc site](https://on.cypress.io/changelog). Pull requests to this repository do not add changelog entries. Each release's section is drafted at release time from the pull requests merged since the last release, and this guide is the style guide for that draft.
 
 A release workflow job will feed this guide to a model that drafts the section from each user-facing pull request's title, description (especially the pull request template's "How has the user experience changed?" section), diff and linked issues, and opens a pull request to `changelog.mdx`. Until that job exists, the releaser drafts the section from those pull requests by following this guide (see step 11 of the [Release Process](./release-process.md)).
 
@@ -48,15 +48,15 @@ This changelog describes the **binary**. Only pull requests that change files un
 
     | change type (by order of impact) | change section | details |
     | -- | -- | --|
-    | -- | Summary | A description of the overall changes, usually only provided for **breaking changes** or **large features**, written in coordination with Cypress's marketing to match the language used around the release. It may also link to relevant blogs. [Example](https://docs.cypress.io/app/references/changelog#7-0-0) |
-    | `breaking` | Breaking Changes | Link to the Migration Guide (if any) at the beginning of this section. For each one explain the change, how it affects users, and how users can mitigate the effects of the change (unless it's covered in the Migration Guide). [Example](https://docs.cypress.io/app/references/changelog#6-0-0) |
-    | `deprecation` | Deprecations | Explain each deprecation and that it will be removed in a future release. [Example](https://docs.cypress.io/app/references/changelog#6-0-0) |
-    | `perf` | Performance | [Example](https://docs.cypress.io/app/references/changelog#7-2-0) |
-    | `feat` | Features | [Example](https://docs.cypress.io/app/references/changelog#8-6-0) |
-    | `fix` | Bugfixes | [Example](https://docs.cypress.io/app/references/changelog#9-1-0) |
-    | `misc` | Misc | A user-facing change to how Cypress looks or describes itself, such as a redesigned UI like the browser picker, a correction to the public TypeScript types, or new wording in an error message. [Example](https://docs.cypress.io/app/references/changelog#6-7-0) |
-    | `dependency` | Dependency Updates | A list of dependencies that were updated, downgraded, or removed as well as the version it was changed from. [Example](https://docs.cypress.io/app/references/changelog#7-2-0) |
-4. You may have several changes around a feature that make sense to group. Feel free to do so to make more sense to users consuming the changelog. [Example](https://docs.cypress.io/app/references/changelog#8-7-0)
+    | -- | Summary | A description of the overall changes, usually only provided for **breaking changes** or **large features**, written in coordination with Cypress's marketing to match the language used around the release. It may also link to relevant blogs. [Example](https://on.cypress.io/changelog#7-0-0) |
+    | `breaking` | Breaking Changes | Link to the Migration Guide (if any) at the beginning of this section. For each one explain the change, how it affects users, and how users can mitigate the effects of the change (unless it's covered in the Migration Guide). [Example](https://on.cypress.io/changelog#6-0-0) |
+    | `deprecation` | Deprecations | Explain each deprecation and that it will be removed in a future release. [Example](https://on.cypress.io/changelog#6-0-0) |
+    | `perf` | Performance | [Example](https://on.cypress.io/changelog#7-2-0) |
+    | `feat` | Features | [Example](https://on.cypress.io/changelog#8-6-0) |
+    | `fix` | Bugfixes | [Example](https://on.cypress.io/changelog#9-1-0) |
+    | `misc` | Misc | A user-facing change to how Cypress looks or describes itself, such as a redesigned UI like the browser picker, a correction to the public TypeScript types, or new wording in an error message. [Example](https://on.cypress.io/changelog#6-7-0) |
+    | `dependency` | Dependency Updates | A list of dependencies that were updated, downgraded, or removed as well as the version it was changed from. [Example](https://on.cypress.io/changelog#7-2-0) |
+4. You may have several changes around a feature that make sense to group. Feel free to do so to make more sense to users consuming the changelog. [Example](https://on.cypress.io/changelog#8-7-0)
 5. Do not refer to 'we' when writing a changelog item. We want to phrase the changelog in a way that emphasizes how the user is impacted. Additionally 'we' may not have addressed the issue, an outside contributor may have.
     - _Example:_ Instead of 'We fixed a situation where a cross-origin error could incorrectly throw in Chrome' write 'Cross-origin errors will no longer incorrectly throw in Chrome in certain situations'.
 6. Be as direct as possible in explaining the changes, but with enough clarity that the user understands the full impact. Users should *never* have to click on the link to the issue/PR to understand the change that happened and *absolutely never* have to look at the code to understand the change. If you cannot yourself understand the change from the Changelog entry, add more context.
