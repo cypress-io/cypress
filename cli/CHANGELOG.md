@@ -1,5 +1,5 @@
 <!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
-## 16.5.1
+## 16.6.0
 
 **Performance:**
 
@@ -7,6 +7,10 @@
 - The Cypress binary no longer includes unused icon and font files, and the test runner loads a smaller stylesheet. Fixed in [#35628](https://github.com/cypress-io/cypress/pull/35628).
 - [`cy.reload()`](https://on.cypress.io/reload) is faster on pages that load many files the Command Log doesn't show, such as the modules of an app served by a Vite dev server. Fixed in [#35548](https://github.com/cypress-io/cypress/pull/35548).
 - Pages that request many files, such as an app served by a Vite dev server, now load faster. Fixed in [#35547](https://github.com/cypress-io/cypress/pull/35547).
+
+**Features:**
+
+- Added a [`testTimeout`](https://on.cypress.io/configuration#Timeouts) configuration option that fails a test when it and its `beforeEach` hooks run longer than the given number of milliseconds. Its `afterEach` hooks share a separate limit of the same length, and each `before` and `after` hook gets its own. It can be set in the configuration or for a suite or test, and defaults to `0`, which means no limit. Addressed in [#TODO](https://github.com/cypress-io/cypress/pull/TODO).
 
 **Bugfixes:**
 
