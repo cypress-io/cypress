@@ -390,18 +390,48 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       return this.state('onFail')(err)
     }
 
+    options = _.defaults(options, {
+      async: false,
+    })
+
+    const finish = (err) => {
+      // if the test has a (done) callback, we fail the test with that
+      const d = this.state('done')
+
+      if (d) {
+        return d(err)
+      }
+
+      // if this failure was asynchronously called (outside the promise chain)
+      // but the promise chain is still active, reject it. if we're inside
+      // the promise chain, this isn't necessary and will actually mess it up
+      const r = this.state('reject')
+
+      if (options.async && r) {
+        return r(err)
+      }
+
+      // we're in the promise chain, so throw the error and it will
+      // get caught by mocha and fail the test
+      throw err
+    }
+
     // this means the error has already been through this handler and caught
-    // again. but we don't need to run it through again, so we can re-throw
-    // it and it will fail the test as-is
+    // again, so we don't need to run it through again
     if (err && err.hasFailed) {
+      // A 'fail' handler rethrew an error raised outside the promise chain.
+      // Throwing would reach that caller, which has no way to fail the test.
+      // Keep hasFailed so the queue's own cy.fail call rethrows the error
+      // without running the 'fail' handlers again.
+      if (options.async) {
+        return finish(err)
+      }
+
+      // re-throw it and it will fail the test as-is
       delete err.hasFailed
 
       throw err
     }
-
-    options = _.defaults(options, {
-      async: false,
-    })
 
     let rets
 
@@ -432,28 +462,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     // store the error on state now
     this.state('error', err)
 
-    const finish = (err) => {
-      // if the test has a (done) callback, we fail the test with that
-      const d = this.state('done')
-
-      if (d) {
-        return d(err)
-      }
-
-      // if this failure was asynchronously called (outside the promise chain)
-      // but the promise chain is still active, reject it. if we're inside
-      // the promise chain, this isn't necessary and will actually mess it up
-      const r = this.state('reject')
-
-      if (options.async && r) {
-        return r(err)
-      }
-
-      // we're in the promise chain, so throw the error and it will
-      // get caught by mocha and fail the test
-      throw err
-    }
-
     // this means the error came from a 'fail' handler, so don't send
     // 'cy:fail' action again, just finish up
     if (err.isCyFailErr) {
@@ -481,7 +489,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       // and if any of these throw synchronously immediately error
       cyFailErr.isCyFailErr = true
 
-      return this.fail(cyFailErr)
+      return this.fail(cyFailErr, options)
     }
 
     // bail if we had callbacks attached
