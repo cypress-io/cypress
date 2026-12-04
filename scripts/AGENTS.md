@@ -18,7 +18,7 @@ This workspace (`internal-scripts`) contains the monorepo's build tooling, relea
 - `semantic-commits/` — Conventional commit helpers: `get-current-release-data.js`, `get-linked-issues.js`, `save-binary-release-data.js`
 - `github-actions/semantic-pull-request/` — GitHub Action that validates PR titles against the conventional commit format
 - `unit/` — Vitest unit tests for the scripts themselves (mirrors the top-level directory structure), named `*.spec.ts` and configured in `vitest.config.ts`. From the repo root, `yarn test-scripts` runs them, `yarn test-scripts <path>` narrows the run (paths are relative to `scripts/`), and `yarn test-scripts-watch` watches.
-- Top-level loose scripts — one-off utilities: `circle-env.mts`, `circle-cache.js`, `sanitize-mocha-results.js`, `verify-mocha-results.js`, `windows-sign.js`, `after-sign-hook.js`, `after-pack-hook.js`, `sync-exported-npm-with-cli.js`, etc.
+- Top-level loose scripts — one-off utilities: electron-builder hooks named in `electron-builder.json` (packaging, signing, notarization), CI cache and environment helpers, mocha result sanitizing and verification, and similar.
 
 **Gotchas / Notes**
 
