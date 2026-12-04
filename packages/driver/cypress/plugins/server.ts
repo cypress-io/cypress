@@ -504,14 +504,10 @@ const createApp = (port: number, basePort: number, shiftedFixtures: Map<string, 
     res.send(buffer)
   })
 
-  app.get(/\.(html|js)$/, (req, res, next) => {
-    const shifted = shiftedFixtures.get(req.path)
-
-    if (shifted === undefined) {
-      return next()
-    }
-
-    return res.type(path.extname(req.path)).send(shifted)
+  shiftedFixtures.forEach((shifted, urlPath) => {
+    app.get(urlPath, (req, res) => {
+      res.type(path.extname(urlPath)).send(shifted)
+    })
   })
 
   app.use(express.static(STATIC_ROOT))
