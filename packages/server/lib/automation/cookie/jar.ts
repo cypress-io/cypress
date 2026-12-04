@@ -124,8 +124,9 @@ export class CookieJar {
 
   constructor () {
     // a Domain that is a public suffix, such as `Domain=herokuapp.com`, is stored
-    // rather than rejected. getCookies() still never sends it to that suffix's hosts,
-    // since it only looks up the domains from the registrable domain down
+    // rather than rejected. getCookies() still never sends it to a host under that
+    // suffix, such as `myapp.herokuapp.com`, since it only looks up the domains from
+    // the registrable domain down
     this._cookieJar = new ToughCookieJar(undefined, { allowSpecialUseDomain: true, rejectPublicSuffixes: false })
   }
 
