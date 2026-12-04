@@ -1,8 +1,11 @@
 import { createRequire } from 'module'
 import { EventEmitter } from 'events'
 import express from 'express'
+import fs from 'fs/promises'
+import http from 'http'
 import _ from 'lodash'
 import nock from 'nock'
+import path from 'path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { Address } from 'net'
@@ -24,6 +27,8 @@ import { subscriptionOnlyRule } from '@packages/data-context/graphql/subscriptio
 import { SocketE2E } from '../../lib/socket-e2e'
 import * as ensureUrl from '../../lib/util/ensure-url'
 import { GracefulExit } from '../../lib/util/graceful-exit'
+// Captured from `proxy-logging.cy.ts` in Chromium.
+import requestEvents from '../support/fixtures/server/driver-request-events.json'
 
 // Loading the real module here builds the GraphQL schema a second time in this
 // worker and `graphql` rejects the duplicate realm. No test asserts on the
@@ -227,6 +232,81 @@ describe('lib/server-base', () => {
     })
   })
 
+  describe('response compression', () => {
+    let moduleSource: Buffer
+    let origin: http.Server
+    let originPort: number
+
+    // Asks the way a browser asks a proxy: the absolute URL in the request line.
+    function getThroughServer (url: string) {
+      return new Promise<{ headers: http.IncomingHttpHeaders, body: Buffer }>((resolve, reject) => {
+        http.get({
+          host: 'localhost',
+          port: server._port(),
+          path: url,
+          headers: { 'accept-encoding': 'gzip, deflate, br' },
+        }, (res) => {
+          const chunks: Buffer[] = []
+
+          res.on('data', (chunk) => chunks.push(chunk))
+          res.on('end', () => resolve({ headers: res.headers, body: Buffer.concat(chunks) }))
+          res.on('error', reject)
+        }).on('error', reject)
+      })
+    }
+
+    beforeEach(async () => {
+      // a module Vite 8's dev server served, over compression's 1 KB threshold
+      moduleSource = await fs.readFile(path.join(__dirname, '../support/fixtures/server/vite-dev-server-module.js'))
+
+      origin = http.createServer((req, res) => {
+        // the headers Vite set on it; Node adds Date, Connection and Keep-Alive
+        res.writeHead(200, {
+          'Vary': 'Origin',
+          'Content-Type': 'text/javascript',
+          'Cache-Control': 'no-cache',
+          'Etag': 'W/"343-sChoqqytW39AeGdPqlsiUKVRF7c"',
+          'Content-Length': moduleSource.length,
+        })
+
+        res.end(moduleSource)
+      })
+
+      await new Promise<void>((resolve) => origin.listen(0, 'localhost', resolve))
+
+      const address = origin.address()
+
+      if (!address || typeof address === 'string') {
+        throw new Error('the origin is not listening on a TCP port')
+      }
+
+      originPort = address.port
+
+      // the morgan stub never hands the request on
+      _.extend(config, { morgan: false })
+
+      await server.open(config, getOpenOptions())
+    })
+
+    afterEach(async () => {
+      await new Promise((resolve) => origin.close(resolve))
+    })
+
+    it('passes a proxied response through with the encoding the origin sent', async () => {
+      const { headers, body } = await getThroughServer(`http://localhost:${originPort}/src/team.ts`)
+
+      expect(headers['content-encoding']).toBeUndefined()
+      expect(headers['vary']).toBe('Origin')
+      expect(body.equals(moduleSource), 'the body arrives as the origin sent it').toBe(true)
+    })
+
+    it('still compresses the files Cypress serves itself', async () => {
+      const { headers } = await getThroughServer(`http://localhost:${originPort}/__cypress/socket.io.js`)
+
+      expect(headers['content-encoding']).toBe('br')
+    })
+  })
+
   describe('#_createHttpServer', () => {
     it('outlasts Node\'s 5s keep-alive default so our own loopback pool is not closed mid-run', () => {
       const svr = server._createHttpServer(express())
@@ -335,6 +415,10 @@ describe('lib/server-base', () => {
       await server.open(config, getOpenOptions())
 
       expect(server.createServer).toHaveBeenCalledWith(app, config, expect.any(Function))
+    })
+
+    it('throws a descriptive error when config is not a plain object', () => {
+      expect(() => server.open(null, getOpenOptions())).toThrow('expected plain config object, got null')
     })
 
     // The browser is unknown at open, so the MITM runtime must always be built:
@@ -604,6 +688,22 @@ describe('lib/server-base', () => {
       // observes.
       expect(server._networkProxy).toBe(server._cdpFetchRuntime.networkProxy)
       expect(server._networkProxy.http.networkInterceptionCore).toBe(server._cdpFetchRuntime.networkInterceptionCore)
+    })
+
+    it('sends the driver a browser response only for a request the runtime announced', async () => {
+      const { interceptedImageRequest, interceptedImageResponse, unloggedStylesheetResponse } = requestEvents
+
+      await server.createCdpFetchNetworkRuntime(createClient())
+
+      // as the proxy's SendToDriver middleware announces a request it logs
+      server._networkProxy.http.socket.toDriver('request:event', interceptedImageRequest.eventName, interceptedImageRequest.data)
+      server.emitRequestEvent(interceptedImageResponse.eventName, interceptedImageResponse.data)
+      server.emitRequestEvent(unloggedStylesheetResponse.eventName, unloggedStylesheetResponse.data)
+
+      expect(server._socket.toDriver.mock.calls).toStrictEqual([
+        ['request:event', interceptedImageRequest.eventName, interceptedImageRequest.data],
+        ['request:event', interceptedImageResponse.eventName, interceptedImageResponse.data],
+      ])
     })
 
     // Publishing the mode any earlier would point the request-time gates at a
@@ -1325,6 +1425,19 @@ describe('lib/server-base', () => {
       server.reset()
 
       expect(buffers.reset).toHaveBeenCalled()
+    })
+
+    it('forgets the requests announced to the driver', () => {
+      const { interceptedImageRequest, interceptedImageResponse } = requestEvents
+      const toDriver = vi.spyOn(server.socket, 'toDriver').mockReturnValue(undefined)
+
+      server._networkProxy.http.socket.toDriver('request:event', interceptedImageRequest.eventName, interceptedImageRequest.data)
+      server.reset()
+      server.emitRequestEvent(interceptedImageResponse.eventName, interceptedImageResponse.data)
+
+      expect(toDriver.mock.calls).toStrictEqual([
+        ['request:event', interceptedImageRequest.eventName, interceptedImageRequest.data],
+      ])
     })
 
     it('restores the project-level blockHosts so an override cannot leak into the next spec', () => {

@@ -165,7 +165,7 @@ describe('component testing dependency warnings', () => {
     cy.get('[data-cy-testingtype="component"]', { timeout: 12000 }).click()
     cy.get('[data-cy="warning-alert"]', { timeout: 12000 }).should('exist')
     .should('contain.text', 'Warning: Component Testing Mismatched Dependencies')
-    .should('contain.text', 'vue. Expected ^3.0.0, found 2.7.8.')
+    .should('contain.text', 'vue. Expected ^3.0.0, found 2.7.16.')
 
     cy.get('.warning-markdown').find('li').should('have.length', 1)
   })
