@@ -15,6 +15,7 @@ import { createRemoteClock } from './clock'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
 import windowCommands from './commands/window'
+import actions from './commands/actions'
 
 const returnedFalse = (result) => result === false
 
@@ -75,7 +76,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
   return {
-    commands: [querying, windowCommands],
+    commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
 
     // The server has already answered the dialog; it blocks the runner too while it's open.

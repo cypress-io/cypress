@@ -51,6 +51,7 @@ Where the commands that work behave differently from the legacy driver:
 - **`cy.getByRole()`** matches in the AUT. Its `name` can't be a function, and a failure doesn't list the roles on the page.
 - **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches, so `cy.document().its('cookie')` reads the browser's cookies. `cy.window()` yields a stand-in rather than a remote subject, so `cy.window().its('appStore')` yields another stand-in instead of reading the app. Their results come back as JSON: an `.invoke()` that returns the subject (`.invoke('show')`) yields the subject, `.its(1)` yields that element, and any other element becomes a description such as `<li#two>`. `.invoke()` can't take a function argument.
 
+- **Actions only act on elements a query found in the AUT.** An action on any other element, such as one in the spec's own document (`cy.wrap(Cypress.$(document.body)).click()`), fails with an error.
 - **Traversals** run in the AUT, so their arguments must be selectors or numbers. Passing an element, jQuery object or function fails with an error.
 - **`.check()` / `.uncheck()` with values** yield the whole subject, not only the matching elements.
 - **`.select()`** matches options once, after the `<select>` passes actionability, instead of retrying until a matching option appears, and doesn't click each matched `<option>`.

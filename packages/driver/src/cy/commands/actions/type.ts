@@ -7,157 +7,164 @@ import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
 import $Keyboard from '../../../cy/keyboard'
-import { isRemoteSubject } from '../../remote'
-import { remoteClear, remoteType } from '../../remote/actions'
 import { createTypeEventHandlers } from './type_events'
 
 import debugFn from 'debug'
 const debug = debugFn('cypress:driver:command:type')
 
+export const setUpType = (Cypress, state, config, keyboard, subject: any, chars: any, userOptions: Partial<InternalTypeOptions>) => {
+  let updateTable
+
+  // allow the el we're typing into to be
+  // changed by options -- used by cy.clear()
+  const options: InternalTypeOptions = _.defaults({}, userOptions, {
+    $el: subject,
+    log: true,
+    verify: true,
+    force: false,
+    delay: config('keystrokeDelay') ?? $Keyboard.getConfig().keystrokeDelay ?? 0,
+    release: true,
+    parseSpecialCharSequences: true,
+    waitForAnimations: config('waitForAnimations'),
+    animationDistanceThreshold: config('animationDistanceThreshold'),
+  })
+
+  // if this instance is not present, create a log instance for cy.type()
+  // cy.clear passes in their log instance
+  if (!options._log) {
+    // figure out the options which actually change the behavior of clicks
+    const deltaOptions = $utils.filterOutOptions(options)
+
+    const table = {}
+
+    const getRow = (id, key, event) => {
+      if (table[id]) {
+        return table[id]
+      }
+
+      const modifiers = $Keyboard.modifiersToString(keyboard.getActiveModifiers(state))
+
+      const formatEventDetails = (obj) => {
+        return `{ ${(Object.keys(obj)
+        .filter((v) => Boolean(obj[v]))
+        .map((v) => `${v}: ${obj[v]}`))
+        .join(', ')
+        } }`
+      }
+      const obj = table[id] = {
+        'Typed': key || null,
+        'Target Element': event.target,
+        'Events Fired': '',
+        'Details': formatEventDetails({ code: event.code, which: event.which }),
+        'Prevented Default': null,
+        'Active Modifiers': modifiers || null,
+      }
+
+      return obj
+    }
+
+    updateTable = function (id, key, event, value) {
+      const row = getRow(id, key, event)
+
+      row['Events Fired'] += row['Events Fired'] ? `, ${event.type}` : event.type
+      if (!value) {
+        row['Prevented Default'] = true
+      }
+    }
+
+    const getTableData = () => {
+      return _.values(table)
+    }
+
+    options._log = Cypress.log({
+      message: [chars, deltaOptions],
+      $el: options.$el,
+      hidden: options.log === false,
+      timeout: options.timeout,
+      consoleProps () {
+        return {
+          'Typed': chars,
+          'Applied To': $dom.getElements(options.$el),
+          'Options': deltaOptions,
+          'table': {
+            // mouse events tables will take up slot 1 if they're present
+            // this preserves the order of the tables
+            2: () => {
+              return {
+                name: 'Keyboard Events',
+                data: getTableData(),
+              }
+            },
+          },
+        }
+      },
+    })
+
+    options._log?.snapshot('before', { next: 'after' })
+  }
+
+  if (options.$el.length > 1) {
+    $errUtils.throwErrByPath('type.multiple_elements', {
+      onFail: options._log,
+      args: { num: options.$el.length },
+    })
+  }
+
+  if (!(_.isString(chars) || _.isFinite(chars))) {
+    $errUtils.throwErrByPath('type.wrong_type', {
+      onFail: options._log,
+      args: { chars },
+    })
+  }
+
+  if (_.isString(chars) && _.isEmpty(chars)) {
+    $errUtils.throwErrByPath('type.empty_string', {
+      onFail: options._log,
+      args: { chars },
+    })
+  }
+
+  const isInvalidDelay = (delay) => {
+    return delay != null && (!_.isNumber(delay) || delay < 0)
+  }
+
+  if (isInvalidDelay(userOptions.delay)) {
+    $errUtils.throwErrByPath('keyboard.invalid_delay', {
+      onFail: options._log,
+      args: {
+        cmd: 'type',
+        docsPath: 'type',
+        option: 'delay',
+        delay: userOptions.delay,
+      },
+    })
+  }
+
+  // specific error if test config keystrokeDelay is invalid
+  if (isInvalidDelay(config('keystrokeDelay'))) {
+    $errUtils.throwErrByPath('keyboard.invalid_per_test_delay', {
+      onFail: options._log,
+      args: { delay: config('keystrokeDelay') },
+    })
+  }
+
+  return { options, chars: `${chars}`, updateTable }
+}
+
+export const getClearOptions = (config, userOptions: Partial<InternalClearOptions>): InternalClearOptions => {
+  return _.defaults({}, userOptions, {
+    log: true,
+    force: false,
+    waitForAnimations: config('waitForAnimations'),
+    animationDistanceThreshold: config('animationDistanceThreshold'),
+  })
+}
+
 export default function (Commands, Cypress, cy, state, config) {
   const { keyboard } = cy.devices
 
-  function type (subject: any, chars: any, userOptions: Partial<InternalTypeOptions> = {}) {
-    let updateTable
-
-    // allow the el we're typing into to be
-    // changed by options -- used by cy.clear()
-    const options: InternalTypeOptions = _.defaults({}, userOptions, {
-      $el: subject,
-      log: true,
-      verify: true,
-      force: false,
-      delay: config('keystrokeDelay') ?? $Keyboard.getConfig().keystrokeDelay ?? 0,
-      release: true,
-      parseSpecialCharSequences: true,
-      waitForAnimations: config('waitForAnimations'),
-      animationDistanceThreshold: config('animationDistanceThreshold'),
-    })
-
-    // if this instance is not present, create a log instance for cy.type()
-    // cy.clear passes in their log instance
-    if (!options._log) {
-      // figure out the options which actually change the behavior of clicks
-      const deltaOptions = $utils.filterOutOptions(options)
-
-      const table = {}
-
-      const getRow = (id, key, event) => {
-        if (table[id]) {
-          return table[id]
-        }
-
-        const modifiers = $Keyboard.modifiersToString(keyboard.getActiveModifiers(state))
-
-        const formatEventDetails = (obj) => {
-          return `{ ${(Object.keys(obj)
-          .filter((v) => Boolean(obj[v]))
-          .map((v) => `${v}: ${obj[v]}`))
-          .join(', ')
-          } }`
-        }
-        const obj = table[id] = {
-          'Typed': key || null,
-          'Target Element': event.target,
-          'Events Fired': '',
-          'Details': formatEventDetails({ code: event.code, which: event.which }),
-          'Prevented Default': null,
-          'Active Modifiers': modifiers || null,
-        }
-
-        return obj
-      }
-
-      updateTable = function (id, key, event, value) {
-        const row = getRow(id, key, event)
-
-        row['Events Fired'] += row['Events Fired'] ? `, ${event.type}` : event.type
-        if (!value) {
-          row['Prevented Default'] = true
-        }
-      }
-
-      const getTableData = () => {
-        return _.values(table)
-      }
-
-      options._log = Cypress.log({
-        message: [chars, deltaOptions],
-        $el: options.$el,
-        hidden: options.log === false,
-        timeout: options.timeout,
-        consoleProps () {
-          return {
-            'Typed': chars,
-            'Applied To': $dom.getElements(options.$el),
-            'Options': deltaOptions,
-            'table': {
-              // mouse events tables will take up slot 1 if they're present
-              // this preserves the order of the tables
-              2: () => {
-                return {
-                  name: 'Keyboard Events',
-                  data: getTableData(),
-                }
-              },
-            },
-          }
-        },
-      })
-
-      options._log?.snapshot('before', { next: 'after' })
-    }
-
-    if (options.$el.length > 1) {
-      $errUtils.throwErrByPath('type.multiple_elements', {
-        onFail: options._log,
-        args: { num: options.$el.length },
-      })
-    }
-
-    if (!(_.isString(chars) || _.isFinite(chars))) {
-      $errUtils.throwErrByPath('type.wrong_type', {
-        onFail: options._log,
-        args: { chars },
-      })
-    }
-
-    if (_.isString(chars) && _.isEmpty(chars)) {
-      $errUtils.throwErrByPath('type.empty_string', {
-        onFail: options._log,
-        args: { chars },
-      })
-    }
-
-    const isInvalidDelay = (delay) => {
-      return delay != null && (!_.isNumber(delay) || delay < 0)
-    }
-
-    if (isInvalidDelay(userOptions.delay)) {
-      $errUtils.throwErrByPath('keyboard.invalid_delay', {
-        onFail: options._log,
-        args: {
-          cmd: 'type',
-          docsPath: 'type',
-          option: 'delay',
-          delay: userOptions.delay,
-        },
-      })
-    }
-
-    // specific error if test config keystrokeDelay is invalid
-    if (isInvalidDelay(config('keystrokeDelay'))) {
-      $errUtils.throwErrByPath('keyboard.invalid_per_test_delay', {
-        onFail: options._log,
-        args: { delay: config('keystrokeDelay') },
-      })
-    }
-
-    chars = `${chars}`
-
-    if (isRemoteSubject(options.$el)) {
-      return remoteType(Cypress, cy, options.$el, chars, options)
-    }
+  function type (subject: any, charsArg: any, userOptions: Partial<InternalTypeOptions> = {}) {
+    const { options, chars, updateTable } = setUpType(Cypress, state, config, keyboard, subject, charsArg, userOptions)
 
     const win = state('window')
 
@@ -331,16 +338,7 @@ export default function (Commands, Cypress, cy, state, config) {
   }
 
   function clear (subject, userOptions: Partial<InternalClearOptions> = {}) {
-    const options: InternalClearOptions = _.defaults({}, userOptions, {
-      log: true,
-      force: false,
-      waitForAnimations: config('waitForAnimations'),
-      animationDistanceThreshold: config('animationDistanceThreshold'),
-    })
-
-    if (isRemoteSubject(subject)) {
-      return remoteClear(Cypress, cy, subject, options)
-    }
+    const options = getClearOptions(config, userOptions)
 
     // blow up if any member of the subject
     // isnt a textarea or text-like

@@ -6,8 +6,6 @@ import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
 import { SELECT_FILE_ACTIONS, createDataTransfer } from './select_file_dom'
 import { runPrivilegedCommand } from '../../../util/privileged_channel'
-import { isRemoteSubject } from '../../remote'
-import { remoteSelectFile } from '../../remote/actions'
 
 interface InternalSelectFileOptions extends Cypress.SelectFileOptions {
   _log: any
@@ -24,7 +22,46 @@ interface FilePathObject {
   path: string
 }
 
-export default (Commands, Cypress, cy, state, config) => {
+export const setUpSelectFile = (Cypress, subject, userOptions: Partial<InternalSelectFileOptions>) => {
+  const options: Partial<InternalSelectFileOptions> = _.defaults({}, userOptions, {
+    action: 'select',
+    log: true,
+    $el: subject,
+    eventTarget: subject,
+  })
+
+  options._log = Cypress.log({
+    $el: options.$el,
+    hidden: options.log === false,
+    timeout: options.timeout,
+    consoleProps () {
+      return {
+        'Target': $dom.getElements(options.$el),
+        Elements: options.$el?.length,
+      }
+    },
+  })
+
+  options._log?.snapshot('before', { next: 'after' })
+
+  if (!options.action || !SELECT_FILE_ACTIONS[options.action]) {
+    $errUtils.throwErrByPath('selectFile.invalid_action', {
+      onFail: options._log,
+      args: { action: options.action },
+    })
+  }
+
+  if (subject.length > 1) {
+    $errUtils.throwErrByPath('selectFile.multiple_elements', {
+      onFail: options._log,
+      args: { num: subject.length },
+    })
+  }
+
+  return options
+}
+
+export const createCollectFiles = (Cypress, cy) => {
   const handleAlias = (file, options) => {
     const aliasObj = cy.getAlias(file.contents, 'selectFile', options._log)
 
@@ -175,42 +212,15 @@ export default (Commands, Cypress, cy, state, config) => {
     return filesCollection as Cypress.FileReferenceObject[]
   }
 
+  return collectFiles
+}
+
+export default (Commands, Cypress, cy, state, config) => {
+  const collectFiles = createCollectFiles(Cypress, cy)
+
   Commands.addAll({ prevSubject: 'element' }, {
     async selectFile (subject: JQuery<any>, files: Cypress.FileReference | Cypress.FileReference[], options: Partial<InternalSelectFileOptions>, ...extras: never[]): Promise<JQuery> {
-      options = _.defaults({}, options, {
-        action: 'select',
-        log: true,
-        $el: subject,
-        eventTarget: subject,
-      })
-
-      options._log = Cypress.log({
-        $el: options.$el,
-        hidden: options.log === false,
-        timeout: options.timeout,
-        consoleProps () {
-          return {
-            'Target': $dom.getElements(options.$el),
-            Elements: options.$el?.length,
-          }
-        },
-      })
-
-      options._log?.snapshot('before', { next: 'after' })
-
-      if (!options.action || !SELECT_FILE_ACTIONS[options.action]) {
-        $errUtils.throwErrByPath('selectFile.invalid_action', {
-          onFail: options._log,
-          args: { action: options.action },
-        })
-      }
-
-      if (subject.length > 1) {
-        $errUtils.throwErrByPath('selectFile.multiple_elements', {
-          onFail: options._log,
-          args: { num: subject.length },
-        })
-      }
+      options = setUpSelectFile(Cypress, subject, options)
 
       const getEventTargetFromSubject = (subject) => {
         let eventTarget = subject
@@ -239,17 +249,6 @@ export default (Commands, Cypress, cy, state, config) => {
 
       // Make sure files is an array even if the user only passed in one
       const filesArray = await collectFiles(files, options)
-
-      // the agent builds the files in the AUT, so their contents cross as base64
-      if (isRemoteSubject(subject)) {
-        const remoteFiles = filesArray.map(({ contents, fileName, mimeType, lastModified }) => {
-          const bytes = ArrayBuffer.isView(contents) ? Cypress.Buffer.from(contents.buffer, contents.byteOffset, contents.byteLength) : Cypress.Buffer.from(contents)
-
-          return { contents: bytes.toString('base64'), fileName, mimeType, lastModified }
-        })
-
-        return remoteSelectFile(Cypress, cy, subject, remoteFiles, options.action === 'drag-drop' ? 'drag-drop' : 'select', options)
-      }
 
       const subjectChain = cy.subjectChain()
 

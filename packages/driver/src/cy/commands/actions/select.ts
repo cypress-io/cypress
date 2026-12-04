@@ -6,8 +6,6 @@ import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $elements from '../../../dom/elements'
 import type { Log } from '../../../cypress/log'
-import { isRemoteSubject } from '../../remote'
-import { remoteSelect } from '../../remote/actions'
 
 const newLineRe = /\n/g
 
@@ -18,7 +16,7 @@ interface InternalSelectOptions extends Partial<Cypress.SelectOptions> {
 }
 
 // normalize valueOrTextOrIndex if its not an array
-const normalizeValues = (valueOrTextOrIndex) => {
+export const normalizeValues = (valueOrTextOrIndex) => {
   return [].concat(valueOrTextOrIndex).map((v: any) => {
     if (_.isNumber(v) && (!_.isInteger(v) || v < 0)) {
       $errUtils.throwErrByPath('select.invalid_number', { args: { index: v } })
@@ -34,51 +32,57 @@ const normalizeValues = (valueOrTextOrIndex) => {
 // every option's selected state, since a multiple select can change without its selectedIndex changing
 const getSelection = (select: HTMLSelectElement) => _.map(select.options, 'selected')
 
+export const setUpSelect = (Cypress, subject, valueOrTextOrIndex, userOptions: Partial<Cypress.SelectOptions>) => {
+  if (
+    !_.isNumber(valueOrTextOrIndex)
+    && !_.isString(valueOrTextOrIndex)
+    && !_.isArray(valueOrTextOrIndex)
+  ) {
+    $errUtils.throwErrByPath('select.invalid_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
+  }
+
+  if (
+    _.isArray(valueOrTextOrIndex)
+    && valueOrTextOrIndex.length > 0
+    && !_.some(valueOrTextOrIndex, (val) => _.isNumber(val) || _.isString(val))
+  ) {
+    $errUtils.throwErrByPath('select.invalid_array_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
+  }
+
+  const options: InternalSelectOptions = _.defaults({}, userOptions, {
+    $el: subject,
+    log: true,
+    force: false,
+  })
+
+  const consoleProps: Record<string, any> = {}
+
+  // figure out the options which actually change the behavior of clicks
+  const deltaOptions = $utils.filterOutOptions(options)
+
+  options._log = Cypress.log({
+    $el: options.$el,
+    message: deltaOptions,
+    hidden: options.log === false,
+    timeout: options.timeout,
+    consoleProps () {
+      // merge into consoleProps without mutating it
+      return _.extend({}, consoleProps, {
+        'Applied To': $dom.getElements(options.$el),
+        'Options': deltaOptions,
+      })
+    },
+  })
+
+  options._log?.snapshot('before', { next: 'after' })
+
+  return { options, consoleProps }
+}
+
 export default (Commands, Cypress, cy) => {
   Commands.addAll({ prevSubject: 'element' }, {
     select (subject, valueOrTextOrIndex, userOptions: Partial<Cypress.SelectOptions> = {}) {
-      if (
-        !_.isNumber(valueOrTextOrIndex)
-        && !_.isString(valueOrTextOrIndex)
-        && !_.isArray(valueOrTextOrIndex)
-      ) {
-        $errUtils.throwErrByPath('select.invalid_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
-      }
-
-      if (
-        _.isArray(valueOrTextOrIndex)
-        && valueOrTextOrIndex.length > 0
-        && !_.some(valueOrTextOrIndex, (val) => _.isNumber(val) || _.isString(val))
-      ) {
-        $errUtils.throwErrByPath('select.invalid_array_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
-      }
-
-      const options: InternalSelectOptions = _.defaults({}, userOptions, {
-        $el: subject,
-        log: true,
-        force: false,
-      })
-
-      const consoleProps: Record<string, any> = {}
-
-      // figure out the options which actually change the behavior of clicks
-      const deltaOptions = $utils.filterOutOptions(options)
-
-      options._log = Cypress.log({
-        $el: options.$el,
-        message: deltaOptions,
-        hidden: options.log === false,
-        timeout: options.timeout,
-        consoleProps () {
-          // merge into consoleProps without mutating it
-          return _.extend({}, consoleProps, {
-            'Applied To': $dom.getElements(options.$el),
-            'Options': deltaOptions,
-          })
-        },
-      })
-
-      options._log?.snapshot('before', { next: 'after' })
+      const { options, consoleProps } = setUpSelect(Cypress, subject, valueOrTextOrIndex, userOptions)
 
       let node
 
@@ -92,10 +96,6 @@ export default (Commands, Cypress, cy) => {
       // if this is multiple=multiple then we'll accept an array of values
       // or texts and clear the previous selections which matches jQuery's
       // behavior
-
-      if (isRemoteSubject(subject)) {
-        return remoteSelect(Cypress, cy, subject, normalizeValues(valueOrTextOrIndex), options)
-      }
 
       if (!options.$el.is('select')) {
         node = $dom.stringify(options.$el)

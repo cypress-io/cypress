@@ -330,6 +330,15 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
   })
 
+  it('fails an action on an element that isn\'t in the AUT', (done) => {
+    cy.on('fail', (err) => {
+      expect(err.message).to.include('`cy.click()` can only act on elements that a query such as `cy.get()` found in the AUT')
+      done()
+    })
+
+    cy.wrap(Cypress.$(document.body)).click()
+  })
+
   Object.entries(AUDIT_CASES).forEach(([group, cases]) => {
     describe(group, () => {
       Object.entries(cases).forEach(([name, run]) => {

@@ -4,63 +4,64 @@ import Promise from 'bluebird'
 import $dom from '../../../dom'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
-import { isRemoteSubject } from '../../remote'
-import { remoteTrigger } from '../../remote/actions'
 import { addEventCoords, dispatch } from './dispatch_event'
+
+export const setUpTrigger = (Cypress, config, subject, eventName, positionOrX, y, userOptions) => {
+  let position
+  let x
+
+  ({ options: userOptions, position, x, y } = $actionability.getPositionFromArguments(positionOrX, y, userOptions))
+
+  const options: Record<string, any> = _.defaults({}, userOptions, {
+    log: true,
+    $el: subject,
+    bubbles: true,
+    cancelable: true,
+    position,
+    x,
+    y,
+    waitForAnimations: config('waitForAnimations'),
+    animationDistanceThreshold: config('animationDistanceThreshold'),
+  })
+
+  if ($dom.isWindow(options.$el)) {
+    // get this into a jquery object
+    options.$el = $dom.wrap(options.$el)
+  }
+
+  // omit entries we know aren't part of an event, but pass anything
+  // else through so user can specify what the event object needs
+  // an object, so the console shows the coordinates the event is given once they're known
+  const event = { options: _.omit(options, 'log', '$el', 'position', 'x', 'y', 'waitForAnimations', 'animationDistanceThreshold') }
+
+  options._log = Cypress.log({
+    $el: subject,
+    hidden: options.log === false,
+    timeout: options.timeout,
+    consoleProps () {
+      return {
+        'Yielded': subject,
+        'Event options': event.options,
+      }
+    },
+  })
+
+  options._log?.snapshot('before', { next: 'after' })
+
+  if (!eventName || !_.isString(eventName)) {
+    $errUtils.throwErrByPath('trigger.invalid_argument', {
+      onFail: options._log,
+      args: { eventName },
+    })
+  }
+
+  return { options, event }
+}
 
 export default (Commands, Cypress, cy, state, config) => {
   return Commands.addAll({ prevSubject: ['element', 'window', 'document'] }, {
     trigger (subject, eventName, positionOrX, y, userOptions = {}) {
-      let position
-      let x
-
-      ({ options: userOptions, position, x, y } = $actionability.getPositionFromArguments(positionOrX, y, userOptions))
-
-      const options: Record<string, any> = _.defaults({}, userOptions, {
-        log: true,
-        $el: subject,
-        bubbles: true,
-        cancelable: true,
-        position,
-        x,
-        y,
-        waitForAnimations: config('waitForAnimations'),
-        animationDistanceThreshold: config('animationDistanceThreshold'),
-      })
-
-      if ($dom.isWindow(options.$el)) {
-        // get this into a jquery object
-        options.$el = $dom.wrap(options.$el)
-      }
-
-      // omit entries we know aren't part of an event, but pass anything
-      // else through so user can specify what the event object needs
-      let eventOptions = _.omit(options, 'log', '$el', 'position', 'x', 'y', 'waitForAnimations', 'animationDistanceThreshold')
-
-      options._log = Cypress.log({
-        $el: subject,
-        hidden: options.log === false,
-        timeout: options.timeout,
-        consoleProps () {
-          return {
-            'Yielded': subject,
-            'Event options': eventOptions,
-          }
-        },
-      })
-
-      options._log?.snapshot('before', { next: 'after' })
-
-      if (!eventName || !_.isString(eventName)) {
-        $errUtils.throwErrByPath('trigger.invalid_argument', {
-          onFail: options._log,
-          args: { eventName },
-        })
-      }
-
-      if (isRemoteSubject(subject)) {
-        return remoteTrigger(Cypress, cy, subject, eventName, eventOptions, options)
-      }
+      const { options, event } = setUpTrigger(Cypress, config, subject, eventName, positionOrX, y, userOptions)
 
       if (options.$el.length > 1) {
         $errUtils.throwErrByPath('trigger.multiple_elements', {
@@ -83,7 +84,7 @@ export default (Commands, Cypress, cy, state, config) => {
 
       const trigger = () => {
         if (dispatchEarly) {
-          return dispatch(subject, state('window'), eventName, eventOptions)
+          return dispatch(subject, state('window'), eventName, event.options)
         }
 
         return $actionability.verify(cy, subject, config, options, {
@@ -101,9 +102,9 @@ export default (Commands, Cypress, cy, state, config) => {
               })
             }
 
-            eventOptions = addEventCoords(eventOptions, coords)
+            event.options = addEventCoords(event.options, coords)
 
-            return dispatch($elToClick.get(0), state('window'), eventName, eventOptions)
+            return dispatch($elToClick.get(0), state('window'), eventName, event.options)
           },
         })
       }

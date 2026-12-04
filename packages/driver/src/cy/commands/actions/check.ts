@@ -5,10 +5,8 @@ import $dom from '../../../dom'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $elements from '../../../dom/elements'
-import { isRemoteSubject } from '../../remote'
-import { remoteCheck } from '../../remote/actions'
 
-const checkOrUncheck = (Cypress, cy, type, subject, values: any[] = [], userOptions = {}) => {
+export const getCheckArgs = (subject, values: any = [], userOptions = {}) => {
   // we're not handling conversion of values to strings
   // in case we've received numbers
 
@@ -22,20 +20,22 @@ const checkOrUncheck = (Cypress, cy, type, subject, values: any[] = [], userOpti
     values = ([] as any[]).concat(values)
   }
 
-  // keep an array of subjects which
-  // are potentially reduced down
-  // to new filtered subjects
-  const matchingElements: HTMLElement[] = []
-
   const options: Record<string, any> = _.defaults({}, userOptions, {
     $el: subject,
     log: true,
     force: false,
   })
 
-  if (isRemoteSubject(subject)) {
-    return remoteCheck(Cypress, cy, type, subject, values, options)
-  }
+  return { values, options }
+}
+
+const checkOrUncheck = (Cypress, cy, type, subject, valuesArg, userOptions) => {
+  const { values, options } = getCheckArgs(subject, valuesArg, userOptions)
+
+  // keep an array of subjects which
+  // are potentially reduced down
+  // to new filtered subjects
+  const matchingElements: HTMLElement[] = []
 
   const isNoop = ($el) => {
     return type === 'check'
