@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import getEnvInformationForProjectRoot, { parsePsEnvLine } from '../../../lib/cloud/environment'
 import path from 'path'
-import base64url from 'base64url'
 import { exec } from 'child_process'
 
 const resolvePackagePath = vi.hoisted(() => vi.fn())
@@ -174,10 +173,10 @@ describe('lib/cloud/environment', () => {
   beforeEach(() => {
     resolvePackagePath.mockImplementation(originalResolvePackagePath)
     vi.stubEnv('CYPRESS_API_URL', undefined)
-    vi.stubEnv('CYPRESS_ENV_DEPENDENCIES', base64url.encode(JSON.stringify({
+    vi.stubEnv('CYPRESS_ENV_DEPENDENCIES', Buffer.from(JSON.stringify({
       maybeCheckProcessTreeIfPresent: ['foo'],
       neverCheckProcessTreeIfPresent: ['bar'],
-    })))
+    })).toString('base64url'))
   })
 
   let proc
@@ -261,6 +260,23 @@ describe('lib/cloud/environment', () => {
   })
 
   it('should be able to get the environment for: absent CYPRESS_API_URL and all tracked dependencies', async () => {
+    const information = await getEnvInformationForProjectRoot(path.join(__dirname, '..', '..', 'support', 'fixtures', 'cloud', 'environment', 'all-tracked-dependencies'), process.pid.toString())
+
+    expect(information).toStrictEqual({
+      envUrl: undefined,
+      dependencies: { bar: { version: '2.0.0' }, foo: { version: '1.0.0' } },
+      errors: [],
+    })
+  })
+
+  // The binary build sets CYPRESS_ENV_DEPENDENCIES from a value encoded outside
+  // this repo, so it is decoded with or without padding
+  it.each([
+    { name: 'unpadded base64url', envDependencies: 'eyJtYXliZUNoZWNrUHJvY2Vzc1RyZWVJZlByZXNlbnQiOlsiZm9vIl0sIm5ldmVyQ2hlY2tQcm9jZXNzVHJlZUlmUHJlc2VudCI6WyJiYXIiXX0' },
+    { name: 'padded base64', envDependencies: 'eyJtYXliZUNoZWNrUHJvY2Vzc1RyZWVJZlByZXNlbnQiOlsiZm9vIl0sIm5ldmVyQ2hlY2tQcm9jZXNzVHJlZUlmUHJlc2VudCI6WyJiYXIiXX0=' },
+  ])('should decode CYPRESS_ENV_DEPENDENCIES encoded as $name', async ({ envDependencies }) => {
+    vi.stubEnv('CYPRESS_ENV_DEPENDENCIES', envDependencies)
+
     const information = await getEnvInformationForProjectRoot(path.join(__dirname, '..', '..', 'support', 'fixtures', 'cloud', 'environment', 'all-tracked-dependencies'), process.pid.toString())
 
     expect(information).toStrictEqual({

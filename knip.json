@@ -40,7 +40,6 @@
         "semantic-release-monorepo",
         "shelljs",
         "sinon-chai",
-        "snap-shot-it",
         "tar",
         "term-to-html",
         "through",
@@ -113,6 +112,13 @@
       ]
     },
     "packages/server": {
+      "vitest": {
+        "config": [
+          "vitest.config.ts",
+          "vitest.integration.config.ts",
+          "vitest.performance.config.ts"
+        ]
+      },
       "entry": [
         "start-cypress.js",
         "lib/cypress.ts",
@@ -141,7 +147,6 @@
         "playwright-core",
         "playwright-webkit",
         "tsx",
-        "mocha",
         "zod"
       ]
     },
@@ -233,7 +238,6 @@
         "*.{ts,tsx,js,jsx}"
       ],
       "ignoreDependencies": [
-        "@fortawesome/fontawesome-free",
         "@fontsource/open-sans",
         "@reach/dialog",
         "cypress-multi-reporters",
@@ -271,6 +275,9 @@
       ]
     },
     "packages/runner": {
+      "entry": [
+        "src/native-url.ts"
+      ],
       "project": [
         "src/**/*.{ts,tsx,js,jsx}",
         "*.{ts,tsx,js,jsx}"

@@ -31,6 +31,7 @@ Add new guidance to a guide by default. A skill is only warranted when the conte
 - **Package manager**: Yarn 1 (`yarn@1.22.22`) — do not use npm or pnpm
 - **Lerna**: Orchestrated via root `package.json` scripts; installed as a dev dependency
 - **Electron** (for binary builds): handled automatically by `@packages/electron` during build
+- **Chrome for Testing** (for running the internal suites in CfT locally): see [Installing Chrome for Testing](./guides/installing-chrome-for-testing.md) for how to install it and how Cypress detects it
 
 ## Common Commands
 
@@ -54,7 +55,7 @@ yarn start
 # Run a single package's tests (go through the workspace, not the root test script —
 # the root script hardcodes its own --scope flags and lerna unions them, so
 # `yarn test --scope <pkg>` runs the whole default suite plus that package)
-yarn workspace @packages/server test
+yarn workspace @packages/config test
 
 # Target a specific vitest spec file (packages that use vitest)
 yarn workspace @packages/config test -- <path-to-spec>
@@ -62,11 +63,11 @@ yarn workspace @packages/config test -- <path-to-spec>
 # Target a specific vitest spec by glob pattern
 yarn workspace @packages/net-stubbing test -- "<glob-pattern>"
 
-# Target a specific mocha spec file (packages that use mocha)
+# Target a spec file in a package with several vitest suites
 yarn workspace @packages/server test-unit -- <path-to-spec>
 
-# Filter mocha tests by name pattern
-yarn workspace @packages/server test-unit -- --grep "<pattern>"
+# Filter vitest tests by name pattern
+yarn workspace @packages/server test-unit -- -t "<pattern>"
 
 # Run system test specs whose file name contains a fragment (not a path);
 # see system-tests/AGENTS.md
@@ -210,6 +211,7 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **No `console`** — `no-console: 'error'`; use the logger utilities instead.
 - **TypeScript**: `strict: true` base, but `noImplicitAny: false` (implicit `any` allowed for pragmatic reasons).
 - **Type-only imports**: `importsNotUsedAsValues: "error"` — use `import type` for type-only imports.
+- **Call built-ins by their own name** — When a Node or browser built-in replaces a dependency, import it under its real name and call it directly (`stripVTControlCharacters(text)`), not aliased to the package it replaced (`stripVTControlCharacters as stripAnsi`). The alias reads as the old dependency and hides that the runtime now provides the behavior.
 - **Type guards over `as`** — Narrow with a type guard, an `asserts` function or an `in` check rather than an `as` assertion, and explain any assertion that remains with a "Safe because" comment. See [Type Assertions](./guides/typescript.md#type-assertions).
 - **Unused vars**: Unused variables and imports are errors. Unused function parameters and caught errors are allowed, since callbacks often have to accept arguments they ignore. In packages on the flat config, prefix a variable that exists only to be type-checked with `_`.
 - **No `.only` in tests** — `mocha/no-exclusive-tests: 'error'` (ESLint). Caught by `yarn lint` and by pre-commit ESLint (`lint-staged`). For intentional `.only` in fixtures or type samples, use `eslint-disable-next-line mocha/no-exclusive-tests` (with a short comment). In a Vitest spec, disable `vitest/no-focused-tests` instead: mocha's rules only apply where mocha runs the tests (see [`mochaConfig`](./packages/eslint-config/AGENTS.md#mochaconfig)).
@@ -222,7 +224,8 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 
 - **Prefer none** — Always prefer no code comment if the code is self-explanatory.
 - **Explain the why** — When a comment is necessary, use it to explain the *why* and anything relevant that is not directly expressed by the code itself.
-- **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step.
+- **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step, or repeat what a nearby comment, label or test name already says.
+- **Match the code** — A comment that says how code behaves, such as which calls take a lock or which runtime runs it, has to be true of that code. Read the code it describes, not only the line it sits above.
 - **Present state only** — Keep comments relevant to the current state of the code. Do not describe what changed or how the code used to be different.
 - **Name the reason, not the predecessor** — "Matches what the old plugin did" is not a *why*, and it rots once that plugin is deleted. State the reason the old code had, and put parity with replaced tooling in the commit message or guide.
 - **Show the effect first** — For code that rewrites a value (a parser, a sanitizer, a name or path normalizer), open with what it does to its input, with a concrete example such as `` `outer/</<` becomes `outer` ``. Background on why the input looks that way comes after, if at all.
@@ -290,6 +293,13 @@ Running the repo in a hosted container (Cursor Cloud, Claude Code on the web, an
 - Yarn 1.22.22 is pre-installed. Whatever the host runs to prepare the container invokes `yarn`, which runs the postinstall. What it covers depends on `CI` ([`scripts/run-postInstall.js`](./scripts/run-postInstall.js)): with `CI` set, as on Claude Code on the web, it skips `yarn-deduplicate` and `yarn build`, so nothing is built. Check `echo $CI`, and run `yarn build` before anything that loads built packages, such as system tests. After adding or changing a dependency, run `yarn check-lockfile`. If it lists duplicates, run `yarn dedupe-lockfile` and commit the result, or CI's "Check yarn.lock is deduplicated" job fails. Then run `yarn check-lockfile-drift`. It runs a full `yarn install`, which drops request keys that nothing asks for any more, such as those left by a reverted `resolutions` entry. `--frozen-lockfile` keeps those keys, so a stale lockfile still passes a frozen install and only fails CI's "Check yarn.lock matches resolved dependencies" job. Don't call `yarn-deduplicate` directly: `dedupe-lockfile` leaves out `graphql`, which the repo holds at two majors on purpose (see [`@packages/eslint-config`'s dependency pins](./packages/eslint-config/AGENTS.md#dependency-pins)).
 - The root `package.json` sets `engines.node` to the version in [`.node-version`](./.node-version), so yarn refuses to run any script on an older Node: `The engine "node" is incompatible with this module`. Containers that pre-install a lower version need the required one installed before anything else works — see [Matching the required Node version](#matching-the-required-node-version).
 - Browsers and a display differ by host. Cursor Cloud runs Xvfb on `DISPLAY=:1` and ships Chrome at `/usr/bin/google-chrome-stable`. Claude Code on the web has Xvfb installed but leaves `DISPLAY` unset, and has no Chrome — only the Chromium that Playwright bundles under `$PLAYWRIGHT_BROWSERS_PATH`. There, `cypress run` starts its own Xvfb when `DISPLAY` is unset, so the Cypress-based suites do run; pass `--browser "$PLAYWRIGHT_BROWSERS_PATH/chromium"` instead of `--browser chrome`, and wrap anything else that needs a display (such as `yarn dev`) in `xvfb-run -a`. On any host, prefix Electron commands with `env -u ELECTRON_RUN_AS_NODE`: some agent hosts set it, and it makes Electron start as plain Node.
+- Claude Code on the web does have Chrome for Testing: the Chromium that Playwright bundles is a CfT build, and `"$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome --version` prints `Google Chrome for Testing <version>`. Cypress's Linux detection only looks for a binary named `chrome` on `PATH`, so put that directory first, then run with `--browser chrome-for-testing` and check that the run header says `Chrome for Testing`. The `PATH` change is gone in the next shell unless you persist it, as with the Node version (see [Matching the required Node version](#matching-the-required-node-version)). On other hosts, install CfT as [Installing Chrome for Testing](./guides/installing-chrome-for-testing.md) describes.
+
+  ```bash
+  CFT_DIR="$(dirname "$(ls -d "$PLAYWRIGHT_BROWSERS_PATH"/chromium-*/chrome-linux64/chrome | head -1)")"
+  export PATH="$CFT_DIR:$PATH"                         # this shell
+  echo "export PATH=\"$CFT_DIR:\$PATH\"" >> ~/.bashrc  # every new shell
+  ```
 
 ### Running Cypress in dev mode
 
