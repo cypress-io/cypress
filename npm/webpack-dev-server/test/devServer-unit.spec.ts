@@ -1,4 +1,6 @@
 import { expect, it, describe, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { createModuleMatrixResult } from './test-helpers/createModuleMatrixResult'
 import EventEmitter from 'events'
@@ -64,6 +66,66 @@ describe('devServer', { timeout: 10000 }, function () {
     // webpack-dev-server 6 ships separate ESM and CommonJS builds, and Cypress loads the CommonJS one
     expect(result.server).toBeInstanceOf(require('webpack-dev-server-6'))
     expect(result.version).toEqual(6)
+  })
+
+  describe('static files', () => {
+    const WEBPACK_DEV_SERVER_VERSIONS: (5 | 6)[] = [5, 6]
+    let projectDir: string
+
+    beforeEach(async () => {
+      projectDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'cy-wds-static-'))
+      vi.spyOn(process, 'cwd').mockReturnValue(projectDir)
+    })
+
+    afterEach(async () => {
+      vi.mocked(process.cwd).mockRestore()
+      await fs.promises.rm(projectDir, { recursive: true, force: true })
+    })
+
+    const createServer = async (version: 5 | 6, options: { isTextTerminal?: boolean, webpackConfig?: Record<string, any> } = {}) => {
+      const sourceRelativeWebpackModules = await import('../src/helpers/sourceRelativeWebpackModules')
+
+      vi.mocked(sourceRelativeWebpackModules.sourceDefaultWebpackDependencies).mockReturnValue(createModuleMatrixResult({
+        webpack: 5,
+        webpackDevServer: version,
+      }))
+
+      const { devServer } = await import('../src/devServer')
+
+      const result = await devServer.create({
+        specs: [],
+        cypressConfig: { ...cypressConfig, isTextTerminal: options.isTextTerminal ?? false },
+        webpackConfig: options.webpackConfig ?? {},
+        devServerEvents: new EventEmitter(),
+      })
+
+      // @ts-expect-error - options isn't typed
+      return result.server.options.static
+    }
+
+    WEBPACK_DEV_SERVER_VERSIONS.forEach((version) => {
+      it(`watches public/ in open mode when it exists for webpack-dev-server v${version}`, async () => {
+        await fs.promises.mkdir(path.join(projectDir, 'public'))
+
+        expect(await createServer(version)).toEqual({ watch: true })
+      })
+
+      it(`does not watch in open mode without public/ for webpack-dev-server v${version}`, async () => {
+        expect(await createServer(version)).toEqual({ watch: false })
+      })
+
+      it(`does not watch public/ in run mode for webpack-dev-server v${version}`, async () => {
+        await fs.promises.mkdir(path.join(projectDir, 'public'))
+
+        expect(await createServer(version, { isTextTerminal: true })).toEqual({ watch: false })
+      })
+
+      it(`keeps the user's static option for webpack-dev-server v${version}`, async () => {
+        const userStatic = { directory: path.join(__dirname, 'fixtures', 'assets'), watch: true }
+
+        expect(await createServer(version, { webpackConfig: { devServer: { static: userStatic } } })).toEqual(userStatic)
+      })
+    })
   })
 
   // Writing to disk includes the correct source map size, where the difference will be made up from stat size vs parsed size
