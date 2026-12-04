@@ -13,6 +13,7 @@ import multer from 'multer'
 import path from 'path'
 import Promise from 'bluebird'
 import { authCreds } from '../fixtures/auth_creds'
+import { DEFAULT_BASE_PORT, getPorts, shiftPorts } from './ports'
 
 // required rather than imported: @packages/https-proxy leaves its test directory out
 // of type checking, so importing this helper would pull its latent type errors into
@@ -27,10 +28,9 @@ type QueryRequest = express.Request<Record<string, string>, any, any, Record<str
 
 const PATH_TO_SERVER_PKG = path.dirname(require.resolve('@packages/server'))
 
-const httpPorts = [3500, 3501]
-const httpsPorts = [3502, 3503]
+const STATIC_ROOT = path.join(__dirname, '..')
 
-const createApp = (port) => {
+const createApp = (port: number, basePort: number) => {
   const app = express()
 
   app.set('port', port)
@@ -422,7 +422,7 @@ const createApp = (port) => {
   })
 
   app.get('/aut-commands', async (req, res) => {
-    const script = (await fs.readFile(path.join(__dirname, '..', 'fixtures', 'aut-commands.js'))).toString()
+    const script = shiftPorts((await fs.readFile(path.join(__dirname, '..', 'fixtures', 'aut-commands.js'))).toString(), basePort)
 
     res.send(`
       <html>
@@ -502,32 +502,57 @@ const createApp = (port) => {
     res.send(buffer)
   })
 
-  app.use(express.static(path.join(__dirname, '..')))
+  app.get(/\.(html|js)$/, async (req, res, next) => {
+    if (basePort === DEFAULT_BASE_PORT) {
+      return next()
+    }
+
+    const filePath = path.join(STATIC_ROOT, decodeURIComponent(req.path))
+
+    if (!filePath.startsWith(STATIC_ROOT) || !(await fs.pathExists(filePath))) {
+      return next()
+    }
+
+    const text = await fs.readFile(filePath, 'utf8')
+    const shifted = shiftPorts(text, basePort)
+
+    if (shifted === text) {
+      return next()
+    }
+
+    return res.type(path.extname(filePath)).send(shifted)
+  })
+
+  app.use(express.static(STATIC_ROOT))
 
   app.use(errorhandler())
 
   return app
 }
 
-httpPorts.forEach((port) => {
-  const app = createApp(port)
-  const server = http.createServer(app)
+export const startServers = (basePort: number) => {
+  const { http: httpPorts, https: httpsPorts } = getPorts(basePort)
 
-  return server.listen(app.get('port'), () => {
-    // eslint-disable-next-line no-console
-    return console.log('Express server listening on port', app.get('port'))
+  httpPorts.forEach((port) => {
+    const app = createApp(port, basePort)
+    const server = http.createServer(app)
+
+    return server.listen(port, () => {
+      // eslint-disable-next-line no-console
+      return console.log('Express server listening on port', port)
+    })
   })
-})
 
-// Have two HTTPS ports in order to test same-site cookie behavior in `cookie_behavior.cy.ts`
-// Cookies can be same site if the port is different, and we need a way to test this E2E
-// style to make sure we implement cookie handling correctly
-httpsPorts.forEach((port) => {
-  const httpsApp = createApp(port)
-  const httpsServer = createHttpsServer(httpsApp)
+  // Have two HTTPS ports in order to test same-site cookie behavior in `cookie_behavior.cy.ts`
+  // Cookies can be same site if the port is different, and we need a way to test this E2E
+  // style to make sure we implement cookie handling correctly
+  httpsPorts.forEach((port) => {
+    const httpsApp = createApp(port, basePort)
+    const httpsServer = createHttpsServer(httpsApp)
 
-  return httpsServer.listen(port, () => {
-    // eslint-disable-next-line no-console
-    return console.log('Express server listening on port', port, '(HTTPS)')
+    return httpsServer.listen(port, () => {
+      // eslint-disable-next-line no-console
+      return console.log('Express server listening on port', port, '(HTTPS)')
+    })
   })
-})
+}
