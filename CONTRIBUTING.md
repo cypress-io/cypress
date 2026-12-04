@@ -581,14 +581,14 @@ We do not continuously deploy the Cypress binary, so `develop` contains all of t
     - `refactor` - A code change that neither fixes a bug nor adds a feature
     - `revert` - Reverts a previous commit
     - `test` - Adding missing or correcting existing tests
-- For user-facing changes that will be released with the next Cypress version, be sure to add a changelog entry to the appropriate section in [`cli/CHANGELOG.md`](./cli/CHANGELOG.md). See [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md) for more details.
+- Do not add a changelog entry. Each release's changelog is drafted at release time from the pull requests it contains, using the PR title, the description (especially "How has the user experience changed?") and linked issues, so describe user-facing changes there. See [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md) for more details.
 - Fill out the [Pull Request Template](./.github/PULL_REQUEST_TEMPLATE.md) completely within the body of the PR. If you feel some areas are not relevant add `N/A` as opposed to deleting those sections. PRs will not be reviewed if this template is not filled in.
 - Please check the "Allow edits from maintainers" checkbox when submitting your PR. This will make it easier for the maintainers to make minor adjustments, to help with tests or any other changes we may need.
 ![Allow edits from maintainers checkbox](https://user-images.githubusercontent.com/1271181/31393427-b3105d44-ada9-11e7-80f2-0dac51e3919e.png)
 - Before marking your PR as Ready for Review, do a self-review of your own diff:
   - Read every changed line as if you were the reviewer seeing it for the first time.
   - Verify that no debug output, commented-out code, or unintended files are included.
-  - Confirm that the PR title prefix and changelog entry (if required) are correct.
+  - Confirm that the PR title prefix is correct.
   - Check that the PR template is fully filled out and tests have been added or updated.
 
   Self-review catches the most common reviewer feedback before it is ever left as a comment.

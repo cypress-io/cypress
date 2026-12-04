@@ -105,6 +105,15 @@ describe('lib/browsers/webkit', () => {
       expect(mocks.WebKitAutomation.create).toHaveBeenCalledWith(expect.objectContaining({ cdpSocketServer }))
     })
 
+    it('closes the tabs the app opened when asked to close extra targets', async () => {
+      wkInstance.closeExtraPages = vi.fn().mockResolvedValue(undefined)
+
+      await webkit.open(browser as any, 'http://the.url', options as any, automation as any)
+      await webkit.closeExtraTargets()
+
+      expect(wkInstance.closeExtraPages).toHaveBeenCalledOnce()
+    })
+
     describe('with experimentalDriver', () => {
       let inProcessBrowser
 

@@ -301,4 +301,29 @@ describe('lib/automation', () => {
       expect(jarCookies().sort()).toStrictEqual(['bar=other foobar.com', 'foo=parent foobar.com'])
     })
   })
+
+  describe('expired cookies', () => {
+    const nowInSeconds = () => Date.now() / 1000
+    const browserCookie = (name: string, expirationDate?: number) => ({ name, value: 'a1b2c3d4', domain: 'app.foobar.com', path: '/', ...expirationDate == null ? {} : { expirationDate } })
+
+    it('omits a cookie past its expiry from get:cookies', async () => {
+      const cookies = await automation.normalize('get:cookies', { domain: 'app.foobar.com' }, async () => {
+        return [browserCookie('expired', nowInSeconds() - 60), browserCookie('session'), browserCookie('persistent', nowInSeconds() + 3600)]
+      })
+
+      expect(cookies.map((cookie) => cookie.name)).toStrictEqual(['persistent', 'session'])
+    })
+
+    it('returns null from get:cookie for a cookie past its expiry', async () => {
+      const cookie = await automation.normalize('get:cookie', { name: 'expired', domain: 'app.foobar.com' }, async () => browserCookie('expired', nowInSeconds() - 60))
+
+      expect(cookie).toBeNull()
+    })
+
+    it('returns a cookie from get:cookie that has not expired', async () => {
+      const cookie = await automation.normalize('get:cookie', { name: 'persistent', domain: 'app.foobar.com' }, async () => browserCookie('persistent', nowInSeconds() + 3600))
+
+      expect(cookie).toMatchObject({ name: 'persistent', value: 'a1b2c3d4' })
+    })
+  })
 })
