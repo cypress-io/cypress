@@ -67,6 +67,7 @@ Where the commands that work behave differently from the legacy driver:
   - Snapshots are drawn only after the run ends, as legacy does for a cross-origin AUT.
   - Cross-origin iframes are captured rather than shown blank. An iframe that hasn't loaded, or that the hop can't reach, shows why it's missing.
   - Closed shadow roots aren't captured, since nothing outside the page can read them.
+  - A `<canvas>` is drawn as an `<img>` of its contents, because a frame without scripts shows a canvas's fallback content instead. The page's CSS rules that select it by the `canvas` tag don't apply.
   - A subject is highlighted by running its query steps again when the snapshot is taken, so an element the command removed isn't highlighted. A subject in an iframe is marked, but its highlight box is drawn only for the AUT's own document.
   - A capture delays the next command's automation until it finishes, for up to 5 seconds; a slower capture can show that command's changes.
   - The server keeps up to 512 MB of compressed snapshots per run and drops the oldest past that, which then show as no longer stored. It clears them when a spec starts.

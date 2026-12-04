@@ -48,6 +48,27 @@ describe('renderRemoteSnapshot', () => {
     })
   })
 
+  it('shows a canvas as its captured image', () => {
+    loadSnapshot().then((snapshot) => {
+      const doc = render(snapshot)
+      const img = doc.querySelector<HTMLImageElement>('#canvas')!
+
+      expect(img.localName).to.eq('img')
+      expect(img.src).to.match(/^data:image\/png;base64,/)
+
+      cy.wrap(null).should(() => {
+        expect(img.complete).to.be.true
+        expect(img.getBoundingClientRect()).to.include({ width: 40, height: 20 })
+
+        const probe = document.createElement('canvas').getContext('2d')!
+
+        probe.drawImage(img, 0, 0)
+        // the page fills the canvas red
+        expect(Array.from(probe.getImageData(5, 5, 1, 1).data)).to.deep.eq([255, 0, 0, 255])
+      })
+    })
+  })
+
   it('draws cross-origin frames from the snapshot instead of loading them', () => {
     loadSnapshot().then((snapshot) => {
       const doc = render(snapshot)

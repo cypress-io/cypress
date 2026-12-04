@@ -57,13 +57,6 @@ const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el i
 
 const isFrame = (el: Element): el is HTMLIFrameElement => el.localName === 'iframe' || el.localName === 'frame'
 
-const drawCanvas = (canvas: HTMLCanvasElement, dataUrl: string) => {
-  const image = new (canvas.ownerDocument.defaultView ?? window).Image()
-
-  image.onload = () => canvas.getContext('2d')?.drawImage(image, 0, 0)
-  image.src = dataUrl
-}
-
 // Writes a snapshot into `doc`, which must be in a frame sandboxed without allow-scripts, since a
 // snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`.
 export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string) => {
@@ -80,6 +73,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   const elements: Element[] = []
   // replaced after the walk, which would stop at an element taken out of the tree
   const sheets: [Element, string][] = []
+  const canvases: [Element, string][] = []
 
   walkElements(parsed, (el, position) => {
     elements[position] = el
@@ -104,6 +98,10 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     if (state.css !== undefined && (el.localName === 'style' || el.localName === 'link')) {
       sheets.push([el, state.css])
     }
+
+    if (state.canvas && el.localName === 'canvas') {
+      canvases.push([el, state.canvas])
+    }
   })
 
   // the CSSOM's rules, so rules added with insertRule are kept and a <link> isn't fetched again
@@ -120,6 +118,19 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
 
     el.replaceWith(style)
     elements[elements.indexOf(el)] = style
+  })
+
+  // a frame without scripting shows a canvas's fallback content instead of its bitmap
+  canvases.forEach(([el, dataUrl]) => {
+    const img = parsed.createElement('img')
+
+    for (const { name, value } of Array.from(el.attributes)) {
+      img.setAttribute(name, value)
+    }
+
+    img.src = dataUrl
+    el.replaceWith(img)
+    elements[elements.indexOf(el)] = img
   })
 
   // relative URLs resolve against the AUT's page, not the runner's
@@ -151,10 +162,6 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
 
     if (state.selected !== undefined && isTag(el, 'option')) {
       el.selected = state.selected
-    }
-
-    if (state.canvas && isTag(el, 'canvas')) {
-      drawCanvas(el, state.canvas)
     }
   })
 
