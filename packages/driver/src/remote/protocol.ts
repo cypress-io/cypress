@@ -204,15 +204,23 @@ export interface EvaluateArgs extends ResolveArgs {
   path: string
   // invoke's arguments, as values that survive JSON
   args: unknown[]
+  // evaluate the path on each element of an array subject
+  multiple: boolean
 }
 
-export interface EvaluateResult {
+export interface EvaluatedPath {
   // JSON, with undefined, functions and elements tagged as in stub_values
   value: unknown
   // whether the path exists, which the legacy errors tell apart from a null value
   has: boolean
   // for invoke, the friendly type of a path that isn't a function
   notFunction?: string
+}
+
+export interface EvaluateResult {
+  isArray: boolean
+  // one per element with `multiple`, which leaves it empty for a subject that isn't an array; otherwise one for the subject
+  results: EvaluatedPath[]
 }
 
 export interface ActionResult {
