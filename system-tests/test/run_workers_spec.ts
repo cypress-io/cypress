@@ -86,15 +86,6 @@ describe('cypress run --workers', () => {
 describe('cypress run --shard', () => {
   systemTests.setup()
 
-  const allSpecs = [
-    'cypress/e2e/download.cy.ts',
-    'cypress/e2e/failing.cy.ts',
-    'cypress/e2e/passing_1.cy.ts',
-    'cypress/e2e/passing_2.cy.ts',
-    'cypress/e2e/passing_3.cy.ts',
-    'cypress/e2e/passing_4.cy.ts',
-  ]
-
   const runShard = async (ctx: Mocha.Context, shard: string, expectedExitCode: number) => {
     const { stdout } = await systemTests.exec(ctx, {
       project: 'run-workers',
@@ -110,25 +101,11 @@ describe('cypress run --shard', () => {
     return { stdout, specs: results.runs?.map((run) => run.spec.relative) ?? [] }
   }
 
-  it('splits the specs by their recorded times without rewriting them', async function () {
-    const durationsFile = path.join(projectPath, 'cypress', 'spec-durations.json')
-    const durations = `${JSON.stringify(Object.fromEntries(allSpecs.map((spec) => [spec, spec.includes('failing') ? 9000 : 1000])), null, 2)}\n`
-
-    await fs.outputFileAsync(durationsFile, durations)
-
-    const first = await runShard(this, '1/2', 1)
-    const second = await runShard(this, '2/2', 0)
-
-    expect(first.stdout).to.include('Shard:')
-    expect(first.stdout).to.include('1 of 2 (1 of 6 specs)')
-    expect(first.specs).to.deep.eq(['cypress/e2e/failing.cy.ts'])
-    expect(second.specs).to.deep.eq(allSpecs.filter((spec) => !spec.includes('failing')))
-    expect(await fs.readFileAsync(durationsFile, 'utf8')).to.eq(durations)
-  })
-
-  it('splits by count without recorded times and passes a shard left with no specs', async function () {
+  it('splits the specs by count and passes a shard left with no specs', async function () {
     const shards = [await runShard(this, '1/2', 0), await runShard(this, '2/2', 1)]
 
+    expect(shards[0].stdout).to.include('Shard:')
+    expect(shards[0].stdout).to.include('1 of 2 (3 of 6 specs)')
     expect(shards.map((shard) => shard.specs)).to.deep.eq([
       ['cypress/e2e/download.cy.ts', 'cypress/e2e/passing_1.cy.ts', 'cypress/e2e/passing_3.cy.ts'],
       ['cypress/e2e/failing.cy.ts', 'cypress/e2e/passing_2.cy.ts', 'cypress/e2e/passing_4.cy.ts'],

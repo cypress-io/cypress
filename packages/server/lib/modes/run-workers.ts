@@ -2,7 +2,6 @@ import { spawn } from 'child_process'
 import type { ChildProcess } from 'child_process'
 import os from 'os'
 import path from 'path'
-import fs from 'fs/promises'
 import Debug from 'debug'
 import chalk from 'chalk'
 import * as errors from '../errors'
@@ -55,71 +54,6 @@ export function resolveWorkerCount (requested: unknown): number {
   return requested as number
 }
 
-export type SpecDurations = Record<string, number>
-
-export const specDurationsPath = (projectRoot: string) => path.join(projectRoot, 'cypress', 'spec-durations.json')
-
-// keyed with `/` so a file committed on Windows matches on macOS and Linux
-const durationKey = (spec: SpecWithRelativeRoot) => spec.relative.replace(/\\/g, '/')
-
-const durationOf = (spec: SpecWithRelativeRoot, durations: SpecDurations): number | undefined => durations[durationKey(spec)]
-
-// a small change in a spec's time isn't worth a change to a file people commit
-const DURATION_CHANGE_THRESHOLD = 0.1
-
-export async function readSpecDurations (file: string): Promise<SpecDurations> {
-  let parsed: unknown
-
-  try {
-    parsed = JSON.parse(await fs.readFile(file, 'utf8'))
-  } catch {
-    return {}
-  }
-
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
-
-  // a non-numeric time would make the split skip specs
-  return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] => {
-    return typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] >= 0
-  }))
-}
-
-export async function writeSpecDurations (file: string, previous: SpecDurations, runs: RunResult[]) {
-  const durations = { ...previous }
-  let changed = false
-
-  for (const run of runs) {
-    const duration = run.stats.wallClockDuration
-    const key = durationKey(run.spec)
-    const known = previous[key]
-
-    // a spec that never ran its tests has no useful duration
-    if (!run.tests?.length || !duration) continue
-
-    if (known == null || Math.abs(duration - known) > known * DURATION_CHANGE_THRESHOLD) {
-      durations[key] = duration
-      changed = true
-    }
-  }
-
-  if (!changed) return
-
-  const sorted = Object.fromEntries(Object.keys(durations).sort().map((key) => [key, durations[key]]))
-
-  try {
-    await fs.writeFile(file, `${JSON.stringify(sorted, null, 2)}\n`)
-  } catch (err) {
-    debug('could not save spec durations: %o', err)
-  }
-}
-
-/** Longest specs first so a slow spec doesn't start last; specs with no recorded duration go first. */
-export const orderByDuration = (specs: SpecWithRelativeRoot[], durations: SpecDurations) => {
-  const duration = (spec: SpecWithRelativeRoot) => durationOf(spec, durations) ?? Infinity
-
-  return [...specs].sort((a, b) => duration(b) - duration(a))
-}
-
 export interface Shard {
   index: number
   total: number
@@ -137,28 +71,13 @@ export function parseShard (value: unknown): Shard {
   return { index, total }
 }
 
-// Depends only on the spec list and durations file, so every machine computes the same split.
-export function shardSpecs (specs: SpecWithRelativeRoot[], { index, total }: Shard, durations: SpecDurations): SpecWithRelativeRoot[] {
-  const known = specs.map((spec) => durationOf(spec, durations)).filter((duration): duration is number => duration != null)
-  const fallback = known.length ? known.reduce((sum, duration) => sum + duration, 0) / known.length : 1
-  const weight = (spec: SpecWithRelativeRoot) => durationOf(spec, durations) ?? fallback
+// Depends only on the spec list, so every machine computes the same split.
+export function shardSpecs (specs: SpecWithRelativeRoot[], { index, total }: Shard): SpecWithRelativeRoot[] {
+  // `/` keys sort the same on Windows as on macOS and Linux
+  const key = (spec: SpecWithRelativeRoot) => spec.relative.replace(/\\/g, '/')
+  const sorted = [...specs].sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)
 
-  // shards past the spec count always come out empty
-  if (index > specs.length) return []
-
-  const sorted = [...specs].sort((a, b) => weight(b) - weight(a) || (durationKey(a) < durationKey(b) ? -1 : 1))
-  const totals = new Array(Math.min(total, specs.length)).fill(0)
-  const mine: SpecWithRelativeRoot[] = []
-
-  for (const spec of sorted) {
-    const shard = totals.reduce((least, sum, i) => sum < totals[least] ? i : least, 0)
-
-    totals[shard] += weight(spec)
-
-    if (shard === index - 1) mine.push(spec)
-  }
-
-  return mine
+  return sorted.filter((_, i) => i % total === index - 1)
 }
 
 export class SpecQueue {
@@ -167,8 +86,8 @@ export class SpecQueue {
   private inFlight = new Map<number, string>()
   private results = new Map<string, RunResult>()
 
-  constructor (private specs: SpecWithRelativeRoot[], durations: SpecDurations = {}) {
-    this.pending = orderByDuration(specs, durations).map((spec) => spec.relative)
+  constructor (private specs: SpecWithRelativeRoot[]) {
+    this.pending = specs.map((spec) => spec.relative)
   }
 
   claim (workerIndex: number): Claim {
@@ -420,10 +339,9 @@ export const workerExitNotice = (index: number, { code, signal, abandoned, finis
   return undefined
 }
 
-export function startCoordinator ({ specs, workers, durations, record, bundle, devServer, runAsNode = false, write = process.stdout.write.bind(process.stdout) }: {
+export function startCoordinator ({ specs, workers, record, bundle, devServer, runAsNode = false, write = process.stdout.write.bind(process.stdout) }: {
   specs: SpecWithRelativeRoot[]
   workers: number
-  durations?: SpecDurations
   /** Set when recording: every worker joins the same Cloud run and gets its specs from Cloud. */
   record?: RecordSettings
   /** Bundles a spec or the support file for a worker and resolves with the output path. */
@@ -434,7 +352,7 @@ export function startCoordinator ({ specs, workers, durations, record, bundle, d
   runAsNode?: boolean
   write?: (s: string) => void
 }): Coordinator {
-  const queue = new SpecQueue(specs, durations)
+  const queue = new SpecQueue(specs)
   // webpack names chunks after the specs it compiles, so rebuilding for each worker's next spec would rename chunks other workers' pages are still loading
   let devServerCompile: Promise<void> | undefined
   const compileDevServerSpecs = () => {

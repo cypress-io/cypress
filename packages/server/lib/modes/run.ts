@@ -8,7 +8,7 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
-import { bundleFromCoordinator, devServerSpecsToCoordinator, parseShard, readSpecDurations, reportWorkerFinished, resolveWorkerCount, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, specDurationsPath, startCoordinator, workerHooks, writeSpecDurations } from './run-workers'
+import { bundleFromCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
 import preprocessor from '../plugins/preprocessor'
 import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
 import * as ciProvider from '../util/ci_provider'
@@ -1242,9 +1242,7 @@ async function ready (options: ReadyOptions) {
   ])
 
   const allSpecs = project.ctx.project.specs
-  const durationsFile = specDurationsPath(projectRoot)
-  const durations = (shard || workers > 1) && !record ? await readSpecDurations(durationsFile) : undefined
-  const specs = shard ? shardSpecs(allSpecs, shard, durations ?? {}) : allSpecs
+  const specs = shard ? shardSpecs(allSpecs, shard) : allSpecs
   const shardSummary = shard ? { ...shard, of: allSpecs.length } : undefined
 
   if (!specs.length) {
@@ -1290,7 +1288,6 @@ async function ready (options: ReadyOptions) {
   const coordinator = workers > 1 ? startCoordinator({
     specs,
     workers,
-    durations,
     record: record ? { ciBuildId } : undefined,
     bundle: (filePath) => preprocessor.getFile(filePath, config),
     // component testing sets baseUrl to the dev server it started
@@ -1387,15 +1384,6 @@ async function ready (options: ReadyOptions) {
       quiet: options.quiet,
       ctx: project.ctx,
     })
-  }
-
-  // a shard only reads the durations: rewriting them would change the split for the next shard
-  if (durations && !shard) {
-    const results = await runAllSpecs({ parallel: false })
-
-    await writeSpecDurations(durationsFile, durations, results.runs)
-
-    return results
   }
 
   // not recording, can't be parallel
