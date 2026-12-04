@@ -135,7 +135,7 @@ export class CookieJar {
     // `secure: true` turns `http://www.foobar.com/` into `https://www.foobar.com/`, and
     // `secure: false` the reverse. tough-cookie only takes whether the request is secure
     // from the url's scheme
-    const requestUrl = secure === undefined ? url : url.replace(/^[a-z][a-z\d+.-]*:/i, secure ? 'https:' : 'http:')
+    const requestUrl = secure === undefined ? url : url.replace(/^[a-z][a-z\d+.-]*:(?=\/\/)/i, secure ? 'https:' : 'http:')
 
     // tough-cookie orders the cookies for the Cookie header, longest path first, only
     // when `sort` is among the options. expired cookies are dropped here by

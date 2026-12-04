@@ -53,9 +53,9 @@ describe('lib/automation/cookie/jar', () => {
     // which hosts a cookie reaches depends on where the Public Suffix List puts the
     // registrable domain, so each kind of host gets a row
     it.each([
-      ['a public suffix', 'https://www.example.co.uk/', 'sid=tok_7f3a; Domain=example.co.uk', 'example.co.uk', ['https://example.co.uk/', 'https://app.example.co.uk/'], ['https://other.co.uk/']],
-      ['a private suffix', 'https://staging.myapp.herokuapp.com/', 'sid=tok_7f3a; Domain=myapp.herokuapp.com', 'myapp.herokuapp.com', ['https://myapp.herokuapp.com/', 'https://api.myapp.herokuapp.com/'], ['https://otherapp.herokuapp.com/']],
-      ['a private suffix, host-only', 'https://cypress-io.github.io/', 'sid=tok_7f3a', 'cypress-io.github.io', ['https://cypress-io.github.io/'], ['https://docs.cypress-io.github.io/', 'https://octocat.github.io/']],
+      ['a domain under a public suffix', 'https://www.example.co.uk/', 'sid=tok_7f3a; Domain=example.co.uk', 'example.co.uk', ['https://example.co.uk/', 'https://app.example.co.uk/'], ['https://other.co.uk/']],
+      ['a domain under a private suffix', 'https://staging.myapp.herokuapp.com/', 'sid=tok_7f3a; Domain=myapp.herokuapp.com', 'myapp.herokuapp.com', ['https://myapp.herokuapp.com/', 'https://api.myapp.herokuapp.com/'], ['https://otherapp.herokuapp.com/']],
+      ['a domain under a private suffix, host-only', 'https://cypress-io.github.io/', 'sid=tok_7f3a', 'cypress-io.github.io', ['https://cypress-io.github.io/'], ['https://docs.cypress-io.github.io/', 'https://octocat.github.io/']],
       ['an IPv4 address', 'http://127.0.0.1:8080/', 'sid=tok_7f3a', '127.0.0.1', ['http://127.0.0.1:3500/'], ['http://127.0.0.2:8080/']],
       ['an IPv6 address', 'http://[::1]:8080/', 'sid=tok_7f3a', '::1', ['http://[::1]:3500/'], ['http://127.0.0.1:8080/']],
       ['localhost', 'http://localhost:3500/', 'sid=tok_7f3a; Domain=localhost', 'localhost', ['http://localhost:8080/'], ['http://app.localhost:3500/']],

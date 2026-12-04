@@ -132,7 +132,7 @@ const getInjectionConfig = (): webpack.Configuration => {
     mode: 'production',
     optimization: {
       ...simpleConfig.optimization,
-      minimizer: [new TerserPlugin({ terserOptions: { format: { ascii_only: true } } })],
+      minimizer: [new TerserPlugin({ terserOptions: { compress: { passes: 2 }, format: { ascii_only: true } } })],
     },
   }
 }
