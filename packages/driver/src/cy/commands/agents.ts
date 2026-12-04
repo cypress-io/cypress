@@ -7,7 +7,7 @@ import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
 import type { RemoteStubBehavior, RemoteStubCall } from '@packages/types'
 import { serializeCallback } from '../remote'
-import { getRemoteWindowPath } from '../remote/remote_window'
+import { isWindowLocator } from '../remote/locators'
 import { fromPageValue, toPageError, toPageValue } from '../remote/stub_values'
 
 type Counts = {
@@ -306,7 +306,7 @@ export default function (Commands, Cypress, cy, state) {
   // The AUT's window is cross-origin to the spec under the experimental driver, so the agent is split in two:
   // a recorder in the AUT replaces the property and returns what the stub's behaviors say, and the
   // agent here records each call it reports, for assertions, aliases and the command log.
-  const remoteAgent = function (ctx, type: 'spy' | 'stub', path: string[]) {
+  const remoteAgent = function (ctx, type: 'spy' | 'stub', path: readonly string[]) {
     const id = `${type}-${_.uniqueId()}-${Date.now()}`
     const behaviors: RemoteStubBehavior[] = []
     let returned: unknown
@@ -363,10 +363,8 @@ export default function (Commands, Cypress, cy, state) {
   }
 
   const spy = function (obj, method) {
-    const remotePath = getRemoteWindowPath(obj)
-
-    if (remotePath) {
-      return remoteAgent(this, 'spy', [...remotePath, method])
+    if (isWindowLocator(obj)) {
+      return remoteAgent(this, 'spy', [...obj.path, method])
     }
 
     const theSpy = sandbox.spy(obj, method)
@@ -375,10 +373,8 @@ export default function (Commands, Cypress, cy, state) {
   }
 
   const stub = function (obj, method: string) {
-    const remotePath = getRemoteWindowPath(obj)
-
-    if (remotePath) {
-      return remoteAgent(this, 'stub', [...remotePath, method])
+    if (isWindowLocator(obj)) {
+      return remoteAgent(this, 'stub', [...obj.path, method])
     }
 
     // TODO: make the code below work with `packages/runner` type check without casting to `never`.
