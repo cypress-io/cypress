@@ -472,5 +472,17 @@ describe('src/cy/commands/navigation', () => {
     it('still runs the next test', () => {
       Cypress.removeListener('url:changed', throwOnBlank)
     })
+
+    it('fails the test when the listener throws during cy.session()', (done) => {
+      Cypress.on('url:changed', throwOnBlank)
+
+      cy.on('fail', (err) => {
+        Cypress.removeListener('url:changed', throwOnBlank)
+        expect(err.message).to.contain('listener threw on the blank page')
+        done()
+      })
+
+      cy.session('url-changed-listener-throws', () => {})
+    })
   })
 })
