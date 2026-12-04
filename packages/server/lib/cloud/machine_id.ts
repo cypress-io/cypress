@@ -1,11 +1,5 @@
-import { machineId as nodeMachineId } from 'node-machine-id'
+import { getMachineId } from '@packages/data-context/src/util/machineId'
 
-export async function machineId () {
-  try {
-    const machineId = await nodeMachineId()
-
-    return machineId
-  } catch (error) {
-    return null
-  }
+export async function machineId (): Promise<string | null> {
+  return getMachineId()
 }

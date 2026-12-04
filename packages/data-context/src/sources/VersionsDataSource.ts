@@ -144,7 +144,7 @@ export class VersionsDataSource {
       notificationPreferences.push('failing')
     }
 
-    const id = (await this.ctx.coreData.machineId) || undefined
+    const [id, idSource] = await Promise.all([this.ctx.coreData.machineId, this.ctx.coreData.machineIdSource])
 
     const manifestHeaders: HeadersInit = {
       'Content-Type': 'application/json',
@@ -154,6 +154,7 @@ export class VersionsDataSource {
       'x-notifications': notificationPreferences.join(','),
       'x-initial-launch': String(this._initialLaunch),
       'x-logged-in': String(!!this.ctx.coreData.user),
+      'x-machine-id-source': idSource,
     }
 
     if (this._currentTestingType) {

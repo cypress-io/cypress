@@ -8,7 +8,8 @@ import type { SocketIONamespace, SocketIOServer, CDPSocketServer } from '@packag
 import type { Server } from 'http'
 import type { ErrorWrapperSource } from '@packages/errors'
 import type { EventCollectorSource, GitDataSource } from '../sources'
-import { machineId as getMachineId } from 'node-machine-id'
+import { getMachineIdentity } from '../util/machineId'
+import type { MachineIdSource } from '../util/machineId'
 
 export interface AuthenticatedUserShape {
   id?: string //Cloud user id
@@ -109,6 +110,7 @@ export interface CoreDataShape {
   cliTestingType: string | null
   activeBrowser: FoundBrowser | null
   machineId: Promise<string | null>
+  machineIdSource: Promise<MachineIdSource>
   machineBrowsers: Promise<FoundBrowser[]> | null
   allBrowsers: Promise<FoundBrowser[]> | null
   servers: ServersDataShape
@@ -149,7 +151,8 @@ export function makeCoreData (modeOptions: Partial<AllModeOptions> = {}): CoreDa
     servers: {},
     cliBrowser: modeOptions.browser ?? null,
     cliTestingType: modeOptions.testingType ?? null,
-    machineId: machineId(),
+    machineId: getMachineIdentity().then(({ id }) => id),
+    machineIdSource: getMachineIdentity().then(({ source }) => source),
     machineBrowsers: null,
     allBrowsers: null,
     hasInitializedMode: null,
@@ -206,13 +209,5 @@ export function makeCoreData (modeOptions: Partial<AllModeOptions> = {}): CoreDa
     studioLifecycleManager: undefined,
     currentRecordingInfo: {},
     autoProvisionedProjectId: null,
-  }
-
-  async function machineId (): Promise<string | null> {
-    try {
-      return await getMachineId()
-    } catch (error) {
-      return null
-    }
   }
 }
