@@ -233,8 +233,6 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     - [cypress-realworld-app](https://github.com/cypress-io/cypress-realworld-app/issues/41)
     - [cypress-example-recipes](https://github.com/cypress-io/cypress-example-recipes/issues/225)
 
-23. Be sure to rotate the `NPM_TOKEN` variable inside the `org-npm-credentials` context inside CircleCI. This token is separate from the interactive login used to publish `cypress`. If an npm token was created when logging in, please delete this token now.
-
 Take a break, you deserve it! 👉😎👉
 
 [release-automations]: https://github.com/cypress-io/release-automations
