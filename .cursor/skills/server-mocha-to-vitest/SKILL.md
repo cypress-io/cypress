@@ -1,16 +1,16 @@
 ---
 name: server-mocha-to-vitest
 description: >-
-  Converts one @packages/server unit spec from mocha (test/unit/**/*_spec.ts) to
+  Converts one @packages/server unit or integration spec from mocha (*_spec.ts) to
   vitest (*.spec.ts) without changing what the test proves. Use when migrating a
-  server unit spec, when a converted spec passes but its mocks may not be
+  server spec, when a converted spec passes but its mocks may not be
   intercepting, or when the user mentions spec_helper, mockery, proxyquire,
   sinon, snap-shot-it, or the mocha/vitest split in packages/server.
 ---
 
-# Migrate a `@packages/server` unit spec from mocha to vitest
+# Migrate a `@packages/server` spec from mocha to vitest
 
-Scope: `packages/server/test/unit` only. Integration and performance suites stay on mocha.
+Scope: `packages/server/test`. Every server spec now runs on vitest; this skill documents how they were ported, for reviewing those ports and for porting mocha specs elsewhere.
 
 This skill lists the things that go wrong *silently*: a converted spec that is green while
 its mocks never engaged, or that asserts less than the mocha original did. Plain API
@@ -19,14 +19,15 @@ is not covered; you already know it. Parent issue: cypress-io/cypress#34846.
 
 ## The contract
 
-- `*_spec.ts` runs on mocha via `test/scripts/run.js`. `*.spec.ts` runs on vitest via
-  `packages/server/vitest.config.ts`. `yarn test-unit` runs both.
+- A mocha original is named `*_spec.ts`. Its port is `*.spec.ts` and runs on vitest via
+  `packages/server/vitest.config.ts` (unit), `vitest.integration.config.ts` (integration) or
+  `vitest.performance.config.ts` (performance).
 - Convert by `git mv foo_spec.ts foo.spec.ts` and rewriting the file. The mocha file must be
   gone when you finish. Never leave a file half-converted: every `it` in the original is
   ported, or the file is not touched at all.
 - The new file imports from `vitest` explicitly and uses nothing else for test plumbing:
-  no `spec_helper`, `mockery`, `proxyquire`, `sinon`, `chai` or its plugins, `snap-shot-it`,
-  `mocked-env`. Keep `nock`, `supertest`, `express`, `lodash`, `bluebird` where the original
+  no `spec_helper`, `mockery`, `proxyquire`, `sinon`, `chai` or its plugins, `snap-shot-it`.
+  Keep `nock`, `supertest`, `express`, `lodash`, `bluebird` where the original
   used them for real work.
 - Never weaken a test: no `.skip`, no dropped or loosened assertion, no `vitest -u` to make a
   snapshot agree. If a test cannot be made green, leave it failing and say why in the PR.
@@ -176,8 +177,9 @@ spec; it stays in the pool.
 ## Verify
 
 ```bash
-yarn workspace @packages/server test-unit-vitest -- test/unit/<dir>/foo.spec.ts
-yarn workspace @packages/server test-unit          # both runners, from a real terminal
+yarn workspace @packages/server test-unit -- test/unit/<dir>/foo.spec.ts
+yarn workspace @packages/server test-integration -- test/integration/foo.spec.ts
+yarn workspace @packages/server test-unit          # from a real terminal
 yarn lint --scope @packages/server
 yarn workspace @packages/server check-ts
 ```
