@@ -11,7 +11,8 @@ import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
 import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
 
-// Everything except allow-top-navigation*
+// Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
+// Firefox lets an unsandboxed popup navigate the runner through `opener.top`
 const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
   'allow-downloads',
   'allow-forms',
@@ -19,7 +20,6 @@ const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
   'allow-orientation-lock',
   'allow-pointer-lock',
   'allow-popups',
-  'allow-popups-to-escape-sandbox',
   'allow-presentation',
   'allow-same-origin',
   'allow-scripts',
