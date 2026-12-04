@@ -142,6 +142,13 @@ describe('lib/browsers/webkit', () => {
         expect(instance.pid).toBe(123)
       })
 
+      it('closes the browser when bind fails', async () => {
+        inProcessBrowser.bind.mockRejectedValue(new Error('address in use'))
+
+        await expect(webkit.open(browser as any, 'http://the.url', options as any, automation as any)).rejects.toThrow('address in use')
+        expect(inProcessBrowser.close).toHaveBeenCalled()
+      })
+
       it('fails clearly when playwright-webkit has no bind', async () => {
         delete inProcessBrowser.bind
 

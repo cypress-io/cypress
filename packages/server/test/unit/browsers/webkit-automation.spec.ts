@@ -309,7 +309,7 @@ describe('lib/browsers/webkit-automation', () => {
     const listenersFor = (event: string) => mock.getLastPage().on.mock.calls.filter(([name]) => name === event).map(([, listener]) => listener)
     // the navigation listeners are added after the network ones
     const emit = (event: string, arg: unknown) => listenersFor(event).at(-1)(arg)
-    const navigationRequest = (frame: unknown, status = 200) => ({ isNavigationRequest: () => true, frame: () => frame, response: async () => ({ status: () => status }) })
+    const navigationRequest = (frame: unknown, status = 200, redirectedFrom: unknown = null) => ({ isNavigationRequest: () => true, frame: () => frame, redirectedFrom: () => redirectedFrom, response: async () => ({ status: () => status }) })
     const navigations = () => vi.mocked(automation.push).mock.calls.filter(([message]) => message === 'remote:navigation').map(([, data]) => data)
 
     let autFrame: any
@@ -329,6 +329,29 @@ describe('lib/browsers/webkit-automation', () => {
 
       expect(autFrame.waitForLoadState).toHaveBeenCalledWith('load')
       expect(navigations()).toEqual([{ event: 'started' }, { event: 'stopped' }])
+    })
+
+    it('reports a redirect chain as one navigation', async () => {
+      const first = navigationRequest(autFrame)
+      const hop = navigationRequest(autFrame, 200, first)
+      const final = navigationRequest(autFrame, 200, hop)
+
+      await emit('request', first)
+      await emit('request', hop)
+      await emit('request', final)
+      await emit('framenavigated', autFrame)
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(navigations()).toEqual([{ event: 'started' }, { event: 'stopped' }])
+    })
+
+    it('ignores a navigation request whose frame is not available', async () => {
+      const request = { isNavigationRequest: () => true, frame: () => {
+        throw new Error('Frame for this navigation request is not available')
+      }, redirectedFrom: () => null }
+
+      expect(() => emit('request', request)).not.toThrow()
+      expect(navigations()).toEqual([])
     })
 
     it('ends a navigation that leaves the document in place', async () => {

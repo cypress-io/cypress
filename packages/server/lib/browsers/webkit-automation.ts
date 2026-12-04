@@ -458,8 +458,28 @@ export class WebKitAutomation {
     }
 
     this.page.on('request', (request) => {
-      if (request.isNavigationRequest() && this.isAutFrame(request.frame())) {
-        pendingRequest = request
+      if (!request.isNavigationRequest()) {
+        return
+      }
+
+      let frame: playwright.Frame
+
+      try {
+        frame = request.frame()
+      } catch {
+        // thrown for a navigation request whose frame doesn't exist yet
+        return
+      }
+
+      if (!this.isAutFrame(frame)) {
+        return
+      }
+
+      const isRedirectHop = !!pendingRequest && request.redirectedFrom() === pendingRequest
+
+      pendingRequest = request
+
+      if (!isRedirectHop) {
         push({ event: 'started' })
       }
     })

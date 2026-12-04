@@ -102,7 +102,12 @@ async function launchInProcess (pw: typeof playwright, preferences: playwright.L
     throw new Error('The experimental driver requires playwright-webkit 1.59.0 or later.')
   }
 
-  const { endpoint } = await pwBrowser.bind('cypress', { host: '127.0.0.1', port: 0 })
+  // Playwright's exit cleanup was removed above, so nothing else would close this browser
+  const { endpoint } = await pwBrowser.bind('cypress', { host: '127.0.0.1', port: 0 }).catch(async (err) => {
+    await pwBrowser.close().catch((closeErr) => debug('closing WebKit after bind failed errored: %o', closeErr))
+
+    throw err
+  })
   const pid: unknown = Reflect.get(Object(toPlaywrightServerObject(pwBrowser)), 'options')?.browserProcess?.process?.pid
 
   return { pwBrowser, websocketUrl: endpoint, pid: typeof pid === 'number' ? pid : undefined }
