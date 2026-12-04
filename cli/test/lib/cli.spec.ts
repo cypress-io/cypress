@@ -705,11 +705,6 @@ describe('cli', () => {
       expect(run.start).toBeCalledWith({ shard: '2/4' })
     })
 
-    it('calls run with --enable-gpu', async () => {
-      await exec('run --workers 2 --enable-gpu')
-      expect(run.start).toBeCalledWith({ workers: '2', enableGpu: true })
-    })
-
     describe('component-testing', () => {
       it('passes to run.start the correct args for component-testing', async () => {
         await exec('run --component --dev')

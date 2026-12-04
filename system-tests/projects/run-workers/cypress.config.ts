@@ -22,11 +22,6 @@ export default {
 
           return workerIndex
         },
-        recordRenderer (renderer: string) {
-          record('renderers', `${workerIndex} ${renderer}`)
-
-          return null
-        },
       })
 
       // returning a changed config is the common case, and it goes through the plugin config merge

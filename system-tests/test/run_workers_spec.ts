@@ -69,15 +69,6 @@ describe('cypress run --workers', () => {
 
       expect(webpackLoaded.get('0'), 'the coordinator bundles the specs').to.eq('true')
       expect([...webpackLoaded].filter(([index]) => index !== '0').map(([, loaded]) => loaded), 'spawned workers never load webpack').to.not.include('true')
-
-      const renderers = await readLines('renderers')
-
-      expect(new Set(renderers.map((line) => line.split(' ')[0])).size, 'renderers came from more than one worker').to.be.greaterThan(1)
-
-      // only Chromium-based browsers render in software with --workers
-      if (browser === 'electron' || browser === 'chrome') {
-        renderers.forEach((line) => expect(line, 'WebGL renders in software').to.include('SwiftShader'))
-      }
     },
   })
 

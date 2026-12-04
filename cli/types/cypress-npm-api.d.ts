@@ -105,10 +105,6 @@ declare namespace CypressCommandLine {
      */
     runnerUi: boolean
     /**
-     * Keep hardware-accelerated rendering on with `workers`, which otherwise renders in software to use less memory
-     */
-    enableGpu: boolean
-    /**
      * Run specs across this many local Cypress processes
      */
     workers: number

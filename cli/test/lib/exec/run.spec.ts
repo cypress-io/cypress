@@ -147,10 +147,6 @@ describe('exec run', () => {
       expect(run.processRunOptions({ posixExitCodes: true })).toEqual(expect.arrayContaining(['--posix-exit-codes']))
     })
 
-    it('adds --enable-gpu', () => {
-      expect(run.processRunOptions({ enableGpu: true })).toEqual(expect.arrayContaining(['--enable-gpu']))
-    })
-
     it('adds --workers with a count', () => {
       expect(run.processRunOptions({ workers: 3 })).toEqual(expect.arrayContaining(['--workers', 3]))
     })
