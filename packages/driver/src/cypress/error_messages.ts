@@ -1798,6 +1798,14 @@ export default {
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`
     },
+    multiple_requires_array ({ cmd: command }) {
+      return `${cmd(command)} was passed \`{ multiple: true }\`, which should only be used when the subject is an array, but the subject is not an array.`
+    },
+    array_subject ({ cmd: command, prop }) {
+      const action = command === 'invoke' ? `call \`${prop}\` on` : `read \`${prop}\` from`
+
+      return `The subject is an array of elements, so ${cmd(command)} used the array itself. To ${action} each element, pass \`{ multiple: true }\`. To use a single element, narrow the subject with ${cmd('first')} or use a path such as \`.${command}('0.${prop}')\`.`
+    },
     unsupported_jquery: `\`cy.$$('{{selector}}')\` and \`Cypress.$('{{selector}}')\` can't query the AUT when the experimental driver is enabled, since it's cross-origin to the test. Use \`cy.get('{{selector}}')\` instead.`,
     not_remote_subject ({ cmd: command }) {
       return `${cmd(command)} can only act on elements that a query such as ${cmd('get')} found in the AUT when the experimental driver is enabled.`

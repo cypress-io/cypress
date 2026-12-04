@@ -98,6 +98,33 @@ declare namespace Cypress {
      *    cy.tab(/login\.idp/).find('#username').type('ada')
      */
     tab(url?: string | RegExp, options?: Partial<LogTimeoutOptions>): Chainable<JQuery<HTMLBodyElement>>
+
+    /**
+     * Get a property of the subject. With `multiple: true`, the subject must be an array, such as the elements
+     * `.get()` found, and this yields an array of the property read from each item.
+     *
+     * @example
+     *    cy.get('li').its('textContent', { multiple: true }).should('deep.equal', ['One', 'Two'])
+     */
+    its(propertyPath: string | number, options: Partial<Loggable & Timeoutable> & MultipleOptions): Chainable
+
+    /**
+     * Invoke a function on the subject. With `multiple: true`, the subject must be an array, such as the elements
+     * `.get()` found, and this yields an array of what the function returned for each item.
+     *
+     * @example
+     *    cy.get('li').invoke({ multiple: true }, 'getAttribute', 'id').should('deep.equal', ['one', 'two'])
+     */
+    invoke(options: Partial<Loggable & Timeoutable> & MultipleOptions, functionName: string | number, ...args: any[]): Chainable
+  }
+
+  interface MultipleOptions {
+    /**
+     * Apply `.its()` or `.invoke()` to each item of an array subject, and yield an array of the results.
+     *
+     * @default false
+     */
+    multiple: boolean
   }
 
   interface VisitOptions {
