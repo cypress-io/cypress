@@ -1,6 +1,7 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import path from 'path'
+import TerserPlugin from 'terser-webpack-plugin'
 import type webpack from 'webpack'
 
 const commonConfig = getCommonConfig()
@@ -118,8 +119,19 @@ const crossOriginConfig: webpack.Configuration = {
   },
 }
 
+// Writes every character outside ASCII as an escape, so `aéroport` in tldts' suffix
+// data becomes `aéroport`. The proxy inlines the injection bundles into the
+// AUT's HTML, where the browser decodes them with the page's charset rather than as
+// UTF-8. A page served without one, such as a cy.intercept() stub, is decoded as
+// windows-1252, which turns `é` into `Ã©`, a syntax error in an identifier.
+const injectionOptimization: webpack.Configuration['optimization'] = {
+  ...getSimpleConfig().optimization,
+  minimizer: [new TerserPlugin({ terserOptions: { compress: { passes: 2 }, format: { ascii_only: true } } })],
+}
+
 const mainInjectionConfig: webpack.Configuration = {
   ...getSimpleConfig(),
+  optimization: injectionOptimization,
   mode: 'production',
   entry: {
     injection: [path.resolve(__dirname, 'injection/main.ts')],
@@ -132,6 +144,7 @@ const mainInjectionConfig: webpack.Configuration = {
 
 const crossOriginInjectionConfig: webpack.Configuration = {
   ...getSimpleConfig(),
+  optimization: injectionOptimization,
   mode: 'production',
   entry: {
     injection_cross_origin: [path.resolve(__dirname, 'injection/cross-origin.ts')],
