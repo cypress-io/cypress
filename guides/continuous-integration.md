@@ -88,7 +88,7 @@ GitHub Actions handle automation, PR validation, and compliance.
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| **Semantic Pull Request** | PR opened/edited | Validates PR title follows conventional commit format and has changelog entry |
+| **Semantic Pull Request** | PR opened/edited | Validates PR title follows conventional commit format |
 
 ### Compliance
 
