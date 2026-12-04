@@ -1,0 +1,178 @@
+exports['e2e testTimeout / fails each hook or test that runs past its budget'] = `
+
+====================================================================================================
+
+  (Run Starting)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Cypress:    1.2.3                                                                              │
+  │ Browser:    FooBrowser 88                                                                      │
+  │ Specs:      1 found (test_timeout.cy.ts)                                                       │
+  │ Searched:   cypress/e2e/test_timeout.cy.ts                                                     │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+  Running:  test_timeout.cy.ts                                                              (1 of 1)
+
+
+  beforeEach hooks and the test
+    1) fails when they run past the limit together
+    ✓ passes when they finish inside the limit together
+
+  afterEach hooks
+    2) fails when the test runs past the limit
+    ✓ still ran with their own limit after the test above failed
+
+  afterEach hooks that run past their own limit
+    3) "after each" hook for "fails in the afterEach hook"
+
+  a before hook in a describe block with a limit
+    4) "before all" hook for "fails in the before hook"
+
+  a before hook in a describe block without a limit
+    ✓ passes when only the test sets a limit
+
+  retries
+    (Attempt 1 of 2) passes on the retry with a fresh budget
+    ✓ passes on the retry with a fresh budget
+
+  fail handlers
+    ✓ passes when a fail handler swallows the time limit error
+    5) fails with the time limit error a fail handler rethrows
+
+  a test waiting on done() with no command running
+    6) fails at the limit
+
+  a limit that fails config validation
+    7) fails with the validation error
+
+  a limit that fails config validation in a describe block with a before hook
+    8) "before all" hook for "fails in the before hook with the validation error"
+
+
+  5 passing
+  8 failing
+
+  1) beforeEach hooks and the test
+       fails when they run past the limit together:
+     CypressError: The test was stopped because it and its \`beforeEach\` hooks ran longer than \`testTimeout\` (\`1000ms\`) together. Time ran out in the test.
+
+https://on.cypress.io/configuration#Timeouts
+      [stack trace lines]
+
+  2) afterEach hooks
+       fails when the test runs past the limit:
+     CypressError: The test was stopped because it ran longer than \`testTimeout\` (\`1000ms\`).
+
+https://on.cypress.io/configuration#Timeouts
+      [stack trace lines]
+
+  3) afterEach hooks that run past their own limit
+       "after each" hook for "fails in the afterEach hook":
+     CypressError: The test's \`afterEach\` hooks were stopped because they ran longer than \`testTimeout\` (\`500ms\`) together. Time ran out in the \`after each\` hook.
+
+https://on.cypress.io/configuration#Timeouts
+
+Because this error occurred during a \`after each\` hook we are skipping the remaining tests in the current suite: \`afterEach hooks that run pa...\`
+      [stack trace lines]
+
+  4) a before hook in a describe block with a limit
+       "before all" hook for "fails in the before hook":
+     CypressError: The \`before all\` hook was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+
+https://on.cypress.io/configuration#Timeouts
+
+Because this error occurred during a \`before all\` hook we are skipping the remaining tests in the current suite: \`a before hook in a describe...\`
+      [stack trace lines]
+
+  5) fail handlers
+       fails with the time limit error a fail handler rethrows:
+     CypressError: The test was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+
+https://on.cypress.io/configuration#Timeouts
+      [stack trace lines]
+
+  6) a test waiting on done() with no command running
+       fails at the limit:
+     CypressError: The test was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+
+https://on.cypress.io/configuration#Timeouts
+      [stack trace lines]
+
+  7) a limit that fails config validation
+       fails with the validation error:
+     CypressError: The config passed to your suite-level overrides has the following validation error:
+
+Expected \`testTimeout\` to be a number.
+
+Instead the value was: \`"500"\`
+
+https://on.cypress.io/config
+  Error
+      [stack trace lines]
+
+  8) a limit that fails config validation in a describe block with a before hook
+       "before all" hook for "fails in the before hook with the validation error":
+     CypressError: The config passed to your suite-level overrides has the following validation error:
+
+Expected \`testTimeout\` to be a number.
+
+Instead the value was: \`"500"\`
+
+https://on.cypress.io/config
+
+Because this error occurred during a \`before all\` hook we are skipping the remaining tests in the current suite: \`a limit that fails config v...\`
+  Error
+      [stack trace lines]
+
+
+
+
+  (Results)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Tests:        13                                                                               │
+  │ Passing:      5                                                                                │
+  │ Failing:      8                                                                                │
+  │ Pending:      0                                                                                │
+  │ Skipped:      0                                                                                │
+  │ Screenshots:  7                                                                                │
+  │ Video:        false                                                                            │
+  │ Duration:     X seconds                                                                        │
+  │ Spec Ran:     test_timeout.cy.ts                                                               │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+  (Screenshots)
+
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/beforeEach hooks and the tes     (1280x720)
+     t -- fails when they run past the limit together (failed).png                                  
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/afterEach hooks -- fails whe     (1280x720)
+     n the test runs past the limit (failed).png                                                    
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/afterEach hooks that run pas     (1280x720)
+     t their own limit -- fails in the afterEach hook -- after each hook (failed).png               
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/a before hook in a describe      (1280x720)
+     block with a limit -- fails in the before hook -- before all hook (failed).png                 
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/retries -- passes on the ret     (1280x720)
+     ry with a fresh budget (failed).png                                                            
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/fail handlers -- fails with      (1280x720)
+     the time limit error a fail handler rethrows (failed).png                                      
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/a test waiting on done() wit     (1280x720)
+     h no command running -- fails at the limit (failed).png                                        
+
+
+====================================================================================================
+
+  (Run Finished)
+
+
+       Spec                                              Tests  Passing  Failing  Pending  Skipped  
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ ✖  test_timeout.cy.ts                       XX:XX       13        5        8        -        - │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+    ✖  1 of 1 failed (100%)                     XX:XX       13        5        8        -        -  
+
+
+`

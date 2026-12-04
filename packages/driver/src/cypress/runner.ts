@@ -8,6 +8,7 @@ import $utils from './utils'
 import $errUtils from './error_utils'
 import $stackUtils from './stack_utils'
 import { getResolvedTestConfigOverride } from '../cy/testConfigOverrides'
+import { createTestTimeout } from './test_timeout'
 import debugFn from 'debug'
 import { RUNNABLE_LOGS, RUNNABLE_PROPS } from '@packages/types'
 import type { Emissions, SerializedTest, TestFilter } from '@packages/types'
@@ -1729,6 +1730,8 @@ export default {
           }
         }
 
+        const testTimeout = createTestTimeout(Cypress, cy, runnable, test, isHook ? runnableName : null)
+
         const next = (err) => {
           // now set the duration of the after runnable run async event
           afterFnDurationEnd = (wallClockEnd = new Date())
@@ -1771,6 +1774,8 @@ export default {
         }
 
         const onNext = (err) => {
+          testTimeout?.clear()
+
           if (err) {
             cy.cancelPendingCommands()
           }
@@ -1887,6 +1892,8 @@ export default {
           // this tells us we are now running test execution code
           // since all test:before:run:async listeners have completed
           cy.state('duringUserTestExecution', true)
+
+          testTimeout?.start()
 
           return runnableRun.call(runnable, onNext)
         })

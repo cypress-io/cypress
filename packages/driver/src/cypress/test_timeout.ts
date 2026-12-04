@@ -1,0 +1,146 @@
+import $errUtils from './error_utils'
+import { getResolvedTestConfigOverride } from '../cy/testConfigOverrides'
+
+type BudgetGroup = 'own' | 'beforeEachAndTest' | 'afterEach'
+
+interface Budget {
+  group: BudgetGroup
+  errPath: string
+}
+
+interface TimeoutCypress {
+  originalConfig: { testTimeout?: number }
+  on: (event: string, listener: () => void) => unknown
+  removeListener: (event: string, listener: () => void) => unknown
+}
+
+interface TimeoutCy {
+  fail: (err: Error, options: { async?: boolean }) => unknown
+  state (key: 'reject'): ((err: Error) => unknown) | undefined
+  state (key: 'current'): { state: string } | undefined
+}
+
+export interface TestTimeout {
+  start: () => void
+  clear: () => void
+}
+
+// A test's `beforeEach` hooks and its body share one budget so a slow
+// `beforeEach` can't push the test past the limit. `afterEach` hooks share a
+// second one so cleanup still runs after a test that used up its time.
+// `before` and `after` hooks each get a budget of their own.
+export const getBudget = (hookName: string | null): Budget => {
+  if (hookName === 'before all' || hookName === 'after all') {
+    return { group: 'own', errPath: 'test_timeout.runnable' }
+  }
+
+  if (hookName === 'after each') {
+    return { group: 'afterEach', errPath: 'test_timeout.after_each' }
+  }
+
+  return { group: 'beforeEachAndTest', errPath: 'test_timeout.before_each_and_test' }
+}
+
+// The limit is read from the resolved overrides rather than Cypress.config():
+// for the first runnable of a test this runs before cy.reset(test) applies the
+// test's overrides, so Cypress.config() can still hold the previous test's.
+// `before` and `after` hooks belong to their describe block, not to the first
+// or last test Cypress runs them with, so they take the describe's value.
+const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): number | undefined => {
+  const overrides = group === 'own'
+    ? getResolvedTestConfigOverride(runnable.parent).unverifiedTestConfig
+    : test._testConfig?.unverifiedTestConfig
+
+  return overrides?.testTimeout ?? Cypress.originalConfig.testTimeout
+}
+
+// Rejecting the queue fails the current command the way its own timeout
+// would: the queue cancels it, fails its log, and then runs the `fail`
+// handlers. That includes a command still `queued` while it waits for the page
+// to settle. With no current command, such as while a test waits on `done()`,
+// `reject` belongs to a queue run that already finished, so fail the test
+// directly.
+const failRunning = (cy: TimeoutCy, err: Error) => {
+  const reject = cy.state('reject')
+  const state = cy.state('current')?.state
+
+  if (reject && (state === 'queued' || state === 'pending')) {
+    return reject(err)
+  }
+
+  return cy.fail(err, { async: true })
+}
+
+/**
+ * Fails the running hook or test, like a command timeout, once its budget runs
+ * out. Only cy.pause() stops the clock.
+ *
+ * Returns null when no limit applies.
+ */
+export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnable, test, hookName: string | null): TestTimeout | null => {
+  const budget = getBudget(hookName)
+  const { group } = budget
+  let { errPath } = budget
+  const limit = getLimit(Cypress, runnable, test, group)
+
+  if (!limit) {
+    return null
+  }
+
+  // Shared deadlines live on the test so the group's next runnable picks up
+  // where the last one stopped. A retry runs a clone of the test, which
+  // doesn't copy them, so it starts with fresh budgets.
+  const deadlines: Partial<Record<BudgetGroup, number>> = group === 'own' ? {} : (test._testTimeoutDeadlines ??= {})
+
+  let deadline = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let remainingWhilePaused: number | null = null
+
+  const arm = (at: number) => {
+    deadline = deadlines[group] = at
+
+    timer = setTimeout(() => {
+      const err = $errUtils.errByPath(errPath, {
+        runnable: hookName ? `\`${hookName}\` hook` : 'test',
+        ms: limit,
+      })
+
+      failRunning(cy, err)
+    }, at - Date.now())
+  }
+
+  const onPaused = () => {
+    clearTimeout(timer)
+    remainingWhilePaused = deadline - Date.now()
+  }
+
+  const onResume = () => {
+    if (remainingWhilePaused !== null) {
+      arm(Date.now() + remainingWhilePaused)
+      remainingWhilePaused = null
+    }
+  }
+
+  return {
+    start () {
+      // A test that no `beforeEach` hook ran before has the budget to itself,
+      // so the error leaves the hooks out.
+      if (!hookName && deadlines[group] === undefined) {
+        errPath = 'test_timeout.runnable'
+      }
+
+      arm(deadlines[group] ?? Date.now() + limit)
+
+      Cypress.on('paused', onPaused)
+      Cypress.on('resume:next', onResume)
+      Cypress.on('resume:all', onResume)
+    },
+    clear () {
+      clearTimeout(timer)
+
+      Cypress.removeListener('paused', onPaused)
+      Cypress.removeListener('resume:next', onResume)
+      Cypress.removeListener('resume:all', onResume)
+    },
+  }
+}
