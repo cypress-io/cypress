@@ -5,7 +5,7 @@ import Promise from 'bluebird'
 import wp from '@cypress/webpack-preprocessor'
 import { Jimp } from 'jimp'
 import { startServers } from './server'
-import { DEFAULT_BASE_PORT, findDefaultPorts, resolveBasePort } from './ports'
+import { DEFAULT_BASE_PORT, findDefaultPorts, startOnFreeBlock } from './ports'
 
 // required rather than imported: @packages/runner's check-ts is tslint only, so importing
 // its webpack config would make this package's tsc run the only gate on that file and on
@@ -61,14 +61,10 @@ class ShiftPortsPlugin {
 }
 
 // setupNodeEvents runs again in the same process when the config reloads in open mode
-let basePortPromise: ReturnType<typeof resolveBasePort> | undefined
+let basePortPromise: ReturnType<typeof startOnFreeBlock> | undefined
 
 const startFixtureServers = () => {
-  basePortPromise ??= resolveBasePort().then((basePort) => {
-    startServers(basePort)
-
-    return basePort
-  })
+  basePortPromise ??= startOnFreeBlock(startServers)
 
   return basePortPromise
 }

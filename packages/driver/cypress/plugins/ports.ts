@@ -1,5 +1,3 @@
-import net from 'net'
-
 // The fixture server listens on four consecutive ports: two HTTP, then two HTTPS.
 // Specs and fixtures are written against the default block, 3500-3503.
 export const DEFAULT_BASE_PORT = 3500
@@ -33,25 +31,6 @@ export const shiftPorts = (text: string, basePort: number) => {
   return text.replace(DEFAULT_PORT_TOKEN, (_match, offset: string) => String(basePort + Number(offset)))
 }
 
-const isPortFree = (port: number) => {
-  return new Promise<boolean>((resolve) => {
-    const server = net.createServer()
-
-    server.once('error', () => resolve(false))
-    server.listen(port, () => server.close(() => resolve(true)))
-  })
-}
-
-const isBlockFree = async (basePort: number) => {
-  for (let port = basePort; port < basePort + PORT_COUNT; port++) {
-    if (!(await isPortFree(port))) {
-      return false
-    }
-  }
-
-  return true
-}
-
 const parseBasePort = (value: string) => {
   const port = Number(value)
 
@@ -62,18 +41,28 @@ const parseBasePort = (value: string) => {
   return port
 }
 
-// DRIVER_BASE_PORT pins the block; otherwise the first free block from 3500 up is used,
-// so specs can run from several worktrees at once
-export const resolveBasePort = async () => {
+// DRIVER_BASE_PORT pins the block; otherwise servers start on the first block from 3500 up
+// that isn't in use, so specs can run from several worktrees at once
+export const startOnFreeBlock = async (start: (basePort: number) => Promise<void>) => {
   if (process.env.DRIVER_BASE_PORT) {
-    return parseBasePort(process.env.DRIVER_BASE_PORT)
+    const basePort = parseBasePort(process.env.DRIVER_BASE_PORT)
+
+    await start(basePort)
+
+    return basePort
   }
 
   for (let attempt = 0; attempt < AUTO_PORT_ATTEMPTS; attempt++) {
     const basePort = DEFAULT_BASE_PORT + attempt * AUTO_PORT_STEP
 
-    if (await isBlockFree(basePort)) {
+    try {
+      await start(basePort)
+
       return basePort
+    } catch (err) {
+      if (err.code !== 'EADDRINUSE') {
+        throw err
+      }
     }
   }
 
