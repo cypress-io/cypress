@@ -178,6 +178,9 @@ export const _errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   res.sendStatus(500)
 }
 
+// URI schemes are case-insensitive, so `HTTP://localhost:3000/` is absolute-form too
+const absoluteFormRe = /^https?:\/\//i
+
 const setProxiedUrl = function (req) {
   // proxiedUrl is the full URL with scheme, host, and port
   // it will only be fully-qualified if the request was proxied.
@@ -1073,10 +1076,19 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     // so this check and the graphql-ws and socket.io upgrade listeners after it
     // recognize Cypress's own routes. WebKit on Linux sends a ws:// upgrade to its
     // proxy in this absolute form instead of tunnelling it through CONNECT.
-    const isAbsoluteForm = fullyQualifiedRe.test(req.url)
+    const isAbsoluteForm = absoluteFormRe.test(req.url)
 
     if (isAbsoluteForm) {
-      req.url = getPath(req.url)
+      try {
+        req.url = getPath(req.url)
+      } catch (err) {
+        // A throw here would be uncaught: nothing wraps the upgrade listeners
+        debug('refusing upgrade with an unparseable URL %o', { url: req.url, err })
+        socket.write('HTTP/1.1 400 Bad Request\r\n\r\n')
+        socket.end()
+
+        return
+      }
     }
 
     // bail if this is our own namespaced socket.io / graphql-ws request

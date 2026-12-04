@@ -1737,6 +1737,36 @@ describe('lib/server-base', () => {
       )
     })
 
+    it('treats an uppercase scheme as absolute-form', () => {
+      server.remoteStates.set('http://localhost:3000')
+
+      const req = {
+        connection: {},
+        url: 'HTTP://localhost:3000/live-updates',
+        headers: { host: 'localhost:3000' },
+      }
+
+      server.proxyWebsockets(proxy, '/__socket', req, socket, head)
+
+      expect(req.url).toBe('/live-updates')
+    })
+
+    it('refuses an absolute-form upgrade whose URL cannot be parsed', () => {
+      // Node's HTTP parser accepts this request-target, but `new URL` rejects it
+      const req = {
+        connection: {},
+        url: 'http://[/live-updates',
+        headers: { host: 'localhost:3000' },
+      }
+      const write = vi.fn()
+
+      expect(() => server.proxyWebsockets(proxy, '/__socket', req, { ...socket, write }, head)).not.toThrow()
+
+      expect(write).toHaveBeenCalledWith(expect.stringContaining('400 Bad Request'))
+      expect(socket.end).toHaveBeenCalled()
+      expect(proxy.ws).not.toHaveBeenCalled()
+    })
+
     it('removes Cypress cookies from the upgrade request', () => {
       server.remoteStates.set('https://www.foobar.com')
 

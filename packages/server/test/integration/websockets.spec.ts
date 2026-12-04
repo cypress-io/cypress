@@ -476,6 +476,7 @@ describe('Web Sockets', () => {
             socket.destroy()
           })
 
+          socket.once('close', () => reject(new Error('connection closed without a response')))
           socket.once('error', reject)
         })
       }
@@ -496,7 +497,7 @@ describe('Web Sockets', () => {
       })
 
       it('refuses upgrade when Origin is not the primary origin', async () => {
-        const statusLine = await sendAbsoluteFormUpgrade(`http://localhost:${wsPort}/__socket-graphql`, 'http://foobar.com:4455')
+        const statusLine = await sendAbsoluteFormUpgrade(`http://localhost:${wsPort}/__socket-graphql`, 'https://attacker.example.com')
 
         expect(statusLine).toBe('HTTP/1.1 400 Bad Request')
         expect(autConnections).toBe(0)
