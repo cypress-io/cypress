@@ -5,7 +5,63 @@
 //   /// <reference types="cypress/types/experimental-driver" />
 
 declare namespace Cypress {
+  interface LocatorBase<Kind extends 'element' | 'document' | 'window'> {
+    readonly __cypressLocator: Kind
+    readonly version: 1
+    /**
+     * The query steps Cypress runs in the AUT to find the locator's target. Their format isn't public.
+     */
+    readonly steps: readonly unknown[]
+    /**
+     * How the command log and error messages describe the locator.
+     */
+    readonly selector: string
+  }
+
+  /**
+   * What a command yields in place of DOM elements: how to find the elements in the AUT, not the
+   * elements themselves. Pass it to `cy.wrap()` and chain commands off it.
+   *
+   * @example
+   *    cy.get('li').each(($li) => {
+   *      cy.wrap($li).click()
+   *    })
+   */
+  type ElementLocator = LocatorBase<'element'>
+
+  /**
+   * What `cy.document()` yields: how to find the AUT's document. Chain `.its()`, `.invoke()` or `.find()` off it.
+   */
+  type DocumentLocator = LocatorBase<'document'>
+
+  /**
+   * What `cy.window()` yields: a property path into the AUT's window, which `cy.stub()` and `cy.spy()` target.
+   * `.its()` extends the path rather than reading the value.
+   *
+   * @example
+   *    cy.window().its('console').then((console) => cy.spy(console, 'log'))
+   */
+  interface WindowLocator extends LocatorBase<'window'> {
+    readonly path: readonly string[]
+  }
+
   interface Chainable<Subject = any> {
+    /**
+     * Spy on a method of the AUT's window, or of an object on it, through a window locator.
+     *
+     * @example
+     *    cy.window().its('console').then((console) => cy.spy(console, 'log').as('log'))
+     */
+    spy(locator: WindowLocator, method: string): Agent<sinon.SinonSpy>
+
+    /**
+     * Stub a method of the AUT's window, or of an object on it, through a window locator.
+     *
+     * @example
+     *    cy.window().then((win) => cy.stub(win, 'open').as('open'))
+     */
+    stub(locator: WindowLocator, method: string): Agent<sinon.SinonStub>
+
     /**
      * Traverse into the `<body>` of an iframe's document, whatever its origin.
      *

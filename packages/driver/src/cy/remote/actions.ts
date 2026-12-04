@@ -6,7 +6,8 @@ import type { ICypress } from '../../cypress'
 import type { Log } from '../../cypress/log'
 import type { ActionOptions, ActionResult, ScrollOptions, SelectFileArgs, TypeOptions } from '../../remote/protocol'
 import { callAgent, resolveRemoteSubject } from './index'
-import type { RemoteElement, RemoteLocator } from './remote_element'
+import type { ElementSnapshot } from './element_snapshot'
+import type { RemoteSubject } from './locators'
 
 const ACTION_OPTIONS = ['force', 'position', 'x', 'y', 'scrollBehavior', 'waitForAnimations', 'animationDistanceThreshold', 'ctrlKey', 'altKey', 'shiftKey', 'metaKey'] as const
 const TYPE_OPTIONS = [...ACTION_OPTIONS, 'delay', 'release', 'parseSpecialCharSequences'] as const
@@ -15,13 +16,13 @@ interface RemoteActionArgs {
   Cypress: ICypress
   cy: $Cy
   name: string
-  subject: RemoteLocator
+  subject: RemoteSubject
   options: Record<string, any>
   log?: Log
   // checks the resolved elements before any is acted on
-  validate?: (resolved: RemoteElement) => void
+  validate?: (resolved: ElementSnapshot) => void
   // resolves with no result when it skips the element
-  perform: (index: number, timeout: number, resolved: RemoteElement) => Promise<ActionResult | null>
+  perform: (index: number, timeout: number, resolved: ElementSnapshot) => Promise<ActionResult | null>
 }
 
 // Runs one action per element through the agent, which retries actionability
@@ -91,7 +92,7 @@ const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, p
   })
 }
 
-export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, options: Record<string, any>, event: 'click' | 'dblclick' | 'rightclick' = 'click') => {
+export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>, event: 'click' | 'dblclick' | 'rightclick' = 'click') => {
   const log = Cypress.log({
     hidden: options.log === false,
     timeout: options.timeout,
@@ -116,7 +117,7 @@ export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, 
   })
 }
 
-export const remoteType = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, chars: string, options: Record<string, any>) => {
+export const remoteType = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, chars: string, options: Record<string, any>) => {
   return runRemoteAction({
     Cypress,
     cy,
@@ -140,17 +141,17 @@ const createLog = (Cypress: ICypress, options: Record<string, any>) => {
   return options._log ?? Cypress.log({ hidden: options.log === false, timeout: options.timeout })
 }
 
-const elementAction = (Cypress: ICypress, cy: $Cy, name: string, subject: RemoteLocator, options: Record<string, any>, args: Omit<RemoteActionArgs, 'Cypress' | 'cy' | 'name' | 'subject' | 'options' | 'log'>) => {
+const elementAction = (Cypress: ICypress, cy: $Cy, name: string, subject: RemoteSubject, options: Record<string, any>, args: Omit<RemoteActionArgs, 'Cypress' | 'cy' | 'name' | 'subject' | 'options' | 'log'>) => {
   return runRemoteAction({ Cypress, cy, name, subject, options, log: createLog(Cypress, options), ...args })
 }
 
-const throwIfMultiple = (resolved: RemoteElement, errPath: string, log?: Log) => {
+const throwIfMultiple = (resolved: ElementSnapshot, errPath: string, log?: Log) => {
   if (resolved.length > 1) {
     $errUtils.throwErrByPath(errPath, { onFail: log, args: { num: resolved.length } })
   }
 }
 
-export const remoteClear = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, options: Record<string, any>) => {
+export const remoteClear = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'clear', subject, options, {
     perform: (index, timeout) => {
       return callAgent(Cypress, 'type', { steps: subject.steps, index, timeout, chars: '{selectall}{del}', clear: true, options: _.pick(options, TYPE_OPTIONS) as TypeOptions }, timeout)
@@ -159,7 +160,7 @@ export const remoteClear = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, 
 }
 
 // validated against the legacy driver's rules from what the agent reports, then clicked like cy.click
-export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck', subject: RemoteLocator, values: unknown[], options: Record<string, any>) => {
+export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck', subject: RemoteSubject, values: unknown[], options: Record<string, any>) => {
   const log = createLog(Cypress, options)
 
   return runRemoteAction({
@@ -195,7 +196,7 @@ export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck
   })
 }
 
-export const remoteFocus = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, options: Record<string, any>) => {
+export const remoteFocus = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'focus', subject, options, {
     validate: (resolved) => {
       const el = resolved.elements[0]
@@ -210,7 +211,7 @@ export const remoteFocus = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, 
   })
 }
 
-export const remoteBlur = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, options: Record<string, any>) => {
+export const remoteBlur = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'blur', subject, options, {
     validate: (resolved) => {
       throwIfMultiple(resolved, 'blur.multiple_elements', options._log)
@@ -233,7 +234,7 @@ export const remoteBlur = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, o
   })
 }
 
-export const remoteSubmit = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, options: Record<string, any>) => {
+export const remoteSubmit = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'submit', subject, options, {
     validate: (resolved) => {
       if (resolved.elements.some((el) => el.tagName !== 'form')) {
@@ -248,7 +249,7 @@ export const remoteSubmit = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator,
   })
 }
 
-export const remoteTrigger = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, eventName: string, eventOptions: Record<string, unknown>, options: Record<string, any>) => {
+export const remoteTrigger = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, eventName: string, eventOptions: Record<string, unknown>, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'trigger', subject, options, {
     validate: (resolved) => throwIfMultiple(resolved, 'trigger.multiple_elements', options._log),
     perform: (index, timeout) => {
@@ -257,7 +258,7 @@ export const remoteTrigger = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator
   })
 }
 
-export const remoteSelect = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, values: (string | number)[], options: Record<string, any>) => {
+export const remoteSelect = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, values: (string | number)[], options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'select', subject, options, {
     validate: (resolved) => {
       const el = resolved.elements[0]
@@ -278,7 +279,7 @@ export const remoteSelect = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator,
   })
 }
 
-export const remoteSelectFile = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, files: SelectFileArgs['files'], action: SelectFileArgs['action'], options: Record<string, any>) => {
+export const remoteSelectFile = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, files: SelectFileArgs['files'], action: SelectFileArgs['action'], options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'selectFile', subject, options, {
     validate: (resolved) => throwIfMultiple(resolved, 'selectFile.multiple_elements', options._log),
     perform: (index, timeout) => {
@@ -287,7 +288,7 @@ export const remoteSelectFile = (Cypress: ICypress, cy: $Cy, subject: RemoteLoca
   })
 }
 
-export const remoteScrollIntoView = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator, scroll: ScrollOptions, options: Record<string, any>) => {
+export const remoteScrollIntoView = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, scroll: ScrollOptions, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'scrollIntoView', subject, options, {
     validate: (resolved) => throwIfMultiple(resolved, 'scrollIntoView.multiple_elements', options._log),
     perform: (index) => callAgent(Cypress, 'scrollIntoView', { steps: subject.steps, index, scroll }).then(() => null),
@@ -295,7 +296,7 @@ export const remoteScrollIntoView = (Cypress: ICypress, cy: $Cy, subject: Remote
 }
 
 // scrolls the window when there's no subject
-export const remoteScrollTo = (Cypress: ICypress, cy: $Cy, subject: RemoteLocator | undefined, x: number | string, y: number | string, scroll: ScrollOptions, options: Record<string, any>) => {
+export const remoteScrollTo = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject | undefined, x: number | string, y: number | string, scroll: ScrollOptions, options: Record<string, any>) => {
   const timeout = options.timeout ?? Cypress.config('defaultCommandTimeout')
 
   cy.clearTimeout()
