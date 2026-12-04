@@ -266,8 +266,7 @@ Verify an API against the relevant floor (node.green for Node, caniuse/MDN for b
 
 ### Changelog & Template
 
-- The semantic title prefix decides whether an entry in [`cli/CHANGELOG.md`](./cli/CHANGELOG.md) is required, which section it belongs in, and how it must be phrased. The [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md) is the source of truth for all of it — read it rather than guessing, and note that a `fix` prefix always requires an entry.
-- Verify a changelog entry with `GH_TOKEN="$(gh auth token)" node ./scripts/semantic-commits/validate-binary-changelog.js`, the same check CI's `verify-release-readiness` job runs. It fails without that token, and needs a root `yarn` install.
+- Pull requests do not add changelog entries. Each release's changelog is drafted at release time from the pull requests it contains, following the [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md), and published in the docs repo's `changelog.mdx`. The semantic title prefix decides whether a pull request gets an entry and in which section, and the template's "How has the user experience changed?" section is what the entry is drafted from, so write it for users.
 - Fill out the [Pull Request Template](./.github/PULL_REQUEST_TEMPLATE.md) completely. Use `N/A` for irrelevant sections rather than deleting them — PRs will not be reviewed if the template is not filled in.
 
 ### Dependency Updates
