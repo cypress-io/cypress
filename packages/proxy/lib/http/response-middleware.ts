@@ -11,13 +11,13 @@ import { telemetry } from '@packages/telemetry'
 import { hasServiceWorkerHeader, isVerboseTelemetry as isVerbose } from '.'
 
 import type { CookieOptions } from 'express'
-import type { CypressOutgoingResponseLike } from '../types'
+import type { CypressIncomingRequest, CypressOutgoingResponseLike } from '../types'
 import type { HttpMiddleware } from '.'
 import type { IncomingMessage } from 'http'
 
 import { cspHeaderNames, generateCspDirectives, parseCspHeaders, problematicCspDirectives, unsupportedCSPDirectives } from './util/csp-header'
 import { injectIntoServiceWorker } from './util/service-worker-injector'
-import { validateHeaderName, validateHeaderValue } from 'http'
+import { ServerResponse, validateHeaderName, validateHeaderValue } from 'http'
 import error from '@packages/errors'
 
 interface ResponseMiddlewareProps {
@@ -349,6 +349,38 @@ const PatchExpressSetHeader: ResponseMiddleware = function () {
   this.next()
 }
 
+function omitInvalidHeaders (headers: IncomingMessage['headers'], req: CypressIncomingRequest): IncomingMessage['headers'] {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([key, value]) => {
+      try {
+        validateHeaderName(key)
+        if (Array.isArray(value)) {
+          value.forEach((v) => validateHeaderValue(key, v))
+        } else if (value !== undefined) {
+          validateHeaderValue(key, value)
+        } else {
+          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, req.method, req.originalUrl, new TypeError('Header value is undefined while expecting string'))
+
+          return false
+        }
+
+        return true
+      } catch (err) {
+        if (err.code === 'ERR_INVALID_HTTP_TOKEN') {
+          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_NAME', { [key]: value }, req.method, req.originalUrl, err)
+        } else if (err.code === 'ERR_INVALID_CHAR') {
+          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, req.method, req.originalUrl, err)
+        } else {
+          // rethrow any other errors
+          throw err
+        }
+
+        return false
+      }
+    }),
+  )
+}
+
 const OmitProblematicHeaders: ResponseMiddleware = function () {
   const span = telemetry.startSpan({ name: 'omit:problematic:header', parentSpan: this.resMiddlewareSpan, isVerbose })
 
@@ -364,36 +396,9 @@ const OmitProblematicHeaders: ResponseMiddleware = function () {
 
   this.debug('The headers are %o', headers)
 
-  // Filter for invalid headers
-  const filteredHeaders = Object.fromEntries(
-    Object.entries(headers).filter(([key, value]) => {
-      try {
-        validateHeaderName(key)
-        if (Array.isArray(value)) {
-          value.forEach((v) => validateHeaderValue(key, v))
-        } else if (value !== undefined) {
-          validateHeaderValue(key, value)
-        } else {
-          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, this.req.method, this.req.originalUrl, new TypeError('Header value is undefined while expecting string'))
-
-          return false
-        }
-
-        return true
-      } catch (err) {
-        if (err.code === 'ERR_INVALID_HTTP_TOKEN') {
-          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_NAME', { [key]: value }, this.req.method, this.req.originalUrl, err)
-        } else if (err.code === 'ERR_INVALID_CHAR') {
-          error.warning('PROXY_ENCOUNTERED_INVALID_HEADER_VALUE', { [key]: value }, this.req.method, this.req.originalUrl, err)
-        } else {
-          // rethrow any other errors
-          throw err
-        }
-
-        return false
-      }
-    }),
-  )
+  // Node's ServerResponse throws on invalid header names and values. The CDP Fetch
+  // path's synthetic response hands headers back to Chrome, which already accepted them.
+  const filteredHeaders = this.res instanceof ServerResponse ? omitInvalidHeaders(headers, this.req) : headers
 
   this.res.set(filteredHeaders)
 

@@ -1,4 +1,4 @@
-import { baseConfig, chaiFriendlyConfig, jsonConfig, mochaConfig, nodeConfig, regexpConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
 import globals from 'globals'
 
 export default [
@@ -6,9 +6,7 @@ export default [
   ...regexpConfig,
   ...jsonConfig,
   ...nodeConfig,
-  chaiFriendlyConfig(['unit/**']),
-  // The root `test-scripts` script runs these on mocha
-  ...mochaConfig.map((block) => ({ ...block, files: ['unit/**'] })),
+  ...vitestConfig.map((block) => ({ ...block, files: ['unit/**/*.spec.{js,ts}'] })),
   {
     languageOptions: {
       parserOptions: {

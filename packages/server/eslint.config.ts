@@ -1,4 +1,4 @@
-import { baseConfig, jsonConfig, mochaConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
 import globals from 'globals'
 
 export default [
@@ -11,9 +11,7 @@ export default [
     ...userNodeConfig,
     files: ['lib/plugins/child/**'],
   },
-  // Only the unit specs run on Vitest; integration and performance specs run on mocha
-  ...vitestConfig.map((block) => ({ ...block, files: ['test/unit/**'] })),
-  ...mochaConfig.map((block) => ({ ...block, files: ['test/**'], ignores: [...(block.ignores ?? []), 'test/unit/**'] })),
+  ...vitestConfig,
   {
     languageOptions: {
       parserOptions: {
@@ -27,19 +25,6 @@ export default [
     },
   },
   noFloatingPromisesConfig(['lib/**/*.ts']),
-  {
-    files: ['test/**/*.{js,ts}'],
-    languageOptions: {
-      globals: {
-        // Test-specific globals
-        mockery: 'readonly',
-        proxyquire: 'readonly',
-        supertest: 'readonly',
-        sinon: 'readonly',
-        nock: 'readonly',
-      },
-    },
-  },
   {
     ignores: [
       'test/support/fixtures/server/**/*',

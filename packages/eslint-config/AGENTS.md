@@ -18,13 +18,13 @@ src/
   compatConfig.ts       Opt-in browser-API compatibility checks (eslint-plugin-compat) for the browser bundles' shipped source
   eslint-plugin-mocha.d.ts
                         Ambient types for eslint-plugin-mocha, which `node` resolution can't find (see Dependency pins)
-  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue files
+  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue and .tsx components
   graphqlConfig.ts      `graphqlConfig()`: opt-in linting of `gql` templates against data-context's schema, for app, launchpad, frontend-shared and data-context. Requires graphqlBlocks on call
   graphqlBlocks.ts      The blocks and processors behind `graphqlConfig()`, built on @graphql-eslint/eslint-plugin. Never import it statically: that loads the plugin for every consumer
   jsonConfig.ts         Opt-in JSON linting (eslint-plugin-jsonc, eslint-plugin-package-json), including package.json ordering
   mochaConfig.ts        eslint-plugin-mocha's rules, which `baseConfig` applies to Cypress specs and mocha workspaces add for their Node-side suites
   nodeConfig.ts         Opt-in Node runtime-floor and dependency checks (eslint-plugin-n) for Node-side workspaces, plus `userNodeConfig` for code on the user's Node
-  reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given. Requires the plugin on call
+  reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given, and `frontendReactConfig()`, the same rules for every `.tsx` file in the Vue packages except their Vue JSX. Requires the plugin on call
   regexpConfig.ts       Opt-in regular expression checks (eslint-plugin-regexp) for every workspace's JS, TS and .vue scripts
   typeAwareConfig.ts    `noFloatingPromisesConfig(files)`: opt-in `@typescript-eslint/no-floating-promises` with a project service, scoped to the files given
   vitestConfig.ts       Opt-in linting of Vitest specs (@vitest/eslint-plugin), for workspaces whose unit tests run on Vitest
@@ -40,7 +40,7 @@ src/
 - Prefer adding an override here over repeating it in several packages. A rule only one package needs goes in that package's `eslint.config.ts`, after the shared configs.
 - Flat config replaces a rule's options rather than merging them. A package that redefines a rule already set here drops the shared options, so extend the shared block instead. `frontendOverrides`'s `no-restricted-imports` is the usual case.
 - `baseConfig`, `jsonConfig` and the other blocks are named exports; `src/index.ts` has no default export.
-- Test files lint unused expressions with `chai-friendly/no-unused-expressions` instead of `@typescript-eslint/no-unused-expressions`, so chai property assertions like `expect(x).to.be.true` pass. Test code outside the shared test globs (`test/`, `cypress/`, `*.spec.*`, `*.cy.*`) opts in with `chaiFriendlyConfig([...globs])` after `baseConfig`, as `scripts` and `system-tests` do. A disable comment in a test file has to name the `chai-friendly` rule.
+- Test files lint unused expressions with `chai-friendly/no-unused-expressions` instead of `@typescript-eslint/no-unused-expressions`, so chai property assertions like `expect(x).to.be.true` pass. Test code outside the shared test globs (`test/`, `cypress/`, `*.spec.*`, `*.cy.*`) opts in with `chaiFriendlyConfig([...globs])` after `baseConfig`, as `system-tests` does. A disable comment in a test file has to name the `chai-friendly` rule.
 - The repo root has its own `eslint.config.ts`, which lints only repo-root files and ignores every subdirectory except the top level of `.claude/` and `.cursor/`, whose settings files belong to no workspace. Each workspace lints itself. `lerna run lint` only reaches workspaces, so the root `lint` and `lint:fix` scripts run `lint:root` first, which is how CI's `linux-lint` job covers the root files.
 
 ## Adding a workspace
@@ -62,7 +62,7 @@ A new workspace lints itself with its own config:
    ```
 
 2. Add `@packages/eslint-config` (`0.0.0-development`), `eslint` (`^10.14.0`) and `jiti` (`^2.4.2`) to `devDependencies`, and set the `lint` script to plain `eslint`, which finds the config and file extensions itself. ESLint loads `eslint.config.ts` through jiti at runtime, so no source file imports it. Declaring it keeps Yarn from resolving an older hoisted copy, which fails with `You are using an outdated version of the 'jiti' library`. Knip treats jiti as config infrastructure, so `yarn health-check` does not flag it.
-3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged-spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
+3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged.spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
 4. Add the workspace to the `--scope` list of the root `lint:fix` script.
 
 If the parser reports a file `was not found by the project service`, add the file to the workspace's `tsconfig.json` `include` (or `cypress/tsconfig.json` for Cypress specs), or set `parserOptions.allowDefaultProject` for those files in the workspace's config.
@@ -196,11 +196,12 @@ Specs are left out (`config` and `reporter` predate this and keep theirs): they 
 reactConfig(['**/*.{js,jsx,ts,tsx}']),
 ```
 
-The rules are opt-in because the Vue packages write components in Vue JSX, which React rules misread: `class`, for example, is reported as an unknown property. Nothing in `app`, `launchpad` or `frontend-shared` needs to turn them off. `reactConfig` requires the plugin when it is called rather than importing it, so the workspaces that don't opt in start ESLint without loading it. The plugin is ESM-only and its `exports` map has only an `import` condition, so Node's own `require` refuses it with `ERR_PACKAGE_PATH_NOT_EXPORTED`: the call works because ESLint loads `eslint.config.ts` through jiti, whose `require` resolves ESM. A loader other than jiti needs the plugin imported instead.
+The rules are opt-in because Vue JSX, which React rules misread (`class`, for example, is reported as an unknown property), is still written in `.tsx` files. `reactConfig` requires the plugin when it is called rather than importing it, so the workspaces that don't opt in start ESLint without loading it. The plugin is ESM-only and its `exports` map has only an `import` condition, so Node's own `require` refuses it with `ERR_PACKAGE_PATH_NOT_EXPORTED`: the call works because ESLint loads `eslint.config.ts` through jiti, whose `require` resolves ESM. A loader other than jiti needs the plugin imported instead.
 
 These opt in:
 
 - `npm/react` and `reporter`: every file.
+- `app`, `launchpad` and `frontend-shared`: every `.tsx` file except Vue JSX, through `frontendReactConfig()`. Vue JSX is named `*.vue.tsx`, `*.vue.cy.tsx` or `*.vue.spec.tsx`, the names `vueJsxIds` in `frontend-shared/vite.config.mjs` compiles with `@vitejs/plugin-vue-jsx` instead of `@vitejs/plugin-react`, and that each Vue package's `tsconfig.json` and `tsconfig.react.json` type-check as Vue. Change `vueJsxFiles` in `reactConfig.ts` together with all of them. Vue JSX gets `baseConfig`'s rules, Vue's included, and no React ones. The React files get no `vue/` rules: eslint-plugin-vue's preset applies its script rules to every file, not only `.vue`, so `frontendReactConfig()` turns them all off. A `.tsx` file without the `.vue` infix is linted as React even if it renders Vue, which fails at runtime anyway.
 - `runner`: `unified-runner.tsx`.
 - `vite-plugin-cypress-esm`: its component tests, `cypress/**/*.tsx`.
 - `webpack-batteries-included-preprocessor`: the JSX fixtures under `test/fixtures`.
@@ -230,14 +231,12 @@ The plugin has no counterpart for `eslint-plugin-react`'s `no-string-refs`, `no-
   ...mochaConfig.map((block) => ({ ...block, files: ['test/**'] })),
   ```
 
-  Keep any `ignores` the blocks already have, as `server` does when it leaves out its Vitest specs: `ignores: [...(block.ignores ?? []), 'test/unit/**']`.
+  Keep any `ignores` the blocks already have, as `scripts` does when it leaves out its Vitest specs: `ignores: [...(block.ignores ?? []), 'unit/**/*.spec.{js,ts}']`.
 
 These opt in:
 
-- `server`: `test/**` except `test/unit/**`, which runs on Vitest.
 - `system-tests`: `test/**`, `test-binary/**` and `lib/**` (the mocha harness), plus `projects/**` and `project-fixtures/**`, whose Cypress specs sit wherever each project's `specPattern` points.
 - `tooling/packherd`, `tooling/v8-snapshot`, `tooling/electron-mksnapshot`: `test/**`.
-- `scripts`: `unit/**`, which the root `test-scripts` script runs.
 - `app`: `src/**/*.spec.*`, which its component `specPattern` includes.
 
 A workspace whose specs move to another runner drops its opt-in. A new mocha suite outside these globs needs adding, or `mocha/no-exclusive-tests` won't see a `.only` in it.
@@ -248,10 +247,10 @@ A file outside `mochaConfig` doesn't load the plugin, so an `eslint-disable` com
 
 ## `vitestConfig`
 
-Every workspace with `vitest` in its `package.json` spreads `vitestConfig` after `baseConfig`. The repo root is the exception: its `vitest.config.ts` only lists the workspace projects, and its ESLint config lints no specs. It applies `@vitest/eslint-plugin`'s `recommended` rules to `**/*.{test,spec}.{ts,tsx,js}` and `test/**`, skipping `fixtures/` and `__fixtures__/` directories. A workspace whose Vitest specs are only part of those globs narrows `files` when it spreads the config. `@packages/server`, whose `test/integration` and `test/performance` specs run on mocha, is the example:
+Every workspace with `vitest` in its `package.json` spreads `vitestConfig` after `baseConfig`. The repo root is the exception: its `vitest.config.ts` only lists the workspace projects, and its ESLint config lints no specs. It applies `@vitest/eslint-plugin`'s `recommended` rules to `**/*.{test,spec}.{ts,tsx,js}` and `test/**`, skipping `fixtures/` and `__fixtures__/` directories. A workspace whose Vitest specs are only part of those globs narrows `files` when it spreads the config. `scripts`, whose other `unit/**` specs run on mocha, is the example:
 
 ```ts
-...vitestConfig.map((block) => ({ ...block, files: ['test/unit/**'] })),
+...vitestConfig.map((block) => ({ ...block, files: ['unit/**/*.spec.{js,ts}'] })),
 ```
 
 On top of `recommended`:
@@ -265,7 +264,9 @@ On top of `recommended`:
 
 ## Vue packages
 
-`app`, `launchpad` and `frontend-shared` spread `frontendOverrides` after `baseConfig` (and `jsonConfig`), and add `vue` to their `lint-staged` glob. Without `vue` in the glob, a staged `.vue` file matches no task and is committed unlinted. `vue-eslint-parser` 10 defines the `<script setup>` compiler macros (`defineProps`, `defineEmits`, `defineExpose`, `withDefaults`), so they need no globals.
+`app`, `launchpad` and `frontend-shared` spread `frontendOverrides` after `baseConfig` (and `jsonConfig`), add `frontendReactConfig()` after it (see [`reactConfig`](#reactconfig)), and add `vue` to their `lint-staged` glob. Without `vue` in the glob, a staged `.vue` file matches no task and is committed unlinted. `vue-eslint-parser` 10 defines the `<script setup>` compiler macros (`defineProps`, `defineEmits`, `defineExpose`, `withDefaults`), so they need no globals.
+
+`frontendOverrides` limits imports from `@packages/data-context` to `import type` in components: `.vue` and `.tsx` files, React and Vue JSX alike, but not specs (`*.cy.tsx`, `*.spec.tsx`) or Cypress support files (`cypress/**`), which mount components with its test stubs, nor `.ts` modules such as the urql client, which import browser-safe values from it.
 
 `vue/no-v-html` is an error. Render text with `{{ }}` interpolation. Where a component renders HTML built to be rendered (markdown-it via `useMarkdown`, Shiki, `ansi-to-html` with `escapeXML: true`, bundled SVG icons), wrap it in `<!-- eslint-disable vue/no-v-html -->` / `<!-- eslint-enable vue/no-v-html -->` with a note on where the HTML comes from. A `disable-next-line` comment does not reach a `v-html` attribute on a later line of the tag.
 
@@ -302,7 +303,7 @@ graphql-eslint's processor refuses `.vue` files under flat config, and its docum
 - **`@typescript-eslint/no-restricted-imports`, not core.** `frontendOverrides` keeps the typescript-eslint rule, which is deprecated since 8.64, because it predates core `no-restricted-imports` accepting `allowTypeImports` (ESLint 9.37). The installed ESLint 10 has the option, so the block can move to the core rule.
 - **`graphql@16`, nested.** graphql-eslint v4 needs a `graphql@^16` peer at load time (it reads the `OperationTypeNode` enum, which graphql 15 only has as a type), while the app and server stay on `graphql@15`. This package depends on `graphql@16` itself and its `workspaces.nohoist` entry keeps `@graphql-eslint/eslint-plugin` and its tree in this package's `node_modules`. Hoisted to the root, the plugin would resolve `graphql@15`. Don't remove the nohoist entry, and don't move these dependencies to the root.
 - **`graphql` is left out of lockfile deduplication.** `@types/graphql-resolve-batch` depends on `graphql@>=14`, so `yarn-deduplicate --strategy=highest` would move it to graphql 16 types while `data-context` passes it graphql 15 values. `yarn dedupe-lockfile`, which `yarn check-lockfile`, the local postinstall and CI all use, passes `--exclude graphql`. A root resolution cannot fix this instead, because yarn keeps the `graphql@>=14` request in the lockfile either way.
-- **`@vue/compiler-sfc@3.5`, nested.** graphql-tag-pluck v8 needs `registerTS`, added in 3.3. Against the repo's 3.2.47 it silently drops every `.vue` document. The app packages keep 3.2.47.
+- **`@vue/compiler-sfc@3.5`.** graphql-tag-pluck v8 needs `registerTS`, added in 3.3. Against 3.2 it silently drops every `.vue` document. The app packages are on 3.5 too, but `npm/vue` keeps `@vue/compiler-sfc` 3.2.47 as a devDependency, so keep this package's own `^3.5` range rather than relying on the hoisted copy.
 - **`@vitest/eslint-plugin` 1.6.** It declares peers of TypeScript 6 and `@typescript-eslint/eslint-plugin`, both optional: they only serve its type-aware rules, which `vitestConfig` leaves out, so its other rules run on the repo's TypeScript 5.4.5. Its `@typescript-eslint/utils` and `scope-manager` `^8.71` ranges share the lockfile entries of the `typescript-eslint` version above. A fresh resolve can pick a newer patch for them instead, and `yarn dedupe-lockfile` then moves other `@typescript-eslint` ranges to that patch while `typescript-eslint` keeps its exact pins, leaving two copies. Point the plugin's ranges back at the existing entry with `npx yarn-deduplicate --strategy=fewer --packages @typescript-eslint/utils @typescript-eslint/scope-manager` before running `yarn check-lockfile`. Don't use `eslint-plugin-vitest`, its archived predecessor.
 - **`eslint-plugin-mocha` 12, typed through `src/eslint-plugin-mocha.d.ts`.** The plugin is ESM-only, needs `eslint` ≥ 10.2, and only exposes its types through `exports`. `@packages/ts`, `proxy`, `driver` and `cli` type-check this package's source on `node` (node10) resolution, which ignores `exports`, so `check-ts` there would fail with `Cannot find module 'eslint-plugin-mocha'`. `mochaConfig.ts` pulls in an ambient declaration with a `/// <reference path>`, which TypeScript prefers over `node_modules` under every resolution, typing the plugin as `ESLint.Plugin` with a flat `configs.recommended`. It can't be loaded with `require` the way `nodeConfig` loads `eslint-plugin-n`, because it uses top-level `await`. v12 renamed `no-global-tests` to `no-top-level-tests`, `no-setup-in-describe` to `no-setup-in-suite`, `no-top-level-hooks` to `no-root-hooks` and `no-return-and-callback` to `no-return-and-done` and `no-hooks-for-single-case` to `no-hooks-for-single-child`, and folded `no-sibling-hooks` into `consistent-structure` (`disallowDuplicateHooks`). ESLint accepts an unknown rule name set to `off` without complaint, so a rule still turned off under its old name is silently back on under its new one, from `recommended`.
 - **`@graphql-tools/delegate`.** The root `**/@graphql-tools/delegate` resolution also reaches the plugin's tree, under `@graphql-tools/wrap` 11. Only `graphql-config`'s URL loader reaches that code, and the schema here is a file.

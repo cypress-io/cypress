@@ -13,7 +13,8 @@
 </h3>
 
 <p align="center">
-  Run end-to-end and component tests in a real browser and rewind any failure.<br />
+  Cypress is a JavaScript and TypeScript testing framework for end-to-end and component testing.<br />
+  Run your tests in a real browser and rewind any failure.<br />
   Works wherever you do: your machine, CI, or your coding agent.
 </p>
 

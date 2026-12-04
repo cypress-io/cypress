@@ -5,6 +5,7 @@ import zlib from 'zlib'
 import http from 'http'
 import { Socket } from 'net'
 import ResponseMiddleware from '../../../lib/http/response-middleware'
+import { createSyntheticExpressContext } from '../../../lib/adapters/synthetic-express-context'
 import { debugVerbose } from '../../../lib/http'
 import EventEmitter from 'events'
 import { testMiddleware } from './helpers'
@@ -13,7 +14,7 @@ import { Readable } from 'stream'
 import * as rewriter from '../../../lib/http/util/rewriter'
 import { nonceDirectives, problematicCspDirectives, unsupportedCSPDirectives } from '../../../lib/http/util/csp-header'
 import * as serviceWorkerInjector from '../../../lib/http/util/service-worker-injector'
-import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload'
+import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload.injected'
 import { CookieJar } from '@packages/server/lib/automation/cookie/jar'
 
 async function flushPromises () {
@@ -410,13 +411,37 @@ describe('http/response-middleware', function () {
       'X-Forwarded-For<1>': 'value', //(contains angle brackets)
     }
 
+    const contentDispositionWithEmoji = `attachment; filename="report-📊-raw-current.txt"; filename*=UTF-8''report-📊-raw-current.txt`
+
     it('removes invalid headers and leaves valid headers', async function () {
       prepareContext({ ...badHeaders, 'good-header': 'value' })
+      Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
 
       await testMiddleware([OmitProblematicHeaders], ctx)
       expect(ctx.res.set).toHaveBeenCalledOnce()
       expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ ...badHeaders }))
       expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
+    })
+
+    it('removes header values with characters Node cannot send', async function () {
+      prepareContext({ 'x-control': 'a\x01b', 'good-header': 'value' })
+      Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
+
+      await testMiddleware([OmitProblematicHeaders], ctx)
+      expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ 'x-control': expect.anything() }))
+      expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
+    })
+
+    it('keeps every header the browser accepted on the CDP Fetch synthetic response', async function () {
+      prepareContext({ ...badHeaders, 'content-disposition': contentDispositionWithEmoji, 'x-control': 'a\x01b' })
+      ctx.res = createSyntheticExpressContext({ url: 'http://localhost:3500/object-id' }).res
+
+      await testMiddleware([OmitProblematicHeaders], ctx)
+      expect(ctx.res.getHeader('content-disposition')).toEqual(contentDispositionWithEmoji)
+      expect(ctx.res.getHeader('x-control')).toEqual('a\x01b')
+      Object.entries(badHeaders).forEach(([name, value]) => {
+        expect(ctx.res.getHeader(name)).toEqual(value)
+      })
     })
 
     const validCspHeaderNames = [
