@@ -304,6 +304,46 @@ describe('lib/browsers/firefox', () => {
       }))
     })
 
+    it('opens target=_blank links and window.open in tabs instead of windows', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+      expectCalledWith(vi.mocked(webdriver.newSession), matchSubset({
+        capabilities: {
+          alwaysMatch: {
+            'moz:firefoxOptions': {
+              prefs: {
+                'browser.link.open_newwindow': 3,
+              },
+            },
+          },
+        },
+      }))
+    })
+
+    it('keeps the runner\'s timers at a 4ms floor while another tab is in front', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+      expectCalledWith(vi.mocked(webdriver.newSession), matchSubset({
+        capabilities: {
+          alwaysMatch: {
+            'moz:firefoxOptions': {
+              prefs: {
+                'dom.min_background_timeout_value_without_budget_throttling': 4,
+                'dom.timeout.enable_budget_timer_throttling': false,
+              },
+            },
+          },
+        },
+      }))
+    })
+
+    it('closes the tabs the app opened when asked to close extra targets', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+      await firefox.closeExtraTargets()
+
+      expect(bidiAutomationClient.closeExtraTabs).toHaveBeenCalledOnce()
+    })
+
     it('uses default preferences if before:browser:launch returns object with non-object preferences', async () => {
       vi.mocked(plugins.has).mockImplementation((event) => event === 'before:browser:launch' ? true : undefined as any)
       vi.mocked(plugins.execute).mockResolvedValue({

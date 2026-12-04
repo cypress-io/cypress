@@ -62,6 +62,8 @@ const _getDefaultChromePreferences = (): ChromePreferences => {
       translate: {
         enabled: false,
       },
+      // Stops HTTPS-First balanced mode from upgrading http:// navigations to https://, which strands the runner on the wrong origin.
+      https_first_balanced_mode_enabled: false,
     },
     defaultSecure: {},
     localState: {
