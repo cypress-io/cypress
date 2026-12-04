@@ -36,6 +36,7 @@ import { create as createRetries } from '../cy/retries'
 import type { IStability } from '../cy/stability'
 import { create as createStability } from '../cy/stability'
 import type { ISnapshots } from '../cy/snapshots'
+import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import { create as createSnapshots } from '../cy/snapshots'
 import { $Command } from './command'
 import { CommandQueue } from './command_queue'
@@ -161,7 +162,7 @@ type ICyFocused = Omit<
 
 type ICySnapshots = Omit<
   ISnapshots,
-  'onCssModified' | 'onBeforeWindowLoad'
+  'onCssModified' | 'onBeforeWindowLoad' | 'createSnapshot'
 >
 
 // How many times each runnable has started. Hooks are reused across tests and retries,
@@ -217,7 +218,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   aliasNotFoundFor: IAliases['aliasNotFoundFor']
   getXhrTypeByAlias: IAliases['getXhrTypeByAlias']
 
-  createSnapshot: ISnapshots['createSnapshot']
+  createSnapshot: (...args: Parameters<ISnapshots['createSnapshot']>) => ReturnType<ISnapshots['createSnapshot']> | RemoteSnapshot
   detachDom: ISnapshots['detachDom']
   getStyles: ISnapshots['getStyles']
 

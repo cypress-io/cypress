@@ -397,6 +397,7 @@ const remoteAgentConfig: webpack.Configuration = {
   ...commonConfig,
   entry: {
     cypress_remote_agent: [path.resolve(__dirname, '../driver/src/remote/agent/index.ts')],
+    cypress_remote_snapshot: [path.resolve(__dirname, '../driver/src/remote/agent/snapshot_capture.ts')],
   },
   output: {
     path: path.resolve(__dirname, 'dist'),

@@ -10,6 +10,9 @@ import { getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './d
 import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
 import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
+import type { RemoteSnapshotDocument } from '@packages/types'
+import { LIVE_AUT_SNAPSHOT, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
+import type { RemoteSnapshotRef } from './remote-snapshot'
 
 // Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
 // Firefox lets an unsandboxed popup navigate the runner through `opener.top`
@@ -26,6 +29,12 @@ const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
   'allow-storage-access-by-user-activation',
 ].join(' ')
 
+// A snapshot's markup comes from the AUT, so its frame runs no scripts. allow-same-origin lets the
+// runner write and highlight its document.
+const REMOTE_SNAPSHOT_SANDBOX = 'allow-same-origin'
+
+const REMOTE_SNAPSHOT_CACHE_SIZE = 10
+
 // JQuery bundled w/ Cypress
 type $CypressJQuery = any
 
@@ -37,6 +46,10 @@ export class AutIframe {
   $iframe?: JQuery<HTMLIFrameElement>
   // the iframes used to display snapshots of the AUT (currently used to display the studio snapshots)
   $snapshotIframes?: JQuery<HTMLIFrameElement>[]
+  // shows the experimental driver's snapshots over the AUT
+  $remoteSnapshotIframe?: JQuery<HTMLIFrameElement>
+  private _remoteSnapshotRender = 0
+  private _remoteSnapshots = new Map<string, Promise<RemoteSnapshotDocument>>()
 
   _highlightedEl?: Element
   private _currentHighlightingId: number = 0
@@ -49,7 +62,7 @@ export class AutIframe {
     this.debouncedToggleSelectorPlayground = _.debounce(this.toggleSelectorPlayground, 300)
   }
 
-  create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[] } {
+  create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[], remoteSnapshotIframe?: JQuery<HTMLIFrameElement> } {
     const $iframe = this.$('<iframe>', {
       id: `${AUT_FRAME_NAME_IDENTIFIER} '${this.projectName}'`,
       // seeds window.name so the injected bridge can identify the AUT frame from
@@ -65,6 +78,18 @@ export class AutIframe {
 
     if ('experimentalDriver' in config && config.experimentalDriver === true) {
       $iframe.attr('sandbox', EXPERIMENTAL_DRIVER_AUT_SANDBOX)
+
+      const name = `${AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER} - remote: '${this.projectName}'`
+
+      this.$remoteSnapshotIframe = this.$('<iframe>', {
+        id: name,
+        name,
+        title: name,
+        class: 'aut-snapshot-iframe',
+        sandbox: REMOTE_SNAPSHOT_SANDBOX,
+      })
+
+      this.$remoteSnapshotIframe?.hide()
     }
 
     this.$iframe = $iframe
@@ -90,6 +115,7 @@ export class AutIframe {
     return {
       autIframe: $iframe,
       autSnapshotIframes: this.$snapshotIframes,
+      remoteSnapshotIframe: this.$remoteSnapshotIframe,
     }
   }
 
@@ -102,6 +128,9 @@ export class AutIframe {
     this.$snapshotIframes.forEach((iframe) => {
       iframe.remove()
     })
+
+    this.$remoteSnapshotIframe?.remove()
+    this._remoteSnapshots.clear()
   }
 
   _showInitialBlankPage () {
@@ -204,7 +233,19 @@ export class AutIframe {
     })
   }
 
-  restoreDom = (snapshot) => {
+  restoreDom = (snapshot, snapshotProps?) => {
+    if (isRemoteSnapshotRef(snapshot)) {
+      void this._showRemoteSnapshot(snapshot, snapshotProps ?? {})
+
+      return
+    }
+
+    this._hideRemoteSnapshot()
+
+    if (snapshot === LIVE_AUT_SNAPSHOT) {
+      return
+    }
+
     if (!this.doesAUTMatchTopSuperDomainOrigin()) {
       if (!this.$iframe?.attr('src')) {
         logger.logError('Cannot restore the snapshot: the AUT is cross origin and has no src attribute to remove.')
@@ -256,6 +297,88 @@ export class AutIframe {
     const selectorPlaygroundStore = useSelectorPlaygroundStore()
 
     this.debouncedToggleSelectorPlayground(selectorPlaygroundStore.isEnabled)
+  }
+
+  _fetchRemoteSnapshot (id: string) {
+    const cached = this._remoteSnapshots.get(id)
+
+    if (cached) {
+      return cached
+    }
+
+    const { namespace } = getRunnerConfigFromWindow()
+    const fetched = fetch(`/${namespace}/remote-snapshots/${encodeURIComponent(id)}`, { credentials: 'same-origin' })
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error(res.status === 404 ? 'it is no longer stored' : `the server answered ${res.status}`)
+      }
+
+      return res.json() as Promise<RemoteSnapshotDocument>
+    })
+
+    // the oldest goes first, since Maps keep insertion order
+    if (this._remoteSnapshots.size >= REMOTE_SNAPSHOT_CACHE_SIZE) {
+      this._remoteSnapshots.delete(this._remoteSnapshots.keys().next().value!)
+    }
+
+    this._remoteSnapshots.set(id, fetched)
+    fetched.catch(() => this._remoteSnapshots.delete(id))
+
+    return fetched
+  }
+
+  async _showRemoteSnapshot ({ remote }: RemoteSnapshotRef, { coords, highlightAttr = 'data-cypress-el' }: { coords?: { x: number, y: number }, highlightAttr?: string }) {
+    const $frame = this.$remoteSnapshotIframe
+    const render = ++this._remoteSnapshotRender
+
+    if (!$frame) {
+      return
+    }
+
+    let snapshot: RemoteSnapshotDocument | undefined
+    let failure: string | undefined
+
+    try {
+      snapshot = await this._fetchRemoteSnapshot(await remote.id)
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err)
+    }
+
+    // a newer snapshot was asked for, or the live AUT put back, while this one loaded
+    if (render !== this._remoteSnapshotRender) {
+      return
+    }
+
+    // shown before it's written, so the snapshot's scroll positions have a layout to apply to
+    this.$iframe?.hide()
+    $frame.show()
+
+    const doc = $frame[0].contentDocument
+
+    if (!doc) {
+      return
+    }
+
+    if (!snapshot) {
+      showSnapshotMessage(doc, `This snapshot can't be shown: ${failure}`)
+
+      return
+    }
+
+    renderRemoteSnapshot(doc, snapshot, highlightAttr)
+
+    if (doc.querySelector(`[${highlightAttr}]`) || coords) {
+      this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined })
+    }
+  }
+
+  _hideRemoteSnapshot () {
+    this._remoteSnapshotRender++
+
+    if (this.$remoteSnapshotIframe?.is(':visible')) {
+      this.$remoteSnapshotIframe.hide()
+      this.$iframe?.show()
+    }
   }
 
   // note htmlAttrs is actually `NamedNodeMap`: https://developer.mozilla.org/en-US/docs/Web/API/NamedNodeMap

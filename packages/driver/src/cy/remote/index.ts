@@ -14,7 +14,7 @@ export const isExperimentalDriverEnabled = (Cypress: Pick<ICypress, 'config'>) =
 // what callAgent uses of Cypress
 type AgentCypress = Pick<ICypress, 'config' | 'browser' | 'action' | 'state'> & { automation: (message: string, data: unknown) => PromiseLike<unknown> }
 
-const getContext = (Cypress: AgentCypress): AgentContext => {
+export const getContext = (Cypress: AgentCypress): AgentContext => {
   return {
     browser: Cypress.browser,
     isProtocolEnabled: !!Cypress.state('isProtocolEnabled'),
@@ -46,7 +46,7 @@ const toError = (agentError: AgentError, timeout?: number) => {
 
 // The agent only sees its own frame, so the server runs each segment before a
 // frame step in the frame that contains it and the rest in the innermost frame
-const splitAtFrames = (allSteps: QueryStep[]) => {
+export const splitAtFrames = (allSteps: QueryStep[]) => {
   const frames: FrameOwner[] = []
   let tab: { url?: TabUrl } | undefined
   let steps: QueryStep[] = []
@@ -69,7 +69,7 @@ export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, m
   let isInAutDocument = false
 
   return Promise.try(() => {
-    const { tab, frames, steps } = splitAtFrames(args.steps)
+    const { tab, frames, steps } = splitAtFrames(args.steps ?? [])
 
     isInAutDocument = !tab && !frames.length
 

@@ -5,7 +5,9 @@ import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
 import { isRemoteElement } from '../cy/remote/remote_element'
+import type { RemoteLocator } from '../cy/remote/remote_element'
 import type { ISnapshots } from '../cy/snapshots'
+import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import $dom from '../dom'
 import $utils from './utils'
 import $errUtils from './error_utils'
@@ -492,12 +494,14 @@ const defaults = function (state: StateFunc, config, obj) {
 }
 
 export class Log {
-  createSnapshot: ISnapshots['createSnapshot']
+  createSnapshot: (...args: Parameters<ISnapshots['createSnapshot']>) => ReturnType<ISnapshots['createSnapshot']> | RemoteSnapshot
   state: StateFunc
   config: any
   fireChangeEvent: DebouncedFunc<((log) => (void | undefined))>
 
   _hasInitiallyLogged: boolean = false
+  // the experimental driver's subject, which its snapshots highlight in place of $el
+  remoteSubject?: RemoteLocator
   private attributes: Record<string, any> = { }
   private _emittedAttrs: Record<string, any> = {}
 
@@ -738,6 +742,7 @@ export class Log {
     // the IDs Test Replay gave its elements, for highlighting them in a replay
     if (isRemoteElement($el)) {
       this.unset('$el')
+      this.remoteSubject = $el
 
       return this.set({
         numElements: $el.length,

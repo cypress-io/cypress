@@ -63,7 +63,15 @@ Where the commands that work behave differently from the legacy driver:
 - **The `match` assertion** (`.should('match', selector)`) on a remote element takes a tag, `#id` and `.class` compound (`li.item#two`), a list of them, or the pseudo-classes `is()` supports, which it answers from the snapshot. Any other selector fails with an error.
 - **`have.css` and `have.descendants`** read the AUT when an attempt finds the snapshot lacks the style or selector, so the first such assertion on a subject takes one extra retry. `.css()` and `.has()` in a `.should()` callback do the same, but fail with an error in a `.then()`, `.each()` or `.within()` callback, which doesn't retry. `have.data` reads `data-*` attributes from the snapshot, as legacy's jQuery does.
 - **`.frame()`** enters the first element that matches, and each iframe level adds a round trip to every retry.
-- **No DOM snapshots** of a cross-origin AUT, so command log time-travel shows nothing for it.
+- **DOM snapshots are captured in the AUT and kept on the server.** The agent serializes the document, with its cross-origin iframes reached through the frame hop, and the server stores it gzipped on disk; the command log holds only an id. Iframes the test never acted in get a small snapshot-only script instead of the whole agent. The runner fetches a snapshot when it's shown and draws it in a frame sandboxed without scripts, over the live AUT. The differences from legacy:
+  - Snapshots are drawn only after the run ends, as legacy does for a cross-origin AUT.
+  - Cross-origin iframes are captured rather than shown blank. An iframe that hasn't loaded, or that the hop can't reach, shows why it's missing.
+  - Closed shadow roots aren't captured, since nothing outside the page can read them.
+  - A subject is highlighted by running its query steps again when the snapshot is taken, so an element the command removed isn't highlighted. A subject in an iframe is marked, but its highlight box is drawn only for the AUT's own document.
+  - A capture delays the next command's automation until it finishes, for up to 5 seconds; a slower capture can show that command's changes.
+  - The server keeps up to 512 MB of compressed snapshots per run and drops the oldest past that, which then show as no longer stored. It clears them when a spec starts.
+  - Only the runner's own origin can read a stored snapshot; the `/__cypress/remote-snapshots/` route answers 403 to any other page, the AUT's included.
+  - Restoring needs `Document.parseHTMLUnsafe` and `Element.getHTML` (Chrome 125, Firefox 128, Safari 18).
 - **Navigations are reported by the browser's protocol**, not by listeners in the AUT. A page load the app starts adds a "page load" log and makes the next command wait for it, and a URL change without a page load adds a "new url" log, as in legacy. The differences:
   - `window:before:unload` and `window:unload` don't fire.
   - The "new url" log's "Url Updated By" is `hashchange` or `history` rather than `pushState` / `replaceState`.

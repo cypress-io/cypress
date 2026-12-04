@@ -4,7 +4,7 @@ import type { ErrorRequestHandler, Request, Response } from 'express'
 import { Router } from 'express'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
-import { domainPropsToHostname, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
+import { domainPropsToHostname, getRemoteRunnerOrigin, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
 import type { NetworkProxy } from '@packages/proxy'
 import type { Cfg } from './project-base'
 import type { SocketAllowed } from './util/socket_allowed'
@@ -26,6 +26,7 @@ import { getOrigin, privilegedCommandsManager } from './privileged-commands/priv
 import { cypressSessions } from './cypress-sessions'
 import { SESSIONS_ROUTE_PREFIX, TAP_GRAPHQL_ROUTE_PREFIX } from '@packages/cypress-sessions'
 import { addRemoteAutRoutes } from './remote_aut_routes'
+import { remoteSnapshots } from './automation/commands/remote_snapshot'
 import type { DocumentCookieAutomation } from './automation/cookie/document-cookie'
 import { CYPRESS_CY_PROMPT_ROUTE, CYPRESS_STUDIO_ROUTE, fullyQualifiedRe, isLoopbackHost, isTrustedInternalLoopback, resolveProxyUrlBase } from './adapters/internal-routes'
 
@@ -275,6 +276,39 @@ export const createCommonRoutes = ({
   if ('experimentalDriver' in config && config.experimentalDriver === true) {
     addRemoteAutRoutes(router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad })
   }
+
+  // A snapshot can hold other origins' frames, and the proxy routes /__cypress/* to here on every
+  // origin, so only the runner's own same-origin requests may read one. Its same-origin GET has no
+  // Origin header, so this reads Sec-Fetch-Site.
+  const isRemoteRunnerRequest = (req: Request & { proxiedUrl?: string }) => {
+    const proxiedUrl = req.proxiedUrl ?? ''
+
+    if (!('experimentalDriver' in config && config.experimentalDriver === true) || !config.baseUrl || config.port == null || !fullyQualifiedRe.test(proxiedUrl)) {
+      return false
+    }
+
+    return new URL(proxiedUrl).origin === getRemoteRunnerOrigin(config.baseUrl, config.port) && req.headers['sec-fetch-site'] === 'same-origin'
+  }
+
+  router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res) => {
+    if (!isRemoteRunnerRequest(req)) {
+      debug('refusing snapshot request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
+      res.sendStatus(403)
+
+      return
+    }
+
+    const compressed = await remoteSnapshots.getCompressed(req.params.id)
+
+    if (!compressed) {
+      res.sendStatus(404)
+
+      return
+    }
+
+    res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' })
+    res.send(compressed)
+  })
 
   router.get(`/${config.namespace}/automation/getLocalStorage`, (req, res) => {
     res.render(path.join(__dirname, './html/get-local-storage.html'), {

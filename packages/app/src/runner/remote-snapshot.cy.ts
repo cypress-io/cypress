@@ -1,0 +1,82 @@
+import type { RemoteSnapshotDocument } from '@packages/types'
+import { renderRemoteSnapshot } from './remote-snapshot'
+
+const HIGHLIGHT_ATTR = 'data-cypress-el'
+
+// what the experimental driver captured from packages/driver/cypress/fixtures/remote-snapshot.html
+// after typing, checking, selecting and scrolling, with #check as the subject
+const loadSnapshot = (): Cypress.Chainable<RemoteSnapshotDocument> => cy.fixture('remote-snapshot.json')
+
+const render = (snapshot: RemoteSnapshotDocument) => {
+  const frame = document.createElement('iframe')
+
+  frame.setAttribute('sandbox', 'allow-same-origin')
+  frame.style.cssText = 'width: 800px; height: 600px'
+  document.body.appendChild(frame)
+  renderRemoteSnapshot(frame.contentDocument!, snapshot, HIGHLIGHT_ATTR)
+
+  return frame.contentDocument!
+}
+
+const colorOf = (el: Element | null | undefined) => (el ? el.ownerDocument.defaultView!.getComputedStyle(el).color : 'missing')
+
+const frameDocument = (doc: Document | null | undefined, selector: string) => doc?.querySelector<HTMLIFrameElement>(selector)?.contentDocument
+
+describe('renderRemoteSnapshot', () => {
+  afterEach(() => {
+    document.querySelectorAll('iframe').forEach((frame) => frame.remove())
+  })
+
+  it('restores form state, styles, shadow roots and the highlighted subject', () => {
+    loadSnapshot().then((snapshot) => {
+      const doc = render(snapshot)
+
+      expect(doc.compatMode).to.eq('CSS1Compat')
+      expect(doc.querySelector<HTMLInputElement>('#text')!.value).to.eq('Ada Lovelace')
+      expect(doc.querySelector<HTMLInputElement>('#check')!.checked).to.be.true
+      expect(doc.querySelector<HTMLSelectElement>('#sel')!.value).to.eq('b')
+      expect(doc.querySelector<HTMLTextAreaElement>('#area')!.value).to.eq('notes')
+      expect(doc.querySelector('#scroller')!.scrollTop).to.eq(120)
+
+      expect(colorOf(doc.querySelector('#static'))).to.eq('rgb(255, 0, 0)')
+      expect(colorOf(doc.querySelector('#cssom')), 'a rule added with insertRule').to.eq('rgb(255, 165, 0)')
+      expect(colorOf(doc.querySelector('#adopted')), 'an adopted sheet').to.eq('rgb(128, 0, 128)')
+      expect(colorOf(doc.querySelector('#open-host')?.shadowRoot?.querySelector('#in-shadow')), 'a shadow root').to.eq('rgb(0, 128, 128)')
+
+      expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['check'])
+      expect(doc.querySelector('base')!.href).to.eq('http://localhost:3500/fixtures/remote-snapshot.html')
+    })
+  })
+
+  it('draws cross-origin frames from the snapshot instead of loading them', () => {
+    loadSnapshot().then((snapshot) => {
+      const doc = render(snapshot)
+      const cross = frameDocument(doc, '#cross')
+      const inner = frameDocument(cross, '#inner')
+
+      expect(doc.querySelector('#cross')!.hasAttribute('src')).to.be.false
+      expect(colorOf(cross?.querySelector('#child-text'))).to.eq('rgb(0, 0, 255)')
+      expect(cross?.querySelector<HTMLInputElement>('#child-check')?.checked).to.be.true
+      expect(inner?.querySelector<HTMLInputElement>('#child-check')?.checked).to.be.true
+    })
+  })
+
+  it('says why a frame is missing', () => {
+    loadSnapshot().then((snapshot) => {
+      const position = Number(Object.keys(snapshot.frames)[0])
+      const doc = render({ ...snapshot, frames: { [position]: { kind: 'missing', reason: 'its document is not loaded' } } })
+
+      expect(frameDocument(doc, '#cross')?.body.textContent).to.eq('This frame wasn\'t captured: its document is not loaded')
+    })
+  })
+
+  it('runs none of the page\'s scripts', () => {
+    loadSnapshot().then((snapshot) => {
+      const doc = render({ ...snapshot, html: snapshot.html.replace('</body>', '<script>document.body.dataset.ran = "true"</script><img src="x" onerror="document.body.dataset.ran = \'true\'"></body>') })
+
+      return new Promise((resolve) => setTimeout(resolve, 100)).then(() => {
+        expect(doc.body.dataset.ran).to.be.undefined
+      })
+    })
+  })
+})

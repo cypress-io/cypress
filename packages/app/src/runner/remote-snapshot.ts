@@ -1,0 +1,200 @@
+import type { RemoteSnapshotDocument } from '@packages/types'
+
+// the experimental driver's snapshot, which the server holds until the runner fetches it by id
+export interface RemoteSnapshotRef {
+  remote: { id: PromiseLike<string> }
+}
+
+// stands for the live AUT, which a remote snapshot is shown over rather than in place of
+export const LIVE_AUT_SNAPSHOT = { liveAut: true } as const
+
+export type LiveAutSnapshot = typeof LIVE_AUT_SNAPSHOT
+
+export const isRemoteSnapshotRef = (snapshot: unknown): snapshot is RemoteSnapshotRef => {
+  return typeof snapshot === 'object' && snapshot !== null && 'remote' in snapshot && typeof snapshot.remote === 'object' && snapshot.remote !== null && 'id' in snapshot.remote
+}
+
+// The same walk as the agent's capture, so positions in a snapshot's side tables name the same
+// elements here. A parsed snapshot runs no scripts, so a noscript's contents are elements, not text.
+const walkElements = (root: ParentNode, visit: (el: Element, position: number) => void) => {
+  let position = 0
+
+  const walk = (parent: ParentNode) => {
+    for (let el = parent.firstElementChild; el; el = el.nextElementSibling) {
+      visit(el, position++)
+
+      if (el.localName === 'noscript') {
+        continue
+      }
+
+      if (el.shadowRoot) {
+        walk(el.shadowRoot)
+      }
+
+      walk(el)
+    }
+  }
+
+  walk(root)
+}
+
+interface ParseHTMLUnsafe {
+  parseHTMLUnsafe: (html: string) => Document
+}
+
+// Document.parseHTMLUnsafe is newer than this TypeScript's DOM types
+const hasParseHTMLUnsafe = (ctor: unknown): ctor is ParseHTMLUnsafe => typeof Reflect.get(Object(ctor), 'parseHTMLUnsafe') === 'function'
+
+export const showSnapshotMessage = (doc: Document, message: string) => {
+  doc.open()
+  doc.write('<!DOCTYPE html><body style="font:14px sans-serif;color:#555;padding:8px"></body>')
+  doc.close()
+  doc.body.textContent = message
+}
+
+// guards by tag, since a snapshot's elements belong to another document's realm
+const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el is HTMLElementTagNameMap[K] => el.localName === tag
+
+const isFrame = (el: Element): el is HTMLIFrameElement => el.localName === 'iframe' || el.localName === 'frame'
+
+const drawCanvas = (canvas: HTMLCanvasElement, dataUrl: string) => {
+  const image = new (canvas.ownerDocument.defaultView ?? window).Image()
+
+  image.onload = () => canvas.getContext('2d')?.drawImage(image, 0, 0)
+  image.src = dataUrl
+}
+
+// Writes a snapshot into `doc`, which must be in a frame sandboxed without allow-scripts, since a
+// snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`.
+export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string) => {
+  const win = doc.defaultView
+
+  if (!win || !hasParseHTMLUnsafe(win.Document)) {
+    showSnapshotMessage(doc, 'This browser can\'t show snapshots from the experimental driver.')
+
+    return
+  }
+
+  const parsed = win.Document.parseHTMLUnsafe(snapshot.html)
+  const children: [HTMLIFrameElement, RemoteSnapshotDocument['frames'][number]][] = []
+  const elements: Element[] = []
+  // replaced after the walk, which would stop at an element taken out of the tree
+  const sheets: [Element, string][] = []
+
+  walkElements(parsed, (el, position) => {
+    elements[position] = el
+    const state = snapshot.elements[position]
+    const frame = snapshot.frames[position]
+
+    if (frame && isFrame(el)) {
+      // the frame is drawn from the snapshot, never loaded
+      el.removeAttribute('src')
+      el.removeAttribute('srcdoc')
+      children.push([el, frame])
+    }
+
+    if (!state) {
+      return
+    }
+
+    if (state.highlight) {
+      el.setAttribute(highlightAttr, 'true')
+    }
+
+    if (state.css !== undefined && (el.localName === 'style' || el.localName === 'link')) {
+      sheets.push([el, state.css])
+    }
+  })
+
+  // the CSSOM's rules, so rules added with insertRule are kept and a <link> isn't fetched again
+  sheets.forEach(([el, css]) => {
+    const style = parsed.createElement('style')
+
+    style.textContent = css
+
+    for (const { name, value } of Array.from(el.attributes)) {
+      if (name !== 'href' && name !== 'rel') {
+        style.setAttribute(name, value)
+      }
+    }
+
+    el.replaceWith(style)
+    elements[elements.indexOf(el)] = style
+  })
+
+  // relative URLs resolve against the AUT's page, not the runner's
+  const base = parsed.createElement('base')
+
+  base.href = snapshot.baseUri
+  parsed.head.prepend(base)
+
+  // a fresh about:blank is in quirks mode until a doctype is written
+  doc.open()
+  doc.write(parsed.compatMode === 'CSS1Compat' ? '<!DOCTYPE html>' : '')
+  doc.close()
+  doc.replaceChild(doc.adoptNode(parsed.documentElement), doc.documentElement)
+
+  Object.entries(snapshot.elements).forEach(([position, state]) => {
+    const el = elements[Number(position)]
+
+    if (!el) {
+      return
+    }
+
+    if (state.value !== undefined && (isTag(el, 'input') || isTag(el, 'textarea'))) {
+      el.value = state.value
+    }
+
+    if (state.checked !== undefined && isTag(el, 'input')) {
+      el.checked = state.checked
+    }
+
+    if (state.selected !== undefined && isTag(el, 'option')) {
+      el.selected = state.selected
+    }
+
+    if (state.canvas && isTag(el, 'canvas')) {
+      drawCanvas(el, state.canvas)
+    }
+  })
+
+  snapshot.adoptedSheets.forEach(({ host, css }) => {
+    const root = host === -1 ? doc : elements[host]?.shadowRoot
+
+    if (!root) {
+      return
+    }
+
+    root.adoptedStyleSheets = css.map((text) => {
+      const sheet = new win.CSSStyleSheet()
+
+      sheet.replaceSync(text)
+
+      return sheet
+    })
+  })
+
+  children.forEach(([iframe, frame]) => {
+    const childDoc = iframe.contentDocument
+
+    if (!childDoc) {
+      return
+    }
+
+    if (frame.kind === 'document') {
+      renderRemoteSnapshot(childDoc, frame.document, highlightAttr)
+    } else {
+      showSnapshotMessage(childDoc, frame.kind === 'missing' ? `This frame wasn't captured: ${frame.reason}` : 'This frame wasn\'t captured.')
+    }
+  })
+
+  Object.entries(snapshot.elements).forEach(([position, state]) => {
+    const el = elements[Number(position)]
+
+    if (state.scroll && el) {
+      [el.scrollLeft, el.scrollTop] = state.scroll
+    }
+  })
+
+  win.scrollTo(snapshot.scroll.x, snapshot.scroll.y)
+}

@@ -230,6 +230,48 @@ export interface RemoteUncaughtException {
   error: { name?: string, message: string, stack?: string }
 }
 
+// One document's DOM for command log time-travel under the experimental driver. `html` is its
+// markup with open shadow roots; `elements` holds what markup doesn't, keyed by each element's
+// position in a walk of the document that enters each open shadow root before the host's children.
+export interface RemoteSnapshotDocument {
+  html: string
+  baseUri: string
+  scroll: { x: number, y: number }
+  elements: Record<number, RemoteSnapshotElementState>
+  // the adopted stylesheets of the document (`host` -1) and of each open shadow root, by its host's position
+  adoptedSheets: { host: number, css: string[] }[]
+  frames: Record<number, RemoteSnapshotFrame>
+}
+
+export interface RemoteSnapshotElementState {
+  // checked on restore, since reparsing markup the page built by script can shift positions
+  tag: string
+  value?: string
+  checked?: boolean
+  selected?: boolean
+  // a <style>'s rules, or a <link rel=stylesheet>'s when the page can read them
+  css?: string
+  canvas?: string
+  scroll?: [number, number]
+  highlight?: true
+}
+
+export type RemoteSnapshotFrame =
+  | { kind: 'document', document: RemoteSnapshotDocument }
+  // a cross-origin frame, which the server captures through the frame hop by its index among the frames this capture found
+  | { kind: 'remote', index: number }
+  | { kind: 'missing', reason: string }
+
+export interface RemoteSnapshotRequest {
+  context: unknown
+  // where the subject's elements are, to mark them for highlighting
+  highlight?: { frames: RemoteAgentFrameOwner[], steps: unknown[] }
+}
+
+export interface RemoteSnapshotResult {
+  id: string
+}
+
 // what a cy.stub or cy.spy on the AUT's window does when the app calls it; `args` limits it to matching calls
 export type RemoteStubBehavior = { args?: unknown[] } & (
   | { kind: 'returns' | 'resolves', value: unknown }
@@ -303,6 +345,8 @@ export interface AutomationCommands {
   'navigate:aut:history': CommandSignature<{ historyNumber: number }, void>
   'get:aut:title': CommandSignature<void, string>
   'remote:agent': CommandSignature<RemoteAgentRequest, unknown>
+  'remote:snapshot': CommandSignature<RemoteSnapshotRequest, RemoteSnapshotResult>
+  'remote:snapshots:clear': CommandSignature<Record<string, never>, void>
   'remote:visit:before:load': CommandSignature<RemoteVisitBeforeLoad, void>
   'remote:visit:on:load': CommandSignature<RemoteVisitCallbacks, RemoteVisitResult>
   'remote:uncaught:exception': CommandSignature<RemoteUncaughtException, void>

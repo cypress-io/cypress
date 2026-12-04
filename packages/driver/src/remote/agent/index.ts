@@ -53,9 +53,12 @@ import type {
   RemoteReads,
   ResolveArgs,
   ResolveResult,
+  SnapshotArgs,
+  SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
+import { captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -209,7 +212,12 @@ const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveR
 
 // The server reads the element by reference to ask CDP which frame it owns, or
 // the string as the reason there isn't one
-const frameOwner = (steps: QueryStep[]): HTMLElement | string => {
+const frameOwner = (steps: QueryStep[]): Element | string => {
+  // a snapshot names the cross-origin iframes it found by index
+  if (isSnapshotFrameSteps(steps)) {
+    return snapshotFrameOwner(steps)
+  }
+
   const el = runSteps(steps).get(0)
 
   if (!el) {
@@ -713,8 +721,31 @@ const serializeError = (err: any): AgentError => {
   }
 }
 
+// A subject inside an iframe below the AUT, which the server marks before a snapshot so the
+// capture of its frame can highlight it
+let snapshotMarked: { mark: string, elements: Element[] } | undefined
+
+const snapshot = (context: AgentContext, { steps, mark }: SnapshotArgs) => {
+  const highlight = new Set<Element>(steps?.length ? runSteps(steps).toArray() : [])
+
+  if (mark && snapshotMarked?.mark === mark) {
+    snapshotMarked.elements.forEach((el) => highlight.add(el))
+    snapshotMarked = undefined
+  }
+
+  return captureForServer(highlight)
+}
+
+const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
+  snapshotMarked = { mark, elements: runSteps(steps).toArray() }
+
+  return null
+}
+
 const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
+  snapshot,
+  snapshotMark,
   click,
   type,
   clearLocalStorage,

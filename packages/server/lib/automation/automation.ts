@@ -10,6 +10,7 @@ import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/se
 import Debug from 'debug'
 import { canonicalDomain } from 'tough-cookie'
 import { AutomationNotImplemented } from './automation_not_implemented'
+import { remoteSnapshots } from './commands/remote_snapshot'
 
 const debug = Debug('cypress:server:automation')
 
@@ -266,6 +267,10 @@ export class Automation {
         case 'remote:dialog':
         case 'remote:navigation':
           return data
+        case 'remote:snapshot':
+          return remoteSnapshots.capture(automate, data)
+        case 'remote:snapshots:clear':
+          return remoteSnapshots.clear()
         default:
           return automate(data)
       }

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <p id="status">pending</p>
+  <script>
+    const id = new URLSearchParams(location.search).get('id')
+
+    fetch(`/__cypress/remote-snapshots/${id}`)
+    .then((res) => String(res.status))
+    .catch((err) => `error ${err.message}`)
+    .then((text) => {
+      document.getElementById('status').textContent = text
+    })
+  </script>
+</body>
+</html>

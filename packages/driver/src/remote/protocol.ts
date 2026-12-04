@@ -1,5 +1,6 @@
 // Shared between the driver and the agent the server injects into the AUT frame.
 // Everything here crosses the automation protocol, so it must stay JSON-serializable.
+import type { RemoteSnapshotDocument } from '@packages/types'
 
 export type QueryStep =
   | { type: 'get', selector: string, includeShadowDom?: boolean }
@@ -219,8 +220,21 @@ export interface ActionResult {
   coords: { top: number, left: number, topCenter: number, leftCenter: number, x: number, y: number }
 }
 
+// `steps` finds the subject in this frame; `mark` names a subject the server marked in it beforehand
+export interface SnapshotArgs {
+  steps?: QueryStep[]
+  mark?: string
+}
+
+export interface SnapshotMarkArgs {
+  steps: QueryStep[]
+  mark: string
+}
+
 export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
+  snapshot: (args: SnapshotArgs) => RemoteSnapshotDocument
+  snapshotMark: (args: SnapshotMarkArgs) => null
   click: (args: ClickArgs) => ActionResult
   type: (args: TypeArgs) => ActionResult
   clearLocalStorage: (args: ClearLocalStorageArgs) => null

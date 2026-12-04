@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <link rel="stylesheet" href="http://www.foobar.com:3500/fixtures/remote-snapshot.css">
+  <style id="static-style">#static { color: rgb(255, 0, 0); }</style>
+  <style id="cssom-style"></style>
+</head>
+<body>
+  <p id="static">static style</p>
+  <p id="cssom">cssom rule</p>
+  <p id="adopted">adopted sheet</p>
+  <p id="xo-css">cross-origin stylesheet</p>
+  <input id="text" type="text">
+  <input id="check" type="checkbox">
+  <select id="sel"><option value="a">a</option><option value="b">b</option></select>
+  <textarea id="area"></textarea>
+  <div id="open-host"></div>
+  <canvas id="canvas" width="40" height="20"></canvas>
+  <div id="scroller" style="height: 50px; overflow: auto"><div style="height: 500px">tall</div></div>
+  <iframe id="cross" src="http://www.foobar.com:3500/fixtures/remote-snapshot-child.html?nest=1" style="width:260px;height:140px"></iframe>
+  <script>
+    document.getElementById('cssom-style').sheet.insertRule('#cssom { color: rgb(255, 165, 0); }')
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync('#adopted { color: rgb(128, 0, 128); }')
+    document.adoptedStyleSheets = [sheet]
+    document.getElementById('open-host').attachShadow({ mode: 'open' }).innerHTML = '<style>span { color: rgb(0, 128, 128); }</style><span id="in-shadow">open shadow</span>'
+    const ctx = document.getElementById('canvas').getContext('2d')
+    ctx.fillStyle = 'red'
+    ctx.fillRect(0, 0, 40, 20)
+  </script>
+</body>
+</html>

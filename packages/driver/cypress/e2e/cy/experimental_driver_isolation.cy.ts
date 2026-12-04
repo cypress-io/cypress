@@ -222,7 +222,7 @@ const probes = (go: Go) => {
   })
 
   describe('4 runner UI', () => {
-    it('query logs carry an element count and visibility but no DOM snapshot', () => {
+    it('query logs carry an element count and visibility', () => {
       const logs: any[] = []
 
       cy.on('log:added', (attrs, log) => {
@@ -237,7 +237,6 @@ const probes = (go: Go) => {
       cy.get('#hidden').should('exist').then(() => {
         expect(getLog('#dbl').get('numElements'), '#dbl numElements').to.eq(1)
         expect(getLog('#dbl').get('visible'), '#dbl visible').to.be.true
-        expect(getLog('#dbl').get('snapshots')?.length ?? 0, 'snapshots').to.eq(0)
         expect(getLog('button').get('numElements'), 'button numElements').to.be.greaterThan(3)
         expect(getLog('#hidden').get('visible'), '#hidden visible').to.be.false
       })

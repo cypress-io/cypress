@@ -1,13 +1,15 @@
 import { useSnapshotStore } from './snapshot-store'
 import { useAutStore } from '../store'
 import type { EventManager } from './event-manager'
+import { LIVE_AUT_SNAPSHOT, isRemoteSnapshotRef } from './remote-snapshot'
+import type { LiveAutSnapshot } from './remote-snapshot'
 
 export interface AutSnapshot {
   id?: string
   testId?: string
   name?: string
   $el: any
-  snapshot?: AutSnapshot
+  snapshot?: AutSnapshot | LiveAutSnapshot
   coords: [number, number]
   scrollBy: {
     x: number
@@ -32,7 +34,7 @@ export class IframeModel {
 
   constructor (
     private detachDom: () => AutSnapshot,
-    private restoreDom: (snapshot: any) => void,
+    private restoreDom: (snapshot: any, snapshotProps?: AutSnapshot) => void,
     private highlightEl: ({ body }: any, opts: any) => void,
     private isAUTSameOrigin: () => boolean,
     private eventManager: EventManager,
@@ -72,6 +74,11 @@ export class IframeModel {
 
   _beforeRun = () => {
     const autStore = useAutStore()
+
+    // a remote snapshot is drawn over the AUT, which the run needs to see
+    if (this.originalState?.snapshot === LIVE_AUT_SNAPSHOT) {
+      this.restoreDom(LIVE_AUT_SNAPSHOT)
+    }
 
     autStore.setIsLoading(false)
     autStore.setIsRunning(true)
@@ -126,7 +133,7 @@ export class IframeModel {
     autStore.setHighlightUrl(false)
 
     if (!this.originalState) {
-      this._storeOriginalState()
+      this._storeOriginalState(snapshots[0])
     }
 
     this.detachedId = snapshotProps.id
@@ -162,7 +169,7 @@ export class IframeModel {
   }
 
   _restoreDom (snapshot, snapshotProps) {
-    this.restoreDom(snapshot)
+    this.restoreDom(snapshot, snapshotProps)
 
     if (snapshotProps.$el) {
       this.highlightEl(snapshot, snapshotProps)
@@ -223,7 +230,7 @@ export class IframeModel {
     clearInterval(this.intervalId)
 
     if (!this.originalState) {
-      this._storeOriginalState()
+      this._storeOriginalState(snapshots[0])
     }
 
     // Claim the pending restore of any preview this pin replaced, so its deferred
@@ -237,8 +244,23 @@ export class IframeModel {
     useSnapshotStore().$reset()
   }
 
-  _storeOriginalState () {
+  _storeOriginalState (snapshot?: unknown) {
     const autStore = useAutStore()
+
+    // the AUT stays loaded under a remote snapshot, so putting it back only hides the snapshot
+    if (isRemoteSnapshotRef(snapshot)) {
+      // @ts-expect-error - originalState is typed as a full AutSnapshot, but only these fields are known here
+      this.originalState = {
+        body: { get: () => undefined },
+        snapshot: LIVE_AUT_SNAPSHOT,
+        snapshots: [],
+        url: autStore.url || '',
+        viewportWidth: autStore.viewportWidth,
+        viewportHeight: autStore.viewportHeight,
+      }
+
+      return
+    }
 
     if (!this.isAUTSameOrigin()) {
       const Cypress = this.eventManager.getCypress()
