@@ -451,8 +451,7 @@ describe('Web Sockets', () => {
       expect(result.statusCode).toBe(400)
     })
 
-    // WebKit on Linux sends a ws:// upgrade to its proxy as an absolute-form
-    // request instead of opening a CONNECT tunnel first.
+    // How WebKit on Linux sends a ws:// upgrade to its proxy
     describe('absolute-form upgrade without a CONNECT tunnel', () => {
       const sendAbsoluteFormUpgrade = (target: string, origin: string): Promise<string> => {
         return new Promise((resolve, reject) => {

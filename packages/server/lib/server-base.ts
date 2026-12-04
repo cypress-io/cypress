@@ -1073,9 +1073,9 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
 
   proxyWebsockets (proxy, socketIoRoute, req, socket, head) {
     // `GET http://localhost:3000/__socket-graphql` becomes `GET /__socket-graphql`,
-    // so this check and the graphql-ws and socket.io upgrade listeners after it
-    // recognize Cypress's own routes. WebKit on Linux sends a ws:// upgrade to its
-    // proxy in this absolute form instead of tunnelling it through CONNECT.
+    // so the route check below and the graphql-ws and socket.io upgrade listeners
+    // after this one recognize Cypress's own routes. WebKit on Linux sends a ws://
+    // upgrade to its proxy in this absolute form instead of tunnelling it through CONNECT.
     const isAbsoluteForm = absoluteFormRe.test(req.url)
 
     if (isAbsoluteForm) {
