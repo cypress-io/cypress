@@ -1,5 +1,7 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
+import { glob } from 'fs/promises'
+import { getPackageDetailsFromPatchFilename } from 'patch-package/dist/PackageDetails'
 import path from 'path'
 import type webpack from 'webpack'
 
@@ -27,15 +29,81 @@ function packageDir (name: string, fromDir: string) {
   return path.dirname(require.resolve(`${name}/package.json`, { paths: [fromDir] }))
 }
 
+const dedupedCopies = new Set<string>()
+
 // Swapping one copy for another only keeps behavior while both are the same
 // version, so fail the build once a dependency bump makes them diverge.
-function assertSameVersion (name: string, fromDir: string, toDir: string) {
+function checkDedupe (name: string, fromDir: string, toDir: string) {
   const fromVersion = require(path.join(fromDir, 'package.json')).version
   const toVersion = require(path.join(toDir, 'package.json')).version
 
   if (fromVersion !== toVersion) {
     throw new Error(`${name} is deduplicated from ${fromDir} (${fromVersion}) to ${toDir} (${toVersion}). Remove or update its entry in the runner's webpack config.`)
   }
+
+  dedupedCopies.add(fromDir).add(toDir)
+}
+
+// A version match doesn't make two copies identical once patch-package has
+// changed one of them, and swapping in the other would drop the patch. A patch
+// named `mocha++debug++ms+2.1.3.dev.patch` changes
+// `node_modules/mocha/node_modules/debug/node_modules/ms` beside its `patches`
+// directory. Reusing patch-package's parser keeps nested and numbered patch
+// names resolving to the directory it applies them to.
+async function assertDedupedCopiesUnpatched () {
+  for await (const patch of glob(['patches/*.patch', '*/patches/*.patch', 'packages/*/patches/*.patch'], { cwd: rootDir })) {
+    const details = getPackageDetailsFromPatchFilename(path.basename(patch))
+    const patchedDir = details && path.join(rootDir, path.dirname(path.dirname(patch)), details.path)
+
+    if (patchedDir && dedupedCopies.has(patchedDir)) {
+      throw new Error(`${patch} patches ${patchedDir}, which the runner's webpack config deduplicates with an unpatched copy. Remove its dedupe entry.`)
+    }
+  }
+}
+
+// `/repo/node_modules/@scope/pkg/lib/index.js` becomes `/repo/node_modules/@scope/pkg`.
+function packageRootOf (file: string) {
+  const parts = file.split(path.sep)
+  const index = parts.lastIndexOf('node_modules')
+
+  if (index === -1) {
+    return undefined
+  }
+
+  const nameLength = parts[index + 1]?.startsWith('@') ? 2 : 1
+
+  return parts.slice(0, index + 1 + nameLength).join(path.sep)
+}
+
+// Fails the build when one version of a package is bundled from two install
+// paths, as happens when a new driver dependency duplicates a hoisted one or a
+// dedupe entry stops matching where its package is installed.
+const assertNoDuplicatePackagesPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    compiler.hooks.compilation.tap('AssertNoDuplicatePackages', (compilation) => {
+      compilation.hooks.finishModules.tap('AssertNoDuplicatePackages', (modules) => {
+        const rootsByPackage = new Map<string, Set<string>>()
+
+        for (const module of modules) {
+          const resource = module instanceof compiler.webpack.NormalModule ? module.nameForCondition() : null
+          const root = resource ? packageRootOf(resource) : undefined
+
+          if (root) {
+            const { name, version } = require(path.join(root, 'package.json'))
+            const key = `${name}@${version}`
+
+            rootsByPackage.set(key, (rootsByPackage.get(key) ?? new Set()).add(root))
+          }
+        }
+
+        for (const [key, roots] of rootsByPackage) {
+          if (roots.size > 1) {
+            compilation.errors.push(new compiler.webpack.WebpackError(`${key} is bundled from ${[...roots].join(' and ')}. Deduplicate it in the runner's webpack config.`))
+          }
+        }
+      })
+    })
+  },
 }
 
 // The driver nohoists all of its dependencies, so a package it shares with a
@@ -45,7 +113,7 @@ function assertSameVersion (name: string, fromDir: string, toDir: string) {
 const globalDedupes = ['bluebird', 'common-tags', 'lodash']
 
 for (const name of globalDedupes) {
-  assertSameVersion(name, packageDir(name, driverDir), packageDir(name, __dirname))
+  checkDedupe(name, packageDir(name, driverDir), packageDir(name, __dirname))
 }
 
 const resolve: webpack.ResolveOptions = {
@@ -78,7 +146,7 @@ const scopedDedupes = [
 const dedupeRules: webpack.RuleSetRule[] = scopedDedupes.map(({ name, issuer, target }) => {
   const to = packageDir(name, target)
 
-  assertSameVersion(name, packageDir(name, issuer), to)
+  checkDedupe(name, packageDir(name, issuer), to)
 
   return { include: issuer, resolve: { alias: { [name]: to } } }
 })
@@ -120,7 +188,7 @@ const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
-  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin],
   entry: {
     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
   },
@@ -164,7 +232,7 @@ function assertHostModuleVersionsMatch () {
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
-  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
+  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin],
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },
@@ -201,6 +269,7 @@ const crossOriginInjectionConfig: webpack.Configuration = {
 
 export default async function () {
   assertHostModuleVersionsMatch()
+  await assertDedupedCopiesUnpatched()
 
   const cyIcons = await import('@packages/icons')
 
