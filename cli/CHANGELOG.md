@@ -10,7 +10,7 @@
 
 **Features:**
 
-- Added a [`testTimeout`](https://on.cypress.io/configuration#Timeouts) configuration option that fails a test when it and its `beforeEach` hooks run longer than the given number of milliseconds. Its `afterEach` hooks share a separate limit of the same length, and each `before` and `after` hook gets its own. It can be set in the configuration or for a suite or test, and defaults to `0`, which means no limit. Addressed in [#TODO](https://github.com/cypress-io/cypress/pull/TODO).
+- Added a [`testTimeout`](https://on.cypress.io/configuration#Timeouts) configuration option that fails a test when it and its `beforeEach` hooks run longer than the given number of milliseconds. Its `afterEach` hooks share a separate limit of the same length, and each `before` and `after` hook gets its own. It can be set in the configuration or for a suite or test, and defaults to `0`, which means no limit. Addressed in [#35669](https://github.com/cypress-io/cypress/pull/35669).
 
 **Bugfixes:**
 
