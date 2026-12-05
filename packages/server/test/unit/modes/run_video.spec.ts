@@ -20,7 +20,7 @@ vi.mock('../../../lib/video_capture', async (importOriginal) => {
 
 const makeFfmpegController = () => {
   return {
-    writeVideoFrame: vi.fn(),
+    writeVideoFrame: vi.fn(() => true),
     endVideoCapture: vi.fn(async () => {}),
     startedVideoCapture: new Date(),
     restart: vi.fn(),
@@ -37,7 +37,15 @@ describe('modes/run video', () => {
       vi.useRealTimers()
     })
 
-    const controllerWith = (flushFrames?: () => Promise<void>) => ({ flushFrames } as unknown as BrowserVideoController)
+    const controllerWith = (flushFrames?: () => Promise<void>): BrowserVideoController => {
+      return {
+        endVideoCapture: async () => {},
+        startedVideoCapture: new Date(),
+        restart: async () => {},
+        writeVideoFrame: () => true,
+        flushFrames,
+      }
+    }
 
     it('stops waiting for a flush that never finishes once the timeout passes', async () => {
       let finished = false
@@ -54,7 +62,10 @@ describe('modes/run video', () => {
     })
 
     it('does not let a failed flush fail the run', async () => {
-      await expect(flushVideoFrames(controllerWith(() => Promise.reject(new Error('Page.captureScreenshot timed out'))))).resolves.toBeUndefined()
+      // stands in for whatever error a browser's flush rejects with
+      const flushError = new Error('flush failed')
+
+      await expect(flushVideoFrames(controllerWith(() => Promise.reject(flushError)))).resolves.toBeUndefined()
     })
 
     it('does nothing for a controller that cannot flush', async () => {
@@ -74,16 +85,25 @@ describe('modes/run video', () => {
       await fs.remove(videosFolder)
     })
 
-    const project: any = { on: vi.fn(), removeAllListeners: vi.fn() }
+    // Safe because startVideoRecording only reads spec.relativeToCommonRoot, and only calls on and
+    // removeAllListeners on the project and sets its videoRecording
+    const project = { on: vi.fn(), removeAllListeners: vi.fn() } as unknown as Parameters<typeof startVideoRecording>[0]['project']
     const recordingFor = (relativeToCommonRoot: string, previous?) => {
-      return startVideoRecording({ project, spec: { relativeToCommonRoot } as any, videosFolder, overwrite: true, previous })
+      const spec = { relativeToCommonRoot } as Parameters<typeof startVideoRecording>[0]['spec']
+
+      return startVideoRecording({ project, spec, videosFolder, overwrite: true, previous })
     }
 
     it('writes a flush that finishes after single-tab mode moves to the next spec into the spec that started it', async () => {
       const loginSpecFfmpeg = makeFfmpegController()
       const checkoutSpecFfmpeg = makeFfmpegController()
 
-      vi.mocked(videoCapture.start).mockResolvedValueOnce(loginSpecFfmpeg as any).mockResolvedValueOnce(checkoutSpecFfmpeg as any)
+      // Safe because run.ts only uses the controller fields these stubs have, not the ffmpeg command or stream
+      type FfmpegController = Awaited<ReturnType<typeof videoCapture.start>>
+
+      vi.mocked(videoCapture.start)
+      .mockResolvedValueOnce(loginSpecFfmpeg as unknown as FfmpegController)
+      .mockResolvedValueOnce(checkoutSpecFfmpeg as unknown as FfmpegController)
 
       let writeFromFlush: WriteVideoFrame | undefined
       const recording = await recordingFor('cypress/e2e/login.cy.ts')

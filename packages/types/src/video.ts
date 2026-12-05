@@ -11,7 +11,11 @@ export type ProcessOptions = {
   videoFilters?: string
 }
 
-export type WriteVideoFrame = (data: Buffer) => void
+/**
+ * Returns whether the frame reached the video. Frames are dropped when they are empty, when a webm
+ * chunk repeats an earlier chunk's length, when the encoder is busy, or once capture has ended.
+ */
+export type WriteVideoFrame = (data: Buffer) => boolean
 
 export type VideoRecording = {
   api: RunModeVideoApi

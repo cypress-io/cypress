@@ -530,7 +530,7 @@ async function createVideoController (videoApi: RunModeVideoApi) {
 
   const controller = await videoApi.useFfmpegVideoController({
     webmInput: true,
-    // The driver's MediaRecorder sends what it has recorded every 200ms. The first chunk to arrive
+    // The driver's MediaRecorder sends what it has recorded every 200ms. The first chunk written
     // may have been cut before the run ended, so wait for the one after it, which was recorded
     // entirely after the flush started. If no chunk ever arrived, the recorder never started.
     flushFrames: async () => {
@@ -542,7 +542,8 @@ async function createVideoController (videoApi: RunModeVideoApi) {
 
   const onChunk = (data: Buffer) => {
     receivedChunk = true
-    controller.writeVideoFrame(data)
+
+    if (!controller.writeVideoFrame(data)) return
 
     flushes.forEach((flush) => flush.chunksLeft--)
     flushes.filter((flush) => flush.chunksLeft === 0).forEach((flush) => flush.resolve())

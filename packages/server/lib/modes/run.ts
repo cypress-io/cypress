@@ -315,7 +315,7 @@ export async function startVideoRecording (options: { previous?: VideoRecording,
           writeVideoFrame: function writeVideoFrameWrap (data) {
             if (!ffmpegController) throw new Error('missing ffmpegController in writeVideoFrameWrap')
 
-            ffmpegController.writeVideoFrame(data)
+            return ffmpegController.writeVideoFrame(data)
           },
           async flushFrames () {
             // A flush that outlives its timeout must not write into the next spec's video, which

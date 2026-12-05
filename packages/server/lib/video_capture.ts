@@ -121,7 +121,7 @@ export function start (options: StartOptions) {
     // events can linger beyond
     // finishing the actual video
     if (doneCapturing) {
-      return
+      return false
     }
 
     // when `data` is empty, it is sent as an empty Buffer (`<Buffer >`)
@@ -132,7 +132,7 @@ export function start (options: StartOptions) {
     if (_.isEmpty(data)) {
       debugFrames('empty chunk received %o', data)
 
-      return
+      return false
     }
 
     if (options.webmInput) {
@@ -141,7 +141,7 @@ export function start (options: StartOptions) {
         // which would crash ffmpeg
         debugFrames('duplicate length frame received:', data.length)
 
-        return
+        return false
       }
 
       lengths[data.length] = true
@@ -166,11 +166,14 @@ export function start (options: StartOptions) {
           wantsWrite = true
         })
       }
-    } else {
-      skippedFramesCount += 1
 
-      return debugFrames('skipping video frame %o', { skipped: skippedFramesCount })
+      return true
     }
+
+    skippedFramesCount += 1
+    debugFrames('skipping video frame %o', { skipped: skippedFramesCount })
+
+    return false
   }
 
   const startCapturing = () => {

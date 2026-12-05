@@ -113,6 +113,19 @@ describe('Video Capture', () => {
       })
     })
 
+    it('reports whether each frame was written', async () => {
+      const { writeVideoFrame, endVideoCapture } = await startSpiedVideoCapture(tmpFilename, { webmInput: true })
+
+      expect(writeVideoFrame(fse.readFileSync(image1Path))).toBe(true)
+      expect(writeVideoFrame(fse.readFileSync(image1Path)), 'a chunk with an earlier chunk\'s length').toBe(false)
+      expect(writeVideoFrame(Buffer.from('')), 'an empty chunk').toBe(false)
+
+      // ffmpeg can't decode these PNGs as webm, so ending capture fails; only the write results matter here
+      await endVideoCapture(false).catch(() => {})
+
+      expect(writeVideoFrame(fse.readFileSync(image2Path)), 'a frame after capture ended').toBe(false)
+    })
+
     it('does dedupe when webminput', async () => {
       const { writeVideoFrameAsBuffer, write } = await startSpiedVideoCapture(tmpFilename, { webmInput: true })
 

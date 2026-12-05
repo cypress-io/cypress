@@ -251,7 +251,7 @@ describe('lib/browsers/firefox', () => {
         let onChunk: (data: Buffer) => void
 
         beforeEach(async () => {
-          writeVideoFrame = vi.fn()
+          writeVideoFrame = vi.fn(() => true)
           const videoApi = {
             useFfmpegVideoController: vi.fn().mockResolvedValue({ writeVideoFrame, endVideoCapture: vi.fn().mockResolvedValue(undefined) }),
             onProjectCaptureVideoFrames: vi.fn(),
@@ -285,6 +285,26 @@ describe('lib/browsers/firefox', () => {
           await flush
 
           expect(writeVideoFrame).toHaveBeenLastCalledWith(finalChunk)
+          expect(flushed).toBe(true)
+        })
+
+        it('does not count a chunk the video dropped toward the flush', async () => {
+          onChunk(Buffer.from('chunk recorded during the run'))
+
+          let flushed = false
+          const flush = flushFrames().then(() => {
+            flushed = true
+          })
+
+          onChunk(Buffer.from('chunk cut just before the run ended'))
+          writeVideoFrame.mockReturnValueOnce(false)
+          onChunk(Buffer.from('chunk the video dropped'))
+          await Promise.resolve()
+          expect(flushed).toBe(false)
+
+          onChunk(Buffer.from('chunk recorded after the run ended'))
+          await flush
+
           expect(flushed).toBe(true)
         })
 
