@@ -125,9 +125,18 @@ describe('makeGraphQLServer (integration)', () => {
   })
 
   describe('printing errors with DEBUG=cypress:data-context:graphql:errors', () => {
-    const INVALID_QUERY = 'query CypressInvalidField { notAField }'
+    interface Operation {
+      query: string
+      operationName?: string
+    }
+
+    const INVALID_FIELD: Operation = { query: 'query CypressInvalidField { notAField }', operationName: 'CypressInvalidField' }
+    const MACHINE_ID: Operation = { query: 'query CypressMachineId { machineId }', operationName: 'CypressMachineId' }
+    const MACHINE_ID_ERROR_MESSAGE = 'ENOENT: no such file or directory, open \'/etc/machine-id\''
+
     let lines: string[]
     let previousNamespaces: string
+    let originalMachineId: Promise<string | null>
     const originalLog = debugLib.log
 
     beforeEach(() => {
@@ -137,65 +146,100 @@ describe('makeGraphQLServer (integration)', () => {
       debugLib.log = (...args: unknown[]) => {
         lines.push(format(...args))
       }
+
+      originalMachineId = ctx.coreData.machineId
+
+      const machineIdError = Promise.reject(new Error(MACHINE_ID_ERROR_MESSAGE))
+
+      // Handled by the resolver's await; this only stops an unhandled-rejection
+      // warning when a test never queries the field.
+      machineIdError.catch(() => {})
+      ctx.coreData.machineId = machineIdError
     })
 
     afterEach(() => {
+      ctx.coreData.machineId = originalMachineId
       debugLib.log = originalLog
       debugLib.enable(previousNamespaces)
     })
 
-    const expectPrinted = (operationName: string) => {
-      expect(lines).toHaveLength(1)
-      expect(lines[0]).toContain(`${operationName} failed at (root)`)
-      expect(lines[0]).toContain('Cannot query field "notAField" on type "Query".')
-    }
-
-    it('prints errors from the HTTP endpoint', async () => {
+    const sendOverHttp = async (operation: Operation) => {
       await fetch(`${baseUrl}/__launchpad/graphql`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: INVALID_QUERY, operationName: 'CypressInvalidField' }),
+        body: JSON.stringify(operation),
       })
+    }
 
-      expectPrinted('CypressInvalidField')
-    })
-
-    it('prints errors from the socket.io handler', async () => {
-      await new Promise((resolve) => {
-        handleGraphQLSocketRequest('1', JSON.stringify({ query: INVALID_QUERY, operationName: 'CypressInvalidField' }), resolve)
+    const sendOverSocketIo = (operation: Operation) => {
+      return new Promise((resolve) => {
+        handleGraphQLSocketRequest('1', JSON.stringify(operation), resolve)
       })
+    }
 
-      expectPrinted('CypressInvalidField')
-    })
-
-    it('prints errors from graphql-ws', async () => {
+    const sendOverGraphqlWs = (operation: Operation) => {
       const ws = new WebSocket(`ws://127.0.0.1:${port}/__launchpad/graphql-ws`, 'graphql-transport-ws')
 
-      await new Promise<void>((resolve) => {
+      return new Promise<void>((resolve, reject) => {
         ws.on('open', () => ws.send(JSON.stringify({ type: 'connection_init' })))
         ws.on('message', (data) => {
           const message = JSON.parse(String(data))
 
           if (message.type === 'connection_ack') {
-            ws.send(JSON.stringify({ id: '1', type: 'subscribe', payload: { query: INVALID_QUERY } }))
+            ws.send(JSON.stringify({ id: '1', type: 'subscribe', payload: operation }))
           }
 
-          if (message.type === 'error') {
-            ws.close()
+          if (message.type === 'error' || message.type === 'complete') {
             resolve()
           }
         })
+
+        ws.on('error', reject)
+        ws.on('close', () => resolve())
+      }).finally(() => ws.close())
+    }
+
+    const transports = [
+      { name: 'the HTTP endpoint', send: sendOverHttp },
+      { name: 'the socket.io handler', send: sendOverSocketIo },
+      { name: 'graphql-ws', send: sendOverGraphqlWs },
+    ]
+
+    describe.each(transports)('from $name', ({ send }) => {
+      it('prints an error from a query that fails validation', async () => {
+        await send(INVALID_FIELD)
+
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toContain('failed at (root)')
+        expect(lines[0]).toContain('Cannot query field "notAField" on type "Query".')
       })
 
-      expectPrinted('(anonymous)')
+      it('prints the operation, field path and original stack from a resolver that throws', async () => {
+        await send(MACHINE_ID)
+
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toContain('CypressMachineId failed at machineId')
+        expect(lines[0]).toContain(`Error: ${MACHINE_ID_ERROR_MESSAGE}`)
+        // The stack of the error the resolver threw, which points at this spec
+        expect(lines[0]).toContain('makeGraphQLServer.spec.ts')
+      })
+    })
+
+    it('names the operation for validation errors from the HTTP endpoint and socket.io handler', async () => {
+      await sendOverHttp(INVALID_FIELD)
+      await sendOverSocketIo(INVALID_FIELD)
+
+      expect(lines).toHaveLength(2)
+      expect(lines[0]).toContain('CypressInvalidField failed at (root)')
+      expect(lines[1]).toContain('CypressInvalidField failed at (root)')
     })
 
     it('prints nothing when the namespace is disabled', async () => {
       debugLib.disable()
 
-      await new Promise((resolve) => {
-        handleGraphQLSocketRequest('1', JSON.stringify({ query: INVALID_QUERY }), resolve)
-      })
+      await sendOverHttp(MACHINE_ID)
+      await sendOverSocketIo(MACHINE_ID)
+      await sendOverGraphqlWs(MACHINE_ID)
 
       expect(lines).toEqual([])
     })
