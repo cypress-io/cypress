@@ -267,7 +267,7 @@ export type RemoteNavigation =
 
 // a call into the experimental driver's AUT script: a cookie command for its document.cookie jar, or pausing its timers
 export type RemoteAutCall =
-  | { method: 'cookies', args: ['set:cookie', unknown] | ['clear:cookie', string] | ['clear:cookies'] }
+  | { method: 'cookies', args: ['set:cookie', unknown] | ['clear:cookie', string, { domain?: string, path?: string } | null | undefined] | ['clear:cookies'] }
   | { method: 'timers', args: ['pause', boolean] | ['reset'] }
 
 export interface RemoteClockDetails {

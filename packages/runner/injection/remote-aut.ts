@@ -122,7 +122,7 @@ if (isAut && isHttp && location.origin !== cypressRemoteAutConfig.primaryOrigin)
     return credentials.url ? post('credentials', credentials) : undefined
   }
 
-  api.cookies = (event: keyof typeof onCookieCommand, arg: any) => onCookieCommand[event]?.(arg)
+  api.cookies = (event: keyof typeof onCookieCommand, arg: any, cleared?: { domain?: string, path?: string } | null) => onCookieCommand[event]?.(arg, cleared)
 
   patchFetch(window, reportCredentials)
   patchCrossOriginXmlHttpRequest(window, reportCredentials)

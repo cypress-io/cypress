@@ -339,6 +339,49 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     cy.wrap(Cypress.$(document.body)).click()
   })
 
+  describe('the page\'s document.cookie after cy.clearCookie', () => {
+    // the agent reads the browser's cookies, so the page copies the document.cookie it sees where the agent can read it
+    const visitWritingCookies = (cookies: string[]) => {
+      cy.visit(AUDIT_PAGE, {
+        args: cookies,
+        onLoad (win, args?: string[]) {
+          args?.forEach((cookie) => {
+            win.document.cookie = cookie
+          })
+
+          win.setInterval(() => win.document.body.setAttribute('data-page-cookie', win.document.cookie), 20)
+        },
+      })
+    }
+
+    const pageCookies = () => cy.get('body').invoke('attr', 'data-page-cookie')
+
+    it('drops a cookie set for a parent domain', () => {
+      visitWritingCookies(['parentKey=value; Domain=foobar.com; Path=/'])
+      pageCookies().should('include', 'parentKey=value')
+
+      cy.clearCookie('parentKey')
+
+      cy.getCookie('parentKey').should('be.null')
+      pageCookies().should('not.include', 'parentKey=value')
+    })
+
+    it('keeps the cookies the browser still has at other paths', () => {
+      visitWritingCookies(['pathKey=root; Path=/', 'pathKey=fixtures; Path=/fixtures'])
+      pageCookies().should('include', 'pathKey=root').and('include', 'pathKey=fixtures')
+
+      cy.clearCookie('pathKey')
+
+      cy.getAllCookies().then((cookies) => {
+        const remaining = cookies.filter(({ name }) => name === 'pathKey').map(({ value }) => `pathKey=${value}`).sort()
+
+        pageCookies().should((pageCookie) => {
+          expect(String(pageCookie).split('; ').filter((cookie) => cookie.startsWith('pathKey=')).sort()).to.deep.eq(remaining)
+        })
+      })
+    })
+  })
+
   Object.entries(AUDIT_CASES).forEach(([group, cases]) => {
     describe(group, () => {
       Object.entries(cases).forEach(([name, run]) => {
