@@ -400,6 +400,9 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
   })
 
   describe('Max-Age', () => {
+    // Linux WebKit compares cookie expiry in whole seconds, so a Max-Age=1 cookie can last up to 2s
+    const MAX_AGE_1_EXPIRY_WAIT = 2500
+
     let username
 
     beforeEach(() => {
@@ -414,7 +417,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
       waitForLocalhostLogin(username)
 
       // eslint-disable-next-line cypress/no-unnecessary-waiting -- the cookie has a 1 second lifetime, and the test checks that it expires
-      cy.wait(1500) // give cookie time to expire
+      cy.wait(MAX_AGE_1_EXPIRY_WAIT)
       cy.reload()
       verifyLocalhostNotLoggedIn()
     })
@@ -425,7 +428,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
       waitForLocalhostLogin(username)
 
       // eslint-disable-next-line cypress/no-unnecessary-waiting -- the cookie has a 1 second lifetime, and the test checks that it expires
-      cy.wait(1500) // give cookie time to expire
+      cy.wait(MAX_AGE_1_EXPIRY_WAIT)
       cy.reload()
       cy.getCookie('user').should('be.null')
     })
@@ -436,7 +439,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
 
       waitForIdpPage('/welcome')
       // eslint-disable-next-line cypress/no-unnecessary-waiting -- the cookie has a 1 second lifetime, and the test checks that it expires
-      cy.wait(1500) // give cookie time to expire
+      cy.wait(MAX_AGE_1_EXPIRY_WAIT)
       cy.reload()
       documentCookie().should('not.include', 'user=')
     })
@@ -453,7 +456,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
         waitForLocalhostLogin(username)
 
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- the cookie has a 1 second lifetime, and the test checks that it expires
-        cy.wait(1500) // give cookie time to expire
+        cy.wait(MAX_AGE_1_EXPIRY_WAIT)
         cy.reload()
         verifyLocalhostNotLoggedIn()
       })
