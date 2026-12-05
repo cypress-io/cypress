@@ -1,10 +1,11 @@
-import './server'
 import _ from 'lodash'
 import path from 'path'
 import fs from 'fs-extra'
 import Promise from 'bluebird'
 import wp from '@cypress/webpack-preprocessor'
 import { Jimp } from 'jimp'
+import { startServers } from './server'
+import { DEFAULT_BASE_PORT, findDefaultPorts, startOnFreeBlock } from './ports'
 
 // required rather than imported: @packages/runner's check-ts is tslint only, so importing
 // its webpack config would make this package's tsc run the only gate on that file and on
@@ -35,8 +36,49 @@ async function getWebpackOptions () {
   return webpackOptions
 }
 
+// rewrites the default fixture ports written in the specs and support files, cy.origin callbacks included
+class ShiftPortsPlugin {
+  constructor (private basePort: number) {}
+
+  apply (compiler) {
+    const { Compilation, sources } = compiler.webpack
+
+    compiler.hooks.thisCompilation.tap('ShiftPortsPlugin', (compilation) => {
+      compilation.hooks.processAssets.tap({ name: 'ShiftPortsPlugin', stage: Compilation.PROCESS_ASSETS_STAGE_ADDITIONS }, (assets) => {
+        Object.keys(assets).filter((name) => name.endsWith('.js')).forEach((name) => {
+          // ReplaceSource keeps the source map, which cy.origin() reads to find the spec file
+          const source = new sources.ReplaceSource(assets[name])
+
+          findDefaultPorts(assets[name].source().toString(), this.basePort).forEach(({ index, length, port }) => {
+            source.replace(index, index + length - 1, port)
+          })
+
+          compilation.updateAsset(name, source)
+        })
+      })
+    })
+  }
+}
+
+// setupNodeEvents runs again in the same process when the config reloads in open mode
+let basePortPromise: ReturnType<typeof startOnFreeBlock> | undefined
+
+const startFixtureServers = () => {
+  basePortPromise ??= startOnFreeBlock(startServers).catch((err) => {
+    basePortPromise = undefined
+    throw err
+  })
+
+  return basePortPromise
+}
+
 const setupNodeEvents: Cypress.PluginConfig = async (on, config) => {
+  const basePort = await startFixtureServers()
   const webpackOptions = await getWebpackOptions()
+
+  if (basePort !== DEFAULT_BASE_PORT) {
+    webpackOptions.plugins.push(new ShiftPortsPlugin(basePort))
+  }
 
   on('file:preprocessor', wp({ webpackOptions }))
 
@@ -95,6 +137,8 @@ const setupNodeEvents: Cypress.PluginConfig = async (on, config) => {
       })
     },
   })
+
+  config.baseUrl = `http://localhost:${basePort}`
 
   return config
 }
