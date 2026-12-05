@@ -24,33 +24,8 @@ import type { SpecFile, AutomationElementId, Browser } from '@packages/types'
 import { urqlFetchSocketAdapter } from './urqlFetchSocketAdapter'
 import { initializeGlobalSubscriptions } from './urqlGlobalSubscriptions'
 import type { GlobalSubscriptions_PushFragmentSubscription } from '../generated/graphql'
-import { showToast } from '../toast/toastService'
-
-let hasError = false
 
 export function showError (error: CombinedError) {
-  const message = `
-    GraphQL Field Path: [${error.graphQLErrors?.[0]?.path?.join(', ')}]:
-
-    ${error.message ?? error.graphQLErrors?.[0]?.message}
-
-    ${error.stack ?? error.graphQLErrors?.[0]?.stack ?? ''}
-  `
-
-  if (process.env.NODE_ENV !== 'production' && !hasError) {
-    hasError = true
-    timeoutId = setTimeout(() => {
-      showToast({
-        type: 'error',
-        message,
-        timeout: false,
-        onClose () {
-          hasError = false
-        },
-      })
-    }, 1000)
-  }
-
   // eslint-disable-next-line
   console.error(error)
 }
@@ -124,14 +99,6 @@ interface AppUrqlClientConfig {
 }
 
 export type UrqlClientConfig = LaunchpadUrqlClientConfig | AppUrqlClientConfig
-
-let timeoutId: NodeJS.Timeout | undefined
-
-export function clearPendingError () {
-  if (timeoutId) {
-    clearTimeout(timeoutId)
-  }
-}
 
 export async function makeUrqlClient (config: UrqlClientConfig): Promise<Client> {
   const exchanges: Exchange[] = [dedupExchange]
