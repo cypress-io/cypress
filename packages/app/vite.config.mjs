@@ -57,6 +57,10 @@ const config = makeConfig({
   },
 }, {
   plugins: [
+    // Nothing imports the route files that Layouts and Pages load, so knip.json
+    // lists them as entries: `src/layouts/**/*.vue` and `src/pages/**/*.vue`.
+    // Change those globs with either plugin's `extensions` (both `['vue']`), or
+    // knip reports a routed file as unused or misses a dead one.
     Layouts(),
     // Without an explicit resolver, the plugin switches to React routes as
     // soon as any `vite:react*` plugin is present and stops serving
