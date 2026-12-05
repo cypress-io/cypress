@@ -640,7 +640,7 @@ function waitForSocketConnection (project: Project, id: string) {
 }
 
 // https://github.com/cypress-io/cypress/issues/2370
-// the browser may not have sent a frame of the run's final state yet
+// The browser may not have sent a frame of the run's final state yet, so ask it for one before capture ends
 export async function flushVideoFrames (videoController: BrowserVideoController) {
   if (!videoController.flushFrames) return
 
