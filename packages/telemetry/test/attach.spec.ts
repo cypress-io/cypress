@@ -14,9 +14,9 @@ const OTEL_PACKAGES = [
   '@opentelemetry/semantic-conventions',
 ]
 
-// The attach entry exists to keep the OpenTelemetry SDK out of the bundles that
-// import it, so loading it must not evaluate any @opentelemetry package. Type
-// imports are erased and never reach these factories.
+// A value import of any of these would put the OpenTelemetry SDK back into the
+// runner bundles. Type imports are erased, so only a value import reaches a
+// factory and throws.
 for (const name of OTEL_PACKAGES) {
   vi.doMock(name, () => {
     throw new Error(`src/attach.ts must not import ${name} at runtime`)

@@ -1,8 +1,8 @@
 import typescript from '@rollup/plugin-typescript'
 
-// Bundles each browser entry point with everything it imports, plus its .d.ts:
-// - browser/client.js: the full client that initializes OpenTelemetry (the app and launchpad)
-// - browser/attach.js: forwards to the singleton the app initialized, without the OpenTelemetry SDK (the driver)
+// Each entry inlines the files it imports from this package's src/ and leaves
+// npm imports such as `@opentelemetry/*` for the bundler of the package that
+// imports it to resolve. src/attach.ts explains why it is an entry of its own.
 const config = [
   {
     input: ['src/client.ts', 'src/attach.ts'],

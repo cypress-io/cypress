@@ -7,10 +7,9 @@ import type {} from './browser-globals'
 // web SDK. Only type imports are allowed here: a value import from
 // `@opentelemetry/*` or `./telemetry/index` would pull the SDK back in.
 //
-// The singleton is read on every call rather than once on load, so it doesn't
-// matter whether this module loads before or after the app calls `init`. Where
-// no page has initialized telemetry, such as the `cy.origin` spec bridge, every
-// call is a no-op.
+// Looking the singleton up on each call lets this module load before or after
+// the app calls `init`. The `cy.origin` spec bridge has no app to initialize
+// telemetry, so there every call is a no-op.
 const singleton = () => window.cypressTelemetrySingleton
 
 export const telemetry = {
