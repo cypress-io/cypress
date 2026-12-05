@@ -1,13 +1,15 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, request } from 'http'
 import type { ClientRequest, IncomingMessage, Server } from 'http'
 import type { AddressInfo } from 'net'
 import fetch from 'cross-fetch'
+import debugLib from 'debug'
+import { format } from 'util'
 import WebSocket from 'ws'
 
 import { setCtx } from '../../../src'
 import type { DataContext } from '../../../src'
-import { graphqlWS, makeGraphQLServer } from '../../../graphql/makeGraphQLServer'
+import { graphqlWS, handleGraphQLSocketRequest, makeGraphQLServer } from '../../../graphql/makeGraphQLServer'
 import { createTestDataContext } from '../helper'
 
 const OTHER_ORIGIN = 'https://other.example.com'
@@ -119,6 +121,83 @@ describe('makeGraphQLServer (integration)', () => {
       })
 
       expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    })
+  })
+
+  describe('printing errors with DEBUG=cypress:data-context:graphql:errors', () => {
+    const INVALID_QUERY = 'query CypressInvalidField { notAField }'
+    let lines: string[]
+    let previousNamespaces: string
+    const originalLog = debugLib.log
+
+    beforeEach(() => {
+      lines = []
+      previousNamespaces = debugLib.disable()
+      debugLib.enable('cypress:data-context:graphql:errors')
+      debugLib.log = (...args: unknown[]) => {
+        lines.push(format(...args))
+      }
+    })
+
+    afterEach(() => {
+      debugLib.log = originalLog
+      debugLib.enable(previousNamespaces)
+    })
+
+    const expectPrinted = (operationName: string) => {
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain(`${operationName} failed at (root)`)
+      expect(lines[0]).toContain('Cannot query field "notAField" on type "Query".')
+    }
+
+    it('prints errors from the HTTP endpoint', async () => {
+      await fetch(`${baseUrl}/__launchpad/graphql`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: INVALID_QUERY, operationName: 'CypressInvalidField' }),
+      })
+
+      expectPrinted('CypressInvalidField')
+    })
+
+    it('prints errors from the socket.io handler', async () => {
+      await new Promise((resolve) => {
+        handleGraphQLSocketRequest('1', JSON.stringify({ query: INVALID_QUERY, operationName: 'CypressInvalidField' }), resolve)
+      })
+
+      expectPrinted('CypressInvalidField')
+    })
+
+    it('prints errors from graphql-ws', async () => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/__launchpad/graphql-ws`, 'graphql-transport-ws')
+
+      await new Promise<void>((resolve) => {
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'connection_init' })))
+        ws.on('message', (data) => {
+          const message = JSON.parse(String(data))
+
+          if (message.type === 'connection_ack') {
+            ws.send(JSON.stringify({ id: '1', type: 'subscribe', payload: { query: INVALID_QUERY } }))
+          }
+
+          if (message.type === 'error') {
+            ws.close()
+            resolve()
+          }
+        })
+      })
+
+      expectPrinted('(anonymous)')
+    })
+
+    it('prints nothing when the namespace is disabled', async () => {
+      debugLib.disable()
+
+      await new Promise((resolve) => {
+        handleGraphQLSocketRequest('1', JSON.stringify({ query: INVALID_QUERY }), resolve)
+      })
+
+      expect(lines).toEqual([])
     })
   })
 

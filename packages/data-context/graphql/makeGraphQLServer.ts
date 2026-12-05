@@ -22,11 +22,26 @@ import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 
 import { graphqlSchema } from './schema'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
-import { execute, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
+import { execute, formatError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
 import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
 
 const debug = debugLib(`cypress-verbose:graphql:operation`)
 const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
+const debugErrors = debugLib(`cypress:data-context:graphql:errors`)
+
+/**
+ * The browser only logs GraphQL errors to its own DevTools console, so this
+ * prints them to the terminal too when this namespace is enabled.
+ */
+function debugGraphQLErrors (operationName: string | null | undefined, errors: readonly GraphQLError[] | undefined) {
+  if (!debugErrors.enabled || !errors?.length) {
+    return
+  }
+
+  for (const error of errors) {
+    debugErrors('%s failed at %s: %s', operationName ?? '(anonymous)', error.path?.join('.') ?? '(root)', error.originalError?.stack ?? error.stack ?? error.message)
+  }
+}
 
 const IS_DEVELOPMENT = process.env.CYPRESS_INTERNAL_ENV !== 'production'
 
@@ -241,12 +256,16 @@ async function executeGraphQLSocketRequest (validationRules: readonly Validation
     // Validation recurses through fragment spreads, so a long chain can throw.
     validationErrors = validate(graphqlSchema, document, validationRules)
   } catch (e) {
-    callback({ data: null, errors: [locatedError(e, undefined)] })
+    const errors = [locatedError(e, undefined)]
+
+    debugGraphQLErrors(undefined, errors)
+    callback({ data: null, errors })
 
     return
   }
 
   if (validationErrors.length) {
+    debugGraphQLErrors(operation.operationName, validationErrors)
     callback({ data: null, errors: validationErrors })
 
     return
@@ -268,9 +287,13 @@ async function executeGraphQLSocketRequest (validationRules: readonly Validation
       }),
     })
 
+    debugGraphQLErrors(operation.operationName, result.errors)
     callback(result)
   } catch (e) {
-    callback({ data: null, errors: [locatedError(e, undefined)] })
+    const errors = [locatedError(e, undefined)]
+
+    debugGraphQLErrors(operation.operationName, errors)
+    callback({ data: null, errors })
   } finally {
     DataContext.finishActiveRequest()
   }
@@ -320,6 +343,12 @@ export const graphqlWS = (httpServer: Server, targetRoute: string, options: Grap
     schema: graphqlSchema,
     context: () => getCtx(),
     validate: (schema, document) => validate(schema, document, rules),
+    onNext: (ctx, message, args, result) => {
+      debugGraphQLErrors(args.operationName, result.errors)
+    },
+    onError: (ctx, message, errors) => {
+      debugGraphQLErrors(undefined, errors)
+    },
   }, graphqlWs)
 
   return {
@@ -351,6 +380,12 @@ const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {
         document,
         variables: params.variables,
       }) : undefined,
+      // Called for parse and validation errors too, which skip customExecuteFn.
+      customFormatErrorFn: (error) => {
+        debugGraphQLErrors(params?.operationName, [error])
+
+        return formatError(error)
+      },
       customParseFn: (source) => {
         // No need to re-parse if we have a document, otherwise re-parse to throw the error
         return document ?? parse(source)
