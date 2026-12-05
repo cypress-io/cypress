@@ -9,7 +9,8 @@ const debug = Debug('cypress:data-context:util:machineId')
 
 /**
  * Where the id came from, so telemetry can tell a machine's own identifier from
- * a hostname (which in a container changes on every run) or a missing one.
+ * a hostname (which in a container usually changes with each container) or a
+ * missing one.
  */
 export type MachineIdSource = 'os' | 'hostname' | 'none'
 
@@ -46,15 +47,16 @@ const SHARED_HOSTNAMES = new Set(['', 'localhost', 'localhost.localdomain', '(no
 
 // The id is the sha256 of the identifier, lowercased with whitespace removed.
 // Changing either step would give every existing machine a new id in telemetry.
-const hash = (raw: string) => createHash('sha256').update(raw).digest('hex')
-
 const normalize = (raw: string) => raw.replace(/\s+/g, '').toLowerCase()
+
+const hash = (raw: string) => createHash('sha256').update(raw).digest('hex')
 
 const isUsableUuid = (value: string) => UUID_RE.test(value) && !ALL_ZEROS_RE.test(value)
 
 /**
  * `"IOPlatformUUID" = "4C4C4544-0000-1010-8030-B8C04F4E3732"` becomes
- * `4c4c4544-0000-1010-8030-b8c04f4e3732`.
+ * `4c4c4544-0000-1010-8030-b8c04f4e3732`. Returns null when the output has no
+ * usable UUID.
  */
 export const parseDarwinIoreg = (stdout: string): string | null => {
   const match = DARWIN_UUID_RE.exec(stdout)
@@ -64,7 +66,9 @@ export const parseDarwinIoreg = (stdout: string): string | null => {
 }
 
 /**
- * `MachineGuid    REG_SZ    8F1E5A3C-...` becomes `8f1e5a3c-...`.
+ * `MachineGuid    REG_SZ    8F1E5A3C-27B4-4D6E-9A0F-3C5B7D9E1F24` becomes
+ * `8f1e5a3c-27b4-4d6e-9a0f-3c5b7d9e1f24`. Returns null when the output has no
+ * usable GUID.
  */
 export const parseWindowsReg = (stdout: string): string | null => {
   const match = WINDOWS_GUID_RE.exec(stdout)
@@ -98,9 +102,10 @@ const readOsId = async (deps: MachineIdDeps): Promise<string | null> => {
       return stdout === null ? null : parseDarwinIoreg(stdout)
     }
     case 'win32': {
-      // Not `%windir%` through cmd.exe: a trimmed environment can lack it, and
-      // cmd.exe can be disabled by policy. `/reg:64` reads the 64-bit registry
-      // view even from a 32-bit process.
+      // reg.exe runs directly by path, without cmd.exe, which policy can disable.
+      // The path falls back to C:\Windows because a trimmed environment can lack
+      // both variables. `/reg:64` reads the 64-bit registry view even from a
+      // 32-bit process.
       const systemRoot = deps.env.SystemRoot || deps.env.windir || 'C:\\Windows'
       const regExe = path.win32.join(systemRoot, 'System32', 'reg.exe')
       const stdout = await tryExec(deps, regExe, ['QUERY', 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid', '/reg:64'])

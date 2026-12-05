@@ -17,7 +17,7 @@ describe('VersionsDataSource', () => {
     let isDependencyInstalledByNameStub: Mock
     const mockNow: Date = new Date()
     const currentCypressVersion: string = pkg.version
-    // Machine ids are a sha256 hex digest of the OS identifier
+    // Machine ids are sha256 hex digests
     const machineId = '98f78bef15769d3e05eb27d5de0e4c568a14eda2c2541eb01d00703bd70d1e24'
 
     beforeEach(() => {
