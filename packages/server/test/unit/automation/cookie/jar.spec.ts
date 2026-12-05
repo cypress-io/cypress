@@ -105,12 +105,66 @@ describe('lib/automation/cookie/jar', () => {
       }
     })
 
+    describe('when a response refreshes a Max-Age cookie', () => {
+      beforeEach(() => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
+        jar.setCookie('sid=tok_7f3a; Max-Age=60', 'https://www.foobar.com/', undefined)
+        jar.setCookie('csrftoken=Zq8vR2mK4pLx; Max-Age=60', 'https://www.foobar.com/', undefined)
+        vi.setSystemTime(new Date('2026-11-20T12:00:45Z'))
+        jar.setCookie('sid=tok_9c1e; Max-Age=60', 'https://www.foobar.com/', undefined)
+      })
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('keeps the refreshed cookie until Max-Age runs out from the refresh', () => {
+        vi.setSystemTime(new Date('2026-11-20T12:01:10Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual(['sid=tok_9c1e'])
+
+        vi.setSystemTime(new Date('2026-11-20T12:01:46Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual([])
+      })
+
+      it('still expires a cookie that was not refreshed on time', () => {
+        vi.setSystemTime(new Date('2026-11-20T12:00:59Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual(['sid=tok_9c1e', 'csrftoken=Zq8vR2mK4pLx'])
+
+        vi.setSystemTime(new Date('2026-11-20T12:01:01Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual(['sid=tok_9c1e'])
+        expect(stored()).toEqual(['sid www.foobar.com /'])
+      })
+    })
+
     it('withholds a Secure cookie by the given `secure` rather than the url\'s scheme', () => {
       jar.setCookie('sid=tok_7f3a; Secure', 'https://www.foobar.com/', undefined)
 
       expect(seenBy('http://www.foobar.com/')).toEqual([])
       expect(seenBy('http://www.foobar.com/', { secure: true })).toEqual(['sid=tok_7f3a'])
       expect(seenBy('https://www.foobar.com/', { secure: false })).toEqual([])
+    })
+  })
+
+  describe('toughCookieToAutomationCookie', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('reports a refreshed Max-Age cookie as expiring Max-Age after the refresh', () => {
+      jar.removeAllCookies()
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
+      jar.setCookie('sid=tok_7f3a; Max-Age=60', 'https://www.foobar.com/', undefined)
+      vi.setSystemTime(new Date('2026-11-20T12:00:45Z'))
+      jar.setCookie('sid=tok_9c1e; Max-Age=60', 'https://www.foobar.com/', undefined)
+
+      expect(jar.getAllCookies().map((cookie) => toughCookieToAutomationCookie(cookie, 'www.foobar.com'))).toEqual([expect.objectContaining({
+        name: 'sid',
+        value: 'tok_9c1e',
+        expiry: Date.parse('2026-11-20T12:01:45Z') / 1000,
+        maxAge: 60,
+      })])
     })
   })
 

@@ -17,12 +17,20 @@ interface CookieData {
 
 export type SameSiteContext = 'strict' | 'lax' | 'none' | undefined
 
-// Max-Age counts from the cookie's creation, which a replacement keeps from the cookie
-// it replaces, and a session cookie never expires. tough-cookie's own expiryTime()
-// counts Max-Age from the last read, which every getCookies() moves to now, and
-// returns undefined for a cookie whose expires has been cleared and that has no maxAge
+// The time CookieJar.setCookie() stored each cookie. A cookie that replaces another keeps
+// the old one's `creation`, which orders the Cookie header (RFC 6265 §5.3 step 11.3),
+// but its Max-Age counts from when it was received (§5.3 step 3)
+const storedAt = new WeakMap<object, Date>()
+
+// Max-Age counts from when the jar stored the cookie, or from its creation for a cookie
+// that never went through the jar, and a session cookie never expires. tough-cookie's
+// own expiryTime() counts Max-Age from the last read, which every getCookies() moves to
+// now, and returns undefined for a cookie whose expires has been cleared and that has
+// no maxAge
 export const expiryTime = (cookie: Pick<Cookie, 'expiryTime' | 'creation'>) => {
-  return cookie.expiryTime(cookie.creation instanceof Date ? cookie.creation : undefined) ?? Infinity
+  const receivedAt = storedAt.get(cookie) ?? (cookie.creation instanceof Date ? cookie.creation : undefined)
+
+  return cookie.expiryTime(receivedAt) ?? Infinity
 }
 
 // a domain that URL parsing rejects, such as `bü%cher.de`, canonicalizes to undefined
@@ -161,7 +169,12 @@ export class CookieJar {
   }
 
   setCookie (cookie: string | Cookie, url: string, sameSiteContext: SameSiteContext, { http = true }: { http?: boolean } = {}) {
-    return this._cookieJar.setCookieSync(cookie, url, { sameSiteContext, http })
+    const now = new Date()
+    const stored = this._cookieJar.setCookieSync(cookie, url, { sameSiteContext, http, now })
+
+    if (stored) storedAt.set(stored, now)
+
+    return stored
   }
 
   // without a path, removes the cookie at every path

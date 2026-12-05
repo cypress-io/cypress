@@ -748,14 +748,14 @@ describe('http/request-middleware', () => {
     async function getContext (requestCookieStrings = ['request=cookie'], cookieJarStrings = ['jar=cookie'], autUrl = 'http://foobar.com', requestUrl = 'http://foobar.com') {
       const cookieJar = new CookieJar()
 
-      await Promise.all(cookieJarStrings.map(async (cookieString) => {
+      cookieJarStrings.forEach((cookieString) => {
         try {
-          await cookieJar._cookieJar.setCookie(cookieString, requestUrl)
+          cookieJar.setCookie(cookieString, requestUrl, undefined)
         } catch (e) {
           // likely doesn't match the url policy, path, or is another type of cookie mismatch
           return
         }
-      }))
+      })
 
       return {
         getAUTUrl: () => autUrl,

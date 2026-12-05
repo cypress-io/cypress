@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { calculateSiteContext, getSameSiteContext, shouldAttachAndSetCookies, stripCypressCookies } from '../../../../lib/http/util/cookies'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CookieJar } from '@packages/server/lib/automation/cookie/jar'
+import { CookiesHelper, calculateSiteContext, getSameSiteContext, shouldAttachAndSetCookies, stripCypressCookies } from '../../../../lib/http/util/cookies'
 
 describe('getSameSiteContext', () => {
   describe('calculates the same site context correctly for', () => {
@@ -287,5 +288,43 @@ describe('stripCypressCookies', () => {
 
   it('returns undefined for a missing header', () => {
     expect(stripCypressCookies(undefined)).toBeUndefined()
+  })
+})
+
+describe('CookiesHelper', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  // what copy-cookies-from-response does with one response's Set-Cookie headers
+  const respond = (cookieJar: CookieJar, setCookies: string[]) => {
+    const helper = new CookiesHelper({
+      cookieJar,
+      currentAUTUrl: 'https://www.foobar.com/',
+      request: { url: 'https://www.foobar.com/dashboard', isAUTFrame: true, doesTopNeedSimulating: true, resourceType: 'document' },
+      debug: () => {},
+    })
+
+    helper.capturePreviousCookies()
+    setCookies.forEach((setCookie) => helper.setCookie(setCookie))
+
+    return helper.getAddedCookies()
+  }
+
+  it('sends a refreshed Max-Age cookie to the browser with an expiry counted from the refresh', () => {
+    const cookieJar = new CookieJar()
+
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
+    respond(cookieJar, ['sid=tok_7f3a; Max-Age=60'])
+
+    vi.setSystemTime(new Date('2026-11-20T12:00:45Z'))
+
+    expect(respond(cookieJar, ['sid=tok_9c1e; Max-Age=60'])).toEqual([expect.objectContaining({
+      name: 'sid',
+      value: 'tok_9c1e',
+      expiry: Date.parse('2026-11-20T12:01:45Z') / 1000,
+      maxAge: 60,
+    })])
   })
 })
