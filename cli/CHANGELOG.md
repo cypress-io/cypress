@@ -15,6 +15,7 @@ These entries were written before the changelog moved. Copy them into `changelog
 
 **Bugfixes:**
 
+- Fixed an issue where [`.select()`](https://on.cypress.io/select) changed a `<select>` element that had been removed from the page instead of the one that replaced it. Fixes [#25754](https://github.com/cypress-io/cypress/issues/25754). Fixed in [#35145](https://github.com/cypress-io/cypress/pull/35145).
 - Fixed an issue in component testing with webpack where saving a screenshot, video or download inside a directory that webpack watches rebuilt your bundle. In [`cypress open`](https://on.cypress.io/command-line#cypress-open), each rebuild reran the spec, so a spec that took a screenshot reran endlessly. In [`cypress run`](https://on.cypress.io/command-line#cypress-run), the rebuild could make a later spec fail to load with `ChunkLoadError`. Fixed in [#35624](https://github.com/cypress-io/cypress/pull/35624).
 - Fixed an issue where installing Cypress with pnpm 12.24.0 or later failed with `PAX extended header is not UTF-8` or `PAX extended header value contains a NUL byte`. Fixes [#35619](https://github.com/cypress-io/cypress/issues/35619).
 - Fixed an issue where [`cy.visit()`](https://on.cypress.io/visit) to an `http://` URL could hang in Chrome until the run was killed, well past `pageLoadTimeout`, because Chrome's HTTPS-First mode silently upgraded the navigation to `https://`. Fixes [#35520](https://github.com/cypress-io/cypress/issues/35520).
