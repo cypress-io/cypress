@@ -89,7 +89,7 @@ const normalizeCookieProps = function (automationCookie: SerializableAutomationC
   return cookie as AutomationCookie
 }
 
-// WebKit (playwright) returns a cookie past its expiry until it purges it, though it no longer sends it
+// Firefox and WebKit return a cookie past its expiry until they purge it, though they no longer send it
 const isExpired = (cookie: AutomationCookie | null) => cookie?.expiry != null && cookie.expiry * 1000 <= Date.now()
 
 const normalizeGetCookies = (cookies: (AutomationCookie | null)[]): (AutomationCookie | null)[] => {
