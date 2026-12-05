@@ -40,6 +40,7 @@ import { ServerBase } from '../../lib/server-base'
 import * as reporter from '../../lib/reporter'
 import browsers from '../../lib/browsers'
 import * as videoCapture from '../../lib/video_capture'
+import * as ffmpeg from '../../lib/util/ffmpeg'
 import browserUtils from '../../lib/browsers/utils'
 import chromeBrowser from '../../lib/browsers/chrome'
 import electronBrowser from '../../lib/browsers/electron'
@@ -350,6 +351,7 @@ describe('lib/cypress', () => {
     // force cypress to call directly into main without
     // spawning a separate process
     vi.spyOn(videoCapture, 'start').mockResolvedValue({} as any)
+    vi.spyOn(ffmpeg, 'findFfmpeg').mockResolvedValue({ found: true, path: '/usr/bin/ffmpeg' })
     vi.spyOn(electronApp, 'isRunning').mockReturnValue(true)
     vi.spyOn(extension, 'setHostAndPath').mockResolvedValue(undefined as any)
     vi.spyOn(detect, 'detect').mockImplementation((() => Bluebird.resolve([...TYPICAL_BROWSERS])) as any)
