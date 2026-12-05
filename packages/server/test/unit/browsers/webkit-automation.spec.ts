@@ -4,6 +4,7 @@ import { WebKitAutomation } from '../../../lib/browsers/webkit-automation'
 import { WebKitCDPBridge } from '../../../lib/browsers/webkit-cdp-bridge'
 import type { RunModeVideoApi } from '@packages/types'
 import { REPORTER_FRAME_NAME, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER, SPEC_FRAME_NAME_IDENTIFIER } from '@packages/types'
+import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
 // sinon's calledBefore: the first call of `first` precedes the last call of `second`
 const expectCalledBefore = (first: Mock, second: Mock) => {
@@ -211,6 +212,72 @@ describe('lib/browsers/webkit-automation', () => {
     })
   })
 
+  describe('AUT request marking', () => {
+    const getRouteHandler = () => mock.getLastContext().route.mock.calls[0][1]
+
+    it('marks requests for the AUT iframe', async () => {
+      await createAutomation()
+
+      const route = { continue: vi.fn() }
+      const runnerFrame = { parentFrame: () => null }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/index.html',
+        headers: () => ({ accept: 'text/html' }),
+        frame: () => ({ parentFrame: () => runnerFrame }),
+      }
+
+      await getRouteHandler()(route, request)
+
+      expect(route.continue).toHaveBeenCalledWith({ headers: { 'accept': 'text/html', 'X-Cypress-Is-AUT-Frame': getMetadataHeaderValue() } })
+    })
+
+    it('lets a new tab\'s first navigation through, though its frame does not exist yet', async () => {
+      await createAutomation()
+
+      const route = { continue: vi.fn() }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/help.html',
+        headers: () => ({}),
+        frame: () => {
+          throw new Error('Frame for this navigation request is not available')
+        },
+      }
+
+      await getRouteHandler()(route, request)
+
+      expect(route.continue).toHaveBeenCalledWith()
+    })
+  })
+
+  describe('tabs the app opened', () => {
+    it('closes every page but the runner\'s', async () => {
+      const wk = await createAutomation()
+      const runner = mock.getLastPage()
+      const popup = { close: vi.fn(async () => {}) }
+
+      mock.getLastContext().pages = () => [runner, popup]
+      await wk.closeExtraPages()
+
+      expect(popup.close).toHaveBeenCalledOnce()
+      expect(runner.close).not.toHaveBeenCalled()
+    })
+
+    it('closes the remaining pages when one fails to close', async () => {
+      const wk = await createAutomation()
+      const closed = { close: vi.fn(async () => {}) }
+      const crashed = { close: vi.fn(async () => {
+        throw new Error('Target page, context or browser has been closed')
+      }) }
+
+      mock.getLastContext().pages = () => [mock.getLastPage(), crashed, closed]
+
+      await expect(wk.closeExtraPages()).resolves.toBeUndefined()
+      expect(closed.close).toHaveBeenCalledOnce()
+    })
+  })
+
   describe('get:aut:url / get:aut:title', () => {
     it('returns the AUT frame url for get:aut:url', async () => {
       const wk = await createAutomation()
@@ -320,6 +387,71 @@ describe('lib/browsers/webkit-automation', () => {
       }
 
       expect(error?.message).toContain('Could not find AUT frame')
+    })
+  })
+
+  describe('get:cookie', () => {
+    const nowInSeconds = () => Date.now() / 1000
+    const playwrightCookie = (overrides: Record<string, unknown>) => ({ name: 'sid', value: 'a1b2c3d4', domain: 'www.foobar.com', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax', ...overrides })
+
+    const getCookie = async (cookies: ReturnType<typeof playwrightCookie>[]) => {
+      const wk = await createAutomation()
+
+      mock.getLastContext().cookies.mockResolvedValue(cookies)
+
+      return wk.onRequest('get:cookie', { name: 'sid', domain: 'www.foobar.com' })
+    }
+
+    it('returns a live cookie that an expired one with the same name would otherwise shadow', async () => {
+      const cookie = await getCookie([
+        playwrightCookie({ value: 'expired', expires: nowInSeconds() - 60 }),
+        playwrightCookie({ value: 'live', expires: nowInSeconds() + 3600 }),
+      ])
+
+      expect(cookie).toMatchObject({ value: 'live' })
+    })
+
+    it('returns null when the only matching cookie has expired', async () => {
+      expect(await getCookie([playwrightCookie({ expires: nowInSeconds() - 60 })])).toBeNull()
+    })
+
+    it('prefers the host-only cookie over a domain cookie for the same host, whatever order the browser returns them in', async () => {
+      const hostOnly = playwrightCookie({ value: 'host-only' })
+      const domain = playwrightCookie({ value: 'domain', domain: '.www.foobar.com' })
+
+      expect(await getCookie([domain, hostOnly])).toMatchObject({ value: 'host-only', hostOnly: true })
+      expect(await getCookie([hostOnly, domain])).toMatchObject({ value: 'host-only', hostOnly: true })
+    })
+
+    it('returns a domain cookie for the host when there is no host-only one', async () => {
+      expect(await getCookie([playwrightCookie({ domain: '.foobar.com', value: 'parent' }), playwrightCookie({ domain: '.www.foobar.com', value: 'domain' })])).toMatchObject({ value: 'domain', hostOnly: false })
+    })
+  })
+
+  describe('clear:cookie', () => {
+    const nowInSeconds = () => Date.now() / 1000
+    const playwrightCookie = (overrides: Record<string, unknown>) => ({ name: 'sid', value: 'a1b2c3d4', domain: 'www.foobar.com', path: '/', expires: -1, httpOnly: false, secure: false, sameSite: 'Lax', ...overrides })
+
+    const clearCookie = async (cookies: ReturnType<typeof playwrightCookie>[]) => {
+      const wk = await createAutomation()
+      const context = mock.getLastContext()
+
+      context.cookies.mockResolvedValue(cookies)
+
+      await wk.onRequest('clear:cookie', { name: 'sid', domain: 'www.foobar.com' })
+
+      return context.addCookies.mock.calls.at(-1)?.[0].map((cookie) => cookie.value)
+    }
+
+    it('removes the cookie get:cookie returns and keeps the rest', async () => {
+      const remaining = await clearCookie([
+        playwrightCookie({ value: 'expired', expires: nowInSeconds() - 60 }),
+        playwrightCookie({ value: 'parent', domain: '.foobar.com' }),
+        playwrightCookie({ value: 'domain', domain: '.www.foobar.com' }),
+        playwrightCookie({ value: 'host-only' }),
+      ])
+
+      expect(remaining).toStrictEqual(['expired', 'parent', 'domain'])
     })
   })
 

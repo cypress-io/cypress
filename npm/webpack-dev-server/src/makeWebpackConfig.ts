@@ -1,6 +1,6 @@
 import { debug as debugFn } from 'debug'
 import * as path from 'path'
-import { merge } from 'webpack-merge'
+import { CustomizeRule, customizeArray, merge, mergeWithCustomize } from 'webpack-merge'
 import { importModule } from 'local-pkg'
 import type { Configuration, EntryObject } from 'webpack'
 import { makeCypressWebpackConfig } from './makeDefaultWebpackConfig'
@@ -134,9 +134,12 @@ export async function makeWebpackConfig (
   debug(`Project root`, projectRoot)
   debug(`Support file`, supportFile)
 
-  const mergedConfig = merge(
+  const mergedConfig = mergeWithCustomize<Configuration>({
+    // Cypress's `watchOptions.ignored` already includes the user's entries
+    customizeArray: customizeArray({ 'watchOptions.ignored': CustomizeRule.Replace }),
+  })(
     userAndFrameworkWebpackConfig,
-    makeCypressWebpackConfig(config),
+    makeCypressWebpackConfig(config, userAndFrameworkWebpackConfig.watchOptions?.ignored),
   )
 
   // Some frameworks (like Next.js) change this value which changes the path we would need to use to fetch our spec.
