@@ -17,6 +17,8 @@ describe('VersionsDataSource', () => {
     let isDependencyInstalledByNameStub: Mock
     const mockNow: Date = new Date()
     const currentCypressVersion: string = pkg.version
+    // Machine ids are a sha256 hex digest of the OS identifier
+    const machineId = '98f78bef15769d3e05eb27d5de0e4c568a14eda2c2541eb01d00703bd70d1e24'
 
     beforeEach(() => {
       ctx = createTestDataContext('open')
@@ -31,7 +33,7 @@ describe('VersionsDataSource', () => {
         },
       }
 
-      ctx.coreData.machineId = Promise.resolve('abcd123')
+      ctx.coreData.machineId = Promise.resolve(machineId)
       ctx.coreData.machineIdSource = Promise.resolve('os')
       ctx.coreData.currentProject = '/abc'
       ctx.coreData.currentTestingType = 'e2e'
@@ -76,7 +78,7 @@ describe('VersionsDataSource', () => {
           options.headers['x-os-name'] === 'darwin' &&
           options.headers['x-arch'] === 'x64' &&
           options.headers['x-initial-launch'] === String(true) &&
-          options.headers['x-machine-id'] === 'abcd123' &&
+          options.headers['x-machine-id'] === machineId &&
           options.headers['x-machine-id-source'] === 'os' &&
           options.headers['x-testing-type'] === 'e2e' &&
           options.headers['x-logged-in'] === 'false') {
@@ -228,7 +230,7 @@ describe('VersionsDataSource', () => {
           options.headers['x-os-name'] === 'darwin' &&
           options.headers['x-arch'] === 'x64' &&
           options.headers['x-initial-launch'] === String(true) &&
-          options.headers['x-machine-id'] === 'abcd123' &&
+          options.headers['x-machine-id'] === machineId &&
           options.headers['x-testing-type'] === 'e2e' &&
           options.headers['x-logged-in'] === 'false') {
           return Promise.reject(new Response('Error'))
