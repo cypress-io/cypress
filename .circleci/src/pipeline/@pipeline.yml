@@ -2134,8 +2134,9 @@ jobs:
   # Unguarded: a release gate rather than a test group, and the only check on
   # either release train. `test-npm-package-release-script` is the dry run of
   # the @cypress/* publish that `npm-release` performs for real later in this
-  # same pipeline; `validate-binary-changelog.js` validates cli/CHANGELOG.md
-  # for the binary release. Neither depends on which paths changed.
+  # same pipeline; `save-binary-release-data.js` saves the release data that
+  # release-automations uses to comment on the issues a binary release resolved.
+  # Neither depends on which paths changed.
   verify-release-readiness:
     <<: *defaults
     resource_class: medium.gen2
@@ -2146,7 +2147,7 @@ jobs:
       - restore_cached_workspace
       - update_known_hosts
       - run: yarn test-npm-package-release-script
-      - run: node ./scripts/semantic-commits/validate-binary-changelog.js
+      - run: node ./scripts/semantic-commits/save-binary-release-data.js
       - store_artifacts:
           path: /tmp/releaseData
 

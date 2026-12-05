@@ -1,4 +1,4 @@
-import { baseConfig, compatConfig, frontendOverrides, graphqlConfig, jsonConfig, regexpConfig } from '@packages/eslint-config'
+import { baseConfig, compatConfig, frontendOverrides, frontendReactConfig, graphqlConfig, jsonConfig, regexpConfig } from '@packages/eslint-config'
 import globals from 'globals'
 
 export default [
@@ -7,6 +7,7 @@ export default [
   ...jsonConfig,
   ...compatConfig,
   ...frontendOverrides,
+  frontendReactConfig(),
   ...graphqlConfig(),
   {
     languageOptions: {
