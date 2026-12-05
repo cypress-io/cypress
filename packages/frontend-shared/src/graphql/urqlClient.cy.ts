@@ -3,6 +3,7 @@ import type { Exchange, Operation, OperationResult } from '@urql/core'
 import { empty, makeSubject, merge, mergeMap, onPush, pipe, subscribe } from 'wonka'
 import type { Source } from 'wonka'
 import { getGraphQLWsUrl, makeCacheExchange } from './urqlClient'
+import { GlobalSubscriptions_PushFragmentDocument } from '../generated/graphql'
 
 describe('makeCacheExchange', () => {
   const BrowserStatusQuery = gql`
@@ -75,6 +76,48 @@ describe('makeCacheExchange', () => {
     await tick()
 
     expect(statuses[statuses.length - 1]).to.equal('open')
+  })
+
+  it('logs each pushed fragment error with its field path and message', async () => {
+    // JSON.stringify output of graphql 15 for a resolver that throws, and for
+    // the Error that GraphQLDataSource pushes when it catches one itself
+    const resolverError = { message: 'Failed to fetch https://api.cypress.io/graphql', locations: [{ line: 1, column: 17 }], path: ['cloudViewer', 'fullName'] }
+    const caughtError = {}
+
+    const { client, lastForwarded, respond } = makeTestClient()
+    const logged: unknown[][] = []
+    // eslint-disable-next-line no-console
+    const originalConsoleError = console.error
+
+    // eslint-disable-next-line no-console
+    console.error = (...args: unknown[]) => logged.push(args)
+
+    try {
+      pipe(client.subscription(GlobalSubscriptions_PushFragmentDocument, {}), subscribe(() => {}))
+      await tick()
+
+      respond(lastForwarded('GlobalSubscriptions_PushFragment'), {
+        pushFragment: [{
+          __typename: 'PushFragmentPayload',
+          target: 'Query',
+          fragment: 'fragment GeneratedFragment on Query { isGlobalMode }',
+          data: { isGlobalMode: true },
+          variables: {},
+          invalidateCache: null,
+          errors: [resolverError, caughtError],
+        }],
+      })
+
+      await tick()
+    } finally {
+      // eslint-disable-next-line no-console
+      console.error = originalConsoleError
+    }
+
+    expect(logged).to.deep.equal([
+      ['GraphQL error in a pushed Query fragment at cloudViewer.fullName: Failed to fetch https://api.cypress.io/graphql', resolverError],
+      ['GraphQL error in a pushed Query fragment at (root): (no message)', caughtError],
+    ])
   })
 })
 

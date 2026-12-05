@@ -30,6 +30,35 @@ export function showError (error: CombinedError) {
   console.error(error)
 }
 
+/**
+ * Logs `{ message: 'Failed to fetch', path: ['cloudViewer', 'fullName'] }`
+ * pushed for `Query` as `GraphQL error in a pushed Query fragment at
+ * cloudViewer.fullName: Failed to fetch`. Pushed errors arrive through a JSON
+ * scalar, so each is a serialized GraphQL error rather than an Error, and one
+ * the server caught outside execution serializes to `{}`.
+ */
+export function showPushedFragmentErrors (target: string, errors: unknown) {
+  if (!Array.isArray(errors)) {
+    return
+  }
+
+  for (const error of errors) {
+    // eslint-disable-next-line no-console
+    console.error(`GraphQL error in a pushed ${target} fragment at ${describePushedError(error)}`, error)
+  }
+}
+
+function describePushedError (error: unknown) {
+  if (typeof error !== 'object' || error === null) {
+    return `(root): ${String(error)}`
+  }
+
+  const path = 'path' in error && Array.isArray(error.path) ? error.path.join('.') : '(root)'
+  const message = 'message' in error && typeof error.message === 'string' ? error.message : '(no message)'
+
+  return `${path}: ${message}`
+}
+
 export function makeCacheExchange (schema: any = urqlSchema) {
   return graphcacheExchange({
     ...urqlCacheKeys,
@@ -47,12 +76,7 @@ export function makeCacheExchange (schema: any = urqlSchema) {
 
             cache.writeFragment(toPush.fragment, toPush.data, toPush.variables ?? {})
 
-            if (toPush.errors?.length) {
-              // TODO: clean this up
-              showError({
-                graphQLErrors: toPush.errors,
-              } as CombinedError)
-            }
+            showPushedFragmentErrors(toPush.target, toPush.errors)
           }
         },
       },
