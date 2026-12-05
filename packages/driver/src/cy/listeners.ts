@@ -18,10 +18,12 @@ type BoundEvent<K extends keyof WindowEventMap> = [
 ]
 
 let events: BoundEvent<any>[] = []
-let listenersAdded: boolean | null = null
+// the document the listeners belong to. a navigation replaces the document, so
+// a new one means the page needs binding again, whether or not 'unload' fired
+let boundDocument: Document | null = null
 
 const removeAllListeners = () => {
-  listenersAdded = false
+  boundDocument = null
 
   for (const e of events) {
     const [win, event, cb, capture] = e
@@ -69,13 +71,13 @@ type BoundCallbacks = {
 }
 
 export const bindToListeners = (contentWindow, callbacks: BoundCallbacks) => {
-  if (listenersAdded) {
+  if (boundDocument && boundDocument === contentWindow.document) {
     return
   }
 
   removeAllListeners()
 
-  listenersAdded = true
+  boundDocument = contentWindow.document
 
   addListener(contentWindow, 'error', callbacks.onError('error'))
   addListener(contentWindow, 'unhandledrejection', callbacks.onError('unhandledrejection'))
