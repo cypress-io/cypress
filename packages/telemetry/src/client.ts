@@ -1,18 +1,12 @@
-import type { Span, Attributes } from '@opentelemetry/api'
+import type { Span } from '@opentelemetry/api'
 import type { startSpanOptions, findActiveSpanOptions, contextObject } from './telemetry/index'
+import './browser-globals'
 import { Telemetry as TelemetryClass, TelemetryNoop } from './telemetry/index'
 import { WebTracerProvider } from '@opentelemetry/sdk-trace-web'
 import { browserDetectorSync } from '@opentelemetry/resources'
 import { SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions'
 import { OTLPTraceExporter } from './span-exporters/websocket-span-exporter'
-
-declare global {
-  interface Window {
-    __CYPRESS_TELEMETRY__?: { context: { context: { traceparent: string }, attributes: Attributes }, resources: Attributes, isVerbose: boolean }
-    cypressTelemetrySingleton?: TelemetryClass | TelemetryNoop
-  }
-}
 
 let telemetryInstance: TelemetryNoop | TelemetryClass = new TelemetryNoop
 
