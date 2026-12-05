@@ -1,11 +1,12 @@
 import type { NexusGenAbstractTypeMembers } from '../gen/nxs.gen'
 import debugLib from 'debug'
-import { execute, print, visit } from 'graphql'
+import { execute, locatedError, print, responsePathAsArray, visit } from 'graphql'
 import type { FieldNode, GraphQLResolveInfo } from 'graphql'
 import type { core } from 'nexus'
 import _ from 'lodash'
 import type { DataContext } from '..'
 import { DocumentNodeBuilder } from '../util/DocumentNodeBuilder'
+import { debugGraphQLErrors } from '../util/debugGraphQLErrors'
 
 const debug = debugLib('cypress:data-context:sources:GraphQLDataSource')
 const RESOLVED_SOURCE = Symbol('RESOLVED_SOURCE')
@@ -135,12 +136,13 @@ export class GraphQLDataSource {
   }
 
   #pushFragment (params: PushNodeFragmentParams | PushQueryFragmentParams, isNode: boolean = false) {
+    const operationName = params.info.operation.name?.value ?? params.info.fieldNodes.map((n) => n.name.value).sort().join('_')
     const docBuilder = new DocumentNodeBuilder({
       isNode,
       parentType: params.info.parentType,
       fieldNodes: params.info.fieldNodes,
       variableDefinitions: params.info.operation.variableDefinitions,
-      operationName: params.info.operation.name?.value ?? params.info.fieldNodes.map((n) => n.name.value).sort().join('_'),
+      operationName,
     })
 
     Promise.resolve(execute({
@@ -154,6 +156,8 @@ export class GraphQLDataSource {
 
       const data = isNode ? result.data?.node : result.data
 
+      debugGraphQLErrors(operationName, result.errors)
+
       // Take the result from executing the query, and push it down to the client
       // along with a fragment representing the part of the graph we're updating
       params.ctx.emitter.pushFragment([{
@@ -164,12 +168,18 @@ export class GraphQLDataSource {
         errors: result.errors,
       }])
     }).catch((e) => {
+      // A plain Error serializes to `{}` on its way to the client, so send a
+      // GraphQLError, which keeps its message and the field's path.
+      const errors = [locatedError(e, params.info.fieldNodes, responsePathAsArray(params.info.path))]
+
+      debugGraphQLErrors(operationName, errors)
+
       params.ctx.emitter.pushFragment([{
         target: params.info.parentType.name,
         fragment: print(docBuilder.clientWriteFragment),
         variables: _.pick(params.info.variableValues, docBuilder.variableNames),
         data: null,
-        errors: [e],
+        errors,
       }])
 
       debug(`pushFragment execution error %o`, e)

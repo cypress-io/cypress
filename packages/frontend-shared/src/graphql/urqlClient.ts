@@ -34,8 +34,7 @@ export function showError (error: CombinedError) {
  * Logs `{ message: 'Failed to fetch', path: ['cloudViewer', 'fullName'] }`
  * pushed for `Query` as `GraphQL error in a pushed Query fragment at
  * cloudViewer.fullName: Failed to fetch`. Pushed errors arrive through a JSON
- * scalar, so each is a serialized GraphQL error rather than an Error, and one
- * the server caught outside execution serializes to `{}`.
+ * scalar, so each is a serialized GraphQL error rather than an Error.
  */
 export function showPushedFragmentErrors (target: string, errors: unknown) {
   if (!Array.isArray(errors)) {

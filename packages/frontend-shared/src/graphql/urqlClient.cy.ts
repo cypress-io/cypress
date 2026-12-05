@@ -79,10 +79,12 @@ describe('makeCacheExchange', () => {
   })
 
   it('logs each pushed fragment error with its field path and message', async () => {
-    // JSON.stringify output of graphql 15 for a resolver that throws, and for
-    // the Error that GraphQLDataSource pushes when it catches one itself
-    const resolverError = { message: 'Failed to fetch https://api.cypress.io/graphql', locations: [{ line: 1, column: 17 }], path: ['cloudViewer', 'fullName'] }
-    const caughtError = {}
+    // pushFragment payloads from data-context's GraphQLDataSource spec: a
+    // Cypress Cloud field error, and an error GraphQLDataSource caught itself
+    const cloudError = { message: 'Unable to load the user profile', path: ['cloudViewer', 'fullName'], extensions: {} }
+    const caughtError = { message: 'Cannot write the fragment for cloudViewer', locations: [{ line: 1, column: 23 }], path: ['cloudViewer'] }
+    // Not real output: an entry missing both fields, to check the fallbacks
+    const bareError = {}
 
     const { client, lastForwarded, respond } = makeTestClient()
     const logged: unknown[][] = []
@@ -104,7 +106,7 @@ describe('makeCacheExchange', () => {
           data: { isGlobalMode: true },
           variables: {},
           invalidateCache: null,
-          errors: [resolverError, caughtError],
+          errors: [cloudError, caughtError, bareError],
         }],
       })
 
@@ -115,8 +117,9 @@ describe('makeCacheExchange', () => {
     }
 
     expect(logged).to.deep.equal([
-      ['GraphQL error in a pushed Query fragment at cloudViewer.fullName: Failed to fetch https://api.cypress.io/graphql', resolverError],
-      ['GraphQL error in a pushed Query fragment at (root): (no message)', caughtError],
+      ['GraphQL error in a pushed Query fragment at cloudViewer.fullName: Unable to load the user profile', cloudError],
+      ['GraphQL error in a pushed Query fragment at cloudViewer: Cannot write the fragment for cloudViewer', caughtError],
+      ['GraphQL error in a pushed Query fragment at (root): (no message)', bareError],
     ])
   })
 })

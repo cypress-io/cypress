@@ -21,6 +21,7 @@ import { getSpanNames, telemetry } from '@packages/telemetry'
 import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 
 import { graphqlSchema } from './schema'
+import { debugGraphQLErrors } from '../src/util/debugGraphQLErrors'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
 import { execute, formatError, getOperationAST, GraphQLError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
 import type { DefinitionNode, DocumentNode, ExecutionArgs, ExecutionResult, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
@@ -28,26 +29,6 @@ import type { SubscribePayload } from 'graphql-ws'
 
 const debug = debugLib(`cypress-verbose:graphql:operation`)
 const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
-const debugErrors = debugLib(`cypress:data-context:graphql:errors`)
-
-/**
- * The browser only logs GraphQL errors to its own DevTools console, so this
- * prints them to the terminal too when this namespace is enabled.
- */
-function debugGraphQLErrors (operationName: string | null | undefined, errors: readonly GraphQLError[] | undefined) {
-  if (!debugErrors.enabled || !errors?.length) {
-    return
-  }
-
-  for (const error of errors) {
-    // A syntax or validation error's stack points into graphql itself, so
-    // print the stack only for an error thrown outside graphql, such as by a resolver.
-    const thrownOutsideGraphql = error.originalError && !(error.originalError instanceof GraphQLError)
-
-    debugErrors('%s failed at %s: %s', operationName ?? '(anonymous)', error.path?.join('.') ?? '(root)', thrownOutsideGraphql ? error.stack : error.message)
-  }
-}
-
 const IS_DEVELOPMENT = process.env.CYPRESS_INTERNAL_ENV !== 'production'
 
 let gqlSocketServer: SocketIONamespace
