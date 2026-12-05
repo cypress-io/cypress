@@ -1,3 +1,17 @@
+# [@[secure]/webpack-dev-server-v6.2.5](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.4...@[secure]/webpack-dev-server-v6.2.5) (2026-12-05)
+
+
+### Bug Fixes
+
+* **webpack-dev-server:** only watch public/ in open mode when it exists ([#35658](https://github.com/[secure]-io/[secure]/issues/35658)) ([54ee54c](https://github.com/[secure]-io/[secure]/commit/54ee54c416af1d36b7a8a3478b3934fc7541d78b))
+
+# [@[secure]/webpack-dev-server-v6.2.4](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.3...@[secure]/webpack-dev-server-v6.2.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* stop Cypress output files from triggering webpack rebuilds ([#35624](https://github.com/[secure]-io/[secure]/issues/35624)) ([1990420](https://github.com/[secure]-io/[secure]/commit/1990420b051f07e9176ca70e80b94f50afb7f5b2))
+
 # [@[secure]/webpack-dev-server-v6.2.3](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.2...@[secure]/webpack-dev-server-v6.2.3) (2026-12-02)
 
 
