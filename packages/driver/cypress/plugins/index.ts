@@ -64,7 +64,10 @@ class ShiftPortsPlugin {
 let basePortPromise: ReturnType<typeof startOnFreeBlock> | undefined
 
 const startFixtureServers = () => {
-  basePortPromise ??= startOnFreeBlock(startServers)
+  basePortPromise ??= startOnFreeBlock(startServers).catch((err) => {
+    basePortPromise = undefined
+    throw err
+  })
 
   return basePortPromise
 }
