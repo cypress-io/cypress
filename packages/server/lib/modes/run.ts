@@ -48,9 +48,10 @@ let currentSetScreenshotMetadata: SetScreenshotMetadata
 let isRunCancelled = false
 
 const debug = Debug('cypress:server:run')
-// A flush can stall, such as when Firefox's recorder never started and no chunk arrives. The run
-// shouldn't wait on it; the video then ends on the last frame that did arrive.
-const VIDEO_FLUSH_TIMEOUT_MS = 2000
+
+// A flush can stall, such as when Firefox's recorder stops sending chunks partway through a run.
+// Capture then ends with the frames that did arrive, so a stall costs each spec a second at most.
+export const VIDEO_FLUSH_TIMEOUT_MS = 1000
 
 // WebKit records video through Playwright, which ties each recording to a single page and only
 // finalizes the file when that page closes (https://github.com/cypress-io/cypress/issues/23815).
@@ -241,7 +242,7 @@ async function trashAssets (config: Cfg) {
   }
 }
 
-async function startVideoRecording (options: { previous?: VideoRecording, project: Project, spec: SpecWithRelativeRoot, videosFolder: string, overwrite: boolean }): Promise<VideoRecording> {
+export async function startVideoRecording (options: { previous?: VideoRecording, project: Project, spec: SpecWithRelativeRoot, videosFolder: string, overwrite: boolean }): Promise<VideoRecording> {
   if (!options.videosFolder) throw new Error('Missing videoFolder for recording')
 
   async function videoPath (ext: string, suffix: string = '') {
@@ -638,6 +639,23 @@ function waitForSocketConnection (project: Project, id: string) {
   })
 }
 
+// https://github.com/cypress-io/cypress/issues/2370
+// the browser may not have sent a frame of the run's final state yet
+export async function flushVideoFrames (videoController: BrowserVideoController) {
+  if (!videoController.flushFrames) return
+
+  const span = telemetry.startSpan({ name: 'video:capture:flushFrames' })
+
+  try {
+    await Bluebird.resolve(videoController.flushFrames()).timeout(VIDEO_FLUSH_TIMEOUT_MS)
+    debug('flushed final video frames')
+  } catch (err) {
+    debug('flushing final video frames failed, ending capture with the frames received so far: %o', err)
+  }
+
+  span?.end()
+}
+
 async function waitForTestsToFinishRunning (options: { project: Project, browser: Browser, screenshots: ScreenshotMetadata[], videoCompression: number | boolean, exit: boolean, spec: SpecWithRelativeRoot, estimated: number, quiet: boolean, config: Cfg, shouldKeepTabOpen: boolean, isLastSpec: boolean, testingType: TestingType, videoRecording?: VideoRecording, protocolManager?: ProtocolManagerShape }) {
   if (globalThis.CY_TEST_MOCK?.waitForTestsToFinishRunning) return Promise.resolve(globalThis.CY_TEST_MOCK.waitForTestsToFinishRunning)
 
@@ -663,19 +681,8 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
 
   debug('received videoController %o', { videoController })
 
-  // https://github.com/cypress-io/cypress/issues/2370
-  // the browser may not have sent a frame of the run's final state yet
-  if (videoController?.flushFrames && !skippedSpec) {
-    const span = telemetry.startSpan({ name: 'video:capture:flushFrames' })
-
-    try {
-      await Bluebird.resolve(videoController.flushFrames()).timeout(VIDEO_FLUSH_TIMEOUT_MS)
-      debug('flushed final video frames')
-    } catch (err) {
-      debug('flushing final video frames failed, ending capture with the frames received so far: %o', err)
-    }
-
-    span?.end()
+  if (videoController && !skippedSpec) {
+    await flushVideoFrames(videoController)
   }
 
   if (screenshots) {

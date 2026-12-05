@@ -127,6 +127,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
    * page repaints, so a page that has stopped changing may never send one of its final state.
    */
   async writeCurrentVideoFrame (writeVideoFrame: WriteVideoFrame) {
+    await this.focusTabForScreenshot()
+
     const { data } = await this.sendDebuggerCommandFn('Page.captureScreenshot', { format: 'jpeg' })
     const frame = Buffer.from(data, 'base64')
 
@@ -144,6 +146,16 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     }
 
     writeVideoFrame(frame)
+  }
+
+  private async focusTabForScreenshot () {
+    if (!this.focusTabOnScreenshot) return
+
+    try {
+      await this.activateMainTab()
+    } catch (e) {
+      debugVerbose('Error while attempting to activate main tab: %o', e)
+    }
   }
 
   /**
@@ -675,13 +687,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       case 'take:screenshot': {
         debugVerbose('capturing screenshot')
 
-        if (this.focusTabOnScreenshot) {
-          try {
-            await this.activateMainTab()
-          } catch (e) {
-            debugVerbose('Error while attempting to activate main tab: %o', e)
-          }
-        }
+        await this.focusTabForScreenshot()
 
         let screenshot: Protocol.Page.CaptureScreenshotResponse
 

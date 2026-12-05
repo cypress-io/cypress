@@ -221,7 +221,12 @@ describe('lib/browsers/firefox', () => {
         // re-created or compression fails with a missing controller.
         // @see https://github.com/cypress-io/cypress/issues/18415
         expectCalledWith(videoApi.useFfmpegVideoController, expect.objectContaining({ webmInput: true }))
-        expectCalledWith(videoApi.onProjectCaptureVideoFrames, expect.any(Function))
+
+        const [onChunk] = videoApi.onProjectCaptureVideoFrames.mock.lastCall!
+        const chunk = Buffer.from('chunk for the next spec')
+
+        onChunk(chunk)
+        expect(writeVideoFrame).toHaveBeenCalledWith(chunk)
 
         const controllerOrder = videoApi.useFfmpegVideoController.mock.invocationCallOrder
         const navigateOrder = wdInstance.browsingContextNavigate.mock.invocationCallOrder
@@ -262,7 +267,7 @@ describe('lib/browsers/firefox', () => {
 
         // The flush passes chunks through without reading them, so these bytes stand in for
         // MediaRecorder output rather than being a real webm chunk
-        it('writes the next chunk before finishing the flush', async () => {
+        it('finishes the flush only after writing a chunk recorded entirely after it started', async () => {
           onChunk(Buffer.from('chunk recorded during the run'))
 
           let flushed = false
@@ -270,6 +275,7 @@ describe('lib/browsers/firefox', () => {
             flushed = true
           })
 
+          onChunk(Buffer.from('chunk cut just before the run ended'))
           await Promise.resolve()
           expect(flushed).toBe(false)
 

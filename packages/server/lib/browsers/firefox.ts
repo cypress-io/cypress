@@ -526,16 +526,17 @@ async function recordVideo (videoApi: RunModeVideoApi) {
 // @see https://github.com/cypress-io/cypress/issues/18415
 async function createVideoController (videoApi: RunModeVideoApi) {
   let receivedChunk = false
-  let waitingForNextChunk: Array<() => void> = []
+  let flushes: Array<{ chunksLeft: number, resolve: () => void }> = []
 
   const controller = await videoApi.useFfmpegVideoController({
     webmInput: true,
-    // The driver's MediaRecorder sends what it has recorded every 200ms, so frames of the run's
-    // final state arrive with the next chunk. If it never sent one, it never started recording.
+    // The driver's MediaRecorder sends what it has recorded every 200ms. The first chunk to arrive
+    // may have been cut before the run ended, so wait for the one after it, which was recorded
+    // entirely after the flush started. If no chunk ever arrived, the recorder never started.
     flushFrames: async () => {
       if (!receivedChunk) return
 
-      await new Promise<void>((resolve) => waitingForNextChunk.push(resolve))
+      await new Promise<void>((resolve) => flushes.push({ chunksLeft: 2, resolve }))
     },
   })
 
@@ -543,10 +544,9 @@ async function createVideoController (videoApi: RunModeVideoApi) {
     receivedChunk = true
     controller.writeVideoFrame(data)
 
-    const waiting = waitingForNextChunk
-
-    waitingForNextChunk = []
-    waiting.forEach((resolve) => resolve())
+    flushes.forEach((flush) => flush.chunksLeft--)
+    flushes.filter((flush) => flush.chunksLeft === 0).forEach((flush) => flush.resolve())
+    flushes = flushes.filter((flush) => flush.chunksLeft > 0)
   }
 
   return {

@@ -264,8 +264,9 @@ describe('lib/browsers/cdp_automation', () => {
     })
 
     describe('.writeCurrentVideoFrame', () => {
-      // Captured from Chromium with Page.startScreencast and Page.captureScreenshot. The 160x120
-      // screenshot was taken at a device scale factor of 2.
+      // Captured from Chromium with Page.startScreencast and Page.captureScreenshot. The 80x60 frame
+      // and screenshot were taken at a device scale factor of 1 and the 160x120 screenshot at 2, so
+      // the mismatched pair comes from two different scale factors.
       const fixture = (name: string) => fs.promises.readFile(path.join(__dirname, '../../support/fixtures/video', name))
       let screencastFrame: Buffer
 
