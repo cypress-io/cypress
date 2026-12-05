@@ -1,6 +1,6 @@
 import type { Span } from '@opentelemetry/api'
 import type { startSpanOptions, findActiveSpanOptions, contextObject } from './telemetry/index'
-import type {} from './browser-globals'
+import './browser-globals'
 import { Telemetry as TelemetryClass, TelemetryNoop } from './telemetry/index'
 import { WebTracerProvider } from '@opentelemetry/sdk-trace-web'
 import { browserDetectorSync } from '@opentelemetry/resources'

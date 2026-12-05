@@ -14,7 +14,7 @@ import type {} from './browser-globals'
 const singleton = () => window.cypressTelemetrySingleton
 
 export const telemetry = {
-  startSpan: (arg: startSpanOptions): Span | undefined | void => singleton()?.startSpan(arg),
+  startSpan: (arg: startSpanOptions): Span | undefined => singleton()?.startSpan(arg),
   getSpan: (arg: string): Span | undefined => singleton()?.getSpan(arg),
   findActiveSpan: (arg: findActiveSpanOptions): Span | undefined => singleton()?.findActiveSpan(arg),
   endActiveSpanAndChildren: (arg?: Span): void => singleton()?.endActiveSpanAndChildren(arg),
