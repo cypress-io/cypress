@@ -103,8 +103,7 @@ gulp.task(
 
     killExistingCypress,
 
-    // And we're finally ready for electron. Server-side changes need a
-    // restart of `yarn dev` to take effect.
+    // And we're finally ready for electron
     startCypressWatch,
   ),
 )

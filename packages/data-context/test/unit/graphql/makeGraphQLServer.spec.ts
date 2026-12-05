@@ -212,7 +212,7 @@ describe('makeGraphQLServer (integration)', () => {
 
         expect(lines).toHaveLength(1)
         expect(lines[0]).toContain('CypressInvalidField failed at (root): Cannot query field "notAField" on type "Query".')
-        // The stack would only point into graphql's validator
+        // Prints the message alone, without a stack from graphql's validator
         expect(lines[0]).not.toContain('node_modules/graphql')
       })
 

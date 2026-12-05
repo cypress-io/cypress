@@ -13,11 +13,12 @@ export function debugGraphQLErrors (operationName: string | null | undefined, er
   }
 
   for (const error of errors) {
-    // Print the stack only for an Error a resolver threw. A syntax or
-    // validation error's stack points into graphql itself, and a Cypress Cloud
-    // error's originalError is the plain `{ message, path }` from the response.
-    const thrownByResolver = error.originalError instanceof Error && !(error.originalError instanceof GraphQLError)
+    // Print the stack only for an Error thrown outside graphql, such as by a
+    // resolver. A syntax or validation error's stack points into graphql itself,
+    // and a Cypress Cloud error's originalError is the plain `{ message, path }`
+    // from the response, which has no stack.
+    const thrownOutsideGraphql = error.originalError instanceof Error && !(error.originalError instanceof GraphQLError)
 
-    debugErrors('%s failed at %s: %s', operationName ?? '(anonymous)', error.path?.join('.') ?? '(root)', thrownByResolver ? error.stack : error.message)
+    debugErrors('%s failed at %s: %s', operationName ?? '(anonymous)', error.path?.join('.') ?? '(root)', thrownOutsideGraphql ? error.stack : error.message)
   }
 }
