@@ -3,22 +3,11 @@
  */
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
-const runtime = vi.hoisted(() => {
-  return {
-    loaded: false,
-    init: vi.fn(),
-    loadRemote: vi.fn(),
-  }
-})
-
-vi.mock('@module-federation/runtime', () => {
-  runtime.loaded = true
-
-  return {
-    init: runtime.init,
-    loadRemote: runtime.loadRemote,
-  }
-})
+const runtime = {
+  loaded: false,
+  init: vi.fn(),
+  loadRemote: vi.fn(),
+}
 
 describe('cy.prompt', () => {
   const steps = ['Click the "click me" button']
@@ -38,6 +27,16 @@ describe('cy.prompt', () => {
     runtime.loaded = false
     runtime.init.mockReset()
     runtime.loadRemote.mockReset()
+
+    // Registered per test so a test that swaps in its own factory can't leak it
+    vi.doMock('@module-federation/runtime', () => {
+      runtime.loaded = true
+
+      return {
+        init: runtime.init,
+        loadRemote: runtime.loadRemote,
+      }
+    })
 
     Cypress = {
       backend: vi.fn(),
@@ -65,12 +64,22 @@ describe('cy.prompt', () => {
     const cyPrompt = vi.fn().mockReturnValue('prompt result')
     const createCyPrompt = vi.fn().mockResolvedValue(cyPrompt)
 
-    Cypress.backend.mockResolvedValue({ success: true })
+    let resolveReady: (result: { success: boolean }) => void = () => {}
+
+    Cypress.backend.mockReturnValue(new Promise((resolve) => resolveReady = resolve))
     runtime.loadRemote.mockResolvedValue({ default: { createCyPrompt } })
 
     await registerPrompt()
 
-    await expect(commands.prompt(steps)).resolves.toBe('prompt result')
+    const result = commands.prompt(steps)
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(runtime.loaded).toBe(false)
+
+    resolveReady({ success: true })
+
+    await expect(result).resolves.toBe('prompt result')
+    expect(runtime.loaded).toBe(true)
 
     expect(Cypress.backend).toHaveBeenCalledWith('wait:for:prompt:ready')
     expect(runtime.init).toHaveBeenCalledWith({
@@ -98,6 +107,5 @@ describe('cy.prompt', () => {
     await registerPrompt()
 
     await expect(commands.prompt(steps)).rejects.toThrow('refresh')
-    vi.doUnmock('@module-federation/runtime')
   })
 })
