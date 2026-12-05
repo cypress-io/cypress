@@ -131,6 +131,37 @@ export class VersionsDataSource {
 
     debug('#getLatestVersion')
 
+    // The opt-out covers everything collected without an account, which is all
+    // that #getTelemetryHeaders sends. The check itself still runs so the update
+    // notice keeps working.
+    const manifestHeaders: HeadersInit = process.env.CYPRESS_DISABLE_GUEST_TELEMETRY
+      ? { 'Content-Type': 'application/json' }
+      : await this.#getTelemetryHeaders()
+
+    try {
+      const manifestResponse = await this.ctx.util.fetch(CYPRESS_REMOTE_MANIFEST_URL, {
+        headers: manifestHeaders,
+      })
+
+      debug('retrieving latest version information with headers: %o', manifestHeaders)
+
+      const manifest = await manifestResponse.json() as { version: string }
+
+      debug('latest version information: %o', manifest)
+
+      return manifest.version ?? pkg.version
+    } catch (e) {
+      // ignore any error from this fetch, they are gracefully handled
+      // by showing the current version only
+      debug('Error fetching %s: %o', CYPRESS_REMOTE_MANIFEST_URL, e)
+
+      return pkg.version
+    } finally {
+      this._initialLaunch = false
+    }
+  }
+
+  async #getTelemetryHeaders (): Promise<HeadersInit> {
     const preferences = await this.ctx.config.localSettingsApi.getPreferences()
     const notificationPreferences: ('started' | 'failing' | 'passed' | 'failed' | 'cancelled' | 'errored')[] = [
       ...preferences.notifyWhenRunCompletes ?? [],
@@ -216,27 +247,7 @@ export class VersionsDataSource {
       debug('Not initial launch of Cypress, skipping dependency check')
     }
 
-    try {
-      const manifestResponse = await this.ctx.util.fetch(CYPRESS_REMOTE_MANIFEST_URL, {
-        headers: manifestHeaders,
-      })
-
-      debug('retrieving latest version information with headers: %o', manifestHeaders)
-
-      const manifest = await manifestResponse.json() as { version: string }
-
-      debug('latest version information: %o', manifest)
-
-      return manifest.version ?? pkg.version
-    } catch (e) {
-      // ignore any error from this fetch, they are gracefully handled
-      // by showing the current version only
-      debug('Error fetching %s: %o', CYPRESS_REMOTE_MANIFEST_URL, e)
-
-      return pkg.version
-    } finally {
-      this._initialLaunch = false
-    }
+    return manifestHeaders
   }
 
   private isFulfilled<R> (item: PromiseSettledResult<R>): item is PromiseFulfilledResult<R> {

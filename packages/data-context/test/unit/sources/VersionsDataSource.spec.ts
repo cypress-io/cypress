@@ -53,6 +53,7 @@ describe('VersionsDataSource', () => {
 
     afterEach(() => {
       vi.useRealTimers()
+      vi.unstubAllEnvs()
     })
 
     it('loads the manifest for the latest version with all headers and queries npm for release dates', async () => {
@@ -337,6 +338,27 @@ describe('VersionsDataSource', () => {
           }),
         },
       )
+    })
+
+    it('checks for updates without telemetry headers when guest telemetry is disabled', async () => {
+      vi.stubEnv('CYPRESS_DISABLE_GUEST_TELEMETRY', '1')
+
+      fetchMock.mockImplementation((url: string) => {
+        return Promise.resolve({
+          // @ts-expect-error - a bare `vi.fn()` resolves `never`
+          json: vi.fn().mockResolvedValue(url === CYPRESS_REMOTE_MANIFEST_URL ? { name: 'Cypress', version: '18.0.0' } : {}),
+        })
+      })
+
+      const versionsDataSource = new VersionsDataSource(ctx)
+      const versionInfo = await versionsDataSource.versionData()
+
+      expect(versionInfo.latest.version).toBe('18.0.0')
+      expect(fetchMock).toHaveBeenCalledWith(CYPRESS_REMOTE_MANIFEST_URL, {
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+      expect(isDependencyInstalledByNameStub).not.toHaveBeenCalled()
     })
   })
 })

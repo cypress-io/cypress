@@ -25,3 +25,7 @@ Every tap invocation reports itself once, on the way out, from `events.ts`: the 
 
 Setting `CYPRESS_DISABLE_GUEST_TELEMETRY` to any value turns that report off, and it is not a tap-only knob: it is the opt-out for everything Cypress collects without an account behind it. The paths that answer to it:
 
+- [`events.ts`](./events.ts): the tap invocation report above is not sent.
+- [`EventCollectorActions.ts`](../../../packages/data-context/src/actions/EventCollectorActions.ts): the app's anonymous and machine-linked events are not sent.
+- [`reporting_disabled.ts`](../../../packages/server/lib/cloud/reporting_disabled.ts): crash reports and Studio and `cy.prompt` error reports are not sent.
+- [`VersionsDataSource.ts`](../../../packages/data-context/src/sources/VersionsDataSource.ts): the update check in `cypress open` still runs, so the new-version notice keeps working, but it sends no machine id or usage headers.
