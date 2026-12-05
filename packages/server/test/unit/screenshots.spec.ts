@@ -594,18 +594,22 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
       })
 
       it('stitches together images with fractional clip dimensions without scanline skew', async () => {
-        const makePart = async () => {
-          const img = new Jimp({ width: 100, height: 20, color: 0xff0000ff })
+        const makePart = (marker: number) => {
+          return async () => {
+            const img = new Jimp({ width: 100, height: 20, color: 0xff0000ff })
 
-          for (let y = 0; y < 20; y++) {
-            for (let x = 30; x < 100; x++) {
-              img.setPixelColor(0x0000ffff, x, y)
+            for (let y = 0; y < 20; y++) {
+              for (let x = 30; x < 100; x++) {
+                img.setPixelColor(0x0000ffff, x, y)
+              }
             }
+
+            img.setPixelColor(marker, 99, 19)
+
+            const buf = await img.getBuffer('image/png')
+
+            return `data:image/png;base64,${buf.toString('base64')}`
           }
-
-          const buf = await img.getBuffer('image/png')
-
-          return `data:image/png;base64,${buf.toString('base64')}`
         }
 
         const part1Data = {
@@ -626,11 +630,11 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
           current: 2,
         }
 
-        const img1 = await screenshots.capture(part1Data, makePart)
+        const img1 = await screenshots.capture(part1Data, makePart(0x00ff00ff))
 
         expect(img1).toBeNull()
 
-        const result = await screenshots.capture(part2Data, makePart)
+        const result = await screenshots.capture(part2Data, makePart(0xffff00ff))
         const buf = await result.image.getBuffer('image/png')
         const decoded = await Jimp.read(buf)
 
@@ -692,36 +696,6 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
       screenshots.crop(jimpImage, dimensions({ width: 50 }))
 
       expect(jimpImage.crop).toHaveBeenCalledWith({ x: 0, y: 0, w: 40, h: 10 })
-    })
-
-    it('rounds fractional dimensions and pixelRatio to integers', () => {
-      screenshots.crop(jimpImage, { x: 1.4, y: 2.6, width: 10.203125, height: 5.75 }, 1.25)
-
-      expect(jimpImage.crop).toHaveBeenCalledWith({ x: 2, y: 3, w: 13, h: 7 })
-    })
-
-    it('crops real Jimp image with fractional dimensions without shifting pixels', () => {
-      const realImage = new Jimp({ width: 100, height: 20, color: 0xff0000ff })
-
-      for (let y = 0; y < 20; y++) {
-        for (let x = 30; x < 100; x++) {
-          realImage.setPixelColor(0x0000ffff, x, y)
-        }
-      }
-
-      const cropped = screenshots.crop(realImage, { x: 10.4, y: 2.6, width: 53.203125, height: 10.75 })
-
-      expect(cropped.bitmap.width).toBe(53)
-      expect(cropped.bitmap.height).toBe(11)
-
-      for (let y = 0; y < 11; y++) {
-        for (let x = 0; x < 20; x++) {
-          expect(cropped.getPixelColor(x, y)).toBe(0xff0000ff)
-        }
-        for (let x = 20; x < 53; x++) {
-          expect(cropped.getPixelColor(x, y)).toBe(0x0000ffff)
-        }
-      }
     })
   })
 

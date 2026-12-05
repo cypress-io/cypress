@@ -101,10 +101,9 @@ const intToRGBA = function (int: number): RGBAWithName {
 // when taking a 'runner' capture, we ensure the pixels ARE there
 
 const hasHelperPixels = function (image, pixelRatio) {
-  const offset = Math.round(pixelRatio)
   const topLeft = intToRGBA(image.getPixelColor(0, 0))
-  const topLeftRight = intToRGBA(image.getPixelColor(offset, 0))
-  const topLeftDown = intToRGBA(image.getPixelColor(0, offset))
+  const topLeftRight = intToRGBA(image.getPixelColor(1 * pixelRatio, 0))
+  const topLeftDown = intToRGBA(image.getPixelColor(0, 1 * pixelRatio))
   const bottomLeft = intToRGBA(image.getPixelColor(0, image.bitmap.height))
   const topRight = intToRGBA(image.getPixelColor(image.bitmap.width, 0))
   const bottomRight = intToRGBA(image.getPixelColor(image.bitmap.width, image.bitmap.height))
@@ -192,11 +191,10 @@ const crop = function (image, dimensions, pixelRatio = 1) {
 
   // Dimensions x/y can sometimes return negative numbers
   // https://github.com/cypress-io/cypress/issues/2034
-  // Round to integers so crop dimensions match stitched buffer dimensions (#35527).
-  const x = Math.max(0, Math.min(Math.round(dimensions.x), image.bitmap.width - 1))
-  const y = Math.max(0, Math.min(Math.round(dimensions.y), image.bitmap.height - 1))
-  const width = Math.min(Math.round(dimensions.width), image.bitmap.width - x)
-  const height = Math.min(Math.round(dimensions.height), image.bitmap.height - y)
+  const x = Math.max(0, Math.min(dimensions.x, image.bitmap.width - 1))
+  const y = Math.max(0, Math.min(dimensions.y, image.bitmap.height - 1))
+  const width = Math.min(dimensions.width, image.bitmap.width - x)
+  const height = Math.min(dimensions.height, image.bitmap.height - y)
 
   debug(`crop: from ${x}, ${y}`)
   debug(`        to ${width} x ${height}`)
