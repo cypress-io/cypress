@@ -54,7 +54,7 @@
     "@packages/icons": "0.0.0-development",
     "@packages/stderr-filtering": "0.0.0-development",
     "@packages/telemetry": "0.0.0-development",
-    "@types/mime": "^3.0.1",
+    "@types/mime": "^3.0.4",
     "axios": "^1.20.0",
     "better-sqlite3": "13.0.3",
     "bluebird": "3.7.2",
