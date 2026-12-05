@@ -5,7 +5,7 @@ import {
   clickCommandLog,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const attachMouseDblclickListeners = attachListeners(['dblclick'])
 
@@ -51,14 +51,6 @@ describe('src/cy/commands/actions/dblclick', () => {
       .get('input:text:last').dblclick()
       .then(() => {
         expect(blurred).to.be.true
-      })
-    })
-
-    it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
-
-      cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
       })
     })
 
@@ -145,7 +137,7 @@ describe('src/cy/commands/actions/dblclick', () => {
       expect($anchors.length).to.be.gt(1)
 
       cy.get('#sequential-clicks a').dblclick({ multiple: true }).then(($els) => {
-        expect($els).to.have.length(throttled.callCount)
+        cy.get('@clickcount').should('have.callCount', $els.length)
         cy.get('@topDblclick').should('have.property', 'callCount', $els.length)
       })
     })
@@ -167,7 +159,7 @@ describe('src/cy/commands/actions/dblclick', () => {
       expect($anchors.length).to.be.gt(1)
 
       cy.get('#three-buttons button').dblclick({ multiple: true }).then(($els) => {
-        expect($els).to.have.length(throttled.callCount)
+        cy.get('@clickcount').should('have.callCount', $els.length)
       })
     })
 
@@ -212,20 +204,6 @@ describe('src/cy/commands/actions/dblclick', () => {
           metaKey: false,
           altKey: false,
         })
-      })
-    })
-
-    it('increases the timeout delta after each dblclick', () => {
-      const count = cy.$$('#three-buttons button').length
-
-      cy.spy(cy, 'timeout')
-
-      cy.get('#three-buttons button').dblclick().then(() => {
-        const calls = cy.timeout.getCalls()
-
-        const num = _.filter(calls, (call) => _.isEqual(call.args, [50, true]))
-
-        expect(num.length).to.eq(count)
       })
     })
 

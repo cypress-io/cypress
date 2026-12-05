@@ -1,5 +1,5 @@
 import { assertLogLength } from '../../../support/utils'
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/submit', () => {
   beforeEach(function () {
@@ -95,6 +95,52 @@ describe('src/cy/commands/actions/submit', () => {
       })
     })
 
+    describe('when the submission navigates', () => {
+      const addForm = (attrs = '') => {
+        cy.$$(`<form id="navigating-form" action="/fixtures/generic.html" ${attrs}><input name="email" value="jordan.reyes@example.com"></form>`).appendTo(cy.$$('body'))
+      }
+
+      it('runs the next command against the submitted page', () => {
+        addForm()
+
+        cy.get('#navigating-form').submit()
+        cy.window().then((win) => {
+          expect(win.location.pathname).to.eq('/fixtures/generic.html')
+        })
+      })
+
+      it('runs the next command against the submitted page when a handler stops the submit event propagating', () => {
+        addForm()
+        cy.$$('#navigating-form')[0].addEventListener('submit', (e) => e.stopPropagation())
+
+        cy.get('#navigating-form').submit()
+        cy.window().then((win) => {
+          expect(win.location.pathname).to.eq('/fixtures/generic.html')
+        })
+      })
+
+      it('runs the next command against the submitted page for a form in a shadow root', () => {
+        const host = cy.$$('<div id="login-host"></div>').appendTo(cy.$$('body'))[0]
+
+        host.attachShadow({ mode: 'open' }).innerHTML = '<form id="shadow-form" action="/fixtures/generic.html"><input name="email" value="jordan.reyes@example.com"></form>'
+
+        cy.get('#login-host').shadow().find('#shadow-form').submit()
+        cy.window().then((win) => {
+          expect(win.location.pathname).to.eq('/fixtures/generic.html')
+        })
+      })
+
+      it('does not wait when the submission is cancelled', () => {
+        addForm()
+        cy.$$('#navigating-form').on('submit', (e) => e.preventDefault())
+        cy.spy(cy, 'timeout')
+
+        cy.get('#navigating-form').submit().then(() => {
+          expect(cy.timeout).not.to.be.calledWith(50, true)
+        })
+      })
+    })
+
     it('actually submits the form.', () => {
       let beforeunload = false
 
@@ -147,24 +193,6 @@ describe('src/cy/commands/actions/submit', () => {
       cy
       .get('form:first').submit().then(() => {
         expect(submitted).to.be.false
-      })
-    })
-
-    it('delays 50ms before resolving', () => {
-      cy.$$('form:first').on('submit', (e) => {
-        cy.spy(Promise, 'delay')
-      })
-
-      cy.get('form:first').submit().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'submit')
-      })
-    })
-
-    it('increases the timeout delta', () => {
-      cy.spy(cy, 'timeout')
-
-      cy.get('form:first').submit().then(() => {
-        expect(cy.timeout).to.be.calledWith(50, true)
       })
     })
 

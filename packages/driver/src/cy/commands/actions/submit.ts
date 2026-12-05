@@ -1,10 +1,9 @@
 import _ from 'lodash'
-import Promise from 'bluebird'
 
 import $dom from '../../../dom'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
-import $actionability from '../../actionability'
+import { watchFormSubmission } from '../../form_submission'
 import type { Log } from '../../../cypress/log'
 
 interface InternalSubmitOptions extends Partial<Cypress.Loggable & Cypress.Timeoutable> {
@@ -61,19 +60,22 @@ export default (Commands, Cypress, cy) => {
       // a submit event, so we need to dispatch this manually so
       // native event listeners and jquery can bind to it
       const submit = new Event('submit', { bubbles: true, cancelable: true })
-      const dispatched = form.dispatchEvent(submit)
+      const formSubmission = watchFormSubmission(cy, form)
 
-      // now we need to check to see if we should actually submit the form!
-      // dont submit the form if our dispatched event was canceled (false)
-      if (dispatched) {
-        form.submit()
+      try {
+        const dispatched = form.dispatchEvent(submit)
+
+        // dispatchEvent returns false when a listener cancels the submission
+        if (dispatched) {
+          form.submit()
+        }
+      } catch (err) {
+        formSubmission.stop()
+
+        throw err
       }
 
-      cy.timeout($actionability.delay, true)
-
-      return Promise
-      .delay($actionability.delay, 'submit')
-      .then(() => {
+      return formSubmission.settle().then(() => {
         const verifyAssertions = () => {
           return cy.verifyUpcomingAssertions(options.$el, options, {
             onRetry: verifyAssertions,

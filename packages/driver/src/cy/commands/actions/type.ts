@@ -7,6 +7,7 @@ import $selection from '../../../dom/selection'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
+import { watchFormSubmission } from '../../form_submission'
 import $Keyboard from '../../../cy/keyboard'
 
 import debugFn from 'debug'
@@ -535,28 +536,25 @@ export default function (Commands, Cypress, cy, state, config) {
       })
     }
 
-    return handleFocused()
+    const formSubmission = watchFormSubmission(cy, options.$el.get(0))
+
+    // `finally` rather than `catch`, since a cancelled command runs neither `then` nor `catch`
+    return Promise.try(handleFocused)
+    .then(formSubmission.settle)
+    .finally(formSubmission.stop)
     .then(() => {
-      cy.timeout($actionability.delay, true, 'type')
+      // commands that call cy.type may verify the subject themselves
+      if (options.verify === false) {
+        return options.$el
+      }
 
-      return Promise
-      .delay($actionability.delay, 'type')
-      .then(() => {
-        // command which consume cy.type may
-        // want to handle verification themselves
+      const verifyAssertions = () => {
+        return cy.verifyUpcomingAssertions(options.$el, options, {
+          onRetry: verifyAssertions,
+        })
+      }
 
-        if (options.verify === false) {
-          return options.$el
-        }
-
-        const verifyAssertions = () => {
-          return cy.verifyUpcomingAssertions(options.$el, options, {
-            onRetry: verifyAssertions,
-          })
-        }
-
-        return verifyAssertions()
-      })
+      return verifyAssertions()
     })
   }
 
