@@ -14,6 +14,8 @@ const debug = debugFn('cypress:driver:command:type')
 
 export const setUpType = (Cypress, state, config, keyboard, subject: any, chars: any, userOptions: Partial<InternalTypeOptions>) => {
   let updateTable
+  // logged as passed until validation accepts it
+  let typed = chars
 
   // allow the el we're typing into to be
   // changed by options -- used by cy.clear()
@@ -83,7 +85,7 @@ export const setUpType = (Cypress, state, config, keyboard, subject: any, chars:
       timeout: options.timeout,
       consoleProps () {
         return {
-          'Typed': `${chars}`,
+          'Typed': typed,
           'Applied To': $dom.getElements(options.$el),
           'Options': deltaOptions,
           'table': {
@@ -148,7 +150,9 @@ export const setUpType = (Cypress, state, config, keyboard, subject: any, chars:
     })
   }
 
-  return { options, chars: `${chars}`, updateTable }
+  typed = `${chars}`
+
+  return { options, chars: typed, updateTable }
 }
 
 export const getClearOptions = (config, userOptions: Partial<InternalClearOptions>): InternalClearOptions => {
