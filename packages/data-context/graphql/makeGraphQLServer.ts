@@ -22,8 +22,9 @@ import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 
 import { graphqlSchema } from './schema'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
-import { execute, formatError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
-import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
+import { execute, formatError, getOperationAST, GraphQLError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
+import type { DefinitionNode, DocumentNode, ExecutionArgs, ExecutionResult, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
+import type { SubscribePayload } from 'graphql-ws'
 
 const debug = debugLib(`cypress-verbose:graphql:operation`)
 const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
@@ -39,7 +40,11 @@ function debugGraphQLErrors (operationName: string | null | undefined, errors: r
   }
 
   for (const error of errors) {
-    debugErrors('%s failed at %s: %s', operationName ?? '(anonymous)', error.path?.join('.') ?? '(root)', error.originalError?.stack ?? error.stack ?? error.message)
+    // A syntax or validation error's stack points into graphql itself, so
+    // print the stack only for an error thrown outside graphql, such as by a resolver.
+    const thrownOutsideGraphql = error.originalError && !(error.originalError instanceof GraphQLError)
+
+    debugErrors('%s failed at %s: %s', operationName ?? '(anonymous)', error.path?.join('.') ?? '(root)', thrownOutsideGraphql ? error.stack : error.message)
   }
 }
 
@@ -246,7 +251,7 @@ async function executeGraphQLSocketRequest (validationRules: readonly Validation
     return
   }
 
-  let operation: GraphQLSocketPayload
+  let operation: GraphQLSocketPayload | undefined
   let document: DocumentNode
   let validationErrors: readonly GraphQLError[]
 
@@ -258,7 +263,7 @@ async function executeGraphQLSocketRequest (validationRules: readonly Validation
   } catch (e) {
     const errors = [locatedError(e, undefined)]
 
-    debugGraphQLErrors(undefined, errors)
+    debugGraphQLErrors(operation?.operationName, errors)
     callback({ data: null, errors })
 
     return
@@ -342,12 +347,9 @@ export const graphqlWS = (httpServer: Server, targetRoute: string, options: Grap
   const { dispose } = useServer({
     schema: graphqlSchema,
     context: () => getCtx(),
-    validate: (schema, document) => validate(schema, document, rules),
+    onSubscribe: (ctx, message) => prepareGraphqlWsOperation(message.payload, rules),
     onNext: (ctx, message, args, result) => {
       debugGraphQLErrors(args.operationName, result.errors)
-    },
-    onError: (ctx, message, errors) => {
-      debugGraphQLErrors(undefined, errors)
     },
   }, graphqlWs)
 
@@ -355,6 +357,40 @@ export const graphqlWS = (httpServer: Server, targetRoute: string, options: Grap
     server: graphqlWs,
     dispose: () => Promise.resolve(dispose()),
   }
+}
+
+/**
+ * Parses and validates a graphql-ws operation, and prints any errors with the
+ * operation's name. graphql-ws would otherwise do this itself, but it lets a
+ * syntax error throw past `onError` and close the socket, and its `onError`
+ * hook isn't told the operation name.
+ */
+function prepareGraphqlWsOperation (payload: SubscribePayload, rules: readonly ValidationRule[]): ExecutionArgs | readonly GraphQLError[] {
+  let document: DocumentNode
+  let errors: readonly GraphQLError[]
+
+  try {
+    document = parse(payload.query)
+    errors = validate(graphqlSchema, document, rules)
+  } catch (e) {
+    const parseErrors = [locatedError(e, undefined)]
+
+    debugGraphQLErrors(payload.operationName, parseErrors)
+
+    return parseErrors
+  }
+
+  if (!errors.length && !getOperationAST(document, payload.operationName)) {
+    errors = [new GraphQLError('Unable to identify operation')]
+  }
+
+  if (errors.length) {
+    debugGraphQLErrors(payload.operationName, errors)
+
+    return errors
+  }
+
+  return { schema: graphqlSchema, document, operationName: payload.operationName, variableValues: payload.variables }
 }
 
 const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {

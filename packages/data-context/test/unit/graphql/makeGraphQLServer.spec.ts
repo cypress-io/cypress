@@ -131,6 +131,7 @@ describe('makeGraphQLServer (integration)', () => {
     }
 
     const INVALID_FIELD: Operation = { query: 'query CypressInvalidField { notAField }', operationName: 'CypressInvalidField' }
+    const BROKEN_SYNTAX: Operation = { query: 'query CypressBrokenSyntax { machineId', operationName: 'CypressBrokenSyntax' }
     const MACHINE_ID: Operation = { query: 'query CypressMachineId { machineId }', operationName: 'CypressMachineId' }
     const MACHINE_ID_ERROR_MESSAGE = 'ENOENT: no such file or directory, open \'/etc/machine-id\''
 
@@ -206,12 +207,20 @@ describe('makeGraphQLServer (integration)', () => {
     ]
 
     describe.each(transports)('from $name', ({ send }) => {
-      it('prints an error from a query that fails validation', async () => {
+      it('prints the operation and message from a query that fails validation', async () => {
         await send(INVALID_FIELD)
 
         expect(lines).toHaveLength(1)
-        expect(lines[0]).toContain('failed at (root)')
-        expect(lines[0]).toContain('Cannot query field "notAField" on type "Query".')
+        expect(lines[0]).toContain('CypressInvalidField failed at (root): Cannot query field "notAField" on type "Query".')
+        // The stack would only point into graphql's validator
+        expect(lines[0]).not.toContain('node_modules/graphql')
+      })
+
+      it('prints the operation and message from a query with a syntax error', async () => {
+        await send(BROKEN_SYNTAX)
+
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toContain('CypressBrokenSyntax failed at (root): Syntax Error: Expected Name, found <EOF>.')
       })
 
       it('prints the operation, field path and original stack from a resolver that throws', async () => {
@@ -223,15 +232,6 @@ describe('makeGraphQLServer (integration)', () => {
         // The stack of the error the resolver threw, which points at this spec
         expect(lines[0]).toContain('makeGraphQLServer.spec.ts')
       })
-    })
-
-    it('names the operation for validation errors from the HTTP endpoint and socket.io handler', async () => {
-      await sendOverHttp(INVALID_FIELD)
-      await sendOverSocketIo(INVALID_FIELD)
-
-      expect(lines).toHaveLength(2)
-      expect(lines[0]).toContain('CypressInvalidField failed at (root)')
-      expect(lines[1]).toContain('CypressInvalidField failed at (root)')
     })
 
     it('prints nothing when the namespace is disabled', async () => {
