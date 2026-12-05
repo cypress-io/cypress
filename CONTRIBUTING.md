@@ -310,7 +310,7 @@ Alternatively, you can run `yarn dev` at the root of this repository to bypass t
 
 Neither command restarts when you change server-side code, such as `packages/server`, `packages/data-context` or `packages/scaffold-config`. Stop the command and run it again to pick up those changes.
 
-GraphQL errors show up in the browser's DevTools console. To print them in the terminal too, with each error's operation name and field path, plus the stack when a resolver throws, run with `DEBUG=cypress:data-context:graphql:errors`. `DEBUG=cypress:*` includes it.
+GraphQL errors show up in the browser's DevTools console. To print them in the terminal too, with each error's field path and, where known, its operation name, plus the stack when a resolver throws, run with `DEBUG=cypress:data-context:graphql:errors`. `DEBUG=cypress:*` includes it.
 
 #### Adding new Dependencies
 

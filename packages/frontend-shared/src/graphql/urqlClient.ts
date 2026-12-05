@@ -7,7 +7,6 @@ import {
 } from '@urql/core'
 import type { Exchange,
   Client,
-  CombinedError,
 } from '@urql/core'
 import { devtoolsExchange } from '@urql/devtools'
 import type { SocketShape } from '@packages/socket/browser/client'
@@ -25,7 +24,7 @@ import { urqlFetchSocketAdapter } from './urqlFetchSocketAdapter'
 import { initializeGlobalSubscriptions } from './urqlGlobalSubscriptions'
 import type { GlobalSubscriptions_PushFragmentSubscription } from '../generated/graphql'
 
-export function showError (error: CombinedError) {
+export function showError (error: unknown) {
   // eslint-disable-next-line
   console.error(error)
 }
@@ -48,8 +47,7 @@ export function makeCacheExchange (schema: any = urqlSchema) {
             cache.writeFragment(toPush.fragment, toPush.data, toPush.variables ?? {})
 
             if (toPush.errors?.length) {
-              // eslint-disable-next-line no-console
-              console.error(toPush.errors)
+              showError(toPush.errors)
             }
           }
         },

@@ -88,6 +88,7 @@ describe('GraphQLDataSource', () => {
 
         const body = await res.json()
 
+        // Not a captured Cloud response: a made-up message in the GraphQL errors format
         body.data.cloudViewer.fullName = null
         body.errors = [{ message: 'Unable to load the user profile', path: ['cloudViewer', 'fullName'] }]
 
