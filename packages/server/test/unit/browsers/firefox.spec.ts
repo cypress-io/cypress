@@ -469,12 +469,9 @@ describe('lib/browsers/firefox', () => {
           'network.fetchError',
           'browsingContext.contextCreated',
           'browsingContext.contextDestroyed',
-          'browsingContext.userPromptOpened',
-          'script.message',
         ] })
 
-        expectCalledWith(wdInstance.sessionSubscribe, { events: ['browsingContext.navigationStarted'] })
-        expectCalledWith(wdInstance.sessionSubscribe, { events: ['browsingContext.historyUpdated'] })
+        expect(wdInstance.sessionSubscribe).toHaveBeenCalledOnce()
 
         expectCalledWith(wdInstance.browsingContextGetTree, {})
 

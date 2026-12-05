@@ -163,8 +163,7 @@ export default function (Commands, Cypress, cy, state) {
   // cy.stub() and its behavior methods are synchronous, but each change reaches the AUT through automation.
   // The next command waits for them, so a stub can't be called before the behavior set up for it is in place.
   const pendingRemoteChanges = new Set<Promise<unknown>>()
-
-  Cypress.on('command:start:async', () => Promise.all(pendingRemoteChanges))
+  let isWaitingForRemoteChanges = false
 
   const resetRemoteAgents = () => {
     if (!remoteAgents.size) {
@@ -323,6 +322,12 @@ export default function (Commands, Cypress, cy, state) {
       .finally(() => pendingRemoteChanges.delete(change))
 
       pendingRemoteChanges.add(change)
+
+      // registered on first use so a spec that never stubs the AUT's window doesn't wait on it
+      if (!isWaitingForRemoteChanges) {
+        isWaitingForRemoteChanges = true
+        Cypress.on('command:start:async', () => Promise.all(pendingRemoteChanges))
+      }
     }
 
     const addBehaviors = (target, args?: unknown[]) => {

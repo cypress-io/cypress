@@ -70,7 +70,6 @@ describe('@packages/driver/src/cypress/command_queue', () => {
       once: vi.fn(),
       removeListener: vi.fn(),
       log: vi.fn(),
-      config: vi.fn(),
     }
 
     ;(globalThis as any).Cypress = Cypress
@@ -81,6 +80,7 @@ describe('@packages/driver/src/cypress/command_queue', () => {
       isCy: () => false,
       fail: vi.fn(),
       setSubjectForChainer: vi.fn(),
+      driver: { commands: [], readsAutDirectly: true },
     }
 
     runnable = {

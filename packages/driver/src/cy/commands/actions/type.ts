@@ -83,7 +83,7 @@ export const setUpType = (Cypress, state, config, keyboard, subject: any, chars:
       timeout: options.timeout,
       consoleProps () {
         return {
-          'Typed': chars,
+          'Typed': `${chars}`,
           'Applied To': $dom.getElements(options.$el),
           'Options': deltaOptions,
           'table': {

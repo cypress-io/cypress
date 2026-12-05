@@ -222,7 +222,7 @@ describe('config/src/project/utils', () => {
     it('ignores experimentalDriver in the config file', async () => {
       const cfg = await mergeDefaults({ projectRoot: '/foo/bar/', supportFile: false, experimentalDriver: true }, {}, {}, getFilesByGlob)
 
-      expect(cfg.experimentalDriver).toBe(false)
+      expect(cfg).not.toHaveProperty('experimentalDriver')
     })
 
     it('requires baseUrl', () => {

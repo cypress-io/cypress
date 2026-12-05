@@ -11,6 +11,13 @@ import type { NetworkFetchErrorParameters, NetworkResponseCompletedParameters, N
 import { AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
 import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
+vi.mock('../../../lib/automation/commands/remote_aut_script', async (importOriginal) => {
+  return {
+    ...await importOriginal<typeof import('../../../lib/automation/commands/remote_aut_script')>(),
+    getRemoteAutScript: vi.fn().mockResolvedValue('remoteAutScript()'),
+  }
+})
+
 // make sure testing promises resolve before asserting on async function conditions
 const flushPromises = () => {
   return new Promise<void>((resolve) => {
@@ -90,6 +97,30 @@ describe('lib/browsers/bidi_automation', () => {
 
       expect(vi.mocked(mockWebdriverClient.on).mock.calls.length).toBeGreaterThan(0)
       expect(vi.mocked(mockWebdriverClient.off).mock.calls).toEqual(vi.mocked(mockWebdriverClient.on).mock.calls)
+    })
+
+    it('subscribes to the experimental driver\'s events only when the remote AUT script is added', async () => {
+      mockWebdriverClient.sessionSubscribe = vi.fn().mockImplementation(async ({ events }) => {
+        if (events.includes('browsingContext.historyUpdated')) {
+          throw new Error('unknown event')
+        }
+      })
+
+      mockWebdriverClient.scriptAddPreloadScript = vi.fn().mockResolvedValue({ script: 'script-1' })
+
+      const bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
+
+      // @ts-expect-error - remoteAgent is private
+      bidiAutomationInstance.remoteAgent.preload = vi.fn().mockResolvedValue(undefined)
+
+      expect(mockWebdriverClient.sessionSubscribe).not.toHaveBeenCalled()
+
+      await bidiAutomationInstance.addRemoteAutScript({ primaryOrigin: 'http://localhost:3500', namespace: '__cypress' })
+
+      expectCalledWith(mockWebdriverClient.sessionSubscribe, { events: ['browsingContext.userPromptOpened', 'script.message'] })
+      expectCalledWith(mockWebdriverClient.sessionSubscribe, { events: ['browsingContext.navigationStarted'] })
+      expectCalledWith(mockWebdriverClient.sessionSubscribe, { events: ['browsingContext.historyUpdated'] })
+      expect(mockWebdriverClient.scriptAddPreloadScript).toHaveBeenCalledExactlyOnceWith({ functionDeclaration: '() => remoteAutScript()' })
     })
 
     describe('experimental driver dialogs and stubs', () => {

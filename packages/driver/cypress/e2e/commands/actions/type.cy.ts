@@ -3140,6 +3140,13 @@ describe('src/cy/commands/actions/type - #type', () => {
         })
       })
 
+      it('shows a number it typed as a string', () => {
+        // @ts-expect-error - numbers work in text inputs only and error in other inputs
+        cy.get('input:first').type(123).then(function () {
+          expect(this.lastLog.invoke('consoleProps').props.Typed).to.eq('123')
+        })
+      })
+
       it('has a table of mouse events', () => {
         cy.get(':text:first').type('hi')
         .then(function ($input) {

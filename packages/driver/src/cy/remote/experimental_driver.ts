@@ -79,6 +79,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
 
+    flushRemoteErrors: () => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}),
+
     // The server has already answered the dialog; it blocks the runner too while it's open.
     // A window:confirm handler can't change that answer, so it's flagged.
     onRemoteDialog ({ type, message, accepted }: RemoteDialog) {

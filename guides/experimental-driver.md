@@ -6,7 +6,7 @@ This guide records where the experimental driver behaves differently from the le
 
 ## How it's set up
 
-- **It's turned on with an environment variable, not a config option.** Set `CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1` (or `true`) when starting Cypress, for example `CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1 npx cypress run`. It applies to the whole run: the config file, per-suite and per-test overrides and `Cypress.config()` can't switch it. Internally it's still the `experimentalDriver` key in the resolved config, which the driver, proxy and server read.
+- **It's turned on with an environment variable, not a config option.** Set `CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1` (or `true`) when starting Cypress, for example `CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1 npx cypress run`. It applies to the whole run: the config file, per-suite and per-test overrides and `Cypress.config()` can't switch it. Internally it's the `experimentalDriver` key in the resolved config, which the driver, proxy and server read; the key is only there when the variable is set.
 - **`baseUrl` is required.** Config validation fails without it. Set it to the URL of the app under test.
 - **The runner never moves.** It's served from `cypress-runner.<baseUrl's site>` (or Cypress's own `localhost:<port>` when `baseUrl` is localhost or an IP), cross-origin to the AUT, and every `cy.visit` only changes the AUT iframe's `src`. Legacy moves the runner to the first origin a test visits and restarts the test; the experimental driver never restarts a test.
 - **The AUT iframe is sandboxed**, so the app can't navigate the top frame.
@@ -131,3 +131,7 @@ These ship with the experimental driver work but change behavior without it:
 - **Firefox and WebKit** close leftover tabs before each test, as Chrome does.
 - **WebKit** no longer leaves a new tab's first request hanging, so `target=_blank` tabs open.
 - **`document.cookie` under `cy.origin`** treats a cookie written with a `Domain` attribute as a domain cookie rather than a host-only one, so deleting it through `document.cookie` also removes it from the browser.
+- **The proxy records the AUT's URL when its document is answered with a 304**, as it does for a 200, so cross-origin cookies are attached for the page the AUT is on.
+- **Chromium frame evaluation** (`get:aut:url`, `get:aut:title`, reload, history navigation and `cy.press`) runs only in a frame's main world, never in an isolated world such as an extension's.
+- **`cy.screenshot`** restores the AUT's scroll position and overflow styles when it fails, such as on a zero-height element.
+- **`.scrollIntoView`** checks `duration` and `easing` before it scrolls, so an invalid value no longer leaves the window's `contentWindow` property set.

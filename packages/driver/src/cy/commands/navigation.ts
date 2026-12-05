@@ -1229,9 +1229,10 @@ export default (Commands, Cypress, cy, state, config) => {
         })
       }
 
-      return Promise.resolve(cy.driver.visit?.getAutHref())
-      .then((autHref) => visit(typeof autHref === 'string' ? autHref : undefined))
-      .timeout(options.timeout ?? config('pageLoadTimeout'), 'visit')
+      const visiting = cy.driver.visit ? cy.driver.visit.getAutHref().then(visit) : visit()
+
+      return visiting
+      .timeout(options.timeout, 'visit')
       .catch(Promise.TimeoutError, () => {
         return timedOutWaitingForPageLoad(options.timeout, options._log)
       }).finally(() => {

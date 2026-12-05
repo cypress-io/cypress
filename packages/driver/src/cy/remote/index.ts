@@ -11,15 +11,6 @@ export { isRemoteElement, isRemoteSubject } from './remote_element'
 
 export const isExperimentalDriverEnabled = (Cypress: Pick<ICypress, 'config'>) => Cypress.config('experimentalDriver' as keyof Cypress.Config) === true
 
-// AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
-export const flushRemoteErrors = (Cypress: AgentCypress) => {
-  if (!isExperimentalDriverEnabled(Cypress)) {
-    return Promise.resolve()
-  }
-
-  return Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {})
-}
-
 // what callAgent uses of Cypress
 type AgentCypress = Pick<ICypress, 'config' | 'browser' | 'action' | 'state'> & { automation: (message: string, data: unknown) => PromiseLike<unknown> }
 

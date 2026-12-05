@@ -484,7 +484,12 @@ export function mergeDefaults (
     throw errors.throwErr('INVALID_CYPRESS_INTERNAL_ENV', config.cypressEnv)
   }
 
-  config.experimentalDriver = isExperimentalDriverEnabled()
+  // left out unless enabled, so it doesn't show up in the config of a run that doesn't use it
+  if (isExperimentalDriverEnabled()) {
+    config.experimentalDriver = true
+  } else {
+    delete config.experimentalDriver
+  }
 
   delete config.envFile
 

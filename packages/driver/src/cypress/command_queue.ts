@@ -11,7 +11,6 @@ import type $Command from './command'
 import type { StateFunc } from './state'
 import type { $Cy } from './cy'
 import type { IStability } from '../cy/stability'
-import { flushRemoteErrors } from '../cy/remote'
 
 const debugErrors = Debug('cypress:driver:errors')
 const debug = Debug('cypress:driver:command_queue')
@@ -469,12 +468,7 @@ export class CommandQueue extends Queue<$Command> {
         // trigger queue is almost finished
         Cypress.action('cy:command:queue:before:end')
 
-        return flushRemoteErrors(Cypress).then(() => {
-          // an AUT error that arrived during the flush failed the test
-          if (this.stopped) {
-            return null
-          }
-
+        const endQueue = () => {
           // we need to wait after all commands have
           // finished running if the application under
           // test is no longer stable because we cannot
@@ -491,6 +485,15 @@ export class CommandQueue extends Queue<$Command> {
 
             return null
           })
+        }
+
+        if (!this.cy.driver.flushRemoteErrors) {
+          return endQueue()
+        }
+
+        return this.cy.driver.flushRemoteErrors().then(() => {
+          // an AUT error that arrived during the flush failed the test
+          return this.stopped ? null : endQueue()
         })
       }
 

@@ -133,12 +133,15 @@ export class BidiAutomation {
     'network.fetchError',
     'browsingContext.contextCreated',
     'browsingContext.contextDestroyed',
+  ]
+
+  static REMOTE_BIDI_EVENTS = [
     'browsingContext.userPromptOpened',
     'script.message',
   ]
 
   // subscribed one at a time, since older Firefox releases reject the newer ones
-  static BIDI_NAVIGATION_EVENTS = [
+  static REMOTE_BIDI_NAVIGATION_EVENTS = [
     'browsingContext.navigationStarted',
     'browsingContext.load',
     'browsingContext.navigationFailed',
@@ -889,6 +892,15 @@ export class BidiAutomation {
 
   // not tied to a context, so it covers every tab of the session
   async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    await this.webDriverClient.sessionSubscribe({ events: BidiAutomation.REMOTE_BIDI_EVENTS })
+    await Promise.all(BidiAutomation.REMOTE_BIDI_NAVIGATION_EVENTS.map(async (event) => {
+      try {
+        await this.webDriverClient.sessionSubscribe({ events: [event] })
+      } catch (err) {
+        debug('could not subscribe to %s: %s', event, err?.message)
+      }
+    }))
+
     await this.webDriverClient.scriptAddPreloadScript({ functionDeclaration: `() => ${await getRemoteAutScript(config, { reportErrors: true })}` })
 
     await this.remoteAgent.preload()

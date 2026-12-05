@@ -21,6 +21,8 @@ export interface Driver {
   onRemoteDialog?: (dialog: RemoteDialog) => void
   onRemoteNavigation?: (navigation: RemoteNavigation) => unknown
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
+  // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
+  flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
