@@ -9,6 +9,9 @@ import {
   shouldTestRunTitle,
 } from '../src/utils'
 import { plugin } from '../src/plugin'
+import { mkdtempSync, writeFileSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import path from 'path'
 
 describe('utils', () => {
   describe('parseTitleGrep', () => {
@@ -642,6 +645,27 @@ describe('utils', () => {
         const result = plugin(config)
 
         expect(result).toBeDefined()
+      })
+
+      it('keeps specs where grep matches the full title spanning suite and test names', () => {
+        const dir = mkdtempSync(path.join(tmpdir(), 'cypress-grep-'))
+        const matching = path.join(dir, 'login.cy.ts')
+        const other = path.join(dir, 'other.cy.ts')
+
+        writeFileSync(matching, `describe('Login', () => { it('shows the form', () => {}) })`)
+        writeFileSync(other, `describe('Signup', () => { it('shows the form', () => {}) })`)
+
+        try {
+          const result = plugin({
+            specPattern: [`${dir.replace(/\\/g, '/')}/*.cy.ts`],
+            excludeSpecPattern: [],
+            expose: { grepFilterSpecs: true, grep: 'Login shows' },
+          })
+
+          expect(result.specPattern).toEqual([matching.replace(/\\/g, '/')])
+        } finally {
+          rmSync(dir, { recursive: true, force: true })
+        }
       })
     })
   })
