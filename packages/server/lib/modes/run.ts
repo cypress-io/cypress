@@ -13,6 +13,7 @@ import { Reporter } from '../reporter'
 import browserUtils from '../browsers'
 import { openProject } from '../open_project'
 import * as videoCapture from '../video_capture'
+import { findFfmpeg } from '../util/ffmpeg'
 import { fs, getPath } from '../util/fs'
 import runEvents from '../plugins/run_events'
 import { endRunOnConfigProcessExit, isConfigProcessExit, wasConfigProcessExitReported } from '../util/config_process_exit'
@@ -348,6 +349,20 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
   debug('created videoRecording %o', { videoRecording })
 
   return videoRecording
+}
+
+async function canRecordVideo () {
+  const ffmpeg = await findFfmpeg()
+
+  if (ffmpeg.found) {
+    videoCapture.setFfmpegPath(ffmpeg.path)
+
+    return true
+  }
+
+  errors.warning('VIDEO_FFMPEG_NOT_FOUND', ffmpeg)
+
+  return false
 }
 
 const warnVideoCaptureFailed = (err) => {
@@ -1236,6 +1251,8 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
+  const video = config.video && await canRecordVideo()
+
   async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
     const results = await runSpecs({
       autoCancelAfterFailures,
@@ -1256,7 +1273,7 @@ async function ready (options: ReadyOptions) {
       tag,
       specPattern,
       videosFolder: config.videosFolder,
-      video: config.video,
+      video,
       videoCompression: config.videoCompression,
       headed: options.headed,
       quiet: options.quiet,

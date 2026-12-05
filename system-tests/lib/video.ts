@@ -3,8 +3,6 @@ import Debug from 'debug'
 import ffmpeg from 'fluent-ffmpeg'
 import utils from 'fluent-ffmpeg/lib/utils'
 import { PassThrough, Writable } from 'stream'
-// sets fluent-ffmpeg's path to the ffmpeg bundled with Cypress
-import '@packages/server/lib/video_capture'
 
 const debug = Debug('cypress:system-tests:video')
 

@@ -1,0 +1,5 @@
+[31mWarning: Videos will not be recorded because Cypress could not find ffmpeg.[39m
+[31m[39m
+[31mCypress needs ffmpeg to record videos when [33mvideo[39m[31m is enabled. Install ffmpeg and add it to your PATH, or set the [33mFFMPEG_PATH[39m[31m environment variable to its location.[39m
+[31m[39m
+[31mThis warning will not affect or change the exit code.[39m
