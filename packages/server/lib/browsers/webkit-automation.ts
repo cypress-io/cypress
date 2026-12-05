@@ -130,9 +130,7 @@ export class WebKitAutomation {
       },
       // WebKit's recording stops when the page closes, so let the page paint its final state first.
       // The second animation frame only starts once the first one has been painted.
-      flushFrames: async () => {
-        await this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-      },
+      flushFrames: () => this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))),
       async restart () {
         // WebKit records to a page-scoped Playwright video that is finalized on page close, so a
         // single controller cannot be restarted to record a second spec. Instead of re-using the

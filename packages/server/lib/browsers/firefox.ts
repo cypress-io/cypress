@@ -526,7 +526,7 @@ async function recordVideo (videoApi: RunModeVideoApi) {
 // @see https://github.com/cypress-io/cypress/issues/18415
 async function createVideoController (videoApi: RunModeVideoApi) {
   let receivedChunk = false
-  let flushes: Array<{ chunksLeft: number, resolve: () => void }> = []
+  let pendingFlush: { chunksLeft: number, resolve: () => void } | undefined
 
   const controller = await videoApi.useFfmpegVideoController({
     webmInput: true,
@@ -537,18 +537,21 @@ async function createVideoController (videoApi: RunModeVideoApi) {
     flushFrames: async () => {
       if (!receivedChunk) return
 
-      await new Promise<void>((resolve) => flushes.push({ chunksLeft: 2, resolve }))
+      await new Promise<void>((resolve) => {
+        pendingFlush = { chunksLeft: 2, resolve }
+      })
     },
   })
 
   const onChunk = (data: Buffer) => {
     receivedChunk = true
 
-    if (!controller.writeVideoFrame(data)) return
+    if (!controller.writeVideoFrame(data) || !pendingFlush) return
 
-    flushes.forEach((flush) => flush.chunksLeft--)
-    flushes.filter((flush) => flush.chunksLeft === 0).forEach((flush) => flush.resolve())
-    flushes = flushes.filter((flush) => flush.chunksLeft > 0)
+    if (--pendingFlush.chunksLeft === 0) {
+      pendingFlush.resolve()
+      pendingFlush = undefined
+    }
   }
 
   return {
