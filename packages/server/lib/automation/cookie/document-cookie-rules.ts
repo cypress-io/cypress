@@ -1,4 +1,5 @@
 import { Cookie, canonicalDomain, defaultPath, domainMatch, getPublicSuffix, pathMatch } from 'tough-cookie'
+import { expiryTime, tryCanonicalDomain } from './jar'
 
 // Shared with the cross-origin AUT injection, so both apply the rules a browser
 // applies to a document.cookie write that tough-cookie does not.
@@ -22,7 +23,7 @@ const hasRegistrableDomain = (domain: string) => {
   if (!domain.includes('.') || isIpAddress(domain)) return false
 
   try {
-    return getPublicSuffix(domain) !== null
+    return getPublicSuffix(domain) !== undefined
   } catch {
     // tough-cookie throws for special-use TLDs such as .test and .localhost, which are not public suffixes
     return true
@@ -77,7 +78,12 @@ export const parseDocumentCookie = (cookieString: string, pathname: string): Coo
   }
 
   if (cookie.domain) {
-    cookie.domain = canonicalDomain(cookie.domain)
+    const domain = tryCanonicalDomain(cookie.domain)
+
+    // browsers ignore a write whose Domain they can't parse
+    if (domain === undefined) return
+
+    cookie.domain = domain
   }
 
   if (!cookie.path) {
@@ -114,7 +120,7 @@ export const meetsDocumentCookieRules = (cookie: Pick<Cookie, 'key' | 'value' | 
 
 // document.cookie can't replace an HttpOnly cookie, and an insecure page can't shadow a Secure one
 // TTL() does not count the time since a Max-Age cookie was created
-export const isExpired = (cookie: Pick<Cookie, 'expiryTime'>) => cookie.expiryTime() <= Date.now()
+export const isExpired = (cookie: Pick<Cookie, 'expiryTime' | 'creation'>) => expiryTime(cookie) <= Date.now()
 
 // browsers report an IPv6 host in brackets and a domain cookie with a leading dot
 export const isSameCookie = (existing: ExistingCookie, cookie: StoredCookie) => {
