@@ -1,5 +1,6 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
+import { existsSync } from 'fs'
 import { glob } from 'fs/promises'
 import { getPackageDetailsFromPatchFilename } from 'patch-package/dist/PackageDetails'
 import path from 'path'
@@ -89,8 +90,11 @@ const assertNoDuplicatePackagesPlugin: webpack.WebpackPluginInstance = {
           const root = resource ? packageRootOf(resource) : undefined
 
           if (root) {
-            const { name, version } = require(path.join(root, 'package.json'))
-            const key = `${name}@${version}`
+            const manifestPath = path.join(root, 'package.json')
+            const manifest: { name?: string, version?: string } = existsSync(manifestPath) ? require(manifestPath) : {}
+            // Without a name and version to compare, a root can't be another
+            // package's duplicate, so it gets a key of its own.
+            const key = manifest.name && manifest.version ? `${manifest.name}@${manifest.version}` : root
 
             rootsByPackage.set(key, (rootsByPackage.get(key) ?? new Set()).add(root))
           }
@@ -108,30 +112,14 @@ const assertNoDuplicatePackagesPlugin: webpack.WebpackPluginInstance = {
 
 // The driver nohoists all of its dependencies, so a package it shares with a
 // hoisted one, such as common-tags with @packages/config, is installed twice at
-// the same version. Only that version of each package below is bundled, so both
-// bundles alias every request for it to the copy the runner resolves.
-const globalDedupes = ['bluebird', 'common-tags', 'lodash']
-
-for (const name of globalDedupes) {
-  checkDedupe(name, packageDir(name, driverDir), packageDir(name, __dirname))
-}
-
-const resolve: webpack.ResolveOptions = {
-  ...commonConfig.resolve,
-  alias: {
-    'bluebird': require.resolve('bluebird'),
-    'common-tags': packageDir('common-tags', __dirname),
-    'lodash': require.resolve('lodash'),
-  },
-}
-
-// More packages the driver installs twice at the same version. Each redirect
-// applies only to modules under `issuer`: their requests for `name` load the
-// copy that `target` resolves, so the driver's `import debug from 'debug'`
-// loads the root copy. Requests from anywhere else are untouched, so mocha
-// still loads its own nested debug.
-const scopedDedupes = [
+// the same version. Each redirect applies only to modules under `issuer`: their
+// requests for `name` load the copy that `target` resolves, so the driver's
+// `import debug from 'debug'` loads the root copy. Requests from anywhere else
+// are untouched, so mocha still loads its own nested debug.
+const dedupes = [
+  { name: 'common-tags', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'debug', issuer: path.join(driverDir, 'src'), target: rootDir },
+  { name: 'lodash', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'minimatch', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'url-parse', issuer: path.join(driverDir, 'src'), target: rootDir },
   { name: 'ms', issuer: packageDir('debug', packageDir('mocha', driverDir)), target: rootDir },
@@ -143,12 +131,14 @@ const scopedDedupes = [
   },
 ]
 
-const dedupeRules: webpack.RuleSetRule[] = scopedDedupes.map(({ name, issuer, target }) => {
+const dedupeRules: webpack.RuleSetRule[] = dedupes.map(({ name, issuer, target }) => {
   const to = packageDir(name, target)
 
   checkDedupe(name, packageDir(name, issuer), to)
 
-  return { include: issuer, resolve: { alias: { [name]: to } } }
+  // webpack matches a string `include` as a prefix, so without the separator
+  // the rule for `node_modules/url` would also cover `node_modules/url-parse`.
+  return { include: `${issuer}${path.sep}`, resolve: { alias: { [name]: to } } }
 })
 
 // Scoped to requests made from source-map's own files, so any other
@@ -198,7 +188,6 @@ const mainConfig: webpack.Configuration = {
   },
   externalsType: 'window',
   externals: Object.fromEntries(HOST_MODULE_SPECIFIERS.map((specifier) => [specifier, [HOST_MODULES_GLOBAL, specifier]])),
-  resolve,
 }
 
 // The runner and reporter compile against their own react, react-dom and mobx
@@ -229,6 +218,13 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
+mainConfig.resolve = {
+  ...mainConfig.resolve,
+  alias: {
+    'bluebird': require.resolve('bluebird'),
+  },
+}
+
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
@@ -240,7 +236,6 @@ const crossOriginConfig: webpack.Configuration = {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
   },
-  resolve,
 }
 
 const mainInjectionConfig: webpack.Configuration = {
