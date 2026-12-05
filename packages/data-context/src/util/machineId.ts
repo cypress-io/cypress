@@ -8,8 +8,8 @@ import Debug from 'debug'
 const debug = Debug('cypress:data-context:util:machineId')
 
 /**
- * Where the id came from, so telemetry can tell a machine's own identifier from
- * a hostname (which in a container usually changes with each container) or a
+ * Where the id came from, to tell a machine's own identifier apart from a
+ * hostname (which in a container usually changes with each container) or a
  * missing one.
  */
 export type MachineIdSource = 'os' | 'hostname' | 'none'
