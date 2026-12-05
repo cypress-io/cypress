@@ -53,9 +53,9 @@ export const automationCookieToToughCookie = (automationCookie: SerializableAuto
   }
 
   return new Cookie({
-    // `.example.com` becomes `example.com`: tough-cookie's store keys on the dot-stripped
+    // `.Example.com` becomes `example.com`: tough-cookie's store keys on the canonical
     // domain and `getCookies` only searches those keys
-    domain: automationCookie.domain?.replace(/^\./, '') || defaultDomain,
+    domain: (automationCookie.domain && canonicalDomain(automationCookie.domain)) || defaultDomain,
     // tough-cookie reads maxAge ahead of expires and counts it from when this cookie is made,
     // and the expiry already counts it from when the original was
     ...(expiry ? { expires: expiry } : { maxAge: automationCookie.maxAge || 'Infinity' }),

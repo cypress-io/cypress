@@ -83,11 +83,11 @@ describe('lib/automation/cookie/jar', () => {
       expect(roundTrip('sid=; Max-Age=0').expiryTime()).toBeLessThan(Date.now())
     })
 
-    it('stores a cookie whose domain has a leading dot where getCookies and removeCookie find it', () => {
+    it.each(['.foobar.com', '.FooBar.com'])('stores a cookie for %s where getCookies and removeCookie find it', (domain) => {
       const cookie = automationCookieToToughCookie({
         name: 'sid',
         value: 'tok_d41c9b07aa',
-        domain: '.foobar.com',
+        domain,
         path: '/',
         expiry: null,
         maxAge: null,
@@ -102,7 +102,7 @@ describe('lib/automation/cookie/jar', () => {
 
       expect(jar.getCookies(url).map(({ key, domain, hostOnly }) => ({ key, domain, hostOnly }))).toEqual([{ key: 'sid', domain: 'foobar.com', hostOnly: false }])
 
-      jar.removeCookie({ name: 'sid', domain: '.foobar.com' })
+      jar.removeCookie({ name: 'sid', domain })
 
       expect(stored()).toEqual([])
     })
