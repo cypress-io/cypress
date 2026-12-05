@@ -112,16 +112,19 @@ const assertNoDuplicatePackagesPlugin: webpack.WebpackPluginInstance = {
 
 // The driver nohoists all of its dependencies, so a package it shares with a
 // hoisted one, such as common-tags with @packages/config, is installed twice at
-// the same version. Each redirect applies only to modules under `issuer`: their
-// requests for `name` load the copy that `target` resolves, so the driver's
-// `import debug from 'debug'` loads the root copy. Requests from anywhere else
-// are untouched, so mocha still loads its own nested debug.
+// the same version. Each redirect applies only to the modules of the `issuer`
+// package, not those in its own node_modules: their requests for `name` load
+// the copy that `target` resolves, so the driver's `import debug from 'debug'`
+// loads the root copy. Requests from anywhere else are untouched, so mocha
+// still loads its own nested debug. The driver's redirects cover its specs as
+// well as its source, because the driver's spec preprocessor reuses this config
+// and a spec would otherwise load a second copy beside the source it imports.
 const dedupes = [
-  { name: 'common-tags', issuer: path.join(driverDir, 'src'), target: rootDir },
-  { name: 'debug', issuer: path.join(driverDir, 'src'), target: rootDir },
-  { name: 'lodash', issuer: path.join(driverDir, 'src'), target: rootDir },
-  { name: 'minimatch', issuer: path.join(driverDir, 'src'), target: rootDir },
-  { name: 'url-parse', issuer: path.join(driverDir, 'src'), target: rootDir },
+  { name: 'common-tags', issuer: driverDir, target: rootDir },
+  { name: 'debug', issuer: driverDir, target: rootDir },
+  { name: 'lodash', issuer: driverDir, target: rootDir },
+  { name: 'minimatch', issuer: driverDir, target: rootDir },
+  { name: 'url-parse', issuer: driverDir, target: rootDir },
   { name: 'ms', issuer: packageDir('debug', packageDir('mocha', driverDir)), target: rootDir },
   { name: 'punycode', issuer: packageDir('url', rootDir), target: driverDir },
   {
@@ -138,7 +141,11 @@ const dedupeRules: webpack.RuleSetRule[] = dedupes.map(({ name, issuer, target }
 
   // webpack matches a string `include` as a prefix, so without the separator
   // the rule for `node_modules/url` would also cover `node_modules/url-parse`.
-  return { include: `${issuer}${path.sep}`, resolve: { alias: { [name]: to } } }
+  return {
+    include: `${issuer}${path.sep}`,
+    exclude: `${path.join(issuer, 'node_modules')}${path.sep}`,
+    resolve: { alias: { [name]: to } },
+  }
 })
 
 // Scoped to requests made from source-map's own files, so any other
