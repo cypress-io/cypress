@@ -67,7 +67,8 @@
   // Just making sure these are valid - no real type safety
   Cypress.expose('foo')
   Cypress.expose('foo', 'bar')
-  Cypress.expose().foo
+  Cypress.expose() // $ExpectType ObjectLike
+  Cypress.expose<{ foo: string }>().foo // $ExpectType string
   Cypress.expose({
     foo: 'bar',
   })
