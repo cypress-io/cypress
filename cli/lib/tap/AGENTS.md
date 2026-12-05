@@ -28,4 +28,4 @@ Setting `CYPRESS_DISABLE_GUEST_TELEMETRY` to any value turns that report off, an
 - [`events.ts`](./events.ts): the tap invocation report above is not sent.
 - [`EventCollectorActions.ts`](../../../packages/data-context/src/actions/EventCollectorActions.ts): the app's anonymous and machine-linked events are not sent.
 - [`reporting_disabled.ts`](../../../packages/server/lib/cloud/reporting_disabled.ts): crash reports and Studio and `cy.prompt` error reports are not sent.
-- [`VersionsDataSource.ts`](../../../packages/data-context/src/sources/VersionsDataSource.ts): the update check in `cypress open` still runs, so the new-version notice keeps working, but it sends no machine id or usage headers.
+- [`VersionsDataSource.ts`](../../../packages/data-context/src/sources/VersionsDataSource.ts): the update check in `cypress open` still runs, so the new-version notice keeps working, but it sends no machine id or usage headers, and sends `x-disable-guest-telemetry: true` so the server doesn't record the request or its IP address.

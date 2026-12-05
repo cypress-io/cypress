@@ -340,7 +340,7 @@ describe('VersionsDataSource', () => {
       )
     })
 
-    it('checks for updates without telemetry headers when guest telemetry is disabled', async () => {
+    it('checks for updates without telemetry headers, asking not to be recorded, when guest telemetry is disabled', async () => {
       vi.stubEnv('CYPRESS_DISABLE_GUEST_TELEMETRY', '1')
 
       fetchMock.mockImplementation((url: string) => {
@@ -355,7 +355,7 @@ describe('VersionsDataSource', () => {
 
       expect(versionInfo.latest.version).toBe('18.0.0')
       expect(fetchMock).toHaveBeenCalledWith(CYPRESS_REMOTE_MANIFEST_URL, {
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-disable-guest-telemetry': 'true' },
       })
 
       expect(isDependencyInstalledByNameStub).not.toHaveBeenCalled()
