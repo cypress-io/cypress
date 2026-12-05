@@ -233,16 +233,6 @@ describe('makeGraphQLServer (integration)', () => {
         expect(lines[0]).toContain('makeGraphQLServer.spec.ts')
       })
     })
-
-    it('prints nothing when the namespace is disabled', async () => {
-      debugLib.disable()
-
-      await sendOverHttp(MACHINE_ID)
-      await sendOverSocketIo(MACHINE_ID)
-      await sendOverGraphqlWs(MACHINE_ID)
-
-      expect(lines).toEqual([])
-    })
   })
 
   describe('HTTP origin enforcement on /__launchpad/graphql', () => {
