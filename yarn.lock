@@ -5227,6 +5227,13 @@
   dependencies:
     isomorphic-rslog "0.0.7"
 
+"@mongodb-js/native-machine-id@1.0.6":
+  version "1.0.6"
+  resolved "https://registry.yarnpkg.com/@mongodb-js/native-machine-id/-/native-machine-id-1.0.6.tgz#00078499a4f30a4b586bce7b370434cf0487af61"
+  integrity sha512-HFf7VI0S/3lZ4kma3mLW8abVpmgu9OGklky4txNwaf8P7+AnbPEJTzb4Ee2fGwTbXKA4ttdH/z5J9JNTmKBNbQ==
+  dependencies:
+    node-addon-api "^8.0.0"
+
 "@n1ru4l/graphql-live-query@0.8.1":
   version "0.8.1"
   resolved "https://registry.yarnpkg.com/@n1ru4l/graphql-live-query/-/graphql-live-query-0.8.1.tgz#2d6ca6157dafdc5d122a1aeb623b43e939c4b238"

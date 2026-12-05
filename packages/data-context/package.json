@@ -35,6 +35,7 @@
     "@graphql-tools/batch-execute": "^8.4.6",
     "@graphql-tools/delegate": "8.2.1",
     "@graphql-tools/wrap": "8.1.1",
+    "@mongodb-js/native-machine-id": "1.0.6",
     "@packages/agent-info": "0.0.0-development",
     "@packages/cypress-sessions": "0.0.0-development",
     "@packages/stderr-filtering": "0.0.0-development",
