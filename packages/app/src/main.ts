@@ -8,8 +8,7 @@ import { createRouter } from './router/router'
 import { TapManager } from './tap/tap-manager'
 import { injectBundle } from './runner/injectBundle'
 import { createPinia } from './store'
-import Toast, { POSITION } from 'vue-toastification'
-import 'vue-toastification/dist/index.css'
+import { vueToasts } from '@packages/frontend-shared/src/toast/vueToasts'
 import { createWebsocket } from './runner'
 import { getRunnerConfigFromWindow } from './runner/get-runner-config-from-window'
 import { telemetry } from '@packages/telemetry/browser/client'
@@ -36,11 +35,7 @@ telemetry.attachWebSocket(ws)
 // So it'll be ready when we need to run a spec. If not, we will wait for it.
 injectBundle(config.namespace)
 
-app.use(Toast, {
-  position: POSITION.BOTTOM_RIGHT,
-  draggable: false,
-  closeOnClick: false,
-})
+app.use(vueToasts)
 
 await makeUrqlClient({ target: 'app', namespace: config.namespace, socketIoRoute: config.socketIoRoute, port: config.port }).then((client) => {
   app.use(urql, client)

@@ -10,7 +10,6 @@ import type { Exchange,
   CombinedError,
 } from '@urql/core'
 import { devtoolsExchange } from '@urql/devtools'
-import { useToast } from 'vue-toastification'
 import type { SocketShape } from '@packages/socket/browser/client'
 import { client } from '@packages/socket/browser/client'
 import { createClient as createWsClient } from 'graphql-ws'
@@ -25,8 +24,7 @@ import type { SpecFile, AutomationElementId, Browser } from '@packages/types'
 import { urqlFetchSocketAdapter } from './urqlFetchSocketAdapter'
 import { initializeGlobalSubscriptions } from './urqlGlobalSubscriptions'
 import type { GlobalSubscriptions_PushFragmentSubscription } from '../generated/graphql'
-
-const toast = useToast()
+import { showToast } from '../toast/toastService'
 
 let hasError = false
 
@@ -42,7 +40,9 @@ export function showError (error: CombinedError) {
   if (process.env.NODE_ENV !== 'production' && !hasError) {
     hasError = true
     timeoutId = setTimeout(() => {
-      toast.error(message, {
+      showToast({
+        type: 'error',
+        message,
         timeout: false,
         onClose () {
           hasError = false
