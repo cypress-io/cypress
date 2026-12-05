@@ -21,7 +21,7 @@
     "dev": "gulp dev --project .",
     "generate-shiki-theme": "node ./script/generate-shiki-theme.js",
     "generate-stub-specs": "node ./script/generate-stub-specs.js",
-    "postinstall": "patch-package",
+    "postinstall": "patch-package --error-on-warn",
     "lint": "eslint",
     "test": "yarn cypress:run",
     "tslint": "tslint --config ../ts/tslint.json --project . && tslint --config ../ts/tslint.json --project tsconfig.react.json"
