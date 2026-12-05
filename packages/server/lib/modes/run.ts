@@ -48,8 +48,8 @@ let currentSetScreenshotMetadata: SetScreenshotMetadata
 let isRunCancelled = false
 
 const debug = Debug('cypress:server:run')
-// A flush that stalls (a CDP screenshot of a backgrounded tab, a recorder that stopped sending)
-// shouldn't hold up the run; the video then ends on the last frame that did arrive.
+// A flush can stall, such as when Firefox's recorder never started and no chunk arrives. The run
+// shouldn't wait on it; the video then ends on the last frame that did arrive.
 const VIDEO_FLUSH_TIMEOUT_MS = 2000
 
 // WebKit records video through Playwright, which ties each recording to a single page and only

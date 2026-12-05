@@ -140,7 +140,7 @@ export class WebKitAutomation {
         // otherwise compressing with all these dupe frames can take a really long time
         // https://stackoverflow.com/q/37088517/3474615
         outputOptions: ['-vsync vfr'],
-        // Playwright's recording isn't captured through ffmpeg, so its final frame is held here
+        // WebKit's recording isn't captured through ffmpeg, so its final frame is held here
         videoFilters: `mpdecimate,${FINAL_FRAME_HOLD_FILTER}`,
       },
       startedVideoCapture,

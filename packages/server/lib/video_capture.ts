@@ -215,8 +215,7 @@ export function start (options: StartOptions) {
       })
 
       .videoFilters([
-        // this is to prevent the error "invalid data input" error
-        // when input frames have an odd resolution
+        // ffmpeg fails with "invalid data input" when a frame has an odd width or height
         `crop='floor(in_w/2)*2:floor(in_h/2)*2'`,
         FINAL_FRAME_HOLD_FILTER,
       ])
