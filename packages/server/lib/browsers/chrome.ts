@@ -379,7 +379,9 @@ const _disableRestorePagesPrompt = function (userDir) {
 }
 
 async function _recordVideo (cdpAutomation: CdpAutomation, videoOptions: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoOptions.useFfmpegVideoController()
+  const { writeVideoFrame } = await videoOptions.useFfmpegVideoController({
+    flushFrames: (write) => cdpAutomation.writeCurrentVideoFrame(write),
+  })
 
   await cdpAutomation.startVideoRecording(writeVideoFrame, screencastOpts())
 }

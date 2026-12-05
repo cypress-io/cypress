@@ -220,8 +220,8 @@ describe('lib/browsers/firefox', () => {
         // the browser is reused across specs, so the per-spec video controller must be
         // re-created or compression fails with a missing controller.
         // @see https://github.com/cypress-io/cypress/issues/18415
-        expectCalledWith(videoApi.useFfmpegVideoController, { webmInput: true })
-        expectCalledWith(videoApi.onProjectCaptureVideoFrames, writeVideoFrame)
+        expectCalledWith(videoApi.useFfmpegVideoController, expect.objectContaining({ webmInput: true }))
+        expectCalledWith(videoApi.onProjectCaptureVideoFrames, expect.any(Function))
 
         const controllerOrder = videoApi.useFfmpegVideoController.mock.invocationCallOrder
         const navigateOrder = wdInstance.browsingContextNavigate.mock.invocationCallOrder
@@ -238,6 +238,37 @@ describe('lib/browsers/firefox', () => {
         // trailing frames from the finished spec's MediaRecorder bleed into the new spec's video.
         expect(captureOrder.length).toBeGreaterThan(0)
         expect(captureOrder[captureOrder.length - 1]).toBeGreaterThan(navigateOrder[0])
+      })
+
+      it('writes captured chunks and only finishes flushing once the next chunk arrives', async () => {
+        const writeVideoFrame = vi.fn()
+        const videoApi = {
+          useFfmpegVideoController: vi.fn().mockResolvedValue({ writeVideoFrame, endVideoCapture: vi.fn().mockResolvedValue(undefined) }),
+          onProjectCaptureVideoFrames: vi.fn(),
+        }
+
+        options.videoApi = videoApi
+
+        await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+        const [{ flushFrames }] = videoApi.useFfmpegVideoController.mock.lastCall!
+        const [onChunk] = videoApi.onProjectCaptureVideoFrames.mock.lastCall!
+
+        let flushed = false
+        const flush = flushFrames().then(() => {
+          flushed = true
+        })
+
+        await Promise.resolve()
+        expect(flushed).toBe(false)
+
+        const finalChunk = Buffer.from('webm cluster with the final frames')
+
+        onChunk(finalChunk)
+        await flush
+
+        expect(writeVideoFrame).toHaveBeenCalledWith(finalChunk)
+        expect(flushed).toBe(true)
       })
 
       it('tears down the video controller and does not capture frames if BiDi setup fails', async () => {

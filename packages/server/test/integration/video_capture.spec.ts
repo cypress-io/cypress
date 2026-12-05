@@ -3,6 +3,8 @@ import * as videoCapture from '../../lib/video_capture'
 import path from 'path'
 import fse from 'fs-extra'
 import os from 'os'
+import { execFile } from 'child_process'
+import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
 
 const image1Path = path.join(__dirname, '..', '..', '..', 'icons', 'assets', 'cypress.iconset', 'icon_16x16.png')
 const image2Path = path.join(__dirname, '..', '..', '..', 'icons', 'assets', 'cypress.iconset', 'icon_32x32.png')
@@ -16,6 +18,21 @@ function makeTmpVideoPath () {
   tmpDirs.push(dir)
 
   return path.join(dir, 'video.mp4')
+}
+
+// ffmpeg with no output file exits non-zero, but still prints the input's metadata to stderr
+function getDurationSeconds (videoName: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    execFile(ffmpegPath, ['-hide_banner', '-i', videoName], (_err, _stdout, stderr) => {
+      const match = /Duration: (\d+):(\d+):(\d+\.\d+)/.exec(stderr)
+
+      if (!match) return reject(new Error(`no duration in ffmpeg output: ${stderr}`))
+
+      const [, hours, minutes, seconds] = match
+
+      resolve(Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds))
+    })
+  })
 }
 
 async function startSpiedVideoCapture (videoName, options = {}) {
@@ -186,6 +203,19 @@ describe('Video Capture', () => {
       const waitForMoreFrames = false
 
       await endVideoCapture(waitForMoreFrames)
+    })
+
+    // https://github.com/cypress-io/cypress/issues/2370
+    it('holds the final frame for a second after the last one is written', async () => {
+      const { writeVideoFrame, endVideoCapture } = await startSpiedVideoCapture(tmpFilename)
+
+      writeVideoFrame(fse.readFileSync(image3Path))
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      writeVideoFrame(fse.readFileSync(image3Path))
+
+      await endVideoCapture(false)
+
+      expect(await getDurationSeconds(tmpFilename)).toBeGreaterThanOrEqual(1)
     })
   })
 })

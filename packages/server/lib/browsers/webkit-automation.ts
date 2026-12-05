@@ -14,6 +14,7 @@ import type { CDPSocketServer } from '@packages/socket'
 import { WebKitCDPBridge } from './webkit-cdp-bridge'
 import { AUT_FRAME_NAME_IDENTIFIER, isRunnerFrameName } from '@packages/types'
 import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
+import { FINAL_FRAME_HOLD_FILTER } from '../video_capture'
 
 const debug = Debug('cypress:server:browsers:webkit-automation')
 
@@ -139,7 +140,8 @@ export class WebKitAutomation {
         // otherwise compressing with all these dupe frames can take a really long time
         // https://stackoverflow.com/q/37088517/3474615
         outputOptions: ['-vsync vfr'],
-        videoFilters: 'mpdecimate',
+        // Playwright's recording isn't captured through ffmpeg, so its final frame is held here
+        videoFilters: `mpdecimate,${FINAL_FRAME_HOLD_FILTER}`,
       },
       startedVideoCapture,
     })

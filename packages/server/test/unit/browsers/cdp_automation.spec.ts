@@ -261,6 +261,20 @@ describe('lib/browsers/cdp_automation', () => {
       })
     })
 
+    describe('.writeCurrentVideoFrame', () => {
+      it('writes a JPEG screenshot of the page as a video frame', async () => {
+        const writeVideoFrame = vi.fn()
+        const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46])
+
+        sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: jpeg.toString('base64') })
+
+        await cdpAutomation.writeCurrentVideoFrame(writeVideoFrame)
+
+        expectCalledWith(sendDebuggerCommand, 'Page.captureScreenshot', { format: 'jpeg' })
+        expect(writeVideoFrame).toHaveBeenCalledWith(jpeg)
+      })
+    })
+
     describe('.onNetworkRequestWillBeSent', () => {
       it('triggers onBrowserPreRequest', () => {
         const browserPreRequest = {

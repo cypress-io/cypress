@@ -514,9 +514,9 @@ export function closeProtocolConnection (): Promise<void> {
 }
 
 async function recordVideo (videoApi: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoApi.useFfmpegVideoController({ webmInput: true })
+  const video = await createVideoController(videoApi)
 
-  videoApi.onProjectCaptureVideoFrames(writeVideoFrame)
+  video.startCapturingFrames()
 }
 
 // Creates the ffmpeg video controller for a spec without yet subscribing to frames. Splitting this
@@ -525,11 +525,27 @@ async function recordVideo (videoApi: RunModeVideoApi) {
 // navigation (so trailing frames from the previous spec don't bleed into this spec's video).
 // @see https://github.com/cypress-io/cypress/issues/18415
 async function createVideoController (videoApi: RunModeVideoApi) {
-  const controller = await videoApi.useFfmpegVideoController({ webmInput: true })
+  let waitingForNextChunk: Array<() => void> = []
+
+  const controller = await videoApi.useFfmpegVideoController({
+    webmInput: true,
+    // The driver's MediaRecorder sends what it has recorded every 200ms, so frames of the run's
+    // final state arrive with the next chunk.
+    flushFrames: () => new Promise((resolve) => waitingForNextChunk.push(resolve)),
+  })
+
+  const onChunk = (data: Buffer) => {
+    controller.writeVideoFrame(data)
+
+    const waiting = waitingForNextChunk
+
+    waitingForNextChunk = []
+    waiting.forEach((resolve) => resolve())
+  }
 
   return {
     controller,
-    startCapturingFrames: () => videoApi.onProjectCaptureVideoFrames(controller.writeVideoFrame),
+    startCapturingFrames: () => videoApi.onProjectCaptureVideoFrames(onChunk),
   }
 }
 

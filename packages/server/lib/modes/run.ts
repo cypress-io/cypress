@@ -21,7 +21,7 @@ import trash from '../util/trash'
 import { id as randomId } from '../util/random'
 import * as system from '../util/system'
 import { run as runChromePolicyCheck } from '../util/chrome_policy_check'
-import type { SpecWithRelativeRoot, SpecFile, TestingType, OpenProjectLaunchOpts, FoundBrowser, BrowserVideoController, VideoRecording, ProcessOptions, ProtocolManagerShape, AutomationCommands } from '@packages/types'
+import type { SpecWithRelativeRoot, SpecFile, TestingType, OpenProjectLaunchOpts, FoundBrowser, BrowserVideoController, FfmpegVideoControllerOptions, VideoRecording, ProcessOptions, ProtocolManagerShape, AutomationCommands } from '@packages/types'
 import type { Cfg, ProjectBase } from '../project-base'
 import type { Browser } from '../browsers/types'
 import type { Data } from '../util/fs'
@@ -48,7 +48,9 @@ let currentSetScreenshotMetadata: SetScreenshotMetadata
 let isRunCancelled = false
 
 const debug = Debug('cypress:server:run')
-const DELAY_TO_LET_VIDEO_FINISH_MS = 1000
+// A flush that stalls (a CDP screenshot of a backgrounded tab, a recorder that stopped sending)
+// shouldn't hold up the run; the video then ends on the last frame that did arrive.
+const VIDEO_FLUSH_TIMEOUT_MS = 2000
 
 // WebKit records video through Playwright, which ties each recording to a single page and only
 // finalizes the file when that page closes (https://github.com/cypress-io/cypress/issues/23815).
@@ -295,7 +297,7 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
   }
 
   let ffmpegController: BrowserVideoController
-  let _ffmpegOpts: Pick<videoCapture.StartOptions, 'webmInput'>
+  let _ffmpegOpts: FfmpegVideoControllerOptions | undefined
 
   const videoRecording: VideoRecording = {
     api: {
@@ -304,7 +306,7 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
       compressedVideoName,
       async useFfmpegVideoController (ffmpegOpts) {
         _ffmpegOpts = ffmpegOpts || _ffmpegOpts
-        ffmpegController = await videoCapture.start({ ...videoRecording.api, ..._ffmpegOpts })
+        ffmpegController = await videoCapture.start({ ...videoRecording.api, webmInput: _ffmpegOpts?.webmInput })
 
         // This wrapper enables re-binding writeVideoFrame to a new video stream when running in single-tab mode.
         const controllerWrap: BrowserVideoController = {
@@ -313,6 +315,9 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
             if (!ffmpegController) throw new Error('missing ffmpegController in writeVideoFrameWrap')
 
             ffmpegController.writeVideoFrame(data)
+          },
+          async flushFrames () {
+            await _ffmpegOpts?.flushFrames?.(controllerWrap.writeVideoFrame)
           },
           get startedVideoCapture () {
             return ffmpegController.startedVideoCapture
@@ -650,19 +655,22 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
   // Cypress Cloud told us to skip this spec
   const skippedSpec = results.skippedSpec
 
-  // https://github.com/cypress-io/cypress/issues/2370
-  // delay 1 second if we're recording a video to give
-  // the browser padding to render the final frames
-  // to avoid chopping off the end of the video
   const videoController = videoRecording?.controller
 
   debug('received videoController %o', { videoController })
 
-  if (videoController && !skippedSpec) {
-    const span = telemetry.startSpan({ name: 'video:capture:delayToLetFinish' })
+  // https://github.com/cypress-io/cypress/issues/2370
+  // the browser may not have sent a frame of the run's final state yet
+  if (videoController?.flushFrames && !skippedSpec) {
+    const span = telemetry.startSpan({ name: 'video:capture:flushFrames' })
 
-    debug('delaying to extend video %o', { DELAY_TO_LET_VIDEO_FINISH_MS })
-    await Bluebird.delay(DELAY_TO_LET_VIDEO_FINISH_MS)
+    try {
+      await Bluebird.resolve(videoController.flushFrames()).timeout(VIDEO_FLUSH_TIMEOUT_MS)
+      debug('flushed final video frames')
+    } catch (err) {
+      debug('flushing final video frames failed, ending capture with the frames received so far: %o', err)
+    }
+
     span?.end()
   }
 

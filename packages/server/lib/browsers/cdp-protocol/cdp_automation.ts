@@ -120,6 +120,16 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   }
 
   /**
+   * Writes a frame of what the page shows right now. The screencast only sends a frame when the
+   * page repaints, so a page that has stopped changing may never send one of its final state.
+   */
+  async writeCurrentVideoFrame (writeVideoFrame: WriteVideoFrame) {
+    const { data } = await this.sendDebuggerCommandFn('Page.captureScreenshot', { format: 'jpeg' })
+
+    writeVideoFrame(Buffer.from(data, 'base64'))
+  }
+
+  /**
    * @param storageOrigins the origins the browser has sent requests to since
    * the last `reset:browser:state`. Pass the same set to every instance created
    * for one browser, so a reset clears origins that an earlier tab's instance
