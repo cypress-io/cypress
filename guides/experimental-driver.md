@@ -130,6 +130,7 @@ These ship with the experimental driver work but change behavior without it:
 - **Firefox** opens `target=_blank` links as tabs (`browser.link.open_newwindow` = 3) and clamps background tab timers to 4ms instead of 1s.
 - **Firefox and WebKit** close leftover tabs before each test, as Chrome does.
 - **WebKit** no longer leaves a new tab's first request hanging, so `target=_blank` tabs open.
+- **`cy.clearCookie` in WebKit** yields the cookie it cleared, or `null` when none matched, as in Chrome and Firefox, instead of the name and domain it was asked for.
 - **`document.cookie` under `cy.origin`** treats a cookie written with a `Domain` attribute as a domain cookie rather than a host-only one, so deleting it through `document.cookie` also removes it from the browser.
 - **The proxy records the AUT's URL when its document is answered with a 304**, as it does for a 200, so cross-origin cookies are attached for the page the AUT is on.
 - **Chromium frame evaluation** (`get:aut:url`, `get:aut:title`, reload, history navigation and `cy.press`) runs only in a frame's main world, never in an isolated world such as an extension's.

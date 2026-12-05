@@ -73,8 +73,9 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   // the agent script in a cross-origin AUT keeps its own document.cookie jar
   Cypress.on('set:cookie', (cookie) => callAut({ method: 'cookies', args: ['set:cookie', cookie] }))
   Cypress.on('clear:cookie', (name, cleared?: { domain?: string, path?: string } | null) => {
+    // the page's main world can read these arguments, so they leave out the cookie's value
     // Chromium clears the cookie at every path, other browsers only the one they return
-    callAut({ method: 'cookies', args: ['clear:cookie', name, cleared && { ...cleared, path: Cypress.isBrowser({ family: 'chromium' }) ? undefined : cleared.path }] })
+    callAut({ method: 'cookies', args: ['clear:cookie', name, cleared && { domain: cleared.domain, path: Cypress.isBrowser({ family: 'chromium' }) ? undefined : cleared.path }] })
   })
 
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))

@@ -385,21 +385,26 @@ export class WebKitAutomation {
   /**
    * Clears one specific cookie
    * @param filter the cookie to be cleared
-   * @returns the cleared cookie
+   * @returns the cleared cookie, or null when no cookie matched
    */
-  private async clearCookie (filter: CyCookieFilter): Promise<CyCookieFilter> {
+  private async clearCookie (filter: CyCookieFilter): Promise<CyCookie | null> {
     // webkit doesn't have a way to only clear certain cookies, so we have
     // to clear all cookies and put back the ones we don't want cleared
     const allCookies = await this.context.cookies()
     // persist everything but the cookie get:cookie would return
     const cookieToClear = this.findCookie(allCookies, filter)
+
+    if (!cookieToClear) {
+      return null
+    }
+
     const persistCookies = allCookies.filter((cookie) => cookie !== cookieToClear)
 
     await this.context.clearCookies()
 
     if (persistCookies.length) await this.context.addCookies(persistCookies)
 
-    return filter
+    return convertPlaywrightCookieToCyCookie(cookieToClear)
   }
 
   /**

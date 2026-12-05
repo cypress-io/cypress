@@ -617,6 +617,27 @@ describe('lib/browsers/webkit-automation', () => {
 
       expect(remaining).toStrictEqual(['expired', 'parent', 'domain'])
     })
+
+    it('resolves with the cookie it cleared', async () => {
+      const wk = await createAutomation()
+
+      mock.getLastContext().cookies.mockResolvedValue([
+        playwrightCookie({ value: 'root' }),
+        playwrightCookie({ value: 'fixtures', domain: '.foobar.com', path: '/fixtures' }),
+      ])
+
+      expect(await wk.onRequest('clear:cookie', { name: 'sid', domain: 'www.foobar.com' })).toMatchObject({ name: 'sid', value: 'root', domain: 'www.foobar.com', path: '/' })
+    })
+
+    it('resolves with null and keeps every cookie when none matches', async () => {
+      const wk = await createAutomation()
+      const context = mock.getLastContext()
+
+      context.cookies.mockResolvedValue([playwrightCookie({ name: 'other' })])
+
+      expect(await wk.onRequest('clear:cookie', { name: 'sid', domain: 'www.foobar.com' })).toBeNull()
+      expect(context.clearCookies).not.toHaveBeenCalled()
+    })
   })
 
   describe('reset:browser:tabs:for:next:spec', () => {
