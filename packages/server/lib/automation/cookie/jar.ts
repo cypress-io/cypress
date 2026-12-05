@@ -1,4 +1,4 @@
-import { Cookie, CookieJar as ToughCookieJar, canonicalDomain, domainMatch } from 'tough-cookie'
+import { Cookie, CookieJar as ToughCookieJar, canonicalDomain, domainMatch, getPublicSuffix } from 'tough-cookie'
 import type { AutomationCookie } from './automation'
 
 interface SerializableAutomationCookie extends Omit<AutomationCookie, 'expiry' | 'sameSite'> {
@@ -41,6 +41,43 @@ export const tryDomainMatch = (domain: string | null | undefined, cookieDomain: 
   } catch {
     return false
   }
+}
+
+const isIpAddress = (domain: string) => domain.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(domain)
+
+// false for an IP address, a single label such as `localhost`, or a public suffix such as
+// `co.uk` or `herokuapp.com`. true for a TLD the list does not know, such as `foobar.customtld`
+export const hasRegistrableDomain = (domain: string) => {
+  if (!domain.includes('.') || isIpAddress(domain)) return false
+
+  try {
+    return getPublicSuffix(domain) !== undefined
+  } catch {
+    // tough-cookie throws for special-use TLDs such as .test and .localhost, which are not public suffixes
+    return true
+  }
+}
+
+/**
+ * `Domain=herokuapp.com` from `https://myapp.herokuapp.com/` becomes undefined, which a
+ * caller drops, and from `https://herokuapp.com/` becomes a host-only cookie. A Domain
+ * with a registrable part is kept as it is. This is the rule browsers apply to a Domain
+ * with no registrable part (RFC 6265 section 5.3, step 5), which tough-cookie's own
+ * public suffix check gets wrong for IPv4 hosts and doesn't apply to the request host.
+ */
+const applyDomainAttributeRule = (cookie: Cookie, hostname: string): Cookie | undefined => {
+  if (!cookie.domain) return cookie
+
+  const domain = tryCanonicalDomain(cookie.domain)
+
+  if (domain === undefined || hasRegistrableDomain(domain)) return cookie
+
+  if (domain !== tryCanonicalDomain(hostname)) return
+
+  // tough-cookie stores a cookie without a domain as host-only for the request host
+  cookie.domain = null
+
+  return cookie
 }
 
 export const toughCookieToAutomationCookie = (toughCookie: Cookie, defaultDomain: string): SerializableAutomationCookie => {
@@ -123,9 +160,8 @@ export class CookieJar {
   }
 
   constructor () {
-    // a Domain that is a public suffix, such as `Domain=herokuapp.com`, is stored
-    // rather than rejected. getCookies() still never sends it to that suffix's hosts,
-    // since it only looks up the domains from the registrable domain down
+    // setCookie() applies applyDomainAttributeRule() in place of tough-cookie's public
+    // suffix check, which would reject `Domain=127.0.0.1` on that IP host
     this._cookieJar = new ToughCookieJar(undefined, { allowSpecialUseDomain: true, rejectPublicSuffixes: false })
   }
 
@@ -160,8 +196,15 @@ export class CookieJar {
     return cookies
   }
 
+  // returns undefined, storing nothing, for a cookie whose Domain a browser would ignore
   setCookie (cookie: string | Cookie, url: string, sameSiteContext: SameSiteContext, { http = true }: { http?: boolean } = {}) {
-    return this._cookieJar.setCookieSync(cookie, url, { sameSiteContext, http })
+    // a string tough-cookie can't parse is left to setCookieSync, which throws for it
+    const parsed = typeof cookie === 'string' ? Cookie.parse(cookie) : cookie
+    const toStore = parsed ? applyDomainAttributeRule(parsed, new URL(url).hostname) : cookie
+
+    if (!toStore) return
+
+    return this._cookieJar.setCookieSync(toStore, url, { sameSiteContext, http })
   }
 
   // without a path, removes the cookie at every path

@@ -2147,6 +2147,36 @@ describe('http/response-middleware', function () {
       expect(cookies[0].value).toEqual('value')
     })
 
+    it('does not send the browser a cookie whose Domain is a public suffix', async () => {
+      const ctx = prepareContext({
+        cookieJar: new CookieJar(),
+        req: {
+          isAUTFrame: true,
+          proxiedUrl: 'https://myapp.herokuapp.com/login',
+        },
+        incomingRes: {
+          headers: {
+            'set-cookie': [
+              'tracker=tok_7f3a; Domain=herokuapp.com; SameSite=None; Secure',
+              'sid=tok_9c1e; Domain=myapp.herokuapp.com; SameSite=None; Secure',
+            ],
+          },
+        },
+      })
+
+      ctx.getAUTUrl = () => 'https://www.foobar.com/primary-origin.html'
+
+      const resultPromise = testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
+
+      await flushPromises()
+      ctx.serverBus.emit('cross:origin:cookies:received')
+      await resultPromise
+
+      const cookies = ctx.serverBus.emit.mock.calls[0][1]
+
+      expect(cookies.map(({ name, domain }) => `${name} ${domain}`)).toEqual(['sid myapp.herokuapp.com'])
+    })
+
     function prepareContext (props) {
       // set the primary remote state
       remoteStates.set('http://foobar.com')

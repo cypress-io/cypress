@@ -1,5 +1,5 @@
-import { Cookie, canonicalDomain, defaultPath, domainMatch, getPublicSuffix, pathMatch } from 'tough-cookie'
-import { expiryTime, tryCanonicalDomain } from './jar'
+import { Cookie, canonicalDomain, defaultPath, domainMatch, pathMatch } from 'tough-cookie'
+import { expiryTime, hasRegistrableDomain, tryCanonicalDomain } from './jar'
 
 // Shared with the cross-origin AUT injection, so both apply the rules a browser
 // applies to a document.cookie write that tough-cookie does not.
@@ -16,19 +16,6 @@ const byteLength = (value: string) => (encoder ??= new TextEncoder()).encode(val
 const CONTROL_CHARACTER = /[\x00-\x08\x0a-\x1f\x7f]/
 
 const hasControlCharacter = (value: string) => CONTROL_CHARACTER.test(value)
-
-const isIpAddress = (domain: string) => domain.includes(':') || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(domain)
-
-const hasRegistrableDomain = (domain: string) => {
-  if (!domain.includes('.') || isIpAddress(domain)) return false
-
-  try {
-    return getPublicSuffix(domain) !== undefined
-  } catch {
-    // tough-cookie throws for special-use TLDs such as .test and .localhost, which are not public suffixes
-    return true
-  }
-}
 
 const isOversizedAttribute = (attribute: string) => byteLength(attribute.slice(attribute.indexOf('=') + 1).trim()) > MAX_ATTRIBUTE_BYTES
 

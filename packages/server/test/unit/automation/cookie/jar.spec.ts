@@ -69,13 +69,48 @@ describe('lib/automation/cookie/jar', () => {
       misses.forEach((other) => expect(seenBy(other), other).toEqual([]))
     })
 
-    it('stores a cookie whose Domain is a public suffix, without sending it to the suffix\'s hosts', () => {
-      jar.setCookie('sid=tok_7f3a; Domain=herokuapp.com', 'https://myapp.herokuapp.com/', undefined)
-      jar.setCookie('sid=tok_9c1e; Domain=co.uk', 'https://www.example.co.uk/', undefined)
+    describe('a Domain with no registrable part', () => {
+      const hostOnly = () => jar.getAllCookies().map(({ key, domain, hostOnly }) => `${key} ${domain} ${hostOnly ? 'host-only' : 'domain'}`).sort()
 
-      expect(stored()).toEqual(['sid co.uk /', 'sid herokuapp.com /'])
-      expect(seenBy('https://myapp.herokuapp.com/')).toEqual([])
-      expect(seenBy('https://www.example.co.uk/')).toEqual([])
+      it.each([
+        ['a private suffix', 'sid=tok_7f3a; Domain=herokuapp.com', 'https://myapp.herokuapp.com/'],
+        ['a public suffix', 'sid=tok_7f3a; Domain=co.uk', 'https://www.example.co.uk/'],
+        ['another IP address', 'sid=tok_7f3a; Domain=127.0.0.1', 'http://127.0.0.2:8080/'],
+      ])('ignores %s that is not the request host', (_kind, setCookie, url) => {
+        expect(jar.setCookie(setCookie, url, undefined)).toBeUndefined()
+
+        expect(stored()).toEqual([])
+      })
+
+      it('ignores a parsed cookie whose Domain is a public suffix', () => {
+        const cookie = CookieJar.parse('sid=tok_7f3a; Domain=herokuapp.com')!
+
+        jar.setCookie(cookie, 'https://myapp.herokuapp.com/', undefined)
+
+        expect(stored()).toEqual([])
+      })
+
+      it.each([
+        ['a public suffix', 'sid=tok_7f3a; Domain=herokuapp.com', 'https://herokuapp.com/', 'herokuapp.com', 'https://myapp.herokuapp.com/'],
+        ['an IPv4 address', 'sid=tok_7f3a; Domain=127.0.0.1', 'http://127.0.0.1:8080/', '127.0.0.1', 'http://127.0.0.2:8080/'],
+        ['an IPv6 address', 'sid=tok_7f3a; Domain=[::1]', 'http://[::1]:8080/', '::1', 'http://127.0.0.1:8080/'],
+        ['localhost', 'sid=tok_7f3a; Domain=localhost', 'http://localhost:3500/', 'localhost', 'http://app.localhost:3500/'],
+      ])('stores %s that is the request host as host-only', (_kind, setCookie, url, domain, miss) => {
+        jar.setCookie(setCookie, url, undefined)
+
+        expect(hostOnly()).toEqual([`sid ${domain} host-only`])
+        expect(seenBy(url)).toEqual(['sid=tok_7f3a'])
+        expect(seenBy(miss)).toEqual([])
+      })
+
+      it.each([
+        ['a subdomain of localhost', 'sid=tok_7f3a; Domain=app.localhost', 'http://api.app.localhost:3500/', 'app.localhost'],
+        ['a TLD the list does not know', 'sid=tok_7f3a; Domain=foobar.customtld', 'http://www.foobar.customtld/', 'foobar.customtld'],
+      ])('keeps %s as a domain cookie', (_kind, setCookie, url, domain) => {
+        jar.setCookie(setCookie, url, undefined)
+
+        expect(hostOnly()).toEqual([`sid ${domain} domain`])
+      })
     })
 
     it('orders cookies with the longest path first, then the earliest set', () => {
