@@ -1,4 +1,6 @@
 import debugLib from 'debug'
+import fs from 'fs'
+import path from 'path'
 import type { Configuration as WebpackDevServer5Configuration } from 'webpack-dev-server'
 import type { WebpackDevServerConfig } from './devServer'
 import type { SourceRelativeWebpackResult } from './helpers/sourceRelativeWebpackModules'
@@ -65,6 +67,9 @@ function webpackDevServer5 (
   const webpackDevServerConfig: WebpackDevServer5Configuration = {
     host: '127.0.0.1',
     port: 'auto',
+    // The watcher only drives live reload, and with no `public/` it watches the project
+    // root with no error listener, so a failed fs.watch (e.g. EMFILE) crashes the config process
+    static: { watch: isOpenMode && fs.existsSync(path.join(process.cwd(), 'public')) },
     ...finalWebpackConfig.devServer,
     devMiddleware: {
       publicPath: devServerPublicPathRoute,
