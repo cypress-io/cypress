@@ -227,6 +227,7 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **Don't repeat yourself** — Do not restate the same comment multiple times in a file as the code flows through each step, or repeat what a nearby comment, label or test name already says.
 - **Match the code** — A comment that says how code behaves, such as which calls take a lock or which runtime runs it, has to be true of that code. Read the code it describes, not only the line it sits above.
 - **Present state only** — Keep comments relevant to the current state of the code. Do not describe what changed or how the code used to be different.
+- **Carried-over comments count too** — When you convert, rename or move a file, hold its existing comments to these rules as if they were new: drop any that restate the code, explain how to set up something that is already set up, or only credit a source.
 - **Name the reason, not the predecessor** — "Matches what the old plugin did" is not a *why*, and it rots once that plugin is deleted. State the reason the old code had, and put parity with replaced tooling in the commit message or guide.
 - **Show the effect first** — For code that rewrites a value (a parser, a sanitizer, a name or path normalizer), open with what it does to its input, with a concrete example such as `` `outer/</<` becomes `outer` ``. Background on why the input looks that way comes after, if at all.
 - **No measurements** — Don't cite benchmark numbers in a comment. They depend on the machine they came from and go stale with the code around them. State the reason instead, and keep the numbers in the commit message or pull request.
@@ -266,8 +267,7 @@ Verify an API against the relevant floor (node.green for Node, caniuse/MDN for b
 
 ### Changelog & Template
 
-- The semantic title prefix decides whether an entry in [`cli/CHANGELOG.md`](./cli/CHANGELOG.md) is required, which section it belongs in, and how it must be phrased. The [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md) is the source of truth for all of it — read it rather than guessing, and note that a `fix` prefix always requires an entry.
-- Verify a changelog entry with `GH_TOKEN="$(gh auth token)" node ./scripts/semantic-commits/validate-binary-changelog.js`, the same check CI's `verify-release-readiness` job runs. It fails without that token, and needs a root `yarn` install.
+- Pull requests do not add changelog entries. Each release's changelog is drafted at release time from the pull requests it contains, following the [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md), and published in the docs repo's `changelog.mdx`. The semantic title prefix decides whether a pull request gets an entry and in which section, and the template's "How has the user experience changed?" section is what the entry is drafted from, so write it for users.
 - Fill out the [Pull Request Template](./.github/PULL_REQUEST_TEMPLATE.md) completely. Use `N/A` for irrelevant sections rather than deleting them — PRs will not be reviewed if the template is not filled in.
 
 ### Dependency Updates
