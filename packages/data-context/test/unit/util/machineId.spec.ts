@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { describe, expect, it, vi } from 'vitest'
-import { resolveMachineIdentity } from '../../../src/util/machineId'
+import { resolveMachineId } from '../../../src/util/machineId'
 import type { MachineIdDeps } from '../../../src/util/machineId'
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -20,15 +20,12 @@ const makeDeps = (overrides: Partial<MachineIdDeps> = {}): MachineIdDeps => {
   }
 }
 
-describe('resolveMachineIdentity', () => {
+describe('resolveMachineId', () => {
   describe('linux', () => {
     it('hashes the machine-id', async () => {
       const getRawOsId = vi.fn().mockResolvedValue(`${CAPTURED_LINUX_MACHINE_ID}\n`)
 
-      expect(await resolveMachineIdentity(makeDeps({ getRawOsId }))).toEqual({
-        id: sha256(CAPTURED_LINUX_MACHINE_ID),
-        source: 'os',
-      })
+      expect(await resolveMachineId(makeDeps({ getRawOsId }))).toBe(sha256(CAPTURED_LINUX_MACHINE_ID))
     })
 
     it.each([
@@ -38,33 +35,27 @@ describe('resolveMachineIdentity', () => {
       ['all zeros', '00000000000000000000000000000000'],
       ['a truncated id', '86bc6de5ee66'],
     ])('falls back to the hostname for %s', async (_label, raw) => {
-      expect(await resolveMachineIdentity(makeDeps({ getRawOsId: vi.fn().mockResolvedValue(raw) }))).toEqual({
-        id: sha256('ci-runner-7f3c9'),
-        source: 'hostname',
-      })
+      expect(await resolveMachineId(makeDeps({ getRawOsId: vi.fn().mockResolvedValue(raw) }))).toBe(sha256('ci-runner-7f3c9'))
     })
 
     it('falls back to the hostname when reading the id throws', async () => {
       const getRawOsId = vi.fn().mockRejectedValue(new Error('Cannot find module \'../build/Release/native_machine_id.node\''))
 
-      expect(await resolveMachineIdentity(makeDeps({ getRawOsId }))).toEqual({
-        id: sha256('ci-runner-7f3c9'),
-        source: 'hostname',
-      })
+      expect(await resolveMachineId(makeDeps({ getRawOsId }))).toBe(sha256('ci-runner-7f3c9'))
     })
 
     it.each(['localhost', 'Localhost.Localdomain', '', '(none)'])('reports no id rather than the shared hostname %j', async (hostname) => {
-      expect(await resolveMachineIdentity(makeDeps({ hostname: () => hostname }))).toEqual({ id: null, source: 'none' })
+      expect(await resolveMachineId(makeDeps({ hostname: () => hostname }))).toBeNull()
     })
 
     it('never reports the hash of an empty string', async () => {
-      const identity = await resolveMachineIdentity(makeDeps({
+      const id = await resolveMachineId(makeDeps({
         getRawOsId: vi.fn().mockResolvedValue(''),
         hostname: () => '',
       }))
 
-      expect(identity.id).not.toBe(sha256(''))
-      expect(identity).toEqual({ id: null, source: 'none' })
+      expect(id).not.toBe(sha256(''))
+      expect(id).toBeNull()
     })
   })
 
@@ -72,10 +63,7 @@ describe('resolveMachineIdentity', () => {
     it('hashes the lowercased UUID', async () => {
       const getRawOsId = vi.fn().mockResolvedValue(FORMAT_ONLY_UUID)
 
-      expect(await resolveMachineIdentity(makeDeps({ platform, getRawOsId }))).toEqual({
-        id: sha256('5e7a0c1b-3d4f-4a2b-9c8d-1e2f3a4b5c6d'),
-        source: 'os',
-      })
+      expect(await resolveMachineId(makeDeps({ platform, getRawOsId }))).toBe(sha256('5e7a0c1b-3d4f-4a2b-9c8d-1e2f3a4b5c6d'))
     })
 
     it.each([
@@ -83,13 +71,13 @@ describe('resolveMachineIdentity', () => {
       ['an all-zero UUID', '00000000-0000-0000-0000-000000000000'],
       ['a value that is not a UUID', 'not-a-uuid'],
     ])('reports no id, without falling back to the hostname, for %s', async (_label, raw) => {
-      expect(await resolveMachineIdentity(makeDeps({ platform, getRawOsId: vi.fn().mockResolvedValue(raw) }))).toEqual({ id: null, source: 'none' })
+      expect(await resolveMachineId(makeDeps({ platform, getRawOsId: vi.fn().mockResolvedValue(raw) }))).toBeNull()
     })
 
     it('reports no id when reading the id throws', async () => {
       const getRawOsId = vi.fn().mockRejectedValue(new Error('Cannot find module \'../build/Release/native_machine_id.node\''))
 
-      expect(await resolveMachineIdentity(makeDeps({ platform, getRawOsId }))).toEqual({ id: null, source: 'none' })
+      expect(await resolveMachineId(makeDeps({ platform, getRawOsId }))).toBeNull()
     })
   })
 })

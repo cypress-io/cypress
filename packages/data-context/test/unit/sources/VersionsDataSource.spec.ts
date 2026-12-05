@@ -34,7 +34,6 @@ describe('VersionsDataSource', () => {
       }
 
       ctx.coreData.machineId = Promise.resolve(machineId)
-      ctx.coreData.machineIdSource = Promise.resolve('os')
       ctx.coreData.currentProject = '/abc'
       ctx.coreData.currentTestingType = 'e2e'
 
@@ -80,7 +79,6 @@ describe('VersionsDataSource', () => {
           options.headers['x-arch'] === 'x64' &&
           options.headers['x-initial-launch'] === String(true) &&
           options.headers['x-machine-id'] === machineId &&
-          options.headers['x-machine-id-source'] === 'os' &&
           options.headers['x-testing-type'] === 'e2e' &&
           options.headers['x-logged-in'] === 'false') {
           return Promise.resolve({
@@ -115,7 +113,6 @@ describe('VersionsDataSource', () => {
 
     it('resets telemetry data triggering a new call to get the latest version', async () => {
       ctx.coreData.machineId = Promise.resolve(null)
-      ctx.coreData.machineIdSource = Promise.resolve('none')
       ctx.coreData.currentTestingType = 'component'
 
       fetchMock.mockImplementation((url: string, options: { headers: Record<string, string> }) => {
@@ -143,7 +140,6 @@ describe('VersionsDataSource', () => {
           options.headers['x-initial-launch'] === String(true) &&
           options.headers['x-testing-type'] === 'component' &&
           !('x-machine-id' in options.headers) &&
-          options.headers['x-machine-id-source'] === 'none' &&
           options.headers['x-logged-in'] === 'false') {
           return Promise.resolve({
             // @ts-expect-error - a bare `vi.fn()` resolves `never`

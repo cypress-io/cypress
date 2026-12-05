@@ -55,7 +55,7 @@ export interface LiveSessionState extends CypressSession {
   browserName: string | null
   /** Family of the browser the session has open (e.g. `chromium`), or `null` when none is open. */
   browserFamily: string | null
-  /** Hashed machine id (see `getMachineIdentity` in `@packages/data-context`), or `null` when unresolvable. */
+  /** Hashed machine id (see `getMachineId` in `@packages/data-context`), or `null` when unresolvable. */
   machineId: string | null
   /** Cloud user id of the logged-in user, or `null` when logged out or not yet resolved. */
   userId: string | null

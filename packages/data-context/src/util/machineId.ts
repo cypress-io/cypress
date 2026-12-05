@@ -4,18 +4,6 @@ import Debug from 'debug'
 
 const debug = Debug('cypress:data-context:util:machineId')
 
-/**
- * Where the id came from, to tell a machine's own identifier apart from a
- * hostname (which in a container usually changes with each container) or a
- * missing one.
- */
-export type MachineIdSource = 'os' | 'hostname' | 'none'
-
-export interface MachineIdentity {
-  id: string | null
-  source: MachineIdSource
-}
-
 export interface MachineIdDeps {
   platform: NodeJS.Platform
   hostname: () => string
@@ -79,20 +67,16 @@ const readHostname = (deps: MachineIdDeps): string | null => {
  * hostname on Linux (where machine-id is often missing in containers), else
  * none. Never rejects.
  */
-export const resolveMachineIdentity = async (deps: MachineIdDeps): Promise<MachineIdentity> => {
+export const resolveMachineId = async (deps: MachineIdDeps): Promise<string | null> => {
   const osId = await readOsId(deps)
 
   if (osId) {
-    return { id: hash(osId), source: 'os' }
+    return hash(osId)
   }
 
   const hostname = deps.platform === 'linux' ? readHostname(deps) : null
 
-  if (hostname) {
-    return { id: hash(hostname), source: 'hostname' }
-  }
-
-  return { id: null, source: 'none' }
+  return hostname ? hash(hostname) : null
 }
 
 const defaultDeps = (): MachineIdDeps => {
@@ -110,18 +94,14 @@ const defaultDeps = (): MachineIdDeps => {
   }
 }
 
-let cachedIdentity: Promise<MachineIdentity> | undefined
+let cachedId: Promise<string | null> | undefined
 
 /**
  * Resolved once per process and shared, so every consumer reports the same id
  * and the OS is only queried once.
  */
-export const getMachineIdentity = (): Promise<MachineIdentity> => {
-  cachedIdentity ??= resolveMachineIdentity(defaultDeps())
+export const getMachineId = (): Promise<string | null> => {
+  cachedId ??= resolveMachineId(defaultDeps())
 
-  return cachedIdentity
-}
-
-export const getMachineId = async (): Promise<string | null> => {
-  return (await getMachineIdentity()).id
+  return cachedId
 }

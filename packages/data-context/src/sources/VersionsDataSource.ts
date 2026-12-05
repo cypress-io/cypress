@@ -133,8 +133,7 @@ export class VersionsDataSource {
 
     // The opt-out covers everything collected without an account, which is all
     // that #getTelemetryHeaders sends. The check itself still runs so the update
-    // notice keeps working, so the server still sees the request's IP address:
-    // the header tells it not to record the request.
+    // notice keeps working; the header tells the server not to record it.
     const manifestHeaders: HeadersInit = process.env.CYPRESS_DISABLE_GUEST_TELEMETRY
       ? { 'Content-Type': 'application/json', 'x-disable-guest-telemetry': 'true' }
       : await this.#getTelemetryHeaders()
@@ -176,7 +175,7 @@ export class VersionsDataSource {
       notificationPreferences.push('failing')
     }
 
-    const [id, idSource] = await Promise.all([this.ctx.coreData.machineId, this.ctx.coreData.machineIdSource])
+    const id = await this.ctx.coreData.machineId
 
     const manifestHeaders: HeadersInit = {
       'Content-Type': 'application/json',
@@ -186,7 +185,6 @@ export class VersionsDataSource {
       'x-notifications': notificationPreferences.join(','),
       'x-initial-launch': String(this._initialLaunch),
       'x-logged-in': String(!!this.ctx.coreData.user),
-      'x-machine-id-source': idSource,
     }
 
     if (this._currentTestingType) {
