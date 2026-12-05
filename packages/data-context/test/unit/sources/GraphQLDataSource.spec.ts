@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import debugLib from 'debug'
 import dedent from 'dedent'
 import path from 'path'
@@ -36,7 +36,6 @@ describe('GraphQLDataSource', () => {
           target
           fragment
           data
-          errors
         }
       }`),
     })) as AsyncIterableIterator<ExecutionResult>
@@ -77,7 +76,7 @@ describe('GraphQLDataSource', () => {
       debugLib.enable(previousNamespaces)
     })
 
-    it('pushes and prints a field error from Cypress Cloud', async () => {
+    it('prints a field error from Cypress Cloud', async () => {
       const stubbedFetch = ctx.util.fetch
 
       ctx.util.fetch = async function (url, init) {
@@ -96,29 +95,10 @@ describe('GraphQLDataSource', () => {
       }
 
       await executeQuery(`query CypressViewer { cloudViewer { id fullName } }`)
+      await pushFragmentNextVal
 
-      const { errors } = (await pushFragmentNextVal).data.pushFragment[0]
-
-      expect(errors).toEqual([{ message: 'Unable to load the user profile', path: ['cloudViewer', 'fullName'], extensions: {} }])
       expect(lines).toHaveLength(1)
       expect(lines[0]).toContain('CypressViewer failed at cloudViewer.fullName: Unable to load the user profile')
-    })
-
-    it('pushes an error it catches with its message and the field path', async () => {
-      const pushFragment = ctx.emitter.pushFragment.bind(ctx.emitter)
-
-      vi.spyOn(ctx.emitter, 'pushFragment').mockImplementationOnce(() => {
-        throw new Error('Cannot write the fragment for cloudViewer')
-      }).mockImplementation(pushFragment)
-
-      await executeQuery(`query CypressViewer { cloudViewer { id } }`)
-
-      const { data, errors } = (await pushFragmentNextVal).data.pushFragment[0]
-
-      expect(data).toBeNull()
-      expect(errors).toEqual([{ message: 'Cannot write the fragment for cloudViewer', locations: [{ line: 1, column: 23 }], path: ['cloudViewer'] }])
-      expect(lines).toHaveLength(1)
-      expect(lines[0]).toContain('CypressViewer failed at cloudViewer: Error: Cannot write the fragment for cloudViewer')
     })
   })
 

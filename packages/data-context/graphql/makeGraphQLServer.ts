@@ -23,9 +23,8 @@ import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 import { graphqlSchema } from './schema'
 import { debugGraphQLErrors } from '../src/util/debugGraphQLErrors'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
-import { execute, formatError, getOperationAST, GraphQLError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
-import type { DefinitionNode, DocumentNode, ExecutionArgs, ExecutionResult, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
-import type { SubscribePayload } from 'graphql-ws'
+import { execute, formatError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
+import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
 
 const debug = debugLib(`cypress-verbose:graphql:operation`)
 const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
@@ -328,9 +327,12 @@ export const graphqlWS = (httpServer: Server, targetRoute: string, options: Grap
   const { dispose } = useServer({
     schema: graphqlSchema,
     context: () => getCtx(),
-    onSubscribe: (ctx, message) => prepareGraphqlWsOperation(message.payload, rules),
+    validate: (schema, document) => validate(schema, document, rules),
     onNext: (ctx, message, args, result) => {
       debugGraphQLErrors(args.operationName, result.errors)
+    },
+    onError: (ctx, message, errors) => {
+      debugGraphQLErrors(undefined, errors)
     },
   }, graphqlWs)
 
@@ -338,40 +340,6 @@ export const graphqlWS = (httpServer: Server, targetRoute: string, options: Grap
     server: graphqlWs,
     dispose: () => Promise.resolve(dispose()),
   }
-}
-
-/**
- * Parses and validates a graphql-ws operation, and prints any errors with the
- * operation's name. graphql-ws would otherwise do this itself, but it lets a
- * syntax error throw past `onError` and close the socket, and its `onError`
- * hook isn't told the operation name.
- */
-function prepareGraphqlWsOperation (payload: SubscribePayload, rules: readonly ValidationRule[]): ExecutionArgs | readonly GraphQLError[] {
-  let document: DocumentNode
-  let errors: readonly GraphQLError[]
-
-  try {
-    document = parse(payload.query)
-    errors = validate(graphqlSchema, document, rules)
-  } catch (e) {
-    const parseErrors = [locatedError(e, undefined)]
-
-    debugGraphQLErrors(payload.operationName, parseErrors)
-
-    return parseErrors
-  }
-
-  if (!errors.length && !getOperationAST(document, payload.operationName)) {
-    errors = [new GraphQLError('Unable to identify operation')]
-  }
-
-  if (errors.length) {
-    debugGraphQLErrors(payload.operationName, errors)
-
-    return errors
-  }
-
-  return { schema: graphqlSchema, document, operationName: payload.operationName, variableValues: payload.variables }
 }
 
 const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {

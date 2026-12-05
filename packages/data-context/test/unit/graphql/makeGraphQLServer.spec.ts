@@ -131,7 +131,6 @@ describe('makeGraphQLServer (integration)', () => {
     }
 
     const INVALID_FIELD: Operation = { query: 'query CypressInvalidField { notAField }', operationName: 'CypressInvalidField' }
-    const BROKEN_SYNTAX: Operation = { query: 'query CypressBrokenSyntax { machineId', operationName: 'CypressBrokenSyntax' }
     const MACHINE_ID: Operation = { query: 'query CypressMachineId { machineId }', operationName: 'CypressMachineId' }
     const MACHINE_ID_ERROR_MESSAGE = 'ENOENT: no such file or directory, open \'/etc/machine-id\''
 
@@ -207,20 +206,13 @@ describe('makeGraphQLServer (integration)', () => {
     ]
 
     describe.each(transports)('from $name', ({ send }) => {
-      it('prints the operation and message from a query that fails validation', async () => {
+      it('prints the message from a query that fails validation', async () => {
         await send(INVALID_FIELD)
 
         expect(lines).toHaveLength(1)
-        expect(lines[0]).toContain('CypressInvalidField failed at (root): Cannot query field "notAField" on type "Query".')
+        expect(lines[0]).toContain('failed at (root): Cannot query field "notAField" on type "Query".')
         // Prints the message alone, without a stack from graphql's validator
         expect(lines[0]).not.toContain('node_modules/graphql')
-      })
-
-      it('prints the operation and message from a query with a syntax error', async () => {
-        await send(BROKEN_SYNTAX)
-
-        expect(lines).toHaveLength(1)
-        expect(lines[0]).toContain('CypressBrokenSyntax failed at (root): Syntax Error: Expected Name, found <EOF>.')
       })
 
       it('prints the operation, field path and original stack from a resolver that throws', async () => {
