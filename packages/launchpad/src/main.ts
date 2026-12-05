@@ -4,8 +4,6 @@ import './main.scss'
 import 'tailwindcss/tailwind.css'
 import urql from '@urql/vue'
 import App from './App.vue'
-import Toast, { POSITION } from 'vue-toastification'
-import 'vue-toastification/dist/index.css'
 import { makeUrqlClient } from '@packages/frontend-shared/src/graphql/urqlClient'
 import { initHighlighter } from '@packages/frontend-shared/src/components/highlight'
 import { createPinia } from '@packages/frontend-shared/src/store'
@@ -24,12 +22,6 @@ if (window.__CYPRESS_TELEMETRY__) {
 }
 
 const app = createApp(App)
-
-app.use(Toast, {
-  position: POSITION.BOTTOM_RIGHT,
-  draggable: false,
-  closeOnClick: false,
-})
 
 app.use(createPinia())
 
