@@ -525,16 +525,22 @@ async function recordVideo (videoApi: RunModeVideoApi) {
 // navigation (so trailing frames from the previous spec don't bleed into this spec's video).
 // @see https://github.com/cypress-io/cypress/issues/18415
 async function createVideoController (videoApi: RunModeVideoApi) {
+  let receivedChunk = false
   let waitingForNextChunk: Array<() => void> = []
 
   const controller = await videoApi.useFfmpegVideoController({
     webmInput: true,
     // The driver's MediaRecorder sends what it has recorded every 200ms, so frames of the run's
-    // final state arrive with the next chunk.
-    flushFrames: () => new Promise((resolve) => waitingForNextChunk.push(resolve)),
+    // final state arrive with the next chunk. If it never sent one, it never started recording.
+    flushFrames: async () => {
+      if (!receivedChunk) return
+
+      await new Promise<void>((resolve) => waitingForNextChunk.push(resolve))
+    },
   })
 
   const onChunk = (data: Buffer) => {
+    receivedChunk = true
     controller.writeVideoFrame(data)
 
     const waiting = waitingForNextChunk

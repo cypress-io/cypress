@@ -41,6 +41,7 @@ function createMockBrowser () {
       goto: vi.fn(async () => {}),
       screenshot: vi.fn(async () => Buffer.from('')),
       bringToFront: vi.fn(async () => {}),
+      evaluate: vi.fn(async (fn: () => unknown) => fn()),
     }
 
     const context: any = {
@@ -169,6 +170,35 @@ describe('lib/browsers/webkit-automation', () => {
 
       expect(mock.getLastPage().close, 'page should be closed to flush the video').toHaveBeenCalled()
       expect(pwVideo.saveAs).toHaveBeenCalledWith(videoApi.videoName)
+    })
+
+    it('flushFrames waits for the page to paint a frame before resolving', async () => {
+      const frameCallbacks: Array<() => void> = []
+
+      vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frameCallbacks.push(cb))
+
+      try {
+        await createAutomation()
+
+        let flushed = false
+        const flush = capturedController.flushFrames!().then(() => {
+          flushed = true
+        })
+
+        await vi.waitFor(() => expect(frameCallbacks).toHaveLength(1))
+        frameCallbacks[0]()
+        expect(frameCallbacks).toHaveLength(2)
+
+        await Promise.resolve()
+        expect(flushed).toBe(false)
+
+        frameCallbacks[1]()
+        await flush
+
+        expect(flushed).toBe(true)
+      } finally {
+        vi.unstubAllGlobals()
+      }
     })
   })
 

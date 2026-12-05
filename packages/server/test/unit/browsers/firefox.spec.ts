@@ -240,35 +240,53 @@ describe('lib/browsers/firefox', () => {
         expect(captureOrder[captureOrder.length - 1]).toBeGreaterThan(navigateOrder[0])
       })
 
-      it('writes captured chunks and only finishes flushing once the next chunk arrives', async () => {
-        const writeVideoFrame = vi.fn()
-        const videoApi = {
-          useFfmpegVideoController: vi.fn().mockResolvedValue({ writeVideoFrame, endVideoCapture: vi.fn().mockResolvedValue(undefined) }),
-          onProjectCaptureVideoFrames: vi.fn(),
-        }
+      describe('flushing video frames', () => {
+        let writeVideoFrame: Mock
+        let flushFrames: () => Promise<void>
+        let onChunk: (data: Buffer) => void
 
-        options.videoApi = videoApi
+        beforeEach(async () => {
+          writeVideoFrame = vi.fn()
+          const videoApi = {
+            useFfmpegVideoController: vi.fn().mockResolvedValue({ writeVideoFrame, endVideoCapture: vi.fn().mockResolvedValue(undefined) }),
+            onProjectCaptureVideoFrames: vi.fn(),
+          }
 
-        await firefox.open(browser as any, 'http://', options as any, automation as any)
+          options.videoApi = videoApi
 
-        const [{ flushFrames }] = videoApi.useFfmpegVideoController.mock.lastCall!
-        const [onChunk] = videoApi.onProjectCaptureVideoFrames.mock.lastCall!
+          await firefox.open(browser as any, 'http://', options as any, automation as any)
 
-        let flushed = false
-        const flush = flushFrames().then(() => {
-          flushed = true
+          flushFrames = videoApi.useFfmpegVideoController.mock.lastCall![0].flushFrames
+          onChunk = videoApi.onProjectCaptureVideoFrames.mock.lastCall![0]
         })
 
-        await Promise.resolve()
-        expect(flushed).toBe(false)
+        // The flush passes chunks through without reading them, so these bytes stand in for
+        // MediaRecorder output rather than being a real webm chunk
+        it('writes the next chunk before finishing the flush', async () => {
+          onChunk(Buffer.from('chunk recorded during the run'))
 
-        const finalChunk = Buffer.from('webm cluster with the final frames')
+          let flushed = false
+          const flush = flushFrames().then(() => {
+            flushed = true
+          })
 
-        onChunk(finalChunk)
-        await flush
+          await Promise.resolve()
+          expect(flushed).toBe(false)
 
-        expect(writeVideoFrame).toHaveBeenCalledWith(finalChunk)
-        expect(flushed).toBe(true)
+          const finalChunk = Buffer.from('chunk recorded after the run ended')
+
+          onChunk(finalChunk)
+          await flush
+
+          expect(writeVideoFrame).toHaveBeenLastCalledWith(finalChunk)
+          expect(flushed).toBe(true)
+        })
+
+        it('finishes the flush right away when the recorder never sent a chunk', async () => {
+          await flushFrames()
+
+          expect(writeVideoFrame).not.toHaveBeenCalled()
+        })
       })
 
       it('tears down the video controller and does not capture frames if BiDi setup fails', async () => {

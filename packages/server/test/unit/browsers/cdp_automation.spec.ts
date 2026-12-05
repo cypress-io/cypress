@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from 'util'
+import fs from 'fs'
+import path from 'path'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { ProtocolManagerShape } from '@packages/types'
@@ -262,16 +264,49 @@ describe('lib/browsers/cdp_automation', () => {
     })
 
     describe('.writeCurrentVideoFrame', () => {
+      // Captured from Chromium with Page.startScreencast and Page.captureScreenshot. The 160x120
+      // screenshot was taken at a device scale factor of 2.
+      const fixture = (name: string) => fs.promises.readFile(path.join(__dirname, '../../support/fixtures/video', name))
+      let screencastFrame: Buffer
+
+      beforeEach(async () => {
+        screencastFrame = await fixture('screencast-frame-80x60.jpg')
+      })
+
+      const startScreencastWithFrame = async (writeVideoFrame) => {
+        sendDebuggerCommand.withArgs('Page.startScreencast').resolves()
+        sendDebuggerCommand.withArgs('Page.screencastFrameAck').resolves()
+
+        await cdpAutomation.startVideoRecording(writeVideoFrame, {})
+
+        const screencastFrameHandler = callsWith(onFn, 'Page.screencastFrame')[0][1]
+
+        await screencastFrameHandler({ data: screencastFrame.toString('base64'), sessionId: '1' })
+      }
+
       it('writes a JPEG screenshot of the page as a video frame', async () => {
         const writeVideoFrame = vi.fn()
-        const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46])
+        const screenshot = await fixture('screenshot-80x60.jpg')
 
-        sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: jpeg.toString('base64') })
+        await startScreencastWithFrame(writeVideoFrame)
+        sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: screenshot.toString('base64') })
 
         await cdpAutomation.writeCurrentVideoFrame(writeVideoFrame)
 
         expectCalledWith(sendDebuggerCommand, 'Page.captureScreenshot', { format: 'jpeg' })
-        expect(writeVideoFrame).toHaveBeenCalledWith(jpeg)
+        expect(writeVideoFrame).toHaveBeenLastCalledWith(screenshot)
+      })
+
+      it('does not write a screenshot whose size differs from the screencast frames', async () => {
+        const writeVideoFrame = vi.fn()
+
+        await startScreencastWithFrame(writeVideoFrame)
+        sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: (await fixture('screenshot-160x120.jpg')).toString('base64') })
+
+        await cdpAutomation.writeCurrentVideoFrame(writeVideoFrame)
+
+        expect(writeVideoFrame).toHaveBeenCalledTimes(1)
+        expect(writeVideoFrame).toHaveBeenLastCalledWith(screencastFrame)
       })
     })
 

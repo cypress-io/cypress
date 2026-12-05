@@ -317,7 +317,11 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
             ffmpegController.writeVideoFrame(data)
           },
           async flushFrames () {
-            await _ffmpegOpts?.flushFrames?.(controllerWrap.writeVideoFrame)
+            // A flush that outlives its timeout must not write into the next spec's video, which
+            // single-tab mode records through this same wrapper
+            const flushingController = ffmpegController
+
+            await _ffmpegOpts?.flushFrames?.((data) => flushingController.writeVideoFrame(data))
           },
           get startedVideoCapture () {
             return ffmpegController.startedVideoCapture

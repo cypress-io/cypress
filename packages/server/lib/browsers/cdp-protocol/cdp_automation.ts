@@ -7,6 +7,7 @@ import { isLocalhost as isLocalhostNetworkTools } from '@packages/network-tools'
 import debugModule from 'debug'
 import { URL } from 'url'
 import { performance } from 'perf_hooks'
+import sizeOf from 'image-size'
 
 import type { BrowserPreRequest, BrowserResponseReceived } from '@packages/proxy'
 import type { CDPClient, ProtocolManagerShape, WriteVideoFrame, AutomationMiddleware, AutomationCommands } from '@packages/types'
@@ -85,6 +86,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private autFrameNavigatedListener: ((url: string) => void) | undefined
   private cachedDataUrlRequestIds: Set<string> = new Set()
   private executionContexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription> = new Map()
+  private lastScreencastFrame: Buffer | undefined
 
   private constructor (private sendDebuggerCommandFn: SendDebuggerCommand, private onFn: OnFn, private offFn: OffFn, private sendCloseCommandFn: SendCloseCommand, private automation: Automation, private focusTabOnScreenshot: boolean = false, private bringsPageToFront: boolean = false, private storageOrigins: Set<string> = new Set()) {
     onFn('Network.requestWillBeSent', this.onNetworkRequestWillBeSent)
@@ -104,7 +106,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
   async startVideoRecording (writeVideoFrame: WriteVideoFrame, screencastOpts) {
     this.onFn('Page.screencastFrame', async (e) => {
-      writeVideoFrame(Buffer.from(e.data, 'base64'))
+      this.lastScreencastFrame = Buffer.from(e.data, 'base64')
+      writeVideoFrame(this.lastScreencastFrame)
       try {
         await this.sendDebuggerCommandFn('Page.screencastFrameAck', { sessionId: e.sessionId })
       } catch (e) {
@@ -125,8 +128,22 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
    */
   async writeCurrentVideoFrame (writeVideoFrame: WriteVideoFrame) {
     const { data } = await this.sendDebuggerCommandFn('Page.captureScreenshot', { format: 'jpeg' })
+    const frame = Buffer.from(data, 'base64')
 
-    writeVideoFrame(Buffer.from(data, 'base64'))
+    // The video encoder can't change size partway through, so a screenshot that doesn't match the
+    // screencast's size would break the whole video rather than add a frame to it.
+    if (this.lastScreencastFrame) {
+      const { width, height } = sizeOf(frame)
+      const expected = sizeOf(this.lastScreencastFrame)
+
+      if (width !== expected.width || height !== expected.height) {
+        debug('not writing final video frame: screenshot is %dx%d but the screencast is %dx%d', width, height, expected.width, expected.height)
+
+        return
+      }
+    }
+
+    writeVideoFrame(frame)
   }
 
   /**

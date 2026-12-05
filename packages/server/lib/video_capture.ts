@@ -7,6 +7,7 @@ import Bluebird from 'bluebird'
 import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
 import { fs } from './util/fs'
 import type { ProcessOptions, WriteVideoFrame } from '@packages/types'
+import { FINAL_FRAME_HOLD_FILTER } from './video_filters'
 
 const debug = Debug('cypress:server:video')
 const debugVerbose = Debug('cypress-verbose:server:video')
@@ -16,10 +17,6 @@ const debugFrames = Debug('cypress-verbose:server:video:frames')
 debug('using ffmpeg from %s', ffmpegPath)
 
 ffmpeg.setFfmpegPath(ffmpegPath)
-
-// Repeats the last frame for 1 second at the end of the video. Each frame only lasts until the
-// next one arrives, so without this the final state of the run would flash by too fast to see.
-export const FINAL_FRAME_HOLD_FILTER = 'tpad=stop_mode=clone:stop_duration=1'
 
 const deferredPromise = function () {
   let reject
