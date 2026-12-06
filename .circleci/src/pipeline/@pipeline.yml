@@ -2943,22 +2943,6 @@ jobs:
 
   npm-react:
     <<: *defaults
-    steps:
-      - halt-if-skipped:
-          guard: << pipeline.parameters.run-npm-react-tests >>
-      - restore_cached_workspace
-      - run:
-          name: Build
-          command: node scripts/lerna-build.js --scope=@cypress/react
-      - run:
-          name: Run tests
-          command: yarn test
-          working_directory: npm/react
-      - sanitize-verify-and-store-mocha-results:
-          testResultsPath: npm/react/test_results
-
-  npm-react-workers:
-    <<: *defaults
     resource_class: large.gen2
     steps:
       - halt-if-skipped:
@@ -2968,7 +2952,7 @@ jobs:
           name: Build
           command: node scripts/lerna-build.js --scope=@cypress/react
       - run:
-          name: Run tests with --workers
+          name: Run tests
           command: yarn cy:run --workers 3
           working_directory: npm/react
       - sanitize-verify-and-store-mocha-results:
@@ -3443,16 +3427,6 @@ jobs:
           browser: firefox
 
   test-binary-against-kitchensink-chrome:
-    <<: *defaults
-    steps:
-      - test-binary-against-repo:
-          repo: cypress-example-kitchensink
-          browser: chrome
-          executor: << parameters.executor >>
-
-  # `--workers` against real projects with the built binary. In Chrome, the spawned
-  # workers run as plain Node, which only the built binary exercises.
-  test-binary-against-kitchensink-chrome-workers:
     <<: *defaults
     parameters:
       <<: *defaultsParameters

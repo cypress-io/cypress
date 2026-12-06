@@ -126,21 +126,14 @@ linux-x64:
           - system-tests-node-modules-install
     - driver-integration-tests-chrome:
         context: test-runner:cypress-record-key
+        resource_class: large.gen2
+        workers: '3'
         requires:
           - build
     - driver-integration-tests-chrome:
         name: driver-integration-tests-chrome-force-http1
         context: test-runner:cypress-record-key
         force-http1: true
-        requires:
-          - build
-    - driver-integration-tests-chrome:
-        name: driver-integration-tests-chrome-workers
-        context: test-runner:cypress-record-key
-        parallelism: 1
-        resource_class: large.gen2
-        workers: '3'
-        record-group-suffix: -workers
         requires:
           - build
     - driver-integration-tests-chrome-inject-document-domain:
@@ -290,9 +283,6 @@ linux-x64:
     - npm-react:
         requires:
           - build
-    - npm-react-workers:
-        requires:
-          - build
     - npm-angular:
         requires:
           - build
@@ -439,9 +429,6 @@ linux-x64:
     - test-binary-against-cypress-realworld-app:
         context: test-runner:cypress-record-key
         filters: *mainBuildFilters
-        requires:
-          - create-build-artifacts
-    - test-binary-against-kitchensink-chrome-workers:
         requires:
           - create-build-artifacts
     - test-binary-as-specific-user:
@@ -771,11 +758,6 @@ windows:
 
     - test-binary-against-kitchensink-chrome:
         name: windows-test-binary-against-kitchensink-chrome
-        executor: windows
-        requires:
-          - windows-create-build-artifacts
-    - test-binary-against-kitchensink-chrome-workers:
-        name: windows-test-binary-against-kitchensink-chrome-workers
         executor: windows
         resource_class: windows.large
         workers: '2'

@@ -169,16 +169,8 @@ jobs:
   - driver-integration-tests-chrome:
       context: test-runner:cypress-record-key
       filters: &runDriverTests pipeline.parameters.run-driver-tests == true
-      requires:
-        - ready-to-test
-  - driver-integration-tests-chrome:
-      name: driver-integration-tests-chrome-workers
-      context: test-runner:cypress-record-key
-      filters: *runDriverTests
-      parallelism: 1
       resource_class: large.gen2
       workers: '3'
-      record-group-suffix: -workers
       requires:
         - ready-to-test
   - h2-dual-stack-tests:
@@ -342,10 +334,6 @@ jobs:
         - ready-to-test
   - npm-react:
       filters: &runNpmReactTests pipeline.parameters.run-npm-react-tests == true
-      requires:
-        - ready-to-test
-  - npm-react-workers:
-      filters: *runNpmReactTests
       requires:
         - ready-to-test
   - npm-angular:
