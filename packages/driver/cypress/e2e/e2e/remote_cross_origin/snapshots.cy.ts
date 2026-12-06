@@ -226,6 +226,11 @@ describe('experimental driver: command log snapshots', () => {
         const doc = await fetchSnapshot(id)
         const image = states(doc).find((state) => state.tag === 'canvas')?.canvasImage
 
+        // puts the image in the browser's cache, which Chrome reaches from the AUT's origin too
+        const res = await fetch(`/__cypress/remote-snapshots/images/${image}`)
+
+        expect(res.status, 'runner reads the canvas image').to.eq(200)
+
         return [`remote-snapshots/${id}`, `remote-snapshots/images/${image}`]
       }).each((route: string) => {
         cy.visit(`${origin}/fixtures/remote-snapshot-reader.html?route=${encodeURIComponent(route)}`)

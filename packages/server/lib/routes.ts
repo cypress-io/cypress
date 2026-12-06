@@ -326,8 +326,9 @@ export const createCommonRoutes = ({
       return
     }
 
-    // an id always names the same image, so snapshots that show it share one download
-    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' })
+    // an id always names the same image, so snapshots that show it share one download. Chrome sends
+    // `/__cypress/*` on the AUT's origin to this same URL, so the cached copy must not answer the AUT.
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600', 'Vary': 'Sec-Fetch-Site' })
     res.send(png)
   })
 
