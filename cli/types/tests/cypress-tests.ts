@@ -99,6 +99,8 @@ declare namespace Cypress {
     newCommand3: (arg: string) => Chainable<number>
     newCommand4: (arg: string) => Chainable<number>
     newQuery: (arg: string) => Chainable<number>
+    overloadedCommand(arg: string): Chainable<number>
+    overloadedCommand(arg: { name: string }): Chainable<boolean>
   }
 }
 
@@ -232,6 +234,27 @@ declare namespace Cypress {
 
   Cypress.Commands.addAll({ invalidCommand: () => {} }) // $ExpectError
   Cypress.Commands.addAll({ newCommand: (arg: number) => {} }) // $ExpectError
+  Cypress.Commands.addAll({ newCommand: () => cy.wrap('text') }) // $ExpectError
+
+  Cypress.Commands.addAll<'newCommand', 'element'>({ prevSubject: 'element' }, {
+    newCommand: (subject, arg) => {
+      subject // $ExpectType JQueryWithSelector<HTMLElement>
+      arg // $ExpectType string
+    },
+  })
+
+  Cypress.Commands.addAll({ prevSubject: 'element' }, { invalidCommand: () => {} }) // $ExpectError
+  Cypress.Commands.addAll({ prevSubject: true }, { // $ExpectError
+    newCommand: (subject, arg: number) => {
+      return
+    },
+  })
+
+  Cypress.Commands.addAll({ prevSubject: ['element', 'document'] }, {
+    newCommand: (subject: Window, arg) => { // $ExpectError
+      return
+    },
+  })
 
   Cypress.Commands.addAll({ prevSubject: true }, {
     newCommand: (subject, arg) => {
@@ -334,6 +357,14 @@ declare namespace Cypress {
       arg
 
       return cy.wrap(new Promise<number>((resolve) => { resolve(5) }))
+    },
+  })
+
+  Cypress.Commands.addAll({
+    overloadedCommand (arg) {
+      arg // $ExpectType { name: string; }
+
+      return cy.wrap(true)
     },
   })
 
