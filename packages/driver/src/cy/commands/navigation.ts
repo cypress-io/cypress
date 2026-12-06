@@ -1165,9 +1165,8 @@ export default (Commands, Cypress, cy, state, config) => {
 
             $utils.locHref(newUri.toString(), window)
 
-            // we are returning a Promise which never resolves
-            // because we're changing top to be a brand new URL
-            // and want to block the rest of our commands
+            // top is navigating to a brand new URL, so hold the rest of
+            // our commands with a wait that outlasts the page
             return delay(1e9)
           })
         })

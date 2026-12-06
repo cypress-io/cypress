@@ -74,9 +74,9 @@ export const shouldBeCalledWithCount = (num) => (stub) => wrapped(stub).should('
 
 export const shouldNotBeCalled = (stub) => wrapped(stub).should('not.be.called')
 
-// Spies on the setTimeout the driver schedules its delays with, which lives in the
-// runner's window, not the spec's. cy.spy can't wrap it: each call it records updates
-// the spy's command log entry through a debounced setTimeout, which recurses.
+// The driver runs in the runner's window, so its timers are top's, not the spec's.
+// cy.spy can't wrap that setTimeout: each call it records updates the spy's command
+// log entry through a debounced setTimeout, which recurses.
 export const spyOnDriverSetTimeout = () => {
   const spy = Cypress.sinon.spy(top!, 'setTimeout')
 
