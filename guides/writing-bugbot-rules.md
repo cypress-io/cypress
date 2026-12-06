@@ -5,8 +5,8 @@
 ## What Bugbot reads
 
 - **Rule files:** The root `.cursor/BUGBOT.md` always applies. A `.cursor/BUGBOT.md` in a subdirectory applies too, when the PR changes files under that directory.
-- **Not read automatically:** `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/` and every other file in the repository. Bugbot only reads one of these when a rule file links to it, as described below.
-- **PR context:** The diff, the PR title and description, and PR comments. Cursor doesn't document whether Bugbot can see the PR's individual commits or their messages. If you write a rule that depends on them, tell Bugbot to say when it can't see them, rather than guess.
+- **Not used as rules:** `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/` and every other file in the repository. Bugbot may read code around the diff for context, but it only follows guidance from another file when a rule file links to it, as described below.
+- **PR context:** The diff and the PR's comments. Forum reports say it also gets the PR title and description. Cursor doesn't say whether Bugbot can see the PR's individual commits or their messages. If you write a rule that depends on them, tell Bugbot to say when it can't see them, rather than guess.
 
 ## Link to the source, don't copy it
 
