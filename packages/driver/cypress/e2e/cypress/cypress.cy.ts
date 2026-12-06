@@ -158,6 +158,12 @@ describe('driver/src/cypress/index', () => {
       return xhr
     }
 
+    // The bundled sinon types leave `clock` off the server that fakeServerWithClock
+    // creates, and nise only adds it when the server receives its first request
+    function assertHasClock (server: sinon.SinonFakeServer): asserts server is sinon.SinonFakeServer & { clock: sinon.SinonFakeTimers } {
+      expect(server).to.have.property('clock')
+    }
+
     it('responds to requests with fakeServer', () => {
       const server = Cypress.sinon.fakeServer.create()
 
@@ -201,6 +207,8 @@ describe('driver/src/cypress/index', () => {
         server.respondWith('GET', '/users/42', [200, { 'Content-Type': 'application/json' }, JSON.stringify(user)])
 
         const xhr = request(server, '/users/42')
+
+        assertHasClock(server)
 
         xhr.onload = () => {
           server.clock.setTimeout(() => {
