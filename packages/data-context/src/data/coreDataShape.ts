@@ -40,10 +40,6 @@ interface ServersDataShape {
   gqlGraphqlWsDispose?: Maybe<() => Promise<void>>
 }
 
-export interface DevStateShape {
-  refreshState: null | string
-}
-
 interface LocalSettingsDataShape {
   refreshing: Promise<Editor[]> | null
   availableEditors: Editor[]
@@ -114,7 +110,6 @@ export interface CoreDataShape {
   servers: ServersDataShape
   hasInitializedMode: 'run' | 'open' | null
   cloudGraphQLError: ErrorWrapperSource | null
-  dev: DevStateShape
   localSettings: LocalSettingsDataShape
   app: AppDataShape
   currentProject: string | null
@@ -154,9 +149,6 @@ export function makeCoreData (modeOptions: Partial<AllModeOptions> = {}): CoreDa
     allBrowsers: null,
     hasInitializedMode: null,
     cloudGraphQLError: null,
-    dev: {
-      refreshState: null,
-    },
     app: {
       isGlobalMode: Boolean(modeOptions.global),
       browsers: null,
