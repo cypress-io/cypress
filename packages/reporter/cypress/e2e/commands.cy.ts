@@ -320,8 +320,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
     })
 
     indicators.forEach((indicator) => {
-      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .fa-circle')
-      .should('have.class', 'far')
+      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .command-message-indicator')
+      .should('have.class', 'font-awesome-icon-circle-regular')
       .should('have.class', `command-message-indicator-${indicator}`)
     })
 
@@ -344,8 +344,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
     })
 
     indicators.forEach((indicator) => {
-      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .fa-circle')
-      .should('have.class', 'fas')
+      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .command-message-indicator')
+      .should('have.class', 'font-awesome-icon-circle-solid')
       .should('have.class', `command-message-indicator-${indicator}`)
     })
 

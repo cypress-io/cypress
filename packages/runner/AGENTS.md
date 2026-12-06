@@ -6,7 +6,7 @@ The runner is a legacy webpack bundle that packages `@packages/reporter` and `@p
 # Build the webpack bundle (development)
 yarn workspace @packages/runner build
 
-# Build for production (minified)
+# Build for production: NODE_ENV=production, no eval source maps, not minified
 yarn workspace @packages/runner build-prod
 
 # Unit-test the AUT injection code (vitest + jsdom)

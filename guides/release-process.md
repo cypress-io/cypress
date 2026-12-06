@@ -121,8 +121,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 3. (optional) Create a Release PR -
    Bump, submit, get approvals on, and merge a new PR. This PR should:
     - Bump the [`packages/example`](../packages/example) dependency if there is a new [`cypress-example-kitchensink`](https://github.com/cypress-io/cypress-example-kitchensink/releases) version, and `yarn` to ensure the lockfile is up to date.
-    - Follow the writing the [Cypress Changelog release steps](./writing-the-cypress-changelog.md#release) to update the [`cli/CHANGELOG.md`](../cli/CHANGELOG.md).
-    - NOTE: If edits to the [`cli/CHANGELOG.md`](../cli/CHANGELOG.md) are not needed, nor is a new version of [`cypress-example-kitchensink`](https://github.com/cypress-io/cypress-example-kitchensink/releases), this step can be skipped and the last build off `develop` can be used below.
+    - NOTE: If a new version of [`cypress-example-kitchensink`](https://github.com/cypress-io/cypress-example-kitchensink/releases) is not needed, this step can be skipped and the last build off `develop` can be used below.
 
 4. Once the `develop` branch is passing in CI and you have confirmed the `cypress-bot` has commented on the commit with the pre-release versions for `darwin-x64`, `darwin-arm64`, `linux-x64`,`linux-arm64`, and `win32-x64`, publishing can proceed.
 
@@ -141,7 +140,6 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     * the binaries for `<commit sha>` are moved from `beta` to the `desktop` folder for `<new target version>` in S3
     * the Cloudflare cache for this version is purged
     * the pre-prod `cypress.tgz` NPM package is converted to a stable NPM package ready for release
-    * if on MacOS, you will need to prefix the command with `COPYFILE_DISABLE=1` as OSX may include hidden files in the `.tgz` file of the binary
 
     ```shell
     yarn prepare-release-artifacts --sha <commit sha> --version <new target version>
@@ -192,7 +190,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
 11. Review the release-specific documentation and changelog PR in [cypress-documentation](https://github.com/cypress-io/cypress-documentation). If there is not already a release-specific PR open, create one.
     - To draft the section without the release workflow, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` and `ANTHROPIC_API_KEY` set. Drop `--dry-run` to open the PR.
-    - Copy the changelog content for this version from the release PR above into `docs/app/releases/changelog.mdx`. Adjust any `docs.cypress.io` links to use host-relative paths.
+    - Otherwise, draft the changelog section for this version in cypress-documentation's [`docs/app/releases/changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) from the user-facing PRs merged since the last release (their titles, descriptions, especially "How has the user experience changed?", diffs and linked issues), following [Writing the Cypress Changelog](./writing-the-cypress-changelog.md). Adjust any `docs.cypress.io` links to use host-relative paths.
     - Add the release date in `_Released MMM DD, YYYY_` format below the version header in the `changelog.mdx` entry.
     - Merge any release-specific documentation changes into the main release PR.
     - You can view the doc's [branch deploy preview](https://github.com/cypress-io/cypress-documentation/blob/master/CONTRIBUTING.md#pull-requests) by clicking 'Details' on the PR's `netlify-cypress-docs/deploy-preview` GitHub status check.
@@ -254,9 +252,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
 20. Notify the team that `develop` is reopen. The release announcement to the [releases](https://cypressio.slack.com/archives/CQJB4V3QU) channel is automatically handled by the GitHub bot. If additional details are needed, they can posted as a reply to the release announcement.
 
-21. If utilizing the `SKIP_RELEASE_CHANGELOG_VALIDATION_FOR_BRANCHES` to override and skip changelog validation for this release, change its value as needed or delete it from CircleCI so that subsequent releases and PRs will go through changelog validation.
-
-22. Check all `cypress-test-*` and `cypress-example-*` repositories, and if there is a branch named `x.y.z` for testing the features or fixes from the newly published version `x.y.z`, update that branch to refer to the newly published NPM version in `package.json`. Then, get the changes approved and merged into that project's main branch. For projects without a `x.y.z` branch, you can go to the Renovate dependency issue and check the box next to `Update dependency cypress to X.Y.Z`. It will automatically create a PR. Once it passes, you can merge it. Try updating at least the following projects:
+21. Check all `cypress-test-*` and `cypress-example-*` repositories, and if there is a branch named `x.y.z` for testing the features or fixes from the newly published version `x.y.z`, update that branch to refer to the newly published NPM version in `package.json`. Then, get the changes approved and merged into that project's main branch. For projects without a `x.y.z` branch, you can go to the Renovate dependency issue and check the box next to `Update dependency cypress to X.Y.Z`. It will automatically create a PR. Once it passes, you can merge it. Try updating at least the following projects:
     - [cypress-realworld-app](https://github.com/cypress-io/cypress-realworld-app/issues/41)
     - [cypress-example-recipes](https://github.com/cypress-io/cypress-example-recipes/issues/225)
 

@@ -62,6 +62,8 @@ const _getDefaultChromePreferences = (): ChromePreferences => {
       translate: {
         enabled: false,
       },
+      // Stops HTTPS-First balanced mode from upgrading http:// navigations to https://, which strands the runner on the wrong origin.
+      https_first_balanced_mode_enabled: false,
     },
     defaultSecure: {},
     localState: {
@@ -440,6 +442,20 @@ const _setAutomation = async (client: CriClient, automation: Automation, resetBr
   // timeout before every screenshot. `cypress open --headless` is headless without being run mode.
   const bringsPageToFront = options.isTextTerminal || browser.isHeadless
   const cdpAutomation = await CdpAutomation.create(client.send, client.on, client.off, resetBrowserTargets, automation, options.protocolManager, true, bringsPageToFront, storageOrigins)
+
+  cdpAutomation.useRemoteTabs(() => {
+    return Array.from(browserCriClient?.extraTargetClients ?? [], ([targetId, { client: tabClient }]) => {
+      return {
+        targetId,
+        send: (command, params) => tabClient.send(command, params),
+        on: (event, cb) => tabClient.on(event, cb),
+      }
+    })
+  })
+
+  if (options.remoteAutScript) {
+    await cdpAutomation.addRemoteAutScript(options.remoteAutScript)
+  }
 
   automation.use(cdpAutomation)
 
