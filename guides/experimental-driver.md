@@ -71,7 +71,7 @@ Where the commands that work behave differently from the legacy driver:
   - A subject is highlighted by running its query steps again when the snapshot is taken, so an element the command removed isn't highlighted. A subject in an iframe is marked in that frame first, so that snapshot reaches every iframe, same-origin ones included, through the frame hop, at one round trip per frame. Its highlight box is drawn only for the AUT's own document. If the subject's iframe is gone, the snapshot is taken without a highlight.
   - Form state and highlights are matched to elements by their order and tags, so markup a script built that parsing changes, such as a table row without a `<tbody>`, keeps them. An element the parser moves, such as content fostered out of a table, loses them.
   - Clicking a link in a snapshot doesn't follow it.
-  - A capture delays the next command's automation until it finishes, for up to 5 seconds; a slower capture can show that command's changes. The server takes one capture at a time, and starts the next anyway after 5 seconds.
+  - A capture delays the next command's automation, and test isolation's reset of the page between tests, until it finishes, for up to 5 seconds; a slower capture can show that command's changes. The server takes one capture at a time, and starts the next anyway after 5 seconds.
   - The server keeps up to 512 MB of compressed snapshots per run and drops the oldest past that, which then show as no longer stored. It clears them when a spec starts.
   - Only the runner's own origin can read a stored snapshot; the `/__cypress/remote-snapshots/` route answers 403 to any other page, the AUT's included.
   - Restoring needs `Document.parseHTMLUnsafe` and `Element.getHTML` (Chrome 125, Firefox 128, Safari 18).

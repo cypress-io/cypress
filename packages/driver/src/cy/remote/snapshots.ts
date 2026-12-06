@@ -23,12 +23,17 @@ export interface RemoteSnapshot {
 }
 
 export const createRemoteSnapshots = (Cypress: ICypress) => {
-  const { automation } = Cypress
+  const { automation, action } = Cypress
   let capturing: Promise<unknown> | undefined
 
   // a snapshot must see the page before the commands that follow it change it
   Cypress.automation = (message, ...args) => {
     return capturing ? capturing.then(() => automation.call(Cypress, message, ...args)) : automation.call(Cypress, message, ...args)
+  }
+
+  // the failing command's snapshots are still capturing when test isolation blanks the page
+  Cypress.action = (eventName, ...args) => {
+    return eventName === 'cy:visit:blank' && capturing ? capturing.then(() => action.call(Cypress, eventName, ...args)) : action.call(Cypress, eventName, ...args)
   }
 
   const highlightOf = (subject?: RemoteLocator): RemoteSnapshotRequest['highlight'] => {

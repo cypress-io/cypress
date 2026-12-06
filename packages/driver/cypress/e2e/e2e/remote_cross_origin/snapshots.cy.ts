@@ -159,6 +159,22 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('captures the page before test isolation blanks it', () => {
+    cy.get('#text').then((subject) => {
+      const id = takeSnapshot(subject)
+
+      // what test isolation does between tests, right after a failing command's snapshots
+      const loaded = new Cypress.Promise((resolve) => cy.once('window:load', resolve))
+
+      Cypress.action('cy:url:changed', '')
+
+      return Cypress.Promise.all([loaded, Cypress.action('cy:visit:blank', { testIsolation: true })]).then(() => id)
+    }).then(fetchSnapshot).then((doc) => {
+      expect(doc.baseUri).to.eq(`http://localhost:3500${PAGE}`)
+      expect(highlighted(doc)).to.deep.include({ tag: 'input', value: '', checked: false, highlight: true })
+    })
+  })
+
   ;['http://localhost:3500', 'http://www.foobar.com:3500'].forEach((origin) => {
     it(`refuses a snapshot and its canvas image to a page on ${origin}`, () => {
       cy.then(() => takeSnapshot()).then(async (id) => {

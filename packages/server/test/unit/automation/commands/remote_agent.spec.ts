@@ -219,6 +219,18 @@ describe('remote:agent automation command', () => {
       ])
     })
 
+    it('installs the agent for a snapshot that finds its subject by steps', async () => {
+      const steps = [{ type: 'get', selector: '#text' }]
+
+      await agent.call(frame, { ...snapshotRequest, args: { steps }, frames: [] })
+
+      expect(callsTo('Runtime.evaluate').map(([, params]) => [params?.contextId, params?.expression])).toEqual([
+        [10, INSTALLED_LEVEL],
+        [10, 'agent source'],
+        [10, `window.__cypressAgent.call("snapshot", {"config":{}}, ${JSON.stringify({ steps })})`],
+      ])
+    })
+
     it('installs the agent beside the snapshot script when the frame is first acted in', async () => {
       await agent.call(frame, { ...snapshotRequest, frames: [] })
       await agent.call(frame, request)
