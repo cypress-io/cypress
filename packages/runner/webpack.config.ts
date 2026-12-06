@@ -201,9 +201,9 @@ const niseAliases = {
   '@sinonjs/text-encoding$': false as const,
 }
 
-// Fails the build if nise's prebuilt bundle or the polyfill is bundled again,
-// which happens silently when sinon stops importing them by the bare names
-// niseAliases matches.
+// Fails the build if nise's prebuilt bundle or the polyfill is bundled, which
+// happens silently when sinon's import of `nise`, or nise's import of the
+// polyfill, stops using the bare name niseAliases matches.
 const assertNoPrebuiltNisePlugin = assertNotBundledPlugin(
   'AssertNoPrebuiltNise',
   /[\\/]node_modules[\\/](?:nise[\\/]nise\.js\b|@sinonjs[\\/]text-encoding[\\/])/,
