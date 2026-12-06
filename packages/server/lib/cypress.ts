@@ -122,6 +122,10 @@ export = {
         const serverMain = getCwd()
 
         const child: ChildProcess = await cypressElectron.open(serverMain, args)
+        const electronClosed = new Promise<void>((resolveClosed) => child.once('close', () => resolveClosed()))
+
+        // An interrupt from the terminal reaches Electron too. Exiting first would orphan it mid-teardown.
+        GracefulExit.addStep(() => electronClosed, 'wait for Electron to exit')
 
         child.on('close', (exitCode, signal) => {
           debug('electron closed with', { code: exitCode, signal })
