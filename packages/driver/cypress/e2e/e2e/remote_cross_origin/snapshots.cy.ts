@@ -64,7 +64,6 @@ describe('experimental driver: command log snapshots', () => {
       expect(states(doc)).to.deep.include({ tag: 'textarea', value: 'notes' })
       expect(states(doc).find((state) => state.scroll)?.scroll).to.deep.eq([0, 120])
       expect(states(doc).find((state) => state.css?.includes('rgb(255, 165, 0)')), 'a rule added with insertRule').to.exist
-      expect(states(doc).find((state) => state.canvas?.startsWith('data:image/png')), 'the canvas').to.exist
       expect(doc.adoptedSheets).to.deep.include({ host: -1, css: ['#adopted { color: rgb(128, 0, 128); }'] })
 
       const [cross] = frameDocuments(doc)
@@ -78,6 +77,28 @@ describe('experimental driver: command log snapshots', () => {
       expect(states(inner)).to.deep.include({ tag: 'input', value: 'on', checked: true })
 
       expect(highlighted(doc)).to.have.length(1)
+
+      const canvas = states(doc).find((state) => state.tag === 'canvas')
+
+      expect(canvas?.canvas, 'the snapshot holds no image data').to.be.undefined
+
+      // loaded the way the runner's snapshot frame loads it
+      const frame = document.createElement('iframe')
+
+      frame.setAttribute('sandbox', 'allow-same-origin')
+      document.body.appendChild(frame)
+
+      const img = frame.contentDocument!.createElement('img')
+
+      img.src = new URL(`/__cypress/remote-snapshots/images/${canvas?.canvasImage}`, window.location.origin).href
+      frame.contentDocument!.body.appendChild(img)
+
+      return new Promise<number[]>((resolve, reject) => {
+        img.onload = () => resolve([img.naturalWidth, img.naturalHeight])
+        img.onerror = () => reject(new Error('the canvas image did not load'))
+      }).finally(() => frame.remove())
+    }).then((size) => {
+      expect(size, 'the canvas image').to.deep.eq([40, 20])
     })
   })
 
@@ -105,9 +126,14 @@ describe('experimental driver: command log snapshots', () => {
   })
 
   ;['http://localhost:3500', 'http://www.foobar.com:3500'].forEach((origin) => {
-    it(`refuses a snapshot to a page on ${origin}`, () => {
-      cy.then(() => takeSnapshot()).then((id) => {
-        cy.visit(`${origin}/fixtures/remote-snapshot-reader.html?id=${id}`)
+    it(`refuses a snapshot and its canvas image to a page on ${origin}`, () => {
+      cy.then(() => takeSnapshot()).then(async (id) => {
+        const doc = await fetchSnapshot(id)
+        const image = states(doc).find((state) => state.tag === 'canvas')?.canvasImage
+
+        return [`remote-snapshots/${id}`, `remote-snapshots/images/${image}`]
+      }).each((route: string) => {
+        cy.visit(`${origin}/fixtures/remote-snapshot-reader.html?route=${encodeURIComponent(route)}`)
         cy.get('#status').should('have.text', '403')
       })
     })

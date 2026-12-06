@@ -251,7 +251,9 @@ export interface RemoteSnapshotElementState {
   selected?: boolean
   // a <style>'s rules, or a <link rel=stylesheet>'s when the page can read them
   css?: string
+  // a canvas's PNG data URL from the agent, which the server stores apart and replaces with `canvasImage`
   canvas?: string
+  canvasImage?: string
   scroll?: [number, number]
   highlight?: true
 }

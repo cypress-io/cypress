@@ -310,6 +310,27 @@ export const createCommonRoutes = ({
     res.send(compressed)
   })
 
+  router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res) => {
+    if (!isRemoteRunnerRequest(req)) {
+      debug('refusing snapshot image request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
+      res.sendStatus(403)
+
+      return
+    }
+
+    const png = await remoteSnapshots.getImage(req.params.id)
+
+    if (!png) {
+      res.sendStatus(404)
+
+      return
+    }
+
+    // an id always names the same image, so snapshots that show it share one download
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600' })
+    res.send(png)
+  })
+
   router.get(`/${config.namespace}/automation/getLocalStorage`, (req, res) => {
     res.render(path.join(__dirname, './html/get-local-storage.html'), {
       parentOrigin: serializeForInlineScript(getTrustedParentOrigin(req)),

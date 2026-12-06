@@ -365,7 +365,10 @@ export class AutIframe {
       return
     }
 
-    renderRemoteSnapshot(doc, snapshot, highlightAttr)
+    const { namespace } = getRunnerConfigFromWindow()
+
+    // absolute, since a snapshot's <base> points relative URLs at the AUT
+    renderRemoteSnapshot(doc, snapshot, highlightAttr, (id) => new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href)
 
     if (doc.querySelector(`[${highlightAttr}]`) || coords) {
       this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined })

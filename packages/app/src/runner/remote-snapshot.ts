@@ -58,8 +58,9 @@ const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el i
 const isFrame = (el: Element): el is HTMLIFrameElement => el.localName === 'iframe' || el.localName === 'frame'
 
 // Writes a snapshot into `doc`, which must be in a frame sandboxed without allow-scripts, since a
-// snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`.
-export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string) => {
+// snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`,
+// and draws each canvas from the absolute URL `imageUrl` gives for its stored image.
+export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string, imageUrl: (id: string) => string) => {
   const win = doc.defaultView
 
   if (!win || !hasParseHTMLUnsafe(win.Document)) {
@@ -99,8 +100,8 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
       sheets.push([el, state.css])
     }
 
-    if (state.canvas && el.localName === 'canvas') {
-      canvases.push([el, state.canvas])
+    if (state.canvasImage && el.localName === 'canvas') {
+      canvases.push([el, imageUrl(state.canvasImage)])
     }
   })
 
@@ -121,14 +122,14 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   })
 
   // a frame without scripting shows a canvas's fallback content instead of its bitmap
-  canvases.forEach(([el, dataUrl]) => {
+  canvases.forEach(([el, src]) => {
     const img = parsed.createElement('img')
 
     for (const { name, value } of Array.from(el.attributes)) {
       img.setAttribute(name, value)
     }
 
-    img.src = dataUrl
+    img.src = src
     el.replaceWith(img)
     elements[elements.indexOf(el)] = img
   })
@@ -189,7 +190,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     if (frame.kind === 'document') {
-      renderRemoteSnapshot(childDoc, frame.document, highlightAttr)
+      renderRemoteSnapshot(childDoc, frame.document, highlightAttr, imageUrl)
     } else {
       showSnapshotMessage(childDoc, frame.kind === 'missing' ? `This frame wasn't captured: ${frame.reason}` : 'This frame wasn\'t captured.')
     }

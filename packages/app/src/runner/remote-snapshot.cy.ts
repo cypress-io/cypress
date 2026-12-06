@@ -4,8 +4,13 @@ import { renderRemoteSnapshot } from './remote-snapshot'
 const HIGHLIGHT_ATTR = 'data-cypress-el'
 
 // what the experimental driver captured from packages/driver/cypress/fixtures/remote-snapshot.html
-// after typing, checking, selecting and scrolling, with #check as the subject
+// after typing, checking, selecting and scrolling, with #check as the subject, as the server stores it
 const loadSnapshot = (): Cypress.Chainable<RemoteSnapshotDocument> => cy.fixture('remote-snapshot.json')
+
+// the PNG of the fixture's canvas, which the page fills red
+const CANVAS_IMAGE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAPklEQVR4AezSsQkAAAgDweD+O8chvknxgmVAzlyTLu9lfDyQPkhBBakAzdtBBakAzdtBBakAzdtBBakAzT8AAAD//xZPgoAAAAAGSURBVAMAkO5P2SCwTtoAAAAASUVORK5CYII='
+
+const imageUrl = (id: string) => (id === '9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56' ? CANVAS_IMAGE : 'about:blank')
 
 const render = (snapshot: RemoteSnapshotDocument) => {
   const frame = document.createElement('iframe')
@@ -13,7 +18,7 @@ const render = (snapshot: RemoteSnapshotDocument) => {
   frame.setAttribute('sandbox', 'allow-same-origin')
   frame.style.cssText = 'width: 800px; height: 600px'
   document.body.appendChild(frame)
-  renderRemoteSnapshot(frame.contentDocument!, snapshot, HIGHLIGHT_ATTR)
+  renderRemoteSnapshot(frame.contentDocument!, snapshot, HIGHLIGHT_ATTR, imageUrl)
 
   return frame.contentDocument!
 }
@@ -48,13 +53,13 @@ describe('renderRemoteSnapshot', () => {
     })
   })
 
-  it('shows a canvas as its captured image', () => {
+  it('shows a canvas as its stored image', () => {
     loadSnapshot().then((snapshot) => {
       const doc = render(snapshot)
       const img = doc.querySelector<HTMLImageElement>('#canvas')!
 
       expect(img.localName).to.eq('img')
-      expect(img.src).to.match(/^data:image\/png;base64,/)
+      expect(img.src).to.eq(CANVAS_IMAGE)
 
       cy.wrap(null).should(() => {
         expect(img.complete).to.be.true

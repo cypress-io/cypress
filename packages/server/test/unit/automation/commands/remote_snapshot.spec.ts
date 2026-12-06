@@ -112,6 +112,75 @@ describe('remote snapshot store', () => {
     expect(await read(second.id)).toEqual(await read(first.id))
   })
 
+  describe('canvases', () => {
+    // a 40x20 red PNG, as a page's canvas.toDataURL() gives it
+    const RED_PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAPklEQVR4AezSsQkAAAgDweD+O8chvknxgmVAzlyTLu9lfDyQPkhBBakAzdtBBakAzdtBBakAzdtBBakAzT8AAAD//xZPgoAAAAAGSURBVAMAkO5P2SCwTtoAAAAASUVORK5CYII='
+    const withCanvas = (greeting: string, canvas = `data:image/png;base64,${RED_PNG}`) => {
+      return doc({
+        html: `<!DOCTYPE html><html><head></head><body><p>${greeting}</p><canvas id="chart"></canvas></body></html>`,
+        elements: { 4: { tag: 'canvas', canvas } },
+      })
+    }
+
+    it('stores a canvas\'s image apart from the snapshot, which keeps its id', async () => {
+      const { id } = await store.capture(vi.fn().mockResolvedValue(ok(withCanvas('Hello, Ada Lovelace'))), { context: {} })
+      const stored = await read(id)
+
+      expect(stored.elements[4]).toEqual({ tag: 'canvas', canvasImage: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+      expect(await store.getImage(stored.elements[4].canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
+    })
+
+    it('stores the canvases of captured cross-origin iframes the same way', async () => {
+      const automate = vi.fn((message, { frames }) => {
+        return Promise.resolve(ok(frames.length ? withCanvas('Inside the frame') : doc({ frames: { 3: { kind: 'remote', index: 0 } } })))
+      })
+      const stored = await read((await store.capture(automate, { context: {} })).id)
+      const child = stored.frames[3].document
+
+      expect(child.elements[4].canvas).toBeUndefined()
+      expect(await store.getImage(child.elements[4].canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
+    })
+
+    it('stores an unchanged canvas once while the page around it changes', async () => {
+      const automate = vi.fn()
+      .mockResolvedValueOnce(ok(withCanvas('Hello, Ada Lovelace')))
+      .mockResolvedValueOnce(ok(withCanvas('Goodbye, Ada Lovelace')))
+      const first = await read((await store.capture(automate, { context: {} })).id)
+      const second = await read((await store.capture(automate, { context: {} })).id)
+
+      expect(second.elements[4].canvasImage).toEqual(first.elements[4].canvasImage)
+      expect((await fs.promises.readdir(dir)).filter((file) => file.endsWith('.png'))).toHaveLength(1)
+    })
+
+    it('drops a canvas with no pixels', async () => {
+      const stored = await read((await store.capture(vi.fn().mockResolvedValue(ok(withCanvas('Hello, Ada Lovelace', 'data:,'))), { context: {} })).id)
+
+      expect(stored.elements[4]).toEqual({ tag: 'canvas' })
+    })
+
+    it('serves an image id only as an image, and a snapshot id only as a snapshot', async () => {
+      const { id } = await store.capture(vi.fn().mockResolvedValue(ok(withCanvas('Hello, Ada Lovelace'))), { context: {} })
+      const { canvasImage } = (await read(id)).elements[4]
+
+      expect(await store.getImage(id)).toBeUndefined()
+      expect(await store.getCompressed(canvasImage)).toBeUndefined()
+    })
+
+    it('evicts the snapshots that show an image before the image', async () => {
+      store = new RemoteSnapshotStore(dir, 1)
+
+      const automate = vi.fn()
+      .mockResolvedValueOnce(ok(withCanvas('Hello, Ada Lovelace')))
+      .mockResolvedValueOnce(ok(withCanvas('Goodbye, Ada Lovelace')))
+      const first = await store.capture(automate, { context: {} })
+      const second = await store.capture(automate, { context: {} })
+      const shown = await read(second.id)
+
+      expect(await store.getCompressed(first.id)).toBeUndefined()
+      expect(await store.getImage(shown.elements[4].canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
+    })
+  })
+
   it('forgets every snapshot when cleared', async () => {
     const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
 

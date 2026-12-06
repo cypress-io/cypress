@@ -3,9 +3,9 @@
 <body>
   <p id="status">pending</p>
   <script>
-    const id = new URLSearchParams(location.search).get('id')
+    const route = new URLSearchParams(location.search).get('route')
 
-    fetch(`/__cypress/remote-snapshots/${id}`)
+    fetch(`/__cypress/${route}`)
     .then((res) => String(res.status))
     .catch((err) => `error ${err.message}`)
     .then((text) => {
