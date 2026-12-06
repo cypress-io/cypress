@@ -188,6 +188,38 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('keeps a snapshot\'s canvas when the next command visits another page', () => {
+    cy.visit('/fixtures/generic.html', {
+      onLoad (win) {
+        const canvas = win.document.createElement('canvas')
+
+        canvas.width = 3000
+        canvas.height = 3000
+        win.document.body.appendChild(canvas)
+        const ctx = canvas.getContext('2d')!
+        const image = ctx.createImageData(3000, 3000)
+        const pixels = new Uint32Array(image.data.buffer)
+
+        // noise, so encoding the canvas takes longer than starting the visit
+        for (let i = 0; i < pixels.length; i++) {
+          pixels[i] = (Math.random() * 0xffffffff) | 0xff000000
+        }
+
+        ctx.putImageData(image, 0, 0)
+      },
+    })
+
+    cy.then(() => {
+      const id = takeSnapshot()
+
+      cy.visit(PAGE)
+
+      return id
+    }).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.tag === 'canvas')?.canvasImage).to.be.a('string')
+    })
+  })
+
   ;['http://localhost:3500', 'http://www.foobar.com:3500'].forEach((origin) => {
     it(`refuses a snapshot and its canvas image to a page on ${origin}`, () => {
       cy.then(() => takeSnapshot()).then(async (id) => {

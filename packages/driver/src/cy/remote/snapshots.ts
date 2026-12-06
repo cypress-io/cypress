@@ -99,5 +99,8 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
     return Promise.resolve(automation.call(Cypress, 'remote:snapshots:clear', {})).catch(() => {})
   }
 
-  return { take, clear }
+  // until the snapshots taken so far are stored, for something about to leave the page
+  const stored = () => Promise.resolve(storing)
+
+  return { take, stored, clear }
 }

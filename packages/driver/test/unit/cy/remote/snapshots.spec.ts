@@ -64,6 +64,24 @@ describe('experimental driver snapshots', () => {
     expect(sent).toEqual(['remote:snapshot', 'remote:snapshot:settle', 'reload:aut:frame', 'navigate:aut:history', 'cy:visit:blank'])
   })
 
+  it('tells cy.visit when the snapshots taken so far are stored', async () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+    const stored = vi.fn()
+
+    snapshots.stored().then(stored)
+    await flush()
+    expect(stored).toHaveBeenCalledTimes(1)
+
+    snapshots.take()
+    snapshots.stored().then(stored)
+    await flush()
+    expect(stored).toHaveBeenCalledTimes(1)
+
+    store()
+    await flush()
+    expect(stored).toHaveBeenCalledTimes(2)
+  })
+
   it('passes other actions straight through', () => {
     const snapshots = createRemoteSnapshots(Cypress)
 

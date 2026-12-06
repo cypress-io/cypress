@@ -173,7 +173,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
         return poll()
       },
 
-      getAutHref: () => getAutUrl().then((href) => typeof href === 'string' ? href : undefined).catch(() => undefined),
+      // cy.visit sets the iframe's src itself, so it waits here for snapshots to collect their canvases
+      getAutHref: () => remoteSnapshots.stored().then(getAutUrl).then((href) => typeof href === 'string' ? href : undefined).catch(() => undefined),
     },
   }
 }
