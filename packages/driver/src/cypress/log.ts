@@ -620,6 +620,8 @@ export class Log {
 
     if (obj && obj.$el) {
       this.setElAttrs()
+    } else if (obj && '$el' in obj) {
+      this.remoteSubject = undefined
     }
 
     this._hasInitiallyLogged && this.fireChangeEvent(this)

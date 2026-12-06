@@ -1,8 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { LogUtils, Log } from '../../../src/cypress/log'
+import { RemoteElement, RemoteLocator } from '../../../src/cy/remote/remote_element'
 
 describe('LogUtils.reduceMemory', () => {
   it('nulls payloads and unknown keys while preserving identifiers and core metadata', () => {
@@ -619,5 +620,56 @@ describe('Log#snapshot gating', () => {
       isCrossOriginLog: true,
       isCrossOriginSpecBridge: true,
     }, true)
+  })
+})
+
+describe('Log#remoteSubject', () => {
+  beforeEach(() => {
+    (globalThis as any).Cypress = { state: () => undefined, once: vi.fn() }
+  })
+
+  afterEach(() => {
+    delete (globalThis as any).Cypress
+  })
+
+  const locator = new RemoteLocator([{ type: 'get', selector: '#email' }], '#email')
+  const subject = () => {
+    return new RemoteElement(locator, [{
+      node: '<input#email.form-control>',
+      tagName: 'input',
+      id: 'email',
+      classes: ['form-control'],
+      text: '',
+      html: '<input id="email" class="form-control" type="email">',
+      value: 'ada.lovelace@example.com',
+      attributes: { id: 'email', class: 'form-control', type: 'email' },
+      visible: true,
+      checked: false,
+      selected: false,
+      disabled: false,
+      focused: false,
+      focusable: true,
+      empty: true,
+    }])
+  }
+
+  const buildLog = () => new Log(vi.fn(), () => undefined, () => undefined, () => {})
+
+  it('is the experimental driver\'s subject, which the log keeps out of $el', () => {
+    const log = buildLog()
+
+    log.set({ $el: subject() })
+
+    expect(log.remoteSubject?.steps).toEqual(locator.steps)
+    expect(log.get('$el')).toBeUndefined()
+  })
+
+  it('is cleared when the log\'s $el is', () => {
+    const log = buildLog()
+
+    log.set({ $el: subject() })
+    log.set({ $el: undefined })
+
+    expect(log.remoteSubject).toBeUndefined()
   })
 })

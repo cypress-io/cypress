@@ -96,6 +96,24 @@ describe('renderRemoteSnapshot', () => {
     })
   })
 
+  // a table a script built without a <tbody>, which parsing its markup adds
+  it('restores state to the right elements when parsing adds elements the page did not have', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><table><tr><td><input id="first"></td></tr></table><input id="second"></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
+      scroll: { x: 0, y: 0 },
+      tags: ['html', 'head', 'body', 'table', 'tr', 'td', 'input', 'input'],
+      elements: { 6: { value: 'Ada Lovelace' }, 7: { value: 'Grace Hopper', highlight: true } },
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.querySelector('tbody'), 'the parser added a tbody').to.exist
+    expect(doc.querySelector<HTMLInputElement>('#first')!.value).to.eq('Ada Lovelace')
+    expect(doc.querySelector<HTMLInputElement>('#second')!.value).to.eq('Grace Hopper')
+    expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['second'])
+  })
+
   it('runs none of the page\'s scripts', () => {
     loadSnapshot().then((snapshot) => {
       const doc = render({ ...snapshot, html: snapshot.html.replace('</body>', '<script>document.body.dataset.ran = "true"</script><img src="x" onerror="document.body.dataset.ran = \'true\'"></body>') })

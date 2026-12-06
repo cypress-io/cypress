@@ -5,12 +5,14 @@
   <p id="child-text">child frame</p>
   <input id="child-check" type="checkbox">
   <script>
-    // ?nest=1 adds an iframe cross-origin to this one
-    if (new URLSearchParams(location.search).get('nest')) {
+    // ?nest=1 adds a localhost iframe, and ?nest=foobar a www.foobar.com one
+    const nest = new URLSearchParams(location.search).get('nest')
+
+    if (nest) {
       const inner = document.createElement('iframe')
 
       inner.id = 'inner'
-      inner.src = 'http://localhost:3500/fixtures/remote-snapshot-child.html'
+      inner.src = `http://${nest === 'foobar' ? 'www.foobar.com' : 'localhost'}:3500/fixtures/remote-snapshot-child.html`
       inner.style.cssText = 'width:180px;height:50px'
       document.body.appendChild(inner)
     }

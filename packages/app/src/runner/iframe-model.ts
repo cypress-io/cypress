@@ -249,9 +249,13 @@ export class IframeModel {
 
     // the AUT stays loaded under a remote snapshot, so putting it back only hides the snapshot
     if (isRemoteSnapshotRef(snapshot)) {
-      // @ts-expect-error - originalState is typed as a full AutSnapshot, but only these fields are known here
       this.originalState = {
+        $el: undefined,
         body: { get: () => undefined },
+        coords: [0, 0],
+        highlightAttr: '',
+        htmlAttrs: {},
+        scrollBy: { x: 0, y: 0 },
         snapshot: LIVE_AUT_SNAPSHOT,
         snapshots: [],
         url: autStore.url || '',

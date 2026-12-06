@@ -2,13 +2,13 @@
 // most iframes a test never acts in. It answers snapshot calls and the frame hops between them.
 import { SNAPSHOT_GLOBAL, captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
 
-const call = async (method: string, context: unknown, args: { steps?: unknown[] } = {}) => {
+const call = async (method: string, context: unknown, args: { steps?: unknown[], mark?: string } = {}) => {
   if (method !== 'snapshot' || args.steps?.length) {
     return { ok: false, error: { name: 'Error', message: `The snapshot script can't run '${method}'${args.steps?.length ? ' with steps' : ''}.`, retry: false } }
   }
 
   try {
-    return { ok: true, value: await captureForServer() }
+    return { ok: true, value: await captureForServer(undefined, args.mark) }
   } catch (err) {
     return { ok: false, error: { name: 'Error', message: err instanceof Error ? err.message : String(err), retry: false } }
   }

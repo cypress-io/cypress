@@ -725,19 +725,28 @@ const serializeError = (err: any): AgentError => {
 // capture of its frame can highlight it
 let snapshotMarked: { mark: string, elements: Element[] } | undefined
 
+// the subject was found with these steps just before, so failing now only costs the highlight
+const subjectElements = (steps: QueryStep[]) => {
+  try {
+    return runSteps(steps).toArray()
+  } catch (err) {
+    return []
+  }
+}
+
 const snapshot = (context: AgentContext, { steps, mark }: SnapshotArgs) => {
-  const highlight = new Set<Element>(steps?.length ? runSteps(steps).toArray() : [])
+  const highlight = new Set<Element>(steps?.length ? subjectElements(steps) : [])
 
   if (mark && snapshotMarked?.mark === mark) {
     snapshotMarked.elements.forEach((el) => highlight.add(el))
     snapshotMarked = undefined
   }
 
-  return captureForServer(highlight)
+  return captureForServer(highlight, mark)
 }
 
 const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
-  snapshotMarked = { mark, elements: runSteps(steps).toArray() }
+  snapshotMarked = { mark, elements: subjectElements(steps) }
 
   return null
 }

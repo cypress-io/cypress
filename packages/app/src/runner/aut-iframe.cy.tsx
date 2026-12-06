@@ -261,6 +261,7 @@ describe('AutIframe', () => {
 
     context('with an experimental driver snapshot', () => {
       let container: HTMLDivElement
+      let fetchSnapshot: sinon.SinonStub
 
       beforeEach(() => {
         cy.window().then((win) => {
@@ -269,6 +270,9 @@ describe('AutIframe', () => {
             base64Config: Cypress.Buffer.from(JSON.stringify({ platform: Cypress.platform, experimentalDriver: true, namespace: '__cypress' })).toString('base64'),
           }
         })
+
+        // the snapshot keeps the page's cross-origin stylesheet, whose host only the driver's specs serve
+        cy.intercept('http://www.foobar.com:3500/fixtures/remote-snapshot.css', { body: '#xo-css { color: rgb(0, 0, 255); }', headers: { 'content-type': 'text/css' } })
 
         cy.fixture('remote-snapshot.json').then((snapshot) => {
           container = document.createElement('div')
@@ -280,7 +284,7 @@ describe('AutIframe', () => {
           $aut.attr('srcdoc', '<p>The live page</p>').appendTo(container)
           remoteSnapshotIframe!.appendTo(container)
 
-          cy.stub(autIframe, '_fetchRemoteSnapshot').resolves(snapshot)
+          fetchSnapshot = cy.stub(autIframe, '_fetchRemoteSnapshot').resolves(snapshot)
           // drawing the subject's highlight box needs the driver
           cy.stub(autIframe, 'highlightEl')
 
@@ -330,6 +334,50 @@ describe('AutIframe', () => {
 
           expect(img.complete).to.be.true
           expect(img.naturalWidth).to.eq(40)
+        })
+      })
+
+      it('keeps showing snapshots after a link in one is clicked', () => {
+        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+
+        cy.fixture('remote-snapshot.json').then((snapshot) => {
+          const linked = { ...snapshot, html: snapshot.html.replace('<p id="static">static style</p>', '<a id="static" href="http://localhost:1/elsewhere">static style</a>') }
+
+          fetchSnapshot.resolves(linked)
+        })
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.then(() => {
+          const link = snapshotFrame.contentDocument!.querySelector<HTMLAnchorElement>('#static')!
+          const followed = link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+
+          expect(followed, 'the link is followed').to.be.false
+        })
+
+        cy.then(() => autIframe.restoreDom(LIVE_AUT_SNAPSHOT))
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.then(() => {
+          expect(snapshotFrame.contentDocument?.querySelector('#text'), 'the snapshot shown again').to.exist
+        })
+      })
+
+      it('shows snapshots again after the frame is navigated to a page the runner can\'t write to', () => {
+        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+
+        cy.then(() => {
+          snapshotFrame.src = 'http://localhost:1/elsewhere'
+        })
+
+        cy.wrap(null).should(() => {
+          expect(snapshotFrame.contentDocument, 'the navigated frame').to.be.null
+        })
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.then(() => {
+          expect(snapshotFrame.contentDocument?.querySelector('#text'), 'the snapshot').to.exist
         })
       })
 

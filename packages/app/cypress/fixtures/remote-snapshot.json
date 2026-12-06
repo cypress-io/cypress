@@ -1,55 +1,70 @@
 {
-  "html": "<!DOCTYPE html><html lang=\"en\" data-theme=\"light\"><head>\n  <link rel=\"stylesheet\" href=\"http://www.foobar.com:3500/fixtures/remote-snapshot.css\">\n  <style id=\"static-style\">#static { color: rgb(255, 0, 0); }</style>\n  <style id=\"cssom-style\"></style>\n</head>\n<body>\n  <p id=\"static\">static style</p>\n  <p id=\"cssom\">cssom rule</p>\n  <p id=\"adopted\">adopted sheet</p>\n  <p id=\"xo-css\">cross-origin stylesheet</p>\n  <input id=\"text\" type=\"text\">\n  <input id=\"check\" type=\"checkbox\">\n  <select id=\"sel\"><option value=\"a\">a</option><option value=\"b\">b</option></select>\n  <textarea id=\"area\"></textarea>\n  <div id=\"open-host\"><template shadowrootmode=\"open\"><style>span { color: rgb(0, 128, 128); }</style><span id=\"in-shadow\">open shadow</span></template></div>\n  <canvas id=\"canvas\" width=\"40\" height=\"20\"></canvas>\n  <div id=\"scroller\" style=\"height: 50px; overflow: auto\"><div style=\"height: 500px\">tall</div></div>\n  <iframe id=\"cross\" src=\"http://www.foobar.com:3500/fixtures/remote-snapshot-child.html?nest=1\" style=\"width:260px;height:140px\"></iframe>\n  <script>\n    document.getElementById('cssom-style').sheet.insertRule('#cssom { color: rgb(255, 165, 0); }')\n    const sheet = new CSSStyleSheet()\n    sheet.replaceSync('#adopted { color: rgb(128, 0, 128); }')\n    document.adoptedStyleSheets = [sheet]\n    document.getElementById('open-host').attachShadow({ mode: 'open' }).innerHTML = '<style>span { color: rgb(0, 128, 128); }</style><span id=\"in-shadow\">open shadow</span>'\n    const ctx = document.getElementById('canvas').getContext('2d')\n    ctx.fillStyle = 'red'\n    ctx.fillRect(0, 0, 40, 20)\n  </script>\n\n\n</body></html>",
+  "html": "<!DOCTYPE html><html lang=\"en\" data-theme=\"light\"><head>\n  <link rel=\"stylesheet\" href=\"http://www.foobar.com:3500/fixtures/remote-snapshot.css\">\n  <style id=\"static-style\">#static { color: rgb(255, 0, 0); }</style>\n  <style id=\"cssom-style\"></style>\n</head>\n<body>\n  <p id=\"static\">static style</p>\n  <p id=\"cssom\">cssom rule</p>\n  <p id=\"adopted\">adopted sheet</p>\n  <p id=\"xo-css\">cross-origin stylesheet</p>\n  <input id=\"text\" type=\"text\">\n  <input id=\"check\" type=\"checkbox\">\n  <select id=\"sel\"><option value=\"a\">a</option><option value=\"b\">b</option></select>\n  <textarea id=\"area\"></textarea>\n  <div id=\"open-host\"><template shadowrootmode=\"open\"><style>span { color: rgb(0, 128, 128); }</style><span id=\"in-shadow\">open shadow</span></template></div>\n  <canvas id=\"canvas\" width=\"40\" height=\"20\"></canvas>\n  <div id=\"scroller\" style=\"height: 50px; overflow: auto\"><div style=\"height: 500px\">tall</div></div>\n  <iframe id=\"cross\" src=\"http://www.foobar.com:3500/fixtures/remote-snapshot-child.html?nest=1\" style=\"width:260px;height:140px\"></iframe>\n  <iframe id=\"same\" src=\"/fixtures/remote-snapshot-child.html?nest=foobar\" style=\"width:260px;height:140px\"></iframe>\n  <script>\n    document.getElementById('cssom-style').sheet.insertRule('#cssom { color: rgb(255, 165, 0); }')\n    const sheet = new CSSStyleSheet()\n    sheet.replaceSync('#adopted { color: rgb(128, 0, 128); }')\n    document.adoptedStyleSheets = [sheet]\n    document.getElementById('open-host').attachShadow({ mode: 'open' }).innerHTML = '<style>span { color: rgb(0, 128, 128); }</style><span id=\"in-shadow\">open shadow</span>'\n    const ctx = document.getElementById('canvas').getContext('2d')\n    ctx.fillStyle = 'red'\n    ctx.fillRect(0, 0, 40, 20)\n  </script>\n\n\n</body></html>",
   "baseUri": "http://localhost:3500/fixtures/remote-snapshot.html",
   "scroll": {
     "x": 0,
     "y": 0
   },
+  "tags": [
+    "html",
+    "head",
+    "link",
+    "style",
+    "style",
+    "body",
+    "p",
+    "p",
+    "p",
+    "p",
+    "input",
+    "input",
+    "select",
+    "option",
+    "option",
+    "textarea",
+    "div",
+    "style",
+    "span",
+    "canvas",
+    "div",
+    "div",
+    "iframe",
+    "iframe",
+    "script"
+  ],
   "elements": {
-    "2": {
-      "tag": "link"
-    },
+    "2": {},
     "3": {
-      "tag": "style",
       "css": "#static { color: rgb(255, 0, 0); }"
     },
     "4": {
-      "tag": "style",
       "css": "#cssom { color: rgb(255, 165, 0); }"
     },
     "10": {
-      "tag": "input",
       "value": "Ada Lovelace",
       "checked": false
     },
     "11": {
-      "tag": "input",
       "highlight": true,
       "value": "on",
       "checked": true
     },
     "13": {
-      "tag": "option",
       "selected": false
     },
     "14": {
-      "tag": "option",
       "selected": true
     },
     "15": {
-      "tag": "textarea",
       "value": "notes"
     },
     "17": {
-      "tag": "style",
       "css": "span { color: rgb(0, 128, 128); }"
     },
     "19": {
-      "tag": "canvas",
       "canvasImage": "9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56"
     },
     "20": {
-      "tag": "div",
       "scroll": [
         0,
         120
@@ -68,19 +83,27 @@
     "22": {
       "kind": "document",
       "document": {
-        "html": "<!DOCTYPE html><html><head><style>#child-text { color: rgb(0, 0, 255); }</style></head>\n<body>\n  <p id=\"child-text\">child frame</p>\n  <input id=\"child-check\" type=\"checkbox\">\n  <script>\n    // ?nest=1 adds an iframe cross-origin to this one\n    if (new URLSearchParams(location.search).get('nest')) {\n      const inner = document.createElement('iframe')\n\n      inner.id = 'inner'\n      inner.src = 'http://localhost:3500/fixtures/remote-snapshot-child.html'\n      inner.style.cssText = 'width:180px;height:50px'\n      document.body.appendChild(inner)\n    }\n  </script><iframe id=\"inner\" src=\"http://localhost:3500/fixtures/remote-snapshot-child.html\" style=\"width: 180px; height: 50px;\"></iframe>\n\n\n</body></html>",
+        "html": "<!DOCTYPE html><html><head><style>#child-text { color: rgb(0, 0, 255); }</style></head>\n<body>\n  <p id=\"child-text\">child frame</p>\n  <input id=\"child-check\" type=\"checkbox\">\n  <script>\n    // ?nest=1 adds a localhost iframe, and ?nest=foobar a www.foobar.com one\n    const nest = new URLSearchParams(location.search).get('nest')\n\n    if (nest) {\n      const inner = document.createElement('iframe')\n\n      inner.id = 'inner'\n      inner.src = `http://${nest === 'foobar' ? 'www.foobar.com' : 'localhost'}:3500/fixtures/remote-snapshot-child.html`\n      inner.style.cssText = 'width:180px;height:50px'\n      document.body.appendChild(inner)\n    }\n  </script><iframe id=\"inner\" src=\"http://localhost:3500/fixtures/remote-snapshot-child.html\" style=\"width: 180px; height: 50px;\"></iframe>\n\n\n</body></html>",
         "baseUri": "http://www.foobar.com:3500/fixtures/remote-snapshot-child.html?nest=1",
         "scroll": {
           "x": 0,
           "y": 0
         },
+        "tags": [
+          "html",
+          "head",
+          "style",
+          "body",
+          "p",
+          "input",
+          "script",
+          "iframe"
+        ],
         "elements": {
           "2": {
-            "tag": "style",
             "css": "#child-text { color: rgb(0, 0, 255); }"
           },
           "5": {
-            "tag": "input",
             "value": "on",
             "checked": true
           }
@@ -90,28 +113,98 @@
           "7": {
             "kind": "document",
             "document": {
-              "html": "<!DOCTYPE html><html><head><style>#child-text { color: rgb(0, 0, 255); }</style></head>\n<body>\n  <p id=\"child-text\">child frame</p>\n  <input id=\"child-check\" type=\"checkbox\">\n  <script>\n    // ?nest=1 adds an iframe cross-origin to this one\n    if (new URLSearchParams(location.search).get('nest')) {\n      const inner = document.createElement('iframe')\n\n      inner.id = 'inner'\n      inner.src = 'http://localhost:3500/fixtures/remote-snapshot-child.html'\n      inner.style.cssText = 'width:180px;height:50px'\n      document.body.appendChild(inner)\n    }\n  </script>\n\n\n</body></html>",
+              "html": "<!DOCTYPE html><html><head><style>#child-text { color: rgb(0, 0, 255); }</style></head>\n<body>\n  <p id=\"child-text\">child frame</p>\n  <input id=\"child-check\" type=\"checkbox\">\n  <script>\n    // ?nest=1 adds a localhost iframe, and ?nest=foobar a www.foobar.com one\n    const nest = new URLSearchParams(location.search).get('nest')\n\n    if (nest) {\n      const inner = document.createElement('iframe')\n\n      inner.id = 'inner'\n      inner.src = `http://${nest === 'foobar' ? 'www.foobar.com' : 'localhost'}:3500/fixtures/remote-snapshot-child.html`\n      inner.style.cssText = 'width:180px;height:50px'\n      document.body.appendChild(inner)\n    }\n  </script>\n\n\n</body></html>",
               "baseUri": "http://localhost:3500/fixtures/remote-snapshot-child.html",
               "scroll": {
                 "x": 0,
                 "y": 28.5
               },
+              "tags": [
+                "html",
+                "head",
+                "style",
+                "body",
+                "p",
+                "input",
+                "script"
+              ],
               "elements": {
                 "0": {
-                  "tag": "html",
                   "scroll": [
                     0,
                     28.5
                   ]
                 },
                 "2": {
-                  "tag": "style",
                   "css": "#child-text { color: rgb(0, 0, 255); }"
                 },
                 "5": {
-                  "tag": "input",
                   "value": "on",
                   "checked": true
+                }
+              },
+              "adoptedSheets": [],
+              "frames": {}
+            }
+          }
+        }
+      }
+    },
+    "23": {
+      "kind": "document",
+      "document": {
+        "html": "<!DOCTYPE html><html><head><style>#child-text { color: rgb(0, 0, 255); }</style></head>\n<body>\n  <p id=\"child-text\">child frame</p>\n  <input id=\"child-check\" type=\"checkbox\">\n  <script>\n    // ?nest=1 adds a localhost iframe, and ?nest=foobar a www.foobar.com one\n    const nest = new URLSearchParams(location.search).get('nest')\n\n    if (nest) {\n      const inner = document.createElement('iframe')\n\n      inner.id = 'inner'\n      inner.src = `http://${nest === 'foobar' ? 'www.foobar.com' : 'localhost'}:3500/fixtures/remote-snapshot-child.html`\n      inner.style.cssText = 'width:180px;height:50px'\n      document.body.appendChild(inner)\n    }\n  </script><iframe id=\"inner\" src=\"http://www.foobar.com:3500/fixtures/remote-snapshot-child.html\" style=\"width: 180px; height: 50px;\"></iframe>\n\n\n</body></html>",
+        "baseUri": "http://localhost:3500/fixtures/remote-snapshot-child.html?nest=foobar",
+        "scroll": {
+          "x": 0,
+          "y": 0
+        },
+        "tags": [
+          "html",
+          "head",
+          "style",
+          "body",
+          "p",
+          "input",
+          "script",
+          "iframe"
+        ],
+        "elements": {
+          "2": {
+            "css": "#child-text { color: rgb(0, 0, 255); }"
+          },
+          "5": {
+            "value": "on",
+            "checked": false
+          }
+        },
+        "adoptedSheets": [],
+        "frames": {
+          "7": {
+            "kind": "document",
+            "document": {
+              "html": "<!DOCTYPE html><html><head><style>#child-text { color: rgb(0, 0, 255); }</style></head>\n<body>\n  <p id=\"child-text\">child frame</p>\n  <input id=\"child-check\" type=\"checkbox\">\n  <script>\n    // ?nest=1 adds a localhost iframe, and ?nest=foobar a www.foobar.com one\n    const nest = new URLSearchParams(location.search).get('nest')\n\n    if (nest) {\n      const inner = document.createElement('iframe')\n\n      inner.id = 'inner'\n      inner.src = `http://${nest === 'foobar' ? 'www.foobar.com' : 'localhost'}:3500/fixtures/remote-snapshot-child.html`\n      inner.style.cssText = 'width:180px;height:50px'\n      document.body.appendChild(inner)\n    }\n  </script>\n\n\n</body></html>",
+              "baseUri": "http://www.foobar.com:3500/fixtures/remote-snapshot-child.html",
+              "scroll": {
+                "x": 0,
+                "y": 0
+              },
+              "tags": [
+                "html",
+                "head",
+                "style",
+                "body",
+                "p",
+                "input",
+                "script"
+              ],
+              "elements": {
+                "2": {
+                  "css": "#child-text { color: rgb(0, 0, 255); }"
+                },
+                "5": {
+                  "value": "on",
+                  "checked": false
                 }
               },
               "adoptedSheets": [],

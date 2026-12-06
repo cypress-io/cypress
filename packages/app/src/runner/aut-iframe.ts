@@ -353,11 +353,12 @@ export class AutIframe {
       return
     }
 
-    const doc = $frame[0].contentDocument
+    // the click guard doesn't stop every navigation, and one to another origin leaves a frame the runner can't write to
+    const doc = $frame[0].contentDocument ?? await this._blankRemoteSnapshotFrame($frame[0])
     // it covers the AUT rather than hiding it, so the live page keeps its size, scroll and focus
     const show = () => $frame.css('visibility', 'visible')
 
-    if (!doc) {
+    if (!doc || render !== this._remoteSnapshotRender) {
       return
     }
 
@@ -386,6 +387,13 @@ export class AutIframe {
     if (render === this._remoteSnapshotRender) {
       show()
     }
+  }
+
+  _blankRemoteSnapshotFrame (frame: HTMLIFrameElement) {
+    return new Promise<Document | null>((resolve) => {
+      frame.addEventListener('load', () => resolve(frame.contentDocument), { once: true })
+      frame.src = 'about:blank'
+    })
   }
 
   _hideRemoteSnapshot () {

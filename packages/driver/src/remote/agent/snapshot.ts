@@ -39,6 +39,11 @@ const walkElements = (root: ParentNode, visit: (el: Element, position: number) =
   walk(root)
 }
 
+// guards by tag, since a same-origin iframe's elements belong to that frame's realm
+const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el is HTMLElementTagNameMap[K] => el.localName === tag
+
+const isFrame = (el: Element): el is HTMLIFrameElement | HTMLFrameElement => el.localName === 'iframe' || el.localName === 'frame'
+
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
 // `getHTML` leaves out the element it's called on
@@ -114,13 +119,15 @@ interface CaptureResult {
   encoding: Promise<unknown>[]
 }
 
-// Snapshots a document without changing it. Cross-origin iframes are left for the server, which
-// captures each through the frame hop and puts it in place of its `remote` entry.
-const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Set()): CaptureResult => {
+// Snapshots a document without changing it. Cross-origin iframes, and every iframe when `hopFrames`
+// is set, are left for the server, which captures each through the frame hop and puts it in place
+// of its `remote` entry.
+const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames: boolean): CaptureResult => {
   const remoteFrames: Element[] = []
   const encoding: Promise<unknown>[] = []
 
   const capture = (current: Document): RemoteSnapshotDocument => {
+    const tags: string[] = []
     const elements: Record<number, RemoteSnapshotElementState> = {}
     const frames: Record<number, RemoteSnapshotFrame> = {}
     const shadowRoots: ShadowRoot[] = []
@@ -132,7 +139,9 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Se
     }
 
     walkElements(current, (el, position) => {
-      const state: RemoteSnapshotElementState = { tag: el.localName }
+      const state: RemoteSnapshotElementState = {}
+
+      tags.push(el.localName)
 
       if (el.shadowRoot) {
         shadowRoots.push(el.shadowRoot)
@@ -152,58 +161,39 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Se
         state.scroll = [el.scrollLeft, el.scrollTop]
       }
 
-      switch (el.localName) {
-        case 'input': {
-          const input = el as HTMLInputElement
+      if (isTag(el, 'input')) {
+        state.value = el.value
+        state.checked = el.checked
+      } else if (isTag(el, 'textarea')) {
+        state.value = el.value
+      } else if (isTag(el, 'option')) {
+        state.selected = el.selected
+      } else if (isTag(el, 'style') || isTag(el, 'link')) {
+        state.css = sheetText(el.sheet)
+      } else if (isTag(el, 'canvas')) {
+        elements[position] = state
+        encoding.push(encodeCanvas(el).then((dataUrl) => {
+          state.canvas = dataUrl
+        }))
+      } else if (isFrame(el)) {
+        let child: Document | null = null
 
-          state.value = input.value
-          state.checked = input.checked
-          break
+        try {
+          child = el.contentDocument
+        } catch (err) {
+          // cross-origin
         }
-        case 'textarea':
-          state.value = (el as HTMLTextAreaElement).value
-          break
-        case 'option':
-          state.selected = (el as HTMLOptionElement).selected
-          break
-        case 'style':
-          state.css = sheetText((el as HTMLStyleElement).sheet)
-          break
-        case 'link':
-          state.css = sheetText((el as HTMLLinkElement).sheet)
-          break
-        case 'canvas':
-          elements[position] = state
-          encoding.push(encodeCanvas(el as HTMLCanvasElement).then((dataUrl) => {
-            state.canvas = dataUrl
-          }))
 
-          break
-        case 'iframe':
-        case 'frame': {
-          let child: Document | null = null
-
-          try {
-            child = (el as HTMLIFrameElement).contentDocument
-          } catch (err) {
-            // cross-origin
-          }
-
-          if (child?.documentElement) {
-            frames[position] = { kind: 'document', document: capture(child) }
-          } else if ((el as HTMLIFrameElement).contentWindow) {
-            frames[position] = { kind: 'remote', index: remoteFrames.push(el) - 1 }
-          } else {
-            frames[position] = { kind: 'missing', reason: 'its document is not loaded' }
-          }
-
-          break
+        if (child?.documentElement && !hopFrames) {
+          frames[position] = { kind: 'document', document: capture(child) }
+        } else if (el.contentWindow) {
+          frames[position] = { kind: 'remote', index: remoteFrames.push(el) - 1 }
+        } else {
+          frames[position] = { kind: 'missing', reason: 'its document is not loaded' }
         }
-        default:
-          break
       }
 
-      if (Object.keys(state).length > 1) {
+      if (Object.keys(state).length) {
         elements[position] = state
       }
     })
@@ -214,6 +204,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Se
       html: serializeDocument(current, shadowRoots),
       baseUri: current.baseURI,
       scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
+      tags,
       elements,
       adoptedSheets,
       frames,
@@ -227,8 +218,10 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Se
 // after it, by index, so it finds the frames the capture saw.
 let lastRemoteFrames: Element[] = []
 
-export const captureForServer = async (highlight?: ReadonlySet<Element>) => {
-  const { document: snapshot, remoteFrames, encoding } = captureDocument(document, highlight)
+// A subject in an iframe is marked in that frame's agent, which only the capture of that frame
+// sees, so a snapshot with a `mark` captures every iframe through its own hop.
+export const captureForServer = async (highlight: ReadonlySet<Element> = new Set(), mark?: string) => {
+  const { document: snapshot, remoteFrames, encoding } = captureDocument(document, highlight, mark !== undefined)
 
   lastRemoteFrames = remoteFrames
   await Promise.all(encoding)

@@ -26,13 +26,16 @@ const fetchSnapshot = (id: string): Promise<RemoteSnapshotDocument> => {
   })
 }
 
-const states = (doc: RemoteSnapshotDocument) => Object.values(doc.elements)
+// each element's state, with its tag
+const states = (doc: RemoteSnapshotDocument) => {
+  return Object.entries(doc.elements).map(([position, state]) => ({ tag: doc.tags[Number(position)], ...state }))
+}
 
 const frameDocuments = (doc: RemoteSnapshotDocument) => {
   return Object.values(doc.frames).flatMap((frame) => (frame.kind === 'document' ? [frame.document] : []))
 }
 
-const highlighted = (doc: RemoteSnapshotDocument): RemoteSnapshotElementState[] => {
+const highlighted = (doc: RemoteSnapshotDocument): (RemoteSnapshotElementState & { tag: string })[] => {
   return [...states(doc).filter((state) => state.highlight), ...frameDocuments(doc).flatMap(highlighted)]
 }
 
@@ -40,6 +43,7 @@ describe('experimental driver: command log snapshots', () => {
   beforeEach(() => {
     cy.visit(PAGE)
     cy.get('#cross').frame().find('#inner').frame().find('#child-text').should('exist')
+    cy.get('#same').frame().find('#inner').frame().find('#child-text').should('exist')
   })
 
   it('captures form state, styles, shadow roots and cross-origin frames, and highlights the subject', () => {
@@ -108,6 +112,36 @@ describe('experimental driver: command log snapshots', () => {
 
       expect(states(inner).find((state) => state.highlight)).to.include({ tag: 'input' })
       expect(highlighted(doc)).to.have.length(1)
+    })
+  })
+
+  it('captures a cross-origin frame inside a same-origin frame', () => {
+    cy.get('#same').frame().find('#inner').frame().find('#child-check').check()
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      const same = frameDocuments(doc).find((frame) => frame.baseUri.endsWith('?nest=foobar'))
+      const inner = Object.values(same!.frames)[0]
+
+      expect(inner.kind).to.eq('document')
+      expect(inner.kind === 'document' && inner.document.baseUri).to.eq('http://www.foobar.com:3500/fixtures/remote-snapshot-child.html')
+      expect(inner.kind === 'document' && states(inner.document)).to.deep.include({ tag: 'input', value: 'on', checked: true })
+    })
+  })
+
+  it('highlights a subject in a same-origin frame', () => {
+    cy.get('#same').frame().find('#child-check').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
+      const same = frameDocuments(doc).find((frame) => frame.baseUri.endsWith('?nest=foobar'))
+
+      expect(states(same!).find((state) => state.highlight)).to.include({ tag: 'input' })
+      expect(highlighted(doc)).to.have.length(1)
+    })
+  })
+
+  it('highlights the subject of each of two snapshots taken at once', () => {
+    cy.get('#cross').frame().find('#child-check').then((subject) => {
+      return Promise.all([takeSnapshot(subject), takeSnapshot(subject)])
+    }).then((ids) => Promise.all(ids.map(fetchSnapshot))).then((docs) => {
+      expect(docs.map((doc) => highlighted(doc).length)).to.deep.eq([1, 1])
     })
   })
 

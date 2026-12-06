@@ -18,6 +18,7 @@
   <canvas id="canvas" width="40" height="20"></canvas>
   <div id="scroller" style="height: 50px; overflow: auto"><div style="height: 500px">tall</div></div>
   <iframe id="cross" src="http://www.foobar.com:3500/fixtures/remote-snapshot-child.html?nest=1" style="width:260px;height:140px"></iframe>
+  <iframe id="same" src="/fixtures/remote-snapshot-child.html?nest=foobar" style="width:260px;height:140px"></iframe>
   <script>
     document.getElementById('cssom-style').sheet.insertRule('#cssom { color: rgb(255, 165, 0); }')
     const sheet = new CSSStyleSheet()

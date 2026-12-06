@@ -14,14 +14,12 @@ export const isRemoteSnapshotRef = (snapshot: unknown): snapshot is RemoteSnapsh
   return typeof snapshot === 'object' && snapshot !== null && 'remote' in snapshot && typeof snapshot.remote === 'object' && snapshot.remote !== null && 'id' in snapshot.remote
 }
 
-// The same walk as the agent's capture, so positions in a snapshot's side tables name the same
-// elements here. A parsed snapshot runs no scripts, so a noscript's contents are elements, not text.
-const walkElements = (root: ParentNode, visit: (el: Element, position: number) => void) => {
-  let position = 0
-
+// The same walk as the agent's capture, so the elements line up with a snapshot's `tags`. A parsed
+// snapshot runs no scripts, so a noscript's contents are elements, not text.
+const walkElements = (root: ParentNode, visit: (el: Element) => void) => {
   const walk = (parent: ParentNode) => {
     for (let el = parent.firstElementChild; el; el = el.nextElementSibling) {
-      visit(el, position++)
+      visit(el)
 
       if (el.localName === 'noscript') {
         continue
@@ -36,6 +34,31 @@ const walkElements = (root: ParentNode, visit: (el: Element, position: number) =
   }
 
   walk(root)
+}
+
+// how far past an element the parse may have added others before it, such as a <tbody>
+const ALIGN_LOOKAHEAD = 8
+
+// Gives each captured position the parsed element with its tag, skipping elements the parser added.
+// A captured element the parser moved elsewhere, such as content fostered out of a table, has none.
+const alignElements = (tags: readonly string[], parsed: readonly Element[]) => {
+  const aligned: (Element | undefined)[] = []
+  let next = 0
+
+  tags.forEach((tag, position) => {
+    const end = Math.min(parsed.length, next + ALIGN_LOOKAHEAD + 1)
+
+    for (let candidate = next; candidate < end; candidate++) {
+      if (parsed[candidate].localName === tag) {
+        aligned[position] = parsed[candidate]
+        next = candidate + 1
+
+        return
+      }
+    }
+  })
+
+  return aligned
 }
 
 interface ParseHTMLUnsafe {
@@ -71,26 +94,32 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   }
 
   const parsed = win.Document.parseHTMLUnsafe(snapshot.html)
+  const parsedElements: Element[] = []
+
+  walkElements(parsed, (el) => parsedElements.push(el))
+
+  const elements = alignElements(snapshot.tags, parsedElements)
   const children: [HTMLIFrameElement, RemoteSnapshotDocument['frames'][number]][] = []
-  const elements: Element[] = []
-  // replaced after the walk, which would stop at an element taken out of the tree
-  const sheets: [Element, string][] = []
-  const canvases: [Element, string][] = []
+  const sheets: [number, Element, string][] = []
+  const canvases: [number, Element, string][] = []
   const images: HTMLImageElement[] = []
 
-  walkElements(parsed, (el, position) => {
-    elements[position] = el
-    const state = snapshot.elements[position]
-    const frame = snapshot.frames[position]
+  Object.entries(snapshot.frames).forEach(([position, frame]) => {
+    const el = elements[Number(position)]
 
-    if (frame && isFrame(el)) {
+    if (el && isFrame(el)) {
       // the frame is drawn from the snapshot, never loaded
       el.removeAttribute('src')
       el.removeAttribute('srcdoc')
       children.push([el, frame])
     }
+  })
 
-    if (!state) {
+  Object.entries(snapshot.elements).forEach(([key, state]) => {
+    const position = Number(key)
+    const el = elements[position]
+
+    if (!el) {
       return
     }
 
@@ -99,16 +128,16 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     if (state.css !== undefined && (el.localName === 'style' || el.localName === 'link')) {
-      sheets.push([el, state.css])
+      sheets.push([position, el, state.css])
     }
 
     if (state.canvasImage && el.localName === 'canvas') {
-      canvases.push([el, imageUrl(state.canvasImage)])
+      canvases.push([position, el, imageUrl(state.canvasImage)])
     }
   })
 
   // the CSSOM's rules, so rules added with insertRule are kept and a <link> isn't fetched again
-  sheets.forEach(([el, css]) => {
+  sheets.forEach(([position, el, css]) => {
     const style = parsed.createElement('style')
 
     style.textContent = css
@@ -120,11 +149,11 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     el.replaceWith(style)
-    elements[elements.indexOf(el)] = style
+    elements[position] = style
   })
 
   // a frame without scripting shows a canvas's fallback content instead of its bitmap
-  canvases.forEach(([el, src]) => {
+  canvases.forEach(([position, el, src]) => {
     const img = parsed.createElement('img')
 
     for (const { name, value } of Array.from(el.attributes)) {
@@ -134,7 +163,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     img.src = src
     images.push(img)
     el.replaceWith(img)
-    elements[elements.indexOf(el)] = img
+    elements[position] = img
   })
 
   // relative URLs resolve against the AUT's page, not the runner's
@@ -208,6 +237,9 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   })
 
   win.scrollTo(snapshot.scroll.x, snapshot.scroll.y)
+
+  // a link would navigate the frame away from the snapshot; doc.open removes this with the snapshot
+  doc.addEventListener('click', (event) => event.preventDefault(), true)
 
   return images
 }
