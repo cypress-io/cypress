@@ -13,7 +13,7 @@ import {
   shouldNotBeCalled,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const fail = function (str) {
   throw new Error(str)
@@ -657,21 +657,34 @@ describe('src/cy/commands/actions/click', () => {
       })
     })
 
-    it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
+    it('runs the next command against the page a submit button in a shadow root loads', () => {
+      const host = cy.$$('<div id="login-host"></div>').appendTo(cy.$$('body'))[0]
 
-      cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
+      host.attachShadow({ mode: 'open' }).innerHTML = '<form action="/fixtures/generic.html"><button id="shadow-submit">Sign in</button></form>'
+
+      cy.get('#login-host').shadow().find('#shadow-submit').click()
+      cy.window().then((win) => {
+        expect(win.location.pathname).to.eq('/fixtures/generic.html')
       })
     })
 
-    it('delays 50ms before resolving', () => {
-      cy.$$('button:first').on('click', () => {
-        cy.spy(Promise, 'delay')
-      })
+    it('runs the next command against the page loaded by clicking a shadow host whose center is a submit button', () => {
+      const host = cy.$$('<div id="login-host" style="display: block; width: 200px"></div>').appendTo(cy.$$('body'))[0]
 
-      cy.get('button:first').click({ multiple: true }).then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+      host.attachShadow({ mode: 'open' }).innerHTML = '<form action="/fixtures/generic.html"><button style="width: 100%; height: 50px">Sign in</button></form>'
+
+      cy.get('#login-host').click()
+      cy.window().then((win) => {
+        expect(win.location.pathname).to.eq('/fixtures/generic.html')
+      })
+    })
+
+    it('runs the next command against the page a submit button loads', () => {
+      cy.$$('<form id="navigating-form" action="/fixtures/generic.html"><button id="navigating-submit">Sign in</button></form>').appendTo(cy.$$('body'))
+
+      cy.get('#navigating-submit').click()
+      cy.window().then((win) => {
+        expect(win.location.pathname).to.eq('/fixtures/generic.html')
       })
     })
 
@@ -749,7 +762,7 @@ describe('src/cy/commands/actions/click', () => {
       expect($anchors.length).to.be.gt(1)
 
       cy.get('#sequential-clicks a').click({ multiple: true }).then(($els) => {
-        expect($els).to.have.length(throttled.callCount)
+        cy.get('@clickcount').should('have.callCount', $els.length)
       })
     })
 
@@ -771,20 +784,6 @@ describe('src/cy/commands/actions/click', () => {
         $inputs.each((i, el) => {
           expect($(el)).to.be.checked
         })
-      })
-    })
-
-    it('increases the timeout delta after each click', () => {
-      const count = cy.$$('#three-buttons button').length
-
-      cy.spy(cy, 'timeout')
-
-      cy.get('#three-buttons button').click({ multiple: true }).then(() => {
-        const calls = cy.timeout.getCalls()
-
-        const num = _.filter(calls, (call) => _.isEqual(call.args, [50, true]))
-
-        expect(num.length).to.eq(count)
       })
     })
 

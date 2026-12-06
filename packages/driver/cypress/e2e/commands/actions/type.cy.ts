@@ -8,7 +8,6 @@ import {
 } from '../../../support/utils'
 
 const { _, $ } = Cypress
-const { Promise } = Cypress
 
 const expectTextEndsWith = (expected) => {
   return ($el) => {
@@ -136,23 +135,20 @@ describe('src/cy/commands/actions/type - #type', () => {
     })
   })
 
-  it('delays 50ms before resolving', () => {
-    cy.$$(':text:first').on('change', (e) => {
-      cy.spy(Promise, 'delay')
-    })
+  it('runs the next command against the page an {enter} submission loads', () => {
+    cy.$$('<form id="navigating-form" action="/fixtures/generic.html"><input id="navigating-input" name="email"><button>Sign in</button></form>').appendTo(cy.$$('body'))
 
-    cy.get(':text:first').type('foo{enter}').then(() => {
-      expect(Promise.delay).to.be.calledWith(50, 'type')
+    cy.get('#navigating-input').type('jordan.reyes@example.com{enter}')
+    cy.window().then((win) => {
+      expect(win.location.pathname).to.eq('/fixtures/generic.html')
     })
   })
 
-  it('increases the timeout delta', () => {
+  it('increases the timeout delta by the keystroke delay', () => {
     cy.spy(cy, 'timeout')
 
     cy.get(':text:first').type('foo{enter}', { delay: 10 }).then(() => {
       expect(cy.timeout).to.be.calledWith(40, true, 'type')
-
-      expect(cy.timeout).to.be.calledWith(50, true, 'type')
     })
   })
 

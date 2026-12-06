@@ -13,6 +13,10 @@ These entries were written before the changelog moved. Copy them into `changelog
 - [`cy.reload()`](https://on.cypress.io/reload) is faster on pages that load many files the Command Log doesn't show, such as the modules of an app served by a Vite dev server. Fixed in [#35548](https://github.com/cypress-io/cypress/pull/35548).
 - Pages that request many files, such as an app served by a Vite dev server, now load faster. Fixed in [#35547](https://github.com/cypress-io/cypress/pull/35547).
 
+**Performance:**
+
+- [`.click()`](https://on.cypress.io/click), [`.type()`](https://on.cypress.io/type), [`.submit()`](https://on.cypress.io/submit) and the commands built on them, such as [`.check()`](https://on.cypress.io/check) and [`.select()`](https://on.cypress.io/select), now finish as soon as their events are dispatched instead of always pausing afterwards. They still pause briefly when they submit a form, such as by clicking a submit button or pressing Enter in a field, so the next command waits for the page the form loads. Fixed in [#35627](https://github.com/cypress-io/cypress/pull/35627).
+
 **Bugfixes:**
 
 - Fixed an issue in component testing with webpack where saving a screenshot, video or download inside a directory that webpack watches rebuilt your bundle. In [`cypress open`](https://on.cypress.io/command-line#cypress-open), each rebuild reran the spec, so a spec that took a screenshot reran endlessly. In [`cypress run`](https://on.cypress.io/command-line#cypress-run), the rebuild could make a later spec fail to load with `ChunkLoadError`. Fixed in [#35624](https://github.com/cypress-io/cypress/pull/35624).

@@ -5,6 +5,7 @@ import $dom from '../../../dom'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
+import { watchFormSubmission } from '../../form_submission'
 import type { ElViewportPosition } from '../../../dom/coordinates'
 import type { $Cy } from '../../../cypress/cy'
 import type { ForceEl } from '../../mouse'
@@ -135,11 +136,7 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
         })
       }
 
-      // add this delay delta to the runnables timeout because we delay
-      // by it below before performing each click
-      cy.timeout($actionability.delay, true)
-
-      const createLog = (domEvents, fromElWindow, fromAutWindow) => {
+      const createLog = (domEvents, fromElWindow, fromAutWindow, formSubmission) => {
         const elClicked = domEvents.moveEvents.el
 
         // extend the original log's console prop values. i.e. cy.check
@@ -163,8 +160,8 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
           return consoleObj
         }
 
-        return Promise
-        .delay($actionability.delay, 'click')
+        return formSubmission
+        .settle()
         .then(() => {
           // display the red dot at these coords
           // because we snapshot and output a command per click
@@ -206,22 +203,34 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
 
           const forceEl = options.force && $elToClick.get(0)
 
-          const moveEvents = mouse.move(fromElViewport, forceEl)
+          const formSubmission = watchFormSubmission(cy, $elToClick.get(0))
 
-          clickedElements.push($el[0])
+          let moveEvents
+          let onReadyProps
 
-          flagModifiers(true)
+          try {
+            moveEvents = mouse.move(fromElViewport, forceEl)
 
-          const onReadyProps = onReady(fromElViewport, forceEl)
+            clickedElements.push($el[0])
 
-          flagModifiers(false)
+            flagModifiers(true)
+
+            onReadyProps = onReady(fromElViewport, forceEl)
+          } catch (err) {
+            formSubmission.stop()
+
+            throw err
+          } finally {
+            flagModifiers(false)
+          }
 
           return createLog({
             moveEvents,
             ...onReadyProps,
           },
           fromElWindow,
-          fromAutWindow)
+          fromAutWindow,
+          formSubmission)
         },
       })
       .catch((err) => {
