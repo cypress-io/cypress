@@ -21,9 +21,6 @@ exports['@packages/data-context initializeData initializes 1'] = {
   },
   "_coreData": {
     "baseError": null,
-    "dev": {
-      "refreshState": null
-    },
     "app": {
       "currentTestingType": null,
       "browsers": [

@@ -55,6 +55,7 @@ Read [`.cursor/skills/server-mocha-to-vitest/SKILL.md`](../../.cursor/skills/ser
 - Do not build `.js` files manually during development; `@packages/ts` provides require-time transpilation.
 - To update test snapshots, pass vitest's `-u` flag.
 - E2E/system tests have moved to `system-tests/`; only unit, integration and performance tests live in `test/unit`, `test/integration` and `test/performance`.
+- Browser automation under `lib/browsers/` serves both the legacy and the experimental driver. Gate experimental-only behavior (CDP/BiDi listeners, injected scripts) on `experimentalDriver` and test under both; see [Testing a change](../../guides/experimental-driver.md#testing-a-change).
 - `better-sqlite3` requires native compilation; run `yarn workspace @packages/server rebuild-better-sqlite3` after an Electron version upgrade.
 - Several dependencies (e.g., `axios`, `devtools-protocol`, `geckodriver`) are nohoisted to avoid version conflicts.
 - **The config/plugins child runs under the user's Node, not the bundled/dev Node.** `lib/plugins/child/require_async_child.ts` (and everything reachable from it) is forked with the user's resolved Node; its supported range is `engines.node` in `cli/package.json`, which is lower than the dev floor (`.node-version`) or the bundled Electron. Do not use runtime APIs newer than that floor in this path — the rest of the server runs in the bundled Electron main process. See root `AGENTS.md` → Runtime targets.

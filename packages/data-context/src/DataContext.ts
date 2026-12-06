@@ -45,8 +45,6 @@ import { logError } from '@packages/stderr-filtering'
 import type { CypressError } from '@packages/errors'
 import { resetIssuedWarnings } from '@packages/config'
 
-const IS_DEV_ENV = process.env.CYPRESS_INTERNAL_ENV !== 'production'
-
 type Updater = (proj: CoreDataShape) => void | undefined | CoreDataShape
 
 /**
@@ -500,7 +498,6 @@ export class DataContext {
       this.lifecycleManager.destroy(),
       this.cloud.reset(),
       this.actions.project.clearCurrentProject(),
-      this.actions.dev.dispose(),
     ])
   }
 
@@ -518,10 +515,6 @@ export class DataContext {
   }
 
   private async initializeOpenMode () {
-    if (IS_DEV_ENV && !process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF) {
-      this.actions.dev.watchForRelaunch()
-    }
-
     // We want to fetch the user immediately, but we don't need to block the UI on this
     this.actions.auth.getUser().catch((e) => {
       // This error should never happen, since it's internally handled by getUser
