@@ -222,8 +222,15 @@ export interface ActionResult {
 
 // `steps` finds the subject in this frame; `mark` names a subject the server marked in it beforehand
 export interface SnapshotArgs {
+  // names the capture, for its frame hops and canvases
+  capture: string
   steps?: QueryStep[]
   mark?: string
+}
+
+export interface SnapshotCanvasesArgs {
+  steps?: never
+  capture: string
 }
 
 export interface SnapshotMarkArgs {
@@ -235,6 +242,7 @@ export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
   snapshot: (args: SnapshotArgs) => RemoteSnapshotDocument
   snapshotMark: (args: SnapshotMarkArgs) => null
+  snapshotCanvases: (args: SnapshotCanvasesArgs) => (string | undefined)[]
   click: (args: ClickArgs) => ActionResult
   type: (args: TypeArgs) => ActionResult
   clearLocalStorage: (args: ClearLocalStorageArgs) => null

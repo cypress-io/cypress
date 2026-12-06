@@ -269,6 +269,8 @@ export class Automation {
           return data
         case 'remote:snapshot':
           return remoteSnapshots.capture(automate, data)
+        case 'remote:snapshot:settle':
+          return remoteSnapshots.settle(data.id)
         case 'remote:snapshots:clear':
           return remoteSnapshots.clear()
         default:

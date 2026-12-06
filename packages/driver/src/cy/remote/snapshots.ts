@@ -8,6 +8,9 @@ import { getContext, splitAtFrames } from '.'
 // that may show that command's changes
 const CAPTURE_WAIT_MS = 5000
 
+// these leave the page, which loses a snapshot's canvases if they haven't been collected yet
+const NAVIGATING_AUTOMATION = ['reload:aut:frame', 'navigate:aut:history']
+
 // What a command log snapshot holds in the experimental driver. The DOM stays on the server, and
 // the runner fetches it by id when the snapshot is shown.
 class RemoteSnapshotHandle {
@@ -24,16 +27,28 @@ export interface RemoteSnapshot {
 
 export const createRemoteSnapshots = (Cypress: ICypress) => {
   const { automation, action } = Cypress
+  // until the server has read the page
   let capturing: Promise<unknown> | undefined
+  // until it has also stored the snapshot
+  let storing: Promise<unknown> | undefined
+
+  const after = <T>(wait: Promise<unknown> | undefined, run: () => T) => (wait ? wait.then(run) : run())
 
   // a snapshot must see the page before the commands that follow it change it
   Cypress.automation = (message, ...args) => {
-    return capturing ? capturing.then(() => automation.call(Cypress, message, ...args)) : automation.call(Cypress, message, ...args)
+    return after(NAVIGATING_AUTOMATION.includes(message) ? storing : capturing, () => automation.call(Cypress, message, ...args))
   }
 
   // the failing command's snapshots are still capturing when test isolation blanks the page
   Cypress.action = (eventName, ...args) => {
-    return eventName === 'cy:visit:blank' && capturing ? capturing.then(() => action.call(Cypress, eventName, ...args)) : action.call(Cypress, eventName, ...args)
+    return eventName === 'cy:visit:blank' ? after(storing, () => action.call(Cypress, eventName, ...args)) : action.call(Cypress, eventName, ...args)
+  }
+
+  // each snapshot's wait joins the ones before it, and ends when the last one does
+  const join = (current: Promise<unknown> | undefined, next: Promise<unknown>, clear: (settled: Promise<unknown>) => void) => {
+    const settled: Promise<unknown> = Promise.all([current, next.timeout(CAPTURE_WAIT_MS).catch(() => {})]).finally(() => clear(settled))
+
+    return settled
   }
 
   const highlightOf = (subject?: RemoteLocator): RemoteSnapshotRequest['highlight'] => {
@@ -60,19 +75,26 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
 
     // a failed capture shows as a snapshot the runner can't load
     id.catch(() => {})
-    const settled = Promise.all([capturing, id.timeout(CAPTURE_WAIT_MS).catch(() => {})]).finally(() => {
+    const stored = id.then((snapshotId) => automation.call(Cypress, 'remote:snapshot:settle', { id: snapshotId }))
+
+    capturing = join(capturing, id, (settled) => {
       if (capturing === settled) {
         capturing = undefined
       }
     })
 
-    capturing = settled
+    storing = join(storing, stored, (settled) => {
+      if (storing === settled) {
+        storing = undefined
+      }
+    })
 
     return new RemoteSnapshotHandle(id)
   }
 
   const clear = () => {
     capturing = undefined
+    storing = undefined
 
     return Promise.resolve(automation.call(Cypress, 'remote:snapshots:clear', {})).catch(() => {})
   }

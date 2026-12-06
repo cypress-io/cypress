@@ -84,7 +84,7 @@ describe('experimental driver: command log snapshots', () => {
 
       const canvas = states(doc).find((state) => state.tag === 'canvas')
 
-      expect(canvas?.canvas, 'the snapshot holds no image data').to.be.undefined
+      expect(canvas?.canvasEncoding, 'the snapshot holds no encoding index').to.be.undefined
 
       // loaded the way the runner's snapshot frame loads it
       const frame = document.createElement('iframe')
@@ -172,6 +172,19 @@ describe('experimental driver: command log snapshots', () => {
     }).then(fetchSnapshot).then((doc) => {
       expect(doc.baseUri).to.eq(`http://localhost:3500${PAGE}`)
       expect(highlighted(doc)).to.deep.include({ tag: 'input', value: '', checked: false, highlight: true })
+      expect(states(doc).find((state) => state.tag === 'canvas')?.canvasImage, 'the canvas, collected before the page was blanked').to.be.a('string')
+    })
+  })
+
+  it('keeps a snapshot\'s canvas when the next command reloads the page', () => {
+    cy.then(() => {
+      const id = takeSnapshot()
+
+      cy.reload()
+
+      return id
+    }).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.tag === 'canvas')?.canvasImage).to.be.a('string')
     })
   })
 

@@ -23,6 +23,9 @@ const doc = (overrides: Partial<RemoteSnapshotDocument> = {}): RemoteSnapshotDoc
 
 const ok = (value: unknown) => ({ ok: true, value })
 
+const UUID = /^[0-9a-f-]{36}$/
+const capture = expect.stringMatching(UUID)
+
 const gzip = promisify(zlib.gzip)
 
 describe('remote snapshot store', () => {
@@ -48,8 +51,8 @@ describe('remote snapshot store', () => {
     const automate = vi.fn().mockResolvedValue(ok(doc()))
     const { id } = await store.capture(automate, { context: {} })
 
-    expect(id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(automate).toHaveBeenCalledWith('remote:agent', { method: 'snapshot', context: {}, args: {}, frames: [] })
+    expect(id).toMatch(UUID)
+    expect(automate).toHaveBeenCalledWith('remote:agent', { method: 'snapshot', context: {}, args: { capture }, frames: [] })
     expect(await read(id)).toEqual(doc())
   })
 
@@ -59,7 +62,7 @@ describe('remote snapshot store', () => {
 
     await store.capture(automate, { context: {}, highlight: { frames: [], steps } })
 
-    expect(automate).toHaveBeenCalledWith('remote:agent', { method: 'snapshot', context: {}, args: { steps }, frames: [] })
+    expect(automate).toHaveBeenCalledWith('remote:agent', { method: 'snapshot', context: {}, args: { capture, steps }, frames: [] })
   })
 
   it('marks a subject in an iframe first and passes the mark to every capture', async () => {
@@ -78,8 +81,8 @@ describe('remote snapshot store', () => {
     const [[, mark], [, top], [, child]] = automate.mock.calls
 
     expect(mark).toMatchObject({ method: 'snapshotMark', args: { steps }, frames })
-    expect(top.args).toEqual({ mark: mark.args.mark })
-    expect(child.args).toEqual({ mark: mark.args.mark })
+    expect(top.args).toEqual({ capture, mark: mark.args.mark })
+    expect(child.args).toEqual({ capture: top.args.capture, mark: mark.args.mark })
   })
 
   it('captures cross-origin iframes through the frame hop, and notes the ones it could not', async () => {
@@ -95,8 +98,10 @@ describe('remote snapshot store', () => {
 
     const { id } = await store.capture(automate, { context: {} })
     const stored = await read(id)
+    const [[, top]] = automate.mock.calls
 
-    expect(automate).toHaveBeenCalledWith('remote:agent', expect.objectContaining({ frames: [{ steps: [{ type: 'snapshotFrame', index: 0 }], selector: 'iframe' }] }))
+    // by the capture, since a later capture in the frame may find other iframes
+    expect(automate).toHaveBeenCalledWith('remote:agent', expect.objectContaining({ frames: [{ steps: [{ type: 'snapshotFrame', capture: top.args.capture, index: 0 }], selector: 'iframe' }] }))
     expect(stored.frames[3]).toEqual({ kind: 'document', document: doc({ baseUri: 'http://www.foobar.com:3500/fixtures/remote-snapshot-child.html' }) })
     expect(stored.frames[5]).toEqual({ kind: 'missing', reason: 'its document is not loaded' })
   })
@@ -112,7 +117,7 @@ describe('remote snapshot store', () => {
 
     const stored = await read((await store.capture(automate, { context: {} })).id)
 
-    expect(automate).toHaveBeenCalledWith('remote:agent', expect.objectContaining({ frames: [{ steps: [{ type: 'snapshotFrame', index: 0 }], selector: 'iframe' }] }))
+    expect(automate).toHaveBeenCalledWith('remote:agent', expect.objectContaining({ frames: [{ steps: [{ type: 'snapshotFrame', capture, index: 0 }], selector: 'iframe' }] }))
     expect(stored.frames[3].document.frames[4]).toEqual({ kind: 'document', document: doc({ baseUri: 'http://www.foobar.com:3500/fixtures/remote-snapshot-child.html' }) })
   })
 
@@ -125,10 +130,10 @@ describe('remote snapshot store', () => {
     const { id } = await store.capture(automate, { context: {}, highlight: { frames, steps: [{ type: 'get', selector: '#child-check' }] } })
 
     expect(await read(id)).toEqual(doc())
-    expect(automate).toHaveBeenLastCalledWith('remote:agent', { method: 'snapshot', context: {}, args: {}, frames: [] })
+    expect(automate).toHaveBeenLastCalledWith('remote:agent', { method: 'snapshot', context: {}, args: { capture }, frames: [] })
   })
 
-  it('takes one capture at a time, so a capture\'s frame hops follow its own snapshot', async () => {
+  it('reads the page for one capture at a time', async () => {
     const calls: string[] = []
     let release!: () => void
     const firstHop = new Promise<void>((resolve) => {
@@ -169,6 +174,8 @@ describe('remote snapshot store', () => {
     const first = await store.capture(automate, { context: {} })
     const second = await store.capture(automate, { context: {} })
 
+    await store.settle(second.id)
+
     expect(second.id).not.toEqual(first.id)
     expect(await fs.promises.readdir(dir)).toHaveLength(1)
     expect(await read(second.id)).toEqual(await read(first.id))
@@ -177,37 +184,50 @@ describe('remote snapshot store', () => {
   describe('canvases', () => {
     // a 40x20 red PNG, as a page's canvas.toDataURL() gives it
     const RED_PNG = 'iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAPklEQVR4AezSsQkAAAgDweD+O8chvknxgmVAzlyTLu9lfDyQPkhBBakAzdtBBakAzdtBBakAzdtBBakAzT8AAAD//xZPgoAAAAAGSURBVAMAkO5P2SCwTtoAAAAASUVORK5CYII='
-    const withCanvas = (greeting: string, canvas = `data:image/png;base64,${RED_PNG}`) => {
+    const RED_DATA_URL = `data:image/png;base64,${RED_PNG}`
+    const withCanvas = (greeting: string) => {
       return doc({
         html: `<!DOCTYPE html><html><head></head><body><p>${greeting}</p><canvas id="chart"></canvas></body></html>`,
         tags: ['html', 'head', 'body', 'p', 'canvas'],
-        elements: { 4: { canvas } },
+        elements: { 4: { canvasEncoding: 0 } },
       })
     }
 
+    // answers each snapshot call with the next page, and every canvas call with `encoded`
+    const pages = (documents: RemoteSnapshotDocument[], encoded: () => Promise<unknown> = () => Promise.resolve(ok([RED_DATA_URL]))) => {
+      const queue = [...documents]
+
+      return vi.fn((message, { method }) => (method === 'snapshotCanvases' ? encoded() : Promise.resolve(ok(queue.length > 1 ? queue.shift() : queue[0]))))
+    }
+
     it('stores a canvas\'s image apart from the snapshot, which keeps its id', async () => {
-      const { id } = await store.capture(vi.fn().mockResolvedValue(ok(withCanvas('Hello, Ada Lovelace'))), { context: {} })
+      const automate = pages([withCanvas('Hello, Ada Lovelace')])
+      const { id } = await store.capture(automate, { context: {} })
       const stored = await read(id)
 
-      expect(stored.elements[4]).toEqual({ canvasImage: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+      expect(automate).toHaveBeenCalledWith('remote:agent', { method: 'snapshotCanvases', context: {}, args: { capture }, frames: [] })
+      expect(stored.elements[4]).toEqual({ canvasImage: expect.stringMatching(UUID) })
       expect(await store.getImage(stored.elements[4].canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
     })
 
     it('stores the canvases of captured cross-origin iframes the same way', async () => {
-      const automate = vi.fn((message, { frames }) => {
+      const automate = vi.fn((message, { method, frames }) => {
+        if (method === 'snapshotCanvases') {
+          return Promise.resolve(ok(frames.length ? [RED_DATA_URL] : []))
+        }
+
         return Promise.resolve(ok(frames.length ? withCanvas('Inside the frame') : doc({ frames: { 3: { kind: 'remote', index: 0 } } })))
       })
       const stored = await read((await store.capture(automate, { context: {} })).id)
       const child = stored.frames[3].document
 
-      expect(child.elements[4].canvas).toBeUndefined()
+      expect(automate).toHaveBeenCalledWith('remote:agent', expect.objectContaining({ method: 'snapshotCanvases', frames: [{ steps: [{ type: 'snapshotFrame', capture, index: 0 }], selector: 'iframe' }] }))
+      expect(child.elements[4].canvasEncoding).toBeUndefined()
       expect(await store.getImage(child.elements[4].canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
     })
 
     it('stores an unchanged canvas once while the page around it changes', async () => {
-      const automate = vi.fn()
-      .mockResolvedValueOnce(ok(withCanvas('Hello, Ada Lovelace')))
-      .mockResolvedValueOnce(ok(withCanvas('Goodbye, Ada Lovelace')))
+      const automate = pages([withCanvas('Hello, Ada Lovelace'), withCanvas('Goodbye, Ada Lovelace')])
       const first = await read((await store.capture(automate, { context: {} })).id)
       const second = await read((await store.capture(automate, { context: {} })).id)
 
@@ -216,13 +236,54 @@ describe('remote snapshot store', () => {
     })
 
     it('drops a canvas with no pixels', async () => {
-      const stored = await read((await store.capture(vi.fn().mockResolvedValue(ok(withCanvas('Hello, Ada Lovelace', 'data:,'))), { context: {} })).id)
+      const stored = await read((await store.capture(pages([withCanvas('Hello, Ada Lovelace')], () => Promise.resolve(ok(['data:,']))), { context: {} })).id)
 
       expect(stored.elements[4]).toEqual({})
     })
 
+    it('answers once the page is read, and serves the snapshot once its canvases are stored', async () => {
+      let encode!: () => void
+      const encoded = new Promise((resolve) => {
+        encode = () => resolve(ok([RED_DATA_URL]))
+      })
+      const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')], () => encoded), { context: {} })
+      const settled = vi.fn()
+      const served = read(id)
+
+      store.settle(id).then(settled)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(settled).not.toHaveBeenCalled()
+
+      encode()
+
+      expect((await served).elements[4]).toEqual({ canvasImage: expect.stringMatching(UUID) })
+      expect(settled).toHaveBeenCalled()
+    })
+
+    it('stores the snapshot without a canvas the page navigated away from before it was collected', async () => {
+      const stored = await read((await store.capture(pages([withCanvas('Hello, Ada Lovelace')], () => Promise.reject(new Error('Execution context was destroyed.'))), { context: {} })).id)
+
+      expect(stored.html).toContain('Hello, Ada Lovelace')
+      expect(stored.elements[4]).toEqual({})
+    })
+
+    it('does not store a snapshot whose canvases were still being collected when the store was cleared', async () => {
+      let encode!: () => void
+      const encoded = new Promise((resolve) => {
+        encode = () => resolve(ok([RED_DATA_URL]))
+      })
+      const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')], () => encoded), { context: {} })
+
+      await store.clear()
+      encode()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      expect(await store.getCompressed(id)).toBeUndefined()
+      expect(await fs.promises.readdir(dir).catch(() => [])).toEqual([])
+    })
+
     it('serves an image id only as an image, and a snapshot id only as a snapshot', async () => {
-      const { id } = await store.capture(vi.fn().mockResolvedValue(ok(withCanvas('Hello, Ada Lovelace'))), { context: {} })
+      const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
       const { canvasImage } = (await read(id)).elements[4]
 
       expect(await store.getImage(id)).toBeUndefined()
@@ -232,10 +293,10 @@ describe('remote snapshot store', () => {
     it('evicts the snapshots that show an image before the image', async () => {
       store = new RemoteSnapshotStore(dir, 1)
 
-      const automate = vi.fn()
-      .mockResolvedValueOnce(ok(withCanvas('Hello, Ada Lovelace')))
-      .mockResolvedValueOnce(ok(withCanvas('Goodbye, Ada Lovelace')))
+      const automate = pages([withCanvas('Hello, Ada Lovelace'), withCanvas('Goodbye, Ada Lovelace')])
       const first = await store.capture(automate, { context: {} })
+
+      await store.settle(first.id)
       const second = await store.capture(automate, { context: {} })
       const shown = await read(second.id)
 
@@ -260,11 +321,19 @@ describe('remote snapshot store', () => {
       .mockResolvedValueOnce(ok(ada))
       .mockResolvedValueOnce(ok(alan))
 
-      await store.capture(automate, { context: {} })
-      const second = await store.capture(automate, { context: {} })
-      const again = await store.capture(automate, { context: {} })
+      const captureStored = async () => {
+        const result = await store.capture(automate, { context: {} })
 
-      await store.capture(automate, { context: {} })
+        await store.settle(result.id)
+
+        return result
+      }
+
+      await captureStored()
+      const second = await captureStored()
+      const again = await captureStored()
+
+      await captureStored()
 
       expect(await read(again.id)).toEqual(ada)
       expect(await store.getCompressed(second.id)).toBeUndefined()
@@ -275,23 +344,27 @@ describe('remote snapshot store', () => {
       const twoCanvases = doc({
         html: '<!DOCTYPE html><html><head></head><body><canvas></canvas><canvas></canvas></body></html>',
         tags: ['html', 'head', 'body', 'canvas', 'canvas'],
-        elements: { 3: { canvas: png }, 4: { canvas: png } },
+        elements: { 3: { canvasEncoding: 0 }, 4: { canvasEncoding: 1 } },
       })
       const later = sized('Grace')
+      const agentFor = (documents: RemoteSnapshotDocument[]) => {
+        const queue = [...documents]
+
+        return vi.fn((message, { method }) => Promise.resolve(ok(method === 'snapshotCanvases' ? [png, png] : queue.shift())))
+      }
       const probe = new RemoteSnapshotStore(path.join(dir, 'probe'))
-      const probeId = (await probe.capture(vi.fn().mockResolvedValue(ok(structuredClone(twoCanvases))), { context: {} })).id
+      const probeId = (await probe.capture(agentFor([structuredClone(twoCanvases)]), { context: {} })).id
       const snapshotBytes = (await probe.getCompressed(probeId))!.length
       const imageBytes = Buffer.from(png.slice(png.indexOf(',') + 1), 'base64').length
 
       await probe.clear()
       store = new RemoteSnapshotStore(dir, snapshotBytes + imageBytes + (await storedSize(later)) + 10)
 
-      const automate = vi.fn()
-      .mockResolvedValueOnce(ok(twoCanvases))
-      .mockResolvedValueOnce(ok(later))
+      const automate = agentFor([twoCanvases, later])
       const first = await store.capture(automate, { context: {} })
 
-      await store.capture(automate, { context: {} })
+      await store.settle(first.id)
+      await store.settle((await store.capture(automate, { context: {} })).id)
 
       expect(await store.getCompressed(first.id)).toBeDefined()
     })
@@ -300,6 +373,7 @@ describe('remote snapshot store', () => {
   it('forgets every snapshot when cleared', async () => {
     const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
 
+    await store.settle(id)
     await store.clear()
 
     expect(await store.getCompressed(id)).toBeUndefined()

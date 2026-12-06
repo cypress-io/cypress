@@ -54,11 +54,12 @@ import type {
   ResolveArgs,
   ResolveResult,
   SnapshotArgs,
+  SnapshotCanvasesArgs,
   SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
-import { captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -734,7 +735,7 @@ const subjectElements = (steps: QueryStep[]) => {
   }
 }
 
-const snapshot = (context: AgentContext, { steps, mark }: SnapshotArgs) => {
+const snapshot = (context: AgentContext, { capture, steps, mark }: SnapshotArgs) => {
   const highlight = new Set<Element>(steps?.length ? subjectElements(steps) : [])
 
   if (mark && snapshotMarked?.mark === mark) {
@@ -742,7 +743,7 @@ const snapshot = (context: AgentContext, { steps, mark }: SnapshotArgs) => {
     snapshotMarked = undefined
   }
 
-  return captureForServer(highlight, mark)
+  return captureForServer(capture, highlight, mark)
 }
 
 const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
@@ -755,6 +756,7 @@ const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
   snapshot,
   snapshotMark,
+  snapshotCanvases: (context: AgentContext, { capture }: SnapshotCanvasesArgs) => captureCanvases(capture),
   click,
   type,
   clearLocalStorage,

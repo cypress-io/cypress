@@ -252,8 +252,8 @@ export interface RemoteSnapshotElementState {
   selected?: boolean
   // a <style>'s rules, or a <link rel=stylesheet>'s when the page can read them
   css?: string
-  // a canvas's PNG data URL from the agent, which the server stores apart and replaces with `canvasImage`
-  canvas?: string
+  // a canvas's place in its capture's encodings, which the server collects and replaces with `canvasImage`
+  canvasEncoding?: number
   canvasImage?: string
   scroll?: [number, number]
   highlight?: true
@@ -349,6 +349,7 @@ export interface AutomationCommands {
   'get:aut:title': CommandSignature<void, string>
   'remote:agent': CommandSignature<RemoteAgentRequest, unknown>
   'remote:snapshot': CommandSignature<RemoteSnapshotRequest, RemoteSnapshotResult>
+  'remote:snapshot:settle': CommandSignature<RemoteSnapshotResult, void>
   'remote:snapshots:clear': CommandSignature<Record<string, never>, void>
   'remote:visit:before:load': CommandSignature<RemoteVisitBeforeLoad, void>
   'remote:visit:on:load': CommandSignature<RemoteVisitCallbacks, RemoteVisitResult>

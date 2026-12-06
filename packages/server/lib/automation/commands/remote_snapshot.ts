@@ -18,6 +18,9 @@ const MAX_STORED_BYTES = 512 * 1024 * 1024
 
 const PREVIOUS_CAPTURE_WAIT_MS = 5000
 
+// collecting canvases waits on the page, which an alert can hold up indefinitely
+const CANVAS_WAIT_MS = 10000
+
 const callAgent = async (automate: Automate, request: { method: string, context: unknown, args: unknown, frames: RemoteAgentFrameOwner[] }) => {
   const reply = await automate('remote:agent', request)
 
@@ -28,24 +31,48 @@ const callAgent = async (automate: Automate, request: { method: string, context:
   return reply.value
 }
 
-const snapshotFrameOwner = (index: number): RemoteAgentFrameOwner => ({ steps: [{ type: 'snapshotFrame', index }], selector: 'iframe' })
+interface CaptureArgs {
+  capture: string
+  steps?: unknown[]
+  mark?: string
+}
+
+// the canvases one agent call captured, and the frames that reach its frame again to collect them
+interface CanvasCapture {
+  frames: RemoteAgentFrameOwner[]
+  states: RemoteSnapshotElementState[]
+}
+
+const snapshotFrameOwner = (capture: string, index: number): RemoteAgentFrameOwner => ({ steps: [{ type: 'snapshotFrame', capture, index }], selector: 'iframe' })
 
 // Captures a document, then the documents of the iframes it couldn't read itself, hopping into each
 // as the agent's frame calls do.
-const captureTree = async (automate: Automate, context: unknown, args: { steps?: unknown[], mark?: string }, frames: RemoteAgentFrameOwner[]): Promise<RemoteSnapshotDocument> => {
+const captureTree = async (automate: Automate, context: unknown, args: CaptureArgs, frames: RemoteAgentFrameOwner[], canvases: CanvasCapture[]): Promise<RemoteSnapshotDocument> => {
   const document: RemoteSnapshotDocument = await callAgent(automate, { method: 'snapshot', context, args, frames })
+  const states: RemoteSnapshotElementState[] = []
 
-  await captureRemoteFrames(automate, context, args.mark, frames, document)
+  // before the remote frames are filled in, so these are only this call's
+  forEachElementState(document, (state) => {
+    if (state.canvasEncoding !== undefined) {
+      states.push(state)
+    }
+  })
+
+  if (states.length) {
+    canvases.push({ frames, states })
+  }
+
+  await captureRemoteFrames(automate, context, args, frames, document, canvases)
 
   return document
 }
 
 // The remote frames of a capture include those inside the same-origin frames it read itself, and
 // all of them are hopped to from the frame that took it
-const captureRemoteFrames = async (automate: Automate, context: unknown, mark: string | undefined, frames: RemoteAgentFrameOwner[], document: RemoteSnapshotDocument): Promise<void> => {
+const captureRemoteFrames = async (automate: Automate, context: unknown, { capture, mark }: CaptureArgs, frames: RemoteAgentFrameOwner[], document: RemoteSnapshotDocument, canvases: CanvasCapture[]): Promise<void> => {
   await Promise.all(Object.entries(document.frames).map(async ([position, frame]) => {
     if (frame.kind === 'document') {
-      return captureRemoteFrames(automate, context, mark, frames, frame.document)
+      return captureRemoteFrames(automate, context, { capture, mark }, frames, frame.document, canvases)
     }
 
     if (frame.kind !== 'remote') {
@@ -55,7 +82,7 @@ const captureRemoteFrames = async (automate: Automate, context: unknown, mark: s
     let replacement: RemoteSnapshotFrame
 
     try {
-      replacement = { kind: 'document', document: await captureTree(automate, context, { mark }, [...frames, snapshotFrameOwner(frame.index)]) }
+      replacement = { kind: 'document', document: await captureTree(automate, context, { capture, mark }, [...frames, snapshotFrameOwner(capture, frame.index)], canvases) }
     } catch (err) {
       debug('could not capture iframe at position %s: %s', position, err)
       replacement = { kind: 'missing', reason: err instanceof Error ? err.message : String(err) }
@@ -63,6 +90,42 @@ const captureRemoteFrames = async (automate: Automate, context: unknown, mark: s
 
     document.frames[Number(position)] = replacement
   }))
+}
+
+// each canvas's PNG data URL, collected from the frames that captured them
+const collectCanvases = async (automate: Automate, context: unknown, capture: string, canvases: CanvasCapture[]) => {
+  const dataUrls = new Map<RemoteSnapshotElementState, string>()
+
+  await Promise.all(canvases.map(async ({ frames, states }) => {
+    let timer: NodeJS.Timeout | undefined
+    let encoded: unknown
+
+    try {
+      encoded = await Promise.race([
+        callAgent(automate, { method: 'snapshotCanvases', context, args: { capture }, frames }),
+        new Promise((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error(`timed out after ${CANVAS_WAIT_MS}ms`)), CANVAS_WAIT_MS)
+        }),
+      ])
+    } catch (err) {
+      // the page navigated or closed since the capture
+      debug('could not collect canvases, so they show as broken images: %s', err)
+    } finally {
+      clearTimeout(timer)
+    }
+
+    states.forEach((state) => {
+      const dataUrl = Array.isArray(encoded) && state.canvasEncoding !== undefined ? encoded[state.canvasEncoding] : undefined
+
+      delete state.canvasEncoding
+
+      if (typeof dataUrl === 'string') {
+        dataUrls.set(state, dataUrl)
+      }
+    })
+  }))
+
+  return dataUrls
 }
 
 const PNG_DATA_URL = /^data:image\/png;base64,/
@@ -91,10 +154,13 @@ export class RemoteSnapshotStore {
   private imageIds = new Map<string, string>()
   // writes still running, so two of the same content store it once
   private writing = new Map<string, Promise<void>>()
+  // snapshots read from the page but not yet stored
+  private pending = new Map<string, Promise<void>>()
+  private cleared = 0
   private storedBytes = 0
   private created = false
-  // a capture's frame hops find frames by index in the capture before them, and its mark is
-  // held in the frame until its capture takes it, so captures don't overlap
+  // a capture's mark is held in the frame until its capture takes it, so captures don't read the
+  // page at once
   private capturing: Promise<unknown> = Promise.resolve()
 
   constructor (private dir = path.join(os.tmpdir(), 'cypress-snapshots', `${process.pid}-${crypto.randomUUID()}`), private maxBytes = MAX_STORED_BYTES) {}
@@ -112,8 +178,11 @@ export class RemoteSnapshotStore {
     return captured
   }
 
+  // Answers once the page is read, so the test goes on while the canvases are encoded and the
+  // snapshot is stored. Reading the snapshot waits for that.
   private async captureNow (automate: Automate, { context, highlight }: RemoteSnapshotRequest): Promise<RemoteSnapshotResult> {
-    let args: { steps?: unknown[], mark?: string } = {}
+    const capture = crypto.randomUUID()
+    let args: CaptureArgs = { capture }
 
     if (highlight?.frames.length) {
       // the subject is in an iframe, which the tree reaches by a different path than the test did
@@ -121,16 +190,40 @@ export class RemoteSnapshotStore {
 
       try {
         await callAgent(automate, { method: 'snapshotMark', context, args: { steps: highlight.steps, mark }, frames: highlight.frames })
-        args = { mark }
+        args = { capture, mark }
       } catch (err) {
         debug('could not mark the subject, so the snapshot has no highlight: %s', err)
       }
     } else if (highlight) {
-      args = { steps: highlight.steps }
+      args = { capture, steps: highlight.steps }
     }
 
-    const document = await captureTree(automate, context, args, [])
-    const images = await this.storeCanvases(document)
+    const canvases: CanvasCapture[] = []
+    const document = await captureTree(automate, context, args, [], canvases)
+    const id = crypto.randomUUID()
+    const cleared = this.cleared
+    const stored = this.store(automate, context, capture, document, canvases).then((hash) => {
+      if (hash && cleared === this.cleared) {
+        this.ids.set(id, hash)
+      }
+    })
+    .catch((err) => debug('could not store snapshot %s: %s', id, err))
+    .finally(() => this.pending.delete(id))
+
+    this.pending.set(id, stored)
+
+    return { id }
+  }
+
+  private async store (automate: Automate, context: unknown, capture: string, document: RemoteSnapshotDocument, canvases: CanvasCapture[]) {
+    const cleared = this.cleared
+    const dataUrls = await collectCanvases(automate, context, capture, canvases)
+
+    if (cleared !== this.cleared) {
+      return undefined
+    }
+
+    const images = await this.storeCanvases(dataUrls)
     const hash = await this.write(JSON.stringify(document), 'snapshot', 'json.gz', (json) => gzip(json))
 
     // an image stays newer than every snapshot that shows it, so eviction drops those snapshots first
@@ -138,24 +231,12 @@ export class RemoteSnapshotStore {
 
     await this.evict(hash)
 
-    return { id: this.newId(hash) }
+    return hash
   }
 
   // stores each canvas's PNG apart from the snapshot, which keeps only its id in `canvasImage`
-  private async storeCanvases (document: RemoteSnapshotDocument) {
-    const states: RemoteSnapshotElementState[] = []
-
-    forEachElementState(document, (state) => {
-      if (state.canvas !== undefined) {
-        states.push(state)
-      }
-    })
-
-    const hashes = await Promise.all(states.map(async (state) => {
-      const dataUrl = state.canvas ?? ''
-
-      delete state.canvas
-
+  private async storeCanvases (dataUrls: Map<RemoteSnapshotElementState, string>) {
+    const hashes = await Promise.all([...dataUrls].map(async ([state, dataUrl]) => {
       // a canvas with no pixels gives `data:,`
       if (!PNG_DATA_URL.test(dataUrl)) {
         return undefined
@@ -187,7 +268,7 @@ export class RemoteSnapshotStore {
       let writing = this.writing.get(hash)
 
       if (!writing) {
-        writing = this.store(hash, kind, `${hash}.${extension}`, () => encode(content)).finally(() => this.writing.delete(hash))
+        writing = this.storeBlob(hash, kind, `${hash}.${extension}`, () => encode(content)).finally(() => this.writing.delete(hash))
         this.writing.set(hash, writing)
       }
 
@@ -197,7 +278,8 @@ export class RemoteSnapshotStore {
     return hash
   }
 
-  private async store (hash: string, kind: StoredBlob['kind'], name: string, encode: () => Promise<Buffer>) {
+  private async storeBlob (hash: string, kind: StoredBlob['kind'], name: string, encode: () => Promise<Buffer>) {
+    const cleared = this.cleared
     const encoded = await encode()
     const file = path.join(this.dir, name)
 
@@ -209,6 +291,14 @@ export class RemoteSnapshotStore {
 
     await fs.promises.mkdir(this.dir, { recursive: true })
     await fs.promises.writeFile(file, encoded)
+
+    // a snapshot of an earlier spec that finished storing after the store was cleared
+    if (cleared !== this.cleared) {
+      await fs.promises.rm(file, { force: true })
+
+      return
+    }
+
     this.blobs.set(hash, { file, bytes: encoded.length, kind })
     this.storedBytes += encoded.length
   }
@@ -252,8 +342,15 @@ export class RemoteSnapshotStore {
     return blob && blob.kind === kind ? fs.promises.readFile(blob.file) : undefined
   }
 
+  // waits until a snapshot read from the page has been stored, or has failed to be
+  async settle (id: string) {
+    await this.pending.get(id)
+  }
+
   // the gzipped JSON of a snapshot, or undefined when it was never stored or has been evicted
-  getCompressed (id: string): Promise<Buffer | undefined> {
+  async getCompressed (id: string): Promise<Buffer | undefined> {
+    await this.settle(id)
+
     return this.read(id, 'snapshot')
   }
 
@@ -263,6 +360,8 @@ export class RemoteSnapshotStore {
   }
 
   async clear () {
+    this.cleared++
+    this.pending.clear()
     this.ids.clear()
     this.blobs.clear()
     this.imageIds.clear()

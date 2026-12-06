@@ -14,7 +14,7 @@ const WORLD_NAME = '__cypress_remote_agent'
 const AGENT_GLOBAL = '__cypressAgent'
 const SNAPSHOT_GLOBAL = '__cypressSnapshot'
 
-// A snapshot call into a frame with neither script installs only the snapshot script, so the
+// A snapshot or canvas call into a frame with neither script installs only the snapshot script, so the
 // iframes a test never acts in don't pay for the whole agent. Every other call, and a snapshot that
 // finds its subject by steps, needs the agent, which installs beside the snapshot script.
 type AgentLevel = 'agent' | 'snapshot'
@@ -25,7 +25,9 @@ const hasSteps = (args: unknown) => {
   return Array.isArray(steps) && steps.length > 0
 }
 
-const levelOf = (request: RemoteAgentRequest): AgentLevel => (request.method === 'snapshot' && !hasSteps(request.args) ? 'snapshot' : 'agent')
+const SNAPSHOT_METHODS = ['snapshot', 'snapshotCanvases']
+
+const levelOf = (request: RemoteAgentRequest): AgentLevel => (SNAPSHOT_METHODS.includes(request.method) && !hasSteps(request.args) ? 'snapshot' : 'agent')
 
 const targetOf = (level: AgentLevel) => (level === 'agent' ? `window.${AGENT_GLOBAL}` : `(window.${AGENT_GLOBAL} ?? window.${SNAPSHOT_GLOBAL})`)
 

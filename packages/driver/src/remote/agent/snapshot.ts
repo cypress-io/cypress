@@ -5,6 +5,8 @@ export const SNAPSHOT_GLOBAL = '__cypressSnapshot'
 
 export interface SnapshotFrameStep {
   type: 'snapshotFrame'
+  // the capture whose iframes `index` counts
+  capture: string
   index: number
 }
 
@@ -115,8 +117,8 @@ interface CaptureResult {
   document: RemoteSnapshotDocument
   // the cross-origin iframes the snapshot names by index, for the server's frame hops
   remoteFrames: Element[]
-  // the canvases' images, which fill in `document` once they settle
-  encoding: Promise<unknown>[]
+  // the canvases' PNG data URLs, by the `canvasEncoding` of each canvas in `document`
+  encoding: Promise<string | undefined>[]
 }
 
 // Snapshots a document without changing it. Cross-origin iframes, and every iframe when `hopFrames`
@@ -124,7 +126,7 @@ interface CaptureResult {
 // of its `remote` entry.
 const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames: boolean): CaptureResult => {
   const remoteFrames: Element[] = []
-  const encoding: Promise<unknown>[] = []
+  const encoding: Promise<string | undefined>[] = []
 
   const capture = (current: Document): RemoteSnapshotDocument => {
     const tags: string[] = []
@@ -171,10 +173,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
       } else if (isTag(el, 'style') || isTag(el, 'link')) {
         state.css = sheetText(el.sheet)
       } else if (isTag(el, 'canvas')) {
-        elements[position] = state
-        encoding.push(encodeCanvas(el).then((dataUrl) => {
-          state.canvas = dataUrl
-        }))
+        state.canvasEncoding = encoding.push(encodeCanvas(el)) - 1
       } else if (isFrame(el)) {
         let child: Document | null = null
 
@@ -214,23 +213,39 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
   return { document: capture(doc), remoteFrames, encoding }
 }
 
-// The cross-origin iframes of the last capture in this frame. The server hops into them right
-// after it, by index, so it finds the frames the capture saw.
-let lastRemoteFrames: Element[] = []
+// The server hops into a capture's cross-origin iframes by index, and collects its canvases after
+// the test has moved on, while later captures in this frame may run
+const KEPT_CAPTURES = 8
+const captures = new Map<string, Omit<CaptureResult, 'document'>>()
 
 // A subject in an iframe is marked in that frame's agent, which only the capture of that frame
 // sees, so a snapshot with a `mark` captures every iframe through its own hop.
-export const captureForServer = async (highlight: ReadonlySet<Element> = new Set(), mark?: string) => {
+export const captureForServer = (capture: string, highlight: ReadonlySet<Element> = new Set(), mark?: string) => {
   const { document: snapshot, remoteFrames, encoding } = captureDocument(document, highlight, mark !== undefined)
 
-  lastRemoteFrames = remoteFrames
-  await Promise.all(encoding)
+  captures.set(capture, { remoteFrames, encoding })
+  Array.from(captures.keys()).slice(0, -KEPT_CAPTURES).forEach((key) => captures.delete(key))
 
   return snapshot
 }
 
-export const snapshotFrameOwner = ([{ index }]: [SnapshotFrameStep]): Element | string => {
-  const el = lastRemoteFrames[index]
+// each canvas's PNG data URL by its `canvasEncoding`, or undefined when it can't be read
+export const captureCanvases = async (capture: string) => {
+  const kept = captures.get(capture)
+
+  if (!kept) {
+    return []
+  }
+
+  const { encoding } = kept
+
+  kept.encoding = []
+
+  return Promise.all(encoding)
+}
+
+export const snapshotFrameOwner = ([{ capture, index }]: [SnapshotFrameStep]): Element | string => {
+  const el = captures.get(capture)?.remoteFrames[index]
 
   if (!el) {
     return 'found no element'
