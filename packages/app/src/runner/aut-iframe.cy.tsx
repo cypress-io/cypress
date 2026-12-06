@@ -313,6 +313,26 @@ describe('AutIframe', () => {
         cy.get('@resized').should('not.have.been.called')
       })
 
+      it('shows the snapshot once its canvas images have loaded', () => {
+        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+
+        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png' }, delay: 500 }).as('image')
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.get('@image.all').should('have.length', 1)
+        cy.then(() => {
+          expect(getComputedStyle(snapshotFrame).visibility, 'hidden while the image loads').to.eq('hidden')
+        })
+
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.then(() => {
+          const img = snapshotFrame.contentDocument!.querySelector<HTMLImageElement>('#canvas')!
+
+          expect(img.complete).to.be.true
+          expect(img.naturalWidth).to.eq(40)
+        })
+      })
+
       it('writes the snapshot into a frame that keeps its layout while hidden', () => {
         const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
 

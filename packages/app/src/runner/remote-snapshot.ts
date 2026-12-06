@@ -59,14 +59,15 @@ const isFrame = (el: Element): el is HTMLIFrameElement => el.localName === 'ifra
 
 // Writes a snapshot into `doc`, which must be in a frame sandboxed without allow-scripts, since a
 // snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`,
-// and draws each canvas from the absolute URL `imageUrl` gives for its stored image.
-export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string, imageUrl: (id: string) => string) => {
+// and draws each canvas from the absolute URL `imageUrl` gives for its stored image. Returns those
+// images, in this document and its frames, which load after it returns.
+export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string, imageUrl: (id: string) => string): HTMLImageElement[] => {
   const win = doc.defaultView
 
   if (!win || !hasParseHTMLUnsafe(win.Document)) {
     showSnapshotMessage(doc, 'This browser can\'t show snapshots from the experimental driver.')
 
-    return
+    return []
   }
 
   const parsed = win.Document.parseHTMLUnsafe(snapshot.html)
@@ -75,6 +76,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   // replaced after the walk, which would stop at an element taken out of the tree
   const sheets: [Element, string][] = []
   const canvases: [Element, string][] = []
+  const images: HTMLImageElement[] = []
 
   walkElements(parsed, (el, position) => {
     elements[position] = el
@@ -130,6 +132,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     img.src = src
+    images.push(img)
     el.replaceWith(img)
     elements[elements.indexOf(el)] = img
   })
@@ -190,7 +193,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     if (frame.kind === 'document') {
-      renderRemoteSnapshot(childDoc, frame.document, highlightAttr, imageUrl)
+      images.push(...renderRemoteSnapshot(childDoc, frame.document, highlightAttr, imageUrl))
     } else {
       showSnapshotMessage(childDoc, frame.kind === 'missing' ? `This frame wasn't captured: ${frame.reason}` : 'This frame wasn\'t captured.')
     }
@@ -205,4 +208,6 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   })
 
   win.scrollTo(snapshot.scroll.x, snapshot.scroll.y)
+
+  return images
 }

@@ -33,6 +33,8 @@ const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
 // runner write and highlight its document.
 const REMOTE_SNAPSHOT_SANDBOX = 'allow-same-origin'
 
+const REMOTE_SNAPSHOT_IMAGE_WAIT_MS = 1000
+
 const REMOTE_SNAPSHOT_CACHE_SIZE = 10
 
 // JQuery bundled w/ Cypress
@@ -369,11 +371,20 @@ export class AutIframe {
     const { namespace } = getRunnerConfigFromWindow()
 
     // absolute, since a snapshot's <base> points relative URLs at the AUT
-    renderRemoteSnapshot(doc, snapshot, highlightAttr, (id) => new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href)
-    show()
+    const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, (id) => new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href)
 
     if (doc.querySelector(`[${highlightAttr}]`) || coords) {
       this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined })
+    }
+
+    // shown with its canvases drawn, unless an image is slow; one that fails to load shows as broken
+    await Promise.race([
+      Promise.all(images.map((img) => img.decode().catch(() => {}))),
+      new Promise((resolve) => setTimeout(resolve, REMOTE_SNAPSHOT_IMAGE_WAIT_MS)),
+    ])
+
+    if (render === this._remoteSnapshotRender) {
+      show()
     }
   }
 
