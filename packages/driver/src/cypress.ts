@@ -48,7 +48,7 @@ import type { CachedTestState, ReporterRunState, RunState } from '@packages/type
 import { DocumentDomainInjection } from '@packages/network-tools'
 import { setSpecContentSecurityPolicy } from './util/privileged_channel'
 
-import { telemetry } from '@packages/telemetry/browser/client'
+import { telemetry } from '@packages/telemetry/browser/attach'
 
 const debug = debugFn('cypress:driver:cypress')
 

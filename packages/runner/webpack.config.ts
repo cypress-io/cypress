@@ -225,12 +225,23 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
+// Resolves every `diff` import to the copy sinon depends on, so the bundle
+// carries one major instead of the two the driver's mocha and sinon ask for.
+// Sinon uses it to format `sinon.assert.calledWith` mismatches. Mocha calls it
+// only from its reporters, which the driver never runs: it gives mocha a no-op
+// reporter. The two copies are different versions, so this sits outside
+// `dedupes`, whose entries must match.
+const diffAlias = {
+  'diff': packageDir('diff', packageDir('sinon', driverDir)),
+}
+
 // Both runner bundles load bluebird from the root copy, which carries
 // patches/bluebird+3.5.3.patch, rather than the driver's own unpatched copy.
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
+    ...diffAlias,
   },
 }
 
@@ -251,6 +262,7 @@ const crossOriginConfig: webpack.Configuration = {
       // The single-file browser build, which the driver's copy resolves to
       // through its `browser` field
       'bluebird': require.resolve('bluebird/js/browser/bluebird.js'),
+      ...diffAlias,
     },
   },
 }

@@ -123,7 +123,7 @@ parameters:
     default: false
 
 orbs:
-  browser-tools: circleci/browser-tools@2.4.1
+  browser-tools: circleci/browser-tools@2.4.3
 
 defaults: &defaults
   parallelism: 1

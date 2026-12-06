@@ -43,14 +43,6 @@ abstract class DataEmitterEvents {
   }
 
   /**
-   * Emitted when we have modified part of the backend and want to show
-   * a notification to possibly restart the app
-   */
-  devChange () {
-    this._emit('devChange')
-  }
-
-  /**
    * Emitted when there is a change in the date related to refetching specs
    */
   specPollingUpdate (lastUpdated: string | null) {
