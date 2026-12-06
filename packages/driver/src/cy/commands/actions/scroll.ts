@@ -7,22 +7,7 @@ import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
 import type { Log } from '../../../cypress/log'
-
-const findScrollableParent = ($el, win) => {
-  const $parent = $dom.getParent($el)
-
-  // if we're at the body, we just want to pass in
-  // window into jQuery scrollTo
-  if ($parent.is('body,html') || $dom.isDocument($parent)) {
-    return win
-  }
-
-  if ($dom.isScrollable($parent)) {
-    return $parent
-  }
-
-  return findScrollableParent($parent, win)
-}
+import { findScrollableParent } from './scroll_parent'
 
 const isNaNOrInfinity = (item) => {
   const num = Number.parseFloat(item)
@@ -52,26 +37,199 @@ interface InternalScrollToOptions extends Partial<Cypress.ScrollToOptions> {
   axis: string
 }
 
+export const setUpScrollIntoView = (subject, userOptions: Partial<Cypress.ScrollIntoViewOptions>, state) => {
+  if (!_.isObject(userOptions)) {
+    $errUtils.throwErrByPath('scrollIntoView.invalid_argument', { args: { arg: userOptions } })
+  }
+
+  // throw if we're trying to scroll to multiple elements
+  if (subject.length > 1) {
+    $errUtils.throwErrByPath('scrollIntoView.multiple_elements', { args: { num: subject.length } })
+  }
+
+  const options: InternalScrollIntoViewOptions = _.defaults({}, userOptions, {
+    $el: subject,
+    $parent: state('window'),
+    log: true,
+    duration: 0,
+    easing: 'swing',
+    axis: 'xy',
+  })
+
+  // if we cannot parse an integer out of duration
+  // which could be 500 or "500", then it's NaN...throw
+  if (isNaNOrInfinity(options.duration)) {
+    $errUtils.throwErrByPath('scrollIntoView.invalid_duration', { args: { duration: options.duration } })
+  }
+
+  if (!((options.easing === 'swing') || (options.easing === 'linear'))) {
+    $errUtils.throwErrByPath('scrollIntoView.invalid_easing', { args: { easing: options.easing } })
+  }
+
+  return options
+}
+
+export const setUpScrollTo = (Cypress, subject, xOrPosition, yOrOptions, userOptions: Partial<Cypress.ScrollToOptions>) => {
+  let x; let y
+
+  // check for undefined or null values
+  if (xOrPosition === undefined || xOrPosition === null) {
+    $errUtils.throwErrByPath('scrollTo.invalid_target', { args: { x } })
+  }
+
+  if (_.isObject(yOrOptions)) {
+    userOptions = yOrOptions
+  } else {
+    y = yOrOptions
+  }
+
+  let position: string | null = null
+
+  // we may be '50%' or 'bottomCenter'
+  if (_.isString(xOrPosition)) {
+    // if there's a number in our string, then
+    // don't check for positions and just set x
+    // this will check for NaN, etc - we need to explicitly
+    // include '0%' as a use case
+    if (Number.parseFloat(xOrPosition) || (Number.parseFloat(xOrPosition) === 0)) {
+      x = xOrPosition
+    } else {
+      position = xOrPosition
+      // make sure it's one of the valid position strings
+      $actionability.ensureIsValidPosition(position)
+    }
+  } else {
+    x = xOrPosition
+  }
+
+  switch (position) {
+    case 'topLeft':
+      x = 0 // y = 0
+      break
+    case 'top':
+      x = '50%' // y = 0
+      break
+    case 'topRight':
+      x = '100%' // y = 0
+      break
+    case 'left':
+      x = 0
+      y = '50%'
+      break
+    case 'center':
+      x = '50%'
+      y = '50%'
+      break
+    case 'right':
+      x = '100%'
+      y = '50%'
+      break
+    case 'bottomLeft':
+      x = 0
+      y = '100%'
+      break
+    case 'bottom':
+      x = '50%'
+      y = '100%'
+      break
+    case 'bottomRight':
+      x = '100%'
+      y = '100%'
+      break
+    default:
+      break
+  }
+
+  if (y == null) {
+    y = 0
+  }
+
+  if (x == null) {
+    x = 0
+  }
+
+  const options: InternalScrollToOptions = _.defaults({}, userOptions, {
+    $el: subject,
+    log: true,
+    duration: 0,
+    easing: 'swing',
+    axis: 'xy',
+    ensureScrollable: true,
+    x,
+    y,
+  })
+
+  // if we cannot parse an integer out of duration
+  // which could be 500 or "500", then it's NaN...throw
+  if (isNaNOrInfinity(options.duration)) {
+    $errUtils.throwErrByPath('scrollTo.invalid_duration', { args: { duration: options.duration } })
+  }
+
+  if (!((options.easing === 'swing') || (options.easing === 'linear'))) {
+    $errUtils.throwErrByPath('scrollTo.invalid_easing', { args: { easing: options.easing } })
+  }
+
+  if (!_.isBoolean(options.ensureScrollable)) {
+    $errUtils.throwErrByPath('scrollTo.invalid_ensureScrollable', { args: { ensureScrollable: options.ensureScrollable } })
+  }
+
+  // if we cannot parse an integer out of y or x
+  // which could be 50 or "50px" or "50%" then
+  // it's NaN/Infinity...throw
+  if (isNaNOrInfinity(options.y) || isNaNOrInfinity(options.x)) {
+    $errUtils.throwErrByPath('scrollTo.invalid_target', { args: { x, y } })
+  }
+
+  const deltaOptions = $utils.stringify(
+    $utils.filterOutOptions(options, { duration: 0, easing: 'swing' }),
+  )
+
+  const messageArgs: string[] = []
+
+  if (position) {
+    messageArgs.push(position)
+  } else {
+    messageArgs.push(x)
+    messageArgs.push(y)
+  }
+
+  if (deltaOptions) {
+    messageArgs.push(deltaOptions)
+  }
+
+  options._log = Cypress.log({
+    message: messageArgs.join(', '),
+    hidden: options.log === false,
+    timeout: options.timeout,
+    consoleProps () {
+      // merge into consoleProps without mutating it
+      const obj: Record<string, any> = {}
+
+      if (position) {
+        obj.Position = position
+      } else {
+        obj.X = x
+        obj.Y = y
+      }
+
+      if (deltaOptions) {
+        obj.Options = deltaOptions
+      }
+
+      obj['Scrolled Element'] = $dom.getElements(options.$el)
+
+      return obj
+    },
+  })
+
+  return { options, x, y }
+}
+
 export default (Commands, Cypress, cy, state) => {
   Commands.addAll({ prevSubject: 'element' }, {
     scrollIntoView (subject, userOptions: Partial<Cypress.ScrollIntoViewOptions> = {}) {
-      if (!_.isObject(userOptions)) {
-        $errUtils.throwErrByPath('scrollIntoView.invalid_argument', { args: { arg: userOptions } })
-      }
-
-      // throw if we're trying to scroll to multiple elements
-      if (subject.length > 1) {
-        $errUtils.throwErrByPath('scrollIntoView.multiple_elements', { args: { num: subject.length } })
-      }
-
-      const options: InternalScrollIntoViewOptions = _.defaults({}, userOptions, {
-        $el: subject,
-        $parent: state('window'),
-        log: true,
-        duration: 0,
-        easing: 'swing',
-        axis: 'xy',
-      })
+      const options = setUpScrollIntoView(subject, userOptions, state)
+      const duration = toMilliseconds(options.duration)
 
       // here we want to figure out what has to actually
       // be scrolled to get to this element, cause we need
@@ -85,18 +243,6 @@ export default (Commands, Cypress, cy, state) => {
         // jQuery scrollTo looks for the prop contentWindow
         // otherwise it'll use the wrong window to scroll :(
         options.$parent.contentWindow = options.$parent
-      }
-
-      // if we cannot parse an integer out of duration
-      // which could be 500 or "500", then it's NaN...throw
-      if (isNaNOrInfinity(options.duration)) {
-        $errUtils.throwErrByPath('scrollIntoView.invalid_duration', { args: { duration: options.duration } })
-      }
-
-      const duration = toMilliseconds(options.duration)
-
-      if (!((options.easing === 'swing') || (options.easing === 'linear'))) {
-        $errUtils.throwErrByPath('scrollIntoView.invalid_easing', { args: { easing: options.easing } })
       }
 
       // figure out the options which actually change the behavior of the scroll
@@ -167,161 +313,9 @@ export default (Commands, Cypress, cy, state) => {
 
   Commands.addAll({ prevSubject: ['optional', 'element', 'window'] }, {
     scrollTo (subject, xOrPosition, yOrOptions, userOptions: Partial<Cypress.ScrollToOptions> = {}) {
-      let x; let y
-
-      // check for undefined or null values
-      if (xOrPosition === undefined || xOrPosition === null) {
-        $errUtils.throwErrByPath('scrollTo.invalid_target', { args: { x } })
-      }
-
-      if (_.isObject(yOrOptions)) {
-        userOptions = yOrOptions
-      } else {
-        y = yOrOptions
-      }
-
-      let position: string | null = null
-
-      // we may be '50%' or 'bottomCenter'
-      if (_.isString(xOrPosition)) {
-        // if there's a number in our string, then
-        // don't check for positions and just set x
-        // this will check for NaN, etc - we need to explicitly
-        // include '0%' as a use case
-        if (Number.parseFloat(xOrPosition) || (Number.parseFloat(xOrPosition) === 0)) {
-          x = xOrPosition
-        } else {
-          position = xOrPosition
-          // make sure it's one of the valid position strings
-          $actionability.ensureIsValidPosition(position)
-        }
-      } else {
-        x = xOrPosition
-      }
-
-      switch (position) {
-        case 'topLeft':
-          x = 0 // y = 0
-          break
-        case 'top':
-          x = '50%' // y = 0
-          break
-        case 'topRight':
-          x = '100%' // y = 0
-          break
-        case 'left':
-          x = 0
-          y = '50%'
-          break
-        case 'center':
-          x = '50%'
-          y = '50%'
-          break
-        case 'right':
-          x = '100%'
-          y = '50%'
-          break
-        case 'bottomLeft':
-          x = 0
-          y = '100%'
-          break
-        case 'bottom':
-          x = '50%'
-          y = '100%'
-          break
-        case 'bottomRight':
-          x = '100%'
-          y = '100%'
-          break
-        default:
-          break
-      }
-
-      if (y == null) {
-        y = 0
-      }
-
-      if (x == null) {
-        x = 0
-      }
-
-      let isWin
-
-      const options: InternalScrollToOptions = _.defaults({}, userOptions, {
-        $el: subject,
-        log: true,
-        duration: 0,
-        easing: 'swing',
-        axis: 'xy',
-        ensureScrollable: true,
-        x,
-        y,
-      })
-
-      // if we cannot parse an integer out of duration
-      // which could be 500 or "500", then it's NaN...throw
-      if (isNaNOrInfinity(options.duration)) {
-        $errUtils.throwErrByPath('scrollTo.invalid_duration', { args: { duration: options.duration } })
-      }
-
+      const { options, x, y } = setUpScrollTo(Cypress, subject, xOrPosition, yOrOptions, userOptions)
       const duration = toMilliseconds(options.duration)
-
-      if (!((options.easing === 'swing') || (options.easing === 'linear'))) {
-        $errUtils.throwErrByPath('scrollTo.invalid_easing', { args: { easing: options.easing } })
-      }
-
-      if (!_.isBoolean(options.ensureScrollable)) {
-        $errUtils.throwErrByPath('scrollTo.invalid_ensureScrollable', { args: { ensureScrollable: options.ensureScrollable } })
-      }
-
-      // if we cannot parse an integer out of y or x
-      // which could be 50 or "50px" or "50%" then
-      // it's NaN/Infinity...throw
-      if (isNaNOrInfinity(options.y) || isNaNOrInfinity(options.x)) {
-        $errUtils.throwErrByPath('scrollTo.invalid_target', { args: { x, y } })
-      }
-
-      const deltaOptions = $utils.stringify(
-        $utils.filterOutOptions(options, { duration: 0, easing: 'swing' }),
-      )
-
-      const messageArgs: string[] = []
-
-      if (position) {
-        messageArgs.push(position)
-      } else {
-        messageArgs.push(x)
-        messageArgs.push(y)
-      }
-
-      if (deltaOptions) {
-        messageArgs.push(deltaOptions)
-      }
-
-      options._log = Cypress.log({
-        message: messageArgs.join(', '),
-        hidden: options.log === false,
-        timeout: options.timeout,
-        consoleProps () {
-          // merge into consoleProps without mutating it
-          const obj: Record<string, any> = {}
-
-          if (position) {
-            obj.Position = position
-          } else {
-            obj.X = x
-            obj.Y = y
-          }
-
-          if (deltaOptions) {
-            obj.Options = deltaOptions
-          }
-
-          obj['Scrolled Element'] = $dom.getElements(options.$el)
-
-          return obj
-        },
-      })
+      let isWin
 
       const subjectChain = cy.subjectChain()
 

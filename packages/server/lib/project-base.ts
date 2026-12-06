@@ -219,7 +219,7 @@ export class ProjectBase extends EE {
       cfg.port = port
 
       // and set all the urls again
-      _.extend(cfg, config.setUrls(cfg))
+      _.extend(cfg, config.setUrls(cfg, this.testingType))
     }
 
     // The network path is per-launch and per-browser, so it is unknown here and

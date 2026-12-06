@@ -468,21 +468,32 @@ export class CommandQueue extends Queue<$Command> {
         // trigger queue is almost finished
         Cypress.action('cy:command:queue:before:end')
 
-        // we need to wait after all commands have
-        // finished running if the application under
-        // test is no longer stable because we cannot
-        // move onto the next test until its finished
-        return this.stability.whenStable(() => {
-          Cypress.action('cy:command:queue:end')
-          this.stop()
+        const endQueue = () => {
+          // we need to wait after all commands have
+          // finished running if the application under
+          // test is no longer stable because we cannot
+          // move onto the next test until its finished
+          return this.stability.whenStable(() => {
+            Cypress.action('cy:command:queue:end')
+            this.stop()
 
-          const onQueueEnd = cy.state('onQueueEnd')
+            const onQueueEnd = cy.state('onQueueEnd')
 
-          if (onQueueEnd) {
-            onQueueEnd()
-          }
+            if (onQueueEnd) {
+              onQueueEnd()
+            }
 
-          return null
+            return null
+          })
+        }
+
+        if (!this.cy.driver.flushRemoteErrors) {
+          return endQueue()
+        }
+
+        return this.cy.driver.flushRemoteErrors().then(() => {
+          // an AUT error that arrived during the flush failed the test
+          return this.stopped ? null : endQueue()
         })
       }
 
