@@ -2,6 +2,7 @@ import { AutIframe } from './aut-iframe'
 import { createEventManager } from '../../cypress/component/support/ctSupport'
 import { getElementDimensions } from './dimensions'
 import { logger } from './logger'
+import { LIVE_AUT_SNAPSHOT } from './remote-snapshot'
 
 describe('AutIframe', () => {
   let autIframe: AutIframe
@@ -256,6 +257,61 @@ describe('AutIframe', () => {
       expect(logError).to.be.calledOnce
 
       iframe.remove()
+    })
+
+    context('with an experimental driver snapshot', () => {
+      let container: HTMLDivElement
+
+      beforeEach(() => {
+        cy.window().then((win) => {
+          // @ts-expect-error - the stub sets only base64Config, not the rest of the runner config
+          win.__CYPRESS_CONFIG__ = {
+            base64Config: Cypress.Buffer.from(JSON.stringify({ platform: Cypress.platform, experimentalDriver: true, namespace: '__cypress' })).toString('base64'),
+          }
+        })
+
+        cy.fixture('remote-snapshot.json').then((snapshot) => {
+          container = document.createElement('div')
+          container.style.cssText = 'position: relative; width: 600px; height: 400px'
+          document.body.appendChild(container)
+
+          const { autIframe: $aut, remoteSnapshotIframe } = autIframe.create()
+
+          $aut.attr('srcdoc', '<p>The live page</p>').appendTo(container)
+          remoteSnapshotIframe!.appendTo(container)
+
+          cy.stub(autIframe, '_fetchRemoteSnapshot').resolves(snapshot)
+          // drawing the subject's highlight box needs the driver
+          cy.stub(autIframe, 'highlightEl')
+
+          return new Promise((resolve) => $aut.one('load', resolve))
+        })
+      })
+
+      afterEach(() => {
+        container.remove()
+      })
+
+      it('shows the snapshot over the live AUT, which keeps its size', () => {
+        const aut = autIframe.$iframe![0]
+        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const resized = cy.spy().as('resized')
+
+        aut.contentWindow!.addEventListener('resize', resized)
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.wrap(aut).should('be.visible')
+        cy.then(() => {
+          expect(snapshotFrame.contentDocument!.querySelector('#text')).to.exist
+          expect(aut.contentDocument!.body.textContent).to.eq('The live page')
+        })
+
+        cy.then(() => autIframe.restoreDom(LIVE_AUT_SNAPSHOT))
+        cy.wrap(snapshotFrame).should('not.be.visible')
+        cy.wrap(aut).should('be.visible')
+        cy.get('@resized').should('not.have.been.called')
+      })
     })
   })
 })

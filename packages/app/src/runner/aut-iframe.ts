@@ -85,7 +85,7 @@ export class AutIframe {
         id: name,
         name,
         title: name,
-        class: 'aut-snapshot-iframe',
+        class: 'aut-snapshot-iframe aut-remote-snapshot-iframe',
         sandbox: REMOTE_SNAPSHOT_SANDBOX,
       })
 
@@ -349,8 +349,8 @@ export class AutIframe {
       return
     }
 
-    // shown before it's written, so the snapshot's scroll positions have a layout to apply to
-    this.$iframe?.hide()
+    // Shown before it's written, so the snapshot's scroll positions have a layout to apply to. It covers
+    // the AUT rather than hiding it, so the live page keeps its size, scroll and focus.
     $frame.show()
 
     const doc = $frame[0].contentDocument
@@ -380,7 +380,6 @@ export class AutIframe {
 
     if (this.$remoteSnapshotIframe?.is(':visible')) {
       this.$remoteSnapshotIframe.hide()
-      this.$iframe?.show()
     }
   }
 
