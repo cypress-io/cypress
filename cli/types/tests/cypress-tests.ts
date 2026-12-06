@@ -95,6 +95,9 @@
 declare namespace Cypress {
   interface Chainable {
     newCommand: (arg: string) => Chainable<number>
+    newCommand2: (arg: string, arg2: string) => Chainable<number>
+    newCommand3: (arg: string) => Chainable<number>
+    newCommand4: (arg: string) => Chainable<number>
     newQuery: (arg: string) => Chainable<number>
   }
 }
@@ -203,34 +206,37 @@ declare namespace Cypress {
 
   Cypress.Commands.addAll({
     newCommand (arg) {
-      // $ExpectType any
+      // $ExpectType string
       arg
       this // $ExpectType Context
 
       return
     },
     newCommand2 (arg, arg2) {
-      // $ExpectType any
+      // $ExpectType string
       arg
-      // $ExpectType any
+      // $ExpectType string
       arg2
     },
     newCommand3: (arg) => {
-      // $ExpectType any
+      // $ExpectType string
       arg
 
       return
     },
     newCommand4: (arg) => {
-      // $ExpectType any
+      // $ExpectType string
       arg
     },
   })
 
+  Cypress.Commands.addAll({ invalidCommand: () => {} }) // $ExpectError
+  Cypress.Commands.addAll({ newCommand: (arg: number) => {} }) // $ExpectError
+
   Cypress.Commands.addAll({ prevSubject: true }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType any
-      arg // $ExpectType any
+      arg // $ExpectType string
 
       return
     },
@@ -238,7 +244,7 @@ declare namespace Cypress {
 
   Cypress.Commands.addAll({ prevSubject: false }, {
     newCommand: (arg) => {
-      arg // $ExpectType any
+      arg // $ExpectType string
 
       return
     },
@@ -247,48 +253,48 @@ declare namespace Cypress {
   Cypress.Commands.addAll({ prevSubject: 'optional' }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType unknown
-      arg // $ExpectType any
+      arg // $ExpectType string
 
       return
     },
     newCommand2: (subject, arg) => {
       subject // $ExpectType unknown
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
   Cypress.Commands.addAll({ prevSubject: ['optional'] }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType unknown
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
   Cypress.Commands.addAll({ prevSubject: 'document' }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType Document
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
   Cypress.Commands.addAll({ prevSubject: 'window' }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType Window
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
   Cypress.Commands.addAll({ prevSubject: 'element' }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType JQueryWithSelector<HTMLElement>
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
   Cypress.Commands.addAll({ prevSubject: ['element'] }, {
     newCommand: (subject, arg) => {
       subject // $ExpectType JQueryWithSelector<HTMLElement>
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
@@ -302,7 +308,7 @@ declare namespace Cypress {
         subject // $ExpectType JQueryWithSelector<HTMLElement>
       }
 
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
@@ -318,13 +324,13 @@ declare namespace Cypress {
         subject // $ExpectType void
       }
 
-      arg // $ExpectType any
+      arg // $ExpectType string
     },
   })
 
   Cypress.Commands.addAll({
     newCommand: (arg) => {
-      // $ExpectType any
+      // $ExpectType string
       arg
 
       return cy.wrap(new Promise<number>((resolve) => { resolve(5) }))
