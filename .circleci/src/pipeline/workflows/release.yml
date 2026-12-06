@@ -1,0 +1,83 @@
+# Publishes a Cypress release from a develop or vN pipeline that sets
+# run-platform-workflows (the schedules, or a manual trigger). It waits at
+# approve-release, so a pipeline nobody releases costs one small job.
+# guides/release-process.md lists the manual steps around each approval.
+when:
+  and:
+    - equal: [ true, << pipeline.parameters.run-platform-workflows >> ]
+    - or:
+        - equal: [ develop, << pipeline.git.branch >> ]
+        - matches:
+            pattern: /^v\d+$/
+            value: << pipeline.git.branch >>
+
+jobs:
+  - release-resolve-version
+
+  - release-preflight
+
+  # Approve only after reading any failure in release-preflight.
+  - approve-release:
+      type: approval
+      requires:
+        - release-resolve-version
+        - release-preflight: terminal
+
+  - release-validate:
+      requires:
+        - approve-release
+
+  - node_modules_install:
+      name: release-node-modules-install
+      requires:
+        - release-validate
+
+  # A draft for the releaser to edit while the npm package is built and smoke tested.
+  - release-draft-changelog:
+      context: test-runner:release
+      requires:
+        - release-node-modules-install
+
+  - release-prepare-artifacts:
+      context: test-runner:release
+      requires:
+        - release-node-modules-install
+
+  # Approve after publishing release-prepare-artifacts' cypress-prod.tgz by hand
+  # under `dev` (or `latest-vN`).
+  - approve-npm-published:
+      type: approval
+      requires:
+        - release-prepare-artifacts
+
+  # The PR's image builds install the version just published under dev or latest-vN.
+  - release-open-docker-images-pr:
+      context: test-runner:release
+      requires:
+        - approve-npm-published
+
+  # Approve once the published version passes its smoke test and, for a develop
+  # release, `npm dist-tag add cypress@X.Y.Z` has moved `latest`.
+  - approve-release-promotion:
+      type: approval
+      requires:
+        - approve-npm-published
+
+  - release-update-manifest:
+      context: test-runner:release
+      requires:
+        - approve-release-promotion
+
+  - release-tag-and-github-release:
+      context: test-runner:release
+      requires:
+        - release-update-manifest
+
+  # A previous major's kitchensink must not replace the current one.
+  - release-deploy-example:
+      context: test-runner:release
+      filters:
+        branches:
+          only: develop
+      requires:
+        - release-tag-and-github-release

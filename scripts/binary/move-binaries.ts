@@ -121,6 +121,7 @@ export const moveBinaries = async (args = []) => {
 
   const options = minimist(args.slice(2), {
     string: supportedOptions,
+    boolean: ['yes'],
     alias: {
       commit: ['sha'],
       version: ['v'],
@@ -204,7 +205,9 @@ export const moveBinaries = async (args = []) => {
   console.log(lastBuilds.map((v) => v.s3zipPath).join('\n'))
 
   try {
-    await prompts.shouldCopy()
+    if (!options.yes) {
+      await prompts.shouldCopy()
+    }
   } catch (e) {
     console.log('Copying has been canceled')
 

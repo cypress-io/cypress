@@ -62,6 +62,8 @@ None of the four runs on every `develop` or `release/*` push. Windows moved for 
 
 **What exists today**: a CircleCI Scheduled Pipeline named "Platform Develop Branch Schedule" (id `40ddfea0-34c3-47ab-8557-6bdb150b4d8d`) runs on `develop` once per weekday at 02:00 UTC and sets `run-platform-workflows=true`. `windows`, `linux-arm64`, `darwin-x64`, and `darwin-arm64` all read that parameter. Each `vN` maintenance branch has a weekly scheduled build that sets the same parameter. There is still no release-branch schedule: `release/*` pushes get zero platform coverage of any kind until one exists.
 
+On `develop` and `vN`, these pipelines also run the `release` workflow, which stays on hold at `approve-release` unless someone releases that pipeline's commit (see [Publishing with the release workflow](../guides/release-process.md#publishing-with-the-release-workflow)).
+
 **Still needed**, to match the gates in `@main.yml`:
 
 - **Release schedule** — a second Scheduled Pipeline, targeting whichever `release/*` branch is currently active, setting `run-platform-workflows=true`. Repointing its branch to the new release branch is part of cutting a release; disabling it is part of shipping one. There is no default branch this can target permanently, since release branches are cut and retired.
