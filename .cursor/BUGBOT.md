@@ -3,7 +3,7 @@ Essential rules for reviewing code changes in the Cypress monorepo.
 
 ## Release Type Check (Every PR)
 
-Run this check on every PR, including dependency updates. The type definitions come from "Pull Requests" in `CONTRIBUTING.md`, and the version bump each type triggers comes from `scripts/semantic-commits/change-categories.js`. Those two files are the source of truth: if they disagree with this section, follow them and say so.
+Run this check on every PR, including dependency updates. The type definitions come from "Pull Requests" in `CONTRIBUTING.md` and the section table in `guides/writing-the-cypress-changelog.md`, and the version bump each type triggers comes from `scripts/semantic-commits/change-categories.js`. Those files are the source of truth: if they disagree with this section, follow them and say so.
 
 ### Find the resolved type
 The PR is squash-merged, and the squash commit's header decides the release. Work out which header that will be:
@@ -21,7 +21,7 @@ Compare the resolved type with what the diff actually does, using these definiti
   - **`feat`** (minor): A new feature.
   - **`dependency`** (patch): A change to a dependency that impacts the user.
   - **`fix`** (patch): A bug fix or regression fix.
-  - **`misc`** (patch): A user-facing change, like a UI update, that isn't a fix or an enhancement to how Cypress works.
+  - **`misc`** (patch): A user-facing change to how Cypress looks or describes itself that isn't a fix or an enhancement to how Cypress works, such as a redesigned UI, a correction to the public TypeScript types, or new wording in an error message.
   - **`perf`** (patch): A code change that improves performance.
 - **No user-facing impact, no release:**
   - **`chore`**: Changes to the build process or auxiliary tools and libraries, such as documentation generation.
