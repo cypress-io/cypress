@@ -312,6 +312,19 @@ describe('AutIframe', () => {
         cy.wrap(aut).should('be.visible')
         cy.get('@resized').should('not.have.been.called')
       })
+
+      it('writes the snapshot into a frame that keeps its layout while hidden', () => {
+        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+
+        expect(getComputedStyle(snapshotFrame).visibility).to.eq('hidden')
+        expect(snapshotFrame.getBoundingClientRect().height).to.be.greaterThan(0)
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.then(() => {
+          expect(snapshotFrame.contentDocument!.querySelector('#scroller')!.scrollTop, 'the snapshot\'s scroll position').to.eq(120)
+        })
+      })
     })
   })
 })

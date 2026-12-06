@@ -89,7 +89,9 @@ export class AutIframe {
         sandbox: REMOTE_SNAPSHOT_SANDBOX,
       })
 
-      this.$remoteSnapshotIframe?.hide()
+      // Hidden with visibility rather than display, so it keeps a layout that the snapshot's scroll
+      // positions apply to while it's written
+      this.$remoteSnapshotIframe?.css('visibility', 'hidden')
     }
 
     this.$iframe = $iframe
@@ -349,11 +351,9 @@ export class AutIframe {
       return
     }
 
-    // Shown before it's written, so the snapshot's scroll positions have a layout to apply to. It covers
-    // the AUT rather than hiding it, so the live page keeps its size, scroll and focus.
-    $frame.show()
-
     const doc = $frame[0].contentDocument
+    // it covers the AUT rather than hiding it, so the live page keeps its size, scroll and focus
+    const show = () => $frame.css('visibility', 'visible')
 
     if (!doc) {
       return
@@ -361,6 +361,7 @@ export class AutIframe {
 
     if (!snapshot) {
       showSnapshotMessage(doc, `This snapshot can't be shown: ${failure}`)
+      show()
 
       return
     }
@@ -369,6 +370,7 @@ export class AutIframe {
 
     // absolute, since a snapshot's <base> points relative URLs at the AUT
     renderRemoteSnapshot(doc, snapshot, highlightAttr, (id) => new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href)
+    show()
 
     if (doc.querySelector(`[${highlightAttr}]`) || coords) {
       this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined })
@@ -378,9 +380,7 @@ export class AutIframe {
   _hideRemoteSnapshot () {
     this._remoteSnapshotRender++
 
-    if (this.$remoteSnapshotIframe?.is(':visible')) {
-      this.$remoteSnapshotIframe.hide()
-    }
+    this.$remoteSnapshotIframe?.css('visibility', 'hidden')
   }
 
   // note htmlAttrs is actually `NamedNodeMap`: https://developer.mozilla.org/en-US/docs/Web/API/NamedNodeMap
