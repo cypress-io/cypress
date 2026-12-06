@@ -81,16 +81,44 @@ const sheetText = (sheet: CSSStyleSheet | null): string | undefined => {
 
 const adoptedCss = (root: Document | ShadowRoot) => Array.from(root.adoptedStyleSheets ?? [], (sheet) => sheetText(sheet) ?? '')
 
+// toBlob copies the bitmap when called, then encodes it off the page's thread in Firefox and in idle
+// time in Chromium, where toDataURL makes the page wait. WebKit encodes synchronously either way.
+const encodeCanvas = (canvas: HTMLCanvasElement) => {
+  return new Promise<string | undefined>((resolve) => {
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          resolve(undefined)
+
+          return
+        }
+
+        const reader = new FileReader()
+
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : undefined)
+        reader.onerror = () => resolve(undefined)
+        reader.readAsDataURL(blob)
+      })
+    } catch (err) {
+      // a canvas the page drew cross-origin images on can't be read back
+      resolve(undefined)
+    }
+  })
+}
+
 interface CaptureResult {
   document: RemoteSnapshotDocument
   // the cross-origin iframes the snapshot names by index, for the server's frame hops
   remoteFrames: Element[]
+  // the canvases' images, which fill in `document` once they settle
+  encoding: Promise<unknown>[]
 }
 
 // Snapshots a document without changing it. Cross-origin iframes are left for the server, which
 // captures each through the frame hop and puts it in place of its `remote` entry.
 const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Set()): CaptureResult => {
   const remoteFrames: Element[] = []
+  const encoding: Promise<unknown>[] = []
 
   const capture = (current: Document): RemoteSnapshotDocument => {
     const elements: Record<number, RemoteSnapshotElementState> = {}
@@ -145,11 +173,10 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Se
           state.css = sheetText((el as HTMLLinkElement).sheet)
           break
         case 'canvas':
-          try {
-            state.canvas = (el as HTMLCanvasElement).toDataURL()
-          } catch (err) {
-            // a canvas the page drew cross-origin images on can't be read back
-          }
+          elements[position] = state
+          encoding.push(encodeCanvas(el as HTMLCanvasElement).then((dataUrl) => {
+            state.canvas = dataUrl
+          }))
 
           break
         case 'iframe':
@@ -193,17 +220,18 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element> = new Se
     }
   }
 
-  return { document: capture(doc), remoteFrames }
+  return { document: capture(doc), remoteFrames, encoding }
 }
 
 // The cross-origin iframes of the last capture in this frame. The server hops into them right
 // after it, by index, so it finds the frames the capture saw.
 let lastRemoteFrames: Element[] = []
 
-export const captureForServer = (highlight?: ReadonlySet<Element>) => {
-  const { document: snapshot, remoteFrames } = captureDocument(document, highlight)
+export const captureForServer = async (highlight?: ReadonlySet<Element>) => {
+  const { document: snapshot, remoteFrames, encoding } = captureDocument(document, highlight)
 
   lastRemoteFrames = remoteFrames
+  await Promise.all(encoding)
 
   return snapshot
 }
