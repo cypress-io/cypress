@@ -527,6 +527,11 @@ links to the guide or `AGENTS.md` section that owns the topic, and stays short e
 a contributor not using Claude loses nothing by never opening it. A rule that starts
 growing its own procedure belongs in a guide instead.
 
+**Bugbot rules** (`.cursor/BUGBOT.md`) follow the same constraint: they hold what is
+specific to reviewing, and link to the guide or section that owns a definition rather
+than copying it. Bugbot follows only relative Markdown links to `.md` files, so a path in
+backticks does not reach it. See [Writing Bugbot rules](./guides/writing-bugbot-rules.md).
+
 Check the `paths:` globs against real filenames before committing a rule. Most specs in
 this repo are `*_spec.ts` and `*.cy.js`, not `*.spec.ts` — a glob that matches nothing
 makes the rule silently inert, which is worse than not having written it.

@@ -10,7 +10,7 @@ The PR is squash-merged, and the squash commit's header decides the release. Wor
 - If the PR has two or more non-merge commits, GitHub uses the PR title.
 - If the PR has exactly one non-merge commit, GitHub uses that commit's message instead of the PR title. The resolved type is that commit's prefix, even when the PR title says something else.
 
-State the resolved type, where it came from (PR title or the single commit), and the bump it triggers.
+State the resolved type, where it came from (PR title or the single commit), and the bump it triggers. If you can't see the PR's commits, say so and use the PR title, rather than assuming the title wins.
 
 ### Check the type against the definitions
 Before judging the type, read the type definitions in both of these files, every time. Judge against what they say, not against memory or a summary:
