@@ -164,28 +164,58 @@ const driverBundleModule: webpack.ModuleOptions = {
   rules: [...commonConfig.module.rules, ...dedupeRules, sourceMapNativeUrlRule],
 }
 
+function assertNotBundledPlugin (name: string, pattern: RegExp, hint: string): webpack.WebpackPluginInstance {
+  return {
+    apply (compiler) {
+      compiler.hooks.compilation.tap(name, (compilation) => {
+        compilation.hooks.finishModules.tap(name, (modules) => {
+          for (const module of modules) {
+            if (pattern.test(module.identifier())) {
+              compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. ${hint}`))
+
+              return
+            }
+          }
+        })
+      })
+    },
+  }
+}
+
 // Fails the build if whatwg-url is bundled again, which happens silently when
 // sourceMapNativeUrlRule's `include` stops matching where source-map is installed.
-const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
-  apply (compiler) {
-    compiler.hooks.compilation.tap('AssertNoWhatwgUrl', (compilation) => {
-      compilation.hooks.finishModules.tap('AssertNoWhatwgUrl', (modules) => {
-        for (const module of modules) {
-          if (/[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/.test(module.identifier())) {
-            compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule's include path.`))
+const assertNoWhatwgUrlPlugin = assertNotBundledPlugin(
+  'AssertNoWhatwgUrl',
+  /[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/,
+  'source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule\'s include path.',
+)
 
-            return
-          }
-        }
-      })
-    })
-  },
+// Points `nise` at its source instead of the prebuilt `nise.js` its `module`
+// field names, which inlines its own lolex, samsam and text-encoding polyfill.
+// From source, nise shares sinon's lolex and samsam. The polyfill resolves to
+// an empty module: nise only loads it when `TextEncoder` is missing, and every
+// supported browser has `TextEncoder`. nise is resolved from sinon's directory
+// so the alias picks the copy sinon itself would load.
+const niseAliases = {
+  'nise$': require.resolve('nise/lib/index.js', { paths: [packageDir('sinon', driverDir)] }),
+  '@sinonjs/text-encoding$': false as const,
 }
+
+// Fails the build if nise's prebuilt bundle or the polyfill is bundled, which
+// happens silently when sinon's import of `nise`, or nise's import of the
+// polyfill, stops using the bare name niseAliases matches.
+const assertNoPrebuiltNisePlugin = assertNotBundledPlugin(
+  'AssertNoPrebuiltNise',
+  /[\\/]node_modules[\\/](?:nise[\\/]nise\.js\b|@sinonjs[\\/]text-encoding[\\/])/,
+  'nise should resolve to nise/lib/index.js and @sinonjs/text-encoding to an empty module, so check niseAliases.',
+)
+
+const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin]
 
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
-  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin],
+  plugins: driverBundlePlugins,
   entry: {
     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
   },
@@ -239,6 +269,7 @@ mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
+    ...niseAliases,
     ...diffAlias,
   },
 }
@@ -246,7 +277,7 @@ mainConfig.resolve = {
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
-  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin],
+  plugins: driverBundlePlugins,
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },
@@ -256,7 +287,7 @@ const crossOriginConfig: webpack.Configuration = {
   },
   resolve: {
     ...commonConfig.resolve,
-    alias: diffAlias,
+    alias: { ...niseAliases, ...diffAlias },
   },
 }
 
