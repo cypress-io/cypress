@@ -55,11 +55,11 @@
 
 // CypressEnvTests
 {
-  // Just making sure these are valid - no real type safety
   cy.env(['KEY_1', 'KEY_2']) // $ExpectType Chainable<Record<string, any>>
   cy.env(['KEY_1', 'KEY_2'], { log: false }) // $ExpectType Chainable<Record<string, any>>
   cy.env(['KEY_1', 'KEY_2'], { timeout: 1000 }) // $ExpectType Chainable<Record<string, any>>
   cy.env<{ KEY_1: string }>(['KEY_1'], { log: false, timeout: 1000 }) // $ExpectType Chainable<{ KEY_1: string; }>
+  cy.env<{ KEY_1: string }>(['KEY_2']) // $ExpectError
 }
 
 // CypressExposeTests
