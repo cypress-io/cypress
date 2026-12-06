@@ -68,6 +68,14 @@ interface ParseHTMLUnsafe {
 // Document.parseHTMLUnsafe is newer than this TypeScript's DOM types
 const hasParseHTMLUnsafe = (ctor: unknown): ctor is ParseHTMLUnsafe => typeof Reflect.get(Object(ctor), 'parseHTMLUnsafe') === 'function'
 
+// the ids of a snapshot's canvas images, in its document and its frames
+export const canvasImageIds = (snapshot: RemoteSnapshotDocument): string[] => {
+  return [
+    ...Object.values(snapshot.elements).flatMap((state) => (state.canvasImage ? [state.canvasImage] : [])),
+    ...Object.values(snapshot.frames).flatMap((frame) => (frame.kind === 'document' ? canvasImageIds(frame.document) : [])),
+  ]
+}
+
 export const showSnapshotMessage = (doc: Document, message: string) => {
   doc.open()
   doc.write('<!DOCTYPE html><body style="font:14px sans-serif;color:#555;padding:8px"></body>')

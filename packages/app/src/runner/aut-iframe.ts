@@ -11,7 +11,7 @@ import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
 import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { LIVE_AUT_SNAPSHOT, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
+import { LIVE_AUT_SNAPSHOT, canvasImageIds, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
 import type { RemoteSnapshotRef } from './remote-snapshot'
 
 // Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
@@ -370,19 +370,35 @@ export class AutIframe {
     }
 
     const { namespace } = getRunnerConfigFromWindow()
-
     // absolute, since a snapshot's <base> points relative URLs at the AUT
-    const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, (id) => new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href)
+    const imageUrl = (id: string) => new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href
+    // shown with its canvases drawn, unless an image is slow; one that fails to load shows as broken
+    const deadline = Date.now() + REMOTE_SNAPSHOT_IMAGE_WAIT_MS
+    const settle = (loading: Promise<unknown>[]) => {
+      return Promise.race([Promise.all(loading), new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())))])
+    }
+
+    // loaded before the snapshot is written, so the snapshot already shown stays until they're ready;
+    // the image route's cache header lets the snapshot's own images reuse these loads
+    await settle(canvasImageIds(snapshot).map((id) => {
+      const img = new Image()
+
+      img.src = imageUrl(id)
+
+      return img.decode().catch(() => {})
+    }))
+
+    if (render !== this._remoteSnapshotRender) {
+      return
+    }
+
+    const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, imageUrl)
 
     if (doc.querySelector(`[${highlightAttr}]`) || coords) {
       this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined })
     }
 
-    // shown with its canvases drawn, unless an image is slow; one that fails to load shows as broken
-    await Promise.race([
-      Promise.all(images.map((img) => img.decode().catch(() => {}))),
-      new Promise((resolve) => setTimeout(resolve, REMOTE_SNAPSHOT_IMAGE_WAIT_MS)),
-    ])
+    await settle(images.map((img) => img.decode().catch(() => {})))
 
     if (render === this._remoteSnapshotRender) {
       show()

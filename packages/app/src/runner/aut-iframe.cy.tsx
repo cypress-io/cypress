@@ -320,7 +320,8 @@ describe('AutIframe', () => {
       it('shows the snapshot once its canvas images have loaded', () => {
         const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
 
-        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png' }, delay: 500 }).as('image')
+        // with the cache header the image route sends, which preloading relies on
+        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' }, delay: 500 }).as('image')
 
         cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
         cy.get('@image.all').should('have.length', 1)
@@ -335,6 +336,51 @@ describe('AutIframe', () => {
           expect(img.complete).to.be.true
           expect(img.naturalWidth).to.eq(40)
         })
+      })
+
+      it('keeps showing the current snapshot until the next one\'s canvas images have loaded', () => {
+        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const NEXT_IMAGE = '6d0a4f2e-8b3c-4e1d-9f7a-2c5b8e1d4a3f'
+        const blankCanvases: string[] = []
+        let watching = true
+
+        cy.intercept(`/__cypress/remote-snapshots/images/${NEXT_IMAGE}`, { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' }, delay: 800 }).as('nextImage')
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+
+        cy.fixture('remote-snapshot.json').then((snapshot) => {
+          fetchSnapshot.resolves(JSON.parse(JSON.stringify(snapshot).replace('9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56', NEXT_IMAGE)))
+
+          // every frame while switching, since a blank canvas would only show for the image's load time
+          const watch = () => {
+            const img = snapshotFrame.contentDocument?.querySelector<HTMLImageElement>('#canvas')
+
+            if (img?.src.endsWith(NEXT_IMAGE) && !img.complete && getComputedStyle(snapshotFrame).visibility === 'visible') {
+              blankCanvases.push(img.src)
+            }
+
+            if (watching) {
+              requestAnimationFrame(watch)
+            }
+          }
+
+          watch()
+          autIframe.restoreDom({ remote: { id: Promise.resolve('8c4e1b7a-2d5f-4a9e-b3c6-7f0d1e9a5b2c') } })
+        })
+
+        cy.wrap(null).should(() => {
+          const img = snapshotFrame.contentDocument!.querySelector<HTMLImageElement>('#canvas')!
+
+          expect(img.src).to.match(new RegExp(`${NEXT_IMAGE}$`))
+          expect(img.complete).to.be.true
+        })
+
+        cy.then(() => {
+          watching = false
+          expect(blankCanvases, 'frames that showed the next snapshot with its canvas still loading').to.be.empty
+        })
+
+        cy.get('@nextImage.all').should('have.length', 1)
       })
 
       it('keeps showing snapshots after a link in one is clicked', () => {
