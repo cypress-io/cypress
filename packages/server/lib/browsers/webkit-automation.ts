@@ -146,9 +146,11 @@ export class WebKitAutomation {
   }
 
   private async markAutIframeRequests () {
-    function isAutIframeRequest (request: playwright.Request) {
+    const isAutIframeRequest = (request: playwright.Request) => {
       // is an iframe
       return (request.resourceType() === 'document')
+        // the route covers the whole context, so it also sees popups the AUT opens
+        && request.frame().page() === this.page
         // is a top-level iframe (only 1 parent in chain)
         && request.frame().parentFrame() && !request.frame().parentFrame()?.parentFrame()
         // is not the runner itself

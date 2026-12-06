@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import { WebKitAutomation } from '../../../lib/browsers/webkit-automation'
 import { WebKitCDPBridge } from '../../../lib/browsers/webkit-cdp-bridge'
+import { AUT_FRAME_HEADER, getMetadataHeaderValue } from '../../../lib/browsers/constants'
 import type { RunModeVideoApi } from '@packages/types'
 import { REPORTER_FRAME_NAME, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER, SPEC_FRAME_NAME_IDENTIFIER } from '@packages/types'
 
@@ -115,6 +116,42 @@ describe('lib/browsers/webkit-automation', () => {
       expect(cdpSocketServer.attachCDPClient).toHaveBeenCalledWith(expect.any(WebKitCDPBridge))
       // the bridge's window bindings must exist before the runner loads and connects
       expectCalledBefore(cdpSocketServer.attachCDPClient, mock.getLastPage().goto)
+    })
+  })
+
+  describe('AUT frame request marking', () => {
+    const routeChildFrameDocument = async (getFramePage: (runnerPage: any) => any) => {
+      await createAutomation()
+
+      const handler = mock.getLastContext().route.mock.calls[0][1]
+      const topFrame = { parentFrame: () => null }
+      const childFrame = { parentFrame: () => topFrame, page: () => getFramePage(mock.getLastPage()) }
+      const route = { continue: vi.fn(async () => {}) }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/index.html',
+        frame: () => childFrame,
+        headers: () => ({ accept: 'text/html' }),
+      }
+
+      await handler(route, request)
+
+      return route.continue
+    }
+
+    it('marks a document request in a child frame of the runner page', async () => {
+      const routeContinue = await routeChildFrameDocument((runnerPage) => runnerPage)
+
+      expect(routeContinue).toHaveBeenCalledWith({
+        headers: { accept: 'text/html', [AUT_FRAME_HEADER]: getMetadataHeaderValue() },
+      })
+    })
+
+    it('does not mark a document request in a child frame of a popup the AUT opened', async () => {
+      const popupPage = {}
+      const routeContinue = await routeChildFrameDocument(() => popupPage)
+
+      expect(routeContinue).toHaveBeenCalledWith()
     })
   })
 
