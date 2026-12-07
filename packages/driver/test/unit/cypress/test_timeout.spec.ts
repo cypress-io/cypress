@@ -255,6 +255,28 @@ describe('test_timeout', () => {
       expect(Cypress.listenerCount('paused')).toBe(0)
       expect(Cypress.listenerCount('resume:next')).toBe(0)
       expect(Cypress.listenerCount('resume:all')).toBe(0)
+      expect(Cypress.listenerCount('stop')).toBe(0)
+    })
+
+    // Cypress.stop() cancels the command queue, so the runner never reaches
+    // the point where it clears the limit.
+    it('stops counting and listening once Cypress stops the run', () => {
+      const cy = createCy()
+      const Cypress = createCypress(1000)
+      const test = createTest()
+
+      createTestTimeout(Cypress, cy, test, test, null)!.start()
+
+      vi.advanceTimersByTime(400)
+      Cypress.emit('stop')
+      vi.advanceTimersByTime(2000)
+
+      expect(cy.fail).not.toHaveBeenCalled()
+      expect(cy.reject).not.toHaveBeenCalled()
+      expect(Cypress.listenerCount('paused')).toBe(0)
+      expect(Cypress.listenerCount('resume:next')).toBe(0)
+      expect(Cypress.listenerCount('resume:all')).toBe(0)
+      expect(Cypress.listenerCount('stop')).toBe(0)
     })
   })
 })

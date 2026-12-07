@@ -124,6 +124,15 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
     }
   }
 
+  const clear = () => {
+    clearTimeout(timer)
+
+    Cypress.removeListener('paused', onPaused)
+    Cypress.removeListener('resume:next', onResume)
+    Cypress.removeListener('resume:all', onResume)
+    Cypress.removeListener('stop', clear)
+  }
+
   return {
     start () {
       // A test that no `beforeEach` hook ran before has the budget to itself,
@@ -137,13 +146,10 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
       Cypress.on('paused', onPaused)
       Cypress.on('resume:next', onResume)
       Cypress.on('resume:all', onResume)
+      // A stopped run never finishes the runnable, so the runner never clears
+      // this limit itself
+      Cypress.on('stop', clear)
     },
-    clear () {
-      clearTimeout(timer)
-
-      Cypress.removeListener('paused', onPaused)
-      Cypress.removeListener('resume:next', onResume)
-      Cypress.removeListener('resume:all', onResume)
-    },
+    clear,
   }
 }
