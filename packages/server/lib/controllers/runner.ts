@@ -9,8 +9,8 @@ import { getPathToDist } from '@packages/resolve-dist'
 // file itself otherwise. The production build writes these siblings so the
 // compression middleware, which skips a response that already has a
 // Content-Encoding, doesn't compress the multi-megabyte bundle again for every
-// spec. Its Brotli encoder also sends nothing until it has read most of the
-// file.
+// spec. The middleware's Brotli encoder also sends nothing until it has read
+// most of the file.
 const SIBLINGS = [
   { encoding: 'br', extension: '.br' },
   { encoding: 'gzip', extension: '.gz' },
