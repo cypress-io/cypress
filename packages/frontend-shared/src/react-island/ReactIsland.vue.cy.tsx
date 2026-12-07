@@ -80,6 +80,24 @@ describe('ReactIsland', () => {
     })
   })
 
+  it('passes no Vue proxies to React through a cycle in the props', () => {
+    const team = reactive({ name: 'Test Platform' })
+    const owner: { name: string, team: typeof team, manager?: unknown } = { name: 'Priya Raman', team }
+    const onPropsReceived = cy.stub().as('onPropsReceived')
+
+    owner.manager = owner
+
+    cy.mount(() => <CounterIsland label="Specs run" count={1} owner={owner} onPropsReceived={onPropsReceived} />)
+
+    cy.get('@onPropsReceived').should(() => {
+      const props = onPropsReceived.lastCall.args[0]
+
+      expect(isProxy(props.owner.team), 'props.owner.team').to.equal(false)
+      expect(props.owner.manager, 'props.owner.manager').to.equal(props.owner)
+      expect(isProxy(props.owner.manager.team), 'props.owner.manager.team').to.equal(false)
+    })
+  })
+
   it('passes an object changed in place as the same object, so memoized children need replaced data', () => {
     const owner = ref({ name: 'Priya Raman' })
 
