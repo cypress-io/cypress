@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hostAndPort } from '../../../lib/util/parse'
+import { hostAndPort, hostnameFromConnectTarget } from '../../../lib/util/parse'
 
 describe('lib/util/parse', () => {
   describe('#hostAndPort', () => {
@@ -41,6 +41,58 @@ describe('lib/util/parse', () => {
 
     it('matches the http scheme case-sensitively', () => {
       expect(hostAndPort('HTTP://other.com/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'localhost', port: 8080 })
+    })
+
+    it('reads an IPv6 host from a full http request url without its brackets', () => {
+      expect(hostAndPort('http://[::1]:8080/path', { host: 'localhost:8080' }, 443)).toEqual({ host: '::1', port: '8080' })
+    })
+
+    it('drops the default port of a full http request url', () => {
+      expect(hostAndPort('http://other.com:80/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: null })
+    })
+
+    it('reads no host from a full http request url that is not a valid url', () => {
+      expect(hostAndPort('http://other.com:99999/path', { host: 'localhost:8080' }, 443)).toEqual({ host: '', port: null })
+    })
+  })
+
+  describe('#hostnameFromConnectTarget', () => {
+    it('reads the hostname from a host:port target', () => {
+      expect(hostnameFromConnectTarget('www.example.com:443')).toEqual('www.example.com')
+    })
+
+    it('reads an IP address target', () => {
+      expect(hostnameFromConnectTarget('127.0.0.1:443')).toEqual('127.0.0.1')
+    })
+
+    it('reads an IPv6 target without its brackets', () => {
+      expect(hostnameFromConnectTarget('[::1]:443')).toEqual('::1')
+    })
+
+    it('lowercases the hostname', () => {
+      expect(hostnameFromConnectTarget('WWW.Example.com:443')).toEqual('www.example.com')
+    })
+
+    it('reads a target with no port', () => {
+      expect(hostnameFromConnectTarget('www.example.com')).toEqual('www.example.com')
+    })
+
+    // https://github.com/cypress-io/cypress/issues/9220
+    it('reads no hostname from a blank target', () => {
+      expect(hostnameFromConnectTarget('%20:443')).toEqual('')
+    })
+
+    it('reads no hostname from a percent-encoded target', () => {
+      expect(hostnameFromConnectTarget('%7Balgolia_application_id%7D-dsn.algolia.net:443')).toEqual('')
+    })
+
+    it('reads no hostname from a target with only a port', () => {
+      expect(hostnameFromConnectTarget(':443')).toEqual('')
+    })
+
+    it('reads no hostname from an empty or missing target', () => {
+      expect(hostnameFromConnectTarget('')).toEqual('')
+      expect(hostnameFromConnectTarget(undefined)).toEqual('')
     })
   })
 })

@@ -5,7 +5,7 @@ import http from 'http'
 import https from 'https'
 import net, { type ListenOptions } from 'net'
 import tls from 'tls'
-import url from 'url'
+import type url from 'url'
 import DebuggingProxy from '@cypress/debugging-proxy'
 import Request from '@cypress/request-promise'
 
@@ -15,6 +15,8 @@ import {
   createProxySock,
   isRequestHttps,
   isResponseStatusCode200,
+  parseProxyUrl,
+  parseRequestUri,
   regenerateRequestHead,
   CombinedAgent,
   _resetBaseCaOptionsPromise,
@@ -105,6 +107,16 @@ describe('lib/agent', function () {
         httpsProxy: true,
         proxyAuth: true,
       },
+      {
+        name: 'with an HTTP upstream on its default port',
+        proxyUrl: 'http://localhost',
+        proxyPort: 80,
+      },
+      {
+        name: 'with an HTTP upstream requiring auth with a percent-encoded password',
+        proxyUrl: `http://jane.doe:p%40ss@localhost:${PROXY_PORT}`,
+        proxyAuth: { username: 'jane.doe', password: 'p@ss' },
+      },
     ]
 
     beforeAll(async () => {
@@ -163,15 +175,15 @@ describe('lib/agent', function () {
             }
 
             if (testCase.proxyAuth) {
-              options.auth = {
+              options.auth = testCase.proxyAuth === true ? {
                 username: 'foo',
                 password: 'bar',
-              }
+              } : testCase.proxyAuth
             }
 
             debugProxy = new DebuggingProxy(options)
 
-            return debugProxy.start(PROXY_PORT)
+            return debugProxy.start(testCase.proxyPort ?? PROXY_PORT)
           }
         })
 
@@ -872,10 +884,112 @@ describe('lib/agent', function () {
     })
   })
 
+  describe('.parseProxyUrl', function () {
+    it('reads the host, port and protocol of a proxy', function () {
+      expect(parseProxyUrl('http://proxy.example.com:3128')).toEqual({ protocol: 'http:', hostname: 'proxy.example.com', port: '3128', auth: null })
+    })
+
+    it('reads a default or absent port as an empty string', function () {
+      expect(parseProxyUrl('http://proxy.example.com:80').port).toEqual('')
+      expect(parseProxyUrl('https://proxy.example.com:443').port).toEqual('')
+      expect(parseProxyUrl('https://proxy.example.com').port).toEqual('')
+    })
+
+    it('reads an IPv6 proxy host without its brackets', function () {
+      expect(parseProxyUrl('http://[::1]:3128').hostname).toEqual('::1')
+    })
+
+    it('decodes the credentials of a proxy', function () {
+      expect(parseProxyUrl('http://jane.doe:p%40ss@proxy.example.com:3128').auth).toEqual('jane.doe:p@ss')
+    })
+
+    it('reads a username without a password as the whole auth', function () {
+      expect(parseProxyUrl('http://jane.doe@proxy.example.com:3128').auth).toEqual('jane.doe')
+    })
+
+    it('throws on a proxy that is not a valid url', function () {
+      expect(() => parseProxyUrl('http://proxy.example.com:99999')).toThrow(TypeError)
+    })
+  })
+
+  describe('.parseRequestUri', function () {
+    it('reads the host, port and path of a request', function () {
+      expect(parseRequestUri('https://localhost:8443/api/orders?status=open')).toEqual({
+        protocol: 'https:',
+        hostname: 'localhost',
+        port: '8443',
+        path: '/api/orders?status=open',
+        href: 'https://localhost:8443/api/orders?status=open',
+      })
+    })
+
+    it('reads a default port as an empty string', function () {
+      expect(parseRequestUri('https://example.com:443/').port).toEqual('')
+      expect(parseRequestUri('http://example.com:80/').port).toEqual('')
+    })
+
+    it('reads an IPv6 request host without its brackets', function () {
+      expect(parseRequestUri('https://[::1]:443/').hostname).toEqual('::1')
+    })
+
+    it('leaves the fragment out of the path', function () {
+      expect(parseRequestUri('http://localhost:3000/app#/orders').path).toEqual('/app')
+    })
+  })
+
+  describe('HttpAgent#_addProxiedRequest', function () {
+    const fakeRequest = () => {
+      return {
+        setHeader: vi.fn(),
+        _implicitHeader: vi.fn(),
+        destroy: vi.fn(),
+      } as unknown as http.ClientRequest
+    }
+
+    const addProxiedRequest = (proxy: string) => {
+      const { httpAgent } = new CombinedAgent()
+      const req = fakeRequest()
+      const options = { href: 'http://localhost:3000/', host: 'localhost', port: 3000, path: '/', proxy } as any
+
+      vi.spyOn(http.Agent.prototype, 'addRequest').mockImplementation(() => {})
+      vi.spyOn(httpAgent.httpsAgent, 'addRequest').mockImplementation(() => {})
+      httpAgent._addProxiedRequest(req, options)
+
+      return { req, options }
+    }
+
+    afterEach(function () {
+      vi.restoreAllMocks()
+    })
+
+    it('connects to the port of the proxy', function () {
+      expect(addProxiedRequest('http://proxy.example.com:3128').options).toEqual(expect.objectContaining({ host: 'proxy.example.com', port: 3128 }))
+    })
+
+    it('connects to port 80 of an http proxy with no port', function () {
+      expect(addProxiedRequest('http://proxy.example.com').options.port).toEqual(80)
+    })
+
+    it('connects to port 443 of an https proxy whether or not the port is spelled out', function () {
+      expect(addProxiedRequest('https://proxy.example.com:443').options.port).toEqual(443)
+      expect(addProxiedRequest('https://proxy.example.com').options.port).toEqual(443)
+    })
+
+    it('connects to an IPv6 proxy by its bare address', function () {
+      expect(addProxiedRequest('http://[::1]:3128').options.host).toEqual('::1')
+    })
+
+    it('fails the request rather than throwing for a proxy that is not a valid url', function () {
+      const { req } = addProxiedRequest('http://proxy.example.com:99999')
+
+      expect(req.destroy).toHaveBeenCalledWith(expect.any(TypeError))
+    })
+  })
+
   describe('.createProxySock', function () {
     it('creates a `net` socket for an http url', function () {
       vi.spyOn(net, 'connect')
-      const proxy = url.parse('http://foo.bar:1234')
+      const proxy = parseProxyUrl('http://foo.bar:1234')
 
       return new Promise<void>((resolve) => {
         createProxySock({ proxy }, () => {
@@ -888,7 +1002,7 @@ describe('lib/agent', function () {
     it('creates a `tls` socket for an https url', function () {
       vi.spyOn(tls, 'connect')
 
-      const proxy = url.parse('https://foo.bar:1234')
+      const proxy = parseProxyUrl('https://foo.bar:1234')
 
       return new Promise<void>((resolve) => {
         createProxySock({ proxy }, () => {
@@ -899,7 +1013,7 @@ describe('lib/agent', function () {
     })
 
     it('throws on unsupported proxy protocol', function () {
-      const proxy = url.parse('socksv5://foo.bar:1234')
+      const proxy = parseProxyUrl('socksv5://foo.bar:1234')
 
       return new Promise<void>((resolve) => {
         createProxySock({ proxy }, (err) => {
@@ -924,6 +1038,19 @@ describe('lib/agent', function () {
       expect(createConnection).toHaveBeenCalledWith(expect.objectContaining({ ALPNProtocols: ['http/1.1'] }))
     })
 
+    it('reports a proxy that is not a valid url to the callback', async function () {
+      const { httpsAgent } = new CombinedAgent()
+      const options = {
+        href: 'https://foo.bar/',
+        uri: parseRequestUri('https://foo.bar/'),
+        proxy: 'http://proxy.example.com:99999',
+      } as any
+
+      const err = await new Promise<Error | undefined>((resolve) => httpsAgent.createUpstreamProxyConnection(options, (err) => resolve(err)))
+
+      expect(err).toBeInstanceOf(TypeError)
+    })
+
     // the origin leg of a tunnel is established in a later call frame than the one that
     // sets ALPNProtocols, so drive the real tunnel rather than stubbing it out
     it('advertises http/1.1 over ALPN on the origin leg of an upstream proxy tunnel', async function () {
@@ -943,7 +1070,7 @@ describe('lib/agent', function () {
         const { httpsAgent } = new CombinedAgent()
         const options = {
           href: 'https://foo.bar/',
-          uri: url.parse('https://foo.bar/'),
+          uri: parseRequestUri('https://foo.bar/'),
           _agentKey: 'foo.bar:443:',
         } as any
 

@@ -31,7 +31,8 @@ declare module 'http' {
       proxy: Optional<string>
       servername: Optional<string>
       socket: Optional<Socket>
-      uri?: Url
+      // @cypress/request passes a whole `url.parse` result; for other requests the agent reads one from `href`
+      uri?: Pick<Url, 'protocol' | 'hostname' | 'port' | 'path' | 'href'>
     }
 }
 

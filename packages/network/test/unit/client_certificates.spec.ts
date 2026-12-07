@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { ParsedUrl, UrlMatcher, UrlClientCertificates, ClientCertificateStore, clientCertificateStoreSingleton, ClientCertificates, loadClientCertificateConfig } from '../../lib/client-certificates'
 // import { clientCertificateStore } from '../../lib/agent'
-import urllib from 'url'
+import { parseRequestUri } from '../../lib/agent'
 import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
@@ -135,8 +135,8 @@ describe('lib/client-certificates', () => {
 
   describe('ClientCertificateStore', () => {
     it('adds and retrieves certs for urls', () => {
-      const url1 = urllib.parse('https://host.com')
-      const url2 = urllib.parse('https://company.com')
+      const url1 = parseRequestUri('https://host.com')
+      const url2 = parseRequestUri('https://company.com')
       const store = new ClientCertificateStore()
 
       expect(store.getCertCount()).toEqual(0)
@@ -170,6 +170,29 @@ describe('lib/client-certificates', () => {
 
       expect(options1.ca).toEqual(certs1.clientCertificates.ca)
       expect(options2.ca).toEqual(certs2.clientCertificates.ca)
+    })
+
+    it('matches a rule with no port whether or not the request spells out the default port', () => {
+      const store = new ClientCertificateStore()
+      const certs = new UrlClientCertificates('https://secure.example.com')
+
+      certs.clientCertificates = new ClientCertificates()
+      store.addClientCertificatesForUrl(certs)
+
+      // the agent builds hrefs with the port spelled out
+      expect(store.getClientCertificateAgentOptionsForUrl(parseRequestUri('https://secure.example.com:443/api/orders'))).toBe(certs.clientCertificates)
+      expect(store.getClientCertificateAgentOptionsForUrl(parseRequestUri('https://secure.example.com/api/orders'))).toBe(certs.clientCertificates)
+    })
+
+    it('matches a rule with a port only on that port', () => {
+      const store = new ClientCertificateStore()
+      const certs = new UrlClientCertificates('https://secure.example.com:8443')
+
+      certs.clientCertificates = new ClientCertificates()
+      store.addClientCertificatesForUrl(certs)
+
+      expect(store.getClientCertificateAgentOptionsForUrl(parseRequestUri('https://secure.example.com:8443/api/orders'))).toBe(certs.clientCertificates)
+      expect(store.getClientCertificateAgentOptionsForUrl(parseRequestUri('https://secure.example.com:443/api/orders'))).toBeNull()
     })
   })
 })
@@ -378,7 +401,7 @@ describe('lib/client-certificates', () => {
 
       loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -447,7 +470,7 @@ describe('lib/client-certificates', () => {
 
       loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -490,7 +513,7 @@ describe('lib/client-certificates', () => {
 
       loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -522,7 +545,7 @@ describe('lib/client-certificates', () => {
 
       loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -551,7 +574,7 @@ describe('lib/client-certificates', () => {
 
       loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -589,7 +612,7 @@ describe('lib/client-certificates', () => {
 
       loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -851,7 +874,7 @@ describe('lib/client-certificates', () => {
       loadClientCertificateConfig(config)
 
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()
@@ -878,7 +901,7 @@ describe('lib/client-certificates', () => {
       loadClientCertificateConfig(config)
 
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
-        urllib.parse(url),
+        parseRequestUri(url),
       )
 
       expect(options).not.toBeNull()

@@ -2,7 +2,7 @@ import { allowDestroy, connect, httpUtils } from '@packages/network'
 import debugModule from 'debug'
 import https from 'https'
 import net from 'net'
-import { hostAndPort } from './util/parse.js'
+import { hostAndPort, hostnameFromConnectTarget } from './util/parse.js'
 import semaphore from 'semaphore'
 import url from 'url'
 import type { CA } from './ca.js'
@@ -52,7 +52,7 @@ export class Server {
   connect (req: IncomingMessage, browserSocket: net.Socket, head: Buffer) {
     // the SNI server requires a hostname, so if the hostname is blank,
     // destroy the socket and fail fast
-    const { hostname } = url.parse(`https://${req.url}`)
+    const hostname = hostnameFromConnectTarget(req.url)
 
     if (!hostname) {
       browserSocket.destroy()
@@ -182,7 +182,7 @@ export class Server {
     }
 
     // else spin up the SNI server
-    const { hostname } = url.parse(`https://${req.url}`)
+    const hostname = hostnameFromConnectTarget(req.url)
 
     sslServer = sslServers[hostname]
 

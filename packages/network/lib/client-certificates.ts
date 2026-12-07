@@ -133,7 +133,7 @@ export class ClientCertificateStore {
     this._urlClientCertificates.push(cert)
   }
 
-  getClientCertificateAgentOptionsForUrl (requestUrl: Url): ClientCertificates | null {
+  getClientCertificateAgentOptionsForUrl (requestUrl: Pick<Url, 'hostname' | 'path' | 'port' | 'href'>): ClientCertificates | null {
     if (this._urlClientCertificates.length === 0) {
       return null
     }

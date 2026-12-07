@@ -78,7 +78,50 @@ type FamilyCache = {
   [host: string]: 4 | 6
 }
 
-export function buildConnectReqHead (hostname: string, port: string, proxy: url.Url) {
+type ProxyUrl = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'auth'>
+
+type RequestUri = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'path' | 'href'>
+
+// `URL` keeps the brackets of an IPv6 host (`[::1]`); `net.connect`, `net.isIP` and the
+// CONNECT head take the bare address.
+const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
+
+/**
+ * Reads a proxy URL into the fields the agent connects with:
+ * `http://jane.doe:p%40ss@[::1]:3128` gives hostname `::1`, port `3128` and auth
+ * `jane.doe:p@ss`. A default or absent port reads as an empty string.
+ */
+export const parseProxyUrl = (proxy: string): ProxyUrl => {
+  const parsed = new URL(proxy)
+  const username = decodeURIComponent(parsed.username)
+  const password = decodeURIComponent(parsed.password)
+
+  return {
+    protocol: parsed.protocol,
+    hostname: unbracket(parsed.hostname),
+    port: parsed.port,
+    auth: password ? `${username}:${password}` : username || null,
+  }
+}
+
+/**
+ * Reads a request's href into the fields that picking a client certificate and tunnelling
+ * through an upstream proxy need: `https://[::1]:8443/a?b=1` gives hostname `::1`, port
+ * `8443` and path `/a?b=1`. A default or absent port reads as an empty string.
+ */
+export const parseRequestUri = (href: string): RequestUri => {
+  const parsed = new URL(href)
+
+  return {
+    protocol: parsed.protocol,
+    hostname: unbracket(parsed.hostname),
+    port: parsed.port,
+    path: `${parsed.pathname}${parsed.search}`,
+    href: parsed.href,
+  }
+}
+
+export function buildConnectReqHead (hostname: string, port: string, proxy: ProxyUrl) {
   const connectReq = [`CONNECT ${hostname}:${port} HTTP/1.1`]
 
   connectReq.push(`Host: ${hostname}:${port}`)
@@ -91,7 +134,7 @@ export function buildConnectReqHead (hostname: string, port: string, proxy: url.
 }
 
 interface CreateProxySockOpts {
-  proxy: url.Url
+  proxy: ProxyUrl
   shouldRetry?: boolean
 }
 
@@ -218,7 +261,7 @@ export class CombinedAgent {
       }) + options.path
     }
 
-    const uri = options.uri = options.uri ?? url.parse(options.href)
+    const uri = options.uri = options.uri ?? parseRequestUri(options.href)
 
     debug('addRequest called %o', { isHttps, ..._.pick(options, 'href') })
 
@@ -295,7 +338,17 @@ class HttpAgent extends http.Agent {
   _addProxiedRequest (req: http.ClientRequest, options: RequestOptionsWithProxy) {
     debug(`Creating proxied request for ${options.href} through ${options.proxy}`)
 
-    const proxy = url.parse(options.proxy)
+    let proxy: ProxyUrl
+
+    try {
+      proxy = parseProxyUrl(options.proxy)
+    } catch (err) {
+      // the proxy comes straight from the environment, so a malformed one fails this
+      // request rather than throwing out of `http.request`
+      req.destroy(err instanceof Error ? err : new Error(String(err)))
+
+      return
+    }
 
     // set req.path to the full path so the proxy can resolve it
     req.path = options.href
@@ -312,7 +365,7 @@ class HttpAgent extends http.Agent {
     // https://github.com/TooTallNate/node-http-proxy-agent/blob/master/index.js#L93
     regenerateRequestHead(req)
 
-    options.port = Number(proxy.port || 80)
+    options.port = Number(proxy.port || (proxy.protocol === 'https:' ? 443 : 80))
     options.host = proxy.hostname || 'localhost'
     delete options.path // so the underlying net.connect doesn't default to IPC
 
@@ -389,7 +442,14 @@ class HttpsAgent extends https.Agent {
     // https://github.com/mknj/node-keepalive-proxy-agent/blob/master/index.js
     debug(`Creating proxied socket for ${options.href} through ${options.proxy}`)
 
-    const proxy = url.parse(options.proxy)
+    let proxy: ProxyUrl
+
+    try {
+      proxy = parseProxyUrl(options.proxy)
+    } catch (err) {
+      return cb(err instanceof Error ? err : new Error(String(err)), undefined)
+    }
+
     const port = options.uri?.port || '443'
     const hostname = options.uri?.hostname || 'localhost'
 

@@ -1,15 +1,23 @@
-import { parse } from 'url'
+// `URL` keeps the brackets of an IPv6 host (`[::1]`); certificates, `net.isIP` and
+// `url.format` take the bare address.
+const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
+
+// Request and header values come off the wire, so one `URL` can't parse reads as having no
+// host rather than throwing out of the request handler.
+function parseHttpUrl (httpUrl: string) {
+  const parsed = URL.canParse(httpUrl) ? new URL(httpUrl) : null
+
+  return {
+    host: parsed ? unbracket(parsed.hostname) : '',
+    port: parsed?.port || null,
+  }
+}
 
 function parseHost (hostString: string, defaultPort: number) {
   const m = hostString.match(/^http:\/\/.*/)
 
   if (m) {
-    const parsedUrl = parse(hostString)
-
-    return {
-      host: parsedUrl.hostname,
-      port: parsedUrl.port,
-    }
+    return parseHttpUrl(hostString)
   }
 
   const hostPort = hostString.split(':')
@@ -27,17 +35,32 @@ export function hostAndPort (reqUrl: string, headers: any, defaultPort: number) 
     host,
   } = headers
 
-  const hostPort = parseHost(host, defaultPort)
+  let hostPort: { host: string, port: number | string | null } = parseHost(host, defaultPort)
 
   // this handles paths which include the full url. This could happen if it's a proxy
   const m = reqUrl.match(/^http:\/\/[^/]*(?:\/.*)?$/)
 
   if (m) {
-    const parsedUrl = parse(reqUrl)
-
-    hostPort.host = parsedUrl.hostname
-    hostPort.port = parsedUrl.port
+    hostPort = parseHttpUrl(reqUrl)
   }
 
   return hostPort
+}
+
+/**
+ * Reads the hostname from a CONNECT request's target: `example.com:443` gives `example.com`
+ * and `[::1]:443` gives `::1`. A target with no usable host, such as `%20:443`, gives an
+ * empty string.
+ */
+export function hostnameFromConnectTarget (target: string | undefined): string {
+  // No host name or IP literal contains `%`. `URL` would decode a target such as
+  // `%7Balgolia_application_id%7D-dsn.algolia.net:443` and mint a certificate for a host
+  // the browser never named.
+  if (!target || target.includes('%')) {
+    return ''
+  }
+
+  const targetUrl = `https://${target}`
+
+  return URL.canParse(targetUrl) ? unbracket(new URL(targetUrl).hostname) : ''
 }
