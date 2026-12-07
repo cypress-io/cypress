@@ -7,10 +7,8 @@ import {
 } from '@urql/core'
 import type { Exchange,
   Client,
-  CombinedError,
 } from '@urql/core'
 import { devtoolsExchange } from '@urql/devtools'
-import { useToast } from 'vue-toastification'
 import type { SocketShape } from '@packages/socket/browser/client'
 import { client } from '@packages/socket/browser/client'
 import { createClient as createWsClient } from 'graphql-ws'
@@ -26,31 +24,7 @@ import { urqlFetchSocketAdapter } from './urqlFetchSocketAdapter'
 import { initializeGlobalSubscriptions } from './urqlGlobalSubscriptions'
 import type { GlobalSubscriptions_PushFragmentSubscription } from '../generated/graphql'
 
-const toast = useToast()
-
-let hasError = false
-
-export function showError (error: CombinedError) {
-  const message = `
-    GraphQL Field Path: [${error.graphQLErrors?.[0]?.path?.join(', ')}]:
-
-    ${error.message ?? error.graphQLErrors?.[0]?.message}
-
-    ${error.stack ?? error.graphQLErrors?.[0]?.stack ?? ''}
-  `
-
-  if (process.env.NODE_ENV !== 'production' && !hasError) {
-    hasError = true
-    timeoutId = setTimeout(() => {
-      toast.error(message, {
-        timeout: false,
-        onClose () {
-          hasError = false
-        },
-      })
-    }, 1000)
-  }
-
+export function showError (error: unknown) {
   // eslint-disable-next-line
   console.error(error)
 }
@@ -73,10 +47,7 @@ export function makeCacheExchange (schema: any = urqlSchema) {
             cache.writeFragment(toPush.fragment, toPush.data, toPush.variables ?? {})
 
             if (toPush.errors?.length) {
-              // TODO: clean this up
-              showError({
-                graphQLErrors: toPush.errors,
-              } as CombinedError)
+              showError(toPush.errors)
             }
           }
         },
@@ -124,14 +95,6 @@ interface AppUrqlClientConfig {
 }
 
 export type UrqlClientConfig = LaunchpadUrqlClientConfig | AppUrqlClientConfig
-
-let timeoutId: NodeJS.Timeout | undefined
-
-export function clearPendingError () {
-  if (timeoutId) {
-    clearTimeout(timeoutId)
-  }
-}
 
 export async function makeUrqlClient (config: UrqlClientConfig): Promise<Client> {
   const exchanges: Exchange[] = [dedupExchange]

@@ -143,6 +143,88 @@ describe('driver/src/cypress/index', () => {
     })
   })
 
+  context('.sinon', () => {
+    const user = { id: 42, name: 'Priya Raman', email: 'priya.raman@example.com' }
+
+    // Cypress.sinon fakes XMLHttpRequest in the driver's window, not the spec's,
+    // so requests are made through the fake class the server exposes
+    const request = (server, url: string, responseType: XMLHttpRequestResponseType = '') => {
+      const xhr = new server.xhr()
+
+      xhr.open('GET', url)
+      xhr.responseType = responseType
+      xhr.send()
+
+      return xhr
+    }
+
+    // The bundled sinon types leave `clock` off the server that fakeServerWithClock
+    // creates, and nise only adds it when the server receives its first request
+    function assertHasClock (server: sinon.SinonFakeServer): asserts server is sinon.SinonFakeServer & { clock: sinon.SinonFakeTimers } {
+      expect(server).to.have.property('clock')
+    }
+
+    it('responds to requests with fakeServer', () => {
+      const server = Cypress.sinon.fakeServer.create()
+
+      try {
+        server.respondWith('GET', '/users/42', [200, { 'Content-Type': 'application/json' }, JSON.stringify(user)])
+
+        const xhr = request(server, '/users/42')
+
+        server.respond()
+
+        expect(xhr.status).to.eq(200)
+        expect(JSON.parse(xhr.responseText)).to.deep.eq(user)
+      } finally {
+        server.restore()
+      }
+    })
+
+    it('encodes an arraybuffer response body with fakeServer', () => {
+      const server = Cypress.sinon.fakeServer.create()
+
+      try {
+        server.respondWith('GET', '/users/42', [200, { 'Content-Type': 'application/json' }, JSON.stringify(user)])
+
+        const xhr = request(server, '/users/42', 'arraybuffer')
+
+        server.respond()
+
+        // the buffer comes from the driver's window, so `instanceof ArrayBuffer` is false here
+        expect(Object.prototype.toString.call(xhr.response)).to.eq('[object ArrayBuffer]')
+        expect(JSON.parse(new TextDecoder().decode(xhr.response))).to.deep.eq(user)
+      } finally {
+        server.restore()
+      }
+    })
+
+    it('runs timers scheduled by a response when fakeServerWithClock responds', () => {
+      const server = Cypress.sinon.fakeServerWithClock.create()
+      let renderedName: string | undefined
+
+      try {
+        server.respondWith('GET', '/users/42', [200, { 'Content-Type': 'application/json' }, JSON.stringify(user)])
+
+        const xhr = request(server, '/users/42')
+
+        assertHasClock(server)
+
+        xhr.onload = () => {
+          server.clock.setTimeout(() => {
+            renderedName = JSON.parse(xhr.responseText).name
+          }, 1000)
+        }
+
+        server.respond()
+
+        expect(renderedName).to.eq(user.name)
+      } finally {
+        server.restore()
+      }
+    })
+  })
+
   context('.testingType', () => {
     // https://github.com/cypress-io/cypress/issues/17664
     it(`should be one of 'e2e' or 'component', not undefined`, () => {

@@ -15,54 +15,74 @@ interface InternalSelectOptions extends Partial<Cypress.SelectOptions> {
   error?: any
 }
 
+// normalize valueOrTextOrIndex if its not an array
+export const normalizeValues = (valueOrTextOrIndex) => {
+  return [].concat(valueOrTextOrIndex).map((v: any) => {
+    if (_.isNumber(v) && (!_.isInteger(v) || v < 0)) {
+      $errUtils.throwErrByPath('select.invalid_number', { args: { index: v } })
+    }
+
+    // https://github.com/cypress-io/cypress/issues/16045
+    // replace `&nbsp;` in the text to `\us00a0` to find match.
+    // @see https://stackoverflow.com/a/53306311/1038927
+    return _.isNumber(v) ? v : v.replace(/&nbsp;/g, '\u00a0')
+  })
+}
+
 // every option's selected state, since a multiple select can change without its selectedIndex changing
 const getSelection = (select: HTMLSelectElement) => _.map(select.options, 'selected')
+
+export const setUpSelect = (Cypress, subject, valueOrTextOrIndex, userOptions: Partial<Cypress.SelectOptions>) => {
+  if (
+    !_.isNumber(valueOrTextOrIndex)
+    && !_.isString(valueOrTextOrIndex)
+    && !_.isArray(valueOrTextOrIndex)
+  ) {
+    $errUtils.throwErrByPath('select.invalid_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
+  }
+
+  if (
+    _.isArray(valueOrTextOrIndex)
+    && valueOrTextOrIndex.length > 0
+    && !_.some(valueOrTextOrIndex, (val) => _.isNumber(val) || _.isString(val))
+  ) {
+    $errUtils.throwErrByPath('select.invalid_array_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
+  }
+
+  const options: InternalSelectOptions = _.defaults({}, userOptions, {
+    $el: subject,
+    log: true,
+    force: false,
+  })
+
+  const consoleProps: Record<string, any> = {}
+
+  // figure out the options which actually change the behavior of clicks
+  const deltaOptions = $utils.filterOutOptions(options)
+
+  options._log = Cypress.log({
+    $el: options.$el,
+    message: deltaOptions,
+    hidden: options.log === false,
+    timeout: options.timeout,
+    consoleProps () {
+      // merge into consoleProps without mutating it
+      return _.extend({}, consoleProps, {
+        'Applied To': $dom.getElements(options.$el),
+        'Options': deltaOptions,
+      })
+    },
+  })
+
+  options._log?.snapshot('before', { next: 'after' })
+
+  return { options, consoleProps }
+}
 
 export default (Commands, Cypress, cy) => {
   Commands.addAll({ prevSubject: 'element' }, {
     select (subject, valueOrTextOrIndex, userOptions: Partial<Cypress.SelectOptions> = {}) {
-      if (
-        !_.isNumber(valueOrTextOrIndex)
-        && !_.isString(valueOrTextOrIndex)
-        && !_.isArray(valueOrTextOrIndex)
-      ) {
-        $errUtils.throwErrByPath('select.invalid_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
-      }
-
-      if (
-        _.isArray(valueOrTextOrIndex)
-        && valueOrTextOrIndex.length > 0
-        && !_.some(valueOrTextOrIndex, (val) => _.isNumber(val) || _.isString(val))
-      ) {
-        $errUtils.throwErrByPath('select.invalid_array_argument', { args: { value: JSON.stringify(valueOrTextOrIndex) } })
-      }
-
-      const options: InternalSelectOptions = _.defaults({}, userOptions, {
-        $el: subject,
-        log: true,
-        force: false,
-      })
-
-      const consoleProps: Record<string, any> = {}
-
-      // figure out the options which actually change the behavior of clicks
-      const deltaOptions = $utils.filterOutOptions(options)
-
-      options._log = Cypress.log({
-        $el: options.$el,
-        message: deltaOptions,
-        hidden: options.log === false,
-        timeout: options.timeout,
-        consoleProps () {
-          // merge into consoleProps without mutating it
-          return _.extend({}, consoleProps, {
-            'Applied To': $dom.getElements(options.$el),
-            'Options': deltaOptions,
-          })
-        },
-      })
-
-      options._log?.snapshot('before', { next: 'after' })
+      const { options, consoleProps } = setUpSelect(Cypress, subject, valueOrTextOrIndex, userOptions)
 
       let node
 
@@ -90,17 +110,7 @@ export default (Commands, Cypress, cy) => {
 
       validateSelectSubject()
 
-      // normalize valueOrTextOrIndex if its not an array
-      valueOrTextOrIndex = [].concat(valueOrTextOrIndex).map((v: any) => {
-        if (_.isNumber(v) && (!_.isInteger(v) || v < 0)) {
-          $errUtils.throwErrByPath('select.invalid_number', { args: { index: v } })
-        }
-
-        // https://github.com/cypress-io/cypress/issues/16045
-        // replace `&nbsp;` in the text to `\us00a0` to find match.
-        // @see https://stackoverflow.com/a/53306311/1038927
-        return _.isNumber(v) ? v : v.replace(/&nbsp;/g, '\u00a0')
-      })
+      valueOrTextOrIndex = normalizeValues(valueOrTextOrIndex)
 
       const multiple = options.$el.prop('multiple')
 

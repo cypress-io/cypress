@@ -1,10 +1,15 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import { existsSync } from 'fs'
-import { glob } from 'fs/promises'
+import { glob, readdir, rm } from 'fs/promises'
 import { getPackageDetailsFromPatchFilename } from 'patch-package/dist/PackageDetails'
 import path from 'path'
 import type webpack from 'webpack'
+import { promisify } from 'util'
+import zlib from 'zlib'
+
+const brotliCompress = promisify(zlib.brotliCompress)
+const gzip = promisify(zlib.gzip)
 
 const commonConfig = getCommonConfig()
 const CopyWebpackPlugin = getCopyWebpackPlugin()
@@ -164,28 +169,116 @@ const driverBundleModule: webpack.ModuleOptions = {
   rules: [...commonConfig.module.rules, ...dedupeRules, sourceMapNativeUrlRule],
 }
 
+function assertNotBundledPlugin (name: string, pattern: RegExp, hint: string): webpack.WebpackPluginInstance {
+  return {
+    apply (compiler) {
+      compiler.hooks.compilation.tap(name, (compilation) => {
+        compilation.hooks.finishModules.tap(name, (modules) => {
+          for (const module of modules) {
+            if (pattern.test(module.identifier())) {
+              compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. ${hint}`))
+
+              return
+            }
+          }
+        })
+      })
+    },
+  }
+}
+
 // Fails the build if whatwg-url is bundled again, which happens silently when
 // sourceMapNativeUrlRule's `include` stops matching where source-map is installed.
-const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
-  apply (compiler) {
-    compiler.hooks.compilation.tap('AssertNoWhatwgUrl', (compilation) => {
-      compilation.hooks.finishModules.tap('AssertNoWhatwgUrl', (modules) => {
-        for (const module of modules) {
-          if (/[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/.test(module.identifier())) {
-            compilation.errors.push(new compiler.webpack.WebpackError(`${module.identifier()} is bundled. source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule's include path.`))
+const assertNoWhatwgUrlPlugin = assertNotBundledPlugin(
+  'AssertNoWhatwgUrl',
+  /[\\/]node_modules[\\/](?:whatwg-url|tr46)[\\/]/,
+  'source-map should resolve whatwg-url to src/native-url.ts, so check sourceMapNativeUrlRule\'s include path.',
+)
 
-            return
+// Points `nise` at its source instead of the prebuilt `nise.js` its `module`
+// field names, which inlines its own lolex, samsam and text-encoding polyfill.
+// From source, nise shares sinon's lolex and samsam. The polyfill resolves to
+// an empty module: nise only loads it when `TextEncoder` is missing, and every
+// supported browser has `TextEncoder`. nise is resolved from sinon's directory
+// so the alias picks the copy sinon itself would load.
+const niseAliases = {
+  'nise$': require.resolve('nise/lib/index.js', { paths: [packageDir('sinon', driverDir)] }),
+  '@sinonjs/text-encoding$': false as const,
+}
+
+// Fails the build if nise's prebuilt bundle or the polyfill is bundled, which
+// happens silently when sinon's import of `nise`, or nise's import of the
+// polyfill, stops using the bare name niseAliases matches.
+const assertNoPrebuiltNisePlugin = assertNotBundledPlugin(
+  'AssertNoPrebuiltNise',
+  /[\\/]node_modules[\\/](?:nise[\\/]nise\.js\b|@sinonjs[\\/]text-encoding[\\/])/,
+  'nise should resolve to nise/lib/index.js and @sinonjs/text-encoding to an empty module, so check niseAliases.',
+)
+
+// Writes `cypress_runner.js.br` and `cypress_runner.js.gz` beside
+// `cypress_runner.js`, and the same for each other JS and CSS asset. The
+// server's runner controller sends these instead of compressing the bundle
+// again for every spec. Other builds delete them before compiling, because
+// `yarn watch` doesn't clear `dist` and the server would keep sending a stale
+// copy left by an earlier production build.
+const precompressPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    const isPrecompressed = (name: string) => /\.(?:js|css)$/.test(name)
+
+    if (process.env.NODE_ENV !== 'production') {
+      const removeSiblings = async () => {
+        const files = await readdir(compiler.outputPath).catch((err) => {
+          if (err.code === 'ENOENT') {
+            return []
           }
+
+          throw err
+        })
+
+        await Promise.all(files.filter((file) => /\.(?:js|css)\.(?:br|gz)$/.test(file)).map((file) => rm(path.join(compiler.outputPath, file), { force: true })))
+      }
+
+      compiler.hooks.beforeRun.tapPromise('Precompress', removeSiblings)
+      compiler.hooks.watchRun.tapPromise('Precompress', removeSiblings)
+
+      return
+    }
+
+    // The async zlib calls run in parallel on libuv's thread pool rather than
+    // one after another on the main thread.
+    compiler.hooks.thisCompilation.tap('Precompress', (compilation) => {
+      compilation.hooks.processAssets.tapPromise({ name: 'Precompress', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER }, async (assets) => {
+        const siblings = await Promise.all(Object.entries(assets).filter(([name]) => isPrecompressed(name)).flatMap(([name, asset]) => {
+          const source = asset.buffer()
+
+          return [
+            // Quality 9, not the maximum of 11: the server sends these over
+            // localhost, where 11's smaller output saves next to nothing, and
+            // 11 takes many times longer to compress.
+            brotliCompress(source, {
+              params: {
+                [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
+                [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
+              },
+            }).then((compressed) => ({ file: `${name}.br`, compressed })),
+            gzip(source, { level: zlib.constants.Z_BEST_COMPRESSION }).then((compressed) => ({ file: `${name}.gz`, compressed })),
+          ]
+        }))
+
+        for (const { file, compressed } of siblings) {
+          compilation.emitAsset(file, new compiler.webpack.sources.RawSource(compressed))
         }
       })
     })
   },
 }
 
+const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin, precompressPlugin]
+
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
-  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin],
+  plugins: driverBundlePlugins,
   entry: {
     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
   },
@@ -225,23 +318,39 @@ function assertHostModuleVersionsMatch () {
   }
 }
 
+// Resolves every `diff` import to the copy sinon depends on, so the bundle
+// carries one major instead of the two the driver's mocha and sinon ask for.
+// Sinon uses it to format `sinon.assert.calledWith` mismatches. Mocha calls it
+// only from its reporters, which the driver never runs: it gives mocha a no-op
+// reporter. The two copies are different versions, so this sits outside
+// `dedupes`, whose entries must match.
+const diffAlias = {
+  'diff': packageDir('diff', packageDir('sinon', driverDir)),
+}
+
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
     'bluebird': require.resolve('bluebird'),
+    ...niseAliases,
+    ...diffAlias,
   },
 }
 
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
   module: driverBundleModule,
-  plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin],
+  plugins: driverBundlePlugins,
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: '[name].js',
+  },
+  resolve: {
+    ...commonConfig.resolve,
+    alias: { ...niseAliases, ...diffAlias },
   },
 }
 
@@ -269,6 +378,60 @@ const crossOriginInjectionConfig: webpack.Configuration = {
   },
 }
 
+const remoteAutInjectionConfig: webpack.Configuration = {
+  ...getSimpleConfig(),
+  mode: 'production',
+  entry: {
+    injection_remote_aut: [path.resolve(__dirname, 'injection/remote-aut.ts')],
+  },
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+  },
+}
+
+// The server sends this bundle to the AUT every time a page loads in Firefox and
+// WebKit, and evaluating it there takes longer the more code it has, so it leaves
+// out what the agent never runs and is minified in production.
+const remoteAgentConfig: webpack.Configuration = {
+  ...commonConfig,
+  entry: {
+    cypress_remote_agent: [path.resolve(__dirname, '../driver/src/remote/agent/index.ts')],
+  },
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+  },
+  resolve: {
+    ...commonConfig.resolve,
+    alias: {
+      // error_utils only inspects a chai assertion's values, and the agent makes no assertions
+      chai: false,
+      // stack_utils maps stacks to the spec's source, which the driver does with the agent's errors
+      'source-map': false,
+      // ensure only compares origins in a check the driver runs, not the agent
+      '@packages/network-tools': false,
+    },
+  },
+  optimization: {
+    ...commonConfig.optimization,
+    minimize: process.env.NODE_ENV === 'production',
+  },
+}
+
+const remoteClockConfig: webpack.Configuration = {
+  ...commonConfig,
+  // runs in the AUT's main world, where a Content-Security-Policy may forbid the eval the dev build wraps modules in
+  plugins: commonConfig.plugins.filter((plugin) => !plugin.evalDevToolPlugin),
+  entry: {
+    cypress_remote_clock: [path.resolve(__dirname, '../driver/src/remote/clock/index.ts')],
+  },
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+  },
+}
+
 export default async function () {
   assertHostModuleVersionsMatch()
   await assertDedupedCopiesUnpatched()
@@ -289,5 +452,8 @@ export default async function () {
     mainInjectionConfig,
     crossOriginConfig,
     crossOriginInjectionConfig,
+    remoteAutInjectionConfig,
+    remoteAgentConfig,
+    remoteClockConfig,
   ]
 }

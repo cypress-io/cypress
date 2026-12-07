@@ -541,8 +541,7 @@ declare namespace Cypress {
      *
      * @see https://on.cypress.io/expose
      */
-
-    expose(): ObjectLike
+    expose<T extends object = ObjectLike>(): T
     /**
      * Returns specific exposed public configuration variable or undefined
      * @see https://on.cypress.io/expose
@@ -6947,6 +6946,7 @@ declare namespace Cypress {
     type: string
     chainerId: string
     injected: boolean
+    timeout?: number
     userInvocationStack?: string
     query?: boolean
     fn(...args: any[]): any

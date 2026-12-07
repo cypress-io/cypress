@@ -48,9 +48,8 @@ export function setupFullConfigWithDefaults (obj: any = {}, getFilesByGlob: GetF
 // TODO: update types from data-context/src/data/ProjectLifecycleManager.ts
 // updateWithPluginValues(config: FullConfig, modifiedConfig: Partial<Cypress.ConfigOptions>, testingType: TestingType): FullConfig
 export function updateWithPluginValues (cfg: FullConfig, modifiedConfig: any, testingType: TestingType): FullConfig {
-  if (!modifiedConfig) {
-    modifiedConfig = {}
-  }
+  // only CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER switches the experimental driver, so setupNodeEvents can't
+  modifiedConfig = _.omit(modifiedConfig ?? {}, 'experimentalDriver')
 
   debug('updateWithPluginValues %o', { cfg, modifiedConfig })
 
@@ -152,5 +151,5 @@ export function updateWithPluginValues (cfg: FullConfig, modifiedConfig: any, te
 
   // With a fixed port, the server doesn't recompute the urls once it starts,
   // so a baseUrl returned from setupNodeEvents has to be applied here
-  return merged.port ? setUrls(merged) : merged
+  return merged.port ? setUrls(merged, testingType) : merged
 }
