@@ -1,7 +1,7 @@
-import { h, isProxy, reactive, ref } from 'vue'
+import { h, isProxy, reactive, ref, shallowRef } from 'vue'
 import { ReactIsland } from './ReactIsland'
 import { defineReactIsland } from './defineReactIsland'
-import { Counter } from './__fixtures__/Counter'
+import { Counter, Summary } from './__fixtures__/Counter'
 import type { CounterProps } from './__fixtures__/Counter'
 
 const CounterIsland = defineReactIsland(Counter)
@@ -79,6 +79,58 @@ describe('ReactIsland', () => {
         expect(isProxy(props.owner), 'props.owner').to.equal(false)
       }
     })
+  })
+
+  it('passes an object changed in place as the same object, so memoized children need replaced data', () => {
+    const owner = ref({ name: 'Priya Raman' })
+
+    cy.mount(() => <CounterIsland label="Specs run" count={1} owner={owner.value} />)
+
+    cy.get('[data-cy="react-memo-owner"]').should('have.text', 'Memoized owner: Priya Raman')
+
+    cy.then(() => {
+      owner.value.name = 'Marcus Chen'
+    })
+
+    cy.get('[data-cy="react-owner"]').should('have.text', 'Owner: Marcus Chen')
+    cy.get('[data-cy="react-memo-owner"]').should('have.text', 'Memoized owner: Priya Raman')
+
+    cy.then(() => {
+      owner.value = { name: 'Dana Okafor' }
+    })
+
+    cy.get('[data-cy="react-memo-owner"]').should('have.text', 'Memoized owner: Dana Okafor')
+  })
+
+  it('swaps the React tree when the component changes', () => {
+    const component = shallowRef<typeof Counter | typeof Summary>(Counter)
+
+    cy.mount(() => <ReactIsland component={component.value} props={{ label: 'Specs run', count: 4 }} />)
+
+    cy.get('[data-cy="react-label"]').should('have.text', 'Specs run: 4')
+
+    cy.then(() => {
+      component.value = Summary
+    })
+
+    cy.get('[data-cy="react-summary"]').should('have.text', 'Summary of Specs run')
+    cy.get('[data-cy="react-counter"]').should('not.exist')
+  })
+
+  it('routes data-cy to the container for ReactIsland and to React for a defined island', () => {
+    const onPropsReceived = cy.stub().as('onPropsReceived')
+
+    cy.mount(() => (
+      <div>
+        <ReactIsland data-cy="direct-island" component={Summary} props={{ label: 'Specs run' }} />
+        <CounterIsland data-cy="defined-island" label="Specs run" count={1} onPropsReceived={onPropsReceived} />
+      </div>
+    ))
+
+    cy.get('[data-cy="direct-island"] [data-cy="react-summary"]').should('be.visible')
+    cy.get('[data-cy="react-counter"]').should('be.visible')
+    cy.get('[data-cy="defined-island"]').should('not.exist')
+    cy.get('@onPropsReceived').should('have.been.calledWithMatch', { 'data-cy': 'defined-island' })
   })
 
   it('renders a component and props passed to ReactIsland directly, with class on the container', () => {
