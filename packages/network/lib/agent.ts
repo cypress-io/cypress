@@ -86,6 +86,15 @@ type RequestUri = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'path' | 'hre
 // CONNECT head take the bare address.
 const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
 
+const toError = (err: unknown) => (err instanceof Error ? err : new Error(String(err)))
+
+// `req.destroy(err)` holds the error until a socket is assigned, which never happens for a
+// request the agent gives up on, so the caller would wait forever. This is how
+// `http.Agent` fails a request it can't connect.
+const failRequest = (req: http.ClientRequest, err: unknown) => {
+  req.onSocket(undefined, toError(err))
+}
+
 /**
  * Reads a proxy URL into the fields the agent connects with:
  * `http://jane.doe:p%40ss@[::1]:3128` gives hostname `::1`, port `3128` and auth
@@ -261,7 +270,18 @@ export class CombinedAgent {
       }) + options.path
     }
 
-    const uri = options.uri = options.uri ?? parseRequestUri(options.href)
+    let uri: RequestUri
+
+    try {
+      uri = options.uri = options.uri ?? parseRequestUri(options.href)
+    } catch (err) {
+      // `href` is built from whatever host and path the caller gave, so one `URL` rejects,
+      // such as a host ending in a number or an `OPTIONS *` path, fails this request
+      // rather than throwing out of `http.request`
+      failRequest(req, err)
+
+      return
+    }
 
     debug('addRequest called %o', { isHttps, ..._.pick(options, 'href') })
 
@@ -345,7 +365,7 @@ class HttpAgent extends http.Agent {
     } catch (err) {
       // the proxy comes straight from the environment, so a malformed one fails this
       // request rather than throwing out of `http.request`
-      req.destroy(err instanceof Error ? err : new Error(String(err)))
+      failRequest(req, err)
 
       return
     }
@@ -447,7 +467,7 @@ class HttpsAgent extends https.Agent {
     try {
       proxy = parseProxyUrl(options.proxy)
     } catch (err) {
-      return cb(err instanceof Error ? err : new Error(String(err)), undefined)
+      return cb(toError(err), undefined)
     }
 
     const port = options.uri?.port || '443'

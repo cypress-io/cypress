@@ -20,6 +20,8 @@ declare module 'http' {
     interface ClientRequest {
       _header?: { [key: string]: string }
       _implicitHeader: () => void
+      // how `http.Agent` fails a request it can't give a socket
+      onSocket(socket: Socket | undefined, err: Error): void
       agent: Agent
     }
 

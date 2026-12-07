@@ -937,25 +937,40 @@ describe('lib/agent', function () {
     })
   })
 
+  describe('CombinedAgent#addRequest', function () {
+    it('fails the request rather than throwing for a host that is not valid in a url', async function () {
+      const agent = new CombinedAgent()
+
+      // a throw from `http.request` rejects this promise and fails the test
+      const err = await new Promise<Error>((resolve) => {
+        // Safe because `http.request` only calls `addRequest` on its agent, which CombinedAgent implements
+        http.request({ host: 'build.1', port: 8080, path: '/', agent: agent as unknown as http.Agent }).on('error', resolve)
+      })
+
+      expect(err).toBeInstanceOf(TypeError)
+    })
+  })
+
   describe('HttpAgent#_addProxiedRequest', function () {
     const fakeRequest = () => {
+      // Safe because `_addProxiedRequest` only sets headers and regenerates the head of a request it can route
       return {
         setHeader: vi.fn(),
         _implicitHeader: vi.fn(),
-        destroy: vi.fn(),
       } as unknown as http.ClientRequest
     }
 
     const addProxiedRequest = (proxy: string) => {
       const { httpAgent } = new CombinedAgent()
       const req = fakeRequest()
+      // Safe because these are the fields `_addProxiedRequest` reads; the rest of RequestOptions is optional at runtime
       const options = { href: 'http://localhost:3000/', host: 'localhost', port: 3000, path: '/', proxy } as any
 
       vi.spyOn(http.Agent.prototype, 'addRequest').mockImplementation(() => {})
       vi.spyOn(httpAgent.httpsAgent, 'addRequest').mockImplementation(() => {})
       httpAgent._addProxiedRequest(req, options)
 
-      return { req, options }
+      return options
     }
 
     afterEach(function () {
@@ -963,26 +978,35 @@ describe('lib/agent', function () {
     })
 
     it('connects to the port of the proxy', function () {
-      expect(addProxiedRequest('http://proxy.example.com:3128').options).toEqual(expect.objectContaining({ host: 'proxy.example.com', port: 3128 }))
+      expect(addProxiedRequest('http://proxy.example.com:3128')).toEqual(expect.objectContaining({ host: 'proxy.example.com', port: 3128 }))
     })
 
     it('connects to port 80 of an http proxy with no port', function () {
-      expect(addProxiedRequest('http://proxy.example.com').options.port).toEqual(80)
+      expect(addProxiedRequest('http://proxy.example.com').port).toEqual(80)
     })
 
     it('connects to port 443 of an https proxy whether or not the port is spelled out', function () {
-      expect(addProxiedRequest('https://proxy.example.com:443').options.port).toEqual(443)
-      expect(addProxiedRequest('https://proxy.example.com').options.port).toEqual(443)
+      expect(addProxiedRequest('https://proxy.example.com:443').port).toEqual(443)
+      expect(addProxiedRequest('https://proxy.example.com').port).toEqual(443)
     })
 
     it('connects to an IPv6 proxy by its bare address', function () {
-      expect(addProxiedRequest('http://[::1]:3128').options.host).toEqual('::1')
+      expect(addProxiedRequest('http://[::1]:3128').host).toEqual('::1')
     })
 
-    it('fails the request rather than throwing for a proxy that is not a valid url', function () {
-      const { req } = addProxiedRequest('http://proxy.example.com:99999')
+    it('fails the request rather than throwing for a proxy that is not a valid url', async function () {
+      vi.stubEnv('HTTP_PROXY', 'http://proxy.example.com:99999')
+      vi.stubEnv('NO_PROXY', '')
 
-      expect(req.destroy).toHaveBeenCalledWith(expect.any(TypeError))
+      const agent = new CombinedAgent()
+
+      // a throw from `http.request` rejects this promise and fails the test
+      const err = await new Promise<Error>((resolve) => {
+        // Safe because `http.request` only calls `addRequest` on its agent, which CombinedAgent implements
+        http.request({ host: 'localhost', port: 3000, path: '/', agent: agent as unknown as http.Agent }).on('error', resolve)
+      })
+
+      expect(err).toBeInstanceOf(TypeError)
     })
   })
 
@@ -1040,6 +1064,7 @@ describe('lib/agent', function () {
 
     it('reports a proxy that is not a valid url to the callback', async function () {
       const { httpsAgent } = new CombinedAgent()
+      // Safe because a proxy that fails to parse is reported before any other option is read
       const options = {
         href: 'https://foo.bar/',
         uri: parseRequestUri('https://foo.bar/'),

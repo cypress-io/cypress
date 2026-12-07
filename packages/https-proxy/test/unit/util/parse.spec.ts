@@ -51,8 +51,12 @@ describe('lib/util/parse', () => {
       expect(hostAndPort('http://other.com:80/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: null })
     })
 
-    it('reads no host from a full http request url that is not a valid url', () => {
-      expect(hostAndPort('http://other.com:99999/path', { host: 'localhost:8080' }, 443)).toEqual({ host: '', port: null })
+    it('keeps the host header for a full http request url that is not a valid url', () => {
+      expect(hostAndPort('http://other.com:99999/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'localhost', port: 8080 })
+    })
+
+    it('reads no host from a host header that is not a valid url', () => {
+      expect(hostAndPort('/', { host: 'http://other.com:99999' }, 443)).toEqual({ host: '', port: null })
     })
   })
 

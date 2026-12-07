@@ -2,14 +2,18 @@
 // `url.format` take the bare address.
 const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
 
-// Request and header values come off the wire, so one `URL` can't parse reads as having no
-// host rather than throwing out of the request handler.
+// Request and header values come off the wire, so one `URL` can't parse gives null rather
+// than throwing out of the request handler.
 function parseHttpUrl (httpUrl: string) {
-  const parsed = URL.canParse(httpUrl) ? new URL(httpUrl) : null
+  if (!URL.canParse(httpUrl)) {
+    return null
+  }
+
+  const parsed = new URL(httpUrl)
 
   return {
-    host: parsed ? unbracket(parsed.hostname) : '',
-    port: parsed?.port || null,
+    host: unbracket(parsed.hostname),
+    port: parsed.port || null,
   }
 }
 
@@ -17,7 +21,7 @@ function parseHost (hostString: string, defaultPort: number) {
   const m = hostString.match(/^http:\/\/.*/)
 
   if (m) {
-    return parseHttpUrl(hostString)
+    return parseHttpUrl(hostString) ?? { host: '', port: null }
   }
 
   const hostPort = hostString.split(':')
@@ -41,7 +45,7 @@ export function hostAndPort (reqUrl: string, headers: any, defaultPort: number) 
   const m = reqUrl.match(/^http:\/\/[^/]*(?:\/.*)?$/)
 
   if (m) {
-    hostPort = parseHttpUrl(reqUrl)
+    hostPort = parseHttpUrl(reqUrl) ?? hostPort
   }
 
   return hostPort
