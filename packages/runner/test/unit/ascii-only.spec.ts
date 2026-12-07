@@ -48,8 +48,16 @@ describe('toAscii', () => {
     expect(escaped).toContain('\\u00A9')
   })
 
+  it('keeps a line terminator in a block comment as a line break for semicolon insertion', () => {
+    expect(expectSameResultInAscii(`(function () { return /* \u2028 */ 42 })()`)).toContain('/* \n */')
+  })
+
   it('refuses a tagged template, whose raw text an escape would change', () => {
     expect(() => toAscii('String.raw`ẞ`')).toThrow('tagged template')
+  })
+
+  it('escapes the expressions in a tagged template, which leave its raw text unchanged', () => {
+    expectSameResultInAscii('String.raw`a${"ẞ"}b`')
   })
 
   it('refuses a line continuation that ends in a line separator', () => {

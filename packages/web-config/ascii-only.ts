@@ -24,7 +24,9 @@ const escapeQuoted = (text: string) => {
   })
 }
 
-const escapeComment = (text: string) => text.replace(NON_ASCII_CHARS, unitEscape)
+// A block comment holding a line terminator counts as a line break for semicolon insertion, so
+// U+2028 and U+2029 become a newline, not an escape.
+const escapeComment = (text: string) => text.replace(NON_ASCII_CHARS, (char) => (LINE_TERMINATORS.test(char) ? '\n' : unitEscape(char)))
 
 // `café` becomes `caf\u00E9`, and an astral character becomes a code point escape, since an
 // identifier can't hold a surrogate escape.
@@ -76,14 +78,15 @@ const isSpan = (value: unknown): value is Span => {
   return !!value && typeof value === 'object' && 'start' in value && typeof value.start === 'number' && 'end' in value && typeof value.end === 'number'
 }
 
-// A tagged template's function receives the raw text as well as the value, and escaping changes the raw text.
-const taggedTemplates = (node: unknown, found: Span[] = []): Span[] => {
+// A tagged template's function receives the raw text of each string part as well as its value, and
+// escaping changes the raw text. The `${}` expressions between the parts can be escaped.
+const taggedTemplateStrings = (node: unknown, found: Span[] = []): Span[] => {
   if (node && typeof node === 'object') {
-    if ('type' in node && node.type === 'TaggedTemplateExpression' && 'quasi' in node && isSpan(node.quasi)) {
-      found.push(node.quasi)
+    if ('type' in node && node.type === 'TaggedTemplateExpression' && 'quasi' in node && node.quasi && typeof node.quasi === 'object' && 'quasis' in node.quasi && Array.isArray(node.quasi.quasis)) {
+      found.push(...node.quasi.quasis.filter(isSpan))
     }
 
-    Object.values(node).forEach((child) => taggedTemplates(child, found))
+    Object.values(node).forEach((child) => taggedTemplateStrings(child, found))
   }
 
   return found
@@ -123,7 +126,7 @@ export function toAscii (source: string, sourceType: Options['sourceType'] = 'sc
     }
   }))
 
-  for (const tagged of taggedTemplates(ast)) {
+  for (const tagged of taggedTemplateStrings(ast)) {
     if (NON_ASCII.test(source.slice(tagged.start, tagged.end))) {
       throw new Error(`a tagged template holds a character outside ASCII: ${source.slice(tagged.start, Math.min(tagged.end, tagged.start + 80))}`)
     }
