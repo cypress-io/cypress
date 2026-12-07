@@ -3,11 +3,7 @@ import globals from 'globals'
 
 export default [
   ...baseConfig,
-  // The rewriter's regexes run on every proxied script, so changes to them
-  // are reviewed on their own against the rewriter's specs
-  ...regexpConfig.map((block) => {
-    return { ...block, ignores: ['lib/http/util/regex-rewriter.ts', 'lib/http/util/rewriter.ts'] }
-  }),
+  ...regexpConfig,
   ...jsonConfig,
   ...nodeConfig,
   ...vitestConfig,

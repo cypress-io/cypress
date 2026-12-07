@@ -556,15 +556,29 @@ const CopyResponseStatusCode: ResponseMiddleware = function () {
 }
 
 const ClearCyInitialCookie: ResponseMiddleware = function () {
-  setInitialCookie(this.res, this.remoteStates.current(), false)
+  // The AUT's `beforeunload` can write `__cypress.initial` after a back/forward navigation's
+  // request has gone out, so a fully injected AUT document expires it even if the request lacked it
+  if (this.req.isAUTFrame && this.res.wantsInjection === 'full') {
+    setCookie(this.res, '__cypress.initial', '', this.remoteStates.current().domainName)
+  } else {
+    setInitialCookie(this.res, this.remoteStates.current(), false)
+  }
+
   clearUnloadCookie(this.res, this.remoteStates.current())
   this.next()
 }
 
 const MaybeEndWithEmptyBody: ResponseMiddleware = async function () {
   if (httpUtils.responseMustHaveEmptyBody(this.req, this.incomingRes)) {
+    const isCached = this.incomingRes.statusCode === 304
+
+    // the AUT frame commits a cached document too, and an AUT that isn't injected doesn't stop the browser revalidating it
+    if (isCached && this.req.isAUTFrame) {
+      this.setAUTUrl(this.req.proxiedUrl)
+    }
+
     this.networkInterceptionCore.notifyResponseEndedWithEmptyBody(this, {
-      isCached: this.incomingRes.statusCode === 304,
+      isCached,
     })
 
     this.res.end()

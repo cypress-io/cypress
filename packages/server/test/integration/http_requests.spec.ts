@@ -26,6 +26,7 @@ import { cypressInternalLoopbackToken } from '../../lib/adapters/internal-routes
 import { SocketE2E } from '../../lib/socket-e2e'
 import * as config from '../../lib/config'
 import { ServerBase } from '../../lib/server-base'
+import * as ensureUrl from '../../lib/util/ensure-url'
 import * as pluginsModule from '../../lib/plugins'
 import preprocessor from '../../lib/plugins/preprocessor'
 import * as resolve from '../../lib/util/resolve'
@@ -563,6 +564,36 @@ describe('Routes', () => {
 
       expect(res.statusCode).toBe(200)
       expect(res.body).toContain('cypress_cross_origin_runner.js')
+      expect(res.body).not.toContain('add-verified-command')
+    })
+  })
+
+  describe('privileged channel with the experimental driver', () => {
+    beforeEach(function () {
+      process.env.CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER = '1'
+
+      // the experimental driver requires baseUrl, which the server checks it can connect to
+      vi.spyOn(ensureUrl, 'isListening').mockResolvedValue(undefined)
+
+      return t.setup('http://www.foobar.com:8080', {
+        config: {
+          port: 2000,
+          baseUrl: 'http://www.foobar.com:8080',
+        },
+      })
+    })
+
+    it('includes the privileged channel in the spec frame on the runner\'s origin', async function () {
+      const res = await t.rp('http://cypress-runner.foobar.com:8080/__cypress/iframes/cypress/e2e/spec.cy.js')
+
+      expect(res.statusCode).toBe(200)
+      expect(res.body).toContain('add-verified-command')
+    })
+
+    it('omits the privileged channel from the spec frame on another origin', async function () {
+      const res = await t.rp('http://www.other.com:8080/__cypress/iframes/cypress/e2e/spec.cy.js')
+
+      expect(res.statusCode).toBe(200)
       expect(res.body).not.toContain('add-verified-command')
     })
   })

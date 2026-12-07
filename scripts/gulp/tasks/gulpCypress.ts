@@ -4,15 +4,11 @@
  *
  * @summary Gulp tasks to run the Cypress app.
  */
-import chokidar from 'chokidar'
 import path from 'path'
-import fs from 'fs-extra'
-import { DevActions } from '@packages/data-context/src/actions/DevActions'
 
 import { monorepoPaths } from '../monorepoPaths'
 import { ENV_VARS } from '../gulpConstants'
 import { forked } from '../utils/childProcessUtils'
-import { exitAndRemoveProcess } from './gulpRegistry'
 import type { ChildProcess } from 'child_process'
 import { exec } from 'child_process'
 
@@ -107,92 +103,17 @@ async function spawnCypressWithMode (
 }
 
 /**------------------------------------------------------------------------
- *                            Watch Commands
- * Starts Cypress, but watches the GraphQL files, and restarts the server.
- *  * startCypressWatch - Normal `cypress open` command, with watching
+ *                            Dev Commands
+ *  * startCypressWatch - Normal `cypress open` command in dev mode. Exits
+ *    when Cypress exits; restart it to pick up server-side changes.
  *------------------------------------------------------------------------**/
 
 export async function startCypressWatch () {
-  let isRestarting = false
-  let child: ChildProcess | null = null
+  const child = await spawnCypressWithMode('open', 'dev', ENV_VARS.DEV)
 
-  async function startCypressWithListeners () {
-    child = await spawnCypressWithMode('open', 'dev', ENV_VARS.DEV)
-
-    child.on('exit', (code) => {
-      if (!isRestarting) {
-        process.exit(code ?? 0)
-      }
-    })
-
-    child.on('disconnect', () => {
-      child = null
-    })
-  }
-
-  // Ensure that the directory we're using to touch the file for update exists
-  fs.ensureDirSync(path.dirname(DevActions.CY_STATE_PATH))
-
-  function signalRestart () {
-    if (!child) {
-      startCypressWithListeners()
-    } else {
-      fs.writeFile(DevActions.CY_STATE_PATH, JSON.stringify(new Date().toString()))
-    }
-  }
-
-  /**
-   * We touch a file within
-   */
-  async function restartServer () {
-    if (isRestarting) {
-      return
-    }
-
-    const dfd = Promise.withResolvers()
-
-    if (child) {
-      isRestarting = true
-      child.on('exit', dfd.resolve)
-      await exitAndRemoveProcess(child)
-    } else {
-      dfd.resolve()
-    }
-
-    await dfd.promise
-
-    if (child) {
-      child.removeAllListeners()
-    }
-
-    await startCypressWithListeners()
-    isRestarting = false
-  }
-
-  const watcher = chokidar.watch([
-    'packages/{graphql,data-context,scaffold-config}/src/**/*.{js,ts}',
-    'packages/server/lib/**/*.{js,ts}',
-  ], {
-    cwd: monorepoPaths.root,
-    ignored: /\.gen\.ts/,
-    ignoreInitial: true,
+  child.on('exit', (code) => {
+    process.exit(code ?? 0)
   })
-
-  watcher.on('add', signalRestart)
-  watcher.on('change', signalRestart)
-
-  process.on('beforeExit', () => {
-    watcher.close()
-  })
-
-  const restartWatcher = chokidar.watch(DevActions.CY_TRIGGER_UPDATE, {
-    ignoreInitial: true,
-  })
-
-  restartWatcher.on('add', restartServer)
-  restartWatcher.on('change', restartServer)
-
-  await startCypressWithListeners()
 }
 
 export function wrapRunWithExit (proc: ChildProcess) {

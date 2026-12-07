@@ -7,7 +7,6 @@ import {
   ProjectActions,
   WizardActions,
   BrowserActions,
-  DevActions,
   AuthActions,
   ServersActions,
   CohortsActions,
@@ -23,7 +22,6 @@ import { VersionsActions } from './actions/VersionsActions'
 export class DataActions {
   private _error: ErrorActions
   private _file: FileActions
-  private _dev: DevActions
   private _app: AppActions
   private _auth: AuthActions
   private _localSettings: LocalSettingsActions
@@ -43,7 +41,6 @@ export class DataActions {
   constructor (private ctx: DataContext) {
     this._error = new ErrorActions(this.ctx)
     this._file = new FileActions(this.ctx)
-    this._dev = new DevActions(this.ctx)
     this._app = new AppActions(this.ctx)
     this._auth = new AuthActions(this.ctx)
     this._localSettings = new LocalSettingsActions(this.ctx)
@@ -67,10 +64,6 @@ export class DataActions {
 
   get file () {
     return this._file
-  }
-
-  get dev () {
-    return this._dev
   }
 
   get app () {
