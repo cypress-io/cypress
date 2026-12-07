@@ -60,5 +60,33 @@ describe('http/util/rewriter', () => {
 
       expect(result).toContain('id="cy-bootstrap"')
     })
+
+    it('injects into a script tag whose data-cy-bootstrap attribute follows other attributes', async () => {
+      const html = '<html><head><script type="module" data-cy-bootstrap></script></head><body></body></html>'
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result).not.toContain('<head> <script')
+      expect(result).toContain('<script type="module" data-cy-bootstrap>')
+      expect(result).toContain('document.domain')
+    })
+
+    it('does not treat a tag named scriptdata-cy-bootstrap as the bootstrap script', async () => {
+      const html = '<html><head><scriptdata-cy-bootstrap></scriptdata-cy-bootstrap></head><body></body></html>'
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result).toContain('<head> <script')
+    })
   })
 })

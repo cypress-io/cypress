@@ -433,6 +433,78 @@ describe('http/util/regex-rewriter', () => {
       })).toEqual(expectedWithModifyObstructiveThirdPartyCode)
     })
 
+    describe('word boundaries in equality checks', () => {
+      const unchanged = [
+        'if (windowFoo !== top) run()',
+        'if (selfish !== top) run()',
+        'if (top !== windowFoo) run()',
+        'if (top !== selfish) run()',
+        'if (top !== mywindow) run()',
+        'if (self !== topFoo) run()',
+        'if (self !== parents) run()',
+      ]
+
+      it.each(unchanged)('leaves %s alone', (js) => {
+        expect(regexRewriter.strip(js)).toEqual(js)
+        expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(js)
+      })
+
+      it.each([
+        ['if (window.top!==window.self) run()', 'if (window.self!==window.self) run()'],
+        ['if (self!==top) run()', 'if (self!==self) run()'],
+        ['if (window["top"]!==self) run()', 'if (window["self"]!==self) run()'],
+      ])('rewrites %s', (js, rewritten) => {
+        expect(regexRewriter.strip(js)).toEqual(rewritten)
+        expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(rewritten)
+      })
+    })
+
+    describe('one-character objects with "modifyObstructiveThirdPartyCode" set', () => {
+      it.each([
+        ['if (e.self===e.top) run()', 'if (e.self===e.self) run()'],
+        ['if (e.top===e.self) run()', 'if (e.self===e.self) run()'],
+        ['if (self === _.top) run()', 'if (self === _.self) run()'],
+        ['if (top === _.self) run()', 'if (self === _.self) run()'],
+        ['if (n.parent !== N.self) run()', 'if (n.self !== N.self) run()'],
+      ])('rewrites %s', (js, rewritten) => {
+        expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(rewritten)
+      })
+
+      it.each([
+        'if (self === $.top) run()',
+        'if (top === $.self) run()',
+        'if (self === ab.top) run()',
+        'if (self === a[0].top) run()',
+      ])('leaves %s alone', (js) => {
+        expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(js)
+      })
+
+      it('only rewrites one-character objects when the flag is set', () => {
+        const js = 'if (self === _.top) run()'
+
+        expect(regexRewriter.strip(js)).toEqual(js)
+      })
+    })
+
+    describe('top and parent location or frames', () => {
+      it.each([
+        ['top.location.href = url', 'self.location.href = url'],
+        ['if (parent.frames.length) run()', 'if (self.frames.length) run()'],
+        ['(top.location)', '(self.location)'],
+      ])('rewrites %s', (js, rewritten) => {
+        expect(regexRewriter.strip(js)).toEqual(rewritten)
+      })
+
+      it.each([
+        'xtop.location.href = url',
+        'top.locationFoo = true',
+        'parent.framesStyle = true',
+        'grandparent.frames.length',
+      ])('leaves %s alone', (js) => {
+        expect(regexRewriter.strip(js)).toEqual(js)
+      })
+    })
+
     describe('removeSRIAttributes', () => {
       it('strips integrity from static <script> and <link> when removeSRIAttributes is set', () => {
         const html = `<script integrity="sha384-abc123" src="app.js"></script>\n<link rel="stylesheet" integrity="sha256-def456" href="app.css">`
@@ -581,6 +653,25 @@ while (!isTopMostWindow(parentOf) && satisfiesSameOrigin(parentOf.parent)) {
         const html = '<base target=_topfoo>'
 
         expect(regexRewriter.strip(html)).toEqual(html)
+      })
+
+      it('strips every whitespace character before target', () => {
+        expect(regexRewriter.strip('<base href="/" \t\n  target="_top">')).toEqual('<base href="/">')
+        expect(regexRewriter.strip('<base   target=_top>')).toEqual('<base>')
+      })
+
+      it('strips only the first of two targets in one tag', () => {
+        expect(regexRewriter.strip('<base target=_top target="_parent">')).toEqual('<base target="_parent">')
+      })
+
+      it.each([
+        ['a long whitespace run with no target', `<base${' '.repeat(50000)}>`],
+        ['a long whitespace run before another attribute', `<base href="/"${' '.repeat(50000)}target=_blank>`],
+      ])('handles %s in linear time', (_name, html) => {
+        const start = performance.now()
+
+        expect(regexRewriter.strip(html)).toEqual(html)
+        expect(performance.now() - start).toBeLessThan(200)
       })
     })
 
@@ -779,6 +870,10 @@ while (!isTopMostWindow(parentOf) && satisfiesSameOrigin(parentOf.parent)) {
 
       it('preserves self-closing after unquoted target', async () => {
         expect(await runStream('<base target=_top/>')).toEqual('<base/>')
+      })
+
+      it('strips every whitespace character before target', async () => {
+        expect(await runStream('<base href="/" \t\n  target="_top">')).toEqual('<base href="/">')
       })
     })
   })
