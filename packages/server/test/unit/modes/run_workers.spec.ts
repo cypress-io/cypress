@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { spawn } from 'child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BlockPrinter,
@@ -10,15 +11,19 @@ import {
   parseShard,
   shardSpecs,
   resolveWorkerCount,
+  runTimes,
   SPEC_END_DELIMITER,
   SpecOutputBuffer,
   SpecQueue,
   workerArgv,
   workerEnv,
   workerExitNotice,
+  workerHooks,
   workerSpawnArgs,
 } from '../../../lib/modes/run-workers'
 import type { RunResult } from '../../../lib/modes/results'
+
+vi.mock('child_process', async (importOriginal) => ({ ...await importOriginal<typeof import('child_process')>(), spawn: vi.fn() }))
 
 const spec = (relative: string) => ({ relative, absolute: `/project/${relative}`, name: relative }) as any
 
@@ -74,6 +79,11 @@ describe('lib/modes/run-workers', () => {
   describe('workerExitNotice', () => {
     it('names the spec a worker was running when it exited', () => {
       expect(workerExitNotice(2, { code: null, signal: 'SIGKILL', abandoned: 'a.cy.ts', finished: false })).toContain('Worker 2 exited while running a.cy.ts; the spec is marked as failed.')
+    })
+
+    it('says a recorded run stays open in Cypress Cloud when a worker exits mid-spec', () => {
+      expect(workerExitNotice(2, { code: null, signal: 'SIGKILL', abandoned: 'a.cy.ts', finished: false, recorded: true })).toContain('the recorded run stays open until Cloud times it out')
+      expect(workerExitNotice(2, { code: null, signal: 'SIGKILL', abandoned: 'a.cy.ts', finished: false })).not.toContain('Cloud')
     })
 
     it('reports a worker that exited early between specs, such as one whose dev server could not start', () => {
@@ -186,6 +196,40 @@ describe('lib/modes/run-workers', () => {
       for (const value of [0, -1, 1.5, 'three', 'auto', true]) {
         expect(() => resolveWorkerCount(value)).toThrow(expect.objectContaining({ type: 'INVALID_WORKERS' }))
       }
+    })
+  })
+
+  describe('runTimes', () => {
+    const run = (startedAt: string | undefined, endedAt: string | undefined, duration: number) => ({ stats: { wallClockStartedAt: startedAt, wallClockEndedAt: endedAt, wallClockDuration: duration } })
+
+    it('spans the earliest start to the latest end when workers ran specs side by side', () => {
+      const runs = [
+        run('2026-12-06T10:00:05.000Z', '2026-12-06T10:00:35.000Z', 30_000),
+        run('2026-12-06T10:00:00.000Z', '2026-12-06T10:00:30.000Z', 30_000),
+        run('2026-12-06T10:00:02.000Z', '2026-12-06T10:00:40.000Z', 38_000),
+      ]
+
+      expect(runTimes(runs, { concurrent: true })).toEqual({
+        startedTestsAt: '2026-12-06T10:00:00.000Z',
+        endedTestsAt: '2026-12-06T10:00:40.000Z',
+        totalDuration: 40_000,
+      })
+    })
+
+    it('sums the spec durations when specs ran one after another', () => {
+      const runs = [run('2026-12-06T10:00:00.000Z', '2026-12-06T10:00:30.000Z', 30_000), run('2026-12-06T10:00:31.000Z', '2026-12-06T10:00:41.000Z', 10_000)]
+
+      expect(runTimes(runs, { concurrent: false }).totalDuration).toBe(40_000)
+    })
+
+    it('skips a crashed spec that never started', () => {
+      const runs = [run(undefined, undefined, 0), run('2026-12-06T10:00:01.000Z', '2026-12-06T10:00:09.000Z', 8_000)]
+
+      expect(runTimes(runs, { concurrent: true })).toEqual({
+        startedTestsAt: '2026-12-06T10:00:01.000Z',
+        endedTestsAt: '2026-12-06T10:00:09.000Z',
+        totalDuration: 8_000,
+      })
     })
   })
 
@@ -303,6 +347,69 @@ describe('lib/modes/run-workers', () => {
       capture?.mockRestore()
 
       expect((await hooks.collectRuns([])).map((run) => run.spec.relative)).toEqual(['a.cy.ts'])
+    })
+  })
+
+  describe('spawned workers', () => {
+    let processOnce: ReturnType<typeof vi.spyOn>
+
+    beforeEach(() => {
+      // the coordinator kills its workers on the test process's own exit otherwise
+      processOnce = vi.spyOn(process, 'once').mockReturnValue(process)
+    })
+
+    afterEach(() => {
+      processOnce.mockRestore()
+      vi.mocked(spawn).mockReset()
+    })
+
+    it('tells spawned workers the run started only once startRun is called', async () => {
+      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+
+      vi.mocked(spawn).mockReturnValue(child as any)
+
+      const coordinator = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: () => {} })
+
+      child.emit('message', { type: 'awaitRunStart' })
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(child.send).not.toHaveBeenCalled()
+
+      coordinator.startRun()
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(child.send).toHaveBeenCalledWith({ type: 'runStarted' })
+    })
+
+    it('disconnects spawned workers on exit so they tear down instead of being killed', () => {
+      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), disconnect: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+
+      vi.mocked(spawn).mockReturnValue(child as any)
+      startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: () => {} })
+
+      const onExit = processOnce.mock.calls.find(([event]) => event === 'exit')![1] as () => void
+
+      onExit()
+
+      expect(child.disconnect).toHaveBeenCalledOnce()
+      expect(child.kill).not.toHaveBeenCalled()
+    })
+
+    it('has a spawned worker claim its first spec only after the coordinator starts the run', async () => {
+      const sent: any[] = []
+      const channel = Object.assign(new EventEmitter(), { send: (message: any) => sent.push(message) > 0 })
+      const claim = workerHooks({}, channel as any).beforeSpecRun()
+
+      expect(sent).toEqual([{ type: 'awaitRunStart' }])
+
+      channel.emit('message', { type: 'runStarted' })
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(sent).toEqual([{ type: 'awaitRunStart' }, { type: 'claim' }])
+
+      channel.emit('message', { type: 'claimed', claim: { spec: 'a.cy.ts' } })
+
+      expect(await claim).toEqual({ spec: 'a.cy.ts' })
     })
   })
 

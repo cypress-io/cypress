@@ -8,7 +8,7 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
-import { bundleFromCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
+import { bundleFromCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
 import preprocessor from '../plugins/preprocessor'
 import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
 import * as ciProvider from '../util/ci_provider'
@@ -142,10 +142,6 @@ async function getProjectId (project, id) {
 
 const sumByProp = (runs, prop) => {
   return _.sumBy(runs, prop) || 0
-}
-
-const getRun = (run, prop) => {
-  return _.get(run, prop)
 }
 
 async function writeOutput (outputPath, results) {
@@ -854,10 +850,10 @@ function screenshotMetadata (data: any, resp: any) {
   }
 }
 
-async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
+async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, startWorkers?: () => void, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
   if (globalThis.CY_TEST_MOCK?.runSpecs) return globalThis.CY_TEST_MOCK.runSpecs
 
-  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, shard } = options
+  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, startWorkers, shard } = options
 
   const isHeadless = !headed
 
@@ -965,6 +961,8 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
     await runEvents.execute('before:run', beforeRunDetails)
   }
 
+  startWorkers?.()
+
   beforeRunSpan?.end()
 
   const ownRuns = await iterateThroughSpecs({
@@ -979,9 +977,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
   const results: CypressRunResult = {
     status: 'finished',
-    startedTestsAt: getRun(_.first(runs), 'stats.wallClockStartedAt'),
-    endedTestsAt: getRun(_.last(runs), 'stats.wallClockEndedAt'),
-    totalDuration: sumByProp(runs, 'stats.wallClockDuration'),
+    ...runTimes(runs, { concurrent: collectRuns != null }),
     totalSuites: sumByProp(runs, 'stats.suites'),
     totalTests: sumByProp(runs, 'stats.tests'),
     totalPassed: sumByProp(runs, 'stats.passes'),
@@ -1160,6 +1156,10 @@ async function ready (options: ReadyOptions) {
 
   if (shard && options.record) {
     errors.throwErr('SHARD_WITH_RECORD')
+  }
+
+  if (!isWorker && options.exit === false && options.workers != null && resolveWorkerCount(options.workers) > 1) {
+    errors.throwErr('WORKERS_WITH_NO_EXIT')
   }
 
   // recorded workers each join the same Cloud run as a separate machine
@@ -1344,6 +1344,7 @@ async function ready (options: ReadyOptions) {
       protocolManager: project.protocolManager,
       isWorker,
       collectRuns: coordinatorHooks?.collectRuns,
+      startWorkers: coordinator?.startRun,
       shard: shardSummary,
     })
 

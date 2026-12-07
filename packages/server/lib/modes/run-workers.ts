@@ -2,6 +2,7 @@ import { spawn } from 'child_process'
 import type { ChildProcess } from 'child_process'
 import os from 'os'
 import path from 'path'
+import _ from 'lodash'
 import Debug from 'debug'
 import chalk from 'chalk'
 import * as errors from '../errors'
@@ -26,6 +27,7 @@ export interface Claim {
 }
 
 type WorkerMessage =
+  | { type: 'awaitRunStart' }
   | { type: 'claim' }
   | { type: 'started', spec: string }
   | { type: 'specResult', results: RunResult }
@@ -37,6 +39,7 @@ type WorkerMessage =
 type BundleError = { message: string, stack?: string, originalStack?: string, filePath?: string, annotated?: string }
 
 type CoordinatorMessage =
+  | { type: 'runStarted' }
   | { type: 'claimed', claim: Claim }
   | { type: 'bundled', id: number, outputPath: string }
   | { type: 'bundleError', id: number, error: BundleError }
@@ -155,6 +158,22 @@ export const crashedSpecResult = (spec: SpecWithRelativeRoot, error: Error): Run
     tests: [],
     video: null,
   } as RunResult
+}
+
+/**
+ * When the run started and ended, from its earliest start and latest end, skipping crashed specs that
+ * never started. Its duration is that span when specs ran side by side on several workers, and otherwise
+ * the sum of the spec durations.
+ */
+export function runTimes (runs: any[], { concurrent }: { concurrent: boolean }) {
+  const time = (date) => new Date(date).getTime()
+  const startedTestsAt = _.minBy(runs.map((run) => run?.stats?.wallClockStartedAt).filter((date) => date != null), time)
+  const endedTestsAt = _.maxBy(runs.map((run) => run?.stats?.wallClockEndedAt).filter((date) => date != null), time)
+  const totalDuration = concurrent && startedTestsAt != null && endedTestsAt != null
+    ? time(endedTestsAt) - time(startedTestsAt)
+    : _.sumBy(runs, (run) => run?.stats?.wallClockDuration ?? 0)
+
+  return { startedTestsAt, endedTestsAt, totalDuration }
 }
 
 export const SHARED_DEV_SERVER_PORT_ENV = 'CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT'
@@ -321,15 +340,19 @@ export interface Coordinator {
   }
   /** Resolves once the shared component testing dev server has compiled every spec in the run. */
   compileDevServerSpecs: () => void | Promise<void>
+  /** Lets spawned workers start running specs, which they hold off on until `before:run` has finished. */
+  startRun: () => void
 }
 
 /**
  * What to print when a spawned worker exits; a worker that fails to start would otherwise go unnoticed, its specs run by the others.
  * A worker's exit code is its failed test count, so only a worker that never reported finishing exited early.
  */
-export const workerExitNotice = (index: number, { code, signal, abandoned, finished }: { code: number | null, signal: NodeJS.Signals | null, abandoned?: string, finished: boolean }) => {
+export const workerExitNotice = (index: number, { code, signal, abandoned, finished, recorded = false }: { code: number | null, signal: NodeJS.Signals | null, abandoned?: string, finished: boolean, recorded?: boolean }) => {
   if (abandoned) {
-    return `${os.EOL}Worker ${index} exited while running ${abandoned}; the spec is marked as failed.${os.EOL}`
+    const cloud = recorded ? ` Cypress Cloud never got its results, so the recorded run stays open until Cloud times it out.` : ''
+
+    return `${os.EOL}Worker ${index} exited while running ${abandoned}; the spec is marked as failed.${cloud}${os.EOL}`
   }
 
   if (!finished) {
@@ -353,6 +376,8 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   write?: (s: string) => void
 }): Coordinator {
   const queue = new SpecQueue(specs)
+  let startRun!: () => void
+  const runStarted = new Promise<void>((resolve) => startRun = resolve)
   // webpack names chunks after the specs it compiles, so rebuilding for each worker's next spec would rename chunks other workers' pages are still loading
   let devServerCompile: Promise<void> | undefined
   const compileDevServerSpecs = () => {
@@ -383,8 +408,9 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   const onExit = () => {
     printOwnOutput()
     printer.resume()
+    // a worker tears down on disconnect; on Windows, kill() would end it at once and leave its browser running
     children.forEach((child) => {
-      if (child.exitCode === null) child.kill()
+      if (child.connected) child.disconnect()
     })
   }
 
@@ -414,7 +440,13 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
     child.stdout!.on('data', (chunk: string) => output.write(chunk))
 
     child.on('message', (message: WorkerMessage) => {
-      if (message.type === 'claim') {
+      if (message.type === 'awaitRunStart') {
+        void runStarted.then(() => {
+          const reply: CoordinatorMessage = { type: 'runStarted' }
+
+          if (child.connected) child.send(reply)
+        })
+      } else if (message.type === 'claim') {
         const reply: CoordinatorMessage = { type: 'claimed', claim: queue.claim(index) }
 
         child.send(reply)
@@ -457,7 +489,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
         debug('worker %d exited %o', index, { code, signal })
 
         const abandoned = queue.abandon(index, new Error(`The Cypress worker process running this spec exited unexpectedly (${signal ?? `code ${code}`}).`))
-        const notice = workerExitNotice(index, { code, signal, abandoned, finished })
+        const notice = workerExitNotice(index, { code, signal, abandoned, finished, recorded: record != null })
 
         if (notice) printBlock(notice)
 
@@ -468,6 +500,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
 
   return {
     compileDevServerSpecs,
+    startRun,
     hooks (cloud = {}) {
       return {
         async beforeSpecRun () {
@@ -516,34 +549,37 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
  * `beforeSpecRun`/`afterSpecRun` for a spawned worker. Specs come from the coordinator over IPC,
  * or from the given hooks when recording; either way, results go back to the coordinator.
  */
-export function workerHooks (cloud: SpecRunHooks = {}): Required<SpecRunHooks> {
-  if (typeof process.send !== 'function') {
+export function workerHooks (cloud: SpecRunHooks = {}, channel: Pick<NodeJS.Process, 'send' | 'on' | 'removeListener'> = process): Required<SpecRunHooks> {
+  if (typeof channel.send !== 'function') {
     throw new Error('A Cypress worker must be started by a coordinator with an IPC channel.')
   }
 
-  const send = process.send.bind(process)
+  const send = channel.send.bind(channel)
   // bound before record mode starts teeing stdout, so the delimiter is never uploaded to Cloud
   const rawWrite = process.stdout.write.bind(process.stdout)
 
-  const claimFromCoordinator = () => {
-    return new Promise<Claim>((resolve) => {
-      const onMessage = (message: CoordinatorMessage) => {
-        if (message?.type !== 'claimed') return
+  const request = <T extends CoordinatorMessage['type']>(message: WorkerMessage, replyType: T) => {
+    return new Promise<Extract<CoordinatorMessage, { type: T }>>((resolve) => {
+      const isReply = (reply: CoordinatorMessage): reply is Extract<CoordinatorMessage, { type: T }> => reply?.type === replyType
+      const onMessage = (reply: CoordinatorMessage) => {
+        if (!isReply(reply)) return
 
-        process.removeListener('message', onMessage)
-        resolve(message.claim)
+        channel.removeListener('message', onMessage)
+        resolve(reply)
       }
 
-      process.on('message', onMessage)
-      const claim: WorkerMessage = { type: 'claim' }
-
-      send(claim)
+      channel.on('message', onMessage)
+      send(message)
     })
   }
 
+  let runStarted: Promise<unknown> | undefined
+
   return {
     async beforeSpecRun () {
-      if (!cloud.beforeSpecRun) return claimFromCoordinator()
+      await (runStarted ??= request({ type: 'awaitRunStart' }, 'runStarted'))
+
+      if (!cloud.beforeSpecRun) return (await request({ type: 'claim' }, 'claimed')).claim
 
       const claim = await cloud.beforeSpecRun()
 

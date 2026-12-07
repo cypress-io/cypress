@@ -453,6 +453,11 @@ describe('visual error templates', () => {
         default: [],
       }
     },
+    WORKERS_WITH_NO_EXIT: () => {
+      return {
+        default: [],
+      }
+    },
     INVALID_WORKERS: () => {
       return {
         default: ['zero'],

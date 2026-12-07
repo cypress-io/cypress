@@ -1,0 +1,3 @@
+[31mThe [95m--workers[39m[31m flag can't be used with [95m--no-exit[39m[31m.[39m
+[31m[39m
+[31m[95m--no-exit[39m[31m keeps the browser open after a spec finishes, which only works when every spec runs in one process. Leave out [95m--workers[39m[31m to keep the browser open.[39m

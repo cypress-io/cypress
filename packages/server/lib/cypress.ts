@@ -17,6 +17,7 @@ import { getCwd } from './cwd'
 import type { CypressError } from '@packages/errors'
 import { toNumber } from 'lodash'
 import { GracefulExit } from './util/graceful-exit'
+import os from 'os'
 import type { BrowserWindow } from 'electron'
 import type { CypressRunResult } from './modes/results'
 import { isRunning, isRunningAsElectronProcess, scale, setRemoteDebuggingPort } from './util/electron-app'
@@ -166,8 +167,9 @@ export = {
     }
 
     if (options.workerIndex != null) {
-      // the IPC channel closes when the coordinator dies, even from SIGKILL; shut down the same way SIGTERM does
-      process.once('disconnect', () => process.kill(process.pid, 'SIGTERM'))
+      // the IPC channel closes when the coordinator exits, even from SIGKILL. Signalling ourselves
+      // would skip teardown on Windows, where process.kill ends the process outright
+      process.once('disconnect', () => GracefulExit.exitGracefully(128 + os.constants.signals.SIGTERM))
 
       // each Electron process gets its own Dock icon on macOS; one per run is enough
       if (process.platform === 'darwin' && process.versions.electron && isRunningAsElectronProcess()) {

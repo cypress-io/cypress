@@ -13,11 +13,16 @@ export default {
     setupNodeEvents (on, config) {
       const { workerIndex } = config
 
-      on('before:run', () => record('before-run', String(workerIndex)))
+      on('before:run', async () => {
+        record('before-run', String(workerIndex))
+        await new Promise((resolve) => setTimeout(resolve, config.env.beforeRunDelayMs ?? 0))
+        record('order', 'before:run finished')
+      })
       on('after:run', () => record('after-run', String(workerIndex)))
       on('task', {
         recordSpec (spec: string) {
           record('specs', `${workerIndex} ${spec}`)
+          record('order', `spec started on worker ${workerIndex}`)
           record('webpack', `${workerIndex} ${Object.keys(require.cache).some((file) => /[\\/]node_modules[\\/]webpack[\\/]/.test(file))}`)
 
           return workerIndex

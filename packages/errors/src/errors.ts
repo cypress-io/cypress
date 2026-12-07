@@ -488,6 +488,12 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/parallelization`
   },
+  WORKERS_WITH_NO_EXIT: () => {
+    return errTemplate`\
+        The ${fmt.flag(`--workers`)} flag can't be used with ${fmt.flag(`--no-exit`)}.
+
+        ${fmt.flag(`--no-exit`)} keeps the browser open after a spec finishes, which only works when every spec runs in one process. Leave out ${fmt.flag(`--workers`)} to keep the browser open.`
+  },
   INVALID_WORKERS: (arg1: unknown) => {
     return errTemplate`\
         The ${fmt.flag(`--workers`)} flag must be a whole number of 1 or more.

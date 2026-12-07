@@ -72,6 +72,20 @@ describe('cypress run --workers', () => {
     },
   })
 
+  systemTests.it('starts no spec on any worker until before:run finishes', {
+    project: 'run-workers',
+    browser: 'electron',
+    workers: 3,
+    // longer than a spawned worker takes to start and claim its first spec
+    config: { env: { beforeRunDelayMs: 15000 } },
+    expectedExitCode: 1,
+    async onRun (exec) {
+      await exec()
+
+      expect((await readLines('order'))[0]).to.eq('before:run finished')
+    },
+  })
+
   systemTests.it('errors on a worker count that is not a positive integer', {
     project: 'run-workers',
     browser: 'electron',
@@ -79,6 +93,18 @@ describe('cypress run --workers', () => {
     expectedExitCode: 1,
     onStdout (stdout) {
       expect(stdout).to.include('The --workers flag must be a whole number of 1 or more')
+    },
+  })
+
+  systemTests.it('errors on --workers with --no-exit', {
+    project: 'run-workers',
+    browser: 'electron',
+    workers: 2,
+    noExit: true,
+    timeout: 120000,
+    expectedExitCode: 1,
+    onStdout (stdout) {
+      expect(stdout).to.include('The --workers flag can\'t be used with --no-exit')
     },
   })
 })
