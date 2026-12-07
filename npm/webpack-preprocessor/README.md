@@ -28,17 +28,21 @@ This version is only compatible with webpack 4.x+ and Babel 7.x+.
 * If you need webpack 2 or 3 support, use `@cypress/webpack-preprocessor` 1.x
 * If you need Babel 6 support, use `@cypress/webpack-preprocessor` <= 2.x
 
-By default, this plugin (and all Cypress plugins) run in the Node version that is bundled with Cypress. Alternatively, you can use the Node found on your system by setting [nodeVersion: system](https://on.cypress.io/configuration#Node-version) configuration option. A common use case for using the system Node are native dependencies like `node-sass`.
+Cypress runs `setupNodeEvents` with the Node.js version used to launch Cypress, or with its bundled Node.js version when launched directly without a system Node.js process.
 
 ## Usage
 
-In your project's [plugins file](https://on.cypress.io/guides/tooling/plugins-guide.html):
+Register the preprocessor in `e2e.setupNodeEvents` in `cypress.config.js`.
 
 ```javascript
 const webpackPreprocessor = require('@cypress/webpack-preprocessor')
 
-module.exports = (on) => {
-  on('file:preprocessor', webpackPreprocessor())
+module.exports = {
+  e2e: {
+    setupNodeEvents(on) {
+      on('file:preprocessor', webpackPreprocessor())
+    },
+  },
 }
 ```
 
@@ -49,20 +53,24 @@ module.exports = (on) => {
 
 ## Options
 
-Pass in options as the second argument to `webpack`:
+Pass options to `webpackPreprocessor` when registering the event handler.
 
 ```javascript
 const webpackPreprocessor = require('@cypress/webpack-preprocessor')
 
-module.exports = (on) => {
-  const options = {
-    // send in the options from your webpack.config.js, so it works the same
-    // as your app's code
-    webpackOptions: require('../../webpack.config'),
-    watchOptions: {},
-  }
+module.exports = {
+  e2e: {
+    setupNodeEvents(on) {
+      const options = {
+        // send in the options from your webpack.config.js, so it works the same
+        // as your app's code
+        webpackOptions: require('./webpack.config'),
+        watchOptions: {},
+      }
 
-  on('file:preprocessor', webpackPreprocessor(options))
+      on('file:preprocessor', webpackPreprocessor(options))
+    },
+  },
 }
 ```
 
@@ -103,9 +111,13 @@ If you have a `.babelrc` file and would like to use it, then you must delete `op
 ```js
 const webpackPreprocessor = require('@cypress/webpack-preprocessor')
 const defaults = webpackPreprocessor.defaultOptions
-module.exports = (on) => {
-  delete defaults.webpackOptions.module.rules[0].use[0].options.presets
-  on('file:preprocessor', webpackPreprocessor(defaults))
+module.exports = {
+  e2e: {
+    setupNodeEvents(on) {
+      delete defaults.webpackOptions.module.rules[0].use[0].options.presets
+      on('file:preprocessor', webpackPreprocessor(defaults))
+    },
+  },
 }
 ```
 
@@ -128,13 +140,17 @@ By necessity, this preprocessor sets the entry point for webpack as the spec fil
 ```javascript
 const webpackPreprocessor = require('@cypress/webpack-preprocessor')
 
-module.exports = (on) => {
-  const options = {
-    webpackOptions: require('../../webpack.config'),
-    additionalEntries: ['./app/some-module.js'],
-  }
+module.exports = {
+  e2e: {
+    setupNodeEvents(on) {
+      const options = {
+        webpackOptions: require('./webpack.config'),
+        additionalEntries: ['./app/some-module.js'],
+      }
 
-  on('file:preprocessor', webpackPreprocessor(options))
+      on('file:preprocessor', webpackPreprocessor(options))
+    },
+  },
 }
 ```
 
@@ -147,11 +163,15 @@ If, for example, you want to update the options for the `babel-loader` to add th
 ```javascript
 const webpackPreprocessor = require('@cypress/webpack-preprocessor')
 
-module.exports = (on) => {
-  const options = webpackPreprocessor.defaultOptions
-  options.webpackOptions.module.rules[0].use[0].options.presets.push('babel-preset-stage-3')
+module.exports = {
+  e2e: {
+    setupNodeEvents(on) {
+      const options = webpackPreprocessor.defaultOptions
+      options.webpackOptions.module.rules[0].use[0].options.presets.push('babel-preset-stage-3')
 
-  on('file:preprocessor', webpackPreprocessor(options))
+      on('file:preprocessor', webpackPreprocessor(options))
+    },
+  },
 }
 ```
 
