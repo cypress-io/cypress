@@ -15,7 +15,7 @@ import { warning as errorsWarning } from './errors'
 import { getCwd } from './cwd'
 import type { CypressError } from '@packages/errors'
 import { toNumber } from 'lodash'
-import { GracefulExit } from './util/graceful-exit'
+import { GracefulExit, getTeardownTimeoutMs } from './util/graceful-exit'
 import type { BrowserWindow } from 'electron'
 import type { CypressRunResult } from './modes/results'
 import { isRunning, scale, setRemoteDebuggingPort } from './util/electron-app'
@@ -124,8 +124,15 @@ export = {
         const child: ChildProcess = await cypressElectron.open(serverMain, args)
         const electronClosed = new Promise<void>((resolveClosed) => child.once('close', () => resolveClosed()))
 
-        // An interrupt from the terminal reaches Electron too. Exiting first would orphan it mid-teardown.
-        GracefulExit.addStep(() => electronClosed, 'wait for Electron to exit')
+        // An interrupt reaches Electron too, and it tears down under the same budget as this process
+        GracefulExit.addStep(() => electronClosed, 'wait for Electron to exit', getTeardownTimeoutMs())
+
+        // A force exit can still come first; don't leave Electron running without a parent
+        process.once('exit', () => {
+          if (child.exitCode === null && child.signalCode === null) {
+            child.kill('SIGKILL')
+          }
+        })
 
         child.on('close', (exitCode, signal) => {
           debug('electron closed with', { code: exitCode, signal })
