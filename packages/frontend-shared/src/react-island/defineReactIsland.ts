@@ -20,9 +20,11 @@ function toReactProps (attrs: Record<string, unknown>) {
  * Wraps a React component as a typed Vue component, so a Vue template can render
  * it like any other: `<SettingsPageIsland :gql="data" @select="onSelect" />`.
  *
- * Every attribute becomes a React prop, except `class` and `style`, which go to
- * the island's container element. A Vue listener such as `@select` arrives as
- * the `onSelect` function prop.
+ * Every attribute, `data-cy` included, becomes a React prop, except `class` and
+ * `style`, which go to the island's container element. A Vue listener such as
+ * `@select` arrives as the `onSelect` function prop. `v-model` isn't supported:
+ * it arrives as an `onUpdate:modelValue` prop, so pass the value and an
+ * `onChange`-style callback instead.
  */
 export function defineReactIsland<P extends object> (component: ComponentType<P>) {
   return defineComponent((_props: P, { attrs }) => {

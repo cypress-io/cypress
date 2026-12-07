@@ -23,9 +23,11 @@ function clonePlainObject (raw: Record<PropertyKey, unknown>): Record<PropertyKe
  *
  * Only arrays and plain objects are walked. Class instances, such as stores and
  * the event manager, pass through as their raw selves without being traversed.
+ * A Vue ref is a class instance too, so one stored in a reactive array, where
+ * Vue doesn't unwrap it, arrives as the ref rather than its value.
  *
  * Children are read through `value`, not through its raw object, so when this
- * runs inside a Vue effect, every nested reactive property it copies becomes a
+ * runs inside a Vue effect, every reactive property it reads becomes a
  * dependency of that effect.
  */
 export function toRawDeep<T> (value: T, seen = new Map<object, unknown>()): T {
