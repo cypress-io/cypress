@@ -938,7 +938,7 @@ describe('lib/agent', function () {
   })
 
   describe('CombinedAgent#addRequest', function () {
-    // `url.parse` threw on a zone ID too, straight out of `https.request`
+    // `URL` rejects an IPv6 zone ID, and `https.request` would otherwise throw it at the caller
     it('fails an https request rather than throwing for a host that is not valid in a url', async function () {
       const agent = new CombinedAgent()
 

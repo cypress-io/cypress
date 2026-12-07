@@ -82,8 +82,8 @@ type ProxyUrl = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'auth'>
 
 type RequestUri = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'path' | 'href'>
 
-// `URL` keeps the brackets of an IPv6 host (`[::1]`); `net.connect`, `net.isIP` and the
-// CONNECT head take the bare address.
+// `URL` keeps the brackets of an IPv6 host (`[::1]`); `net.connect`, `net.isIP` and the TLS
+// servername take the bare address.
 const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
 
 const toError = (err: unknown) => (err instanceof Error ? err : new Error(String(err)))

@@ -33,7 +33,9 @@ declare module 'http' {
       proxy: Optional<string>
       servername: Optional<string>
       socket: Optional<Socket>
-      // @cypress/request passes a whole `url.parse` result; for other requests the agent reads one from `href`
+      // read only for https requests, to pick a client certificate and the upstream proxy
+      // tunnel. @cypress/request passes a whole `url.parse` result with every request; for
+      // other https callers the agent reads one from `href`.
       uri?: Pick<Url, 'protocol' | 'hostname' | 'port' | 'path' | 'href'>
     }
 }
