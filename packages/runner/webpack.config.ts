@@ -1,7 +1,7 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import { existsSync } from 'fs'
-import { glob, rm } from 'fs/promises'
+import { glob, readdir, rm } from 'fs/promises'
 import { getPackageDetailsFromPatchFilename } from 'patch-package/dist/PackageDetails'
 import path from 'path'
 import type webpack from 'webpack'
@@ -215,49 +215,55 @@ const assertNoPrebuiltNisePlugin = assertNotBundledPlugin(
   'nise should resolve to nise/lib/index.js and @sinonjs/text-encoding to an empty module, so check niseAliases.',
 )
 
-const PRECOMPRESSED_EXTENSIONS = ['.br', '.gz']
-
 // Writes `cypress_runner.js.br` and `cypress_runner.js.gz` beside
 // `cypress_runner.js`, and the same for each other JS and CSS asset. The
 // server's runner controller sends these instead of compressing the bundle
-// again for every spec. Other builds delete them instead, because `yarn watch`
-// doesn't clear `dist` and the server would keep sending a stale copy left by
-// an earlier production build.
+// again for every spec. Other builds delete them before compiling, because
+// `yarn watch` doesn't clear `dist` and the server would keep sending a stale
+// copy left by an earlier production build.
 const precompressPlugin: webpack.WebpackPluginInstance = {
   apply (compiler) {
     const isPrecompressed = (name: string) => /\.(?:js|css)$/.test(name)
 
     if (process.env.NODE_ENV !== 'production') {
-      compiler.hooks.afterEmit.tapPromise('Precompress', async (compilation) => {
-        const siblings = Object.keys(compilation.assets).filter(isPrecompressed)
-        .flatMap((name) => PRECOMPRESSED_EXTENSIONS.map((extension) => path.join(compiler.outputPath, `${name}${extension}`)))
+      const removeSiblings = async () => {
+        const files = await readdir(compiler.outputPath).catch((err) => {
+          if (err.code === 'ENOENT') {
+            return []
+          }
 
-        await Promise.all(siblings.map((sibling) => rm(sibling, { force: true })))
-      })
+          throw err
+        })
+
+        await Promise.all(files.filter((file) => /\.(?:js|css)\.(?:br|gz)$/.test(file)).map((file) => rm(path.join(compiler.outputPath, file), { force: true })))
+      }
+
+      compiler.hooks.beforeRun.tapPromise('Precompress', removeSiblings)
+      compiler.hooks.watchRun.tapPromise('Precompress', removeSiblings)
 
       return
     }
 
-    // The async zlib calls run on libuv's thread pool, so every asset and
-    // encoding compresses at once instead of one after another.
+    // The async zlib calls run in parallel on libuv's thread pool rather than
+    // one after another on the main thread.
     compiler.hooks.thisCompilation.tap('Precompress', (compilation) => {
       compilation.hooks.processAssets.tapPromise({ name: 'Precompress', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER }, async (assets) => {
-        const compressions = Object.entries(assets).filter(([name]) => isPrecompressed(name)).flatMap(([name, asset]) => {
+        const siblings = await Promise.all(Object.entries(assets).filter(([name]) => isPrecompressed(name)).flatMap(([name, asset]) => {
           const source = asset.buffer()
 
           return [
-            { file: `${name}.br`, compressed: brotliCompress(source, {
+            brotliCompress(source, {
               params: {
                 [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY,
                 [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
               },
-            }) },
-            { file: `${name}.gz`, compressed: gzip(source, { level: zlib.constants.Z_BEST_COMPRESSION }) },
+            }).then((compressed) => ({ file: `${name}.br`, compressed })),
+            gzip(source, { level: zlib.constants.Z_BEST_COMPRESSION }).then((compressed) => ({ file: `${name}.gz`, compressed })),
           ]
-        })
+        }))
 
-        for (const { file, compressed } of compressions) {
-          compilation.emitAsset(file, new compiler.webpack.sources.RawSource(await compressed))
+        for (const { file, compressed } of siblings) {
+          compilation.emitAsset(file, new compiler.webpack.sources.RawSource(compressed))
         }
       })
     })

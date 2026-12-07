@@ -3,7 +3,6 @@ import compression from 'compression'
 import express from 'express'
 import fs from 'fs/promises'
 import http from 'http'
-import type { AddressInfo } from 'net'
 import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
@@ -31,10 +30,14 @@ describe('controllers/runner', () => {
   // Uses `http` rather than a client that decodes the body, so each test sees
   // the bytes the browser receives.
   const request = (file: string, headers: Record<string, string> = {}, method = 'GET') => {
-    return new Promise<RawResponse>((resolve, reject) => {
-      const { port } = server.address() as AddressInfo
+    const address = server.address()
 
-      http.request({ port, path: `/__cypress/runner/${file}`, method, headers }, (res) => {
+    if (!address || typeof address === 'string') {
+      throw new Error(`Expected the server to listen on a TCP port, got ${address}`)
+    }
+
+    return new Promise<RawResponse>((resolve, reject) => {
+      http.request({ port: address.port, path: `/__cypress/runner/${file}`, method, headers }, (res) => {
         const chunks: Buffer[] = []
 
         res.on('data', (chunk) => chunks.push(chunk))

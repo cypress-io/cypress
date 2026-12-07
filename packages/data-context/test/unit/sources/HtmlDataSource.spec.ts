@@ -175,7 +175,9 @@ describe('HtmlDataSource', () => {
     })
 
     it('does not preload the runner bundle on the non-proxied error page', async () => {
-      vi.spyOn(ctx.fs, 'readFile').mockResolvedValue('<html><head></head><body>Cypress is not proxied</body></html>' as any)
+      const readFile: MockInstance<any> = vi.spyOn(ctx.fs, 'readFile')
+
+      readFile.mockResolvedValue('<html><head></head><body>Cypress is not proxied</body></html>')
 
       await expect(ctx.html.appHtml(true, false)).resolves.not.toContain('cypress_runner.js')
     })
