@@ -1,4 +1,6 @@
-import { baseConfig, graphqlConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, undeclaredWorkspaceImports, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, graphqlConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, noMisusedPromisesConfig, regexpConfig, undeclaredWorkspaceImports, vitestConfig } from '@packages/eslint-config'
+
+const typeAwareFiles = ['src/**/*.ts', 'graphql/**/*.ts']
 
 export default [
   ...baseConfig,
@@ -15,7 +17,20 @@ export default [
       },
     },
   },
-  noFloatingPromisesConfig(['src/**/*.ts', 'graphql/**/*.ts']),
+  noFloatingPromisesConfig(typeAwareFiles),
+  {
+    ...noMisusedPromisesConfig(typeAwareFiles),
+    // Fixing these hits changes how a failure is handled, so each gets a change of its own
+    ignores: [
+      'graphql/makeGraphQLServer.ts',
+      'graphql/schemaTypes/objectTypes/gql-Mutation.ts',
+      'src/actions/NotificationActions.ts',
+      'src/data/ProjectLifecycleManager.ts',
+      'src/polling/poller.ts',
+      'src/sources/ProjectDataSource.ts',
+      'src/sources/RelevantRunSpecsDataSource.ts',
+    ],
+  },
   {
     // Tests and build scripts may use sync fs and the other APIs restricted in shipped code
     files: ['test/**', 'scripts/**'],

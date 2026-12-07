@@ -28,6 +28,10 @@ import fs from 'fs-extra'
 
 const debug = Debug('test')
 
+// `vi.mocked` types an overloaded function by its last overload, which for
+// `fs.pathExists` is the callback form. The code under test awaits the promise form.
+type PromisePathExists = (filePath: string) => Promise<boolean>
+
 vi.mock('@packages/errors', async (importActual) => {
   const actual = await importActual<typeof import('@packages/errors')>()
 
@@ -851,7 +855,7 @@ describe('config/src/project/utils', () => {
       })
 
       // Mock pathExists to return true for the original path
-      vi.mocked(fs.pathExists).mockImplementation(async (filePath: string) => {
+      vi.mocked<PromisePathExists>(fs.pathExists).mockImplementation(async (filePath: string) => {
         if (filePath === originalSupportFile) {
           return true
         }
@@ -893,7 +897,7 @@ describe('config/src/project/utils', () => {
       })
 
       // Mock pathExists to return false (file doesn't exist at original path)
-      vi.mocked(fs.pathExists).mockImplementation(async () => {
+      vi.mocked<PromisePathExists>(fs.pathExists).mockImplementation(async () => {
         return false
       })
 

@@ -575,11 +575,14 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
                   <Button
                     variant="outline-purple-dark-mode"
                     size="20"
-                    onClick={async (e) => {
+                    onClick={(e) => {
                       e.stopPropagation()
-                      const result = await getFeedbackUrl()
-
-                      events.emit('external:open', result)
+                      // getFeedbackUrl falls back to the issue report URL instead of rejecting,
+                      // so this only rejects if an external:open listener throws, which the
+                      // browser logs to the console as an unhandled rejection
+                      void getFeedbackUrl().then((result) => {
+                        events.emit('external:open', result)
+                      })
                     }}
                     className="command-prompt-get-feedback mr-1 whitespace-nowrap"
                   >

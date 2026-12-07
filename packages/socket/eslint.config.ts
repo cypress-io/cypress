@@ -1,4 +1,6 @@
-import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, noMisusedPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+
+const typeAwareFiles = ['lib/**/*.ts']
 
 export default [
   ...baseConfig,
@@ -13,7 +15,15 @@ export default [
       },
     },
   },
-  noFloatingPromisesConfig(['lib/**/*.ts']),
+  noFloatingPromisesConfig(typeAwareFiles),
+  {
+    ...noMisusedPromisesConfig(typeAwareFiles),
+    // Fixing these hits changes how a failure is handled, so each gets a change of its own
+    ignores: [
+      'lib/client/cdp-browser.ts',
+      'lib/node/cdp-socket.ts',
+    ],
+  },
   {
     // Specs may use sync fs and the other APIs restricted in shipped code
     files: ['test/**'],

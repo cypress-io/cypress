@@ -810,7 +810,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
       // if we're the first call onto a cy
       // command, then kick off the run
-      if (!cy.state('promise')) {
+      if (cy.state('promise') == null) {
         if (cy.state('returnedCustomPromise')) {
           cy.warnMixingPromisesAndCommands()
         }
@@ -891,7 +891,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
       // if we're the first call onto a cy
       // command, then kick off the run
-      if (!cy.state('promise')) {
+      if (cy.state('promise') == null) {
         cy.runQueue()
       }
 

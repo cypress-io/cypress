@@ -26,7 +26,7 @@ describe('CloudDataSource development workspace', () => {
       source: new CloudDataSource({
         fetch,
         getUser: () => ({ authToken: 'test-token' }),
-        logout: vi.fn(),
+        logout: vi.fn().mockResolvedValue(undefined),
         invalidateClientUrqlCache: vi.fn(),
       }),
     }

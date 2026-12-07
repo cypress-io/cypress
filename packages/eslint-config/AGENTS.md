@@ -26,7 +26,7 @@ src/
   nodeConfig.ts         Opt-in Node runtime-floor and dependency checks (eslint-plugin-n) for Node-side workspaces, plus `userNodeConfig` for code on the user's Node
   reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given, and `frontendReactConfig()`, the same rules for every `.tsx` file in the Vue packages except their Vue JSX. Requires the plugin on call
   regexpConfig.ts       Opt-in regular expression checks (eslint-plugin-regexp) for every workspace's JS, TS and .vue scripts
-  typeAwareConfig.ts    `noFloatingPromisesConfig(files)`: opt-in `@typescript-eslint/no-floating-promises` with a project service, scoped to the files given
+  typeAwareConfig.ts    `noFloatingPromisesConfig(files)`: opt-in `@typescript-eslint/no-floating-promises` with a project service, scoped to the files given, and `noMisusedPromisesConfig(files)`, which adds `@typescript-eslint/no-misused-promises` on top
   vitestConfig.ts       Opt-in linting of Vitest specs (@vitest/eslint-plugin), for workspaces whose unit tests run on Vitest
   rules/                Cypress-authored rules, registered under the `@cypress/dev` namespace
   index.ts              Main entry: composes and exports the full flat-config array
@@ -187,6 +187,41 @@ These workspaces opt in, for their shipped source only:
 - `icons`: `index.ts` and `index.mts`
 
 Specs are left out (`config` and `reporter` predate this and keep theirs): they commonly start a promise and assert on it later, so the hits are mostly noise, and giving them a project service would slow lint further. The other workspaces don't opt in yet; adding one means fixing its hits and measuring its lint time first.
+
+### `noMisusedPromisesConfig`
+
+`noMisusedPromisesConfig(files)` turns on `@typescript-eslint/no-misused-promises` for `files`. It reports a promise where nothing will handle it: an async function passed as a callback, property, JSX attribute or override whose type expects a void return (an event listener, `setTimeout`, `forEach`, an `onClick`), and a promise used as a condition, which is always truthy. Like `noFloatingPromisesConfig`, it returns a single block. Add it after `noFloatingPromisesConfig`, with `files` inside that block's globs:
+
+```ts
+const typeAwareFiles = ['lib/**/*.ts']
+
+export default [
+  // ...
+  noFloatingPromisesConfig(typeAwareFiles),
+  noMisusedPromisesConfig(typeAwareFiles),
+]
+```
+
+The block sets only the rule and takes its project service from `noFloatingPromisesConfig`'s block, so it adds no parsing cost. A file outside those globs fails with `You have used a rule which requires type information`. To turn it on for part of a workspace, pass a narrower list, such as the files whose hits you have fixed, or leave files out with `ignores`:
+
+```ts
+{
+  ...noMisusedPromisesConfig(typeAwareFiles),
+  ignores: ['lib/agent.ts'],
+},
+```
+
+Fix a hit by deciding what should happen when the async work fails, and making the void-returning callback do it:
+
+- Forward the error to the path that already exists: `next(err)` for an Express handler, an `'error'` event on a request, the reply the other side is waiting for in an event-based protocol. `req.destroy(err)` emits `'error'` only once the request has a socket. Before that, as inside `Agent#addRequest`, it emits nothing and the request hangs; `http.Agent` fails such a request with `req.onSocket(null, err)`.
+- Otherwise catch and log it, with `ctx.logTraceError` in `data-context` or the module's `debug`. Catch only the failure you mean to handle: a `.catch` around a call that also runs listeners hides their errors too.
+
+Most hits are unhandled rejections today, which in the server process reach the handler in `server/lib/unhandled_exceptions.ts`, which logs them and exits. A fix that catches one changes what users see when that work fails, so treat it as a behaviour change: put it in a change of its own, and check the failure path with a test that uses real objects rather than stubs.
+- When a library awaits the callback itself, a hit is a false positive. Turn off only that sub-option (`checksVoidReturn: { arguments: false }`, say) for the files that use the library, and name the library in a comment. Never turn off `checksVoidReturn` as a whole.
+
+A condition hit is usually a check that a promise has been stored, which `== null` says directly.
+
+These workspaces opt in, for the same files as `noFloatingPromisesConfig`: `https-proxy`, `socket`, `resolve-dist`, `network`, `launcher`, `driver`, `data-context`, `scaffold-config`, `config`, `reporter` and `icons`. Each lists the files whose hits are still unfixed in `ignores`. `server`, `proxy` and `net-stubbing` don't opt in yet.
 
 ## `reactConfig`
 

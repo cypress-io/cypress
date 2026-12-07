@@ -1,4 +1,6 @@
-import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, noMisusedPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+
+const typeAwareFiles = ['index.ts', 'lib/**/*.ts']
 
 export default [
   ...baseConfig,
@@ -13,7 +15,8 @@ export default [
       },
     },
   },
-  noFloatingPromisesConfig(['index.ts', 'lib/**/*.ts']),
+  noFloatingPromisesConfig(typeAwareFiles),
+  noMisusedPromisesConfig(typeAwareFiles),
   // `build-prod` compiles in place, next to the sources
   {
     ignores: ['index.js', 'lib/**/*.js'],

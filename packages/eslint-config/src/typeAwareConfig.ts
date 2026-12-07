@@ -23,3 +23,19 @@ export const noFloatingPromisesConfig = (files: string[]): Linter.Config => {
     },
   }
 }
+
+/**
+ * Reports promises passed where nothing handles them: an async callback given
+ * to an API that expects a void return, an async method overriding a void one,
+ * or a promise tested as a condition. Add the block it returns after
+ * `noFloatingPromisesConfig`, with `files` inside that block's globs: this
+ * block adds no parser options, so the project service comes from there.
+ */
+export const noMisusedPromisesConfig = (files: string[]): Linter.Config => {
+  return {
+    files,
+    rules: {
+      '@typescript-eslint/no-misused-promises': 'error',
+    },
+  }
+}

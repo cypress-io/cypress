@@ -1,4 +1,6 @@
-import { baseConfig, compatConfig, jsonConfig, noFloatingPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, compatConfig, jsonConfig, noFloatingPromisesConfig, noMisusedPromisesConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+
+const typeAwareFiles = ['index.ts', 'src/**/*.ts']
 
 export default [
   ...baseConfig,
@@ -14,7 +16,15 @@ export default [
       },
     },
   },
-  noFloatingPromisesConfig(['index.ts', 'src/**/*.ts']),
+  noFloatingPromisesConfig(typeAwareFiles),
+  {
+    ...noMisusedPromisesConfig(typeAwareFiles),
+    // Fixing these hits changes how a failure is handled, so each gets a change of its own
+    ignores: [
+      'src/cross-origin/origin_fn.ts',
+      'src/cy/commands/sessions/utils.ts',
+    ],
+  },
   {
     // Specs may use sync fs and the other APIs restricted in shipped code
     files: ['cypress/**', 'test/**'],

@@ -24,7 +24,7 @@ describe('CloudDataSource', () => {
   let cloudDataSource: CloudDataSource
   let fetchStub: Mock<() => Promise<Response>>
   let getUserStub: Mock<() => { authToken: string } | null>
-  let logoutStub: Mock<() => void>
+  let logoutStub: Mock<() => Promise<void>>
   let invalidateCacheStub: Mock<() => void>
   let ctx: DataContext
 
@@ -35,6 +35,7 @@ describe('CloudDataSource', () => {
     getUserStub = vi.fn()
     getUserStub.mockReturnValue({ authToken: '1234' })
     logoutStub = vi.fn()
+    logoutStub.mockResolvedValue(undefined)
     invalidateCacheStub = vi.fn()
     ctx = createTestDataContext('open')
     cloudDataSource = new CloudDataSource({
