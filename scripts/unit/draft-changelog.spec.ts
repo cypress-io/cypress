@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fitDiffs, formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -104,19 +104,6 @@ describe('draft-changelog', () => {
       { number: 35566, issues: [] },
       { number: 3556, issues: [] },
     ])).toEqual([35566, 3556])
-  })
-
-  it('caps each diff and splits what the small ones leave among the large ones', () => {
-    expect(fitDiffs(['a'.repeat(10), 'b'.repeat(100), 'c'.repeat(100)], 70, 50)).toEqual([
-      { diff: 'a'.repeat(10), truncated: false },
-      { diff: 'b'.repeat(30), truncated: true },
-      { diff: 'c'.repeat(30), truncated: true },
-    ])
-
-    expect(fitDiffs(['a'.repeat(10), 'b'.repeat(100)], 1000, 50)).toEqual([
-      { diff: 'a'.repeat(10), truncated: false },
-      { diff: 'b'.repeat(50), truncated: true },
-    ])
   })
 
   it('takes the newest sections as style examples', () => {
