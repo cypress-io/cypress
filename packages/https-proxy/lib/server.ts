@@ -195,52 +195,52 @@ export class Server {
       sem = (sslSemaphores[hostname] = semaphore(1))
     }
 
-    return sem.take(async () => {
-      const leave = () => {
-        return process.nextTick(() => {
-          return sem.leave()
-        })
-      }
-
+    const connectThroughSslServer = async () => {
       sslServer = sslServers[hostname]
 
       if (sslServer) {
-        leave()
-
         return makeConnection(sslServer.port)
       }
 
       let port: number
 
       try {
-        try {
-          port = await this._getPortFor(hostname)
-        } catch (err) {
-          debug('Error adding context, deleting certs and regenning %o', { hostname, err })
+        port = await this._getPortFor(hostname)
+      } catch (err) {
+        debug('Error adding context, deleting certs and regenning %o', { hostname, err })
 
-          // files on disk can be corrupted, so try again
-          // @see https://github.com/cypress-io/cypress/issues/8705
-          await this._ca.clearDataForHostname(hostname)
+        // files on disk can be corrupted, so try again
+        // @see https://github.com/cypress-io/cypress/issues/8705
+        await this._ca.clearDataForHostname(hostname)
 
-          port = await this._getPortFor(hostname)
-        }
+        port = await this._getPortFor(hostname)
+      }
 
-        sslServers[hostname] = { port }
+      sslServers[hostname] = { port }
 
-        leave()
+      return makeConnection(port)
+    }
 
-        return makeConnection(port)
-      } catch (e) {
+    // `semaphore` ignores what the task returns, so the task fails the
+    // connection itself when the SNI server can't be started
+    return sem.take(() => {
+      connectThroughSslServer()
+      .finally(() => {
+        process.nextTick(() => {
+          return sem.leave()
+        })
+      })
+      .catch((e) => {
         debug('Error making connection %o', { e })
 
         browserSocket.destroy(e)
 
-        leave()
-
-        if (this._onError) {
-          return this._onError(e, browserSocket, head)
+        try {
+          this._onError?.(e, browserSocket, head)
+        } catch (onErrorErr) {
+          debug('onError threw while handling a failed connection %o', { onErrorErr })
         }
-      }
+      })
     })
   }
 

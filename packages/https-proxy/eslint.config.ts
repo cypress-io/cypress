@@ -16,13 +16,7 @@ export default [
     },
   },
   noFloatingPromisesConfig(typeAwareFiles),
-  {
-    ...noMisusedPromisesConfig(typeAwareFiles),
-    // Fixing these hits changes how a failure is handled, so each gets a change of its own
-    ignores: [
-      'lib/server.ts',
-    ],
-  },
+  noMisusedPromisesConfig(typeAwareFiles),
   {
     // Keeps esm/ loadable by anyone importing it through Node's ESM loader, which won't guess a missing extension
     files: ['lib/**/*.ts'],
