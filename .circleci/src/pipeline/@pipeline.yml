@@ -3281,10 +3281,35 @@ jobs:
                 -H "Accept: application/vnd.github+json" \
                 "$API/$1" -d "$2"
             }
+            # Prints the HTTP status and writes the body to $2.
+            get () {
+              curl -sS -o "$2" -w '%{http_code}' \
+                -H "Authorization: Bearer $RELEASE_GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "$API/$1"
+            }
 
+            # A rerun after a partial failure finds the tag or release the earlier attempt made.
             TAG="v$VERSION"
-            TAG_SHA=$(post git/tags "$(jq -n --arg t "$TAG" --arg s "$SHA" '{tag: $t, message: $t, object: $s, type: "commit"}')" | jq -r .sha)
-            post git/refs "$(jq -n --arg t "$TAG" --arg s "$TAG_SHA" '{ref: "refs/tags/\($t)", sha: $s}')" > /dev/null
+            REF_STATUS=$(get "git/ref/tags/$TAG" /tmp/tag-ref)
+            if [[ "$REF_STATUS" == 404 ]]; then
+              TAG_SHA=$(post git/tags "$(jq -n --arg t "$TAG" --arg s "$SHA" '{tag: $t, message: $t, object: $s, type: "commit"}')" | jq -r .sha)
+              post git/refs "$(jq -n --arg t "$TAG" --arg s "$TAG_SHA" '{ref: "refs/tags/\($t)", sha: $s}')" > /dev/null
+            elif [[ "$REF_STATUS" == 200 ]]; then
+              TAGGED=$(jq -r .object.sha /tmp/tag-ref)
+              if [[ "$(jq -r .object.type /tmp/tag-ref)" == tag ]]; then
+                [[ "$(get "git/tags/$TAGGED" /tmp/tag-object)" == 200 ]] || { cat /tmp/tag-object; exit 1; }
+                TAGGED=$(jq -r .object.sha /tmp/tag-object)
+              fi
+              if [[ "$TAGGED" != "$SHA" ]]; then
+                echo "$TAG already exists and points at $TAGGED, not $SHA"
+                exit 1
+              fi
+              echo "$TAG already points at $SHA"
+            else
+              echo "GET git/ref/tags/$TAG returned $REF_STATUS: $(cat /tmp/tag-ref)"
+              exit 1
+            fi
 
             # A previous major must not become the repo's latest release.
             if [[ "$BRANCH" == "develop" ]]; then
@@ -3293,9 +3318,17 @@ jobs:
               MAKE_LATEST=false
             fi
 
-            post releases "$(jq -n --arg t "$TAG" --arg l "$MAKE_LATEST" --arg a "${VERSION//./-}" \
-              '{tag_name: $t, name: $t, body: "Changelog: https://docs.cypress.io/app/references/changelog#\($a)", make_latest: $l}')" \
-              | jq -r .html_url
+            RELEASE_STATUS=$(get "releases/tags/$TAG" /tmp/release)
+            if [[ "$RELEASE_STATUS" == 200 ]]; then
+              echo "The $TAG release already exists: $(jq -r .html_url /tmp/release)"
+            elif [[ "$RELEASE_STATUS" == 404 ]]; then
+              post releases "$(jq -n --arg t "$TAG" --arg l "$MAKE_LATEST" --arg a "${VERSION//./-}" \
+                '{tag_name: $t, name: $t, body: "Changelog: https://docs.cypress.io/app/references/changelog#\($a)", make_latest: $l}')" \
+                | jq -r .html_url
+            else
+              echo "GET releases/tags/$TAG returned $RELEASE_STATUS: $(cat /tmp/release)"
+              exit 1
+            fi
 
   # Redeploying unchanged content makes no commit, so this runs on every
   # develop release rather than only after a kitchensink bump.
