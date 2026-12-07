@@ -36,9 +36,8 @@ const testStaticAssets = async (buildResourcePath) => {
       ],
       testAssetStrings: [
         [
-          // DevTools fetches an external map only while it is open; an inline one would sit in every runner page
-          (str) => str.split('\n').slice(-1)[0] === '//# sourceMappingURL=cypress_runner.js.map',
-          'expected the last line to link the external cypress_runner.js.map, ensure `runner/webpack.config.ts` builds a source map in production',
+          (str) => !str.split('\n').slice(-1)[0].includes('//# sourceMappingURL'),
+          'sourcemaps were detected, ensure `web-config/webpack.config.base.ts` does not have sourcemaps enabled in production',
         ],
         [
           // only the production config's DefinePlugin replaces these comparisons
@@ -46,7 +45,7 @@ const testStaticAssets = async (buildResourcePath) => {
           'process.env.NODE_ENV comparisons were found, ensure webpack is run with NODE_ENV=production',
         ],
       ],
-      sourceMap: true,
+      minLineCount: 5000,
     }),
     testPackageStaticAssets({
       // the React that the app publishes to the runner must be the production build
@@ -145,7 +144,6 @@ const testPackageStaticAssets = async (options = {}) => {
     testAssetStrings: [],
     minLineCount: 0,
     maxLineCount: 0,
-    sourceMap: false,
   })
 
   const foundAssets = await globAsync(opts.assetGlob)
@@ -173,14 +171,6 @@ const testPackageStaticAssets = async (options = {}) => {
     opts.testAssetStrings.forEach(([testFn, errorMsg]) => {
       assert(testFn(fileStr), `Error in ${path}: ${errorMsg}`)
     })
-
-    if (opts.sourceMap) {
-      const map = await fs.readJson(`${path}.map`)
-
-      assert(map.sources.length && map.sourcesContent?.length === map.sources.length && map.sourcesContent.every(Boolean), stripIndent`
-      Error in ${chalk.red(`${path}.map`)}: expected sourcesContent for every source, so DevTools can show the original code.
-      `)
-    }
 
     const lineCount = (fileStr.match(/\n/g) || '').length + 1
 

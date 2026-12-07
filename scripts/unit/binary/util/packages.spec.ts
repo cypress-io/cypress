@@ -228,49 +228,6 @@ describe('testStaticAssets', () => {
     })).rejects.toThrow('assets to be found')
   })
 
-  it('can detect a source map without the original sources', async () => {
-    const buildDir = 'resources/app'
-
-    await writeFiles('.', {
-      [buildDir]: {
-        'packages': {
-          'runner': {
-            'dist': {
-              'runner.js': 'minified code;\n//# sourceMappingURL=runner.js.map',
-              'runner.js.map': JSON.stringify({ version: 3, sources: ['cypress://driver/src/main.ts'], sourcesContent: [null], mappings: 'AAAA' }),
-            },
-          },
-        },
-      },
-    })
-
-    await expect(testPackageStaticAssets({
-      assetGlob: `${buildDir}/packages/runner/dist/*.js`,
-      sourceMap: true,
-    })).rejects.toThrow('sourcesContent')
-  })
-
-  it('can detect a missing source map', async () => {
-    const buildDir = 'resources/app'
-
-    await writeFiles('.', {
-      [buildDir]: {
-        'packages': {
-          'runner': {
-            'dist': {
-              'runner.js': 'minified code;',
-            },
-          },
-        },
-      },
-    })
-
-    await expect(testPackageStaticAssets({
-      assetGlob: `${buildDir}/packages/runner/dist/*.js`,
-      sourceMap: true,
-    })).rejects.toThrow('runner.js.map')
-  })
-
   it('can detect asset with too many lines', async () => {
     const buildDir = 'resources/app'
 

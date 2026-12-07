@@ -1,7 +1,6 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import path from 'path'
-import TerserPlugin from 'terser-webpack-plugin'
 import type webpack from 'webpack'
 
 const commonConfig = getCommonConfig()
@@ -20,33 +19,6 @@ const prismPlugin = [require.resolve('babel-plugin-prismjs'), {
 
 // @ts-expect-error - plugins is typed from web-config's own entries, none of which take prism's options
 babelLoader.options.plugins.push(prismPlugin)
-
-// Every runner page holds the bundle's source text, so production builds ship it minified, with an
-// external source map that DevTools loads only when it is open
-const productionBundleConfig: webpack.Configuration = process.env.NODE_ENV === 'production' ? {
-  devtool: 'source-map',
-  optimization: {
-    ...commonConfig.optimization,
-    minimize: true,
-    minimizer: [new TerserPlugin({
-      terserOptions: {
-        // stack frames name functions after their source identifiers, and the driver drops its own
-        // frames by those names, so nothing is renamed or inlined
-        mangle: false,
-        compress: false,
-        format: { ascii_only: true },
-      },
-      // ascii_only doesn't escape comments, and license headers such as jQuery.scrollTo's aren't ASCII
-      extractComments: true,
-    })],
-  },
-} : {}
-
-const bundleOutput = {
-  path: path.resolve(__dirname, 'dist'),
-  filename: '[name].js',
-  devtoolModuleFilenameTemplate: 'cypress://[namespace]/[resource-path]',
-}
 
 // Scoped to requests made from source-map's own files, so any other
 // package that needs the rest of whatwg-url's API still gets it.
@@ -84,13 +56,15 @@ const assertNoWhatwgUrlPlugin: webpack.WebpackPluginInstance = {
 
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
-  ...productionBundleConfig,
   module: driverBundleModule,
   plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_runner: [path.resolve(__dirname, 'src/assert-host-modules.ts'), path.resolve(__dirname, 'src/index.ts')],
   },
-  output: bundleOutput,
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+  },
   externalsType: 'window',
   externals: Object.fromEntries(HOST_MODULE_SPECIFIERS.map((specifier) => [specifier, [HOST_MODULES_GLOBAL, specifier]])),
 }
@@ -133,13 +107,15 @@ mainConfig.resolve = {
 
 const crossOriginConfig: webpack.Configuration = {
   ...commonConfig,
-  ...productionBundleConfig,
   module: driverBundleModule,
   plugins: [...commonConfig.plugins, assertNoWhatwgUrlPlugin],
   entry: {
     cypress_cross_origin_runner: [path.resolve(__dirname, 'src/cross-origin.ts')],
   },
-  output: bundleOutput,
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+  },
 }
 
 const mainInjectionConfig: webpack.Configuration = {
