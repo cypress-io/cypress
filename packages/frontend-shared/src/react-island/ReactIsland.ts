@@ -10,11 +10,11 @@ import { toRawDeep } from './toRawDeep'
  * Renders a React component inside a Vue tree. The island is a leaf: Vue slots
  * can't render inside it, so pass callbacks as function props instead.
  *
- * React re-renders whenever `props` changes, including a reactive object
- * reached through its plain objects and arrays, and unmounts with the Vue
- * component. A reactive object changed in place reaches React as the same
- * object, so a `React.memo` child or a hook that depends on it won't see the
- * change: replace the object, or pass the values React needs as props.
+ * React re-renders whenever `props` changes, including a change inside a
+ * reactive object reached through its plain objects and arrays. A reactive
+ * object changed in place reaches React as the same object, so a `React.memo`
+ * child or a hook that depends on it won't see the change: replace the object,
+ * or pass the values React needs as props.
  *
  * Attributes other than `component` and `props`, such as `class` or `data-cy`,
  * go to the island's container element, not to React.

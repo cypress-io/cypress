@@ -66,9 +66,8 @@ describe('ReactIsland', () => {
 
     cy.get('[data-cy="react-owner"]').should('have.text', 'Owner: Marcus Chen')
 
-    cy.get('@onPropsReceived').should((stub) => {
-      // Safe because the alias names the sinon stub created above
-      const calls = (stub as unknown as sinon.SinonStub).getCalls()
+    cy.get('@onPropsReceived').should(() => {
+      const calls = onPropsReceived.getCalls()
 
       expect(calls).to.have.length.greaterThan(1)
 

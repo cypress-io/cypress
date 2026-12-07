@@ -21,12 +21,10 @@ function clonePlainObject (raw: Record<PropertyKey, unknown>): Record<PropertyKe
  * children changed, so unchanged objects keep their identity for React's
  * comparisons.
  *
- * Only arrays and plain objects are walked. Class instances, such as stores and
- * the event manager, and built-ins such as Map and Set pass through as their raw
- * selves without being traversed, so changing one in place doesn't re-render
- * React.
- * A Vue ref is a class instance too, so one stored in a reactive array, where
- * Vue doesn't unwrap it, arrives as the ref rather than its value.
+ * Only arrays and plain objects are walked. Anything else, such as a store, the
+ * event manager, a Map or a Set, passes through as its raw self, so changing one
+ * in place doesn't re-render React. That includes a Vue ref stored in a reactive
+ * array, where Vue doesn't unwrap it: React receives the ref, not its value.
  *
  * Children are read through `value`, not through its raw object, so when this
  * runs inside a Vue effect, every reactive property it reads becomes a
@@ -51,11 +49,11 @@ export function toRawDeep<T> (value: T, seen = new Map<object, unknown>()): T {
   // A cycle back to this container resolves to the raw object
   seen.set(raw, raw)
 
-  let result: object
+  // Safe because `value` is either `raw` or a Vue proxy of it, so it has the same shape
+  const source = value as unknown as Record<PropertyKey, unknown> | unknown[]
+  let result: object = raw
 
-  if (Array.isArray(raw)) {
-    // Safe because `raw` is an array, and toRaw returns the target of a proxy unchanged in shape
-    const source = value as unknown as unknown[]
+  if (Array.isArray(raw) && Array.isArray(source)) {
     let copy: unknown[] | undefined
 
     for (let i = 0; i < source.length; i++) {
@@ -68,10 +66,8 @@ export function toRawDeep<T> (value: T, seen = new Map<object, unknown>()): T {
     }
 
     result = copy ?? raw
-  } else {
-    // Safe because `raw` is a plain object, and toRaw returns the target of a proxy unchanged in shape
-    const source = value as unknown as Record<string, unknown>
-    let copy: Record<string, unknown> | undefined
+  } else if (!Array.isArray(raw) && !Array.isArray(source)) {
+    let copy: Record<PropertyKey, unknown> | undefined
 
     for (const key of Object.keys(source)) {
       const child = toRawDeep(source[key], seen)
