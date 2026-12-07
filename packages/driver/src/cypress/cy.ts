@@ -289,8 +289,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.assert = assertions.assert
     this.verifyUpcomingAssertions = assertions.verifyUpcomingAssertions
 
-    const onFinishAssertions = function () {
-      return assertions.finishAssertions.apply(window, arguments as any)
+    const onFinishAssertions = function (...args: Parameters<typeof assertions.finishAssertions>) {
+      return assertions.finishAssertions.apply(window, args)
     }
 
     const retries = createRetries(Cypress, state, this.timeout, this.clearTimeout, this.whenStable, onFinishAssertions)
@@ -700,8 +700,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- see above
     const cy = this
 
-    cy[name] = function () {
-      return fn.apply(cy.runnableCtx(name), arguments)
+    cy[name] = function (...args) {
+      return fn.apply(cy.runnableCtx(name), args)
     }
   }
 
@@ -1003,6 +1003,12 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     const cy = this
 
     runnable.fn = function () {
+      // Assigning `args[0]` below leaves an arguments object's length alone, so
+      // the test function gets `done` only when mocha passed one; a rest array
+      // would grow and pass it regardless
+      // eslint-disable-next-line prefer-rest-params
+      const args = arguments
+
       restore()
 
       const timeout = cy.config('defaultCommandTimeout')
@@ -1024,9 +1030,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
         let done
 
         if (fn.length) {
-          const originalDone = arguments[0]
+          const originalDone = args[0]
 
-          arguments[0] = (done = function (err) {
+          args[0] = (done = function (err) {
             if (isStaleRun()) {
               return null
             }
@@ -1048,7 +1054,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
           cy.state('done', done)
         }
 
-        let ret = __stackReplacementMarker(fn, this, arguments)
+        let ret = __stackReplacementMarker(fn, this, args)
 
         // if we returned a value from fn
         // and enqueued some new commands

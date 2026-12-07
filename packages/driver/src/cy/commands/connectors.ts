@@ -154,7 +154,7 @@ export default function (Commands, Cypress, cy, state) {
     // we fall back to the .its() error messages.
     const cmd = this.get('name') === 'invoke' ? 'invoke' : 'its'
 
-    Cypress.ensure.isChildCommand(this, arguments, cy)
+    Cypress.ensure.isChildCommand(this, [path], cy)
 
     if (args.length) {
       $errUtils.throwErrByPath('invoke_its.invalid_num_of_args', { args: { cmd } })

@@ -306,10 +306,10 @@ const sendResponse = function (req, res, responseBody) {
   return new Promise<void>((resolve) => {
     const _writeRaw = res._writeRaw
 
-    res._writeRaw = function () {
+    res._writeRaw = function (...args) {
       resolve()
 
-      return _writeRaw.apply(this, arguments)
+      return _writeRaw.apply(this, args)
     }
 
     if (_.isFunction(responseBody)) {
