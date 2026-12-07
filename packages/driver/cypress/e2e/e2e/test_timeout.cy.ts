@@ -1,10 +1,16 @@
 describe('testTimeout', () => {
-  it('fails the running command the way a command timeout does', { testTimeout: 200 }, () => {
+  const collectLogs = () => {
     const logs: Cypress.Log[] = []
 
     cy.on('log:added', (attrs, log) => {
       logs.push(log)
     })
+
+    return logs
+  }
+
+  it('fails the running command the way a command timeout does', { testTimeout: 200 }, () => {
+    const logs = collectLogs()
 
     cy.on('fail', (err) => {
       const waitLog = logs.find((log) => log.get('name') === 'wait')
@@ -19,11 +25,7 @@ describe('testTimeout', () => {
   })
 
   it('fails a command still waiting for the page to settle', { testTimeout: 200, pageLoadTimeout: 2000 }, () => {
-    const logs: Cypress.Log[] = []
-
-    cy.on('log:added', (attrs, log) => {
-      logs.push(log)
-    })
+    const logs = collectLogs()
 
     cy.on('fail', (err) => {
       const wrapLog = logs.find((log) => log.get('name') === 'wrap')
@@ -38,6 +40,138 @@ describe('testTimeout', () => {
     })
 
     cy.wrap(null)
+  })
+
+  describe('with cy.session()', () => {
+    const sessionId = 'test-timeout-validation'
+    let validationMs = 0
+
+    // cy.session() rejects a cached session whose setup or validate source
+    // changed, so both tests pass the same functions.
+    const setup = () => {}
+    const validate = () => {
+      // eslint-disable-next-line cypress/no-unnecessary-waiting -- validation has to outlast testTimeout for the limit to pass during it
+      cy.wait(validationMs)
+    }
+
+    before(async () => {
+      await Cypress.session.clearAllSavedSessions()
+    })
+
+    it('creates the session for the next test to restore', () => {
+      cy.session(sessionId, setup, { validate })
+    })
+
+    it('fails the test when the limit passes while validating a restored session', { testTimeout: 1000 }, () => {
+      validationMs = 2000
+
+      const logs = collectLogs()
+
+      cy.on('fail', (err) => {
+        const sessionLog = logs.find((log) => log.get('sessionInfo')?.id === sessionId)
+        const validateLog = logs.find((log) => log.get('displayName') === 'Validate session')
+
+        expect(err.message).to.include('ran longer than `testTimeout` (`1000ms`)')
+        expect(err.message).not.to.include('This error occurred while validating')
+        expect(sessionLog?.get('state')).to.eq('failed')
+        expect(validateLog?.get('state')).to.eq('failed')
+      })
+
+      cy.session(sessionId, setup, { validate })
+
+      // Only reached if cy.session() recovers from the time limit and recreates
+      // the session
+      cy.then(() => {
+        throw new Error('testTimeout should have failed the test while cy.session() validated the restored session')
+      })
+    })
+  })
+
+  describe('with cy.origin()', { browser: '!webkit' }, () => {
+    const lateMessage = 'ran in cy.origin() after its command was canceled'
+    const lateLogs: string[] = []
+
+    // Listens on Cypress rather than cy so it keeps hearing the spec bridge's
+    // logs after the test that ran cy.origin() has ended.
+    const onLogAdded = (attrs) => {
+      if (attrs.message === lateMessage) {
+        lateLogs.push(attrs.message)
+      }
+    }
+
+    before(() => {
+      Cypress.on('log:added', onLogAdded)
+    })
+
+    after(() => {
+      Cypress.removeListener('log:added', onLogAdded)
+    })
+
+    const runSlowOriginCallback = (waitMs: number) => {
+      cy.visit('/fixtures/primary-origin.html')
+      cy.get('a[data-cy="cross-origin-secondary-link"]').click()
+
+      cy.origin('http://www.foobar.com:3500', { args: { waitMs, lateMessage } }, ({ waitMs, lateMessage }) => {
+        cy.wait(waitMs)
+        cy.log(lateMessage)
+      })
+    }
+
+    it('fails cy.origin() when the limit passes during its callback', { testTimeout: 2000 }, () => {
+      const logs = collectLogs()
+
+      cy.on('fail', (err) => {
+        const originLog = logs.find((log) => log.get('name') === 'origin')
+
+        expect(err.message).to.include('ran longer than `testTimeout` (`2000ms`)')
+        expect(originLog?.get('state')).to.eq('failed')
+        expect(originLog?.get('error')).to.eq(err)
+      })
+
+      runSlowOriginCallback(3000)
+    })
+
+    // Checks for the cy.log() left in the previous test's callback. If the spec
+    // bridge wasn't told to stop, it runs during this test and onLogAdded
+    // records it.
+    it('stops the commands left in the cy.origin() callback', () => {
+      // eslint-disable-next-line cypress/no-unnecessary-waiting -- has to outlast the wait in the callback above for its next command to have run
+      cy.wait(3000)
+
+      cy.then(() => {
+        expect(lateLogs).to.be.empty
+      })
+    })
+
+    // The reporter's Stop button calls Cypress.stop(), which cancels the
+    // command queue through cy.stop()
+    it('stops the commands left in the cy.origin() callback when the run is stopped', (done) => {
+      lateLogs.length = 0
+
+      // Stops once the spec bridge reports the wait in the callback, which
+      // means the callback is running
+      const onWaitStarted = (attrs) => {
+        if (attrs.name !== 'wait') return
+
+        Cypress.removeListener('log:added', onWaitStarted)
+        Cypress.cy.stop()
+
+        // Long enough for the wait in the callback to finish and its next
+        // command to run
+        setTimeout(() => {
+          try {
+            expect(lateLogs).to.be.empty
+            done()
+          } catch (err) {
+            done(err)
+          }
+        }, 3000)
+      }
+
+      Cypress.on('log:added', onWaitStarted)
+
+      runSlowOriginCallback(2000)
+    })
   })
 
   it('leaves a test without a limit to run as long as it takes', () => {

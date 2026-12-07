@@ -104,6 +104,16 @@ describe('test_timeout', () => {
       expect(cy.fail).not.toHaveBeenCalled()
     })
 
+    it('flags the error so commands that recover from failures leave it alone', () => {
+      const cy = createCy({ current: 'pending' })
+      const test = createTest()
+
+      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+
+      vi.advanceTimersByTime(1000)
+      expect(cy.reject).toHaveBeenCalledWith(expect.objectContaining({ isTestTimeout: true }))
+    })
+
     it('uses the test\'s override over the global value', () => {
       const cy = createCy()
       const test = createTest(500)

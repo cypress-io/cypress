@@ -100,10 +100,13 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
     deadline = deadlines[group] = at
 
     timer = setTimeout(() => {
-      const err = $errUtils.errByPath(errPath, {
+      // Commands that recover from a failure, such as cy.session() recreating
+      // a session whose validation failed, check this flag so they don't
+      // recover from running out of time.
+      const err = Object.assign($errUtils.errByPath(errPath, {
         runnable: hookName ? `\`${hookName}\` hook` : 'test',
         ms: limit,
-      })
+      }), { isTestTimeout: true })
 
       failRunning(cy, err)
     }, at - Date.now())
