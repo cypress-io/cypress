@@ -26,7 +26,6 @@ export default [
       'graphql/schemaTypes/objectTypes/gql-Mutation.ts',
       'src/actions/NotificationActions.ts',
       'src/data/ProjectLifecycleManager.ts',
-      'src/polling/poller.ts',
       'src/sources/ProjectDataSource.ts',
       'src/sources/RelevantRunSpecsDataSource.ts',
     ],

@@ -37,6 +37,24 @@ describe('Poller', () => {
     expect(callback).toHaveBeenCalledTimes(2)
   })
 
+  it('logs a failed poll and keeps polling', async () => {
+    const error = new Error('getaddrinfo ENOTFOUND cloud.cypress.io')
+    const callback = vi.fn().mockRejectedValueOnce(error).mockResolvedValue(undefined)
+    const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
+    const interval = 5
+
+    const poller = new Poller(ctx, 'relevantRunChange', interval, callback)
+
+    const iterator = poller.start()
+
+    await vi.advanceTimersByTimeAsync(interval * 1000)
+
+    expect(logTraceError).toHaveBeenCalledWith(error)
+    expect(callback).toHaveBeenCalledTimes(2)
+
+    iterator.return(undefined)
+  })
+
   it('can change interval', async () => {
     const callback = vi.fn()
     const interval = 5

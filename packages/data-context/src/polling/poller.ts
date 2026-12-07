@@ -35,9 +35,7 @@ export class Poller<E extends EventType, T = never, M = never> {
     if (!this.#isPolling) {
       this.#isPolling = true
       debug(`starting poller for ${this.event}`)
-      this.#poll().catch((e) => {
-        debug('error executing poller %o', e)
-      })
+      this.#pollAndLogErrors()
     }
 
     return this.ctx.emitter.subscribeTo(this.event, {
@@ -66,7 +64,13 @@ export class Poller<E extends EventType, T = never, M = never> {
 
     debug(`calling poll callback for ${this.event}`)
 
-    await this.callback(this.subscriptions)
+    // A failed poll, such as a Cloud request during a network blip, is logged
+    // and the next one still runs
+    try {
+      await this.callback(this.subscriptions)
+    } catch (e) {
+      this.ctx.logTraceError(e)
+    }
 
     if (!this.#isPolling) {
       debug('poller terminated during callback')
@@ -75,10 +79,14 @@ export class Poller<E extends EventType, T = never, M = never> {
     }
 
     debug(`setting timeout with interval of ${this.pollingInterval} second`)
-    this.#timeout = setTimeout(async () => {
+    this.#timeout = setTimeout(() => {
       this.#timeout = undefined
-      await this.#poll()
+      this.#pollAndLogErrors()
     }, this.pollingInterval * 1000)
+  }
+
+  #pollAndLogErrors () {
+    this.#poll().catch(this.ctx.logTraceError)
   }
 
   #stop () {
