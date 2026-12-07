@@ -252,9 +252,12 @@ const precompressPlugin: webpack.WebpackPluginInstance = {
           const source = asset.buffer()
 
           return [
+            // Quality 9, not the maximum of 11: the server sends these over
+            // localhost, where 11's smaller output saves next to nothing, and
+            // 11 takes many times longer to compress.
             brotliCompress(source, {
               params: {
-                [zlib.constants.BROTLI_PARAM_QUALITY]: zlib.constants.BROTLI_MAX_QUALITY,
+                [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
                 [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
               },
             }).then((compressed) => ({ file: `${name}.br`, compressed })),
