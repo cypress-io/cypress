@@ -5,7 +5,12 @@ import { randomUUID } from 'crypto'
 import { decode, encode } from '../utils'
 import Debug from 'debug'
 
+const debug = Debug('cypress:server:socket:cdp-socket')
 const debugVerbose = Debug('cypress-verbose:server:socket:cdp-socket')
+
+const decodePayload = async (payload: string): Promise<any> => {
+  return decode(JSON.parse(payload))
+}
 
 /**
  * The subset of the CDP surface this socket needs. Satisfied by a real CDP
@@ -314,7 +319,7 @@ export class CDPSocket extends EventEmitter {
     this._cdpClient = undefined
   }
 
-  private processCDPRuntimeBinding = async (bindingCalledEvent: Protocol.Runtime.BindingCalledEvent) => {
+  private processCDPRuntimeBinding = (bindingCalledEvent: Protocol.Runtime.BindingCalledEvent) => {
     const { name, payload } = bindingCalledEvent
 
     if (name !== `cypressSendToServer-${this._namespace}`) {
@@ -331,11 +336,10 @@ export class CDPSocket extends EventEmitter {
 
     this._executionContextId = bindingCalledEvent.executionContextId
 
-    const data = JSON.parse(payload)
-
-    await decode(data).then((decoded: any) => {
-      const [event, callbackEvent, args] = decoded
-
+    // The rejection handler covers only a payload that fails to parse or
+    // decode. An error thrown by a listener rejects the promise `then`
+    // returns, which reaches the process-level unhandled rejection handler.
+    decodePayload(payload).then(([event, callbackEvent, args]) => {
       const callback = async (...callbackArgs: any[]) => {
         debugVerbose('emitting callback from browser %o', { callbackEvent, callbackArgs })
         await this.emit(callbackEvent, ...callbackArgs)
@@ -344,6 +348,8 @@ export class CDPSocket extends EventEmitter {
       debugVerbose('emitting message from browser %o', { event, callbackEvent, args })
 
       super.emit(event, ...args, callback)
+    }, (error) => {
+      debug('dropping message from browser that failed to decode %o', { error })
     })
   }
 }

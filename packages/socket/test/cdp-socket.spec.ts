@@ -297,6 +297,51 @@ describe('CDPSocket', () => {
       expect(lastEvaluateContextId(client)).toBe(1)
     })
 
+    it('drops a call whose payload fails to parse without rejecting', async () => {
+      const { client, socket } = await attachServer()
+      const listener = vi.fn()
+
+      createContext(client, { id: 1 })
+      socket.on('some:event', listener)
+
+      client.emit('Runtime.bindingCalled', {
+        name: 'cypressSendToServer-/__socket/default',
+        payload: '{"truncated":',
+        executionContextId: 1,
+      })
+
+      await flush()
+
+      expect(listener).not.toHaveBeenCalled()
+    })
+
+    it('leaves an error thrown by a listener to the process-level unhandled rejection handler', async () => {
+      const { client, socket } = await attachServer()
+      const listenerError = new Error('Cannot read properties of undefined (reading \'specs\')')
+
+      createContext(client, { id: 1 })
+      socket.on('some:event', () => {
+        throw listenerError
+      })
+
+      // vitest fails the run on any unhandled rejection, so stand in for its
+      // handler while this one is expected
+      const vitestHandlers = process.listeners('unhandledRejection')
+
+      process.removeAllListeners('unhandledRejection')
+
+      try {
+        const rejection = new Promise((resolve) => process.once('unhandledRejection', resolve))
+
+        await callBinding(client, 1, 'some:event', 'arg')
+
+        await expect(rejection).resolves.toBe(listenerError)
+      } finally {
+        process.removeAllListeners('unhandledRejection')
+        vitestHandlers.forEach((handler) => process.on('unhandledRejection', handler))
+      }
+    })
+
     it('drops a call from a child frame without redirecting replies to it', async () => {
       const { client, socket } = await attachServer()
       const listener = vi.fn()

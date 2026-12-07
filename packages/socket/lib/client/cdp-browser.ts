@@ -1,8 +1,11 @@
 /// <reference lib="dom" />
+import Debug from 'debug'
 import { v4 as uuidv4 } from 'uuid'
 import { decode, encode } from '../utils'
 import type { DefaultEventsMap } from '@socket.io/component-emitter'
 import { Emitter } from '@socket.io/component-emitter'
+
+const debug = Debug('cypress:socket:cdp-browser')
 
 // Match the shape socket.io-client's `Socket` exposes (it also extends this Emitter), so
 // `client()` and `createWebsocket()` can return either a real Socket or a CDPBrowserSocket.
@@ -26,14 +29,21 @@ export class CDPBrowserSocket extends Emitter<DefaultEventsMap, DefaultEventsMap
 
     this._namespace = namespace
 
-    const send = async (payload: string) => {
-      const parsed = JSON.parse(payload)
+    const decodePayload = async (payload: string): Promise<any> => {
+      return decode(JSON.parse(payload))
+    }
 
-      await decode(parsed).then(async (decoded: any) => {
-        const [event, callbackEvent, args] = decoded
-
+    // The server calls this through `Runtime.evaluate` without awaiting the
+    // result. The rejection handler covers only a payload that fails to parse
+    // or decode; an error thrown by a listener still surfaces as an unhandled
+    // rejection.
+    const send = (payload: string) => {
+      decodePayload(payload).then(([event, callbackEvent, args]) => {
         super.emit(event, ...args)
-        await this.emit(callbackEvent)
+
+        return this.emit(callbackEvent)
+      }, (error) => {
+        debug('dropping message from server that failed to decode %o', { error })
       })
     }
 
