@@ -1159,19 +1159,6 @@ A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `dat
 """
 scalar DateTime
 
-enum DevRelaunchAction {
-  dismiss
-  trigger
-}
-
-"""State associated/helpful for local development of Cypress"""
-type DevState {
-  """
-  When we have edited server related files, we may want to relaunch the client.
-  """
-  needsRelaunch: Boolean
-}
-
 """Represents an editor on the local machine"""
 type Editor {
   """Binary that opens the editor"""
@@ -1604,11 +1591,6 @@ type Mutation {
   """
   determineCohort(cohortConfig: CohortInput!): Cohort
 
-  """
-  Development only: Triggers or dismisses a prompted refresh by touching the file watched by our development scripts
-  """
-  devRelaunch(action: DevRelaunchAction!): Boolean
-
   """Dismisses a warning displayed by the frontend"""
   dismissWarning(id: ID!): Query
   e2eExamples: [ScaffoldedFile!]!
@@ -1957,9 +1939,6 @@ type Query {
 
   """The currently opened project"""
   currentProject: CurrentProject
-
-  """The state of any info related to local development of the runner"""
-  dev: DevState!
 
   """
   Whether the app was invoked from the CLI, false if user is using the binary directly (not invoked from package manager e.g. npm)
@@ -2320,9 +2299,6 @@ type Subscription {
 
   """Issued when cypress.config.js is re-executed due to a change"""
   configChange: CurrentProject
-
-  """Issued for internal development changes"""
-  devChange: DevState
 
   """Triggered when the base error or warning state changes"""
   errorWarningChange: Query

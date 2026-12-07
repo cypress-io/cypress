@@ -49,6 +49,7 @@ describe('cy/commands/navigation', () => {
       once: vi.fn(),
       // @ts-expect-error - MockedObject<$Cy> expects the listener to return the mocked $Cy, not the real one
       removeListener: vi.fn(),
+      driver: { commands: [], readsAutDirectly: true },
     }
 
     mockState = vi.fn()

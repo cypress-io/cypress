@@ -152,7 +152,15 @@ import { telemetry } from '@packages/telemetry/browser/client'
 telemetry.init({options})
 ```
 
-The browser singleton is also stored on window, in some cases when the telemetry package is included in multiple packages you can use the `attach` method to retrieve and setup the singleton from the instance saved on window.
+The browser singleton is also stored on window. A bundle that runs on a page where another bundle already called `init`, such as the driver inside `cypress_runner.js`, should import the attach entry instead. It forwards `startSpan`, `getSpan`, `findActiveSpan`, `endActiveSpanAndChildren` and `getActiveContextObject` to the singleton on window, and does nothing when there isn't one. It doesn't include the OpenTelemetry SDK, so the bundle doesn't ship a second copy.
+
+```js
+import { telemetry } from '@packages/telemetry/browser/attach'
+
+telemetry.getSpan('cypress:app')?.end()
+```
+
+The full client's `attach` method copies the singleton from window into that client, for bundles that need its other methods.
 
 ```js
 import { telemetry } from '@packages/telemetry/browser/client'

@@ -741,6 +741,8 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
           browserName: 'firefox',
           acceptInsecureCerts: true,
           webSocketUrl: true,
+          // the experimental driver answers the AUT's dialogs over BiDi, so Firefox must not dismiss them first
+          ...(options.experimentalDriver ? { unhandledPromptBehavior: 'ignore' } : {}),
           // @see https://developer.mozilla.org/en-US/docs/Web/WebDriver/Capabilities/firefoxOptions
           'moz:firefoxOptions': {
             profile: base64EncodedProfile,
@@ -846,7 +848,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
     }))
 
     debug('setting up firefox utils')
-    browserBidiClient = await firefoxUtil.setup({ automation, url, webdriverClient })
+    browserBidiClient = await firefoxUtil.setup({ automation, url, webdriverClient, remoteAutScript: options.remoteAutScript })
   } catch (err: unknown) {
     // delete the session so it doesn't leak into the next launch
     if (launchedSession) {
