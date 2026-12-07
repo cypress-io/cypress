@@ -479,6 +479,22 @@ describe('http/util/regex-rewriter', () => {
         expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(js)
       })
 
+      // The class is written out as the full `A`-`z` range, so these keep matching
+      // until the class is narrowed on purpose
+      it.each([
+        ['if (self === `.top`) run()', 'if (self === `.self`) run()'],
+        ['if (self == [["top"]]) run()', 'if (self == [["self"]]) run()'],
+      ])('rewrites %s, whose object is punctuation inside the A to z range', (js, rewritten) => {
+        expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(rewritten)
+      })
+
+      it.each([
+        'if (top === `.self) run()',
+        'if (top === ^.self) run()',
+      ])('leaves %s alone, since the object after top must be a letter or _', (js) => {
+        expect(regexRewriter.strip(js, { modifyObstructiveThirdPartyCode: true })).toEqual(js)
+      })
+
       it('only rewrites one-character objects when the flag is set', () => {
         const js = 'if (self === _.top) run()'
 
@@ -500,6 +516,9 @@ describe('http/util/regex-rewriter', () => {
         'top.locationFoo = true',
         'parent.framesStyle = true',
         'grandparent.frames.length',
+        '<div class="top-location"></div>',
+        '<nav class="parent frames"></nav>',
+        'top_location = 1',
       ])('leaves %s alone', (js) => {
         expect(regexRewriter.strip(js)).toEqual(js)
       })
@@ -604,6 +623,18 @@ while (!isTopMostWindow(parentOf) && satisfiesSameOrigin(parentOf.parent)) {
     parentOf = parentOf.parent;
 }\
 `)
+    })
+
+    it.each([
+      ['an assignment in a minified getter', '!function(n){return n=n.parent}(n)'],
+      ['an assignment in an unminified getter', 'function isTopMostWindow(w) {\n    return w = w.parent;\n}'],
+      ['an anonymous unminified getter', 'var isTopMostWindow = function (w) {\n    return w === w.parent;\n}'],
+      ['an unminified getter with no semicolon', 'function isTopMostWindow(w) {\n    return w === w.parent\n}'],
+      ['a minified getter that is not called right away', '!function(n){return n===n.parent}'],
+      ['a minified function that calls parent instead of returning it', '!function(n){return n===n.parent(n)}'],
+      ['a minified getter whose parameter is longer than one character', '!function(ab){return a===a.parent}(a)'],
+    ])('leaves %s alone', (_name, js) => {
+      expect(regexRewriter.strip(js)).toEqual(js)
     })
 
     describe('<base> target stripping', () => {

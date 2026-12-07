@@ -9,11 +9,11 @@ const topOrParentEqualityBeforeRe = /(\b(?:window|self)(?:\.|\[['"](?:top|self)[
 const topOrParentEqualityAfterRe = /(top|parent)((?:["']\])?\s*[!=]==?\s*(?:window|self)\b)/g
 
 // expand the equality checks to also look for patterns similar to e.self === e.top
-// The one-character object before `.top` or `.self` is anything from `A` to `z`,
-// which takes in `[\]^_` and backtick as well as letters, so minified `_.top` is
+// The one-character object before `.top` is anything from `A` to `z`, which
+// takes in `[\]^_` and backtick as well as letters, so minified `_.top` is
 // rewritten too
 const topOrParentExpandedEqualityBeforeRe = /(\b(?:window|self)(?:\.|\[['"](?:top|self)['"]\])?\s*[!=]==?\s*(?:(?:window|self|[A-Z[\\\]^_`a-z])(?:\.|\[['"]))?)(top|parent)\b/g
-const topOrParentExpandedEqualityAfterRe = /(top|parent)((?:["']\])?\s*[!=]==?\s*(?:window\b|\b(?:[A-Z[\\\]^_`a-z]\.)?self\b))/g
+const topOrParentExpandedEqualityAfterRe = /(top|parent)((?:["']\])?\s*[!=]==?\s*(?:window|(?:[a-zA-Z_]\.)?self)\b)/g
 
 // outright frame busting with top.window.location = 'https://www.foobar.com'
 const topWindowLocationRe = /(top)(\.window\.location\s?=)/g
