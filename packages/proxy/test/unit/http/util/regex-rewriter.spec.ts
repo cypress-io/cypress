@@ -665,13 +665,13 @@ while (!isTopMostWindow(parentOf) && satisfiesSameOrigin(parentOf.parent)) {
       })
 
       it.each([
-        ['a long whitespace run with no target', `<base${' '.repeat(50000)}>`],
-        ['a long whitespace run before another attribute', `<base href="/"${' '.repeat(50000)}target=_blank>`],
+        ['a long whitespace run with no target', `<base${' '.repeat(200000)}>`],
+        ['a long whitespace run before another attribute', `<base href="/"${' '.repeat(200000)}target=_blank>`],
       ])('handles %s in linear time', (_name, html) => {
         const start = performance.now()
 
         expect(regexRewriter.strip(html)).toEqual(html)
-        expect(performance.now() - start).toBeLessThan(200)
+        expect(performance.now() - start).toBeLessThan(1000)
       })
     })
 

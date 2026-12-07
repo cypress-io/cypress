@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import * as rewriter from '../../../../lib/http/util/rewriter'
+import type { InjectionOpts, SecurityOpts } from '../../../../lib/http/util/rewriter'
+
+const bootstrapOpts: InjectionOpts & SecurityOpts = {
+  url: 'http://localhost:3000/',
+  domainName: 'localhost',
+  wantsInjection: 'full',
+  wantsSecurityRemoved: false,
+  simulatedCookies: [],
+  shouldInjectDocumentDomain: true,
+  modifyObstructiveThirdPartyCode: false,
+  modifyObstructiveCode: false,
+  removeSRIAttributes: false,
+}
 
 describe('http/util/rewriter', () => {
   describe('html', () => {
@@ -61,30 +74,18 @@ describe('http/util/rewriter', () => {
       expect(result).toContain('id="cy-bootstrap"')
     })
 
-    it('injects into a script tag whose data-cy-bootstrap attribute follows other attributes', async () => {
+    it('keeps finding the bootstrap script when data-cy-bootstrap follows other attributes', async () => {
       const html = '<html><head><script type="module" data-cy-bootstrap></script></head><body></body></html>'
-      const opts = {
-        domainName: 'localhost',
-        wantsInjection: 'full',
-        shouldInjectDocumentDomain: true,
-      } as any
-
-      const result = await rewriter.html(html, opts)
+      const result = await rewriter.html(html, bootstrapOpts)
 
       expect(result).not.toContain('<head> <script')
       expect(result).toContain('<script type="module" data-cy-bootstrap>')
       expect(result).toContain('document.domain')
     })
 
-    it('does not treat a tag named scriptdata-cy-bootstrap as the bootstrap script', async () => {
+    it('keeps ignoring a tag named scriptdata-cy-bootstrap', async () => {
       const html = '<html><head><scriptdata-cy-bootstrap></scriptdata-cy-bootstrap></head><body></body></html>'
-      const opts = {
-        domainName: 'localhost',
-        wantsInjection: 'full',
-        shouldInjectDocumentDomain: true,
-      } as any
-
-      const result = await rewriter.html(html, opts)
+      const result = await rewriter.html(html, bootstrapOpts)
 
       expect(result).toContain('<head> <script')
     })
