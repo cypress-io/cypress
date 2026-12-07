@@ -31,8 +31,8 @@ describe('Browser Crash Handling', () => {
       snapshot: true,
       expectedExitCode: 1,
       onStdout (stdout) {
-        // TODO: also assert on the module API results in `outputPath` once
-        // the run writes valid JSON after exiting early
+        // TODO: also assert on the module API results in the run's output JSON
+        // once the run writes valid JSON after exiting early
         const running = stdout.split('Running:').length - 1
 
         expect(running).to.eq(1)
