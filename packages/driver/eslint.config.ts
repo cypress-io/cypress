@@ -22,7 +22,6 @@ export default [
     // Fixing these hits changes how a failure is handled, so each gets a change of its own
     ignores: [
       'src/cross-origin/origin_fn.ts',
-      'src/cy/commands/sessions/utils.ts',
     ],
   },
   {

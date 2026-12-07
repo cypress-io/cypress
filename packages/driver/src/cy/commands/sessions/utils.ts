@@ -210,7 +210,7 @@ function navigateAboutBlank ({ inBetweenTestsAndNextTestHasTestIsolationOn }: { 
     return Promise.resolve()
   }
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     cy.once('window:load', resolve)
 
     try {
@@ -218,13 +218,20 @@ function navigateAboutBlank ({ inBetweenTestsAndNextTestHasTestIsolationOn }: { 
     } catch (err) {
       // between tests there's no test for a throwing url:changed listener to fail, and the page must still reset
       if (!inBetweenTestsAndNextTestHasTestIsolationOn) {
+        cy.off('window:load', resolve)
+
         throw err
       }
 
       debug('url:changed listener threw while resetting the page: %o', err)
     }
 
-    return Cypress.action('cy:visit:blank', { testIsolation: true })
+    // the executor's return value is ignored, so a failed navigation has to
+    // reject here or the promise would wait for a window:load that never comes
+    Cypress.action('cy:visit:blank', { testIsolation: true }).catch((err) => {
+      cy.off('window:load', resolve)
+      reject(err)
+    })
   })
 }
 
