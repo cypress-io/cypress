@@ -100,18 +100,20 @@ export const insertSection = (mdx: string, version: string, releaseDate: string,
 export const toDocsLinks = async (text: string, resolveShortLink: (slug: string) => Promise<string | null>) => {
   const slugs = [...new Set([...text.matchAll(/\(https:\/\/on\.cypress\.io\/([\w-]+)/g)].map(([, slug]) => slug))]
   const unchecked = [...new Set([...text.matchAll(/\]\(((?:https:\/\/docs\.cypress\.io)?\/[^)\s]*)\)/g)].map(([, link]) => link))]
+  const targets = new Map<string, string>()
   const unresolved: string[] = []
-  let result = text
 
   for (const slug of slugs) {
     const target = await resolveShortLink(slug)
 
     if (target?.startsWith('https://docs.cypress.io/')) {
-      result = result.replaceAll(new RegExp(`\\(https://on\\.cypress\\.io/${slug}(?=[#)])`, 'g'), `(${target}`)
+      targets.set(slug, target)
     } else {
       unresolved.push(slug)
     }
   }
+
+  const result = text.replace(/\(https:\/\/on\.cypress\.io\/([\w-]+)(?=[#)])/g, (link, slug) => (targets.has(slug) ? `(${targets.get(slug)}` : link))
 
   return { text: result.replaceAll('(https://docs.cypress.io/', '(/'), unresolved, unchecked }
 }
@@ -123,7 +125,12 @@ const resolveShortLink = async (slug: string) => {
   return location ? location.split('?')[0] : null
 }
 
-const tag = (text: string, name: string) => text.match(new RegExp(`<${name}>\\n?([\\s\\S]*?)\\n?</${name}>`))?.[1].trim() ?? ''
+const tag = (text: string, name: string) => {
+  const start = text.indexOf(`<${name}>`)
+  const end = text.indexOf(`</${name}>`, start)
+
+  return start === -1 || end === -1 ? '' : text.slice(start + name.length + 2, end).trim()
+}
 
 export const parseDraft = (text: string) => {
   const changelog = tag(text, 'changelog')
@@ -139,7 +146,7 @@ export const parseDraft = (text: string) => {
 export const unaccountedFor = (draft: { changelog: string, omitted: string }, prs: { number: number, issues: string[] }[]) => {
   return prs.filter(({ number, issues }) => {
     const linked = [`/pull/${number})`, ...issues.map((issue) => `/issues/${issue})`)].some((link) => draft.changelog.includes(link))
-    const omitted = new RegExp(`#${number}\\b`).test(draft.omitted)
+    const omitted = [...draft.omitted.matchAll(/#(\d+)\b/g)].some(([, omittedNumber]) => Number(omittedNumber) === number)
 
     return !linked && !omitted
   }).map(({ number }) => number)

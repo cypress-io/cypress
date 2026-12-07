@@ -21,16 +21,33 @@ export const envFileFor = (branch: string) => {
   return `factory/maintenance/${major}.env`
 }
 
-const line = (key: string) => new RegExp(`^${key}=(['"])([^'"]*)\\1$`, 'm')
+// Finds a `KEY='value'` or `KEY="value"` line.
+const findQuoted = (text: string, key: string) => {
+  const lines = text.split('\n')
+  const index = lines.findIndex((entry) => entry.startsWith(`${key}=`))
+  const raw = index === -1 ? '' : lines[index].slice(key.length + 1)
+  const quote = raw[0]
+  const value = raw.slice(1, -1)
 
-export const getEnvValue = (text: string, key: string) => text.match(line(key))?.[2]
+  if ((quote !== `'` && quote !== '"') || raw.length < 2 || !raw.endsWith(quote) || value.includes(`'`) || value.includes('"')) {
+    return undefined
+  }
+
+  return { lines, index, quote, value }
+}
+
+export const getEnvValue = (text: string, key: string) => findQuoted(text, key)?.value
 
 export const setEnvValue = (text: string, key: string, value: string) => {
-  if (getEnvValue(text, key) === undefined) {
+  const found = findQuoted(text, key)
+
+  if (!found) {
     throw new Error(`${key} is not set in the env file`)
   }
 
-  return text.replace(line(key), (_match, quote) => `${key}=${quote}${value}${quote}`)
+  found.lines[found.index] = `${key}=${found.quote}${value}${found.quote}`
+
+  return found.lines.join('\n')
 }
 
 const parts = (version: string) => version.split(/[.-]/).map(Number)
