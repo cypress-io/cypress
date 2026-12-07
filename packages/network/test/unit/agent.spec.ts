@@ -905,6 +905,7 @@ describe('lib/agent', function () {
 
     it('reads a username without a password as the whole auth', function () {
       expect(parseProxyUrl('http://jane.doe@proxy.example.com:3128').auth).toEqual('jane.doe')
+      expect(parseProxyUrl('http://jane.doe:@proxy.example.com:3128').auth).toEqual('jane.doe')
     })
 
     it('throws on a proxy that is not a valid url', function () {
