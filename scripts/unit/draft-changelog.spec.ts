@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { findReverts, formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -29,16 +29,31 @@ _Released Nov 10, 2026_
 `
 
 describe('draft-changelog', () => {
-  it('reads the type, breaking marker and pull request from a squash-merge subject', () => {
+  it('reads the type and pull request from a squash-merge subject', () => {
     expect(parseCommit('7010446', 'dependency: remove black-hole-stream from the binary (#35598)')).toMatchObject({ type: 'dependency', breaking: false, pr: 35598 })
-    expect(parseCommit('a1b2c3d', 'feat(server)!: drop Node 18 support (#35000)')).toMatchObject({ type: 'feat', breaking: true, pr: 35000 })
+    expect(parseCommit('b5e0a1c', 'breaking(puppeteer): upgrade puppeteer-core to v25 (#35499)')).toMatchObject({ type: 'breaking', breaking: false, pr: 35499 })
     expect(parseCommit('21671d2', 'chore: release @cypress/webpack-dev-server-v6.2.2')).toBeNull()
   })
 
-  it('treats breaking changes of any type as user-facing', () => {
-    expect(isUserFacing(parseCommit('a', 'fix: keep functions out of the start bundle (#35555)')!)).toBe(true)
+  it('picks out user-facing types', () => {
+    expect(isUserFacing(parseCommit('a', 'fix: keep functions serialized into the browser out of the start bundle (#35555)')!)).toBe(true)
     expect(isUserFacing(parseCommit('b', 'chore: remove mocked-env dependency (#35591)')!)).toBe(false)
-    expect(isUserFacing(parseCommit('c', 'refactor!: rename the plugins event (#35001)')!)).toBe(true)
+  })
+
+  // No subject in the history uses the `!` marker yet, so these follow the Conventional Commits format.
+  it('treats a `!` breaking marker on any type as user-facing', () => {
+    expect(parseCommit('a', 'feat(server)!: drop Node 18 support (#35000)')).toMatchObject({ type: 'feat', breaking: true, pr: 35000 })
+    expect(isUserFacing(parseCommit('b', 'refactor!: rename the plugins event (#35001)')!)).toBe(true)
+  })
+
+  it('pairs a revert with the pull request it reverts in the same range', () => {
+    expect(findReverts([
+      'revert: "fix: truncate long strings in chai inspect (#33512)" (#33611)',
+      'chore: Update v8 snapshot cache - linux (#33554)',
+      'fix: truncate long strings in chai inspect (#33512)',
+      'chore: Revert "dependency: update mime from 3.0.0 to 4.1.0 (#32936)" (#32975)',
+      'Revert "chore: updating v8 snapshot cache" (#30391)',
+    ])).toEqual([{ reverted: 33512, by: 33611 }])
   })
 
   it('formats the release date the way the docs changelog does', () => {

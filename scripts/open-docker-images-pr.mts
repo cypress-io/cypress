@@ -179,7 +179,13 @@ const lookups: Record<string, () => Promise<Latest>> = {
   EDGE_VERSION: async () => {
     const res = await fetch('https://packages.microsoft.com/repos/edge/dists/stable/main/binary-amd64/Packages')
 
-    return { key: 'EDGE_VERSION', version: latestEdgeFromPackages(await res.text()) }
+    if (!res.ok) {
+      throw new Error(`GET ${res.url} returned ${res.status}`)
+    }
+
+    const version = latestEdgeFromPackages(await res.text())
+
+    return version ? { key: 'EDGE_VERSION', version } : { key: 'EDGE_VERSION', version: null, note: 'the stable index lists no microsoft-edge-stable package' }
   },
   GECKODRIVER_VERSION: async () => {
     const { tag_name: tag } = await json('https://api.github.com/repos/mozilla/geckodriver/releases/latest')

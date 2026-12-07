@@ -32,6 +32,29 @@ export const parseCommit = (sha: string, subject: string): Commit | null => {
 
 export const isUserFacing = ({ type, breaking }: Commit) => breaking || type in userFacingChanges
 
+// `revert: "fix: truncate long strings in chai inspect (#33512)" (#33611)` reverts #33512.
+const REVERT = /\brevert:? "[^"]*\(#(\d+)\)"/i
+
+const PR_NUMBER = /\(#(\d+)\)$/
+
+// A pull request reverted within the range, and the revert itself, cancel out. A
+// revert of an earlier release's change is kept, since that change already shipped.
+export const findReverts = (subjects: string[]) => {
+  const inRange = new Set(subjects.map((subject) => Number(subject.match(PR_NUMBER)?.[1])))
+  const reverts: { reverted: number, by: number }[] = []
+
+  for (const subject of subjects) {
+    const reverted = Number(subject.match(REVERT)?.[1])
+    const by = Number(subject.match(PR_NUMBER)?.[1])
+
+    if (reverted && by && inRange.has(reverted)) {
+      reverts.push({ reverted, by })
+    }
+  }
+
+  return reverts
+}
+
 export const formatReleaseDate = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 const versionParts = (version: string) => version.split('.').map(Number)
@@ -92,11 +115,12 @@ export const toDocsLinks = async (text: string, resolveShortLink: (slug: string)
   return { text: result.replaceAll('(https://docs.cypress.io/', '(/'), unresolved, unchecked }
 }
 
+// on.cypress.io redirects an unknown slug to `https://docs.cypress.io/<slug>`, which
+// 404s, so only a page that loads counts as resolved.
 const resolveShortLink = async (slug: string) => {
-  const res = await fetch(`https://on.cypress.io/${slug}`, { method: 'HEAD', redirect: 'manual' })
-  const location = res.headers.get('location')
+  const res = await fetch(`https://on.cypress.io/${slug}`)
 
-  return location ? location.split('?')[0] : null
+  return res.ok ? res.url.split('?')[0] : null
 }
 
 const tag = (text: string, name: string) => {
@@ -129,11 +153,12 @@ export const unaccountedFor = (draft: { changelog: string, omitted: string }, pr
 const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
 
 const commitsBetween = (from: string, to: string) => {
-  return git('log', '--no-merges', '--format=%H%x09%s', `${from}..${to}`).split('\n').filter(Boolean).map((line) => {
-    const [sha, subject] = line.split('\t')
+  const lines = git('log', '--no-merges', '--format=%H%x09%s', `${from}..${to}`).split('\n').filter(Boolean).map((line) => line.split('\t'))
+  const reverts = findReverts(lines.map(([, subject]) => subject))
+  const dropped = new Set(reverts.flatMap(({ reverted, by }) => [reverted, by]))
+  const commits = lines.map(([sha, subject]) => parseCommit(sha, subject)).filter((commit): commit is Commit => !!commit && !dropped.has(commit.pr))
 
-    return parseCommit(sha, subject)
-  }).filter((commit): commit is Commit => !!commit)
+  return { commits, reverts }
 }
 
 const SYSTEM = (guide: string, docsRules: string, examples: string) => {
@@ -218,7 +243,7 @@ const main = async () => {
     return
   }
 
-  const commits = commitsBetween(from, to)
+  const { commits, reverts } = commitsBetween(from, to)
   const candidates = commits.filter(isUserFacing)
 
   if (!candidates.length) {
@@ -227,13 +252,20 @@ const main = async () => {
     return
   }
 
+  const unreadIssues: { issue: string, pr: number, reason: string }[] = []
   const prs = await Promise.all(candidates.map(async (commit) => {
     const pr = await github(`repos/cypress-io/cypress/pulls/${commit.pr}`)
     const issues: string[] = getLinkedIssues(pr.body)
     const issueTexts = await Promise.all(issues.map(async (number) => {
-      const issue = await github(`repos/cypress-io/cypress/issues/${number}`)
+      try {
+        const issue = await github(`repos/cypress-io/cypress/issues/${number}`)
 
-      return `<issue number="${number}">\n<title>${issue.title}</title>\n${(issue.body ?? '').slice(0, 4000)}\n</issue>`
+        return `<issue number="${number}">\n<title>${issue.title}</title>\n${(issue.body ?? '').slice(0, 4000)}\n</issue>`
+      } catch (err) {
+        unreadIssues.push({ issue: number, pr: commit.pr, reason: String(err).match(/returned \d+/)?.[0] ?? String(err) })
+
+        return `<issue number="${number}" unreadable="true" />`
+      }
     }))
     const files = git('diff-tree', '--no-commit-id', '--name-only', '-r', commit.sha).trim()
 
@@ -288,6 +320,8 @@ ${files}
   const updated = insertSection(mdx, version, releaseDate, changelog)
 
   const checks = [
+    ...reverts.map(({ reverted, by }) => `- [#${reverted}](https://github.com/cypress-io/cypress/pull/${reverted}) was reverted by [#${by}](https://github.com/cypress-io/cypress/pull/${by}) in this range, so neither was drafted.`),
+    ...unreadIssues.map(({ issue, pr, reason }) => `- [#${issue}](https://github.com/cypress-io/cypress/issues/${issue}), linked from #${pr}, could not be read (${reason}), so the draft did not see it.`),
     ...missing.map((number) => `- [#${number}](https://github.com/cypress-io/cypress/pull/${number}) is neither linked in the section nor listed as omitted.`),
     ...unresolved.map((slug) => `- \`https://on.cypress.io/${slug}\` does not redirect to a docs page.`),
     ...unchecked.map((link) => `- \`${link}\` was written as a docs link rather than a short link, so nothing checked that it exists.`),
