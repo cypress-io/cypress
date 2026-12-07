@@ -45,15 +45,21 @@ exports['e2e testTimeout / fails each hook or test that runs past its budget'] =
   a test waiting on done() with no command running
     6) fails at the limit
 
+  an async test with no commands
+    7) fails at the limit
+
+  an async test with no commands after a beforeEach hook that ran commands
+    8) fails at the limit
+
   a limit that fails config validation
-    7) fails with the validation error
+    9) fails with the validation error
 
   a limit that fails config validation in a describe block with a before hook
-    8) "before all" hook for "fails in the before hook with the validation error"
+    10) "before all" hook for "fails in the before hook with the validation error"
 
 
   5 passing
-  8 failing
+  10 failing
 
   1) beforeEach hooks and the test
        fails when they run past the limit together:
@@ -101,7 +107,17 @@ https://on.cypress.io/configuration#Timeouts
 https://on.cypress.io/configuration#Timeouts
       [stack trace lines]
 
-  7) a limit that fails config validation
+  7) an async test with no commands
+       fails at the limit:
+     CypressError: The test was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+      [stack trace lines]
+
+  8) an async test with no commands after a beforeEach hook that ran commands
+       fails at the limit:
+     CypressError: The test was stopped because it and its \`beforeEach\` hooks ran longer than \`testTimeout\` (\`500ms\`) together. Time ran out in the test.
+      [stack trace lines]
+
+  9) a limit that fails config validation
        fails with the validation error:
      CypressError: The config passed to your suite-level overrides has the following validation error:
 
@@ -113,7 +129,7 @@ https://on.cypress.io/config
   Error
       [stack trace lines]
 
-  8) a limit that fails config validation in a describe block with a before hook
+  10) a limit that fails config validation in a describe block with a before hook
        "before all" hook for "fails in the before hook with the validation error":
      CypressError: The config passed to your suite-level overrides has the following validation error:
 
@@ -133,12 +149,12 @@ Because this error occurred during a \`before all\` hook we are skipping the rem
   (Results)
 
   ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Tests:        13                                                                               │
+  │ Tests:        15                                                                               │
   │ Passing:      5                                                                                │
-  │ Failing:      8                                                                                │
+  │ Failing:      10                                                                               │
   │ Pending:      0                                                                                │
   │ Skipped:      0                                                                                │
-  │ Screenshots:  7                                                                                │
+  │ Screenshots:  9                                                                                │
   │ Video:        false                                                                            │
   │ Duration:     X seconds                                                                        │
   │ Spec Ran:     test_timeout.cy.ts                                                               │
@@ -161,6 +177,10 @@ Because this error occurred during a \`before all\` hook we are skipping the rem
      the time limit error a fail handler rethrows (failed).png                                      
   -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/a test waiting on done() wit     (1280x720)
      h no command running -- fails at the limit (failed).png                                        
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/an async test with no comman     (1280x720)
+     ds -- fails at the limit (failed).png                                                          
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout.cy.ts/an async test with no comman     (1280x720)
+     ds after a beforeEach hook that ran commands -- fails at the limit (failed).png                
 
 
 ====================================================================================================
@@ -170,9 +190,9 @@ Because this error occurred during a \`before all\` hook we are skipping the rem
 
        Spec                                              Tests  Passing  Failing  Pending  Skipped  
   ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ ✖  test_timeout.cy.ts                       XX:XX       13        5        8        -        - │
+  │ ✖  test_timeout.cy.ts                       XX:XX       15        5       10        -        - │
   └────────────────────────────────────────────────────────────────────────────────────────────────┘
-    ✖  1 of 1 failed (100%)                     XX:XX       13        5        8        -        -  
+    ✖  1 of 1 failed (100%)                     XX:XX       15        5       10        -        -  
 
 
 `

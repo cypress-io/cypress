@@ -6,6 +6,6 @@ describe('e2e testTimeout', () => {
   systemTests.it('fails each hook or test that runs past its budget', {
     spec: 'test_timeout.cy.ts',
     snapshot: true,
-    expectedExitCode: 8,
+    expectedExitCode: 10,
   })
 })

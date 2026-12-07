@@ -3418,6 +3418,8 @@ declare namespace Cypress {
     /**
      * Time limit, in milliseconds, for each test and its hooks. When the limit is reached, the test fails the same way a command timeout fails it. `0` means no limit.
      *
+     * A test that returns a promise and runs no commands still fails at the limit, but without calling `fail` event handlers.
+     *
      * Each test's `beforeEach` hooks and the test itself share one limit, and its `afterEach` hooks share a second, so cleanup still runs after a slow test. Each `before` and `after` hook gets its own limit, taken from its `describe` block or the global config, not from a test's options. A retry starts with fresh limits.
      *
      * `cy.pause()` stops the clock. Pausing in the browser's DevTools or at a `debugger` statement doesn't, so the test can fail as soon as you continue.

@@ -87,6 +87,22 @@ describe('a test waiting on done() with no command running', { testTimeout: 500 
   it('fails at the limit', (done) => {})
 })
 
+describe('an async test with no commands', { testTimeout: 500 }, () => {
+  it('fails at the limit', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+  })
+})
+
+describe('an async test with no commands after a beforeEach hook that ran commands', { testTimeout: 500 }, () => {
+  beforeEach(() => {
+    cy.wrap(null)
+  })
+
+  it('fails at the limit', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+  })
+})
+
 // @ts-expect-error -- a limit written as a string has to fail config validation
 describe('a limit that fails config validation', { testTimeout: '500' }, () => {
   it('fails with the validation error', () => {

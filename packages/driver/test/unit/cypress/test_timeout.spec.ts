@@ -12,15 +12,22 @@ vi.mock('../../../src/cypress/error_utils', () => {
 
 // `current` is the state of the command the queue is on when the limit
 // passes. The time limit rejects the command queue when that command is
-// queued or pending, and calls cy.fail otherwise.
-const createCy = ({ current }: { current?: 'queued' | 'pending' } = {}) => {
+// queued or pending. Otherwise it calls cy.fail for a test that takes `done`,
+// and Mocha's callback for the runnable when there's no `done`.
+const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', done?: boolean } = {}) => {
   const reject = vi.fn()
+  const runnable = { callback: vi.fn(), timedOut: false }
 
   return {
     fail: vi.fn(),
     reject,
-    state: (key: 'reject' | 'current'): any => {
+    runnable,
+    state: (key: 'reject' | 'current' | 'done' | 'runnable'): any => {
       if (key === 'reject') return reject
+
+      if (key === 'done') return done ? vi.fn() : undefined
+
+      if (key === 'runnable') return runnable
 
       return current ? { state: current } : null
     },
@@ -102,6 +109,23 @@ describe('test_timeout', () => {
       vi.advanceTimersByTime(1000)
       expect(cy.reject).toHaveBeenCalledWith(expect.objectContaining({ message: 'test_timeout.runnable' }))
       expect(cy.fail).not.toHaveBeenCalled()
+    })
+
+    it('fails a test with no command running and no done() through Mocha\'s callback', () => {
+      const cy = createCy({ done: false })
+      const test = createTest()
+
+      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+
+      vi.advanceTimersByTime(1000)
+      expect(cy.runnable.callback).toHaveBeenCalledWith(expect.objectContaining({
+        message: 'test_timeout.runnable',
+        isTestTimeout: true,
+      }))
+
+      expect(cy.runnable.timedOut).toBe(true)
+      expect(cy.fail).not.toHaveBeenCalled()
+      expect(cy.reject).not.toHaveBeenCalled()
     })
 
     it('flags the error so commands that recover from failures leave it alone', () => {

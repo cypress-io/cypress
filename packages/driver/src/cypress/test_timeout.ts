@@ -18,6 +18,8 @@ interface TimeoutCy {
   fail: (err: Error, options: { async?: boolean }) => unknown
   state (key: 'reject'): ((err: Error) => unknown) | undefined
   state (key: 'current'): { state: string } | undefined
+  state (key: 'done'): ((err: Error) => unknown) | undefined
+  state (key: 'runnable'): { callback: (err: Error) => void, timedOut?: boolean } | undefined
 }
 
 export interface TestTimeout {
@@ -57,18 +59,36 @@ const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): 
 // Rejecting the queue fails the current command the way its own timeout
 // would: the queue cancels it, fails its log, and then runs the `fail`
 // handlers. That includes a command still `queued` while it waits for the page
-// to settle. With no current command, such as while a test waits on `done()`,
-// `reject` belongs to a queue run that already finished, so fail the test
-// directly.
+// to settle. With no current command, `reject` belongs to a queue run that
+// already finished, so a test waiting on `done()` is failed through cy.fail,
+// which calls `done()` with the error.
+//
+// A test that returns a promise and runs no commands has neither, so it's
+// failed the way Mocha's own timeout fails it, without the `fail` handlers.
+// Setting `timedOut` makes Mocha ignore the `done()` it calls once the
+// promise settles, which it would otherwise report as called twice.
 const failRunning = (cy: TimeoutCy, err: Error) => {
   const reject = cy.state('reject')
   const state = cy.state('current')?.state
 
   if (reject && (state === 'queued' || state === 'pending')) {
-    return reject(err)
+    reject(err)
+
+    return
   }
 
-  return cy.fail(err, { async: true })
+  if (cy.state('done')) {
+    cy.fail(err, { async: true })
+
+    return
+  }
+
+  const runnable = cy.state('runnable')
+
+  if (runnable) {
+    runnable.callback(err)
+    runnable.timedOut = true
+  }
 }
 
 /**
