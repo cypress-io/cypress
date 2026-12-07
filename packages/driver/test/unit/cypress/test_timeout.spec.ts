@@ -39,8 +39,24 @@ const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', do
   }
 }
 
-const createCypress = (testTimeout: number) => {
-  return Object.assign(new EventEmitter(), { originalConfig: { testTimeout } })
+// `runtimeTestTimeout` is what Cypress.config('testTimeout') returns once the
+// test's overrides are applied, such as a value set with Cypress.config() in
+// the support file. It defaults to the configured value.
+const createCypress = (testTimeout: number, runtimeTestTimeout = testTimeout) => {
+  return Object.assign(new EventEmitter(), {
+    config: (key: 'testTimeout') => runtimeTestTimeout,
+    originalConfig: { testTimeout },
+  })
+}
+
+const expectNoLimit = (testTimeout: ReturnType<typeof createTestTimeout>, cy: ReturnType<typeof createCy>, Cypress: ReturnType<typeof createCypress>) => {
+  testTimeout.start()
+  vi.advanceTimersByTime(10000)
+
+  expect(cy.fail).not.toHaveBeenCalled()
+  expect(cy.reject).not.toHaveBeenCalled()
+  expect(Cypress.listenerCount('paused')).toBe(0)
+  expect(testTimeout.clear()).toBeUndefined()
 }
 
 // A test as the runner sees it: `_testConfig` holds the overrides already
@@ -82,17 +98,29 @@ describe('test_timeout', () => {
   })
 
   describe('createTestTimeout', () => {
-    it('returns null when no limit is set', () => {
+    it('does nothing when no limit is set', () => {
+      const cy = createCy()
+      const Cypress = createCypress(0)
       const test = createTest()
 
-      expect(createTestTimeout(createCypress(0), createCy(), test, test, null)).toBeNull()
+      expectNoLimit(createTestTimeout(Cypress, cy, test, test, null), cy, Cypress)
+    })
+
+    it('uses a limit set with Cypress.config() at runtime', () => {
+      const cy = createCy()
+      const test = createTest()
+
+      createTestTimeout(createCypress(0, 500), cy, test, test, null).start()
+
+      vi.advanceTimersByTime(500)
+      expect(cy.fail).toHaveBeenCalledOnce()
     })
 
     it('fails the test through cy.fail once the global limit passes', () => {
       const cy = createCy()
       const test = createTest()
 
-      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+      createTestTimeout(createCypress(1000), cy, test, test, null).start()
 
       vi.advanceTimersByTime(999)
       expect(cy.fail).not.toHaveBeenCalled()
@@ -109,7 +137,7 @@ describe('test_timeout', () => {
       const cy = createCy({ current })
       const test = createTest()
 
-      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+      createTestTimeout(createCypress(1000), cy, test, test, null).start()
 
       vi.advanceTimersByTime(1000)
       expect(cy.reject).toHaveBeenCalledWith(expect.objectContaining({ message: 'test_timeout.runnable' }))
@@ -120,7 +148,7 @@ describe('test_timeout', () => {
       const cy = createCy({ done: false })
       const test = createTest()
 
-      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+      createTestTimeout(createCypress(1000), cy, test, test, null).start()
 
       vi.advanceTimersByTime(1000)
       expect(cy.runnable.callback).toHaveBeenCalledWith(expect.objectContaining({
@@ -138,7 +166,7 @@ describe('test_timeout', () => {
       const cy = createCy({ current: 'pending' })
       const test = createTest()
 
-      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+      createTestTimeout(createCypress(1000), cy, test, test, null).start()
 
       vi.advanceTimersByTime(1000)
       expect(cy.reject).toHaveBeenCalledWith(expect.objectContaining({ isTestTimeout: true }))
@@ -148,16 +176,18 @@ describe('test_timeout', () => {
       const cy = createCy()
       const test = createTest(500)
 
-      createTestTimeout(createCypress(1000), cy, test, test, null)!.start()
+      createTestTimeout(createCypress(1000), cy, test, test, null).start()
 
       vi.advanceTimersByTime(500)
       expect(cy.fail).toHaveBeenCalledOnce()
     })
 
     it('lets a test override of 0 turn off the global limit', () => {
+      const cy = createCy()
+      const Cypress = createCypress(1000)
       const test = createTest(0)
 
-      expect(createTestTimeout(createCypress(1000), createCy(), test, test, null)).toBeNull()
+      expectNoLimit(createTestTimeout(Cypress, cy, test, test, null), cy, Cypress)
     })
 
     it('counts `before each` hooks and the test against one budget', () => {
@@ -165,13 +195,13 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const test = createTest()
 
-      const beforeEachTimeout = createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before each')!
+      const beforeEachTimeout = createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before each')
 
       beforeEachTimeout.start()
       vi.advanceTimersByTime(600)
       beforeEachTimeout.clear()
 
-      createTestTimeout(Cypress, cy, test, test, null)!.start()
+      createTestTimeout(Cypress, cy, test, test, null).start()
 
       vi.advanceTimersByTime(399)
       expect(cy.fail).not.toHaveBeenCalled()
@@ -188,14 +218,14 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const test = createTest()
 
-      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)!
+      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)
 
       testTimeout.start()
       vi.advanceTimersByTime(1000)
       testTimeout.clear()
       cy.fail.mockClear()
 
-      createTestTimeout(Cypress, cy, createHook(test.parent), test, 'after each')!.start()
+      createTestTimeout(Cypress, cy, createHook(test.parent), test, 'after each').start()
 
       vi.advanceTimersByTime(999)
       expect(cy.fail).not.toHaveBeenCalled()
@@ -212,7 +242,7 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const firstAttempt = createTest()
 
-      const firstTimeout = createTestTimeout(Cypress, cy, firstAttempt, firstAttempt, null)!
+      const firstTimeout = createTestTimeout(Cypress, cy, firstAttempt, firstAttempt, null)
 
       firstTimeout.start()
       vi.advanceTimersByTime(900)
@@ -221,7 +251,7 @@ describe('test_timeout', () => {
       // Mocha runs a retry as a clone of the test, which doesn't copy the deadlines.
       const retry = createTest()
 
-      createTestTimeout(Cypress, cy, retry, retry, null)!.start()
+      createTestTimeout(Cypress, cy, retry, retry, null).start()
 
       vi.advanceTimersByTime(999)
       expect(cy.fail).not.toHaveBeenCalled()
@@ -232,7 +262,7 @@ describe('test_timeout', () => {
       const test = createTest(500)
       const suite = { type: 'suite', _testConfig: { testTimeout: 2000 }, parent: undefined }
 
-      createTestTimeout(createCypress(0), cy, createHook(suite), test, 'before all')!.start()
+      createTestTimeout(createCypress(0), cy, createHook(suite), test, 'before all').start()
 
       vi.advanceTimersByTime(1999)
       expect(cy.fail).not.toHaveBeenCalled()
@@ -247,7 +277,20 @@ describe('test_timeout', () => {
     it('runs a `before all` hook without a limit when only a test sets one', () => {
       const test = createTest(500)
 
-      expect(createTestTimeout(createCypress(0), createCy(), createHook(test.parent), test, 'before all')).toBeNull()
+      const cy = createCy()
+      const Cypress = createCypress(0, 500)
+
+      expectNoLimit(createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before all'), cy, Cypress)
+    })
+
+    it('gives a `before all` hook a limit set with Cypress.config() at runtime', () => {
+      const cy = createCy()
+      const test = createTest()
+
+      createTestTimeout(createCypress(0, 500), cy, createHook(test.parent), test, 'before all').start()
+
+      vi.advanceTimersByTime(500)
+      expect(cy.fail).toHaveBeenCalledOnce()
     })
 
     it('fails a runnable that finishes past its deadline before the timer runs', () => {
@@ -257,7 +300,7 @@ describe('test_timeout', () => {
 
       // A synchronous `before each` hook uses up the budget without letting
       // the timer run
-      const beforeEachTimeout = createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before each')!
+      const beforeEachTimeout = createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before each')
 
       beforeEachTimeout.start()
       vi.setSystemTime(Date.now() + 1500)
@@ -268,7 +311,7 @@ describe('test_timeout', () => {
       }))
 
       // The test then starts with nothing left and finishes synchronously
-      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)!
+      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)
 
       testTimeout.start()
 
@@ -281,14 +324,14 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const test = createTest()
 
-      const inTime = createTestTimeout(Cypress, cy, test, test, null)!
+      const inTime = createTestTimeout(Cypress, cy, test, test, null)
 
       inTime.start()
       vi.advanceTimersByTime(500)
       expect(inTime.clear()).toBeUndefined()
 
       const retry = createTest()
-      const failedByTimer = createTestTimeout(Cypress, cy, retry, retry, null)!
+      const failedByTimer = createTestTimeout(Cypress, cy, retry, retry, null)
 
       failedByTimer.start()
       vi.advanceTimersByTime(1000)
@@ -301,7 +344,7 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const test = createTest()
 
-      createTestTimeout(Cypress, cy, test, test, null)!.start()
+      createTestTimeout(Cypress, cy, test, test, null).start()
 
       vi.advanceTimersByTime(400)
       Cypress.emit('paused', 'get')
@@ -321,7 +364,7 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const test = createTest()
 
-      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)!
+      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)
 
       testTimeout.start()
       testTimeout.clear()
@@ -341,7 +384,7 @@ describe('test_timeout', () => {
       const Cypress = createCypress(1000)
       const test = createTest()
 
-      createTestTimeout(Cypress, cy, test, test, null)!.start()
+      createTestTimeout(Cypress, cy, test, test, null).start()
 
       vi.advanceTimersByTime(400)
       Cypress.emit('stop')

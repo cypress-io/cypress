@@ -9,6 +9,7 @@ interface Budget {
 }
 
 interface TimeoutCypress {
+  config: (key: 'testTimeout') => number | undefined
   originalConfig: { testTimeout?: number }
   on: (event: string, listener: () => void) => unknown
   removeListener: (event: string, listener: () => void) => unknown
@@ -46,17 +47,27 @@ export const getBudget = (hookName: string | null): Budget => {
   return { group: 'beforeEachAndTest', errPath: 'test_timeout.before_each_and_test' }
 }
 
-// The limit is read from the resolved overrides rather than Cypress.config():
-// for the first runnable of a test this runs before cy.reset(test) applies the
-// test's overrides, so Cypress.config() can still hold the previous test's.
+// Read when the runnable starts, once cy.reset(test) has applied the test's
+// overrides, so Cypress.config() holds the test's value, or the global value
+// including any change made with Cypress.config() at runtime.
 // `before` and `after` hooks belong to their describe block, not to the first
-// or last test Cypress runs them with, so they take the describe's value.
-const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): number | undefined => {
-  const overrides = group === 'own'
-    ? getResolvedTestConfigOverride(runnable.parent).unverifiedTestConfig
-    : test._testConfig?.unverifiedTestConfig
+// or last test Cypress runs them with, so they take the describe's value. When
+// the test overrides the limit, Cypress.config() holds the test's value, so
+// those hooks fall back to the configured one.
+const getOverride = (overrides: object | undefined): number | undefined => {
+  return overrides && 'testTimeout' in overrides && typeof overrides.testTimeout === 'number' ? overrides.testTimeout : undefined
+}
 
-  return overrides?.testTimeout ?? Cypress.originalConfig.testTimeout
+const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): number | undefined => {
+  const testOverride = getOverride(test._testConfig?.unverifiedTestConfig)
+
+  if (group !== 'own') {
+    return testOverride ?? Cypress.config('testTimeout')
+  }
+
+  const describeOverride = getOverride(getResolvedTestConfigOverride(runnable.parent).unverifiedTestConfig)
+
+  return describeOverride ?? (testOverride === undefined ? Cypress.config('testTimeout') : Cypress.originalConfig.testTimeout)
 }
 
 // Rejecting the queue fails the current command the way its own timeout
@@ -97,19 +108,13 @@ const failRunning = (cy: TimeoutCy, err: Error) => {
 
 /**
  * Fails the running hook or test, like a command timeout, once its budget runs
- * out. Only cy.pause() stops the clock.
- *
- * Returns null when no limit applies.
+ * out. Only cy.pause() stops the clock. Does nothing when no limit applies.
  */
-export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnable, test, hookName: string | null): TestTimeout | null => {
+export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnable, test, hookName: string | null): TestTimeout => {
   const budget = getBudget(hookName)
   const { group } = budget
   let { errPath } = budget
-  const limit = getLimit(Cypress, runnable, test, group)
-
-  if (!limit) {
-    return null
-  }
+  let limit: number | undefined
 
   // Shared deadlines live on the test so the group's next runnable picks up
   // where the last one stopped. A retry runs a clone of the test, which
@@ -171,6 +176,12 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
 
   return {
     start () {
+      limit = getLimit(Cypress, runnable, test, group)
+
+      if (!limit) {
+        return
+      }
+
       // A test that no `beforeEach` hook ran before has the budget to itself,
       // so the error leaves the hooks out.
       if (!hookName && deadlines[group] === undefined) {
