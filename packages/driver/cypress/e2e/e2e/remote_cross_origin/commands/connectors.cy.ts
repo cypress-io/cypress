@@ -5,8 +5,8 @@ describe('experimental driver: connectors in a cross-origin AUT', () => {
   })
 
   it('.each()', () => {
-    cy.get('#by-name>[name="colors"]').each(($element) => {
-      expect($element.attr('type')).to.equal('checkbox')
+    cy.get('#by-name>[name="colors"]').each((checkbox) => {
+      cy.wrap(checkbox).should('have.attr', 'type', 'checkbox')
     })
   })
 
@@ -29,8 +29,8 @@ describe('experimental driver: connectors in a cross-origin AUT', () => {
   })
 
   it('.then()', () => {
-    cy.get('#by-id>input').then(($list) => {
-      expect($list).to.have.length(3)
+    cy.get('#by-id>input').then((inputs) => {
+      cy.wrap(inputs).should('have.length', 3)
     })
   })
 })

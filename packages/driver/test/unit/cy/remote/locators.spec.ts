@@ -62,6 +62,10 @@ describe('remote locators', () => {
     expect($utils.stringifyActual(list)).toBe('<element locator: #checkout-form>')
   })
 
+  it('describes itself the same way after a JSON round trip drops its prototype', () => {
+    expect($utils.stringifyActual(JSON.parse(JSON.stringify(list)))).toBe('<element locator: #checkout-form>')
+  })
+
   it('records a property path on a window locator, which the agent can\'t resolve to elements', () => {
     const log = extendWindowLocator(extendWindowLocator(createWindowLocator(), 'console'), 'log')
     const nested = extendWindowLocator(createWindowLocator(), 'appStore.cart')
@@ -77,5 +81,17 @@ describe('remote locators', () => {
     expect(isLocator({ __cypressLocator: 'button', steps: [] })).toBe(false)
     expect(isLocator(null)).toBe(false)
     expect(isLocator('element')).toBe(false)
+  })
+
+  it('is false for an object whose properties throw when read, as a cross-origin window\'s do', () => {
+    // jsdom has no cross-origin windows, so this stands in for one: reading most of a
+    // cross-origin WindowProxy's properties throws a SecurityError DOMException.
+    const crossOriginWindow = new Proxy({}, {
+      get () {
+        throw new DOMException('Blocked a frame with origin "http://localhost:3500" from accessing a cross-origin frame.', 'SecurityError')
+      },
+    })
+
+    expect(isLocator(crossOriginWindow)).toBe(false)
   })
 })

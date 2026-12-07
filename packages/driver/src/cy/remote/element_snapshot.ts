@@ -1,7 +1,7 @@
 import _ from 'lodash'
 import $ from 'jquery'
 import type { RemoteElementProps, RemoteReads } from '../../remote/protocol'
-import type { RemoteSubject } from './locators'
+import type { RemoteSubject } from './locator_types'
 
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,

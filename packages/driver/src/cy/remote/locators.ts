@@ -1,36 +1,11 @@
 import $ from 'jquery'
 import $errUtils from '../../cypress/error_utils'
 import type { QueryStep } from '../../remote/protocol'
+import type { DocumentLocator, ElementLocator, Locator, LocatorKind, RemoteSubject, WindowLocator } from './locator_types'
 
-type LocatorKind = 'element' | 'document' | 'window'
+export type { DocumentLocator, ElementLocator, Locator, RemoteSubject, WindowLocator }
 
-interface LocatorBase<K extends LocatorKind> {
-  readonly __cypressLocator: K
-  readonly version: 1
-  // the query steps the agent runs in the AUT to find what the locator points at
-  readonly steps: readonly QueryStep[]
-  // how the command log and error messages describe it
-  readonly selector: string
-}
-
-// Whatever elements the steps match when a command runs them, which may be none or several
-export type ElementLocator = LocatorBase<'element'>
-
-// The document the steps end in: the AUT's, or that of the frame or tab they enter
-export type DocumentLocator = LocatorBase<'document'>
-
-// The window of the frame or tab the steps enter, or the AUT's when there are none, and a
-// property path into it. Its values can't be read from the spec, so it only targets cy.stub and cy.spy.
-export interface WindowLocator extends LocatorBase<'window'> {
-  readonly path: readonly string[]
-}
-
-export type Locator = ElementLocator | DocumentLocator | WindowLocator
-
-// a locator whose steps the agent resolves to elements
-export type RemoteSubject = ElementLocator | DocumentLocator
-
-const KINDS: readonly string[] = ['element', 'document', 'window']
+const KINDS: readonly LocatorKind[] = ['element', 'document', 'window']
 
 const misuse = (locator: Locator, what: string) => {
   return $errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
@@ -45,7 +20,7 @@ const misuse = (locator: Locator, what: string) => {
 const LOCATOR_PROTO = Object.create(Object.prototype, {
   toString: {
     value (this: Locator) {
-      return `<${this.__cypressLocator} locator: ${this.selector}>`
+      return describeLocator(this)
     },
   },
 })
@@ -68,8 +43,22 @@ const create = <L extends Locator>(props: Omit<L, 'version'>): L => {
 }
 
 export const isLocator = (value: unknown): value is Locator => {
-  return typeof value === 'object' && value !== null && KINDS.includes(Reflect.get(value, '__cypressLocator'))
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  // Reading a property of a cross-origin window, or of a Proxy with a throwing get trap,
+  // throws, and this runs on subjects from both drivers.
+  try {
+    return KINDS.includes(Reflect.get(value, '__cypressLocator'))
+  } catch {
+    return false
+  }
 }
+
+// `<element locator: #two>`. Built from the locator's fields rather than its prototype, so a
+// locator that lost the prototype in a JSON round trip, such as through cy.task, reads the same.
+export const describeLocator = (locator: Locator) => `<${locator.__cypressLocator} locator: ${locator.selector}>`
 
 export const isElementLocator = (value: unknown): value is ElementLocator => isLocator(value) && value.__cypressLocator === 'element'
 
