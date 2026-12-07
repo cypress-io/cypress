@@ -1,4 +1,5 @@
-const systemTests = require('../lib/system-tests').default
+import systemTests from '../lib/system-tests'
+import type { BrowserName } from '../lib/system-tests'
 
 describe('Browser Crash Handling', () => {
   systemTests.setup({
@@ -8,8 +9,10 @@ describe('Browser Crash Handling', () => {
     },
   })
 
+  const tabCrashBrowsers: BrowserName[] = ['chrome', 'electron']
+
   // It should fail the chrome_tab_crash spec, but the simple spec should run and succeed
-  ;['chrome', 'electron'].forEach((browser) => {
+  tabCrashBrowsers.forEach((browser) => {
     context(`when the tab crashes in ${browser}`, () => {
       systemTests.it('fails', {
         browser,
@@ -22,26 +25,14 @@ describe('Browser Crash Handling', () => {
 
   // It should fail the chrome_tab_close spec, and exit early, do not move onto the next spec
   context('when the tab closes in chrome', () => {
-    // const outputPath = path.join(e2ePath, 'output.json')
-
     systemTests.it('fails', {
       browser: 'chrome',
       spec: 'chrome_tab_close.cy.js,simple.cy.js',
       snapshot: true,
       expectedExitCode: 1,
-      // outputPath,
-      async onStdout (stdout) {
-        // TODO: we should be outputting valid json even
-        // if we early exit
-        //
-        // const json = await fs.readJsonAsync(outputPath)
-        // json.runs = systemTests.normalizeRuns(json.runs)
-
-        // // also mutates into normalized obj ready for snapshot
-        // expectCorrectModuleApiResult(json, {
-        //   e2ePath, runs: 4, video: false,
-        // })
-
+      onStdout (stdout) {
+        // TODO: also assert on the module API results in `outputPath` once
+        // the run writes valid JSON after exiting early
         const running = stdout.split('Running:').length - 1
 
         expect(running).to.eq(1)
