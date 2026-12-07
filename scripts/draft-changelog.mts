@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { pointBranchAt } from './open-docker-images-pr.mts'
 
 const require = createRequire(import.meta.url)
 const { getLinkedIssues } = require('./semantic-commits/get-linked-issues')
@@ -353,7 +354,8 @@ Opened by the Cypress release workflow.`
 
   const baseSha = (await github(`repos/${DOCS_REPO}/git/ref/heads/${DOCS_BASE}`)).object.sha
   const baseTree = (await github(`repos/${DOCS_REPO}/git/commits/${baseSha}`)).tree.sha
-  const post = (url: string, payload: object) => github(`repos/${DOCS_REPO}/${url}`, { method: 'POST', body: JSON.stringify(payload) })
+  const docs = (url: string, init?: RequestInit) => github(`repos/${DOCS_REPO}/${url}`, init)
+  const post = (url: string, payload: object) => docs(url, { method: 'POST', body: JSON.stringify(payload) })
   const title = `docs: prepare for the ${version} release`
 
   // The contents API rejects files over 1 MB, and the changelog is larger.
@@ -361,7 +363,7 @@ Opened by the Cypress release workflow.`
   const tree = await post('git/trees', { base_tree: baseTree, tree: [{ path: CHANGELOG, mode: '100644', type: 'blob', sha: blob.sha }] })
   const commit = await post('git/commits', { message: title, tree: tree.sha, parents: [baseSha] })
 
-  await post('git/refs', { ref: `refs/heads/${head}`, sha: commit.sha })
+  await pointBranchAt(docs, head, commit.sha)
   const pr = await post('pulls', { title, head, base: DOCS_BASE, body, draft: true })
 
   process.stdout.write(`Opened ${pr.html_url}\n`)

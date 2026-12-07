@@ -110,6 +110,20 @@ export const prBody = (file: string, version: string, updates: Update[], unchang
   return sections.join('\n\n')
 }
 
+// An earlier run that failed after creating the branch, or whose PR was closed,
+// leaves the branch behind, so a rerun moves it instead of failing.
+export const pointBranchAt = async (github: (path: string, init?: RequestInit) => Promise<any>, branch: string, sha: string) => {
+  try {
+    await github('git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha }) })
+  } catch (err) {
+    if (!String(err).includes('Reference already exists')) {
+      throw err
+    }
+
+    await github(`git/refs/heads/${branch}`, { method: 'PATCH', body: JSON.stringify({ sha, force: true }) })
+  }
+}
+
 const ok = async (url: string) => (await fetch(url, { method: 'HEAD' })).ok
 
 const json = async (url: string, init?: RequestInit) => {
@@ -207,7 +221,7 @@ const main = async () => {
   const baseSha = (await github(`git/ref/heads/${BASE}`)).object.sha
   const title = file === 'factory/.env' ? `chore(factory): prepare Cypress ${version} release` : `chore(factory): update ${file.replace('factory/', '')} Cypress version`
 
-  await github('git/refs', { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${head}`, sha: baseSha }) })
+  await pointBranchAt(github, head, baseSha)
   await github(`contents/${file}`, {
     method: 'PUT',
     body: JSON.stringify({ message: title, content: Buffer.from(updated).toString('base64'), sha: current.sha, branch: head }),

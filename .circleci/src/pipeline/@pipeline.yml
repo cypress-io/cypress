@@ -3147,9 +3147,11 @@ jobs:
             done
 
             # A rerun adds a workflow with the same name, so only the newest
-            # run of each counts.
+            # run of each counts. Earlier runs of this release workflow are
+            # skipped along with this one.
             NOT_PASSED=$(jq -rn --argjson items "$ITEMS" --arg self "$CIRCLE_WORKFLOW_ID" '
-              [$items[] | select(.id != $self)]
+              ($items[] | select(.id == $self) | .name) as $release
+              | [$items[] | select(.name != $release)]
               | group_by(.name) | map(max_by(.created_at))
               | map(select(.status != "success") | "\(.name) (\(.status))")
               | join(", ")')

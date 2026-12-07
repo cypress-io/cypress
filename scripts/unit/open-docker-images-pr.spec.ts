@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { envFileFor, getEnvValue, isNewer, latestEdgeFromPackages, planUpdates, prBody, setEnvValue } from '../open-docker-images-pr.mts'
+import { envFileFor, getEnvValue, isNewer, latestEdgeFromPackages, planUpdates, pointBranchAt, prBody, setEnvValue } from '../open-docker-images-pr.mts'
 
 const fixture = (name: string) => readFileSync(path.join(__dirname, '__fixtures__', name), 'utf8')
 
@@ -68,5 +68,27 @@ describe('open-docker-images-pr', () => {
     expect(body).toContain('| `CYPRESS_VERSION` | 15.21.2 | 15.21.3 |')
     expect(body).toContain('`factory/maintenance/15.env` pins the browsers this major was released with')
     expect(body).not.toContain('FACTORY_VERSION')
+  })
+
+  it('moves a branch an earlier run left behind instead of failing', async () => {
+    const calls: string[] = []
+    const github = async (path: string, init?: RequestInit) => {
+      calls.push(`${init?.method} ${path} ${init?.body}`)
+
+      if (init?.method === 'POST') {
+        throw new Error('POST git/refs returned 422: {"message":"Reference already exists","status":"422"}')
+      }
+    }
+
+    await pointBranchAt(github, 'cypress-16.5.1-release-prep', '3f8a2c1d9e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39')
+
+    expect(calls).toEqual([
+      'POST git/refs {"ref":"refs/heads/cypress-16.5.1-release-prep","sha":"3f8a2c1d9e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39"}',
+      'PATCH git/refs/heads/cypress-16.5.1-release-prep {"sha":"3f8a2c1d9e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39","force":true}',
+    ])
+
+    await expect(pointBranchAt(async () => {
+      throw new Error('POST git/refs returned 403: {"message":"Resource not accessible by integration"}')
+    }, 'cypress-16.5.1-release-prep', '3f8a2c1d9e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39')).rejects.toThrow('403')
   })
 })
