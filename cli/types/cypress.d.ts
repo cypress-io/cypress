@@ -6953,6 +6953,7 @@ declare namespace Cypress {
     type: string
     chainerId: string
     injected: boolean
+    timeout?: number
     userInvocationStack?: string
     query?: boolean
     fn(...args: any[]): any
