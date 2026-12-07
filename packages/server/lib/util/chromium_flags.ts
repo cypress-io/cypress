@@ -1,9 +1,4 @@
 const disabledFeatures = [
-  // Chrome 158+ blocks el.focus() without user activation in sandboxed frames and
-  // the frames nested in them. Cypress focuses elements from script before typing,
-  // so a sandboxed AUT frame, or a sandboxed iframe in the AUT, never gets the text.
-  'BlockingFocusWithoutUserActivation',
-
   // Keep `unload` events firing (Chrome 158+ stops dispatching them). The
   // driver listens for the AUT's `unload` to drop its listeners and record
   // that the page went away; without it, navigations within `cy.origin()`

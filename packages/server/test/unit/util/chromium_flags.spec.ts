@@ -39,12 +39,6 @@ describe('lib/util/chromium_flags', () => {
 
       expect(disableFeatures?.slice('--disable-features='.length).split(',')).toEqual(expect.arrayContaining(['DeprecateUnload', 'DeprecateUnloadByBucket']))
     })
-
-    it('lets script focus elements in sandboxed frames', () => {
-      const disableFeatures = DEFAULT_CHROME_FLAGS.find((flag) => flag.startsWith('--disable-features='))
-
-      expect(disableFeatures?.slice('--disable-features='.length).split(',')).toContain('BlockingFocusWithoutUserActivation')
-    })
   })
 
   describe('DEFAULT_ELECTRON_FLAGS', () => {
@@ -58,12 +52,6 @@ describe('lib/util/chromium_flags', () => {
       const disableFeatures = DEFAULT_ELECTRON_FLAGS.find((flag) => flag.name === '--disable-features')
 
       expect(disableFeatures?.value?.split(',')).toEqual(expect.arrayContaining(['DeprecateUnload', 'DeprecateUnloadByBucket']))
-    })
-
-    it('lets script focus elements in sandboxed frames', () => {
-      const disableFeatures = DEFAULT_ELECTRON_FLAGS.find((flag) => flag.name === '--disable-features')
-
-      expect(disableFeatures?.value?.split(',')).toContain('BlockingFocusWithoutUserActivation')
     })
   })
 })
