@@ -127,10 +127,10 @@ export = {
         // An interrupt reaches Electron too, and it tears down under the same budget as this process
         GracefulExit.addStep(() => electronClosed, 'wait for Electron to exit', getTeardownTimeoutMs())
 
-        // A force exit can still come first; don't leave Electron running without a parent
+        // A force exit can still come first. SIGTERM, not SIGKILL, so Electron's own exit still stops the browser it launched.
         process.once('exit', () => {
           if (child.exitCode === null && child.signalCode === null) {
-            child.kill('SIGKILL')
+            child.kill('SIGTERM')
           }
         })
 
