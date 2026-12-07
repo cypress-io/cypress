@@ -52,13 +52,14 @@ describe('controllers/runner', () => {
     await fs.writeFile(path.join(dist, 'cypress_runner.js.gz'), zlib.gzipSync(bundle))
     await fs.writeFile(path.join(dist, 'cypress_runner.css'), styles)
     await fs.writeFile(path.join(dist, 'cypress_runner.css.br'), zlib.brotliCompressSync(styles))
+    // Without siblings, as a development build leaves it
     await fs.writeFile(path.join(dist, 'cypress_cross_origin_runner.js'), bundle)
     await fs.writeFile(path.join(dist, 'favicon.ico'), Buffer.from([0, 0, 1, 0]))
 
     const app = express()
 
-    // Mirrors server-base, so a test fails if the middleware compresses a
-    // precompressed response a second time.
+    // Puts the compression middleware in front of the route, as server-base
+    // does, so a test fails if it compresses a precompressed response again.
     app.use(compression())
     app.get('/__cypress/runner/*', (req, res) => runner.handle(req, res))
 
@@ -124,7 +125,7 @@ describe('controllers/runner', () => {
     expect(zlib.gunzipSync(res.body).toString()).toBe(styles)
   })
 
-  it('leaves the middleware to compress a file with no siblings', async () => {
+  it('leaves the middleware to compress a file that a development build left without siblings', async () => {
     const res = await request('cypress_cross_origin_runner.js', { 'Accept-Encoding': 'gzip, deflate, br, zstd' })
 
     expect(res.status).toBe(200)
