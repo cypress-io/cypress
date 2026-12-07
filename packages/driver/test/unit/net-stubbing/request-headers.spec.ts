@@ -19,11 +19,11 @@ describe('lowercaseHttpHeaderKeys', () => {
 
 describe('onBeforeRequest headers', () => {
   it('passes lowercase header keys to intercept handlers', async () => {
-    let headersSeen: CyHttpMessages.IncomingHttpRequest['headers'] | undefined
+    let headersSeen: CyHttpMessages.IncomingRequest['headers'] | undefined
 
     const route = {
       options: {},
-      handler: (req: CyHttpMessages.IncomingHttpRequest) => {
+      handler: (req: CyHttpMessages.IncomingRequest) => {
         headersSeen = req.headers
       },
       requests: {} as Record<string, unknown>,
@@ -51,11 +51,12 @@ describe('onBeforeRequest headers', () => {
       ProxyLogging: {
         logInterception: () => ({ setFlag: vi.fn() }),
       },
-    } as Cypress.Cypress
+    } as unknown as Cypress.Cypress
 
     const req: CyHttpMessages.IncomingRequest = {
       url: 'http://localhost/post-only',
       method: 'POST',
+      query: {},
       headers: { 'Content-Type': 'application/json' },
       body: '{"foo":"bar"}',
       httpVersion: '1.1',
