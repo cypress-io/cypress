@@ -63,6 +63,43 @@ describe('lib/util/replace_stream', function () {
     })
   })
 
+  const replaceChunks = (chunks: string[], patterns: RegExp | RegExp[], replacements: string | string[]) => {
+    return new Promise<string>((resolve) => {
+      const rs = replaceStream(patterns, replacements)
+
+      rs.pipe(concatStream({ encoding: 'string' }, resolve))
+
+      chunks.forEach((chunk) => rs.write(chunk))
+      rs.end()
+    })
+  }
+
+  // Text held back after a chunk is matched again with the next one, so emitting
+  // short of the replacement rewrites it a second time.
+  it('emits up to the end of the expanded replacement, not the template', async function () {
+    const body = await replaceChunks(['if (window.top', ') run()'], /(window\.top)/g, '$1 || $1')
+
+    expect(body).toEqual('if (window.top || window.top) run()')
+  })
+
+  it('emits up to the end of a replacement that a later pattern moved by growing the text before it', async function () {
+    const body = await replaceChunks(['<b>x', '</b>'], [/x/g, /<b>/g], ['xx', '<strong>'])
+
+    expect(body).toEqual('<strong>xx</b>')
+  })
+
+  it('emits up to the end of a replacement that a later pattern moved by shrinking the text before it', async function () {
+    const body = await replaceChunks(['<base target="_top">x tw', 'o'], [/x/g, /two/g, / target="_top"/g], ['y', '2', ''])
+
+    expect(body).toEqual('<base>y 2')
+  })
+
+  it('emits up to the end of a replacement from a pattern with named capture groups', async function () {
+    const body = await replaceChunks(['if (window.top', ') run()'], /(?<frame>window\.top)/g, '$<frame> || $<frame>')
+
+    expect(body).toEqual('if (window.top || window.top) run()')
+  })
+
   // test suite from the library this was meant to replace
   // minus tests for extra features that Cypress's implementation doesn't need
   // https://github.com/eugeneware/replacestream/blob/master/test/replace.js

@@ -739,6 +739,48 @@ while (!isTopMostWindow(parentOf) && satisfiesSameOrigin(parentOf.parent)) {
       })
     })
 
+    // A chunk boundary falls wherever the network splits the response, so a
+    // split near a replacement must not change the rewritten script.
+    describe('chunk boundaries after a replacement', () => {
+      const streamChunks = (chunks: string[]) => {
+        return new Promise<string>((resolve) => {
+          const replacer = regexRewriter.stripStream()
+
+          replacer.pipe(concatStream({ encoding: 'string' }, (str) => resolve(str.toString())))
+
+          chunks.forEach((chunk) => replacer.write(chunk))
+          replacer.end()
+        })
+      }
+
+      it('rewrites a framebuster after a stripped <base target> when the split falls inside it', async () => {
+        const page = '<head>\n<base target="_top">\n<script>if (top != self) top.location = self.location</script>\n</head>'
+        const split = page.indexOf('top.location') + 1
+
+        const body = await streamChunks([page.slice(0, split), page.slice(split)])
+
+        expect(body).toEqual(regexRewriter.strip(page))
+        expect(body).toContain('if (self != self) self.location = self.location')
+      })
+
+      it('does not rewrite a frame check twice when the Jira window getter precedes it in the same chunk', async () => {
+        const script = `\
+function isTopMostWindow(w) {
+    return w === w.parent;
+}
+
+if (window.parent !== window.top) {
+    parentOf = window.top;
+}`
+        const split = script.indexOf('.top)')
+
+        const body = await streamChunks([script.slice(0, split), script.slice(split)])
+
+        expect(body).toEqual(regexRewriter.strip(script))
+        expect(body).toContain('if (window.self !== window.top)')
+      })
+    })
+
     // `replaceStream` re-applies each pattern to the already-matched substring,
     // which can diverge from the one-shot `strip()` path when the regex depends
     // on context at the match boundary (e.g., lookaheads past the last captured
