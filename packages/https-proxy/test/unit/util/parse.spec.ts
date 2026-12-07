@@ -47,8 +47,18 @@ describe('lib/util/parse', () => {
       expect(hostAndPort('http://[::1]:8080/path', { host: 'localhost:8080' }, 443)).toEqual({ host: '::1', port: '8080' })
     })
 
-    it('drops the default port of a full http request url', () => {
-      expect(hostAndPort('http://other.com:80/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: null })
+    it('keeps an explicit default port of a full http request url', () => {
+      expect(hostAndPort('http://other.com:80/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: '80' })
+      expect(hostAndPort('http://other.com:80', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: '80' })
+    })
+
+    it('keeps an explicit default port of a host header that is a full http url', () => {
+      expect(hostAndPort('/', { host: 'http://example.com:80' }, 443)).toEqual({ host: 'example.com', port: '80' })
+    })
+
+    it('does not read a port 80 from the credentials or an IPv6 address of a full http request url', () => {
+      expect(hostAndPort('http://jane.doe:80@other.com/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: null })
+      expect(hostAndPort('http://[::80]/path', { host: 'localhost:8080' }, 443)).toEqual({ host: '::80', port: null })
     })
 
     it('keeps the host header for a full http request url that is not a valid url', () => {

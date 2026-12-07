@@ -2,6 +2,11 @@
 // `url.format` take the bare address.
 const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
 
+// `http://other.com:80/` keeps port `80` and `http://other.com/` has none. `URL` reads both
+// as port `''`, but `_onRequest` rewrites the url to https, so an explicit 80 has to survive
+// or the request moves to 443.
+const explicitDefaultHttpPort = /^http:\/\/[^/?#]*:80(?:[/?#]|$)/
+
 // Request and header values come off the wire, so one `URL` can't parse gives null rather
 // than throwing out of the request handler.
 function parseHttpUrl (httpUrl: string) {
@@ -13,7 +18,7 @@ function parseHttpUrl (httpUrl: string) {
 
   return {
     host: unbracket(parsed.hostname),
-    port: parsed.port || null,
+    port: parsed.port || (explicitDefaultHttpPort.test(httpUrl) ? '80' : null),
   }
 }
 

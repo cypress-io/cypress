@@ -923,12 +923,9 @@ describe('lib/agent', function () {
       })
     })
 
-    it('fills in the default port of the scheme', function () {
-      expect(parseRequestUri('https://example.com:443/').port).toEqual('443')
-      expect(parseRequestUri('https://example.com/').port).toEqual('443')
-      expect(parseRequestUri('http://example.com/').port).toEqual('80')
-      expect(parseRequestUri('wss://example.com/socket').port).toEqual('443')
-      expect(parseRequestUri('ws://example.com/socket').port).toEqual('80')
+    it('reads a default port as an empty string', function () {
+      expect(parseRequestUri('https://example.com:443/').port).toEqual('')
+      expect(parseRequestUri('http://example.com:80/').port).toEqual('')
     })
 
     it('reads an IPv6 request host without its brackets', function () {
@@ -941,17 +938,30 @@ describe('lib/agent', function () {
   })
 
   describe('CombinedAgent#addRequest', function () {
-    // `url.parse` threw on a zone ID too, straight out of `http.request`
-    it('fails the request rather than throwing for a host that is not valid in a url', async function () {
+    // `url.parse` threw on a zone ID too, straight out of `https.request`
+    it('fails an https request rather than throwing for a host that is not valid in a url', async function () {
       const agent = new CombinedAgent()
 
-      // a throw from `http.request` rejects this promise and fails the test
+      // a throw from `https.request` rejects this promise and fails the test
       const err = await new Promise<Error>((resolve) => {
-        // Safe because `http.request` only calls `addRequest` on its agent, which CombinedAgent implements
-        http.request({ host: 'fe80::1%eth0', port: 8080, path: '/', agent: agent as unknown as http.Agent }).on('error', resolve)
+        // Safe because `https.request` only calls `addRequest` on its agent, which CombinedAgent implements
+        https.request({ host: 'fe80::1%eth0', port: 8443, path: '/', agent: agent as unknown as https.Agent }).on('error', resolve)
       })
 
       expect(err).toBeInstanceOf(TypeError)
+    })
+
+    it('routes a plain http request to a host `URL` rejects', function () {
+      // skips the DNS lookup for the request's family
+      vi.stubEnv('HTTP_PROXY', 'http://proxy.example.com:3128')
+
+      const agent = new CombinedAgent()
+      const addRequest = vi.spyOn(agent.httpAgent, 'addRequest').mockImplementation(() => {})
+
+      // Safe because `http.request` only calls `addRequest` on its agent, which CombinedAgent implements
+      http.request({ host: 'build.123', port: 8080, path: '/', agent: agent as unknown as http.Agent })
+
+      expect(addRequest).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ href: 'http://build.123:8080/' }))
     })
   })
 
@@ -1070,48 +1080,14 @@ describe('lib/agent', function () {
       const { httpsAgent } = new CombinedAgent()
       // Safe because a proxy that fails to parse is reported before any other option is read
       const options = {
-        href: 'https://foo.bar/',
-        uri: parseRequestUri('https://foo.bar/'),
+        href: 'https://shop.example.com/',
+        uri: parseRequestUri('https://shop.example.com/'),
         proxy: 'http://proxy.example.com:99999',
       } as any
 
       const err = await new Promise<Error | undefined>((resolve) => httpsAgent.createUpstreamProxyConnection(options, (err) => resolve(err)))
 
       expect(err).toBeInstanceOf(TypeError)
-    })
-
-    it('tunnels an http request on the default port to port 80', async function () {
-      let connectHead = ''
-      const upstream = allowDestroy(net.createServer((socket) => {
-        socket.once('data', (data) => {
-          connectHead = data.toString()
-          socket.write('HTTP/1.1 200 OK\r\n\r\n')
-        })
-      }))
-
-      await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve))
-
-      try {
-        const { port } = upstream.address() as net.AddressInfo
-        const { httpsAgent } = new CombinedAgent()
-        // Safe because without `_agentKey` the tunnel only reads `href`, `uri`, `proxy` and `shouldRetry`
-        const options = {
-          href: 'http://example.com:80/',
-          uri: parseRequestUri('http://example.com:80/'),
-          proxy: `http://127.0.0.1:${port}`,
-        } as any
-
-        await new Promise<void>((resolve) => {
-          httpsAgent.createUpstreamProxyConnection(options, (err, socket) => {
-            socket?.destroy()
-            resolve()
-          })
-        })
-
-        expect(connectHead.split('\r\n')[0]).toEqual('CONNECT example.com:80 HTTP/1.1')
-      } finally {
-        await new Promise((resolve) => upstream.close(resolve))
-      }
     })
 
     // the origin leg of a tunnel is established in a later call frame than the one that

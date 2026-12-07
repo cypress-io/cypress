@@ -113,15 +113,10 @@ export const parseProxyUrl = (proxy: string): ProxyUrl => {
   }
 }
 
-const DEFAULT_PORTS: Record<string, string> = { 'http:': '80', 'ws:': '80', 'https:': '443', 'wss:': '443' }
-
 /**
  * Reads a request's href into the fields that picking a client certificate and tunnelling
  * through an upstream proxy need: `https://[::1]:8443/a?b=1` gives hostname `::1`, port
- * `8443` and path `/a?b=1`, and `http://example.com/` gives port `80`.
- *
- * `URL` reads a default port as an empty string, and the upstream proxy tunnel falls back
- * to 443 for one, which would send a plain http request to port 80 through the TLS port.
+ * `8443` and path `/a?b=1`. A default or absent port reads as an empty string.
  */
 export const parseRequestUri = (href: string): RequestUri => {
   const parsed = new URL(href)
@@ -129,7 +124,7 @@ export const parseRequestUri = (href: string): RequestUri => {
   return {
     protocol: parsed.protocol,
     hostname: unbracket(parsed.hostname),
-    port: parsed.port || (DEFAULT_PORTS[parsed.protocol] ?? ''),
+    port: parsed.port,
     path: `${parsed.pathname}${parsed.search}`,
     href: parsed.href,
   }
@@ -275,17 +270,21 @@ export class CombinedAgent {
       }) + options.path
     }
 
-    let uri: RequestUri
+    // Only https requests read `uri`, to pick a client certificate and to tunnel through an
+    // upstream proxy, so plain http never meets `URL`'s stricter parsing.
+    let httpsUri: RequestUri | undefined
 
-    try {
-      uri = options.uri = options.uri ?? parseRequestUri(options.href)
-    } catch (err) {
-      // `href` is built from whatever host and path the caller gave, so one `URL` rejects,
-      // such as a host ending in a number or an `OPTIONS *` path, fails this request
-      // rather than throwing out of `http.request`
-      failRequest(req, err)
+    if (isHttps) {
+      try {
+        httpsUri = options.uri = options.uri ?? parseRequestUri(options.href)
+      } catch (err) {
+        // `href` is built from whatever host and path the caller gave, so one `URL` rejects,
+        // such as a host ending in a number, fails this request rather than throwing out
+        // of `http.request`
+        failRequest(req, err)
 
-      return
+        return
+      }
     }
 
     debug('addRequest called %o', { isHttps, ..._.pick(options, 'href') })
@@ -295,8 +294,8 @@ export class CombinedAgent {
 
       debug('got family %o', _.pick(options, 'family', 'href'))
 
-      if (isHttps) {
-        _.assign(options, clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(uri))
+      if (httpsUri) {
+        _.assign(options, clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(httpsUri))
 
         return this.httpsAgent.addRequest(req, options)
       }
