@@ -84,8 +84,6 @@ gulp.task(
   'watch',
   gulp.series(
     'dev:watch',
-    // And we're finally ready for electron, watching for changes in
-    // /graphql to auto-restart the server
     async function logInfo () {
       console.log(dedent`
         "yarn watch" is complete, and is now watching your files for code-generation updates.
@@ -103,8 +101,7 @@ gulp.task(
 
     killExistingCypress,
 
-    // And we're finally ready for electron, watching for changes in
-    // /graphql to auto-restart the server
+    // And we're finally ready for electron
     startCypressWatch,
   ),
 )

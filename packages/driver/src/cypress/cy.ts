@@ -24,6 +24,8 @@ import { create as createLocation } from '../cy/location'
 import type { IAssertions } from '../cy/assertions'
 import { create as createAssertions } from '../cy/assertions'
 import { bindToListeners } from '../cy/listeners'
+import { createDriver } from '../cy/driver'
+import type { Driver } from '../cy/driver/types'
 import { $Chainer } from './chainer'
 import type { ITimer } from '../cy/timers'
 import { create as createTimer } from '../cy/timers'
@@ -220,6 +222,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   getStyles: ISnapshots['getStyles']
 
   resetTimer: ReturnType<typeof createTimer>['reset']
+  driver: Driver
   resetStability: ReturnType<typeof createStability>['reset']
   overrides: IOverrides
 
@@ -374,6 +377,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     }
 
     handleCrossOriginCookies(Cypress)
+
+    // last, since the driver can replace members set above
+    this.driver = createDriver(Cypress, this, state)
   }
 
   isCy (val) {

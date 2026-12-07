@@ -1,6 +1,6 @@
 import type { PushFragmentData } from '../../../src/actions'
 import { enumType, idArg, list, nonNull, objectType, subscriptionType } from 'nexus'
-import { CurrentProject, DevState, Query, StudioStatusTypeEnum, Wizard } from '.'
+import { CurrentProject, Query, StudioStatusTypeEnum, Wizard } from '.'
 import { Spec } from './gql-Spec'
 import { RelevantRun } from './gql-RelevantRun'
 
@@ -37,13 +37,6 @@ export const Subscription = subscriptionType({
       description: 'Triggered when the base error or warning state changes',
       subscribe: (source, args, ctx) => ctx.emitter.subscribeTo('errorWarningChange'),
       resolve: (source, args, ctx) => ({}),
-    })
-
-    t.field('devChange', {
-      type: DevState,
-      description: 'Issued for internal development changes',
-      subscribe: (source, args, ctx) => ctx.emitter.subscribeTo('devChange'),
-      resolve: (source, args, ctx) => ctx.coreData.dev,
     })
 
     t.field('cloudViewerChange', {

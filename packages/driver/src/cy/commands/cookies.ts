@@ -102,8 +102,7 @@ interface GetAndClearOptions {
 
 export default function (Commands, Cypress: InternalCypress.Cypress, cy, state, config) {
   function getDefaultDomain () {
-    const win = state('window') as Window | undefined
-    const hostname = win?.location.hostname
+    const hostname = cy.driver.getAutHostname ? cy.driver.getAutHostname() : (state('window') as Window | undefined)?.location.hostname
 
     // if hostname is undefined, the AUT is on about:blank, so use the
     // spec frame's hostname instead
@@ -248,7 +247,7 @@ export default function (Commands, Cypress: InternalCypress.Cypress, cy, state, 
         // mismatch here is retryable - keep retrying until the AUT is reachable
         // or the command times out (matching the previous
         // retryIfCommandAUTOriginMismatch behavior).
-        if (checkAUTCommunication) {
+        if (checkAUTCommunication && cy.driver.readsAutDirectly) {
           Cypress.ensure.commandCanCommunicateWithAUT(cy)
         }
 
