@@ -327,13 +327,27 @@ class HttpAgent extends http.Agent {
   }
 }
 
+/**
+ * Fails a request that has no socket yet with `err`, emitting 'error' and then
+ * 'close' on the next tick. `req.destroy(err)` emits neither before a socket is
+ * assigned, so the request would hang. This is how `http.Agent` reports a
+ * socket it couldn't create.
+ */
+const failRequestWithoutSocket = (req: http.ClientRequest, err: Error) => {
+  // Safe because `ClientRequest#onSocket(socket, err)` takes the error as its
+  // second argument at runtime; @types/node declares only the socket
+  const onSocket = req.onSocket as (socket: net.Socket | null, err?: Error) => void
+
+  onSocket.call(req, null, err)
+}
+
 class HttpsAgent extends https.Agent {
   constructor (opts: https.AgentOptions = {}) {
     opts.keepAlive = true
     super(opts)
   }
 
-  async addRequest (req: http.ClientRequest, options: http.RequestOptions): Promise<void> {
+  addRequest (req: http.ClientRequest, options: http.RequestOptions): void {
     const opts = options as https.RequestOptions
 
     // Ensure we have a proper port defined otherwise node has assumed we are port 80
@@ -349,13 +363,25 @@ class HttpsAgent extends https.Agent {
       opts.port = 443
     }
 
-    if (baseCaOptions) {
-      super.addRequest(req, mergeCAOptions(opts, baseCaOptions) as http.RequestOptions)
-    } else {
-      await baseCaOptionsPromise.then((caOptions) => {
+    // Fail the request itself if handing it to the agent throws, so its caller
+    // sees 'error' and 'close' whether or not the CAs have been read yet
+    const addRequestWithCAs = (caOptions: CaOptions) => {
+      try {
         super.addRequest(req, mergeCAOptions(opts, caOptions) as http.RequestOptions)
-      })
+      } catch (err) {
+        failRequestWithoutSocket(req, err instanceof Error ? err : new Error(String(err)))
+      }
     }
+
+    if (baseCaOptions) {
+      addRequestWithCAs(baseCaOptions)
+
+      return
+    }
+
+    // Node's `ClientRequest` ignores what `addRequest` returns, and
+    // `baseCaOptionsPromise` resolves to empty options instead of rejecting
+    void baseCaOptionsPromise.then(addRequestWithCAs)
   }
 
   createConnection (options: HttpsRequestOptions, cb?: any): any {

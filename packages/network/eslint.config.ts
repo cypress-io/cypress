@@ -17,13 +17,7 @@ export default [
     },
   },
   noFloatingPromisesConfig(typeAwareFiles),
-  {
-    ...noMisusedPromisesConfig(typeAwareFiles),
-    // Fixing these hits changes how a failure is handled, so each gets a change of its own
-    ignores: [
-      'lib/agent.ts',
-    ],
-  },
+  noMisusedPromisesConfig(typeAwareFiles),
   {
     // Specs may use sync fs and the other APIs restricted in shipped code
     files: ['test/**'],
