@@ -25,6 +25,10 @@ function toReactProps (attrs: Record<string, unknown>) {
  * `@select` arrives as the `onSelect` function prop. `v-model` isn't supported:
  * it arrives as an `onUpdate:modelValue` prop, so pass the value and an
  * `onChange`-style callback instead.
+ *
+ * Bind boolean props explicitly, as `:compact="true"`. A bare `compact`
+ * compiles to an empty string, and only a declared Boolean prop turns that into
+ * `true`, so React would receive `''`, which is falsy.
  */
 export function defineReactIsland<P extends object> (component: ComponentType<P>) {
   return defineComponent((_props: P, { attrs }) => {

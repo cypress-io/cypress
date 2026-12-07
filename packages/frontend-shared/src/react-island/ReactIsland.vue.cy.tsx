@@ -1,8 +1,8 @@
 import { h, isProxy, reactive, ref, shallowRef } from 'vue'
 import { ReactIsland } from './ReactIsland'
 import { defineReactIsland } from './defineReactIsland'
-import { Counter, Summary } from './__fixtures__/Counter'
-import type { CounterProps } from './__fixtures__/Counter'
+import { Counter, Summary } from './__fixtures__/components'
+import type { CounterProps } from './__fixtures__/components'
 
 const CounterIsland = defineReactIsland(Counter)
 

@@ -22,7 +22,9 @@ function clonePlainObject (raw: Record<PropertyKey, unknown>): Record<PropertyKe
  * comparisons.
  *
  * Only arrays and plain objects are walked. Class instances, such as stores and
- * the event manager, pass through as their raw selves without being traversed.
+ * the event manager, and built-ins such as Map and Set pass through as their raw
+ * selves without being traversed, so changing one in place doesn't re-render
+ * React.
  * A Vue ref is a class instance too, so one stored in a reactive array, where
  * Vue doesn't unwrap it, arrives as the ref rather than its value.
  *
