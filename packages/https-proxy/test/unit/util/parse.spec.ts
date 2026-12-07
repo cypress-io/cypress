@@ -51,6 +51,7 @@ describe('lib/util/parse', () => {
       expect(hostAndPort('http://other.com:80/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: '80' })
       expect(hostAndPort('http://other.com:80', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: '80' })
       expect(hostAndPort('http://other.com:080/path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: '80' })
+      expect(hostAndPort('http://other.com:80\\path', { host: 'localhost:8080' }, 443)).toEqual({ host: 'other.com', port: '80' })
     })
 
     it('keeps an explicit default port of a host header that is a full http url', () => {

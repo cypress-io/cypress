@@ -4,8 +4,8 @@ const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.sli
 
 // `http://other.com:80/` (or `:080`) keeps port `80` and `http://other.com/` has none. `URL`
 // reads both as port `''`, but `_onRequest` rewrites the url to https, so an explicit 80 has
-// to survive or the request moves to 443.
-const explicitDefaultHttpPort = /^http:\/\/[^/?#]*:0*80(?:[/?#]|$)/
+// to survive or the request moves to 443. Like `/`, a `\` ends the authority of an http url.
+const explicitDefaultHttpPort = /^http:\/\/[^/?#\\]*:0*80(?:[/?#\\]|$)/
 
 // Request and header values come off the wire, so one `URL` can't parse gives null rather
 // than throwing out of the request handler.
