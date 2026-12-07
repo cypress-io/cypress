@@ -2,6 +2,7 @@ import path from 'path'
 import fs from 'fs-extra'
 import type { AppCaptureProtocolInterface, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 const getFilePath = (filename) => {
   return path.join(
@@ -85,7 +86,17 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     }
   }
 
-  async afterSpec (): Promise<void> {
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
+
+  cdpReconnect (): Promise<void> {
+    return Promise.resolve()
+  }
+
+  async afterSpec (): Promise<undefined> {
     this.cdpClient.off('Network.requestWillBeSent', this.currentRequestWillBeSent)
     try {
       fs.outputFileSync(this.filename, JSON.stringify(this.events, null, 2))
