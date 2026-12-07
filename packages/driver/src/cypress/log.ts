@@ -4,6 +4,7 @@ import $ from 'jquery'
 import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
+import { isRemoteElement } from '../cy/remote/remote_element'
 import type { ISnapshots } from '../cy/snapshots'
 import $dom from '../dom'
 import $utils from './utils'
@@ -18,7 +19,7 @@ const groupsOrTableRe = /^(?:groups|table)$/
 const parentOrChildRe = /parent|child|system/
 const SNAPSHOT_PROPS = 'id testId snapshots $el url coords highlightAttr scrollBy viewportWidth viewportHeight'.split(' ')
 const DISPLAY_PROPS = 'id alias aliasType callCount defaultCollapsedState displayName end err event functionName groupLevel hookId instrument isStubbed group hidden message method name numElements numResponses referencesAlias renderProps sessionInfo state testId timeout type url visible wallClockStartedAt testCurrentRetry'.split(' ')
-const PROTOCOL_PROPS = DISPLAY_PROPS.concat(['snapshots', 'createdAtTimestamp', 'updatedAtTimestamp', 'scrollBy', 'coords', 'highlightAttr'])
+const PROTOCOL_PROPS = DISPLAY_PROPS.concat(['snapshots', 'createdAtTimestamp', 'updatedAtTimestamp', 'scrollBy', 'coords', 'highlightAttr', 'protocolElementIds'])
 const BLACKLIST_PROPS = 'snapshots'.split(' ')
 
 const PROTOCOL_MESSAGE_TRUNCATION_LENGTH = 3000
@@ -733,6 +734,18 @@ export class Log {
       return
     }
 
+    // a remote element has nothing in the runner to highlight, only a snapshot to count, and
+    // the IDs Test Replay gave its elements, for highlighting them in a replay
+    if (isRemoteElement($el)) {
+      this.unset('$el')
+
+      return this.set({
+        numElements: $el.length,
+        visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
+        protocolElementIds: _.compact(_.map($el.elements, 'protocolElementId')),
+      })
+    }
+
     if (_.isElement($el)) {
       // wrap the element in jquery
       // if its just a plain element
@@ -751,11 +764,11 @@ export class Log {
     return this.set({
       highlightAttr: HIGHLIGHT_ATTR,
       numElements,
-      visible: this.isVisible($el, numElements),
+      visible: this.isVisible(numElements, () => $el.filter(':visible').length),
     })
   }
 
-  private isVisible ($el: JQuery<Element>, numElements: number): boolean | undefined {
+  private isVisible (numElements: number, countVisible: () => number): boolean | undefined {
     if (this.get('hidden')) {
       return undefined
     }
@@ -765,7 +778,7 @@ export class Log {
     }
 
     if (numElements <= MAX_VISIBILITY_CHECK_ELEMENTS) {
-      return numElements === $el.filter(':visible').length
+      return numElements === countVisible()
     }
 
     return undefined

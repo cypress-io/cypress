@@ -149,6 +149,40 @@ describe('HtmlDataSource', () => {
     })
   })
 
+  describe('#appHtml', () => {
+    let ctx: DataContext
+
+    beforeEach(() => {
+      ctx = createTestDataContext('run')
+      vi.spyOn(ctx.html, 'fetchAppHtml').mockResolvedValue('<html>\n<head>\n  <meta charset="utf-8" />\n</head>\n<body>\n  <div id="app"></div>\n</body>\n</html>')
+      vi.spyOn(ctx.html, 'makeServeConfig').mockResolvedValue({
+        projectName: 'kitchensink',
+        namespace: '__cypress-app',
+        base64Config: Buffer.from(JSON.stringify({ namespace: '__cypress-app' })).toString('base64'),
+        hideCommandLog: false,
+        hideRunnerUi: false,
+      })
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('preloads the runner bundle from the served namespace at the start of <head>', async () => {
+      const html = await ctx.html.appHtml(false, false)
+
+      expect(html).toContain('<head>\n  <link rel="preload" as="script" href="/__cypress-app/runner/cypress_runner.js">\n  <meta charset="utf-8" />')
+    })
+
+    it('does not preload the runner bundle on the non-proxied error page', async () => {
+      const readFile: MockInstance<any> = vi.spyOn(ctx.fs, 'readFile')
+
+      readFile.mockResolvedValue('<html><head></head><body>Cypress is not proxied</body></html>')
+
+      await expect(ctx.html.appHtml(true, false)).resolves.not.toContain('cypress_runner.js')
+    })
+  })
+
   describe('#makeServeConfig', () => {
     let ctx: DataContext
     let cachedConfig: Record<string, any>

@@ -67,7 +67,8 @@
   // Just making sure these are valid - no real type safety
   Cypress.expose('foo')
   Cypress.expose('foo', 'bar')
-  Cypress.expose().foo
+  Cypress.expose() // $ExpectType ObjectLike
+  Cypress.expose<{ foo: string }>().foo // $ExpectType string
   Cypress.expose({
     foo: 'bar',
   })
@@ -94,7 +95,7 @@
 declare namespace Cypress {
   interface Chainable {
     newCommand: (arg: string) => Chainable<number>
-    newQuery: (arg: string) => Chainable<number>
+    newQuery: (selector: string, options?: Partial<Timeoutable>) => Chainable<number>
   }
 }
 
@@ -367,9 +368,12 @@ declare namespace Cypress {
     options // $ExpectType Partial<Loggable & Timeoutable & ScreenshotOptions> | undefined
   })
 
-  Cypress.Commands.addQuery('newQuery', function (arg) {
+  Cypress.Commands.addQuery('newQuery', function (selector, options) {
     this // $ExpectType Command
-    arg // $ExpectType string
+    selector // $ExpectType string
+    options // $ExpectType Partial<Timeoutable> | undefined
+    this.set('timeout', options?.timeout)
+    this.set('timeout', '1000') // $ExpectError
 
     return () => 3
   })
