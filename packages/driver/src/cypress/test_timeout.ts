@@ -1,4 +1,4 @@
-import $errUtils from './error_utils'
+import $errUtils, { CypressError } from './error_utils'
 import { getResolvedTestConfigOverride } from '../cy/testConfigOverrides'
 
 type BudgetGroup = 'own' | 'beforeEachAndTest' | 'afterEach'
@@ -15,6 +15,7 @@ interface TimeoutCypress {
 }
 
 interface TimeoutCy {
+  config: (key: string) => unknown
   fail: (err: Error, options: { async?: boolean }) => unknown
   state (key: 'reject'): ((err: Error) => unknown) | undefined
   state (key: 'current'): { state: string } | undefined
@@ -65,8 +66,9 @@ const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): 
 //
 // A test that returns a promise and runs no commands has neither, so it's
 // failed the way Mocha's own timeout fails it, without the `fail` handlers.
-// Setting `timedOut` makes Mocha ignore the `done()` it calls once the
-// promise settles, which it would otherwise report as called twice.
+// processErr adds the docs link in `cypress run`. Setting `timedOut` makes
+// Mocha ignore the `done()` it calls once the promise settles, which it would
+// otherwise report as called twice.
 const failRunning = (cy: TimeoutCy, err: Error) => {
   const reject = cy.state('reject')
   const state = cy.state('current')?.state
@@ -86,7 +88,7 @@ const failRunning = (cy: TimeoutCy, err: Error) => {
   const runnable = cy.state('runnable')
 
   if (runnable) {
-    runnable.callback(err)
+    runnable.callback(err instanceof CypressError ? $errUtils.processErr(err, cy.config) : err)
     runnable.timedOut = true
   }
 }

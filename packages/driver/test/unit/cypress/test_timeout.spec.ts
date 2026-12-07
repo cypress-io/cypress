@@ -3,9 +3,13 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createTestTimeout, getBudget } from '../../../src/cypress/test_timeout'
 
 vi.mock('../../../src/cypress/error_utils', () => {
+  class CypressError extends Error {}
+
   return {
+    CypressError,
     default: {
-      errByPath: (errPath: string, args: Record<string, unknown>) => Object.assign(new Error(errPath), { args }),
+      errByPath: (errPath: string, args: Record<string, unknown>) => Object.assign(new CypressError(errPath), { args }),
+      processErr: (err: Error) => Object.assign(err, { processed: true }),
     },
   }
 })
@@ -19,6 +23,7 @@ const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', do
   const runnable = { callback: vi.fn(), timedOut: false }
 
   return {
+    config: vi.fn(),
     fail: vi.fn(),
     reject,
     runnable,
@@ -121,6 +126,7 @@ describe('test_timeout', () => {
       expect(cy.runnable.callback).toHaveBeenCalledWith(expect.objectContaining({
         message: 'test_timeout.runnable',
         isTestTimeout: true,
+        processed: true,
       }))
 
       expect(cy.runnable.timedOut).toBe(true)

@@ -110,11 +110,15 @@ https://on.cypress.io/configuration#Timeouts
   7) an async test with no commands
        fails at the limit:
      CypressError: The test was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+
+https://on.cypress.io/configuration#Timeouts
       [stack trace lines]
 
   8) an async test with no commands after a beforeEach hook that ran commands
        fails at the limit:
      CypressError: The test was stopped because it and its \`beforeEach\` hooks ran longer than \`testTimeout\` (\`500ms\`) together. Time ran out in the test.
+
+https://on.cypress.io/configuration#Timeouts
       [stack trace lines]
 
   9) a limit that fails config validation
