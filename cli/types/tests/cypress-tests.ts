@@ -95,7 +95,7 @@
 declare namespace Cypress {
   interface Chainable {
     newCommand: (arg: string) => Chainable<number>
-    newQuery: (arg: string) => Chainable<number>
+    newQuery: (selector: string, options?: Partial<Timeoutable>) => Chainable<number>
   }
 }
 
@@ -368,9 +368,12 @@ declare namespace Cypress {
     options // $ExpectType Partial<Loggable & Timeoutable & ScreenshotOptions> | undefined
   })
 
-  Cypress.Commands.addQuery('newQuery', function (arg) {
+  Cypress.Commands.addQuery('newQuery', function (selector, options) {
     this // $ExpectType Command
-    arg // $ExpectType string
+    selector // $ExpectType string
+    options // $ExpectType Partial<Timeoutable> | undefined
+    this.set('timeout', options?.timeout)
+    this.set('timeout', '1000') // $ExpectError
 
     return () => 3
   })
