@@ -50,6 +50,20 @@ export default {
     const builtInCommandNames = {}
     let addingBuiltIns
 
+    // the driver's own commands are added first; a built-in of the same name is left out
+    const driverCommandNames = new Set<string>()
+    let addingDriverCommands = false
+
+    const isReplacedByDriver = (name: string) => {
+      if (addingDriverCommands) {
+        driverCommandNames.add(name)
+
+        return false
+      }
+
+      return addingBuiltIns && driverCommandNames.has(name)
+    }
+
     const Commands = {
       addAllSync (obj) {
         // perf loop
@@ -64,6 +78,10 @@ export default {
       },
 
       addSync (name: string, fn: (...args: any[]) => any) {
+        if (isReplacedByDriver(name)) {
+          return
+        }
+
         return cy.addCommandSync(name, fn)
       },
 
@@ -85,6 +103,10 @@ export default {
       },
 
       add (name, options, fn) {
+        if (isReplacedByDriver(name)) {
+          return
+        }
+
         if (builtInCommandNames[name]) {
           internalError('miscellaneous.invalid_new_command', { name })
         }
@@ -156,6 +178,10 @@ export default {
       },
 
       addQuery (name: string, fn: (...args: any[]) => QueryFunction) {
+        if (isReplacedByDriver(name)) {
+          return
+        }
+
         if (reservedCommandNames.has(name)) {
           internalError('miscellaneous.reserved_command_query', { name })
         }
@@ -194,6 +220,12 @@ export default {
     }
 
     addingBuiltIns = true
+    addingDriverCommands = true
+    for (const cmd of cy.driver.commands) {
+      cmd(Commands, Cypress, cy, state, config)
+    }
+    addingDriverCommands = false
+
     for (const cmd of builtInCommands) {
       cmd(Commands, Cypress, cy, state, config)
     }

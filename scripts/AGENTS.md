@@ -15,10 +15,10 @@ This workspace (`internal-scripts`) contains the monorepo's build tooling, relea
 
 - `gulp/` — Gulp build pipeline: `gulpfile.ts` defines all tasks; `tasks/` contains individual task modules (Vite builds, webpack, GraphQL codegen, autobarrel, package assembly, cloud validation sync, etc.); `utils/` has shared helpers (child process, path map, stream prefix, nexus typegen)
 - `binary/` — Cypress binary lifecycle: `build.ts` (electron-builder packaging), `upload.js` / `upload-build-artifact.js` (S3 upload), `move-binaries.ts` (post-release artifact moves), `smoke.js` (smoke-test the built binary), `zip.js` (zip/unzip), `util/` (packages manifest, upload helpers, CloudFlare cache purge)
-- `semantic-commits/` — Conventional commit helpers: `get-current-release-data.js`, `get-linked-issues.js`, `validate-binary-changelog.js`
+- `semantic-commits/` — Conventional commit helpers: `get-current-release-data.js`, `get-linked-issues.js`, `save-binary-release-data.js`
 - `github-actions/semantic-pull-request/` — GitHub Action that validates PR titles against the conventional commit format
 - `unit/` — Vitest unit tests for the scripts themselves (mirrors the top-level directory structure), named `*.spec.ts` and configured in `vitest.config.ts`. From the repo root, `yarn test-scripts` runs them, `yarn test-scripts <path>` narrows the run (paths are relative to `scripts/`), and `yarn test-scripts-watch` watches.
-- Top-level loose scripts — one-off utilities: `circle-env.mts`, `circle-cache.js`, `sanitize-mocha-results.js`, `verify-mocha-results.js`, `windows-sign.js`, `after-sign-hook.js`, `after-pack-hook.js`, `sync-exported-npm-with-cli.js`, etc.
+- Top-level loose scripts — one-off utilities: electron-builder hooks named in `electron-builder.json` (packaging, signing, notarization), CI cache and environment helpers, mocha result sanitizing and verification, and similar.
 
 **Gotchas / Notes**
 

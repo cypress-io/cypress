@@ -1,5 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import * as rewriter from '../../../../lib/http/util/rewriter'
+import type { InjectionOpts, SecurityOpts } from '../../../../lib/http/util/rewriter'
+
+const bootstrapOpts: InjectionOpts & SecurityOpts = {
+  url: 'http://localhost:3000/',
+  domainName: 'localhost',
+  wantsInjection: 'full',
+  wantsSecurityRemoved: false,
+  simulatedCookies: [],
+  shouldInjectDocumentDomain: true,
+  modifyObstructiveThirdPartyCode: false,
+  modifyObstructiveCode: false,
+  removeSRIAttributes: false,
+}
 
 describe('http/util/rewriter', () => {
   describe('html', () => {
@@ -59,6 +72,32 @@ describe('http/util/rewriter', () => {
       expect(result).not.toContain('nonce="new-nonce"')
 
       expect(result).toContain('id="cy-bootstrap"')
+    })
+
+    it('keeps finding the bootstrap script when data-cy-bootstrap follows other attributes', async () => {
+      const html = '<html><head><script type="module" data-cy-bootstrap></script></head><body></body></html>'
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).not.toContain('<head> <script')
+      expect(result).toContain('<script type="module" data-cy-bootstrap>')
+      expect(result).toContain('document.domain')
+    })
+
+    it.each([
+      ['an attribute whose name ends in data-cy-bootstrap', '<script nodata-cy-bootstrap></script>'],
+      ['an attribute whose name starts with data-cy-bootstrap', '<script data-cy-bootstrapped></script>'],
+    ])('keeps ignoring a script tag with %s', async (_name, script) => {
+      const result = await rewriter.html(`<html><head>${script}</head><body></body></html>`, bootstrapOpts)
+
+      expect(result).toContain('<head> <script')
+      expect(result).toContain(script)
+    })
+
+    it('keeps ignoring a tag named scriptdata-cy-bootstrap', async () => {
+      const html = '<html><head><scriptdata-cy-bootstrap></scriptdata-cy-bootstrap></head><body></body></html>'
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).toContain('<head> <script')
     })
   })
 })

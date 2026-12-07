@@ -1,13 +1,15 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, request } from 'http'
 import type { ClientRequest, IncomingMessage, Server } from 'http'
 import type { AddressInfo } from 'net'
 import fetch from 'cross-fetch'
+import debugLib from 'debug'
+import { format } from 'util'
 import WebSocket from 'ws'
 
 import { setCtx } from '../../../src'
 import type { DataContext } from '../../../src'
-import { graphqlWS, makeGraphQLServer } from '../../../graphql/makeGraphQLServer'
+import { graphqlWS, handleGraphQLSocketRequest, makeGraphQLServer } from '../../../graphql/makeGraphQLServer'
 import { createTestDataContext } from '../helper'
 
 const OTHER_ORIGIN = 'https://other.example.com'
@@ -119,6 +121,109 @@ describe('makeGraphQLServer (integration)', () => {
       })
 
       expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    })
+  })
+
+  describe('printing errors with DEBUG=cypress:data-context:graphql:errors', () => {
+    interface Operation {
+      query: string
+      operationName?: string
+    }
+
+    const INVALID_FIELD: Operation = { query: 'query CypressInvalidField { notAField }', operationName: 'CypressInvalidField' }
+    const MACHINE_ID: Operation = { query: 'query CypressMachineId { machineId }', operationName: 'CypressMachineId' }
+    const MACHINE_ID_ERROR_MESSAGE = 'ENOENT: no such file or directory, open \'/etc/machine-id\''
+
+    let lines: string[]
+    let previousNamespaces: string
+    let originalMachineId: Promise<string | null>
+    const originalLog = debugLib.log
+
+    beforeEach(() => {
+      lines = []
+      previousNamespaces = debugLib.disable()
+      debugLib.enable('cypress:data-context:graphql:errors')
+      debugLib.log = (...args: unknown[]) => {
+        lines.push(format(...args))
+      }
+
+      originalMachineId = ctx.coreData.machineId
+
+      const machineIdError = Promise.reject(new Error(MACHINE_ID_ERROR_MESSAGE))
+
+      // Handled by the resolver's await; this only stops an unhandled-rejection
+      // warning when a test never queries the field.
+      machineIdError.catch(() => {})
+      ctx.coreData.machineId = machineIdError
+    })
+
+    afterEach(() => {
+      ctx.coreData.machineId = originalMachineId
+      debugLib.log = originalLog
+      debugLib.enable(previousNamespaces)
+    })
+
+    const sendOverHttp = async (operation: Operation) => {
+      await fetch(`${baseUrl}/__launchpad/graphql`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(operation),
+      })
+    }
+
+    const sendOverSocketIo = (operation: Operation) => {
+      return new Promise((resolve) => {
+        handleGraphQLSocketRequest('1', JSON.stringify(operation), resolve)
+      })
+    }
+
+    const sendOverGraphqlWs = (operation: Operation) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/__launchpad/graphql-ws`, 'graphql-transport-ws')
+
+      return new Promise<void>((resolve, reject) => {
+        ws.on('open', () => ws.send(JSON.stringify({ type: 'connection_init' })))
+        ws.on('message', (data) => {
+          const message = JSON.parse(String(data))
+
+          if (message.type === 'connection_ack') {
+            ws.send(JSON.stringify({ id: '1', type: 'subscribe', payload: operation }))
+          }
+
+          if (message.type === 'error' || message.type === 'complete') {
+            resolve()
+          }
+        })
+
+        ws.on('error', reject)
+        ws.on('close', () => resolve())
+      }).finally(() => ws.close())
+    }
+
+    const transports = [
+      { name: 'the HTTP endpoint', send: sendOverHttp },
+      { name: 'the socket.io handler', send: sendOverSocketIo },
+      { name: 'graphql-ws', send: sendOverGraphqlWs },
+    ]
+
+    describe.each(transports)('from $name', ({ send }) => {
+      it('prints the message from a query that fails validation', async () => {
+        await send(INVALID_FIELD)
+
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toContain('failed at (root): Cannot query field "notAField" on type "Query".')
+        // Prints the message alone, without a stack from graphql's validator
+        expect(lines[0]).not.toContain('node_modules/graphql')
+      })
+
+      it('prints the operation, field path and original stack from a resolver that throws', async () => {
+        await send(MACHINE_ID)
+
+        expect(lines).toHaveLength(1)
+        expect(lines[0]).toContain('CypressMachineId failed at machineId')
+        expect(lines[0]).toContain(`Error: ${MACHINE_ID_ERROR_MESSAGE}`)
+        // The stack of the error the resolver threw, which points at this spec
+        expect(lines[0]).toContain('makeGraphQLServer.spec.ts')
+      })
     })
   })
 
