@@ -29,8 +29,8 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('passes a custom message to super when not DOM element', () => {
-        expect(() => expect('foobar').to.contain('xyz', 'custom message'))
-        .to.throw('custom message: expected \'foobar\' to include \'xyz\'')
+        expect(() => expect('Welcome back, Ada Lovelace').to.contain('Grace Hopper', 'greeting names the signed-in user'))
+        .to.throw('greeting names the signed-in user: expected \'Welcome back, Ada Lovelace\' to include \'Grace Hopper\'')
       })
 
       // https://github.com/cypress-io/cypress/issues/205
@@ -78,8 +78,8 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('passes a custom message to super when provided a regex', () => {
-        expect(() => expect('foo').to.match(/bar/, 'custom message'))
-        .to.throw('custom message: expected \'foo\' to match /bar/')
+        expect(() => expect('ada.lovelace@example.com').to.match(/@example\.org$/, 'email uses the company domain'))
+        .to.throw('email uses the company domain: expected \'ada.lovelace@example.com\' to match /@example\\.org$/')
       })
 
       it('throws when not provided a regex', () => {
@@ -262,8 +262,8 @@ describe('src/cy/commands/assertions', () => {
 
     describe('#have.length', () => {
       it('passes a custom message to super when not DOM element', () => {
-        expect(() => expect([1, 2]).to.have.length(3, 'custom message'))
-        .to.throw('custom message: expected [ 1, 2 ] to have a length of 3 but got 2')
+        expect(() => expect(['Ada Lovelace', 'Grace Hopper']).to.have.length(3, 'every invited user is listed'))
+        .to.throw('every invited user is listed: expected [ \'Ada Lovelace\', \'Grace Hopper\' ] to have a length of 3 but got 2')
       })
 
       it('formats _obj with cypress', (done) => {
