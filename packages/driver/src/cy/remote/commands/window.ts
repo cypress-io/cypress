@@ -2,19 +2,19 @@ import _ from 'lodash'
 
 import $errUtils from '../../../cypress/error_utils'
 import { callAgent, extendRemoteSubject } from '..'
-import { createRemoteWindow } from '../remote_window'
+import { createWindowLocator } from '../locators'
 
 type Options = Partial<Cypress.Loggable & Cypress.Timeoutable>
 
-// the AUT is cross-origin to the spec, so these yield stand-ins for its window, document and storage
+// the AUT is cross-origin to the spec, so these yield locators for its window and document, and nothing for its storage
 export default (Commands, Cypress) => {
   Commands.addQuery('window', function windowFn (options: Options = {}) {
     this.set('timeout', options.timeout)
     Cypress.log({ hidden: options.log === false, timeout: options.timeout })
 
-    const remoteWindow = createRemoteWindow()
+    const windowLocator = createWindowLocator()
 
-    return () => remoteWindow
+    return () => windowLocator
   })
 
   Commands.addQuery('document', function documentFn (options: Options = {}) {

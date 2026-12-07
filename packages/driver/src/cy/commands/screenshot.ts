@@ -12,7 +12,7 @@ import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
 import { isRemoteSubject } from '../remote'
-import type { RemoteLocator } from '../remote/remote_element'
+import type { RemoteSubject } from '../remote/locators'
 import type { Driver } from '../driver/types'
 
 interface InternalScreenshotOptions extends Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.ScreenshotOptions> {
@@ -27,7 +27,7 @@ type Scroll = {
 
 type TakeScreenshotOptions = {
   name?: string
-  subject?: JQuery<HTMLElement> | RemoteLocator
+  subject?: JQuery<HTMLElement> | RemoteSubject
   simple?: boolean
   testFailure?: boolean
   runnable: (Mocha.Test | Mocha.Hook) & {

@@ -86,7 +86,7 @@ const keyboard = new Keyboard(state)
 // created per call because it reads the browser from the shim when constructed
 const getMouse = () => createMouse(state, keyboard, focused, shim)
 
-const runSteps = (steps: QueryStep[]): JQuery<any> => {
+const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
   let $current: JQuery<any> | null = null
 
   for (const step of steps) {
@@ -209,7 +209,7 @@ const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveR
 
 // The server reads the element by reference to ask CDP which frame it owns, or
 // the string as the reason there isn't one
-const frameOwner = (steps: QueryStep[]): HTMLElement | string => {
+const frameOwner = (steps: readonly QueryStep[]): HTMLElement | string => {
   const el = runSteps(steps).get(0)
 
   if (!el) {
@@ -251,7 +251,7 @@ const createActionCy = (name: string, timeout: number) => {
 
 const getConfig = (context: AgentContext) => (key: string) => context.config[key]
 
-const resolveSubject = (steps: QueryStep[], index: number) => runSteps(steps).eq(index)
+const resolveSubject = (steps: readonly QueryStep[], index: number) => runSteps(steps).eq(index)
 
 const flagModifiers = (options: ActionOptions, press: boolean) => {
   const modifiers = { ctrlKey: 'Control', altKey: 'Alt', shiftKey: 'Shift', metaKey: 'Meta' } as const

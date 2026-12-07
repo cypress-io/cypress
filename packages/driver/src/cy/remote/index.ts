@@ -5,9 +5,13 @@ import type { ICypress } from '../../cypress'
 import type { Log } from '../../cypress/log'
 import type { AgentContext, AgentError, AgentMethods, AgentResponse, EvaluateArgs, EvaluateResult, FrameOwner, QueryStep, RemoteReads, TabUrl } from '../../remote/protocol'
 import { fromPageValue, toPageValue } from './stub_values'
-import { RemoteElement, RemoteLocator, isRemoteSubject } from './remote_element'
+import { ElementSnapshot } from './element_snapshot'
+import { createRemoteSubject, extendLocator, isRemoteSubject } from './locators'
+import type { RemoteSubject } from './locators'
 
-export { isRemoteElement, isRemoteSubject } from './remote_element'
+export { isElementSnapshot } from './element_snapshot'
+
+export { isLocator, isRemoteSubject, isWindowLocator } from './locators'
 
 export const isExperimentalDriverEnabled = (Cypress: Pick<ICypress, 'config'>) => Cypress.config('experimentalDriver' as keyof Cypress.Config) === true
 
@@ -46,7 +50,7 @@ const toError = (agentError: AgentError, timeout?: number) => {
 
 // The agent only sees its own frame, so the server runs each segment before a
 // frame step in the frame that contains it and the rest in the innermost frame
-const splitAtFrames = (allSteps: QueryStep[]) => {
+const splitAtFrames = (allSteps: readonly QueryStep[]) => {
   const frames: FrameOwner[] = []
   let tab: { url?: TabUrl } | undefined
   let steps: QueryStep[] = []
@@ -92,10 +96,11 @@ export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, m
   })
 }
 
-export const resolveRemoteSubject = (Cypress: ICypress, locator: RemoteLocator, log?: Log, reads?: RemoteReads) => {
+// Runs a locator's steps in the AUT, for the assertions and the command log to read what they found
+export const resolveRemoteSubject = (Cypress: ICypress, locator: RemoteSubject, log?: Log, reads?: RemoteReads) => {
   return callAgent(Cypress, 'resolve', { steps: locator.steps, reads })
   .then(({ elements }) => {
-    const resolved = new RemoteElement(locator, elements, reads)
+    const resolved = new ElementSnapshot(locator, elements, reads)
 
     log?.set({
       $el: resolved,
@@ -119,11 +124,11 @@ export const throwUnsupportedOption = (cmd: string, option: string) => {
 // A remote query chains only off nothing or another remote query's subject.
 export const extendRemoteSubject = (cmd: string, subject: unknown, step: QueryStep, selector: string) => {
   if (subject === undefined) {
-    return new RemoteLocator([step], selector)
+    return createRemoteSubject([step], selector)
   }
 
   if (isRemoteSubject(subject)) {
-    return subject.extend(step, selector)
+    return extendLocator(subject, step, selector)
   }
 
   return $errUtils.throwErrByPath('experimental_driver.unsupported_subject', { args: { cmd } })
@@ -161,7 +166,7 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
   // a call starts only once a retry has seen the last outcome, so .invoke() runs once unless an assertion retries it
   let unseen = false
 
-  return (subject: RemoteLocator): EvaluateResult => {
+  return (subject: RemoteSubject): EvaluateResult => {
     if (args.some((arg) => typeof arg === 'function')) {
       $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd }, errProps: { retry: false } })
     }
@@ -199,9 +204,9 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
 }
 
 // an index path like its(0) yields that element as a remote subject; the subject itself comes back tagged
-export const fromEvaluatedValue = (subject: RemoteLocator, path: string | number, { value, has }: EvaluateResult) => {
+export const fromEvaluatedValue = (subject: RemoteSubject, path: string | number, { value, has }: EvaluateResult) => {
   if (/^\d+$/.test(String(path))) {
-    return has ? subject.extend({ type: 'traversal', method: 'eq', args: [Number(path)] }, subject.selector) : undefined
+    return has ? extendLocator(subject, { type: 'traversal', method: 'eq', args: [Number(path)] }, subject.selector) : undefined
   }
 
   if (_.isPlainObject(value) && Reflect.get(value as object, '__cypressRemote') === 'subject') {
