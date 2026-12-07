@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findReverts, formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -123,5 +123,54 @@ describe('draft-changelog', () => {
 
   it('takes the newest sections as style examples', () => {
     expect(recentSections(changelog, 2)).toMatch(/^## 16\.5\.0[\s\S]*_Released Nov 25, 2026_$/)
+  })
+
+  it('reads the release branch only when it exists', async () => {
+    const docs = async (url: string) => {
+      if (url === 'git/ref/heads/release/16.6.0') {
+        return { object: { sha: 'c41e07b2a9d3f58e6b1c0a7d4e92f3b8a5c6d1e0' } }
+      }
+
+      throw new Error(`GET ${url} returned 404: {"message":"Not Found"}`)
+    }
+
+    await expect(findBranch(docs, 'release/16.6.0')).resolves.toBe('c41e07b2a9d3f58e6b1c0a7d4e92f3b8a5c6d1e0')
+    await expect(findBranch(docs, 'release/16.6.1')).resolves.toBeNull()
+    await expect(findBranch(async () => {
+      throw new Error('GET git/ref/heads/release/16.6.0 returned 401: {"message":"Bad credentials"}')
+    }, 'release/16.6.0')).rejects.toThrow('401')
+  })
+
+  const recordCalls = () => {
+    const calls: string[] = []
+    const docs = async (url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? 'GET'} ${url}${init.body ? ` ${init.body}` : ''}`)
+
+      if (url.startsWith('git/commits/')) {
+        return { tree: { sha: '7d2f9e4a1b6c3058e9d7a2f4b1c6e3d8a5f0b29c' } }
+      }
+
+      return { sha: url === 'git/commits' ? '9b3e5d1f7a2c4e6b8d0f1a3c5e7b9d2f4a6c8e01' : 'e5a1c9d3b7f2e6a0c4d8b2f6e1a5c9d3b7f2e6a0' }
+    }
+
+    return { calls, docs }
+  }
+
+  it('adds the section on top of an existing release branch without dropping its commits', async () => {
+    const { calls, docs } = recordCalls()
+
+    await commitSection(docs, { branch: 'release/16.6.0', parent: 'c41e07b2a9d3f58e6b1c0a7d4e92f3b8a5c6d1e0', branchExists: true, content: '# Changelog\n', message: 'docs: add the 16.6.0 changelog section' })
+
+    expect(calls[0]).toBe('GET git/commits/c41e07b2a9d3f58e6b1c0a7d4e92f3b8a5c6d1e0')
+    expect(calls[3]).toContain('"parents":["c41e07b2a9d3f58e6b1c0a7d4e92f3b8a5c6d1e0"]')
+    expect(calls[4]).toBe('PATCH git/refs/heads/release/16.6.0 {"sha":"9b3e5d1f7a2c4e6b8d0f1a3c5e7b9d2f4a6c8e01","force":false}')
+  })
+
+  it('creates the release branch when there is none', async () => {
+    const { calls, docs } = recordCalls()
+
+    await commitSection(docs, { branch: 'release/16.6.0', parent: '2a8c4e6f0b1d3f5a7c9e1b3d5f7a9c0e2b4d6f81', branchExists: false, content: '# Changelog\n', message: 'docs: add the 16.6.0 changelog section' })
+
+    expect(calls[4]).toBe('POST git/refs {"ref":"refs/heads/release/16.6.0","sha":"9b3e5d1f7a2c4e6b8d0f1a3c5e7b9d2f4a6c8e01"}')
   })
 })

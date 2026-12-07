@@ -5,7 +5,6 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { pointBranchAt } from './open-docker-images-pr.mts'
 
 const require = createRequire(import.meta.url)
 const { getLinkedIssues } = require('./semantic-commits/get-linked-issues')
@@ -201,6 +200,40 @@ export const recentSections = (mdx: string, count = 3) => {
   return mdx.slice(starts[0], starts[count]).trim()
 }
 
+type GitHub = (url: string, init?: RequestInit & { raw?: boolean }) => Promise<any>
+
+export const findBranch = async (docs: GitHub, branch: string): Promise<string | null> => {
+  try {
+    return (await docs(`git/ref/heads/${branch}`)).object.sha
+  } catch (err) {
+    if (String(err).includes('returned 404')) {
+      return null
+    }
+
+    throw err
+  }
+}
+
+// The release branch may already carry other changes for the release, so the
+// section is committed on top of them. A plain update refuses to drop commits
+// pushed since the branch was read.
+export const commitSection = async (docs: GitHub, { branch, parent, branchExists, content, message }: { branch: string, parent: string, branchExists: boolean, content: string, message: string }) => {
+  const post = (url: string, payload: object) => docs(url, { method: 'POST', body: JSON.stringify(payload) })
+  const baseTree = (await docs(`git/commits/${parent}`)).tree.sha
+  // The contents API rejects files over 1 MB, and the changelog is larger.
+  const blob = await post('git/blobs', { content: Buffer.from(content).toString('base64'), encoding: 'base64' })
+  const tree = await post('git/trees', { base_tree: baseTree, tree: [{ path: CHANGELOG, mode: '100644', type: 'blob', sha: blob.sha }] })
+  const commit = await post('git/commits', { message, tree: tree.sha, parents: [parent] })
+
+  if (branchExists) {
+    await docs(`git/refs/heads/${branch}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) })
+  } else {
+    await post('git/refs', { ref: `refs/heads/${branch}`, sha: commit.sha })
+  }
+
+  return commit.sha as string
+}
+
 const main = async () => {
   const { values } = parseArgs({
     options: {
@@ -219,7 +252,7 @@ const main = async () => {
     throw new Error('Usage: RELEASE_GITHUB_TOKEN=… ANTHROPIC_API_KEY=… node scripts/draft-changelog.mts --version X.Y.Z [--from <ref>] [--to <ref>] [--date YYYY-MM-DD] [--dry-run | --prompt-only]')
   }
 
-  const github = async (url: string, init: RequestInit & { raw?: boolean } = {}) => {
+  const github: GitHub = async (url, init = {}) => {
     const res = await fetch(url.startsWith('https://') ? url : `https://api.github.com/${url}`, {
       ...init,
       headers: { Accept: init.raw ? 'application/vnd.github.raw' : 'application/vnd.github+json', Authorization: `Bearer ${token}` },
@@ -234,11 +267,14 @@ const main = async () => {
 
   const from = values.from ?? getCurrentReleaseData(false).buildSha
   const releaseDate = formatReleaseDate(values.date ? new Date(`${values.date}T00:00:00Z`) : new Date())
-  const head = `releases/${version}`
-  const open = await github(`repos/${DOCS_REPO}/pulls?state=open&head=cypress-io:${encodeURIComponent(head)}`)
+  const head = `release/${version}`
+  const docs: GitHub = (url, init) => github(`repos/${DOCS_REPO}/${url}`, init)
+  const branchSha = await findBranch(docs, head)
+  const parent = branchSha ?? (await docs(`git/ref/heads/${DOCS_BASE}`)).object.sha
+  const mdx: string = await docs(`contents/${CHANGELOG}?ref=${parent}`, { raw: true })
 
-  if (open.length && !dryRun && !promptOnly) {
-    process.stdout.write(`${open[0].html_url} is already open\n`)
+  if (mdx.includes(`\n## ${version}\n`)) {
+    process.stdout.write(`${branchSha ? head : DOCS_BASE} already has a ${version} section in ${CHANGELOG}\n`)
 
     return
   }
@@ -287,8 +323,7 @@ ${files}
     }
   }))
 
-  const mdx: string = await github(`repos/${DOCS_REPO}/contents/${CHANGELOG}?ref=${DOCS_BASE}`, { raw: true })
-  const docsRules: string = await github(`repos/${DOCS_REPO}/contents/docs/app/releases/AGENTS.md?ref=${DOCS_BASE}`, { raw: true })
+  const docsRules: string = await docs(`contents/docs/app/releases/AGENTS.md?ref=${DOCS_BASE}`, { raw: true })
   const system = SYSTEM(readFileSync(path.join(ROOT, 'guides/writing-the-cypress-changelog.md'), 'utf8'), docsRules, recentSections(mdx))
   const user = `Draft the Cypress ${version} section from these ${prs.length} pull requests.\n\n${prs.map((pr) => pr.block).join('\n\n')}`
 
@@ -326,18 +361,20 @@ ${files}
     ...unresolved.map((slug) => `- \`https://on.cypress.io/${slug}\` does not redirect to a docs page.`),
     ...unchecked.map((link) => `- \`${link}\` was written as a docs link rather than a short link, so nothing checked that it exists.`),
   ]
+  const summary = `new ${version} section in \`${CHANGELOG}\`, dated ${releaseDate}, drafted by Claude (\`${message.model}\`) from the ${prs.length} pull requests with a user-facing type merged since the previous release (\`${from.slice(0, 7)}..${git('rev-parse', '--short', to).trim()}\` in cypress-io/cypress)`
+  const review = `Read every entry against its pull request before merging, and update the date if the release ships on another day.
+${checks.length ? `\n**Checks that failed:**\n\n${checks.join('\n')}\n` : ''}${draft.notes ? `\n**From the draft:**\n\n${draft.notes}\n` : ''}${draft.omitted ? `\n**Left out by the draft:**\n\n${draft.omitted}\n` : ''}`
   const body = `## Release
 
 Target release: Cypress App ${version}
 
 ## Included changes
 
-- [x] **Changelog entry**: new ${version} section in \`${CHANGELOG}\`, dated ${releaseDate}, drafted by Claude (\`${message.model}\`) from the ${prs.length} pull requests with a user-facing type merged since the previous release (\`${from.slice(0, 7)}..${git('rev-parse', '--short', to).trim()}\` in cypress-io/cypress).
+- [x] **Changelog entry**: ${summary}.
 
 ## Notes for reviewers
 
-Read every entry against its pull request before merging, and update the date if the release ships on another day.
-${checks.length ? `\n**Checks that failed:**\n\n${checks.join('\n')}\n` : ''}${draft.notes ? `\n**From the draft:**\n\n${draft.notes}\n` : ''}${draft.omitted ? `\n**Left out by the draft:**\n\n${draft.omitted}\n` : ''}
+${review}
 Opened by the Cypress release workflow.`
 
   if (dryRun) {
@@ -346,19 +383,18 @@ Opened by the Cypress release workflow.`
     return
   }
 
-  const baseSha = (await github(`repos/${DOCS_REPO}/git/ref/heads/${DOCS_BASE}`)).object.sha
-  const baseTree = (await github(`repos/${DOCS_REPO}/git/commits/${baseSha}`)).tree.sha
-  const docs = (url: string, init?: RequestInit) => github(`repos/${DOCS_REPO}/${url}`, init)
-  const post = (url: string, payload: object) => docs(url, { method: 'POST', body: JSON.stringify(payload) })
   const title = `docs: prepare for the ${version} release`
+  const sha = await commitSection(docs, { branch: head, parent, branchExists: !!branchSha, content: updated, message: `docs: add the ${version} changelog section` })
+  const [open] = await docs(`pulls?state=open&head=cypress-io:${encodeURIComponent(head)}`)
 
-  // The contents API rejects files over 1 MB, and the changelog is larger.
-  const blob = await post('git/blobs', { content: Buffer.from(updated).toString('base64'), encoding: 'base64' })
-  const tree = await post('git/trees', { base_tree: baseTree, tree: [{ path: CHANGELOG, mode: '100644', type: 'blob', sha: blob.sha }] })
-  const commit = await post('git/commits', { message: title, tree: tree.sha, parents: [baseSha] })
+  if (open) {
+    await docs(`issues/${open.number}/comments`, { method: 'POST', body: JSON.stringify({ body: `Added the ${summary} in ${sha}.\n\n${review}` }) })
+    process.stdout.write(`Added the ${version} section to ${open.html_url}\n`)
 
-  await pointBranchAt(docs, head, commit.sha)
-  const pr = await post('pulls', { title, head, base: DOCS_BASE, body, draft: true })
+    return
+  }
+
+  const pr = await docs('pulls', { method: 'POST', body: JSON.stringify({ title, head, base: DOCS_BASE, body, draft: true }) })
 
   process.stdout.write(`Opened ${pr.html_url}\n`)
 }
