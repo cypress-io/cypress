@@ -113,10 +113,15 @@ export const parseProxyUrl = (proxy: string): ProxyUrl => {
   }
 }
 
+const DEFAULT_PORTS: Record<string, string> = { 'http:': '80', 'ws:': '80', 'https:': '443', 'wss:': '443' }
+
 /**
  * Reads a request's href into the fields that picking a client certificate and tunnelling
  * through an upstream proxy need: `https://[::1]:8443/a?b=1` gives hostname `::1`, port
- * `8443` and path `/a?b=1`. A default or absent port reads as an empty string.
+ * `8443` and path `/a?b=1`, and `http://example.com/` gives port `80`.
+ *
+ * `URL` reads a default port as an empty string, and the upstream proxy tunnel falls back
+ * to 443 for one, which would send a plain http request to port 80 through the TLS port.
  */
 export const parseRequestUri = (href: string): RequestUri => {
   const parsed = new URL(href)
@@ -124,7 +129,7 @@ export const parseRequestUri = (href: string): RequestUri => {
   return {
     protocol: parsed.protocol,
     hostname: unbracket(parsed.hostname),
-    port: parsed.port,
+    port: parsed.port || (DEFAULT_PORTS[parsed.protocol] ?? ''),
     path: `${parsed.pathname}${parsed.search}`,
     href: parsed.href,
   }
