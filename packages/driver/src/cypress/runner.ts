@@ -1774,7 +1774,9 @@ export default {
         }
 
         const onNext = (err) => {
-          testTimeout?.clear()
+          const testTimeoutErr = testTimeout?.clear()
+
+          err = err || testTimeoutErr
 
           if (err) {
             cy.cancelPendingCommands()

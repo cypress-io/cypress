@@ -250,6 +250,52 @@ describe('test_timeout', () => {
       expect(createTestTimeout(createCypress(0), createCy(), createHook(test.parent), test, 'before all')).toBeNull()
     })
 
+    it('fails a runnable that finishes past its deadline before the timer runs', () => {
+      const cy = createCy()
+      const Cypress = createCypress(1000)
+      const test = createTest()
+
+      // A synchronous `before each` hook uses up the budget without letting
+      // the timer run
+      const beforeEachTimeout = createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before each')!
+
+      beforeEachTimeout.start()
+      vi.setSystemTime(Date.now() + 1500)
+
+      expect(beforeEachTimeout.clear()).toEqual(expect.objectContaining({
+        message: 'test_timeout.before_each_and_test',
+        isTestTimeout: true,
+      }))
+
+      // The test then starts with nothing left and finishes synchronously
+      const testTimeout = createTestTimeout(Cypress, cy, test, test, null)!
+
+      testTimeout.start()
+
+      expect(testTimeout.clear()).toEqual(expect.objectContaining({ message: 'test_timeout.before_each_and_test' }))
+      expect(cy.fail).not.toHaveBeenCalled()
+    })
+
+    it('leaves a runnable alone at clear() when it finished in time or the timer already failed it', () => {
+      const cy = createCy()
+      const Cypress = createCypress(1000)
+      const test = createTest()
+
+      const inTime = createTestTimeout(Cypress, cy, test, test, null)!
+
+      inTime.start()
+      vi.advanceTimersByTime(500)
+      expect(inTime.clear()).toBeUndefined()
+
+      const retry = createTest()
+      const failedByTimer = createTestTimeout(Cypress, cy, retry, retry, null)!
+
+      failedByTimer.start()
+      vi.advanceTimersByTime(1000)
+      expect(cy.fail).toHaveBeenCalledOnce()
+      expect(failedByTimer.clear()).toBeUndefined()
+    })
+
     it('stops the clock while cy.pause() holds the run', () => {
       const cy = createCy()
       const Cypress = createCypress(1000)

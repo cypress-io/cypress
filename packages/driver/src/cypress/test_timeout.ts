@@ -25,7 +25,9 @@ interface TimeoutCy {
 
 export interface TestTimeout {
   start: () => void
-  clear: () => void
+  // Returns the time limit error when the runnable finished past its deadline
+  // before the timer could fail it
+  clear: () => Error | undefined
 }
 
 // A test's `beforeEach` hooks and its body share one budget so a slow
@@ -116,21 +118,25 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
 
   let deadline = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  let fired = false
   let remainingWhilePaused: number | null = null
+
+  // Commands that recover from a failure, such as cy.session() recreating a
+  // session whose validation failed, check `isTestTimeout` so they don't
+  // recover from running out of time.
+  const createError = () => {
+    return Object.assign($errUtils.errByPath(errPath, {
+      runnable: hookName ? `\`${hookName}\` hook` : 'test',
+      ms: limit,
+    }), { isTestTimeout: true })
+  }
 
   const arm = (at: number) => {
     deadline = deadlines[group] = at
 
     timer = setTimeout(() => {
-      // Commands that recover from a failure, such as cy.session() recreating
-      // a session whose validation failed, check this flag so they don't
-      // recover from running out of time.
-      const err = Object.assign($errUtils.errByPath(errPath, {
-        runnable: hookName ? `\`${hookName}\` hook` : 'test',
-        ms: limit,
-      }), { isTestTimeout: true })
-
-      failRunning(cy, err)
+      fired = true
+      failRunning(cy, createError())
     }, at - Date.now())
   }
 
@@ -153,6 +159,14 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
     Cypress.removeListener('resume:next', onResume)
     Cypress.removeListener('resume:all', onResume)
     Cypress.removeListener('stop', clear)
+
+    // A synchronous runnable finishes before a timer can run, so one that
+    // started with its budget used up, or ran past it, is only caught here.
+    if (deadline && !fired && remainingWhilePaused === null && Date.now() >= deadline) {
+      return createError()
+    }
+
+    return undefined
   }
 
   return {
