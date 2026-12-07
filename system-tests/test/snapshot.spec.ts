@@ -47,12 +47,12 @@ describe('lib/snapshot', () => {
   })
 
   it('names the snapshot file after the spec file', () => {
-    expect(snapshotFileFor('/repo/system-tests/test/base_url_spec.js')).to.eq(path.join(snapshotsDir, 'base_url_spec.js'))
+    expect(snapshotFileFor('/repo/system-tests/test/protocol_spec.js')).to.eq(path.join(snapshotsDir, 'protocol_spec.js'))
     expect(snapshotFileFor('/repo/system-tests/test/tap_open_spec.ts')).to.eq(path.join(snapshotsDir, 'tap_open_spec.ts.js'))
   })
 
   it('writes back committed snapshot files unchanged', () => {
-    for (const name of ['base_url_spec.js', 'protocol_spec.js', 'results_spec.ts.js']) {
+    for (const name of ['base_url_spec.ts.js', 'protocol_spec.js', 'results_spec.ts.js']) {
       const source = fs.readFileSync(path.join(snapshotsDir, name), 'utf8')
 
       expect(serializeSnapshots(parseSnapshots(source)), name).to.eq(source)
