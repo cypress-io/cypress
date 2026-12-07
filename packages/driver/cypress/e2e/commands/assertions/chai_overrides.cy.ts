@@ -28,6 +28,11 @@ describe('src/cy/commands/assertions', () => {
         cy.noop('foobar').should('contain', 'oob')
       })
 
+      it('passes a custom message to super when not DOM element', () => {
+        expect(() => expect('foobar').to.contain('xyz', 'custom message'))
+        .to.throw('custom message: expected \'foobar\' to include \'xyz\'')
+      })
+
       // https://github.com/cypress-io/cypress/issues/205
       it('fails existence check on not.contain for non-existent DOM', function (done) {
         cy.timeout(100)
@@ -70,6 +75,11 @@ describe('src/cy/commands/assertions', () => {
     describe('#match', () => {
       it('calls super when provided a regex', () => {
         expect('foo').to.match(/foo/)
+      })
+
+      it('passes a custom message to super when provided a regex', () => {
+        expect(() => expect('foo').to.match(/bar/, 'custom message'))
+        .to.throw('custom message: expected \'foo\' to match /bar/')
       })
 
       it('throws when not provided a regex', () => {
@@ -144,6 +154,11 @@ describe('src/cy/commands/assertions', () => {
       it('fails the exists alias for a detached jQuery subject', () => {
         cy.wrap(cy.$$('<div></div>').appendTo('body')).should('exists')
         cy.wrap(cy.$$('.non-existent')).should('not.exists')
+      })
+
+      it('calls super and marks the failure as existence when not DOM element', () => {
+        expect(() => expect(null).to.exist).to.throw('expected null to exist')
+        .and.have.property('type', 'existence')
       })
     })
 
@@ -246,6 +261,11 @@ describe('src/cy/commands/assertions', () => {
     })
 
     describe('#have.length', () => {
+      it('passes a custom message to super when not DOM element', () => {
+        expect(() => expect([1, 2]).to.have.length(3, 'custom message'))
+        .to.throw('custom message: expected [ 1, 2 ] to have a length of 3 but got 2')
+      })
+
       it('formats _obj with cypress', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {

@@ -41,6 +41,18 @@ describe('lib/capture', () => {
 
       expect(write).toHaveBeenCalledWith('baz')
     })
+
+    it('passes every argument and `this` to the original write and returns its result', () => {
+      const callback = () => {}
+
+      write.mockImplementationOnce(() => false)
+
+      expect(process.stdout.write('Downloading Cypress 15.0.0', 'utf8', callback)).toBe(false)
+
+      expect(write).toHaveBeenLastCalledWith('Downloading Cypress 15.0.0', 'utf8', callback)
+      expect(write.mock.contexts.at(-1)).toBe(process.stdout)
+      expect(captured.data).toStrictEqual(['Downloading Cypress 15.0.0'])
+    })
   })
 
   describe('process.log', () => {
@@ -74,6 +86,18 @@ describe('lib/capture', () => {
       expect(logStub).toHaveBeenCalledWith('foo\n')
 
       expect(logStub).toHaveBeenCalledWith('bar\n')
+    })
+
+    it('passes every argument and `this` to the original log and returns its result', () => {
+      logStub.mockReturnValueOnce(true)
+
+      // Electron's process.log takes one string; the extra argument checks the
+      // wrapper forwards whatever it is given
+      expect(Reflect.apply(process.log!, process, ['Opening Cypress...\n', 'utf8'])).toBe(true)
+
+      expect(logStub).toHaveBeenLastCalledWith('Opening Cypress...\n', 'utf8')
+      expect(logStub.mock.contexts.at(-1)).toBe(process)
+      expect(captured.data).toStrictEqual(['Opening Cypress...\n'])
     })
   })
 })

@@ -66,6 +66,30 @@ describe('lib/util/replace_stream', function () {
   // test suite from the library this was meant to replace
   // minus tests for extra features that Cypress's implementation doesn't need
   // https://github.com/eugeneware/replacestream/blob/master/test/replace.js
+  // The replacement contains the pattern again, so it stays replaced once only
+  // if the stream emits it before the next chunk is matched. How far to emit
+  // comes from the match offset, which follows the capture groups in the
+  // arguments String#replace passes
+  it('emits a replacement made with capture groups before matching the next chunk', function () {
+    return new Promise<void>((resolve) => {
+      const ct = concatStream((body) => {
+        expect(body.toString()).toEqual('if (window.top.self === window) {}')
+
+        resolve()
+      })
+
+      const pt = new PassThrough()
+
+      const rs = replaceStream(/(window)\.(top)/g, '$1.$2.self')
+
+      pt.pipe(rs).pipe(ct)
+      pt.write('if (window.top')
+      pt.write(' === window) {}')
+
+      return pt.end()
+    })
+  })
+
   describe('original `replacestream` tests', function () {
     it('should be able to replace within a chunk', function () {
       return new Promise<void>((resolve) => {
