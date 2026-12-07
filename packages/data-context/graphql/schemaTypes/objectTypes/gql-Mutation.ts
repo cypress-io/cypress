@@ -666,8 +666,8 @@ export const mutation = mutationType({
         body: nonNull(stringArg()),
       },
       resolve: async (source, args, ctx) => {
-        ctx.actions.electron.showSystemNotification(args.title, args.body, async () => {
-          await ctx.actions.browser.focusActiveBrowserWindow()
+        ctx.actions.electron.showSystemNotification(args.title, args.body, () => {
+          ctx.actions.browser.focusActiveBrowserWindow().catch(ctx.logTraceError)
         })
 
         return true

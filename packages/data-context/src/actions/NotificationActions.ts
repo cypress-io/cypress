@@ -71,7 +71,9 @@ export class NotificationActions {
 
       assert(cloudProjectMetadata?.name, 'cloudProject.name cannot be undefined')
 
-      this.ctx.actions.electron.showSystemNotification(cloudProjectMetadata.name, body, () => this.onNotificationClick(run))
+      this.ctx.actions.electron.showSystemNotification(cloudProjectMetadata.name, body, () => {
+        this.onNotificationClick(run).catch(this.ctx.logTraceError)
+      })
     } catch (e) {
       debug('error showing notification for run %i: %s', run.runNumber, e.message)
     }

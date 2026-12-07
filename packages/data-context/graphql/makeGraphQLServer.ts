@@ -342,8 +342,8 @@ export const graphqlWS = (httpServer: Server, targetRoute: string, options: Grap
   }
 }
 
-const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {
-  return graphqlHTTP((req, res, params) => {
+const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]): express.RequestHandler => {
+  const middleware = graphqlHTTP((req, res, params) => {
     const context = getCtx()
     let document: DocumentNode | undefined
 
@@ -391,6 +391,12 @@ const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {
       },
     }
   })
+
+  // express-graphql's middleware returns a promise that Express doesn't
+  // await, so hand a rejection to Express's error handling
+  return (req, res, next) => {
+    middleware(req, res).catch(next)
+  }
 }
 
 /**

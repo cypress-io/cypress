@@ -84,6 +84,32 @@ export class RelevantRunSpecsDataSource {
     return nodes || []
   }
 
+  async #updateRun (run: PartialCloudRunWithId | undefined) {
+    if (!run) {
+      return
+    }
+
+    const cachedRun = this.#cached.get(run.id)
+
+    if (!cachedRun || !isEqual(run, cachedRun)) {
+      debug(`Caching for id %s: %o`, run.id, run)
+      this.#cached.set(run.id, { ...run })
+
+      const cachedRelevantRuns = this.ctx.relevantRuns.cache
+
+      if (run.runNumber === cachedRelevantRuns.selectedRunNumber) {
+        const projectSlug = await this.ctx.project.projectId()
+
+        debug(`Invalidate cloudProjectBySlug ${projectSlug}`)
+
+        await this.ctx.cloud.invalidate('Query', 'cloudProjectBySlug', { slug: projectSlug })
+        await this.ctx.emitter.relevantRunChange(cachedRelevantRuns)
+      }
+
+      this.ctx.emitter.relevantRunSpecChange(run)
+    }
+  }
+
   pollForSpecs (runId: string, info: GraphQLResolveInfo) {
     debug(`pollForSpecs called`)
     //TODO Get spec counts before poll starts
@@ -105,30 +131,10 @@ export class RelevantRunSpecsDataSource {
 
         debug(`Run data is `, runs)
 
-        runs.forEach(async (run) => {
-          if (!run) {
-            return
-          }
-
-          const cachedRun = this.#cached.get(run.id)
-
-          if (!cachedRun || !isEqual(run, cachedRun)) {
-            debug(`Caching for id %s: %o`, run.id, run)
-            this.#cached.set(run.id, { ...run })
-
-            const cachedRelevantRuns = this.ctx.relevantRuns.cache
-
-            if (run.runNumber === cachedRelevantRuns.selectedRunNumber) {
-              const projectSlug = await this.ctx.project.projectId()
-
-              debug(`Invalidate cloudProjectBySlug ${projectSlug}`)
-
-              await this.ctx.cloud.invalidate('Query', 'cloudProjectBySlug', { slug: projectSlug })
-              await this.ctx.emitter.relevantRunChange(cachedRelevantRuns)
-            }
-
-            this.ctx.emitter.relevantRunSpecChange(run)
-          }
+        // Runs update without holding up the next poll, and one that fails is
+        // logged so the others and later polls still update
+        runs.forEach((run) => {
+          this.#updateRun(run).catch(this.ctx.logTraceError)
         })
 
         debug('processed runs')
