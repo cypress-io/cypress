@@ -65,6 +65,8 @@ export class AutIframe {
 
     if ('experimentalDriver' in config && config.experimentalDriver === true) {
       $iframe.attr('sandbox', EXPERIMENTAL_DRIVER_AUT_SANDBOX)
+      // Chromium denies this policy to sandboxed frames by default, which blocks the agent's el.focus()
+      $iframe.attr('allow', 'focus-without-user-activation *')
     }
 
     this.$iframe = $iframe
