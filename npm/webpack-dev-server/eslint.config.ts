@@ -10,4 +10,10 @@ export default [
   ...nodeConfig.map((config) => ({ ...config, ignores: [...(config.ignores ?? []), 'src/browser.ts', 'src/aut-runner.ts'] })),
   undeclaredWorkspaceImports(['test/**', 'cypress/**'], ['@tooling/system-tests']),
   ...vitestConfig,
+  {
+    files: ['cypress/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
 ]
