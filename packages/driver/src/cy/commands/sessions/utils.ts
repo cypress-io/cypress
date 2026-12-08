@@ -227,9 +227,19 @@ function navigateAboutBlank ({ inBetweenTestsAndNextTestHasTestIsolationOn }: { 
     }
 
     // the executor's return value is ignored, so a failed navigation has to
-    // reject here or the promise would wait for a window:load that never comes
+    // settle here or the promise would wait for a window:load that never comes
     Cypress.action('cy:visit:blank', { testIsolation: true }).catch((err) => {
       cy.off('window:load', resolve)
+
+      // between tests there's no test for the failure to fail, and rejecting
+      // would stop the next test from starting
+      if (inBetweenTestsAndNextTestHasTestIsolationOn) {
+        debug('blank page visit failed while resetting the page: %o', err)
+        resolve(undefined)
+
+        return
+      }
+
       reject(err)
     })
   })

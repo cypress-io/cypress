@@ -208,11 +208,31 @@ describe('src/cy/commands/sessions/utils.ts', () => {
       })
     })
 
-    it('rejects and stops waiting for the page to load when the blank page visit fails', () => {
-      const err = new Error('Cannot navigate the AUT to about:blank: the frame was detached')
+    // Synthetic: in the app the runner's visit:blank forwarder never rejects
+    const visitError = new Error('synthetic blank page visit failure')
+
+    const throwOnBlank = (url) => {
+      if (url === '') {
+        throw new Error('listener threw on the blank page')
+      }
+    }
+
+    afterEach(() => {
+      Cypress.removeListener('url:changed', throwOnBlank)
+    })
+
+    // Stubs are restored once the next test starts, after the page is reset
+    // between tests, so each test restores its own before that reset runs
+    const stubVisitBlankToReject = () => {
       const action = cy.stub(Cypress, 'action').log(false).callThrough()
 
-      action.withArgs('cy:visit:blank').rejects(err)
+      action.withArgs('cy:visit:blank').rejects(visitError)
+
+      return action
+    }
+
+    it('rejects and stops waiting for the page to load when the blank page visit fails during a test', () => {
+      const action = stubVisitBlankToReject()
 
       cy.then(async () => {
         const windowLoadListeners = cy.listeners('window:load').length
@@ -224,40 +244,49 @@ describe('src/cy/commands/sessions/utils.ts', () => {
         } catch (e) {
           caught = e
         } finally {
-          // The page is reset between tests before Cypress restores stubs
           action.restore()
         }
 
-        expect(caught).to.eq(err)
+        expect(caught).to.eq(visitError)
+        expect(cy.listeners('window:load')).to.have.length(windowLoadListeners)
+      })
+    })
+
+    it('resolves and stops waiting for the page to load when the blank page visit fails between tests', () => {
+      const action = stubVisitBlankToReject()
+
+      cy.then(async () => {
+        const windowLoadListeners = cy.listeners('window:load').length
+
+        try {
+          await navigateAboutBlank({ inBetweenTestsAndNextTestHasTestIsolationOn: true })
+        } finally {
+          action.restore()
+        }
+
         expect(cy.listeners('window:load')).to.have.length(windowLoadListeners)
       })
     })
 
     it('stops waiting for the page to load when a url:changed listener throws during a test', () => {
-      const err = new Error('listener threw on the blank page')
-      const throwOnBlank = (url) => {
-        if (url === '') {
-          throw err
-        }
-      }
       const visitBlank = cy.spy(Cypress, 'action').log(false).withArgs('cy:visit:blank')
+
+      Cypress.on('url:changed', throwOnBlank)
 
       cy.then(async () => {
         const windowLoadListeners = cy.listeners('window:load').length
 
         let caught
 
-        Cypress.on('url:changed', throwOnBlank)
-
         try {
           await navigateAboutBlank()
         } catch (e) {
           caught = e
-        } finally {
-          Cypress.removeListener('url:changed', throwOnBlank)
         }
 
-        expect(caught).to.eq(err)
+        Cypress.removeListener('url:changed', throwOnBlank)
+
+        expect(caught?.message).to.eq('listener threw on the blank page')
         expect(cy.listeners('window:load')).to.have.length(windowLoadListeners)
         expect(visitBlank).not.to.have.been.called
       })
