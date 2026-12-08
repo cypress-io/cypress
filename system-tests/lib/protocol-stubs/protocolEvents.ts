@@ -1,7 +1,7 @@
 import type { ResponseEndedWithEmptyBodyOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 
-// What the stubs record from each protocol hook and write out for the specs to compare. The server
-// passes most payloads through untyped, so they stay `any` here.
+// `AppCaptureProtocolInterface` types most hook payloads as `any`, so the events the stubs record
+// from them stay `any` too.
 export type ProtocolEvents = {
   beforeSpec: any[]
   afterSpec: boolean[]

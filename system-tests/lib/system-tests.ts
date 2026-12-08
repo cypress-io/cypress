@@ -125,9 +125,8 @@ type ExecOptions = {
    */
   testingType?: 'e2e' | 'component'
   /**
-   * If set, asserts that Cypress exited with the given exit code.
+   * Asserts that Cypress exited with this code. Defaults to `0`; set to `null` to skip the check.
    * If all is working as it should, this is the number of failing tests.
-   * Set to `null` to skip the check.
    */
   expectedExitCode?: number | null
   /**
