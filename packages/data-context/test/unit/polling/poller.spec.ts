@@ -55,6 +55,35 @@ describe('Poller', () => {
     iterator.return(undefined)
   })
 
+  it('logs only the first of a run of failed polls in full', async () => {
+    const error = new Error('getaddrinfo ENOTFOUND cloud.cypress.io')
+    const callback = vi.fn()
+    .mockRejectedValueOnce(error)
+    .mockRejectedValueOnce(error)
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(error)
+    .mockResolvedValue(undefined)
+    const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
+    const interval = 5
+
+    const poller = new Poller(ctx, 'relevantRunChange', interval, callback)
+
+    const iterator = poller.start()
+
+    await vi.advanceTimersByTimeAsync(interval * 1000)
+
+    expect(callback).toHaveBeenCalledTimes(2)
+    expect(logTraceError).toHaveBeenCalledOnce()
+
+    // A successful poll ends the run, so the next failure is logged in full again
+    await vi.advanceTimersByTimeAsync(interval * 1000 * 2)
+
+    expect(callback).toHaveBeenCalledTimes(4)
+    expect(logTraceError).toHaveBeenCalledTimes(2)
+
+    iterator.return(undefined)
+  })
+
   it('can change interval', async () => {
     const callback = vi.fn()
     const interval = 5

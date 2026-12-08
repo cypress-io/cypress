@@ -12,6 +12,7 @@ export class Poller<E extends EventType, T = never, M = never> {
 
   #timeout?: NodeJS.Timeout
   #isPolling: boolean = false
+  #lastPollFailed: boolean = false
 
   #subscriptionId: number = 0
   #subscriptions: Record<string, { meta: M | undefined }> = {}
@@ -64,12 +65,20 @@ export class Poller<E extends EventType, T = never, M = never> {
 
     debug(`calling poll callback for ${this.event}`)
 
-    // A failed poll, such as a Cloud request during a network blip, is logged
-    // and the next one still runs
+    // A failed poll, such as a Cloud request while offline, doesn't stop the
+    // next one. Only the first of a run of failures is logged in full, so a
+    // failure that persists doesn't print a stack on every poll.
     try {
       await this.callback(this.subscriptions)
+      this.#lastPollFailed = false
     } catch (e) {
-      this.ctx.logTraceError(e)
+      if (this.#lastPollFailed) {
+        debug(`poll for ${this.event} failed again %o`, e)
+      } else {
+        this.ctx.logTraceError(e)
+      }
+
+      this.#lastPollFailed = true
     }
 
     if (!this.#isPolling) {
