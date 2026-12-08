@@ -2491,7 +2491,7 @@ declare namespace Cypress {
      *      expect(KEY_2).to.be.a('number')
      *    })
      */
-    env<T extends object>(keys: Array<Extract<keyof T, string>>, options?: Partial<Loggable & Timeoutable>): Chainable<T>
+    env<T extends object>(keys: ReadonlyArray<Extract<keyof T, string>>, options?: Partial<Loggable & Timeoutable>): Chainable<T>
 
     /**
      * Enables you to work with the subject yielded from the previous command.
