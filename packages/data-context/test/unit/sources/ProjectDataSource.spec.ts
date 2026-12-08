@@ -726,7 +726,7 @@ describe('startSpecWatcher', () => {
     // Returns the watcher's change handler, without the debounce, so a test can
     // call it as a file system change would
     const stubWatcherAndCaptureFsChange = () => {
-      // Safe because startSpecWatcher only calls `on` and `close`
+      // Safe because the spec watcher only has `on` and `close` called on it
       vi.spyOn(chokidar, 'watch').mockReturnValue({
         on: () => {},
         close: () => ({ catch: () => {} }),
