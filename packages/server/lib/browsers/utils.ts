@@ -415,9 +415,11 @@ const initializeCDP = async (criClient: CriClient, automation: Automation, useBr
   // size any session asks for, so DevTools and Test Replay's own session keep
   // their traces. V8 rejects the size until `Runtime` is enabled, and the
   // method is experimental, so a browser that rejects it only loses the speedup.
-  await criClient.send('Runtime.setMaxCallStackSizeToCapture', { size: 0 }).catch((err) => {
+  try {
+    await criClient.send('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
+  } catch (err) {
     debug('could not set Runtime.setMaxCallStackSizeToCapture: %s', err?.message ?? err)
-  })
+  }
 
   await criClient.send('Runtime.addBinding', {
     name: 'cypressUtilityBinding',
