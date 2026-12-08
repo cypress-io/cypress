@@ -22,6 +22,7 @@ For general contributor information, check out [`CONTRIBUTING.md`](../CONTRIBUTI
 * [Experimental driver](./experimental-driver.md)
 * [GraphQL Subscriptions - Overview and Test Guide](./graphql-subscriptions.md)
 * [Installing Chrome for Testing](./installing-chrome-for-testing.md)
+* [Migrating the app from Vue to React](./vue-to-react-migration.md)
 * [Patching packages](./patch-package.md)
 * [Protocol development](./protocol-development.md)
 * [Purging Specific URLs from Cloudflare cache](./purging-cloudflare-cache.md)
@@ -33,4 +34,3 @@ For general contributor information, check out [`CONTRIBUTING.md`](../CONTRIBUTI
 * [Writing performant regular expressions](./writing-performant-regular-expressions.md)
 * [Writing the Cypress Changelog](./writing-the-cypress-changelog.md)
 * [Writing and Migrating To TypeScript](./typescript.md)
-* [Migrating the app from Vue to React](./vue-to-react-migration.md)

@@ -89,13 +89,18 @@ describe('urql React bindings', () => {
     ))
 
     cy.get('[data-cy="react-project"]').should('contain.text', 'test-project on ')
+    cy.get('[data-cy="vue-project"]').should('contain.text', 'test-project on ')
     cy.get('[data-cy="vue-project"]').invoke('attr', 'data-project-id').then((id) => {
+      if (typeof id !== 'string') {
+        throw new Error('The Vue component rendered no project id to address the subscription event to')
+      }
+
       cy.stubSubscriptionEvent(ProjectBranchFixture_BranchChangeDocument, () => {
         return {
           __typename: 'Subscription' as const,
           branchChange: {
             __typename: 'CurrentProject' as const,
-            id: id as string,
+            id,
             branch: 'feature/shared-urql-cache',
           },
         }

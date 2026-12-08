@@ -6,7 +6,7 @@ The Cypress app UI (`packages/app`, `packages/launchpad` and `packages/frontend-
 
 ### One client, one cache
 
-React components use urql's React bindings (the `urql` package) with the same `Client` that `makeUrqlClient` creates for Vue, so both frameworks read and write one graphcache. You don't wire this up yourself: every island renders inside urql's React `Provider`, holding the client that the Vue app was given with `app.use(urql, client)`. That means:
+React components use urql's React bindings (the `urql` package) with the same `Client` that `makeUrqlClient` creates for Vue, so both frameworks read and write one graphcache. You don't wire this up yourself: in a Vue app that installed urql with `app.use(urql, client)`, which the app, Launchpad and the component-test mounts all do, every island renders inside urql's React `Provider` holding that client. That means:
 
 - A query that Vue already ran is answered from the cache when React asks for it, and the other way round.
 - A subscription, mutation or `pushFragment` update that changes an entity re-renders every Vue and React component that reads it.
