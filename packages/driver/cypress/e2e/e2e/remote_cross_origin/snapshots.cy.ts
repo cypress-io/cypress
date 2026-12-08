@@ -137,6 +137,12 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('highlights a subject in a shadow root', () => {
+    cy.get('#in-shadow', { includeShadowDom: true }).then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
+      expect(highlighted(doc)).to.deep.eq([{ tag: 'span', highlight: true }])
+    })
+  })
+
   it('highlights the subject of each of two snapshots taken at once', () => {
     cy.get('#cross').frame().find('#child-check').then((subject) => {
       return Promise.all([takeSnapshot(subject), takeSnapshot(subject)])

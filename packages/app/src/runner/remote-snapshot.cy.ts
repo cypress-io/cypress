@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { renderRemoteSnapshot } from './remote-snapshot'
+import { findHighlighted, renderRemoteSnapshot } from './remote-snapshot'
 
 const HIGHLIGHT_ATTR = 'data-cypress-el'
 
@@ -50,6 +50,16 @@ describe('renderRemoteSnapshot', () => {
 
       expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['check'])
       expect(doc.querySelector('base')!.href).to.eq('http://localhost:3500/fixtures/remote-snapshot.html')
+    })
+  })
+
+  it('finds a highlighted subject inside a shadow root', () => {
+    loadSnapshot().then((snapshot) => {
+      // position 18 is #in-shadow, inside #open-host's shadow root
+      const doc = render({ ...snapshot, elements: { ...snapshot.elements, 11: Cypress._.omit(snapshot.elements[11], 'highlight'), 18: { highlight: true } } })
+
+      expect(doc.querySelector(`[${HIGHLIGHT_ATTR}]`)).to.be.null
+      expect(findHighlighted(doc, HIGHLIGHT_ATTR).map((el) => el.id)).to.deep.eq(['in-shadow'])
     })
   })
 

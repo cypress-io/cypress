@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { LIVE_AUT_SNAPSHOT, canvasImageIds, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
+import { LIVE_AUT_SNAPSHOT, canvasImageIds, findHighlighted, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
 import type { RemoteSnapshotRef } from './remote-snapshot'
 import type { RemoteSnapshotClient } from './remote-snapshot-client'
 
@@ -105,7 +105,7 @@ export class RemoteSnapshotFrame {
 
     const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, imageUrl)
 
-    if (doc.querySelector(`[${highlightAttr}]`) || coords) {
+    if (findHighlighted(doc, highlightAttr).length || coords) {
       this.highlight(doc, { coords, highlightAttr })
     }
 

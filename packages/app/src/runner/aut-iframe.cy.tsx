@@ -3,6 +3,7 @@ import { createEventManager } from '../../cypress/component/support/ctSupport'
 import { getElementDimensions } from './dimensions'
 import { logger } from './logger'
 import { LIVE_AUT_SNAPSHOT } from './remote-snapshot'
+import type { RemoteSnapshotDocument } from '@packages/types'
 
 describe('AutIframe', () => {
   let autIframe: AutIframe
@@ -424,6 +425,33 @@ describe('AutIframe', () => {
         cy.wrap(snapshotFrame).should('be.visible')
         cy.then(() => {
           expect(snapshotFrame.contentDocument?.querySelector('#text'), 'the snapshot').to.exist
+        })
+      })
+
+      it('highlights a subject inside a shadow root', () => {
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
+
+        ;(autIframe.highlightEl as unknown as sinon.SinonStub).restore()
+
+        cy.fixture('remote-snapshot.json').then((snapshot: RemoteSnapshotDocument) => {
+          // position 18 is #in-shadow, inside #open-host's shadow root
+          fetchSnapshot.resolves({ ...snapshot, elements: { ...snapshot.elements, 11: Cypress._.omit(snapshot.elements[11], 'highlight'), 18: { highlight: true } } })
+        })
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.wrap(snapshotFrame).should(() => {
+          const doc = snapshotFrame.contentDocument!
+          const content = doc.querySelector('[data-highlight-el] [data-layer="Content"]')
+
+          expect(content, 'the highlight box').to.exist
+
+          const subject = doc.querySelector('#open-host')!.shadowRoot!.querySelector('#in-shadow')!.getBoundingClientRect()
+          const box = content!.getBoundingClientRect()
+
+          expect(box.top).to.be.closeTo(subject.top, 1)
+          expect(box.left).to.be.closeTo(subject.left, 1)
+          expect(box.width).to.be.closeTo(subject.width, 1)
         })
       })
 
