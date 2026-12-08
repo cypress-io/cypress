@@ -347,6 +347,59 @@ describe('remote snapshot store', () => {
       expect(await store.getCompressed(first.id)).toBeUndefined()
       expect(await store.getImage(shown.elements[4].canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
     })
+
+    describe('deleting', () => {
+      it('removes a snapshot\'s file and its canvas image', async () => {
+        const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
+        const { canvasImage } = (await read(id)).elements[4]
+
+        await store.delete([id])
+
+        expect(await store.getCompressed(id)).toBeUndefined()
+        expect(await store.getImage(canvasImage)).toBeUndefined()
+        expect(await fs.promises.readdir(dir)).toEqual([])
+      })
+
+      it('keeps a file another snapshot of the same page uses', async () => {
+        const automate = pages([withCanvas('Hello, Ada Lovelace')])
+        const first = await store.capture(automate, { context: {} })
+        const second = await store.capture(automate, { context: {} })
+
+        await Promise.all([store.settle(first.id), store.settle(second.id)])
+        await store.delete([first.id])
+
+        expect(await store.getCompressed(first.id)).toBeUndefined()
+        expect((await read(second.id)).html).toContain('Hello, Ada Lovelace')
+      })
+
+      it('keeps a canvas image another snapshot shows', async () => {
+        const automate = pages([withCanvas('Hello, Ada Lovelace'), withCanvas('Goodbye, Ada Lovelace')])
+        const first = await store.capture(automate, { context: {} })
+
+        await store.settle(first.id)
+        const second = await store.capture(automate, { context: {} })
+        const { canvasImage } = (await read(second.id)).elements[4]
+
+        await store.delete([first.id])
+
+        expect(await store.getImage(canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
+      })
+
+      it('deletes a snapshot that was still being stored', async () => {
+        let encode!: () => void
+        const encoded = new Promise((resolve) => {
+          encode = () => resolve(ok([RED_DATA_URL]))
+        })
+        const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')], () => encoded), { context: {} })
+        const deleted = store.delete([id])
+
+        encode()
+        await deleted
+
+        expect(await store.getCompressed(id)).toBeUndefined()
+        expect(await fs.promises.readdir(dir)).toEqual([])
+      })
+    })
   })
 
   describe('eviction', () => {

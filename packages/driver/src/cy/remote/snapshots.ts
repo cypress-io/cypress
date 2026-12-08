@@ -12,13 +12,15 @@ const CAPTURE_WAIT_MS = 5000
 const NAVIGATING_AUTOMATION = ['reload:aut:frame', 'navigate:aut:history']
 
 // the snapshots' own calls, which the waits are made of
-const SNAPSHOT_AUTOMATION = ['remote:snapshot', 'remote:snapshot:settle', 'remote:snapshots:clear']
+const SNAPSHOT_AUTOMATION = ['remote:snapshot', 'remote:snapshot:settle', 'remote:snapshots:clear', 'remote:snapshots:delete']
 
 // What a command log snapshot holds in the experimental driver. The DOM stays on the server, and
 // the runner fetches it by id when the snapshot is shown.
 class RemoteSnapshotHandle {
   constructor (readonly id: PromiseLike<string>) {}
 }
+
+const isRemoteSnapshot = (value: unknown): value is RemoteSnapshot => typeof value === 'object' && value !== null && Reflect.get(value, 'remote') instanceof RemoteSnapshotHandle
 
 const isSnapshotResult = (value: unknown): value is RemoteSnapshotResult => typeof value === 'object' && value !== null && typeof Reflect.get(value, 'id') === 'string'
 
@@ -106,5 +108,19 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
   // the failing command's snapshots are still capturing when test isolation blanks the page
   const beforeBlankPage = () => storing
 
-  return { take, stored, clear, beforeAutomation, beforeBlankPage }
+  // the server holds a snapshot until the command log drops it
+  const release = (snapshots: unknown[]) => {
+    const ids = snapshots.filter(isRemoteSnapshot).map(({ remote }) => Promise.resolve(remote.id).catch(() => undefined))
+
+    if (!ids.length) {
+      return
+    }
+
+    // a failed capture has no id, and nothing on the server to delete
+    void Promise.all(ids).then((resolved) => {
+      return automation.call(Cypress, 'remote:snapshots:delete', { ids: resolved.filter((id): id is string => typeof id === 'string') })
+    }).catch(() => {})
+  }
+
+  return { take, stored, clear, beforeAutomation, beforeBlankPage, release }
 }

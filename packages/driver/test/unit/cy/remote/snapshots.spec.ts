@@ -62,7 +62,25 @@ describe('experimental driver snapshots', () => {
 
     snapshots.take()
 
-    expect(['remote:snapshot', 'remote:snapshot:settle', 'remote:snapshots:clear'].map(snapshots.beforeAutomation)).toEqual([undefined, undefined, undefined])
+    expect(['remote:snapshot', 'remote:snapshot:settle', 'remote:snapshots:clear', 'remote:snapshots:delete'].map(snapshots.beforeAutomation)).toEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it('deletes the stored snapshots the command log drops, skipping failed captures', async () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+    const failed = createRemoteSnapshots({ ...Cypress, automation: vi.fn(() => Promise.reject(new Error('The page closed.'))) })
+
+    snapshots.release([{ name: 'before', timestamp: 1, remote: snapshots.take() }, { name: 'after', timestamp: 2, remote: failed.take() }, { name: 'legacy', timestamp: 3, body: {} }])
+    await flush()
+
+    expect(Cypress.automation).toHaveBeenLastCalledWith('remote:snapshots:delete', { ids: [SNAPSHOT_ID] })
+  })
+
+  it('sends nothing when the command log drops no stored snapshots', () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+
+    snapshots.release([{ name: 'legacy', timestamp: 1, body: {} }])
+
+    expect(sent).toEqual([])
   })
 
   it('sends its own calls past a stub a test puts on Cypress.automation', () => {

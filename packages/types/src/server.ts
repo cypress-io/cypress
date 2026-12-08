@@ -351,6 +351,7 @@ export interface AutomationCommands {
   'remote:snapshot': CommandSignature<RemoteSnapshotRequest, RemoteSnapshotResult>
   'remote:snapshot:settle': CommandSignature<RemoteSnapshotResult, void>
   'remote:snapshots:clear': CommandSignature<Record<string, never>, void>
+  'remote:snapshots:delete': CommandSignature<{ ids: string[] }, void>
   'remote:visit:before:load': CommandSignature<RemoteVisitBeforeLoad, void>
   'remote:visit:on:load': CommandSignature<RemoteVisitCallbacks, RemoteVisitResult>
   'remote:uncaught:exception': CommandSignature<RemoteUncaughtException, void>

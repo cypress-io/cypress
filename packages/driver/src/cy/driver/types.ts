@@ -28,6 +28,8 @@ export interface Driver {
   beforeAutomation?: (message: string) => PromiseLike<unknown> | undefined
   // what test isolation must wait for before it blanks the page, if anything
   beforeBlankPage?: () => PromiseLike<unknown> | undefined
+  // the snapshots of command logs dropped once their test is past numTestsKeptInMemory
+  releaseSnapshots?: (snapshots: unknown[]) => void
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
   visit?: {

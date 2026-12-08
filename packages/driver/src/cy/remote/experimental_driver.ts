@@ -94,6 +94,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     readsAutDirectly: false,
     beforeAutomation: remoteSnapshots.beforeAutomation,
     beforeBlankPage: remoteSnapshots.beforeBlankPage,
+    releaseSnapshots: remoteSnapshots.release,
 
     flushRemoteErrors: () => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}),
 

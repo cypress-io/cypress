@@ -273,6 +273,8 @@ export class Automation {
           return remoteSnapshots.settle(data.id)
         case 'remote:snapshots:clear':
           return remoteSnapshots.clear()
+        case 'remote:snapshots:delete':
+          return remoteSnapshots.delete(data.ids)
         default:
           return automate(data)
       }

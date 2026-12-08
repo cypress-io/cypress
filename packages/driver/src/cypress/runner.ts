@@ -2135,7 +2135,10 @@ export default {
         return _testFilter
       },
 
-      cleanupQueue (numTestsKeptInMemory) {
+      // returns the snapshots of the logs it cleans up
+      cleanupQueue (numTestsKeptInMemory): unknown[] {
+        const released: unknown[] = []
+
         const cleanup = (queue) => {
           if (queue.length > numTestsKeptInMemory) {
             const test = queue.shift()
@@ -2144,6 +2147,8 @@ export default {
 
             _.each(RUNNABLE_LOGS, (logs) => {
               return _.each(test[logs], (attrs) => {
+                released.push(...(attrs.snapshots ?? []))
+
                 // we know our attrs have been cleaned
                 // now, so lets store that
                 attrs._hasBeenCleanedUp = true
@@ -2156,7 +2161,9 @@ export default {
           }
         }
 
-        return cleanup(_testsQueue)
+        cleanup(_testsQueue)
+
+        return released
       },
 
       addLog (attrs, isInteractive) {

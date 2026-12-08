@@ -152,6 +152,8 @@ export class RemoteSnapshotStore {
   private ids = new Map<string, string>()
   // an image keeps one id, so a page whose canvases didn't change gives the same JSON
   private imageIds = new Map<string, string>()
+  // a snapshot's content hash -> the content hashes of the canvas images it shows
+  private shows = new Map<string, string[]>()
   // writes still running, so two of the same content store it once
   private writing = new Map<string, Promise<void>>()
   // snapshots read from the page but not yet stored
@@ -234,6 +236,7 @@ export class RemoteSnapshotStore {
 
     // an image stays newer than every snapshot that shows it, so eviction drops those snapshots first
     images.forEach((imageHash) => this.touch(imageHash))
+    this.shows.set(hash, images)
 
     await this.evict(hash)
 
@@ -348,9 +351,54 @@ export class RemoteSnapshotStore {
 
       this.blobs.delete(hash)
       this.imageIds.delete(hash)
+      this.shows.delete(hash)
       this.storedBytes -= blob.bytes
       await fs.promises.rm(blob.file, { force: true })
     }
+  }
+
+  // Forgets snapshots the runner can no longer show, and removes their files and canvas images
+  // unless another snapshot uses them.
+  async delete (ids: string[]) {
+    // a capture still storing gets its id only once stored, and may share these files; nothing
+    // awaits from here to the maps' last change, so no capture can start storing in between
+    while (this.pending.size) {
+      await Promise.all(this.pending.values())
+    }
+
+    const deleted = new Set(ids.flatMap((id) => {
+      const hash = this.ids.get(id)
+
+      this.ids.delete(id)
+
+      return hash ? [hash] : []
+    }))
+    const kept = new Set([...this.ids.values()].filter((hash) => this.blobs.get(hash)?.kind === 'snapshot'))
+    const shown = new Set([...kept].flatMap((hash) => this.shows.get(hash) ?? []))
+    const unused = [...deleted].filter((hash) => !kept.has(hash))
+    const images = unused.flatMap((hash) => this.shows.get(hash) ?? []).filter((hash) => !shown.has(hash))
+    const files = [...new Set([...unused, ...images])].flatMap((hash) => {
+      const blob = this.blobs.get(hash)
+
+      if (!blob) {
+        return []
+      }
+
+      this.blobs.delete(hash)
+      this.shows.delete(hash)
+      this.storedBytes -= blob.bytes
+
+      const imageId = this.imageIds.get(hash)
+
+      if (imageId) {
+        this.imageIds.delete(hash)
+        this.ids.delete(imageId)
+      }
+
+      return [blob.file]
+    })
+
+    await Promise.all(files.map((file) => fs.promises.rm(file, { force: true })))
   }
 
   private async read (id: string, kind: StoredBlob['kind']) {
@@ -397,6 +445,7 @@ export class RemoteSnapshotStore {
     this.ids.clear()
     this.blobs.clear()
     this.imageIds.clear()
+    this.shows.clear()
     this.storedBytes = 0
     await fs.promises.rm(this.dir, { recursive: true, force: true })
   }
