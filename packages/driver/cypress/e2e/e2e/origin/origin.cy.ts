@@ -289,6 +289,17 @@ describe('cy.origin', { browser: '!webkit' }, () => {
         })
       })
 
+      it('propagates a rejected promise returned in the secondary origin back to the primary', (done) => {
+        cy.on('fail', (e) => {
+          expect(e.message).to.equal('Request failed with status code 401')
+          done()
+        })
+
+        cy.origin('http://www.foobar.com:3500', () => {
+          return Promise.reject(new Error('Request failed with status code 401'))
+        })
+      })
+
       it('receives command failures from the secondary origin', (done) => {
         const timeout = 50
 
