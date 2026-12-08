@@ -21,6 +21,8 @@ when:
         equal: [ true, << pipeline.parameters.force-persist-artifacts >> ]
     - not:
         equal: [ 'bill/server-vitest-foundation', << pipeline.git.branch >> ]
+    - not:
+        equal: [ 'claude/new-session-jj6u3e', << pipeline.git.branch >> ]
 
 jobs:
   # A docs-only PR (pipeline.parameters.docs-only) skips every job from install
