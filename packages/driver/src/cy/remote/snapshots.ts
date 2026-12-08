@@ -29,6 +29,8 @@ export interface RemoteSnapshot {
 }
 
 export const createRemoteSnapshots = (Cypress: ICypress) => {
+  // a test's cy.stub(Cypress, 'automation') logs each call with a snapshot, so a snapshot's own calls must skip it
+  const { automation } = Cypress
   // until the server has read the page
   let capturing: Promise<unknown> | undefined
   // until it has also stored the snapshot
@@ -54,7 +56,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
 
   const take = (subject?: RemoteLocator) => {
     const request: RemoteSnapshotRequest = { context: getContext(Cypress), highlight: highlightOf(subject) }
-    const id = Promise.resolve(Cypress.automation('remote:snapshot', request))
+    const id = Promise.resolve(automation.call(Cypress, 'remote:snapshot', request))
     .then((result: unknown) => {
       if (!isSnapshotResult(result)) {
         throw new Error('The server gave no snapshot id.')
@@ -65,7 +67,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
 
     // a failed capture shows as a snapshot the runner can't load
     id.catch(() => {})
-    const stored = id.then((snapshotId) => Cypress.automation('remote:snapshot:settle', { id: snapshotId }))
+    const stored = id.then((snapshotId) => automation.call(Cypress, 'remote:snapshot:settle', { id: snapshotId }))
 
     capturing = join(capturing, id, (settled) => {
       if (capturing === settled) {
@@ -86,7 +88,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
     capturing = undefined
     storing = undefined
 
-    return Promise.resolve(Cypress.automation('remote:snapshots:clear', {})).catch(() => {})
+    return Promise.resolve(automation.call(Cypress, 'remote:snapshots:clear', {})).catch(() => {})
   }
 
   // until the snapshots taken so far are stored, for something about to leave the page

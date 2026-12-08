@@ -65,6 +65,17 @@ describe('experimental driver snapshots', () => {
     expect(['remote:snapshot', 'remote:snapshot:settle', 'remote:snapshots:clear'].map(snapshots.beforeAutomation)).toEqual([undefined, undefined, undefined])
   })
 
+  it('sends its own calls past a stub a test puts on Cypress.automation', () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+    const stubbed = vi.fn()
+
+    Cypress.automation = stubbed
+    snapshots.take()
+
+    expect(stubbed).not.toHaveBeenCalled()
+    expect(sent).toEqual(['remote:snapshot'])
+  })
+
   it('tells cy.visit when the snapshots taken so far are stored', async () => {
     const snapshots = createRemoteSnapshots(Cypress)
     const stored = vi.fn()
