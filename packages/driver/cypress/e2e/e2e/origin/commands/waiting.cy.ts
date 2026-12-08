@@ -41,10 +41,11 @@ context('cy.origin waiting', { browser: '!webkit' }, () => {
   context('number', () => {
     it('waits for the specified value', () => {
       cy.origin('http://www.foobar.com:3500', () => {
-        const delay = cy.spy(Cypress.Promise, 'delay')
+        const setTimeout = Cypress.sinon.spy(window, 'setTimeout')
 
         cy.wait(50).then(() => {
-          expect(delay).to.be.calledWith(50, 'wait')
+          setTimeout.restore()
+          expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
         })
       })
     })

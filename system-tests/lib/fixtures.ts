@@ -162,7 +162,7 @@ export function project (name: ProjectFixtureDir) {
   return projectPath(name)
 }
 
-export function projectPath (name: ProjectFixtureDir) {
+export function projectPath (name: string) {
   return _path.join(cyTmpDir, name)
 }
 
