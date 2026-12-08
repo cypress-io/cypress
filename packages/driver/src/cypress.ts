@@ -678,8 +678,10 @@ class $Cypress {
       case 'runner:runnable:after:run:async':
         return this.emitThen('runnable:after:run:async', ...args)
 
-      case 'runner:test:after:run':
-        this.cy?.driver.releaseSnapshots?.(this.runner.cleanupQueue(this.config('numTestsKeptInMemory')))
+      case 'runner:test:after:run': {
+        const released = this.runner.cleanupQueue(this.config('numTestsKeptInMemory'))
+
+        this.cy?.driver.releaseSnapshots?.(released)
 
         // this event is how the reporter knows how to display
         // stats and runnable properties such as errors
@@ -693,6 +695,7 @@ class $Cypress {
         }
 
         break
+      }
       case 'cy:before:all:screenshots':
         return this.emit('before:all:screenshots', ...args)
 
