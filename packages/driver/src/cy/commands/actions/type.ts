@@ -5,6 +5,7 @@ import $dom from '../../../dom'
 import $elements from '../../../dom/elements'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
+import { delay } from '../../../util/delay'
 import $actionability from '../../actionability'
 import $Keyboard from '../../../cy/keyboard'
 import { createTypeEventHandlers } from './type_events'
@@ -321,7 +322,7 @@ export default function (Commands, Cypress, cy, state, config) {
       cy.timeout($actionability.delay, true, 'type')
 
       return Promise
-      .delay($actionability.delay, 'type')
+      .resolve(delay($actionability.delay))
       .then(() => {
         // command which consume cy.type may
         // want to handle verification themselves

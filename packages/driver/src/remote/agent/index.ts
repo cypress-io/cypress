@@ -27,6 +27,7 @@ import { create as createMouse } from '../../cy/mouse'
 import { Keyboard } from '../../cy/keyboard'
 import { createTypeEventHandlers } from '../../cy/commands/actions/type_events'
 import type { StateFunc } from '../../cypress/state'
+import { delay } from '../../util/delay'
 import type {
   ActionOptions,
   ActionResult,
@@ -244,7 +245,7 @@ const createActionCy = (name: string, timeout: number) => {
         throw options.error
       }
 
-      return Bluebird.delay(RETRY_INTERVAL).then(fn)
+      return Bluebird.resolve(delay(RETRY_INTERVAL)).then(fn)
     },
   }
 }
@@ -534,7 +535,7 @@ const scrollTo = (context: AgentContext, args: ScrollToArgs) => {
         throw err
       }
 
-      return Bluebird.delay(RETRY_INTERVAL).then(attempt)
+      return Bluebird.resolve(delay(RETRY_INTERVAL)).then(attempt)
     }
 
     return runScroll(args.window ? window : $target.get(0), { left: args.x, top: args.y }, args.scroll)
