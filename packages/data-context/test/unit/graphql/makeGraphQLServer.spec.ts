@@ -503,14 +503,14 @@ describe('makeGraphQLServer (integration)', () => {
       const app = express()
 
       // Fails the response express-graphql writes once the query has run, which
-      // rejects the promise its middleware returns
+      // rejects the promise its middleware returns. The message is made up.
       app.use((req, res, next) => {
         const setHeader = res.setHeader
 
         res.setHeader = function (name, value) {
           if (name === 'Content-Length') {
             res.setHeader = setHeader
-            throw new Error('Cannot set headers after they are sent to the client')
+            throw new Error('Failed to write the GraphQL response')
           }
 
           return setHeader.call(this, name, value)
@@ -545,7 +545,7 @@ describe('makeGraphQLServer (integration)', () => {
       const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ __typename }' }) })
 
       expect(res.status).toBe(500)
-      expect(errors.map((err) => err.message)).toEqual(['Cannot set headers after they are sent to the client'])
+      expect(errors.map((err) => err.message)).toEqual(['Failed to write the GraphQL response'])
     })
   })
 })

@@ -1351,7 +1351,6 @@ describe('ProjectLifecycleManager', () => {
 
     afterEach(async () => {
       await ctx.lifecycleManager.resetInternalState()
-      await ctx.coreData.currentProjectGitInfo?.destroy()
       await fs.remove(tmpDir)
     })
 

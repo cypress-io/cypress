@@ -46,11 +46,12 @@ describe('RelevantRunSpecsDataSource', () => {
     const watchedRun = { id: 'fake7d6376473', runNumber: 1 }
     const selectedRun = { id: 'fake9c1e20f58', runNumber: 2 }
 
-    // Polls once for both runs, with the subscription watching `watchedRun`
-    const pollOnce = async () => {
+    // Polls once for both runs, with the subscription watching `watchedRun`,
+    // and returns once `watchedRun` changes
+    const pollOnce = async (cloudNodesByIds: { id: string, runNumber: number }[] = [selectedRun, watchedRun]) => {
       // @ts-expect-error - `executeRemoteGraphQL` is generic, so its mocked result is typed `never`
       vi.spyOn(ctx.cloud, 'executeRemoteGraphQL').mockResolvedValue({
-        data: { cloudNodesByIds: [selectedRun, watchedRun], pollingIntervals: { runByNumber: 20 } },
+        data: { cloudNodesByIds, pollingIntervals: { runByNumber: 20 } },
       })
 
       const fields = { id: { type: GraphQLString }, runNumber: { type: GraphQLInt } }
@@ -90,10 +91,11 @@ describe('RelevantRunSpecsDataSource', () => {
       expect(relevantRunChange).toHaveBeenCalledOnce()
     })
 
-    it('logs a run that fails to update and still updates the others', async () => {
+    it('logs a run that fails to update, still updates the others and retries it on the next poll', async () => {
       const err = new Error('Failed to invalidate cloudProjectBySlug: socket hang up')
 
-      vi.spyOn(ctx.cloud, 'invalidate').mockRejectedValue(err)
+      const invalidate = vi.spyOn(ctx.cloud, 'invalidate').mockRejectedValueOnce(err).mockResolvedValue(undefined)
+      const relevantRunChange = vi.spyOn(ctx.emitter, 'relevantRunChange').mockResolvedValue(undefined)
       const relevantRunSpecChange = vi.spyOn(ctx.emitter, 'relevantRunSpecChange')
       const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
 
@@ -104,6 +106,18 @@ describe('RelevantRunSpecsDataSource', () => {
       })
 
       expect(relevantRunSpecChange).toHaveBeenCalledExactlyOnceWith(watchedRun)
+
+      const updatedWatchedRun = { ...watchedRun, runNumber: 3 }
+
+      await pollOnce([selectedRun, updatedWatchedRun])
+
+      await vi.waitFor(() => {
+        expect(relevantRunSpecChange).toHaveBeenCalledTimes(3)
+      })
+
+      expect(relevantRunSpecChange).toHaveBeenCalledWith(selectedRun)
+      expect(invalidate).toHaveBeenCalledTimes(2)
+      expect(relevantRunChange).toHaveBeenCalledOnce()
     })
   })
 

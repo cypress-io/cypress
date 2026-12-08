@@ -723,6 +723,29 @@ describe('startSpecWatcher', () => {
       ctx.coreData.currentProject = projectRoot
     })
 
+    // Returns the watcher's change handler, without the debounce, so a test can
+    // call it as a file system change would
+    const stubWatcherAndCaptureFsChange = () => {
+      // Safe because startSpecWatcher only calls `on` and `close`
+      vi.spyOn(chokidar, 'watch').mockReturnValue({
+        on: () => {},
+        close: () => ({ catch: () => {} }),
+      } as unknown as chokidar.FSWatcher)
+
+      let handleFsChange: () => void = () => {
+        throw new Error('startSpecWatcher has not created its change handler')
+      }
+
+      vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
+        handleFsChange = () => funcToDebounce()
+
+        // Safe because startSpecWatcher only calls the debounced function
+        return handleFsChange as _.DebouncedFunc<any>
+      })
+
+      return () => handleFsChange()
+    }
+
     it('throws if no current project defined', async () => {
       ctx.coreData.currentProject = null
 
@@ -794,22 +817,7 @@ describe('startSpecWatcher', () => {
       vi.spyOn(ctx.project, 'findSpecs').mockResolvedValue(mockFoundSpecs)
       vi.spyOn(ctx.actions.project, 'setSpecs')
 
-      vi.spyOn(chokidar, 'watch').mockImplementation(() => {
-        const mockWatcher = {
-          on: () => {},
-          close: () => ({ catch: () => {} }),
-        } as unknown
-
-        return mockWatcher as chokidar.FSWatcher
-      })
-
-      let handleFsChange
-
-      vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
-        handleFsChange = (() => funcToDebounce())
-
-        return handleFsChange as _.DebouncedFunc<any>
-      })
+      const handleFsChange = stubWatcherAndCaptureFsChange()
 
       const watchOptions: FindSpecs<string[]> = {
         projectRoot,
@@ -863,22 +871,7 @@ describe('startSpecWatcher', () => {
       vi.spyOn(ctx.actions.project, 'setSpecs')
       const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
 
-      vi.spyOn(chokidar, 'watch').mockImplementation(() => {
-        const mockWatcher = {
-          on: () => {},
-          close: () => ({ catch: () => {} }),
-        } as unknown
-
-        return mockWatcher as chokidar.FSWatcher
-      })
-
-      let handleFsChange
-
-      vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
-        handleFsChange = (() => funcToDebounce())
-
-        return handleFsChange as _.DebouncedFunc<any>
-      })
+      const handleFsChange = stubWatcherAndCaptureFsChange()
 
       await ctx.project.startSpecWatcher({
         projectRoot,

@@ -92,9 +92,6 @@ export class RelevantRunSpecsDataSource {
     const cachedRun = this.#cached.get(run.id)
 
     if (!cachedRun || !isEqual(run, cachedRun)) {
-      debug(`Caching for id %s: %o`, run.id, run)
-      this.#cached.set(run.id, { ...run })
-
       const cachedRelevantRuns = this.ctx.relevantRuns.cache
 
       if (run.runNumber === cachedRelevantRuns.selectedRunNumber) {
@@ -105,6 +102,11 @@ export class RelevantRunSpecsDataSource {
         await this.ctx.cloud.invalidate('Query', 'cloudProjectBySlug', { slug: projectSlug })
         await this.ctx.emitter.relevantRunChange(cachedRelevantRuns)
       }
+
+      // Cached only once the selected run is refreshed, so the next poll
+      // retries a refresh that failed rather than seeing the run as unchanged
+      debug(`Caching for id %s: %o`, run.id, run)
+      this.#cached.set(run.id, { ...run })
 
       this.ctx.emitter.relevantRunSpecChange(run)
     }
