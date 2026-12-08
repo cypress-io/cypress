@@ -145,6 +145,17 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('leaves out a file input\'s value, which the runner can\'t restore', () => {
+    cy.get('#file').selectFile({ contents: Cypress.Buffer.from('Ada Lovelace'), fileName: 'notes.txt' })
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      const fileInput = states(doc).find((state) => state.tag === 'input' && state.checked === false && state.value === undefined)
+
+      expect(fileInput, 'the file input').to.exist
+      expect(states(doc).map((state) => state.value)).not.to.include('C:\\fakepath\\notes.txt')
+    })
+  })
+
   it('captures the page before the next command changes it', () => {
     let id: PromiseLike<string>
 

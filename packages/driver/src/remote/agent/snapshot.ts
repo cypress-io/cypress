@@ -164,7 +164,11 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
       }
 
       if (isTag(el, 'input')) {
-        state.value = el.value
+        // a file input's value is a placeholder path, which the runner can't set
+        if (el.type !== 'file') {
+          state.value = el.value
+        }
+
         state.checked = el.checked
       } else if (isTag(el, 'textarea')) {
         state.value = el.value
