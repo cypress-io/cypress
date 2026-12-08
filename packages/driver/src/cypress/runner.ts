@@ -1340,6 +1340,9 @@ export default {
       ended: {},
     }
     let _startTime: string | null = null
+    // Read once the support file and spec have run, before any test's
+    // overrides apply, so it includes a value set with Cypress.config() there
+    let _globalTestTimeout: number | undefined
     // the Cloud FILTER keep-list (test full titles) for test-level rerun
     // optimization; retained so it can be re-applied after a cross-origin reload
     let _testFilter: string[] | null = null
@@ -1637,6 +1640,8 @@ export default {
 
         _runnerListeners(_runner, Cypress, _emissions, getTestById, getTest, setTest, getTestFromHookOrFindTest)
 
+        _globalTestTimeout = Cypress.config('testTimeout')
+
         return _runner.run((failures) => {
           // if we happen to make it all the way through
           // the run, then just set _runner.stopped to true here
@@ -1730,7 +1735,7 @@ export default {
           }
         }
 
-        const testTimeout = createTestTimeout(Cypress, cy, runnable, test, isHook ? runnableName : null)
+        const testTimeout = createTestTimeout(Cypress, cy, runnable, test, isHook ? runnableName : null, _globalTestTimeout)
 
         const next = (err) => {
           // now set the duration of the after runnable run async event

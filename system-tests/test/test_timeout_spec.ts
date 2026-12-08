@@ -8,4 +8,10 @@ describe('e2e testTimeout', () => {
     snapshot: true,
     expectedExitCode: 10,
   })
+
+  systemTests.it('gives before and after hooks a limit set with Cypress.config() while the spec loads', {
+    spec: 'test_timeout_runtime_global.cy.ts',
+    snapshot: true,
+    expectedExitCode: 2,
+  })
 })

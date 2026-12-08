@@ -10,7 +10,6 @@ interface Budget {
 
 interface TimeoutCypress {
   config: (key: 'testTimeout') => number | undefined
-  originalConfig: { testTimeout?: number }
   on: (event: string, listener: () => void) => unknown
   removeListener: (event: string, listener: () => void) => unknown
 }
@@ -48,26 +47,20 @@ export const getBudget = (hookName: string | null): Budget => {
 }
 
 // Read when the runnable starts, once cy.reset(test) has applied the test's
-// overrides, so Cypress.config() holds the test's value, or the global value
-// including any change made with Cypress.config() at runtime.
+// overrides, so Cypress.config() holds the test's value or the global value.
 // `before` and `after` hooks belong to their describe block, not to the first
-// or last test Cypress runs them with, so they take the describe's value. When
-// the test overrides the limit, Cypress.config() holds the test's value, so
-// those hooks fall back to the configured one.
+// or last test Cypress runs them with, so they take the describe's value or
+// the global value the run started with.
 const getOverride = (overrides: object | undefined): number | undefined => {
   return overrides && 'testTimeout' in overrides && typeof overrides.testTimeout === 'number' ? overrides.testTimeout : undefined
 }
 
-const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): number | undefined => {
-  const testOverride = getOverride(test._testConfig?.unverifiedTestConfig)
-
-  if (group !== 'own') {
-    return testOverride ?? Cypress.config('testTimeout')
+const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup, globalTestTimeout: number | undefined): number | undefined => {
+  if (group === 'own') {
+    return getOverride(getResolvedTestConfigOverride(runnable.parent).unverifiedTestConfig) ?? globalTestTimeout
   }
 
-  const describeOverride = getOverride(getResolvedTestConfigOverride(runnable.parent).unverifiedTestConfig)
-
-  return describeOverride ?? (testOverride === undefined ? Cypress.config('testTimeout') : Cypress.originalConfig.testTimeout)
+  return getOverride(test._testConfig?.unverifiedTestConfig) ?? Cypress.config('testTimeout')
 }
 
 // processErr adds the docs link in `cypress run`
@@ -114,7 +107,7 @@ const failRunning = (cy: TimeoutCy, err: Error) => {
  * Fails the running hook or test, like a command timeout, once its budget runs
  * out. Only cy.pause() stops the clock. Does nothing when no limit applies.
  */
-export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnable, test, hookName: string | null): TestTimeout => {
+export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnable, test, hookName: string | null, globalTestTimeout?: number): TestTimeout => {
   const budget = getBudget(hookName)
   const { group } = budget
   let { errPath } = budget
@@ -180,7 +173,7 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
 
   return {
     start () {
-      limit = getLimit(Cypress, runnable, test, group)
+      limit = getLimit(Cypress, runnable, test, group, globalTestTimeout)
 
       if (!limit) {
         return

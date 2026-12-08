@@ -200,3 +200,95 @@ Because this error occurred during a \`before all\` hook we are skipping the rem
 
 
 `
+
+exports['e2e testTimeout / gives before and after hooks a limit set with Cypress.config() while the spec loads'] = `
+
+====================================================================================================
+
+  (Run Starting)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Cypress:    1.2.3                                                                              │
+  │ Browser:    FooBrowser 88                                                                      │
+  │ Specs:      1 found (test_timeout_runtime_global.cy.ts)                                        │
+  │ Searched:   cypress/e2e/test_timeout_runtime_global.cy.ts                                      │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+  Running:  test_timeout_runtime_global.cy.ts                                               (1 of 1)
+
+
+  a before hook next to a test with its own limit
+    1) "before all" hook for "fails in the before hook at the global limit"
+
+  an after hook next to a test with its own limit
+    2) "after all" hook for "passes before the after hook fails at the global limit"
+
+  a before hook in a describe block with a limit
+    ✓ passes when the describe limit is longer than the global and test limits
+
+
+  1 passing
+  2 failing
+
+  1) a before hook next to a test with its own limit
+       "before all" hook for "fails in the before hook at the global limit":
+     CypressError: The \`before all\` hook was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+
+https://on.cypress.io/configuration#Timeouts
+
+Because this error occurred during a \`before all\` hook we are skipping the remaining tests in the current suite: \`a before hook next to a tes...\`
+      [stack trace lines]
+
+  2) an after hook next to a test with its own limit
+       "after all" hook for "passes before the after hook fails at the global limit":
+     CypressError: The \`after all\` hook was stopped because it ran longer than \`testTimeout\` (\`500ms\`).
+
+https://on.cypress.io/configuration#Timeouts
+
+Because this error occurred during a \`after all\` hook we are skipping the remaining tests in the current suite: \`an after hook next to a tes...\`
+      [stack trace lines]
+
+
+
+
+  (Results)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Tests:        3                                                                                │
+  │ Passing:      1                                                                                │
+  │ Failing:      2                                                                                │
+  │ Pending:      0                                                                                │
+  │ Skipped:      0                                                                                │
+  │ Screenshots:  2                                                                                │
+  │ Video:        false                                                                            │
+  │ Duration:     X seconds                                                                        │
+  │ Spec Ran:     test_timeout_runtime_global.cy.ts                                                │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+  (Screenshots)
+
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout_runtime_global.cy.ts/a before hook     (1280x720)
+      next to a test with its own limit -- fails in the before hook at the global lim               
+     it -- before all hook (failed).png                                                             
+  -  /XXX/XXX/XXX/cypress/screenshots/test_timeout_runtime_global.cy.ts/an after hook     (1280x720)
+      next to a test with its own limit -- passes before the after hook fails at the                
+     global limit -- after all hook (failed).png                                                    
+
+
+====================================================================================================
+
+  (Run Finished)
+
+
+       Spec                                              Tests  Passing  Failing  Pending  Skipped  
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ ✖  test_timeout_runtime_global.cy.ts        XX:XX        3        1        2        -        - │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+    ✖  1 of 1 failed (100%)                     XX:XX        3        1        2        -        -  
+
+
+`

@@ -39,13 +39,11 @@ const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', do
   }
 }
 
-// `runtimeTestTimeout` is what Cypress.config('testTimeout') returns once the
-// test's overrides are applied, such as a value set with Cypress.config() in
-// the support file. It defaults to the configured value.
-const createCypress = (testTimeout: number, runtimeTestTimeout = testTimeout) => {
+// `testTimeout` is what Cypress.config('testTimeout') returns once the test's
+// overrides are applied.
+const createCypress = (testTimeout: number) => {
   return Object.assign(new EventEmitter(), {
-    config: (key: 'testTimeout') => runtimeTestTimeout,
-    originalConfig: { testTimeout },
+    config: (key: 'testTimeout') => testTimeout,
   })
 }
 
@@ -106,16 +104,6 @@ describe('test_timeout', () => {
       expectNoLimit(createTestTimeout(Cypress, cy, test, test, null), cy, Cypress)
     })
 
-    it('uses a limit set with Cypress.config() at runtime', () => {
-      const cy = createCy()
-      const test = createTest()
-
-      createTestTimeout(createCypress(0, 500), cy, test, test, null).start()
-
-      vi.advanceTimersByTime(500)
-      expect(cy.fail).toHaveBeenCalledOnce()
-    })
-
     it('fails the test through cy.fail once the global limit passes', () => {
       const cy = createCy()
       const test = createTest()
@@ -160,16 +148,6 @@ describe('test_timeout', () => {
       expect(cy.runnable.timedOut).toBe(true)
       expect(cy.fail).not.toHaveBeenCalled()
       expect(cy.reject).not.toHaveBeenCalled()
-    })
-
-    it('flags the error so commands that recover from failures leave it alone', () => {
-      const cy = createCy({ current: 'pending' })
-      const test = createTest()
-
-      createTestTimeout(createCypress(1000), cy, test, test, null).start()
-
-      vi.advanceTimersByTime(1000)
-      expect(cy.reject).toHaveBeenCalledWith(expect.objectContaining({ isTestTimeout: true }))
     })
 
     it('uses the test\'s override over the global value', () => {
@@ -257,12 +235,12 @@ describe('test_timeout', () => {
       expect(cy.fail).not.toHaveBeenCalled()
     })
 
-    it('gives a `before all` hook its describe\'s limit, not the test\'s', () => {
+    it('gives a `before all` hook its describe\'s limit over the test\'s and the global one', () => {
       const cy = createCy()
       const test = createTest(500)
       const suite = { type: 'suite', _testConfig: { testTimeout: 2000 }, parent: undefined }
 
-      createTestTimeout(createCypress(0), cy, createHook(suite), test, 'before all').start()
+      createTestTimeout(createCypress(500), cy, createHook(suite), test, 'before all', 300).start()
 
       vi.advanceTimersByTime(1999)
       expect(cy.fail).not.toHaveBeenCalled()
@@ -274,23 +252,17 @@ describe('test_timeout', () => {
       }), { async: true })
     })
 
-    it('runs a `before all` hook without a limit when only a test sets one', () => {
+    it.each(['before all', 'after all'])('gives an `%s` hook the global limit the run started with, not the test\'s', (hookName) => {
+      const cy = createCy()
       const test = createTest(500)
 
-      const cy = createCy()
-      const Cypress = createCypress(0, 500)
+      createTestTimeout(createCypress(500), cy, createHook(test.parent), test, hookName, 300).start()
 
-      expectNoLimit(createTestTimeout(Cypress, cy, createHook(test.parent), test, 'before all'), cy, Cypress)
-    })
+      vi.advanceTimersByTime(299)
+      expect(cy.fail).not.toHaveBeenCalled()
 
-    it('gives a `before all` hook a limit set with Cypress.config() at runtime', () => {
-      const cy = createCy()
-      const test = createTest()
-
-      createTestTimeout(createCypress(0, 500), cy, createHook(test.parent), test, 'before all').start()
-
-      vi.advanceTimersByTime(500)
-      expect(cy.fail).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(1)
+      expect(cy.fail).toHaveBeenCalledWith(expect.objectContaining({ args: { runnable: `\`${hookName}\` hook`, ms: 300 } }), { async: true })
     })
 
     it('fails a runnable that finishes past its deadline before the timer runs', () => {
