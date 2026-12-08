@@ -2,6 +2,8 @@ import type Bluebird from 'bluebird'
 import type { RemoteDialog, RemoteNavigation, RemoteUncaughtException } from '@packages/types'
 import type { RemoteClock } from '../remote/clock'
 import type { ScreenshotPage } from '../commands/screenshot'
+import type { RemoteSnapshot } from '../remote/snapshots'
+import type { Log } from '../../cypress/log'
 
 type CommandModule = (Commands, Cypress, cy, state, config) => void
 
@@ -24,6 +26,10 @@ export interface Driver {
   // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
+  // throws when cy.$$ can't reach the AUT
+  beforeJquery?: (selector: unknown, context: unknown) => void
+  // a command log snapshot, in place of a copy of the AUT's DOM
+  takeSnapshot?: (name: string | undefined, relatedLog: Log | undefined) => RemoteSnapshot
   // what an automation call must wait for before it's sent, if anything
   beforeAutomation?: (message: string) => PromiseLike<unknown> | undefined
   // what test isolation must wait for before it blanks the page, if anything

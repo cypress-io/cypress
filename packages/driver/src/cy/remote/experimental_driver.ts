@@ -48,36 +48,9 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     }
   }
 
-  const { $$ } = cy
-
-  cy.$$ = (selector, context?) => {
-    // without a context jQuery searches the runner's document, since the AUT's is cross-origin
-    if (context == null && typeof selector === 'string' && !selector.trim().startsWith('<') && !isRunnerAbleToCommunicateWithAut()) {
-      $errUtils.throwErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
-    }
-
-    return $$(selector, context)
-  }
-
-  const { createSnapshot } = cy
   const remoteSnapshots = createRemoteSnapshots(Cypress)
 
   remoteSnapshots.clear()
-
-  // the AUT's document is captured on the server, which holds it so the runner doesn't have to
-  cy.createSnapshot = (name?, $elToHighlight?, preprocessedSnapshot?, relatedLog?) => {
-    if (preprocessedSnapshot) {
-      return createSnapshot(name, $elToHighlight, preprocessedSnapshot, relatedLog)
-    }
-
-    Cypress.action('cy:snapshot', name)
-
-    return {
-      name,
-      timestamp: performance.now() + performance.timeOrigin,
-      remote: remoteSnapshots.take(relatedLog?.remoteSubject),
-    }
-  }
 
   // the agent script in a cross-origin AUT keeps its own document.cookie jar
   Cypress.on('set:cookie', (cookie) => callAut({ method: 'cookies', args: ['set:cookie', cookie] }))
@@ -92,6 +65,24 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   return {
     commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
+
+    beforeJquery (selector, context) {
+      // without a context jQuery searches the runner's document, since the AUT's is cross-origin
+      if (context == null && typeof selector === 'string' && !selector.trim().startsWith('<') && !isRunnerAbleToCommunicateWithAut()) {
+        $errUtils.throwErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
+      }
+    },
+
+    // the AUT's document is captured on the server, which holds it so the runner doesn't have to
+    takeSnapshot (name, relatedLog) {
+      Cypress.action('cy:snapshot', name)
+
+      return {
+        name,
+        timestamp: performance.now() + performance.timeOrigin,
+        remote: remoteSnapshots.take(relatedLog?.remoteSubject),
+      }
+    },
     beforeAutomation: remoteSnapshots.beforeAutomation,
     beforeBlankPage: remoteSnapshots.beforeBlankPage,
     releaseSnapshots: remoteSnapshots.release,
