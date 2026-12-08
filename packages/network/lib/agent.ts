@@ -363,8 +363,8 @@ class HttpsAgent extends https.Agent {
       opts.port = 443
     }
 
-    // Fail the request itself if handing it to the agent throws, so its caller
-    // sees 'error' and 'close' whether or not the CAs have been read yet
+    // A throw from `super.addRequest` would reach the caller when the CAs are
+    // already read, but become an unhandled rejection when they aren't
     const addRequestWithCAs = (caOptions: CaOptions) => {
       try {
         super.addRequest(req, mergeCAOptions(opts, caOptions) as http.RequestOptions)
