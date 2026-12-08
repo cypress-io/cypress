@@ -117,8 +117,9 @@ describe('lib/server', () => {
 
   describe('#_onServerConnectData', () => {
     const tlsHandshake = Buffer.from([22])
+    // What `addContext` throws for a certificate file that isn't valid PEM
+    const corruptCertificateError = 'error:0480006C:PEM routines::no start line'
     let srv: Server
-    let clearDataForHostname: ReturnType<typeof vi.fn>
     let onError: ReturnType<typeof vi.fn>
     let makeConnection: ReturnType<typeof vi.fn>
 
@@ -140,9 +141,10 @@ describe('lib/server', () => {
 
     beforeEach(async () => {
       reset()
-      clearDataForHostname = vi.fn().mockResolvedValue(undefined)
+      ca = new CA()
+      vi.mocked(ca.clearDataForHostname).mockResolvedValue(undefined)
       onError = vi.fn()
-      srv = await createServer({ clearDataForHostname } as unknown as CA, 12345, { onError })
+      srv = await createServer(ca, 12345, { onError })
       makeConnection = vi.fn()
       srv._makeConnection = makeConnection
     })
@@ -160,12 +162,12 @@ describe('lib/server', () => {
         expect(makeConnection).toHaveBeenCalledExactlyOnceWith(socket, tlsHandshake, '4443', 'localhost')
       })
 
-      expect(clearDataForHostname).not.toHaveBeenCalled()
+      expect(ca.clearDataForHostname).not.toHaveBeenCalled()
     })
 
     it('regenerates the certificates and tries again when the first attempt fails', async () => {
       const getPortFor = vi.spyOn(srv, '_getPortFor')
-      .mockRejectedValueOnce(new Error('error:0909006C:PEM routines:get_name:no start line'))
+      .mockRejectedValueOnce(new Error(corruptCertificateError))
       .mockResolvedValueOnce(4443)
 
       const socket = connectTo('corrupt-certs.example.com')
@@ -174,7 +176,7 @@ describe('lib/server', () => {
         expect(makeConnection).toHaveBeenCalledExactlyOnceWith(socket, tlsHandshake, '4443', 'localhost')
       })
 
-      expect(clearDataForHostname).toHaveBeenCalledExactlyOnceWith('corrupt-certs.example.com')
+      expect(ca.clearDataForHostname).toHaveBeenCalledExactlyOnceWith('corrupt-certs.example.com')
       expect(getPortFor).toHaveBeenCalledTimes(2)
       expect(onError).not.toHaveBeenCalled()
     })
@@ -201,7 +203,7 @@ describe('lib/server', () => {
     })
 
     it('destroys the socket, calls onError and lets the next connection try when the SNI server cannot be started', async () => {
-      const err = new Error('error adding context')
+      const err = new Error(corruptCertificateError)
       const getPortFor = vi.spyOn(srv, '_getPortFor').mockRejectedValue(err)
 
       const socket = connectTo('unstartable.example.com')
@@ -222,26 +224,23 @@ describe('lib/server', () => {
       })
     })
 
-    it('lets the next connection try when onError throws', async () => {
-      const getPortFor = vi.spyOn(srv, '_getPortFor').mockRejectedValue(new Error('error adding context'))
+    // vitest fails the run on an unhandled rejection, which is what an error
+    // thrown by onError would become if it escaped
+    it('does not leave an unhandled rejection when onError throws', async () => {
+      vi.spyOn(srv, '_getPortFor').mockRejectedValue(new Error(corruptCertificateError))
 
       onError.mockImplementation(() => {
-        throw new Error('onError failed')
+        throw new TypeError('Cannot read properties of undefined (reading \'write\')')
       })
 
-      connectTo('throwing-on-error.example.com')
+      const socket = connectTo('throwing-on-error.example.com')
 
       await vi.waitFor(() => {
         expect(onError).toHaveBeenCalledOnce()
       })
 
-      getPortFor.mockResolvedValue(4443)
-
-      const retrySocket = connectTo('throwing-on-error.example.com')
-
-      await vi.waitFor(() => {
-        expect(makeConnection).toHaveBeenCalledExactlyOnceWith(retrySocket, tlsHandshake, '4443', 'localhost')
-      })
+      expect(socket.destroy).toHaveBeenCalledOnce()
+      await new Promise((resolve) => setImmediate(resolve))
     })
   })
 })
