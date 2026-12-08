@@ -30,8 +30,8 @@ describe.skip('Vue Router - Pizza Shop', () => {
     // from: /order -> to: /
     cy.get('a.home').click()
 
-    // order a meatlover pizza
-    // to: /order/meatlover
+    // order a veggie pizza
+    // to: /order/veggie
     cy.get('a.order-veggie').click()
     cy.then(() => {
       const { path, params } = router.currentRoute.value

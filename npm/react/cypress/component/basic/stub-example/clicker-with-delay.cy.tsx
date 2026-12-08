@@ -16,9 +16,7 @@ describe('Clicker with delay', () => {
     mount(<Clicker click={onClick} />)
     cy.get('button').click()
     cy.get('button').click()
-    // test works because .should retries the assertion
-    // and in this case it will not click multiple times
-    // but just retry the assertion
+    // .should retries its callback until the delayed stub has been called twice
     cy.get('button').should(() => {
       expect(onClick).to.be.calledTwice
     })
