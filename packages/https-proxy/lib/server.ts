@@ -221,8 +221,8 @@ export class Server {
       return makeConnection(port)
     }
 
-    // `semaphore` ignores what the task returns, so the task fails the
-    // connection itself when the SNI server can't be started
+    // `semaphore` ignores what the task returns, so the task handles its own
+    // failure by closing the browser's socket
     return sem.take(() => {
       connectThroughSslServer()
       .finally(() => {
