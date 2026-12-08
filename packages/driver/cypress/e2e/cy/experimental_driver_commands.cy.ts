@@ -114,6 +114,17 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       })
     },
     'invoke a nested method': () => cy.get('#two').first().invoke('classList.contains', 'two').should('be.true'),
+    'invoke yields what a returned promise resolves to': () => cy.document().invoke('hasStorageAccess').should('be.a', 'boolean'),
+    'invoke fails when a returned promise rejects': () => {
+      cy.on('fail', (err) => {
+        // FontFaceSet.load rejects a font it can't parse with a SyntaxError
+        expect(err.name).to.eq('SyntaxError')
+      })
+
+      cy.document().invoke({ multiple: false, timeout: 100 }, 'fonts.load', 'not a font').then(() => {
+        throw new Error('expected .invoke() to fail')
+      })
+    },
     'each acts on each element': () => {
       cy.get('.item').each(($el, index) => {
         if (index === 1) {
