@@ -745,8 +745,11 @@ class $Cypress {
       case 'cy:visit:failed':
         return this.emit('visit:failed', args[0])
 
-      case 'cy:visit:blank':
-        return this.emitThen('visit:blank', args[0])
+      case 'cy:visit:blank': {
+        const wait = this.cy?.driver.beforeBlankPage?.()
+
+        return wait ? Promise.resolve(wait).then(() => this.emitThen('visit:blank', args[0])) : this.emitThen('visit:blank', args[0])
+      }
 
       case 'cy:viewport:changed':
         return this.emit('viewport:changed', ...args)
@@ -936,6 +939,12 @@ class $Cypress {
   }
 
   automation (eventName, ...args) {
+    const wait = this.cy?.driver.beforeAutomation?.(eventName)
+
+    return wait ? Promise.resolve(wait).then(() => this._automate(eventName, ...args)) : this._automate(eventName, ...args)
+  }
+
+  _automate (eventName, ...args) {
     // wrap action in promise
     return new Promise((resolve, reject) => {
       const fn = function (reply) {

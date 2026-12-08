@@ -3,7 +3,7 @@ import { createRemoteSnapshots } from '../../../../src/cy/remote/snapshots'
 
 const SNAPSHOT_ID = '3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85'
 
-// lets the promise chains in the wrapped automation run
+// lets the snapshot's promise chains run
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('experimental driver snapshots', () => {
@@ -30,11 +30,6 @@ describe('experimental driver snapshots', () => {
 
         return message === 'remote:snapshot:settle' ? stored : Promise.resolve(null)
       }),
-      action: vi.fn((eventName: string) => {
-        sent.push(eventName)
-
-        return Promise.resolve()
-      }),
     }
   })
 
@@ -42,26 +37,32 @@ describe('experimental driver snapshots', () => {
     const snapshots = createRemoteSnapshots(Cypress)
 
     snapshots.take()
-    await Cypress.automation('get:aut:url', {})
+    await snapshots.beforeAutomation('get:aut:url')
 
-    expect(sent).toEqual(['remote:snapshot', 'remote:snapshot:settle', 'get:aut:url'])
+    expect(sent).toEqual(['remote:snapshot', 'remote:snapshot:settle'])
   })
 
   it('holds navigation and test isolation\'s reset until the snapshot is stored', async () => {
     const snapshots = createRemoteSnapshots(Cypress)
+    const released = vi.fn()
 
     snapshots.take()
-    const reloaded = Cypress.automation('reload:aut:frame', {})
-    const historyNavigated = Cypress.automation('navigate:aut:history', { historyNumber: -1 })
-    const blanked = Cypress.action('cy:visit:blank', { testIsolation: true })
+    void Promise.all([snapshots.beforeAutomation('reload:aut:frame'), snapshots.beforeAutomation('navigate:aut:history'), snapshots.beforeBlankPage()]).then(released)
 
     await flush()
-    expect(sent).toEqual(['remote:snapshot', 'remote:snapshot:settle'])
+    expect(released).not.toHaveBeenCalled()
 
     store()
-    await Promise.all([reloaded, historyNavigated, blanked])
+    await flush()
+    expect(released).toHaveBeenCalled()
+  })
 
-    expect(sent).toEqual(['remote:snapshot', 'remote:snapshot:settle', 'reload:aut:frame', 'navigate:aut:history', 'cy:visit:blank'])
+  it('does not hold the snapshots\' own automation', () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+
+    snapshots.take()
+
+    expect(['remote:snapshot', 'remote:snapshot:settle', 'remote:snapshots:clear'].map(snapshots.beforeAutomation)).toEqual([undefined, undefined, undefined])
   })
 
   it('tells cy.visit when the snapshots taken so far are stored', async () => {
@@ -82,12 +83,10 @@ describe('experimental driver snapshots', () => {
     expect(stored).toHaveBeenCalledTimes(2)
   })
 
-  it('passes other actions straight through', () => {
+  it('holds nothing while no snapshot is being taken', () => {
     const snapshots = createRemoteSnapshots(Cypress)
 
-    snapshots.take()
-    Cypress.action('cy:url:changed', '')
-
-    expect(sent).toEqual(['remote:snapshot', 'cy:url:changed'])
+    expect(snapshots.beforeAutomation('reload:aut:frame')).toBeUndefined()
+    expect(snapshots.beforeBlankPage()).toBeUndefined()
   })
 })

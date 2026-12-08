@@ -284,7 +284,7 @@ describe('AutIframe', () => {
           $aut.attr('srcdoc', '<p>The live page</p>').appendTo(container)
           remoteSnapshotIframe!.appendTo(container)
 
-          fetchSnapshot = cy.stub(autIframe, '_fetchRemoteSnapshot').resolves(snapshot)
+          fetchSnapshot = cy.stub(autIframe.remoteSnapshotFrame!.client, 'get').resolves(snapshot)
           // drawing the subject's highlight box needs the driver
           cy.stub(autIframe, 'highlightEl')
 
@@ -298,7 +298,7 @@ describe('AutIframe', () => {
 
       it('shows the snapshot over the live AUT, which keeps its size', () => {
         const aut = autIframe.$iframe![0]
-        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
         const resized = cy.spy().as('resized')
 
         aut.contentWindow!.addEventListener('resize', resized)
@@ -318,7 +318,7 @@ describe('AutIframe', () => {
       })
 
       it('shows the snapshot once its canvas images have loaded', () => {
-        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 
         // with the cache header the image route sends, which preloading relies on
         cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' }, delay: 500 }).as('image')
@@ -339,7 +339,7 @@ describe('AutIframe', () => {
       })
 
       it('keeps showing the current snapshot until the next one\'s canvas images have loaded', () => {
-        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
         const NEXT_IMAGE = '6d0a4f2e-8b3c-4e1d-9f7a-2c5b8e1d4a3f'
         const blankCanvases: string[] = []
         let watching = true
@@ -384,7 +384,7 @@ describe('AutIframe', () => {
       })
 
       it('keeps showing snapshots after a link in one is clicked', () => {
-        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 
         cy.fixture('remote-snapshot.json').then((snapshot) => {
           const linked = { ...snapshot, html: snapshot.html.replace('<p id="static">static style</p>', '<a id="static" href="http://localhost:1/elsewhere">static style</a>') }
@@ -410,7 +410,7 @@ describe('AutIframe', () => {
       })
 
       it('shows snapshots again after the frame is navigated to a page the runner can\'t write to', () => {
-        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 
         cy.then(() => {
           snapshotFrame.src = 'http://localhost:1/elsewhere'
@@ -428,7 +428,7 @@ describe('AutIframe', () => {
       })
 
       it('writes the snapshot into a frame that keeps its layout while hidden', () => {
-        const snapshotFrame = autIframe.$remoteSnapshotIframe![0]
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 
         expect(getComputedStyle(snapshotFrame).visibility).to.eq('hidden')
         expect(snapshotFrame.getBoundingClientRect().height).to.be.greaterThan(0)

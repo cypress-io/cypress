@@ -24,6 +24,10 @@ export interface Driver {
   // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
+  // what an automation call must wait for before it's sent, if anything
+  beforeAutomation?: (message: string) => PromiseLike<unknown> | undefined
+  // what test isolation must wait for before it blanks the page, if anything
+  beforeBlankPage?: () => PromiseLike<unknown> | undefined
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
   visit?: {
