@@ -1,3 +1,5 @@
+import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { expect, describe, it, vi } from 'vitest'
 import {
@@ -611,6 +613,38 @@ describe('utils', () => {
         const specPattern = 'cypress/e2e/inherits-tag.cy.ts'
 
         expect(filterSpecs(specPattern, '@screen-b+-@sanity')).toEqual(specPattern)
+      })
+
+      describe('with specs written for the case', () => {
+        const writeSpec = (source: string) => {
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypress-grep-'))
+          const specFile = path.join(dir, 'checkout.cy.ts')
+
+          fs.writeFileSync(specFile, source)
+
+          return specFile
+        }
+
+        it('keeps a spec when only one of two same-titled tests matches', () => {
+          const specFile = writeSpec(`
+            describe('Checkout', () => {
+              it('applies the discount', { tags: '@pricing' }, () => {})
+              it('applies the discount', { tags: '@regression' }, () => {})
+            })
+          `)
+
+          expect(filterSpecs(specFile, '@pricing')).toEqual([specFile])
+        })
+
+        it('does not count requiredTags as tags, as the run-time filter does not', () => {
+          const specFile = writeSpec(`
+            describe('Checkout', () => {
+              it('places the order', { requiredTags: '@payments' }, () => {})
+            })
+          `)
+
+          expect(filterSpecs(specFile, '-@payments')).toEqual([specFile])
+        })
       })
     })
 
