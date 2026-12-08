@@ -383,8 +383,6 @@ export class ProjectDataSource {
       throw new Error('Cannot start spec watcher without current project')
     }
 
-    // When file system changes are detected, we retrieve any spec files matching
-    // the determined specPattern
     const refreshSpecs = async () => {
       const specs = await this.findSpecs({
         projectRoot,
