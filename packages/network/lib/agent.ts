@@ -363,8 +363,11 @@ class HttpsAgent extends https.Agent {
       opts.port = 443
     }
 
-    // A throw from `super.addRequest` would reach the caller when the CAs are
-    // already read, but become an unhandled rejection when they aren't
+    // `super.addRequest` throws when the socket can't be created, such as for
+    // a client certificate OpenSSL can't parse. Before the CAs are read that
+    // throw would be an unhandled rejection that leaves the request hanging,
+    // and afterwards it would reach `getFirstWorkingFamily`, whose `.catch`
+    // runs the callback again and adds the request a second time
     const addRequestWithCAs = (caOptions: CaOptions) => {
       try {
         super.addRequest(req, mergeCAOptions(opts, caOptions) as http.RequestOptions)

@@ -961,14 +961,16 @@ describe('lib/agent', function () {
   })
 
   describe('HttpsAgent#addRequest', function () {
-    const addRequestError = new Error('error:0480006C:PEM routines::no start line')
+    // OpenSSL's error for a certificate that isn't PEM, which `tls.connect`
+    // throws while the agent creates the socket
+    const invalidCertificateError = 'error:0480006C:PEM routines::no start line'
 
     // Resolves with the events the request emits once it closes, so a request
     // that never settles fails the test by timing out
     const requestThroughAgent = (agent: https.Agent) => {
       return new Promise<string[]>((resolve) => {
         const events: string[] = []
-        const req = https.request({ host: '127.0.0.1', port: 443, path: '/', agent })
+        const req = https.request({ host: '127.0.0.1', port: 443, path: '/', agent, cert: 'not a certificate', key: 'not a key' })
 
         req.on('error', (err) => events.push(`error: ${err.message}`))
         req.on('close', () => resolve([...events, 'close']))
@@ -978,28 +980,21 @@ describe('lib/agent', function () {
 
     beforeEach(function () {
       _resetBaseCaOptionsPromise()
-      vi.spyOn(https.Agent.prototype, 'addRequest').mockImplementation(() => {
-        throw addRequestError
-      })
     })
 
-    afterEach(function () {
-      vi.restoreAllMocks()
-    })
-
-    it('fails the request when handing it to the agent throws before the CAs are read', async function () {
+    it('fails the request when the agent cannot create its socket before the CAs are read', async function () {
       const { httpsAgent } = new CombinedAgent()
 
-      expect(await requestThroughAgent(httpsAgent)).toEqual([`error: ${addRequestError.message}`, 'close'])
+      expect(await requestThroughAgent(httpsAgent)).toEqual([`error: ${invalidCertificateError}`, 'close'])
     })
 
-    it('fails the request when handing it to the agent throws after the CAs are read', async function () {
+    it('fails the request when the agent cannot create its socket after the CAs are read', async function () {
       const { httpsAgent } = new CombinedAgent()
 
       // the first request waits for the CAs to be read, which caches them
       await requestThroughAgent(httpsAgent)
 
-      expect(await requestThroughAgent(httpsAgent)).toEqual([`error: ${addRequestError.message}`, 'close'])
+      expect(await requestThroughAgent(httpsAgent)).toEqual([`error: ${invalidCertificateError}`, 'close'])
     })
   })
 
