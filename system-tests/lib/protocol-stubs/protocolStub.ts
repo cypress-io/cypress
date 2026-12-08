@@ -2,6 +2,7 @@ import path from 'path'
 import fs from 'fs-extra'
 import type { AppCaptureProtocolInterface, ProtocolManagerOptions, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 const getFilePath = (filename) => {
   return path.join(
@@ -113,6 +114,12 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
       fs.writeFileSync(archivePath, '')
     }
   }
+
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
 
   async afterSpec () {
     this.events.afterSpec.push(true)

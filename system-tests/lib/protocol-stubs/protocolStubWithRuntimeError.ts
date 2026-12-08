@@ -1,5 +1,6 @@
 import type { AppCaptureProtocolInterface, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
   constructor () {
@@ -31,8 +32,14 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     return options.responseStream
   }
 
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
+
   afterSpec = () => {
-    return Promise.resolve()
+    return Promise.resolve(undefined)
   }
 
   beforeTest = (test) => {

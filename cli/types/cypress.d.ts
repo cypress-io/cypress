@@ -541,8 +541,7 @@ declare namespace Cypress {
      *
      * @see https://on.cypress.io/expose
      */
-
-    expose(): ObjectLike
+    expose<T extends object = ObjectLike>(): T
     /**
      * Returns specific exposed public configuration variable or undefined
      * @see https://on.cypress.io/expose
@@ -2492,7 +2491,7 @@ declare namespace Cypress {
      *      expect(KEY_2).to.be.a('number')
      *    })
      */
-    env<T extends object>(keys: string[], options?: Partial<Loggable & Timeoutable>): Chainable<T>
+    env<T extends object>(keys: ReadonlyArray<Extract<keyof T, string>>, options?: Partial<Loggable & Timeoutable>): Chainable<T>
 
     /**
      * Enables you to work with the subject yielded from the previous command.
@@ -6947,6 +6946,7 @@ declare namespace Cypress {
     type: string
     chainerId: string
     injected: boolean
+    timeout?: number
     userInvocationStack?: string
     query?: boolean
     fn(...args: any[]): any

@@ -45,8 +45,6 @@ import { logError } from '@packages/stderr-filtering'
 import type { CypressError } from '@packages/errors'
 import { resetIssuedWarnings } from '@packages/config'
 
-const IS_DEV_ENV = process.env.CYPRESS_INTERNAL_ENV !== 'production'
-
 type Updater = (proj: CoreDataShape) => void | undefined | CoreDataShape
 
 /**
@@ -483,6 +481,10 @@ export class DataContext {
     // DataActions is created once in the constructor and is not rebuilt here, so
     // its launch counter has to be reset explicitly or it leaks between tests
     this.actions.project.launchCount = 0
+    this._relevantRuns.stopPolling()
+    this._relevantRunSpecs.stopPolling()
+    this._relevantRuns = new RelevantRunsDataSource(this)
+    this._relevantRunSpecs = new RelevantRunSpecsDataSource(this)
     // @ts-expect-error - we've already cleaned up, this is for testing only
     this.lifecycleManager = new ProjectLifecycleManager(this)
 
@@ -500,7 +502,6 @@ export class DataContext {
       this.lifecycleManager.destroy(),
       this.cloud.reset(),
       this.actions.project.clearCurrentProject(),
-      this.actions.dev.dispose(),
     ])
   }
 
@@ -518,10 +519,6 @@ export class DataContext {
   }
 
   private async initializeOpenMode () {
-    if (IS_DEV_ENV && !process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF) {
-      this.actions.dev.watchForRelaunch()
-    }
-
     // We want to fetch the user immediately, but we don't need to block the UI on this
     this.actions.auth.getUser().catch((e) => {
       // This error should never happen, since it's internally handled by getUser

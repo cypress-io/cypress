@@ -11,9 +11,10 @@ import {
   shouldBeCalled,
   shouldBeCalledOnce,
   shouldNotBeCalled,
+  spyOnDriverSetTimeout,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const fail = function (str) {
   throw new Error(str)
@@ -658,20 +659,22 @@ describe('src/cy/commands/actions/click', () => {
     })
 
     it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
+      const setTimeout = spyOnDriverSetTimeout()
 
       cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$('button:first').on('click', () => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get('button:first').click({ multiple: true }).then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
