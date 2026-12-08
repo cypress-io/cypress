@@ -206,7 +206,7 @@ export default function (Commands, Cypress, cy, state) {
         const value = mapEvaluateResult(cmd, path, !!options.multiple, evaluateRemote(subject), (result) => {
           const itemValue = fromEvaluatedValue(subject, path, result)
 
-          // with multiple, the yielded array is what gets asserted on, so only a property no element has fails
+          // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
           if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
             if (!result.has) {
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd, prop: path, value: itemValue } })
