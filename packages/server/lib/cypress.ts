@@ -15,7 +15,7 @@ import { warning as errorsWarning } from './errors'
 import { getCwd } from './cwd'
 import type { CypressError } from '@packages/errors'
 import { toNumber } from 'lodash'
-import { GracefulExit } from './util/graceful-exit'
+import { GracefulExit, getTeardownTimeoutMs } from './util/graceful-exit'
 import type { BrowserWindow } from 'electron'
 import type { CypressRunResult } from './modes/results'
 import { isRunning, scale, setRemoteDebuggingPort } from './util/electron-app'
@@ -122,6 +122,17 @@ export = {
         const serverMain = getCwd()
 
         const child: ChildProcess = await cypressElectron.open(serverMain, args)
+        const electronClosed = new Promise<void>((resolveClosed) => child.once('close', () => resolveClosed()))
+
+        // An interrupt reaches Electron too, and it tears down under the same budget as this process
+        GracefulExit.addStep(() => electronClosed, 'wait for Electron to exit', getTeardownTimeoutMs())
+
+        // A force exit can still come first. SIGTERM, not SIGKILL, so Electron's own exit still stops the browser it launched.
+        process.once('exit', () => {
+          if (child.exitCode === null && child.signalCode === null) {
+            child.kill('SIGTERM')
+          }
+        })
 
         child.on('close', (exitCode, signal) => {
           debug('electron closed with', { code: exitCode, signal })
