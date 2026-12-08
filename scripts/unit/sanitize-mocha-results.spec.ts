@@ -62,6 +62,14 @@ describe('sanitize-mocha-results', () => {
     await sanitizeMochaResults()
   })
 
+  it('allows NEXT_VERSION (release semver override, not a secret)', async () => {
+    process.env = { NEXT_VERSION: '16.2.0' }
+
+    report = '<testsuites name="foo" time="1" tests="10" failures="0">16.2.0'
+
+    await sanitizeMochaResults()
+  })
+
   it('checks for protected env and passes when value is a boolean', async () => {
     process.env = { somekey: 'true' }
 
