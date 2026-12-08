@@ -1,4 +1,4 @@
-const systemTests = require('../lib/system-tests').default
+import systemTests from '../lib/system-tests'
 
 const onServer = (app) => {
   return app.get('/app/html', (req, res) => {

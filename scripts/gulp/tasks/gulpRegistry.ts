@@ -1,12 +1,18 @@
 import type { ChildProcess } from 'child_process'
 import treeKill from 'tree-kill'
 import gulp from 'gulp'
+import fs from 'fs'
 import os from 'os'
+import tty from 'tty'
+
+// No child is detached, so a ^C typed in the terminal reaches them too
+const SIGINT_GRACE_MS = 10000
 
 const childProcesses = new Set<ChildProcess>()
 const exitedPids = new Set<number>()
 
 let hasExited = false
+let interrupted = false
 
 export function addChildProcess (child: ChildProcess) {
   if (hasExited) {
@@ -88,13 +94,51 @@ async function exitHandler (exitCode: number) {
   process.exit(exitCode)
 }
 
+function waitForChildrenToExit (timeoutMs: number): Promise<void> {
+  const running = Array.from(childProcesses).filter((child) => child.exitCode === null && child.signalCode === null)
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeoutMs)
+
+    void Promise.all(running.map((child) => new Promise((onExit) => child.once('exit', onExit)))).then(() => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
+// yarn 1 exits on ^C without waiting for its script, so the shell can be back at its prompt
+// before this process exits. Node then restores the terminal settings it started with, which
+// undoes the shell's line editor mode and makes typed keys show up as escape codes.
+// Node skips stdio that is no longer open.
+function releaseTerminal () {
+  for (const fd of [0, 1, 2]) {
+    if (tty.isatty(fd)) {
+      // eslint-disable-next-line no-restricted-syntax -- runs in an 'exit' listener, which cannot wait
+      fs.closeSync(fd)
+    }
+  }
+}
+
 async function signalHandler (signal: NodeJS.Signals) {
   if (process.stdin.isTTY) {
     process.stdin.setRawMode(false)
   }
 
+  // A second interrupt stops waiting on children that are slow to shut down
+  const waitForChildren = signal === 'SIGINT' && !interrupted
+
+  if (!interrupted) {
+    interrupted = true
+    process.on('exit', releaseTerminal)
+  }
+
   hasExited = true
   try {
+    if (waitForChildren) {
+      await waitForChildrenToExit(SIGINT_GRACE_MS)
+    }
+
     await exitAllProcesses()
   } catch (error) {
     console.error(`An error occurred while handling signal ${signal}: ${error}`)
