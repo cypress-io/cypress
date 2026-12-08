@@ -15,6 +15,7 @@ import { cypressSessions } from '../../lib/cypress-sessions'
 import { privilegedCommandsManager } from '../../lib/privileged-commands/privileged-commands-manager'
 import * as plugins from '../../lib/plugins'
 import { render } from '../../lib/template_engine'
+import { remoteSnapshots } from '../../lib/automation/commands/remote_snapshot'
 
 const expressStubs = vi.hoisted(() => {
   return {
@@ -1068,6 +1069,68 @@ describe('lib/routes', () => {
         expect(res.set).not.toHaveBeenCalled()
         expect(res.sendStatus).toHaveBeenCalledWith(500)
       })
+    })
+  })
+
+  describe('remote snapshot routes', () => {
+    const route = (path: string) => {
+      const router = makeRouter()
+
+      expressStubs.Router.mockReturnValue(router as any)
+
+      createCommonRoutes({
+        config: {
+          clientRoute: '/__/',
+          namespace: '__cypress',
+          experimentalDriver: true,
+          baseUrl: 'http://localhost:3500',
+          port: 59123,
+        } as Cfg,
+        getSpec: vi.fn().mockReturnValue({}),
+        getNetworkProxy: () => ({ handleHttpRequest: () => {} } as unknown as NetworkProxy),
+        nodeProxy: {} as HttpProxy,
+        onError: () => {},
+        remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
+        socketAllowed: makeSocketAllowed(),
+        isBrowserNetworkMode: () => false,
+        testingType: 'e2e',
+      })
+
+      const args = router.get.mock.calls.find((call) => call[0] === path)
+
+      return args?.[args.length - 1]
+    }
+
+    const runnerRequest = (id: string) => {
+      return makeRequest({
+        params: { id },
+        proxiedUrl: `http://localhost:59123/__cypress/remote-snapshots/${id}`,
+        headers: { 'sec-fetch-site': 'same-origin' },
+      })
+    }
+
+    it('passes a failed snapshot read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getCompressed').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/:id')(runnerRequest('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
+    })
+
+    it('passes a failed canvas image read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getImage').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/images/:id')(runnerRequest('8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
     })
   })
 })

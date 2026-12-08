@@ -290,7 +290,7 @@ export const createCommonRoutes = ({
     return new URL(proxiedUrl).origin === getRemoteRunnerOrigin(config.baseUrl, config.port) && req.headers['sec-fetch-site'] === 'same-origin'
   }
 
-  router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res) => {
+  router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
     if (!isRemoteRunnerRequest(req)) {
       debug('refusing snapshot request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
       res.sendStatus(403)
@@ -298,7 +298,16 @@ export const createCommonRoutes = ({
       return
     }
 
-    const compressed = await remoteSnapshots.getCompressed(req.params.id)
+    let compressed: Buffer | undefined
+
+    // Express 4 leaves an async handler's rejection unhandled
+    try {
+      compressed = await remoteSnapshots.getCompressed(req.params.id)
+    } catch (err) {
+      next(err)
+
+      return
+    }
 
     if (!compressed) {
       res.sendStatus(404)
@@ -310,7 +319,7 @@ export const createCommonRoutes = ({
     res.send(compressed)
   })
 
-  router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res) => {
+  router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
     if (!isRemoteRunnerRequest(req)) {
       debug('refusing snapshot image request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
       res.sendStatus(403)
@@ -318,7 +327,15 @@ export const createCommonRoutes = ({
       return
     }
 
-    const png = await remoteSnapshots.getImage(req.params.id)
+    let png: Buffer | undefined
+
+    try {
+      png = await remoteSnapshots.getImage(req.params.id)
+    } catch (err) {
+      next(err)
+
+      return
+    }
 
     if (!png) {
       res.sendStatus(404)

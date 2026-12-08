@@ -157,6 +157,7 @@ export class RemoteSnapshotStore {
   // snapshots read from the page but not yet stored
   private pending = new Map<string, Promise<void>>()
   private cleared = 0
+  private written = 0
   private storedBytes = 0
   private created = false
   // a capture's mark is held in the frame until its capture takes it, so captures don't read the
@@ -223,8 +224,13 @@ export class RemoteSnapshotStore {
       return undefined
     }
 
-    const images = await this.storeCanvases(dataUrls)
-    const hash = await this.write(JSON.stringify(document), 'snapshot', 'json.gz', (json) => gzip(json))
+    const images = await this.storeCanvases(dataUrls, cleared)
+
+    if (cleared !== this.cleared) {
+      return undefined
+    }
+
+    const hash = await this.write(JSON.stringify(document), 'snapshot', 'json.gz', cleared, (json) => gzip(json))
 
     // an image stays newer than every snapshot that shows it, so eviction drops those snapshots first
     images.forEach((imageHash) => this.touch(imageHash))
@@ -235,7 +241,7 @@ export class RemoteSnapshotStore {
   }
 
   // stores each canvas's PNG apart from the snapshot, which keeps only its id in `canvasImage`
-  private async storeCanvases (dataUrls: Map<RemoteSnapshotElementState, string>) {
+  private async storeCanvases (dataUrls: Map<RemoteSnapshotElementState, string>, cleared: number) {
     const hashes = await Promise.all([...dataUrls].map(async ([state, dataUrl]) => {
       // a canvas with no pixels gives `data:,`
       if (!PNG_DATA_URL.test(dataUrl)) {
@@ -243,7 +249,12 @@ export class RemoteSnapshotStore {
       }
 
       const png = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
-      const hash = await this.write(png, 'image', 'png', async (bytes) => bytes)
+      const hash = await this.write(png, 'image', 'png', cleared, async (bytes) => bytes)
+
+      if (cleared !== this.cleared) {
+        return undefined
+      }
+
       let id = this.imageIds.get(hash)
 
       if (!id) {
@@ -259,7 +270,7 @@ export class RemoteSnapshotStore {
     return hashes.filter((hash): hash is string => hash !== undefined)
   }
 
-  private async write<T extends string | Buffer> (content: T, kind: StoredBlob['kind'], extension: string, encode: (content: T) => Promise<Buffer>) {
+  private async write<T extends string | Buffer> (content: T, kind: StoredBlob['kind'], extension: string, cleared: number, encode: (content: T) => Promise<Buffer>) {
     const hash = crypto.createHash('sha256').update(content).digest('hex')
 
     if (this.blobs.has(hash)) {
@@ -268,7 +279,14 @@ export class RemoteSnapshotStore {
       let writing = this.writing.get(hash)
 
       if (!writing) {
-        writing = this.storeBlob(hash, kind, `${hash}.${extension}`, () => encode(content)).finally(() => this.writing.delete(hash))
+        const started: Promise<void> = this.storeBlob(hash, kind, `${hash}.${extension}`, cleared, () => encode(content)).finally(() => {
+          // a clear may have let a newer write of the same content start
+          if (this.writing.get(hash) === started) {
+            this.writing.delete(hash)
+          }
+        })
+
+        writing = started
         this.writing.set(hash, writing)
       }
 
@@ -278,11 +296,10 @@ export class RemoteSnapshotStore {
     return hash
   }
 
-  private async storeBlob (hash: string, kind: StoredBlob['kind'], name: string, encode: () => Promise<Buffer>) {
-    const cleared = this.cleared
+  private async storeBlob (hash: string, kind: StoredBlob['kind'], name: string, cleared: number, encode: () => Promise<Buffer>) {
     const encoded = await encode()
-    // named for the spec that wrote it, so a write that outlives a clear removes only its own file
-    const file = path.join(this.dir, `${cleared}-${name}`)
+    // unique, so removing a stale or evicted file never removes a newer write of the same content
+    const file = path.join(this.dir, `${this.written++}-${name}`)
 
     if (!this.created) {
       this.created = true
@@ -340,7 +357,20 @@ export class RemoteSnapshotStore {
     const hash = this.ids.get(id)
     const blob = hash && this.blobs.get(hash)
 
-    return blob && blob.kind === kind ? fs.promises.readFile(blob.file) : undefined
+    if (!blob || blob.kind !== kind) {
+      return undefined
+    }
+
+    try {
+      return await fs.promises.readFile(blob.file)
+    } catch (err) {
+      // evicted or cleared while being read
+      if (err?.code === 'ENOENT') {
+        return undefined
+      }
+
+      throw err
+    }
   }
 
   // waits until a snapshot read from the page has been stored, or has failed to be
