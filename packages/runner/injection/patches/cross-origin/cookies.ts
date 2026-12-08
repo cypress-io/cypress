@@ -150,7 +150,7 @@ export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie
       cookieJar.removeCookie({
         name,
         // the browser clears one cookie, which may be one set for a parent domain
-        domain: cleared?.domain?.replace(/^\./, '') || domain,
+        domain: cleared?.domain || domain,
         // Chromium clears the cookie at every path, other browsers only the one they return
         path: Cypress.isBrowser({ family: 'chromium' }) ? undefined : cleared?.path,
       })
