@@ -7,6 +7,7 @@ import Bluebird from 'bluebird'
 import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
 import { fs } from './util/fs'
 import type { ProcessOptions, WriteVideoFrame } from '@packages/types'
+import sizeOf from 'image-size'
 import { FINAL_FRAME_HOLD_FILTER } from './video_filters'
 
 const debug = Debug('cypress:server:video')
@@ -79,6 +80,7 @@ export function start (options: StartOptions) {
   let skippedFramesCount = 0
   let writtenFramesCount = 0
   let startedVideoCapture: Date
+  let firstFrame: Buffer | undefined
 
   _.defaults(options, {
     onError () {},
@@ -147,6 +149,17 @@ export function start (options: StartOptions) {
       lengths[data.length] = true
     }
 
+    if (frameOptions?.final && firstFrame && !options.webmInput) {
+      const { width, height } = sizeOf(data)
+      const expected = sizeOf(firstFrame)
+
+      if (width !== expected.width || height !== expected.height) {
+        debug('not writing final video frame: it is %dx%d but the video is %dx%d', width, height, expected.width, expected.height)
+
+        return false
+      }
+    }
+
     writtenFramesCount++
 
     // the video's timeline begins at the first frame, so chapter timestamps must be measured from it
@@ -156,7 +169,9 @@ export function start (options: StartOptions) {
 
     debugFrames('writing video frame')
 
-    if (wantsWrite || frameOptions?.queueIfBusy) {
+    if (wantsWrite || frameOptions?.final) {
+      firstFrame ??= data
+
       if (!pt.write(data) && wantsWrite) {
         // ffmpeg stream isn't accepting data, so drop frames until the stream is ready to accept data
         wantsWrite = false

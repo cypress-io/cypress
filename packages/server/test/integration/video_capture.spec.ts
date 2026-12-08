@@ -12,6 +12,13 @@ const image3Path = path.join(__dirname, '..', '..', '..', 'icons', 'assets', 'cy
 
 const tmpDirs: string[] = []
 
+// Captured from Chromium with Page.startScreencast and Page.captureScreenshot. The 80x60 frame and
+// screenshot were taken at a device scale factor of 1 and the 160x120 screenshot at 2.
+const videoFixture = (name: string) => fse.readFileSync(path.join(__dirname, '..', 'support', 'fixtures', 'video', name))
+const screencastFrame = videoFixture('screencast-frame-80x60.jpg')
+const screenshot = videoFixture('screenshot-80x60.jpg')
+const largerScreenshot = videoFixture('screenshot-160x120.jpg')
+
 function makeTmpVideoPath () {
   const dir = fse.mkdtempSync(path.join(os.tmpdir(), 'cy-video-'))
 
@@ -126,21 +133,43 @@ describe('Video Capture', () => {
       expect(writeVideoFrame(fse.readFileSync(image2Path)), 'a frame after capture ended').toBe(false)
     })
 
-    it('drops frames while the encoder is busy, except ones queued with queueIfBusy', async () => {
+    it('drops frames while the encoder is busy, except a final frame', async () => {
       const { writeVideoFrame, write, endVideoCapture } = await startSpiedVideoCapture(tmpFilename)
 
       write.mockReturnValueOnce(false)
-      expect(writeVideoFrame(fse.readFileSync(image1Path)), 'the frame that fills the stream').toBe(true)
-      expect(writeVideoFrame(fse.readFileSync(image2Path)), 'a frame while the encoder is busy').toBe(false)
+      expect(writeVideoFrame(screencastFrame), 'the frame that fills the stream').toBe(true)
+      expect(writeVideoFrame(screencastFrame), 'a frame while the encoder is busy').toBe(false)
 
-      const finalFrame = fse.readFileSync(image3Path)
-
-      expect(writeVideoFrame(finalFrame, { queueIfBusy: true }), 'a queued frame while the encoder is busy').toBe(true)
+      expect(writeVideoFrame(screenshot, { final: true }), 'a final frame while the encoder is busy').toBe(true)
       expect(write).toHaveBeenCalledTimes(2)
-      expect(write).toHaveBeenLastCalledWith(finalFrame)
+      expect(write).toHaveBeenLastCalledWith(screenshot)
 
-      // the PNG frames have different sizes, so ending capture can fail; only the write results matter here
+      await endVideoCapture(false)
+    })
+
+    it('drops a final frame whose size differs from the video\'s first frame', async () => {
+      const { writeVideoFrame, endVideoCapture } = await startSpiedVideoCapture(tmpFilename)
+
+      expect(writeVideoFrame(screencastFrame)).toBe(true)
+      expect(writeVideoFrame(largerScreenshot, { final: true }), 'a final frame of another size').toBe(false)
+      expect(writeVideoFrame(screenshot, { final: true }), 'a final frame of the same size').toBe(true)
+
+      // ffmpeg can't detect the format of two of these small JPEGs piped back to back, so ending capture
+      // fails; only the write results matter here
       await endVideoCapture(false).catch(() => {})
+    })
+
+    it('writes a final frame of any size as a new video\'s first frame', async () => {
+      const previousVideo = await startSpiedVideoCapture(tmpFilename)
+
+      previousVideo.writeVideoFrame(screencastFrame)
+      await previousVideo.endVideoCapture(false)
+
+      const { writeVideoFrame, endVideoCapture } = await startSpiedVideoCapture(makeTmpVideoPath())
+
+      expect(writeVideoFrame(largerScreenshot, { final: true })).toBe(true)
+
+      await endVideoCapture(false)
     })
 
     it('does dedupe when webminput', async () => {

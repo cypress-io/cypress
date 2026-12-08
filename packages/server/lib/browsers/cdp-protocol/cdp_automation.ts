@@ -7,7 +7,6 @@ import { isLocalhost as isLocalhostNetworkTools } from '@packages/network-tools'
 import debugModule from 'debug'
 import { URL } from 'url'
 import { performance } from 'perf_hooks'
-import sizeOf from 'image-size'
 
 import type { BrowserPreRequest, BrowserResponseReceived } from '@packages/proxy'
 import type { CDPClient, ProtocolManagerShape, WriteVideoFrame, AutomationMiddleware, AutomationCommands, RemoteAgentRequest, RemoteAutScriptConfig, RemoteNavigation } from '@packages/types'
@@ -96,7 +95,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private autFrameNavigatedListener: ((url: string) => void) | undefined
   private cachedDataUrlRequestIds: Set<string> = new Set()
   private executionContexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription> = new Map()
-  private lastWrittenScreencastFrame: Buffer | undefined
   private remoteAgent: CdpRemoteAgent
   private remoteTabs: RemoteTabs | undefined
   private remoteVisit: RemoteVisit
@@ -168,12 +166,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
   async startVideoRecording (writeVideoFrame: WriteVideoFrame, screencastOpts) {
     this.onFn('Page.screencastFrame', async (e) => {
-      const frame = Buffer.from(e.data, 'base64')
-
-      if (writeVideoFrame(frame)) {
-        this.lastWrittenScreencastFrame = frame
-      }
-
+      writeVideoFrame(Buffer.from(e.data, 'base64'))
       try {
         await this.sendDebuggerCommandFn('Page.screencastFrameAck', { sessionId: e.sessionId })
       } catch (e) {
@@ -216,22 +209,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     await this.focusTabForScreenshot()
 
     const { data } = await this.sendDebuggerCommandFn('Page.captureScreenshot', { format: 'jpeg' })
-    const frame = Buffer.from(data, 'base64')
 
-    // The video encoder can't change size partway through, so a screenshot that doesn't match the
-    // frames already in the video would break the whole video rather than add a frame to it.
-    if (this.lastWrittenScreencastFrame) {
-      const { width, height } = sizeOf(frame)
-      const expected = sizeOf(this.lastWrittenScreencastFrame)
-
-      if (width !== expected.width || height !== expected.height) {
-        debug('not writing final video frame: screenshot is %dx%d but the screencast is %dx%d', width, height, expected.width, expected.height)
-
-        return
-      }
-    }
-
-    writeVideoFrame(frame)
+    writeVideoFrame(Buffer.from(data, 'base64'))
   }
 
   private async focusTabForScreenshot () {
