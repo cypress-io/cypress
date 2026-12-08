@@ -1,6 +1,6 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import EE from 'events'
-import { create as createServer } from '../../lib/server'
+import { create as createServer, reset } from '../../lib/server'
 import { CA } from '../../lib/ca'
 import type { Server } from '../../lib/server'
 import type { Socket } from 'net'
@@ -111,6 +111,136 @@ describe('lib/server', () => {
         expect(socket.destroy).toHaveBeenCalledOnce()
 
         resolve()
+      })
+    })
+  })
+
+  describe('#_onServerConnectData', () => {
+    const tlsHandshake = Buffer.from([22])
+    let srv: Server
+    let clearDataForHostname: ReturnType<typeof vi.fn>
+    let onError: ReturnType<typeof vi.fn>
+    let makeConnection: ReturnType<typeof vi.fn>
+
+    const createSocket = () => {
+      const socket = new EE() as Socket
+
+      socket.destroy = vi.fn()
+
+      return socket
+    }
+
+    // The semaphore for each hostname lives for the whole module, so each test
+    // connects to a hostname of its own
+    const connectTo = (hostname: string, socket = createSocket()) => {
+      srv._onServerConnectData({ url: `${hostname}:443` } as IncomingMessage, socket, tlsHandshake)
+
+      return socket
+    }
+
+    beforeEach(async () => {
+      reset()
+      clearDataForHostname = vi.fn().mockResolvedValue(undefined)
+      onError = vi.fn()
+      srv = await createServer({ clearDataForHostname } as unknown as CA, 12345, { onError })
+      makeConnection = vi.fn()
+      srv._makeConnection = makeConnection
+    })
+
+    afterEach(async () => {
+      await srv.close()
+    })
+
+    it('connects through the SNI server on the port it was given', async () => {
+      vi.spyOn(srv, '_getPortFor').mockResolvedValue(4443)
+
+      const socket = connectTo('first-try.example.com')
+
+      await vi.waitFor(() => {
+        expect(makeConnection).toHaveBeenCalledExactlyOnceWith(socket, tlsHandshake, '4443', 'localhost')
+      })
+
+      expect(clearDataForHostname).not.toHaveBeenCalled()
+    })
+
+    it('regenerates the certificates and tries again when the first attempt fails', async () => {
+      const getPortFor = vi.spyOn(srv, '_getPortFor')
+      .mockRejectedValueOnce(new Error('error:0909006C:PEM routines:get_name:no start line'))
+      .mockResolvedValueOnce(4443)
+
+      const socket = connectTo('corrupt-certs.example.com')
+
+      await vi.waitFor(() => {
+        expect(makeConnection).toHaveBeenCalledExactlyOnceWith(socket, tlsHandshake, '4443', 'localhost')
+      })
+
+      expect(clearDataForHostname).toHaveBeenCalledExactlyOnceWith('corrupt-certs.example.com')
+      expect(getPortFor).toHaveBeenCalledTimes(2)
+      expect(onError).not.toHaveBeenCalled()
+    })
+
+    it('starts one SNI server for concurrent connections to a hostname and reuses its port afterwards', async () => {
+      const getPortFor = vi.spyOn(srv, '_getPortFor').mockResolvedValue(4443)
+
+      const first = connectTo('concurrent.example.com')
+      const second = connectTo('concurrent.example.com')
+
+      await vi.waitFor(() => {
+        expect(makeConnection).toHaveBeenCalledTimes(2)
+      })
+
+      const third = connectTo('concurrent.example.com')
+
+      expect(makeConnection.mock.calls.map(([socket, , port]) => [socket, port])).toEqual([
+        [first, '4443'],
+        [second, '4443'],
+        [third, '4443'],
+      ])
+
+      expect(getPortFor).toHaveBeenCalledOnce()
+    })
+
+    it('destroys the socket, calls onError and lets the next connection try when the SNI server cannot be started', async () => {
+      const err = new Error('error adding context')
+      const getPortFor = vi.spyOn(srv, '_getPortFor').mockRejectedValue(err)
+
+      const socket = connectTo('unstartable.example.com')
+
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledExactlyOnceWith(err, socket, tlsHandshake)
+      })
+
+      expect(socket.destroy).toHaveBeenCalledExactlyOnceWith(err)
+      expect(makeConnection).not.toHaveBeenCalled()
+
+      getPortFor.mockResolvedValue(4443)
+
+      const retrySocket = connectTo('unstartable.example.com')
+
+      await vi.waitFor(() => {
+        expect(makeConnection).toHaveBeenCalledExactlyOnceWith(retrySocket, tlsHandshake, '4443', 'localhost')
+      })
+    })
+
+    it('lets the next connection try when onError throws', async () => {
+      const getPortFor = vi.spyOn(srv, '_getPortFor').mockRejectedValue(new Error('error adding context'))
+
+      onError.mockImplementation(() => {
+        throw new Error('onError failed')
+      })
+
+      connectTo('throwing-on-error.example.com')
+
+      await vi.waitFor(() => {
+        expect(onError).toHaveBeenCalledOnce()
+      })
+
+      getPortFor.mockResolvedValue(4443)
+
+      const retrySocket = connectTo('throwing-on-error.example.com')
+
+      await vi.waitFor(() => {
+        expect(makeConnection).toHaveBeenCalledExactlyOnceWith(retrySocket, tlsHandshake, '4443', 'localhost')
       })
     })
   })
