@@ -680,7 +680,7 @@ const fromDriverValue = (value: unknown) => {
   return value
 }
 
-const evaluatePath = ($subject: JQuery<any>, target: any, { kind, path, args }: EvaluateArgs): EvaluatedPath => {
+const evaluatePath = async ($subject: JQuery<any>, target: any, { kind, path, args }: EvaluateArgs): Promise<EvaluatedPath> => {
   if (kind === 'its') {
     return { value: toDriverValue($subject, _.get(target, path)), has: _.hasIn(target, path) }
   }
@@ -694,10 +694,11 @@ const evaluatePath = ($subject: JQuery<any>, target: any, { kind, path, args }: 
     return { value: toDriverValue($subject, fn), has: parent != null && last in Object(parent), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
   }
 
-  return { value: toDriverValue($subject, fn.apply(parent, args.map(fromDriverValue))), has: true }
+  // a promise can't cross as JSON, so .invoke() yields what it resolves to
+  return { value: toDriverValue($subject, await fn.apply(parent, args.map(fromDriverValue))), has: true }
 }
 
-const evaluate = (context: AgentContext, evaluateArgs: EvaluateArgs): EvaluateResult => {
+const evaluate = async (context: AgentContext, evaluateArgs: EvaluateArgs): Promise<EvaluateResult> => {
   const { steps, multiple } = evaluateArgs
   const $subject = runSteps(steps)
   // a single element, or an array of several, rather than a jQuery object, so `.invoke('getBoundingClientRect')`
@@ -707,11 +708,11 @@ const evaluate = (context: AgentContext, evaluateArgs: EvaluateArgs): EvaluateRe
   const isArray = Array.isArray(target)
 
   if (!multiple) {
-    return { isArray, results: [evaluatePath($subject, target, evaluateArgs)] }
+    return { isArray, results: [await evaluatePath($subject, target, evaluateArgs)] }
   }
 
   // an element one item returns doesn't stand for the whole subject, so it's described rather than tagged as the subject
-  return { isArray, results: isArray ? target.map((item) => evaluatePath($(), item, evaluateArgs)) : [] }
+  return { isArray, results: isArray ? await Promise.all(target.map((item) => evaluatePath($(), item, evaluateArgs))) : [] }
 }
 
 // the agent shares the AUT's origin, and so its localStorage
