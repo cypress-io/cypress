@@ -281,7 +281,8 @@ export class RemoteSnapshotStore {
   private async storeBlob (hash: string, kind: StoredBlob['kind'], name: string, encode: () => Promise<Buffer>) {
     const cleared = this.cleared
     const encoded = await encode()
-    const file = path.join(this.dir, name)
+    // named for the spec that wrote it, so a write that outlives a clear removes only its own file
+    const file = path.join(this.dir, `${cleared}-${name}`)
 
     if (!this.created) {
       this.created = true
@@ -362,6 +363,7 @@ export class RemoteSnapshotStore {
   async clear () {
     this.cleared++
     this.pending.clear()
+    this.writing.clear()
     this.ids.clear()
     this.blobs.clear()
     this.imageIds.clear()

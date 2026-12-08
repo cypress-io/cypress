@@ -282,6 +282,29 @@ describe('remote snapshot store', () => {
       expect(await fs.promises.readdir(dir).catch(() => [])).toEqual([])
     })
 
+    it('stores a snapshot after a clear while the same content from before it is still being written', async () => {
+      const automate = vi.fn().mockResolvedValue(ok(doc()))
+      const writeFile = fs.promises.writeFile
+      let finishWriting!: () => void
+      const written = new Promise<void>((resolve) => {
+        finishWriting = resolve
+      })
+
+      vi.spyOn(fs.promises, 'writeFile').mockImplementationOnce((...args: Parameters<typeof writeFile>) => written.then(() => writeFile(...args)))
+
+      const before = await store.capture(automate, { context: {} })
+
+      await vi.waitFor(() => expect(fs.promises.writeFile).toHaveBeenCalled())
+      await store.clear()
+
+      const { id } = await store.capture(automate, { context: {} })
+
+      finishWriting()
+      await store.settle(before.id)
+
+      expect((await read(id))?.html).toEqual(doc().html)
+    })
+
     it('serves an image id only as an image, and a snapshot id only as a snapshot', async () => {
       const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
       const { canvasImage } = (await read(id)).elements[4]
