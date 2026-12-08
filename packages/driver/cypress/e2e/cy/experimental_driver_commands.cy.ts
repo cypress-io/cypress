@@ -80,6 +80,18 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     'its with multiple reads each element': () => {
       cy.get('.item').its('textContent', { multiple: true }).should('deep.equal', ['One', 'Two', 'Three'])
     },
+    'its with multiple keeps null values': () => {
+      cy.get('.item').its('onclick', { multiple: true }).should('deep.equal', [null, null, null])
+    },
+    'its with multiple fails on a property the elements lack': () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('property: `notAProperty` does not exist on your subject')
+      })
+
+      cy.get('.item').its('notAProperty', { multiple: true, timeout: 100 }).then(() => {
+        throw new Error('expected .its() to fail')
+      })
+    },
     'invoke with multiple calls each element': () => {
       cy.get('.item').invoke({ multiple: true }, 'getAttribute', 'class').should('deep.equal', ['item', 'item two', 'item'])
     },
