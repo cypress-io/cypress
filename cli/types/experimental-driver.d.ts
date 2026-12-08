@@ -23,8 +23,8 @@ declare namespace Cypress {
    * elements themselves. Pass it to `cy.wrap()` and chain commands off it.
    *
    * @example
-   *    cy.get('li').each(($li) => {
-   *      cy.wrap($li).click()
+   *    cy.get('li').each((locator) => {
+   *      cy.wrap(locator).click()
    *    })
    */
   type ElementLocator = LocatorBase<'element'>
