@@ -33,7 +33,7 @@ describe('CDPBrowserSocket', () => {
 
     socket.on('backend:request', listener)
 
-    sendFromServer(await encodeFromServer('backend:request', 'callback-7f3c', ['get:fixture', 'users.json']))
+    sendFromServer(await encodeFromServer('backend:request', '3b241101-e2bb-4255-8caf-4136c566a962', ['get:fixture', 'users.json']))
 
     await vi.waitFor(() => {
       expect(sendToServer).toHaveBeenCalledOnce()
@@ -43,7 +43,7 @@ describe('CDPBrowserSocket', () => {
 
     const [event, , args] = await decode(JSON.parse(sendToServer.mock.calls[0][0]))
 
-    expect(event).toBe('callback-7f3c')
+    expect(event).toBe('3b241101-e2bb-4255-8caf-4136c566a962')
     expect(args).toEqual([])
   })
 
@@ -78,7 +78,7 @@ describe('CDPBrowserSocket', () => {
     try {
       const rejection = new Promise((resolve) => process.once('unhandledRejection', resolve))
 
-      sendFromServer(await encodeFromServer('backend:request', 'callback-7f3c', []))
+      sendFromServer(await encodeFromServer('backend:request', '3b241101-e2bb-4255-8caf-4136c566a962', []))
 
       await expect(rejection).resolves.toBe(listenerError)
       expect(sendToServer).not.toHaveBeenCalled()
