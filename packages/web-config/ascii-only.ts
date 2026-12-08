@@ -12,7 +12,8 @@ const LINE_TERMINATORS = /[\u2028\u2029]/
 const unitEscape = (char: string) => `\\u${char.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`
 
 // `'é'` becomes `'\u00E9'` and `/\é/` becomes `/\u00E9/`: a backslash before the character is an
-// identity escape, which the \u escape replaces.
+// identity escape, which the \u escape replaces. An astral character becomes two \u escapes, which a
+// u- or v-flag regular expression reads as one code point, as it does the two characters.
 const escapeQuoted = (text: string) => {
   return text.replace(BACKSLASHES_AND_NON_ASCII, (match, backslashes: string, char: string) => {
     if (backslashes.length % 2 && LINE_TERMINATORS.test(char)) {
@@ -24,8 +25,8 @@ const escapeQuoted = (text: string) => {
   })
 }
 
-// A block comment holding a line terminator counts as a line break for semicolon insertion, so
-// U+2028 and U+2029 become a newline, not an escape.
+// `/* © */` becomes `/* \u00A9 */`, and U+2028 or U+2029 becomes a newline, which keeps a block
+// comment holding one a line break for semicolon insertion.
 const escapeComment = (text: string) => text.replace(NON_ASCII_CHARS, (char) => (LINE_TERMINATORS.test(char) ? '\n' : unitEscape(char)))
 
 // `café` becomes `caf\u00E9`, and an astral character becomes a code point escape, since an
@@ -34,7 +35,8 @@ const escapeIdentifier = (text: string) => {
   return Array.from(text, (char) => (NON_ASCII.test(char) ? `\\u{${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}}` : char)).join('')
 }
 
-// Between tokens, only whitespace and line terminators can be outside ASCII.
+// A no-break space between tokens becomes a space and U+2028 becomes a newline. Nothing else outside
+// ASCII can be between tokens.
 const escapeWhitespace = (text: string) => {
   return text.replace(NON_ASCII_CHARS, (char) => {
     if (LINE_TERMINATORS.test(char)) {
@@ -49,8 +51,6 @@ const escapeWhitespace = (text: string) => {
   })
 }
 
-// In a u- or v-flag regular expression, a surrogate pair written as two \u escapes is one code
-// point, as is the pair written as two characters.
 const TOKEN_ESCAPES = new Map([
   [tokTypes.string, escapeQuoted],
   [tokTypes.template, escapeQuoted],
@@ -63,13 +63,30 @@ const parseOptions = (sourceType: Options['sourceType'], onToken?: (token: Token
   return { ecmaVersion: 'latest', sourceType, allowHashBang: true, onToken, onComment }
 }
 
-const regExpFlags = (value: unknown) => (value && typeof value === 'object' && 'flags' in value ? String(value.flags) : '')
+const ESCAPED_NON_ASCII = /(\\*)\\(?:u([0-9A-Fa-f]{4})|([\u0080-\uffff]))/g
 
-// A regular expression's pattern text changes when it is escaped, so only its flags are compared.
+// `\u00E9` and `\é` become `é`, so a pattern and its escaped copy read the same. `\\u00E9` stays as
+// it is: its backslash is escaped.
+const unescapeNonAscii = (pattern: string) => {
+  return pattern.replace(ESCAPED_NON_ASCII, (match, backslashes: string, hex: string | undefined, char: string | undefined) => {
+    const code = hex ? parseInt(hex, 16) : char?.charCodeAt(0) ?? 0
+
+    return backslashes.length % 2 || code < 0x80 ? match : backslashes + String.fromCharCode(code)
+  })
+}
+
+const regExpText = (value: unknown) => {
+  if (!value || typeof value !== 'object' || !('pattern' in value) || !('flags' in value)) {
+    return ''
+  }
+
+  return `/${unescapeNonAscii(String(value.pattern))}/${String(value.flags)}`
+}
+
 const describeToken = (token: Token) => {
   const value = 'value' in token ? token.value : undefined
 
-  return `${token.type.label}:${token.type === tokTypes.regexp ? regExpFlags(value) : String(value)}`
+  return `${token.type.label}:${token.type === tokTypes.regexp ? regExpText(value) : String(value)}`
 }
 
 type Span = { start: number, end: number }
@@ -93,8 +110,10 @@ const taggedTemplateStrings = (node: unknown, found: Span[] = []): Span[] => {
 }
 
 /**
- * Returns `source` with every character above U+007F written as an escape, without changing what
- * the code does. Throws if a character can't be escaped, such as one in a tagged template.
+ * Returns `source` with every character above U+007F written as an escape. Values the code computes
+ * are unchanged, but source text it reads, such as a regular expression's `source` or a function's
+ * `toString()`, shows the escapes. Throws if a character can't be escaped, such as one in a tagged
+ * template.
  */
 export function toAscii (source: string, sourceType: Options['sourceType'] = 'script'): string {
   if (!NON_ASCII.test(source)) {

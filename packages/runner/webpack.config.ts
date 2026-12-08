@@ -274,9 +274,7 @@ const precompressPlugin: webpack.WebpackPluginInstance = {
   },
 }
 
-// Escapes every character above U+007F in a production JS asset, so tldts's
-// public suffix `'公司'` becomes `'\u516C\u53F8'`. It runs after terser minifies
-// the injection bundles and before precompressPlugin compresses the result.
+// tldts's public suffix `'公司'` becomes `'\u516C\u53F8'`; see @packages/web-config/ascii-only.
 const asciiOnlyPlugin: webpack.WebpackPluginInstance = {
   apply (compiler) {
     compiler.hooks.thisCompilation.tap('AsciiOnly', (compilation) => {
@@ -484,8 +482,7 @@ export default async function () {
   ]
 
   if (process.env.NODE_ENV === 'production') {
-    // The server escapes the remote agent itself, along with the wrapper it sends with it
-    for (const config of configs.filter((config) => config !== remoteAgentConfig)) {
+    for (const config of configs) {
       config.plugins = [...(config.plugins ?? []), asciiOnlyPlugin]
     }
   }

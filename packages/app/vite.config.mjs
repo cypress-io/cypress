@@ -78,8 +78,7 @@ const config = makeConfig({
       modernPolyfills: true,
       renderLegacyChunks: false,
     }),
-    // The runner page loads these chunks. The minifier leaves characters above
-    // U+007F as written, so escape them; see @packages/web-config/ascii-only.
+    // The minifier has no ASCII-only output; see @packages/web-config/ascii-only.
     {
       name: 'cypress:ascii-only',
       apply: 'build',
