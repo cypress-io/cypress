@@ -70,6 +70,11 @@ const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): 
   return describeOverride ?? (testOverride === undefined ? Cypress.config('testTimeout') : Cypress.originalConfig.testTimeout)
 }
 
+// processErr adds the docs link in `cypress run`
+const processErr = (cy: TimeoutCy, err: Error) => {
+  return err instanceof CypressError ? $errUtils.processErr(err, cy.config) : err
+}
+
 // Rejecting the queue fails the current command the way its own timeout
 // would: the queue cancels it, fails its log, and then runs the `fail`
 // handlers. That includes a command still `queued` while it waits for the page
@@ -79,9 +84,8 @@ const getLimit = (Cypress: TimeoutCypress, runnable, test, group: BudgetGroup): 
 //
 // A test that returns a promise and runs no commands has neither, so it's
 // failed the way Mocha's own timeout fails it, without the `fail` handlers.
-// processErr adds the docs link in `cypress run`. Setting `timedOut` makes
-// Mocha ignore the `done()` it calls once the promise settles, which it would
-// otherwise report as called twice.
+// Setting `timedOut` makes Mocha ignore the `done()` it calls once the promise
+// settles, which it would otherwise report as called twice.
 const failRunning = (cy: TimeoutCy, err: Error) => {
   const reject = cy.state('reject')
   const state = cy.state('current')?.state
@@ -101,7 +105,7 @@ const failRunning = (cy: TimeoutCy, err: Error) => {
   const runnable = cy.state('runnable')
 
   if (runnable) {
-    runnable.callback(err instanceof CypressError ? $errUtils.processErr(err, cy.config) : err)
+    runnable.callback(processErr(cy, err))
     runnable.timedOut = true
   }
 }
@@ -168,7 +172,7 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
     // A synchronous runnable finishes before a timer can run, so one that
     // started with its budget used up, or ran past it, is only caught here.
     if (deadline && !fired && remainingWhilePaused === null && Date.now() >= deadline) {
-      return createError()
+      return processErr(cy, createError())
     }
 
     return undefined

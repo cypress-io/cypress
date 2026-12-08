@@ -308,6 +308,7 @@ describe('test_timeout', () => {
       expect(beforeEachTimeout.clear()).toEqual(expect.objectContaining({
         message: 'test_timeout.before_each_and_test',
         isTestTimeout: true,
+        processed: true,
       }))
 
       // The test then starts with nothing left and finishes synchronously
