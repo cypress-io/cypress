@@ -202,7 +202,6 @@ describe('App - Debug Page', () => {
       cy.findByTestId('runNumber-status-FAILED').should('not.exist')
     })
 
-    // The selected run outlives the test, so switch back for the tests after this one
     cy.findByTestId('switch-to-latest').click()
 
     cy.findByTestId('debug-header').within(() => {

@@ -14,7 +14,7 @@ const SIGNAL_DEDUP_MS = 200
  */
 const STEP_BUDGET_FRACTION = 0.8
 
-function getTeardownTimeoutMs (): number {
+export function getTeardownTimeoutMs (): number {
   const n = Number(process.env.CYPRESS_INTERNAL_TEARDOWN_TIMEOUT)
 
   // the disconnect ack in @packages/data-context ProjectConfigManager derives from this default

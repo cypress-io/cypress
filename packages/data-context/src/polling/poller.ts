@@ -50,7 +50,7 @@ export class Poller<E extends EventType, T = never, M = never> {
 
         if (listenerCount === 0) {
           debug(`listener count is 0 for ${this.event}`)
-          this.#stop()
+          this.stop()
         }
       },
     })
@@ -81,7 +81,7 @@ export class Poller<E extends EventType, T = never, M = never> {
     }, this.pollingInterval * 1000)
   }
 
-  #stop () {
+  stop () {
     debug(`stopping poller for ${this.event}`, !!this.#timeout)
     if (this.#timeout) {
       clearTimeout(this.#timeout)

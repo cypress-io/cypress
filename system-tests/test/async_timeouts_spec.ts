@@ -1,4 +1,4 @@
-const systemTests = require('../lib/system-tests').default
+import systemTests from '../lib/system-tests'
 
 describe('e2e async timeouts', () => {
   systemTests.setup()
