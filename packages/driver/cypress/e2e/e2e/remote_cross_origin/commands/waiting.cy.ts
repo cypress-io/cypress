@@ -3,10 +3,12 @@
 export {}
 
 // the agent's world shares the AUT's origin, so these requests come from the cross-origin AUT
+// .invoke() would wait for each fetch to finish, so the requests start from an inline handler, which leaves them in flight
 const fetchInAut = (...urls: string[]) => {
-  urls.forEach((url) => {
-    cy.document().invoke('defaultView.fetch', url)
-  })
+  const fetches = urls.map((url) => `fetch(${JSON.stringify(url)})`).join('; ')
+
+  cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); ${fetches}`)
+  cy.get('body').trigger('click', { force: true })
 }
 
 describe('experimental driver: waiting in a cross-origin AUT', () => {
