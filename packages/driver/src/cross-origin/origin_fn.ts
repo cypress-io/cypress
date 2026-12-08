@@ -141,6 +141,15 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
     cy.state('runnable').state = 'passed'
   }
 
+  const reportFailure = (err: unknown) => {
+    // reset() can fail before the runnable from the primary is stored
+    if (cy.state('runnable')) {
+      setRunnableStateToPassed()
+    }
+
+    Cypress.specBridgeCommunicator.toPrimary('ran:origin:fn', { err }, { syncGlobals: true })
+  }
+
   const runOriginFn = async (options: RunOriginFnOptions) => {
     const { config, args, expose, file, fn, state, skipConfigValidation, logCounter } = options
 
@@ -191,51 +200,52 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
       return window.eval(`(${callback})`)(args)
     }
 
-    const callback = await getCallbackFn(fn, file)
-    const value = invokeOriginFn(callback)
+    try {
+      const callback = await getCallbackFn(fn, file)
+      const value = invokeOriginFn(callback)
 
-    if (value && cy.queue.length > 0 && !value.then) {
-      $errUtils.throwErrByPath('origin.callback_mixes_sync_and_async', {
-        args: { value: $utils.stringify(value) },
-      })
-    } else {
-      const hasCommands = !!cy.queue.length
+      // If we detect a non promise value with commands in queue, throw an error
+      if (value && cy.queue.length > 0 && !value.then) {
+        $errUtils.throwErrByPath('origin.callback_mixes_sync_and_async', {
+          args: { value: $utils.stringify(value) },
+        })
+      } else {
+        const hasCommands = !!cy.queue.length
 
-      // If there are queued commands, their yielded value will be preferred
-      // over the value resolved by a return promise. Don't send the subject
-      // or the primary will think we're done already with a sync-returned
-      // value
-      const subject = hasCommands ? undefined : await value
+        // If there are queued commands, their yielded value will be preferred
+        // over the value resolved by a return promise. Don't send the subject
+        // or the primary will think we're done already with a sync-returned
+        // value
+        const subject = hasCommands ? undefined : await value
 
-      Cypress.specBridgeCommunicator.toPrimary('ran:origin:fn', {
-        subject,
-        finished: !hasCommands,
-      }, {
-        // With no commands in queue (for instance, only assertions in the
-        // callback), the callback has finished, so the globals are final
-        syncGlobals: !hasCommands,
-      })
+        Cypress.specBridgeCommunicator.toPrimary('ran:origin:fn', {
+          subject,
+          finished: !hasCommands,
+        }, {
+          // Only sync the globals if there are no commands in queue
+          // (for instance, only assertions exist in the callback)
+          // since it means the callback is finished at this point
+          syncGlobals: !hasCommands,
+        })
 
-      if (!hasCommands) {
-        queueFinished = true
-        setRunnableStateToPassed()
+        if (!hasCommands) {
+          queueFinished = true
+          setRunnableStateToPassed()
 
-        return
+          return
+        }
       }
+    } catch (err) {
+      reportFailure(err)
+
+      return
     }
   }
 
-  // The communicator ignores what a handler returns, so any failure, including
-  // one while setting up state, is reported to the primary, which is waiting
-  // on 'ran:origin:fn'
+  // The communicator ignores what a handler returns, so a failure while setting
+  // up state is reported here. runOriginFn reports a failure in the callback
+  // itself, before the commands the callback queued start to run.
   Cypress.specBridgeCommunicator.on('run:origin:fn', (options: RunOriginFnOptions) => {
-    runOriginFn(options).catch((err) => {
-      // reset() can fail before the runnable from the primary is stored
-      if (cy.state('runnable')) {
-        setRunnableStateToPassed()
-      }
-
-      Cypress.specBridgeCommunicator.toPrimary('ran:origin:fn', { err }, { syncGlobals: true })
-    })
+    runOriginFn(options).catch(reportFailure)
   })
 }
