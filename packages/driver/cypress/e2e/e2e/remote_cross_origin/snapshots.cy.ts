@@ -193,11 +193,11 @@ describe('experimental driver: command log snapshots', () => {
       onLoad (win) {
         const canvas = win.document.createElement('canvas')
 
-        canvas.width = 3000
-        canvas.height = 3000
+        canvas.width = 1200
+        canvas.height = 1200
         win.document.body.appendChild(canvas)
         const ctx = canvas.getContext('2d')!
-        const image = ctx.createImageData(3000, 3000)
+        const image = ctx.createImageData(1200, 1200)
         const pixels = new Uint32Array(image.data.buffer)
 
         // noise, so encoding the canvas takes longer than starting the visit
