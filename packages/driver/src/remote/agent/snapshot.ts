@@ -220,7 +220,13 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
 // The server hops into a capture's cross-origin iframes by index, and collects its canvases after
 // the test has moved on, while later captures in this frame may run
 const KEPT_CAPTURES = 8
-const captures = new Map<string, Omit<CaptureResult, 'document'>>()
+const CAPTURES_GLOBAL = '__cypressSnapshotCaptures'
+const installed = Reflect.get(window, CAPTURES_GLOBAL)
+// shared by the snapshot-only script and the agent, which installs beside it in the same world and
+// then answers the calls for captures the snapshot-only script took
+const captures: Map<string, Omit<CaptureResult, 'document'>> = installed instanceof Map ? installed : new Map()
+
+Reflect.set(window, CAPTURES_GLOBAL, captures)
 
 // A subject in an iframe is marked in that frame's agent, which only the capture of that frame
 // sees, so a snapshot with a `mark` captures every iframe through its own hop.
