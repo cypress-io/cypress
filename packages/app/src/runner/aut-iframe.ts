@@ -6,12 +6,12 @@ import _ from 'lodash'
 import type { DebouncedFunc } from 'lodash'
 import { useStudioStore } from '../store/studio-store'
 import { getElementDimensions, setOffset } from './dimensions'
-import { getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
+import { containsComposed, getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
 import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
 import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { LIVE_AUT_SNAPSHOT, canvasImageIds, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
+import { LIVE_AUT_SNAPSHOT, canvasImageIds, findHighlighted, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
 import type { RemoteSnapshotRef } from './remote-snapshot'
 
 // Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
@@ -394,7 +394,7 @@ export class AutIframe {
 
     const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, imageUrl)
 
-    if (doc.querySelector(`[${highlightAttr}]`) || coords) {
+    if (findHighlighted(doc, highlightAttr).length || coords) {
       this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined })
     }
 
@@ -520,7 +520,7 @@ export class AutIframe {
     const highlightingId = this._currentHighlightingId
 
     if (body) {
-      $el = body.get().find(`[${highlightAttr}]`)
+      $el = this.$(body.get().toArray().flatMap((root) => findHighlighted(root, highlightAttr)))
     } else {
       body = { get: () => this._body() }
     }
@@ -551,7 +551,7 @@ export class AutIframe {
       const $_el = this.$(element)
 
       // bail if our el no longer exists in the parent body
-      if (!this.$.contains(body, element)) {
+      if (!containsComposed(body, element)) {
         return
       }
 

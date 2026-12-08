@@ -36,6 +36,19 @@ const walkElements = (root: ParentNode, visit: (el: Element) => void) => {
   walk(root)
 }
 
+// unlike querySelectorAll, also finds a highlighted subject inside a shadow root
+export const findHighlighted = (root: ParentNode, highlightAttr: string): Element[] => {
+  const found: Element[] = []
+
+  walkElements(root, (el) => {
+    if (el.hasAttribute(highlightAttr)) {
+      found.push(el)
+    }
+  })
+
+  return found
+}
+
 // how far past an element the parse may have added others before it, such as a <tbody>
 const ALIGN_LOOKAHEAD = 8
 

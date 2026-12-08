@@ -2,6 +2,25 @@ import { getOffset } from './dimensions'
 
 export const INT32_MAX = 2147483647
 
+const isShadowRoot = (node: Node): node is ShadowRoot => node.nodeType === Node.DOCUMENT_FRAGMENT_NODE && 'host' in node
+
+// Node.contains is false for a node inside a shadow root under `ancestor`
+export const containsComposed = (ancestor: Node, node: Node) => {
+  let current: Node | undefined = node
+
+  while (current) {
+    if (ancestor.contains(current)) {
+      return true
+    }
+
+    const root = current.getRootNode()
+
+    current = isShadowRoot(root) ? root.host : undefined
+  }
+
+  return false
+}
+
 function getZIndex (el) {
   const value = getComputedStyle(el, null).getPropertyValue('z-index')
 
