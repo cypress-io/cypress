@@ -217,11 +217,12 @@ Fix a hit by deciding what should happen when the async work fails, and making t
 - Otherwise catch and log it, with `ctx.logTraceError` in `data-context` or the module's `debug`. Catch only the failure you mean to handle: a `.catch` around a call that also runs listeners hides their errors too.
 
 Most hits are unhandled rejections today, which in the server process reach the handler in `server/lib/unhandled_exceptions.ts`, which logs them and exits. A fix that catches one changes what users see when that work fails, so treat it as a behaviour change: put it in a change of its own, and check the failure path with a test that uses real objects rather than stubs.
-- When a library awaits the callback itself, a hit is a false positive. Turn off only that sub-option (`checksVoidReturn: { arguments: false }`, say) for the files that use the library, and name the library in a comment. Never turn off `checksVoidReturn` as a whole.
+
+When a library awaits the callback itself, a hit is a false positive. Turn off only that sub-option (`checksVoidReturn: { arguments: false }`, say) for the files that use the library, and name the library in a comment. Never turn off `checksVoidReturn` as a whole.
 
 A condition hit is usually a check that a promise has been stored, which `== null` says directly.
 
-These workspaces opt in, for the same files as `noFloatingPromisesConfig`: `https-proxy`, `socket`, `resolve-dist`, `network`, `launcher`, `driver`, `data-context`, `scaffold-config`, `config`, `reporter` and `icons`. Each lists the files whose hits are still unfixed in `ignores`. `server`, `proxy` and `net-stubbing` don't opt in yet.
+These workspaces opt in, for the same files as `noFloatingPromisesConfig`: `https-proxy`, `socket`, `resolve-dist`, `network`, `launcher`, `driver`, `data-context`, `scaffold-config`, `config`, `reporter` and `icons`. A workspace with hits still unfixed lists those files in `ignores`, and drops the `ignores` key once the list is empty. `server`, `proxy` and `net-stubbing` don't opt in yet.
 
 ## `reactConfig`
 
