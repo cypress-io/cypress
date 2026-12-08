@@ -822,11 +822,23 @@ describe('startSpecWatcher', () => {
 
       await ctx.project.startSpecWatcher(watchOptions)
 
+      // The handler starts the refresh without returning it, so wait for the
+      // specs to be found and for what follows to settle
+      const changeAndSettle = async (refreshes: number) => {
+        handleFsChange()
+
+        await vi.waitFor(() => {
+          expect(ctx.project.findSpecs).toHaveBeenCalledTimes(refreshes)
+        })
+
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+
       // Set internal specs state to the stubbed found value to simulate irrelevant FS changes
       // @ts-expect-error - the mocks are `FoundSpec`s without `relativeToCommonRoot`
       ctx.project.setSpecs(mockFoundSpecs)
 
-      await handleFsChange()
+      await changeAndSettle(1)
 
       expect(ctx.project.findSpecs).toHaveBeenCalledWith(watchOptions)
       expect(ctx.actions.project.setSpecs).not.toHaveBeenCalled()
@@ -837,11 +849,53 @@ describe('startSpecWatcher', () => {
       // @ts-expect-error - the mocks are `FoundSpec`s without `relativeToCommonRoot`
       ctx.project.setSpecs(updatedSpecs)
 
-      await handleFsChange()
+      await changeAndSettle(2)
 
       expect(ctx.project.findSpecs).toHaveBeenCalledWith(watchOptions)
       // @ts-expect-error - the mocks are `FoundSpec`s without `relativeToCommonRoot`
       expect(ctx.actions.project.setSpecs).toHaveBeenCalledWith(mockFoundSpecs)
+    })
+
+    it('logs a failure to find the specs after a file system change', async () => {
+      const err = new Error('EACCES: permission denied, scandir \'/home/user/project/cypress/e2e/private\'')
+
+      vi.spyOn(ctx.project, 'findSpecs').mockRejectedValue(err)
+      vi.spyOn(ctx.actions.project, 'setSpecs')
+      const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
+
+      vi.spyOn(chokidar, 'watch').mockImplementation(() => {
+        const mockWatcher = {
+          on: () => {},
+          close: () => ({ catch: () => {} }),
+        } as unknown
+
+        return mockWatcher as chokidar.FSWatcher
+      })
+
+      let handleFsChange
+
+      vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
+        handleFsChange = (() => funcToDebounce())
+
+        return handleFsChange as _.DebouncedFunc<any>
+      })
+
+      await ctx.project.startSpecWatcher({
+        projectRoot,
+        testingType: 'e2e',
+        specPattern: ['**/*.{cy,spec}.{ts,js}'],
+        configSpecPattern: [],
+        excludeSpecPattern: [],
+        additionalIgnorePattern: [],
+      })
+
+      handleFsChange()
+
+      await vi.waitFor(() => {
+        expect(logTraceError).toHaveBeenCalledExactlyOnceWith(err)
+      })
+
+      expect(ctx.actions.project.setSpecs).not.toHaveBeenCalled()
     })
   })
 })

@@ -1334,4 +1334,46 @@ describe('ProjectLifecycleManager', () => {
       expect(spy).toHaveBeenCalledTimes(2)
     })
   })
+
+  describe('when the git log of the current project changes', () => {
+    const shas = ['8c3f1e6b2d4a9f07e5b1c2d3a4f5e6b7c8d9e0f1', '1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d']
+    let tmpDir: string
+
+    const changeGitLog = () => {
+      // @ts-expect-error - `config` is private
+      ctx.coreData.currentProjectGitInfo?.config.onGitLogChange(shas)
+    }
+
+    beforeEach(async () => {
+      tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cy-plm-git-'))
+      await ctx.lifecycleManager.setCurrentProject(tmpDir)
+    })
+
+    afterEach(async () => {
+      await ctx.lifecycleManager.resetInternalState()
+      await ctx.coreData.currentProjectGitInfo?.destroy()
+      await fs.remove(tmpDir)
+    })
+
+    it('checks for relevant runs at the new commits', () => {
+      const checkRelevantRuns = vi.spyOn(ctx.relevantRuns, 'checkRelevantRuns').mockResolvedValue(undefined)
+
+      changeGitLog()
+
+      expect(checkRelevantRuns).toHaveBeenCalledExactlyOnceWith(shas)
+    })
+
+    it('logs a failure to check for relevant runs', async () => {
+      const err = new Error('Failed to fetch relevant runs: 503 Service Unavailable')
+
+      vi.spyOn(ctx.relevantRuns, 'checkRelevantRuns').mockRejectedValue(err)
+      const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
+
+      changeGitLog()
+
+      await vi.waitFor(() => {
+        expect(logTraceError).toHaveBeenCalledExactlyOnceWith(err)
+      })
+    })
+  })
 })

@@ -6,10 +6,12 @@ import fetch from 'cross-fetch'
 import debugLib from 'debug'
 import { format } from 'util'
 import WebSocket from 'ws'
+import express from 'express'
+import type { ErrorRequestHandler } from 'express'
 
 import { setCtx } from '../../../src'
 import type { DataContext } from '../../../src'
-import { graphqlWS, handleGraphQLSocketRequest, makeGraphQLServer } from '../../../graphql/makeGraphQLServer'
+import { graphqlWS, handleGraphQLSocketRequest, makeGraphQLServer, tapGraphQLHTTP } from '../../../graphql/makeGraphQLServer'
 import { createTestDataContext } from '../helper'
 
 const OTHER_ORIGIN = 'https://other.example.com'
@@ -489,6 +491,61 @@ describe('makeGraphQLServer (integration)', () => {
       const result = await attemptSocketIoUpgrade(undefined, `app.other.example.com:${port}`)
 
       expect(result.opened).toBe(false)
+    })
+  })
+
+  describe('HTTP middleware', () => {
+    let server: Server
+    let url: string
+    let errors: Error[]
+
+    beforeAll(async () => {
+      const app = express()
+
+      // Fails the response express-graphql writes once the query has run, which
+      // rejects the promise its middleware returns
+      app.use((req, res, next) => {
+        const setHeader = res.setHeader
+
+        res.setHeader = function (name, value) {
+          if (name === 'Content-Length') {
+            res.setHeader = setHeader
+            throw new Error('Cannot set headers after they are sent to the client')
+          }
+
+          return setHeader.call(this, name, value)
+        }
+
+        next()
+      })
+
+      app.use('/graphql', tapGraphQLHTTP)
+
+      const onError: ErrorRequestHandler = (err, req, res, next) => {
+        errors.push(err)
+        res.status(500).end()
+      }
+
+      app.use(onError)
+
+      server = app.listen(0, '127.0.0.1')
+      await new Promise((resolve) => server.once('listening', resolve))
+      url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/graphql`
+    })
+
+    beforeEach(() => {
+      errors = []
+    })
+
+    afterAll(async () => {
+      await new Promise((resolve) => server.close(resolve))
+    })
+
+    it('hands a failure to write the response to Express\'s error handling', async () => {
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query: '{ __typename }' }) })
+
+      expect(res.status).toBe(500)
+      expect(errors.map((err) => err.message)).toEqual(['Cannot set headers after they are sent to the client'])
     })
   })
 })

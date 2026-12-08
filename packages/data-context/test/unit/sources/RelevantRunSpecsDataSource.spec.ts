@@ -42,6 +42,71 @@ describe('RelevantRunSpecsDataSource', () => {
     })
   })
 
+  describe('updating polled runs', () => {
+    const watchedRun = { id: 'fake7d6376473', runNumber: 1 }
+    const selectedRun = { id: 'fake9c1e20f58', runNumber: 2 }
+
+    // Polls once for both runs, with the subscription watching `watchedRun`
+    const pollOnce = async () => {
+      // @ts-expect-error - `executeRemoteGraphQL` is generic, so its mocked result is typed `never`
+      vi.spyOn(ctx.cloud, 'executeRemoteGraphQL').mockResolvedValue({
+        data: { cloudNodesByIds: [selectedRun, watchedRun], pollingIntervals: { runByNumber: 20 } },
+      })
+
+      const fields = { id: { type: GraphQLString }, runNumber: { type: GraphQLInt } }
+
+      const result = await createGraphQL('query Test { test { id runNumber } }', fields, async (source, args, context, info) => {
+        const subscriptionIterator = dataSource.pollForSpecs(watchedRun.id, info)
+
+        await subscriptionIterator.next()
+        await subscriptionIterator.return(undefined)
+
+        return {}
+      })
+
+      if (result.errors) {
+        throw result.errors[0]
+      }
+    }
+
+    beforeEach(() => {
+      vi.spyOn(ctx.relevantRuns, 'cache', 'get').mockReturnValue({ ...ctx.relevantRuns.cache, selectedRunNumber: selectedRun.runNumber })
+    })
+
+    it('refreshes the selected run and emits a change for each run', async () => {
+      const invalidate = vi.spyOn(ctx.cloud, 'invalidate').mockResolvedValue(undefined)
+      const relevantRunChange = vi.spyOn(ctx.emitter, 'relevantRunChange').mockResolvedValue(undefined)
+      const relevantRunSpecChange = vi.spyOn(ctx.emitter, 'relevantRunSpecChange')
+
+      await pollOnce()
+
+      await vi.waitFor(() => {
+        expect(relevantRunSpecChange).toHaveBeenCalledTimes(2)
+      })
+
+      expect(relevantRunSpecChange).toHaveBeenCalledWith(selectedRun)
+      expect(relevantRunSpecChange).toHaveBeenCalledWith(watchedRun)
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith('Query', 'cloudProjectBySlug', { slug: 'test123' })
+      expect(relevantRunChange).toHaveBeenCalledOnce()
+    })
+
+    it('logs a run that fails to update and still updates the others', async () => {
+      const err = new Error('Failed to invalidate cloudProjectBySlug: socket hang up')
+
+      vi.spyOn(ctx.cloud, 'invalidate').mockRejectedValue(err)
+      const relevantRunSpecChange = vi.spyOn(ctx.emitter, 'relevantRunSpecChange')
+      const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
+
+      await pollOnce()
+
+      await vi.waitFor(() => {
+        expect(logTraceError).toHaveBeenCalledExactlyOnceWith(err)
+      })
+
+      expect(relevantRunSpecChange).toHaveBeenCalledExactlyOnceWith(watchedRun)
+    })
+  })
+
   describe('polling', () => {
     beforeEach(() => {
       vi.useFakeTimers()

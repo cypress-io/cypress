@@ -39,6 +39,41 @@ describe('NotificationActions', () => {
     })
   })
 
+  describe('clicking a run notification', () => {
+    const clickRunStartedNotification = async (run: RelevantRunInfo) => {
+      ctx.coreData.localSettings.preferences.notifyWhenRunStarts = true
+      showSystemNotificationStub.mockImplementation(() => {})
+
+      await actions.sendRunStartedNotification(run)
+
+      const [, , onClick] = showSystemNotificationStub.mock.calls[0]
+
+      onClick()
+    }
+
+    it('handles the click for that run', async () => {
+      const run = createRelevantRun(101)
+      const onNotificationClick = vi.spyOn(actions, 'onNotificationClick').mockResolvedValue(undefined)
+
+      await clickRunStartedNotification(run)
+
+      expect(onNotificationClick).toHaveBeenCalledExactlyOnceWith(run)
+    })
+
+    it('logs a failure to handle the click', async () => {
+      const err = new Error('Could not find a browser window to focus')
+
+      vi.spyOn(actions, 'onNotificationClick').mockRejectedValue(err)
+      const logTraceError = vi.spyOn(ctx, 'logTraceError').mockImplementation(() => {})
+
+      await clickRunStartedNotification(createRelevantRun(101))
+
+      await vi.waitFor(() => {
+        expect(logTraceError).toHaveBeenCalledExactlyOnceWith(err)
+      })
+    })
+  })
+
   describe('sendRunStartedNotification', () => {
     it('does not send notification if preference is not enabled', async () => {
       ctx.coreData.localSettings.preferences.notifyWhenRunStarts = false
