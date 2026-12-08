@@ -33,3 +33,4 @@ For general contributor information, check out [`CONTRIBUTING.md`](../CONTRIBUTI
 * [Writing performant regular expressions](./writing-performant-regular-expressions.md)
 * [Writing the Cypress Changelog](./writing-the-cypress-changelog.md)
 * [Writing and Migrating To TypeScript](./typescript.md)
+* [Migrating the app from Vue to React](./vue-to-react-migration.md)
