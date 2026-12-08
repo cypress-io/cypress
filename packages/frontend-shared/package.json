@@ -109,6 +109,7 @@
     "type-fest": "^3.13.1",
     "unplugin-icons": "0.19.0",
     "unplugin-vue-components": "^0.27.0",
+    "urql": "2.2.2",
     "vite": "^8.0.9",
     "vite-plugin-package-config": "0.1.1",
     "vite-svg-loader": "5.1.0",
