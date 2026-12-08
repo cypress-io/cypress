@@ -2779,7 +2779,7 @@ describe('e2e record', () => {
           }).then(() => {
             const postResultsRequest = getRequest(`POST /instances/${instanceId}/results`)
 
-            expect(postResultsRequest?.body.exception).to.include('Your configFile threw an error')
+            expect(postResultsRequest.body.exception).to.include('Your configFile threw an error')
           })
         })
       })

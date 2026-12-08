@@ -26,12 +26,14 @@ const debug = Debug('cypress:system-tests:server-stub')
 
 export const postRunResponseWithWarnings = getExample('createRun', 4, 'res')
 
+type PostRunResponse = typeof postRunResponseWithWarnings
+
 export const postRunInstanceResponse = getExample('createInstance', 5, 'res')
 
 export const postInstanceTestsResponse = getExample('postInstanceTests', 1, 'res')
 
 postInstanceTestsResponse.actions = []
-export const postRunResponse = _.assign({}, postRunResponseWithWarnings, { warnings: [] })
+export const postRunResponse: PostRunResponse = _.assign({}, postRunResponseWithWarnings, { warnings: [] })
 
 // mocked here rather than attempting to intercept and mock an s3 req
 export const CAPTURE_PROTOCOL_UPLOAD_URL = '/capture-protocol/upload/?x-amz-credential=1234abcd&x-amz-signature=1a2b3c-4d5e6f'
@@ -55,7 +57,7 @@ export const postRunResponseWithProtocolEnabled = () => {
   }
 }
 
-export const postRunResponseWithProtocolDisabled = (response: typeof postRunResponseWithWarnings = postRunResponse) => {
+export const postRunResponseWithProtocolDisabled = (response = postRunResponse) => {
   debug('protocol disabled post run response with message')
   const disabledMessage = CAPTURE_PROTOCOL_MESSAGE || postRunResponse.capture?.disabledMessage
 
@@ -304,7 +306,9 @@ export const getRequest = (matchesUrl: string | ((url: string) => boolean)) => {
   const request = getRequests().find(({ url }) => typeof matchesUrl === 'string' ? url === matchesUrl : matchesUrl(url))
 
   if (!request) {
-    throw new Error(`No matching request was recorded. Recorded: ${getRequestUrls().join(', ')}`)
+    const wanted = typeof matchesUrl === 'string' ? `\`${matchesUrl}\`` : 'matching'
+
+    throw new Error(`No ${wanted} request was recorded. Recorded: ${getRequestUrls().join(', ')}`)
   }
 
   return request

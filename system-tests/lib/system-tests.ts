@@ -784,7 +784,11 @@ const localItFn = function (title: string, opts: ItOptions) {
         title = testTitle
       }
 
-      const originalTitle = [...(this.test?.parent?.titlePath() ?? []), title].join(' / ')
+      if (!this.test?.parent) {
+        throw new Error(`Mocha did not set the test or its parent suite for "${testTitle}"`)
+      }
+
+      const originalTitle = this.test.parent.titlePath().concat(title).join(' / ')
 
       const execFn = (overrides = {}) => {
         return systemTests.exec(this, _.extend({ originalTitle }, options, overrides, { browser }))

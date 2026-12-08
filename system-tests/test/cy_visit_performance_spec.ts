@@ -32,11 +32,15 @@ context('cy.visit performance tests', function () {
     spec: 'fast_visit.cy.js',
     snapshot: true,
     onRun (exec) {
+      if (!this.test) {
+        throw new Error('Mocha did not set this.test for onRun')
+      }
+
       return exec({
         config: {
           video: false,
           env: {
-            currentRetry: this.test ? currentRetry(this.test) : 0,
+            currentRetry: currentRetry(this.test),
           },
         },
       })
