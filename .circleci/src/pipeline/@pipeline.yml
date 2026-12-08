@@ -3182,7 +3182,15 @@ jobs:
       resource_class:
         type: string
         default: medium+.gen2
+      parallelism:
+        type: integer
+        default: 1
+      run-args:
+        description: Arguments added to cypress run, such as "--workers 2"
+        type: string
+        default: ''
     resource_class: << parameters.resource_class >>
+    parallelism: << parameters.parallelism >>
     steps:
       - restore_cached_workspace
       - clone-repo-and-checkout-branch:
@@ -3200,7 +3208,7 @@ jobs:
       - run:
           name: Run Kitchensink example project
           command: |
-            yarn cypress:run --project /tmp/cypress-example-kitchensink
+            yarn cypress:run --project /tmp/cypress-example-kitchensink << parameters.run-args >>
 
   test-kitchensink-against-staging:
     <<: *defaults
