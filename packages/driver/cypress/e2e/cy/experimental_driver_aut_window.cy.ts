@@ -1,5 +1,3 @@
-/// <reference types="cypress/types/experimental-driver" />
-
 const AUT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html'
 
 describe('experimental driver: the AUT window', () => {

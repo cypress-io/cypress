@@ -61,6 +61,9 @@ describe('experimental driver: dialogs, stubs and spies', () => {
     it('spies on a method and still calls it', () => {
       cy.visit(AGENTS_PAGE)
       cy.window().its('console').then((console) => {
+        // @ts-expect-error a window locator is a path into the AUT's window, not the value at it
+        expect(console.log).to.be.undefined
+
         cy.spy(console, 'log').as('log')
       })
 

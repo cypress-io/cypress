@@ -47,6 +47,22 @@ declare namespace Cypress {
 
   interface Chainable<Subject = any> {
     /**
+     * Get a locator for the AUT's window, which `cy.stub()` and `cy.spy()` target.
+     *
+     * @example
+     *    cy.window().then((win) => cy.stub(win, 'open'))
+     */
+    window(options?: Partial<Loggable & Timeoutable>): Chainable<WindowLocator>
+
+    /**
+     * Extend a window locator's path to a property of the AUT's window, without reading its value.
+     *
+     * @example
+     *    cy.window().its('console').then((console) => cy.spy(console, 'log'))
+     */
+    its(this: Chainable<WindowLocator>, propertyPath: string, options?: Partial<Loggable & Timeoutable>): Chainable<WindowLocator>
+
+    /**
      * Spy on a method of the AUT's window, or of an object on it, through a window locator.
      *
      * @example
