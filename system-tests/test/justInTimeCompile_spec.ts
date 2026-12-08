@@ -2,7 +2,7 @@ import systemTests from '../lib/system-tests'
 
 // original source code https://github.com/lodash/lodash/issues/2459#issuecomment-230255219
 const getAllMatches = (source, regex) => {
-  const matches = []
+  const matches: { match: string, offset: number, groups: string[] }[] = []
 
   source.replace(regex, function () {
     matches.push({

@@ -18,7 +18,8 @@ const sometimesAddedVideoSnapshotLine = '│ Video:        false                
 const sometimesDeletedVideoSnapshotLine = '│ Video:        true                                                                             │'
 
 export const isVideoSnapshotError = (err: Error) => {
-  const [added, deleted] = [[], []]
+  const added: string[] = []
+  const deleted: string[] = []
   const matches = diffRe.exec(err.message)
 
   if (!matches || !matches.length) {

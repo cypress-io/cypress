@@ -248,7 +248,7 @@ export async function scaffoldProjectNodeModules ({
     // 1. Ensure there is a cache directory set up for this test project's `node_modules`.
     await ensureCacheDir(cacheNodeModulesDir)
 
-    let persistCacheCb: () => Promise<void>
+    let persistCacheCb: (() => Promise<void>) | undefined
 
     if (hasYarnLock && !forceCopyDependencies) {
       await symlinkNodeModulesFromCache(tmpNodeModulesDir, cacheNodeModulesDir)
@@ -277,9 +277,9 @@ export async function scaffoldProjectNodeModules ({
     const getCommandFn = hasBunLock ? getBunCommand : (hasYarnLock ? getYarnCommand : (hasPnpmLock ? getPnpmCommand : getNpmCommand))
     const cmd = getCommandFn({
       updateLockFile,
-      yarnV311: pkgJson._cyYarnV311,
+      yarnV311: !!pkgJson._cyYarnV311,
       isCI: !!process.env.CI,
-      runScripts: pkgJson._cyRunScripts,
+      runScripts: !!pkgJson._cyRunScripts,
     })
 
     await runCmd(cmd)

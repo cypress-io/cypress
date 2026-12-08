@@ -10,7 +10,7 @@ import { getChapters, getCodecData, getMsFromDuration } from '../lib/video'
 import {
   createRoutes,
   setupStubbedServer,
-  getRequests,
+  getRequest,
   postRunInstanceResponse,
 } from '../lib/serverStub'
 
@@ -137,7 +137,7 @@ describe('video compression true', () => {
       // expect setting videoCompression=true to coerce to 32 CRF
       expect(stdout).to.include('Compressing to 32 CRF')
 
-      const { body } = getRequests().find((reqObj) => reqObj.url === `POST /instances/${instanceId}/tests`)
+      const { body } = getRequest(`POST /instances/${instanceId}/tests`)
 
       // make sure we are capturing the correct config value in the cloud and not coercing it to 32 CRF to determine proper usage
       expect(body.config.videoCompression).to.be.true

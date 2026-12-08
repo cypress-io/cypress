@@ -118,7 +118,7 @@ export const replaceStackTraceLines = (str: string, browserName: 'electron' | 'f
   // eslint-disable-next-line regexp/no-super-linear-backtracking -- only runs on Cypress's own stdout in system tests, and the lazy scan to the next blank line is what finds the end of a stack
   const stackTraceRegex = new RegExp(`${leadingNewLinesAndWhitespace}(?:${verboseStyleLine}|${condensedStyleLine})${remainderOfStack}`, 'g')
 
-  return str.replace(stackTraceRegex, (match: string, trailingWhitespace: string | undefined, offset: number) => {
+  return str.replace(stackTraceRegex, (match: string, trailingWhitespace: string, offset: number) => {
     // the whitespace between direct error stack and the "From Node.js Internals:" stack,
     // in firefox, in visit_spec erorr contexts, does not normalize properly: it needs to
     // be "\n  \n", in order to match other browsers. So, in cases of firefox, if that string

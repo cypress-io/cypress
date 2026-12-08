@@ -70,7 +70,7 @@ const normalizeTestTimings = function (obj, timings) {
   }))
 }
 
-export const expectRunsToHaveCorrectTimings = (runs = []) => {
+export const expectRunsToHaveCorrectTimings = (runs: Record<string, any>[] = []) => {
   runs.forEach((run) => {
     expect(run.config).to.not.exist
     expectStartToBeBeforeEnd(run, 'stats.wallClockStartedAt', 'stats.wallClockEndedAt')

@@ -3,6 +3,7 @@ import fs from 'fs-extra'
 import type { AppCaptureProtocolInterface, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
 import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
+import type { ProtocolEvents } from './protocolEvents'
 
 const getFilePath = (filename) => {
   return path.join(
@@ -14,8 +15,8 @@ const getFilePath = (filename) => {
 }
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
-  private filename: string
-  private events = {
+  private filename = ''
+  private events: ProtocolEvents = {
     beforeSpec: [],
     afterSpec: [],
     beforeTest: [],
@@ -124,7 +125,7 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     .catch(() => {
     })
 
-    if (fs.existsSync(this.archivePath)) {
+    if (this.archivePath && fs.existsSync(this.archivePath)) {
       fs.rmSync(this.archivePath)
     }
   }

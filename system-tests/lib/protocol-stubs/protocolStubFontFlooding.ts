@@ -14,7 +14,7 @@ const getFilePath = (filename) => {
 }
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
-  private filename: string
+  private filename = ''
   private events = {
     fontRequests: [] as string[],
   }

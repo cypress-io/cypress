@@ -36,7 +36,7 @@ context('cy.visit performance tests', function () {
         config: {
           video: false,
           env: {
-            currentRetry: currentRetry(this.test),
+            currentRetry: this.test ? currentRetry(this.test) : 0,
           },
         },
       })

@@ -16,6 +16,7 @@ import {
   setupStubbedServer,
   enableCaptureProtocol,
   getRequestUrls,
+  getRequest,
   getRequests,
   postRunResponse,
   postRunResponseWithWarnings,
@@ -262,10 +263,16 @@ describe('e2e record', () => {
       'cypress/e2e/record_uncaught.cy.js',
     ]
 
-    const postInstanceResponses = (specs) => {
+    type PostInstanceResponse = {
+      spec: string | null
+      instanceId: string | null
+      estimatedWallClockDuration: number | null
+    }
+
+    const postInstanceResponses = (specs: string[]) => {
       return _
       .chain(specs)
-      .map((spec, i) => {
+      .map((spec, i): PostInstanceResponse => {
         return {
           spec,
           instanceId,
@@ -285,9 +292,9 @@ describe('e2e record', () => {
     const b2Specs = _.difference(allSpecs, a1Specs)
 
     let firstRunResponse = false
-    let waitUntilSecondInstanceClaims = null
+    let waitUntilSecondInstanceClaims: (() => unknown) | null = null
 
-    const claimed = []
+    const claimed: PostInstanceResponse[] = []
 
     const responses = {
       a1: postInstanceResponses(a1Specs),
@@ -534,18 +541,13 @@ describe('e2e record', () => {
 
           expect(expected, `no platform mapping for browser: ${browser}`).to.exist
 
-          const requests = getRequests()
-          const postRun = requests.find((r) => r.url === 'POST /runs')
+          const postRun = getRequest('POST /runs')
 
-          expect(postRun, 'POST /runs').to.exist
           expect(postRun.body.platform).to.include(expected)
           expect(postRun.body.platform.browserVersion).to.be.a('string').and.not.empty
 
-          const instanceCreate = requests.find((r) => {
-            return r.url.startsWith('POST /runs/') && r.url.endsWith('/instances')
-          })
+          const instanceCreate = getRequest((url) => url.startsWith('POST /runs/') && url.endsWith('/instances'))
 
-          expect(instanceCreate, 'POST /runs/:id/instances').to.exist
           expect(instanceCreate.body.platform).to.include(expected)
           expect(instanceCreate.body.platform.browserVersion).to.eq(postRun.body.platform.browserVersion)
         })
@@ -2614,7 +2616,7 @@ describe('e2e record', () => {
 
             expect(urls).to.include.members([`PUT /instances/${instanceId}/artifacts`])
 
-            const artifactReport = getRequests().find(({ url }) => url === `PUT /instances/${instanceId}/artifacts`).body
+            const artifactReport = getRequest(`PUT /instances/${instanceId}/artifacts`).body
 
             debug(artifactReport)
           })
@@ -2736,8 +2738,7 @@ describe('e2e record', () => {
             snapshot: true,
             expectedExitCode: 1,
           }).then(() => {
-            const requests = getRequests()
-            const postResultsRequest = requests.find((r) => r.url === `POST /instances/${instanceId}/results`)
+            const postResultsRequest = getRequest(`POST /instances/${instanceId}/results`)
 
             expect(postResultsRequest.body.exception).to.include('Chrome Renderer process just crashed')
             expect(postResultsRequest.body.tests).to.have.length(2)
@@ -2776,8 +2777,7 @@ describe('e2e record', () => {
             snapshot: false,
             expectedExitCode: 1,
           }).then(() => {
-            const requests = getRequests()
-            const postResultsRequest = requests.find((r) => r.url === `POST /instances/${instanceId}/results`)
+            const postResultsRequest = getRequest(`POST /instances/${instanceId}/results`)
 
             expect(postResultsRequest?.body.exception).to.include('Your configFile threw an error')
           })
@@ -2961,7 +2961,7 @@ describe('e2e record', () => {
               debug(urls)
               expect(urls).to.include.members([reportErrorUrl])
 
-              const errorReport = getRequests().find(({ url }) => url === reportErrorUrl).body
+              const errorReport = getRequest(reportErrorUrl).body
 
               debug(errorReport)
               expect(errorReport.errors).to.be.length(5)

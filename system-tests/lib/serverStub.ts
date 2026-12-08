@@ -55,7 +55,7 @@ export const postRunResponseWithProtocolEnabled = () => {
   }
 }
 
-export const postRunResponseWithProtocolDisabled = (response = postRunResponse) => {
+export const postRunResponseWithProtocolDisabled = (response: typeof postRunResponseWithWarnings = postRunResponse) => {
   debug('protocol disabled post run response with message')
   const disabledMessage = CAPTURE_PROTOCOL_MESSAGE || postRunResponse.capture?.disabledMessage
 
@@ -105,7 +105,20 @@ const sendUploadUrls = function (req, res) {
 
   return res.json(json)
 }
-const mockServerState = {
+
+type RecordedRequest = {
+  url: string
+  body: Record<string, any>
+}
+
+type MockServerState = {
+  requests: RecordedRequest[]
+  setSpecs: (req) => void
+  allSpecs: string[]
+  specs: string[]
+}
+
+const mockServerState: MockServerState = {
   requests: [],
   setSpecs (req) {
     mockServerState.specs = [...req.body.specs]
@@ -287,6 +300,16 @@ export const getRequests = () => {
   return mockServerState.requests.filter((r) => r.url !== 'POST /preflight')
 }
 
+export const getRequest = (matchesUrl: string | ((url: string) => boolean)) => {
+  const request = getRequests().find(({ url }) => typeof matchesUrl === 'string' ? url === matchesUrl : matchesUrl(url))
+
+  if (!request) {
+    throw new Error(`No matching request was recorded. Recorded: ${getRequestUrls().join(', ')}`)
+  }
+
+  return request
+}
+
 const getResponse = function (responseSchema) {
   if (!responseSchema) {
     throw new Error('No response schema supplied')
@@ -366,7 +389,7 @@ const assertResponseBodySchema = function (req, res, next) {
   const oldWrite = res.write
   const oldEnd = res.end
 
-  const chunks = []
+  const chunks: Buffer[] = []
 
   res.write = (chunk) => {
     // buffer the response, we'll really write it on end

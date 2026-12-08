@@ -56,7 +56,7 @@ class DockerProcess extends EventEmitter implements SpawnerResult {
     args: string[]
     env: Record<string, string>
   }) {
-    const containerCreateEnv = []
+    const containerCreateEnv: string[] = []
 
     for (const k in opts.env) {
       // skip problematic env vars that we don't wanna preserve from `process.env`
@@ -144,6 +144,10 @@ export const beforePrePullImages = (images: string[]): void => {
 }
 
 export const dockerSpawner: Spawner = async (cmd, args, env, options) => {
+  if (!options.dockerImage) {
+    throw new Error('dockerSpawner needs options.dockerImage')
+  }
+
   await checkBuiltBinary()
 
   const projectPath = Fixtures.projectPath(options.project)

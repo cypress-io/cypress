@@ -55,6 +55,6 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
 
   pageLoading (input: any): void {}
   resetTest (testId: string): void {}
-  responseEndedWithEmptyBody: (options: ResponseEndedWithEmptyBodyOptions) => void
-  responseStreamTimedOut: (options: ResponseStreamTimedOutOptions) => void
+  declare responseEndedWithEmptyBody: (options: ResponseEndedWithEmptyBodyOptions) => void
+  declare responseStreamTimedOut: (options: ResponseStreamTimedOutOptions) => void
 }

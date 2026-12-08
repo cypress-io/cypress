@@ -19,7 +19,7 @@ type URLAndFrame = {
 }
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
-  private filename: string
+  private filename = ''
   private events = {
     numberOfResponseStreamReceivedEvents: 0,
     correlatedUrls: {},
@@ -28,7 +28,7 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
   }
 
   private idToUrlAndFrameMap = new Map<string, URLAndFrame>()
-  private currentRequestWillBeSent: (event) => void
+  private currentRequestWillBeSent: ((event) => void) | undefined
   private cdpClient: any
 
   getDbMetadata (): { offset: number, size: number } {

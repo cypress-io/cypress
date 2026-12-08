@@ -65,5 +65,5 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     //throw new Error('error in responseEndedWithEmptyBody')
   }
 
-  responseStreamTimedOut: (options: ResponseStreamTimedOutOptions) => void
+  declare responseStreamTimedOut: (options: ResponseStreamTimedOutOptions) => void
 }

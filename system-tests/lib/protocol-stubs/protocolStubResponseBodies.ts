@@ -62,7 +62,7 @@ const decode = (capture: StreamCapture): Buffer => {
 }
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
-  private filename: string
+  private filename = ''
   private cdpClient: any
   private urlsByRequestId = new Map<string, string>()
   private streams: StreamCapture[] = []

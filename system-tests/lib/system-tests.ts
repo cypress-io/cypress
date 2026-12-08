@@ -127,8 +127,9 @@ type ExecOptions = {
   /**
    * If set, asserts that Cypress exited with the given exit code.
    * If all is working as it should, this is the number of failing tests.
+   * Set to `null` to skip the check.
    */
-  expectedExitCode?: number
+  expectedExitCode?: number | null
   /**
    * Force Cypress's server to use the specified port.
    */
@@ -783,7 +784,7 @@ const localItFn = function (title: string, opts: ItOptions) {
         title = testTitle
       }
 
-      const originalTitle = this.test.parent.titlePath().concat(title).join(' / ')
+      const originalTitle = [...(this.test?.parent?.titlePath() ?? []), title].join(' / ')
 
       const execFn = (overrides = {}) => {
         return systemTests.exec(this, _.extend({ originalTitle }, options, overrides, { browser }))
@@ -840,7 +841,7 @@ const systemTests = {
       this.settings = options.settings
 
       if (options.servers) {
-        const optsServers = [].concat(options.servers)
+        const optsServers = _.castArray(options.servers)
 
         const servers = await Promise.all(optsServers.map((server) => startServer(server)))
 
@@ -868,12 +869,15 @@ const systemTests = {
     })
   },
 
-  options (ctx, options: ExecOptions) {
+  options (ctx, execOptions: ExecOptions) {
+    const options = _.defaults(execOptions, {
+      project: 'e2e',
+      timeout: Number(process.env.SYSTEM_TEST_TIMEOUT || 120000),
+    })
+
     _.defaults(options, {
       browser: process.env.SNAPSHOT_BROWSER || 'electron',
       headed: process.env.HEADED || false,
-      project: 'e2e',
-      timeout: Number(process.env.SYSTEM_TEST_TIMEOUT || 120000),
       originalTitle: null,
       expectedExitCode: 0,
       stripAnsi: true,
@@ -971,9 +975,9 @@ const systemTests = {
         console.log(systemTests.normalizeStdout(result.stdout))
     ```
    */
-  async exec (ctx, options: ExecOptions) {
-    debug('systemTests.exec options %o', options)
-    options = this.options(ctx, options)
+  async exec (ctx, execOptions: ExecOptions) {
+    debug('systemTests.exec options %o', execOptions)
+    const options = this.options(ctx, execOptions)
 
     if (interruptRequested) {
       ctx.skip()
@@ -991,7 +995,7 @@ const systemTests = {
       debug(options.browser)
     }
 
-    if (specifiedBrowser && (![].concat(options.browser).includes(specifiedBrowser))) {
+    if (specifiedBrowser && (!_.includes(_.castArray(options.browser), specifiedBrowser))) {
       ctx.skip()
     }
 
