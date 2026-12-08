@@ -194,7 +194,6 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
     const callback = await getCallbackFn(fn, file)
     const value = invokeOriginFn(callback)
 
-    // If we detect a non promise value with commands in queue, throw an error
     if (value && cy.queue.length > 0 && !value.then) {
       $errUtils.throwErrByPath('origin.callback_mixes_sync_and_async', {
         args: { value: $utils.stringify(value) },
@@ -212,9 +211,8 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
         subject,
         finished: !hasCommands,
       }, {
-        // Only sync the globals if there are no commands in queue
-        // (for instance, only assertions exist in the callback)
-        // since it means the callback is finished at this point
+        // With no commands in queue (for instance, only assertions in the
+        // callback), the callback has finished, so the globals are final
         syncGlobals: !hasCommands,
       })
 
