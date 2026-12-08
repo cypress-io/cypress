@@ -723,8 +723,10 @@ const serializeError = (err: any): AgentError => {
 }
 
 // A subject inside an iframe below the AUT, which the server marks before a snapshot so the
-// capture of its frame can highlight it
-let snapshotMarked: { mark: string, elements: Element[] } | undefined
+// capture of its frame can highlight it. Keyed by mark, since a capture can start while an earlier
+// one is still reaching this frame.
+const KEPT_MARKS = 8
+const snapshotMarks = new Map<string, Element[]>()
 
 // the subject was found with these steps just before, so failing now only costs the highlight
 const subjectElements = (steps: QueryStep[]) => {
@@ -738,16 +740,23 @@ const subjectElements = (steps: QueryStep[]) => {
 const snapshot = (context: AgentContext, { capture, steps, mark }: SnapshotArgs) => {
   const highlight = new Set<Element>(steps?.length ? subjectElements(steps) : [])
 
-  if (mark && snapshotMarked?.mark === mark) {
-    snapshotMarked.elements.forEach((el) => highlight.add(el))
-    snapshotMarked = undefined
+  if (mark) {
+    snapshotMarks.get(mark)?.forEach((el) => highlight.add(el))
+    snapshotMarks.delete(mark)
   }
 
   return captureForServer(capture, highlight, mark)
 }
 
 const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
-  snapshotMarked = { mark, elements: subjectElements(steps) }
+  snapshotMarks.set(mark, subjectElements(steps))
+
+  // a capture that never reached this frame leaves its mark behind
+  for (const old of snapshotMarks.keys()) {
+    if (snapshotMarks.size <= KEPT_MARKS) break
+
+    snapshotMarks.delete(old)
+  }
 
   return null
 }
