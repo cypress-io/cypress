@@ -1,4 +1,5 @@
 import systemTests from '../lib/system-tests'
+import { currentRetry } from '../lib/currentRetry'
 
 // https://github.com/cypress-io/cypress/issues/4313
 context('cy.visit performance tests', function () {
@@ -30,12 +31,12 @@ context('cy.visit performance tests', function () {
     onStdout,
     spec: 'fast_visit.cy.js',
     snapshot: true,
-    onRun (exec, browser, ctx) {
+    onRun (exec) {
       return exec({
         config: {
           video: false,
           env: {
-            currentRetry: ctx.test._currentRetry,
+            currentRetry: currentRetry(this.test),
           },
         },
       })
