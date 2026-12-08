@@ -287,10 +287,12 @@ describe('lib/browsers/cdp_automation', () => {
         const screencastFrameHandler = callsWith(onFn, 'Page.screencastFrame')[0][1]
 
         await screencastFrameHandler({ data: screencastFrame.toString('base64'), sessionId: '1' })
+
+        return screencastFrameHandler
       }
 
       it('writes a JPEG screenshot of the page as a video frame', async () => {
-        const writeVideoFrame = vi.fn()
+        const writeVideoFrame = vi.fn(() => true)
         const screenshot = await fixture('screenshot-80x60.jpg')
 
         await startScreencastWithFrame(writeVideoFrame)
@@ -303,7 +305,7 @@ describe('lib/browsers/cdp_automation', () => {
       })
 
       it('does not write a screenshot whose size differs from the screencast frames', async () => {
-        const writeVideoFrame = vi.fn()
+        const writeVideoFrame = vi.fn(() => true)
 
         await startScreencastWithFrame(writeVideoFrame)
         sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: (await fixture('screenshot-160x120.jpg')).toString('base64') })
@@ -312,6 +314,24 @@ describe('lib/browsers/cdp_automation', () => {
 
         expect(writeVideoFrame).toHaveBeenCalledTimes(1)
         expect(writeVideoFrame).toHaveBeenLastCalledWith(screencastFrame)
+      })
+
+      it('checks the screenshot against the last screencast frame the video accepted', async () => {
+        const writeVideoFrame = vi.fn(() => true)
+        const screenshot = await fixture('screenshot-80x60.jpg')
+        // A screenshot stands in for a screencast frame at another size; Chromium sends both as JPEG
+        const resizedFrame = await fixture('screenshot-160x120.jpg')
+
+        const screencastFrameHandler = await startScreencastWithFrame(writeVideoFrame)
+
+        writeVideoFrame.mockReturnValueOnce(false)
+        await screencastFrameHandler({ data: resizedFrame.toString('base64'), sessionId: '2' })
+
+        sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: screenshot.toString('base64') })
+
+        await cdpAutomation.writeCurrentVideoFrame(writeVideoFrame)
+
+        expect(writeVideoFrame).toHaveBeenLastCalledWith(screenshot)
       })
     })
 

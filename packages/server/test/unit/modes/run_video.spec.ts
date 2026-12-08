@@ -125,7 +125,7 @@ describe('modes/run video', () => {
 
       writeFromFlush!(lateFrame)
 
-      expect(loginSpecFfmpeg.writeVideoFrame).toHaveBeenCalledWith(lateFrame)
+      expect(loginSpecFfmpeg.writeVideoFrame).toHaveBeenCalledWith(lateFrame, { queueIfBusy: true })
       expect(checkoutSpecFfmpeg.writeVideoFrame).not.toHaveBeenCalled()
     })
   })

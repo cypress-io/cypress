@@ -14,8 +14,9 @@ export type ProcessOptions = {
 /**
  * Returns whether the frame reached the video. Frames are dropped when they are empty, when a webm
  * chunk repeats an earlier chunk's length, when the encoder is busy, or once capture has ended.
+ * With `queueIfBusy`, a frame that arrives while the encoder is busy is buffered instead of dropped.
  */
-export type WriteVideoFrame = (data: Buffer) => boolean
+export type WriteVideoFrame = (data: Buffer, options?: { queueIfBusy?: boolean }) => boolean
 
 export type VideoRecording = {
   api: RunModeVideoApi

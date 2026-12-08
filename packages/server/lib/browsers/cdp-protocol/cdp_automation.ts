@@ -96,7 +96,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private autFrameNavigatedListener: ((url: string) => void) | undefined
   private cachedDataUrlRequestIds: Set<string> = new Set()
   private executionContexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription> = new Map()
-  private lastScreencastFrame: Buffer | undefined
+  private lastWrittenScreencastFrame: Buffer | undefined
   private remoteAgent: CdpRemoteAgent
   private remoteTabs: RemoteTabs | undefined
   private remoteVisit: RemoteVisit
@@ -168,8 +168,12 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
   async startVideoRecording (writeVideoFrame: WriteVideoFrame, screencastOpts) {
     this.onFn('Page.screencastFrame', async (e) => {
-      this.lastScreencastFrame = Buffer.from(e.data, 'base64')
-      writeVideoFrame(this.lastScreencastFrame)
+      const frame = Buffer.from(e.data, 'base64')
+
+      if (writeVideoFrame(frame)) {
+        this.lastWrittenScreencastFrame = frame
+      }
+
       try {
         await this.sendDebuggerCommandFn('Page.screencastFrameAck', { sessionId: e.sessionId })
       } catch (e) {
@@ -215,10 +219,10 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     const frame = Buffer.from(data, 'base64')
 
     // The video encoder can't change size partway through, so a screenshot that doesn't match the
-    // screencast's size would break the whole video rather than add a frame to it.
-    if (this.lastScreencastFrame) {
+    // frames already in the video would break the whole video rather than add a frame to it.
+    if (this.lastWrittenScreencastFrame) {
       const { width, height } = sizeOf(frame)
-      const expected = sizeOf(this.lastScreencastFrame)
+      const expected = sizeOf(this.lastWrittenScreencastFrame)
 
       if (width !== expected.width || height !== expected.height) {
         debug('not writing final video frame: screenshot is %dx%d but the screencast is %dx%d', width, height, expected.width, expected.height)

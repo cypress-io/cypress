@@ -322,7 +322,9 @@ export async function startVideoRecording (options: { previous?: VideoRecording,
             // single-tab mode records through this same wrapper
             const flushingController = ffmpegController
 
-            await _ffmpegOpts?.flushFrames?.((data) => flushingController.writeVideoFrame(data))
+            // The flushed frames show the run's final state, which the video holds on, so a busy
+            // encoder must not drop them
+            await _ffmpegOpts?.flushFrames?.((data) => flushingController.writeVideoFrame(data, { queueIfBusy: true }))
           },
           get startedVideoCapture () {
             return ffmpegController.startedVideoCapture

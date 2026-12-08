@@ -126,6 +126,23 @@ describe('Video Capture', () => {
       expect(writeVideoFrame(fse.readFileSync(image2Path)), 'a frame after capture ended').toBe(false)
     })
 
+    it('drops frames while the encoder is busy, except ones queued with queueIfBusy', async () => {
+      const { writeVideoFrame, write, endVideoCapture } = await startSpiedVideoCapture(tmpFilename)
+
+      write.mockReturnValueOnce(false)
+      expect(writeVideoFrame(fse.readFileSync(image1Path)), 'the frame that fills the stream').toBe(true)
+      expect(writeVideoFrame(fse.readFileSync(image2Path)), 'a frame while the encoder is busy').toBe(false)
+
+      const finalFrame = fse.readFileSync(image3Path)
+
+      expect(writeVideoFrame(finalFrame, { queueIfBusy: true }), 'a queued frame while the encoder is busy').toBe(true)
+      expect(write).toHaveBeenCalledTimes(2)
+      expect(write).toHaveBeenLastCalledWith(finalFrame)
+
+      // the PNG frames have different sizes, so ending capture can fail; only the write results matter here
+      await endVideoCapture(false).catch(() => {})
+    })
+
     it('does dedupe when webminput', async () => {
       const { writeVideoFrameAsBuffer, write } = await startSpiedVideoCapture(tmpFilename, { webmInput: true })
 

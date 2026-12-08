@@ -115,7 +115,7 @@ export function start (options: StartOptions) {
 
   const lengths = {}
 
-  const writeVideoFrame: WriteVideoFrame = function (data) {
+  const writeVideoFrame: WriteVideoFrame = function (data, frameOptions) {
     // make sure we haven't ended
     // our stream yet because paint
     // events can linger beyond
@@ -156,10 +156,10 @@ export function start (options: StartOptions) {
 
     debugFrames('writing video frame')
 
-    if (wantsWrite) {
-      wantsWrite = pt.write(data)
-      if (!wantsWrite) {
+    if (wantsWrite || frameOptions?.queueIfBusy) {
+      if (!pt.write(data) && wantsWrite) {
         // ffmpeg stream isn't accepting data, so drop frames until the stream is ready to accept data
+        wantsWrite = false
         pt.once('drain', () => {
           debugFrames('video stream drained')
 
