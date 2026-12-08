@@ -590,6 +590,18 @@ export = {
       }
     }
 
+    // The experimental driver sandboxes the AUT frame, and Chrome 158+ blocks el.focus()
+    // without user activation in sandboxed frames and every frame nested in them
+    if (options.experimentalDriver) {
+      const disableFeaturesIndex = args.findIndex((arg) => arg.startsWith(DISABLE_FEATURES))
+
+      if (disableFeaturesIndex === -1) {
+        args.push(`${DISABLE_FEATURES}BlockingFocusWithoutUserActivation`)
+      } else {
+        args[disableFeaturesIndex] += ',BlockingFocusWithoutUserActivation'
+      }
+    }
+
     if (options.chromeWebSecurity === false) {
       args.push('--disable-web-security')
       args.push('--allow-running-insecure-content')
