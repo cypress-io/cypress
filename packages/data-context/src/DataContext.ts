@@ -481,6 +481,10 @@ export class DataContext {
     // DataActions is created once in the constructor and is not rebuilt here, so
     // its launch counter has to be reset explicitly or it leaks between tests
     this.actions.project.launchCount = 0
+    this._relevantRuns.stopPolling()
+    this._relevantRunSpecs.stopPolling()
+    this._relevantRuns = new RelevantRunsDataSource(this)
+    this._relevantRunSpecs = new RelevantRunSpecsDataSource(this)
     // @ts-expect-error - we've already cleaned up, this is for testing only
     this.lifecycleManager = new ProjectLifecycleManager(this)
 
