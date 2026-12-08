@@ -207,5 +207,60 @@ describe('src/cy/commands/sessions/utils.ts', () => {
         expect(spy.args[1]).to.deep.eq(['cy:visit:blank', { testIsolation: true }])
       })
     })
+
+    it('rejects and stops waiting for the page to load when the blank page visit fails', () => {
+      const err = new Error('Cannot navigate the AUT to about:blank: the frame was detached')
+      const action = cy.stub(Cypress, 'action').log(false).callThrough()
+
+      action.withArgs('cy:visit:blank').rejects(err)
+
+      cy.then(async () => {
+        const windowLoadListeners = cy.listeners('window:load').length
+
+        let caught
+
+        try {
+          await navigateAboutBlank()
+        } catch (e) {
+          caught = e
+        } finally {
+          // The page is reset between tests before Cypress restores stubs
+          action.restore()
+        }
+
+        expect(caught).to.eq(err)
+        expect(cy.listeners('window:load')).to.have.length(windowLoadListeners)
+      })
+    })
+
+    it('stops waiting for the page to load when a url:changed listener throws during a test', () => {
+      const err = new Error('listener threw on the blank page')
+      const throwOnBlank = (url) => {
+        if (url === '') {
+          throw err
+        }
+      }
+      const visitBlank = cy.spy(Cypress, 'action').log(false).withArgs('cy:visit:blank')
+
+      cy.then(async () => {
+        const windowLoadListeners = cy.listeners('window:load').length
+
+        let caught
+
+        Cypress.on('url:changed', throwOnBlank)
+
+        try {
+          await navigateAboutBlank()
+        } catch (e) {
+          caught = e
+        } finally {
+          Cypress.removeListener('url:changed', throwOnBlank)
+        }
+
+        expect(caught).to.eq(err)
+        expect(cy.listeners('window:load')).to.have.length(windowLoadListeners)
+        expect(visitBlank).not.to.have.been.called
+      })
+    })
   })
 })
