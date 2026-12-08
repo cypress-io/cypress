@@ -141,13 +141,13 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
     cy.state('runnable').state = 'passed'
   }
 
-  const reportFailure = (err: unknown) => {
+  const reportFailure = (err: unknown, { syncGlobals }: { syncGlobals: boolean }) => {
     // reset() can fail before the runnable from the primary is stored
     if (cy.state('runnable')) {
       setRunnableStateToPassed()
     }
 
-    Cypress.specBridgeCommunicator.toPrimary('ran:origin:fn', { err }, { syncGlobals: true })
+    Cypress.specBridgeCommunicator.toPrimary('ran:origin:fn', { err }, { syncGlobals })
   }
 
   const runOriginFn = async (options: RunOriginFnOptions) => {
@@ -236,7 +236,7 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
         }
       }
     } catch (err) {
-      reportFailure(err)
+      reportFailure(err, { syncGlobals: true })
 
       return
     }
@@ -246,6 +246,10 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
   // up state is reported here. runOriginFn reports a failure in the callback
   // itself, before the commands the callback queued start to run.
   Cypress.specBridgeCommunicator.on('run:origin:fn', (options: RunOriginFnOptions) => {
-    runOriginFn(options).catch(reportFailure)
+    runOriginFn(options).catch((err) => {
+      // The config from the primary may not be synced yet, and syncing back the
+      // config of the previous cy.origin would overwrite the primary's
+      reportFailure(err, { syncGlobals: false })
+    })
   })
 }

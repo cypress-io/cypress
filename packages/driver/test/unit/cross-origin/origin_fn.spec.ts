@@ -98,10 +98,22 @@ describe('handleOriginFn', () => {
     vi.unstubAllGlobals()
   })
 
-  it('reports a failure to reset state to the primary', async () => {
-    const err = new Error('Cannot read properties of undefined (reading \'queue\')')
+  it('reports a failure to set up state without syncing globals back to the primary', async () => {
+    runOriginFn({ ...runOptions, state: { ...runOptions.state, runnable: undefined } })
 
-    cy.reset.mockImplementation(() => {
+    const [, details, options] = (await sentToPrimary('ran:origin:fn'))!
+
+    expect(details.err).toBeInstanceOf(TypeError)
+    expect(details.err.message).toBe('Cannot read properties of undefined (reading \'type\')')
+    expect(options).toEqual({ syncGlobals: false })
+    expect(cyState.runnable).toBeUndefined()
+  })
+
+  it('marks the runnable as passed when setup fails after it is stored', async () => {
+    // Synthetic: stands in for any failure once the runnable from the primary is stored
+    const err = new Error('synthetic failure while syncing config')
+
+    vi.mocked(syncConfigToCurrentOrigin).mockImplementationOnce(() => {
       throw err
     })
 
@@ -110,22 +122,7 @@ describe('handleOriginFn', () => {
     const [, details, options] = (await sentToPrimary('ran:origin:fn'))!
 
     expect(details).toEqual({ err })
-    expect(options).toEqual({ syncGlobals: true })
-    expect(cyState.runnable).toBeUndefined()
-  })
-
-  it('marks the runnable as passed and reports a failure after it is stored', async () => {
-    const err = new Error('Expected `defaultCommandTimeout` to be a number')
-
-    vi.mocked(syncConfigToCurrentOrigin).mockImplementationOnce(() => {
-      throw err
-    })
-
-    runOriginFn(runOptions)
-
-    const [, details] = (await sentToPrimary('ran:origin:fn'))!
-
-    expect(details).toEqual({ err })
+    expect(options).toEqual({ syncGlobals: false })
     expect(cyState.runnable).toMatchObject({ id: 'r3', state: 'passed' })
   })
 })
