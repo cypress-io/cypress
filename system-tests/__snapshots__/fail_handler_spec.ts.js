@@ -22,12 +22,18 @@ exports['e2e fail handlers / passes or fails each test according to its fail han
     ✓ skips the commands after a failure a handler swallowed
     1) fails when a cy.on handler rethrows the error
     2) fails when a test with a done callback never calls it
+    with an error raised outside the command queue
+      3) fails with the error a cy.on handler throws in its place
+      4) fails with the error a cy.on handler rethrows from a route handler assertion
+      with a Cypress.on handler
+        5) fails with the error the handler rethrows
+        6) fails with the error the handler rethrows in a test with a done callback
     with a Cypress.on handler
       ✓ passes when the handler returns without throwing
 
 
   3 passing
-  2 failing
+  6 failing
 
   1) fail handlers
        fails when a cy.on handler rethrows the error:
@@ -39,15 +45,74 @@ exports['e2e fail handlers / passes or fails each test according to its fail han
      CypressError: Timed out after \`100ms\`. The \`done()\` callback was never invoked!
       [stack trace lines]
 
+  3) fail handlers
+       with an error raised outside the command queue
+         fails with the error a cy.on handler throws in its place:
+     Error: Reported by the fail handler: An error was thrown while processing a network event: A fixture file could not be found at any of the following paths:
+
+    > cypress/fixtures/does-not-exist.json
+    > cypress/fixtures/does-not-exist.json.[ext]
+
+Cypress looked for these file extensions at the provided path:
+
+    > .json, .js, .html, .txt, .csv, .png, .jpg, .jpeg, .gif, .tif, .tiff, .zip
+
+Provide a path to an existing fixture file.
+      [stack trace lines]
+
+  4) fail handlers
+       with an error raised outside the command queue
+         fails with the error a cy.on handler rethrows from a route handler assertion:
+
+      AssertionError: expected 'GET' to equal 'POST'
+      + expected - actual
+
+      -'GET'
+      +'POST'
+      
+      [stack trace lines]
+
+  5) fail handlers
+       with an error raised outside the command queue
+         with a Cypress.on handler
+           fails with the error the handler rethrows:
+     Error: An error was thrown while processing a network event: A fixture file could not be found at any of the following paths:
+
+    > cypress/fixtures/does-not-exist.json
+    > cypress/fixtures/does-not-exist.json.[ext]
+
+Cypress looked for these file extensions at the provided path:
+
+    > .json, .js, .html, .txt, .csv, .png, .jpg, .jpeg, .gif, .tif, .tiff, .zip
+
+Provide a path to an existing fixture file.
+      [stack trace lines]
+
+  6) fail handlers
+       with an error raised outside the command queue
+         with a Cypress.on handler
+           fails with the error the handler rethrows in a test with a done callback:
+     Error: An error was thrown while processing a network event: A fixture file could not be found at any of the following paths:
+
+    > cypress/fixtures/does-not-exist.json
+    > cypress/fixtures/does-not-exist.json.[ext]
+
+Cypress looked for these file extensions at the provided path:
+
+    > .json, .js, .html, .txt, .csv, .png, .jpg, .jpeg, .gif, .tif, .tiff, .zip
+
+Provide a path to an existing fixture file.
+      [stack trace lines]
+
 
 
 
   (Results)
 
   ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Tests:        5                                                                                │
+  │ Tests:        9                                                                                │
   │ Passing:      3                                                                                │
-  │ Failing:      2                                                                                │
+  │ Failing:      6                                                                                │
   │ Pending:      0                                                                                │
   │ Skipped:      0                                                                                │
   │ Screenshots:  0                                                                                │
@@ -64,9 +129,9 @@ exports['e2e fail handlers / passes or fails each test according to its fail han
 
        Spec                                              Tests  Passing  Failing  Pending  Skipped  
   ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ ✖  fail_handler.cy.ts                       XX:XX        5        3        2        -        - │
+  │ ✖  fail_handler.cy.ts                       XX:XX        9        3        6        -        - │
   └────────────────────────────────────────────────────────────────────────────────────────────────┘
-    ✖  1 of 1 failed (100%)                     XX:XX        5        3        2        -        -  
+    ✖  1 of 1 failed (100%)                     XX:XX        9        3        6        -        -  
 
 
 `
