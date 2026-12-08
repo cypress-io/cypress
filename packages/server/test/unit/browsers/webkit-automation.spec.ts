@@ -231,12 +231,29 @@ describe('lib/browsers/webkit-automation', () => {
         resourceType: () => 'document',
         url: () => 'http://localhost:3000/index.html',
         headers: () => ({ accept: 'text/html' }),
-        frame: () => ({ parentFrame: () => runnerFrame }),
+        frame: () => ({ parentFrame: () => runnerFrame, page: () => mock.getLastPage() }),
       }
 
       await getRouteHandler()(route, request)
 
       expect(route.continue).toHaveBeenCalledWith({ headers: { 'accept': 'text/html', 'X-Cypress-Is-AUT-Frame': getMetadataHeaderValue() } })
+    })
+
+    it('does not mark a document request in a child frame of a popup the AUT opened', async () => {
+      await createAutomation()
+
+      const route = { continue: vi.fn() }
+      const popupFrame = { parentFrame: () => null }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/index.html',
+        headers: () => ({ accept: 'text/html' }),
+        frame: () => ({ parentFrame: () => popupFrame, page: () => ({}) }),
+      }
+
+      await getRouteHandler()(route, request)
+
+      expect(route.continue).toHaveBeenCalledWith()
     })
 
     it('lets a new tab\'s first navigation through, though its frame does not exist yet', async () => {

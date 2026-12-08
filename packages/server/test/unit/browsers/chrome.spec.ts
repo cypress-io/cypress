@@ -1712,6 +1712,22 @@ describe('lib/browsers/chrome', () => {
       })
     })
 
+    describe('focus without user activation', () => {
+      it('lets script focus elements in sandboxed frames with the experimental driver', () => {
+        const args = chrome._getArgs({} as any, { experimentalDriver: true, useBrowserNetworkInterception: true } as any, undefined as any)
+        const disableFeatures = args.filter((arg) => arg.startsWith('--disable-features='))
+
+        expect(disableFeatures).toHaveLength(1)
+        expect(disableFeatures[0].slice('--disable-features='.length).split(',')).toEqual(expect.arrayContaining(['BlockingFocusWithoutUserActivation', 'WebFontsCacheAwareTimeoutAdaption']))
+      })
+
+      it('keeps Chrome\'s default without the experimental driver', () => {
+        const args = chrome._getArgs({} as any, { useBrowserNetworkInterception: true } as any, undefined as any)
+
+        expect(args.find((arg) => arg.startsWith('--disable-features='))).not.toContain('BlockingFocusWithoutUserActivation')
+      })
+    })
+
     describe('HTTPS upgrades', () => {
       it('disables HttpsUpgrades on the browser (CDP) network path', () => {
         const args = chrome._getArgs({} as any, { useBrowserNetworkInterception: true } as any, undefined as any)

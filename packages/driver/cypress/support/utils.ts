@@ -74,6 +74,17 @@ export const shouldBeCalledWithCount = (num) => (stub) => wrapped(stub).should('
 
 export const shouldNotBeCalled = (stub) => wrapped(stub).should('not.be.called')
 
+// The driver runs in the runner's window, so its timers are top's, not the spec's.
+// cy.spy can't wrap that setTimeout: each call it records updates the spy's command
+// log entry through a debounced setTimeout, which recurses.
+export const spyOnDriverSetTimeout = () => {
+  const spy = Cypress.sinon.spy(top!, 'setTimeout')
+
+  Cypress.once('test:after:run', () => spy.restore())
+
+  return spy
+}
+
 export const assertLogLength = (logs, expectedLength) => {
   const receivedLogs = logs.map((x, index) => `\n\n${index} - ${x.get('name')}: ${x.get('message')}`).join('\n')
 
