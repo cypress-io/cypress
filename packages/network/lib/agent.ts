@@ -82,8 +82,8 @@ type ProxyUrl = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'auth'>
 
 type RequestUri = Pick<url.Url, 'protocol' | 'hostname' | 'port' | 'path' | 'href'>
 
-// `URL` keeps the brackets of an IPv6 host (`[::1]`); `net.connect`, `net.isIP` and the TLS
-// servername take the bare address.
+// `[::1]` becomes `::1`. `URL` keeps the brackets of an IPv6 host, but `net.connect`,
+// `net.isIP` and the TLS servername take the bare address.
 const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
 
 const toError = (err: unknown) => (err instanceof Error ? err : new Error(String(err)))
@@ -278,9 +278,9 @@ export class CombinedAgent {
       try {
         httpsUri = options.uri = options.uri ?? parseRequestUri(options.href)
       } catch (err) {
-        // `href` is built from whatever host and path the caller gave, so one `URL` rejects,
-        // such as a host ending in a number, fails this request rather than throwing out
-        // of `http.request`
+        // `href` is built from whatever host and path the caller gave, so a host `URL`
+        // rejects, such as one ending in a number, fails this request rather than throwing
+        // out of `http.request`
         failRequest(req, err)
 
         return

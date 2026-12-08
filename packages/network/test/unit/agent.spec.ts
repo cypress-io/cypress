@@ -953,7 +953,7 @@ describe('lib/agent', function () {
     })
 
     it('routes a plain http request to a host `URL` rejects', function () {
-      // skips the DNS lookup for the request's family
+      // with a proxy set, the agent skips the DNS lookup for the request's family
       vi.stubEnv('HTTP_PROXY', 'http://proxy.example.com:3128')
 
       const agent = new CombinedAgent()

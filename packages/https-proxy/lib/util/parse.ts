@@ -1,5 +1,5 @@
-// `URL` keeps the brackets of an IPv6 host (`[::1]`); certificates, `net.isIP` and
-// `url.format` take the bare address.
+// `[::1]` becomes `::1`. `URL` keeps the brackets of an IPv6 host, but certificates,
+// `net.isIP` and `url.format` take the bare address.
 const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.slice(1, -1) : hostname)
 
 // `http://other.com:80/` (or `:080`) keeps port `80` and `http://other.com/` has none. `URL`
@@ -7,8 +7,8 @@ const unbracket = (hostname: string) => (hostname.startsWith('[') ? hostname.sli
 // to survive or the request moves to 443. Like `/`, a `\` ends the authority of an http url.
 const explicitDefaultHttpPort = /^http:\/\/[^/?#\\]*:0*80(?:[/?#\\]|$)/
 
-// Request and header values come off the wire, so one `URL` can't parse gives null rather
-// than throwing out of the request handler.
+// Request and header values come off the wire, so a value `URL` can't parse gives null
+// rather than throwing out of the request handler.
 function parseHttpUrl (httpUrl: string) {
   if (!URL.canParse(httpUrl)) {
     return null

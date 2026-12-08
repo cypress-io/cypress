@@ -179,7 +179,7 @@ describe('lib/client-certificates', () => {
       certs.clientCertificates = new ClientCertificates()
       store.addClientCertificatesForUrl(certs)
 
-      // the agent builds hrefs with the port spelled out
+      // when the caller gives no href, the agent builds one with the port spelled out
       expect(store.getClientCertificateAgentOptionsForUrl(parseRequestUri('https://secure.example.com:443/api/orders'))).toBe(certs.clientCertificates)
       expect(store.getClientCertificateAgentOptionsForUrl(parseRequestUri('https://secure.example.com/api/orders'))).toBe(certs.clientCertificates)
     })
