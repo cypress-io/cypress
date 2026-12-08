@@ -8,7 +8,8 @@ import Tooltip from '../lib/tooltip'
 import cx from 'classnames'
 import Attempts from '../attempts/attempts'
 import { useScrollIntoView } from '../lib/useScrollIntoView'
-import { IconArrowLeft, IconChevronDownSmall, IconStatusFailedSolid, IconStatusPassedSolid, IconStatusQueuedOutline, IconStatusRunningOutline } from '@cypress-design/react-icon'
+import { RunningStatusIcon } from '../lib/running-status-icon'
+import { IconArrowLeft, IconChevronDownSmall, IconStatusFailedSolid, IconStatusPassedSolid, IconStatusQueuedOutline } from '@cypress-design/react-icon'
 import type Test from '../test/test-model'
 import type { StatsStore } from '../header/stats-store'
 import Button from '@cypress-design/react-button'
@@ -40,7 +41,7 @@ const StatusIcon = ({ test }: { test: Test }) => {
   const className = 'state-icon'
 
   if (test.state === 'active') {
-    return <IconStatusRunningOutline className={className} data-cy='running-icon' size='16' fillColor='gray-700' strokeColor='indigo-400' />
+    return <RunningStatusIcon className={className} data-cy='running-icon' />
   }
 
   if (test.state === 'failed') {

@@ -1,0 +1,17 @@
+// rendered by ./running-status-icon.tsx; one turn a second, the speed of the
+// design system's animated icon it replaces
+.running-status-icon {
+  animation: running-status-icon-spin 1s linear infinite;
+}
+
+@keyframes running-status-icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .running-status-icon {
+    animation: none;
+  }
+}

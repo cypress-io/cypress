@@ -2,7 +2,8 @@ import { observer } from 'mobx-react'
 import React from 'react'
 
 import type { TestState } from '@packages/types'
-import { IconStatusFailedSimple, IconStatusPassedSimple, IconStatusQueuedOutline, IconStatusQueuedSimple, IconStatusRunningOutline, IconStatusRunningSimple, IconStatusSkippedOutline, IconStatusSkippedSimple } from '@cypress-design/react-icon'
+import { IconStatusFailedSimple, IconStatusPassedSimple, IconStatusQueuedOutline, IconStatusQueuedSimple, IconStatusSkippedOutline, IconStatusSkippedSimple } from '@cypress-design/react-icon'
+import { RunningStatusIcon } from './running-status-icon'
 
 interface Props extends React.SVGProps<SVGSVGElement> {
   state: TestState
@@ -13,11 +14,7 @@ const StateIcon: React.FC<Props> = observer((props: Props) => {
   const { state, ref, iconSize, ...rest } = props
 
   if (state === 'active') {
-    return (
-      iconSize === '8' ?
-        <IconStatusRunningSimple {...rest} size='8' fillColor='gray-700' strokeColor='indigo-400' /> :
-        <IconStatusRunningOutline {...rest} size={iconSize || '16'} fillColor='gray-700' strokeColor='indigo-400' />
-    )
+    return <RunningStatusIcon {...rest} size={iconSize || '16'} />
   }
 
   if (state === 'failed') {
