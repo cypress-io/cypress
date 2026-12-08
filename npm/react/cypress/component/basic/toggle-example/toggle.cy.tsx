@@ -8,21 +8,19 @@ it('changes value when clicked', () => {
 
   mount(<Toggle onChange={onChange} />)
 
-  cy.get('[data-testid=toggle]')
-  .click()
-  .then(() => {
+  cy.get('[data-testid=toggle]').click()
+  cy.then(() => {
     expect(onChange).to.have.been.calledOnce
   })
 
   cy.contains('button', 'Turn off').should('be.visible')
 
-  cy.get('[data-testid=toggle]')
-  .click()
-  .click()
-  .click()
-  .click()
-  .click()
-  .then(() => {
+  cy.get('[data-testid=toggle]').click()
+  cy.get('[data-testid=toggle]').click()
+  cy.get('[data-testid=toggle]').click()
+  cy.get('[data-testid=toggle]').click()
+  cy.get('[data-testid=toggle]').click()
+  cy.then(() => {
     expect(onChange.callCount).to.equal(6)
   })
 

@@ -26,6 +26,12 @@ export default [
   ...jsonConfig,
   reactConfig(['**/*.{js,jsx,ts,tsx}']),
   {
+    files: ['cypress/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
+  {
     files: ['**/*.js', '**/*.ts', '**/*.jsx', '**/*.tsx'],
     rules: {
       'no-console': 'off',

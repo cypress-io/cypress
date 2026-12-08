@@ -10,7 +10,8 @@ it('renders', () => {
   cy.get('.square')
   .should('have.text', 'O')
   .click()
-  .then(() => {
+
+  cy.then(() => {
     expect(onClick).to.have.been.calledOnce
   })
 })

@@ -32,9 +32,8 @@ describe.skip('Vue Router - Pizza Shop', () => {
 
     // order a meatlover pizza
     // to: /order/meatlover
-    cy.get('a.order-veggie')
-    .click()
-    .then(() => {
+    cy.get('a.order-veggie').click()
+    cy.then(() => {
       const { path, params } = router.currentRoute.value
 
       expect(path).to.eql('/order/veggie')
@@ -51,9 +50,8 @@ describe.skip('Vue Router - Pizza Shop', () => {
   it('order meatlover option', () => {
     // go back to home page
     // from: /order/veggie -> to: /
-    cy.get('a.home')
-    .click()
-    .then(() => {
+    cy.get('a.home').click()
+    cy.then(() => {
       const { path, query, params } = router.currentRoute.value
 
       expect(path).to.eql('/')
@@ -63,9 +61,8 @@ describe.skip('Vue Router - Pizza Shop', () => {
 
     // order a meatlover pizza
     // to: /order/meatlover
-    cy.get('a.order-meatlover')
-    .click()
-    .then(() => {
+    cy.get('a.order-meatlover').click()
+    cy.then(() => {
       const { path, params } = router.currentRoute.value
 
       expect(path).to.eql('/order/meatlover')
@@ -79,9 +76,8 @@ describe.skip('Vue Router - Pizza Shop', () => {
 
     // order just a cheese
     // to: /order?cheese=true
-    cy.get('a.order-cheese')
-    .click()
-    .then(() => {
+    cy.get('a.order-cheese').click()
+    cy.then(() => {
       const { path, query } = router.currentRoute.value
 
       expect(path).to.eql('/order')

@@ -7,6 +7,12 @@ export default [
   ...regexpConfig,
   ...jsonConfig,
   {
+    files: ['cypress/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
+  {
     files: ['**/*.{js,ts,jsx,tsx,vue}'],
     languageOptions: {
       parserOptions: { tsconfigRootDir: __dirname },

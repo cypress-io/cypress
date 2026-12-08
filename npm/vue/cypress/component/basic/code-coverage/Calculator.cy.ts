@@ -7,8 +7,10 @@ describe.skip('Calculator', () => {
   it('adds two numbers', () => {
     cy.viewport(400, 200)
     mount(Calculator)
-    cy.get('[data-cy=a]').clear().type('23')
-    cy.get('[data-cy=b]').clear().type('19')
+    cy.get('[data-cy=a]').clear()
+    cy.get('[data-cy=a]').type('23')
+    cy.get('[data-cy=b]').clear()
+    cy.get('[data-cy=b]').type('19')
     cy.contains('= 42')
 
     cy.log('**check coverage**')
@@ -30,8 +32,10 @@ describe.skip('Calculator', () => {
   it('adds two decimal numbers', () => {
     cy.viewport(400, 50)
     mount(Calculator)
-    cy.get('[data-cy=a]').clear().type('22.6')
-    cy.get('[data-cy=b]').clear().type('19.4')
+    cy.get('[data-cy=a]').clear()
+    cy.get('[data-cy=a]').type('22.6')
+    cy.get('[data-cy=b]').clear()
+    cy.get('[data-cy=b]').type('19.4')
     cy.contains('= 42')
 
     cy.log('**check coverage**')

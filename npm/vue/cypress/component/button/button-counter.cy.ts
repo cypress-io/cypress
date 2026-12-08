@@ -11,14 +11,16 @@ describe('ButtonCounter', () => {
   })
 
   it('increments the counter on click', () => {
-    cy.get('button').click().click().click().contains('3')
+    cy.get('button').click()
+    cy.get('button').click()
+    cy.get('button').click()
+    cy.get('button').contains('3')
   })
 
   it('emits "increment" event on click', () => {
-    cy.get('button')
-    .click()
-    .click()
-    .then(() => {
+    cy.get('button').click()
+    cy.get('button').click()
+    cy.then(() => {
       cy.wrap(Cypress.vueWrapper.emitted()).should('have.property', 'increment')
     })
   })
