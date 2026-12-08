@@ -97,9 +97,9 @@ describe('experimental driver: command log snapshots', () => {
       img.src = new URL(`/__cypress/remote-snapshots/images/${canvas?.canvasImage}`, window.location.origin).href
       frame.contentDocument!.body.appendChild(img)
 
-      return new Promise<number[]>((resolve, reject) => {
-        img.onload = () => resolve([img.naturalWidth, img.naturalHeight])
-        img.onerror = () => reject(new Error('the canvas image did not load'))
+      // WebKit fires no load event in a frame without scripts
+      return img.decode().then(() => [img.naturalWidth, img.naturalHeight], () => {
+        throw new Error('the canvas image did not load')
       }).finally(() => frame.remove())
     }).then((size) => {
       expect(size, 'the canvas image').to.deep.eq([40, 20])
