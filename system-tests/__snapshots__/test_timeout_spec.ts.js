@@ -51,15 +51,9 @@ exports['e2e testTimeout / fails each hook or test that runs past its budget'] =
   an async test with no commands after a beforeEach hook that ran commands
     8) fails at the limit
 
-  a limit that fails config validation
-    9) fails with the validation error
-
-  a limit that fails config validation in a describe block with a before hook
-    10) "before all" hook for "fails in the before hook with the validation error"
-
 
   5 passing
-  10 failing
+  8 failing
 
   1) beforeEach hooks and the test
        fails when they run past the limit together:
@@ -121,41 +115,15 @@ https://on.cypress.io/configuration#Timeouts
 https://on.cypress.io/configuration#Timeouts
       [stack trace lines]
 
-  9) a limit that fails config validation
-       fails with the validation error:
-     CypressError: The config passed to your suite-level overrides has the following validation error:
-
-Expected \`testTimeout\` to be a number.
-
-Instead the value was: \`"500"\`
-
-https://on.cypress.io/config
-  Error
-      [stack trace lines]
-
-  10) a limit that fails config validation in a describe block with a before hook
-       "before all" hook for "fails in the before hook with the validation error":
-     CypressError: The config passed to your suite-level overrides has the following validation error:
-
-Expected \`testTimeout\` to be a number.
-
-Instead the value was: \`"500"\`
-
-https://on.cypress.io/config
-
-Because this error occurred during a \`before all\` hook we are skipping the remaining tests in the current suite: \`a limit that fails config v...\`
-  Error
-      [stack trace lines]
-
 
 
 
   (Results)
 
   ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ Tests:        15                                                                               │
+  │ Tests:        13                                                                               │
   │ Passing:      5                                                                                │
-  │ Failing:      10                                                                               │
+  │ Failing:      8                                                                                │
   │ Pending:      0                                                                                │
   │ Skipped:      0                                                                                │
   │ Screenshots:  9                                                                                │
@@ -194,9 +162,9 @@ Because this error occurred during a \`before all\` hook we are skipping the rem
 
        Spec                                              Tests  Passing  Failing  Pending  Skipped  
   ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
-  │ ✖  test_timeout.cy.ts                       XX:XX       15        5       10        -        - │
+  │ ✖  test_timeout.cy.ts                       XX:XX       13        5        8        -        - │
   └────────────────────────────────────────────────────────────────────────────────────────────────┘
-    ✖  1 of 1 failed (100%)                     XX:XX       15        5       10        -        -  
+    ✖  1 of 1 failed (100%)                     XX:XX       13        5        8        -        -  
 
 
 `
@@ -289,6 +257,178 @@ Because this error occurred during a \`after all\` hook we are skipping the rema
   │ ✖  test_timeout_runtime_global.cy.ts        XX:XX        3        1        2        -        - │
   └────────────────────────────────────────────────────────────────────────────────────────────────┘
     ✖  1 of 1 failed (100%)                     XX:XX        3        1        2        -        -  
+
+
+`
+
+exports['e2e testTimeout / fails with the validation error for a limit that isn\'t a number [chrome,electron]'] = `
+
+====================================================================================================
+
+  (Run Starting)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Cypress:    1.2.3                                                                              │
+  │ Browser:    FooBrowser 88                                                                      │
+  │ Specs:      1 found (test_timeout_invalid.cy.ts)                                               │
+  │ Searched:   cypress/e2e/test_timeout_invalid.cy.ts                                             │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+  Running:  test_timeout_invalid.cy.ts                                                      (1 of 1)
+
+
+  a limit that fails config validation
+    1) fails with the validation error
+
+  a limit that fails config validation in a describe block with a before hook
+    2) "before all" hook for "fails in the before hook with the validation error"
+
+
+  0 passing
+  2 failing
+
+  1) a limit that fails config validation
+       fails with the validation error:
+     CypressError: The config passed to your suite-level overrides has the following validation error:
+
+Expected \`testTimeout\` to be a number.
+
+Instead the value was: \`"500"\`
+
+https://on.cypress.io/config
+  Error
+      [stack trace lines]
+
+  2) a limit that fails config validation in a describe block with a before hook
+       "before all" hook for "fails in the before hook with the validation error":
+     CypressError: The config passed to your suite-level overrides has the following validation error:
+
+Expected \`testTimeout\` to be a number.
+
+Instead the value was: \`"500"\`
+
+https://on.cypress.io/config
+
+Because this error occurred during a \`before all\` hook we are skipping the remaining tests in the current suite: \`a limit that fails config v...\`
+  Error
+      [stack trace lines]
+
+
+
+
+  (Results)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Tests:        2                                                                                │
+  │ Passing:      0                                                                                │
+  │ Failing:      2                                                                                │
+  │ Pending:      0                                                                                │
+  │ Skipped:      0                                                                                │
+  │ Screenshots:  0                                                                                │
+  │ Video:        false                                                                            │
+  │ Duration:     X seconds                                                                        │
+  │ Spec Ran:     test_timeout_invalid.cy.ts                                                       │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+====================================================================================================
+
+  (Run Finished)
+
+
+       Spec                                              Tests  Passing  Failing  Pending  Skipped  
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ ✖  test_timeout_invalid.cy.ts               XX:XX        2        -        2        -        - │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+    ✖  1 of 1 failed (100%)                     XX:XX        2        -        2        -        -  
+
+
+`
+
+exports['e2e testTimeout / fails with the validation error for a limit that isn\'t a number [firefox,webkit]'] = `
+
+====================================================================================================
+
+  (Run Starting)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Cypress:    1.2.3                                                                              │
+  │ Browser:    FooBrowser 88                                                                      │
+  │ Specs:      1 found (test_timeout_invalid.cy.ts)                                               │
+  │ Searched:   cypress/e2e/test_timeout_invalid.cy.ts                                             │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+                                                                                                    
+  Running:  test_timeout_invalid.cy.ts                                                      (1 of 1)
+
+
+  a limit that fails config validation
+    1) fails with the validation error
+
+  a limit that fails config validation in a describe block with a before hook
+    2) "before all" hook for "fails in the before hook with the validation error"
+
+
+  0 passing
+  2 failing
+
+  1) a limit that fails config validation
+       fails with the validation error:
+     CypressError: The config passed to your suite-level overrides has the following validation error:
+
+Expected \`testTimeout\` to be a number.
+
+Instead the value was: \`"500"\`
+
+https://on.cypress.io/config
+      [stack trace lines]
+
+  2) a limit that fails config validation in a describe block with a before hook
+       "before all" hook for "fails in the before hook with the validation error":
+     CypressError: The config passed to your suite-level overrides has the following validation error:
+
+Expected \`testTimeout\` to be a number.
+
+Instead the value was: \`"500"\`
+
+https://on.cypress.io/config
+
+Because this error occurred during a \`before all\` hook we are skipping the remaining tests in the current suite: \`a limit that fails config v...\`
+      [stack trace lines]
+
+
+
+
+  (Results)
+
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ Tests:        2                                                                                │
+  │ Passing:      0                                                                                │
+  │ Failing:      2                                                                                │
+  │ Pending:      0                                                                                │
+  │ Skipped:      0                                                                                │
+  │ Screenshots:  0                                                                                │
+  │ Video:        false                                                                            │
+  │ Duration:     X seconds                                                                        │
+  │ Spec Ran:     test_timeout_invalid.cy.ts                                                       │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+====================================================================================================
+
+  (Run Finished)
+
+
+       Spec                                              Tests  Passing  Failing  Pending  Skipped  
+  ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+  │ ✖  test_timeout_invalid.cy.ts               XX:XX        2        -        2        -        - │
+  └────────────────────────────────────────────────────────────────────────────────────────────────┘
+    ✖  1 of 1 failed (100%)                     XX:XX        2        -        2        -        -  
 
 
 `
