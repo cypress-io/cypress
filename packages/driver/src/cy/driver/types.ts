@@ -20,11 +20,15 @@ export interface Driver {
   commands: CommandModule[]
   // whether the runner reads the AUT's window itself; when false, it reaches the AUT through automation whatever its origin
   readsAutDirectly: boolean
+  // handles a dialog the server reports the AUT opened
   onRemoteDialog?: (dialog: RemoteDialog) => void
+  // handles a navigation of the AUT the server reports
   onRemoteNavigation?: (navigation: RemoteNavigation) => unknown
+  // handles an uncaught error or rejection the server reports from the AUT
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
   // waits for AUT errors thrown before it was called to reach the driver
   flushRemoteErrors?: () => Bluebird<unknown>
+  // the AUT's hostname, which cookie commands default their domain to
   getAutHostname?: () => string | undefined
   // reads the AUT's URL when the AUT is cross-origin to the runner
   getAutUrl?: () => PromiseLike<string>
@@ -41,11 +45,17 @@ export interface Driver {
   beforeBlankPage?: () => PromiseLike<unknown> | undefined
   // receives the snapshots of command logs dropped once their test is past numTestsKeptInMemory
   releaseSnapshots?: (snapshots: unknown[]) => void
+  // the clock cy.clock controls in place of one installed on the AUT's window
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
+  // what cy.screenshot changes in the AUT's document around a capture
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
+  // how cy.visit reaches the AUT when it can't read the AUT's window
   visit?: {
+    // turns the onBeforeLoad and onLoad options into what runs them in the AUT
     serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions>) => VisitCallbacks
+    // resolves once the AUT's URL is url, for a visit that only changes the hash
     waitForHashChange: (url: string) => Bluebird<unknown>
+    // the AUT's current URL, which cy.visit compares with the one it's visiting
     getAutHref: () => Bluebird<string | undefined>
   }
 }
