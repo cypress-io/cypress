@@ -324,9 +324,9 @@ describe('experimental driver: command log snapshots of a form', () => {
     cy.get('#password').should('have.value', 'correct horse battery staple')
 
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
-      // #password and #remembered
-      expect(doc.elements[6], 'the typed password').to.deep.eq({ value: '****************************', checked: false })
-      expect(doc.elements[7], 'the password set by its value attribute').to.deep.eq({ value: '**********************', checked: false })
+      // #password and #remembered; a field whose text is wider than it is also has a scroll position
+      expect(doc.elements[6].value, 'the typed password').to.eq('****************************')
+      expect(doc.elements[7].value, 'the password set by its value attribute').to.eq('**********************')
       expect(JSON.stringify(doc)).not.to.include('correct horse')
       expect(JSON.stringify(doc)).not.to.include('Analytical-Engine')
     })
