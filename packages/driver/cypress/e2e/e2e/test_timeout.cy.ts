@@ -42,6 +42,21 @@ describe('testTimeout', () => {
     cy.wrap(null)
   })
 
+  it('fails the test when the limit passes while the page settles after the last command', { testTimeout: 200, pageLoadTimeout: 2000 }, () => {
+    const logs = collectLogs()
+
+    cy.on('fail', (err) => {
+      const errorLog = logs.find((log) => log.get('error') === err)
+
+      expect(err.message).to.include('ran longer than `testTimeout` (`200ms`)')
+      expect(errorLog?.get('state')).to.eq('failed')
+    })
+
+    cy.then(() => {
+      cy.isStable(false, 'beforeunload')
+    })
+  })
+
   describe('with cy.session()', () => {
     const sessionId = 'test-timeout-validation'
     let validationMs = 0
@@ -116,6 +131,34 @@ describe('testTimeout', () => {
         cy.log(lateMessage)
       })
     }
+
+    it('stops the clock while cy.pause() holds the cy.origin() callback', { testTimeout: 4000 }, () => {
+      let resumed = false
+
+      // Resumes after the limit, the way the reporter's Resume button does
+      Cypress.primaryOriginCommunicator.once('paused', ({ origin }) => {
+        setTimeout(() => {
+          resumed = true
+          Cypress.primaryOriginCommunicator.toSpecBridge(origin, 'resume:all')
+          Cypress.emit('resume:all')
+        }, 5000)
+      })
+
+      cy.visit('/fixtures/primary-origin.html')
+      cy.get('a[data-cy="cross-origin-secondary-link"]').click()
+
+      cy.origin('http://www.foobar.com:3500', () => {
+        // cy.pause() does nothing in `cypress run` unless the run is interactive
+        // @ts-expect-error - isInteractive is read-only to users, but the driver tests need it
+        Cypress.config('isInteractive', true)
+
+        cy.pause()
+      })
+
+      cy.then(() => {
+        expect(resumed).to.be.true
+      })
+    })
 
     it('fails cy.origin() when the limit passes during its callback', { testTimeout: 2000 }, () => {
       const logs = collectLogs()

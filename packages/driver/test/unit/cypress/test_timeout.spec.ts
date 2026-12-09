@@ -14,11 +14,16 @@ vi.mock('../../../src/cypress/error_utils', () => {
   }
 })
 
-// `current` is the state of the command the queue is on when the limit
-// passes. The time limit rejects the command queue when that command is
-// queued or pending. Otherwise it calls cy.fail for a test that takes `done`,
-// and Mocha's callback for the runnable when there's no `done`.
-const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', done?: boolean } = {}) => {
+// The options pick which of failRunning's cases applies when the limit passes:
+// - `running: true`: the command queue's run is still pending, so the limit
+//   rejects the queue.
+// - `done: true` (the default): the test takes `done`, so the limit fails it
+//   through cy.fail.
+// - Neither: the limit calls Mocha's callback for the runnable.
+//
+// `reject` is always set, the way a finished run leaves it, so a test can
+// check that the limit doesn't call it once the run is over.
+const createCy = ({ running = false, done = true }: { running?: boolean, done?: boolean } = {}) => {
   const reject = vi.fn()
   const runnable = { callback: vi.fn(), timedOut: false }
 
@@ -27,14 +32,14 @@ const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', do
     fail: vi.fn(),
     reject,
     runnable,
-    state: (key: 'reject' | 'current' | 'done' | 'runnable'): any => {
+    state: (key: 'reject' | 'promise' | 'done' | 'runnable'): any => {
       if (key === 'reject') return reject
 
       if (key === 'done') return done ? vi.fn() : undefined
 
       if (key === 'runnable') return runnable
 
-      return current ? { state: current } : null
+      return running ? { isPending: () => true } : undefined
     },
   }
 }
@@ -44,6 +49,7 @@ const createCy = ({ current, done = true }: { current?: 'queued' | 'pending', do
 const createCypress = (testTimeout: number) => {
   return Object.assign(new EventEmitter(), {
     config: (key: 'testTimeout') => testTimeout,
+    primaryOriginCommunicator: new EventEmitter(),
   })
 }
 
@@ -121,8 +127,8 @@ describe('test_timeout', () => {
       }), { async: true })
     })
 
-    it.each(['queued', 'pending'] as const)('rejects the command queue when the current command is %s', (current) => {
-      const cy = createCy({ current })
+    it('rejects the command queue while it runs', () => {
+      const cy = createCy({ running: true })
       const test = createTest()
 
       createTestTimeout(createCypress(1000), cy, test, test, null).start()
@@ -332,6 +338,26 @@ describe('test_timeout', () => {
       expect(cy.fail).toHaveBeenCalledOnce()
     })
 
+    it('stops the clock while cy.pause() holds the run in cy.origin()', () => {
+      const cy = createCy()
+      const Cypress = createCypress(1000)
+      const test = createTest()
+
+      createTestTimeout(Cypress, cy, test, test, null).start()
+
+      vi.advanceTimersByTime(400)
+      Cypress.primaryOriginCommunicator.emit('paused', { nextCommandName: 'get', origin: 'http://www.foobar.com:3500' })
+      vi.advanceTimersByTime(10000)
+      expect(cy.fail).not.toHaveBeenCalled()
+
+      Cypress.emit('resume:all')
+      vi.advanceTimersByTime(599)
+      expect(cy.fail).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(1)
+      expect(cy.fail).toHaveBeenCalledOnce()
+    })
+
     it('stops counting and listening once cleared', () => {
       const cy = createCy()
       const Cypress = createCypress(1000)
@@ -345,6 +371,7 @@ describe('test_timeout', () => {
 
       expect(cy.fail).not.toHaveBeenCalled()
       expect(Cypress.listenerCount('paused')).toBe(0)
+      expect(Cypress.primaryOriginCommunicator.listenerCount('paused')).toBe(0)
       expect(Cypress.listenerCount('resume:next')).toBe(0)
       expect(Cypress.listenerCount('resume:all')).toBe(0)
       expect(Cypress.listenerCount('stop')).toBe(0)
@@ -366,6 +393,7 @@ describe('test_timeout', () => {
       expect(cy.fail).not.toHaveBeenCalled()
       expect(cy.reject).not.toHaveBeenCalled()
       expect(Cypress.listenerCount('paused')).toBe(0)
+      expect(Cypress.primaryOriginCommunicator.listenerCount('paused')).toBe(0)
       expect(Cypress.listenerCount('resume:next')).toBe(0)
       expect(Cypress.listenerCount('resume:all')).toBe(0)
       expect(Cypress.listenerCount('stop')).toBe(0)

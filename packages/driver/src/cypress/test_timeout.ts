@@ -8,17 +8,21 @@ interface Budget {
   errPath: string
 }
 
-interface TimeoutCypress {
-  config: (key: 'testTimeout') => number | undefined
+interface Listenable {
   on: (event: string, listener: () => void) => unknown
   removeListener: (event: string, listener: () => void) => unknown
+}
+
+interface TimeoutCypress extends Listenable {
+  config: (key: 'testTimeout') => number | undefined
+  primaryOriginCommunicator: Listenable
 }
 
 interface TimeoutCy {
   config: (key: string) => unknown
   fail: (err: Error, options: { async?: boolean }) => unknown
   state (key: 'reject'): ((err: Error) => unknown) | undefined
-  state (key: 'current'): { state: string } | undefined
+  state (key: 'promise'): { isPending: () => boolean } | undefined
   state (key: 'done'): ((err: Error) => unknown) | undefined
   state (key: 'runnable'): { callback: (err: Error) => void, timedOut?: boolean } | undefined
 }
@@ -68,22 +72,29 @@ const processErr = (cy: TimeoutCy, err: Error) => {
   return err instanceof CypressError ? $errUtils.processErr(err, cy.config) : err
 }
 
-// Rejecting the queue fails the current command the way its own timeout
-// would: the queue cancels it, fails its log, and then runs the `fail`
-// handlers. That includes a command still `queued` while it waits for the page
-// to settle. With no current command, `reject` belongs to a queue run that
-// already finished, so a test waiting on `done()` is failed through cy.fail,
-// which calls `done()` with the error.
+// Fails the hook or test based on what it's doing when time runs out, using the first case that matches:
 //
-// A test that returns a promise and runs no commands has neither, so it's
-// failed the way Mocha's own timeout fails it, without the `fail` handlers.
-// Setting `timedOut` makes Mocha ignore the `done()` it calls once the promise
-// settles, which it would otherwise report as called twice.
+// 1. The command queue's run is still pending: reject it, which fails the test
+//    the way a command's own timeout does and runs the `fail` handlers.
+//    - While a command is running, the queue cancels it and marks its log as
+//      failed.
+//    - After the last command, while the queue waits for the page to settle,
+//      there's no command to cancel, so the queue adds a new failed log.
+//
+//    Each run stores its `reject` in cy.state('reject'), and nothing clears it
+//    when the run finishes, not even when the next hook or test starts.
+//    Calling a finished run's `reject` does nothing, so the code checks that
+//    the run is still pending, not just that `reject` is set.
+// 2. The test takes `done`: fail it through cy.fail, which runs the `fail`
+//    handlers and calls `done()` with the error.
+// 3. Neither, as in a test that returns a promise and runs no commands: fail it
+//    the way Mocha's own timeout does, without the `fail` handlers. Once the
+//    promise settles, Mocha calls `done()` again and would report it as called
+//    twice, so setting `timedOut` makes Mocha ignore that call.
 const failRunning = (cy: TimeoutCy, err: Error) => {
   const reject = cy.state('reject')
-  const state = cy.state('current')?.state
 
-  if (reject && (state === 'queued' || state === 'pending')) {
+  if (reject && cy.state('promise')?.isPending()) {
     reject(err)
 
     return
@@ -158,6 +169,7 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
     clearTimeout(timer)
 
     Cypress.removeListener('paused', onPaused)
+    Cypress.primaryOriginCommunicator.removeListener('paused', onPaused)
     Cypress.removeListener('resume:next', onResume)
     Cypress.removeListener('resume:all', onResume)
     Cypress.removeListener('stop', clear)
@@ -188,6 +200,9 @@ export const createTestTimeout = (Cypress: TimeoutCypress, cy: TimeoutCy, runnab
       arm(deadlines[group] ?? Date.now() + limit)
 
       Cypress.on('paused', onPaused)
+      // A cy.pause() inside cy.origin() pauses the spec bridge, which only
+      // tells the primary through the communicator
+      Cypress.primaryOriginCommunicator.on('paused', onPaused)
       Cypress.on('resume:next', onResume)
       Cypress.on('resume:all', onResume)
       // A stopped run never finishes the runnable, so the runner never clears
