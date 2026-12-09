@@ -49,6 +49,7 @@
   Cypress.config({ testIsolation: false }) // $ExpectError
 
   Cypress.config('taskTimeout') // $ExpectType number
+  Cypress.config('testTimeout') // $ExpectType number
   Cypress.config('includeShadowDom') // $ExpectType boolean
   Cypress.config('keystrokeDelay') // $ExpectType number | null
 }
@@ -1114,6 +1115,7 @@ cy
     responseTimeout: 6000,
     scrollBehavior: 'center',
     taskTimeout: 6000,
+    testTimeout: 30000,
     viewportHeight: 200,
     viewportWidth: 200,
     waitForAnimations: false,
