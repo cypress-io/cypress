@@ -329,6 +329,7 @@ describe('experimental driver: command log snapshots of a form', () => {
       expect(doc.elements[7].value, 'the password set by its value attribute').to.eq('**********************')
       expect(JSON.stringify(doc)).not.to.include('correct horse')
       expect(JSON.stringify(doc)).not.to.include('Analytical-Engine')
+      expect(JSON.stringify(doc), 'a password in a template').not.to.include('Difference-Engine')
     })
   })
 

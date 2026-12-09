@@ -165,17 +165,32 @@ interface CaptureResult {
 
 // The markup with every password's `value` attribute removed, by parsing it and serializing it again,
 // since the page itself can't be changed. Parsing gives the runner's parse of it the same elements.
+// every password with a `value` attribute that `root`'s markup holds, a <template>'s content and open
+// shadow roots included
+const passwordsWithAttribute = (root: ParentNode, found: HTMLInputElement[] = []): HTMLInputElement[] => {
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    if (isPassword(el) && el.hasAttribute('value')) {
+      found.push(el)
+    } else if (isTag(el, 'template')) {
+      passwordsWithAttribute(el.content, found)
+    }
+
+    if (el.shadowRoot) {
+      passwordsWithAttribute(el.shadowRoot, found)
+    }
+  }
+
+  return found
+}
+
 const withoutPasswordAttributes = (html: string) => {
   const parsed = hasParseHTMLUnsafe(Document) ? Document.parseHTMLUnsafe(html) : new DOMParser().parseFromString(html, 'text/html')
   const shadowRoots: ShadowRoot[] = []
 
+  passwordsWithAttribute(parsed).forEach((el) => el.removeAttribute('value'))
   walkElements(parsed, (el) => {
     if (el.shadowRoot) {
       shadowRoots.push(el.shadowRoot)
-    }
-
-    if (isPassword(el)) {
-      el.removeAttribute('value')
     }
   })
 
@@ -191,7 +206,6 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
 
   const capture = (current: Document): RemoteSnapshotDocument => {
     const keys: string[] = []
-    let hasPasswordAttribute = false
     const elements: Record<number, RemoteSnapshotElementState> = {}
     const frames: Record<number, RemoteSnapshotFrame> = {}
     const shadowRoots: ShadowRoot[] = []
@@ -206,10 +220,6 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
       const state: RemoteSnapshotElementState = {}
 
       keys.push(keyOf(el))
-
-      if (isPassword(el) && el.hasAttribute('value')) {
-        hasPasswordAttribute = true
-      }
 
       if (el.shadowRoot) {
         shadowRoots.push(el.shadowRoot)
@@ -273,7 +283,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
     const view = current.defaultView
 
     return {
-      html: hasPasswordAttribute ? withoutPasswordAttributes(serializeDocument(current, shadowRoots)) : serializeDocument(current, shadowRoots),
+      html: passwordsWithAttribute(current).length ? withoutPasswordAttributes(serializeDocument(current, shadowRoots)) : serializeDocument(current, shadowRoots),
       baseUri: current.baseURI,
       scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
       keys,
