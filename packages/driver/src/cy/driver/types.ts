@@ -14,31 +14,32 @@ interface VisitCallbacks {
   onLoad?: string
 }
 
-// How the runner reaches the AUT. Only the members the experimental driver changes are optional.
+// How the runner reaches the AUT. Leaving out an optional member keeps cy's default behavior.
 export interface Driver {
   // Registered ahead of the built-in commands. A built-in with the same name as one of these isn't registered.
   commands: CommandModule[]
-  // false when the driver reaches the AUT through automation, whatever its origin
+  // whether the runner reads the AUT's window itself; when false, it reaches the AUT through automation whatever its origin
   readsAutDirectly: boolean
   onRemoteDialog?: (dialog: RemoteDialog) => void
   onRemoteNavigation?: (navigation: RemoteNavigation) => unknown
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
-  // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
+  // waits for AUT errors thrown before it was called to reach the driver
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
-  // the AUT's URL when it's cross-origin, since nothing in it answers the legacy driver's postMessage
+  // reads the AUT's URL when the AUT is cross-origin to the runner
   getAutUrl?: () => PromiseLike<string>
+  // control the AUT's timers in place of the app:timers actions
   resetTimers?: () => unknown
   pauseTimers?: (shouldPause: boolean) => unknown
-  // throws when cy.$$ can't reach the AUT
+  // called before each cy.$$ query, which it can stop by throwing
   beforeJquery?: (selector: unknown, context: unknown) => void
-  // a command log snapshot, in place of a copy of the AUT's DOM
+  // takes a command log snapshot in place of copying the AUT's DOM
   takeSnapshot?: (name: string | undefined, relatedLog: Log | undefined) => RemoteSnapshot
   // what an automation call must wait for before it's sent, if anything
   beforeAutomation?: (message: string) => PromiseLike<unknown> | undefined
   // what test isolation must wait for before it blanks the page, if anything
   beforeBlankPage?: () => PromiseLike<unknown> | undefined
-  // the snapshots of command logs dropped once their test is past numTestsKeptInMemory
+  // receives the snapshots of command logs dropped once their test is past numTestsKeptInMemory
   releaseSnapshots?: (snapshots: unknown[]) => void
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
