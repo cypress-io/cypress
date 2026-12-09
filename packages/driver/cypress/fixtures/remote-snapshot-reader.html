@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html>
 <body>
-  <p id="status">pending</p>
+  <p>This page fetched <code id="route"></code>, which answered <span id="status">pending</span>.</p>
   <script>
-    const route = new URLSearchParams(location.search).get('route')
+    const route = `/__cypress/${new URLSearchParams(location.search).get('route')}`
 
-    fetch(`/__cypress/${route}`)
+    document.getElementById('route').textContent = route
+
+    fetch(route)
     .then((res) => String(res.status))
     .catch((err) => `error ${err.message}`)
     .then((text) => {
