@@ -3,7 +3,7 @@ import Promise from 'bluebird'
 import $errUtils from '../../cypress/error_utils'
 import type { ICypress } from '../../cypress'
 import type { Log } from '../../cypress/log'
-import type { AgentContext, AgentError, AgentMethods, AgentResponse, EvaluateArgs, EvaluatedPath, EvaluateResult, FrameOwner, QueryStep, RemoteReads, TabUrl } from '../../remote/protocol'
+import type { AgentContext, AgentError, AgentMethods, AgentResponse, EvaluateArgs, EvaluatedPath, EvaluateResult, EvaluateStep, FrameOwner, QueryStep, RemoteReads, TabUrl } from '../../remote/protocol'
 import { fromPageValue, toPageValue } from './stub_values'
 import { ElementSnapshot } from './element_snapshot'
 import { createRemoteSubject, extendLocator, isRemoteSubject } from './locators'
@@ -160,13 +160,14 @@ export const getRemoteWithinSubject = (getSubject: () => unknown, cmd: string) =
 // .its() and .invoke() are synchronous queries that retry, while the agent answers asynchronously,
 // so each attempt starts a call and the query reads what the last finished call returned
 export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs['kind'], path: string | number, args: unknown[], multiple: boolean, cmd: string) => {
+  const step: EvaluateStep = { type: 'evaluate', kind, path: String(path), args: args.map(toPageValue) }
   let result: EvaluateResult | undefined
   let error: Error | undefined
   let pending = false
   // a call starts only once a retry has seen the last outcome, so .invoke() runs once unless an assertion retries it
   let unseen = false
 
-  return (subject: RemoteSubject): EvaluateResult => {
+  const evaluate = (subject: RemoteSubject): EvaluateResult => {
     if (args.some((arg) => typeof arg === 'function')) {
       $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd }, errProps: { retry: false } })
     }
@@ -174,7 +175,7 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
     if (!pending && !unseen) {
       pending = true
 
-      callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: String(path), args: args.map(toPageValue), multiple })
+      callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: step.path, args: step.args, multiple })
       .then((value) => {
         result = value
         error = undefined
@@ -201,11 +202,14 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
 
     return result
   }
+
+  // the step that finds an element the path or call returns again, for fromEvaluatedValue
+  return Object.assign(evaluate, { step })
 }
 
 // `{ multiple: true }` yields an array of each item's value. Without it, a failed read of an array subject
 // says how to reach its elements, since a path written for one element is the usual mistake.
-export const mapEvaluateResult = (cmd: 'its' | 'invoke', path: string | number, multiple: boolean, { isArray, results }: EvaluateResult, toValue: (result: EvaluatedPath) => unknown) => {
+export const mapEvaluateResult = (cmd: 'its' | 'invoke', path: string | number, multiple: boolean, { isArray, results }: EvaluateResult, toValue: (result: EvaluatedPath, index: number) => unknown) => {
   if (multiple && !isArray) {
     $errUtils.throwErrByPath('experimental_driver.multiple_requires_array', { args: { cmd } })
   }
@@ -225,15 +229,27 @@ export const mapEvaluateResult = (cmd: 'its' | 'invoke', path: string | number, 
   }
 }
 
-// an index path like its(0) on an array of elements yields that element as a locator; an invoke that
-// returns the subject's element yields the subject, which comes back tagged
-export const fromEvaluatedValue = (subject: RemoteSubject, path: string | number, { value, has }: EvaluatedPath) => {
-  if (/^\d+$/.test(String(path))) {
-    return has ? extendLocator(subject, { type: 'traversal', method: 'eq', args: [Number(path)] }, subject.selector) : undefined
+const isRemoteTag = (value: unknown, tag: string) => _.isPlainObject(value) && Reflect.get(value as object, '__cypressRemote') === tag
+
+const eq = (subject: RemoteSubject, index: number) => extendLocator(subject, { type: 'traversal', method: 'eq', args: [index] }, subject.selector)
+
+// An index path like its(0) on an array of elements yields that element as a locator. Elements the path
+// or call returns come back tagged: the subject's own yield the subject, and others yield a locator that
+// reruns the path or call to find them, so an .invoke() of a method with side effects runs it again on each
+// use. With `multiple`, that locator starts from the element at `index`.
+export const fromEvaluatedValue = (subject: RemoteSubject, step: EvaluateStep, multiple: boolean, { value, has }: EvaluatedPath, index: number) => {
+  if (/^\d+$/.test(step.path)) {
+    return has ? eq(subject, Number(step.path)) : undefined
   }
 
-  if (_.isPlainObject(value) && Reflect.get(value as object, '__cypressRemote') === 'subject') {
+  if (isRemoteTag(value, 'subject')) {
     return subject
+  }
+
+  if (isRemoteTag(value, 'elements')) {
+    const selector = `${subject.selector}.${step.path}${step.kind === 'invoke' ? '()' : ''}`
+
+    return extendLocator(multiple ? eq(subject, index) : subject, step, selector)
   }
 
   return fromPageValue(value)

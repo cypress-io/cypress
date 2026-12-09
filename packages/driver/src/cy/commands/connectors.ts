@@ -203,8 +203,8 @@ export default function (Commands, Cypress, cy, state) {
 
       // the elements are in the AUT, so the property is read there
       if (isRemoteSubject(subject)) {
-        const value = mapEvaluateResult(cmd, path, !!options.multiple, evaluateRemote(subject), (result) => {
-          const itemValue = fromEvaluatedValue(subject, path, result)
+        const value = mapEvaluateResult(cmd, path, !!options.multiple, evaluateRemote(subject), (result, index) => {
+          const itemValue = fromEvaluatedValue(subject, evaluateRemote.step, !!options.multiple, result, index)
 
           // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
           if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
@@ -306,7 +306,7 @@ export default function (Commands, Cypress, cy, state) {
 
       // the elements are in the AUT, so the method runs there
       if (isRemoteSubject(subject)) {
-        const value = mapEvaluateResult('invoke', path, !!options.multiple, invokeRemote(subject), (result) => {
+        const value = mapEvaluateResult('invoke', path, !!options.multiple, invokeRemote(subject), (result, index) => {
           if (result.notFunction !== undefined) {
             if (!result.has) {
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
@@ -315,7 +315,7 @@ export default function (Commands, Cypress, cy, state) {
             $errUtils.throwErrByPath('invoke.prop_not_a_function', { args: { prop: path, type: result.notFunction } })
           }
 
-          return fromEvaluatedValue(subject, path, result)
+          return fromEvaluatedValue(subject, invokeRemote.step, !!options.multiple, result, index)
         })
 
         log && cy.state('current') === this && log.set({

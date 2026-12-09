@@ -18,6 +18,17 @@ export type QueryStep =
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
   | { type: 'tab', url?: TabUrl }
+  | EvaluateStep
+
+// reruns an .its() path or an .invoke() call against the elements the steps before it find, and keeps
+// the elements it returns, so an element that .its() or .invoke() yields is found again on each use
+export interface EvaluateStep {
+  type: 'evaluate'
+  kind: 'its' | 'invoke'
+  path: string
+  // invoke's arguments, as values that survive JSON
+  args: unknown[]
+}
 
 // A RegExp doesn't survive JSON, so its parts are sent instead
 export type TabUrl = string | { source: string, flags: string }
@@ -199,17 +210,15 @@ export interface ScreenshotElementPosition {
 }
 
 // .its() / .invoke() run against the jQuery object a remote subject's steps find
-export interface EvaluateArgs extends ResolveArgs {
-  kind: 'its' | 'invoke'
-  path: string
-  // invoke's arguments, as values that survive JSON
-  args: unknown[]
+export interface EvaluateArgs extends ResolveArgs, Omit<EvaluateStep, 'type'> {
   // evaluate the path on each element of an array subject
   multiple: boolean
 }
 
 export interface EvaluatedPath {
-  // JSON, with undefined, functions and elements tagged as in stub_values
+  // JSON, with undefined and functions tagged as in stub_values. Elements are tagged too: the subject's
+  // own as `subject`, and any others the path or call returns as `elements`, which the driver re-finds
+  // with an EvaluateStep.
   value: unknown
   // whether the path exists, which the legacy errors tell apart from a null value
   has: boolean
