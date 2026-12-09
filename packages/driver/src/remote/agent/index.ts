@@ -104,24 +104,39 @@ const getMethod = (target: any, path: string) => {
   return { parent, last, fn: parent?.[last] }
 }
 
-const isElementList = (value: unknown) => {
-  const tag = Object.prototype.toString.call(value)
+const ELEMENT_LIST_TAGS = ['NodeList', 'HTMLCollection', 'HTMLAllCollection']
 
-  return tag === '[object NodeList]' || tag === '[object HTMLCollection]'
+// Read from the prototype chain, so subclasses such as `select.options` (HTMLOptionsCollection),
+// `form.elements` (HTMLFormControlsCollection) and RadioNodeList count too
+const isElementList = (value: unknown): value is ArrayLike<unknown> => {
+  for (let proto = Object.getPrototypeOf(value); proto; proto = Object.getPrototypeOf(proto)) {
+    if (ELEMENT_LIST_TAGS.includes(Reflect.get(proto, Symbol.toStringTag))) {
+      return true
+    }
+  }
+
+  return false
 }
 
 // The elements in an element, a jQuery object, a NodeList, an HTMLCollection or a non-empty array, when
 // every item is one
 const toElements = (value: unknown): Element[] | undefined => {
+  // strict checks, since `document.all` is loosely equal to null
+  if (value === null || value === undefined) {
+    return undefined
+  }
+
   const items: unknown[] | undefined = $dom.isJquery(value)
     ? value.toArray()
     : $dom.isElement(value)
       ? [value]
       : isElementList(value)
-        ? Array.from(value as ArrayLike<unknown>)
+        ? Array.from(value)
         : Array.isArray(value) && value.length ? value : undefined
 
-  return items?.every((item) => $dom.isElement(item)) ? items as Element[] : undefined
+  const isElement = (item: unknown): item is Element => $dom.isElement(item)
+
+  return items?.every(isElement) ? items : undefined
 }
 
 // A method that returns a promise yields no elements here, since the steps run synchronously
@@ -681,6 +696,16 @@ const toDriverValue = ($subject: JQuery<any> | null, value: unknown, locatable: 
   const seen = new Set()
 
   const walk = (value: unknown, depth: number) => {
+    const elements = depth === 0 && locatable ? toElements(value) : undefined
+
+    if (elements) {
+      if ($subject?.length && elements.length === $subject.length && elements.every((el, index) => el === $subject[index])) {
+        return { __cypressRemote: 'subject' }
+      }
+
+      return { __cypressRemote: 'elements' }
+    }
+
     if (value === undefined) {
       return { __cypressRemote: 'undefined' }
     }
@@ -691,16 +716,6 @@ const toDriverValue = ($subject: JQuery<any> | null, value: unknown, locatable: 
 
     if (value === null || typeof value !== 'object') {
       return typeof value === 'number' && !Number.isFinite(value) ? String(value) : value
-    }
-
-    const elements = depth === 0 && locatable ? toElements(value) : undefined
-
-    if (elements) {
-      if ($subject?.length && elements.length === $subject.length && elements.every((el, index) => el === $subject[index])) {
-        return { __cypressRemote: 'subject' }
-      }
-
-      return { __cypressRemote: 'elements' }
     }
 
     if ($dom.isJquery(value) || $dom.isElement(value)) {

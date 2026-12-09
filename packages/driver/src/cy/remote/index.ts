@@ -157,17 +157,21 @@ export const getRemoteWithinSubject = (getSubject: () => unknown, cmd: string) =
   return within
 }
 
+// what an evaluate call returned, with the step that finds an element it returned again
+interface RemoteEvaluation extends EvaluateResult {
+  step: EvaluateStep
+}
+
 // .its() and .invoke() are synchronous queries that retry, while the agent answers asynchronously,
 // so each attempt starts a call and the query reads what the last finished call returned
 export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs['kind'], path: string | number, args: unknown[], multiple: boolean, cmd: string) => {
-  const step: EvaluateStep = { type: 'evaluate', kind, path: String(path), args: args.map(toPageValue) }
-  let result: EvaluateResult | undefined
+  let result: RemoteEvaluation | undefined
   let error: Error | undefined
   let pending = false
   // a call starts only once a retry has seen the last outcome, so .invoke() runs once unless an assertion retries it
   let unseen = false
 
-  const evaluate = (subject: RemoteSubject): EvaluateResult => {
+  return (subject: RemoteSubject): RemoteEvaluation => {
     if (args.some((arg) => typeof arg === 'function')) {
       $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd }, errProps: { retry: false } })
     }
@@ -175,9 +179,13 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
     if (!pending && !unseen) {
       pending = true
 
+      // copied when the call starts, so the legacy driver never walks the arguments and a change made to them
+      // after the command was queued still reaches the AUT
+      const step: EvaluateStep = { type: 'evaluate', kind, path: String(path), args: args.map(toPageValue) }
+
       callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: step.path, args: step.args, multiple })
       .then((value) => {
-        result = value
+        result = { ...value, step }
         error = undefined
       }, (err) => {
         error = err
@@ -202,9 +210,6 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
 
     return result
   }
-
-  // the step that finds an element the path or call returns again, for fromEvaluatedValue
-  return Object.assign(evaluate, { step })
 }
 
 // `{ multiple: true }` yields an array of each item's value. Without it, a failed read of an array subject

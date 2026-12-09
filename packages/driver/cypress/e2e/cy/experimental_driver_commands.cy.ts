@@ -127,6 +127,10 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     'its an HTMLCollection yields a locator for its elements': () => {
       cy.get('#list').its('children').should('have.length', 3).last().should('have.text', 'Three')
     },
+    'its a subclass of HTMLCollection yields a locator for its elements': () => {
+      cy.get('#form').its('elements').should('have.length', 5)
+      cy.get('#fruit').its('options').last().should('have.value', 'banana')
+    },
     'invoke a method that returns a NodeList yields a locator for its elements': () => {
       cy.get('#list').invoke('querySelectorAll', '.item').eq(1).should('have.id', 'two')
     },
