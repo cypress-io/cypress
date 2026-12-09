@@ -449,6 +449,11 @@ const driverConfigOptions: Array<DriverConfigOption> = [
     validation: validate.isNumber,
     overrideLevel: 'any',
   }, {
+    name: 'testTimeout',
+    defaultValue: 0,
+    validation: validate.isNumber,
+    overrideLevel: 'suiteOrTest',
+  }, {
     name: 'testIsolation',
     defaultValue: true,
     validation: (key: string, value: any, opts: ValidationOptions) => {

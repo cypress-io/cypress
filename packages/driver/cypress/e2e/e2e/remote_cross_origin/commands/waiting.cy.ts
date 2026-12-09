@@ -1,6 +1,5 @@
 /* eslint-disable cypress/no-unnecessary-waiting -- these specs test cy.wait itself, including waiting a fixed time */
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}
+import { spyOnDriverSetTimeout } from '../../../../support/utils'
 
 // the agent's world shares the AUT's origin, so these requests come from the cross-origin AUT
 const fetchInAut = (...urls: string[]) => {
@@ -17,10 +16,10 @@ describe('experimental driver: waiting in a cross-origin AUT', () => {
 
   context('number', () => {
     it('waits for the specified value', () => {
-      const delay = cy.spy(Cypress.Promise, 'delay')
+      const setTimeout = spyOnDriverSetTimeout()
 
       cy.wait(50).then(() => {
-        expect(delay).to.be.calledWith(50, 'wait')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
   })

@@ -1,10 +1,15 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import { existsSync } from 'fs'
-import { glob } from 'fs/promises'
+import { glob, readdir, rm } from 'fs/promises'
 import { getPackageDetailsFromPatchFilename } from 'patch-package/dist/PackageDetails'
 import path from 'path'
 import type webpack from 'webpack'
+import { promisify } from 'util'
+import zlib from 'zlib'
+
+const brotliCompress = promisify(zlib.brotliCompress)
+const gzip = promisify(zlib.gzip)
 
 const commonConfig = getCommonConfig()
 const CopyWebpackPlugin = getCopyWebpackPlugin()
@@ -210,7 +215,65 @@ const assertNoPrebuiltNisePlugin = assertNotBundledPlugin(
   'nise should resolve to nise/lib/index.js and @sinonjs/text-encoding to an empty module, so check niseAliases.',
 )
 
-const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin]
+// Writes `cypress_runner.js.br` and `cypress_runner.js.gz` beside
+// `cypress_runner.js`, and the same for each other JS and CSS asset. The
+// server's runner controller sends these instead of compressing the bundle
+// again for every spec. Other builds delete them before compiling, because
+// `yarn watch` doesn't clear `dist` and the server would keep sending a stale
+// copy left by an earlier production build.
+const precompressPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    const isPrecompressed = (name: string) => /\.(?:js|css)$/.test(name)
+
+    if (process.env.NODE_ENV !== 'production') {
+      const removeSiblings = async () => {
+        const files = await readdir(compiler.outputPath).catch((err) => {
+          if (err.code === 'ENOENT') {
+            return []
+          }
+
+          throw err
+        })
+
+        await Promise.all(files.filter((file) => /\.(?:js|css)\.(?:br|gz)$/.test(file)).map((file) => rm(path.join(compiler.outputPath, file), { force: true })))
+      }
+
+      compiler.hooks.beforeRun.tapPromise('Precompress', removeSiblings)
+      compiler.hooks.watchRun.tapPromise('Precompress', removeSiblings)
+
+      return
+    }
+
+    // The async zlib calls run in parallel on libuv's thread pool rather than
+    // one after another on the main thread.
+    compiler.hooks.thisCompilation.tap('Precompress', (compilation) => {
+      compilation.hooks.processAssets.tapPromise({ name: 'Precompress', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER }, async (assets) => {
+        const siblings = await Promise.all(Object.entries(assets).filter(([name]) => isPrecompressed(name)).flatMap(([name, asset]) => {
+          const source = asset.buffer()
+
+          return [
+            // Quality 9, not the maximum of 11: the server sends these over
+            // localhost, where 11's smaller output saves next to nothing, and
+            // 11 takes many times longer to compress.
+            brotliCompress(source, {
+              params: {
+                [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
+                [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
+              },
+            }).then((compressed) => ({ file: `${name}.br`, compressed })),
+            gzip(source, { level: zlib.constants.Z_BEST_COMPRESSION }).then((compressed) => ({ file: `${name}.gz`, compressed })),
+          ]
+        }))
+
+        for (const { file, compressed } of siblings) {
+          compilation.emitAsset(file, new compiler.webpack.sources.RawSource(compressed))
+        }
+      })
+    })
+  },
+}
+
+const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin, precompressPlugin]
 
 const mainConfig: webpack.Configuration = {
   ...commonConfig,

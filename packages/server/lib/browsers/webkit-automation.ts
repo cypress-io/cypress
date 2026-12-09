@@ -227,7 +227,7 @@ export class WebKitAutomation {
   }
 
   private async markAutIframeRequests () {
-    function isAutIframeRequest (request: playwright.Request) {
+    const isAutIframeRequest = (request: playwright.Request) => {
       // is an iframe
       if (request.resourceType() !== 'document') return false
 
@@ -240,8 +240,10 @@ export class WebKitAutomation {
         return false
       }
 
-      // is a top-level iframe (only 1 parent in chain)
-      return !!frame.parentFrame() && !frame.parentFrame()?.parentFrame()
+      // the route covers the whole context, so it also sees popups the AUT opens
+      return frame.page() === this.page
+        // is a top-level iframe (only 1 parent in chain)
+        && !!frame.parentFrame() && !frame.parentFrame()?.parentFrame()
         // is not the runner itself
         && !request.url().includes('__cypress')
     }

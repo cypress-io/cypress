@@ -57,6 +57,7 @@ exports['module api and after:run results'] = `
     "slowTestThreshold": 10000,
     "scrollBehavior": "top",
     "taskTimeout": 60000,
+    "testTimeout": 0,
     "testIsolation": true,
     "trashAssetsBeforeRuns": true,
     "trustedCertificates": [],
