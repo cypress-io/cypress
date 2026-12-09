@@ -37,12 +37,28 @@ const parseSemanticReleaseOutput = (output) => {
   }
 }
 
+const semanticReleaseOptions = () => {
+  // Drops yarn's npm_package_* vars: semantic-release masks the value of any env var whose
+  // name contains "key", so npm_package_keywords_2=cypress makes every "cypress" in the
+  // release notes "[secure]"
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('npm_package_')))
+
+  // semantic-release v19 upgraded to npm v8 which supports workspaces. When
+  // running semantic-release, npm thinks that our lerna workspace is an npm
+  // workspace. When npm executes commands that modify the workspace, it will
+  // check the validity of the workspace. We don't want this to happen since
+  // since we don't use npm and our links/peerDependencies make npm unhappy.
+  // We disable the workspace update via the NPM_CONFIG_WORKSPACES_UPDATE=false
+  // env variable.
+  return { env: { ...env, NPM_CONFIG_WORKSPACES_UPDATE: false }, extendEnv: false }
+}
+
 // in addition to getting the next version that's going to be released
 // this serves as a good double check that the release will work before we actually do it
 const getNextVersion = async (name) => {
   // we cannot use the semantic-release javascript api
   // since it will break semantic-release-monorepo plugin
-  const { stdout } = await execa('npx', ['lerna', 'exec', '--scope', name, '--', 'npx', '--no-install', 'semantic-release', '--dry-run'])
+  const { stdout } = await execa('npx', ['lerna', 'exec', '--scope', name, '--', 'npx', '--no-install', 'semantic-release', '--dry-run'], semanticReleaseOptions())
 
   return parseSemanticReleaseOutput(stdout).nextVersion
 }
@@ -146,18 +162,11 @@ const releasePackages = async (packages) => {
   // so we run them one by one to avoid this
   for (const name of packages) {
     console.log(`\nReleasing ${name}...`)
-    // semantic-release v19 upgraded to npm v8 which supports workspaces. When
-    // running semantic-release, npm thinks that our lerna workspace is an npm
-    // workspace. When npm executes commands that modify the workspace, it will
-    // check the validity of the workspace. We don't want this to happen since
-    // since we don't use npm and our links/peerDependencies make npm unhappy.
-    // We disable the workspace update via the NPM_CONFIG_WORKSPACES_UPDATE=false
-    // env variable.
     try {
       const { stdout } = await execa(
         'npx',
         ['lerna', 'exec', '--scope', name, '--', 'npx', '--no-install', 'semantic-release'],
-        { env: { NPM_CONFIG_WORKSPACES_UPDATE: false } },
+        semanticReleaseOptions(),
       )
 
       console.log(`Released ${name} successfully:`)
