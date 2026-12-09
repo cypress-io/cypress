@@ -225,21 +225,27 @@ const updateBrowserVersionsFile = ({
   latestFirefoxStableVersion,
   latestFirefoxBetaVersion,
 }) => {
-  const doc = yaml.parseDocument(fs.readFileSync(CIRCLECI_WORKFLOWS_FILEPATH, 'utf8'))
+  let source = fs.readFileSync(CIRCLECI_WORKFLOWS_FILEPATH, 'utf8')
+  const doc = yaml.parseDocument(source)
 
-  const currentChromeStableYamlRef = doc.contents.items.find((item) => item.key.value === CHROME_STABLE_KEY)
-  const currentChromeBetaYamlRef = doc.contents.items.find((item) => item.key.value === CHROME_BETA_KEY)
-  const currentChromeForTestingYamlRef = doc.contents.items.find((item) => item.key.value === CHROME_FOR_TESTING_STABLE_KEY)
-  const currentFirefoxStableYamlRef = doc.contents.items.find((item) => item.key.value === FIREFOX_STABLE_KEY)
-  const currentFirefoxBetaYamlRef = doc.contents.items.find((item) => item.key.value === FIREFOX_BETA_KEY)
+  // Edits the text in place, since `yaml.stringify` re-wraps every line longer than 80 characters
+  const edits = [
+    [CHROME_STABLE_KEY, latestStableVersion],
+    [CHROME_BETA_KEY, latestBetaVersion],
+    [CHROME_FOR_TESTING_STABLE_KEY, latestChromeForTestingStableVersion],
+    [FIREFOX_STABLE_KEY, latestFirefoxStableVersion],
+    [FIREFOX_BETA_KEY, latestFirefoxBetaVersion],
+  ].map(([key, version]) => {
+    const [start, end] = doc.contents.items.find((item) => item.key.value === key).value.range
 
-  currentChromeStableYamlRef.value.value = latestStableVersion
-  currentChromeBetaYamlRef.value.value = latestBetaVersion
-  currentChromeForTestingYamlRef.value.value = latestChromeForTestingStableVersion
-  currentFirefoxStableYamlRef.value.value = latestFirefoxStableVersion
-  currentFirefoxBetaYamlRef.value.value = latestFirefoxBetaVersion
+    return { start, end, text: JSON.stringify(version) }
+  }).sort((a, b) => b.start - a.start)
 
-  fs.writeFileSync(CIRCLECI_WORKFLOWS_FILEPATH, yaml.stringify(doc), 'utf8')
+  for (const { start, end, text } of edits) {
+    source = `${source.slice(0, start)}${text}${source.slice(end)}`
+  }
+
+  fs.writeFileSync(CIRCLECI_WORKFLOWS_FILEPATH, source, 'utf8')
 }
 
 const updatePRTitle = async ({ context, github, baseBranch, branchName, description }) => {

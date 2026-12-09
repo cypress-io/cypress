@@ -20,24 +20,18 @@ export default defineConfig({
 })
 ```
 
-Function syntax:
+Function syntax with automatic discovery of `vite.config.*` from the project root:
 
 ```ts
-import { fileURLToPath } from 'node:url'
 import { devServer } from '@cypress/vite-dev-server'
 import { defineConfig } from 'cypress'
-
-function resolvePackage (specifier) {
-  return fileURLToPath(import.meta.resolve(specifier))
-}
 
 export default defineConfig({
   component: {
     devServer(devServerConfig) {
       return devServer({
         ...devServerConfig,
-        framework: 'react',
-        viteConfig: resolvePackage('vite.config.mjs')
+        framework: 'react'
       })
     }
   }

@@ -1,10 +1,10 @@
 import { createWriteStream } from 'fs'
 import { ensureDir, remove } from 'fs-extra'
 import { pipeline } from 'stream/promises'
-import { Transform } from 'stream'
+import type { Readable } from 'stream'
 import path from 'path'
 import os from 'os'
-import { Parser } from 'tar'
+import { entries } from 'tar'
 import fetch from 'cross-fetch'
 import Debug from 'debug'
 import { strictAgent } from '@packages/network'
@@ -136,6 +136,25 @@ const wrapAsBundleError = (
   })
 }
 
+// The iterator deliberately has no `return()` method: tar calls it when it reaches the
+// end of the archive, and on a Node Readable it would destroy the body before the rest is verified.
+const verifyingReader = (body: Readable, verifier: ReturnType<typeof createStreamingSignatureVerifier>) => {
+  const iterator = body[Symbol.asyncIterator]()
+
+  return {
+    async next (): Promise<IteratorResult<Uint8Array, undefined>> {
+      const res = await iterator.next()
+
+      if (!res.done) verifier.update(res.value)
+
+      return res
+    },
+    [Symbol.asyncIterator] () {
+      return this
+    },
+  }
+}
+
 const runDownloadAttempt = async ({ url, staging, kind }: StreamDownloadVerifyExtractOptions): Promise<string> => {
   // Each attempt starts from a clean staging dir so retries can't see
   // partial bytes from the previous attempt.
@@ -143,42 +162,6 @@ const runDownloadAttempt = async ({ url, staging, kind }: StreamDownloadVerifyEx
   await ensureDir(staging)
 
   const verifier = createStreamingSignatureVerifier()
-  const tee = new Transform({
-    transform (chunk, _enc, cb) {
-      verifier.update(chunk)
-      cb(null, chunk)
-    },
-  })
-
-  const parser = new Parser({ strict: true })
-  const entryPromises: Promise<void>[] = []
-
-  parser.on('entry', (entry) => {
-    if (entry.type !== 'File') {
-      entry.resume()
-
-      return
-    }
-
-    const targetPath = path.resolve(staging, entry.path)
-
-    if (!isInsideDir(staging, targetPath)) {
-      debug('rejecting entry outside staging: %s', entry.path)
-      entry.resume()
-
-      return
-    }
-
-    const writePromise = (async () => {
-      await ensureDir(path.dirname(targetPath))
-
-      const ws = createWriteStream(targetPath, { mode: entry.mode || 0o644 })
-
-      await pipeline(entry, ws)
-    })()
-
-    entryPromises.push(writePromise)
-  })
 
   const controller = new AbortController()
   const fetchTimeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
@@ -211,14 +194,30 @@ const runDownloadAttempt = async ({ url, staging, kind }: StreamDownloadVerifyEx
     bundleSig = response.headers.get('x-cypress-signature')
     manifestSig = response.headers.get('x-cypress-manifest-signature')
 
+    // Safe because cross-fetch's Node runtime returns a Node Readable as the body.
+    const body = response.body as unknown as Readable
+
     try {
-      // @ts-expect-error - response.body is a Node Readable in cross-fetch's Node runtime
-      await pipeline(response.body, tee, parser)
-      await Promise.all(entryPromises)
+      const reader = verifyingReader(body, verifier)
+
+      for await (const entry of entries(reader, { strict: true })) {
+        if (entry.type !== 'File') continue
+
+        const targetPath = path.resolve(staging, entry.path)
+
+        if (!isInsideDir(staging, targetPath)) {
+          debug('rejecting entry outside staging: %s', entry.path)
+          continue
+        }
+
+        await ensureDir(path.dirname(targetPath))
+        await pipeline(entry.body, createWriteStream(targetPath, { mode: entry.mode || 0o644 }))
+      }
+
+      // The signature covers the whole body, including what follows the end of the archive.
+      for (let res = await reader.next(); !res.done; res = await reader.next()) { /* verify only */ }
     } catch (err: any) {
-      // Drain any in-flight entry writes so they don't surface as unhandled
-      // rejections after the pipeline has already errored.
-      await Promise.allSettled(entryPromises)
+      body.destroy()
 
       throw wrapAsBundleError(err, url, kind, 'extract')
     }

@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'util'
 import vm from 'vm'
 import { structuredPatch } from 'diff'
 import jsesc from 'jsesc'
+import { currentRetry } from './currentRetry'
 
 type Snapshots = Record<string, unknown>
 
@@ -12,16 +13,10 @@ interface SnapshotOptions {
   allowSharedSnapshot?: boolean
 }
 
-interface CurrentTest {
-  file?: string
-  fullTitle: () => string
-  currentRetry: () => number
-}
-
 // Resolved from this file because tests change process.cwd() while they run
 const SNAPSHOTS_DIR = path.join(__dirname, '..', '__snapshots__')
 
-let currentTest: CurrentTest | undefined
+let currentTest: Mocha.Test | undefined
 
 let unnamedCount = 0
 
@@ -34,7 +29,7 @@ beforeEach(function () {
   unnamedCount = 0
 
   // A retried test starts again, so it may reuse the keys from its failed attempt.
-  if (!currentTest?.currentRetry()) {
+  if (!currentTest || !currentRetry(currentTest)) {
     return
   }
 

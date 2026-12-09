@@ -5,10 +5,10 @@ import {
   trimInnerText,
   shouldBeCalledWithCount,
   shouldBeCalledOnce,
+  spyOnDriverSetTimeout,
 } from '../../../support/utils'
 
 const { _, $ } = Cypress
-const { Promise } = Cypress
 
 const expectTextEndsWith = (expected) => {
   return ($el) => {
@@ -137,12 +137,14 @@ describe('src/cy/commands/actions/type - #type', () => {
   })
 
   it('delays 50ms before resolving', () => {
+    let setTimeout
+
     cy.$$(':text:first').on('change', (e) => {
-      cy.spy(Promise, 'delay')
+      setTimeout = spyOnDriverSetTimeout()
     })
 
     cy.get(':text:first').type('foo{enter}').then(() => {
-      expect(Promise.delay).to.be.calledWith(50, 'type')
+      expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
     })
   })
 
@@ -3137,6 +3139,13 @@ describe('src/cy/commands/actions/type - #type', () => {
           expect(consoleProps.props['Applied To']).to.eq($input.get(0))
           expect(consoleProps.props.Coords.x).to.be.closeTo(fromElWindow.x, 1)
           expect(consoleProps.props.Coords.y).to.be.closeTo(fromElWindow.y, 1)
+        })
+      })
+
+      it('shows a number it typed as a string', () => {
+        // @ts-expect-error - numbers work in text inputs only and error in other inputs
+        cy.get('input:first').type(123).then(function () {
+          expect(this.lastLog.invoke('consoleProps').props.Typed).to.eq('123')
         })
       })
 

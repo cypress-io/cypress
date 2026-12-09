@@ -1,4 +1,4 @@
-import { baseConfig, compatConfig, frontendOverrides, graphqlConfig, jsonConfig, mochaConfig, regexpConfig } from '@packages/eslint-config'
+import { baseConfig, compatConfig, frontendOverrides, frontendReactConfig, graphqlConfig, jsonConfig, mochaConfig, regexpConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
@@ -6,6 +6,7 @@ export default [
   ...jsonConfig,
   ...compatConfig,
   ...frontendOverrides,
+  frontendReactConfig(),
   ...graphqlConfig(),
   // The component specs' `specPattern` also takes in `*.spec.*` files
   ...mochaConfig.map((block) => ({ ...block, files: ['src/**/*.spec.{js,jsx,ts,tsx}'] })),
