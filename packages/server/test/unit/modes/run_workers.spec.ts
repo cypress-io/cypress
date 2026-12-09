@@ -395,6 +395,42 @@ describe('lib/modes/run-workers', () => {
       expect(child.kill).not.toHaveBeenCalled()
     })
 
+    it('does not reply to a worker whose IPC channel closed while its bundle was building', async () => {
+      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+      let finishBundle!: (outputPath: string) => void
+      const bundle = vi.fn(() => new Promise<string>((resolve) => finishBundle = resolve))
+
+      vi.mocked(spawn).mockReturnValue(child as any)
+      startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle, write: () => {} })
+
+      child.emit('message', { type: 'bundle', id: 1, filePath: '/projects/storefront/cypress/e2e/a.cy.ts' })
+      child.connected = false
+      child.emit('message', { type: 'claim' })
+      finishBundle('/tmp/cypress/bundles/a.cy.ts.js')
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(child.send).not.toHaveBeenCalled()
+    })
+
+    it('prints the output held for its own spec when that spec throws before afterSpecRun', async () => {
+      const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+      const hooks = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, bundle: vi.fn(), write: () => {} }).hooks()
+
+      try {
+        expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts' })
+
+        process.stdout.write('Running: a.cy.ts\n')
+        expect(write).not.toHaveBeenCalled()
+
+        hooks.releaseOutput()
+
+        expect(write).toHaveBeenCalledWith('Running: a.cy.ts\n')
+        expect(process.stdout.write).toBe(write)
+      } finally {
+        write.mockRestore()
+      }
+    })
+
     it('has a spawned worker claim its first spec only after the coordinator starts the run', async () => {
       const sent: any[] = []
       const channel = Object.assign(new EventEmitter(), { send: (message: any) => sent.push(message) > 0 })

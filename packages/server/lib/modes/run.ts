@@ -1346,6 +1346,11 @@ async function ready (options: ReadyOptions) {
       collectRuns: coordinatorHooks?.collectRuns,
       startWorkers: coordinator?.startRun,
       shard: shardSummary,
+    }).catch((err) => {
+      // the caller prints this error, which would otherwise land in the output still held for the coordinator's spec
+      coordinatorHooks?.releaseOutput()
+
+      throw err
     })
 
     if (isWorker) {

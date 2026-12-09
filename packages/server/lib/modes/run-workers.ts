@@ -337,6 +337,8 @@ export interface Coordinator {
   hooks: (cloud?: SpecRunHooks) => Required<SpecRunHooks> & {
     /** Resolves with every worker's runs, in spec order, once all workers have exited. */
     collectRuns: (ownRuns: RunResult[]) => Promise<RunResult[]>
+    /** Prints the output held for the coordinator's current spec, for when that spec throws and `afterSpecRun` never runs. */
+    releaseOutput: () => void
   }
   /** Resolves once the shared component testing dev server has compiled every spec in the run. */
   compileDevServerSpecs: () => void | Promise<void>
@@ -439,17 +441,16 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
     child.stdout!.setEncoding('utf8')
     child.stdout!.on('data', (chunk: string) => output.write(chunk))
 
+    // Sending to a worker that has exited emits an unhandled 'error' that would crash the coordinator and every other worker's run
+    const reply = (message: CoordinatorMessage) => {
+      if (child.connected) child.send(message)
+    }
+
     child.on('message', (message: WorkerMessage) => {
       if (message.type === 'awaitRunStart') {
-        void runStarted.then(() => {
-          const reply: CoordinatorMessage = { type: 'runStarted' }
-
-          if (child.connected) child.send(reply)
-        })
+        void runStarted.then(() => reply({ type: 'runStarted' }))
       } else if (message.type === 'claim') {
-        const reply: CoordinatorMessage = { type: 'claimed', claim: queue.claim(index) }
-
-        child.send(reply)
+        reply({ type: 'claimed', claim: queue.claim(index) })
       } else if (message.type === 'started') {
         queue.start(index, message.spec)
       } else if (message.type === 'specResult') {
@@ -458,28 +459,22 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
         const { id, filePath } = message
 
         Promise.resolve(bundle(filePath)).then((outputPath) => {
-          const reply: CoordinatorMessage = { type: 'bundled', id, outputPath }
-
-          child.send(reply)
+          reply({ type: 'bundled', id, outputPath })
         }, (err) => {
-          const reply: CoordinatorMessage = { type: 'bundleError', id, error: toBundleError(err) }
-
-          child.send(reply)
+          reply({ type: 'bundleError', id, error: toBundleError(err) })
         })
       } else if (message.type === 'finished') {
         finished = true
       } else if (message.type === 'devServerSpecs') {
         const { id } = message
 
-        const reply = (err?: Error) => {
+        const onCompiled = (err?: Error) => {
           if (err) debug('could not update the dev server specs for worker %d: %o', index, err)
 
-          const updated: CoordinatorMessage = { type: 'devServerSpecsUpdated', id }
-
-          if (child.connected) child.send(updated)
+          reply({ type: 'devServerSpecsUpdated', id })
         }
 
-        Promise.resolve(compileDevServerSpecs()).then(() => reply(), reply)
+        Promise.resolve(compileDevServerSpecs()).then(() => onCompiled(), onCompiled)
       }
     })
 
@@ -540,6 +535,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
 
           return queue.runsInSpecOrder()
         },
+        releaseOutput: printOwnOutput,
       }
     },
   }
