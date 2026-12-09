@@ -3,7 +3,7 @@ import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-ke
 
 // the experimental driver's snapshot, which the server holds until the runner fetches it by id
 export interface RemoteSnapshotRef {
-  remote: { id: PromiseLike<string> }
+  remote: { id: PromiseLike<string>, subjectInFrame?: boolean }
 }
 
 // stands for the live AUT, which a remote snapshot is shown over rather than in place of
@@ -219,6 +219,9 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     el.replaceWith(img)
     elements[position] = img
   })
+
+  // a sandbox without allow-scripts already stops a refresh in the browsers checked; this doesn't rely on it
+  parsed.querySelectorAll('meta[http-equiv="refresh" i]').forEach((meta) => meta.remove())
 
   // relative URLs resolve against the AUT's page, not the runner's
   const base = parsed.createElement('base')

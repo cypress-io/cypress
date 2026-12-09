@@ -414,6 +414,39 @@ describe('remote snapshot store', () => {
         expect(await store.getCompressed(released.id)).toBeUndefined()
       })
 
+      it('keeps a canvas image a snapshot still being stored shows when the store is full', async () => {
+        const large = doc({ html: `<!DOCTYPE html><html><body>${crypto.randomBytes(3000).toString('base64')}</body></html>` })
+
+        store = new RemoteSnapshotStore(dir, (await gzip(JSON.stringify(large))).length + 10)
+
+        const writeFile = fs.promises.writeFile
+        let written!: () => void
+        const snapshotWritten = new Promise<void>((resolve) => {
+          written = resolve
+        })
+        let imageStored!: () => void
+        const held = new Promise<void>((resolve) => {
+          imageStored = resolve
+        })
+
+        vi.spyOn(fs.promises, 'writeFile').mockImplementationOnce(async (...args: Parameters<typeof writeFile>) => writeFile(...args)).mockImplementationOnce(async (...args: Parameters<typeof writeFile>) => {
+          imageStored()
+          await snapshotWritten
+
+          return writeFile(...args)
+        })
+
+        const shown = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
+
+        await held
+        await store.settle((await store.capture(vi.fn().mockResolvedValue(ok(large)), { context: {} })).id)
+        written()
+
+        const { canvasImage } = (await read(shown.id)).elements[4]
+
+        expect(await store.getImage(canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
+      })
+
       it('keeps a canvas image a snapshot still being stored shows', async () => {
         const first = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
 
@@ -515,6 +548,47 @@ describe('remote snapshot store', () => {
       await store.settle(evicting.id)
 
       expect(await read(again.id)).toEqual(ada)
+    })
+
+    it('leaves the new spec\'s snapshots alone when an earlier spec\'s snapshot finishes storing', async () => {
+      const [ada, grace] = [sized('Ada'), sized('Grace')]
+
+      store = new RemoteSnapshotStore(dir, (await storedSize(grace)) - 10)
+
+      const mkdir = fs.promises.mkdir
+      let written!: () => void
+      const earlierWritten = new Promise<void>((resolve) => {
+        written = resolve
+      })
+
+      // holds the earlier snapshot's write until after the clear, which it then still completes
+      const firstGeneration = expect.stringMatching(/[/\\]0$/)
+
+      vi.spyOn(fs.promises, 'mkdir').mockImplementation(async (...args: Parameters<typeof mkdir>) => {
+        if (firstGeneration.asymmetricMatch(String(args[0]))) {
+          await earlierWritten
+        }
+
+        return mkdir(...args)
+      })
+
+      await store.capture(vi.fn().mockResolvedValue(ok(ada)), { context: {} })
+
+      await vi.waitFor(() => expect(fs.promises.mkdir).toHaveBeenCalledWith(firstGeneration, expect.anything()))
+      await store.clear()
+
+      const current = await store.capture(vi.fn().mockResolvedValue(ok(grace)), { context: {} })
+
+      await store.settle(current.id)
+
+      const rm = vi.spyOn(fs.promises, 'rm')
+
+      written()
+      // the clear forgot the earlier capture, so settle can't wait for it
+      await vi.waitFor(() => expect(rm).toHaveBeenCalledWith(firstGeneration, expect.anything()))
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      expect(await read(current.id)).toEqual(grace)
     })
 
     it('counts an image shown by two canvases once', async () => {

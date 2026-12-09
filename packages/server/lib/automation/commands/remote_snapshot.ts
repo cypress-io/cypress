@@ -311,6 +311,10 @@ export class RemoteSnapshotStore {
 
     const hash = await this.write(JSON.stringify(document), 'snapshot', 'json.gz', cleared, holds, (json) => gzip(json))
 
+    if (cleared !== this.cleared) {
+      return undefined
+    }
+
     // an image stays newer than every snapshot that shows it, so eviction drops those snapshots first
     images.forEach((imageHash) => this.touch(imageHash))
     this.shows.set(hash, images)
@@ -432,6 +436,10 @@ export class RemoteSnapshotStore {
     for (const [hash, blob] of this.blobs) {
       if (this.storedBytes <= this.maxBytes || hash === keep) {
         break
+      }
+
+      if (this.held.has(hash)) {
+        continue
       }
 
       this.blobs.delete(hash)

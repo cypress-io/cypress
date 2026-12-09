@@ -106,10 +106,11 @@ export class RemoteSnapshotFrame {
     const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, imageUrl)
 
     // a frame's agent measures click coordinates in that frame's viewport, so its subject is highlighted there
-    const highlightDoc = findHighlightedDocument(doc, highlightAttr)
+    // and coordinates measured in an iframe whose subject is gone have no document to go in
+    const highlightDoc = findHighlightedDocument(doc, highlightAttr) ?? (coords && !remote.subjectInFrame ? doc : undefined)
 
-    if (highlightDoc || coords) {
-      this.highlight(highlightDoc ?? doc, { coords, highlightAttr })
+    if (highlightDoc) {
+      this.highlight(highlightDoc, { coords, highlightAttr })
     }
 
     await settle(images.map((img) => img.decode().catch(() => {})))

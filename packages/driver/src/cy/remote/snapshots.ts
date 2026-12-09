@@ -17,7 +17,8 @@ const SNAPSHOT_AUTOMATION = ['remote:snapshot', 'remote:snapshot:settle', 'remot
 // What a command log snapshot holds in the experimental driver. The DOM stays on the server, and
 // the runner fetches it by id when the snapshot is shown.
 class RemoteSnapshotHandle {
-  constructor (readonly id: PromiseLike<string>) {}
+  // a subject in an iframe has its click coordinates measured in that frame
+  constructor (readonly id: PromiseLike<string>, readonly subjectInFrame: boolean) {}
 }
 
 const isRemoteSnapshot = (value: unknown): value is RemoteSnapshot => typeof value === 'object' && value !== null && Reflect.get(value, 'remote') instanceof RemoteSnapshotHandle
@@ -57,7 +58,8 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
   }
 
   const take = (subject?: RemoteLocator) => {
-    const request: RemoteSnapshotRequest = { context: getContext(Cypress), highlight: highlightOf(subject) }
+    const highlight = highlightOf(subject)
+    const request: RemoteSnapshotRequest = { context: getContext(Cypress), highlight }
     const id = Promise.resolve(automation.call(Cypress, 'remote:snapshot', request))
     .then((result: unknown) => {
       if (!isSnapshotResult(result)) {
@@ -83,7 +85,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
       }
     })
 
-    return new RemoteSnapshotHandle(id)
+    return new RemoteSnapshotHandle(id, Boolean(highlight?.frames.length))
   }
 
   const clear = () => {

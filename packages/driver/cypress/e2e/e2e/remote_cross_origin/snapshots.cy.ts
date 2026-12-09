@@ -106,6 +106,22 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('keeps a snapshot a spec bridge already took', () => {
+    const preprocessed = {
+      name: 'from the spec bridge',
+      body: { get: () => Cypress.$(document.createElement('body')).append('<p id="from-bridge">Hello, Ada Lovelace</p>') },
+      htmlAttrs: {},
+      styles: { headStyles: [], bodyStyles: [] },
+    }
+
+    cy.then(() => {
+      const snapshot = cy.createSnapshot(preprocessed.name, null, preprocessed)
+
+      expect(snapshot).not.to.have.property('remote')
+      expect(snapshot.body.get().find('#from-bridge').text()).to.eq('Hello, Ada Lovelace')
+    })
+  })
+
   it('highlights a subject in a cross-origin frame', () => {
     cy.get('#cross').frame().find('#inner').frame().find('#child-check').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
       const [inner] = frameDocuments(frameDocuments(doc)[0])

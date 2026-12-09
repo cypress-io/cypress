@@ -166,6 +166,24 @@ describe('renderRemoteSnapshot', () => {
     expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['second'])
   })
 
+  it('stays on the snapshot of a page with a meta refresh', () => {
+    const doc = render({
+      html: `<!DOCTYPE html><html><head><meta http-equiv="Refresh" content="0; url=${window.location.origin}/"></head><body><p id="greeting">Hello, Ada Lovelace</p></body></html>`,
+      baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
+      scroll: { x: 0, y: 0 },
+      keys: [key('html'), key('head'), key('meta', { 'http-equiv': 'Refresh', content: `0; url=${window.location.origin}/` }), key('body'), key('p', { id: 'greeting' })],
+      elements: {},
+      adoptedSheets: [],
+      frames: {},
+    })
+    const frame = Array.from(document.querySelectorAll('iframe')).find((iframe) => iframe.contentDocument === doc)
+
+    // a 0-second refresh would have navigated by then
+    return new Promise((resolve) => setTimeout(resolve, 500)).then(() => {
+      expect(frame?.contentDocument?.querySelector('#greeting')?.textContent).to.eq('Hello, Ada Lovelace')
+    })
+  })
+
   // the page's own frame is sandboxed without allow-same-origin, which would keep the runner out of it
   it('draws a frame the page sandboxed, still without running its scripts', () => {
     const src = 'http://www.foobar.com:3500/fixtures/remote-snapshot-child.html'

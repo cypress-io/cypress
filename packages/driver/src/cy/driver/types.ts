@@ -37,7 +37,7 @@ export interface Driver {
   pauseTimers?: (shouldPause: boolean) => unknown
   // called before each cy.$$ query, which it can stop by throwing
   beforeJquery?: (selector: unknown, context: unknown) => void
-  // takes a command log snapshot in place of copying the AUT's DOM
+  // takes a command log snapshot in place of copying the AUT's DOM; one a spec bridge sends is still reified as legacy does
   takeSnapshot?: (name: string | undefined, relatedLog: Log | undefined) => RemoteSnapshot
   // what an automation call must wait for before it's sent, if anything
   beforeAutomation?: (message: string) => PromiseLike<unknown> | undefined

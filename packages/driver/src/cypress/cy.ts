@@ -356,7 +356,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     const snapshots = createSnapshots(jquery.$$, state)
 
     this.createSnapshot = (name?, $elToHighlight?, preprocessedSnapshot?, relatedLog?) => {
-      if (this.driver.takeSnapshot) {
+      // a spec bridge's snapshot arrives already taken
+      if (this.driver.takeSnapshot && !preprocessedSnapshot) {
         return this.driver.takeSnapshot(name, relatedLog)
       }
 
