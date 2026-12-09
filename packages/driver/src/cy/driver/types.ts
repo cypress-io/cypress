@@ -26,6 +26,10 @@ export interface Driver {
   // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
+  // the AUT's URL when it's cross-origin, since nothing in it answers the legacy driver's postMessage
+  getAutUrl?: () => PromiseLike<string>
+  resetTimers?: () => unknown
+  pauseTimers?: (shouldPause: boolean) => unknown
   // throws when cy.$$ can't reach the AUT
   beforeJquery?: (selector: unknown, context: unknown) => void
   // a command log snapshot, in place of a copy of the AUT's DOM

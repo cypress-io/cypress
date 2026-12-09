@@ -297,7 +297,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     const retries = createRetries(Cypress, state, this.timeout, this.clearTimeout, this.whenStable, onFinishAssertions)
 
     this.retry = retries.retry
-    this.retryIfCommandAUTOriginMismatch = retries.retryIfCommandAUTOriginMismatch
+    this.retryIfCommandAUTOriginMismatch = (fn, timeout) => {
+      // a driver that reaches the AUT through automation can run the command whatever the AUT's origin
+      return this.driver.readsAutDirectly ? retries.retryIfCommandAUTOriginMismatch.call(this, fn, timeout) : Promise.try(fn)
+    }
 
     const jquery = createJQuery(state)
 
@@ -312,7 +315,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     const location = createLocation(state)
 
     this.getRemoteLocation = location.getRemoteLocation
-    this.getCrossOriginRemoteLocation = location.getCrossOriginRemoteLocation
+    this.getCrossOriginRemoteLocation = (win?) => location.getCrossOriginRemoteLocation(win, this.driver.getAutUrl)
 
     const focused = createFocused(state)
 
@@ -334,8 +337,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     const timer = createTimer(Cypress)
 
-    this.pauseTimers = timer.pauseTimers
-    this.resetTimer = timer.reset
+    this.pauseTimers = (shouldPause) => (this.driver.pauseTimers ?? timer.pauseTimers)(shouldPause)
+    this.resetTimer = () => (this.driver.resetTimers ?? timer.reset)()
 
     const { expect } = createChai!(specWindow, state, this.assert)
 
@@ -392,7 +395,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     handleCrossOriginCookies(Cypress)
 
-    // last, since the driver can replace members set above
     this.driver = createDriver(Cypress, this, state)
   }
 

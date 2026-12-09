@@ -3,8 +3,6 @@ import Promise from 'bluebird'
 import type { RemoteAutCall, RemoteDialog, RemoteNavigation, RemoteUncaughtException } from '@packages/types'
 
 import $errUtils from '../../cypress/error_utils'
-import $utils from '../../cypress/utils'
-import { $Location } from '../../cypress/location'
 import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
@@ -27,27 +25,6 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   const callAut = (call: RemoteAutCall) => Promise.resolve(Cypress.automation('remote:aut:call', call)).catch(() => {})
   const getAutUrl = () => Promise.resolve(Cypress.automation('get:aut:url', {}))
 
-  cy.resetTimer = () => callAut({ method: 'timers', args: ['reset'] })
-  cy.pauseTimers = (shouldPause) => callAut({ method: 'timers', args: ['pause', Boolean(shouldPause)] })
-
-  // cookie commands work through automation whatever the AUT's origin
-  cy.retryIfCommandAUTOriginMismatch = (fn) => Promise.try(fn)
-
-  cy.getCrossOriginRemoteLocation = async (win?: Window) => {
-    const autWindow = win ?? state('window')
-
-    if (!autWindow) {
-      return $Location.create('')
-    }
-
-    try {
-      return $Location.create($utils.locToString(autWindow))
-    } catch (e) {
-      // nothing in a cross-origin AUT answers the postMessage the legacy driver sends
-      return $Location.create(await getAutUrl())
-    }
-  }
-
   const remoteSnapshots = createRemoteSnapshots(Cypress)
 
   remoteSnapshots.clear()
@@ -65,6 +42,9 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   return {
     commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
+    getAutUrl,
+    resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),
+    pauseTimers: (shouldPause) => callAut({ method: 'timers', args: ['pause', Boolean(shouldPause)] }),
 
     beforeJquery (selector, context) {
       // without a context jQuery searches the runner's document, since the AUT's is cross-origin
