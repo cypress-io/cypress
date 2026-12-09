@@ -157,6 +157,24 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('highlights the subject of an assertion that retried', () => {
+    let assertLog: Cypress.Log | undefined
+
+    cy.on('log:added', (attrs, log) => {
+      if (attrs.name === 'assert') {
+        assertLog = log
+      }
+    })
+
+    cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); setTimeout(() => document.getElementById('open-host').shadowRoot.getElementById('in-shadow').classList.add('later'), 300)`)
+    cy.get('body').trigger('click', { force: true })
+    cy.get('#open-host').shadow().find('#in-shadow').should('have.class', 'later').then(() => {
+      return idOf(cy.createSnapshot('snapshot', undefined, undefined, assertLog))
+    }).then(fetchSnapshot).then((doc) => {
+      expect(highlighted(doc)).to.deep.eq([{ tag: 'span', highlight: true }])
+    })
+  })
+
   it('highlights the subject of each of two snapshots taken at once', () => {
     cy.get('#cross').frame().find('#child-check').then((subject) => {
       return Promise.all([takeSnapshot(subject), takeSnapshot(subject)])

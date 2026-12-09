@@ -804,7 +804,12 @@ export class Log {
     })
 
     // 2. merge in any other properties
-    return this.set(log.get())
+    this.set(log.get())
+
+    // a remote subject lives outside the attributes, which carry only its `$el: undefined` placeholder
+    this.remoteSubject = log.remoteSubject
+
+    return this
   }
 
   _shouldAutoEnd () {
