@@ -225,6 +225,9 @@ function headerValueOf (entries: Protocol.Fetch.HeaderEntry[] | undefined, heade
 // so a full comparison would flag every HTTP/1.1 redirect as changed.
 const REDIRECT_FOLLOW_HEADERS = ['location', 'referrer-policy']
 
+// Headers Chrome checks before it lets a document load in a frame.
+const FRAME_EMBEDDING_HEADERS = ['x-frame-options', 'content-security-policy']
+
 /**
  * Fulfill only when continueResponse would leave the Network record out of
  * sync with what the page received; continue everything else, since
@@ -247,6 +250,14 @@ const REDIRECT_FOLLOW_HEADERS = ['location', 'referrer-policy']
  * the origin set. CDP cannot read a redirect's body, so it is fulfilled empty.
  * A handler that removes the location therefore gets an empty body here, where
  * the MITM path sends the origin's.
+ *
+ * A document whose X-Frame-Options or Content-Security-Policy changed is
+ * fulfilled too. Chrome decides whether a document may load in a frame from
+ * the headers the origin sent, so a continueResponse that drops X-Frame-Options
+ * or a frame-ancestors directive still leaves the AUT frame blocked
+ * (net::ERR_BLOCKED_BY_RESPONSE). HTML documents are already fulfilled because
+ * injection changes their body; this covers the ones Cypress does not inject
+ * into, such as an empty error page.
  *
  * A stream-shaped response (bodySkipped) whose content-type changed is
  * continued instead: fulfilling needs the body, and its body was never read.
@@ -277,9 +288,23 @@ function encodePausedResponse (
       return headerValueOf(middlewareHeaders, headerName) !== headerValueOf(pausedResponse.responseHeaders, headerName)
     })
 
+  const frameEmbeddingModified = pausedResponse.documentPause === true
+    && middlewareHeaders !== undefined
+    && FRAME_EMBEDDING_HEADERS.some((headerName) => {
+      return headerValueOf(middlewareHeaders, headerName) !== headerValueOf(pausedResponse.responseHeaders, headerName)
+    })
+
   // A skipped body was never read, so its placeholder cannot replace the stream.
   // A taken body can't be continued, so it is fulfilled even when unchanged.
-  const fulfilled = pausedResponse.bodyTaken === true || bodyModified || (contentTypeModified && response.body !== undefined && !pausedResponse.bodySkipped) || redirectModified
+  // Middleware that ends an empty response writes no body at all, and
+  // fulfilling with none sends the same empty body the origin did.
+  const bodyReadable = !pausedResponse.bodySkipped && response.body !== undefined
+  const bodyReadableOrEmpty = bodyReadable || (!pausedResponse.bodySkipped && originalBodyDigest?.length === 0)
+  const fulfilled = pausedResponse.bodyTaken === true
+    || bodyModified
+    || (contentTypeModified && bodyReadable)
+    || (frameEmbeddingModified && bodyReadableOrEmpty)
+    || redirectModified
 
   return {
     ...pausedResponse,

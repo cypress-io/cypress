@@ -184,6 +184,9 @@ export interface CdpFetchTransportResponse extends CdpFetchTransportRequest {
   // Paused in the redirect-received state, where Chrome ignores
   // continueResponse overrides
   redirectPause?: boolean
+  // A document, which Chrome checks against the origin's frame-blocking
+  // headers whatever continueResponse overrides
+  documentPause?: boolean
   // Chrome's cookie handling before cy.intercept ran: the baseline the
   // response's final Set-Cookie headers are synced against
   cookiesBeforeIntercept?: CookiesBeforeIntercept
@@ -1005,6 +1008,7 @@ export class CdpFetchTransport {
       ...(bodySkipped ? { bodySkipped: true } : {}),
       ...(bodyTaken ? { bodyTaken: true } : {}),
       ...(redirectPause ? { redirectPause: true } : {}),
+      ...(event.resourceType === 'Document' ? { documentPause: true } : {}),
       ...(captureStream ? { captureStream } : {}),
     })
   }
