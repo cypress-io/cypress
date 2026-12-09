@@ -122,11 +122,12 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
     cy.get('#basic').its('0.files.0.size').should('eq', 3)
   })
 
-  context('an action that fails its checks', { defaultCommandTimeout: 100 }, () => {
+  context('an action that fails its checks', () => {
+    const timeout = 100
     const failures: [string, (subject: Cypress.Chainable<JQuery<HTMLElement>>) => unknown, string][] = [
-      ['submit', (subject) => subject.submit(), '`cy.submit()` can only be called on a `<form>`'],
-      ['trigger', (subject) => subject.trigger('mouseover'), '`cy.trigger()` can only be called on a single element'],
-      ['blur', (subject) => subject.blur(), '`cy.blur()` can only be called when there is a currently focused element'],
+      ['submit', (subject) => subject.submit({ timeout }), '`cy.submit()` can only be called on a `<form>`'],
+      ['trigger', (subject) => subject.trigger('mouseover', { timeout }), '`cy.trigger()` can only be called on a single element'],
+      ['blur', (subject) => subject.blur({ timeout }), '`cy.blur()` can only be called when there is a currently focused element'],
     ]
 
     for (const [name, act, message] of failures) {
