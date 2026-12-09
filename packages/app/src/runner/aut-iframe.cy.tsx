@@ -455,6 +455,45 @@ describe('AutIframe', () => {
         })
       })
 
+      it('highlights a subject inside a frame in that frame', () => {
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
+
+        ;(autIframe.highlightEl as unknown as sinon.SinonStub).restore()
+
+        cy.fixture('remote-snapshot.json').then((snapshot: RemoteSnapshotDocument) => {
+          const cross = snapshot.frames[22]
+
+          if (cross.kind !== 'document') {
+            throw new Error(`expected #cross to be captured, got ${cross.kind}`)
+          }
+
+          // position 22 is #cross, and position 5 of its document is #child-check
+          const elements = { ...cross.document.elements, 5: { ...cross.document.elements[5], highlight: true } }
+
+          fetchSnapshot.resolves({
+            ...snapshot,
+            elements: { ...snapshot.elements, 11: Cypress._.omit(snapshot.elements[11], 'highlight') },
+            frames: { ...snapshot.frames, 22: { ...cross, document: { ...cross.document, elements } } },
+          })
+        })
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.wrap(snapshotFrame).should(() => {
+          const crossDoc = snapshotFrame.contentDocument!.querySelector<HTMLIFrameElement>('#cross')!.contentDocument!
+          const content = crossDoc.querySelector('[data-highlight-el] [data-layer="Content"]')
+
+          expect(content, 'the highlight box').to.exist
+
+          const subject = crossDoc.querySelector('#child-check')!.getBoundingClientRect()
+          const box = content!.getBoundingClientRect()
+
+          expect(box.top).to.be.closeTo(subject.top, 1)
+          expect(box.left).to.be.closeTo(subject.left, 1)
+          expect(box.width).to.be.closeTo(subject.width, 1)
+        })
+      })
+
       it('writes the snapshot into a frame that keeps its layout while hidden', () => {
         const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 

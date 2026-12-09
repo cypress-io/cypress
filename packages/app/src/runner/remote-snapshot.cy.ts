@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { findHighlighted, renderRemoteSnapshot } from './remote-snapshot'
+import { findHighlighted, findHighlightedDocument, renderRemoteSnapshot } from './remote-snapshot'
 
 const HIGHLIGHT_ATTR = 'data-cypress-el'
 
@@ -26,6 +26,23 @@ const render = (snapshot: RemoteSnapshotDocument) => {
 const colorOf = (el: Element | null | undefined) => (el ? el.ownerDocument.defaultView!.getComputedStyle(el).color : 'missing')
 
 const frameDocument = (doc: Document | null | undefined, selector: string) => doc?.querySelector<HTMLIFrameElement>(selector)?.contentDocument
+
+// moves the highlight from #check to the element at `position` in #cross, frame 22
+const highlightInCrossFrame = (snapshot: RemoteSnapshotDocument, position: number): RemoteSnapshotDocument => {
+  const frame = snapshot.frames[22]
+
+  if (frame.kind !== 'document') {
+    throw new Error(`expected #cross to be captured, got ${frame.kind}`)
+  }
+
+  const { elements } = frame.document
+
+  return {
+    ...snapshot,
+    elements: { ...snapshot.elements, 11: Cypress._.omit(snapshot.elements[11], 'highlight') },
+    frames: { ...snapshot.frames, 22: { ...frame, document: { ...frame.document, elements: { ...elements, [position]: { ...elements[position], highlight: true } } } } },
+  }
+}
 
 describe('renderRemoteSnapshot', () => {
   afterEach(() => {
@@ -60,6 +77,26 @@ describe('renderRemoteSnapshot', () => {
 
       expect(doc.querySelector(`[${HIGHLIGHT_ATTR}]`)).to.be.null
       expect(findHighlighted(doc, HIGHLIGHT_ATTR).map((el) => el.id)).to.deep.eq(['in-shadow'])
+    })
+  })
+
+  it('finds the frame document that holds the highlighted subject', () => {
+    loadSnapshot().then((snapshot) => {
+      // position 5 of #cross is #child-check
+      const doc = render(highlightInCrossFrame(snapshot, 5))
+      const crossDoc = frameDocument(doc, '#cross')
+
+      expect(findHighlightedDocument(doc, HIGHLIGHT_ATTR)).to.eq(crossDoc)
+      expect(findHighlighted(crossDoc!, HIGHLIGHT_ATTR).map((el) => el.id)).to.deep.eq(['child-check'])
+    })
+  })
+
+  it('finds a highlighted body from the body itself', () => {
+    loadSnapshot().then((snapshot) => {
+      // position 3 of #cross is its body
+      const crossDoc = frameDocument(render(highlightInCrossFrame(snapshot, 3)), '#cross')!
+
+      expect(findHighlighted(crossDoc.body, HIGHLIGHT_ATTR)).to.deep.eq([crossDoc.body])
     })
   })
 

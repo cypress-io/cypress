@@ -36,9 +36,11 @@ const walkElements = (root: ParentNode, visit: (el: Element) => void) => {
   walk(root)
 }
 
-// unlike querySelectorAll, also finds a highlighted subject inside a shadow root
+const isElement = (node: Node): node is Element => node.nodeType === Node.ELEMENT_NODE
+
+// unlike querySelectorAll, also finds a highlighted subject inside a shadow root, or the root itself
 export const findHighlighted = (root: ParentNode, highlightAttr: string): Element[] => {
-  const found: Element[] = []
+  const found: Element[] = isElement(root) && root.hasAttribute(highlightAttr) ? [root] : []
 
   walkElements(root, (el) => {
     if (el.hasAttribute(highlightAttr)) {
@@ -100,6 +102,31 @@ export const showSnapshotMessage = (doc: Document, message: string) => {
 const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el is HTMLElementTagNameMap[K] => el.localName === tag
 
 const isFrame = (el: Element): el is HTMLIFrameElement => el.localName === 'iframe' || el.localName === 'frame'
+
+// the snapshot's document, or one of its frames', that holds the highlighted subject
+export const findHighlightedDocument = (doc: Document, highlightAttr: string): Document | undefined => {
+  if (findHighlighted(doc, highlightAttr).length) {
+    return doc
+  }
+
+  const frames: HTMLIFrameElement[] = []
+
+  walkElements(doc, (el) => {
+    if (isFrame(el)) {
+      frames.push(el)
+    }
+  })
+
+  for (const frame of frames) {
+    const found = frame.contentDocument ? findHighlightedDocument(frame.contentDocument, highlightAttr) : undefined
+
+    if (found) {
+      return found
+    }
+  }
+
+  return undefined
+}
 
 // Writes a snapshot into `doc`, which must be in a frame sandboxed without allow-scripts, since a
 // snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`,

@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { LIVE_AUT_SNAPSHOT, canvasImageIds, findHighlighted, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
+import { LIVE_AUT_SNAPSHOT, canvasImageIds, findHighlightedDocument, isRemoteSnapshotRef, renderRemoteSnapshot, showSnapshotMessage } from './remote-snapshot'
 import type { RemoteSnapshotRef } from './remote-snapshot'
 import type { RemoteSnapshotClient } from './remote-snapshot-client'
 
@@ -105,8 +105,11 @@ export class RemoteSnapshotFrame {
 
     const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, imageUrl)
 
-    if (findHighlighted(doc, highlightAttr).length || coords) {
-      this.highlight(doc, { coords, highlightAttr })
+    // a frame's agent measures click coordinates in that frame's viewport, so its subject is highlighted there
+    const highlightDoc = findHighlightedDocument(doc, highlightAttr)
+
+    if (highlightDoc || coords) {
+      this.highlight(highlightDoc ?? doc, { coords, highlightAttr })
     }
 
     await settle(images.map((img) => img.decode().catch(() => {})))
