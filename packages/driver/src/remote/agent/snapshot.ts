@@ -63,7 +63,24 @@ interface GetHTML {
 
 const hasGetHTML = (el: Element): el is Element & GetHTML => typeof Reflect.get(el, 'getHTML') === 'function'
 
-// a document's markup with the given open shadow roots, for the runner to parse
+const isPassword = (el: Element): el is HTMLInputElement => isTag(el, 'input') && el.type === 'password'
+
+// a password's `value` attribute, which a framework such as React keeps in step with what was typed, is left out
+const keyOf = (el: Element) => {
+  if (!isPassword(el)) {
+    return remoteSnapshotElementKey(el)
+  }
+
+  return remoteSnapshotElementKey({ localName: el.localName, attributes: Array.from(el.attributes).filter((attr) => attr.name !== 'value') })
+}
+
+// Document.parseHTMLUnsafe is newer than this TypeScript's DOM types
+interface ParseHTMLUnsafe {
+  parseHTMLUnsafe: (html: string) => Document
+}
+
+const hasParseHTMLUnsafe = (ctor: unknown): ctor is ParseHTMLUnsafe => typeof Reflect.get(Object(ctor), 'parseHTMLUnsafe') === 'function'
+
 const serializeDocument = (doc: Document, shadowRoots: ShadowRoot[]) => {
   const root = doc.documentElement
 
@@ -146,6 +163,25 @@ interface CaptureResult {
   encoding: Promise<string | undefined>[]
 }
 
+// The markup with every password's `value` attribute removed, by parsing it and serializing it again,
+// since the page itself can't be changed. Parsing gives the runner's parse of it the same elements.
+const withoutPasswordAttributes = (html: string) => {
+  const parsed = hasParseHTMLUnsafe(Document) ? Document.parseHTMLUnsafe(html) : new DOMParser().parseFromString(html, 'text/html')
+  const shadowRoots: ShadowRoot[] = []
+
+  walkElements(parsed, (el) => {
+    if (el.shadowRoot) {
+      shadowRoots.push(el.shadowRoot)
+    }
+
+    if (isPassword(el)) {
+      el.removeAttribute('value')
+    }
+  })
+
+  return serializeDocument(parsed, shadowRoots)
+}
+
 // Snapshots a document without changing it. Cross-origin iframes, and every iframe when `hopFrames`
 // is set, are left for the server, which captures each through the frame hop and puts it in place
 // of its `remote` entry.
@@ -155,6 +191,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
 
   const capture = (current: Document): RemoteSnapshotDocument => {
     const keys: string[] = []
+    let hasPasswordAttribute = false
     const elements: Record<number, RemoteSnapshotElementState> = {}
     const frames: Record<number, RemoteSnapshotFrame> = {}
     const shadowRoots: ShadowRoot[] = []
@@ -168,7 +205,11 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
     walkElements(current, (el, position) => {
       const state: RemoteSnapshotElementState = {}
 
-      keys.push(remoteSnapshotElementKey(el))
+      keys.push(keyOf(el))
+
+      if (isPassword(el) && el.hasAttribute('value')) {
+        hasPasswordAttribute = true
+      }
 
       if (el.shadowRoot) {
         shadowRoots.push(el.shadowRoot)
@@ -232,7 +273,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
     const view = current.defaultView
 
     return {
-      html: serializeDocument(current, shadowRoots),
+      html: hasPasswordAttribute ? withoutPasswordAttributes(serializeDocument(current, shadowRoots)) : serializeDocument(current, shadowRoots),
       baseUri: current.baseURI,
       scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
       keys,

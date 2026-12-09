@@ -321,10 +321,14 @@ describe('experimental driver: command log snapshots of a form', () => {
 
   it('keeps a password\'s characters out of the snapshot', () => {
     cy.get('#password').type('correct horse battery staple')
+    cy.get('#password').should('have.value', 'correct horse battery staple')
 
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
-      expect(states(doc)).to.deep.include({ tag: 'input', value: '****************************', checked: false })
+      // #password and #remembered
+      expect(doc.elements[6], 'the typed password').to.deep.eq({ value: '****************************', checked: false })
+      expect(doc.elements[7], 'the password set by its value attribute').to.deep.eq({ value: '**********************', checked: false })
       expect(JSON.stringify(doc)).not.to.include('correct horse')
+      expect(JSON.stringify(doc)).not.to.include('Analytical-Engine')
     })
   })
 
