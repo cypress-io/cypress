@@ -139,6 +139,37 @@ const forEachElementState = (document: RemoteSnapshotDocument, visit: (state: Re
   })
 }
 
+const FOLDER_PREFIX = 'cypress-snapshots-'
+
+const isRunning = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+
+    return true
+  } catch (err) {
+    // another user's process
+    return err?.code === 'EPERM'
+  }
+}
+
+// A process killed before its exit handler ran leaves its folder, named for its pid, which a later
+// process removes once that pid has exited.
+export const removeAbandonedFolders = async (parent = os.tmpdir()) => {
+  const entries = await fs.promises.readdir(parent)
+
+  await Promise.all(entries.map(async (entry) => {
+    const pid = Number(/^cypress-snapshots-(\d+)-/.exec(entry)?.[1])
+
+    if (!pid || pid === process.pid || isRunning(pid)) {
+      return
+    }
+
+    await fs.promises.rm(path.join(parent, entry), { recursive: true, force: true }).catch((err) => {
+      debug('could not remove abandoned snapshot folder %s: %s', entry, err)
+    })
+  }))
+}
+
 interface StoredBlob {
   file: string
   bytes: number
@@ -161,12 +192,45 @@ export class RemoteSnapshotStore {
   private cleared = 0
   private written = 0
   private storedBytes = 0
-  private created = false
+  private folder: Promise<string> | undefined
   // a capture's mark is held in the frame until its capture takes it, so captures don't read the
   // page at once
   private capturing: Promise<unknown> = Promise.resolve()
 
-  constructor (private dir = path.join(os.tmpdir(), 'cypress-snapshots', `${process.pid}-${crypto.randomUUID()}`), private maxBytes = MAX_STORED_BYTES) {}
+  constructor (private dir?: string, private maxBytes = MAX_STORED_BYTES) {}
+
+  // readable only by this user, since a snapshot holds what the page showed
+  private getFolder () {
+    this.folder ??= this.createFolder().catch((err) => {
+      this.folder = undefined
+      throw err
+    })
+
+    return this.folder
+  }
+
+  private async createFolder () {
+    let folder = this.dir
+
+    if (folder) {
+      await fs.promises.mkdir(folder, { recursive: true, mode: 0o700 })
+    } else {
+      folder = await fs.promises.mkdtemp(path.join(os.tmpdir(), `${FOLDER_PREFIX}${process.pid}-`))
+      removeAbandonedFolders().catch((err) => debug('could not look for abandoned snapshot folders: %s', err))
+    }
+
+    const created = folder
+
+    // eslint-disable-next-line no-restricted-syntax -- an exit handler can't wait for async work
+    process.once('exit', () => fs.rmSync(created, { recursive: true, force: true }))
+
+    return folder
+  }
+
+  // each clear writes into a new folder, so removing the old one never removes a newer snapshot
+  private async getGeneration (cleared: number) {
+    return path.join(await this.getFolder(), String(cleared))
+  }
 
   capture (automate: Automate, request: RemoteSnapshotRequest): Promise<RemoteSnapshotResult> {
     // agent calls have no timeout, so one stuck behind a page's alert would hold up every later capture
@@ -302,20 +366,15 @@ export class RemoteSnapshotStore {
   private async storeBlob (hash: string, kind: StoredBlob['kind'], name: string, cleared: number, encode: () => Promise<Buffer>) {
     const encoded = await encode()
     // unique, so removing a stale or evicted file never removes a newer write of the same content
-    const file = path.join(this.dir, `${this.written++}-${name}`)
+    const generation = await this.getGeneration(cleared)
+    const file = path.join(generation, `${this.written++}-${name}`)
 
-    if (!this.created) {
-      this.created = true
-      // eslint-disable-next-line no-restricted-syntax -- an exit handler can't wait for async work
-      process.once('exit', () => fs.rmSync(this.dir, { recursive: true, force: true }))
-    }
-
-    await fs.promises.mkdir(this.dir, { recursive: true })
-    await fs.promises.writeFile(file, encoded)
+    await fs.promises.mkdir(generation, { recursive: true, mode: 0o700 })
+    await fs.promises.writeFile(file, encoded, { mode: 0o600 })
 
     // a snapshot of an earlier spec that finished storing after the store was cleared
     if (cleared !== this.cleared) {
-      await fs.promises.rm(file, { force: true })
+      await fs.promises.rm(generation, { recursive: true, force: true })
 
       return
     }
@@ -439,6 +498,8 @@ export class RemoteSnapshotStore {
   }
 
   async clear () {
+    const cleared = this.cleared
+
     this.cleared++
     this.pending.clear()
     this.writing.clear()
@@ -447,7 +508,10 @@ export class RemoteSnapshotStore {
     this.imageIds.clear()
     this.shows.clear()
     this.storedBytes = 0
-    await fs.promises.rm(this.dir, { recursive: true, force: true })
+
+    if (this.folder) {
+      await fs.promises.rm(await this.getGeneration(cleared), { recursive: true, force: true })
+    }
   }
 }
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { spawnSync } from 'child_process'
 import crypto from 'crypto'
 import fs from 'fs'
 import os from 'os'
@@ -6,14 +7,14 @@ import path from 'path'
 import { promisify } from 'util'
 import zlib from 'zlib'
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { RemoteSnapshotStore } from '../../../../lib/automation/commands/remote_snapshot'
+import { RemoteSnapshotStore, removeAbandonedFolders } from '../../../../lib/automation/commands/remote_snapshot'
 
 const doc = (overrides: Partial<RemoteSnapshotDocument> = {}): RemoteSnapshotDocument => {
   return {
     html: '<!DOCTYPE html><html><head></head><body><p id="greeting">Hello, Ada Lovelace</p></body></html>',
     baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
     scroll: { x: 0, y: 0 },
-    tags: ['html', 'head', 'body', 'p'],
+    keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'p:qk55l9'],
     elements: {},
     adoptedSheets: [],
     frames: {},
@@ -32,6 +33,8 @@ describe('remote snapshot store', () => {
   let dir: string
   let store: RemoteSnapshotStore
 
+  const storedFiles = async () => (await fs.promises.readdir(dir, { recursive: true }).catch(() => [])).filter((file) => /\.(?:json\.gz|png)$/.test(file))
+
   const read = async (id: string) => {
     const compressed = await store.getCompressed(id)
 
@@ -44,6 +47,7 @@ describe('remote snapshot store', () => {
   })
 
   afterEach(async () => {
+    vi.restoreAllMocks()
     await fs.promises.rm(dir, { recursive: true, force: true })
   })
 
@@ -177,7 +181,7 @@ describe('remote snapshot store', () => {
     await store.settle(second.id)
 
     expect(second.id).not.toEqual(first.id)
-    expect(await fs.promises.readdir(dir)).toHaveLength(1)
+    expect(await storedFiles()).toHaveLength(1)
     expect(await read(second.id)).toEqual(await read(first.id))
   })
 
@@ -188,7 +192,7 @@ describe('remote snapshot store', () => {
     const withCanvas = (greeting: string) => {
       return doc({
         html: `<!DOCTYPE html><html><head></head><body><p>${greeting}</p><canvas id="chart"></canvas></body></html>`,
-        tags: ['html', 'head', 'body', 'p', 'canvas'],
+        keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'p:ztntfp', 'canvas:ci1sq0'],
         elements: { 4: { canvasEncoding: 0 } },
       })
     }
@@ -232,7 +236,7 @@ describe('remote snapshot store', () => {
       const second = await read((await store.capture(automate, { context: {} })).id)
 
       expect(second.elements[4].canvasImage).toEqual(first.elements[4].canvasImage)
-      expect((await fs.promises.readdir(dir)).filter((file) => file.endsWith('.png'))).toHaveLength(1)
+      expect((await storedFiles()).filter((file) => file.endsWith('.png'))).toHaveLength(1)
     })
 
     it('drops a canvas with no pixels', async () => {
@@ -279,7 +283,7 @@ describe('remote snapshot store', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
 
       expect(await store.getCompressed(id)).toBeUndefined()
-      expect(await fs.promises.readdir(dir).catch(() => [])).toEqual([])
+      expect(await storedFiles()).toEqual([])
     })
 
     it('stores a snapshot after a clear while the same content from before it is still being written', async () => {
@@ -312,8 +316,8 @@ describe('remote snapshot store', () => {
         finishWriting = resolve
       })
 
-      // the next spec's first write recreates the directory the clear removed
-      vi.spyOn(fs.promises, 'writeFile').mockImplementationOnce((...args: Parameters<typeof writeFile>) => written.then(() => fs.promises.mkdir(dir, { recursive: true })).then(() => writeFile(...args)))
+      // the write lands after the clear removed its folder
+      vi.spyOn(fs.promises, 'writeFile').mockImplementationOnce((...args: Parameters<typeof writeFile>) => written.then(() => fs.promises.mkdir(path.dirname(String(args[0])), { recursive: true })).then(() => writeFile(...args)))
 
       const { id } = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
 
@@ -323,7 +327,7 @@ describe('remote snapshot store', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
 
       expect(await store.getCompressed(id)).toBeUndefined()
-      expect(await fs.promises.readdir(dir).catch(() => [])).toEqual([])
+      expect(await storedFiles()).toEqual([])
     })
 
     it('serves an image id only as an image, and a snapshot id only as a snapshot', async () => {
@@ -357,7 +361,7 @@ describe('remote snapshot store', () => {
 
         expect(await store.getCompressed(id)).toBeUndefined()
         expect(await store.getImage(canvasImage)).toBeUndefined()
-        expect(await fs.promises.readdir(dir)).toEqual([])
+        expect(await storedFiles()).toEqual([])
       })
 
       it('keeps a file another snapshot of the same page uses', async () => {
@@ -397,7 +401,7 @@ describe('remote snapshot store', () => {
         await deleted
 
         expect(await store.getCompressed(id)).toBeUndefined()
-        expect(await fs.promises.readdir(dir)).toEqual([])
+        expect(await storedFiles()).toEqual([])
       })
     })
   })
@@ -472,7 +476,7 @@ describe('remote snapshot store', () => {
       const png = `data:image/png;base64,${crypto.randomBytes(3000).toString('base64')}`
       const twoCanvases = doc({
         html: '<!DOCTYPE html><html><head></head><body><canvas></canvas><canvas></canvas></body></html>',
-        tags: ['html', 'head', 'body', 'canvas', 'canvas'],
+        keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'canvas:ztntfp', 'canvas:ztntfp'],
         elements: { 3: { canvasEncoding: 0 }, 4: { canvasEncoding: 1 } },
       })
       const later = sized('Grace')
@@ -506,14 +510,60 @@ describe('remote snapshot store', () => {
     await store.clear()
 
     expect(await store.getCompressed(id)).toBeUndefined()
-    expect(fs.existsSync(dir)).toBe(false)
+    expect(await storedFiles()).toEqual([])
+  })
+
+  it('keeps a snapshot taken while an earlier clear is still removing files', async () => {
+    const rm = fs.promises.rm
+    let finishRemoving!: () => void
+    const removing = new Promise<void>((resolve) => {
+      finishRemoving = resolve
+    })
+
+    await store.settle((await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })).id)
+    vi.spyOn(fs.promises, 'rm').mockImplementationOnce((...args: Parameters<typeof rm>) => removing.then(() => rm(...args)))
+
+    const cleared = store.clear()
+    const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc({ html: '<!DOCTYPE html><html><head></head><body><p>Hello, Grace Hopper</p></body></html>' }))), { context: {} })
+
+    await store.settle(id)
+    finishRemoving()
+    await cleared
+
+    expect((await read(id))?.html).toContain('Grace Hopper')
+  })
+
+  it.skipIf(process.platform === 'win32')('stores snapshots where only this user can read them', async () => {
+    vi.spyOn(os, 'tmpdir').mockReturnValue(dir)
+    store = new RemoteSnapshotStore()
+
+    await store.settle((await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })).id)
+
+    const [folder] = await fs.promises.readdir(dir)
+    const [file] = (await fs.promises.readdir(path.join(dir, folder), { recursive: true })).filter((name) => name.endsWith('.json.gz'))
+    const mode = (file: string) => (fs.statSync(file).mode & 0o777).toString(8)
+
+    expect(folder).toMatch(new RegExp(`^cypress-snapshots-${process.pid}-`))
+    expect(mode(path.join(dir, folder))).toEqual('700')
+    expect(mode(path.join(dir, folder, file))).toEqual('600')
+    await store.clear()
+  })
+
+  it('removes the folders of processes that have exited', async () => {
+    const exited = spawnSync(process.execPath, ['-e', '']).pid
+    const folders = [`cypress-snapshots-${exited}-Ab12Cd`, `cypress-snapshots-${process.pid}-Ef34Gh`, `cypress-snapshots-${process.ppid}-Ij56Kl`, 'cypress-snapshots-unrelated']
+
+    await Promise.all(folders.map((folder) => fs.promises.mkdir(path.join(dir, folder))))
+    await removeAbandonedFolders(dir)
+
+    expect((await fs.promises.readdir(dir)).sort()).toEqual(folders.slice(1).sort())
   })
 
   it('answers undefined for a snapshot whose file was removed while it was being read', async () => {
     const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
 
     await store.settle(id)
-    await Promise.all((await fs.promises.readdir(dir)).map((file) => fs.promises.rm(path.join(dir, file))))
+    await Promise.all((await storedFiles()).map((file) => fs.promises.rm(path.join(dir, file))))
 
     expect(await store.getCompressed(id)).toBeUndefined()
   })

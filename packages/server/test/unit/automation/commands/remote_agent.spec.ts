@@ -139,6 +139,18 @@ describe('remote:agent automation command', () => {
     expect(callsTo('Runtime.evaluate').at(-1)?.[1]).toMatchObject({ contextId: 11, expression })
   })
 
+  it('forgets the worlds navigations destroyed', async () => {
+    for (let navigation = 0; navigation < 5; navigation++) {
+      await agent.call(frame, request)
+      contexts.clear()
+    }
+
+    await agent.call(frame, request)
+
+    expect(Reflect.get(agent, 'worlds').size).toBe(1)
+    expect(Reflect.get(agent, 'installed').size).toBe(1)
+  })
+
   it('recreates the world once when the context disappears mid-call', async () => {
     await agent.call(frame, request)
 

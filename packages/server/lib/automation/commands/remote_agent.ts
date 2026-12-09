@@ -160,6 +160,12 @@ export class CdpRemoteAgent {
       }
 
       debug('agent world for frame %s went away, recreating it', frameId)
+      const gone = this.worlds.get(frameId)
+
+      if (gone !== undefined) {
+        this.installed.delete(gone)
+      }
+
       this.worlds.delete(frameId)
 
       return fn(await this.getWorld(frameId, level))
@@ -205,9 +211,15 @@ export class CdpRemoteAgent {
   }
 
   private async getWorld (frameId: string, level: AgentLevel) {
-    const existing = this.worlds.get(frameId)
     // a navigation destroys the world along with the frame's other contexts
-    const alive = existing !== undefined && this.contexts.has(existing) ? existing : undefined
+    this.worlds.forEach((contextId, worldFrameId) => {
+      if (!this.contexts.has(contextId)) {
+        this.worlds.delete(worldFrameId)
+        this.installed.delete(contextId)
+      }
+    })
+
+    const alive = this.worlds.get(frameId)
 
     if (alive !== undefined && (this.installed.get(alive) === 'agent' || level === 'snapshot')) {
       return alive
