@@ -5,6 +5,12 @@ describe('synchronous XHR', () => {
     cy.window().its('syncXhrDuration').should('be.lessThan', 1000)
   })
 
+  it('is not held up when it is redirected', () => {
+    cy.visit('http://localhost:3232/sync-xhr-redirect.html')
+
+    cy.window().its('syncXhrDuration').should('be.lessThan', 1000)
+  })
+
   it('is not held up on a page a service worker controls', () => {
     cy.visit('http://localhost:3232/sync-xhr-service-worker.html')
 

@@ -77,14 +77,14 @@ const page = Buffer.from(`<!DOCTYPE html>
 // worker controls; ten of them make either show in the duration.
 const SYNC_XHR_COUNT = 10
 
-const syncXhrs = (page: string) => {
+const syncXhrs = (page: string, pathname = '/sync-xhr.json') => {
   return `
   const start = performance.now()
 
   for (let i = 0; i < ${SYNC_XHR_COUNT}; i++) {
     const xhr = new XMLHttpRequest()
 
-    xhr.open('GET', '/sync-xhr.json?page=${page}&i=' + i, false)
+    xhr.open('GET', '${pathname}?page=${page}&i=' + i, false)
     xhr.send()
   }
 
@@ -96,6 +96,14 @@ const syncXhrPage = Buffer.from(`<!DOCTYPE html>
 <html>
   <body>
     <script>${syncXhrs('plain')}</script>
+  </body>
+</html>
+`)
+
+const syncXhrRedirectPage = Buffer.from(`<!DOCTYPE html>
+<html>
+  <body>
+    <script>${syncXhrs('redirect', '/sync-xhr-redirect')}</script>
   </body>
 </html>
 `)
@@ -138,6 +146,7 @@ const assets: Record<string, Asset> = {
   '/empty': { body: Buffer.alloc(0), contentType: 'application/octet-stream' },
   '/large.bin': { body: large, contentType: 'application/octet-stream' },
   '/sync-xhr.html': { body: syncXhrPage, contentType: 'text/html' },
+  '/sync-xhr-redirect.html': { body: syncXhrRedirectPage, contentType: 'text/html' },
   '/sync-xhr-service-worker.html': { body: syncXhrServiceWorkerPage, contentType: 'text/html' },
   '/sync-xhr-service-worker.js': { body: syncXhrServiceWorker, contentType: 'application/javascript' },
   '/sync-xhr.json': { body: json, contentType: 'application/json' },
@@ -146,7 +155,15 @@ const assets: Record<string, Asset> = {
 // Every asset carries an exact content-length, which is what decides between
 // reading the body in full and streaming it.
 const assetServer = http.createServer((req, res) => {
-  const asset = assets[new URL(req.url ?? '', ORIGIN).pathname]
+  const url = new URL(req.url ?? '', ORIGIN)
+
+  if (url.pathname === '/sync-xhr-redirect') {
+    res.writeHead(302, { location: `/sync-xhr.json${url.search}` }).end()
+
+    return
+  }
+
+  const asset = assets[url.pathname]
 
   if (!asset) {
     res.writeHead(404).end()
@@ -260,7 +277,7 @@ describe('capture-protocol', () => {
 
         debug('recorded response bodies: %O', recorded)
 
-        for (const page of ['plain', 'service-worker']) {
+        for (const page of ['plain', 'redirect', 'service-worker']) {
           for (let i = 0; i < SYNC_XHR_COUNT; i++) {
             const entry = recordedFor(recorded, `/sync-xhr.json?page=${page}&i=${i}`)
             const summary = JSON.stringify(entry)
