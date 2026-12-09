@@ -73,6 +73,56 @@ const page = Buffer.from(`<!DOCTYPE html>
 </html>
 `)
 
+// A held-up sync XHR costs 2 s while recording, or 250 ms on a page a service
+// worker controls; ten of them make either show in the duration.
+const SYNC_XHR_COUNT = 10
+
+const syncXhrs = (page: string) => {
+  return `
+  const start = performance.now()
+
+  for (let i = 0; i < ${SYNC_XHR_COUNT}; i++) {
+    const xhr = new XMLHttpRequest()
+
+    xhr.open('GET', '/sync-xhr.json?page=${page}&i=' + i, false)
+    xhr.send()
+  }
+
+  window.syncXhrDuration = performance.now() - start
+`
+}
+
+const syncXhrPage = Buffer.from(`<!DOCTYPE html>
+<html>
+  <body>
+    <script>${syncXhrs('plain')}</script>
+  </body>
+</html>
+`)
+
+const syncXhrServiceWorkerPage = Buffer.from(`<!DOCTYPE html>
+<html>
+  <body>
+    <script>
+      const run = () => { ${syncXhrs('service-worker')} }
+
+      if (navigator.serviceWorker.controller) {
+        run()
+      } else {
+        navigator.serviceWorker.addEventListener('controllerchange', run, { once: true })
+        navigator.serviceWorker.register('/sync-xhr-service-worker.js')
+      }
+    </script>
+  </body>
+</html>
+`)
+
+const syncXhrServiceWorker = Buffer.from(`
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+self.addEventListener('fetch', (event) => event.respondWith(fetch(event.request)))
+`)
+
 type Asset = {
   body: Buffer
   contentType: string
@@ -87,12 +137,16 @@ const assets: Record<string, Asset> = {
   '/data.json': { body: json, contentType: 'application/json', gzip: true },
   '/empty': { body: Buffer.alloc(0), contentType: 'application/octet-stream' },
   '/large.bin': { body: large, contentType: 'application/octet-stream' },
+  '/sync-xhr.html': { body: syncXhrPage, contentType: 'text/html' },
+  '/sync-xhr-service-worker.html': { body: syncXhrServiceWorkerPage, contentType: 'text/html' },
+  '/sync-xhr-service-worker.js': { body: syncXhrServiceWorker, contentType: 'application/javascript' },
+  '/sync-xhr.json': { body: json, contentType: 'application/json' },
 }
 
 // Every asset carries an exact content-length, which is what decides between
 // reading the body in full and streaming it.
 const assetServer = http.createServer((req, res) => {
-  const asset = assets[req.url ?? '']
+  const asset = assets[new URL(req.url ?? '', ORIGIN).pathname]
 
   if (!asset) {
     res.writeHead(404).end()
@@ -188,6 +242,35 @@ describe('capture-protocol', () => {
         // the capture cap only applies to bodies that may never end.
         for (const pathname of ['/image.png', '/font.woff2', '/stylesheet.css', '/data.json', '/large.bin', '/empty']) {
           expectCapturedBody(recorded, pathname)
+        }
+      })
+    })
+
+    it('records synchronous XHR bodies without holding them up - chrome', function () {
+      return systemTests.exec(this, {
+        key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
+        project: 'protocol',
+        spec: 'sync-xhr.cy.ts',
+        record: true,
+        expectedExitCode: 0,
+        port: 2121,
+        browser: 'chrome',
+      }).then(async () => {
+        const { recorded }: { recorded: RecordedResponseBody[] } = await fs.readJson(getDbPath())
+
+        debug('recorded response bodies: %O', recorded)
+
+        for (const page of ['plain', 'service-worker']) {
+          for (let i = 0; i < SYNC_XHR_COUNT; i++) {
+            const entry = recordedFor(recorded, `/sync-xhr.json?page=${page}&i=${i}`)
+            const summary = JSON.stringify(entry)
+
+            expect(entry.kind, summary).to.equal('stream')
+            expect(entry.error, summary).to.be.undefined
+            expect(entry.ended, summary).to.be.true
+            expect(entry.decodedBytes, summary).to.equal(json.length)
+            expect(entry.decodedSha256, summary).to.equal(sha256(json))
+          }
         }
       })
     })
