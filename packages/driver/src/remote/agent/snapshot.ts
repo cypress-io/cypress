@@ -43,7 +43,14 @@ const walkElements = (root: ParentNode, visit: (el: Element, position: number) =
 }
 
 // guards by tag, since a same-origin iframe's elements belong to that frame's realm
-const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el is HTMLElementTagNameMap[K] => el.localName === tag
+// An SVG or MathML element can share an HTML tag's name, such as a <template> or <canvas> inside
+// an <svg>, without the HTML element's properties.
+const isTag = <K extends keyof HTMLElementTagNameMap>(el: Element, tag: K): el is HTMLElementTagNameMap[K] => {
+  return el.localName === tag && el.namespaceURI === 'http://www.w3.org/1999/xhtml'
+}
+
+// an SVG <style> has a sheet too
+const hasSheet = (el: Element): el is Element & LinkStyle => (el.localName === 'style' || el.localName === 'link') && 'sheet' in el
 
 const isFrame = (el: Element): el is HTMLIFrameElement | HTMLFrameElement => el.localName === 'iframe' || el.localName === 'frame'
 
@@ -253,7 +260,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
         state.value = el.value
       } else if (isTag(el, 'option')) {
         state.selected = el.selected
-      } else if (isTag(el, 'style') || isTag(el, 'link')) {
+      } else if (hasSheet(el)) {
         state.css = sheetText(el.sheet)
       } else if (isTag(el, 'canvas')) {
         state.canvasEncoding = encoding.push(encodeCanvas(el)) - 1
