@@ -166,6 +166,42 @@ describe('renderRemoteSnapshot', () => {
     expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['second'])
   })
 
+  // the page's own frame is sandboxed without allow-same-origin, which would keep the runner out of it
+  it('draws a frame the page sandboxed, still without running its scripts', () => {
+    const src = 'http://www.foobar.com:3500/fixtures/remote-snapshot-child.html'
+    const onerror = 'document.body.dataset.ran = "true"'
+    const doc = render({
+      html: `<!DOCTYPE html><html><head></head><body><iframe id="sandboxed" sandbox="allow-scripts" src="${src}"></iframe></body></html>`,
+      baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
+      scroll: { x: 0, y: 0 },
+      keys: [key('html'), key('head'), key('body'), key('iframe', { id: 'sandboxed', sandbox: 'allow-scripts', src })],
+      elements: {},
+      adoptedSheets: [],
+      frames: {
+        3: {
+          kind: 'document',
+          document: {
+            html: `<!DOCTYPE html><html><head></head><body><p id="inside">Hello, Ada Lovelace</p><img src="x" onerror='${onerror}'></body></html>`,
+            baseUri: src,
+            scroll: { x: 0, y: 0 },
+            keys: [key('html'), key('head'), key('body'), key('p', { id: 'inside' }), key('img', { src: 'x', onerror })],
+            elements: {},
+            adoptedSheets: [],
+            frames: {},
+          },
+        },
+      },
+    })
+
+    const child = frameDocument(doc, '#sandboxed')
+
+    expect(child?.querySelector('#inside')?.textContent).to.eq('Hello, Ada Lovelace')
+
+    return new Promise((resolve) => setTimeout(resolve, 100)).then(() => {
+      expect(child?.body.dataset.ran).to.be.undefined
+    })
+  })
+
   // a form a script put inside another, whose tag parsing its markup drops
   it('restores state to the right elements when parsing drops an element the page had', () => {
     const doc = render({

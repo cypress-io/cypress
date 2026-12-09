@@ -1076,8 +1076,10 @@ describe('lib/routes', () => {
     const route = (path: string) => {
       const router = makeRouter()
 
+      // Safe because the routes only call the router's get, post, all and use
       expressStubs.Router.mockReturnValue(router as any)
 
+      // Safe because the snapshot routes read only these members of each
       createCommonRoutes({
         config: {
           clientRoute: '/__/',
@@ -1132,5 +1134,30 @@ describe('lib/routes', () => {
 
       expect(next).toHaveBeenCalledWith(err)
     })
+
+    const refused = [
+      { name: 'a page on the AUT origin', proxiedUrl: 'http://localhost:3500/__cypress/remote-snapshots/', secFetchSite: 'same-origin' },
+      { name: 'a page on another site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: 'cross-site' },
+      { name: 'a request with no Sec-Fetch-Site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: undefined },
+    ]
+
+    for (const { name, proxiedUrl, secFetchSite } of refused) {
+      it(`refuses a snapshot and its canvas image to ${name}`, async () => {
+        const getCompressed = vi.spyOn(remoteSnapshots, 'getCompressed')
+        const getImage = vi.spyOn(remoteSnapshots, 'getImage')
+
+        for (const [path, id] of [['/__cypress/remote-snapshots/:id', '3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'], ['/__cypress/remote-snapshots/images/:id', '8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d']]) {
+          const sendStatus = vi.fn()
+          const req = makeRequest({ params: { id }, proxiedUrl: `${proxiedUrl}${id}`, headers: secFetchSite ? { 'sec-fetch-site': secFetchSite } : {} })
+
+          await route(path)(req, { sendStatus }, vi.fn())
+
+          expect(sendStatus).toHaveBeenCalledWith(403)
+        }
+
+        expect(getCompressed).not.toHaveBeenCalled()
+        expect(getImage).not.toHaveBeenCalled()
+      })
+    }
   })
 })

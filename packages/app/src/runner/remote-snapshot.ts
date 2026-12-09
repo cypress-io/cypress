@@ -162,6 +162,9 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
       // the frame is drawn from the snapshot, never loaded
       el.removeAttribute('src')
       el.removeAttribute('srcdoc')
+      // a sandbox without allow-same-origin would keep the runner from writing into the frame; the
+      // snapshot's own sandbox still keeps scripts from running in every frame inside it
+      el.removeAttribute('sandbox')
       children.push([el, frame])
     }
   })

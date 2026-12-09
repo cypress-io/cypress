@@ -403,6 +403,51 @@ describe('remote snapshot store', () => {
         expect(await store.getCompressed(id)).toBeUndefined()
         expect(await storedFiles()).toEqual([])
       })
+
+      it('deletes without waiting for snapshots taken since', async () => {
+        const released = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
+
+        await store.settle(released.id)
+        await store.capture(pages([withCanvas('Goodbye, Ada Lovelace')], () => new Promise(() => {})), { context: {} })
+        await store.delete([released.id])
+
+        expect(await store.getCompressed(released.id)).toBeUndefined()
+      })
+
+      it('keeps a canvas image a snapshot still being stored shows', async () => {
+        const first = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
+
+        await store.settle(first.id)
+
+        const writeFile = fs.promises.writeFile
+        let written!: () => void
+        const snapshotWritten = new Promise<void>((resolve) => {
+          written = resolve
+        })
+        let imageStored!: () => void
+        const held = new Promise<void>((resolve) => {
+          imageStored = resolve
+        })
+
+        vi.spyOn(fs.promises, 'writeFile').mockImplementation(async (...args: Parameters<typeof writeFile>) => {
+          if (String(args[0]).endsWith('.json.gz')) {
+            imageStored()
+            await snapshotWritten
+          }
+
+          return writeFile(...args)
+        })
+
+        const second = await store.capture(pages([withCanvas('Goodbye, Ada Lovelace')]), { context: {} })
+
+        await held
+        await store.delete([first.id])
+        written()
+
+        const { canvasImage } = (await read(second.id)).elements[4]
+
+        expect(await store.getImage(canvasImage)).toEqual(Buffer.from(RED_PNG, 'base64'))
+      })
     })
   })
 
@@ -547,6 +592,21 @@ describe('remote snapshot store', () => {
     expect(mode(path.join(dir, folder))).toEqual('700')
     expect(mode(path.join(dir, folder, file))).toEqual('600')
     await store.clear()
+  })
+
+  it('lets the other exit listeners run when it cannot remove its folder at exit', async () => {
+    const once = vi.spyOn(process, 'once').mockReturnValue(process)
+    const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
+
+    await store.settle(id)
+    vi.spyOn(fs, 'rmSync').mockImplementation(() => {
+      throw Object.assign(new Error('EBUSY: resource busy or locked, rmdir'), { code: 'EBUSY' })
+    })
+
+    const [, onExit] = once.mock.calls.find(([event]) => event === 'exit') ?? []
+
+    expect(onExit).toBeTypeOf('function')
+    expect(() => onExit?.()).not.toThrow()
   })
 
   it('removes the folders of processes that have exited', async () => {

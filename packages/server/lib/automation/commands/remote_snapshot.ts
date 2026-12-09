@@ -189,6 +189,8 @@ export class RemoteSnapshotStore {
   private writing = new Map<string, Promise<void>>()
   // snapshots read from the page but not yet stored
   private pending = new Map<string, Promise<void>>()
+  // blobs a capture still storing uses, by how many such captures use each
+  private held = new Map<string, number>()
   private cleared = 0
   private written = 0
   private storedBytes = 0
@@ -221,8 +223,15 @@ export class RemoteSnapshotStore {
 
     const created = folder
 
-    // eslint-disable-next-line no-restricted-syntax -- an exit handler can't wait for async work
-    process.once('exit', () => fs.rmSync(created, { recursive: true, force: true }))
+    process.once('exit', () => {
+      // a throw here would skip every later exit listener; the next run removes what is left
+      try {
+        // eslint-disable-next-line no-restricted-syntax -- an exit handler can't wait for async work
+        fs.rmSync(created, { recursive: true, force: true })
+      } catch (err) {
+        debug('could not remove %s: %s', created, err)
+      }
+    })
 
     return folder
   }
@@ -269,20 +278,24 @@ export class RemoteSnapshotStore {
     const document = await captureTree(automate, context, args, [], canvases)
     const id = crypto.randomUUID()
     const cleared = this.cleared
-    const stored = this.store(automate, context, capture, document, canvases).then((hash) => {
+    const holds: string[] = []
+    const stored = this.store(automate, context, capture, document, canvases, holds).then((hash) => {
       if (hash && cleared === this.cleared) {
         this.ids.set(id, hash)
       }
     })
     .catch((err) => debug('could not store snapshot %s: %s', id, err))
-    .finally(() => this.pending.delete(id))
+    .finally(() => {
+      this.pending.delete(id)
+      holds.forEach((hash) => this.release(hash))
+    })
 
     this.pending.set(id, stored)
 
     return { id }
   }
 
-  private async store (automate: Automate, context: unknown, capture: string, document: RemoteSnapshotDocument, canvases: CanvasCapture[]) {
+  private async store (automate: Automate, context: unknown, capture: string, document: RemoteSnapshotDocument, canvases: CanvasCapture[], holds: string[]) {
     const cleared = this.cleared
     const dataUrls = await collectCanvases(automate, context, capture, canvases)
 
@@ -290,13 +303,13 @@ export class RemoteSnapshotStore {
       return undefined
     }
 
-    const images = await this.storeCanvases(dataUrls, cleared)
+    const images = await this.storeCanvases(dataUrls, cleared, holds)
 
     if (cleared !== this.cleared) {
       return undefined
     }
 
-    const hash = await this.write(JSON.stringify(document), 'snapshot', 'json.gz', cleared, (json) => gzip(json))
+    const hash = await this.write(JSON.stringify(document), 'snapshot', 'json.gz', cleared, holds, (json) => gzip(json))
 
     // an image stays newer than every snapshot that shows it, so eviction drops those snapshots first
     images.forEach((imageHash) => this.touch(imageHash))
@@ -308,7 +321,7 @@ export class RemoteSnapshotStore {
   }
 
   // stores each canvas's PNG apart from the snapshot, which keeps only its id in `canvasImage`
-  private async storeCanvases (dataUrls: Map<RemoteSnapshotElementState, string>, cleared: number) {
+  private async storeCanvases (dataUrls: Map<RemoteSnapshotElementState, string>, cleared: number, holds: string[]) {
     const hashes = await Promise.all([...dataUrls].map(async ([state, dataUrl]) => {
       // a canvas with no pixels gives `data:,`
       if (!PNG_DATA_URL.test(dataUrl)) {
@@ -316,7 +329,7 @@ export class RemoteSnapshotStore {
       }
 
       const png = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
-      const hash = await this.write(png, 'image', 'png', cleared, async (bytes) => bytes)
+      const hash = await this.write(png, 'image', 'png', cleared, holds, async (bytes) => bytes)
 
       if (cleared !== this.cleared) {
         return undefined
@@ -337,8 +350,11 @@ export class RemoteSnapshotStore {
     return hashes.filter((hash): hash is string => hash !== undefined)
   }
 
-  private async write<T extends string | Buffer> (content: T, kind: StoredBlob['kind'], extension: string, cleared: number, encode: (content: T) => Promise<Buffer>) {
+  private async write<T extends string | Buffer> (content: T, kind: StoredBlob['kind'], extension: string, cleared: number, holds: string[], encode: (content: T) => Promise<Buffer>) {
     const hash = crypto.createHash('sha256').update(content).digest('hex')
+
+    holds.push(hash)
+    this.held.set(hash, (this.held.get(hash) ?? 0) + 1)
 
     if (this.blobs.has(hash)) {
       this.touch(hash)
@@ -383,6 +399,16 @@ export class RemoteSnapshotStore {
     this.storedBytes += encoded.length
   }
 
+  private release (hash: string) {
+    const count = this.held.get(hash) ?? 0
+
+    if (count > 1) {
+      this.held.set(hash, count - 1)
+    } else {
+      this.held.delete(hash)
+    }
+  }
+
   // makes a blob the newest, since Maps iterate in insertion order
   private touch (hash: string) {
     const blob = this.blobs.get(hash)
@@ -419,11 +445,9 @@ export class RemoteSnapshotStore {
   // Forgets snapshots the runner can no longer show, and removes their files and canvas images
   // unless another snapshot uses them.
   async delete (ids: string[]) {
-    // a capture still storing gets its id only once stored, and may share these files; nothing
-    // awaits from here to the maps' last change, so no capture can start storing in between
-    while (this.pending.size) {
-      await Promise.all(this.pending.values())
-    }
+    // a snapshot still storing gets its id only once stored; any other capture storing holds the
+    // files it uses, and nothing awaits from here to the maps' last change
+    await Promise.all(ids.map((id) => this.pending.get(id)))
 
     const deleted = new Set(ids.flatMap((id) => {
       const hash = this.ids.get(id)
@@ -432,8 +456,8 @@ export class RemoteSnapshotStore {
 
       return hash ? [hash] : []
     }))
-    const kept = new Set([...this.ids.values()].filter((hash) => this.blobs.get(hash)?.kind === 'snapshot'))
-    const shown = new Set([...kept].flatMap((hash) => this.shows.get(hash) ?? []))
+    const kept = new Set([...this.ids.values()].filter((hash) => this.blobs.get(hash)?.kind === 'snapshot').concat([...this.held.keys()]))
+    const shown = new Set([...kept].flatMap((hash) => [hash, ...this.shows.get(hash) ?? []]))
     const unused = [...deleted].filter((hash) => !kept.has(hash))
     const images = unused.flatMap((hash) => this.shows.get(hash) ?? []).filter((hash) => !shown.has(hash))
     const files = [...new Set([...unused, ...images])].flatMap((hash) => {
