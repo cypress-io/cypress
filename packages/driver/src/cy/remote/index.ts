@@ -177,11 +177,12 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
     }
 
     if (!pending && !unseen) {
-      pending = true
-
       // copied when the call starts, so the legacy driver never walks the arguments and a change made to them
-      // after the command was queued still reaches the AUT
+      // after the command was queued still reaches the AUT. Copied before the call counts as pending, so a copy
+      // that throws fails this attempt rather than leaving every retry waiting on a call that never started.
       const step: EvaluateStep = { type: 'evaluate', kind, path: String(path), args: args.map(toPageValue) }
+
+      pending = true
 
       callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: step.path, args: step.args, multiple })
       .then((value) => {
