@@ -175,6 +175,31 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('highlights an action\'s subject in its snapshots before and after it acts', () => {
+    const logs: Record<string, Cypress.Log> = {}
+
+    cy.on('log:added', (attrs, log) => {
+      logs[attrs.name] = log
+    })
+
+    cy.get('#text').type('Grace Hopper')
+    cy.get('#check').click()
+    cy.get('#cross').frame().find('#child-check').check()
+    cy.then(() => {
+      return Promise.all(['type', 'click', 'check'].map((name) => {
+        const snapshots = logs[name].get('snapshots') ?? []
+
+        return Promise.all(snapshots.map((snapshot) => idOf(snapshot).then(fetchSnapshot).then((doc) => `${name} ${snapshot.name}: ${highlighted(doc).map((state) => state.tag)}`)))
+      }))
+    }).then((highlights) => {
+      expect(highlights).to.deep.eq([
+        ['type before: input', 'type after: input'],
+        ['click before: input', 'click after: input'],
+        ['check before: input', 'check after: input'],
+      ])
+    })
+  })
+
   it('highlights the subject of each of two snapshots taken at once', () => {
     cy.get('#cross').frame().find('#child-check').then((subject) => {
       return Promise.all([takeSnapshot(subject), takeSnapshot(subject)])

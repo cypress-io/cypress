@@ -4,7 +4,7 @@ import $ from 'jquery'
 import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
-import { isRemoteElement } from '../cy/remote/remote_element'
+import { isRemoteElement, isRemoteSubject } from '../cy/remote/remote_element'
 import type { RemoteLocator } from '../cy/remote/remote_element'
 import type { ISnapshots } from '../cy/snapshots'
 import type { RemoteSnapshot } from '../cy/remote/snapshots'
@@ -740,17 +740,23 @@ export class Log {
       return
     }
 
-    // a remote element has nothing in the runner to highlight, only a snapshot to count, and
-    // the IDs Test Replay gave its elements, for highlighting them in a replay
-    if (isRemoteElement($el)) {
+    // a remote subject has nothing in the runner to highlight, only a snapshot, which finds its
+    // elements again from its query steps
+    if (isRemoteSubject($el)) {
       this.unset('$el')
       this.remoteSubject = $el
 
-      return this.set({
-        numElements: $el.length,
-        visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
-        protocolElementIds: _.compact(_.map($el.elements, 'protocolElementId')),
-      })
+      // a resolved one also has elements to count, and the IDs Test Replay gave them, for
+      // highlighting them in a replay
+      if (isRemoteElement($el)) {
+        this.set({
+          numElements: $el.length,
+          visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
+          protocolElementIds: _.compact(_.map($el.elements, 'protocolElementId')),
+        })
+      }
+
+      return
     }
 
     if (_.isElement($el)) {
