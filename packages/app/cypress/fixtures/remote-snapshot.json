@@ -5,32 +5,32 @@
     "x": 0,
     "y": 0
   },
-  "tags": [
-    "html",
-    "head",
-    "link",
-    "style",
-    "style",
-    "body",
-    "p",
-    "p",
-    "p",
-    "p",
-    "input",
-    "input",
-    "select",
-    "option",
-    "option",
-    "textarea",
-    "div",
-    "style",
-    "span",
-    "canvas",
-    "div",
-    "div",
-    "iframe",
-    "iframe",
-    "script"
+  "keys": [
+    "html:jdmpss",
+    "head:ztntfp",
+    "link:1ytphwq",
+    "style:b40dau",
+    "style:x5pc1t",
+    "body:ztntfp",
+    "p:2pivua",
+    "p:1qkz6y5",
+    "p:1wc9xy9",
+    "p:1jmet7x",
+    "input:190mkdc",
+    "input:1anjgxv",
+    "select:16aq614",
+    "option:1o1w0tz",
+    "option:sevv98",
+    "textarea:18m6i9n",
+    "div:11q4o0b",
+    "style:ztntfp",
+    "span:u6lzya",
+    "canvas:1cdi4tx",
+    "div:1g3mxzr",
+    "div:zyojf2",
+    "iframe:1ru5flx",
+    "iframe:1rjr53s",
+    "script:ztntfp"
   ],
   "elements": {
     "2": {},
@@ -89,15 +89,15 @@
           "x": 0,
           "y": 0
         },
-        "tags": [
-          "html",
-          "head",
-          "style",
-          "body",
-          "p",
-          "input",
-          "script",
-          "iframe"
+        "keys": [
+          "html:ztntfp",
+          "head:ztntfp",
+          "style:ztntfp",
+          "body:ztntfp",
+          "p:hadufq",
+          "input:h71qja",
+          "script:ztntfp",
+          "iframe:i941fk"
         ],
         "elements": {
           "2": {
@@ -119,14 +119,14 @@
                 "x": 0,
                 "y": 28.5
               },
-              "tags": [
-                "html",
-                "head",
-                "style",
-                "body",
-                "p",
-                "input",
-                "script"
+              "keys": [
+                "html:ztntfp",
+                "head:ztntfp",
+                "style:ztntfp",
+                "body:ztntfp",
+                "p:hadufq",
+                "input:h71qja",
+                "script:ztntfp"
               ],
               "elements": {
                 "0": {
@@ -159,15 +159,15 @@
           "x": 0,
           "y": 0
         },
-        "tags": [
-          "html",
-          "head",
-          "style",
-          "body",
-          "p",
-          "input",
-          "script",
-          "iframe"
+        "keys": [
+          "html:ztntfp",
+          "head:ztntfp",
+          "style:ztntfp",
+          "body:ztntfp",
+          "p:hadufq",
+          "input:h71qja",
+          "script:ztntfp",
+          "iframe:sqonyc"
         ],
         "elements": {
           "2": {
@@ -189,14 +189,14 @@
                 "x": 0,
                 "y": 0
               },
-              "tags": [
-                "html",
-                "head",
-                "style",
-                "body",
-                "p",
-                "input",
-                "script"
+              "keys": [
+                "html:ztntfp",
+                "head:ztntfp",
+                "style:ztntfp",
+                "body:ztntfp",
+                "p:hadufq",
+                "input:h71qja",
+                "script:ztntfp"
               ],
               "elements": {
                 "2": {

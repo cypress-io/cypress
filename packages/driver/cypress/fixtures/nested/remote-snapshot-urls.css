@@ -1,0 +1,3 @@
+@import url("remote-snapshot-print.css") print;
+#banner { background-image: url("images/banner.png"); }
+#filtered { filter: url("#blur"); }

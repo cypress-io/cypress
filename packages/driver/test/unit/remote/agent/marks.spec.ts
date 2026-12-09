@@ -29,7 +29,7 @@ describe('experimental driver snapshot marks', () => {
     expect(res.ok, res.error?.message).toBe(true)
 
     const doc: RemoteSnapshotDocument = res.value
-    const highlighted = Object.entries(doc.elements).filter(([, state]) => state.highlight).map(([position]) => doc.tags[Number(position)])
+    const highlighted = Object.entries(doc.elements).filter(([, state]) => state.highlight).map(([position]) => doc.keys[Number(position)].split(':')[0])
 
     expect(highlighted).toEqual(['input'])
   })

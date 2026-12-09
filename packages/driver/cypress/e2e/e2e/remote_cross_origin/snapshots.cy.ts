@@ -28,7 +28,7 @@ const fetchSnapshot = (id: string): Promise<RemoteSnapshotDocument> => {
 
 // each element's state, with its tag
 const states = (doc: RemoteSnapshotDocument) => {
-  return Object.entries(doc.elements).map(([position, state]) => ({ tag: doc.tags[Number(position)], ...state }))
+  return Object.entries(doc.elements).map(([position, state]) => ({ tag: doc.keys[Number(position)].split(':')[0], ...state }))
 }
 
 const frameDocuments = (doc: RemoteSnapshotDocument) => {
@@ -310,6 +310,31 @@ describe('experimental driver: command log snapshots', () => {
         cy.visit(`${origin}/fixtures/remote-snapshot-reader.html?route=${encodeURIComponent(route)}`)
         cy.get('#status').should('have.text', '403')
       })
+    })
+  })
+})
+
+describe('experimental driver: command log snapshots of a form', () => {
+  beforeEach(() => {
+    cy.visit('/fixtures/remote-snapshot-form.html')
+  })
+
+  it('keeps a password\'s characters out of the snapshot', () => {
+    cy.get('#password').type('correct horse battery staple')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc)).to.deep.include({ tag: 'input', value: '****************************', checked: false })
+      expect(JSON.stringify(doc)).not.to.include('correct horse')
+    })
+  })
+
+  it('resolves a linked stylesheet\'s URLs against the stylesheet', () => {
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      const css = states(doc).find((state) => state.tag === 'link')?.css
+
+      expect(css).to.include('@import url("http://localhost:3500/fixtures/nested/remote-snapshot-print.css") print;')
+      expect(css).to.include('url("http://localhost:3500/fixtures/nested/images/banner.png")')
+      expect(css, 'a fragment names an element of the page').to.include('url("#blur")')
     })
   })
 })

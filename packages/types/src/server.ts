@@ -237,9 +237,9 @@ export interface RemoteSnapshotDocument {
   html: string
   baseUri: string
   scroll: { x: number, y: number }
-  // every element's tag by position, which the runner aligns its parse of `html` with, since
-  // parsing markup a script built can add elements, such as a table's <tbody>
-  tags: string[]
+  // every element's `remoteSnapshotElementKey` by position, which the runner aligns its parse of
+  // `html` with, since parsing markup a script built can add, drop or move elements
+  keys: string[]
   elements: Record<number, RemoteSnapshotElementState>
   // the adopted stylesheets of the document (`host` -1) and of each open shadow root, by its host's position
   adoptedSheets: { host: number, css: string[] }[]

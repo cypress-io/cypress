@@ -1,4 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
+import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 import { findHighlighted, findHighlightedDocument, renderRemoteSnapshot } from './remote-snapshot'
 
 const HIGHLIGHT_ATTR = 'data-cypress-el'
@@ -21,6 +22,10 @@ const render = (snapshot: RemoteSnapshotDocument) => {
   renderRemoteSnapshot(frame.contentDocument!, snapshot, HIGHLIGHT_ATTR, imageUrl)
 
   return frame.contentDocument!
+}
+
+const key = (localName: string, attributes: Record<string, string> = {}) => {
+  return remoteSnapshotElementKey({ localName, attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })) })
 }
 
 const colorOf = (el: Element | null | undefined) => (el ? el.ownerDocument.defaultView!.getComputedStyle(el).color : 'missing')
@@ -149,7 +154,7 @@ describe('renderRemoteSnapshot', () => {
       html: '<!DOCTYPE html><html><head></head><body><table><tr><td><input id="first"></td></tr></table><input id="second"></body></html>',
       baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
       scroll: { x: 0, y: 0 },
-      tags: ['html', 'head', 'body', 'table', 'tr', 'td', 'input', 'input'],
+      keys: [key('html'), key('head'), key('body'), key('table'), key('tr'), key('td'), key('input', { id: 'first' }), key('input', { id: 'second' })],
       elements: { 6: { value: 'Ada Lovelace' }, 7: { value: 'Grace Hopper', highlight: true } },
       adoptedSheets: [],
       frames: {},
@@ -159,6 +164,29 @@ describe('renderRemoteSnapshot', () => {
     expect(doc.querySelector<HTMLInputElement>('#first')!.value).to.eq('Ada Lovelace')
     expect(doc.querySelector<HTMLInputElement>('#second')!.value).to.eq('Grace Hopper')
     expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['second'])
+  })
+
+  // a form a script put inside another, whose tag parsing its markup drops
+  it('restores state to the right elements when parsing drops an element the page had', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><form id="outer"><form id="inner"><input id="given"><input id="family"></form></form><form id="second"><input id="title"></form></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
+      scroll: { x: 0, y: 0 },
+      keys: [
+        key('html'), key('head'), key('body'),
+        key('form', { id: 'outer' }), key('form', { id: 'inner' }), key('input', { id: 'given' }), key('input', { id: 'family' }),
+        key('form', { id: 'second' }), key('input', { id: 'title' }),
+      ],
+      elements: { 5: { value: 'Ada' }, 6: { value: 'Lovelace' }, 8: { value: 'Countess', highlight: true } },
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.querySelector('#inner'), 'the parser dropped the inner form').to.be.null
+    expect(doc.querySelector<HTMLInputElement>('#given')!.value).to.eq('Ada')
+    expect(doc.querySelector<HTMLInputElement>('#family')!.value).to.eq('Lovelace')
+    expect(doc.querySelector<HTMLInputElement>('#title')!.value).to.eq('Countess')
+    expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['title'])
   })
 
   it('runs none of the page\'s scripts', () => {

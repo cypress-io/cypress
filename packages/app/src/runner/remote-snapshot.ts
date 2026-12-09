@@ -1,4 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
+import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 
 // the experimental driver's snapshot, which the server holds until the runner fetches it by id
 export interface RemoteSnapshotRef {
@@ -54,17 +55,19 @@ export const findHighlighted = (root: ParentNode, highlightAttr: string): Elemen
 // how far past an element the parse may have added others before it, such as a <tbody>
 const ALIGN_LOOKAHEAD = 8
 
-// Gives each captured position the parsed element with its tag, skipping elements the parser added.
-// A captured element the parser moved elsewhere, such as content fostered out of a table, has none.
-const alignElements = (tags: readonly string[], parsed: readonly Element[]) => {
+// Gives each captured position the parsed element with its key, skipping elements the parser added.
+// A captured element the parser dropped or moved elsewhere, such as content fostered out of a
+// table, has none.
+const alignElements = (keys: readonly string[], parsed: readonly Element[]) => {
+  const parsedKeys = parsed.map(remoteSnapshotElementKey)
   const aligned: (Element | undefined)[] = []
   let next = 0
 
-  tags.forEach((tag, position) => {
+  keys.forEach((key, position) => {
     const end = Math.min(parsed.length, next + ALIGN_LOOKAHEAD + 1)
 
     for (let candidate = next; candidate < end; candidate++) {
-      if (parsed[candidate].localName === tag) {
+      if (parsedKeys[candidate] === key) {
         aligned[position] = parsed[candidate]
         next = candidate + 1
 
@@ -146,7 +149,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
 
   walkElements(parsed, (el) => parsedElements.push(el))
 
-  const elements = alignElements(snapshot.tags, parsedElements)
+  const elements = alignElements(snapshot.keys, parsedElements)
   const children: [HTMLIFrameElement, RemoteSnapshotDocument['frames'][number]][] = []
   const sheets: [number, Element, string][] = []
   const canvases: [number, Element, string][] = []

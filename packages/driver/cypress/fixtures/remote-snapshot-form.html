@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="nested/remote-snapshot-urls.css">
+</head>
+<body>
+  <div id="banner"></div>
+  <div id="filtered"></div>
+  <input id="password" type="password">
+  <div id="forms"></div>
+  <script>
+    // a form inside another can only be built by script, since parsing markup drops the inner <form>
+    const outer = document.createElement('form')
+    const inner = document.createElement('form')
+    const second = document.createElement('form')
+
+    outer.id = 'outer'
+    inner.id = 'inner'
+    inner.innerHTML = '<input id="given"><input id="family">'
+    second.id = 'second'
+    second.innerHTML = '<input id="title">'
+    outer.append(inner)
+    document.getElementById('forms').append(outer, second)
+  </script>
+</body>
+</html>

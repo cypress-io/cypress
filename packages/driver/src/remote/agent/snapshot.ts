@@ -1,4 +1,5 @@
 import type { RemoteSnapshotDocument, RemoteSnapshotElementState, RemoteSnapshotFrame } from '@packages/types'
+import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 
 // the global a frame that is only captured for snapshots gets instead of the full agent
 export const SNAPSHOT_GLOBAL = '__cypressSnapshot'
@@ -73,6 +74,28 @@ const serializeDocument = (doc: Document, shadowRoots: ShadowRoot[]) => {
   return `${doctype(doc)}${openTag(root)}${root.getHTML({ serializableShadowRoots: true, shadowRoots })}</${root.localName}>`
 }
 
+// the CSSOM writes every URL in a rule as url("..."), escaping quotes and backslashes in it
+const CSS_URL = /url\("((?:[^"\\]|\\.)*)"\)/g
+
+// `url("fonts/a.woff")` in /css/site.css becomes `url("http://localhost:3500/css/fonts/a.woff")`. The
+// runner restores a linked sheet as a <style>, where URLs resolve against the page instead.
+const absoluteUrls = (css: string, sheetUrl: string) => {
+  return css.replace(CSS_URL, (match, escaped: string) => {
+    const url = escaped.replace(/\\(.)/g, '$1')
+
+    // a fragment names an element of the page, such as an SVG filter
+    if (url.startsWith('#')) {
+      return match
+    }
+
+    try {
+      return `url(${JSON.stringify(new URL(url, sheetUrl).href)})`
+    } catch (err) {
+      return match
+    }
+  })
+}
+
 // a sheet's rules as the CSSOM holds them, so rules added with insertRule are kept; undefined when cross-origin
 const sheetText = (sheet: CSSStyleSheet | null): string | undefined => {
   if (!sheet) {
@@ -80,7 +103,9 @@ const sheetText = (sheet: CSSStyleSheet | null): string | undefined => {
   }
 
   try {
-    return Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+    const css = Array.from(sheet.cssRules, (rule) => rule.cssText).join('\n')
+
+    return sheet.href ? absoluteUrls(css, sheet.href) : css
   } catch (err) {
     return undefined
   }
@@ -129,7 +154,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
   const encoding: Promise<string | undefined>[] = []
 
   const capture = (current: Document): RemoteSnapshotDocument => {
-    const tags: string[] = []
+    const keys: string[] = []
     const elements: Record<number, RemoteSnapshotElementState> = {}
     const frames: Record<number, RemoteSnapshotFrame> = {}
     const shadowRoots: ShadowRoot[] = []
@@ -143,7 +168,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
     walkElements(current, (el, position) => {
       const state: RemoteSnapshotElementState = {}
 
-      tags.push(el.localName)
+      keys.push(remoteSnapshotElementKey(el))
 
       if (el.shadowRoot) {
         shadowRoots.push(el.shadowRoot)
@@ -165,7 +190,10 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
 
       if (isTag(el, 'input')) {
         // a file input's value is a placeholder path, which the runner can't set
-        if (el.type !== 'file') {
+        if (el.type === 'password') {
+          // the snapshot is stored on disk, and the field shows only how many characters it holds
+          state.value = '*'.repeat(el.value.length)
+        } else if (el.type !== 'file') {
           state.value = el.value
         }
 
@@ -207,7 +235,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
       html: serializeDocument(current, shadowRoots),
       baseUri: current.baseURI,
       scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
-      tags,
+      keys,
       elements,
       adoptedSheets,
       frames,
