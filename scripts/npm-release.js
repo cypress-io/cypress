@@ -37,10 +37,10 @@ const parseSemanticReleaseOutput = (output) => {
   }
 }
 
-// Drops yarn's npm_package_* vars: semantic-release masks the value of any env var whose
-// name contains "key", so npm_package_keywords_2=cypress makes every "cypress" in the
-// release notes "[secure]"
 const semanticReleaseOptions = () => {
+  // Drops yarn's npm_package_* vars: semantic-release masks the value of any env var whose
+  // name contains "key", so npm_package_keywords_2=cypress makes every "cypress" in the
+  // release notes "[secure]"
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('npm_package_')))
 
   // semantic-release v19 upgraded to npm v8 which supports workspaces. When
