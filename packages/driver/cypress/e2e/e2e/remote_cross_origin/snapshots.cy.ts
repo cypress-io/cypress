@@ -143,6 +143,20 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('highlights the subject a traversal query and its assertion logged', () => {
+    const logs: Record<string, Cypress.Log> = {}
+
+    cy.on('log:added', (attrs, log) => {
+      logs[attrs.name] = log
+    })
+
+    cy.get('#open-host').shadow().find('#in-shadow').should('have.text', 'open shadow').then(() => {
+      return Promise.all([logs.find, logs.assert].map((log) => idOf(cy.createSnapshot('snapshot', undefined, undefined, log))))
+    }).then((ids) => Promise.all(ids.map(fetchSnapshot))).then((docs) => {
+      docs.forEach((doc) => expect(highlighted(doc)).to.deep.eq([{ tag: 'span', highlight: true }]))
+    })
+  })
+
   it('highlights the subject of each of two snapshots taken at once', () => {
     cy.get('#cross').frame().find('#child-check').then((subject) => {
       return Promise.all([takeSnapshot(subject), takeSnapshot(subject)])
