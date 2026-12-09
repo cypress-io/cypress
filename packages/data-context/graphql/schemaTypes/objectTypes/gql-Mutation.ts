@@ -1,4 +1,4 @@
-import { arg, booleanArg, enumType, idArg, mutationType, nonNull, stringArg, list, intArg } from 'nexus'
+import { arg, booleanArg, idArg, mutationType, nonNull, stringArg, list, intArg } from 'nexus'
 import { Wizard } from './gql-Wizard'
 import { CodeGenTypeEnum, TestingTypeEnum, PreferencesTypeEnum } from '../enumTypes'
 import { FileDetailsInput } from '../inputTypes/gql-FileDetailsInput'
@@ -38,26 +38,6 @@ export const mutation = mutationType({
         await ctx.lifecycleManager.refreshLifecycle().catch((e) => ctx.lifecycleManager.onLoadError(e))
 
         return {}
-      },
-    })
-
-    t.field('devRelaunch', {
-      type: 'Boolean',
-      description: 'Development only: Triggers or dismisses a prompted refresh by touching the file watched by our development scripts',
-      args: {
-        action: nonNull(enumType({
-          name: 'DevRelaunchAction',
-          members: ['trigger', 'dismiss'],
-        }).asArg()),
-      },
-      resolve: async (_, args, ctx) => {
-        if (args.action === 'trigger') {
-          ctx.actions.dev.triggerRelaunch()
-        } else {
-          ctx.actions.dev.dismissRelaunch()
-        }
-
-        return true
       },
     })
 

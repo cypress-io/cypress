@@ -80,6 +80,7 @@ describe('@packages/driver/src/cypress/command_queue', () => {
       isCy: () => false,
       fail: vi.fn(),
       setSubjectForChainer: vi.fn(),
+      driver: { commands: [], readsAutDirectly: true },
     }
 
     runnable = {

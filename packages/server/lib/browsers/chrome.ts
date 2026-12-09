@@ -443,6 +443,20 @@ const _setAutomation = async (client: CriClient, automation: Automation, resetBr
   const bringsPageToFront = options.isTextTerminal || browser.isHeadless
   const cdpAutomation = await CdpAutomation.create(client.send, client.on, client.off, resetBrowserTargets, automation, options.protocolManager, true, bringsPageToFront, storageOrigins)
 
+  cdpAutomation.useRemoteTabs(() => {
+    return Array.from(browserCriClient?.extraTargetClients ?? [], ([targetId, { client: tabClient }]) => {
+      return {
+        targetId,
+        send: (command, params) => tabClient.send(command, params),
+        on: (event, cb) => tabClient.on(event, cb),
+      }
+    })
+  })
+
+  if (options.remoteAutScript) {
+    await cdpAutomation.addRemoteAutScript(options.remoteAutScript)
+  }
+
   automation.use(cdpAutomation)
 
   return cdpAutomation
@@ -573,6 +587,18 @@ export = {
         args.push(`${DISABLE_FEATURES}${features}`)
       } else {
         args[disableFeaturesIndex] += `,${features}`
+      }
+    }
+
+    // The experimental driver sandboxes the AUT frame, and Chrome 158+ blocks el.focus()
+    // without user activation in sandboxed frames and every frame nested in them
+    if (options.experimentalDriver) {
+      const disableFeaturesIndex = args.findIndex((arg) => arg.startsWith(DISABLE_FEATURES))
+
+      if (disableFeaturesIndex === -1) {
+        args.push(`${DISABLE_FEATURES}BlockingFocusWithoutUserActivation`)
+      } else {
+        args[disableFeaturesIndex] += ',BlockingFocusWithoutUserActivation'
       }
     }
 

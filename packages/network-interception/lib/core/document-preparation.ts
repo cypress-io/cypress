@@ -38,7 +38,11 @@ export function resolveInjectionLevel (facts: InjectionLevelFacts): InjectionLev
 }
 
 function resolveInjectionLevelInner (facts: InjectionLevelFacts): InjectionLevel | false {
-  if (facts.hasFileServerError && !facts.isInitial) {
+  // The `__cypress.initial` cookie is written in the AUT's `beforeunload`, which a browser
+  // can run after a back/forward navigation's request has already gone out
+  const isAUTDocument = facts.isInitial || facts.isAUTFrame
+
+  if (facts.hasFileServerError && !isAUTDocument) {
     return 'partial'
   }
 
@@ -53,7 +57,7 @@ function resolveInjectionLevelInner (facts: InjectionLevelFacts): InjectionLevel
     return false
   }
 
-  if (facts.isInitial && isHTMLLike) {
+  if (isAUTDocument && isHTMLLike) {
     return 'full'
   }
 
