@@ -207,6 +207,13 @@ export class ServiceWorkerManager {
       return false
     }
 
+    // Chromium never dispatches a synchronous XHR to a service worker, so no fetch event will arrive
+    if (Object.keys(browserPreRequest.headers ?? {}).some((name) => name.toLowerCase() === 'x-cypress-is-sync-request')) {
+      debug('skipping synchronous request: %o', browserPreRequest)
+
+      return false
+    }
+
     let requestPotentiallyControlledByServiceWorker = false
     let activatedServiceWorker: ServiceWorker | undefined
     const paramlessURL = browserPreRequest.url?.split('?')[0] || ''
