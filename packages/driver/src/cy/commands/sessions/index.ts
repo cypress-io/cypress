@@ -178,7 +178,9 @@ export default function (Commands, Cypress, cy) {
 
               setSessionLogStatus('failed')
 
-              $errUtils.modifyErrMsg(err, `\n\nThis error occurred while ${statusMap.inProgress(step)} the session. Because the session setup failed, we failed the test.`, _.add)
+              if (!err.isTestTimeout) {
+                $errUtils.modifyErrMsg(err, `\n\nThis error occurred while ${statusMap.inProgress(step)} the session. Because the session setup failed, we failed the test.`, _.add)
+              }
 
               return err
             })
@@ -274,7 +276,7 @@ export default function (Commands, Cypress, cy) {
               })
 
               // show validation error and allow sessions workflow to recreate the session
-              if (step === 'restore') {
+              if (step === 'restore' && !err.isTestTimeout) {
                 $errUtils.modifyErrMsg(err, `\n\nThis error occurred while validating the restored session. Because validation failed, we will try to recreate the session.`, _.add)
 
                 err.isRecovered = true
@@ -304,7 +306,10 @@ export default function (Commands, Cypress, cy) {
                 snapshot: true,
               })
 
-              $errUtils.modifyErrMsg(err, `\n\nThis error occurred while validating the ${statusMap.complete(step)} session. Because validation failed immediately after ${statusMap.inProgress(step)} the session, we failed the test.`, _.add)
+              // A testTimeout error isn't a failed validation
+              if (!err.isTestTimeout) {
+                $errUtils.modifyErrMsg(err, `\n\nThis error occurred while validating the ${statusMap.complete(step)} session. Because validation failed immediately after ${statusMap.inProgress(step)} the session, we failed the test.`, _.add)
+              }
 
               return err
             }
@@ -314,7 +319,9 @@ export default function (Commands, Cypress, cy) {
                 err = new Error(err)
               }
 
-              if (step === 'restore') {
+              // Recreating the session can't win back time, so a testTimeout
+              // error fails the test like a failed validation of a new session.
+              if (step === 'restore' && !err.isTestTimeout) {
                 const commands = queue.get()
                 // determine command queue index of _commandToRunAfterValidation's index
                 const index = _.findIndex(commands, (command: any) => {
