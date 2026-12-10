@@ -16,8 +16,10 @@ export interface ShouldStreamResponseBodyOptions {
   experimentalModifyObstructiveThirdPartyCode?: boolean
   // returns true when a cy.intercept route matches this request, composed via matchRoutes
   hasMatchingRoute?: (event: Protocol.Fetch.RequestPausedEvent) => boolean
-  // true for a synchronous XHR whose body Test Replay captures
+  // true when the request is a synchronous XHR
   isSyncRequest?: boolean
+  // true when the response body is captured for Test Replay
+  isCapturingBody?: boolean
 }
 
 // Fetch.getResponseBody never resolves for a never-ending body (SSE, MJPEG
@@ -110,7 +112,7 @@ const bodyIsNeeded = (event: Protocol.Fetch.RequestPausedEvent, contentType: str
     !!options.hasMatchingRoute?.(event) ||
     // Capturing a streamed body waits on the renderer, which a synchronous
     // XHR blocks until this response has finished.
-    !!options.isSyncRequest
+    (!!options.isSyncRequest && !!options.isCapturingBody)
 }
 
 export const shouldStreamResponseBody = (event: Protocol.Fetch.RequestPausedEvent, options: ShouldStreamResponseBodyOptions = {}): boolean => {

@@ -232,8 +232,8 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
       modifyObstructiveCode: deps.config.modifyObstructiveCode,
       experimentalModifyObstructiveThirdPartyCode: deps.config.experimentalModifyObstructiveThirdPartyCode,
       hasMatchingRoute: () => hasMatchingRoute,
-      // only a capture stalls on one; without it a sync XHR streams like any other
-      isSyncRequest: isSyncRequest && shouldCaptureBody(),
+      isSyncRequest,
+      isCapturingBody: shouldCaptureBody(),
     })
   }
 
