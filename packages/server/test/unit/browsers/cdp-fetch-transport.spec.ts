@@ -23,6 +23,7 @@ function createPausedRequest (options: {
   responseStatusCode?: number
   responseStatusText?: string
   responseErrorReason?: Protocol.Network.ErrorReason
+  requestHeaders?: Protocol.Network.Headers
 }): Protocol.Fetch.RequestPausedEvent {
   return {
     requestId: options.requestId,
@@ -32,7 +33,7 @@ function createPausedRequest (options: {
     request: {
       url: options.url ?? 'https://example.test/',
       method: 'GET',
-      headers: {},
+      headers: options.requestHeaders ?? {},
     },
     responseStatusCode: options.responseStatusCode,
     responseStatusText: options.responseStatusText,
@@ -142,7 +143,7 @@ function createTransport (client: ReturnType<typeof createClient>, options: {
   isFromExtraTarget?: boolean
   addPendingUrlWithoutPreRequest?: (url: string) => void
   onRequestCanceled?: (requestId: string) => void
-  shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean }) => boolean
+  shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean, isSyncRequest: boolean }) => boolean
   shouldCaptureBody?: () => boolean
   readBodyInChunks?: (event: Protocol.Fetch.RequestPausedEvent) => boolean
   bodyCapture?: CdpBodyCapture
@@ -3896,8 +3897,42 @@ describe('CdpFetchTransport', () => {
         networkId: 'network-1',
       })
 
-      expectCalledWith(shouldStreamBody, anyArg, { hasMatchingRoute: true })
+      expectCalledWith(shouldStreamBody, anyArg, { hasMatchingRoute: true, isSyncRequest: false })
     })
+
+    // request middleware strips the header before the request continues, so
+    // only the request-stage pause carries it
+    for (const [name, requestHeaders, isSyncRequest] of [
+      ['a synchronous XHR', { 'X-Cypress-Is-Sync-Request': 'true' }, true],
+      ['an asynchronous XHR', {}, false],
+    ] as const) {
+      it(`reports ${name} to shouldStreamBody from the request-stage headers`, async () => {
+        const client = createClient()
+        const shouldStreamBody = vi.fn(() => true)
+        const { transport } = createTransport(client, { shouldStreamBody })
+        const onRequestPaused = await startTransport(transport, client)
+
+        const handled = onRequestPaused(createPausedRequest({
+          requestId: 'fetch-request',
+          networkId: 'network-1',
+          resourceType: 'XHR',
+          requestHeaders,
+        }))
+
+        await tick()
+
+        await onRequestPaused(createPausedRequest({
+          requestId: 'fetch-request',
+          networkId: 'network-1',
+          resourceType: 'XHR',
+          responseStatusCode: 200,
+        }))
+
+        await handled
+
+        expectCalledWith(shouldStreamBody, anyArg, { hasMatchingRoute: false, isSyncRequest })
+      })
+    }
 
     describe('body capture arming', () => {
       it('arms the capture pump for a stream-classified response when shouldCaptureBody opts in', async () => {

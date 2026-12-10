@@ -27,12 +27,14 @@ import { create as createMouse } from '../../cy/mouse'
 import { Keyboard } from '../../cy/keyboard'
 import { createTypeEventHandlers } from '../../cy/commands/actions/type_events'
 import type { StateFunc } from '../../cypress/state'
+import { delay } from '../../util/delay'
 import type {
   ActionOptions,
   ActionResult,
   AgentContext,
   AgentError,
   AgentResponse,
+  CheckArgs,
   ClearLocalStorageArgs,
   ClickArgs,
   ElementArgs,
@@ -130,9 +132,10 @@ const toElements = (value: unknown): Element[] | undefined => {
     ? value.toArray()
     : $dom.isElement(value)
       ? [value]
-      : isElementList(value)
+      // An empty list stays a value, so `.its('rows')` on an empty table still yields something that exists
+      : (isElementList(value) || Array.isArray(value)) && value.length
         ? Array.from(value)
-        : Array.isArray(value) && value.length ? value : undefined
+        : undefined
 
   const isElement = (item: unknown): item is Element => $dom.isElement(item)
 
@@ -196,6 +199,9 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         $current = $dom.getFirstDeepestElement($el)
         break
       }
+      case 'value':
+        $current = ($current ?? $()).filter((i, el) => step.values.includes($(el).val()))
+        break
       case 'evaluate':
         $current = runEvaluateStep($current ?? $(), steps[index - 1]?.type === 'document', step)
         break
@@ -313,7 +319,7 @@ const createActionCy = (name: string, timeout: number) => {
         throw options.error
       }
 
-      return Bluebird.delay(RETRY_INTERVAL).then(fn)
+      return Bluebird.resolve(delay(RETRY_INTERVAL)).then(fn)
     },
   }
 }
@@ -343,12 +349,13 @@ const verify = (name: string, context: AgentContext, args: ClickArgs, ensure: Re
   })
 }
 
-const click = (context: AgentContext, args: ClickArgs): Bluebird<ActionResult> => {
+// `name` is the command that clicks, which actionability errors mention
+const click = (context: AgentContext, args: ClickArgs, name: string = args.event ?? 'click'): Bluebird<ActionResult> => {
   const mouse = getMouse()
 
   const event = args.event ?? 'click'
 
-  return verify(event, context, args, undefined, ($elToClick, coords) => {
+  return verify(name, context, args, undefined, ($elToClick, coords) => {
     const forceEl = args.options.force && $elToClick.get(0)
 
     mouse.move(coords.fromElViewport, forceEl)
@@ -358,6 +365,36 @@ const click = (context: AgentContext, args: ClickArgs): Bluebird<ActionResult> =
 
     return pickCoords(coords)
   })
+}
+
+// Like the legacy driver's cy.check, an element already in that state isn't clicked, but it must
+// still be visible and it leaves the indeterminate state
+// https://github.com/cypress-io/cypress/issues/19098
+const check = (context: AgentContext, args: CheckArgs): Bluebird<ActionResult | null> => {
+  const $el = resolveSubject(args.steps, args.index)
+
+  if ($el.prop('checked') !== (args.command === 'check')) {
+    return click(context, args, args.command)
+  }
+
+  return Bluebird.try(() => {
+    if (!args.options.force) {
+      shim.ensure.isVisible($el, args.command, undefined)
+    }
+
+    $el.prop('indeterminate', false)
+
+    return null
+  })
+}
+
+// the keyboard reports a `{sequence}` it doesn't know while actionability retries, which can't fix it
+const onNoMatchingSpecialChars = (chars: string, allChars: string) => {
+  if (chars === 'tab') {
+    $errUtils.throwErrByPath('type.tab', { errProps: { retry: false } })
+  }
+
+  $errUtils.throwErrByPath('type.invalid', { args: { chars: `{${chars}}`, allChars }, errProps: { retry: false } })
 }
 
 const type = (context: AgentContext, args: TypeArgs): Bluebird<ActionResult> => {
@@ -400,6 +437,7 @@ const type = (context: AgentContext, args: TypeArgs): Bluebird<ActionResult> => 
       parseSpecialCharSequences: args.options.parseSpecialCharSequences,
       window,
       force: args.options.force,
+      onNoMatchingSpecialChars,
       ...handlers,
     } as any)
     .then(() => pickCoords(coords))
@@ -603,7 +641,7 @@ const scrollTo = (context: AgentContext, args: ScrollToArgs) => {
         throw err
       }
 
-      return Bluebird.delay(RETRY_INTERVAL).then(attempt)
+      return Bluebird.resolve(delay(RETRY_INTERVAL)).then(attempt)
     }
 
     return runScroll(args.window ? window : $target.get(0), { left: args.x, top: args.y }, args.scroll)
@@ -737,6 +775,12 @@ const toDriverValue = ($subject: JQuery<any> | null, value: unknown, locatable: 
       return value.map((item) => walk(item, depth + 1))
     }
 
+    // An element list reached here is empty, nested, or holds other nodes such as text, so it comes back as an
+    // array, like the legacy driver's list, rather than as an object with its inherited `length`
+    if (isElementList(value)) {
+      return Array.from(value, (item) => walk(item, depth + 1))
+    }
+
     // Nodes and windows reach most of the page through their inherited properties, so only their own are kept
     if (isNode(value) || $dom.isWindow(value)) {
       return _.mapValues(value, (item) => walk(item, depth + 1))
@@ -830,7 +874,8 @@ const serializeError = (err: any): AgentError => {
 
 const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
-  click,
+  click: (context: AgentContext, args: ClickArgs) => click(context, args),
+  check,
   type,
   clearLocalStorage,
   focus,
@@ -850,8 +895,15 @@ const methods = {
   evaluate,
 }
 
+let testAttempt: string | undefined
+
 const call = async (method: keyof typeof methods, context: AgentContext, args: any): Promise<AgentResponse<unknown>> => {
   shim.setContext(context)
+
+  if (context.testAttempt !== testAttempt) {
+    testAttempt = context.testAttempt
+    state('keyboardModifiers', null)
+  }
 
   // the driver hears about the navigation from the browser too, but only after the next command may have started
   let navigating = false

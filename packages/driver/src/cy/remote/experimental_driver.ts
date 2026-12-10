@@ -9,6 +9,7 @@ import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
+import { delay } from '../../util/delay'
 import type { Driver } from '../driver/types'
 import { fromSerializedCallbackError, isRemoteSubject, serializeCallback } from '.'
 import { createRemoteClock } from './clock'
@@ -173,7 +174,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
       // a cross-origin window takes no hashchange listener, so wait for automation to report the new URL
       waitForHashChange: (url) => {
-        const poll = () => getAutUrl().then((href) => href === url ? href : Promise.delay(50).then(poll))
+        const poll = () => getAutUrl().then((href) => href === url ? href : delay(50).then(poll))
 
         return poll()
       },

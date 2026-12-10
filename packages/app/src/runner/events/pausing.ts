@@ -17,12 +17,13 @@ class PauseHandlers {
     if (!Cypress) return
 
     // if paused from within a cy.origin() callback, send the event to the
-    // corresponding spec bridge
+    // corresponding spec bridge. The primary still hears it, since its
+    // testTimeout clock stopped for the pause too.
     if (sendEventsToOrigin) {
       Cypress.primaryOriginCommunicator.toSpecBridge(sendEventsToOrigin, 'resume:next')
-    } else {
-      Cypress.emit('resume:next')
     }
+
+    Cypress.emit('resume:next')
   }
 
   resumeHandler = () => {
@@ -30,13 +31,11 @@ class PauseHandlers {
 
     if (!Cypress) return
 
-    // if paused from within a cy.origin() callback, send the event to the
-    // corresponding spec bridge
     if (sendEventsToOrigin) {
       Cypress.primaryOriginCommunicator.toSpecBridge(sendEventsToOrigin, 'resume:all')
-    } else {
-      Cypress.emit('resume:all')
     }
+
+    Cypress.emit('resume:all')
 
     // pause sequence is over - reset this for subsequent pauses
     sendEventsToOrigin = null

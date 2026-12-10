@@ -10,6 +10,7 @@ import type { LocationObject } from '../../cypress/location'
 import { $Location } from '../../cypress/location'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
 import { whatIsCircular } from '../../util/what-is-circular'
+import { delay } from '../../util/delay'
 import debugFn from 'debug'
 import type { StateFunc } from '../../cypress/state'
 import type { $Cy } from '../../cypress/cy'
@@ -598,7 +599,7 @@ export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: 
         // the automation round trip can outlast the 100ms unload check, so only start it once the navigation is issued
         return Promise
         .resolve(navigated)
-        .delay(100)
+        .then(() => delay(100))
         .then(() => {
           knownCommandCausedInstability = false
 
@@ -911,7 +912,7 @@ export default (Commands, Cypress, cy, state, config) => {
           if (event === 'hashchange' && cy.driver.visit) {
             const { waitForHashChange } = cy.driver.visit
 
-            Promise.delay(0).then(() => waitForHashChange(url)).then(() => resolve(win)).catch(reject)
+            delay(0).then(() => waitForHashChange(url)).then(() => resolve(win)).catch(reject)
           } else if (event === 'hashchange') {
             win.addEventListener('hashchange', resolve)
           } else {
@@ -1166,10 +1167,9 @@ export default (Commands, Cypress, cy, state, config) => {
 
             $utils.locHref(newUri.toString(), window)
 
-            // we are returning a Promise which never resolves
-            // because we're changing top to be a brand new URL
-            // and want to block the rest of our commands
-            return Promise.delay(1e9)
+            // top is navigating to a brand new URL, so hold the rest of
+            // our commands with a wait that outlasts the page
+            return delay(1e9)
           })
         })
         .catch((err) => {

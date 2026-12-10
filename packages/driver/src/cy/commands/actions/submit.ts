@@ -4,6 +4,7 @@ import Promise from 'bluebird'
 import $dom from '../../../dom'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
+import { delay } from '../../../util/delay'
 import $actionability from '../../actionability'
 import type { Log } from '../../../cypress/log'
 
@@ -72,7 +73,7 @@ export default (Commands, Cypress, cy) => {
       cy.timeout($actionability.delay, true)
 
       return Promise
-      .delay($actionability.delay, 'submit')
+      .resolve(delay($actionability.delay))
       .then(() => {
         const verifyAssertions = () => {
           return cy.verifyUpcomingAssertions(options.$el, options, {

@@ -3,7 +3,8 @@ import Promise from 'bluebird'
 
 import $dom from '../../dom'
 import $errUtils from '../../cypress/error_utils'
-import { isElementSnapshot, isLocator } from '../remote'
+import { isElementSnapshot, isLocator, isRemoteSubject, resolveRemoteSubject } from '../remote'
+import type { RemoteReads } from '../../remote/protocol'
 
 const reExistence = /exist/
 const reHaveLength = /length/
@@ -110,6 +111,31 @@ export default function (Commands, Cypress, cy, state) {
       } finally {
         cy.state('onBeforeLog', undefined)
       }
+    }
+
+    // A .should() after a command that doesn't retry its assertions, such as .then(), runs on its own with
+    // a locator, so it asserts on what the locator finds now. An assertion that needs styles or descendants
+    // the snapshot lacks records them, and one more snapshot reads them.
+    if (isRemoteSubject(subject)) {
+      const locator = subject
+      const reads: RemoteReads = { styles: [], descendants: [] }
+      const countReads = () => reads.styles.length + reads.descendants.length
+
+      const assertOnSnapshot = () => {
+        const readsBefore = countReads()
+
+        return resolveRemoteSubject(Cypress, locator, undefined, reads)
+        .then((resolved) => shouldFn.call(this, resolved, chainers, ...args))
+        .catch((err) => {
+          if (countReads() > readsBefore) {
+            return assertOnSnapshot()
+          }
+
+          throw err
+        })
+      }
+
+      return assertOnSnapshot().then((result) => (isElementSnapshot(result) ? locator : result))
     }
 
     let exp = cy.expect(subject).to

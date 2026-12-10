@@ -14,6 +14,7 @@ import type { CDPSocketServer } from '@packages/socket'
 import { WebKitCDPBridge } from './webkit-cdp-bridge'
 import { AUT_FRAME_NAME_IDENTIFIER, isRunnerFrameName } from '@packages/types'
 import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
+import { FINAL_FRAME_HOLD_FILTER } from '../video_filters'
 import { RemoteTabs, WebKitRemoteAgent } from '../automation/commands/remote_agent'
 import { RemoteVisit } from '../automation/commands/remote_visit'
 import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
@@ -212,6 +213,9 @@ export class WebKitAutomation {
       writeVideoFrame: () => {
         throw new Error('writeVideoFrame called, but WebKit does not support streaming frame data.')
       },
+      // WebKit's recording stops when the page closes, so let the page paint its final state first.
+      // The second animation frame only starts once the first one has been painted.
+      flushFrames: () => this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))),
       async restart () {
         // WebKit records to a page-scoped Playwright video that is finalized on page close, so a
         // single controller cannot be restarted to record a second spec. Instead of re-using the
@@ -224,7 +228,8 @@ export class WebKitAutomation {
         // otherwise compressing with all these dupe frames can take a really long time
         // https://stackoverflow.com/q/37088517/3474615
         outputOptions: ['-vsync vfr'],
-        videoFilters: 'mpdecimate',
+        // WebKit's recording holds the last frame by repeating it, and mpdecimate drops those repeats, so hold it again
+        videoFilters: `mpdecimate,${FINAL_FRAME_HOLD_FILTER}`,
       },
       startedVideoCapture,
     })
