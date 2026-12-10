@@ -9,7 +9,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
 
       // Verify that the user has logged in on localhost
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome BJohnson')
     })
 
@@ -18,7 +18,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
       cy.visit('/fixtures/auth/index.html')
 
       // the app has no built-in redirect here, so a click on the page starts it
-      cy.get('body').invoke('attr', 'onclick', `location.href = 'http://www.idp.com:3500/fixtures/auth/idp.html?redirect=' + encodeURIComponent(location.href)`)
+      cy.get('body').invoke('setAttribute', 'onclick', `location.href = 'http://www.idp.com:3500/fixtures/auth/idp.html?redirect=' + encodeURIComponent(location.href)`)
       cy.get('body').trigger('click', { force: true })
 
       cy.get('[data-cy="username"]').type('FJohnson')
@@ -26,7 +26,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
 
       // Verify that the user has logged in on localhost
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome FJohnson')
     })
 
@@ -38,7 +38,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
 
       // Verify that the user has logged in on foobar.com
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome BJohnson')
     })
   })
@@ -52,7 +52,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
       cy.get('[data-cy="login"]').click()
 
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome FJohnson')
     })
 
@@ -79,7 +79,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
         cy.visit('/fixtures/auth/index.html')
         // Verify that the user has logged in on localhost
         cy.get('[data-cy="welcome"]')
-        .invoke('text')
+        .its('textContent')
         .should('equal', 'Welcome BJohnson')
       })
 
@@ -88,7 +88,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
         login('BJohnson')
         cy.visit('/fixtures/auth/index.html')
         cy.get('[data-cy="welcome"]')
-        .invoke('text')
+        .its('textContent')
         .should('equal', 'Welcome BJohnson')
       })
     })
@@ -99,7 +99,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
       cy.get('[data-cy="login"]').click()
 
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome FJohnson')
     })
   })
@@ -114,7 +114,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
 
       // Verify that the user has logged in
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome MarkyMark')
     })
 
@@ -126,7 +126,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
 
       // Verify that the user has logged in
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome MarkyMark')
     })
 
@@ -140,7 +140,7 @@ describe('experimental driver: basic login in a cross-origin AUT', () => {
 
       // Verify that the user has logged in
       cy.get('[data-cy="welcome"]')
-      .invoke('text')
+      .its('textContent')
       .should('equal', 'Welcome MarkyMark')
     })
   })

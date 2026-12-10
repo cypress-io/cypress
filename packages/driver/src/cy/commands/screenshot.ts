@@ -11,8 +11,8 @@ import $utils from '../../cypress/utils'
 import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
-import { isRemoteSubject } from '../remote'
-import type { RemoteLocator } from '../remote/remote_element'
+import { isRemoteSubject, resolveRemoteSubject } from '../remote'
+import type { RemoteSubject } from '../remote/locators'
 import type { Driver } from '../driver/types'
 
 interface InternalScreenshotOptions extends Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.ScreenshotOptions> {
@@ -27,7 +27,7 @@ type Scroll = {
 
 type TakeScreenshotOptions = {
   name?: string
-  subject?: JQuery<HTMLElement> | RemoteLocator
+  subject?: JQuery<HTMLElement> | RemoteSubject
   simple?: boolean
   testFailure?: boolean
   runnable: (Mocha.Test | Mocha.Hook) & {
@@ -620,25 +620,37 @@ export default function (Commands, Cypress, cy, state, config) {
         },
       })
 
-      if (!isWin && subject && subject.length > 1) {
-        $errUtils.throwErrByPath('screenshot.multiple_elements', {
-          log: options._log,
-          args: { numElements: subject.length },
-        })
+      const ensureOneElement = (numElements: number) => {
+        if (numElements > 1) {
+          $errUtils.throwErrByPath('screenshot.multiple_elements', {
+            log: options._log,
+            args: { numElements },
+          })
+        }
+      }
+
+      if (!isWin && subject && !isRemoteSubject(subject)) {
+        ensureOneElement(subject.length)
       }
 
       if ($dom.isElement(subject) || isRemoteSubject(subject)) {
         screenshotConfig.capture = 'viewport'
       }
 
-      state('screenshotTaken', true)
+      // a locator's elements are in the AUT, so they're counted there
+      const ensureOneRemoteElement = isRemoteSubject(subject) ? resolveRemoteSubject(Cypress, subject).then(({ length }) => ensureOneElement(length)) : Promise.resolve()
 
-      return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
-        name,
-        subject,
-        runnable,
-        log: options._log,
-        timeout: options.timeout,
+      return ensureOneRemoteElement
+      .then(() => {
+        state('screenshotTaken', true)
+
+        return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
+          name,
+          subject,
+          runnable,
+          log: options._log,
+          timeout: options.timeout,
+        })
       })
       .then((props) => {
         const { duration, path, size } = props

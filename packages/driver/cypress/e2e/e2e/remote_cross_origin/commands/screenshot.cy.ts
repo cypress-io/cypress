@@ -19,7 +19,7 @@ const stubTakeScreenshot = () => cy.stub(Cypress, 'automation').callThrough().wi
 
 // The AUT is cross-origin, so code reaches it as an inline handler rather than through cy.window()
 const runInAut = (code: string) => {
-  cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
+  cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
   cy.get('body').trigger('click', { force: true })
 }
 

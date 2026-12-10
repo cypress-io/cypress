@@ -1,4 +1,5 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
+import { toAscii } from '@packages/web-config/ascii-only'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import { existsSync } from 'fs'
 import { glob, readdir, rm } from 'fs/promises'
@@ -273,6 +274,31 @@ const precompressPlugin: webpack.WebpackPluginInstance = {
   },
 }
 
+// tldts's public suffix `'公司'` becomes `'\u516C\u53F8'`; see @packages/web-config/ascii-only.
+// It runs in development builds too: the proxy inlines the injection bundles into the AUT page in
+// the page's own charset, latin1 when it declares none, which turns any other character into `?`.
+const asciiOnlyPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    compiler.hooks.thisCompilation.tap('AsciiOnly', (compilation) => {
+      compilation.hooks.processAssets.tap({ name: 'AsciiOnly', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_INLINE }, (assets) => {
+        for (const [name, asset] of Object.entries(assets)) {
+          if (!name.endsWith('.js')) {
+            continue
+          }
+
+          const source = asset.source().toString()
+
+          try {
+            compilation.updateAsset(name, new compiler.webpack.sources.RawSource(toAscii(source)))
+          } catch (err) {
+            compilation.errors.push(new compiler.webpack.WebpackError(`${name} could not be written as ASCII: ${err.message}`))
+          }
+        }
+      })
+    })
+  },
+}
+
 const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin, precompressPlugin]
 
 const mainConfig: webpack.Configuration = {
@@ -328,6 +354,8 @@ const diffAlias = {
   'diff': packageDir('diff', packageDir('sinon', driverDir)),
 }
 
+// Both runner bundles load bluebird from the root copy, which carries
+// patches/bluebird+3.5.3.patch, rather than the driver's own unpatched copy.
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
@@ -350,7 +378,13 @@ const crossOriginConfig: webpack.Configuration = {
   },
   resolve: {
     ...commonConfig.resolve,
-    alias: { ...niseAliases, ...diffAlias },
+    alias: {
+      // The single-file browser build, which the driver's copy resolves to
+      // through its `browser` field
+      'bluebird': require.resolve('bluebird/js/browser/bluebird.js'),
+      ...niseAliases,
+      ...diffAlias,
+    },
   },
 }
 
@@ -447,7 +481,7 @@ export default async function () {
     }),
   ]
 
-  return [
+  const configs = [
     mainConfig,
     mainInjectionConfig,
     crossOriginConfig,
@@ -456,4 +490,10 @@ export default async function () {
     remoteAgentConfig,
     remoteClockConfig,
   ]
+
+  for (const config of configs) {
+    config.plugins = [...(config.plugins ?? []), asciiOnlyPlugin]
+  }
+
+  return configs
 }

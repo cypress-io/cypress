@@ -19,6 +19,33 @@ describe('lib/browsers/utils', () => {
       expect(criClient.send).toHaveBeenCalledWith('Emulation.setFocusEmulationEnabled', { enabled: true })
     })
 
+    it('stops V8 capturing stack traces for thrown exceptions right after Runtime is enabled', async () => {
+      const criClient = createCriClient()
+
+      await utils.initializeCDP(criClient as any, {} as any, false)
+
+      const commands = criClient.send.mock.calls.map((c) => c[0])
+
+      expect(commands.indexOf('Runtime.setMaxCallStackSizeToCapture')).toBe(commands.indexOf('Runtime.enable') + 1)
+      expect(criClient.send).toHaveBeenCalledWith('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
+    })
+
+    it('carries on when the browser rejects Runtime.setMaxCallStackSizeToCapture', async () => {
+      const criClient = createCriClient()
+
+      // The error Chromium returns for an unknown CDP method
+      criClient.send.mockImplementation(async (command: string) => {
+        if (command === 'Runtime.setMaxCallStackSizeToCapture') {
+          throw new Error(`'Runtime.setMaxCallStackSizeToCapture' wasn't found`)
+        }
+      })
+
+      await utils.initializeCDP(criClient as any, {} as any, false)
+
+      expect(criClient.send).toHaveBeenCalledWith('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
+      expect(criClient.send).toHaveBeenCalledWith('Runtime.addBinding', { name: 'cypressUtilityBinding' })
+    })
+
     it('includes the window navigation-preload expression in the new-document bootstrap script when useBrowserNetworkInterception is true', async () => {
       const criClient = createCriClient()
 

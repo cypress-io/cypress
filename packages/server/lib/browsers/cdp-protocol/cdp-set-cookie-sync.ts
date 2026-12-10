@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'util'
 import type { Protocol } from 'devtools-protocol'
 import { Cookie, defaultPath } from 'tough-cookie'
 import { isHostOnlyCookie } from '../../automation/cookie/util'
+import { expiryTime as cookieExpiryTime } from '../../automation/cookie/jar'
 
 /**
  * Chrome saves a response's Set-Cookie headers to its cookie store before it
@@ -237,14 +238,14 @@ const isSameChromeCookie = (a: ChromeCookieIdentity, b: ChromeCookieIdentity): b
     && isDeepStrictEqual(a.partitionKey, b.partitionKey)
 }
 
-const isExpired = (cookie: Cookie): boolean => cookie.expiryTime() <= Date.now()
+const isExpired = (cookie: Cookie): boolean => cookieExpiryTime(cookie) <= Date.now()
 
 // Like a Set-Cookie header, Network.setCookie with a past expiry removes the
 // cookie. tough-cookie reports Max-Age=0 as -Infinity, which `expires` can't
 // take, so any expired cookie gets expires: 1 (1970). undefined means a session
 // cookie.
 const cdpExpires = (cookie: Cookie): number | undefined => {
-  const expiryTime = cookie.expiryTime()
+  const expiryTime = cookieExpiryTime(cookie)
 
   if (expiryTime === Infinity) {
     return undefined

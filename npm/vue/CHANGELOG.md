@@ -1,59 +1,20 @@
-# [@[secure]/vue-v7.0.2](https://github.com/[secure]-io/[secure]/compare/@[secure]/vue-v7.0.1...@[secure]/vue-v7.0.2) (2026-12-08)
+# [@cypress/vue-v7.0.2](https://github.com/cypress-io/cypress/compare/@cypress/vue-v7.0.1...@cypress/vue-v7.0.2) (2026-12-08)
 
 
-### chore
+### Dependency Updates
 
-* upgrade to ESLint 10 ([#35373](https://github.com/[secure]-io/[secure]/issues/35373)) ([9b05013](https://github.com/[secure]-io/[secure]/commit/9b05013f2831ec70563b8864710640622a741992))
+* update axios to 1.22.0 ([#35714](https://github.com/cypress-io/cypress/issues/35714)) ([3f13bbe](https://github.com/cypress-io/cypress/commit/3f13bbecbbff3d8df1fc1e77c27e2028f9118e6c))
 
+# [@cypress/vue-v7.0.1](https://github.com/cypress-io/cypress/compare/@cypress/vue-v7.0.0...@cypress/vue-v7.0.1) (2026-09-28)
 
-### BREAKING CHANGES
-
-* is the ESLint 10 minimum; its `recommended` config is
-unchanged.
-
-ESLint 10 no longer depends on `@eslint/js`, so the exact pin that kept
-the two in lockstep is replaced by a range on the same major.
-
-`eslint-plugin-react` stays at 7.37.5. It declares no ESLint 10 support,
-but its recommended rules run on it as long as `settings.react.version`
-stays explicit: `'detect'` calls `context.getFilename()`, which ESLint 10
-removed. `baseConfig.ts` says so next to the setting, and AGENTS.md
-records the expected peer warning and the rules that must stay off.
-
-`yarn lint` reports no new errors: U2 and U3 already cleared the
-`eslint-env` comments and the new recommended rules.
-
-AGENTS.md: update the peer version, the `eslint` range in "Adding a
-workspace", and the `@eslint/js` and `no-restricted-imports` pin notes.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
-
-* chore: drop rules ESLint 10's recommended now enables and refresh ESLint 9 docs
-
-`@eslint/js` 10 turns on `no-useless-assignment` and `no-unassigned-vars`
-in `recommended`, so `baseConfig` no longer sets them itself. Both still
-resolve to `error`.
-
-Update the docs that still described ESLint 9: the `.vscode` comment on
-`eslint.workingDirectories` (ESLint 10 finds config per file; the setting
-still matters because the extension loads ESLint from the working
-directory), the example package guide, the eslint-config README, and the
-jsonc pin note, whose ESLint 9.38 requirement is now met.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
-
-# [@[secure]/vue-v7.0.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/vue-v7.0.0...@[secure]/vue-v7.0.1) (2026-09-28)
-
-# [@[secure]/vue-v7.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/vue-v[secure]...@[secure]/vue-v7.0.0) (2026-08-26)
+# [@cypress/vue-v7.0.0](https://github.com/cypress-io/cypress/compare/@cypress/vue-v6.0.3...@cypress/vue-v7.0.0) (2026-08-26)
 
 
 ### breaking
 
-* merge @[secure]/angular-zoneless upstream into @[secure]/angular and remove angular support for angular 18, 19 and 20. ([4d8e35c](https://github.com/[secure]-io/[secure]/commit/4d8e35ca7b49e732a05742ae2e410e173b8d89f2))
-* release version 7.0.0 of @[secure]/vue ([da346af](https://github.com/[secure]-io/[secure]/commit/da346af1d9826a6147fa8251a257212b7d4a14b9))
-* Remove support for Node.js 20 and Node.js 25 ([#33771](https://github.com/[secure]-io/[secure]/issues/33771)) ([1d3c287](https://github.com/[secure]-io/[secure]/commit/1d3c287dc10427a5807e26477149edb6ce8d01e2)), closes [#33778](https://github.com/[secure]-io/[secure]/issues/33778)
+* merge @cypress/angular-zoneless upstream into @cypress/angular and remove angular support for angular 18, 19 and 20. ([4d8e35c](https://github.com/cypress-io/cypress/commit/4d8e35ca7b49e732a05742ae2e410e173b8d89f2))
+* release version 7.0.0 of @cypress/vue ([da346af](https://github.com/cypress-io/cypress/commit/da346af1d9826a6147fa8251a257212b7d4a14b9))
+* Remove support for Node.js 20 and Node.js 25 ([#33771](https://github.com/cypress-io/cypress/issues/33771)) ([1d3c287](https://github.com/cypress-io/cypress/commit/1d3c287dc10427a5807e26477149edb6ce8d01e2)), closes [#33778](https://github.com/cypress-io/cypress/issues/33778)
 
 
 ### BREAKING CHANGES
@@ -65,9 +26,9 @@ Co-authored-by: Cursor <cursoragent@cursor.com>
 * breaking: remove Node.js 25 support
 
 Node.js 25 reaches EOL on June 1, 2026. Narrow engines.node to ^22.0.0 || ^24.0.0 || >=26.0.0 so Node 25 is excluded while Node.js 26 and later remain supported.
-* merge @[secure]/angular-zoneless upstream into @[secure]/angular and remove angular support for angular 18, 19, and 20. Additionally, @[secure]/schematic only supports Cypress 16 and doesnt scaffold the angular-zoneless mount handler any longer. This is a breaking change to Cypress, @[secure]/angular, and @[secure]/schematic. Additionally, @[secure]/angular-zoneless will be deprecated on NPM due to the upstream move
+* merge @cypress/angular-zoneless upstream into @cypress/angular and remove angular support for angular 18, 19, and 20. Additionally, @cypress/schematic only supports Cypress 16 and doesnt scaffold the angular-zoneless mount handler any longer. This is a breaking change to Cypress, @cypress/angular, and @cypress/schematic. Additionally, @cypress/angular-zoneless will be deprecated on NPM due to the upstream move
 i
-* updates build target of @[secure]/vue from es5 to es2022
+* updates build target of @cypress/vue from es5 to es2022
 
 # [@cypress/vue-v6.0.3](https://github.com/cypress-io/cypress/compare/@cypress/vue-v6.0.2...@cypress/vue-v6.0.3) (2026-04-13)
 

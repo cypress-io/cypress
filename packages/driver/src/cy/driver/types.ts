@@ -27,8 +27,10 @@ export interface Driver {
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
   visit?: {
-    serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions>) => VisitCallbacks
-    waitForHashChange: (url: string) => Bluebird<unknown>
+    // `args` is only in the experimental driver's VisitOptions type, which the driver's own source doesn't load
+    serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions> & { args?: unknown }) => VisitCallbacks
+    // changes only the hash to `url` with `navigate`, resolving once the AUT's hashchange listeners have run
+    changeHash: (url: string, navigate: () => unknown) => Bluebird<unknown>
     getAutHref: () => Bluebird<string | undefined>
   }
 }
