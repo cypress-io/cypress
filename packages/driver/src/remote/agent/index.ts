@@ -34,6 +34,7 @@ import type {
   AgentContext,
   AgentError,
   AgentResponse,
+  CheckArgs,
   ClearLocalStorageArgs,
   ClickArgs,
   ElementArgs,
@@ -198,6 +199,9 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         $current = $dom.getFirstDeepestElement($el)
         break
       }
+      case 'value':
+        $current = ($current ?? $()).filter((i, el) => step.values.includes($(el).val()))
+        break
       case 'evaluate':
         $current = runEvaluateStep($current ?? $(), steps[index - 1]?.type === 'document', step)
         break
@@ -345,12 +349,13 @@ const verify = (name: string, context: AgentContext, args: ClickArgs, ensure: Re
   })
 }
 
-const click = (context: AgentContext, args: ClickArgs): Bluebird<ActionResult> => {
+// `name` is the command that clicks, which actionability errors mention
+const click = (context: AgentContext, args: ClickArgs, name: string = args.event ?? 'click'): Bluebird<ActionResult> => {
   const mouse = getMouse()
 
   const event = args.event ?? 'click'
 
-  return verify(event, context, args, undefined, ($elToClick, coords) => {
+  return verify(name, context, args, undefined, ($elToClick, coords) => {
     const forceEl = args.options.force && $elToClick.get(0)
 
     mouse.move(coords.fromElViewport, forceEl)
@@ -360,6 +365,36 @@ const click = (context: AgentContext, args: ClickArgs): Bluebird<ActionResult> =
 
     return pickCoords(coords)
   })
+}
+
+// Like the legacy driver's cy.check, an element already in that state isn't clicked, but it must
+// still be visible and it leaves the indeterminate state
+// https://github.com/cypress-io/cypress/issues/19098
+const check = (context: AgentContext, args: CheckArgs): Bluebird<ActionResult | null> => {
+  const $el = resolveSubject(args.steps, args.index)
+
+  if ($el.prop('checked') !== (args.command === 'check')) {
+    return click(context, args, args.command)
+  }
+
+  return Bluebird.try(() => {
+    if (!args.options.force) {
+      shim.ensure.isVisible($el, args.command, undefined)
+    }
+
+    $el.prop('indeterminate', false)
+
+    return null
+  })
+}
+
+// the keyboard reports a `{sequence}` it doesn't know while actionability retries, which can't fix it
+const onNoMatchingSpecialChars = (chars: string, allChars: string) => {
+  if (chars === 'tab') {
+    $errUtils.throwErrByPath('type.tab', { errProps: { retry: false } })
+  }
+
+  $errUtils.throwErrByPath('type.invalid', { args: { chars: `{${chars}}`, allChars }, errProps: { retry: false } })
 }
 
 const type = (context: AgentContext, args: TypeArgs): Bluebird<ActionResult> => {
@@ -402,6 +437,7 @@ const type = (context: AgentContext, args: TypeArgs): Bluebird<ActionResult> => 
       parseSpecialCharSequences: args.options.parseSpecialCharSequences,
       window,
       force: args.options.force,
+      onNoMatchingSpecialChars,
       ...handlers,
     } as any)
     .then(() => pickCoords(coords))
@@ -838,7 +874,8 @@ const serializeError = (err: any): AgentError => {
 
 const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
-  click,
+  click: (context: AgentContext, args: ClickArgs) => click(context, args),
+  check,
   type,
   clearLocalStorage,
   focus,
@@ -858,8 +895,15 @@ const methods = {
   evaluate,
 }
 
+let testAttempt: string | undefined
+
 const call = async (method: keyof typeof methods, context: AgentContext, args: any): Promise<AgentResponse<unknown>> => {
   shim.setContext(context)
+
+  if (context.testAttempt !== testAttempt) {
+    testAttempt = context.testAttempt
+    state('keyboardModifiers', null)
+  }
 
   // the driver hears about the navigation from the browser too, but only after the next command may have started
   let navigating = false
