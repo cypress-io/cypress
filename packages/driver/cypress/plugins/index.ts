@@ -5,13 +5,7 @@ import Promise from 'bluebird'
 import wp from '@cypress/webpack-preprocessor'
 import { Jimp } from 'jimp'
 import { startServers } from './server'
-import { DEFAULT_BASE_PORT, findDefaultPorts, startOnFreeBlock } from './ports'
-
-// with `cypress run --workers`, every worker loads this file, and only the coordinator (worker 0)
-// can listen on the test servers' fixed ports; the other workers use its servers
-if ((process.env.CYPRESS_WORKER_INDEX ?? '0') === '0') {
-  require('./server')
-}
+import { DEFAULT_BASE_PORT, findDefaultPorts, isSpawnedWorker, readCoordinatorBasePort, recordCoordinatorBasePort, startOnFreeBlock } from './ports'
 
 // required rather than imported: @packages/runner's check-ts is tslint only, so importing
 // its webpack config would make this package's tsc run the only gate on that file and on
@@ -66,11 +60,19 @@ class ShiftPortsPlugin {
   }
 }
 
+const startOwnFixtureServers = async () => {
+  const basePort = await startOnFreeBlock(startServers)
+
+  await recordCoordinatorBasePort(basePort)
+
+  return basePort
+}
+
 // setupNodeEvents runs again in the same process when the config reloads in open mode
-let basePortPromise: ReturnType<typeof startOnFreeBlock> | undefined
+let basePortPromise: ReturnType<typeof startOwnFixtureServers> | undefined
 
 const startFixtureServers = () => {
-  basePortPromise ??= startOnFreeBlock(startServers).catch((err) => {
+  basePortPromise ??= (isSpawnedWorker() ? readCoordinatorBasePort() : startOwnFixtureServers()).catch((err) => {
     basePortPromise = undefined
     throw err
   })
