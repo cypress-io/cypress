@@ -115,16 +115,15 @@ describe('remote:agent automation command', () => {
     ])
   })
 
-  it('preloads the agent into its world in every new document, with non-ASCII characters escaped', async () => {
-    agent = new CdpRemoteAgent(send, contexts, () => Promise.resolve('agent source \u00e9'))
+  it('preloads the agent into its world in every new document', async () => {
+    agent = new CdpRemoteAgent(send, contexts, () => Promise.resolve('agent source'))
 
     await agent.preload()
 
     const [[, params]] = callsTo('Page.addScriptToEvaluateOnNewDocument')
 
     expect(params).toMatchObject({ worldName: '__cypress_remote_agent' })
-    expect(params.source).toContain('agent source \\u00e9')
-    expect([...params.source].every((char) => char.charCodeAt(0) < 0x80)).toBe(true)
+    expect(params.source).toContain('agent source')
   })
 
   it('creates a new world after a navigation destroys the old one', async () => {

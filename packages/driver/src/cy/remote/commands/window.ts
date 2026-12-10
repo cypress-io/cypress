@@ -6,7 +6,7 @@ import { createWindowLocator } from '../locators'
 
 type Options = Partial<Cypress.Loggable & Cypress.Timeoutable>
 
-// the AUT is cross-origin to the spec, so these yield locators for its window and document, and nothing for its storage
+// the AUT is cross-origin to the spec, so these yield locators for its window, document and storage
 export default (Commands, Cypress) => {
   Commands.addQuery('window', function windowFn (options: Options = {}) {
     this.set('timeout', options.timeout)
@@ -38,6 +38,7 @@ export default (Commands, Cypress) => {
       Cypress.log({ hidden: options.log === false, end: true })
 
       return callAgent(Cypress, 'clearLocalStorage', { steps: [], keys: _.isRegExp(keys) ? { source: keys.source, flags: keys.flags } : keys ?? null })
+      .then(() => createWindowLocator([], ['localStorage']))
     },
 
     origin () {
