@@ -19,9 +19,12 @@ export const isExperimentalDriverEnabled = (Cypress: Pick<ICypress, 'config'>) =
 type AgentCypress = Pick<ICypress, 'config' | 'browser' | 'action' | 'state'> & { automation: (message: string, data: unknown) => PromiseLike<unknown> }
 
 export const getContext = (Cypress: AgentCypress): AgentContext => {
+  const test = Cypress.state('test')
+
   return {
     browser: Cypress.browser,
     isProtocolEnabled: !!Cypress.state('isProtocolEnabled'),
+    testAttempt: test ? `${test.id}:${test._currentRetry ?? 0}` : undefined,
     config: {
       visibilityStrategy: Cypress.config('visibilityStrategy'),
       scrollBehavior: Cypress.config('scrollBehavior'),

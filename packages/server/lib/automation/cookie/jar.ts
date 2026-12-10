@@ -81,7 +81,9 @@ export const automationCookieToToughCookie = (automationCookie: SerializableAuto
   const maxAge = automationCookie.maxAge || 'Infinity'
 
   return new Cookie({
-    domain: automationCookie.domain || defaultDomain,
+    // `.Example.com` becomes `example.com`, the key `getCookies` and `removeCookie` look under;
+    // a domain that can't be canonicalized stays as given for `setCookie` to reject
+    domain: (automationCookie.domain && (tryCanonicalDomain(automationCookie.domain) ?? automationCookie.domain)) || defaultDomain,
     // maxAge takes precedence over expires and counts from when this cookie is made, and
     // the expiry already counts it from when the original was. tough-cookie also reads a
     // maxAge of 'Infinity' as already expired, so a cookie that never expires leaves
