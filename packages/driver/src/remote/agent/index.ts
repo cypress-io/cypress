@@ -41,6 +41,7 @@ import type {
   EvaluateArgs,
   EvaluatedPath,
   EvaluateResult,
+  EvaluateStep,
   ScreenshotCleanupArgs,
   ScreenshotElementPosition,
   ScreenshotPrepareArgs,
@@ -89,10 +90,75 @@ const keyboard = new Keyboard(state)
 // created per call because it reads the browser from the shim when constructed
 const getMouse = () => createMouse(state, keyboard, focused, shim)
 
+// What .its() and .invoke() act on: a single element, or an array of several, rather than a jQuery object,
+// so `.invoke('getBoundingClientRect')` calls the element's method; like the legacy driver's cy.document(),
+// a document subject is the document itself
+const toEvaluationTarget = ($subject: JQuery<any>, isDocument: boolean) => {
+  return isDocument ? document : $subject.length === 1 ? $subject[0] : $subject.toArray()
+}
+
+// the method an .invoke() path names, and the object it's called on
+const getMethod = (target: any, path: string) => {
+  const parts = path.split('.')
+  const last = parts.pop() as string
+  const parent = parts.length ? _.get(target, parts) : target
+
+  return { parent, last, fn: parent?.[last] }
+}
+
+const ELEMENT_LIST_TAGS = ['NodeList', 'HTMLCollection', 'HTMLAllCollection']
+
+// Read from the prototype chain, so subclasses such as `select.options` (HTMLOptionsCollection),
+// `form.elements` (HTMLFormControlsCollection) and RadioNodeList count too
+const isElementList = (value: unknown): value is ArrayLike<unknown> => {
+  for (let proto = Object.getPrototypeOf(value); proto; proto = Object.getPrototypeOf(proto)) {
+    if (ELEMENT_LIST_TAGS.includes(Reflect.get(proto, Symbol.toStringTag))) {
+      return true
+    }
+  }
+
+  return false
+}
+
+// The elements in an element, a jQuery object, a NodeList, an HTMLCollection or a non-empty array, when
+// every item is one
+const toElements = (value: unknown): Element[] | undefined => {
+  // strict checks, since `document.all` is loosely equal to null
+  if (value === null || value === undefined) {
+    return undefined
+  }
+
+  const items: unknown[] | undefined = $dom.isJquery(value)
+    ? value.toArray()
+    : $dom.isElement(value)
+      ? [value]
+      // An empty list stays a value, so `.its('rows')` on an empty table still yields something that exists
+      : (isElementList(value) || Array.isArray(value)) && value.length
+        ? Array.from(value)
+        : undefined
+
+  const isElement = (item: unknown): item is Element => $dom.isElement(item)
+
+  return items?.every(isElement) ? items : undefined
+}
+
+// A method that returns a promise yields no elements here, since the steps run synchronously
+const runEvaluateStep = ($subject: JQuery<any>, isDocument: boolean, { kind, path, args }: EvaluateStep) => {
+  const target = toEvaluationTarget($subject, isDocument)
+
+  if (kind === 'its') {
+    return $(toElements(_.get(target, path)) ?? [])
+  }
+
+  const { parent, fn } = getMethod(target, path)
+
+  return $(typeof fn === 'function' ? toElements(fn.apply(parent, args.map(fromDriverValue))) ?? [] : [])
+}
+
 const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
   let $current: JQuery<any> | null = null
 
-  for (const step of steps) {
+  for (const [index, step] of steps.entries()) {
     switch (step.type) {
       case 'get':
         $current = $dom.query(step.selector, step.includeShadowDom ? [...findAllShadowRoots(document), document] : document)
@@ -135,6 +201,9 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
       }
       case 'value':
         $current = ($current ?? $()).filter((i, el) => step.values.includes($(el).val()))
+        break
+      case 'evaluate':
+        $current = runEvaluateStep($current ?? $(), steps[index - 1]?.type === 'document', step)
         break
       default:
         throw new Error(`Unknown query step: ${JSON.stringify(step)}`)
@@ -655,12 +724,26 @@ const screenshotElementPosition = (context: AgentContext, { steps, index }: Elem
   }
 }
 
-// Values that cross back to the driver as JSON. Elements can't, so they're tagged: the subject
-// itself (as an invoke that returns `this` yields), or any other element by description.
-const toDriverValue = ($subject: JQuery<any>, value: unknown) => {
+const isNode = (value: object) => typeof Reflect.get(value, 'nodeType') === 'number'
+
+// Values that cross back to the driver as JSON. Elements can't, so the ones the path or call returns are
+// tagged: the subject itself (as an invoke that returns `this` yields), or other `elements` that the driver
+// finds again with an EvaluateStep. Elements nested in what it returns, or that a promise resolves to and
+// so can't be found again, become descriptions such as `<li#two>`.
+const toDriverValue = ($subject: JQuery<any> | null, value: unknown, locatable: boolean) => {
   const seen = new Set()
 
   const walk = (value: unknown, depth: number) => {
+    const elements = depth === 0 && locatable ? toElements(value) : undefined
+
+    if (elements) {
+      if ($subject?.length && elements.length === $subject.length && elements.every((el, index) => el === $subject[index])) {
+        return { __cypressRemote: 'subject' }
+      }
+
+      return { __cypressRemote: 'elements' }
+    }
+
     if (value === undefined) {
       return { __cypressRemote: 'undefined' }
     }
@@ -674,16 +757,10 @@ const toDriverValue = ($subject: JQuery<any>, value: unknown) => {
     }
 
     if ($dom.isJquery(value) || $dom.isElement(value)) {
-      const $value = $(value)
-
-      if ($value.length === $subject.length && $value.toArray().every((el, index) => el === $subject[index])) {
-        return { __cypressRemote: 'subject' }
-      }
-
-      return String($dom.stringify($value, 'short'))
+      return String($dom.stringify($(value), 'short'))
     }
 
-    // a DOMRect or DOMPoint keeps its fields in prototype getters, which only its toJSON() reads
+    // a DOMRect, Date or URL keeps its fields in prototype getters or internal slots, which only its toJSON() reads
     if (!Array.isArray(value) && typeof (value as { toJSON?: unknown }).toJSON === 'function') {
       return walk((value as { toJSON: () => unknown }).toJSON(), depth)
     }
@@ -698,7 +775,34 @@ const toDriverValue = ($subject: JQuery<any>, value: unknown) => {
       return value.map((item) => walk(item, depth + 1))
     }
 
-    return _.mapValues(value, (item) => walk(item, depth + 1))
+    // An element list reached here is empty, nested, or holds other nodes such as text, so it comes back as an
+    // array, like the legacy driver's list, rather than as an object with its inherited `length`
+    if (isElementList(value)) {
+      return Array.from(value, (item) => walk(item, depth + 1))
+    }
+
+    // Nodes and windows reach most of the page through their inherited properties, so only their own are kept
+    if (isNode(value) || $dom.isWindow(value)) {
+      return _.mapValues(value, (item) => walk(item, depth + 1))
+    }
+
+    // A DOM object such as a ValidityState, DOMTokenList or CSSStyleDeclaration keeps its fields in getters
+    // on its prototype, so enumerable properties are read up the prototype chain, leaving out its methods
+    const result: Record<string, unknown> = {}
+
+    for (const key in value) {
+      try {
+        const item = value[key]
+
+        if (typeof item !== 'function' || Object.prototype.hasOwnProperty.call(value, key)) {
+          result[key] = walk(item, depth + 1)
+        }
+      } catch {
+        // a getter that throws, such as one that only works on some kinds of element, has no value to copy
+      }
+    }
+
+    return result
   }
 
   return walk(value, 0)
@@ -716,30 +820,28 @@ const fromDriverValue = (value: unknown) => {
   return value
 }
 
-const evaluatePath = async ($subject: JQuery<any>, target: any, { kind, path, args }: EvaluateArgs): Promise<EvaluatedPath> => {
+const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, path, args }: EvaluateArgs): Promise<EvaluatedPath> => {
   if (kind === 'its') {
-    return { value: toDriverValue($subject, _.get(target, path)), has: _.hasIn(target, path) }
+    return { value: toDriverValue($subject, _.get(target, path), true), has: _.hasIn(target, path) }
   }
 
-  const parts = path.split('.')
-  const last = parts.pop() as string
-  const parent = parts.length ? _.get(target, parts) : target
-  const fn = parent?.[last]
+  const { parent, last, fn } = getMethod(target, path)
 
   if (typeof fn !== 'function') {
-    return { value: toDriverValue($subject, fn), has: parent != null && last in Object(parent), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
+    return { value: toDriverValue($subject, fn, true), has: parent != null && last in Object(parent), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
   }
 
+  const returned = fn.apply(parent, args.map(fromDriverValue))
   // a promise can't cross as JSON, so .invoke() yields what it resolves to
-  return { value: toDriverValue($subject, await fn.apply(parent, args.map(fromDriverValue))), has: true }
+  const value = await returned
+
+  return { value: toDriverValue($subject, value, value === returned), has: true }
 }
 
 const evaluate = async (context: AgentContext, evaluateArgs: EvaluateArgs): Promise<EvaluateResult> => {
   const { steps, multiple } = evaluateArgs
   const $subject = runSteps(steps)
-  // a single element, or an array of several, rather than a jQuery object, so `.invoke('getBoundingClientRect')`
-  // calls the element's method; like the legacy driver's cy.document(), a document subject is the document itself
-  const target = _.last(steps)?.type === 'document' ? document : $subject.length === 1 ? $subject[0] : $subject.toArray()
+  const target = toEvaluationTarget($subject, _.last(steps)?.type === 'document')
 
   const isArray = Array.isArray(target)
 
@@ -747,8 +849,8 @@ const evaluate = async (context: AgentContext, evaluateArgs: EvaluateArgs): Prom
     return { isArray, results: [await evaluatePath($subject, target, evaluateArgs)] }
   }
 
-  // an element one item returns doesn't stand for the whole subject, so it's described rather than tagged as the subject
-  return { isArray, results: isArray ? await Promise.all(target.map((item) => evaluatePath($(), item, evaluateArgs))) : [] }
+  // an element one item returns doesn't stand for the whole subject, so it's never tagged as the subject
+  return { isArray, results: isArray ? await Promise.all(target.map((item) => evaluatePath(null, item, evaluateArgs))) : [] }
 }
 
 // the agent shares the AUT's origin, and so its localStorage

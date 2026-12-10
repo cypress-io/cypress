@@ -213,11 +213,13 @@ export default function (Commands, Cypress, cy, state) {
 
       // the elements are in the AUT, so the property is read there
       if (isRemoteSubject(subject)) {
-        lastResult = evaluateRemote(subject)
+        const evaluation = evaluateRemote(subject)
+
+        lastResult = evaluation
         lastRemote = subject
 
-        const value = mapEvaluateResult(cmd, !!options.multiple, lastResult, (result) => {
-          const itemValue = fromEvaluatedValue(subject, path, result)
+        const value = mapEvaluateResult(cmd, !!options.multiple, evaluation, (result, index) => {
+          const itemValue = fromEvaluatedValue(subject, evaluation.step, !!options.multiple, result, index)
 
           // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
           if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
@@ -329,10 +331,12 @@ export default function (Commands, Cypress, cy, state) {
 
       // the elements are in the AUT, so the method runs there
       if (isRemoteSubject(subject)) {
-        lastResult = invokeRemote(subject)
+        const evaluation = invokeRemote(subject)
+
+        lastResult = evaluation
         lastRemote = subject
 
-        const value = mapEvaluateResult('invoke', !!options.multiple, lastResult, (result) => {
+        const value = mapEvaluateResult('invoke', !!options.multiple, evaluation, (result, index) => {
           if (result.notFunction !== undefined) {
             if (!result.has) {
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
@@ -341,7 +345,7 @@ export default function (Commands, Cypress, cy, state) {
             $errUtils.throwErrByPath('invoke.prop_not_a_function', { args: { prop: path, type: result.notFunction } })
           }
 
-          return fromEvaluatedValue(subject, path, result)
+          return fromEvaluatedValue(subject, evaluation.step, !!options.multiple, result, index)
         })
 
         log && cy.state('current') === this && log.set({

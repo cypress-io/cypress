@@ -113,6 +113,60 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         expect(rect.width).to.be.greaterThan(0)
       })
     },
+    'its an element yields a locator': () => {
+      cy.get('.item').first().its('nextElementSibling').should('have.class', 'two').click()
+      expectStatus('item:Two')
+    },
+    'its an element chains like an element subject': () => {
+      cy.get('#text').its('form').submit()
+      expectStatus('submitted:')
+    },
+    'invoke a method that returns another element yields a locator': () => {
+      cy.get('#two').invoke('closest', 'ul').find('li').should('have.length', 3)
+    },
+    'its an HTMLCollection yields a locator for its elements': () => {
+      cy.get('#list').its('children').should('have.length', 3).last().should('have.text', 'Three')
+    },
+    'its a subclass of HTMLCollection yields a locator for its elements': () => {
+      cy.get('#form').its('elements').should('have.length', 5)
+      cy.get('#fruit').its('options').last().should('have.value', 'banana')
+    },
+    'its an empty element list yields a value': () => {
+      cy.get('#table').its('rows').should('be.empty')
+      cy.get('#table').its('rows').then((rows) => {
+        expect(rows).to.have.property('length', 0)
+      })
+
+      cy.get('#outside').its('labels').should('have.property', 'length', 0)
+    },
+    'invoke a method that returns a NodeList yields a locator for its elements': () => {
+      cy.get('#list').invoke('querySelectorAll', '.item').eq(1).should('have.id', 'two')
+    },
+    'its with multiple yields a locator for each element': () => {
+      cy.get('.item').its('nextElementSibling', { multiple: true }).then((siblings) => {
+        expect(siblings).to.have.length(3)
+        cy.wrap(siblings[0]).should('have.id', 'two')
+        cy.wrap(siblings[1]).should('have.text', 'Three')
+        expect(siblings[2]).to.be.null
+      })
+    },
+    'invoke reruns a method with side effects each time its locator is used': () => {
+      cy.get('#table').invoke('insertRow').then(($row) => {
+        cy.get('#table').its('rows.length').then((rows) => {
+          cy.wrap($row).should('exist')
+          cy.get('#table').its('rows.length').should('eq', rows + 1)
+        })
+      })
+    },
+    'its an object with prototype getters yields their values': () => {
+      cy.get('#text').its('validity').should('include', { valid: true, valueMissing: false, typeMismatch: false })
+    },
+    'its a DOMTokenList yields its values': () => {
+      cy.get('#two').its('classList').should('include', { 0: 'item', 1: 'two', length: 2, value: 'item two' })
+    },
+    'its a CSSStyleDeclaration yields its values': () => {
+      cy.get('#scroller').its('style').should('include', { height: '50px', overflow: 'auto' })
+    },
     'invoke a nested method': () => cy.get('#two').first().invoke('classList.contains', 'two').should('be.true'),
     'invoke yields what a returned promise resolves to': () => cy.document().invoke('hasStorageAccess').should('be.a', 'boolean'),
     'invoke fails when a returned promise rejects': () => {
