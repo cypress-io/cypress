@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { QueryStep } from '../../../../src/remote/protocol'
+import { createRemoteSubject } from '../../../../src/cy/remote/locators'
 import { createRemoteSnapshots } from '../../../../src/cy/remote/snapshots'
 
 const SNAPSHOT_ID = '3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85'
@@ -117,5 +119,21 @@ describe('experimental driver snapshots', () => {
 
     expect(snapshots.beforeAutomation('reload:aut:frame')).toBeUndefined()
     expect(snapshots.beforeBlankPage()).toBeUndefined()
+  })
+
+  it('marks a subject in an iframe or another tab as measured outside the AUT\'s document, and highlights it only in an iframe', () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+    const subject = (steps: QueryStep[]) => createRemoteSubject(steps, '#save')
+    const save: QueryStep = { type: 'get', selector: '#save' }
+
+    const taken = [
+      snapshots.take(subject([save])),
+      snapshots.take(subject([{ type: 'get', selector: 'iframe' }, { type: 'frame', selector: 'iframe' }, save])),
+      snapshots.take(subject([{ type: 'tab', url: 'https://example.com/receipt' }, save])),
+    ]
+    const highlights = Cypress.automation.mock.calls.filter(([message]) => message === 'remote:snapshot').map(([, request]) => request.highlight)
+
+    expect(taken.map((handle) => handle.subjectOutsideAutDocument)).toEqual([false, true, true])
+    expect(highlights.map((highlight) => highlight?.frames.length)).toEqual([0, 1, undefined])
   })
 })

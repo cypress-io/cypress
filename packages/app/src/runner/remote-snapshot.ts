@@ -3,7 +3,7 @@ import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-ke
 
 // the experimental driver's snapshot, which the server holds until the runner fetches it by id
 export interface RemoteSnapshotRef {
-  remote: { id: PromiseLike<string>, subjectInFrame?: boolean }
+  remote: { id: PromiseLike<string>, subjectOutsideAutDocument?: boolean }
 }
 
 // stands for the live AUT, which a remote snapshot is shown over rather than in place of
