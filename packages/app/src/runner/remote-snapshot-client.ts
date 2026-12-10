@@ -29,7 +29,11 @@ export const createRemoteSnapshotClient = (namespace: string) => {
       }
 
       cache.set(id, fetched)
-      fetched.catch(() => cache.delete(id))
+      fetched.catch(() => {
+        if (cache.get(id) === fetched) {
+          cache.delete(id)
+        }
+      })
 
       return fetched
     },

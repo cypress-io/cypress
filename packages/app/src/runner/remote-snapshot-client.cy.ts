@@ -33,6 +33,28 @@ describe('remote snapshot client', () => {
     cy.get('@snapshot.all').should('have.length', 2)
   })
 
+  it('keeps a snapshot fetched again after an earlier fetch of it was evicted and then failed', () => {
+    const client = createRemoteSnapshotClient('__cypress')
+    let requests = 0
+
+    cy.intercept('/__cypress/remote-snapshots/*', { fixture: 'remote-snapshot.json' })
+    cy.intercept(`/__cypress/remote-snapshots/${ID}`, (req) => {
+      requests++
+      req.reply(requests === 1 ? { statusCode: 500, delay: 500 } : { fixture: 'remote-snapshot.json' })
+    })
+
+    cy.then(() => {
+      const failing = client.get(ID).catch(() => {})
+      const others = Array.from({ length: 10 }, (_, i) => client.get(`7c1e4b2a-9d3f-4e6a-b8c5-2f0a1d3e5b${String(i).padStart(2, '0')}`))
+
+      return Promise.all(others).then(() => client.get(ID)).then(() => failing)
+    })
+
+    cy.then(() => client.get(ID)).then(() => {
+      expect(requests).to.eq(2)
+    })
+  })
+
   it('names a canvas image by an absolute URL on the runner\'s origin', () => {
     const client = createRemoteSnapshotClient('__cypress')
 
