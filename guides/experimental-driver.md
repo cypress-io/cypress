@@ -60,7 +60,6 @@ Where the commands that work behave differently from the legacy driver:
 - **`.trigger()` dispatches its event from the agent's isolated world**, so the page only sees the options its event constructor takes. Options the constructor doesn't take, which legacy sets on the event afterwards, aren't visible to the page's listeners: `.trigger('keydown', { key: 'Escape' })` reaches them with `key` undefined. Pass the matching constructor, as in `.trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Escape' })`.
 - **Actions only act on elements a query found in the AUT.** An action on any other element, such as one in the spec's own document (`cy.wrap(Cypress.$(document.body)).click()`), fails with an error.
 - **Traversals** run in the AUT, so their arguments must be selectors or numbers. Passing an element, jQuery object or function fails with an error.
-- **`.check()` / `.uncheck()` with values** yield the whole subject, not only the matching elements.
 - **`.select()`** matches options once, after the `<select>` passes actionability, instead of retrying until a matching option appears, and doesn't click each matched `<option>`.
 - **`.selectFile()`** sends the files' contents to the AUT as base64.
 - **`cy.clearLocalStorage()`** yields `null` rather than the AUT's `Storage` object.

@@ -7,10 +7,27 @@ import type { Log } from '../../cypress/log'
 import type { ActionOptions, ActionResult, ScrollOptions, SelectFileArgs, TypeOptions } from '../../remote/protocol'
 import { callAgent, resolveRemoteSubject } from './index'
 import type { ElementSnapshot } from './element_snapshot'
+import { extendLocator } from './locators'
 import type { DocumentLocator, RemoteSubject, WindowLocator } from './locators'
 
-const ACTION_OPTIONS = ['force', 'position', 'x', 'y', 'scrollBehavior', 'waitForAnimations', 'animationDistanceThreshold', 'ctrlKey', 'altKey', 'shiftKey', 'metaKey'] as const
-const TYPE_OPTIONS = [...ACTION_OPTIONS, 'delay', 'release', 'parseSpecialCharSequences'] as const
+const ACTION_OPTIONS = ['force', 'position', 'x', 'y', 'scrollBehavior', 'shiftKey'] as const
+const TYPE_OPTIONS = ['delay', 'release', 'parseSpecialCharSequences'] as const
+
+// Without a threshold the agent's actionability never sees an element as animating
+const toActionOptions = (Cypress: ICypress, options: Record<string, any>): ActionOptions => {
+  return {
+    ..._.pick(options, ACTION_OPTIONS),
+    waitForAnimations: options.waitForAnimations ?? Cypress.config('waitForAnimations'),
+    animationDistanceThreshold: options.animationDistanceThreshold ?? Cypress.config('animationDistanceThreshold'),
+    ctrlKey: options.ctrlKey || options.controlKey,
+    altKey: options.altKey || options.optionKey,
+    metaKey: options.metaKey || options.commandKey || options.cmdKey,
+  }
+}
+
+const toTypeOptions = (Cypress: ICypress, options: Record<string, any>): TypeOptions => {
+  return { ...toActionOptions(Cypress, options), ..._.pick(options, TYPE_OPTIONS) }
+}
 
 interface RemoteActionArgs {
   Cypress: ICypress
@@ -23,12 +40,15 @@ interface RemoteActionArgs {
   validate?: (resolved: ElementSnapshot) => void
   // resolves with no result when it skips the element
   perform: (index: number, timeout: number, resolved: ElementSnapshot) => Promise<ActionResult | null>
+  // what the command yields, when it isn't the subject
+  yields?: RemoteSubject
+  consoleProps?: () => Record<string, unknown>
 }
 
 // Runs one action per element through the agent, which retries actionability
 // itself until `timeout`, then verifies upcoming assertions against freshly
 // resolved elements.
-const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, perform }: RemoteActionArgs) => {
+const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, perform, yields = subject, consoleProps }: RemoteActionArgs) => {
   const timeout = options.timeout ?? Cypress.config('defaultCommandTimeout')
 
   // the agent enforces `timeout`, so the runnable's own timer must not race it
@@ -73,6 +93,7 @@ const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, p
             'Applied To': resolved.node,
             'Elements': resolved.length,
             'Coords': _.map(results, 'coords'),
+            ...consoleProps?.(),
           }
         },
       })
@@ -81,7 +102,7 @@ const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, p
   .catch((err) => $errUtils.throwErr(err, { onFail: log }))
   .then(() => {
     const verifyAssertions = () => {
-      return cy.verifyUpcomingAssertions(subject, options, {
+      return cy.verifyUpcomingAssertions(yields, options, {
         onRetry: verifyAssertions,
         // the elements existed when acted on; an action can remove them, or close the tab they're in
         ensureExistenceFor: false,
@@ -111,7 +132,7 @@ export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, 
         index,
         timeout,
         event,
-        options: _.pick(options, ACTION_OPTIONS) as ActionOptions,
+        options: toActionOptions(Cypress, options),
       }, timeout)
     },
   })
@@ -131,7 +152,7 @@ export const remoteType = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, c
         index,
         timeout,
         chars,
-        options: _.pick(options, TYPE_OPTIONS) as TypeOptions,
+        options: toTypeOptions(Cypress, options),
       }, timeout)
     },
   })
@@ -154,14 +175,16 @@ const throwIfMultiple = (resolved: ElementSnapshot, errPath: string, log?: Log) 
 export const remoteClear = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'clear', subject, options, {
     perform: (index, timeout) => {
-      return callAgent(Cypress, 'type', { steps: subject.steps, index, timeout, chars: '{selectall}{del}', clear: true, options: _.pick(options, TYPE_OPTIONS) as TypeOptions }, timeout)
+      return callAgent(Cypress, 'type', { steps: subject.steps, index, timeout, chars: '{selectall}{del}', clear: true, options: toTypeOptions(Cypress, options) }, timeout)
     },
   })
 }
 
-// validated against the legacy driver's rules from what the agent reports, then clicked like cy.click
+// validated against the legacy driver's rules from what the agent reports, then clicked like cy.click.
+// With values it yields only the elements whose value is one of them.
 export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck', subject: RemoteSubject, values: unknown[], options: Record<string, any>) => {
   const log = createLog(Cypress, options)
+  const unchanged: string[] = []
 
   return runRemoteAction({
     Cypress,
@@ -170,6 +193,10 @@ export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck
     subject,
     options,
     log,
+    yields: values.length ? extendLocator(subject, { type: 'value', values }, subject.selector) : subject,
+    consoleProps: () => {
+      return unchanged.length ? { Note: unchanged.map((inputType) => `This ${inputType} was already ${type}ed. No operation took place.`).join('\n') } : {}
+    },
     perform: (index, timeout, resolved) => {
       const el = resolved.elements[index]
       const inputType = el.attributes.type
@@ -187,11 +214,14 @@ export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck
         $errUtils.throwErrByPath('check_uncheck.element_missing_value_attribute', { onFail: log, args: { node: el.node, cmd: type } })
       }
 
-      if (el.checked === (type === 'check')) {
-        return Promise.resolve(null)
-      }
+      return callAgent(Cypress, 'check', { steps: subject.steps, index, timeout, command: type, options: toActionOptions(Cypress, options) }, timeout)
+      .then((result) => {
+        if (!result) {
+          unchanged.push(inputType)
+        }
 
-      return callAgent(Cypress, 'click', { steps: subject.steps, index, timeout, options: _.pick(options, ACTION_OPTIONS) as ActionOptions }, timeout)
+        return result
+      })
     },
   })
 }
@@ -218,7 +248,7 @@ export const remoteTriggerOnPage = (Cypress: ICypress, cy: $Cy, subject: WindowL
   const target = subject.__cypressLocator
 
   return pageAction(Cypress, cy, subject, options, () => {
-    return callAgent(Cypress, 'trigger', { steps: subject.steps, index: 0, timeout: 0, eventName, eventOptions, target, options: {} as ActionOptions })
+    return callAgent(Cypress, 'trigger', { steps: subject.steps, index: 0, timeout: 0, eventName, eventOptions, target, options: {} })
   })
 }
 
@@ -279,7 +309,7 @@ export const remoteTrigger = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject
   return elementAction(Cypress, cy, 'trigger', subject, options, {
     validate: (resolved) => throwIfMultiple(resolved, 'trigger.multiple_elements', options._log),
     perform: (index, timeout) => {
-      return callAgent(Cypress, 'trigger', { steps: subject.steps, index, timeout, eventName, eventOptions, options: _.pick(options, ACTION_OPTIONS) as ActionOptions }, timeout)
+      return callAgent(Cypress, 'trigger', { steps: subject.steps, index, timeout, eventName, eventOptions, options: toActionOptions(Cypress, options) }, timeout)
     },
   })
 }
@@ -300,7 +330,7 @@ export const remoteSelect = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject,
       }
     },
     perform: (index, timeout) => {
-      return callAgent(Cypress, 'select', { steps: subject.steps, index, timeout, values, options: _.pick(options, ACTION_OPTIONS) as ActionOptions }, timeout)
+      return callAgent(Cypress, 'select', { steps: subject.steps, index, timeout, values, options: toActionOptions(Cypress, options) }, timeout)
     },
   })
 }
@@ -309,7 +339,7 @@ export const remoteSelectFile = (Cypress: ICypress, cy: $Cy, subject: RemoteSubj
   return elementAction(Cypress, cy, 'selectFile', subject, options, {
     validate: (resolved) => throwIfMultiple(resolved, 'selectFile.multiple_elements', options._log),
     perform: (index, timeout) => {
-      return callAgent(Cypress, 'selectFile', { steps: subject.steps, index, timeout, files, action, options: _.pick(options, ACTION_OPTIONS) as ActionOptions }, timeout)
+      return callAgent(Cypress, 'selectFile', { steps: subject.steps, index, timeout, files, action, options: toActionOptions(Cypress, options) }, timeout)
     },
   })
 }
