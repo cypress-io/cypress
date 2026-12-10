@@ -49,17 +49,24 @@
   Cypress.config({ testIsolation: false }) // $ExpectError
 
   Cypress.config('taskTimeout') // $ExpectType number
+  Cypress.config('testTimeout') // $ExpectType number
   Cypress.config('includeShadowDom') // $ExpectType boolean
   Cypress.config('keystrokeDelay') // $ExpectType number | null
 }
 
 // CypressEnvTests
 {
-  // Just making sure these are valid - no real type safety
   cy.env(['KEY_1', 'KEY_2']) // $ExpectType Chainable<Record<string, any>>
   cy.env(['KEY_1', 'KEY_2'], { log: false }) // $ExpectType Chainable<Record<string, any>>
   cy.env(['KEY_1', 'KEY_2'], { timeout: 1000 }) // $ExpectType Chainable<Record<string, any>>
   cy.env<{ KEY_1: string }>(['KEY_1'], { log: false, timeout: 1000 }) // $ExpectType Chainable<{ KEY_1: string; }>
+  cy.env<{ KEY_1: string }>(['KEY_2']) // $ExpectError
+  const widenedKeys = ['KEY_1']
+
+  cy.env<{ KEY_1: string }>(widenedKeys) // $ExpectError
+  const constKeys = ['KEY_1'] as const
+
+  cy.env<{ KEY_1: string }>(constKeys) // $ExpectType Chainable<{ KEY_1: string; }>
 }
 
 // CypressExposeTests
@@ -1108,6 +1115,7 @@ cy
     responseTimeout: 6000,
     scrollBehavior: 'center',
     taskTimeout: 6000,
+    testTimeout: 30000,
     viewportHeight: 200,
     viewportWidth: 200,
     waitForAnimations: false,

@@ -2168,6 +2168,21 @@ export default {
     },
   },
 
+  test_timeout: {
+    runnable: {
+      message: 'The {{runnable}} was stopped because it ran longer than `testTimeout` (`{{ms}}ms`).',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+    before_each_and_test: {
+      message: 'The test was stopped because it and its `beforeEach` hooks ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+    after_each: {
+      message: 'The test\'s `afterEach` hooks were stopped because they ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+  },
+
   tick: {
     invalid_argument: {
       message: `\`clock.tick()\`/${cmd('tick')} only accepts a number as their argument. You passed: \`{{arg}}\``,
