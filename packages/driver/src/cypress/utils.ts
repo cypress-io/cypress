@@ -8,6 +8,7 @@ import $dom from '../dom'
 import $jquery from '../dom/jquery'
 import { $Location } from './location'
 import $errUtils from './error_utils'
+import { describeLocator, isLocator } from '../cy/remote/locators'
 
 const customProtocolRegex = /^[^:/]+:\/{1,3}/
 // Find 'namespace' values (like `_N_E` for Next apps) without adjusting relative paths (like `../`)
@@ -231,6 +232,10 @@ export default {
 
     if (_.isRegExp(value)) {
       return value.toString()
+    }
+
+    if (isLocator(value)) {
+      return describeLocator(value)
     }
 
     if (_.isObject(value)) {

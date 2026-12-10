@@ -4,7 +4,8 @@ import Promise from 'bluebird'
 import $dom from '../../dom'
 import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
-import { createRemoteEvaluator, fromEvaluatedValue, isRemoteElement, isRemoteSubject, resolveRemoteSubject } from '../remote'
+import { createRemoteEvaluator, fromEvaluatedValue, isRemoteSubject, isWindowLocator, resolveRemoteSubject } from '../remote'
+import { extendLocator, extendWindowLocator } from '../remote/locators'
 
 const returnFalseIfThenable = (key, ...args): boolean => {
   if ((key === 'then') && _.isFunction(args[0]) && _.isFunction(args[1])) {
@@ -48,11 +49,6 @@ export default function (Commands, Cypress, cy, state) {
   // until they're 'really' resolved, so naturally this API
   // supports nesting promises
   const thenFn = function (subject, userOptions, fn) {
-    // a callback gets a snapshot of a remote subject's elements, which are in the AUT
-    if (isRemoteSubject(subject) && !isRemoteElement(subject)) {
-      return resolveRemoteSubject(Cypress, subject).then((resolved) => thenFn.call(this, resolved, userOptions, fn))
-    }
-
     const ctx = state('ctx')
 
     if (_.isFunction(userOptions)) {
@@ -194,6 +190,17 @@ export default function (Commands, Cypress, cy, state) {
         })
       }
 
+      // the AUT window's values can't be read from the spec, so the path is only recorded, for cy.stub and cy.spy
+      if (isWindowLocator(subject)) {
+        const value = extendWindowLocator(subject, String(path))
+
+        cy.state('current') === this && log?.set({
+          consoleProps: () => ({ Property: `.${path}`, Subject: subject.selector, Yielded: value }),
+        })
+
+        return value
+      }
+
       // the elements are in the AUT, so the property is read there
       if (isRemoteSubject(subject)) {
         const result = evaluateRemote(subject)
@@ -289,6 +296,10 @@ export default function (Commands, Cypress, cy, state) {
     this.set('ensureExistenceFor', null)
 
     return (subject) => {
+      if (isWindowLocator(subject)) {
+        $errUtils.throwErrByPath('experimental_driver.unsupported_subject', { args: { cmd: 'invoke' }, errProps: { retry: false } })
+      }
+
       // the elements are in the AUT, so the method runs there
       if (isRemoteSubject(subject)) {
         const result = invokeRemote(subject)
@@ -369,14 +380,8 @@ export default function (Commands, Cypress, cy, state) {
         $errUtils.throwErrByPath('each.invalid_argument')
       }
 
-      const eachItem = (subject) => {
-        if (subject?.length === undefined) {
-          return $errUtils.throwErrByPath('each.non_array', {
-            args: { subject: $utils.stringify(subject) },
-          })
-        }
-
-        if (subject.length === 0) {
+      const eachItem = (items: unknown[]) => {
+        if (items.length === 0) {
           return subject
         }
 
@@ -405,11 +410,6 @@ export default function (Commands, Cypress, cy, state) {
           return thenFn(el, userOptions, callback)
         }
 
-        // a snapshot's elements are reached one at a time, each with steps that find just it
-        const items = isRemoteElement(subject) ? _.times(subject.length, (index) => subject.eq(index)) : _.toArray(subject)
-
-        // generate a real array since bluebird is finicky and
-        // doesnt want an 'array-like' structure like jquery instances
         return Promise
         .each(items, yieldItem)
         .then(() => {
@@ -422,12 +422,21 @@ export default function (Commands, Cypress, cy, state) {
         })
       }
 
-      // each callback gets a snapshot of one of a remote subject's elements, which are in the AUT
-      if (isRemoteSubject(subject) && !isRemoteElement(subject)) {
-        return resolveRemoteSubject(Cypress, subject).then((resolved) => eachItem(resolved))
+      // the elements are in the AUT, so each callback gets a locator with steps that find just one of them
+      if (isRemoteSubject(subject)) {
+        return resolveRemoteSubject(Cypress, subject).then(({ length }) => {
+          return eachItem(_.times(length, (index) => extendLocator(subject, { type: 'traversal', method: 'eq', args: [index] }, subject.selector)))
+        })
       }
 
-      return eachItem(subject)
+      if (subject?.length === undefined) {
+        return $errUtils.throwErrByPath('each.non_array', {
+          args: { subject: $utils.stringify(subject) },
+        })
+      }
+
+      // generate a real array since bluebird is finicky and doesnt want an 'array-like' structure like jquery instances
+      return eachItem(_.toArray(subject))
     },
   })
 
