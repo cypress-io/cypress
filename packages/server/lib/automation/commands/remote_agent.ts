@@ -1,12 +1,13 @@
 import Debug from 'debug'
 import type { Protocol } from 'devtools-protocol'
 import { RUNNER_FRAME_NAME_IDENTIFIERS } from '@packages/types'
-import type { RemoteAgentFrameOwner, RemoteAgentRequest } from '@packages/types'
+import type { RemoteAgentFrameOwner, RemoteAgentRequest, RemotePageCall } from '@packages/types'
 import { getRunnerRemoteAgentContents } from '@packages/resolve-dist'
 import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automation'
 import type { Client as WebDriverClient } from 'webdriver'
 import type playwright from 'playwright-webkit'
 import type { ScriptEvaluateResult, ScriptRemoteValue } from 'webdriver/build/bidi/localTypes'
+import { pageCallDeclaration, pageCallFailed, pageCallPayload, pageTargetsExpression, toPageCallResponse } from './remote_page_call'
 
 const debug = Debug('cypress:server:automation:command:remote_agent')
 
@@ -73,6 +74,14 @@ ${source}
 })()`
 }
 
+const getSteps = (args: unknown): unknown => {
+  return typeof args === 'object' && args !== null && 'steps' in args ? args.steps : []
+}
+
+const byIndex = <T>(properties: Iterable<[string, T]>) => {
+  return [...properties].filter(([name]) => /^\d+$/.test(name)).sort(([a], [b]) => Number(a) - Number(b)).map(([, value]) => value)
+}
+
 const isMissingContextError = (err: unknown) => {
   return err instanceof Error && err.message.includes('Cannot find context with specified id')
 }
@@ -83,6 +92,7 @@ const isMissingContextError = (err: unknown) => {
 export class CdpRemoteAgent {
   private worlds: Map<string, Protocol.Runtime.ExecutionContextId> = new Map()
   private source: Promise<string> | undefined
+  private pageCalls = 0
 
   constructor (
     private send: SendDebuggerCommand,
@@ -107,7 +117,9 @@ export class CdpRemoteAgent {
       frameId = child
     }
 
-    return this.inWorld(frameId, (contextId) => this.evaluate(contextId, request))
+    const { page } = request
+
+    return this.inWorld(frameId, (contextId) => page ? this.callInPage(contextId, request, page) : this.evaluate(contextId, request))
   }
 
   private async inWorld<T> (frameId: string, fn: (contextId: Protocol.Runtime.ExecutionContextId) => Promise<T>): Promise<T> {
@@ -161,6 +173,48 @@ export class CdpRemoteAgent {
     }
 
     return result.value
+  }
+
+  // The agent's world finds the nodes, and DOM.resolveNode hands each to the main world of its frame
+  private async callInPage (contextId: Protocol.Runtime.ExecutionContextId, request: RemoteAgentRequest, page: RemotePageCall) {
+    const objectGroup = `cypress-page-call-${++this.pageCalls}`
+
+    try {
+      const { result: targets, exceptionDetails } = await this.send('Runtime.evaluate', {
+        contextId,
+        expression: pageTargetsExpression(AGENT_GLOBAL, getSteps(request.args)),
+        objectGroup,
+      })
+
+      if (exceptionDetails || !targets.objectId) {
+        return pageCallFailed(`The remote agent threw while finding the subject: ${exceptionDetails?.exception?.description ?? exceptionDetails?.text}`)
+      }
+
+      const { result: properties } = await this.send('Runtime.getProperties', { objectId: targets.objectId, ownProperties: true })
+      const objectIds = byIndex(properties.flatMap(({ name, value }): [string, string][] => value?.objectId ? [[name, value.objectId]] : []))
+      const nodes = await Promise.all(objectIds.map(async (objectId) => {
+        const { node } = await this.send('DOM.describeNode', { objectId })
+        const { object } = await this.send('DOM.resolveNode', { backendNodeId: node.backendNodeId, objectGroup })
+
+        return { objectId: object.objectId }
+      }))
+
+      const { result, exceptionDetails: threw } = await this.send('Runtime.callFunctionOn', {
+        objectId: nodes[0].objectId,
+        functionDeclaration: pageCallDeclaration(page),
+        arguments: [{ value: pageCallPayload(page) }, ...nodes],
+        awaitPromise: true,
+        returnByValue: true,
+      })
+
+      if (threw) {
+        return pageCallFailed(`The callback could not run in the page: ${threw.exception?.description ?? threw.text}`, false)
+      }
+
+      return toPageCallResponse(result.value)
+    } finally {
+      await this.send('Runtime.releaseObjectGroup', { objectGroup }).catch(() => {})
+    }
   }
 
   private async getWorld (frameId: string) {
@@ -369,10 +423,33 @@ export class BidiRemoteAgent {
       contextId = child
     }
 
+    if (request.page) {
+      return this.callInPage(contextId, request, request.page)
+    }
+
     const { method, context, args } = request
     const result = await this.withAgent(contextId, `running '${method}'`, `(async () => JSON.stringify(await window.${AGENT_GLOBAL}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})))()`)
 
     return JSON.parse(String(result.value))
+  }
+
+  // A node's sharedId refers to it from any realm in its browsing context, including the page's own
+  private async callInPage (contextId: string, request: RemoteAgentRequest, page: RemotePageCall) {
+    const targets = await this.withAgent(contextId, 'finding the subject', pageTargetsExpression(`window.${AGENT_GLOBAL}`, getSteps(request.args)))
+    const nodes: ScriptRemoteValue[] = targets.type === 'array' ? targets.value ?? [] : []
+
+    const result = await this.client.scriptCallFunction({
+      functionDeclaration: pageCallDeclaration(page),
+      awaitPromise: true,
+      target: { context: contextId },
+      arguments: [{ type: 'string', value: pageCallPayload(page) }, ...nodes.flatMap((node) => node.type === 'node' && node.sharedId ? [{ sharedId: node.sharedId }] : [])],
+    }) as ScriptEvaluateResult
+
+    if (result.type === 'exception') {
+      return pageCallFailed(`The callback could not run in the page: ${result.exceptionDetails.text}`, false)
+    }
+
+    return toPageCallResponse(String(result.result.type === 'string' ? result.result.value : undefined))
   }
 
   // BiDi has no DOM.describeNode, but serializes a WindowProxy as the id of its browsing context
@@ -434,11 +511,12 @@ export class BidiRemoteAgent {
   }
 }
 
-type UtilityEvaluateOptions = { world: 'utility', isFunction: false }
+type EvaluateOptions = { world: 'utility' | 'main', isFunction: boolean }
 
 interface PlaywrightServerHandle {
   _value?: unknown
   asElement (): PlaywrightServerElementHandle | null
+  internalGetProperties (): Promise<Map<string, PlaywrightServerHandle>>
   dispose (): void
 }
 
@@ -447,11 +525,14 @@ interface PlaywrightServerElementHandle extends PlaywrightServerHandle {
 }
 
 interface PlaywrightServerFrame {
-  _evaluateExpression (expression: string, options: UtilityEvaluateOptions): Promise<unknown>
-  _evaluateExpressionHandle (expression: string, options: UtilityEvaluateOptions): Promise<PlaywrightServerHandle>
+  // a handle in `arg` is adopted into the world the expression runs in
+  _evaluateExpression (expression: string, options: EvaluateOptions, arg?: unknown): Promise<unknown>
+  _evaluateExpressionHandle (expression: string, options: EvaluateOptions): Promise<PlaywrightServerHandle>
 }
 
-const UTILITY: UtilityEvaluateOptions = { world: 'utility', isFunction: false }
+const UTILITY: EvaluateOptions = { world: 'utility', isFunction: false }
+
+const MAIN_FUNCTION: EvaluateOptions = { world: 'main', isFunction: true }
 
 const isServerFrame = (frame: unknown): frame is PlaywrightServerFrame => {
   return typeof frame === 'object' && frame !== null
@@ -499,9 +580,42 @@ export class WebKitRemoteAgent {
       frame = child
     }
 
+    if (request.page) {
+      return this.callInPage(frame, request, request.page)
+    }
+
     const { method, context, args } = request
 
     return this.withAgent(frame, `running '${method}'`, `window.${AGENT_GLOBAL}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})`)
+  }
+
+  // Playwright adopts each node into the main world when it's passed to an evaluation there
+  private async callInPage (frame: PlaywrightServerFrame, request: RemoteAgentRequest, page: RemotePageCall) {
+    await this.withAgent(frame, 'finding the subject', 'undefined')
+
+    let targets: PlaywrightServerHandle
+
+    try {
+      targets = await frame._evaluateExpressionHandle(pageTargetsExpression(`window.${AGENT_GLOBAL}`, getSteps(request.args)), UTILITY)
+    } catch (err) {
+      return pageCallFailed(`The remote agent threw while finding the subject: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    try {
+      const nodes = byIndex(await targets.internalGetProperties())
+
+      try {
+        const result = await frame._evaluateExpression(`(call) => (${pageCallDeclaration(page)})(call.payload, ...call.nodes)`, MAIN_FUNCTION, { payload: pageCallPayload(page), nodes })
+
+        return toPageCallResponse(String(result))
+      } catch (err) {
+        return pageCallFailed(`The callback could not run in the page: ${err instanceof Error ? err.message : String(err)}`, false)
+      } finally {
+        nodes.forEach((node) => node.dispose())
+      }
+    } finally {
+      targets.dispose()
+    }
   }
 
   private async getOwnedFrame (frame: PlaywrightServerFrame, owner: RemoteAgentFrameOwner) {

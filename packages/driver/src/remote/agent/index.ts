@@ -288,6 +288,10 @@ const frameOwner = (steps: readonly QueryStep[]): HTMLElement | string => {
   return ['iframe', 'frame'].includes(el.localName) ? el : `found <${el.localName}>, which is not an iframe`
 }
 
+// The server passes these by reference to a function in the page's main world: the document,
+// which picks the frame to run in, then what the steps found
+const pageTargets = (steps: readonly QueryStep[]): Node[] => [document, ...runSteps(steps).toArray()]
+
 // Stands in for `cy` inside actionability: it names the command and retries
 // locally until the driver's timeout, so the checks and the events they gate
 // run in one round trip.
@@ -870,4 +874,4 @@ const call = async (method: keyof typeof methods, context: AgentContext, args: a
   }
 }
 
-window[AGENT_GLOBAL] = { call, frameOwner }
+window[AGENT_GLOBAL] = { call, frameOwner, pageTargets }

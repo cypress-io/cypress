@@ -205,7 +205,28 @@ export interface RemoteAgentRequest {
   frames?: RemoteAgentFrameOwner[]
   // a tab the app opened to run in, instead of the AUT
   tab?: { url?: string | { source: string, flags: string } }
+  // calls a function in the page's main world with what the agent's `pageTargets` finds, instead of calling `method`
+  page?: RemotePageCall
 }
+
+// A function run in the main world of the document the steps end in. Its first argument is
+//   none: `args`
+//   elements: the elements `steps` found, then `args`
+//   document: the document, then `args`
+//   window: the value at `path` on the window, then `args`
+export interface RemotePageCall {
+  source: string
+  // JSON, with undefined and functions tagged as stub arguments are
+  args: unknown
+  hasArgs: boolean
+  subject: { kind: 'none' | 'elements' | 'document' } | { kind: 'window', path: readonly string[] }
+}
+
+// a returned element can't cross to the spec, and a thrown error is passed on for the driver to report
+export type RemotePageCallResult =
+  | { kind: 'value', value: unknown }
+  | { kind: 'elements' }
+  | { kind: 'threw', error: { name?: string, message: string, stack?: string } }
 
 // cy.visit's onBeforeLoad / onLoad, serialized to run in the AUT's own window
 export interface RemoteVisitCallbacks {

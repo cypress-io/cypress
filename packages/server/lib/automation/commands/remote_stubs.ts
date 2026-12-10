@@ -11,7 +11,9 @@ const REGISTRY_KEY = 'Symbol.for(\'cypress:remote:stubs\')'
 
 // Arguments and return values cross to the spec as JSON. Values JSON can't carry are tagged so the
 // driver can revive them: undefined stays undefined and a function becomes a named placeholder.
-const SERIALIZE = `(value) => {
+// With `toJSON`, an object that has a toJSON method is serialized as what it returns, as JSON.stringify does.
+export const serializerSource = ({ maxDepth = 5, toJSON = false } = {}) => {
+  return `(value) => {
   const seen = new Set()
   const walk = (value, depth) => {
     if (value === undefined) return { __cypressRemote: 'undefined' }
@@ -26,7 +28,8 @@ const SERIALIZE = `(value) => {
       }
       if (typeof value.then === 'function') return '[Promise]'
       if (seen.has(value)) return '[Circular]'
-      if (depth > 5) return '[Object]'
+      if (depth > ${maxDepth}) return '[Object]'${toJSON ? `
+      if (typeof value.toJSON === 'function') return walk(value.toJSON(), depth)` : ''}
       seen.add(value)
       if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
       if (value instanceof Error) return { name: value.name, message: value.message }
@@ -39,6 +42,9 @@ const SERIALIZE = `(value) => {
   }
   return walk(value, 0)
 }`
+}
+
+const SERIALIZE = serializerSource()
 
 // Installs each stub in the AUT's main world, or updates the behaviors of one already installed.
 // `send` reports each call to the spec. A callsFake source is embedded as code rather than evaluated,

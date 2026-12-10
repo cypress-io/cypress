@@ -496,6 +496,13 @@ export default {
     },
   },
 
+  evaluate: {
+    invalid_argument: `${cmd('evaluate')} must be passed a callback function, optionally after an options object.`,
+    invalid_subject: `${cmd('evaluate')} can only be chained off elements, a document or a window from the AUT, such as what ${cmd('get')}, ${cmd('document')} or ${cmd('window')} yields. Start a new chain with ${cmd('evaluate')} and pass values in through the \`args\` option.`,
+    returned_elements: `The ${cmd('evaluate')} callback returned an element, which can't be sent to the test. Return a value read from it instead, such as its text or a property, or find it with ${cmd('get')}.`,
+    callback_threw: ({ name, message }) => `The ${cmd('evaluate')} callback threw an error in the AUT:\n\n> ${name ? `${name}: ` : ''}${message}`,
+  },
+
   end: {
     removed: {
       message: `${cmd('end')} was removed in Cypress version 16.0.0. A Cypress chain is already terminated when the next \`cy.<command>()\` starts a new chain, so \`.end()\` calls can be removed.`,

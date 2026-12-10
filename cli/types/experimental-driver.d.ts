@@ -116,6 +116,27 @@ declare namespace Cypress {
      *    cy.get('li').invoke({ multiple: true }, 'getAttribute', 'id').should('deep.equal', ['one', 'two'])
      */
     invoke(options: Partial<Loggable & Timeoutable> & MultipleOptions, functionName: string | number, ...args: any[]): Chainable
+
+    /**
+     * Run a function in the page's own window, where the app's objects are, and yield what it returns. It runs in
+     * the AUT, or in the iframe or tab the subject is in. Chained off a command that yields elements, such as
+     * `cy.get()`, `cy.contains()`, `.find()` or `.first()`, its first argument is the array of elements; off
+     * `cy.document()` it is the document, and off `cy.window()` the window. It retries with the assertions that
+     * follow it, which runs it again.
+     *
+     * The function is sent to the AUT as source, so it can't use variables from the test or call `cy`
+     * commands; pass values in through `args`. Code that a build step or coverage tool adds to it, such as
+     * `_this` or a downleveled `async`, isn't defined in the AUT. `args` and what the function returns cross
+     * as JSON, so objects lose their prototypes, a returned promise is awaited, and returning an element fails.
+     *
+     * @example
+     *    cy.evaluate(() => window.store.getState().user.name).should('eq', 'Ada Lovelace')
+     *    cy.evaluate({ args: { id: 7 } }, ({ id }) => window.store.getState().users[id].name)
+     *    cy.get('my-slider').evaluate((els) => els[0].value).should('eq', 40)
+     */
+    evaluate<R = any>(fn: (this: void, subject: any) => R | Promise<R>): Chainable<R>
+    evaluate<A, R = any>(options: Partial<Loggable & Timeoutable> & { args: A }, fn: (this: void, subjectOrArgs: any, args: A) => R | Promise<R>): Chainable<R>
+    evaluate<R = any>(options: Partial<Loggable & Timeoutable>, fn: (this: void, subject: any) => R | Promise<R>): Chainable<R>
   }
 
   interface MultipleOptions {

@@ -16,6 +16,7 @@ import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
 import windowCommands from './commands/window'
 import actions from './commands/actions'
+import evaluate from './commands/evaluate'
 
 const returnedFalse = (result) => result === false
 
@@ -81,7 +82,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
   return {
-    commands: [querying, windowCommands, actions],
+    commands: [querying, windowCommands, actions, evaluate],
     readsAutDirectly: false,
 
     flushRemoteErrors: () => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}),
