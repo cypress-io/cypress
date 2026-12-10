@@ -48,8 +48,10 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
 
   const take = (subject?: RemoteSubject) => {
     const { tab, frames, steps } = splitAtFrames(subject?.steps ?? [])
-    // a snapshot is of the AUT, so a subject in another tab has nothing in it to highlight
-    const highlight: RemoteSnapshotRequest['highlight'] = subject && !tab ? { frames, steps } : undefined
+    // A snapshot is of the AUT, so a subject in another tab has nothing in it to highlight. The
+    // subject is found again to highlight it, which would repeat an .invoke() call's side effects.
+    const invokes = subject?.steps.some((step) => step.type === 'evaluate' && step.kind === 'invoke')
+    const highlight: RemoteSnapshotRequest['highlight'] = subject && !tab && !invokes ? { frames, steps } : undefined
     const request: RemoteSnapshotRequest = { context: getContext(Cypress), highlight }
     const id = Promise.resolve(automation.call(Cypress, 'remote:snapshot', request))
     .then((result: unknown) => {
