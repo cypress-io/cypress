@@ -5,10 +5,9 @@ import { Screenshot } from './screenshot'
 import type { BrowserPreRequest } from '@packages/proxy'
 import type { AutomationCommands, AutomationMiddleware, OnRequestEvent, OnServiceWorkerClientSideRegistrationUpdated, OnServiceWorkerRegistrationUpdated, OnServiceWorkerVersionUpdated } from '@packages/types'
 import type { SerializableAutomationCookie } from './cookie/jar'
-import { automationCookieToToughCookie, cookieJar, writtenToJar } from './cookie/jar'
+import { automationCookieToToughCookie, cookieJar, tryCanonicalDomain, writtenToJar } from './cookie/jar'
 import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/service-worker-manager'
 import Debug from 'debug'
-import { canonicalDomain } from 'tough-cookie'
 import { AutomationNotImplemented } from './automation_not_implemented'
 
 const debug = Debug('cypress:server:automation')
@@ -51,22 +50,7 @@ const syncSetCookieToJar = (cookie: SerializableAutomationCookie) => {
       return
     }
 
-    // tough-cookie's store keys on the dot-stripped domain and `getCookies` only searches
-    // those keys, so a `.example.com` domain — which `cy.setCookie()` forwards verbatim —
-    // would write to a key nothing reads. `getCookieUrl` strips the dot for the same reason
-    const toughCookie = automationCookieToToughCookie({ ...cookie, domain: cookie.domain?.replace(/^\./, '') }, hostname)
-
-    // a set:cookie payload carries no maxAge, which the conversion turns into
-    // 'Infinity'. tough-cookie reads maxAge ahead of expires, so the jar copy would
-    // outlive the one the browser holds. Infinity is its sentinel for "never expires",
-    // and expiryTime() throws on undefined
-    if (cookie.maxAge == null) {
-      // null is tough-cookie's own default for a cookie without Max-Age, and every
-      // read of maxAge guards with `!= null`, but its types do not admit it
-      // @ts-expect-error - tough-cookie types maxAge as number | 'Infinity' | '-Infinity', without null
-      toughCookie.maxAge = null
-      toughCookie.expires = toughCookie.expires ?? Infinity
-    }
+    const toughCookie = automationCookieToToughCookie(cookie, hostname)
 
     // browsers treat an unspecified SameSite as Lax, which is what `CookieJar.parse`
     // applies to cookies arriving on a response. `cy.setCookie()` also accepts the
@@ -231,7 +215,7 @@ export class Automation {
           return this.cookies.clearCookie(data, automate)
           .then(async (cleared) => {
             // the browser clears one cookie, which may be one set for a parent domain
-            const domain = canonicalDomain(cleared?.domain?.replace(/^\./, '') || data.domain)
+            const domain = tryCanonicalDomain(cleared?.domain || data.domain) ?? ''
             const inJar = cookieJar.getAllCookies().filter((cookie) => cookie.key === data.name && cookie.domain === domain)
 
             if (!cleared?.path || inJar.every((cookie) => cookie.path === cleared.path)) {
@@ -246,7 +230,7 @@ export class Automation {
               // without the browser's answer, only the cookie it returned is known to be cleared
               if (!remaining) return path !== cleared.path
 
-              return remaining.some((cookie) => cookie && cookie.name === data.name && cookie.path === path && canonicalDomain(cookie.domain.replace(/^\./, '')) === domain)
+              return remaining.some((cookie) => cookie && cookie.name === data.name && cookie.path === path && tryCanonicalDomain(cookie.domain) === domain)
             }
 
             inJar.forEach(({ path }) => {

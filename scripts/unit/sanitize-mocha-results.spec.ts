@@ -62,6 +62,15 @@ describe('sanitize-mocha-results', () => {
     await sanitizeMochaResults()
   })
 
+  // The run header prints the Cypress version, which CI builds as the next release
+  it('passes when the report contains the NEXT_VERSION a run header printed', async () => {
+    process.env = { NEXT_VERSION: '16.6.0' }
+
+    report = '<testsuites name="foo" time="1" tests="10" failures="0"><system-out>│ Cypress:    16.6.0</system-out>'
+
+    await sanitizeMochaResults()
+  })
+
   it('checks for protected env and passes when value is a boolean', async () => {
     process.env = { somekey: 'true' }
 

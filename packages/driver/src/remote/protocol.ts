@@ -18,6 +18,8 @@ export type QueryStep =
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
   | { type: 'tab', url?: TabUrl }
+  // the elements before it whose `value` property, not attribute, is one of `values`, as cy.check(values) yields
+  | { type: 'value', values: unknown[] }
   | EvaluateStep
 
 // reruns an .its() path or an .invoke() call against the elements the steps before it find, and keeps
@@ -49,6 +51,9 @@ export interface AgentContext {
   browser: Cypress.Browser
   // whether Test Replay is recording, so elements carry their protocolElementId
   isProtocolEnabled: boolean
+  // the running test attempt, so state the agent keeps across calls, such as modifiers
+  // held by cy.type({ release: false }), starts fresh in each test as the legacy driver's does
+  testAttempt?: string
   config: {
     visibilityStrategy: Cypress.Config['visibilityStrategy']
     scrollBehavior: Cypress.Config['scrollBehavior']
@@ -129,6 +134,10 @@ export interface ClickArgs extends ResolveArgs {
   options: ActionOptions
   // the mouse action to perform; a plain click when unset
   event?: 'click' | 'dblclick' | 'rightclick'
+}
+
+export interface CheckArgs extends ClickArgs {
+  command: 'check' | 'uncheck'
 }
 
 export interface TypeArgs extends ClickArgs {
@@ -239,6 +248,8 @@ export interface ActionResult {
 export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
   click: (args: ClickArgs) => ActionResult
+  // null when the element is already in that state
+  check: (args: CheckArgs) => ActionResult | null
   type: (args: TypeArgs) => ActionResult
   clearLocalStorage: (args: ClearLocalStorageArgs) => null
   focus: (args: ElementArgs) => null

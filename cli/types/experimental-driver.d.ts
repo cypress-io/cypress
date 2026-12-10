@@ -3,6 +3,10 @@
 // they only type-check in a project that opts in:
 //
 //   /// <reference types="cypress/types/experimental-driver" />
+//
+// TypeScript prefers overloads from the declaration of `Chainable` it reads last, so this file
+// loads the public types first for its overloads to win.
+/// <reference path="./index.d.ts" />
 
 declare namespace Cypress {
   interface LocatorBase<Kind extends 'element' | 'document' | 'window'> {
