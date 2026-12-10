@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Actions</title>
+  <style>
+    .mover {
+      position: relative;
+      left: 0;
+      margin: 0;
+      transition: left 0.6s linear;
+    }
+
+    .mover.moved {
+      left: 400px;
+    }
+  </style>
+</head>
+<body>
+  <button id="start">Start moving</button>
+  <div>
+    <button id="moving-button" class="mover">Moving button</button>
+  </div>
+  <div>
+    <input id="moving-checkbox" class="mover" type="checkbox" />
+  </div>
+  <div>
+    <select id="moving-select" class="mover">
+      <option value="apple">Apple</option>
+      <option value="banana">Banana</option>
+    </select>
+  </div>
+  <p id="moved-at"></p>
+
+  <button id="modifiers">Modifiers</button>
+  <input id="text" type="text" />
+  <p id="modifier-state"></p>
+
+  <input class="color" type="checkbox" value="red" />
+  <input class="color" type="checkbox" value="green" />
+  <input class="color" type="checkbox" value="blue" />
+  <input class="color" type="checkbox" value="yellow" />
+
+  <input id="apple" class="fruit" type="checkbox" value="apple" />
+  <input id="banana" class="fruit" type="checkbox" value="banana" />
+
+  <input id="indeterminate-checked" type="checkbox" checked />
+  <input id="indeterminate-unchecked" type="checkbox" />
+  <input id="hidden-checked" type="checkbox" checked style="display: none" />
+
+  <script>
+    const movedAt = document.getElementById('moved-at')
+    const modifierState = document.getElementById('modifier-state')
+
+    document.getElementById('start').addEventListener('click', () => {
+      document.querySelectorAll('.mover').forEach((el) => el.classList.add('moved'))
+    })
+
+    // where the element was when the action reached it, which is 400 once it has settled
+    const recordPosition = (event) => {
+      movedAt.textContent = `${event.target.id}:${Math.round(event.target.offsetLeft - event.target.parentElement.offsetLeft)}`
+    }
+
+    document.getElementById('moving-button').addEventListener('click', recordPosition)
+    document.getElementById('moving-checkbox').addEventListener('change', recordPosition)
+    document.getElementById('moving-select').addEventListener('change', recordPosition)
+
+    const recordModifiers = (event) => {
+      modifierState.textContent = `ctrl:${event.ctrlKey} alt:${event.altKey} meta:${event.metaKey} shift:${event.shiftKey}`
+    }
+
+    document.getElementById('modifiers').addEventListener('click', recordModifiers)
+    document.getElementById('text').addEventListener('keydown', (event) => {
+      if (event.key === 'b') {
+        recordModifiers(event)
+      }
+    })
+
+    // the value attribute stays `banana`
+    document.getElementById('banana').value = 'cherry'
+
+    document.getElementById('indeterminate-checked').indeterminate = true
+    document.getElementById('indeterminate-unchecked').indeterminate = true
+  </script>
+</body>
+</html>
