@@ -622,7 +622,8 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     it('fails with the error the callback threw', (done) => {
       expectFailure(done, 'The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet')
 
-      cy.evaluate({ timeout: 100 }, () => {
+      // long enough for the first call to come back, which a slow browser can take more than 100ms to do
+      cy.evaluate({ timeout: 1000 }, () => {
         throw new TypeError('no store yet')
       })
     })
