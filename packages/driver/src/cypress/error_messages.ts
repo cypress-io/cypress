@@ -1806,6 +1806,14 @@ export default {
 
       return `The subject is an array of elements, so ${cmd(command)} used the array itself. To ${action} each element, pass \`{ multiple: true }\`. To use a single element, narrow the subject with ${cmd('first')} or use a path such as \`.${command}('0.${prop}')\`.`
     },
+    single_element_index ({ cmd: command, prop, rest }) {
+      const fix = rest ? `Use \`.${command}('${rest}')\`.` : `Use the subject as it is, without \`.${command}(${prop})\`.`
+
+      return `The subject is a single element, not an array, so ${cmd(command)} looked for \`${prop}\` on the element itself. ${fix}`
+    },
+    single_element_length ({ cmd: command }) {
+      return `The subject is a single element, not an array, so ${cmd(command)} found no \`length\` on it. To check how many elements a query found, use \`.should('have.length', n)\`.`
+    },
     unsupported_jquery: `\`cy.$$('{{selector}}')\` and \`Cypress.$('{{selector}}')\` can't query the AUT when the experimental driver is enabled, since it's cross-origin to the test. Use \`cy.get('{{selector}}')\` instead.`,
     not_remote_subject ({ cmd: command }) {
       return `${cmd(command)} can only act on elements that a query such as ${cmd('get')} found in the AUT when the experimental driver is enabled.`

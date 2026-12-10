@@ -472,6 +472,50 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('.item').invoke({ multiple: false, timeout: 100 }, 'getAttribute', 'id')
     })
 
+    it('suggests multiple or a single element when an assertion on an array\'s missing property fails', (done) => {
+      expectFailure(done,
+        'expected undefined to equal \'One\'',
+        'To read `textContent` from each element, pass `{ multiple: true }`')
+
+      cy.get('.item').its('textContent', { timeout: 100 }).should('eq', 'One')
+    })
+
+    it('suggests dropping the index when .its() indexes a single element', (done) => {
+      expectFailure(done,
+        'property: `0.textContent` does not exist on your subject',
+        'The subject is a single element, not an array, so `cy.its()` looked for `0.textContent` on the element itself. Use `.its(\'textContent\')`.')
+
+      cy.get('#two').its('0.textContent', { timeout: 100 })
+    })
+
+    it('suggests dropping the index when an assertion on an indexed single element fails', (done) => {
+      expectFailure(done,
+        'expected undefined to equal \'Two\'',
+        'Use `.its(\'textContent\')`.')
+
+      cy.get('#two').its('0.textContent', { timeout: 100 }).should('eq', 'Two')
+    })
+
+    it('suggests using the subject when .its() reads index 0 of a single element', (done) => {
+      expectFailure(done, 'Use the subject as it is, without `.its(0)`.')
+
+      cy.get('#two').its(0, { timeout: 100 })
+    })
+
+    it('suggests have.length when an assertion on a single element\'s length fails', (done) => {
+      expectFailure(done,
+        'expected undefined to equal 1',
+        'To check how many elements a query found, use `.should(\'have.length\', n)`.')
+
+      cy.get('#two').its('length', { timeout: 100 }).should('eq', 1)
+    })
+
+    it('suggests dropping the index when .invoke() indexes a single element', (done) => {
+      expectFailure(done, 'Use `.invoke(\'getAttribute\')`.')
+
+      cy.get('#two').invoke({ multiple: false, timeout: 100 }, '0.getAttribute', 'id')
+    })
+
     it('fails { multiple: true } on a single element', (done) => {
       expectFailure(done, '`cy.its()` was passed `{ multiple: true }`, which should only be used when the subject is an array')
 
