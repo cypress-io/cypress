@@ -500,14 +500,17 @@ export class CommandQueue extends Queue<$Command> {
       // store the previous timeout
       const prevTimeout = this.cy.timeout()
 
-      // If we have created a timeout but are in an unstable state, clear the
-      // timeout in favor of the on load timeout already running.
-      if (!this.state('isStable')) {
-        this.cy.clearTimeout()
-      }
-
       // store the current runnable
       const runnable = this.state('runnable')
+
+      // If we have created a timeout but are in an unstable state, clear the
+      // timeout in favor of the on load timeout already running.
+      if (this.state('isStable') === false) {
+        this.cy.clearTimeout()
+      } else if (!runnable.state) {
+        // Commands that time themselves clear the timer, and timeout() won't restart a cleared one
+        runnable.resetTimeout()
+      }
 
       Cypress.action('cy:command:start', command)
 

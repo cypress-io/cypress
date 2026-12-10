@@ -264,6 +264,7 @@ describe('semantic release', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
 
     require.cache[execaPath] = originalExecaModule
     delete require.cache[npmReleasePath]
@@ -385,8 +386,25 @@ describe('semantic release', () => {
       expect(execaStub).toHaveBeenCalledWith(
         'npx',
         ['lerna', 'exec', '--scope', 'package-1', '--', 'npx', '--no-install', 'semantic-release'],
-        { env: { NPM_CONFIG_WORKSPACES_UPDATE: false } },
+        {
+          env: expect.objectContaining({ NPM_CONFIG_WORKSPACES_UPDATE: false }),
+          extendEnv: false,
+        },
       )
+    })
+
+    it('runs semantic release without the package.json fields yarn exports', async () => {
+      vi.stubEnv('npm_package_keywords_2', 'cypress')
+      vi.stubEnv('npm_package_name', 'cypress')
+      vi.stubEnv('CIRCLE_BRANCH', 'develop')
+
+      await releasePackages(['@cypress/react'])
+
+      const { env } = execaStub.mock.calls[0][2]
+
+      expect(env).not.toHaveProperty('npm_package_keywords_2')
+      expect(env).not.toHaveProperty('npm_package_name')
+      expect(env).toHaveProperty('CIRCLE_BRANCH', 'develop')
     })
 
     it('logs successfully released packages', async () => {
@@ -407,8 +425,8 @@ describe('semantic release', () => {
       expect(execaStub).toHaveBeenCalledTimes(2)
       expect(execaStub).toHaveBeenCalledWith(
         'npx',
-        ['lerna', 'exec', '--scope', 'package-1', '--', 'npx', '--no-install', 'semantic-release'],
-        { env: { NPM_CONFIG_WORKSPACES_UPDATE: false } },
+        ['lerna', 'exec', '--scope', 'package-2', '--', 'npx', '--no-install', 'semantic-release'],
+        expect.anything(),
       )
     })
 
