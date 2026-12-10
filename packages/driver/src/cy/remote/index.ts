@@ -3,7 +3,7 @@ import Promise from 'bluebird'
 import $errUtils from '../../cypress/error_utils'
 import type { ICypress } from '../../cypress'
 import type { Log } from '../../cypress/log'
-import type { AgentContext, AgentError, AgentMethods, AgentResponse, EvaluateArgs, EvaluateResult, FrameOwner, QueryStep, RemoteReads, TabUrl } from '../../remote/protocol'
+import type { AgentContext, AgentError, AgentMethods, AgentResponse, EvaluateArgs, EvaluatedPath, EvaluateResult, FrameOwner, QueryStep, RemoteReads, TabUrl } from '../../remote/protocol'
 import { fromPageValue, toPageValue } from './stub_values'
 import { ElementSnapshot } from './element_snapshot'
 import { createRemoteSubject, extendLocator, isRemoteSubject } from './locators'
@@ -162,7 +162,7 @@ export const getRemoteWithinSubject = (getSubject: () => unknown, cmd: string) =
 
 // .its() and .invoke() are synchronous queries that retry, while the agent answers asynchronously,
 // so each attempt starts a call and the query reads what the last finished call returned
-export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs['kind'], path: string | number, args: unknown[], cmd: string) => {
+export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs['kind'], path: string | number, args: unknown[], multiple: boolean, cmd: string) => {
   let result: EvaluateResult | undefined
   let error: Error | undefined
   let pending = false
@@ -177,7 +177,7 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
     if (!pending && !unseen) {
       pending = true
 
-      callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: String(path), args: args.map(toPageValue) })
+      callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: String(path), args: args.map(toPageValue), multiple })
       .then((value) => {
         result = value
         error = undefined
@@ -206,8 +206,44 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
   }
 }
 
-// an index path like its(0) yields that element as a remote subject; the subject itself comes back tagged
-export const fromEvaluatedValue = (subject: RemoteSubject, path: string | number, { value, has }: EvaluateResult) => {
+// `{ multiple: true }` yields an array of each item's value
+export const mapEvaluateResult = (cmd: 'its' | 'invoke', multiple: boolean, { isArray, results }: EvaluateResult, toValue: (result: EvaluatedPath) => unknown) => {
+  if (multiple && !isArray) {
+    $errUtils.throwErrByPath('experimental_driver.multiple_requires_array', { args: { cmd } })
+  }
+
+  const values = results.map(toValue)
+
+  return multiple ? values : values[0]
+}
+
+// A path the subject lacks was usually written for the other shape: `.its('textContent')` on an array of
+// elements, or `.its('0.textContent')` and `.its('length')` on a single element. The hint is added on failure
+// rather than when the path is read, so it also reaches a failed assertion on the undefined value.
+export const addMissingPathHint = (err: Error, cmd: 'its' | 'invoke', path: string | number, multiple: boolean, subject: RemoteSubject, { isArray, results }: EvaluateResult) => {
+  if (multiple || results.every(({ has }) => has) || _.last(subject.steps)?.type === 'document') {
+    return
+  }
+
+  const [first, ...rest] = String(path).split('.')
+  let hint: string | undefined
+
+  if (isArray) {
+    hint = $errUtils.errByPath('experimental_driver.array_subject', { cmd, prop: path }).message
+  } else if (first === 'length') {
+    hint = $errUtils.errByPath('experimental_driver.single_element_length', { cmd }).message
+  } else if (/^\d+$/.test(first)) {
+    hint = $errUtils.errByPath('experimental_driver.single_element_index', { cmd, prop: path, rest: rest.join('.') }).message
+  }
+
+  if (hint && !err.message.includes(hint)) {
+    $errUtils.modifyErrMsg(err, hint, (message: string, hint: string) => `${message}\n\n${hint}`)
+  }
+}
+
+// an index path like its(0) on an array of elements yields that element as a locator; an invoke that
+// returns the subject's element yields the subject, which comes back tagged
+export const fromEvaluatedValue = (subject: RemoteSubject, path: string | number, { value, has }: EvaluatedPath) => {
   if (/^\d+$/.test(String(path))) {
     return has ? extendLocator(subject, { type: 'traversal', method: 'eq', args: [Number(path)] }, subject.selector) : undefined
   }
