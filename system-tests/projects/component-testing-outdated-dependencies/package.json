@@ -2,7 +2,7 @@
   "name": "component-testing-outdated-dependencies",
   "dependencies": {
     "react": "17.0.2",
-    "vite": "7.3.3"
+    "vite": "7.3.8"
   },
   "type": "module"
 }

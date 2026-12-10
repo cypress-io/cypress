@@ -134,7 +134,7 @@ describe('component testing dependency warnings', () => {
     cy.get('[data-cy-testingtype="component"]').click()
     cy.get('[data-cy="collapsible"]', { timeout: 12000 }).should('exist')
     .should('contain.text', 'ViteVersionNotSupportedError')
-    .should('contain.text', 'Vite 8 is the required version to use cypress/vite-dev-server. Found Vite version v7.3.3')
+    .should('contain.text', 'Vite 8 is the required version to use cypress/vite-dev-server. Found Vite version v7.3.8')
   })
 
   it('warns against outdated react version', () => {
