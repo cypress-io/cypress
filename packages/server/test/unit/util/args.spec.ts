@@ -337,7 +337,6 @@ describe('lib/util/args', () => {
       })
     })
 
-    // https://github.com/cypress-io/cypress/issues/4543
     it('keeps commas that are part of a value', () => {
       const options = toObject(['--env', 'ABC=1,2,3'])
 
@@ -407,7 +406,6 @@ describe('lib/util/args', () => {
       })
     })
 
-    // https://github.com/cypress-io/cypress/issues/4543
     it('keeps commas that are part of a value', () => {
       const options = toObject(['--reporterOptions', 'reporterEnabled=spec,mocha-junit-reporter'])
 
