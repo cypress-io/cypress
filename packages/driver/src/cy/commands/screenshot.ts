@@ -11,7 +11,7 @@ import $utils from '../../cypress/utils'
 import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
-import { isRemoteSubject } from '../remote'
+import { isRemoteSubject, resolveRemoteSubject } from '../remote'
 import { isDocumentLocator, isWindowLocator } from '../remote/locators'
 import type { RemoteSubject } from '../remote/locators'
 import type { Driver } from '../driver/types'
@@ -623,25 +623,37 @@ export default function (Commands, Cypress, cy, state, config) {
         },
       })
 
-      if (!isWin && target && target.length > 1) {
-        $errUtils.throwErrByPath('screenshot.multiple_elements', {
-          log: options._log,
-          args: { numElements: target.length },
-        })
+      const ensureOneElement = (numElements: number) => {
+        if (numElements > 1) {
+          $errUtils.throwErrByPath('screenshot.multiple_elements', {
+            log: options._log,
+            args: { numElements },
+          })
+        }
+      }
+
+      if (!isWin && target && !isRemoteSubject(target)) {
+        ensureOneElement(target.length)
       }
 
       if ($dom.isElement(target) || isRemoteSubject(target)) {
         screenshotConfig.capture = 'viewport'
       }
 
-      state('screenshotTaken', true)
+      // a locator's elements are in the AUT, so they're counted there
+      const ensureOneRemoteElement = isRemoteSubject(target) ? resolveRemoteSubject(Cypress, target).then(({ length }) => ensureOneElement(length)) : Promise.resolve()
 
-      return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
-        name,
-        subject: target,
-        runnable,
-        log: options._log,
-        timeout: options.timeout,
+      return ensureOneRemoteElement
+      .then(() => {
+        state('screenshotTaken', true)
+
+        return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
+          name,
+          subject: target,
+          runnable,
+          log: options._log,
+          timeout: options.timeout,
+        })
       })
       .then((props) => {
         const { duration, path, size } = props

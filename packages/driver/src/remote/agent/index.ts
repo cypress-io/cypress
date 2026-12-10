@@ -12,7 +12,8 @@ import $elements from '../../dom/elements'
 import $selection from '../../dom/selection'
 import { traverse } from '../../dom/traversal'
 import { getRoleSelector } from '../../dom/accessibility'
-import { findMatches } from '../../cy/commands/querying/get_by'
+import { describeScope, findMatches } from '../../cy/commands/querying/get_by'
+import { getNotFoundHint } from '../../cy/commands/querying/get_by_role'
 import { matchesRole } from '../../cy/commands/querying/role_match'
 import $LocalStorage from '../../cypress/local_storage'
 import $errUtils from '../../cypress/error_utils'
@@ -43,6 +44,7 @@ import type {
   EvaluatedPath,
   EvaluateResult,
   EvaluateStep,
+  HashChangeArgs,
   ScreenshotCleanupArgs,
   ScreenshotElementPosition,
   ScreenshotPrepareArgs,
@@ -58,6 +60,7 @@ import type {
   RemoteReads,
   ResolveArgs,
   ResolveResult,
+  RoleMiss,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
@@ -90,6 +93,19 @@ const keyboard = new Keyboard(state)
 
 // created per call because it reads the browser from the shim when constructed
 const getMouse = () => createMouse(state, keyboard, focused, shim)
+
+// The elements a query searches, plus every shadow root inside them when it includes shadow DOM
+const withShadowRoots = (scope: Element[], includeShadowDom?: boolean) => {
+  return includeShadowDom ? _.flatMap(scope, (root) => [root, ...findAllShadowRoots(root).filter($elements.isShadowRoot)]) : scope
+}
+
+type RoleStep = Extract<QueryStep, { type: 'role' }>
+
+const roleOptions = (step: RoleStep) => {
+  const name = typeof step.name === 'object' ? new RegExp(step.name.source, step.name.flags) : step.name
+
+  return { name, hidden: step.hidden, native: step.native }
+}
 
 // What .its() and .invoke() act on: a single element, or an array of several, rather than a jQuery object,
 // so `.invoke('getBoundingClientRect')` calls the element's method; like the legacy driver's cy.document(),
@@ -177,11 +193,10 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         $current = $(document)
         break
       case 'role': {
-        const scope: Element[] = ($current ?? $(document.body)).toArray()
-        const roots = step.includeShadowDom ? _.flatMap(scope, (root) => [root, ...findAllShadowRoots(root).filter($elements.isShadowRoot)]) : scope
-        const name = typeof step.name === 'object' ? new RegExp(step.name.source, step.name.flags) : step.name
+        const roots = withShadowRoots(($current ?? $(document.body)).toArray(), step.includeShadowDom)
+        const options = roleOptions(step)
 
-        $current = $(findMatches(roots, getRoleSelector(step.role), (el, cache) => matchesRole(el, step.role, { name, hidden: step.hidden, native: step.native }, cache)))
+        $current = $(findMatches(roots, getRoleSelector(step.role), (el, cache) => matchesRole(el, step.role, options, cache)))
         break
       }
       case 'contains': {
@@ -189,7 +204,8 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         let $el = $()
 
         $scope.each((i, el) => {
-          $el = $el.add($dom.query(step.selector, el))
+          // shadow roots before the element itself, in the order the legacy driver's contains searches them
+          $el = $el.add($dom.query(step.selector, step.includeShadowDom ? [...findAllShadowRoots(el), el] : el))
         })
 
         // contains also matches the scope itself when none of its descendants do
@@ -279,8 +295,26 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
   }
 }
 
+// Lists the roles where a role step searched, for cy.getByRole's failure, as the legacy driver does
+const explainRoleMiss = (steps: readonly QueryStep[]): RoleMiss | undefined => {
+  const step = _.last(steps)
+
+  if (step?.type !== 'role') {
+    return undefined
+  }
+
+  const $scope = steps.length > 1 ? runSteps(steps.slice(0, -1)) : $(document.body)
+
+  return {
+    scope: describeScope($scope),
+    hint: getNotFoundHint(withShadowRoots($scope.toArray(), step.includeShadowDom), step.role, roleOptions(step)) ?? '',
+  }
+}
+
 const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveResult => {
-  return { elements: runSteps(steps).toArray().map((el) => describe(el, reads, context.isProtocolEnabled)) }
+  const elements = runSteps(steps).toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
+
+  return elements.length ? { elements } : { elements, roleMiss: explainRoleMiss(steps) }
 }
 
 // The server reads the element by reference to ask CDP which frame it owns, or
@@ -875,6 +909,36 @@ const clearLocalStorage = (context: AgentContext, { keys }: ClearLocalStorageArg
   return null
 }
 
+let hashChange: Promise<null> | undefined
+
+// Listens before the driver changes the hash, since the event can fire before another call reaches the agent.
+// The app's listeners were added first, so they've run by the time this one does. Only the change to `url`
+// counts: the app can change the hash before the driver does, or rewrite it afterwards.
+const listenForHashChange = (context: AgentContext, { url }: HashChangeArgs) => {
+  const target = new URL(url, location.href).href
+
+  hashChange = new Promise((resolve) => {
+    const onHashChange = (event: HashChangeEvent) => {
+      if (event.newURL === target) {
+        window.removeEventListener('hashchange', onHashChange)
+        resolve(null)
+      }
+    }
+
+    window.addEventListener('hashchange', onHashChange)
+  })
+
+  return null
+}
+
+const waitForHashChange = () => {
+  const change = hashChange ?? null
+
+  hashChange = undefined
+
+  return change
+}
+
 const serializeError = (err: any): AgentError => {
   return {
     name: err?.name ?? 'Error',
@@ -906,6 +970,8 @@ const methods = {
   screenshotScrollTo,
   screenshotElementPosition,
   evaluate,
+  listenForHashChange,
+  waitForHashChange,
 }
 
 let testAttempt: string | undefined
