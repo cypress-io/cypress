@@ -329,6 +329,8 @@ const diffAlias = {
   'diff': packageDir('diff', packageDir('sinon', driverDir)),
 }
 
+// Both runner bundles load bluebird from the root copy, which carries
+// patches/bluebird+3.5.3.patch, rather than the driver's own unpatched copy.
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
@@ -351,7 +353,13 @@ const crossOriginConfig: webpack.Configuration = {
   },
   resolve: {
     ...commonConfig.resolve,
-    alias: { ...niseAliases, ...diffAlias },
+    alias: {
+      // The single-file browser build, which the driver's copy resolves to
+      // through its `browser` field
+      'bluebird': require.resolve('bluebird/js/browser/bluebird.js'),
+      ...niseAliases,
+      ...diffAlias,
+    },
   },
 }
 
