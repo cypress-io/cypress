@@ -29,8 +29,8 @@ export interface Driver {
   visit?: {
     // `args` is only in the experimental driver's VisitOptions type, which the driver's own source doesn't load
     serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions> & { args?: unknown }) => VisitCallbacks
-    // changes only the hash with `navigate`, resolving once the AUT's hashchange listeners have run
-    changeHash: (navigate: () => unknown) => Bluebird<unknown>
+    // changes only the hash to `url` with `navigate`, resolving once the AUT's hashchange listeners have run
+    changeHash: (url: string, navigate: () => unknown) => Bluebird<unknown>
     getAutHref: () => Bluebird<string | undefined>
   }
 }

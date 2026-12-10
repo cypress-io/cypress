@@ -952,14 +952,13 @@ export default (Commands, Cypress, cy, state, config) => {
 
             return Promise.resolve(Cypress.automation('remote:visit:before:load', { ...remoteCallbacks, frameName: $autIframe.attr('name') }))
             .then(() => $utils.iframeSrc($autIframe, url))
-            .catch(reject)
           }
 
           if (event === 'hashchange' && cy.driver.visit) {
-            return cy.driver.visit.changeHash(navigate).then(() => resolve(win)).catch(reject)
+            return cy.driver.visit.changeHash(url, navigate).then(() => resolve(win)).catch(reject)
           }
 
-          return navigate()
+          return Promise.try(navigate).catch(reject)
         })
       }
 

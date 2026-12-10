@@ -159,8 +159,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
       },
 
       // the runner can't add a hashchange listener to a cross-origin window, so the agent adds one before the hash changes
-      changeHash: (navigate) => {
-        return callAgent(Cypress, 'listenForHashChange', { steps: [] })
+      changeHash: (url, navigate) => {
+        return callAgent(Cypress, 'listenForHashChange', { steps: [], url })
         .then(() => navigate())
         .then(() => callAgent(Cypress, 'waitForHashChange', { steps: [] }))
       },

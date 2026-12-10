@@ -40,6 +40,7 @@ import type {
   ElementArgs,
   EvaluateArgs,
   EvaluateResult,
+  HashChangeArgs,
   ScreenshotCleanupArgs,
   ScreenshotElementPosition,
   ScreenshotPrepareArgs,
@@ -134,7 +135,8 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         let $el = $()
 
         $scope.each((i, el) => {
-          $el = $el.add($dom.query(step.selector, withShadowRoots([el], step.includeShadowDom)))
+          // shadow roots before the element itself, in the order the legacy driver's contains searches them
+          $el = $el.add($dom.query(step.selector, step.includeShadowDom ? [...findAllShadowRoots(el), el] : el))
         })
 
         // contains also matches the scope itself when none of its descendants do
@@ -739,9 +741,21 @@ const clearLocalStorage = (context: AgentContext, { keys }: ClearLocalStorageArg
 let hashChange: Promise<null> | undefined
 
 // Listens before the driver changes the hash, since the event can fire before another call reaches the agent.
-// The app's listeners were added first, so they've run by the time this one does.
-const listenForHashChange = () => {
-  hashChange = new Promise((resolve) => window.addEventListener('hashchange', () => resolve(null), { once: true }))
+// The app's listeners were added first, so they've run by the time this one does. Only the change to `url`
+// counts: the app can change the hash before the driver does, or rewrite it afterwards.
+const listenForHashChange = (context: AgentContext, { url }: HashChangeArgs) => {
+  const target = new URL(url, location.href).href
+
+  hashChange = new Promise((resolve) => {
+    const onHashChange = (event: HashChangeEvent) => {
+      if (event.newURL === target) {
+        window.removeEventListener('hashchange', onHashChange)
+        resolve(null)
+      }
+    }
+
+    window.addEventListener('hashchange', onHashChange)
+  })
 
   return null
 }

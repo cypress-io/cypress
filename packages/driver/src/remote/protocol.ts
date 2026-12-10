@@ -207,6 +207,11 @@ export interface ScreenshotElementPosition {
   fromElWindow: { top: number }
 }
 
+// the URL a hash-only cy.visit goes to, whose hashchange it waits for
+export interface HashChangeArgs extends ResolveArgs {
+  url: string
+}
+
 // .its() / .invoke() run against the jQuery object a remote subject's steps find
 export interface EvaluateArgs extends ResolveArgs {
   kind: 'its' | 'invoke'
@@ -248,7 +253,7 @@ export type AgentMethods = {
   screenshotScrollTo: (args: ScreenshotScrollArgs) => null
   screenshotElementPosition: (args: ElementArgs) => ScreenshotElementPosition
   evaluate: (args: EvaluateArgs) => EvaluateResult
-  listenForHashChange: (args: ResolveArgs) => null
+  listenForHashChange: (args: HashChangeArgs) => null
   waitForHashChange: (args: ResolveArgs) => null
 }
 
