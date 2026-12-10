@@ -6,7 +6,7 @@ import $errUtils from './error_utils'
 import type { $Cy } from './cy'
 import { isRunnerAbleToCommunicateWithAut } from '../util/commandAUTCommunication'
 import { getSuperDomainOrigin } from '@packages/network-tools'
-import { isRemoteSubject } from '../cy/remote/remote_element'
+import { isDocumentLocator, isElementLocator } from '../cy/remote/locators'
 
 // verbose since subject validation runs on every retry of a query
 const debugVerbose = Debug('cypress-verbose:driver:ensure')
@@ -191,8 +191,8 @@ const isAttached = (subject, name: string, cy: $Cy, onFail?) => {
 }
 
 const isElement = (subject, name: string, cy: $Cy, onFail?) => {
-  // existence of a remote subject's elements is checked when the agent resolves it
-  if (!$dom.isElement(subject) && !isRemoteSubject(subject)) {
+  // existence of a locator's elements is checked when the agent resolves it
+  if (!$dom.isElement(subject) && !isElementLocator(subject)) {
     const current = cy.state('current')
 
     if ($dom.isJquery(subject) && subject.length === 0) {
@@ -237,7 +237,7 @@ const isWindow = (subject, name: string, cy: $Cy) => {
 }
 
 const isDocument = (subject, name: string, cy: $Cy) => {
-  if (!$dom.isDocument(subject)) {
+  if (!$dom.isDocument(subject) && !isDocumentLocator(subject)) {
     const prev = cy.state('current')?.get('prev')
 
     $errUtils.throwErrByPath('subject.not_window_or_document', {

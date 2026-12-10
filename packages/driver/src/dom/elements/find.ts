@@ -5,7 +5,7 @@ import $jquery from '../jquery'
 import { getTagName } from './elementHelpers'
 import { isWithinShadowRoot, getShadowElementFromPoint } from './shadow'
 import { normalizeWhitespaces } from './utils'
-import { isRemoteElement } from '../../cy/remote/remote_element'
+import { isElementSnapshot } from '../../cy/remote/element_snapshot'
 
 /**
  * Find Parents relative to an initial element
@@ -224,7 +224,7 @@ export const getElements = ($el) => {
   }
 
   // a remote element's nodes are in the AUT, so it stands in with its description
-  if (isRemoteElement($el)) {
+  if (isElementSnapshot($el)) {
     return $el.node
   }
 

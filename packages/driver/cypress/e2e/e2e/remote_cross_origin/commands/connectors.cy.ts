@@ -5,8 +5,8 @@ describe('experimental driver: connectors in a cross-origin AUT', () => {
   })
 
   it('.each()', () => {
-    cy.get('#by-name>[name="colors"]').each(($element) => {
-      expect($element.attr('type')).to.equal('checkbox')
+    cy.get('#by-name>[name="colors"]').each((checkbox) => {
+      cy.wrap(checkbox).should('have.attr', 'type', 'checkbox')
     })
   })
 
@@ -29,8 +29,30 @@ describe('experimental driver: connectors in a cross-origin AUT', () => {
   })
 
   it('.then()', () => {
-    cy.get('#by-id>input').then(($list) => {
-      expect($list).to.have.length(3)
+    cy.get('#by-id>input').then((inputs) => {
+      cy.wrap(inputs).should('have.length', 3)
+    })
+  })
+
+  describe('a .should() after a command that doesn\'t retry its assertions', () => {
+    it('asserts on what .then() yields', () => {
+      cy.get('#by-id>input').then(() => {}).should('have.length', 3)
+    })
+
+    it('asserts on what .each() yields', () => {
+      cy.get('#by-name>[name="colors"]').each(() => {}).should('have.length', 3)
+    })
+
+    it('asserts on what .within() yields', () => {
+      cy.get('#by-id').within(() => {}).should('have.id', 'by-id')
+    })
+
+    it('reads a computed style the snapshot didn\'t have', () => {
+      cy.get('#by-id').then(() => {}).should('have.css', 'display', 'block')
+    })
+
+    it('yields the locator to the next command', () => {
+      cy.get('#by-id>input').then(() => {}).should('have.length', 3).first().should('have.id', 'input')
     })
   })
 })
