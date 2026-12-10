@@ -112,12 +112,12 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
           cy.wrap($el).trigger('mouseover')`
     case 'index':
       return stripIndent`
-        It holds no elements to index or count. Assert on how many it finds, pick one with \`.eq()\`, or read or call something on the element in the AUT with \`.its()\` or \`.invoke()\`, which act on the element itself:
+        It holds no elements to index or count. Assert on how many it finds, or pick one with \`.eq()\` and act on it, read its properties with \`.its()\` or call its methods with \`.invoke()\`:
 
           cy.wrap($el).should('have.length', 3)
           cy.wrap($el).eq(0).click()
-          cy.wrap($el).its('scrollWidth').should('be.gt', 100)
-          cy.wrap($el).invoke('toDataURL')`
+          cy.wrap($el).eq(0).its('scrollWidth').should('be.gt', 100)
+          cy.wrap($el).eq(0).invoke('toDataURL')`
     case 'read':
       return stripIndent`
         Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:

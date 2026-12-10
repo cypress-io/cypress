@@ -317,7 +317,7 @@ const probes = (go: Go) => {
         fails(() => $buttons.offset()?.top, 'cy.wrap($el).invoke(\'getBoundingClientRect\')')
         fails(() => $buttons.css('background-color'), 'cy.wrap($el).should(\'have.css\'')
         fails(() => $buttons.click(), 'Act on it with Cypress commands instead')
-        fails(() => $buttons[0], 'cy.wrap($el).its(\'scrollWidth\')')
+        fails(() => $buttons[0], 'cy.wrap($el).eq(0).its(\'scrollWidth\')')
         fails(() => $buttons.get(0), 'cy.wrap($el).eq(0).click()')
       })
 
@@ -351,6 +351,9 @@ const probes = (go: Go) => {
       cy.get('#scroller').invoke('getBoundingClientRect').its('top').should('be.a', 'number')
       cy.get('#canvas').invoke('toDataURL').should('match', /^data:image\/png;base64,/)
       cy.get('button').its('0.textContent').should('eq', 'Start timer')
+      cy.get('button').eq(0).its('textContent').should('eq', 'Start timer')
+      cy.get('button').eq(0).its('scrollWidth').should('be.greaterThan', 0)
+      cy.get('button').eq(0).invoke('getAttribute', 'id').should('eq', 'start-timer')
     })
 
     it('a prevSubject: document command gets the document locator', () => {

@@ -111,14 +111,14 @@ cy.get('.menu').then(($menu) => $menu.trigger('mouseover'))
 cy.get('.menu').trigger('mouseover')
 ```
 
-The native element (`$el[0]`, `.get(0)`) and `.length`, which reads as `undefined`: `.its()` and `.invoke()` act on the element itself when the locator finds one, and on an array of them when it finds several, and `have.length` counts them.
+The native element (`$el[0]`, `.get(0)`) and `.length`, which reads as `undefined`: pick an element with `.eq()`, then `.its()` and `.invoke()` act on it. Without `.eq()` they act on the element itself only when the locator finds one, and on an array of them when it finds several. `have.length` counts them.
 
 ```js
 // before
 cy.get('canvas').then(($c) => $c[0].toDataURL())
 cy.get('li').then(($li) => expect($li.length).to.eq(3))
 // after
-cy.get('canvas').invoke('toDataURL')
+cy.get('canvas').eq(0).invoke('toDataURL')
 cy.get('li').should('have.length', 3)
 ```
 

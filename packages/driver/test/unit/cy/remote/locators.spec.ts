@@ -80,7 +80,7 @@ describe('remote locators', () => {
 
     it('throws on indexing and .get(), which would otherwise be undefined', () => {
       expect(() => asJquery[0]).toThrow('`[0]` can\'t be used on an element locator')
-      expect(() => asJquery[0]).toThrow('cy.wrap($el).its(\'scrollWidth\')')
+      expect(() => asJquery[0]).toThrow('cy.wrap($el).eq(0).its(\'scrollWidth\')')
       expect(() => asJquery.get(0)).toThrow('`.get()` can\'t be used on an element locator')
       expect(() => asJquery.get(0)).toThrow('cy.wrap($el).should(\'have.length\', 3)')
     })
