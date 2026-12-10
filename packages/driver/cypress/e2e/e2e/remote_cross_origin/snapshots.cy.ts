@@ -182,7 +182,7 @@ describe('experimental driver: command log snapshots', () => {
       }
     })
 
-    cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); setTimeout(() => document.getElementById('open-host').shadowRoot.getElementById('in-shadow').classList.add('later'), 300)`)
+    cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); setTimeout(() => document.getElementById('open-host').shadowRoot.getElementById('in-shadow').classList.add('later'), 300)`)
     cy.get('body').trigger('click', { force: true })
     cy.get('#open-host').shadow().find('#in-shadow').should('have.class', 'later').then(() => {
       return idOf(cy.createSnapshot('snapshot', undefined, undefined, assertLog))
