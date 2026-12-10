@@ -136,4 +136,16 @@ describe('experimental driver snapshots', () => {
     expect(taken.map((handle) => handle.subjectOutsideAutDocument)).toEqual([false, true, true])
     expect(highlights.map((highlight) => highlight?.frames.length)).toEqual([0, 1, undefined])
   })
+
+  it('highlights a subject .its() yields but not one .invoke() yields, which finding again would call again', () => {
+    const snapshots = createRemoteSnapshots(Cypress)
+    const table: QueryStep = { type: 'get', selector: '#orders' }
+
+    snapshots.take(createRemoteSubject([table, { type: 'evaluate', kind: 'its', path: 'tBodies.0', args: [] }], '#orders'))
+    snapshots.take(createRemoteSubject([table, { type: 'evaluate', kind: 'invoke', path: 'insertRow', args: [] }], '#orders'))
+
+    const highlights = Cypress.automation.mock.calls.filter(([message]) => message === 'remote:snapshot').map(([, request]) => request.highlight)
+
+    expect(highlights.map(Boolean)).toEqual([true, false])
+  })
 })
