@@ -38,14 +38,14 @@ interface AgentSources {
   snapshot: () => Promise<Buffer | string>
 }
 
-// the source for a level, read once and escaped once per agent
+// the source for a level, read once per agent
 class SourceCache {
   private cache: Partial<Record<AgentLevel, Promise<string>>> = {}
 
   constructor (private sources: AgentSources) {}
 
   get (level: AgentLevel) {
-    return this.cache[level] ??= Promise.resolve(this.sources[level]()).then((source) => toAscii(String(source)))
+    return this.cache[level] ??= Promise.resolve(this.sources[level]()).then(String)
   }
 }
 
@@ -65,21 +65,13 @@ const frameNotFound = (owner: RemoteAgentFrameOwner, reason: string) => {
 // WebKit doesn't preload: Playwright can't preload into its utility world, and
 // installing as the AUT frame navigates makes a run slower than installing on first use.
 const getAgentPreloadSource = async (getSource: () => Promise<Buffer | string>, wrap = (source: string) => source) => {
-  return toAscii(`(() => {
+  return `(() => {
   const isAut = window.parent === window.top && window !== window.top && !${JSON.stringify(RUNNER_FRAME_NAME_IDENTIFIERS)}.some((id) => window.name.startsWith(id))
 
   if (isAut && /^https?:$/.test(location.protocol)) {
     ${whenDocumentHasRoot(wrap(String(await getSource())))}
   }
-})()`)
-}
-
-// The protocols handle the agent's few thousand non-ASCII characters slowly: Chrome
-// takes about 0.2ms each to register a script, over a second per spec, and Firefox
-// and WebKit install it faster without them. A `\u` escape means the same character
-// in a string, regex, identifier or comment.
-const toAscii = (source: string) => {
-  return source.replace(/[\u0080-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+})()`
 }
 
 // jQuery's selector engine can't initialize until the document has its root

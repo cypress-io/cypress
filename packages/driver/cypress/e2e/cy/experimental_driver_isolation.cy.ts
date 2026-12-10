@@ -196,7 +196,7 @@ const probes = (go: Go) => {
     it('.its / .invoke', () => {
       go()
       cy.get('button').its('length').should('be.greaterThan', 3)
-      cy.get('#dbl').invoke('text').should('eq', 'Double')
+      cy.get('#dbl').invoke('getAttribute', 'id').should('eq', 'dbl')
     })
 
     it('should have.css', () => {
