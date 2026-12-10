@@ -213,25 +213,38 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
   }
 }
 
-// `{ multiple: true }` yields an array of each item's value. Without it, a failed read of an array subject
-// says how to reach its elements, since a path written for one element is the usual mistake.
-export const mapEvaluateResult = (cmd: 'its' | 'invoke', path: string | number, multiple: boolean, { isArray, results }: EvaluateResult, toValue: (result: EvaluatedPath, index: number) => unknown) => {
+// `{ multiple: true }` yields an array of each item's value
+export const mapEvaluateResult = (cmd: 'its' | 'invoke', multiple: boolean, { isArray, results }: EvaluateResult, toValue: (result: EvaluatedPath, index: number) => unknown) => {
   if (multiple && !isArray) {
     $errUtils.throwErrByPath('experimental_driver.multiple_requires_array', { args: { cmd } })
   }
 
-  try {
-    const values = results.map(toValue)
+  const values = results.map(toValue)
 
-    return multiple ? values : values[0]
-  } catch (err) {
-    if (isArray && !multiple) {
-      const hint = $errUtils.errByPath('experimental_driver.array_subject', { cmd, prop: path }).message
+  return multiple ? values : values[0]
+}
 
-      $errUtils.modifyErrMsg(err, hint, (message: string, hint: string) => `${message}\n\n${hint}`)
-    }
+// A path the subject lacks was usually written for the other shape: `.its('textContent')` on an array of
+// elements, or `.its('0.textContent')` and `.its('length')` on a single element. The hint is added on failure
+// rather than when the path is read, so it also reaches a failed assertion on the undefined value.
+export const addMissingPathHint = (err: Error, cmd: 'its' | 'invoke', path: string | number, multiple: boolean, subject: RemoteSubject, { isArray, results }: EvaluateResult) => {
+  if (multiple || results.every(({ has }) => has) || _.last(subject.steps)?.type === 'document') {
+    return
+  }
 
-    throw err
+  const [first, ...rest] = String(path).split('.')
+  let hint: string | undefined
+
+  if (isArray) {
+    hint = $errUtils.errByPath('experimental_driver.array_subject', { cmd, prop: path }).message
+  } else if (first === 'length') {
+    hint = $errUtils.errByPath('experimental_driver.single_element_length', { cmd }).message
+  } else if (/^\d+$/.test(first)) {
+    hint = $errUtils.errByPath('experimental_driver.single_element_index', { cmd, prop: path, rest: rest.join('.') }).message
+  }
+
+  if (hint && !err.message.includes(hint)) {
+    $errUtils.modifyErrMsg(err, hint, (message: string, hint: string) => `${message}\n\n${hint}`)
   }
 }
 
