@@ -512,6 +512,7 @@ export class CommandQueue extends Queue<$Command> {
       Cypress.action('cy:command:start', command)
 
       return Cypress.action('cy:command:start:async', command)
+      .then(() => this.cy.driver.beforeCommand?.())
       .then(() => this.runCommand(command)!)
       .then(() => {
         // each successful command invocation should

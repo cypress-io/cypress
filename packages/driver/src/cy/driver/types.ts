@@ -1,5 +1,5 @@
 import type Bluebird from 'bluebird'
-import type { RemoteDialog, RemoteNavigation, RemoteUncaughtException } from '@packages/types'
+import type { RemoteDialog, RemoteNavigation, RemotePageHookError, RemoteUncaughtException, RemoteVisitResult } from '@packages/types'
 import type { RemoteClock } from '../remote/clock'
 import type { ScreenshotPage } from '../commands/screenshot'
 
@@ -21,6 +21,14 @@ export interface Driver {
   onRemoteDialog?: (dialog: RemoteDialog) => void
   onRemoteNavigation?: (navigation: RemoteNavigation) => unknown
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
+  // errors the test's page handlers threw in the AUT before the page's scripts ran
+  onRemotePageHookErrors?: (errors: RemotePageHookError[]) => void
+  // runs the test's page handlers once a page has loaded, rejecting with what the first one threw
+  runPageLoadHooks?: () => Bluebird<unknown>
+  // cy.reset() removes every cy listener, including the driver's own
+  onListenersRemoved?: () => void
+  // runs before each command, so the AUT is up to date with what the test did before it
+  beforeCommand?: () => Bluebird<unknown>
   // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
@@ -29,6 +37,8 @@ export interface Driver {
   visit?: {
     // `args` is only in the experimental driver's VisitOptions type, which the driver's own source doesn't load
     serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions> & { args?: unknown }) => VisitCallbacks
+    // explains an error the callbacks threw only because they ran in the AUT
+    fromCallbackError: (error: NonNullable<RemoteVisitResult['error']>) => Error
     waitForHashChange: (url: string) => Bluebird<unknown>
     getAutHref: () => Bluebird<string | undefined>
   }

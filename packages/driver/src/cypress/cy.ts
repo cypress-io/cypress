@@ -52,6 +52,7 @@ import $sourceMapUtils from './source_map_utils'
 import type { ICypress } from '../cypress'
 import type { ICookies } from './cookies'
 import type { StateFunc, SubjectChain, QueryFunction } from './state'
+import { onPage } from './page_listeners'
 
 const debugErrors = debugFn('cypress:driver:errors')
 
@@ -238,7 +239,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   private queryFns: Record<string, (...args: any[]) => any> = {}
 
   constructor (specWindow: SpecWindow, Cypress: ICypress, Cookies: ICookies, state: StateFunc, config: ICypress['config']) {
-    super()
+    // so a driver can check listeners as they're added
+    super({ newListener: true })
 
     state('specWindow', specWindow)
 
@@ -384,6 +386,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
   isCy (val) {
     return (val === this) || $utils.isInstanceOf(val, $Chainer)
+  }
+
+  onPage (event: unknown, optionsOrFn: unknown, fn?: unknown) {
+    return onPage(this, event, optionsOrFn, fn)
   }
 
   isStopped () {
@@ -601,6 +607,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
           cy.state('autLocation', remoteLocation)
           this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
+          // marked here because its errors are Cypress errors, which the catch below would take for cross-origin failures
+          await this.driver.runPageLoadHooks?.().catch((err) => {
+            throw Object.assign(err, { isFromWindowLoadEvent: true })
+          })
 
           this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
         } catch (err: any) {
@@ -696,6 +706,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       this.resetTimer()
       this.resetStability()
       this.removeAllListeners()
+      this.driver.onListenersRemoved?.()
       this.testConfigOverride.restoreAndSetTestConfigOverrides(test, this.Cypress.config, this.Cypress.expose)
     } catch (err) {
       this.fail(err)

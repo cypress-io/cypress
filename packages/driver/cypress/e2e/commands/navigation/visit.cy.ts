@@ -7,6 +7,30 @@ type FooWindow = Cypress.AUTWindow & { foo?: string }
 
 describe('src/cy/commands/navigation', () => {
   context('#visit', () => {
+    it('calls onPage handlers with the window and args until removed', () => {
+      const seen: string[] = []
+
+      // @ts-expect-error onPage's types load only with the experimental driver's
+      const remove = cy.onPage('window:before:load', { args: { preset: 'tok_8f2c1a9e' } }, (win, { preset }) => {
+        seen.push(`before:load ${preset} ${win === cy.state('window')}`)
+      })
+
+      // @ts-expect-error onPage's types load only with the experimental driver's
+      cy.onPage('window:load', (win, args) => {
+        seen.push(`load ${args} ${win.document.readyState}`)
+      })
+
+      cy.visit('/fixtures/generic.html')
+      .then(() => {
+        expect(seen).to.deep.eq(['before:load tok_8f2c1a9e true', 'load undefined complete'])
+        remove()
+      })
+
+      cy.reload().then(() => {
+        expect(seen.slice(2)).to.deep.eq(['load undefined complete'])
+      })
+    })
+
     // TODO: fix this
     it('sets timeout to Cypress.config(pageLoadTimeout)', {
       pageLoadTimeout: 4567,
@@ -20,13 +44,13 @@ describe('src/cy/commands/navigation', () => {
 
     describe('removes window:load listeners when testIsolation=true', () => {
       it('removes for first url visit', () => {
-        const listeners = cy.listeners('window:load')
+        const listeners = cy.listeners('driver:window:load')
 
-        const winLoad = cy.spy(cy, 'once').withArgs('window:load')
+        const winLoad = cy.spy(cy, 'once').withArgs('driver:window:load')
 
         cy.visit('/fixtures/generic.html').then(() => {
           expect(winLoad).to.be.calledOnce
-          expect(cy.listeners('window:load')).to.deep.eq(listeners)
+          expect(cy.listeners('driver:window:load')).to.deep.eq(listeners)
         })
       })
     })

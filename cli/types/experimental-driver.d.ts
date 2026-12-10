@@ -146,4 +146,40 @@ declare namespace Cypress {
      */
     args: any
   }
+
+  interface PageHookOptions {
+    /**
+     * Passed to the handler as its second argument. The handler runs inside the page, so this is how it gets
+     * values from the test. It must be serializable as JSON.
+     */
+    args?: any
+  }
+
+  interface OnPage {
+    /**
+     * Runs inside each page the AUT loads, before the page's scripts, with its real window. It can't use variables
+     * from the test or `cy`, so pass values with `args`. Returns a function that removes the handler.
+     *
+     * @example
+     *    cy.onPage('window:before:load', { args: { token } }, (win, { token }) => {
+     *      win.localStorage.setItem('auth', token)
+     *    })
+     */
+    (event: 'window:before:load' | 'window:load', options: PageHookOptions, fn: (win: AUTWindow, args: any) => void): () => void
+    (event: 'window:before:load' | 'window:load', fn: (win: AUTWindow) => void): () => void
+  }
+
+  interface Cypress {
+    /**
+     * Adds a `window:before:load` or `window:load` handler that runs inside the AUT for the rest of the spec.
+     */
+    onPage: OnPage
+  }
+
+  interface Chainable<Subject = any> {
+    /**
+     * Adds a `window:before:load` or `window:load` handler that runs inside the AUT for the rest of the test.
+     */
+    onPage: OnPage
+  }
 }

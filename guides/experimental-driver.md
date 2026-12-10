@@ -84,11 +84,15 @@ Where the commands that work behave differently from the legacy driver:
 - **`cy.url`, `cy.title`, `cy.reload`, `cy.go` and screenshots** act on the AUT, not on the tab from `cy.tab()`.
 - **The newest matching tab** is used, and tabs aren't brought to the front.
 
-## `cy.visit` callbacks
+## `cy.visit` callbacks and page events
 
 - **`onBeforeLoad` and `onLoad` run inside the AUT's own window**, sent as source. They can't use the test's variables, closures or commands such as `cy.stub`; values come in through the new `args` option (JSON) as their second argument.
 - **`onBeforeLoad`** runs before the AUT's scripts in the document the visit loads. On playwright-webkit too old to remove an init script, it also runs on later AUT loads.
-- **`window:before:load` and `window:load` fire with the cross-origin window**, so a handler can't read or change the page. The AUT script reports `window:before:load` over a synchronous internal request at document start, so it reaches the driver before the page's scripts run, but the handler runs in the runner while the page goes on loading. Use `cy.visit()`'s `onBeforeLoad`, which runs in the AUT, to change the page before its scripts run.
+- **`onLoad` is awaited**, so an `async` callback finishes, and its rejection fails the visit, before the visit resolves.
+- **Code that runs on page load is added with `cy.onPage` or `Cypress.onPage`, and runs inside the AUT's own window**, sent as source: `cy.onPage('window:before:load', { args }, (win, args) => {})`. A `window:before:load` handler runs before the scripts of every document the AUT frame loads, including ones a click or a redirect loads, and a `window:load` handler runs once each loads. Neither runs in the app's own iframes. Values come in through `args`. A handler added with `cy.onPage` lasts the test and one added with `Cypress.onPage` lasts the spec; each call returns a function that removes the handler. The driver reads the handlers before each command and sends `window:before:load` ones to the AUT when they've changed, so one added in the middle of a command (such as in a `.then()` callback) reaches the AUT before the next command, not before a page load that command triggers. The spec never calls them, so `this`, a returned value and the spec's own state aren't available to them. `onPage` works under the legacy driver too, where it calls the handler in the spec with the AUT's window and `args`, so a spec that uses it runs under both.
+- **`on` and `once` refuse `window:before:load` and `window:load`**: `cy.on('window:load', fn)` throws, pointing to `onPage`, since the spec can't read the AUT's window. A spy or a counter in the test can't watch page loads: have an `onPage` handler change the page and assert on that.
+- **A callback or handler that fails because it ran in the AUT says so.** A `ReferenceError` (a test variable it closed over) adds that it ran in the AUT and that values come in through `args`; using `cy` throws an error pointing to `cy.window().then((win) => cy.stub(win, 'fetch'))` before `cy.visit()`. That's how to stub the AUT's window before its scripts run: `cy.window()` yields a window locator, and a stub or spy created on it before the visit is installed in every new AUT document.
+- **What a `window:before:load` handler throws fails the test**, reported over a synchronous internal request before the page's scripts run, and so does what a `window:load` handler throws.
 
 ## Uncaught errors
 

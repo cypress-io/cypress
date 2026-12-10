@@ -193,19 +193,19 @@ describe('src/cy/commands/navigation', () => {
       .visit('/fixtures/generic.html')
       .visit('/fixtures/jquery.html')
       .then(() => {
-        const winLoadListeners = cy.listeners('window:load')
+        const winLoadListeners = cy.listeners('driver:window:load')
         const beforeWinUnloadListeners = cy.listeners('window:before:unload')
 
         const cyOn = cy.spy(cy, 'once')
 
-        const winLoad = cyOn.withArgs('window:load')
+        const winLoad = cyOn.withArgs('driver:window:load')
         const beforeWinUnload = cyOn.withArgs('window:before:unload')
 
         cy.go('back').then(() => {
           expect(winLoad).to.be.calledOnce
           expect(beforeWinUnload).to.be.calledOnce
 
-          expect(cy.listeners('window:load')).to.deep.eq(winLoadListeners)
+          expect(cy.listeners('driver:window:load')).to.deep.eq(winLoadListeners)
           expect(cy.listeners('window:before:unload')).to.deep.eq(beforeWinUnloadListeners)
         })
       })

@@ -16,6 +16,7 @@ import { AUT_FRAME_NAME_IDENTIFIER, isRunnerFrameName } from '@packages/types'
 import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
 import { RemoteTabs, WebKitRemoteAgent } from '../automation/commands/remote_agent'
 import { RemoteVisit } from '../automation/commands/remote_visit'
+import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
 import type { AutScripts } from '../automation/commands/remote_visit'
 import { RemoteClock } from '../automation/commands/remote_clock'
 import { answerRemoteDialog, isRemoteDialogType } from '../automation/commands/remote_dialogs'
@@ -71,10 +72,13 @@ export class WebKitAutomation {
       // older playwright-webkit can't remove an init script, so there onBeforeLoad also runs on later AUT loads
       return async () => script?.dispose?.()
     },
+    // Playwright awaits a promise the expression returns
     evaluateInAut: (expression) => this.getAutFrame().evaluate(expression),
   }
 
   private remoteVisit = new RemoteVisit(this.autScripts)
+
+  private remotePageHooks = new RemotePageHooks(this.autScripts)
 
   private remoteClock = new RemoteClock(this.autScripts)
 
@@ -625,6 +629,10 @@ export class WebKitAutomation {
         return await this.remoteVisit.beforeLoad(data)
       case 'remote:visit:on:load':
         return await this.remoteVisit.onLoad(data)
+      case 'remote:page:hooks:before:load':
+        return await this.remotePageHooks.setBeforeLoad(data.hooks)
+      case 'remote:page:hooks:on:load':
+        return await this.remotePageHooks.onLoad(data.hooks)
       case 'remote:agent':
         return await this.remoteTabs.call(data, () => this.remoteAgent.call(this.getAutFrame(), data))
       case 'focus:browser:window':
