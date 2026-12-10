@@ -21,22 +21,22 @@ describe('experimental driver: actions', () => {
 
     it('waits for an element to stop animating before clicking it', () => {
       cy.get('#moving-button').click()
-      cy.get('#moved-at').should('have.text', 'moving-button:400')
+      cy.get('#moved-at').should('have.text', 'moving-button:600')
     })
 
     it('waits for an element to stop animating before checking it', () => {
       cy.get('#moving-checkbox').check()
-      cy.get('#moved-at').should('have.text', 'moving-checkbox:400')
+      cy.get('#moved-at').should('have.text', 'moving-checkbox:600')
     })
 
     it('waits for an element to stop animating before selecting from it', () => {
       cy.get('#moving-select').select('banana')
-      cy.get('#moved-at').should('have.text', 'moving-select:400')
+      cy.get('#moved-at').should('have.text', 'moving-select:600')
     })
 
     it('acts on an animating element with waitForAnimations: false', () => {
       cy.get('#moving-button').click({ waitForAnimations: false })
-      cy.get('#moved-at').invoke('text').should('match', /^moving-button:\d+$/).and('not.eq', 'moving-button:400')
+      cy.get('#moved-at').invoke('text').should('match', /^moving-button:\d+$/).and('not.eq', 'moving-button:600')
     })
   })
 

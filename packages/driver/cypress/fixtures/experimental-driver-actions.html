@@ -7,11 +7,6 @@
       position: relative;
       left: 0;
       margin: 0;
-      transition: left 0.6s linear;
-    }
-
-    .mover.moved {
-      left: 400px;
     }
   </style>
 </head>
@@ -51,11 +46,25 @@
     const movedAt = document.getElementById('moved-at')
     const modifierState = document.getElementById('modifier-state')
 
+    // Moved by a timer rather than a CSS transition, which only moves on rendered frames. When the
+    // browser renders slower than actionability samples, two samples can read the same frame and
+    // see a moving element as still.
     document.getElementById('start').addEventListener('click', () => {
-      document.querySelectorAll('.mover').forEach((el) => el.classList.add('moved'))
+      const start = performance.now()
+      const timer = setInterval(() => {
+        const progress = Math.min(1, (performance.now() - start) / 1200)
+
+        document.querySelectorAll('.mover').forEach((el) => {
+          el.style.left = `${progress * 600}px`
+        })
+
+        if (progress === 1) {
+          clearInterval(timer)
+        }
+      }, 4)
     })
 
-    // where the element was when the action reached it, which is 400 once it has settled
+    // where the element was when the action reached it, which is 600 once it has settled
     const recordPosition = (event) => {
       movedAt.textContent = `${event.target.id}:${Math.round(event.target.offsetLeft - event.target.parentElement.offsetLeft)}`
     }
