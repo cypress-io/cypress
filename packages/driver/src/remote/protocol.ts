@@ -18,6 +18,19 @@ export type QueryStep =
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
   | { type: 'tab', url?: TabUrl }
+  // the elements before it whose `value` property, not attribute, is one of `values`, as cy.check(values) yields
+  | { type: 'value', values: unknown[] }
+  | EvaluateStep
+
+// reruns an .its() path or an .invoke() call against the elements the steps before it find, and keeps
+// the elements it returns, so an element that .its() or .invoke() yields is found again on each use
+export interface EvaluateStep {
+  type: 'evaluate'
+  kind: 'its' | 'invoke'
+  path: string
+  // invoke's arguments, as values that survive JSON
+  args: unknown[]
+}
 
 // A RegExp doesn't survive JSON, so its parts are sent instead
 export type TabUrl = string | { source: string, flags: string }
@@ -38,6 +51,9 @@ export interface AgentContext {
   browser: Cypress.Browser
   // whether Test Replay is recording, so elements carry their protocolElementId
   isProtocolEnabled: boolean
+  // the running test attempt, so state the agent keeps across calls, such as modifiers
+  // held by cy.type({ release: false }), starts fresh in each test as the legacy driver's does
+  testAttempt?: string
   config: {
     visibilityStrategy: Cypress.Config['visibilityStrategy']
     scrollBehavior: Cypress.Config['scrollBehavior']
@@ -129,6 +145,10 @@ export interface ClickArgs extends ResolveArgs {
   event?: 'click' | 'dblclick' | 'rightclick'
 }
 
+export interface CheckArgs extends ClickArgs {
+  command: 'check' | 'uncheck'
+}
+
 export interface TypeArgs extends ClickArgs {
   chars: string
   options: TypeOptions
@@ -213,20 +233,26 @@ export interface HashChangeArgs extends ResolveArgs {
 }
 
 // .its() / .invoke() run against the jQuery object a remote subject's steps find
-export interface EvaluateArgs extends ResolveArgs {
-  kind: 'its' | 'invoke'
-  path: string
-  // invoke's arguments, as values that survive JSON
-  args: unknown[]
+export interface EvaluateArgs extends ResolveArgs, Omit<EvaluateStep, 'type'> {
+  // evaluate the path on each element of an array subject
+  multiple: boolean
 }
 
-export interface EvaluateResult {
-  // JSON, with undefined, functions and elements tagged as in stub_values
+export interface EvaluatedPath {
+  // JSON, with undefined and functions tagged as in stub_values. Elements are tagged too: the subject's
+  // own as `subject`, and any others the path or call returns as `elements`, which the driver re-finds
+  // with an EvaluateStep.
   value: unknown
   // whether the path exists, which the legacy errors tell apart from a null value
   has: boolean
   // for invoke, the friendly type of a path that isn't a function
   notFunction?: string
+}
+
+export interface EvaluateResult {
+  isArray: boolean
+  // one per element with `multiple`, which leaves it empty for a subject that isn't an array; otherwise one for the subject
+  results: EvaluatedPath[]
 }
 
 export interface ActionResult {
@@ -236,6 +262,8 @@ export interface ActionResult {
 export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
   click: (args: ClickArgs) => ActionResult
+  // null when the element is already in that state
+  check: (args: CheckArgs) => ActionResult | null
   type: (args: TypeArgs) => ActionResult
   clearLocalStorage: (args: ClearLocalStorageArgs) => null
   focus: (args: ElementArgs) => null

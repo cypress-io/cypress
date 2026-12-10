@@ -352,6 +352,17 @@ describe('misc cookie tests', { browser: '!webkit' }, () => {
     })
   })
 
+  it('cy.setCookie() for a parent domain given with a leading dot shows in document.cookie until cleared', () => {
+    cy.visit(`https://www.foobar.com:3502/fixtures/primary-origin.html`)
+    cy.visit(`https://app.foobar.com:3503/fixtures/secondary-origin.html`)
+    cy.origin(`https://app.foobar.com:3503`, () => {
+      cy.setCookie('dottedKey', 'value', { domain: '.foobar.com', path: '/' })
+      cy.document().its('cookie').should('include', 'dottedKey=value')
+      cy.clearCookie('dottedKey', { domain: '.foobar.com' })
+      cy.document().its('cookie').should('not.include', 'dottedKey=value')
+    })
+  })
+
   it('cy.clearCookie() leaves document.cookie with the cookies the browser still has at other paths', () => {
     cy.visit(`https://www.foobar.com:3502/fixtures/primary-origin.html`)
     cy.visit(`https://app.foobar.com:3503/fixtures/secondary-origin.html`)
