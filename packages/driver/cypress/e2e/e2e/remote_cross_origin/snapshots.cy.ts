@@ -1,6 +1,13 @@
 import type { RemoteSnapshotDocument, RemoteSnapshotElementState } from '@packages/types'
+import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 
 const PAGE = '/fixtures/remote-snapshot.html'
+
+// The AUT is cross-origin, so code reaches it as an inline handler rather than through cy.window()
+const runInAut = (code: string) => {
+  cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
+  cy.get('body').trigger('click', { force: true })
+}
 
 const idOf = (snapshot: unknown): PromiseLike<string> => {
   if (typeof snapshot !== 'object' || snapshot === null || !('remote' in snapshot) || typeof snapshot.remote !== 'object' || snapshot.remote === null || !('id' in snapshot.remote)) {
@@ -246,6 +253,69 @@ describe('experimental driver: command log snapshots', () => {
 
     cy.then(() => id).then(fetchSnapshot).then((doc) => {
       expect(states(doc)).to.deep.include({ tag: 'input', value: '', checked: false })
+    })
+  })
+
+  it('gives an unchanged page the same snapshot each time', () => {
+    cy.then(() => Promise.all([takeSnapshot(), takeSnapshot()])).then((ids) => Promise.all(ids.map(fetchSnapshot))).then(([first, second]) => {
+      expect(second.html).to.eq(first.html)
+      expect(second.keys).to.deep.eq(first.keys)
+    })
+  })
+
+  it('captures an attribute changed since the last snapshot', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('text').setAttribute('data-state', 'changed')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('data-state="changed"')
+      expect(doc.keys).to.include(remoteSnapshotElementKey({ localName: 'input', attributes: [{ name: 'id', value: 'text' }, { name: 'type', value: 'text' }, { name: 'data-state', value: 'changed' }] }))
+    })
+  })
+
+  it('captures content added to a shadow root attached since the last snapshot', () => {
+    runInAut(`document.addEventListener('keydown', () => { document.getElementById('scroller').attachShadow({ mode: 'open' }).innerHTML = '<span>attached later</span>' }, { once: true })`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).not.to.include('attached later')
+    })
+
+    cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('attached later')
+    })
+  })
+
+  it('captures a change inside a template since the last snapshot', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<template id="tpl"><span>before</span></template>'); document.addEventListener('keydown', () => { document.getElementById('tpl').content.firstChild.textContent = 'after' }, { once: true })`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('<span>before</span>')
+    })
+
+    cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('<span>after</span>')
+    })
+  })
+
+  it('captures an element scrolled since the last snapshot, and scrolled back', () => {
+    cy.get('#scroller').scrollTo(0, 120)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)?.scroll).to.deep.eq([0, 120])
+    })
+
+    cy.get('#scroller').scrollTo(0, 0)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)).to.be.undefined
+    })
+  })
+
+  it('captures the containers an action scrolled its subject into view in', () => {
+    runInAut(`document.getElementById('scroller').insertAdjacentHTML('beforeend', '<button id="deep">deep</button>')`)
+    cy.then(() => takeSnapshot())
+    cy.get('#deep').click()
+
+    cy.get('#deep').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)?.scroll?.[1]).to.be.greaterThan(0)
     })
   })
 

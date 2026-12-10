@@ -19,7 +19,7 @@ export const isSnapshotFrameSteps = (steps: readonly unknown[]): steps is [Snaps
 
 // Calls `visit` with each element and its position: tree order, entering each open shadow root
 // before the host's children. The runner walks a restored snapshot the same way.
-const walkElements = (root: ParentNode, visit: (el: Element, position: number) => void) => {
+const walkElements = (root: ParentNode, visit: (el: Element, position: number) => void, isNoscript = (el: Element) => el.localName === 'noscript') => {
   let position = 0
 
   const walk = (parent: ParentNode) => {
@@ -27,7 +27,7 @@ const walkElements = (root: ParentNode, visit: (el: Element, position: number) =
       visit(el, position++)
 
       // its contents are text while scripts run, but elements in a parsed snapshot
-      if (el.localName === 'noscript') {
+      if (isNoscript(el)) {
         continue
       }
 
@@ -204,14 +204,176 @@ const withoutPasswordAttributes = (html: string) => {
   return serializeDocument(parsed, shadowRoots)
 }
 
+type ElementKind = 'input' | 'textarea' | 'option' | 'sheet' | 'canvas' | 'frame' | 'template' | 'noscript' | 'other'
+
+const kindOf = (el: Element): ElementKind => {
+  if (isTag(el, 'input')) return 'input'
+
+  if (isTag(el, 'textarea')) return 'textarea'
+
+  if (isTag(el, 'option')) return 'option'
+
+  if (hasSheet(el)) return 'sheet'
+
+  if (isTag(el, 'canvas')) return 'canvas'
+
+  if (isFrame(el)) return 'frame'
+
+  if (isTag(el, 'template')) return 'template'
+
+  return el.localName === 'noscript' ? 'noscript' : 'other'
+}
+
+interface ElementInfo {
+  kind: ElementKind
+  // cleared when the element's attributes change
+  key?: string
+}
+
+// What a document's last capture read that a later one can reuse until the page changes it
+interface DocumentWatch {
+  observe: (root: Node) => boolean
+  takeChanged: () => boolean
+  info: WeakMap<Node, ElementInfo>
+  html?: string
+  // the elements a later capture reads the scroll position of: those scrolled when the last capture
+  // read them, and those that fired `scroll` since
+  scrolled: Set<Element>
+}
+
+const isElement = (target: unknown): target is Element => typeof target === 'object' && target !== null && Reflect.get(target, 'nodeType') === Node.ELEMENT_NODE
+
+const OBSERVED = { subtree: true, childList: true, attributes: true, characterData: true }
+
+const watchDocument = (doc: Document): DocumentWatch => {
+  const observed = new WeakSet<Node>()
+  let changed = true
+
+  const note = (records: MutationRecord[]) => {
+    records.forEach((record) => {
+      changed = true
+
+      if (record.type === 'attributes') {
+        const info = watch.info.get(record.target)
+
+        if (info) {
+          info.key = undefined
+        }
+      }
+    })
+  }
+
+  const observer = new MutationObserver(note)
+
+  const watch: DocumentWatch = {
+    // true when `root` wasn't observed yet, so a capture can't tell what changed in it
+    observe: (root) => {
+      if (observed.has(root)) {
+        return false
+      }
+
+      observer.observe(root, OBSERVED)
+      observed.add(root)
+
+      return true
+    },
+    takeChanged: () => {
+      note(observer.takeRecords())
+
+      const was = changed
+
+      changed = false
+
+      return was
+    },
+    info: new WeakMap(),
+    scrolled: new Set(),
+  }
+
+  watch.observe(doc)
+  doc.addEventListener('scroll', (event) => {
+    if (isElement(event.target)) {
+      watch.scrolled.add(event.target)
+    }
+  }, { capture: true, passive: true })
+
+  return watch
+}
+
+const WATCHES_GLOBAL = '__cypressSnapshotWatches'
+const installedWatches = Reflect.get(window, WATCHES_GLOBAL)
+// shared with the other script in this world, as `captures` is
+const watches: WeakMap<Document, DocumentWatch> = installedWatches instanceof WeakMap ? installedWatches : new WeakMap()
+
+Reflect.set(window, WATCHES_GLOBAL, watches)
+
+const watchOf = (doc: Document) => {
+  let watch = watches.get(doc)
+
+  if (!watch) {
+    watch = watchDocument(doc)
+    watches.set(doc, watch)
+  }
+
+  return watch
+}
+
+// for a scroll the agent makes, since the next snapshot can come before its `scroll` event
+export const noteScrolled = (el: Element) => {
+  watchOf(el.ownerDocument).scrolled.add(el)
+}
+
+const infoOf = (watch: DocumentWatch, el: Element) => {
+  let info = watch.info.get(el)
+
+  if (!info) {
+    info = { kind: kindOf(el) }
+    watch.info.set(el, info)
+  }
+
+  return info
+}
+
+// the highlighted elements and their ancestors, which scrolling a subject into view moves
+const withAncestors = (elements: ReadonlySet<Element>) => {
+  const found = new Set<Element>()
+
+  const parentOf = (el: Element): Element | null => {
+    if (el.parentElement) {
+      return el.parentElement
+    }
+
+    // a shadow root's host
+    const host = Reflect.get(Object(el.parentNode), 'host')
+
+    return isElement(host) ? host : null
+  }
+
+  elements.forEach((el) => {
+    for (let current: Element | null = el; current && !found.has(current); current = parentOf(current)) {
+      found.add(current)
+    }
+  })
+
+  return found
+}
+
 // Snapshots a document without changing it. Cross-origin iframes, and every iframe when `hopFrames`
 // is set, are left for the server, which captures each through the frame hop and puts it in place
 // of its `remote` entry.
+// A document's markup and element keys are reused while a MutationObserver reports no change. Scroll
+// positions are read from every element on a document's first capture only, then from the elements
+// in its watch's `scrolled` and the highlighted subjects' ancestors.
 const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames: boolean): CaptureResult => {
   const remoteFrames: Element[] = []
   const encoding: Promise<string | undefined>[] = []
+  const subjectPath = withAncestors(highlight)
 
   const capture = (current: Document): RemoteSnapshotDocument => {
+    const watch = watchOf(current)
+    let changed = watch.takeChanged()
+    const firstCapture = watch.html === undefined
+    const scrolled = new Set<Element>()
     const keys: string[] = []
     const elements: Record<number, RemoteSnapshotElementState> = {}
     const frames: Record<number, RemoteSnapshotFrame> = {}
@@ -225,13 +387,18 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
 
     walkElements(current, (el, position) => {
       const state: RemoteSnapshotElementState = {}
+      const info = infoOf(watch, el)
 
-      keys.push(keyOf(el))
+      info.key ??= keyOf(el)
+      keys.push(info.key)
 
-      if (el.shadowRoot) {
-        shadowRoots.push(el.shadowRoot)
+      const shadowRoot = el.shadowRoot
 
-        const css = adoptedCss(el.shadowRoot)
+      if (shadowRoot) {
+        changed = watch.observe(shadowRoot) || changed
+        shadowRoots.push(shadowRoot)
+
+        const css = adoptedCss(shadowRoot)
 
         if (css.length) {
           adoptedSheets.push({ host: position, css })
@@ -242,11 +409,18 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
         state.highlight = true
       }
 
-      if (el.scrollTop || el.scrollLeft) {
-        state.scroll = [el.scrollLeft, el.scrollTop]
+      if (firstCapture || watch.scrolled.has(el) || subjectPath.has(el)) {
+        if (el.scrollTop || el.scrollLeft) {
+          state.scroll = [el.scrollLeft, el.scrollTop]
+          scrolled.add(el)
+        }
       }
 
-      if (isTag(el, 'input')) {
+      if (info.kind === 'other' || info.kind === 'noscript') {
+        // nothing more to read
+      } else if (info.kind === 'template' && isTag(el, 'template')) {
+        changed = watch.observe(el.content) || changed
+      } else if (isTag(el, 'input')) {
         // a file input's value is a placeholder path, which the runner can't set
         if (el.type === 'password') {
           // the snapshot is stored on disk, and the field shows only how many characters it holds
@@ -285,12 +459,18 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
       if (Object.keys(state).length) {
         elements[position] = state
       }
-    })
+    }, (el) => infoOf(watch, el).kind === 'noscript')
+
+    if (changed || watch.html === undefined) {
+      watch.html = passwordsWithAttribute(current).length ? withoutPasswordAttributes(serializeDocument(current, shadowRoots)) : serializeDocument(current, shadowRoots)
+    }
+
+    watch.scrolled = scrolled
 
     const view = current.defaultView
 
     return {
-      html: passwordsWithAttribute(current).length ? withoutPasswordAttributes(serializeDocument(current, shadowRoots)) : serializeDocument(current, shadowRoots),
+      html: watch.html,
       baseUri: current.baseURI,
       scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
       keys,

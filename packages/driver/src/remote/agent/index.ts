@@ -60,7 +60,7 @@ import type {
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
-import { captureCanvases, captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -495,7 +495,15 @@ const runScroll = (target, to, scroll: ScrollOptions) => {
   return new Bluebird((resolve, reject) => {
     $(asScrollContainer(target)).scrollTo(to, {
       ...scroll,
-      done: () => resolve(null),
+      done: () => {
+        const container = target === window ? undefined : $(target).get(0)
+
+        if (container) {
+          noteScrolled(container)
+        }
+
+        resolve(null)
+      },
       fail: () => {
         try {
           $errUtils.throwErrByPath('scrollTo.animation_failed')
