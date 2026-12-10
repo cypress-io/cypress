@@ -190,5 +190,22 @@ describe('lib/automation/cookie/jar', () => {
 
       expect(stored()).toEqual([])
     })
+
+    it('keeps a domain that cannot be canonicalized as given', () => {
+      const cookie = automationCookieToToughCookie({
+        name: 'sid',
+        value: 'tok_d41c9b07aa',
+        domain: '.bü%cher.de',
+        path: '/',
+        expiry: null,
+        maxAge: null,
+        httpOnly: false,
+        hostOnly: false,
+        secure: false,
+        sameSite: 'lax',
+      }, 'www.foobar.com')
+
+      expect(cookie.domain).toEqual('.bü%cher.de')
+    })
   })
 })
