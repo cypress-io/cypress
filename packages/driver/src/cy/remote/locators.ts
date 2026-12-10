@@ -7,16 +7,55 @@ export type { DocumentLocator, ElementLocator, Locator, RemoteSubject, WindowLoc
 
 const KINDS: readonly LocatorKind[] = ['element', 'document', 'window']
 
-const misuse = (locator: Locator, what: string) => {
+// Which alternative the error for a misused name points to. jQuery methods that no group lists are `other`.
+const ELEMENT_GROUPS = {
+  traversal: ['find', 'children', 'parent', 'parents', 'parentsUntil', 'closest', 'siblings', 'next', 'nextAll', 'nextUntil', 'prev', 'prevAll', 'prevUntil', 'filter', 'not', 'has', 'eq', 'first', 'last', 'even', 'odd', 'slice', 'add', 'addBack', 'contents', 'offsetParent', 'end'],
+  measurement: ['css', 'width', 'height', 'innerWidth', 'innerHeight', 'outerWidth', 'outerHeight', 'offset', 'position', 'scrollTop', 'scrollLeft'],
+  action: ['click', 'dblclick', 'contextmenu', 'trigger', 'triggerHandler', 'focus', 'focusin', 'focusout', 'blur', 'submit', 'change', 'select', 'keydown', 'keypress', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'hover', 'scroll', 'resize', 'on', 'one', 'off', 'bind', 'unbind', 'delegate', 'undelegate'],
+  index: ['get', 'toArray', 'each', 'map', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+  read: ['text', 'html', 'val', 'attr', 'prop', 'data', 'is', 'hasClass', 'index', 'serialize', 'serializeArray'],
+}
+
+const DOCUMENT_GROUPS = {
+  document_query: ['querySelector', 'querySelectorAll', 'getElementById', 'getElementsByClassName', 'getElementsByTagName', 'getElementsByName'],
+  document_property: ['title', 'body', 'head', 'documentElement', 'cookie', 'URL', 'location', 'readyState', 'activeElement', 'forms', 'images', 'links', 'referrer', 'createElement', 'hasFocus'],
+}
+
+const WINDOW_GROUPS = {
+  window_location: ['location'],
+  window_document: ['document'],
+  window_scroll: ['scrollTo', 'scroll', 'scrollBy', 'scrollX', 'scrollY'],
+  window_property: ['localStorage', 'sessionStorage', 'innerWidth', 'innerHeight', 'navigator', 'history', 'alert', 'confirm', 'prompt', 'open', 'getComputedStyle', 'fetch'],
+}
+
+const toGroupMap = (groups: Record<string, string[]>) => new Map(Object.entries(groups).flatMap(([group, names]) => names.map((name) => [name, group] as const)))
+
+const GROUPS_BY_KIND: Record<LocatorKind, Map<string, string>> = {
+  element: toGroupMap(ELEMENT_GROUPS),
+  document: toGroupMap(DOCUMENT_GROUPS),
+  window: toGroupMap(WINDOW_GROUPS),
+}
+
+// only methods, so `jquery` stays undefined and a locator is never mistaken for a jQuery object
+const JQUERY_METHODS = new Set(Object.keys($.fn).filter((name) => typeof $.fn[name] === 'function'))
+
+const describeUse = (name: string, isMethod: boolean) => {
+  if (/^\d+$/.test(name)) {
+    return `[${name}]`
+  }
+
+  return isMethod ? `.${name}()` : `.${name}`
+}
+
+const misuse = (locator: Locator, name: string, group: string, isMethod: boolean) => {
   return $errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
-    args: { what, kind: locator.__cypressLocator },
+    args: { what: describeUse(name, isMethod), name, group, kind: locator.__cypressLocator },
     errProps: { retry: false },
   })
 }
 
-// Shared by every locator. It's not enumerable, so JSON, deep equality and the console only
-// show a locator's own metadata, while calling a jQuery method on one fails with an error
-// that says how to use it instead of `x is not a function`.
+// Shared by every locator. Its members aren't enumerable, so JSON, deep equality and the
+// console only show a locator's own metadata.
 const LOCATOR_PROTO = Object.create(Object.prototype, {
   toString: {
     value (this: Locator) {
@@ -25,15 +64,41 @@ const LOCATOR_PROTO = Object.create(Object.prototype, {
   },
 })
 
-Object.keys($.fn).forEach((name) => {
-  // only methods, so `jquery` stays undefined and a locator is never mistaken for a jQuery object
-  if (typeof $.fn[name] !== 'function' || name in LOCATOR_PROTO) {
+// Reading one of these names, or calling a jQuery method, fails with an error that says what
+// to use instead of yielding `undefined` or failing with `x is not a function`. Only names
+// user code reaches for are listed: Cypress, Bluebird and lodash probe values for names such
+// as `then`, `nodeType`, `toJSON` and `window`, and commands shared with the legacy driver read
+// `length` off their subject, so reading an unlisted name has to stay harmless.
+const MISUSED_NAMES = new Set([...JQUERY_METHODS, ...Object.values(GROUPS_BY_KIND).flatMap((groups) => [...groups.keys()])])
+
+MISUSED_NAMES.forEach((name) => {
+  if (name in LOCATOR_PROTO) {
     return
   }
 
   Object.defineProperty(LOCATOR_PROTO, name, {
-    value (this: Locator) {
-      throw misuse(this, `.${name}()`)
+    get (this: Locator) {
+      const kind = this.__cypressLocator
+
+      // read off the prototype itself, as a console may do
+      if (!kind) {
+        return undefined
+      }
+
+      const group = GROUPS_BY_KIND[kind].get(name)
+
+      // a method stays a function, so only calling it fails
+      if (JQUERY_METHODS.has(name) && (kind === 'element' || !group)) {
+        return () => {
+          throw misuse(this, name, group ?? 'other', true)
+        }
+      }
+
+      if (!group) {
+        return undefined
+      }
+
+      throw misuse(this, name, group, false)
     },
   })
 })

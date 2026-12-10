@@ -12,6 +12,7 @@ import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
 import { isRemoteSubject } from '../remote'
+import { isDocumentLocator, isWindowLocator } from '../remote/locators'
 import type { RemoteSubject } from '../remote/locators'
 import type { Driver } from '../driver/types'
 
@@ -591,7 +592,9 @@ export default function (Commands, Cypress, cy, state, config) {
         timeout: config('responseTimeout'),
       })
 
-      const isWin = $dom.isWindow(subject)
+      const isWin = $dom.isWindow(subject) || isWindowLocator(subject)
+      // like a window or document, a window or document locator captures the page, not an element
+      const target = isWindowLocator(subject) || isDocumentLocator(subject) ? undefined : subject
 
       let screenshotConfig: any = _.pick(options, 'capture', 'scale', 'disableTimersAndAnimations', 'overwrite', 'blackout', 'waitForCommandSynchronization', 'padding', 'clip', 'onBeforeScreenshot', 'onAfterScreenshot')
 
@@ -620,14 +623,14 @@ export default function (Commands, Cypress, cy, state, config) {
         },
       })
 
-      if (!isWin && subject && subject.length > 1) {
+      if (!isWin && target && target.length > 1) {
         $errUtils.throwErrByPath('screenshot.multiple_elements', {
           log: options._log,
-          args: { numElements: subject.length },
+          args: { numElements: target.length },
         })
       }
 
-      if ($dom.isElement(subject) || isRemoteSubject(subject)) {
+      if ($dom.isElement(target) || isRemoteSubject(target)) {
         screenshotConfig.capture = 'viewport'
       }
 
@@ -635,7 +638,7 @@ export default function (Commands, Cypress, cy, state, config) {
 
       return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
         name,
-        subject,
+        subject: target,
         runnable,
         log: options._log,
         timeout: options.timeout,

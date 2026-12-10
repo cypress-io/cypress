@@ -94,8 +94,8 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     'a locator fails loudly when it\'s used directly': () => {
       cy.get('#two').then(($el) => {
-        expect(() => $el.css('color')).to.throw('`.css()` can\'t be called on an element locator')
-        expect(() => $el.find('span')).to.throw('`.find()` can\'t be called on an element locator')
+        expect(() => $el.css('color')).to.throw('`.css()` can\'t be used on an element locator')
+        expect(() => $el.find('span')).to.throw('`.find()` can\'t be used on an element locator')
         expect(() => expect($el).to.have.text('Two')).to.throw('An element locator can\'t be asserted on directly')
       })
     },
@@ -290,7 +290,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     '.css() in a then callback': () => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('`.css()` can\'t be called on an element locator')
+        expect(err.message).to.include('`.css()` can\'t be used on an element locator')
       })
 
       cy.get('#two').then(($el) => $el.css('display')).then(() => {

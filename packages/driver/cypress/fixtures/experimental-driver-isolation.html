@@ -34,6 +34,8 @@
   <button id="right">Right</button>
   <button id="hover">Hover</button>
   <p id="event-result"></p>
+  <p id="page-event-result"></p>
+  <canvas id="canvas" width="4" height="4"></canvas>
 
   <input id="focus-me" type="text" value="prefilled" />
   <input id="agree" type="checkbox" />
@@ -95,6 +97,8 @@
     document.getElementById('dbl').addEventListener('dblclick', () => result('event-result', 'dblclick'))
     document.getElementById('right').addEventListener('contextmenu', () => result('event-result', 'contextmenu'))
     document.getElementById('hover').addEventListener('mouseover', () => result('event-result', 'mouseover'))
+    document.addEventListener('keydown', (e) => { if (e.target === document) result('page-event-result', `document:keydown:${e.key}`) })
+    window.addEventListener('resize', (e) => { if (e.target === window) result('page-event-result', 'window:resize') })
     document.body.addEventListener('click', () => { window.appState.clicks++ })
 
     // looked up by computed name so the proxy's top/parent rewriting leaves it alone

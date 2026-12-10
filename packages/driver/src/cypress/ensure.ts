@@ -6,7 +6,7 @@ import $errUtils from './error_utils'
 import type { $Cy } from './cy'
 import { isRunnerAbleToCommunicateWithAut } from '../util/commandAUTCommunication'
 import { getSuperDomainOrigin } from '@packages/network-tools'
-import { isDocumentLocator, isElementLocator } from '../cy/remote/locators'
+import { isDocumentLocator, isElementLocator, isWindowLocator } from '../cy/remote/locators'
 
 // verbose since subject validation runs on every retry of a query
 const debugVerbose = Debug('cypress-verbose:driver:ensure')
@@ -222,7 +222,8 @@ const isElement = (subject, name: string, cy: $Cy, onFail?) => {
 }
 
 const isWindow = (subject, name: string, cy: $Cy) => {
-  if (!$dom.isWindow(subject)) {
+  // a window locator with a path targets one of the window's properties, not the window
+  if (!$dom.isWindow(subject) && !(isWindowLocator(subject) && subject.path.length === 0)) {
     const prev = cy.state('current')?.get('prev')
 
     $errUtils.throwErrByPath('subject.not_window_or_document', {

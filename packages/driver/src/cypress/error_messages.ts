@@ -89,6 +89,75 @@ const locatorUsage = (kind: string) => {
   return 'Pass it to `cy.wrap()` and chain commands off it, such as `.invoke()`, `.its()` or `.should()`.'
 }
 
+// what to use instead of a name read or called on a locator, by the group locators.ts files it under
+const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
+  switch (group) {
+    case 'traversal':
+      return stripIndent`
+        Chain the query off the command instead, so it runs in the AUT:
+
+          cy.get('ul').find('li').should('have.length', 3)`
+    case 'measurement':
+      return stripIndent`
+        Read the value in the AUT with \`.invoke()\`, or assert on a style with \`.should()\`:
+
+          cy.wrap($el).invoke('outerWidth').should('be.gt', 100)
+          cy.wrap($el).should('have.css', 'background-color', 'rgb(220, 38, 38)')`
+    case 'action':
+      return stripIndent`
+        Act on it with Cypress commands instead:
+
+          cy.wrap($el).click()
+          cy.wrap($el).trigger('mouseover')`
+    case 'index':
+      return stripIndent`
+        It holds no elements to index or count. Assert on how many it finds, pick one with \`.eq()\`, or read or call something on one in the AUT with \`.its()\` or \`.invoke()\`:
+
+          cy.wrap($el).should('have.length', 3)
+          cy.wrap($el).eq(0).click()
+          cy.wrap($el).its('0.scrollWidth').should('be.gt', 100)
+          cy.wrap($el).invoke('0.toDataURL')`
+    case 'read':
+      return stripIndent`
+        Read the value in the AUT with \`.invoke()\`, or assert on it with \`.should()\`:
+
+          cy.wrap($el).invoke('text').should('include', 'Saved')
+          cy.wrap($el).should('have.attr', 'href', '/checkout')`
+    case 'document_query':
+      return stripIndent`
+        Query the AUT with ${cmd('get')}, or search the document with \`.find()\`:
+
+          cy.get('form')
+          cy.document().find('form')`
+    case 'document_property':
+      return stripIndent`
+        Read or call it in the AUT with \`.its()\` or \`.invoke()\`:
+
+          cy.document().its('${name}')`
+    case 'window_location':
+      return `Read the AUT's location with ${cmd('location')}, ${cmd('url')} or ${cmd('hash')}.`
+    case 'window_document':
+      return `Use ${cmd('document')}, which yields a document locator.`
+    case 'window_scroll':
+      return stripIndent`
+        Scroll the AUT's window with ${cmd('scrollTo')}, and read its position with ${cmd('document')}:
+
+          cy.window().scrollTo(0, 500)
+          cy.document().its('documentElement.scrollTop').should('eq', 500)`
+    case 'window_property':
+      return `The AUT window's values can't be read from the test. ${locatorUsage('window')}`
+    default:
+      if (kind !== 'element') {
+        return locatorUsage(kind)
+      }
+
+      return stripIndent`
+        Call it in the AUT with \`.invoke()\`:
+
+          cy.wrap($el).invoke('${name}')`
+  }
+}
+
 const getScreenshotDocsPath = (cmd) => {
   if (cmd === 'Cypress.Screenshot.defaults') {
     return 'screenshot-api'
@@ -1805,11 +1874,8 @@ export default {
     unsupported_subject ({ cmd: command }) {
       return `${cmd(command)} does not support this subject when the experimental driver is enabled. A remote subject only chains queries such as \`.get()\`, \`.find()\`, \`.contains()\` and the traversals, \`.frame()\`, \`.shadow()\`, and actions and assertions.`
     },
-    locator_misuse ({ what, kind }) {
-      return stripIndent`
-        \`${what}\` can't be called on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself.
-
-        ${locatorUsage(kind)}`
+    locator_misuse ({ what, name, group, kind }) {
+      return `\`${what}\` can't be used on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself, so nothing can be read from it or called on it in the test.\n\n${locatorMisuseAdvice(kind, name, group)}`
     },
     locator_assertion ({ kind }) {
       if (kind === 'window') {

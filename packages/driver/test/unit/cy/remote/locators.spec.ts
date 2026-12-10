@@ -48,13 +48,76 @@ describe('remote locators', () => {
     expect(isLocator(copy)).toBe(true)
   })
 
-  it('throws an error that says how to use it when a jQuery method is called on it', () => {
-    // Safe because the jQuery methods are on the locator's prototype, which its type leaves out
+  describe('misuse', () => {
+    // Safe because the jQuery methods and the misused names are on the locator's prototype, which its type leaves out
     const asJquery = list as unknown as JQuery
+    const document = createRemoteSubject([{ type: 'document' }], 'document') as unknown as Document
+    const window = createWindowLocator() as unknown as Window
 
-    expect(() => asJquery.text()).toThrow('`.text()` can\'t be called on an element locator')
-    expect(() => asJquery.text()).toThrow('Pass it to `cy.wrap()`')
-    expect(Reflect.get(list, 'jquery')).toBeUndefined()
+    it('says the locator is not the element and how to read it when a value is read with a jQuery method', () => {
+      expect(() => asJquery.text()).toThrow('`.text()` can\'t be used on an element locator. With the experimental driver enabled')
+      expect(() => asJquery.attr('action')).toThrow('cy.wrap($el).invoke(\'text\')')
+    })
+
+    it('points traversals to chaining the query', () => {
+      expect(() => asJquery.find('button')).toThrow('`.find()` can\'t be used on an element locator')
+      expect(() => asJquery.closest('form')).toThrow('Chain the query off the command instead')
+    })
+
+    it('points measurements and .css() to .invoke() and have.css', () => {
+      expect(() => asJquery.offset()).toThrow('cy.wrap($el).invoke(\'outerWidth\')')
+      expect(() => asJquery.css('background-color')).toThrow('should(\'have.css\'')
+    })
+
+    it('points actions and events to Cypress commands', () => {
+      expect(() => asJquery.click()).toThrow('Act on it with Cypress commands instead')
+      expect(() => asJquery.on('click', () => {})).toThrow('cy.wrap($el).trigger(\'mouseover\')')
+    })
+
+    it('points other jQuery methods to .invoke() with their name', () => {
+      expect(() => asJquery.addClass('is-active')).toThrow('cy.wrap($el).invoke(\'addClass\')')
+    })
+
+    it('throws on indexing and .get(), which would otherwise be undefined', () => {
+      expect(() => asJquery[0]).toThrow('`[0]` can\'t be used on an element locator')
+      expect(() => asJquery[0]).toThrow('cy.wrap($el).its(\'0.scrollWidth\')')
+      expect(() => asJquery.get(0)).toThrow('`.get()` can\'t be used on an element locator')
+      expect(() => asJquery.get(0)).toThrow('cy.wrap($el).should(\'have.length\', 3)')
+    })
+
+    it('throws on document properties and query methods, pointing to .its() and cy.get()', () => {
+      expect(() => document.title).toThrow('`.title` can\'t be used on a document locator')
+      expect(() => document.title).toThrow('cy.document().its(\'title\')')
+      expect(() => document.querySelector('form')).toThrow('cy.document().find(\'form\')')
+    })
+
+    it('throws on window properties, pointing to the command that reads or changes them', () => {
+      expect(() => window.location).toThrow('`.location` can\'t be used on a window locator')
+      expect(() => window.location).toThrow('`cy.location()`')
+      expect(() => window.scrollTo(0, 500)).toThrow('cy.window().scrollTo(0, 500)')
+      expect(() => window.document).toThrow('`cy.document()`')
+      expect(() => window.localStorage).toThrow('Pass it to `cy.stub()` or `cy.spy()`')
+    })
+
+    it('leaves names that only apply to another kind of locator undefined', () => {
+      expect(Reflect.get(list, 'title')).toBeUndefined()
+      expect(Reflect.get(document, 'localStorage')).toBeUndefined()
+      expect(Reflect.get(window, '0')).toBeUndefined()
+    })
+
+    // Cypress, Bluebird, lodash, chai and JSON probe values for these, and commands shared with the legacy driver read `length` off their subject
+    it.each(['then', 'toJSON', 'nodeType', 'length', 'jquery', 'window', 'defaultView', 'host', 'inspect', 'message', 'name', '_isBuffer', '_spreadArray', 'selector'])('reads `%s` without throwing', (name) => {
+      for (const locator of [list, document, window]) {
+        expect(() => Reflect.get(locator, name)).not.toThrow()
+      }
+
+      expect(Reflect.get(list, 'jquery')).toBeUndefined()
+    })
+
+    it('keeps the misused names off its JSON and its own keys', () => {
+      expect(Object.keys(list)).toEqual(['version', '__cypressLocator', 'steps', 'selector'])
+      expect(JSON.parse(JSON.stringify(window))).toEqual({ version: 1, __cypressLocator: 'window', steps: [], path: [], selector: 'window' })
+    })
   })
 
   it('describes itself in logs and error messages', () => {
