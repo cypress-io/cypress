@@ -3,6 +3,7 @@ This package centralizes web-related build configuration for the Cypress monorep
 **Architecture**
 
 - `webpack.config.base.ts` — Shared base webpack configuration (loaders, plugins, polyfills) used as a starting point by packages like `@packages/reporter` and `@packages/runner`
+- `ascii-only.ts` — `toAscii`, which escapes every character above U+007F in a script. The runner's webpack config and the app's Vite config run it on production bundles, because Chromium keeps a script with any character above U+00FF in memory as UTF-16. Its tests are in `@packages/runner`'s `test/unit/ascii-only.spec.ts`
 - `tsconfig.json` — TypeScript config for the package; `scripts/type_check` runs `tsc --noEmit` against it
 
 **Gotchas / Notes**

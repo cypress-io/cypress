@@ -40,8 +40,9 @@ const getAgentPreloadSource = async (getSource: () => Promise<Buffer | string>, 
 
 // The protocols handle the agent's few thousand non-ASCII characters slowly: Chrome
 // takes about 0.2ms each to register a script, over a second per spec, and Firefox
-// and WebKit install it faster without them. A `\u` escape means the same character
-// in a string, regex, identifier or comment.
+// and WebKit install it faster without them. The production agent is already ASCII,
+// and the development agent's modules are eval'd string literals, where a `\u`
+// escape always means the same character.
 const toAscii = (source: string) => {
   return source.replace(/[\u0080-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
 }
