@@ -4,7 +4,7 @@ import $ from 'jquery'
 import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
-import { isRemoteElement } from '../cy/remote/remote_element'
+import { isElementSnapshot } from '../cy/remote/element_snapshot'
 import type { ISnapshots } from '../cy/snapshots'
 import $dom from '../dom'
 import $utils from './utils'
@@ -736,7 +736,7 @@ export class Log {
 
     // a remote element has nothing in the runner to highlight, only a snapshot to count, and
     // the IDs Test Replay gave its elements, for highlighting them in a replay
-    if (isRemoteElement($el)) {
+    if (isElementSnapshot($el)) {
       this.unset('$el')
 
       return this.set({

@@ -9,7 +9,7 @@ import { setUpScrollIntoView, setUpScrollTo } from '../../commands/actions/scrol
 import { setUpTrigger } from '../../commands/actions/trigger'
 import { getClearOptions, setUpType } from '../../commands/actions/type'
 import { isRemoteSubject } from '..'
-import type { RemoteLocator } from '../remote_element'
+import type { RemoteSubject } from '../locators'
 import {
   remoteBlur,
   remoteCheck,
@@ -25,7 +25,7 @@ import {
   remoteType,
 } from '../actions'
 
-const ensureRemoteSubject: (subject: unknown, name: string) => asserts subject is RemoteLocator = (subject, name) => {
+const ensureRemoteSubject: (subject: unknown, name: string) => asserts subject is RemoteSubject = (subject, name) => {
   if (!isRemoteSubject(subject)) {
     $errUtils.throwErrByPath('experimental_driver.not_remote_subject', { args: { cmd: name } })
   }

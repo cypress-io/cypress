@@ -30,10 +30,87 @@ describe('lib/automation/cookie/jar', () => {
       expect(stored()).toEqual([])
     })
 
+    it('removes nothing for a domain that URL parsing rejects', () => {
+      jar.removeCookie({ name: 'foo', domain: 'bü%cher.de' })
+
+      expect(stored()).toHaveLength(4)
+    })
+
     it('removes the cookie at every path when none is given', () => {
       jar.removeCookie({ name: 'foo', domain: 'www.foobar.com' })
 
       expect(stored()).toEqual(['bar www.foobar.com /fixtures', 'foo app.foobar.com /fixtures'])
+    })
+  })
+
+  describe('getCookies', () => {
+    const seenBy = (url: string, options?: { secure?: boolean }) => jar.getCookies(url, undefined, options).map(({ key, value }) => `${key}=${value}`)
+
+    beforeEach(() => {
+      jar.removeAllCookies()
+    })
+
+    // which hosts a cookie reaches depends on where the Public Suffix List puts the
+    // registrable domain, so each kind of host gets a row
+    it.each([
+      ['a domain under a public suffix', 'https://www.example.co.uk/', 'sid=tok_7f3a; Domain=example.co.uk', 'example.co.uk', ['https://example.co.uk/', 'https://app.example.co.uk/'], ['https://other.co.uk/']],
+      ['a domain under a private suffix', 'https://staging.myapp.herokuapp.com/', 'sid=tok_7f3a; Domain=myapp.herokuapp.com', 'myapp.herokuapp.com', ['https://myapp.herokuapp.com/', 'https://api.myapp.herokuapp.com/'], ['https://otherapp.herokuapp.com/']],
+      ['a domain under a private suffix, host-only', 'https://cypress-io.github.io/', 'sid=tok_7f3a', 'cypress-io.github.io', ['https://cypress-io.github.io/'], ['https://docs.cypress-io.github.io/', 'https://octocat.github.io/']],
+      ['an IPv4 address', 'http://127.0.0.1:8080/', 'sid=tok_7f3a', '127.0.0.1', ['http://127.0.0.1:3500/'], ['http://127.0.0.2:8080/']],
+      ['an IPv6 address', 'http://[::1]:8080/', 'sid=tok_7f3a', '::1', ['http://[::1]:3500/'], ['http://127.0.0.1:8080/']],
+      ['localhost', 'http://localhost:3500/', 'sid=tok_7f3a; Domain=localhost', 'localhost', ['http://localhost:8080/'], ['http://app.localhost:3500/']],
+      ['a subdomain of localhost', 'http://app.localhost:3500/', 'sid=tok_7f3a; Domain=app.localhost', 'app.localhost', ['http://api.app.localhost:3500/'], ['http://localhost:3500/']],
+      ['a TLD the list does not know', 'http://www.foobar.customtld/', 'sid=tok_7f3a; Domain=foobar.customtld', 'foobar.customtld', ['http://foobar.customtld/', 'http://app.foobar.customtld/'], ['http://other.customtld/']],
+    ])('scopes a cookie on %s', (_kind, url, setCookie, domain, reaches, misses) => {
+      jar.setCookie(setCookie, url, undefined)
+
+      expect(stored()).toEqual([`sid ${domain} /`])
+      reaches.forEach((other) => expect(seenBy(other), other).toEqual(['sid=tok_7f3a']))
+      misses.forEach((other) => expect(seenBy(other), other).toEqual([]))
+    })
+
+    it('stores a cookie whose Domain is a public suffix, without sending it to the suffix\'s hosts', () => {
+      jar.setCookie('sid=tok_7f3a; Domain=herokuapp.com', 'https://myapp.herokuapp.com/', undefined)
+      jar.setCookie('sid=tok_9c1e; Domain=co.uk', 'https://www.example.co.uk/', undefined)
+
+      expect(stored()).toEqual(['sid co.uk /', 'sid herokuapp.com /'])
+      expect(seenBy('https://myapp.herokuapp.com/')).toEqual([])
+      expect(seenBy('https://www.example.co.uk/')).toEqual([])
+    })
+
+    it('orders cookies with the longest path first, then the earliest set', () => {
+      jar.setCookie('sid=1; Domain=app.foobar.com; Path=/', 'https://app.foobar.com/', undefined)
+      jar.setCookie('sid=2; Domain=foobar.com; Path=/generic', 'https://app.foobar.com/', undefined)
+      jar.setCookie('sid=3; Domain=foobar.com; Path=/', 'https://app.foobar.com/', undefined)
+      jar.setCookie('sid=4; Path=/generic/specific', 'https://app.foobar.com/generic/specific', undefined)
+
+      expect(seenBy('https://app.foobar.com/generic/specific')).toEqual(['sid=4', 'sid=2', 'sid=1', 'sid=3'])
+    })
+
+    it('stops sending a Max-Age cookie once it expires, however often it is read', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
+
+      try {
+        jar.setCookie('sid=tok_7f3a; Max-Age=60', 'https://www.foobar.com/', undefined)
+
+        vi.setSystemTime(new Date('2026-11-20T12:00:30Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual(['sid=tok_7f3a'])
+
+        vi.setSystemTime(new Date('2026-11-20T12:01:01Z'))
+        expect(seenBy('https://www.foobar.com/')).toEqual([])
+        expect(stored()).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('withholds a Secure cookie by the given `secure` rather than the url\'s scheme', () => {
+      jar.setCookie('sid=tok_7f3a; Secure', 'https://www.foobar.com/', undefined)
+
+      expect(seenBy('http://www.foobar.com/')).toEqual([])
+      expect(seenBy('http://www.foobar.com/', { secure: true })).toEqual(['sid=tok_7f3a'])
+      expect(seenBy('https://www.foobar.com/', { secure: false })).toEqual([])
     })
   })
 
@@ -79,8 +156,56 @@ describe('lib/automation/cookie/jar', () => {
       expect(roundTrip('sid=tok_d41c9b07aa; HttpOnly').expiryTime()).toEqual(Infinity)
     })
 
+    it('never expires a cookie the browser reports without an expiry', () => {
+      const cookie = automationCookieToToughCookie({ name: 'sid', value: 'tok_d41c9b07aa', domain: 'www.foobar.com', path: '/', expiry: null, maxAge: null, httpOnly: true, secure: false, sameSite: 'lax' }, 'www.foobar.com')
+
+      expect(cookie.expiryTime()).toEqual(Infinity)
+      expect(toughCookieToAutomationCookie(cookie, 'www.foobar.com').expiry).toEqual('Infinity')
+    })
+
     it('expires a cookie set with Max-Age=0', () => {
       expect(roundTrip('sid=; Max-Age=0').expiryTime()).toBeLessThan(Date.now())
+    })
+
+    it.each(['.foobar.com', '.FooBar.com'])('stores a cookie for %s where getCookies and removeCookie find it', (domain) => {
+      const cookie = automationCookieToToughCookie({
+        name: 'sid',
+        value: 'tok_d41c9b07aa',
+        domain,
+        path: '/',
+        expiry: null,
+        maxAge: null,
+        httpOnly: false,
+        hostOnly: false,
+        secure: false,
+        sameSite: 'lax',
+      }, 'www.foobar.com')
+
+      jar.removeAllCookies()
+      jar.setCookie(cookie, url, undefined)
+
+      expect(jar.getCookies(url).map(({ key, domain, hostOnly }) => ({ key, domain, hostOnly }))).toEqual([{ key: 'sid', domain: 'foobar.com', hostOnly: false }])
+
+      jar.removeCookie({ name: 'sid', domain })
+
+      expect(stored()).toEqual([])
+    })
+
+    it('keeps a domain that cannot be canonicalized as given', () => {
+      const cookie = automationCookieToToughCookie({
+        name: 'sid',
+        value: 'tok_d41c9b07aa',
+        domain: '.bü%cher.de',
+        path: '/',
+        expiry: null,
+        maxAge: null,
+        httpOnly: false,
+        hostOnly: false,
+        secure: false,
+        sameSite: 'lax',
+      }, 'www.foobar.com')
+
+      expect(cookie.domain).toEqual('.bü%cher.de')
     })
   })
 })

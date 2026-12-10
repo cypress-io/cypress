@@ -19,5 +19,9 @@
   },
   "include": [
       "**/*.ts"
+  ],
+  // Opt-in types that change what commands yield, so they would break the tests of the public ones
+  "exclude": [
+      "experimental-driver.d.ts"
   ]
 }

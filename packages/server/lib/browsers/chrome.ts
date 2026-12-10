@@ -58,6 +58,12 @@ const _getDefaultChromePreferences = (): ChromePreferences => {
         profile_enabled: false, // Disable Chrome's "Save address" pop up
         credit_card_enabled: false, // Disable Chrome's "Save card" pop up
       },
+      profile: {
+        // Disable Chrome's "Change your password" pop up, which Chrome shows when a
+        // password entered on a page appears in a known data breach. Shared test
+        // credentials trigger it, and it covers the AUT until dismissed by hand.
+        password_manager_leak_detection: false,
+      },
       // Chrome 138+ gates the "Translate this page?" bubble on this pref alone.
       translate: {
         enabled: false,

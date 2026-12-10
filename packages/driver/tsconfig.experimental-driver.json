@@ -1,0 +1,16 @@
+// The specs only the experimental driver runs (EXPERIMENTAL_DRIVER_SPECS in cypress.config.ts).
+// Its types change what commands yield, so they get their own program to keep them away from the other specs.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["cypress/types/experimental-driver"]
+  },
+  "include": [
+    "types",
+    "src/config",
+    "cypress/support",
+    "cypress/e2e/e2e/remote_cross_origin",
+    "cypress/e2e/cy/experimental_driver_*.cy.ts"
+  ],
+  "exclude": []
+}

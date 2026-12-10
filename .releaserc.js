@@ -1,4 +1,4 @@
-const { parserOpts, releaseRules } = require('./scripts/semantic-commits/change-categories')
+const { parserOpts, releaseRules, writerOpts } = require('./scripts/semantic-commits/change-categories')
 
 module.exports = {
   plugins: [
@@ -11,6 +11,7 @@ module.exports = {
       {
         preset: 'angular',
         parserOpts,
+        writerOpts,
       }
     ],
     ['@semantic-release/changelog', {

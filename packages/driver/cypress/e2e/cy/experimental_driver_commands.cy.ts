@@ -56,7 +56,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       const texts: string[] = []
 
       cy.get('.item').each(($el) => {
-        texts.push($el.text())
+        cy.wrap($el).invoke('text').then((text) => texts.push(text))
       })
 
       cy.wrap(texts).should('deep.equal', ['One', 'Two', 'Three'])
@@ -68,7 +68,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     'then($el)': () => {
       cy.get('#two').then(($el) => {
-        expect($el.text()).to.eq('Two')
+        cy.wrap($el).should('have.text', 'Two')
       })
     },
     'its an element\'s property': () => cy.get('#text').its('0.value').should('eq', ''),
@@ -78,8 +78,8 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#text').invoke('val', 'from invoke').should('have.value', 'from invoke')
     },
     'each acts on each element': () => {
-      cy.get('.item').each(($el) => {
-        if ($el.hasClass('two')) {
+      cy.get('.item').each(($el, index) => {
+        if (index === 1) {
           cy.wrap($el).click()
         }
       })
@@ -92,16 +92,33 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         cy.root().should('have.id', 'list')
       })
     },
-    'a snapshot fails loudly on what it can\'t answer': () => {
+    'a locator fails loudly when it\'s used directly': () => {
       cy.get('#two').then(($el) => {
-        expect(() => $el[0]).to.throw('is not supported on a subject from the experimental driver')
-        expect(() => $el.css('color')).to.throw('`.css(\'color\')` is not supported')
-        expect(() => $el.find('span')).to.throw('`.find()` is not supported')
+        expect(() => $el.css('color')).to.throw('`.css()` can\'t be called on an element locator')
+        expect(() => $el.find('span')).to.throw('`.find()` can\'t be called on an element locator')
+        expect(() => expect($el).to.have.text('Two')).to.throw('An element locator can\'t be asserted on directly')
       })
     },
-    'should(callback)': () => {
+    'locators can\'t be compared': () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('Locators can\'t be compared')
+      })
+
+      cy.get('#two').then(($el) => {
+        cy.get('#two').should('eq', $el).then(() => {
+          throw new Error('expected the comparison to fail')
+        })
+      })
+    },
+    'should(callback) on a locator fails': () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('can\'t take a callback when the subject is an element locator')
+      })
+
       cy.get('#two').should(($el) => {
-        expect($el).to.have.text('Two')
+        expect($el).to.exist
+      }).then(() => {
+        throw new Error('expected the callback to fail')
       })
     },
   },
@@ -271,10 +288,9 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#scroller').invoke('attr', 'style', 'height: 50px; overflow: hidden')
       cy.get('#scroller').should('have.css', 'overflow', 'hidden')
     },
-    '.css() in a should callback': () => cy.get('#two').should(($el) => expect($el.css('display')).to.eq('list-item')),
     '.css() in a then callback': () => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('`.css(\'display\')` is not supported on a subject from the experimental driver')
+        expect(err.message).to.include('`.css()` can\'t be called on an element locator')
       })
 
       cy.get('#two').then(($el) => $el.css('display')).then(() => {

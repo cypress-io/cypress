@@ -10,6 +10,25 @@ describe('cy.origin', { browser: '!webkit' }, () => {
     })
   })
 
+  // the proxy re-encodes the page, its injection included, in the page's own charset
+  it('controls a cross-origin page served in a charset other than UTF-8', () => {
+    cy.intercept('http://www.foobar.com:3500/fixtures/latin1.html', {
+      headers: { 'content-type': 'text/html; charset=iso-8859-1' },
+      body: '<html><head><title>Account</title></head><body><p data-cy="latin1-page">Signed in</p></body></html>',
+    })
+
+    cy.visit('/fixtures/primary-origin.html')
+    cy.origin('http://www.foobar.com:3500', () => {
+      cy.visit('/fixtures/latin1.html')
+      cy.get('[data-cy="latin1-page"]').should('have.text', 'Signed in')
+      cy.document().then((doc) => {
+        doc.cookie = 'csrf=tok_91c2; Path=/'
+
+        expect(doc.cookie).to.contain('csrf=tok_91c2')
+      })
+    })
+  })
+
   if (!Cypress.config('injectDocumentDomain')) {
     it('creates and does not inject into google subdomains', () => {
     // Intercept google to keep our tests independent from google.
