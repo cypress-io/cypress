@@ -908,12 +908,11 @@ export default (Commands, Cypress, cy, state, config) => {
           // @see https://github.com/cypress-io/cypress/issues/652
           // also, the page doesn't fully reload on hashchange, so we
           // can't and don't wait for before:window:load
-          if (event === 'hashchange' && cy.driver.visit) {
-            const { waitForHashChange } = cy.driver.visit
-
-            delay(0).then(() => waitForHashChange(url)).then(() => resolve(win)).catch(reject)
-          } else if (event === 'hashchange') {
-            win.addEventListener('hashchange', resolve)
+          if (event === 'hashchange') {
+            // a driver that changes the hash itself waits for it, below
+            if (!cy.driver.visit) {
+              win.addEventListener('hashchange', resolve)
+            }
           } else {
             // listen for window:before:load and reject if it errors
             // otherwise, resolve once this event fires
@@ -940,19 +939,27 @@ export default (Commands, Cypress, cy, state, config) => {
 
           knownCommandCausedInstability = true
 
-          // if this is a cross origin spec bridge, we need to tell the primary to change
-          // the AUT iframe since we don't have access to it
-          if (Cypress.isCrossOriginSpecBridge) {
-            return Cypress.specBridgeCommunicator.toPrimary('visit:url', { url })
+          const navigate = () => {
+            // if this is a cross origin spec bridge, we need to tell the primary to change
+            // the AUT iframe since we don't have access to it
+            if (Cypress.isCrossOriginSpecBridge) {
+              return Cypress.specBridgeCommunicator.toPrimary('visit:url', { url })
+            }
+
+            if (!remoteCallbacks?.onBeforeLoad) {
+              return $utils.iframeSrc($autIframe, url)
+            }
+
+            return Promise.resolve(Cypress.automation('remote:visit:before:load', { ...remoteCallbacks, frameName: $autIframe.attr('name') }))
+            .then(() => $utils.iframeSrc($autIframe, url))
+            .catch(reject)
           }
 
-          if (!remoteCallbacks?.onBeforeLoad) {
-            return $utils.iframeSrc($autIframe, url)
+          if (event === 'hashchange' && cy.driver.visit) {
+            return cy.driver.visit.changeHash(navigate).then(() => resolve(win)).catch(reject)
           }
 
-          return Promise.resolve(Cypress.automation('remote:visit:before:load', { ...remoteCallbacks, frameName: $autIframe.attr('name') }))
-          .then(() => $utils.iframeSrc($autIframe, url))
-          .catch(reject)
+          return navigate()
         })
       }
 
