@@ -6,7 +6,7 @@ export type QueryStep =
   | { type: 'get', selector: string, includeShadowDom?: boolean }
   // a jQuery traversal such as find, eq, closest or nextAll, run like the legacy driver's
   | { type: 'traversal', method: string, args: (string | number)[], includeShadowDom?: boolean }
-  | { type: 'contains', selector: string }
+  | { type: 'contains', selector: string, includeShadowDom?: boolean }
   // the shadow roots of the elements before it
   | { type: 'shadow' }
   // the focused element, or nothing
@@ -105,8 +105,17 @@ export interface ResolveArgs {
   reads?: RemoteReads
 }
 
+// Why steps that end in a role found nothing, which cy.getByRole's failure explains as the legacy driver's does
+export interface RoleMiss {
+  // where the role was searched, such as ` within the element: <form#login>`, or '' for the body
+  scope: string
+  // the roles present there
+  hint: string
+}
+
 export interface ResolveResult {
   elements: RemoteElementProps[]
+  roleMiss?: RoleMiss
 }
 
 export interface ActionOptions {
@@ -219,6 +228,11 @@ export interface ScreenshotElementPosition {
   fromElWindow: { top: number }
 }
 
+// the URL a hash-only cy.visit goes to, whose hashchange it waits for
+export interface HashChangeArgs extends ResolveArgs {
+  url: string
+}
+
 // .its() / .invoke() run against the jQuery object a remote subject's steps find
 export interface EvaluateArgs extends ResolveArgs, Omit<EvaluateStep, 'type'> {
   // evaluate the path on each element of an array subject
@@ -289,6 +303,8 @@ export type AgentMethods = {
   screenshotScrollTo: (args: ScreenshotScrollArgs) => null
   screenshotElementPosition: (args: ElementArgs) => ScreenshotElementPosition
   evaluate: (args: EvaluateArgs) => EvaluateResult
+  listenForHashChange: (args: HashChangeArgs) => null
+  waitForHashChange: (args: ResolveArgs) => null
 }
 
 export type AgentResponse<T> = ({ ok: true, value: T } | { ok: false, error: AgentError }) & { navigating?: boolean }
