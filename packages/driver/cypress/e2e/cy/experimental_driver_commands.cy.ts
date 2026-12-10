@@ -131,6 +131,14 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#form').its('elements').should('have.length', 5)
       cy.get('#fruit').its('options').last().should('have.value', 'banana')
     },
+    'its an empty element list yields a value': () => {
+      cy.get('#table').its('rows').should('be.empty')
+      cy.get('#table').its('rows').then((rows) => {
+        expect(rows).to.have.property('length', 0)
+      })
+
+      cy.get('#outside').its('labels').should('have.property', 'length', 0)
+    },
     'invoke a method that returns a NodeList yields a locator for its elements': () => {
       cy.get('#list').invoke('querySelectorAll', '.item').eq(1).should('have.id', 'two')
     },

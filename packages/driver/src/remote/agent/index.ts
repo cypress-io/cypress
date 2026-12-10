@@ -131,9 +131,10 @@ const toElements = (value: unknown): Element[] | undefined => {
     ? value.toArray()
     : $dom.isElement(value)
       ? [value]
-      : isElementList(value)
+      // An empty list stays a value, so `.its('rows')` on an empty table still yields something that exists
+      : (isElementList(value) || Array.isArray(value)) && value.length
         ? Array.from(value)
-        : Array.isArray(value) && value.length ? value : undefined
+        : undefined
 
   const isElement = (item: unknown): item is Element => $dom.isElement(item)
 
@@ -736,6 +737,12 @@ const toDriverValue = ($subject: JQuery<any> | null, value: unknown, locatable: 
 
     if (Array.isArray(value)) {
       return value.map((item) => walk(item, depth + 1))
+    }
+
+    // An element list reached here is empty, nested, or holds other nodes such as text, so it comes back as an
+    // array, like the legacy driver's list, rather than as an object with its inherited `length`
+    if (isElementList(value)) {
+      return Array.from(value, (item) => walk(item, depth + 1))
     }
 
     // Nodes and windows reach most of the page through their inherited properties, so only their own are kept
