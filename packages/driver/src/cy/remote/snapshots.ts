@@ -1,7 +1,7 @@
 import Promise from 'bluebird'
 import type { RemoteSnapshotRequest, RemoteSnapshotResult } from '@packages/types'
 import type { ICypress } from '../../cypress'
-import type { RemoteLocator } from './remote_element'
+import type { RemoteSubject } from './locators'
 import { getContext, splitAtFrames } from '.'
 
 // a capture still running after this lets the next command go ahead, at the cost of a snapshot
@@ -46,7 +46,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
     return settled
   }
 
-  const highlightOf = (subject?: RemoteLocator): RemoteSnapshotRequest['highlight'] => {
+  const highlightOf = (subject?: RemoteSubject): RemoteSnapshotRequest['highlight'] => {
     if (!subject) {
       return undefined
     }
@@ -57,7 +57,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
     return tab ? undefined : { frames, steps }
   }
 
-  const take = (subject?: RemoteLocator) => {
+  const take = (subject?: RemoteSubject) => {
     const highlight = highlightOf(subject)
     const request: RemoteSnapshotRequest = { context: getContext(Cypress), highlight }
     const id = Promise.resolve(automation.call(Cypress, 'remote:snapshot', request))

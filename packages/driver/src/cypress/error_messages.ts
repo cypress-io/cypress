@@ -78,6 +78,17 @@ export const subjectChainToString = (subjectChain) => {
   return prefix + queryFns.map(queryFnToString).join('')
 }
 
+const aLocator = (kind: string) => `${kind === 'element' ? 'an' : 'a'} ${kind} locator`
+
+// how the experimental driver expects each kind of locator to be used
+const locatorUsage = (kind: string) => {
+  if (kind === 'window') {
+    return 'Pass it to `cy.stub()` or `cy.spy()`, or chain `.its()` off it to target one of its properties.'
+  }
+
+  return 'Pass it to `cy.wrap()` and chain commands off it, such as `.invoke()`, `.its()` or `.should()`.'
+}
+
 const getScreenshotDocsPath = (cmd) => {
   if (cmd === 'Cypress.Screenshot.defaults') {
     return 'screenshot-api'
@@ -1794,6 +1805,34 @@ export default {
     unsupported_subject ({ cmd: command }) {
       return `${cmd(command)} does not support this subject when the experimental driver is enabled. A remote subject only chains queries such as \`.get()\`, \`.find()\`, \`.contains()\` and the traversals, \`.frame()\`, \`.shadow()\`, and actions and assertions.`
     },
+    locator_misuse ({ what, kind }) {
+      return stripIndent`
+        \`${what}\` can't be called on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself.
+
+        ${locatorUsage(kind)}`
+    },
+    locator_assertion ({ kind }) {
+      if (kind === 'window') {
+        return `A window locator can't be asserted on, since the AUT window's values can't be read from the test when the experimental driver is enabled. ${locatorUsage(kind)}`
+      }
+
+      return stripIndent`
+        ${_.capitalize(aLocator(kind))} can't be asserted on directly, since the ${kind} is in the AUT when the experimental driver is enabled. Chain the assertion off the command that yielded the locator, or off \`cy.wrap()\`:
+
+          cy.wrap(locator).should('have.text', 'Save')`
+    },
+    locator_comparison: `Locators can't be compared when the experimental driver is enabled. A locator describes how to find elements in the AUT, so two locators that find the same element can differ, and two that are equal can find different elements.`,
+    should_callback_locator ({ kind }) {
+      if (kind === 'window') {
+        return `${cmd('should')} and ${cmd('and')} can't take a callback when the subject is a window locator, since the AUT window's values can't be read from the test. ${locatorUsage(kind)}`
+      }
+
+      return stripIndent`
+        ${cmd('should')} and ${cmd('and')} can't take a callback when the subject is ${aLocator(kind)}, since the ${kind} is in the AUT when the experimental driver is enabled. Use an assertion string, or read the value in the AUT first:
+
+          cy.get('button').should('have.text', 'Save')
+          cy.get('button').invoke('text').should((text) => { ... })`
+    },
   },
 
   query_command: {
@@ -2110,6 +2149,21 @@ export default {
         ${cmd('task', '\'{{task}}\'')} timed out after waiting \`{{timeout}}ms\`.
 
         {{error}}`,
+    },
+  },
+
+  test_timeout: {
+    runnable: {
+      message: 'The {{runnable}} was stopped because it ran longer than `testTimeout` (`{{ms}}ms`).',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+    before_each_and_test: {
+      message: 'The test was stopped because it and its `beforeEach` hooks ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+    after_each: {
+      message: 'The test\'s `afterEach` hooks were stopped because they ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
     },
   },
 

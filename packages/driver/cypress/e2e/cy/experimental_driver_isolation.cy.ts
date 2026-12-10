@@ -2,6 +2,9 @@
 // both. Where the experimental driver deviates from the legacy driver, the test asserts the deviation.
 type Go = () => void
 
+// a locator's kind, read without asserting on the locator, which the experimental driver refuses
+const kindOf = (value: unknown) => Reflect.get(Object(value), '__cypressLocator')
+
 const goBaseUrl: Go = () => {
   cy.visit('/fixtures/experimental-driver-isolation.html')
 }
@@ -127,10 +130,11 @@ const probes = (go: Go) => {
       cy.hash().should('eq', '')
     })
 
-    it('cy.window().its() yields a stand-in; cy.document().its() reads the document', () => {
+    it('cy.window().its() yields a window locator; cy.document().its() reads the document', () => {
       go()
       cy.window().its('appState').then((appState) => {
-        expect(String(appState)).to.eq('[AUT window].appState')
+        expect(kindOf(appState)).to.eq('window')
+        expect(Reflect.get(appState, 'path')).to.deep.eq(['appState'])
       })
 
       cy.document().its('title').should('eq', 'Isolation spike')
@@ -244,34 +248,41 @@ const probes = (go: Go) => {
   })
 
   describe('5 live objects in spec code', () => {
-    it('cy.window().then yields a stand-in that can\'t read app state', () => {
+    it('cy.window().then yields a window locator that holds no app state', () => {
       go()
       cy.get('#dbl').click()
-      cy.window().then((win: any) => {
-        expect(String(win.appState.clicks)).to.eq('[AUT window].appState.clicks')
+      cy.window().then((win) => {
+        expect(kindOf(win)).to.eq('window')
+        expect(Reflect.get(win, 'appState')).to.be.undefined
       })
     })
 
     it('cy.stub on an app object', () => {
       go()
-      cy.window().then((win) => {
-        cy.stub(win.console, 'log').as('log')
+      cy.window().its('console').then((console) => {
+        cy.stub(console, 'log').as('log')
       })
     })
 
-    it('.then($el) yields a snapshot, not a DOM element', () => {
+    it('.then($el) yields an element locator, not a DOM element', () => {
       go()
       cy.get('#dbl').then(($el) => {
         expect(Cypress.dom.isElement($el)).to.be.false
-        expect($el.prop('tagName')).to.eq('BUTTON')
-        expect(() => $el[0]).to.throw()
+        expect(kindOf($el)).to.eq('element')
+        expect(() => $el.text()).to.throw('`.text()` can\'t be called on an element locator')
       })
     })
 
-    it('.should(callback) receives jQuery', () => {
+    it('.should(callback) fails on a locator', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('can\'t take a callback when the subject is an element locator')
+
+        done()
+      })
+
       go()
       cy.get('#dbl').should(($el) => {
-        expect($el.text()).to.eq('Double')
+        expect($el).to.exist
       })
     })
 

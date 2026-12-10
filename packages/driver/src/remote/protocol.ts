@@ -25,7 +25,7 @@ export type TabUrl = string | { source: string, flags: string }
 
 // The steps that find one iframe, run in the frame that contains it
 export interface FrameOwner {
-  steps: QueryStep[]
+  steps: readonly QueryStep[]
   selector: string
 }
 
@@ -85,7 +85,7 @@ export interface RemoteReads {
 }
 
 export interface ResolveArgs {
-  steps: QueryStep[]
+  steps: readonly QueryStep[]
   reads?: RemoteReads
 }
 

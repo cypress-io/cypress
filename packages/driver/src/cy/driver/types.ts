@@ -51,8 +51,9 @@ export interface Driver {
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
   // how cy.visit reaches the AUT when it can't read the AUT's window
   visit?: {
-    // turns the onBeforeLoad and onLoad options into what runs them in the AUT
-    serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions>) => VisitCallbacks
+    // turns the onBeforeLoad and onLoad options into what runs them in the AUT; `args` is only in
+    // the experimental driver's VisitOptions type, which the driver's own source doesn't load
+    serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions> & { args?: unknown }) => VisitCallbacks
     // resolves once the AUT's URL is url, for a visit that only changes the hash
     waitForHashChange: (url: string) => Bluebird<unknown>
     // the AUT's current URL, which cy.visit compares with the one it's visiting

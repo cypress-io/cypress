@@ -3,7 +3,8 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { LogUtils, Log } from '../../../src/cypress/log'
-import { RemoteElement, RemoteLocator } from '../../../src/cy/remote/remote_element'
+import { ElementSnapshot } from '../../../src/cy/remote/element_snapshot'
+import { createRemoteSubject } from '../../../src/cy/remote/locators'
 
 describe('LogUtils.reduceMemory', () => {
   it('nulls payloads and unknown keys while preserving identifiers and core metadata', () => {
@@ -632,9 +633,9 @@ describe('Log#remoteSubject', () => {
     delete (globalThis as any).Cypress
   })
 
-  const locator = new RemoteLocator([{ type: 'get', selector: '#email' }], '#email')
+  const locator = createRemoteSubject([{ type: 'get', selector: '#email' }], '#email')
   const subject = () => {
-    return new RemoteElement(locator, [{
+    return new ElementSnapshot(locator, [{
       node: '<input#email.form-control>',
       tagName: 'input',
       id: 'email',

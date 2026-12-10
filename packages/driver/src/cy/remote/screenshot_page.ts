@@ -4,9 +4,9 @@ import { callAgent } from '.'
 import type { ICypress } from '../../cypress'
 import { logDomError } from '../commands/screenshot'
 import type { ScreenshotPage } from '../commands/screenshot'
-import type { RemoteLocator } from './remote_element'
+import type { RemoteSubject } from './locators'
 
-export const createRemotePage = (Cypress: ICypress, subject?: RemoteLocator): ScreenshotPage => {
+export const createRemotePage = (Cypress: ICypress, subject?: RemoteSubject): ScreenshotPage => {
   const steps = subject?.steps ?? []
 
   // like the legacy driver, a capture goes ahead when the AUT's document can't be changed

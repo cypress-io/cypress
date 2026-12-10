@@ -4,8 +4,9 @@ import $ from 'jquery'
 import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
-import { isRemoteElement, isRemoteSubject } from '../cy/remote/remote_element'
-import type { RemoteLocator } from '../cy/remote/remote_element'
+import { isElementSnapshot } from '../cy/remote/element_snapshot'
+import { isRemoteSubject } from '../cy/remote/locators'
+import type { RemoteSubject } from '../cy/remote/locators'
 import type { ISnapshots } from '../cy/snapshots'
 import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import $dom from '../dom'
@@ -501,7 +502,7 @@ export class Log {
 
   _hasInitiallyLogged: boolean = false
   // the experimental driver's subject, which its snapshots highlight in place of $el
-  remoteSubject?: RemoteLocator
+  remoteSubject?: RemoteSubject
   private attributes: Record<string, any> = { }
   private _emittedAttrs: Record<string, any> = {}
 
@@ -742,13 +743,13 @@ export class Log {
 
     // a remote subject has nothing in the runner to highlight, only a snapshot, which finds its
     // elements again from its query steps
-    if (isRemoteSubject($el)) {
+    if (isRemoteSubject($el) || isElementSnapshot($el)) {
       this.unset('$el')
-      this.remoteSubject = $el
+      this.remoteSubject = isElementSnapshot($el) ? $el.locator : $el
 
       // a resolved one also has elements to count, and the IDs Test Replay gave them, for
       // highlighting them in a replay
-      if (isRemoteElement($el)) {
+      if (isElementSnapshot($el)) {
         this.set({
           numElements: $el.length,
           visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
