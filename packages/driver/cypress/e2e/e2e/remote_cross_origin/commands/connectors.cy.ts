@@ -15,7 +15,7 @@ describe('experimental driver: connectors in a cross-origin AUT', () => {
   })
 
   it('.invoke()', () => {
-    cy.get('#button').invoke('text').should('eq', 'button')
+    cy.get('#button').invoke('getAttribute', 'id').should('eq', 'button')
   })
 
   it('.spread()', () => {

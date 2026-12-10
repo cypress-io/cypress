@@ -19,6 +19,7 @@
     "@babel/preset-typescript": "7.27.1",
     "@packages/eslint-config": "0.0.0-development",
     "@svgr/webpack": "8.0.1",
+    "acorn": "^8.16.0",
     "arraybuffer-loader": "1.0.8",
     "assert": "2.0.0",
     "autoprefixer": "10.4.23",

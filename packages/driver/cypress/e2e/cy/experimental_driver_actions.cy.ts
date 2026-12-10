@@ -36,7 +36,7 @@ describe('experimental driver: actions', () => {
 
     it('acts on an animating element with waitForAnimations: false', () => {
       cy.get('#moving-button').click({ waitForAnimations: false })
-      cy.get('#moved-at').invoke('text').should('match', /^moving-button:\d+$/).and('not.eq', 'moving-button:600')
+      cy.get('#moved-at').its('textContent').should('match', /^moving-button:\d+$/).and('not.eq', 'moving-button:600')
     })
   })
 
@@ -100,12 +100,12 @@ describe('experimental driver: actions', () => {
   describe('check and uncheck on an element already in that state', () => {
     it('clears indeterminate when checking a checked checkbox', () => {
       cy.get('#indeterminate-checked').check().should('be.checked')
-      cy.get('#indeterminate-checked').invoke('prop', 'indeterminate').should('be.false')
+      cy.get('#indeterminate-checked').its('indeterminate').should('be.false')
     })
 
     it('clears indeterminate when unchecking an unchecked checkbox', () => {
       cy.get('#indeterminate-unchecked').uncheck().should('not.be.checked')
-      cy.get('#indeterminate-unchecked').invoke('prop', 'indeterminate').should('be.false')
+      cy.get('#indeterminate-unchecked').its('indeterminate').should('be.false')
     })
 
     it('fails on a hidden checkbox', (done) => {

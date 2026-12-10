@@ -132,6 +132,15 @@ describe('shouldStreamResponseBody', () => {
     ])
   })
 
+  describe('synchronous XHR', () => {
+    runCases([
+      ['materializes while its body is captured', { resourceType: 'XHR', responseHeaders: contentType('application/json') }, { isSyncRequest: true, isCapturingBody: true }, false],
+      ['streams when its body is not captured', { resourceType: 'XHR', responseHeaders: contentType('application/json') }, { isSyncRequest: true, isCapturingBody: false }, true],
+      ['streams an asynchronous XHR whose body is captured', { resourceType: 'XHR', responseHeaders: contentType('application/json') }, { isSyncRequest: false, isCapturingBody: true }, true],
+      ['still streams a never-ending body', { resourceType: 'XHR', responseHeaders: contentType('text/event-stream') }, { isSyncRequest: true, isCapturingBody: true }, true],
+    ])
+  })
+
   // #35209: the repro's 60 MiB .wasm, fetched by the page with nothing reading its body
   describe('content-length', () => {
     const wasmResponse: Protocol.Fetch.HeaderEntry[] = [

@@ -36,7 +36,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.submit()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#input-type-submit').invoke('attr', 'onsubmit', 'this.dataset.submitted = "true"; return false')
+    cy.get('#input-type-submit').invoke('setAttribute', 'onsubmit', 'this.dataset.submitted = "true"; return false')
     cy.get('#input-type-submit').submit()
     cy.get('#input-type-submit').should('have.attr', 'data-submitted', 'true')
   })
@@ -44,7 +44,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.click()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#button').invoke('attr', 'onclick', 'this.textContent = "clicked"')
+    cy.get('#button').invoke('setAttribute', 'onclick', 'this.textContent = "clicked"')
     cy.get('#button').click()
     cy.get('#button').should('have.text', 'clicked')
   })
@@ -52,7 +52,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.dblclick()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#button').invoke('attr', 'ondblclick', 'this.textContent = "dblclicked"')
+    cy.get('#button').invoke('setAttribute', 'ondblclick', 'this.textContent = "dblclicked"')
     cy.get('#button').dblclick()
     cy.get('#button').should('have.text', 'dblclicked')
   })
@@ -60,7 +60,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.rightclick()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#button').invoke('attr', 'oncontextmenu', 'this.textContent = "rightclicked"')
+    cy.get('#button').invoke('setAttribute', 'oncontextmenu', 'this.textContent = "rightclicked"')
     cy.get('#button').rightclick()
     cy.get('#button').should('have.text', 'rightclicked')
   })
@@ -90,24 +90,24 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.scrollIntoView()', () => {
     cy.get('a[data-cy="scrolling-link"]').click()
 
-    cy.get('#scroll-into-view-vertical').its('0.scrollTop').should('eq', 0)
+    cy.get('#scroll-into-view-vertical').its('scrollTop').should('eq', 0)
     cy.get('#scroll-into-view-vertical h5').scrollIntoView().should('be.visible')
-    cy.get('#scroll-into-view-vertical').its('0.scrollTop').should('be.greaterThan', 0)
+    cy.get('#scroll-into-view-vertical').its('scrollTop').should('be.greaterThan', 0)
   })
 
   it('.scrollTo()', () => {
     cy.get('a[data-cy="scrolling-link"]').click()
 
-    cy.get('#scroll-into-view-vertical').its('0.scrollTop').should('eq', 0)
+    cy.get('#scroll-into-view-vertical').its('scrollTop').should('eq', 0)
     cy.get('#scroll-into-view-vertical').scrollTo(0, 300)
-    cy.get('#scroll-into-view-vertical').its('0.scrollTop').should('eq', 300)
+    cy.get('#scroll-into-view-vertical').its('scrollTop').should('eq', 300)
     cy.get('#scroll-into-view-vertical h5').should('be.visible')
   })
 
   it('.trigger()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#button').invoke('attr', 'onclick', 'this.textContent = "triggered"')
+    cy.get('#button').invoke('setAttribute', 'onclick', 'this.textContent = "triggered"')
     cy.get('#button').trigger('click')
     cy.get('#button').should('have.text', 'triggered')
   })
@@ -118,8 +118,8 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
     cy.wrap(Cypress.Buffer.from('foo')).as('foo')
 
     cy.get('#basic').selectFile({ contents: '@foo', fileName: 'foo.txt' })
-    cy.get('#basic').its('0.files.0.name').should('eq', 'foo.txt')
-    cy.get('#basic').its('0.files.0.size').should('eq', 3)
+    cy.get('#basic').its('files.0.name').should('eq', 'foo.txt')
+    cy.get('#basic').its('files.0.size').should('eq', 3)
   })
 
   context('an action that fails its checks', () => {
@@ -162,7 +162,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
 
     // Firefox restores typed form values on reload, so the page marks itself instead
     it('.reload()', () => {
-      cy.get('body').invoke('attr', 'data-before-reload', 'true')
+      cy.get('body').invoke('setAttribute', 'data-before-reload', 'true')
       cy.reload()
       cy.get('body').should('not.have.attr', 'data-before-reload')
     })
