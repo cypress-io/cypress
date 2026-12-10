@@ -31,11 +31,17 @@ declare namespace Cypress {
   interface CommandFns {
     [name: string]: (this: Mocha.Context, ...args: any) => any
   }
+  type CommandFnsFromChainable = {
+    [K in keyof ChainableMethods]?: CommandFn<K>
+  }
   interface CommandFnWithSubject<T extends keyof ChainableMethods, S> {
     (this: Mocha.Context, prevSubject: S, ...args: Parameters<ChainableMethods[T]>): ReturnType<ChainableMethods[T]> | void
   }
   interface CommandFnsWithSubject<S> {
     [name: string]: (this: Mocha.Context, prevSubject: S, ...args: any) => any
+  }
+  type CommandFnsWithSubjectFromChainable<S> = {
+    [K in keyof ChainableMethods]?: CommandFnWithSubject<K, S>
   }
   interface CommandOriginalFn<T extends keyof ChainableMethods> extends CallableFunction {
     (...args: Parameters<ChainableMethods[T]>): ReturnType<ChainableMethods[T]>
@@ -985,28 +991,29 @@ declare namespace Cypress {
 
       /**
        * Add one or more custom commands
+       * For overloaded `Cypress.Chainable` methods, callback types use the last overload.
        * @see https://on.cypress.io/api/commands
        */
-      addAll<T extends keyof Chainable>(fns: CommandFns): void
+      addAll<T extends keyof Chainable>(fns: CommandFnsFromChainable): void
 
       /**
        * Add one or more custom parent commands
        * @see https://on.cypress.io/api/commands#Parent-Commands
        */
-      addAll<T extends keyof Chainable>(options: CommandOptions & { prevSubject: false }, fns: CommandFns): void
+      addAll<T extends keyof Chainable>(options: CommandOptions & { prevSubject: false }, fns: CommandFnsFromChainable): void
 
       /**
        * Add one or more custom child commands
        * @see https://on.cypress.io/api/commands#Child-Commands
        */
-      addAll<T extends keyof Chainable, S = any>(options: CommandOptions & { prevSubject: true }, fns: CommandFnsWithSubject<S>): void
+      addAll<T extends keyof Chainable, S = any>(options: CommandOptions & { prevSubject: true }, fns: CommandFnsWithSubjectFromChainable<S>): void
 
       /**
        * Add one or more custom commands that validate their prevSubject
        * @see https://on.cypress.io/api/commands#Validations
        */
       addAll<T extends keyof Chainable, S extends PrevSubject>(
-        options: CommandOptions & { prevSubject: S | ['optional'] }, fns: CommandFnsWithSubject<PrevSubjectMap[S]>,
+        options: CommandOptions & { prevSubject: S | ['optional'] }, fns: CommandFnsWithSubjectFromChainable<PrevSubjectMap[S]>,
       ): void
 
       /**
@@ -1014,7 +1021,7 @@ declare namespace Cypress {
        * @see https://on.cypress.io/api/commands#Allow-Multiple-Types
        */
       addAll<T extends keyof Chainable, S extends PrevSubject>(
-        options: CommandOptions & { prevSubject: S[] }, fns: CommandFnsWithSubject<PrevSubjectMap<void>[S]>,
+        options: CommandOptions & { prevSubject: S[] }, fns: CommandFnsWithSubjectFromChainable<PrevSubjectMap<void>[S]>,
       ): void
 
       /**
