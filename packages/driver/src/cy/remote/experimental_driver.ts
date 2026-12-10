@@ -7,9 +7,8 @@ import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
-import { delay } from '../../util/delay'
 import type { Driver } from '../driver/types'
-import { isRemoteSubject, serializeCallback } from '.'
+import { callAgent, isRemoteSubject, serializeCallback } from '.'
 import { createRemoteClock } from './clock'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
@@ -141,11 +140,11 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
         }
       },
 
-      // a cross-origin window takes no hashchange listener, so wait for automation to report the new URL
-      waitForHashChange: (url) => {
-        const poll = () => getAutUrl().then((href) => href === url ? href : delay(50).then(poll))
-
-        return poll()
+      // the runner can't add a hashchange listener to a cross-origin window, so the agent adds one before the hash changes
+      changeHash: (url, navigate) => {
+        return callAgent(Cypress, 'listenForHashChange', { steps: [], url })
+        .then(() => navigate())
+        .then(() => callAgent(Cypress, 'waitForHashChange', { steps: [] }))
       },
 
       // cy.visit sets the iframe's src itself, so it waits here for snapshots to collect their canvases
