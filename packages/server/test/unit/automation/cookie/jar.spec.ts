@@ -166,5 +166,46 @@ describe('lib/automation/cookie/jar', () => {
     it('expires a cookie set with Max-Age=0', () => {
       expect(roundTrip('sid=; Max-Age=0').expiryTime()).toBeLessThan(Date.now())
     })
+
+    it.each(['.foobar.com', '.FooBar.com'])('stores a cookie for %s where getCookies and removeCookie find it', (domain) => {
+      const cookie = automationCookieToToughCookie({
+        name: 'sid',
+        value: 'tok_d41c9b07aa',
+        domain,
+        path: '/',
+        expiry: null,
+        maxAge: null,
+        httpOnly: false,
+        hostOnly: false,
+        secure: false,
+        sameSite: 'lax',
+      }, 'www.foobar.com')
+
+      jar.removeAllCookies()
+      jar.setCookie(cookie, url, undefined)
+
+      expect(jar.getCookies(url).map(({ key, domain, hostOnly }) => ({ key, domain, hostOnly }))).toEqual([{ key: 'sid', domain: 'foobar.com', hostOnly: false }])
+
+      jar.removeCookie({ name: 'sid', domain })
+
+      expect(stored()).toEqual([])
+    })
+
+    it('keeps a domain that cannot be canonicalized as given', () => {
+      const cookie = automationCookieToToughCookie({
+        name: 'sid',
+        value: 'tok_d41c9b07aa',
+        domain: '.bü%cher.de',
+        path: '/',
+        expiry: null,
+        maxAge: null,
+        httpOnly: false,
+        hostOnly: false,
+        secure: false,
+        sameSite: 'lax',
+      }, 'www.foobar.com')
+
+      expect(cookie.domain).toEqual('.bü%cher.de')
+    })
   })
 })
