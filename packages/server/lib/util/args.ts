@@ -176,6 +176,18 @@ const JSONOrCoerce = (str: unknown): unknown => {
   return coerce(withCommas)
 }
 
+// `a=1,2,b=3` splits into `a=1,2` and `b=3`: a part with no `=` is the rest
+// of the value before it, not a pair of its own
+const joinValueParts = (pairs: string[], part: string): string[] => {
+  if (pairs.length && !part.includes('=')) {
+    pairs[pairs.length - 1] += `,${part}`
+  } else {
+    pairs.push(part)
+  }
+
+  return pairs
+}
+
 const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<string, unknown> => {
   assert(_.isString(argName) && Boolean(argName), 'missing config argName to be parsed')
 
@@ -203,6 +215,7 @@ const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<str
     .replace(nestedObjectsInCurlyBracesRe, commasToPipes)
     .replace(nestedArraysInSquareBracketsRe, commasToPipes)
     .split(',')
+    .reduce(joinValueParts, [])
     .map((pair: string) => {
       return pair.split(everythingAfterFirstEqualRe)
     })

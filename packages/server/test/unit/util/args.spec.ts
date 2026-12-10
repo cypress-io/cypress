@@ -336,6 +336,33 @@ describe('lib/util/args', () => {
         foo: '[bar1|bar2|bar3]',
       })
     })
+
+    // https://github.com/cypress-io/cypress/issues/4543
+    it('keeps commas that are part of a value', () => {
+      const options = toObject(['--env', 'ABC=1,2,3'])
+
+      expect(options.config.env).toStrictEqual({
+        ABC: '1,2,3',
+      })
+    })
+
+    it('keeps commas in a value that is followed by other values', () => {
+      const options = toObject(['--env', 'app=TestApp,tags=smoke,regulations,retries=0'])
+
+      expect(options.config.env).toStrictEqual({
+        app: 'TestApp',
+        tags: 'smoke,regulations',
+        retries: 0,
+      })
+    })
+
+    it('keeps commas in a JSON value that holds a nested object', () => {
+      const options = toObject(['--env', 'person={"name":{},"age":18}'])
+
+      expect(options.config.env).toStrictEqual({
+        person: { name: {}, age: 18 },
+      })
+    })
   })
 
   describe('--reporterOptions', () => {
@@ -377,6 +404,15 @@ describe('lib/util/args', () => {
         jsonReporterOptions: {
           toConsole: true,
         },
+      })
+    })
+
+    // https://github.com/cypress-io/cypress/issues/4543
+    it('keeps commas that are part of a value', () => {
+      const options = toObject(['--reporterOptions', 'reporterEnabled=spec,mocha-junit-reporter'])
+
+      expect(options.config.reporterOptions).toStrictEqual({
+        reporterEnabled: 'spec,mocha-junit-reporter',
       })
     })
 
