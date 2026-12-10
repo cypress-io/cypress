@@ -107,7 +107,7 @@ export class RemoteSnapshotFrame {
 
     // a frame's agent measures click coordinates in that frame's viewport, so its subject is highlighted there
     // and coordinates measured in an iframe whose subject is gone have no document to go in
-    const highlightDoc = findHighlightedDocument(doc, highlightAttr) ?? (coords && !remote.subjectInFrame ? doc : undefined)
+    const highlightDoc = findHighlightedDocument(doc, highlightAttr) ?? (coords && !remote.subjectOutsideAutDocument ? doc : undefined)
 
     if (highlightDoc) {
       this.highlight(highlightDoc, { coords, highlightAttr })

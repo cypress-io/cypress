@@ -17,8 +17,8 @@ const SNAPSHOT_AUTOMATION = ['remote:snapshot', 'remote:snapshot:settle', 'remot
 // What a command log snapshot holds in the experimental driver. The DOM stays on the server, and
 // the runner fetches it by id when the snapshot is shown.
 class RemoteSnapshotHandle {
-  // a subject in an iframe has its click coordinates measured in that frame
-  constructor (readonly id: PromiseLike<string>, readonly subjectInFrame: boolean) {}
+  // a subject in an iframe or another tab has its click coordinates measured there, not in the AUT's document
+  constructor (readonly id: PromiseLike<string>, readonly subjectOutsideAutDocument: boolean) {}
 }
 
 const isRemoteSnapshot = (value: unknown): value is RemoteSnapshot => typeof value === 'object' && value !== null && Reflect.get(value, 'remote') instanceof RemoteSnapshotHandle
@@ -46,19 +46,10 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
     return settled
   }
 
-  const highlightOf = (subject?: RemoteSubject): RemoteSnapshotRequest['highlight'] => {
-    if (!subject) {
-      return undefined
-    }
-
-    const { tab, frames, steps } = splitAtFrames(subject.steps)
-
-    // a snapshot is of the AUT, so a subject in another tab has nothing in it to highlight
-    return tab ? undefined : { frames, steps }
-  }
-
   const take = (subject?: RemoteSubject) => {
-    const highlight = highlightOf(subject)
+    const { tab, frames, steps } = splitAtFrames(subject?.steps ?? [])
+    // a snapshot is of the AUT, so a subject in another tab has nothing in it to highlight
+    const highlight: RemoteSnapshotRequest['highlight'] = subject && !tab ? { frames, steps } : undefined
     const request: RemoteSnapshotRequest = { context: getContext(Cypress), highlight }
     const id = Promise.resolve(automation.call(Cypress, 'remote:snapshot', request))
     .then((result: unknown) => {
@@ -85,7 +76,7 @@ export const createRemoteSnapshots = (Cypress: ICypress) => {
       }
     })
 
-    return new RemoteSnapshotHandle(id, Boolean(highlight?.frames.length))
+    return new RemoteSnapshotHandle(id, Boolean(tab) || frames.length > 0)
   }
 
   const clear = () => {

@@ -31,7 +31,7 @@ const framed = (highlighted: boolean) => {
 
 const coords = { x: 40, y: 20 }
 
-const show = (snapshot: RemoteSnapshotDocument, subjectInFrame: boolean) => {
+const show = (snapshot: RemoteSnapshotDocument, subjectOutsideAutDocument: boolean) => {
   const client = createRemoteSnapshotClient('__cypress')
   const highlight = cy.stub()
 
@@ -41,7 +41,7 @@ const show = (snapshot: RemoteSnapshotDocument, subjectInFrame: boolean) => {
 
   Cypress.$(document.body).append(frame.$iframe)
 
-  return cy.wrap(frame.show({ remote: { id: Promise.resolve('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), subjectInFrame } }, { coords })).then(() => ({ frame, highlight }))
+  return cy.wrap(frame.show({ remote: { id: Promise.resolve('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), subjectOutsideAutDocument } }, { coords })).then(() => ({ frame, highlight }))
 }
 
 describe('RemoteSnapshotFrame', () => {
