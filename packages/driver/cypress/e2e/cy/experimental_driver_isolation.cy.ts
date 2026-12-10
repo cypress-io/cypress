@@ -225,13 +225,13 @@ const probes = (go: Go) => {
     it('.its / .invoke', () => {
       go()
       cy.get('button').its('length').should('be.greaterThan', 3)
-      cy.get('#dbl').invoke('text').should('eq', 'Double')
+      cy.get('#dbl').invoke('getAttribute', 'id').should('eq', 'dbl')
     })
 
     it('should have.css', () => {
       go()
       cy.get('#scroller').should('have.css', 'overflow', 'auto')
-      cy.get('#scroller').invoke('css', 'overflow').should('eq', 'auto')
+      cy.get('#scroller').its('style.overflow').should('eq', 'auto')
     })
 
     it('cy.viewport', () => {
@@ -314,10 +314,10 @@ const probes = (go: Go) => {
         }
 
         fails(() => $buttons.find('span').length, 'Chain the query off the command instead')
-        fails(() => $buttons.offset()?.top, 'cy.wrap($el).invoke(\'outerWidth\')')
+        fails(() => $buttons.offset()?.top, 'cy.wrap($el).invoke(\'getBoundingClientRect\')')
         fails(() => $buttons.css('background-color'), 'cy.wrap($el).should(\'have.css\'')
         fails(() => $buttons.click(), 'Act on it with Cypress commands instead')
-        fails(() => $buttons[0], 'cy.wrap($el).its(\'0.scrollWidth\')')
+        fails(() => $buttons[0], 'cy.wrap($el).its(\'scrollWidth\')')
         fails(() => $buttons.get(0), 'cy.wrap($el).eq(0).click()')
       })
 
@@ -346,10 +346,11 @@ const probes = (go: Go) => {
 
     it('an element\'s measurements and native methods can be reached through the commands its errors suggest', () => {
       go()
-      cy.get('#scroller').its('0.scrollHeight').should('be.greaterThan', 500)
-      cy.get('#scroller').invoke('outerWidth').should('be.greaterThan', 0)
-      cy.get('#scroller').invoke('offset').its('top').should('be.a', 'number')
-      cy.get('#canvas').invoke('0.toDataURL').should('match', /^data:image\/png;base64,/)
+      cy.get('#scroller').its('scrollHeight').should('be.greaterThan', 500)
+      cy.get('#scroller').its('offsetHeight').should('eq', 50)
+      cy.get('#scroller').invoke('getBoundingClientRect').its('top').should('be.a', 'number')
+      cy.get('#canvas').invoke('toDataURL').should('match', /^data:image\/png;base64,/)
+      cy.get('button').its('0.textContent').should('eq', 'Start timer')
     })
 
     it('a prevSubject: document command gets the document locator', () => {

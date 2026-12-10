@@ -99,9 +99,10 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
           cy.get('ul').find('li').should('have.length', 3)`
     case 'measurement':
       return stripIndent`
-        Read the value in the AUT with \`.invoke()\`, or assert on a style with \`.should()\`:
+        Read the element's own measurements in the AUT with \`.its()\` or \`.invoke()\`, or assert on a style with \`.should()\`:
 
-          cy.wrap($el).invoke('outerWidth').should('be.gt', 100)
+          cy.wrap($el).its('offsetHeight').should('be.gt', 100)
+          cy.wrap($el).invoke('getBoundingClientRect').its('top').should('be.gt', 0)
           cy.wrap($el).should('have.css', 'background-color', 'rgb(220, 38, 38)')`
     case 'action':
       return stripIndent`
@@ -111,17 +112,17 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
           cy.wrap($el).trigger('mouseover')`
     case 'index':
       return stripIndent`
-        It holds no elements to index or count. Assert on how many it finds, pick one with \`.eq()\`, or read or call something on one in the AUT with \`.its()\` or \`.invoke()\`:
+        It holds no elements to index or count. Assert on how many it finds, pick one with \`.eq()\`, or read or call something on the element in the AUT with \`.its()\` or \`.invoke()\`, which act on the element itself:
 
           cy.wrap($el).should('have.length', 3)
           cy.wrap($el).eq(0).click()
-          cy.wrap($el).its('0.scrollWidth').should('be.gt', 100)
-          cy.wrap($el).invoke('0.toDataURL')`
+          cy.wrap($el).its('scrollWidth').should('be.gt', 100)
+          cy.wrap($el).invoke('toDataURL')`
     case 'read':
       return stripIndent`
-        Read the value in the AUT with \`.invoke()\`, or assert on it with \`.should()\`:
+        Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:
 
-          cy.wrap($el).invoke('text').should('include', 'Saved')
+          cy.wrap($el).its('textContent').should('include', 'Saved')
           cy.wrap($el).should('have.attr', 'href', '/checkout')`
     case 'document_query':
       return stripIndent`
@@ -152,9 +153,9 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
       }
 
       return stripIndent`
-        Call it in the AUT with \`.invoke()\`:
+        jQuery's methods aren't available in the AUT. Call the element's own DOM method there with \`.invoke()\`:
 
-          cy.wrap($el).invoke('${name}')`
+          cy.wrap($el).invoke('setAttribute', 'aria-expanded', 'true')`
   }
 }
 
@@ -1867,6 +1868,22 @@ export default {
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`
     },
+    multiple_requires_array ({ cmd: command }) {
+      return `${cmd(command)} was passed \`{ multiple: true }\`, which should only be used when the subject is an array, but the subject is not an array.`
+    },
+    array_subject ({ cmd: command, prop }) {
+      const action = command === 'invoke' ? `call \`${prop}\` on` : `read \`${prop}\` from`
+
+      return `The subject is an array of elements, so ${cmd(command)} used the array itself. To ${action} each element, pass \`{ multiple: true }\`. To use a single element, narrow the subject with ${cmd('first')} or use a path such as \`.${command}('0.${prop}')\`.`
+    },
+    single_element_index ({ cmd: command, prop, rest }) {
+      const fix = rest ? `Use \`.${command}('${rest}')\`.` : `Use the subject as it is, without \`.${command}(${prop})\`.`
+
+      return `The subject is a single element, not an array, so ${cmd(command)} looked for \`${prop}\` on the element itself. ${fix}`
+    },
+    single_element_length ({ cmd: command }) {
+      return `The subject is a single element, not an array, so ${cmd(command)} found no \`length\` on it. To check how many elements a query found, use \`.should('have.length', n)\`.`
+    },
     unsupported_jquery: `\`cy.$$('{{selector}}')\` and \`Cypress.$('{{selector}}')\` can't query the AUT when the experimental driver is enabled, since it's cross-origin to the test. Use \`cy.get('{{selector}}')\` instead.`,
     not_remote_subject ({ cmd: command }) {
       return `${cmd(command)} can only act on elements that a query such as ${cmd('get')} found in the AUT when the experimental driver is enabled.`
@@ -1897,7 +1914,7 @@ export default {
         ${cmd('should')} and ${cmd('and')} can't take a callback when the subject is ${aLocator(kind)}, since the ${kind} is in the AUT when the experimental driver is enabled. Use an assertion string, or read the value in the AUT first:
 
           cy.get('button').should('have.text', 'Save')
-          cy.get('button').invoke('text').should((text) => { ... })`
+          cy.get('button').its('textContent').should((text) => { ... })`
     },
   },
 

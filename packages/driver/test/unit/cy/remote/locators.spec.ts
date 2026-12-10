@@ -56,7 +56,7 @@ describe('remote locators', () => {
 
     it('says the locator is not the element and how to read it when a value is read with a jQuery method', () => {
       expect(() => asJquery.text()).toThrow('`.text()` can\'t be used on an element locator. With the experimental driver enabled')
-      expect(() => asJquery.attr('action')).toThrow('cy.wrap($el).invoke(\'text\')')
+      expect(() => asJquery.attr('action')).toThrow('cy.wrap($el).its(\'textContent\')')
     })
 
     it('points traversals to chaining the query', () => {
@@ -64,8 +64,8 @@ describe('remote locators', () => {
       expect(() => asJquery.closest('form')).toThrow('Chain the query off the command instead')
     })
 
-    it('points measurements and .css() to .invoke() and have.css', () => {
-      expect(() => asJquery.offset()).toThrow('cy.wrap($el).invoke(\'outerWidth\')')
+    it('points measurements and .css() to the element\'s own measurements and have.css', () => {
+      expect(() => asJquery.offset()).toThrow('cy.wrap($el).invoke(\'getBoundingClientRect\')')
       expect(() => asJquery.css('background-color')).toThrow('should(\'have.css\'')
     })
 
@@ -74,13 +74,13 @@ describe('remote locators', () => {
       expect(() => asJquery.on('click', () => {})).toThrow('cy.wrap($el).trigger(\'mouseover\')')
     })
 
-    it('points other jQuery methods to .invoke() with their name', () => {
-      expect(() => asJquery.addClass('is-active')).toThrow('cy.wrap($el).invoke(\'addClass\')')
+    it('points other jQuery methods to the element\'s own DOM methods', () => {
+      expect(() => asJquery.addClass('is-active')).toThrow('cy.wrap($el).invoke(\'setAttribute\', \'aria-expanded\', \'true\')')
     })
 
     it('throws on indexing and .get(), which would otherwise be undefined', () => {
       expect(() => asJquery[0]).toThrow('`[0]` can\'t be used on an element locator')
-      expect(() => asJquery[0]).toThrow('cy.wrap($el).its(\'0.scrollWidth\')')
+      expect(() => asJquery[0]).toThrow('cy.wrap($el).its(\'scrollWidth\')')
       expect(() => asJquery.get(0)).toThrow('`.get()` can\'t be used on an element locator')
       expect(() => asJquery.get(0)).toThrow('cy.wrap($el).should(\'have.length\', 3)')
     })
