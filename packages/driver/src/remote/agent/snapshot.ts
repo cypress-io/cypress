@@ -95,7 +95,8 @@ const serializeDocument = (doc: Document, shadowRoots: ShadowRoot[]) => {
     throw new Error('This browser can\'t serialize a document with its shadow roots.')
   }
 
-  return `${doctype(doc)}${openTag(root)}${root.getHTML({ serializableShadowRoots: true, shadowRoots })}</${root.localName}>`
+  // only the open shadow roots in `shadowRoots`, since a closed one marked serializable can't be observed for changes
+  return `${doctype(doc)}${openTag(root)}${root.getHTML({ serializableShadowRoots: false, shadowRoots })}</${root.localName}>`
 }
 
 // the CSSOM writes every URL in a rule as url("..."), escaping quotes and backslashes in it
@@ -265,6 +266,12 @@ const watchDocument = (doc: Document): DocumentWatch => {
 
   const observer = new MutationObserver(note)
 
+  const noteScroll = (event: Event) => {
+    if (isElement(event.target)) {
+      watch.scrolled.add(event.target)
+    }
+  }
+
   const watch: DocumentWatch = {
     // true when `root` wasn't observed yet, so a capture can't tell what changed in it
     observe: (root) => {
@@ -273,6 +280,8 @@ const watchDocument = (doc: Document): DocumentWatch => {
       }
 
       observer.observe(root, OBSERVED)
+      // `scroll` isn't composed, so one inside a shadow root never reaches the document
+      root.addEventListener('scroll', noteScroll, { capture: true, passive: true })
       observed.add(root)
 
       return true
@@ -291,11 +300,6 @@ const watchDocument = (doc: Document): DocumentWatch => {
   }
 
   watch.observe(doc)
-  doc.addEventListener('scroll', (event) => {
-    if (isElement(event.target)) {
-      watch.scrolled.add(event.target)
-    }
-  }, { capture: true, passive: true })
 
   return watch
 }
@@ -321,6 +325,19 @@ const watchOf = (doc: Document) => {
 // for a scroll the agent makes, since the next snapshot can come before its `scroll` event
 export const noteScrolled = (el: Element) => {
   watchOf(el.ownerDocument).scrolled.add(el)
+}
+
+// A template's content is a fragment apart from the page, as is each nested template's content
+const observeTemplate = (watch: DocumentWatch, template: HTMLTemplateElement): boolean => {
+  let unobserved = watch.observe(template.content)
+
+  template.content.querySelectorAll('template').forEach((nested) => {
+    if (isTag(nested, 'template')) {
+      unobserved = observeTemplate(watch, nested) || unobserved
+    }
+  })
+
+  return unobserved
 }
 
 const infoOf = (watch: DocumentWatch, el: Element) => {
@@ -419,7 +436,7 @@ const captureDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFram
       if (info.kind === 'other' || info.kind === 'noscript') {
         // nothing more to read
       } else if (info.kind === 'template' && isTag(el, 'template')) {
-        changed = watch.observe(el.content) || changed
+        changed = observeTemplate(watch, el) || changed
       } else if (isTag(el, 'input')) {
         // a file input's value is a placeholder path, which the runner can't set
         if (el.type === 'password') {

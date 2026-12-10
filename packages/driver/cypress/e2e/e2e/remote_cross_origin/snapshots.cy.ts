@@ -297,6 +297,40 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('captures a change inside a template nested in a template since the last snapshot', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<template id="outer"><template id="inner"><span>before</span></template></template>'); document.addEventListener('keydown', () => { document.getElementById('outer').content.querySelector('template').content.firstChild.textContent = 'after' }, { once: true })`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('<span>before</span>')
+    })
+
+    cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('<span>after</span>')
+    })
+  })
+
+  it('leaves out a closed shadow root, even one marked serializable', () => {
+    runInAut(`document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'closed', serializable: true }).innerHTML = '<span>closed content</span>'`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).not.to.include('closed content')
+    })
+  })
+
+  it('captures an element in a shadow root the page scrolled since the last snapshot', () => {
+    runInAut(`const box = document.createElement('div'); box.id = 'shadow-scroller'; box.style.cssText = 'height: 50px; overflow: auto'; box.innerHTML = '<div style="height: 500px">tall</div>'; document.getElementById('open-host').shadowRoot.appendChild(box)`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)).to.be.undefined
+    })
+
+    runInAut(`const box = document.getElementById('open-host').shadowRoot.getElementById('shadow-scroller'); box.addEventListener('scroll', () => document.body.setAttribute('data-scrolled', box.scrollTop), { once: true }); box.scrollTop = 120`)
+    cy.get('body').should('have.attr', 'data-scrolled', '120')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)?.scroll).to.deep.eq([0, 120])
+    })
+  })
+
   it('captures an element scrolled since the last snapshot, and scrolled back', () => {
     cy.get('#scroller').scrollTo(0, 120)
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
