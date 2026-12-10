@@ -63,6 +63,29 @@ describe('remote page calls', () => {
     expect(await callInPage({ source: '() => []' })).toEqual({ kind: 'value', value: [] })
   })
 
+  it('reports a returned subclass of an element list, such as select.options, as elements', async () => {
+    const source = `(els) => {
+      class HTMLCollection { get [Symbol.toStringTag] () { return 'HTMLCollection' } }
+      class HTMLOptionsCollection extends HTMLCollection { get [Symbol.toStringTag] () { return 'HTMLOptionsCollection' } }
+      return Object.assign(new HTMLOptionsCollection(), { 0: els[0], 1: els[1], length: 2 })
+    }`
+
+    expect(await callInPage({ source, subject: { kind: 'elements' } }, [node('OPTION'), node('OPTION')], { Symbol, Object })).toEqual({ kind: 'elements' })
+  })
+
+  it('serializes a value whose properties throw when read, such as a cross-origin window, instead of reporting a throw', async () => {
+    // like a cross-origin window, which allows reading `then`, so it can be awaited
+    const source = `() => new Proxy({}, {
+      get (target, key) {
+        if (key === 'then') return undefined
+        throw new Error('SecurityError: Blocked a frame from accessing a cross-origin frame.')
+      },
+      getPrototypeOf () { return null },
+    })`
+
+    expect(await callInPage({ source }, [], { Proxy })).toEqual({ kind: 'value', value: '[Object]' })
+  })
+
   it('reports what the callback throws', async () => {
     const result = await callInPage({ source: '() => { throw new TypeError(\'store is undefined\') }' }, [], { TypeError })
 

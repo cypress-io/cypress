@@ -640,6 +640,12 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('.item').evaluate((els) => els)
     })
 
+    it('fails when the callback returns a subclass of an element list', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.get('#fruit').evaluate(([select]: HTMLSelectElement[]) => select.options)
+    })
+
     it('fails when chained off a value from the test', (done) => {
       expectFailure(done, '`cy.evaluate()` can only be chained off elements, a document or a window from the AUT')
 

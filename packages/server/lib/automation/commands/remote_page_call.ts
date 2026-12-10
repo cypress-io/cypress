@@ -16,15 +16,22 @@ const REVIVE = `(value) => {
   return revive(value)
 }`
 
-// A node, or a non-empty array, NodeList, HTMLCollection or jQuery object of nodes. Checked by shape,
-// since a frame's nodes come from another realm.
+// A node, or a non-empty array, jQuery object or element list of nodes. Checked by shape and by the prototype
+// chain's toStringTag, since a frame's nodes come from another realm, and so subclasses such as `select.options`
+// (HTMLOptionsCollection), `form.elements` (HTMLFormControlsCollection) and RadioNodeList count too.
 const IS_ELEMENTS = `(value) => {
-  const isNode = (value) => value !== null && typeof value === 'object' && typeof value.nodeType === 'number' && typeof value.nodeName === 'string'
+  const isNode = (item) => item !== null && typeof item === 'object' && typeof item.nodeType === 'number' && typeof item.nodeName === 'string'
+  // strict checks, since document.all is loosely equal to null
+  if (value === null || value === undefined) return false
   if (isNode(value)) return true
-  if (value === null || typeof value !== 'object' || value === value.window || typeof value.length !== 'number' || !value.length) return false
-  const tag = Object.prototype.toString.call(value)
-  if (!Array.isArray(value) && !value.jquery && tag !== '[object NodeList]' && tag !== '[object HTMLCollection]') return false
-  return Array.prototype.every.call(value, isNode)
+  const isList = () => {
+    if (Array.isArray(value) || value.jquery) return true
+    for (let proto = Object.getPrototypeOf(value); proto; proto = Object.getPrototypeOf(proto)) {
+      if (['NodeList', 'HTMLCollection', 'HTMLAllCollection'].includes(proto[Symbol.toStringTag])) return true
+    }
+    return false
+  }
+  return isList() && value.length > 0 && Array.prototype.every.call(value, isNode)
 }`
 
 // The function the transports call in the page's main world, as `fn(payload, document, ...elements)`. `payload` is
@@ -44,12 +51,18 @@ export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) 
     if (subject.kind === 'elements') target = elements
     if (subject.kind === 'document') target = document
     if (subject.kind === 'window') target = subject.path.reduce((value, key) => value == null ? value : value[key], document.defaultView)
+    let value
     try {
-      const value = await (subject.kind === 'none' ? __cypressCallback(...extra) : __cypressCallback(target, ...extra))
-      return JSON.stringify(isElements(value) ? { kind: 'elements' } : { kind: 'value', value: serialize(value) })
+      value = await (subject.kind === 'none' ? __cypressCallback(...extra) : __cypressCallback(target, ...extra))
     } catch (err) {
       return JSON.stringify({ kind: 'threw', error: (${SERIALIZE_ERROR})(err) })
     }
+    // reading a cross-origin window's properties throws, which isn't the callback failing
+    let returnedElements = false
+    try {
+      returnedElements = isElements(value)
+    } catch (err) {}
+    return JSON.stringify(returnedElements ? { kind: 'elements' } : { kind: 'value', value: serialize(value) })
   })()
 }`
 }
