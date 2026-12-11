@@ -247,6 +247,22 @@ export interface RemoteSnapshotDocument {
   // Names `html` and `keys` while a snapshot travels and is stored: the agent sends them only for
   // markup the server doesn't hold yet, and the server fills them in when the runner reads it.
   markup?: string
+  // what changed since `html` was taken, applied to its parse in order
+  changes?: RemoteSnapshotChange[]
+  // where each element `elements`, `frames` and `adoptedSheets` number is, after `changes`, in place of `keys`
+  locate?: RemoteSnapshotPath[]
+}
+
+// An element's index among its parent's element children at each level from the document, with
+// 'shadow' where the path steps from a host into its shadow root
+export type RemoteSnapshotPath = (number | 'shadow')[]
+
+// An element's attributes or children as they are now, or a shadow root's children when `path` ends
+// in 'shadow'
+export interface RemoteSnapshotChange {
+  path: RemoteSnapshotPath
+  attributes?: [string, string][]
+  html?: string
 }
 
 export interface RemoteSnapshotElementState {

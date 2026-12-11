@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { REMOTE_SNAPSHOT_ID_ATTR, remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
+import { REMOTE_SNAPSHOT_ID_ATTR, applyRemoteSnapshotChanges, remoteSnapshotElementKey, resolveRemoteSnapshotPath } from '@packages/types/src/remote-snapshot-key'
 
 // the experimental driver's snapshot, which the server holds until the runner fetches it by id
 export interface RemoteSnapshotRef {
@@ -95,6 +95,22 @@ const markedElements = (parsed: readonly Element[]) => {
   return marked
 }
 
+const parsedElementsOf = (parsed: Document, keys: readonly string[]) => {
+  const parsedElements: Element[] = []
+
+  walkElements(parsed, (el) => parsedElements.push(el))
+
+  return keys.length ? alignElements(keys, parsedElements) : markedElements(parsedElements)
+}
+
+const locatedElements = (parsed: Document, locate: NonNullable<RemoteSnapshotDocument['locate']>) => {
+  return locate.map((path) => {
+    const found = resolveRemoteSnapshotPath(parsed, path)
+
+    return found && isElement(found) ? found : undefined
+  })
+}
+
 interface ParseHTMLUnsafe {
   parseHTMLUnsafe: (html: string) => Document
 }
@@ -161,11 +177,14 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   }
 
   const parsed = win.Document.parseHTMLUnsafe(snapshot.html)
-  const parsedElements: Element[] = []
 
-  walkElements(parsed, (el) => parsedElements.push(el))
+  if (snapshot.changes && !applyRemoteSnapshotChanges(parsed, snapshot.changes)) {
+    showSnapshotMessage(doc, 'This snapshot couldn\'t be rebuilt from what changed in the page.')
 
-  const elements = snapshot.keys.length ? alignElements(snapshot.keys, parsedElements) : markedElements(parsedElements)
+    return []
+  }
+
+  const elements = snapshot.locate ? locatedElements(parsed, snapshot.locate) : parsedElementsOf(parsed, snapshot.keys)
   const children: [HTMLIFrameElement, RemoteSnapshotDocument['frames'][number]][] = []
   const sheets: [number, Element, string][] = []
   const canvases: [number, Element, string][] = []

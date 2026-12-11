@@ -33,6 +33,10 @@ export const REMOTE_AUT_API = '__cypressRemoteAut'
 // shadow root, which no mutation reports, for the agent's snapshots
 export const REMOTE_SHADOW_ATTACHED_EVENT = '__cypressShadowAttached'
 
+// what it dispatches on a form field in the page when a script sets its value, checked state or
+// selection, which fires no `input` event
+export const REMOTE_FIELD_SET_EVENT = '__cypressFieldSet'
+
 export interface RemoteAutScriptConfig {
   // the origin the proxy treats as top: an AUT on any other origin gets simulated top-level cookies
   primaryOrigin: string

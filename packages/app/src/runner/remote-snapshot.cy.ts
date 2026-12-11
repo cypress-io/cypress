@@ -166,6 +166,49 @@ describe('renderRemoteSnapshot', () => {
     expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['second'])
   })
 
+  it('applies what changed since the markup, and restores state by path', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><p id="status">idle</p><div id="host"><template shadowrootmode="open"><input id="inner"></template></div><ul><li>Ada</li><li>Grace</li></ul></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/customers.html',
+      scroll: { x: 0, y: 0 },
+      keys: [],
+      changes: [
+        { path: [0, 1, 0], html: 'saved Grace' },
+        { path: [0, 1, 2, 1], attributes: [['class', 'done']] },
+        { path: [0, 1, 1, 'shadow'], html: '<input id="inner"><span id="added">added in the shadow root</span>' },
+      ],
+      locate: [[0, 1, 2, 1], [0, 1, 1, 'shadow', 0]],
+      elements: { 0: { highlight: true }, 1: { value: 'Grace Hopper', checked: false } },
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.querySelector('#status')!.textContent).to.eq('saved Grace')
+    expect(doc.querySelector('li.done')!.textContent).to.eq('Grace')
+    expect(findHighlighted(doc, HIGHLIGHT_ATTR).map((el) => el.textContent)).to.deep.eq(['Grace'])
+
+    const shadowRoot = doc.querySelector('#host')!.shadowRoot!
+
+    expect(shadowRoot.querySelector('#added')!.textContent).to.eq('added in the shadow root')
+    expect(shadowRoot.querySelector<HTMLInputElement>('#inner')!.value).to.eq('Grace Hopper')
+  })
+
+  it('says so when what changed does not fit the markup', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><p>idle</p></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/customers.html',
+      scroll: { x: 0, y: 0 },
+      keys: [],
+      changes: [{ path: [0, 1, 4], html: 'saved' }],
+      locate: [],
+      elements: {},
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.body.textContent).to.include('couldn\'t be rebuilt')
+  })
+
   it('stays on the snapshot of a page with a meta refresh', () => {
     const doc = render({
       html: `<!DOCTYPE html><html><head><meta http-equiv="Refresh" content="0; url=${window.location.origin}/"></head><body><p id="greeting">Hello, Ada Lovelace</p></body></html>`,

@@ -1,5 +1,5 @@
-import { REMOTE_SHADOW_ATTACHED_EVENT } from '@packages/types/src/injection'
-import type { RemoteSnapshotDocument, RemoteSnapshotElementState, RemoteSnapshotFrame } from '@packages/types'
+import { REMOTE_FIELD_SET_EVENT, REMOTE_SHADOW_ATTACHED_EVENT } from '@packages/types/src/injection'
+import type { RemoteSnapshotChange, RemoteSnapshotDocument, RemoteSnapshotElementState, RemoteSnapshotFrame, RemoteSnapshotPath } from '@packages/types'
 import { REMOTE_SNAPSHOT_ID_ATTR } from '@packages/types/src/remote-snapshot-key'
 
 // the global a frame that is only captured for snapshots gets instead of the full agent
@@ -120,6 +120,11 @@ const encodeCanvas = (canvas: HTMLCanvasElement) => {
   })
 }
 
+const hasPasswordValue = (root: ParentNode): boolean => {
+  return Array.from(root.querySelectorAll('input[value]')).some(isPassword) ||
+    Array.from(root.querySelectorAll('template')).some((template) => isTag(template, 'template') && hasPasswordValue(template.content))
+}
+
 // A password's `value` attribute, which a framework such as React keeps in step with what was typed,
 // is removed from the copy, a <template>'s content included
 const stripPasswordValues = (root: ParentNode) => {
@@ -148,11 +153,73 @@ interface DocumentWatch {
   // the elements with an open shadow root, found in what is added to the page, and from the AUT
   // script's report of an element in the page getting one
   hosts: Set<Element>
+  // what changed since the markup the page last sent whole, while its snapshots send changes
+  delta?: DeltaState
+  // set once the page's markup doesn't parse back to the same page, after which its snapshots copy it
+  copyOnly?: boolean
+  // whether a snapshot has read every element's scroll position yet
+  scrollsRead?: boolean
+}
+
+interface DeltaState {
+  id: string
+  html: string
+  // the elements and shadow roots whose children changed, and the elements whose attributes did
+  children: Set<Element | ShadowRoot>
+  attributes: Set<Element>
+  // the form fields whose state may differ from their markup
+  fields: Set<Element>
 }
 
 const isElement = (target: unknown): target is Element => typeof target === 'object' && target !== null && Reflect.get(target, 'nodeType') === Node.ELEMENT_NODE
 
 const OBSERVED = { subtree: true, childList: true, attributes: true, characterData: true }
+
+// by string tag, since WebKit gives a template's content a `host` too
+const isShadowRoot = (node: Node): node is ShadowRoot => Object.prototype.toString.call(node) === '[object ShadowRoot]'
+
+const isDocumentOrShadowRoot = (node: Node): node is Document | ShadowRoot => node.nodeType === Node.DOCUMENT_NODE || isShadowRoot(node)
+
+// the node whose children a mutation record changed, as the markup holds it; a template's content
+// is compared by each capture instead
+const changedParent = (node: Node | null): Element | ShadowRoot | 'document' | undefined => {
+  if (!node) {
+    return undefined
+  }
+
+  if (node.nodeType === Node.DOCUMENT_NODE) {
+    return 'document'
+  }
+
+  return isElement(node) || isShadowRoot(node) ? node : undefined
+}
+
+// The fields whose state a change to `el` can change: checking a radio unchecks the others in its
+// group, and selecting an option deselects the others
+const fieldsTouchedBy = (el: Element): Element[] => {
+  if (isTag(el, 'form')) {
+    return Array.from(el.querySelectorAll('input, textarea, option'))
+  }
+
+  if (isTag(el, 'select')) {
+    return Array.from(el.querySelectorAll('option'))
+  }
+
+  if (isTag(el, 'option')) {
+    const select = el.closest('select')
+
+    return select ? Array.from(select.querySelectorAll('option')) : [el]
+  }
+
+  if (isTag(el, 'input') && el.type === 'radio' && el.name) {
+    const root = el.getRootNode()
+    const group = isDocumentOrShadowRoot(root) ? root.querySelectorAll('input') : []
+
+    return Array.from(group).filter((input) => input.type === 'radio' && input.name === el.name)
+  }
+
+  return isTag(el, 'input') || isTag(el, 'textarea') ? [el] : []
+}
 
 const watchDocument = (doc: Document): DocumentWatch => {
   const observed = new WeakSet<Node>()
@@ -169,6 +236,13 @@ const watchDocument = (doc: Document): DocumentWatch => {
         watch.hosts.add(el)
         watch.observe(shadowRoot)
         findHosts(shadowRoot)
+
+        // the markup's parse has no shadow root to change, so the host is sent again with its parent
+        const parent = watch.delta && changedParent(el.parentNode)
+
+        if (parent && parent !== 'document') {
+          watch.delta?.children.add(parent)
+        }
       }
     })
   }
@@ -176,6 +250,24 @@ const watchDocument = (doc: Document): DocumentWatch => {
   const note = (records: MutationRecord[]) => {
     records.forEach((record) => {
       changed = true
+
+      if (record.type === 'childList') {
+        generations.set(record.target, (generations.get(record.target) ?? 0) + 1)
+      }
+
+      if (watch.delta) {
+        if (record.type === 'attributes' && isElement(record.target)) {
+          watch.delta.attributes.add(record.target)
+        } else {
+          const parent = changedParent(record.type === 'characterData' ? record.target.parentNode : record.target)
+
+          if (parent === 'document') {
+            watch.delta = undefined
+          } else if (parent) {
+            watch.delta.children.add(parent)
+          }
+        }
+      }
 
       record.addedNodes.forEach((node) => {
         if (isElement(node)) {
@@ -190,6 +282,14 @@ const watchDocument = (doc: Document): DocumentWatch => {
   const noteScroll = (event: Event) => {
     if (isElement(event.target)) {
       watch.scrolled.add(event.target)
+    }
+  }
+
+  const noteField = (event: Event) => {
+    const [target] = event.composedPath()
+
+    if (watch.delta && isElement(target)) {
+      fieldsTouchedBy(target).forEach((field) => watch.delta?.fields.add(field))
     }
   }
 
@@ -231,6 +331,10 @@ const watchDocument = (doc: Document): DocumentWatch => {
 
   watch.observe(doc)
   doc.defaultView?.addEventListener(REMOTE_SHADOW_ATTACHED_EVENT, noteShadowRoot, { capture: true })
+
+  for (const type of ['input', 'change', 'reset', REMOTE_FIELD_SET_EVENT]) {
+    doc.defaultView?.addEventListener(type, noteField, { capture: true, passive: true })
+  }
 
   if (doc.documentElement) {
     findHosts(doc.documentElement)
@@ -334,17 +438,40 @@ class StaleCopy extends Error {}
 // level, and 'shadow' where it steps from a host into the host's shadow root.
 type PathStep = number | 'shadow'
 
-const pathOf = (el: Element): PathStep[] | undefined => {
+// how many times each node's children have changed, which an element's cached index is good for
+const generations = new WeakMap<Node, number>()
+const indexes = new WeakMap<Element, { parent: Node, generation: number, index: number }>()
+
+// An element's index among its parent's element children. A capture takes the page's mutation
+// records first, so a parent whose children changed has a new generation.
+const indexOf = (el: Element) => {
+  const parent = el.parentNode
+  const generation = parent ? generations.get(parent) ?? 0 : 0
+  const cached = indexes.get(el)
+
+  if (cached && cached.parent === parent && cached.generation === generation) {
+    return cached.index
+  }
+
+  let index = 0
+
+  for (let sibling = el.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+    index++
+  }
+
+  if (parent) {
+    indexes.set(el, { parent, generation, index })
+  }
+
+  return index
+}
+
+// from the document, or from `from` when given
+const pathOf = (el: Element, from?: Node): PathStep[] | undefined => {
   const steps: PathStep[] = []
 
   for (let node: Element = el; ;) {
-    let index = 0
-
-    for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
-      index++
-    }
-
-    steps.push(index)
+    steps.push(indexOf(node))
 
     const parent = node.parentNode
 
@@ -352,19 +479,17 @@ const pathOf = (el: Element): PathStep[] | undefined => {
       return undefined
     }
 
-    if (parent.nodeType === Node.DOCUMENT_NODE) {
+    if (parent === from || (!from && parent.nodeType === Node.DOCUMENT_NODE)) {
       return steps.reverse()
     }
 
     if (parent.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
-      const host = Reflect.get(parent, 'host')
-
-      if (!isElement(host)) {
+      if (!isShadowRoot(parent)) {
         return undefined
       }
 
       steps.push('shadow')
-      node = host
+      node = parent.host
     } else if (isElement(parent)) {
       node = parent
     } else {
@@ -425,11 +550,36 @@ const pairMatches = (live: ParentNode, copy: ParentNode, selector: string, visit
   }
 }
 
-interface CloneResult {
-  document: ClonedDocument
+interface LiveHost {
+  host: Element
+  shadowRoot: ShadowRoot
+  steps: PathStep[]
+}
+
+// the hosts still in `current`, outer ones first, so each one is reached through its host's
+const liveHosts = (watch: DocumentWatch, current: Document): LiveHost[] => {
+  return Array.from(watch.hosts).flatMap((host) => {
+    const shadowRoot = host.shadowRoot
+    const steps = shadowRoot && host.ownerDocument === current && host.isConnected ? pathOf(host) : undefined
+
+    if (!shadowRoot || !steps) {
+      watch.hosts.delete(host)
+
+      return []
+    }
+
+    return [{ host, shadowRoot, steps }]
+  }).sort((a, b) => shadowDepth(a.steps) - shadowDepth(b.steps))
+}
+
+// what a capture collects across its documents
+interface CaptureContext {
+  highlight: ReadonlySet<Element>
+  subjectPath: ReadonlySet<Element>
+  hopFrames: boolean
   // the cross-origin iframes the snapshot names by index, for the server's frame hops
   remoteFrames: Element[]
-  // the canvases' PNG data URLs, by the `canvasEncoding` of each canvas in `document`
+  // the canvases' PNG data URLs, by each canvas's `canvasEncoding`
   encoding: Promise<string | undefined>[]
 }
 
@@ -440,10 +590,10 @@ interface CloneResult {
 // A document's last copy is reused while a MutationObserver reports no change. Scroll positions are
 // read from every element on a document's first capture only, then from the elements in its watch's
 // `scrolled` and the highlighted subjects' ancestors.
-const cloneDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames: boolean, fresh = false): CloneResult => {
-  const remoteFrames: Element[] = []
-  const encoding: Promise<string | undefined>[] = []
-  const subjectPath = withAncestors(highlight)
+const cloneDocument = (doc: Document, context: CaptureContext, fresh = false): ClonedDocument => {
+  const { highlight, subjectPath, hopFrames, remoteFrames, encoding } = context
+  const framesBefore = remoteFrames.length
+  const encodingBefore = encoding.length
 
   const capture = (current: Document): ClonedDocument => {
     const watch = watchOf(current)
@@ -465,19 +615,7 @@ const cloneDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames
       return state
     }
 
-    // the hosts still in this document, outer ones first, so each one's copy is reached through its host's
-    const hosts = Array.from(watch.hosts).flatMap((host) => {
-      const shadowRoot = host.shadowRoot
-      const steps = shadowRoot && host.ownerDocument === current && host.isConnected ? pathOf(host) : undefined
-
-      if (!shadowRoot || !steps) {
-        watch.hosts.delete(host)
-
-        return []
-      }
-
-      return [{ host, shadowRoot, steps }]
-    }).sort((a, b) => shadowDepth(a.steps) - shadowDepth(b.steps))
+    const hosts = liveHosts(watch, current)
 
     const liveRoots: (Document | ShadowRoot)[] = [current, ...hosts.map(({ shadowRoot }) => shadowRoot)]
 
@@ -629,10 +767,13 @@ const cloneDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames
   }
 
   try {
-    return { document: capture(doc), remoteFrames, encoding }
+    return capture(doc)
   } catch (err) {
     if (err instanceof StaleCopy && !fresh) {
-      return cloneDocument(doc, highlight, hopFrames, true)
+      remoteFrames.length = framesBefore
+      encoding.length = encodingBefore
+
+      return cloneDocument(doc, context, true)
     }
 
     throw err
@@ -651,6 +792,8 @@ const markups = new WeakMap<Element, CopyMarkup>()
 const MARKUP_PREFIX = Math.random().toString(36).slice(2)
 let markupCount = 0
 
+const nextMarkupId = () => `${MARKUP_PREFIX}-${markupCount++}`
+
 const markupOf = (root: Element, doctypeText: string): CopyMarkup => {
   let markup = markups.get(root)
 
@@ -663,7 +806,7 @@ const markupOf = (root: Element, doctypeText: string): CopyMarkup => {
   stripPasswordValues(root)
   shadowRoots.forEach(stripPasswordValues)
 
-  markup = { id: `${MARKUP_PREFIX}-${markupCount++}`, html: serializeRoot(root, doctypeText, shadowRoots) }
+  markup = { id: nextMarkupId(), html: serializeRoot(root, doctypeText, shadowRoots) }
   markups.set(root, markup)
 
   return markup
@@ -724,11 +867,475 @@ const countCopied = (cloned: ClonedDocument): number => {
   return count
 }
 
+interface ParseHTMLUnsafe {
+  parseHTMLUnsafe: (html: string) => Document
+}
+
+// Document.parseHTMLUnsafe and setHTMLUnsafe are newer than this TypeScript's DOM types
+const hasParseHTMLUnsafe = (ctor: unknown): ctor is ParseHTMLUnsafe => typeof Reflect.get(Object(ctor), 'parseHTMLUnsafe') === 'function'
+
+interface SetHTMLUnsafe {
+  setHTMLUnsafe: (html: string) => void
+}
+
+const hasSetHTMLUnsafe = (node: object): node is SetHTMLUnsafe => typeof Reflect.get(node, 'setHTMLUnsafe') === 'function'
+
+// a template's content through innerHTML, which WebKit's getHTML and setHTMLUnsafe don't reach
+const htmlOf = (node: Element | ShadowRoot, shadowRoots: ShadowRoot[]): string => {
+  if (isElement(node) && isTag(node, 'template')) {
+    return node.innerHTML
+  }
+
+  const getHTML = Reflect.get(node, 'getHTML')
+
+  if (typeof getHTML !== 'function') {
+    throw new Error('This browser can\'t serialize a document with its shadow roots.')
+  }
+
+  return String(getHTML.call(node, { serializableShadowRoots: false, shadowRoots }))
+}
+
+// whether `node` is in `container`'s children, at any depth, shadow roots included; an element's
+// own shadow root isn't among its children
+const isWithin = (node: Node, container: Node) => {
+  for (let current: Node | null = node; current; current = isShadowRoot(current) ? current.host : current.parentNode) {
+    if (current === container) {
+      return true
+    }
+
+    if (isShadowRoot(current) && current.host === container) {
+      return false
+    }
+  }
+
+  return false
+}
+
+// whether a change to an ancestor's children already holds `node`
+const isCoveredBy = (node: Element | ShadowRoot, children: ReadonlySet<Node>) => {
+  for (let current = isShadowRoot(node) ? node.host : node; ;) {
+    const parent = current.parentNode
+
+    if (!parent) {
+      return false
+    }
+
+    if (children.has(parent)) {
+      return true
+    }
+
+    if (isShadowRoot(parent)) {
+      current = parent.host
+    } else if (isElement(parent)) {
+      current = parent
+    } else {
+      return false
+    }
+  }
+}
+
+// Whether the runner's parse of `html` as `node`'s children is the page's: the parser moves or adds
+// elements in markup a script built, such as a <tr> straight in a <table>, which a path then misses
+const roundTrips = (node: Element | ShadowRoot, html: string, inner: readonly LiveHost[]) => {
+  try {
+    const like = isShadowRoot(node) ? node.host : node
+    const context = inertDocument.createElementNS(like.namespaceURI, like.localName)
+    const target: Element | ShadowRoot = isShadowRoot(node) ? context.attachShadow({ mode: 'open' }) : context
+
+    if (isTag(context, 'template')) {
+      context.innerHTML = html
+    } else if (hasSetHTMLUnsafe(target)) {
+      target.setHTMLUnsafe(html)
+    } else {
+      return false
+    }
+
+    const parsedRoots: ShadowRoot[] = []
+
+    for (const { host } of inner) {
+      const steps = pathOf(host, node)
+      const shadowRoot = steps && resolvePath(target, steps)?.shadowRoot
+
+      if (!shadowRoot) {
+        return false
+      }
+
+      parsedRoots.push(shadowRoot)
+    }
+
+    return htmlOf(target, parsedRoots) === html
+  } catch (err) {
+    return false
+  }
+}
+
+const fieldState = (el: Element): RemoteSnapshotElementState | undefined => {
+  if (isTag(el, 'input')) {
+    if (el.value === el.defaultValue && el.checked === el.defaultChecked) {
+      return undefined
+    }
+
+    // a file input's value is a placeholder path, which the runner can't set
+    if (el.type === 'password') {
+      return { value: '*'.repeat(el.value.length), checked: el.checked }
+    }
+
+    return el.type === 'file' ? { checked: el.checked } : { value: el.value, checked: el.checked }
+  }
+
+  if (isTag(el, 'textarea')) {
+    return el.value === el.defaultValue ? undefined : { value: el.value }
+  }
+
+  if (isTag(el, 'option')) {
+    return el.selected === el.defaultSelected ? undefined : { selected: el.selected }
+  }
+
+  return undefined
+}
+
+// the fields under `root` whose state differs from their markup
+const changedFields = (root: ParentNode) => Array.from(root.querySelectorAll('input, textarea, option')).filter((el) => fieldState(el) !== undefined)
+
+// The page's markup, if the runner's parse of it is the page. A password's `value` attribute
+// leaves the page to the copy, which removes it.
+const fullMarkup = (current: Document, hosts: readonly LiveHost[]): DeltaState | undefined => {
+  const root = current.documentElement
+  const shadowRoots = hosts.map(({ shadowRoot }) => shadowRoot)
+
+  if (!root || !hasParseHTMLUnsafe(Document) || [current, ...shadowRoots].some(hasPasswordValue)) {
+    return undefined
+  }
+
+  const html = serializeRoot(root, doctype(current), shadowRoots)
+  const parsed = Document.parseHTMLUnsafe(html)
+  const parsedRoots: ShadowRoot[] = []
+
+  for (const { steps } of hosts) {
+    const shadowRoot = resolvePath(parsed, steps)?.shadowRoot
+
+    if (!shadowRoot) {
+      return undefined
+    }
+
+    parsedRoots.push(shadowRoot)
+  }
+
+  if (!parsed.documentElement || serializeRoot(parsed.documentElement, doctype(parsed), parsedRoots) !== html) {
+    return undefined
+  }
+
+  return { id: nextMarkupId(), html, children: new Set(), attributes: new Set(), fields: new Set([current, ...shadowRoots].flatMap(changedFields)) }
+}
+
+// past this share of the markup's size, a snapshot sends the markup again instead of what changed
+const MAX_CHANGED_SHARE = 0.1
+
+// Each element or shadow root whose attributes or children changed since the markup, as they are
+// now, leaving out what a changed ancestor's children hold. Nothing outside these changed, so each
+// one's path in the page leads to it in the markup's parse too. Undefined when the markup should be
+// sent again.
+const changesSince = (current: Document, delta: DeltaState, hosts: readonly LiveHost[]): RemoteSnapshotChange[] | undefined => {
+  const changes: RemoteSnapshotChange[] = []
+  let size = 0
+
+  for (const node of new Set<Element | ShadowRoot>([...delta.children, ...delta.attributes])) {
+    const el = isShadowRoot(node) ? node.host : node
+
+    if (!el.isConnected || el.ownerDocument !== current || isCoveredBy(node, delta.children)) {
+      continue
+    }
+
+    const steps = pathOf(el)
+
+    if (!steps) {
+      return undefined
+    }
+
+    const change: RemoteSnapshotChange = { path: isShadowRoot(node) ? [...steps, 'shadow'] : steps }
+
+    if (isElement(node) && delta.attributes.has(node)) {
+      change.attributes = Array.from(node.attributes, ({ name, value }): [string, string] => [name, value])
+      size += change.attributes.reduce((total, [name, value]) => total + name.length + value.length, 0)
+    }
+
+    if (delta.children.has(node)) {
+      const inner = hosts.filter(({ host }) => host !== node && isWithin(host, node))
+      const innerRoots = inner.map(({ shadowRoot }) => shadowRoot)
+
+      if ([node, ...innerRoots].some(hasPasswordValue)) {
+        return undefined
+      }
+
+      const html = htmlOf(node, innerRoots)
+
+      if (!roundTrips(node, html, inner)) {
+        return undefined
+      }
+
+      ;[node, ...innerRoots].flatMap(changedFields).forEach((field) => delta.fields.add(field))
+      change.html = html
+      size += html.length
+    }
+
+    changes.push(change)
+  }
+
+  return size > delta.html.length * MAX_CHANGED_SHARE ? undefined : changes
+}
+
+type CapturedFrame =
+  | { kind: 'document', document: CapturedDocument }
+  | Exclude<RemoteSnapshotFrame, { kind: 'document' }>
+
+type DeltaDocument = Omit<RemoteSnapshotDocument, 'frames'> & { frames: Record<number, CapturedFrame> }
+
+// A document as one capture saw it: what changed since its markup, which is ready to send, or a copy
+// to serialize after the command
+type CapturedDocument = { kind: 'delta', document: DeltaDocument } | { kind: 'copy', cloned: ClonedDocument }
+
+const capturedFrame = (el: HTMLIFrameElement | HTMLFrameElement, context: CaptureContext): CapturedFrame => {
+  let child: Document | null = null
+
+  try {
+    child = el.contentDocument
+  } catch (err) {
+    // cross-origin
+  }
+
+  if (child?.documentElement && !context.hopFrames) {
+    return { kind: 'document', document: captureDocument(child, context) }
+  }
+
+  if (el.contentWindow) {
+    return { kind: 'remote', index: context.remoteFrames.push(el) - 1 }
+  }
+
+  return { kind: 'missing', reason: 'its document is not loaded' }
+}
+
+// each template's content as the last capture saw it
+const sentTemplates = new WeakMap<Element, string>()
+
+// Reads a document without changing it. The markup is sent once and then what changed since, so a
+// snapshot reads only what its watch saw change, and the elements it records state for.
+const captureDelta = (current: Document, watch: DocumentWatch, context: CaptureContext): DeltaDocument | undefined => {
+  watch.takeChanged()
+
+  const hosts = liveHosts(watch, current)
+  const liveRoots: (Document | ShadowRoot)[] = [current, ...hosts.map(({ shadowRoot }) => shadowRoot)]
+
+  // WebKit reports no mutations in a template's content to this world
+  liveRoots.forEach((root) => {
+    root.querySelectorAll('template').forEach((template) => {
+      const html = template.innerHTML
+      const sent = sentTemplates.get(template)
+
+      if (sent !== undefined && sent !== html) {
+        watch.delta?.children.add(template)
+      }
+
+      sentTemplates.set(template, html)
+    })
+  })
+
+  let delta = watch.delta
+  let changes = delta && changesSince(current, delta, hosts)
+
+  if (!delta || !changes) {
+    delta = watch.delta = fullMarkup(current, hosts)
+    changes = []
+
+    if (!delta) {
+      return undefined
+    }
+  }
+
+  const fields = delta.fields
+  const states = new Map<Element, RemoteSnapshotElementState>()
+  const frames = new Map<Element, CapturedFrame>()
+  const scrolled = new Set<Element>()
+
+  const stateOf = (el: Element) => {
+    let state = states.get(el)
+
+    if (!state) {
+      state = {}
+      states.set(el, state)
+    }
+
+    return state
+  }
+
+  fields.forEach((field) => {
+    if (!field.isConnected || field.ownerDocument !== current) {
+      // one added back is found in what changed
+      fields.delete(field)
+
+      return
+    }
+
+    const state = fieldState(field)
+
+    if (state) {
+      Object.assign(stateOf(field), state)
+    }
+  })
+
+  liveRoots.forEach((root) => {
+    root.querySelectorAll('style, link, canvas, iframe, frame').forEach((el) => {
+      if (hasSheet(el)) {
+        stateOf(el).css = sheetText(el.sheet)
+      } else if (isTag(el, 'canvas')) {
+        stateOf(el).canvasEncoding = context.encoding.push(encodeCanvas(el)) - 1
+      } else if (isFrame(el)) {
+        frames.set(el, capturedFrame(el, context))
+      }
+    })
+  })
+
+  const noteScroll = (el: Element) => {
+    if (el.scrollTop || el.scrollLeft) {
+      stateOf(el).scroll = [el.scrollLeft, el.scrollTop]
+      scrolled.add(el)
+    }
+  }
+
+  if (watch.scrollsRead) {
+    new Set([...watch.scrolled, ...context.subjectPath]).forEach((el) => {
+      if (el.ownerDocument === current && el.isConnected) {
+        noteScroll(el)
+      }
+    })
+  } else {
+    liveRoots.forEach((root) => root.querySelectorAll('*').forEach(noteScroll))
+    watch.scrollsRead = true
+  }
+
+  watch.scrolled = scrolled
+
+  context.highlight.forEach((el) => {
+    if (el.ownerDocument === current && el.isConnected) {
+      stateOf(el).highlight = true
+    }
+  })
+
+  const locate: RemoteSnapshotPath[] = []
+  const numbers = new Map<Element, number>()
+
+  const numberOf = (el: Element) => {
+    let number = numbers.get(el)
+
+    if (number === undefined) {
+      const steps = pathOf(el)
+
+      if (!steps) {
+        return undefined
+      }
+
+      number = locate.push(steps) - 1
+      numbers.set(el, number)
+    }
+
+    return number
+  }
+
+  const elements: Record<number, RemoteSnapshotElementState> = {}
+
+  states.forEach((state, el) => {
+    const number = numberOf(el)
+
+    if (number !== undefined) {
+      elements[number] = state
+    }
+  })
+
+  const adoptedSheets: RemoteSnapshotDocument['adoptedSheets'] = []
+  const documentSheets = adoptedCss(current)
+
+  if (documentSheets.length) {
+    adoptedSheets.push({ host: -1, css: documentSheets })
+  }
+
+  hosts.forEach(({ host, shadowRoot }) => {
+    const css = adoptedCss(shadowRoot)
+    const number = css.length ? numberOf(host) : undefined
+
+    if (number !== undefined) {
+      adoptedSheets.push({ host: number, css })
+    }
+  })
+
+  const capturedFrames: Record<number, CapturedFrame> = {}
+
+  frames.forEach((frame, el) => {
+    const number = numberOf(el)
+
+    if (number !== undefined) {
+      capturedFrames[number] = frame
+    }
+  })
+
+  const view = current.defaultView
+
+  return {
+    html: delta.html,
+    markup: delta.id,
+    keys: [],
+    baseUri: current.baseURI,
+    scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
+    elements,
+    adoptedSheets,
+    frames: capturedFrames,
+    changes,
+    locate,
+  }
+}
+
+const captureDocument = (current: Document, context: CaptureContext): CapturedDocument => {
+  const watch = watchOf(current)
+
+  if (!watch.copyOnly) {
+    const delta = captureDelta(current, watch, context)
+
+    if (delta) {
+      return { kind: 'delta', document: delta }
+    }
+
+    watch.copyOnly = true
+    watch.delta = undefined
+  }
+
+  return { kind: 'copy', cloned: cloneDocument(current, context) }
+}
+
+const serializeCaptured = (captured: CapturedDocument): RemoteSnapshotDocument => {
+  if (captured.kind === 'copy') {
+    return serializeClone(captured.cloned)
+  }
+
+  const frames: Record<number, RemoteSnapshotFrame> = {}
+
+  Object.entries(captured.document.frames).forEach(([number, frame]) => {
+    frames[Number(number)] = frame.kind === 'document' ? { kind: 'document', document: serializeCaptured(frame.document) } : frame
+  })
+
+  return { ...captured.document, frames }
+}
+
+const copiedIn = (captured: CapturedDocument): number => {
+  if (captured.kind === 'copy') {
+    return countCopied(captured.cloned)
+  }
+
+  return Object.values(captured.document.frames).reduce((count, frame) => count + (frame.kind === 'document' ? copiedIn(frame.document) : 0), 0)
+}
+
 interface KeptCapture {
   remoteFrames: Element[]
   encoding: Promise<string | undefined>[]
   // until serialized
-  cloned?: ClonedDocument
+  captured?: CapturedDocument
   copied: number
   serialized?: RemoteSnapshotDocument
 }
@@ -748,9 +1355,9 @@ const captures: Map<string, KeptCapture> = installed instanceof Map ? installed 
 Reflect.set(window, CAPTURES_GLOBAL, captures)
 
 const serializeKept = (kept: KeptCapture) => {
-  if (kept.cloned) {
-    kept.serialized = serializeClone(kept.cloned)
-    kept.cloned = undefined
+  if (kept.captured) {
+    kept.serialized = serializeCaptured(kept.captured)
+    kept.captured = undefined
     kept.copied = 0
   }
 
@@ -777,11 +1384,13 @@ const keepWithinBudget = (adding: number) => {
 // A subject in an iframe is marked in that frame's agent, which only the capture of that frame
 // sees, so a snapshot with a `mark` captures every iframe through its own hop.
 export const captureForServer = (capture: string, highlight: ReadonlySet<Element> = new Set(), mark?: string) => {
-  const { document: cloned, remoteFrames, encoding } = cloneDocument(document, highlight, mark !== undefined)
-  const copied = countCopied(cloned)
+  const context: CaptureContext = { highlight, subjectPath: withAncestors(highlight), hopFrames: mark !== undefined, remoteFrames: [], encoding: [] }
+  const captured = captureDocument(document, context)
+  const copied = copiedIn(captured)
+  const { remoteFrames, encoding } = context
 
   keepWithinBudget(copied)
-  captures.set(capture, { remoteFrames, encoding, cloned, copied })
+  captures.set(capture, { remoteFrames, encoding, captured, copied })
   Array.from(captures.keys()).slice(0, -KEPT_CAPTURES).forEach((key) => captures.delete(key))
 
   return { remoteFrames: remoteFrames.length }
@@ -811,9 +1420,11 @@ const withoutKnownMarkup = (doc: RemoteSnapshotDocument, known: ReadonlySet<stri
   return doc.markup && known.has(doc.markup) ? { ...doc, html: '', keys: [], frames } : { ...doc, frames }
 }
 
-// the capture's document as the runner restores it, once the page is idle
+// the capture's document as the runner restores it, once the page is idle when it holds a copy
 export const serializeCapture = async (capture: string, known: string[] = []): Promise<RemoteSnapshotDocument> => {
-  await idle()
+  if (captures.get(capture)?.copied) {
+    await idle()
+  }
 
   const kept = captures.get(capture)
   const serialized = kept && serializeKept(kept)
