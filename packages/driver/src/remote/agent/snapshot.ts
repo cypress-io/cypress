@@ -120,14 +120,25 @@ const encodeCanvas = (canvas: HTMLCanvasElement) => {
   })
 }
 
+const isTemplate = (root: ParentNode): root is HTMLTemplateElement => {
+  return root.nodeType === Node.ELEMENT_NODE && Reflect.get(root, 'localName') === 'template' && Reflect.get(root, 'namespaceURI') === 'http://www.w3.org/1999/xhtml'
+}
+
+// a <template>'s children are in its content, which querySelectorAll on the element doesn't reach
+const searchedIn = (root: ParentNode): ParentNode => (isTemplate(root) ? root.content : root)
+
 const hasPasswordValue = (root: ParentNode): boolean => {
-  return Array.from(root.querySelectorAll('input[value]')).some(isPassword) ||
-    Array.from(root.querySelectorAll('template')).some((template) => isTag(template, 'template') && hasPasswordValue(template.content))
+  const searched = searchedIn(root)
+
+  return Array.from(searched.querySelectorAll('input[value]')).some(isPassword) ||
+    Array.from(searched.querySelectorAll('template')).some((template) => isTag(template, 'template') && hasPasswordValue(template.content))
 }
 
 // A password's `value` attribute, which a framework such as React keeps in step with what was typed,
 // is removed from the copy, a <template>'s content included
-const stripPasswordValues = (root: ParentNode) => {
+const stripPasswordValues = (target: ParentNode) => {
+  const root = searchedIn(target)
+
   root.querySelectorAll('input[value]').forEach((el) => {
     if (isPassword(el)) {
       el.removeAttribute('value')

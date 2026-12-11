@@ -481,6 +481,19 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('keeps a password out of the snapshot when the app adds it to a template\'s content later', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<template id="sign-in"><p>Sign in</p></template>')`)
+    cy.then(() => takeSnapshot())
+    // built in the page, so the handler's own markup doesn't carry it
+    runInAut(`document.getElementById('sign-in').content.append(Object.assign(document.createElement('input'), { type: 'password', id: 'template-password' })); document.getElementById('sign-in').content.lastChild.setAttribute('value', ['Jacquard', 'Loom', '1804'].join('-'))`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes, 'what changed, rather than a copy').to.exist
+      expect(markupOf(doc)).to.include('id="template-password"')
+      expect(JSON.stringify(doc)).not.to.include('Jacquard-Loom')
+    })
+  })
+
   it('captures a value the app sets without an input event', () => {
     cy.then(() => takeSnapshot())
     runInAut(`document.getElementById('text').value = 'set by the app'`)
