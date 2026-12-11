@@ -7,6 +7,15 @@ const AUDIT_ORIGIN = 'http://www.foobar.com:3500'
 
 const expectStatus = (text: string) => cy.get('#status').should('have.text', text)
 
+// what the audit page and these tests keep on the AUT's window, which cy.evaluate callbacks read
+interface Window {
+  auditStore: { getState: () => { users: Record<number, { name: string }> } }
+  auditCalls?: number
+  // set some time after the page loads
+  lateStore: { value: string }
+  elements?: string
+}
+
 const AUDIT_CASES: Record<string, Record<string, () => void>> = {
   queries: {
     first: () => cy.get('.item').first().should('have.text', 'One'),
@@ -574,6 +583,298 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       expectFailure(done, '`cy.its()` was passed `{ multiple: true }`, which should only be used when the subject is an array')
 
       cy.get('#two').its('textContent', { multiple: true, timeout: 100 })
+    })
+  })
+
+  describe('cy.evaluate', () => {
+    const expectFailure = (done: Mocha.Done, message: string) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include(message)
+        done()
+      })
+    }
+
+    it('yields what the callback returns in the AUT\'s window', () => {
+      cy.evaluate(() => window.auditStore.getState().users[7].name).should('eq', 'Ada Lovelace')
+    })
+
+    it('passes args as the first argument', () => {
+      cy.evaluate({ args: { id: 7 } }, ({ id }) => window.auditStore.getState().users[id].name).should('eq', 'Ada Lovelace')
+    })
+
+    it('passes the elements a locator finds, then args', () => {
+      cy.get('.item').evaluate({ args: { separator: ', ' } }, (els: HTMLElement[], { separator }) => els.map((el) => el.textContent).join(separator))
+      .should('eq', 'One, Two, Three')
+    })
+
+    it('chains off any command that yields elements', () => {
+      const ids = (els: HTMLElement[]) => els.map((el) => el.id || el.textContent)
+
+      cy.contains('li', 'Two').evaluate(ids).should('deep.equal', ['two'])
+      cy.get('.item').first().evaluate(ids).should('deep.equal', ['One'])
+      cy.get('.item').last().evaluate(ids).should('deep.equal', ['Three'])
+      cy.get('#list').find('.two').evaluate(ids).should('deep.equal', ['two'])
+      cy.get('#two').siblings().evaluate(ids).should('deep.equal', ['One', 'Three'])
+      cy.getByRole('button', { name: 'Role button', native: false }).evaluate(ids).should('deep.equal', ['role-button'])
+      cy.get('#host').shadow().find('#in-shadow').evaluate(ids).should('deep.equal', ['in-shadow'])
+    })
+
+    it('reads a custom element\'s class property', () => {
+      cy.get('audit-slider').evaluate(([slider]: (HTMLElement & { value: number })[]) => slider.value).should('eq', 40)
+    })
+
+    it('reads a property the app set on an element', () => {
+      cy.get('#list').evaluate(([list]) => list.__vue_app__.config.globalProperties.$store.state.user).should('eq', 'Grace Hopper')
+    })
+
+    it('passes the document after cy.document()', () => {
+      cy.document().evaluate((doc: Document) => [doc.title, doc === document]).should('deep.equal', ['Audit Page', true])
+    })
+
+    it('passes the window after cy.window(), or the value at the path .its() added', () => {
+      cy.window().evaluate({ args: { id: 7 } }, (win: Window, { id }) => win.auditStore.getState().users[id].name).should('eq', 'Ada Lovelace')
+      cy.window().its('auditStore').evaluate((store: Window['auditStore']) => store.getState().users[7].name).should('eq', 'Ada Lovelace')
+    })
+
+    it('awaits a returned promise', () => {
+      cy.evaluate(() => new Promise((resolve) => setTimeout(() => resolve('resolved'), 50))).should('eq', 'resolved')
+      cy.evaluate(async () => 'async').should('eq', 'async')
+    })
+
+    it('yields undefined, and what toJSON returns, as JSON.stringify does', () => {
+      cy.evaluate(() => ({ missing: undefined, at: new Date(0), list: [1, 'two'] }))
+      .should('deep.equal', { missing: undefined, at: '1970-01-01T00:00:00.000Z', list: [1, 'two'] })
+    })
+
+    it('resolves a name the callback doesn\'t declare to the page\'s global', () => {
+      cy.evaluate(() => {
+        window.elements = 'the page\'s global'
+
+        // @ts-expect-error - a bare global, which the call's own variables mustn't shadow
+        return elements
+      }).should('eq', 'the page\'s global')
+    })
+
+    it('runs the callback again only when an assertion retries it', () => {
+      cy.evaluate(() => window.auditCalls = (window.auditCalls ?? 0) + 1)
+      cy.evaluate(() => window.auditCalls).should('eq', 1)
+      cy.evaluate(() => window.auditCalls = (window.auditCalls ?? 0) + 1).should('eq', 4)
+    })
+
+    it('retries a callback that throws until it stops', () => {
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          win.setTimeout(() => win.lateStore = { value: 'ready' }, 300)
+        },
+      })
+
+      cy.evaluate(() => window.lateStore.value).should('eq', 'ready')
+    })
+
+    it('fails with the error the callback threw', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet')
+        done()
+      })
+
+      // long enough for the first call to come back, which a slow browser can take more than 100ms to do
+      cy.evaluate({ timeout: 1000 }, () => {
+        throw new TypeError('no store yet')
+      })
+    })
+
+    it('fails naming the callback when its promise never settles', (done) => {
+      expectFailure(done, '`cy.evaluate()` is waiting for its callback to finish in the AUT. If the callback returns a promise, the promise hasn\'t settled.')
+
+      cy.evaluate({ timeout: 300 }, () => new Promise(() => {}))
+    })
+
+    it('fails when timeout isn\'t a number', (done) => {
+      expectFailure(done, '`cy.evaluate()` only accepts a `number` for its `timeout` option. You passed: `soon`')
+
+      // @ts-expect-error - a string timeout
+      cy.evaluate({ timeout: 'soon' }, () => 'ready')
+    })
+
+    it('shows the callback in the console props when it fails', (done) => {
+      let evaluateLog
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'evaluate') {
+          evaluateLog = log
+        }
+      })
+
+      cy.on('fail', () => {
+        const { props } = evaluateLog.invoke('consoleProps')
+
+        expect(props.Function).to.include('no store yet')
+        expect(props).not.to.have.property('Yielded')
+        done()
+      })
+
+      cy.evaluate({ timeout: 1000 }, () => {
+        throw new TypeError('no store yet')
+      })
+    })
+
+    it('shows only what the last attempt yielded in the console props', (done) => {
+      let evaluateLog
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'evaluate') {
+          evaluateLog = log
+        }
+      })
+
+      cy.on('fail', () => {
+        expect(evaluateLog.invoke('consoleProps').props).not.to.have.property('Yielded')
+        done()
+      })
+
+      // yields once, then the assertion retries it and it throws
+      cy.evaluate({ timeout: 1000 }, () => {
+        window.auditCalls = (window.auditCalls ?? 0) + 1
+
+        if (window.auditCalls > 1) {
+          throw new TypeError('the store reset')
+        }
+
+        return window.auditCalls
+      }).should('eq', 2)
+    })
+
+    it('doesn\'t log with { log: false }', () => {
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => logNames.push(attrs.name))
+      cy.evaluate({ log: false }, () => window.auditStore.getState().users[7].name).should('eq', 'Ada Lovelace')
+      cy.then(() => expect(logNames).not.to.include('evaluate'))
+    })
+
+    it('fails without a callback', (done) => {
+      expectFailure(done, '`cy.evaluate()` must be passed a callback function, optionally after an options object.')
+
+      // @ts-expect-error - a selector instead of a callback
+      cy.evaluate('#list')
+    })
+
+    it('fails when args holds a function', (done) => {
+      expectFailure(done, '`cy.evaluate()` only takes arguments that can be sent to the AUT as JSON')
+
+      cy.evaluate({ args: { onSave: () => {} } }, ({ onSave }) => typeof onSave)
+    })
+
+    it('fails with the query\'s error when it finds no elements', (done) => {
+      expectFailure(done, 'Expected to find element: `.not-an-item`, but never found it.')
+
+      cy.get('.not-an-item', { timeout: 100 }).evaluate((els) => els.length)
+    })
+
+    it('retries while a property on the window path is missing, then names it', (done) => {
+      expectFailure(done, 'The subject of `cy.evaluate()` doesn\'t exist: `window.checkout` is `undefined` in the AUT.')
+
+      cy.window().its('checkout.total').evaluate({ timeout: 1000 }, (total) => total)
+    })
+
+    it('retries while a property on the window path throws when read, then names it', (done) => {
+      expectFailure(done, 'The subject of `cy.evaluate()` can\'t be read: reading `window.lockedStore` in the AUT threw:\n\n> the store is locked')
+
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          Object.defineProperty(win, 'lockedStore', {
+            get () {
+              throw new Error('the store is locked')
+            },
+          })
+        },
+      })
+
+      cy.window().its('lockedStore.value').evaluate({ timeout: 1000 }, (value) => value)
+    })
+
+    it('waits for a window path the app sets later', () => {
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          win.setTimeout(() => win.lateStore = { value: 'ready' }, 300)
+        },
+      })
+
+      cy.window().its('lateStore').evaluate((store: Window['lateStore']) => store.value).should('eq', 'ready')
+    })
+
+    it('yields a deep value up to its depth limit', () => {
+      cy.evaluate(() => {
+        let value: Record<string, unknown> = { leaf: 'Ada Lovelace' }
+
+        for (let depth = 0; depth < 25; depth++) {
+          value = { child: value }
+        }
+
+        return value
+      }).then((value) => {
+        let node: any = value
+
+        for (let depth = 0; depth < 21; depth++) {
+          node = node.child
+        }
+
+        expect(node).to.eq('[Object]')
+      })
+    })
+
+    it('fails when the result is too large to send to the test', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned a value larger than 1,000,000 characters of JSON')
+
+      cy.evaluate(() => Array.from({ length: 50000 }, (_, id) => ({ id, name: 'Ada Lovelace', email: 'ada.lovelace@example.com' })))
+    })
+
+    it('waits for the page a callback navigates to before the next command', () => {
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => logNames.push(attrs.name))
+      cy.evaluate(() => {
+        location.assign('experimental-driver-audit.html?page=2')
+      })
+
+      cy.evaluate(() => location.search).then((search) => {
+        expect(search).to.eq('?page=2')
+        expect(logNames).to.include('page load')
+      })
+    })
+
+    it('fails without running the callback again when the page unloads before it finishes', (done) => {
+      expectFailure(done, 'The page unloaded before the callback finished, so it has no result to yield.')
+
+      cy.evaluate(() => {
+        location.assign('experimental-driver-audit.html?page=2')
+
+        return new Promise(() => {})
+      })
+    })
+
+    it('fails when the callback returns an element', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.evaluate(() => document.body)
+    })
+
+    it('fails when the callback returns a list of elements', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.get('.item').evaluate((els) => els)
+    })
+
+    it('fails when the callback returns a subclass of an element list', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.get('#fruit').evaluate(([select]: HTMLSelectElement[]) => select.options)
+    })
+
+    it('fails when chained off a value from the test', (done) => {
+      expectFailure(done, '`cy.evaluate()` can only be chained off elements, a document or a window from the AUT')
+
+      cy.wrap({ id: 7 }).evaluate(() => 1)
     })
   })
 
