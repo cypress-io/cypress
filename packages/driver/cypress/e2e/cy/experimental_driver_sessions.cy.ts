@@ -6,13 +6,13 @@ import { mapOrigins } from '../../../src/cy/commands/sessions/origins'
 const page = '/fixtures/experimental-driver-sessions.html'
 const otherSitePage = 'http://www.foobar.com:3500/fixtures/experimental-driver-sessions.html'
 const user = 'Ada Lovelace'
-const token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZGEifQ.4pcPyMD09olPSyXnrXCjTwXyr4BsezdI1AVTmud2fU4'
+const lastViewed = '/account/settings'
 const baseUrlOrigin = () => new URL(Cypress.config('baseUrl')!).origin
 
 const signIn = () => {
   cy.get('#sign-in').click()
   cy.get('#local').should('have.text', user)
-  cy.get('#session').should('have.text', token)
+  cy.get('#session').should('have.text', lastViewed)
 }
 
 const shouldBeSignedOut = () => {
@@ -74,7 +74,7 @@ describe('cy.session', () => {
     signInSession()
     cy.then(() => Cypress.session.getSession(user)).then((session) => {
       expect(session.localStorage).to.deep.equal([{ origin: baseUrlOrigin(), value: { user } }])
-      expect(session.sessionStorage?.map(({ origin }) => origin)).to.deep.equal([baseUrlOrigin()])
+      expect(session.sessionStorage).to.deep.equal([{ origin: baseUrlOrigin(), value: { lastViewed } }])
     })
   })
 
@@ -82,7 +82,7 @@ describe('cy.session', () => {
     signInSession()
     cy.visit(page)
     cy.get('#local').should('have.text', user)
-    cy.get('#session').should('have.text', token)
+    cy.get('#session').should('have.text', lastViewed)
   })
 })
 

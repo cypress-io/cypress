@@ -10,12 +10,12 @@
   <script>
     function show () {
       document.getElementById('local').textContent = localStorage.getItem('user') || ''
-      document.getElementById('session').textContent = sessionStorage.getItem('token') || ''
+      document.getElementById('session').textContent = sessionStorage.getItem('lastViewed') || ''
     }
 
     document.getElementById('sign-in').addEventListener('click', function () {
       localStorage.setItem('user', 'Ada Lovelace')
-      sessionStorage.setItem('token', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZGEifQ.4pcPyMD09olPSyXnrXCjTwXyr4BsezdI1AVTmud2fU4')
+      sessionStorage.setItem('lastViewed', '/account/settings')
       show()
     })
 
