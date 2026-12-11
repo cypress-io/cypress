@@ -139,13 +139,53 @@ describe('remote page hooks', () => {
       expect(cy.fail).not.toHaveBeenCalled()
     })
 
-    it('resolves that the page navigated away while a handler awaited', async () => {
-      const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.resolve({ errors: [], navigatedAway: true }))
+    const destroyed = new Error('Execution context was destroyed, most likely because of a navigation')
+
+    it('resolves that the page navigated away when a navigation started before the handlers failed', async () => {
+      const { Cypress, cy, pageHooks } = createPageHooksWith(() => {
+        pageHooks.onNavigationStarted()
+
+        return Promise.reject(destroyed)
+      })
 
       addLoadHandler(Cypress)
 
       await expect(pageHooks.onLoad()).resolves.toEqual('navigatedAway')
       expect(cy.fail).not.toHaveBeenCalled()
+    })
+
+    it('resolves that the page navigated away when the navigation is reported just after the failure', async () => {
+      const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.reject(destroyed))
+
+      addLoadHandler(Cypress)
+
+      const loading = pageHooks.onLoad()
+
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      pageHooks.onNavigationStarted()
+
+      await expect(loading).resolves.toEqual('navigatedAway')
+      expect(cy.fail).not.toHaveBeenCalled()
+    })
+
+    it('fails the test with the failure when no navigation started, even one that looks like a navigation', async () => {
+      vi.useFakeTimers()
+
+      try {
+        const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.reject(destroyed))
+
+        addLoadHandler(Cypress)
+        pageHooks.onNavigationStarted()
+
+        const loading = pageHooks.onLoad()
+
+        await vi.advanceTimersByTimeAsync(1000)
+
+        await expect(loading).resolves.toEqual('failed')
+        expect(cy.fail).toHaveBeenCalledExactlyOnceWith(destroyed, { async: true })
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('fails the test when the handlers don\'t finish within pageLoadTimeout', async () => {
@@ -168,12 +208,22 @@ describe('remote page hooks', () => {
     })
 
     it('fails the test when the handlers can\'t be run', async () => {
-      const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.reject(new Error('Cannot run the visit callbacks: no AUT context initialized')))
+      vi.useFakeTimers()
 
-      addLoadHandler(Cypress)
+      try {
+        const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.reject(new Error('Cannot run the visit callbacks: no AUT context initialized')))
 
-      await expect(pageHooks.onLoad()).resolves.toEqual('failed')
-      expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('no AUT context initialized') }), { async: true })
+        addLoadHandler(Cypress)
+
+        const loading = pageHooks.onLoad()
+
+        await vi.advanceTimersByTimeAsync(1000)
+
+        await expect(loading).resolves.toEqual('failed')
+        expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('no AUT context initialized') }), { async: true })
+      } finally {
+        vi.useRealTimers()
+      }
     })
   })
 

@@ -12,6 +12,8 @@ import { fromSerializedCallbackError, serializeCallback } from '.'
 
 type Emitter = Pick<EventEmitter2, 'on' | 'listeners'>
 
+const NAVIGATION_REPORT_GRACE_MS = 1000
+
 const isLoadResult = (value: unknown): value is RemotePageLoadResult => Array.isArray(_.get(value, 'errors'))
 
 // args reach the AUT as JSON, so ones JSON would throw on or change (a function, a Date, a cycle) are refused
@@ -30,6 +32,8 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
   const emitters: Emitter[] = [Cypress, cy]
   const sources = new WeakMap<PageListener['fn'], string>()
   let sent: RemotePageHook[] | undefined
+  let navigationsStarted = 0
+  const onNextNavigation: Array<() => void> = []
   let syncing: Promise<unknown> = Promise.resolve()
 
   const refusePageListeners = (emitter: Emitter) => {
@@ -73,6 +77,18 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
     return cy.fail(err, { async: true })
   }
 
+  // Whether the AUT started a navigation since `count` were seen. A navigation is reported when its request starts,
+  // before it destroys the document, but the report can arrive just after the failure it causes.
+  const navigatedSince = (count: number) => {
+    if (navigationsStarted > count) {
+      return Promise.resolve(true)
+    }
+
+    return new Promise<boolean>((resolve) => {
+      onNextNavigation.push(() => resolve(true))
+    }).timeout(NAVIGATION_REPORT_GRACE_MS).catch(Promise.TimeoutError, () => false)
+  }
+
   const toError = (error: RemotePageHookError) => {
     return fromSerializedCallbackError(_.omit(error, 'hook'), `A \`${error.hook}\` handler`)
   }
@@ -80,6 +96,11 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
   return {
     onListenersRemoved () {
       refusePageListeners(cy)
+    },
+
+    onNavigationStarted () {
+      navigationsStarted++
+      onNextNavigation.splice(0).forEach((resolve) => resolve())
     },
 
     // sends the window:before:load handlers when they've changed, which the first call of a spec always counts
@@ -114,6 +135,7 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
     // runs window:load handlers in the page that just loaded, failing the test with what the first one threw
     onLoad (): Promise<PageLoadStatus> {
       const timeout = Cypress.config('pageLoadTimeout')
+      const navigationsAtLoad = navigationsStarted
 
       return Promise.try((): PageLoadStatus | Promise<PageLoadStatus> => {
         const hooks = hooksFor('window:load')
@@ -125,10 +147,6 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
         return Promise.resolve(Cypress.automation('remote:page:hooks:on:load', { hooks }))
         .timeout(timeout)
         .then((result): PageLoadStatus => {
-          if (isLoadResult(result) && result.navigatedAway) {
-            return 'navigatedAway'
-          }
-
           if (isLoadResult(result) && result.errors.length) {
             fail(toError(result.errors[0]))
 
@@ -143,10 +161,17 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
 
         return 'failed'
       })
-      .catch((err): PageLoadStatus => {
-        fail(err)
+      .catch((err) => {
+        // a navigation destroys the document the handlers run in, which ends them
+        return navigatedSince(navigationsAtLoad).then((navigated): PageLoadStatus => {
+          if (navigated) {
+            return 'navigatedAway'
+          }
 
-        return 'failed'
+          fail(err)
+
+          return 'failed'
+        })
       })
     },
   }

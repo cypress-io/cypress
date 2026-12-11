@@ -384,6 +384,18 @@ describe('experimental driver page hooks', () => {
     cy.get('#probe-result', { timeout: 0 }).should('have.text', 'handled the page it went to')
   })
 
+  it('a window:load handler that starts a slow navigation resolves the visit on the page it went to', () => {
+    cy.onPage('window:load', async (win) => {
+      if (win.location.pathname.endsWith('experimental-driver-isolation.html')) {
+        win.location.href = '/timeout?ms=2500'
+        await new Promise((resolve) => win.setTimeout(resolve, 5000))
+      }
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('body', { timeout: 0 }).should('have.text', 'timeout')
+  })
+
   it('on refuses page events, pointing to onPage', () => {
     expect(() => cy.on('window:load', () => {}), 'cy.on').to.throw('Use `cy.onPage(')
     expect(() => Cypress.once('window:before:load', () => {}), 'Cypress.once').to.throw('Use `cy.onPage(')

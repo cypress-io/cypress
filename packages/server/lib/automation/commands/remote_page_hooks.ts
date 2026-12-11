@@ -1,12 +1,6 @@
-import Debug from 'debug'
 import { REMOTE_AUT_API } from '@packages/types'
 import type { RemotePageHook, RemotePageHookError, RemotePageLoadResult } from '@packages/types'
 import { IS_AUT_DOCUMENT, SERIALIZE_ERROR, withCyGuard, type AutScripts } from './remote_visit'
-
-const debug = Debug('cypress:server:automation:remote_page_hooks')
-
-const LEFT_DOCUMENT_ATTEMPTS = 10
-const LEFT_DOCUMENT_INTERVAL_MS = 100
 
 // the AUT frame's own http document: not the app's iframes, which the preload script also runs in, nor about:blank between tests
 const IS_AUT_MAIN_DOCUMENT = `window.parent === window.top && window !== window.top && ${IS_AUT_DOCUMENT} && /^https?:$/.test(location.protocol)`
@@ -33,14 +27,8 @@ export const beforeLoadHooksScript = (hooks: RemotePageHook[]) => {
   })()`
 }
 
-const LOAD_TOKEN_KEY = 'Symbol.for(\'cypress:remote:page:hooks:load\')'
-
-// whether the AUT still shows the document a load's handlers started in
-const sameDocumentExpression = (token: string) => `String(window[${LOAD_TOKEN_KEY}] === ${JSON.stringify(token)})`
-
-export const loadHooksExpression = (hooks: RemotePageHook[], token: string) => {
+export const loadHooksExpression = (hooks: RemotePageHook[]) => {
   return `(async () => {
-    window[${LOAD_TOKEN_KEY}] = ${JSON.stringify(token)}
     const errors = []
     if (/^https?:$/.test(location.protocol)) {
       ${runHooks(hooks, 'window:load', { awaitEach: true })}
@@ -79,35 +67,6 @@ export class RemotePageHooks {
       return { errors: [] }
     }
 
-    const token = `${Date.now()}-${Math.random()}`
-    let result: string
-
-    try {
-      result = await this.transport.evaluateInAut(loadHooksExpression(hooks, token), { awaitPromise: true })
-    } catch (err) {
-      if (await this.leftDocument(token)) {
-        debug('the page navigated away while window:load handlers awaited: %o', err)
-
-        return { errors: [], navigatedAway: true }
-      }
-
-      throw err
-    }
-
-    return JSON.parse(result)
-  }
-
-  // A navigation destroys the document an evaluation runs in, which fails it. The next document can take a moment
-  // to accept evaluations, so it's checked a few times before the failure counts as the AUT's own.
-  private async leftDocument (token: string) {
-    for (let attempt = 0; attempt < LEFT_DOCUMENT_ATTEMPTS; attempt++) {
-      try {
-        return await this.transport.evaluateInAut(sameDocumentExpression(token)) !== 'true'
-      } catch {
-        await new Promise((resolve) => setTimeout(resolve, LEFT_DOCUMENT_INTERVAL_MS))
-      }
-    }
-
-    return false
+    return JSON.parse(await this.transport.evaluateInAut(loadHooksExpression(hooks), { awaitPromise: true }))
   }
 }

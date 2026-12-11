@@ -240,8 +240,6 @@ export interface RemotePageHookError {
 
 export interface RemotePageLoadResult {
   errors: RemotePageHookError[]
-  // the page navigated away while a handler awaited, so the next page's load runs them again
-  navigatedAway?: boolean
 }
 
 export interface RemoteUncaughtException {
