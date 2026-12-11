@@ -1665,6 +1665,50 @@ describe('lib/network-runtime', () => {
     expect(armCall![1]).toStrictEqual({ requestId: 'network-sse-armed' })
   })
 
+  describe('a synchronous XHR', () => {
+    const driveSyncXhr = async (isProtocolEnabled: boolean) => {
+      const client = createCdpClient({ withBody: true })
+      const runtime = createCdpFetchRuntime({ ...baseDeps(), client })
+
+      runtime.networkProxy.setProtocolManager({ isProtocolEnabled } as any)
+
+      const onRequestPaused = await startCdpRuntime(runtime, client)
+      const request = {
+        requestId: 'sync-xhr-request',
+        networkId: 'network-sync-xhr',
+        url: 'https://example.test/api/profile.json',
+        resourceType: 'XHR' as const,
+      }
+      const handled = onRequestPaused(createPausedRequest({ ...request, requestHeaders: { 'x-cypress-is-sync-request': 'true' } }))
+
+      await flush()
+
+      await onRequestPaused(createPausedRequest({
+        ...request,
+        responseStatusCode: 200,
+        responseHeaders: [{ name: 'content-type', value: 'application/json' }, { name: 'content-length', value: '64' }],
+      }))
+
+      await flush()
+      await handled
+
+      return client
+    }
+
+    it('has its body read at the pause while Test Replay records', async () => {
+      const client = await driveSyncXhr(true)
+
+      expectBodyRead(client.send)
+      expectNotCalledWith(client.send, 'Network.streamResourceContent')
+    })
+
+    it('streams when Test Replay is not recording', async () => {
+      const client = await driveSyncXhr(false)
+
+      expectBodyNotRead(client.send)
+    })
+  })
+
   it('does not arm capture when the protocol manager reports isProtocolEnabled false', async () => {
     const client = createCdpClient()
     const runtime = createCdpFetchRuntime({ ...baseDeps(), client })

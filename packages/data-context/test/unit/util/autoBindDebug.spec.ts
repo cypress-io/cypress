@@ -68,6 +68,26 @@ describe('autoBindDebug', () => {
       expect(logged.some((line) => line.includes('calling add with args'))).toBe(true)
     })
 
+    it('passes every argument and `this` to the original method, and logs the arguments', () => {
+      class Greeter {
+        salutation = 'Hello'
+
+        constructor () {
+          return autoBindDebug(this)
+        }
+
+        greet (name: string, punctuation: string) {
+          return `${this.salutation}, ${name}${punctuation}`
+        }
+      }
+
+      const greeter = new Greeter()
+
+      expect(greeter.greet('Ada Lovelace', '!')).toBe('Hello, Ada Lovelace!')
+
+      expect(logged).toContainEqual(expect.stringMatching(/calling greet with args .*'Ada Lovelace'.*'!'/))
+    })
+
     it('logs and applies property writes', () => {
       const counter = new Counter()
 

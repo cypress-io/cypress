@@ -540,6 +540,24 @@ describe('lib/http/util/service-worker-manager', () => {
           }))).toBe(false)
         })
 
+        it('does not wait for a fetch event for a synchronous XHR', async () => {
+          vi.useFakeTimers()
+
+          try {
+            const result = manager.processBrowserPreRequest({
+              ...createBrowserPreRequest({ url: 'http://localhost:8080/foo.json' }),
+              headers: { 'x-cypress-is-sync-request': 'true' },
+            })
+
+            await vi.advanceTimersByTimeAsync(0)
+
+            expect(vi.getTimerCount()).toBe(0)
+            expect(await result).toBe(false)
+          } finally {
+            vi.useRealTimers()
+          }
+        })
+
         it('supports a pre-request that times out when it does not receive a fetch event', async () => {
           expect(await manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://localhost:8080/foo.js',

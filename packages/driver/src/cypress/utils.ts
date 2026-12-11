@@ -77,26 +77,26 @@ export default {
   },
 
   monkeypatchBefore (origFn, fn) {
-    return function () {
-      const newArgs = fn.apply(this, arguments)
+    return function (...args) {
+      const newArgs = fn.apply(this, args)
 
       if (newArgs !== undefined) {
         return origFn.apply(this, newArgs)
       }
 
-      return origFn.apply(this, arguments)
+      return origFn.apply(this, args)
     }
   },
 
   monkeypatchBeforeAsync (origFn, fn) {
-    return async function () {
-      const newArgs = await fn.apply(this, arguments)
+    return async function (...args) {
+      const newArgs = await fn.apply(this, args)
 
       if (newArgs !== undefined) {
         return origFn.apply(this, newArgs)
       }
 
-      return origFn.apply(this, arguments)
+      return origFn.apply(this, args)
     }
   },
 

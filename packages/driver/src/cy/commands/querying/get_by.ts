@@ -186,7 +186,7 @@ export const yieldMatches = (command, cy, log, matches: Element[], { matcherLabe
 }
 
 // A shadow root has no tag to show, so it's described by its host.
-const describeScope = ($scope: JQuery<GetByRoot> | undefined) => {
+export const describeScope = ($scope: JQuery<GetByRoot> | undefined) => {
   if (!$scope || $scope.is('body')) {
     return ''
   }
@@ -203,15 +203,15 @@ const describeScope = ($scope: JQuery<GetByRoot> | undefined) => {
 interface MissDetails {
   // A noun phrase, e.g. `an accessible element with the role "button"`.
   description: string
-  // The most recent search, if the query got far enough to run one.
-  search: Search | undefined
+  // Where the most recent search looked, from describeScope.
+  scope: string
   // Extra help for why nothing was found. Only computed when it's shown.
   hint?: () => string | undefined
 }
 
 // Rewrites an existence failure to say what the query looked for and where,
 // plus any hint about why nothing matched.
-export const explainMiss = (err, query: GetByQuery<any>, { description, search, hint }: MissDetails) => {
+export const explainMiss = (err, query: GetByQuery<any>, { description, scope, hint }: MissDetails) => {
   if (err.type !== 'existence') {
     return
   }
@@ -221,7 +221,7 @@ export const explainMiss = (err, query: GetByQuery<any>, { description, search, 
   const { message, docsUrl } = $errUtils.cypressErrByPath(err.negated ? 'get_by.found' : 'get_by.not_found', {
     args: {
       description,
-      scope: describeScope(search?.$scope),
+      scope,
       hints: hintText ? `\n\n${hintText}` : '',
       docsUrl: query.docsUrl,
     },
