@@ -364,6 +364,22 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('captures values the app sets as numbers or dates, by stepping or replacing a range, or through the options collection', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<input id="quantity" type="number" value="1"><input id="due" type="date"><textarea id="notes">Lovelace</textarea><select id="plan"><option>Starter</option><option>Team</option></select>')`)
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('quantity').valueAsNumber = 40; document.getElementById('quantity').stepUp(2); document.getElementById('due').valueAsDate = new Date(Date.UTC(2026, 0, 2)); document.getElementById('notes').setRangeText('Ada ', 0, 0); document.getElementById('plan').options.selectedIndex = 1`)
+    cy.get('#plan').should('have.value', 'Team')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).map(({ value }) => value)).to.include.members(['42', '2026-01-02', 'Ada Lovelace'])
+
+      const parsed = rebuilt(doc)
+      const selectedInPlan = Object.entries(doc.elements).filter(([, { selected }]) => selected).map(([number]) => resolveRemoteSnapshotPath(parsed, doc.locate![Number(number)])).filter((el) => el?.parentNode === parsed.getElementById('plan'))
+
+      expect(selectedInPlan.map((el) => el?.textContent)).to.deep.eq(['Team'])
+    })
+  })
+
   it('captures a radio that checking another in its group unchecked', () => {
     runInAut(`document.body.insertAdjacentHTML('beforeend', '<input type="radio" name="pet" value="cat" id="cat" checked><input type="radio" name="pet" value="dog" id="dog">')`)
     cy.then(() => takeSnapshot())
