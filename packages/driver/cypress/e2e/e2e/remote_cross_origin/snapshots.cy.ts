@@ -335,6 +335,16 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('sends only changes after an element is added to the page and removed again', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`const probe = document.documentElement.appendChild(document.createElement('fieldset')); probe.remove(); document.getElementById('static').setAttribute('data-state', 'changed')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes?.map(({ html }) => html), 'only attributes changed').to.deep.eq([undefined, undefined])
+      expect(markupOf(doc)).not.to.include('fieldset')
+    })
+  })
+
   it('captures a value the app sets without an input event', () => {
     cy.then(() => takeSnapshot())
     runInAut(`document.getElementById('text').value = 'set by the app'`)

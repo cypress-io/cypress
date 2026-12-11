@@ -167,6 +167,9 @@ interface DeltaState {
   // the elements and shadow roots whose children changed, and the elements whose attributes did
   children: Set<Element | ShadowRoot>
   attributes: Set<Element>
+  // nodes added to or removed from each parent's child list; a parent whose added nodes were all
+  // removed again, as a library's feature check does, has the children its markup has
+  childLists: Map<Element | ShadowRoot, { added: Set<Node>, removedFromMarkup: boolean }>
   // the form fields whose state may differ from their markup
   fields: Set<Element>
 }
@@ -221,6 +224,35 @@ const fieldsTouchedBy = (el: Element): Element[] => {
   return isTag(el, 'input') || isTag(el, 'textarea') ? [el] : []
 }
 
+const noteChildList = (delta: DeltaState, parent: Element | ShadowRoot, record: MutationRecord) => {
+  let change = delta.childLists.get(parent)
+
+  if (!change) {
+    change = { added: new Set(), removedFromMarkup: false }
+    delta.childLists.set(parent, change)
+  }
+
+  for (const node of record.removedNodes) {
+    if (!change.added.delete(node)) {
+      change.removedFromMarkup = true
+    }
+  }
+
+  record.addedNodes.forEach((node) => change.added.add(node))
+}
+
+const childrenChanged = (delta: DeltaState): Set<Element | ShadowRoot> => {
+  const changed = new Set(delta.children)
+
+  delta.childLists.forEach(({ added, removedFromMarkup }, parent) => {
+    if (removedFromMarkup || added.size) {
+      changed.add(parent)
+    }
+  })
+
+  return changed
+}
+
 const watchDocument = (doc: Document): DocumentWatch => {
   const observed = new WeakSet<Node>()
   let changed = true
@@ -263,6 +295,8 @@ const watchDocument = (doc: Document): DocumentWatch => {
 
           if (parent === 'document') {
             watch.delta = undefined
+          } else if (parent && record.type === 'childList') {
+            noteChildList(watch.delta, parent, record)
           } else if (parent) {
             watch.delta.children.add(parent)
           }
@@ -1025,7 +1059,7 @@ const fullMarkup = (current: Document, hosts: readonly LiveHost[]): DeltaState |
     return undefined
   }
 
-  return { id: nextMarkupId(), html, children: new Set(), attributes: new Set(), fields: new Set([current, ...shadowRoots].flatMap(changedFields)) }
+  return { id: nextMarkupId(), html, children: new Set(), attributes: new Set(), childLists: new Map(), fields: new Set([current, ...shadowRoots].flatMap(changedFields)) }
 }
 
 // past this share of the markup's size, a snapshot sends the markup again instead of what changed
@@ -1039,10 +1073,12 @@ const changesSince = (current: Document, delta: DeltaState, hosts: readonly Live
   const changes: RemoteSnapshotChange[] = []
   let size = 0
 
-  for (const node of new Set<Element | ShadowRoot>([...delta.children, ...delta.attributes])) {
+  const children = childrenChanged(delta)
+
+  for (const node of new Set<Element | ShadowRoot>([...children, ...delta.attributes])) {
     const el = isShadowRoot(node) ? node.host : node
 
-    if (!el.isConnected || el.ownerDocument !== current || isCoveredBy(node, delta.children)) {
+    if (!el.isConnected || el.ownerDocument !== current || isCoveredBy(node, children)) {
       continue
     }
 
@@ -1059,7 +1095,7 @@ const changesSince = (current: Document, delta: DeltaState, hosts: readonly Live
       size += change.attributes.reduce((total, [name, value]) => total + name.length + value.length, 0)
     }
 
-    if (delta.children.has(node)) {
+    if (children.has(node)) {
       const inner = hosts.filter(({ host }) => host !== node && isWithin(host, node))
       const innerRoots = inner.map(({ shadowRoot }) => shadowRoot)
 
