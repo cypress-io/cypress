@@ -392,6 +392,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     'have.prop in a .should() after .then()': () => {
       cy.get('#next-page').then(($el) => $el).should('have.prop', 'pathname', '/fixtures/experimental-driver-audit.html')
     },
+    'have.prop and match on a shadow root': () => cy.get('#host').shadow().should('have.prop', 'mode', 'open').and('not.match', '#host > button'),
     'have.prop and match retry until the element changes': () => {
       cy.get('#check').should('have.prop', 'indeterminate', false).and('not.match', '[data-state="ready"]')
       cy.get('#check').trigger('delayed-change')
