@@ -254,7 +254,9 @@ describe('experimental driver: command log snapshots', () => {
       const id = takeSnapshot(subject)
 
       // what test isolation does between tests, right after a failing command's snapshots
-      const loaded = new Cypress.Promise((resolve) => cy.once('window:load', resolve))
+      const loaded = new Cypress.Promise((resolve) => {
+        window.top!.document.querySelector('.aut-iframe')!.addEventListener('load', resolve, { once: true })
+      })
 
       Cypress.action('cy:url:changed', '')
 
