@@ -86,12 +86,19 @@ const testBeforeRunAsync = (test, Cypress) => {
   })
 }
 
+// These events fire after the test's result has been reported, so a rejecting
+// handler has no test left to fail. Log its error and let the run continue.
+const logRejectedHandler = (err: unknown) => {
+  // eslint-disable-next-line no-console
+  console.error(err)
+}
+
 const testBeforeAfterRunAsync = (test, Cypress, ...args) => {
   return Promise.try(() => {
     if (!fired(TEST_BEFORE_AFTER_RUN_ASYNC_EVENT, test)) {
       return fire(TEST_BEFORE_AFTER_RUN_ASYNC_EVENT, test, Cypress, ...args)
     }
-  })
+  }).catch(logRejectedHandler)
 }
 
 const testAfterRunAsync = (test, Cypress) => {
@@ -99,7 +106,7 @@ const testAfterRunAsync = (test, Cypress) => {
     if (!fired(TEST_AFTER_RUN_ASYNC_EVENT, test)) {
       return fire(TEST_AFTER_RUN_ASYNC_EVENT, test, Cypress)
     }
-  })
+  }).catch(logRejectedHandler)
 }
 
 const runnableAfterRunAsync = (runnable, Cypress) => {
