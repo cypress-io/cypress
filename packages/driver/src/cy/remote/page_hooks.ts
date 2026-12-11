@@ -74,7 +74,12 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
 
       if (!sent || !_.isEqual(hooks, sent)) {
         sent = hooks
-        syncing = Promise.resolve(Cypress.automation('remote:page:hooks:before:load', { hooks })).catch(() => {})
+        syncing = Promise.resolve(Cypress.automation('remote:page:hooks:before:load', { hooks })).catch(() => {
+          // so the next command sends them again
+          if (sent === hooks) {
+            sent = undefined
+          }
+        })
       }
 
       return syncing

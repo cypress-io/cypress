@@ -1,14 +1,17 @@
+import Debug from 'debug'
 import { REMOTE_AUT_API } from '@packages/types'
 import type { RemotePageHook, RemotePageHookError } from '@packages/types'
 import { IS_AUT_DOCUMENT, SERIALIZE_ERROR, withCyGuard, type AutScripts } from './remote_visit'
 
+const debug = Debug('cypress:server:automation:remote_page_hooks')
+
 // the AUT frame's own http document: not the app's iframes, which the preload script also runs in, nor about:blank between tests
 const IS_AUT_MAIN_DOCUMENT = `window.parent === window.top && window !== window.top && ${IS_AUT_DOCUMENT} && /^https?:$/.test(location.protocol)`
 
-const runHooks = (hooks: RemotePageHook[], hook: RemotePageHookError['hook']) => {
+const runHooks = (hooks: RemotePageHook[], hook: RemotePageHookError['hook'], { awaitEach = false } = {}) => {
   return hooks.map(({ source, args }) => {
     return `try {
-      (${withCyGuard(source)})(window, ${JSON.stringify(args)})
+      ${awaitEach ? 'await ' : ''}(${withCyGuard(source)})(window, ${JSON.stringify(args)})
     } catch (err) {
       errors.push({ hook: ${JSON.stringify(hook)}, ...(${SERIALIZE_ERROR})(err) })
     }`
@@ -28,9 +31,11 @@ export const beforeLoadHooksScript = (hooks: RemotePageHook[]) => {
 }
 
 export const loadHooksExpression = (hooks: RemotePageHook[]) => {
-  return `(() => {
+  return `(async () => {
     const errors = []
-    ${runHooks(hooks, 'window:load')}
+    if (/^https?:$/.test(location.protocol)) {
+      ${runHooks(hooks, 'window:load', { awaitEach: true })}
+    }
     return JSON.stringify({ errors })
   })()`
 }
@@ -65,6 +70,13 @@ export class RemotePageHooks {
       return { errors: [] }
     }
 
-    return JSON.parse(await this.transport.evaluateInAut(loadHooksExpression(hooks)))
+    try {
+      return JSON.parse(await this.transport.evaluateInAut(loadHooksExpression(hooks), { awaitPromise: true }))
+    } catch (err) {
+      // the handlers catch their own errors, so this is the page navigating away while one awaited, which ends it
+      debug('window:load handlers ended without a result: %o', err)
+
+      return { errors: [] }
+    }
   }
 }

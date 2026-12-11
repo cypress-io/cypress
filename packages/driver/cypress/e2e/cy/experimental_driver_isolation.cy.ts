@@ -367,6 +367,33 @@ describe('experimental driver page hooks', () => {
     cy.visit('/fixtures/experimental-driver-isolation.html')
   })
 
+  it('cy.visit waits for an async window:load handler', () => {
+    cy.onPage('window:load', async (win) => {
+      await new Promise((resolve) => win.setTimeout(resolve, 500))
+      const result = win.document.getElementById('probe-result')
+
+      if (result) {
+        result.textContent = 'async window:load done'
+      }
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#probe-result', { timeout: 0 }).should('have.text', 'async window:load done')
+  })
+
+  it('an async window:load handler that rejects fails the test', (done) => {
+    failsWith(done, (err) => {
+      expect(err.message).to.include('load hook rejected')
+    })
+
+    cy.onPage('window:load', async () => {
+      await null
+      throw new Error('load hook rejected')
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+  })
+
   it('a window:load handler that throws fails the test', (done) => {
     failsWith(done, (err) => {
       expect(err.message).to.include('load hook boom')

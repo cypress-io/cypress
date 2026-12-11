@@ -55,12 +55,31 @@ describe('remote page hooks', () => {
     ])
   })
 
-  it('runs window:load handlers and returns what they threw', () => {
+  it('runs window:load handlers and returns what they threw', async () => {
     const win = createWindow()
-    const result = JSON.parse(vm.runInContext(loadHooksExpression([setsAuth, { source: '() => { throw new TypeError(\'load boom\') }' }]), win))
+    const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth, { source: '() => { throw new TypeError(\'load boom\') }' }]), win))
 
     expect(win.auth).toEqual('tok_8f2c1a9e')
     expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load boom' })] })
+  })
+
+  it('awaits async window:load handlers in order and returns what they rejected with', async () => {
+    const win = createWindow()
+    const result = JSON.parse(await vm.runInContext(loadHooksExpression([
+      { source: 'async (win) => { await null; win.steps = [\'fetched\'] }' },
+      { source: 'async (win) => { win.steps.push(\'rendered\'); throw new TypeError(\'load rejected\') }' },
+    ]), win))
+
+    expect(win.steps).toEqual(['fetched', 'rendered'])
+    expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load rejected' })] })
+  })
+
+  it('skips window:load handlers on about:blank', async () => {
+    const win = createWindow({ protocol: 'about:' })
+    const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth]), win))
+
+    expect(win.auth).toBeUndefined()
+    expect(result).toEqual({ errors: [] })
   })
 
   describe('RemotePageHooks', () => {
@@ -94,7 +113,16 @@ describe('remote page hooks', () => {
       expect(transport.evaluateInAut).not.toHaveBeenCalled()
 
       await expect(pageHooks.onLoad([setsAuth])).resolves.toEqual({ errors: [] })
-      expect(transport.evaluateInAut).toHaveBeenCalledExactlyOnceWith(loadHooksExpression([setsAuth]))
+      expect(transport.evaluateInAut).toHaveBeenCalledExactlyOnceWith(loadHooksExpression([setsAuth]), { awaitPromise: true })
+    })
+
+    it('reports no errors when the page navigates away while a window:load handler awaits', async () => {
+      const transport = createTransport()
+      const pageHooks = new RemotePageHooks(transport)
+
+      transport.evaluateInAut.mockRejectedValue(new Error('Execution context was destroyed, most likely because of a navigation'))
+
+      await expect(pageHooks.onLoad([setsAuth])).resolves.toEqual({ errors: [] })
     })
   })
 })

@@ -18,7 +18,7 @@ export async function evaluateInFrameContext (expression: string,
         return await send('Runtime.evaluate', {
           expression,
           contextId,
-          awaitPromise,
+          ...(awaitPromise && { awaitPromise }),
         })
       } catch (e) {
         if (isError(e) && (e as Error).message.includes('Cannot find context with specified id')) {

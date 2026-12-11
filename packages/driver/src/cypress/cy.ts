@@ -606,12 +606,15 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
           const remoteLocation = await this.getCrossOriginRemoteLocation()
 
           cy.state('autLocation', remoteLocation)
-          this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
-          // marked here because its errors are Cypress errors, which the catch below would take for cross-origin failures
-          await this.driver.runPageLoadHooks?.().catch((err) => {
-            throw Object.assign(err, { isFromWindowLoadEvent: true })
-          })
+          // before app:window:load resolves a pending visit, so the visit waits for async handlers; marked here because
+          // its errors are Cypress errors, which the catch below would take for cross-origin failures
+          if (this.driver.runPageLoadHooks) {
+            await this.driver.runPageLoadHooks().catch((err) => {
+              throw Object.assign(err, { isFromWindowLoadEvent: true })
+            })
+          }
 
+          this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
           this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
         } catch (err: any) {
           // this catches errors thrown by user-registered event handlers
