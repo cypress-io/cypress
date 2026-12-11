@@ -4,7 +4,7 @@ import Promise from 'bluebird'
 import $dom from '../../dom'
 import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
-import { createRemoteEvaluator, fromEvaluatedValue, isRemoteSubject, isWindowLocator, resolveRemoteSubject } from '../remote'
+import { addMissingPathHint, createRemoteEvaluator, fromEvaluatedValue, isRemoteSubject, isWindowLocator, mapEvaluateResult, resolveRemoteSubject } from '../remote'
 import { extendLocator, extendWindowLocator } from '../remote/locators'
 
 const returnFalseIfThenable = (key, ...args): boolean => {
@@ -145,12 +145,12 @@ export default function (Commands, Cypress, cy, state) {
   // to allow the falsy value 0 to be used
   const isPath = (str) => (!!str || str === 0)
 
-  Commands.addQuery('its', function its (path, options: Partial<Cypress.Loggable & Cypress.Timeoutable> = {}, ...args) {
+  Commands.addQuery('its', function its (path, options: Partial<Cypress.Loggable & Cypress.Timeoutable & { multiple: boolean }> = {}, ...args) {
     // If we're being used in .invoke(), we us it. For any other current command (.its itself or a custom command),
     // we fall back to the .its() error messages.
     const cmd = this.get('name') === 'invoke' ? 'invoke' : 'its'
 
-    Cypress.ensure.isChildCommand(this, arguments, cy)
+    Cypress.ensure.isChildCommand(this, [path], cy)
 
     if (args.length) {
       $errUtils.throwErrByPath('invoke_its.invalid_num_of_args', { args: { cmd } })
@@ -181,9 +181,19 @@ export default function (Commands, Cypress, cy, state) {
     this.set('timeout', options.timeout)
     this.set('ensureExistenceFor', 'subject')
 
-    const evaluateRemote = createRemoteEvaluator(Cypress, 'its', path, [], cmd)
+    const evaluateRemote = createRemoteEvaluator(Cypress, 'its', path, [], !!options.multiple, cmd)
+    let lastRemote: Parameters<typeof addMissingPathHint>[4] | undefined
+    let lastResult: Parameters<typeof addMissingPathHint>[5] | undefined
+
+    this.set('onFail', (err) => {
+      if (lastRemote && lastResult) {
+        addMissingPathHint(err, cmd, path, !!options.multiple, lastRemote, lastResult)
+      }
+    })
 
     return (subject) => {
+      lastRemote = undefined
+
       if (subject == null) {
         $errUtils.throwErrByPath(`${cmd}.subject_null_or_undefined`, {
           args: { prop: path, cmd, value: subject },
@@ -203,20 +213,29 @@ export default function (Commands, Cypress, cy, state) {
 
       // the elements are in the AUT, so the property is read there
       if (isRemoteSubject(subject)) {
-        const result = evaluateRemote(subject)
-        const value = fromEvaluatedValue(subject, path, result)
+        const evaluation = evaluateRemote(subject)
+
+        lastResult = evaluation
+        lastRemote = subject
+
+        const value = mapEvaluateResult(cmd, !!options.multiple, evaluation, (result, index) => {
+          const itemValue = fromEvaluatedValue(subject, evaluation.step, !!options.multiple, result, index)
+
+          // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
+          if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
+            if (!result.has) {
+              $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd, prop: path, value: itemValue } })
+            }
+
+            $errUtils.throwErrByPath(`${cmd}.null_or_undefined_prop_value`, { args: { prop: path, value: itemValue } })
+          }
+
+          return itemValue
+        })
 
         cy.state('current') === this && log?.set({
           consoleProps: () => ({ Property: `.${path}`, Subject: subject.selector, Yielded: value }),
         })
-
-        if (value == null && !upcomingAssertion(this.get('next'))) {
-          if (!result.has) {
-            $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd, prop: path, value } })
-          }
-
-          $errUtils.throwErrByPath(`${cmd}.null_or_undefined_prop_value`, { args: { prop: path, value } })
-        }
 
         return value
       }
@@ -288,7 +307,15 @@ export default function (Commands, Cypress, cy, state) {
     this.set('_log', log)
 
     const itsFn = cy.now('its', path, options)
-    const invokeRemote = createRemoteEvaluator(Cypress, 'invoke', path, args, 'invoke')
+    const invokeRemote = createRemoteEvaluator(Cypress, 'invoke', path, args, !!options.multiple, 'invoke')
+    let lastRemote: Parameters<typeof addMissingPathHint>[4] | undefined
+    let lastResult: Parameters<typeof addMissingPathHint>[5] | undefined
+
+    this.set('onFail', (err) => {
+      if (lastRemote && lastResult) {
+        addMissingPathHint(err, 'invoke', path, !!options.multiple, lastRemote, lastResult)
+      }
+    })
 
     // .its() has an implicit assertions that the return value shouldn't be null, but
     // .invoke() has no such requirement. Removing ensureExistenceFor resets implicit
@@ -296,23 +323,30 @@ export default function (Commands, Cypress, cy, state) {
     this.set('ensureExistenceFor', null)
 
     return (subject) => {
+      lastRemote = undefined
+
       if (isWindowLocator(subject)) {
         $errUtils.throwErrByPath('experimental_driver.unsupported_subject', { args: { cmd: 'invoke' }, errProps: { retry: false } })
       }
 
       // the elements are in the AUT, so the method runs there
       if (isRemoteSubject(subject)) {
-        const result = invokeRemote(subject)
+        const evaluation = invokeRemote(subject)
 
-        if (result.notFunction !== undefined) {
-          if (!result.has) {
-            $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
+        lastResult = evaluation
+        lastRemote = subject
+
+        const value = mapEvaluateResult('invoke', !!options.multiple, evaluation, (result, index) => {
+          if (result.notFunction !== undefined) {
+            if (!result.has) {
+              $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
+            }
+
+            $errUtils.throwErrByPath('invoke.prop_not_a_function', { args: { prop: path, type: result.notFunction } })
           }
 
-          $errUtils.throwErrByPath('invoke.prop_not_a_function', { args: { prop: path, type: result.notFunction } })
-        }
-
-        const value = fromEvaluatedValue(subject, path, result)
+          return fromEvaluatedValue(subject, evaluation.step, !!options.multiple, result, index)
+        })
 
         log && cy.state('current') === this && log.set({
           consoleProps: () => ({ name: 'invoke', Function: `.${path}(${$utils.stringify(args)})`, Subject: subject.selector, 'With Arguments': args, Yielded: value }),

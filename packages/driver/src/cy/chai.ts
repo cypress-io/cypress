@@ -229,9 +229,9 @@ chai.use((chai, u) => {
     }
 
     chai.Assertion.overwriteMethod('match', (_super) => {
-      return (function (regExp) {
+      return (function (regExp, ...rest) {
         if (_.isRegExp(regExp) || $dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
-          return _super.apply(this, arguments)
+          return _super.call(this, regExp, ...rest)
         }
 
         const err = $errUtils.cypressErrByPath('chai.match_invalid_argument', { args: { regExp } })
@@ -242,7 +242,7 @@ chai.use((chai, u) => {
     })
 
     const containFn1 = (_super) => {
-      return (function (text) {
+      return (function (text, ...rest) {
         let obj = this._obj
 
         if (isElementSnapshot(obj)) {
@@ -255,7 +255,7 @@ chai.use((chai, u) => {
         }
 
         if (!($dom.isElement(obj))) {
-          return _super.apply(this, arguments)
+          return _super.call(this, text, ...rest)
         }
 
         const escText = escapeQuotes(
@@ -280,8 +280,8 @@ chai.use((chai, u) => {
     }
 
     const makeMethodChainable = (_super) => {
-      return (function () {
-        return _super.apply(this, arguments)
+      return (function (...args) {
+        return _super.apply(this, args)
       })
     }
 
@@ -290,12 +290,12 @@ chai.use((chai, u) => {
 
     chai.Assertion.overwriteChainableMethod('length',
       (_super) => {
-        return (function (length) {
+        return (function (length, ...rest) {
           let obj = this._obj
           const isRemote = isElementSnapshot(obj)
 
           if (!($dom.isJquery(obj) || $dom.isElement(obj) || isRemote)) {
-            return _super.apply(this, arguments)
+            return _super.call(this, length, ...rest)
           }
 
           length = $utils.normalizeNumber(length)
@@ -360,7 +360,7 @@ chai.use((chai, u) => {
     // chai registers `exist` and its `exists` alias as separate properties, so
     // overwrite both to keep Cypress's DOM-aware existence behavior consistent.
     const existAssertion = (_super) => {
-      return (function () {
+      return (function (...args) {
         const obj = this._obj
 
         if (isElementSnapshot(obj)) {
@@ -395,7 +395,7 @@ chai.use((chai, u) => {
 
         if (!($dom.isJquery(obj) || $dom.isElement(obj))) {
           try {
-            return _super.apply(this, arguments)
+            return _super.apply(this, args)
           } catch (e: any) {
             e.type = 'existence'
             throw e
@@ -548,11 +548,11 @@ chai.use((chai, u) => {
     const fns = _.functions(chai.assert)
 
     _.each(fns, (name) => {
-      fn[name] = function () {
+      fn[name] = function (...args) {
         state('assertUsed', true)
         captureUserInvocationStack(specWindow, state, overrideAssert)
 
-        return chai.assert[name].apply(this, arguments)
+        return chai.assert[name].apply(this, args)
       }
     })
 

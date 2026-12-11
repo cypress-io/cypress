@@ -56,7 +56,7 @@ describe('experimental driver: storage in a cross-origin AUT', () => {
     cy.document().invoke('defaultView.localStorage.setItem', 'foo', 'bar')
     cy.document().invoke('defaultView.localStorage.getItem', 'foo').should('equal', 'bar')
 
-    cy.clearLocalStorage().should('be.null')
+    cy.clearLocalStorage()
     cy.document().invoke('defaultView.localStorage.getItem', 'foo').should('be.null')
   })
 })

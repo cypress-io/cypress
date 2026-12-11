@@ -2,7 +2,7 @@ import dayjs from 'dayjs'
 
 // The AUT is cross-origin, so code reaches it as an inline handler rather than through cy.window()
 const runInAut = (code: string) => {
-  cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
+  cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
   cy.get('body').trigger('click', { force: true })
 }
 
@@ -19,7 +19,7 @@ const documentCookie = () => {
     setInterval(copy, 50)
   `)
 
-  return cy.get('body').invoke('attr', 'data-document-cookie')
+  return cy.get('body').invoke('getAttribute', 'data-document-cookie')
 }
 
 describe('experimental driver: cookie login in a cross-origin AUT', () => {
@@ -29,7 +29,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
   const getUsername = () => _.uniqueId('user')
 
   const verifyLoggedIn = (username, { cookieKey } = { cookieKey: 'user' }) => {
-    cy.get('h1').invoke('text').should('equal', `Welcome, ${username}!`)
+    cy.get('h1').its('textContent').should('equal', `Welcome, ${username}!`)
     cy.getCookie(cookieKey).its('value').should('equal', username)
   }
 
@@ -44,7 +44,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
 
     cy.location('host').should('equal', `${subdomain}.idp.com:${port}`)
     cy.get('h1')
-    .invoke('text')
+    .its('textContent')
     .should('equal', 'Not logged in')
 
     if (expectNullCookie) {
@@ -53,7 +53,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
   }
 
   const verifyLocalhostNotLoggedIn = () => {
-    cy.get('h1').invoke('text').should('equal', 'No user found')
+    cy.get('h1').its('textContent').should('equal', 'No user found')
   }
 
   // localhost sets the user cookie only at the end of the login redirects, which include a delayed
@@ -554,7 +554,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
       login(username)
 
       waitForIdpPage('/fixtures/auth/document-cookie.html')
-      cy.get('[data-cy="doc-cookie"]').invoke('text')
+      cy.get('[data-cy="doc-cookie"]').its('textContent')
       .should('include', `user=${username}`)
     })
 
@@ -674,7 +674,7 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
     it('reads a cookie the page sets with document.cookie while loading', () => {
       cy.get('[data-cy="document-cookie"]').click()
       documentCookie().should('include', 'name=value')
-      cy.get('[data-cy="doc-cookie"]').invoke('text').should('equal', 'name=value')
+      cy.get('[data-cy="doc-cookie"]').its('textContent').should('equal', 'name=value')
       cy.getCookie('name').should((cookie) => {
         expect(Cypress._.omit(cookie, 'expiry')).to.deep.equal({
           domain: 'www.foobar.com',
