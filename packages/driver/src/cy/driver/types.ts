@@ -13,6 +13,9 @@ interface VisitCallbacks {
 }
 
 // How the runner reaches the AUT. Only the members the experimental driver changes are optional.
+// how a page's load handlers ended: `navigatedAway` when the page left before they finished, so its load never ends
+export type PageLoadStatus = 'loaded' | 'failed' | 'navigatedAway'
+
 export interface Driver {
   // Registered ahead of the built-in commands. A built-in with the same name as one of these isn't registered.
   commands: CommandModule[]
@@ -23,9 +26,8 @@ export interface Driver {
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
   // errors the test's page handlers threw in the AUT before the page's scripts ran
   onRemotePageHookErrors?: (errors: RemotePageHookError[]) => void
-  // runs the test's page handlers once a page has loaded and fails the test with what the first one threw,
-  // resolving with whether the page navigated away before they finished
-  runPageLoadHooks?: () => Bluebird<{ navigatedAway: boolean }>
+  // runs the test's page handlers once a page has loaded and fails the test with what the first one threw
+  runPageLoadHooks?: () => Bluebird<PageLoadStatus>
   // cy.reset() removes every cy listener, including the driver's own
   onListenersRemoved?: () => void
   // runs before each command, so the AUT is up to date with what the test did before it

@@ -57,7 +57,7 @@ describe('remote page hooks', () => {
 
   it('runs window:load handlers and returns what they threw', async () => {
     const win = createWindow()
-    const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth, { source: '() => { throw new TypeError(\'load boom\') }' }]), win))
+    const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth, { source: '() => { throw new TypeError(\'load boom\') }' }], '1765411200000-0.42'), win))
 
     expect(win.auth).toEqual('tok_8f2c1a9e')
     expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load boom' })] })
@@ -68,7 +68,7 @@ describe('remote page hooks', () => {
     const result = JSON.parse(await vm.runInContext(loadHooksExpression([
       { source: 'async (win) => { await null; win.steps = [\'fetched\'] }' },
       { source: 'async (win) => { win.steps.push(\'rendered\'); throw new TypeError(\'load rejected\') }' },
-    ]), win))
+    ], '1765411200000-0.42'), win))
 
     expect(win.steps).toEqual(['fetched', 'rendered'])
     expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load rejected' })] })
@@ -76,7 +76,7 @@ describe('remote page hooks', () => {
 
   it('skips window:load handlers on about:blank', async () => {
     const win = createWindow({ protocol: 'about:' })
-    const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth]), win))
+    const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth], '1765411200000-0.42'), win))
 
     expect(win.auth).toBeUndefined()
     expect(result).toEqual({ errors: [] })
@@ -113,16 +113,54 @@ describe('remote page hooks', () => {
       expect(transport.evaluateInAut).not.toHaveBeenCalled()
 
       await expect(pageHooks.onLoad([setsAuth])).resolves.toEqual({ errors: [] })
-      expect(transport.evaluateInAut).toHaveBeenCalledExactlyOnceWith(loadHooksExpression([setsAuth]), { awaitPromise: true })
+      expect(transport.evaluateInAut).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('win.auth = token'), { awaitPromise: true })
     })
+
+    const destroyed = new Error('Execution context was destroyed, most likely because of a navigation')
 
     it('reports that the page navigated away while a window:load handler awaited', async () => {
       const transport = createTransport()
       const pageHooks = new RemotePageHooks(transport)
 
-      transport.evaluateInAut.mockRejectedValue(new Error('Execution context was destroyed, most likely because of a navigation'))
+      transport.evaluateInAut.mockRejectedValueOnce(destroyed).mockRejectedValueOnce(new Error('Unable to find valid context for frame')).mockResolvedValueOnce('false')
 
       await expect(pageHooks.onLoad([setsAuth])).resolves.toEqual({ errors: [], navigatedAway: true })
+    })
+
+    it('throws the failure when the AUT still shows the document the handlers ran in', async () => {
+      const transport = createTransport()
+      const pageHooks = new RemotePageHooks(transport)
+
+      transport.evaluateInAut.mockRejectedValueOnce(destroyed).mockResolvedValueOnce('true')
+
+      await expect(pageHooks.onLoad([setsAuth])).rejects.toBe(destroyed)
+    })
+
+    it('throws the failure when no document in the AUT answers', async () => {
+      vi.useFakeTimers()
+
+      try {
+        const transport = createTransport()
+        const pageHooks = new RemotePageHooks(transport)
+
+        transport.evaluateInAut.mockRejectedValue(destroyed)
+
+        const loading = pageHooks.onLoad([setsAuth]).catch((err) => err)
+
+        await vi.runAllTimersAsync()
+        expect(await loading).toBe(destroyed)
+        expect(transport.evaluateInAut).toHaveBeenCalledTimes(11)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('marks the document so a failure can tell whether the page left it', async () => {
+      const win = createWindow()
+
+      await vm.runInContext(loadHooksExpression([setsAuth], '1765411200000-0.42'), win)
+
+      expect(vm.runInContext('window[Symbol.for(\'cypress:remote:page:hooks:load\')]', win)).toEqual('1765411200000-0.42')
     })
   })
 })

@@ -116,7 +116,7 @@ describe('remote page hooks', () => {
     it('calls nothing when there are no window:load handlers', async () => {
       const { Cypress, pageHooks } = createPageHooksWith(() => Promise.resolve())
 
-      await expect(pageHooks.onLoad()).resolves.toEqual({ navigatedAway: false })
+      await expect(pageHooks.onLoad()).resolves.toEqual('loaded')
       expect(Cypress.automation).not.toHaveBeenCalled()
     })
 
@@ -125,8 +125,18 @@ describe('remote page hooks', () => {
 
       addLoadHandler(Cypress)
 
-      await expect(pageHooks.onLoad()).resolves.toEqual({ navigatedAway: false })
+      await expect(pageHooks.onLoad()).resolves.toEqual('failed')
       expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('dataset') }), { async: true })
+    })
+
+    it('resolves that the page loaded when every handler finished', async () => {
+      const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.resolve({ errors: [] }))
+
+      addLoadHandler(Cypress)
+
+      await expect(pageHooks.onLoad()).resolves.toEqual('loaded')
+      expect(Cypress.automation).toHaveBeenCalledOnce()
+      expect(cy.fail).not.toHaveBeenCalled()
     })
 
     it('resolves that the page navigated away while a handler awaited', async () => {
@@ -134,7 +144,7 @@ describe('remote page hooks', () => {
 
       addLoadHandler(Cypress)
 
-      await expect(pageHooks.onLoad()).resolves.toEqual({ navigatedAway: true })
+      await expect(pageHooks.onLoad()).resolves.toEqual('navigatedAway')
       expect(cy.fail).not.toHaveBeenCalled()
     })
 
@@ -150,7 +160,7 @@ describe('remote page hooks', () => {
 
         await vi.advanceTimersByTimeAsync(60000)
 
-        await expect(loading).resolves.toEqual({ navigatedAway: false })
+        await expect(loading).resolves.toEqual('failed')
         expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('within the `pageLoadTimeout` of 60000ms') }), { async: true })
       } finally {
         vi.useRealTimers()
@@ -162,7 +172,7 @@ describe('remote page hooks', () => {
 
       addLoadHandler(Cypress)
 
-      await expect(pageHooks.onLoad()).resolves.toEqual({ navigatedAway: false })
+      await expect(pageHooks.onLoad()).resolves.toEqual('failed')
       expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('no AUT context initialized') }), { async: true })
     })
   })

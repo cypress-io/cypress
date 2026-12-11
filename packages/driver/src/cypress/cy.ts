@@ -25,7 +25,7 @@ import type { IAssertions } from '../cy/assertions'
 import { create as createAssertions } from '../cy/assertions'
 import { bindToListeners } from '../cy/listeners'
 import { createDriver } from '../cy/driver'
-import type { Driver } from '../cy/driver/types'
+import type { Driver, PageLoadStatus } from '../cy/driver/types'
 import { $Chainer } from './chainer'
 import type { ITimer } from '../cy/timers'
 import { create as createTimer } from '../cy/timers'
@@ -601,8 +601,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
         // listeners time to be invoked prior to moving on, but not if
         // there is a cross-origin error and the cy.origin API is
         // not utilized
-        // the page navigated away while its load handlers awaited, so this load is for a page that's gone
-        let navigatedAway = false
+        let loadStatus: PageLoadStatus = 'loaded'
 
         try {
           // Get the location even if we're cross origin.
@@ -612,10 +611,11 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
           // before app:window:load resolves a pending visit, so the visit waits for async handlers
           if (this.driver.runPageLoadHooks) {
-            ({ navigatedAway } = await this.driver.runPageLoadHooks())
+            loadStatus = await this.driver.runPageLoadHooks()
           }
 
-          if (!navigatedAway) {
+          // a load whose handlers failed has already failed the test, and one the page left belongs to a page that's gone
+          if (loadStatus === 'loaded') {
             this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
             this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
           }
@@ -631,7 +631,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
           throw err
         } finally {
           // the next page's load ends the navigation
-          if (!navigatedAway) {
+          if (loadStatus !== 'navigatedAway') {
             this.isStable(true, 'load')
           }
         }

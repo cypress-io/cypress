@@ -7,6 +7,7 @@ import type { ICypress } from '../../cypress'
 import type { $Cy } from '../../cypress/cy'
 import type { StateFunc } from '../../cypress/state'
 import { getPageListener, isPageEvent, type PageEvent, type PageListener } from '../../cypress/page_listeners'
+import type { PageLoadStatus } from '../driver/types'
 import { fromSerializedCallbackError, serializeCallback } from '.'
 
 type Emitter = Pick<EventEmitter2, 'on' | 'listeners'>
@@ -111,35 +112,41 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
     },
 
     // runs window:load handlers in the page that just loaded, failing the test with what the first one threw
-    onLoad () {
+    onLoad (): Promise<PageLoadStatus> {
       const timeout = Cypress.config('pageLoadTimeout')
 
-      return Promise.try(() => {
+      return Promise.try((): PageLoadStatus | Promise<PageLoadStatus> => {
         const hooks = hooksFor('window:load')
 
         if (!hooks.length) {
-          return { navigatedAway: false }
+          return 'loaded'
         }
 
         return Promise.resolve(Cypress.automation('remote:page:hooks:on:load', { hooks }))
         .timeout(timeout)
-        .then((result) => {
-          if (isLoadResult(result) && result.errors.length) {
-            fail(toError(result.errors[0]))
+        .then((result): PageLoadStatus => {
+          if (isLoadResult(result) && result.navigatedAway) {
+            return 'navigatedAway'
           }
 
-          return { navigatedAway: isLoadResult(result) && !!result.navigatedAway }
+          if (isLoadResult(result) && result.errors.length) {
+            fail(toError(result.errors[0]))
+
+            return 'failed'
+          }
+
+          return 'loaded'
         })
       })
-      .catch(Promise.TimeoutError, () => {
+      .catch(Promise.TimeoutError, (): PageLoadStatus => {
         fail($errUtils.errByPath('experimental_driver.page_load_handler_timeout', { timeout }))
 
-        return { navigatedAway: false }
+        return 'failed'
       })
-      .catch((err) => {
+      .catch((err): PageLoadStatus => {
         fail(err)
 
-        return { navigatedAway: false }
+        return 'failed'
       })
     },
   }
