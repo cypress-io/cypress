@@ -1,3 +1,4 @@
+import { REMOTE_SHADOW_ATTACHED_EVENT } from '@packages/types/src/injection'
 import type { RemoteSnapshotDocument, RemoteSnapshotElementState, RemoteSnapshotFrame } from '@packages/types'
 import { REMOTE_SNAPSHOT_ID_ATTR } from '@packages/types/src/remote-snapshot-key'
 
@@ -135,42 +136,18 @@ const stripPasswordValues = (root: ParentNode) => {
   })
 }
 
-type ElementKind = 'input' | 'textarea' | 'option' | 'sheet' | 'canvas' | 'frame' | 'template' | 'noscript' | 'other'
-
-const kindOf = (el: Element): ElementKind => {
-  if (isTag(el, 'input')) return 'input'
-
-  if (isTag(el, 'textarea')) return 'textarea'
-
-  if (isTag(el, 'option')) return 'option'
-
-  if (hasSheet(el)) return 'sheet'
-
-  if (isTag(el, 'canvas')) return 'canvas'
-
-  if (isFrame(el)) return 'frame'
-
-  if (isTag(el, 'template')) return 'template'
-
-  return el.localName === 'noscript' ? 'noscript' : 'other'
-}
-
-interface ElementInfo {
-  kind: ElementKind
-  // cleared when the element's attributes change
-  key?: string
-}
-
 // What a document's last capture read that a later one can reuse until the page changes it
 interface DocumentWatch {
   observe: (root: Node) => boolean
   takeChanged: () => boolean
-  info: WeakMap<Node, ElementInfo>
   // the last capture's copy of the document, which the next reuses if nothing changed
   copy?: Element
   // the elements a later capture reads the scroll position of: those scrolled when the last capture
   // read them, and those that fired `scroll` since
   scrolled: Set<Element>
+  // the elements with an open shadow root, found in what is added to the page, and from the AUT
+  // script's report of an element in the page getting one
+  hosts: Set<Element>
 }
 
 const isElement = (target: unknown): target is Element => typeof target === 'object' && target !== null && Reflect.get(target, 'nodeType') === Node.ELEMENT_NODE
@@ -181,17 +158,30 @@ const watchDocument = (doc: Document): DocumentWatch => {
   const observed = new WeakSet<Node>()
   let changed = true
 
+  // `root` and the shadow roots in it, at every depth
+  const findHosts = (root: Element | ShadowRoot) => {
+    const found = isElement(root) ? [root, ...Array.from(root.querySelectorAll('*'))] : Array.from(root.querySelectorAll('*'))
+
+    found.forEach((el) => {
+      const shadowRoot = el.shadowRoot
+
+      if (shadowRoot && !watch.hosts.has(el)) {
+        watch.hosts.add(el)
+        watch.observe(shadowRoot)
+        findHosts(shadowRoot)
+      }
+    })
+  }
+
   const note = (records: MutationRecord[]) => {
     records.forEach((record) => {
       changed = true
 
-      if (record.type === 'attributes') {
-        const info = watch.info.get(record.target)
-
-        if (info) {
-          info.key = undefined
+      record.addedNodes.forEach((node) => {
+        if (isElement(node)) {
+          findHosts(node)
         }
-      }
+      })
     })
   }
 
@@ -200,6 +190,15 @@ const watchDocument = (doc: Document): DocumentWatch => {
   const noteScroll = (event: Event) => {
     if (isElement(event.target)) {
       watch.scrolled.add(event.target)
+    }
+  }
+
+  const noteShadowRoot = (event: Event) => {
+    const [host] = event.composedPath()
+
+    if (isElement(host) && host.shadowRoot) {
+      changed = true
+      findHosts(host)
     }
   }
 
@@ -226,11 +225,16 @@ const watchDocument = (doc: Document): DocumentWatch => {
 
       return was
     },
-    info: new WeakMap(),
     scrolled: new Set(),
+    hosts: new Set(),
   }
 
   watch.observe(doc)
+  doc.defaultView?.addEventListener(REMOTE_SHADOW_ATTACHED_EVENT, noteShadowRoot, { capture: true })
+
+  if (doc.documentElement) {
+    findHosts(doc.documentElement)
+  }
 
   return watch
 }
@@ -271,31 +275,20 @@ const observeTemplate = (watch: DocumentWatch, template: HTMLTemplateElement): b
   return unobserved
 }
 
-const infoOf = (watch: DocumentWatch, el: Element) => {
-  let info = watch.info.get(el)
-
-  if (!info) {
-    info = { kind: kindOf(el) }
-    watch.info.set(el, info)
+const parentOf = (el: Element): Element | null => {
+  if (el.parentElement) {
+    return el.parentElement
   }
 
-  return info
+  // a shadow root's host
+  const host = Reflect.get(Object(el.parentNode), 'host')
+
+  return isElement(host) ? host : null
 }
 
 // the highlighted elements and their ancestors, which scrolling a subject into view moves
 const withAncestors = (elements: ReadonlySet<Element>) => {
   const found = new Set<Element>()
-
-  const parentOf = (el: Element): Element | null => {
-    if (el.parentElement) {
-      return el.parentElement
-    }
-
-    // a shadow root's host
-    const host = Reflect.get(Object(el.parentNode), 'host')
-
-    return isElement(host) ? host : null
-  }
 
   elements.forEach((el) => {
     for (let current: Element | null = el; current && !found.has(current); current = parentOf(current)) {
@@ -334,43 +327,101 @@ const inertDocument = document.implementation.createHTMLDocument('')
 // the shadow roots copied into each copy, which getHTML must be given
 const shadowRootsOfCopy = new WeakMap<Element, ShadowRoot[]>()
 
-// Raised when a document's last copy can't be reused after all, such as for a shadow root attached
-// since, which no mutation reports
+// Raised when a document's last copy no longer matches the page, which a fresh copy fixes
 class StaleCopy extends Error {}
 
-// Copies each open shadow root into the copy of its host as the walk meets it, since importNode
-// leaves shadow roots out. Calls `visit` with each element of the page and its copy.
-const walkWithCopy = (live: ParentNode, copy: ParentNode, reused: boolean, visit: (el: Element, copyEl: Element) => boolean, attached: ShadowRoot[]) => {
-  let copyEl = copy.firstElementChild
+// An element's place from the document: its index among its parent's element children at each
+// level, and 'shadow' where it steps from a host into the host's shadow root.
+type PathStep = number | 'shadow'
 
-  for (let el = live.firstElementChild; el; el = el.nextElementSibling, copyEl = copyEl?.nextElementSibling ?? null) {
-    if (!copyEl || copyEl.localName !== el.localName) {
+const pathOf = (el: Element): PathStep[] | undefined => {
+  const steps: PathStep[] = []
+
+  for (let node: Element = el; ;) {
+    let index = 0
+
+    for (let sibling = node.previousElementSibling; sibling; sibling = sibling.previousElementSibling) {
+      index++
+    }
+
+    steps.push(index)
+
+    const parent = node.parentNode
+
+    if (!parent) {
+      return undefined
+    }
+
+    if (parent.nodeType === Node.DOCUMENT_NODE) {
+      return steps.reverse()
+    }
+
+    if (parent.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+      const host = Reflect.get(parent, 'host')
+
+      if (!isElement(host)) {
+        return undefined
+      }
+
+      steps.push('shadow')
+      node = host
+    } else if (isElement(parent)) {
+      node = parent
+    } else {
+      return undefined
+    }
+  }
+}
+
+// the element at `steps` in a copy, whose root `holder` holds
+const resolvePath = (holder: ParentNode, steps: PathStep[]): Element | undefined => {
+  let current: ParentNode = holder
+  let el: Element | undefined
+
+  for (const step of steps) {
+    if (step === 'shadow') {
+      const shadowRoot = el?.shadowRoot
+
+      if (!shadowRoot) {
+        return undefined
+      }
+
+      current = shadowRoot
+    } else {
+      el = current.children[step]
+
+      if (!el) {
+        return undefined
+      }
+
+      current = el
+    }
+  }
+
+  return el
+}
+
+const shadowDepth = (steps: PathStep[]) => steps.filter((step) => step === 'shadow').length
+
+// the elements a capture reads beyond the markup
+const READ = 'input, textarea, option, style, link, canvas, iframe, frame'
+
+// Calls `visit` with each element of `live` that `selector` matches and the element of `copy` in the
+// same place, since a copy matches the page until the observer records a change
+const pairMatches = (live: ParentNode, copy: ParentNode, selector: string, visit: (el: Element, copyEl: Element) => void) => {
+  const liveMatches = live.querySelectorAll(selector)
+  const copyMatches = copy.querySelectorAll(selector)
+
+  if (liveMatches.length !== copyMatches.length) {
+    throw new StaleCopy()
+  }
+
+  for (let i = 0; i < liveMatches.length; i++) {
+    if (liveMatches[i].localName !== copyMatches[i].localName) {
       throw new StaleCopy()
     }
 
-    if (!visit(el, copyEl)) {
-      continue
-    }
-
-    const shadowRoot = el.shadowRoot
-
-    if (shadowRoot) {
-      let copyRoot = copyEl.shadowRoot
-
-      if (!copyRoot) {
-        if (reused) {
-          throw new StaleCopy()
-        }
-
-        copyRoot = copyEl.attachShadow({ mode: 'open' })
-        copyRoot.append(...Array.from(shadowRoot.childNodes, (node) => inertDocument.importNode(node, true)))
-        attached.push(copyRoot)
-      }
-
-      walkWithCopy(shadowRoot, copyRoot, reused, visit, attached)
-    }
-
-    walkWithCopy(el, copyEl, reused, visit, attached)
+    visit(liveMatches[i], copyMatches[i])
   }
 }
 
@@ -382,8 +433,10 @@ interface CloneResult {
   encoding: Promise<string | undefined>[]
 }
 
-// Copies a document without changing it. Cross-origin iframes, and every iframe when `hopFrames`
-// is set, are left for the server, which copies each through the frame hop.
+// Copies a document without changing it, and without visiting each of its elements: the copy is
+// made with importNode, and what it doesn't keep is read from elements found by selector or by path.
+// Cross-origin iframes, and every iframe when `hopFrames` is set, are left for the server, which
+// copies each through the frame hop.
 // A document's last copy is reused while a MutationObserver reports no change. Scroll positions are
 // read from every element on a document's first capture only, then from the elements in its watch's
 // `scrolled` and the highlighted subjects' ancestors.
@@ -396,28 +449,10 @@ const cloneDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames
     const watch = watchOf(current)
     let changed = watch.takeChanged()
     const firstCapture = watch.copy === undefined
-    const reused = !fresh && !changed && watch.copy !== undefined
-    const scrolled = new Set<Element>()
     const states = new Map<Element, RemoteSnapshotElementState>()
     const frames = new Map<Element, ClonedFrame>()
     const adoptedSheets = new Map<Element | null, string[]>()
-    let copied = 0
-
-    let root: Element
-
-    if (reused && watch.copy) {
-      root = watch.copy
-    } else {
-      root = inertDocument.importNode(current.documentElement, true)
-      // keeps the copy's root a child, so walking it gives the positions walking the page does
-      inertDocument.createDocumentFragment().append(root)
-    }
-
-    const documentSheets = adoptedCss(current)
-
-    if (documentSheets.length) {
-      adoptedSheets.set(null, documentSheets)
-    }
+    const scrolled = new Set<Element>()
 
     const stateOf = (copyEl: Element) => {
       let state = states.get(copyEl)
@@ -430,99 +465,151 @@ const cloneDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames
       return state
     }
 
-    const visit = (el: Element, copyEl: Element) => {
-      const info = infoOf(watch, el)
+    // the hosts still in this document, outer ones first, so each one's copy is reached through its host's
+    const hosts = Array.from(watch.hosts).flatMap((host) => {
+      const shadowRoot = host.shadowRoot
+      const steps = shadowRoot && host.ownerDocument === current && host.isConnected ? pathOf(host) : undefined
 
-      copied++
+      if (!shadowRoot || !steps) {
+        watch.hosts.delete(host)
 
-      const shadowRoot = el.shadowRoot
-
-      if (shadowRoot) {
-        changed = watch.observe(shadowRoot) || changed
-
-        const css = adoptedCss(shadowRoot)
-
-        if (css.length) {
-          adoptedSheets.set(copyEl, css)
-        }
+        return []
       }
 
-      if (highlight.has(el)) {
+      return [{ host, shadowRoot, steps }]
+    }).sort((a, b) => shadowDepth(a.steps) - shadowDepth(b.steps))
+
+    const liveRoots: (Document | ShadowRoot)[] = [current, ...hosts.map(({ shadowRoot }) => shadowRoot)]
+
+    liveRoots.forEach((root) => {
+      root.querySelectorAll('template').forEach((template) => {
+        if (isTag(template, 'template')) {
+          changed = observeTemplate(watch, template) || changed
+        }
+      })
+    })
+
+    const reused = !fresh && !changed && watch.copy !== undefined
+    let root: Element
+
+    if (reused && watch.copy) {
+      root = watch.copy
+    } else {
+      root = inertDocument.importNode(current.documentElement, true)
+      // keeps the copy's root a child, so a path from the document leads to the same element in it
+      inertDocument.createDocumentFragment().append(root)
+      shadowRootsOfCopy.set(root, [])
+    }
+
+    const holder = root.parentNode ?? root
+    const attached = shadowRootsOfCopy.get(root) ?? []
+    const copyRoots: ParentNode[] = [holder]
+    let copied = reused ? 0 : current.getElementsByTagName('*').length
+
+    hosts.forEach(({ host, shadowRoot, steps }) => {
+      const copyHost = resolvePath(holder, steps)
+
+      if (!copyHost || copyHost.localName !== host.localName) {
+        throw new StaleCopy()
+      }
+
+      let copyRoot = copyHost.shadowRoot
+
+      if (!copyRoot) {
+        if (reused) {
+          throw new StaleCopy()
+        }
+
+        copyRoot = copyHost.attachShadow({ mode: 'open' })
+        copyRoot.append(...Array.from(shadowRoot.childNodes, (node) => inertDocument.importNode(node, true)))
+        attached.push(copyRoot)
+        copied += shadowRoot.querySelectorAll('*').length
+      }
+
+      copyRoots.push(copyRoot)
+
+      const css = adoptedCss(shadowRoot)
+
+      if (css.length) {
+        adoptedSheets.set(copyHost, css)
+      }
+    })
+
+    const documentSheets = adoptedCss(current)
+
+    if (documentSheets.length) {
+      adoptedSheets.set(null, documentSheets)
+    }
+
+    liveRoots.forEach((liveRoot, i) => {
+      pairMatches(liveRoot, copyRoots[i], READ, (el, copyEl) => {
+        if (isTag(el, 'input')) {
+          const state = stateOf(copyEl)
+
+          // a file input's value is a placeholder path, which the runner can't set
+          if (el.type === 'password') {
+            // the snapshot is stored on disk, and the field shows only how many characters it holds
+            state.value = '*'.repeat(el.value.length)
+          } else if (el.type !== 'file') {
+            state.value = el.value
+          }
+
+          state.checked = el.checked
+        } else if (isTag(el, 'textarea')) {
+          stateOf(copyEl).value = el.value
+        } else if (isTag(el, 'option')) {
+          stateOf(copyEl).selected = el.selected
+        } else if (hasSheet(el)) {
+          stateOf(copyEl).css = sheetText(el.sheet)
+        } else if (isTag(el, 'canvas')) {
+          stateOf(copyEl).canvasEncoding = encoding.push(encodeCanvas(el)) - 1
+        } else if (isFrame(el)) {
+          let child: Document | null = null
+
+          try {
+            child = el.contentDocument
+          } catch (err) {
+            // cross-origin
+          }
+
+          if (child?.documentElement && !hopFrames) {
+            frames.set(copyEl, { kind: 'document', document: capture(child) })
+          } else if (el.contentWindow) {
+            frames.set(copyEl, { kind: 'remote', index: remoteFrames.push(el) - 1 })
+          } else {
+            frames.set(copyEl, { kind: 'missing', reason: 'its document is not loaded' })
+          }
+        }
+      })
+    })
+
+    const noteScroll = (el: Element, copyEl: Element | undefined) => {
+      if ((el.scrollTop || el.scrollLeft) && copyEl) {
+        stateOf(copyEl).scroll = [el.scrollLeft, el.scrollTop]
+        scrolled.add(el)
+      }
+    }
+
+    if (firstCapture) {
+      liveRoots.forEach((liveRoot, i) => pairMatches(liveRoot, copyRoots[i], '*', noteScroll))
+    } else {
+      new Set([...watch.scrolled, ...subjectPath]).forEach((el) => {
+        if (el.ownerDocument === current && (el.scrollTop || el.scrollLeft)) {
+          const steps = pathOf(el)
+
+          noteScroll(el, steps && resolvePath(holder, steps))
+        }
+      })
+    }
+
+    highlight.forEach((el) => {
+      const steps = el.ownerDocument === current ? pathOf(el) : undefined
+      const copyEl = steps && resolvePath(holder, steps)
+
+      if (copyEl) {
         stateOf(copyEl).highlight = true
       }
-
-      if (firstCapture || watch.scrolled.has(el) || subjectPath.has(el)) {
-        if (el.scrollTop || el.scrollLeft) {
-          stateOf(copyEl).scroll = [el.scrollLeft, el.scrollTop]
-          scrolled.add(el)
-        }
-      }
-
-      if (info.kind === 'other') {
-        return true
-      }
-
-      if (info.kind === 'noscript') {
-        // its contents are text while scripts run, but elements in a parsed snapshot
-        return false
-      }
-
-      if (info.kind === 'template' && isTag(el, 'template')) {
-        changed = observeTemplate(watch, el) || changed
-      } else if (isTag(el, 'input')) {
-        const state = stateOf(copyEl)
-
-        // a file input's value is a placeholder path, which the runner can't set
-        if (el.type === 'password') {
-          // the snapshot is stored on disk, and the field shows only how many characters it holds
-          state.value = '*'.repeat(el.value.length)
-        } else if (el.type !== 'file') {
-          state.value = el.value
-        }
-
-        state.checked = el.checked
-      } else if (isTag(el, 'textarea')) {
-        stateOf(copyEl).value = el.value
-      } else if (isTag(el, 'option')) {
-        stateOf(copyEl).selected = el.selected
-      } else if (hasSheet(el)) {
-        stateOf(copyEl).css = sheetText(el.sheet)
-      } else if (isTag(el, 'canvas')) {
-        stateOf(copyEl).canvasEncoding = encoding.push(encodeCanvas(el)) - 1
-      } else if (isFrame(el)) {
-        let child: Document | null = null
-
-        try {
-          child = el.contentDocument
-        } catch (err) {
-          // cross-origin
-        }
-
-        if (child?.documentElement && !hopFrames) {
-          frames.set(copyEl, { kind: 'document', document: capture(child) })
-        } else if (el.contentWindow) {
-          frames.set(copyEl, { kind: 'remote', index: remoteFrames.push(el) - 1 })
-        } else {
-          frames.set(copyEl, { kind: 'missing', reason: 'its document is not loaded' })
-        }
-      }
-
-      return true
-    }
-
-    let attached = shadowRootsOfCopy.get(root)
-
-    if (!attached) {
-      attached = []
-      shadowRootsOfCopy.set(root, attached)
-    }
-
-    walkWithCopy(current, root.parentNode ?? root, reused, visit, attached)
-
-    // a shadow root or template the walk met for the first time
-    if (reused && changed) {
-      throw new StaleCopy()
-    }
+    })
 
     watch.copy = root
     watch.scrolled = scrolled
@@ -537,7 +624,7 @@ const cloneDocument = (doc: Document, highlight: ReadonlySet<Element>, hopFrames
       states,
       adoptedSheets,
       frames,
-      copied: reused ? 0 : copied,
+      copied,
     }
   }
 

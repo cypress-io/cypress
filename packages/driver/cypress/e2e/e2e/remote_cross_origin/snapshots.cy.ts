@@ -297,6 +297,15 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('captures an element added with a shadow root it got before it was added', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`const host = document.createElement('div'); host.attachShadow({ mode: 'open' }).innerHTML = '<span>added with its shadow root</span>'; document.body.appendChild(host)`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.html).to.include('added with its shadow root')
+    })
+  })
+
   it('captures content added to a shadow root attached since the last snapshot', () => {
     runInAut(`document.addEventListener('keydown', () => { document.getElementById('scroller').attachShadow({ mode: 'open' }).innerHTML = '<span>attached later</span>' }, { once: true })`)
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {

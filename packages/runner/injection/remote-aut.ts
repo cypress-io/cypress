@@ -14,6 +14,7 @@ import { patchDocumentCookie } from './patches/cross-origin/cookies'
 import { patchFetch } from './patches/cross-origin/fetch'
 import { patchXmlHttpRequest as patchCrossOriginXmlHttpRequest } from './patches/cross-origin/xmlHttpRequest'
 import { patchXmlHttpRequest } from './patches/xmlHttpRequest'
+import { patchAttachShadow } from './patches/attachShadow'
 import type { RequestCredentials } from './patches/cross-origin/utils'
 import { createTimers } from './timers'
 
@@ -65,6 +66,11 @@ const toReportedError = (value: unknown): RemoteUncaughtException['error'] => {
   }
 
   return { message: `An unknown error has occurred: ${value}` }
+}
+
+// snapshots cover the AUT and the frames inside it, never the runner's own top frame
+if (window !== window.top) {
+  patchAttachShadow(window)
 }
 
 // what the driver calls in the AUT over the automation protocol

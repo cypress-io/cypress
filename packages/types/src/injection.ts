@@ -29,6 +29,10 @@ export const isRunnerFrameName = (name?: string) => {
 // the experimental driver's main-world AUT script exposes its controls here, for the driver to call over the automation protocol
 export const REMOTE_AUT_API = '__cypressRemoteAut'
 
+// what the experimental driver's AUT script dispatches on an element in the page when it gets an open
+// shadow root, which no mutation reports, for the agent's snapshots
+export const REMOTE_SHADOW_ATTACHED_EVENT = '__cypressShadowAttached'
+
 export interface RemoteAutScriptConfig {
   // the origin the proxy treats as top: an AUT on any other origin gets simulated top-level cookies
   primaryOrigin: string
