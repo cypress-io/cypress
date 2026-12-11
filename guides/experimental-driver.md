@@ -49,7 +49,9 @@ Where the commands that work behave differently from the legacy driver:
 - **Commands yield locators, not elements.** A command whose subject would be DOM elements yields an element locator, `cy.document()` yields a document locator and `cy.window()` a window locator. A locator only describes how to find its target in the AUT: the query steps the agent runs there, and a description for the command log. It holds nothing read from the AUT, so it has no `length`, text or attributes. To use one, pass it to `cy.wrap()` and chain commands off it, such as `cy.wrap($el).click()` or `cy.wrap($el).its('textContent')`. The differences:
   - `.then()`, `.each()` and `.within()` callbacks get a locator. `.each()` gets one per element, which finds that element by its index.
   - Each command runs the locator's steps again, so a locator finds whatever matches when the command runs, not the element that matched when it was yielded. A `cy.contains('Save')` locator stops matching once the text changes, and an `.each()` locator finds a different element if the list reorders.
-  - Calling a jQuery method on a locator (`$el.text()`) fails with an error. So does asserting on one with `expect()`, comparing locators with `eq`, `equal` or `deep.equal`, and passing a callback to `.should()` or `.and()` when the subject is a locator. Assert with a string (`.should('have.text', 'Save')`), or read the value first: `.its('textContent').should((text) => …)`.
+  - Calling a jQuery method on a locator (`$el.text()`) fails with an error that names the alternative for that kind of method, as does indexing one (`$el[0]`). On a document or window locator, so does reading a common property or calling a common method (`doc.title`, `doc.querySelector()`, `win.location`, `win.scrollTo()`). Any other property, `length` included, reads as `undefined`, since Cypress and the libraries it uses probe values for properties such as `then`, `nodeType` and `length`. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
+  - Asserting on a locator with `expect()`, comparing locators with `eq`, `equal` or `deep.equal`, and passing a callback to `.should()` or `.and()` when the subject is a locator also fail with an error. Assert with a string (`.should('have.text', 'Save')`), or read the value first: `.its('textContent').should((text) => …)`.
+  - Commands that take a window or document take the locators: `cy.window().scrollTo()`, `.focus()`, `.blur()` and `.trigger()`, `cy.document().trigger()`, and `.screenshot()` off either, which captures the page. So do custom commands added with `prevSubject: 'window'` or `'document'`, which get the locator and use it through `cy.wrap()`, `cy.stub()` or `cy.spy()`. A window locator with a property path, from `.its()`, isn't a window, so these commands reject it.
   - Locators are plain, frozen objects that survive JSON, so `.as()` aliases and `cy.task` round trips keep them. Their steps aren't a public format.
 - **`cy.document()`'s locator** chains `.its()` and `.invoke()`, which read the document itself (`cy.document().its('title')`), and `.find()`, which searches it.
 - **`cy.getByRole()`** matches in the AUT, and its `name` can't be a function.
@@ -58,6 +60,7 @@ Where the commands that work behave differently from the legacy driver:
   - Any other value comes back as a JSON copy, not the live object. An object with a `toJSON()`, such as a `DOMRect`, `Date` or `URL`, comes back as what that returns. Other objects keep their enumerable properties, including those a DOM object such as a `ValidityState`, `DOMTokenList` or `CSSStyleDeclaration` defines as getters on its prototype, but not its methods. An empty `NodeList` or `HTMLCollection`, or one holding other nodes such as text, comes back as an array, so `cy.get('table').its('rows').should('be.empty')` passes on an empty table. A node or window that isn't returned as an element keeps only its own properties. Functions become placeholders that keep their name, and an element inside another value, or one that a promise resolves to, becomes a description such as `<li#two>`.
   - An `.invoke()` whose method returns a promise yields what it resolves to, and fails if it rejects.
 
+- **`.trigger()` dispatches its event from the agent's isolated world**, so the page only sees the options its event constructor takes. Options the constructor doesn't take, which legacy sets on the event afterwards, aren't visible to the page's listeners: `.trigger('keydown', { key: 'Escape' })` reaches them with `key` undefined. Pass the matching constructor, as in `.trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Escape' })`.
 - **Actions only act on elements a query found in the AUT.** An action on any other element, such as one in the spec's own document (`cy.wrap(Cypress.$(document.body)).click()`), fails with an error.
 - **Traversals** run in the AUT, so their arguments must be selectors or numbers. Passing an element, jQuery object or function fails with an error.
 - **`.select()`** doesn't click each matched `<option>`.
@@ -74,6 +77,82 @@ Where the commands that work behave differently from the legacy driver:
   - The "new url" log's "Url Updated By" is `hashchange` or `history` rather than `pushState` / `replaceState`.
   - WebKit has no event for a URL change within a document, so it counts any AUT frame navigation without a navigation request in flight as one.
   - Firefox reports `history.pushState` and `replaceState` only in releases with `browsingContext.historyUpdated`.
+
+### Migrating code that reads locators
+
+A callback that reads the element, document or window it's given works with the legacy driver and fails with the experimental driver. Move the read into a command, which runs it in the AUT. Each error names the change for that kind of read.
+
+Traversals: chain the query instead of calling it in the callback.
+
+```js
+// before
+cy.get('ul').then(($ul) => expect($ul.find('li').length).to.eq(3))
+// after
+cy.get('ul').find('li').should('have.length', 3)
+```
+
+Measurements and `.css()`: read the element's own measurements with `.its()` or `.invoke()`, or assert on a style with `have.css`.
+
+```js
+// before
+cy.get('.panel').then(($p) => expect($p.outerHeight()).to.be.gt(100))
+cy.get('.toast').then(($t) => expect($t.css('background-color')).to.eq('rgb(220, 38, 38)'))
+// after
+cy.get('.panel').its('offsetHeight').should('be.gt', 100)
+cy.get('.toast').should('have.css', 'background-color', 'rgb(220, 38, 38)')
+```
+
+Actions and events: use Cypress commands.
+
+```js
+// before
+cy.get('.menu').then(($menu) => $menu.trigger('mouseover'))
+// after
+cy.get('.menu').trigger('mouseover')
+```
+
+The native element (`$el[0]`, `.get(0)`) and `.length`, which reads as `undefined`: pick an element with `.eq()`, then `.its()` and `.invoke()` act on it. Without `.eq()` they act on the element itself only when the locator finds one, and on an array of them when it finds several. `have.length` counts them.
+
+```js
+// before
+cy.get('canvas').then(($c) => $c[0].toDataURL())
+cy.get('li').then(($li) => expect($li.length).to.eq(3))
+// after
+cy.get('canvas').eq(0).invoke('toDataURL')
+cy.get('li').should('have.length', 3)
+```
+
+The document: read it with `.its()` or `.invoke()` off `cy.document()`, and query it with `cy.get()`.
+
+```js
+// before
+cy.document().then((doc) => expect(doc.title).to.eq('Checkout'))
+// after
+cy.document().its('title').should('eq', 'Checkout')
+```
+
+The window: use the command that reads or changes what the callback reached for, such as `cy.location()`, `cy.document()` or `cy.window().scrollTo()`, and stub or spy on its methods. Its own values can't be read from the test.
+
+```js
+// before
+cy.window().then((win) => expect(win.location.pathname).to.eq('/checkout'))
+cy.window().then((win) => win.scrollTo(0, 500))
+// after
+cy.location('pathname').should('eq', '/checkout')
+cy.window().scrollTo(0, 500)
+```
+
+Custom commands with `prevSubject: 'document'` or `'window'`: use the subject through Cypress, which the legacy driver runs too.
+
+```js
+Cypress.Commands.add('pressEscape', { prevSubject: 'document' }, (doc) => {
+  cy.wrap(doc).trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Escape' })
+})
+
+Cypress.Commands.add('stubOpen', { prevSubject: 'window' }, (win) => {
+  cy.stub(win, 'open').as('open')
+})
+```
 
 ## Tabs
 
@@ -101,7 +180,7 @@ Where the commands that work behave differently from the legacy driver:
 
 ## `cy.stub` and `cy.spy`
 
-- **`cy.window()` yields a window locator**, which `cy.stub` and `cy.spy` target: `cy.window().then((win) => cy.stub(win, 'open'))`. Reach an object on the window with `.its()`, which records the property path rather than reading it: `cy.window().its('console').then((console) => cy.spy(console, 'log'))`. Reading a property off the locator itself (`win.console`) yields `undefined`.
+- **`cy.window()` yields a window locator**, which `cy.stub` and `cy.spy` target: `cy.window().then((win) => cy.stub(win, 'open'))`. Reach an object on the window with `.its()`, which records the property path rather than reading it: `cy.window().its('console').then((console) => cy.spy(console, 'log'))`. Reading a property off the locator itself yields `undefined` or, for a common one such as `win.location`, fails with an error.
 - **A recorder in the AUT** replaces the method and reports each call to a sinon spy in the spec, so `.as()`, `cy.get('@alias').should(...)` and the command log work. Calls arrive asynchronously, so assert with `.should()` rather than a bare `expect` right after an action.
 - **Arguments and return values are JSON copies.** Functions become named placeholders (so `sinon.match.func` matches), DOM nodes become strings like `<button#id>`, and `this` isn't recorded.
 - **Behaviors** are `returns`, `resolves`, `throws`, `rejects`, `callsFake` (run in the AUT, without the test's variables) and `callThrough`, plus their `withArgs` versions. `withArgs` compares arguments as JSON, so sinon matchers aren't supported there.

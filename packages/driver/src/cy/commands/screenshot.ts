@@ -12,6 +12,7 @@ import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
 import { isRemoteSubject, resolveRemoteSubject } from '../remote'
+import { isDocumentLocator, isWindowLocator } from '../remote/locators'
 import type { RemoteSubject } from '../remote/locators'
 import type { Driver } from '../driver/types'
 
@@ -591,7 +592,9 @@ export default function (Commands, Cypress, cy, state, config) {
         timeout: config('responseTimeout'),
       })
 
-      const isWin = $dom.isWindow(subject)
+      const isWin = $dom.isWindow(subject) || isWindowLocator(subject)
+      // like a window or document, a window or document locator captures the page, not an element
+      const target = isWindowLocator(subject) || isDocumentLocator(subject) ? undefined : subject
 
       let screenshotConfig: any = _.pick(options, 'capture', 'scale', 'disableTimersAndAnimations', 'overwrite', 'blackout', 'waitForCommandSynchronization', 'padding', 'clip', 'onBeforeScreenshot', 'onAfterScreenshot')
 
@@ -629,16 +632,16 @@ export default function (Commands, Cypress, cy, state, config) {
         }
       }
 
-      if (!isWin && subject && !isRemoteSubject(subject)) {
-        ensureOneElement(subject.length)
+      if (!isWin && target && !isRemoteSubject(target)) {
+        ensureOneElement(target.length)
       }
 
-      if ($dom.isElement(subject) || isRemoteSubject(subject)) {
+      if ($dom.isElement(target) || isRemoteSubject(target)) {
         screenshotConfig.capture = 'viewport'
       }
 
       // a locator's elements are in the AUT, so they're counted there
-      const ensureOneRemoteElement = isRemoteSubject(subject) ? resolveRemoteSubject(Cypress, subject).then(({ length }) => ensureOneElement(length)) : Promise.resolve()
+      const ensureOneRemoteElement = isRemoteSubject(target) ? resolveRemoteSubject(Cypress, target).then(({ length }) => ensureOneElement(length)) : Promise.resolve()
 
       return ensureOneRemoteElement
       .then(() => {
@@ -646,7 +649,7 @@ export default function (Commands, Cypress, cy, state, config) {
 
         return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
           name,
-          subject,
+          subject: target,
           runnable,
           log: options._log,
           timeout: options.timeout,

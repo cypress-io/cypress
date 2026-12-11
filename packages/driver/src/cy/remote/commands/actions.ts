@@ -9,19 +9,23 @@ import { setUpScrollIntoView, setUpScrollTo } from '../../commands/actions/scrol
 import { setUpTrigger } from '../../commands/actions/trigger'
 import { getClearOptions, setUpType } from '../../commands/actions/type'
 import { isRemoteSubject } from '..'
+import { isDocumentLocator, isWindowLocator } from '../locators'
 import type { RemoteSubject } from '../locators'
 import {
   remoteBlur,
+  remoteBlurWindow,
   remoteCheck,
   remoteClear,
   remoteClick,
   remoteFocus,
+  remoteFocusWindow,
   remoteScrollIntoView,
   remoteScrollTo,
   remoteSelect,
   remoteSelectFile,
   remoteSubmit,
   remoteTrigger,
+  remoteTriggerOnPage,
   remoteType,
 } from '../actions'
 
@@ -123,12 +127,20 @@ export default (Commands, Cypress, cy, state, config) => {
 
   Commands.addAll({ prevSubject: ['element', 'window'] }, {
     focus (subject, userOptions = {}) {
+      if (isWindowLocator(subject)) {
+        return remoteFocusWindow(Cypress, cy, subject, _.defaults({}, userOptions, { log: true }))
+      }
+
       ensureRemoteSubject(subject, 'focus')
 
       return remoteFocus(Cypress, cy, subject, _.defaults({}, userOptions, { $el: subject, error: true, log: true, verify: true }))
     },
 
     blur (subject, userOptions = {}) {
+      if (isWindowLocator(subject)) {
+        return remoteBlurWindow(Cypress, cy, subject, _.defaults({}, userOptions, { log: true }))
+      }
+
       ensureRemoteSubject(subject, 'blur')
 
       return remoteBlur(Cypress, cy, subject, _.defaults({}, userOptions, { log: true, force: false }))
@@ -137,6 +149,12 @@ export default (Commands, Cypress, cy, state, config) => {
 
   Commands.addAll({ prevSubject: ['element', 'window', 'document'] }, {
     trigger (subject, eventName, positionOrX, y, userOptions = {}) {
+      if (isWindowLocator(subject) || isDocumentLocator(subject)) {
+        const { options, event } = setUpTrigger(Cypress, config, subject, eventName, positionOrX, y, userOptions)
+
+        return remoteTriggerOnPage(Cypress, cy, subject, eventName, event.options, options)
+      }
+
       ensureRemoteSubject(subject, 'trigger')
 
       const { options, event } = setUpTrigger(Cypress, config, subject, eventName, positionOrX, y, userOptions)
@@ -147,8 +165,8 @@ export default (Commands, Cypress, cy, state, config) => {
 
   Commands.addAll({ prevSubject: ['optional', 'element', 'window'] }, {
     scrollTo (subject, xOrPosition, yOrOptions, userOptions = {}) {
-      // with no subject it scrolls the AUT's window
-      if (subject != null) {
+      // with no subject or a window locator it scrolls the window
+      if (subject != null && !isWindowLocator(subject)) {
         ensureRemoteSubject(subject, 'scrollTo')
       }
 

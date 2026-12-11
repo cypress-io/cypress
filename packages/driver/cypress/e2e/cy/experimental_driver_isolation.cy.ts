@@ -5,6 +5,24 @@ type Go = () => void
 // a locator's kind, read without asserting on the locator, which the experimental driver refuses
 const kindOf = (value: unknown) => Reflect.get(Object(value), '__cypressLocator')
 
+declare global {
+  namespace Cypress {
+    interface Chainable {
+      pressEscape(): Chainable<Document>
+      stubOpen(): Chainable<null>
+    }
+  }
+}
+
+// a custom command gets the locator a window or document subject command yields, and uses it through Cypress
+Cypress.Commands.add('pressEscape', { prevSubject: 'document' }, (doc) => {
+  cy.wrap(doc).trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Escape' })
+})
+
+Cypress.Commands.add('stubOpen', { prevSubject: 'window' }, (win) => {
+  cy.stub(win, 'open').as('open')
+})
+
 const goBaseUrl: Go = () => {
   cy.visit('/fixtures/experimental-driver-isolation.html')
 }
@@ -183,6 +201,17 @@ const probes = (go: Go) => {
       cy.get('#bottom').should('be.visible')
     })
 
+    it('cy.window().scrollTo / .focus / .blur / .trigger and cy.document().trigger', () => {
+      go()
+      cy.window().scrollTo(0, 500)
+      cy.document().its('documentElement.scrollTop').should('eq', 500)
+      cy.window().focus().blur()
+      cy.window().trigger('resize')
+      cy.get('#page-event-result').should('have.text', 'window:resize')
+      cy.document().trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Enter' })
+      cy.get('#page-event-result').should('have.text', 'document:keydown:Enter')
+    })
+
     it('.within / .parent / .filter', () => {
       go()
       cy.get('#scroller').within(() => {
@@ -202,6 +231,7 @@ const probes = (go: Go) => {
     it('should have.css', () => {
       go()
       cy.get('#scroller').should('have.css', 'overflow', 'auto')
+      cy.get('#scroller').its('style.overflow').should('eq', 'auto')
     })
 
     it('cy.viewport', () => {
@@ -214,6 +244,8 @@ const probes = (go: Go) => {
       go()
       cy.screenshot('isolation-page', { capture: 'viewport' })
       cy.get('#dbl').screenshot('isolation-element')
+      cy.window().screenshot('isolation-window', { capture: 'viewport' })
+      cy.document().screenshot('isolation-document', { capture: 'viewport' })
     })
 
     it('cy.intercept + cy.wait', () => {
@@ -270,8 +302,71 @@ const probes = (go: Go) => {
       cy.get('#dbl').then(($el) => {
         expect(Cypress.dom.isElement($el)).to.be.false
         expect(kindOf($el)).to.eq('element')
-        expect(() => $el.text()).to.throw('`.text()` can\'t be called on an element locator')
+        expect(() => $el.text()).to.throw('`.text()` can\'t be used on an element locator')
       })
+    })
+
+    it('reading or calling something on a locator fails with an error that names the alternative', () => {
+      go()
+      cy.get('button').then(($buttons) => {
+        const fails = (use: () => unknown, alternative: string) => {
+          expect(use).to.throw('With the experimental driver enabled').and.to.have.property('message').that.includes(alternative)
+        }
+
+        fails(() => $buttons.find('span').length, 'Chain the query off the command instead')
+        fails(() => $buttons.offset()?.top, 'cy.wrap($el).invoke(\'getBoundingClientRect\')')
+        fails(() => $buttons.css('background-color'), 'cy.wrap($el).should(\'have.css\'')
+        fails(() => $buttons.click(), 'Act on it with Cypress commands instead')
+        fails(() => $buttons[0], 'cy.wrap($el).eq(0).its(\'scrollWidth\')')
+        fails(() => $buttons.get(0), 'cy.wrap($el).eq(0).click()')
+      })
+
+      cy.document().then((doc) => {
+        expect(() => doc.title).to.throw('`.title` can\'t be used on a document locator').and.to.have.property('message').that.includes('cy.document().its(\'title\')')
+        expect(() => doc.querySelector('button')).to.throw('cy.document().find(\'form\')')
+      })
+
+      cy.window().then((win) => {
+        expect(() => Reflect.get(win, 'location')).to.throw('`.location` can\'t be used on a window locator')
+        expect(() => Reflect.get(win, 'scrollTo')).to.throw('cy.window().scrollTo(0, 500)')
+      })
+    })
+
+    it('an error thrown by a locator in a callback fails the test with that error', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`.title` can\'t be used on a document locator')
+        expect(err.message).to.include('cy.document().its(\'title\')')
+
+        done()
+      })
+
+      go()
+      cy.document().then((doc) => doc.title)
+    })
+
+    it('an element\'s measurements and native methods can be reached through the commands its errors suggest', () => {
+      go()
+      cy.get('#scroller').its('scrollHeight').should('be.greaterThan', 500)
+      cy.get('#scroller').its('offsetHeight').should('eq', 50)
+      cy.get('#scroller').invoke('getBoundingClientRect').its('top').should('be.a', 'number')
+      cy.get('#canvas').invoke('toDataURL').should('match', /^data:image\/png;base64,/)
+      cy.get('button').its('0.textContent').should('eq', 'Start timer')
+      cy.get('button').eq(0).its('textContent').should('eq', 'Start timer')
+      cy.get('button').eq(0).its('scrollWidth').should('be.greaterThan', 0)
+      cy.get('button').eq(0).invoke('getAttribute', 'id').should('eq', 'start-timer')
+    })
+
+    it('a prevSubject: document command gets the document locator', () => {
+      go()
+      cy.document().pressEscape()
+      cy.get('#page-event-result').should('have.text', 'document:keydown:Escape')
+    })
+
+    it('a prevSubject: window command gets the window locator', () => {
+      go()
+      cy.window().stubOpen()
+      cy.get('#open').click()
+      cy.get('@open').should('have.been.calledOnce')
     })
 
     it('.should(callback) fails on a locator', (done) => {
