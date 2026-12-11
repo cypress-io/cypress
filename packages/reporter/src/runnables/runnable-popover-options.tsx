@@ -12,6 +12,7 @@ import Switch from '../lib/switch'
 import appState from '../lib/app-state'
 import Tooltip from '../lib/tooltip'
 import { getReporterBody, getReporterDocument } from '../lib/reporter-document'
+import scroller from '../lib/scroller'
 
 interface Props {
   events?: Events
@@ -112,10 +113,8 @@ export const RunnablePopoverOptions: React.FC<Props> = observer(({
       }
     }
 
-    const handleScroll = () => {
-      if (isOpen) {
-        setIsOpen(false)
-      }
+    const handleUserScroll = () => {
+      setIsOpen(false)
     }
 
     // the reporter renders into its own document (the iframe) while its JS runs
@@ -123,16 +122,19 @@ export const RunnablePopoverOptions: React.FC<Props> = observer(({
     // interactions anywhere in the app
     const doc = getReporterDocument()
     const docs = new Set([document, doc])
-    const wins = new Set([window, doc.defaultView ?? window])
+
+    let removeUserScrollListener: (() => void) | undefined
 
     if (isOpen) {
       docs.forEach((d) => d.addEventListener('mousedown', handleClickOutside))
-      wins.forEach((w) => w.addEventListener('scroll', handleScroll, true))
+      // command-log auto-scroll fires scroll events in the reporter iframe, so
+      // only dismiss when the user manually scrolls the command log
+      removeUserScrollListener = scroller.addUserScrollListener(handleUserScroll)
     }
 
     return () => {
       docs.forEach((d) => d.removeEventListener('mousedown', handleClickOutside))
-      wins.forEach((w) => w.removeEventListener('scroll', handleScroll, true))
+      removeUserScrollListener?.()
     }
   }, [isOpen])
 
