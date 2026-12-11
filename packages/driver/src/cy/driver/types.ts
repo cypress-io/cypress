@@ -39,7 +39,8 @@ export interface Driver {
     serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions> & { args?: unknown }) => VisitCallbacks
     // explains an error the callbacks threw only because they ran in the AUT
     fromCallbackError: (error: NonNullable<RemoteVisitResult['error']>) => Error
-    waitForHashChange: (url: string) => Bluebird<unknown>
+    // changes only the hash to `url` with `navigate`, resolving once the AUT's hashchange listeners have run
+    changeHash: (url: string, navigate: () => unknown) => Bluebird<unknown>
     getAutHref: () => Bluebird<string | undefined>
   }
 }

@@ -9,9 +9,8 @@ import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
-import { delay } from '../../util/delay'
 import type { Driver } from '../driver/types'
-import { fromSerializedCallbackError, isRemoteSubject, serializeCallback } from '.'
+import { callAgent, fromSerializedCallbackError, isRemoteSubject, serializeCallback } from '.'
 import { createRemoteClock } from './clock'
 import { createPageHooks } from './page_hooks'
 import { createRemotePage } from './screenshot_page'
@@ -172,11 +171,11 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
       fromCallbackError: ({ phase, ...error }) => fromSerializedCallbackError(error, `The \`${phase}\` callback`),
 
-      // a cross-origin window takes no hashchange listener, so wait for automation to report the new URL
-      waitForHashChange: (url) => {
-        const poll = () => getAutUrl().then((href) => href === url ? href : delay(50).then(poll))
-
-        return poll()
+      // the runner can't add a hashchange listener to a cross-origin window, so the agent adds one before the hash changes
+      changeHash: (url, navigate) => {
+        return callAgent(Cypress, 'listenForHashChange', { steps: [], url })
+        .then(() => navigate())
+        .then(() => callAgent(Cypress, 'waitForHashChange', { steps: [] }))
       },
 
       getAutHref: () => getAutUrl().then((href) => typeof href === 'string' ? href : undefined).catch(() => undefined),

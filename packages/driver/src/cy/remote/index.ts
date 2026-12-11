@@ -104,7 +104,12 @@ export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, m
 // Runs a locator's steps in the AUT, for the assertions and the command log to read what they found
 export const resolveRemoteSubject = (Cypress: ICypress, locator: RemoteSubject, log?: Log, reads?: RemoteReads) => {
   return callAgent(Cypress, 'resolve', { steps: locator.steps, reads })
-  .then(({ elements }) => {
+  .then(({ elements, roleMiss }) => {
+    // for cy.getByRole's onFail, which runs synchronously and can't ask the AUT itself
+    if (roleMiss) {
+      Cypress.state('current')?.set('roleMiss', roleMiss)
+    }
+
     const resolved = new ElementSnapshot(locator, elements, reads)
 
     log?.set({
