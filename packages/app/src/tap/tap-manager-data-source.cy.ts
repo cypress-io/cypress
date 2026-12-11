@@ -98,6 +98,7 @@ describe('tap/tap-manager-data-source', () => {
 
     it('report nothing for a spec that built and loaded', () => {
       expect(tapManagerDataSource.getScriptError()).to.eq(undefined)
+      expect(tapManagerDataSource.getScriptErrorTime()).to.eq(undefined)
       expect(tapManagerDataSource.getSpecLoadError()).to.eq(undefined)
     })
 
@@ -105,6 +106,7 @@ describe('tap/tap-manager-data-source', () => {
       useAutStore().setScriptError({ type: 'BUNDLE_ERROR', error: 'Error: Webpack Compilation Error' })
 
       expect(tapManagerDataSource.getScriptError()).to.eq('Error: Webpack Compilation Error')
+      expect(Date.parse(String(tapManagerDataSource.getScriptErrorTime())), 'when the failure was reported').to.be.closeTo(Date.now(), 5_000)
       expect(tapManagerDataSource.getSpecLoadError()).to.eq(undefined)
     })
 

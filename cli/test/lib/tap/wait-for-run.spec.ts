@@ -48,7 +48,7 @@ const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionStat
 }
 
 const options = (overrides: Partial<WaitForRunOptions> = {}): WaitForRunOptions => {
-  return { session: liveSession(), spec: SPEC, requestedAt: REQUESTED_AT, hadBrowser: true, ...overrides }
+  return { session: liveSession(), spec: SPEC, requestedAt: REQUESTED_AT, ...overrides }
 }
 
 const passed = (startedAt: string | null): TapRunState => {
@@ -156,40 +156,34 @@ describe('lib/tap/wait-for-run', () => {
     expect(value?.runState.state).toBe('passed')
   })
 
-  describe('a spec that failed to build, which has no start time', () => {
-    const buildFailure: TapRunState = { spec: SPEC, totalSpecs: 4, state: 'failed', startedAt: null, error: 'Error: Webpack Compilation Error' }
+  describe('a spec that failed to build, named by when it failed', () => {
+    const buildFailure = (failedAt: string): TapRunState => {
+      return { spec: SPEC, totalSpecs: 4, state: 'failed', startedAt: failedAt, error: 'Error: Webpack Compilation Error\nSyntaxError: Unexpected token (4:2)' }
+    }
 
-    it('is the requested run once that run was seen building', async () => {
-      readsInTurn({ spec: SPEC, totalSpecs: 4, state: 'loading', startedAt: null }, buildFailure)
+    it('is the verdict when it failed after the request', async () => {
+      readsInTurn({ spec: SPEC, totalSpecs: 4, state: 'loading', startedAt: null }, buildFailure(AFTER_REQUEST))
 
       const { value } = await settle(waitForRun(options()))
 
-      expect(value?.runState).toEqual(buildFailure)
+      expect(value?.runState).toEqual(buildFailure(AFTER_REQUEST))
     })
 
-    it('is the requested run when the browser was opened for this request', async () => {
-      readsInTurn(buildFailure)
+    it('is reported at once when a rebuild fails again before it was ever seen building', async () => {
+      readsInTurn(buildFailure(BEFORE_REQUEST), buildFailure(AFTER_REQUEST))
 
-      const { value } = await settle(waitForRun(options({ hadBrowser: false })))
+      const { value } = await settle(waitForRun(options()))
 
-      expect(value?.runState).toEqual(buildFailure)
+      expect(value?.runState).toEqual(buildFailure(AFTER_REQUEST))
+      expect(Date.now() - REQUESTED_AT).toBe(WAIT_POLL_INTERVAL_MS)
     })
 
-    it('may still be the previous run when it was not seen building in a browser already open', async () => {
-      readsInTurn(buildFailure, buildFailure, { spec: SPEC, totalSpecs: 4, state: 'loading', startedAt: null }, buildFailure)
+    it('is never taken for the requested run when it failed before the request', async () => {
+      readsAlways(buildFailure(BEFORE_REQUEST))
 
-      await settle(waitForRun(options()))
+      const { error } = await settle(waitForRun(options()))
 
-      expect(call).toHaveBeenCalledTimes(4)
-    })
-
-    it('is reported as the verdict once the start limit passes with it still showing', async () => {
-      readsAlways(buildFailure)
-
-      const { value, error } = await settle(waitForRun(options()))
-
-      expect(error).toBeUndefined()
-      expect(value?.runState).toEqual(buildFailure)
+      expect(error).toMatchObject({ code: 'SPEC_START_FAILED' })
       expect(Date.now() - REQUESTED_AT).toBe(WAIT_START_LIMIT_MS)
     })
   })
@@ -202,12 +196,24 @@ describe('lib/tap/wait-for-run', () => {
     expect(error).toMatchObject({ code: 'RUN_INTERRUPTED', detail: 'Cypress is now on "cypress/e2e/login.cy.ts".' })
   })
 
-  it('fails as interrupted when the spec is deselected after it was seen running', async () => {
-    readsInTurn(running(), { spec: null, totalSpecs: 4 })
+  it('fails as interrupted when the spec stays deselected for the settle limit after it was seen running', async () => {
+    readsInTurn(running())
+    readsAlways({ spec: null, totalSpecs: 4 })
 
     const { error } = await settle(waitForRun(options()))
 
     expect(error).toMatchObject({ code: 'RUN_INTERRUPTED', detail: 'No spec is selected any more.' })
+    expect(Date.now() - REQUESTED_AT).toBeGreaterThanOrEqual(WAIT_POLL_INTERVAL_MS + WAIT_SETTLE_LIMIT_MS)
+  })
+
+  it('follows the spec through a moment with none selected, as when the runner page reloads onto it', async () => {
+    const rerunAt = '2026-12-10T15:30:06.880Z'
+
+    readsInTurn(running(), { spec: null, totalSpecs: 4 }, { spec: null, totalSpecs: 4 }, running(rerunAt), passed(rerunAt))
+
+    const { value } = await settle(waitForRun(options()))
+
+    expect(value?.runState).toEqual(passed(rerunAt))
   })
 
   it('fails as interrupted when another spec starts after the request before the requested one was seen', async () => {
@@ -226,6 +232,14 @@ describe('lib/tap/wait-for-run', () => {
 
       expect(error).toMatchObject({ code: 'SPEC_START_FAILED', detail: `"${SPEC}" had not started after 60s.` })
       expect(Date.now() - REQUESTED_AT).toBe(WAIT_START_LIMIT_MS)
+    })
+
+    it('names the spec Cypress is on instead when another one has not started either', async () => {
+      readsAlways({ spec: 'cypress/e2e/login.cy.ts', totalSpecs: 4, state: 'loading', startedAt: null })
+
+      const { error } = await settle(waitForRun(options()))
+
+      expect(error).toMatchObject({ code: 'SPEC_START_FAILED', detail: `"${SPEC}" had not started after 60s; Cypress is on "cypress/e2e/login.cy.ts".` })
     })
 
     it('counts the start limit from the first read the page answered, not from the request', async () => {
@@ -272,12 +286,12 @@ describe('lib/tap/wait-for-run', () => {
     })
   })
 
-  it('treats an unreadable start time as none rather than as a run from before the request', async () => {
-    readsInTurn({ ...failed('not a timestamp') })
+  it('never takes a verdict with an unreadable start time for the requested run', async () => {
+    readsInTurn(failed('not a timestamp'), passed(AFTER_REQUEST))
 
-    const { value } = await settle(waitForRun(options({ hadBrowser: false })))
+    const { value } = await settle(waitForRun(options()))
 
-    expect(value?.runState.state).toBe('failed')
+    expect(value?.runState).toEqual(passed(AFTER_REQUEST))
   })
 
   it('waits out a runner page that is still loading, and a browser not open yet', async () => {
@@ -286,7 +300,7 @@ describe('lib/tap/wait-for-run', () => {
 
     readsInTurn(new TapError('BINDING_NOT_FOUND'), new TapError('RENDERER_UNRESPONSIVE'), running(), passed(AFTER_REQUEST))
 
-    const { value } = await settle(waitForRun(options({ hadBrowser: false })))
+    const { value } = await settle(waitForRun(options()))
 
     expect(value?.runState).toEqual(passed(AFTER_REQUEST))
   })
@@ -336,6 +350,15 @@ describe('lib/tap/wait-for-run', () => {
     const { error } = await settle(waitForRun(options({ waitTimeoutMs: 3 * WAIT_POLL_INTERVAL_MS })))
 
     expect(error).toMatchObject({ code: 'WAIT_TIMED_OUT', detail: `Waited 3000ms for "${SPEC}", which had not started.` })
+  })
+
+  it('times out at the deadline when a single read outlasts it', async () => {
+    call.mockReturnValue(new Promise(() => {}))
+
+    const { error } = await settle(waitForRun(options({ waitTimeoutMs: 5_000, callTimeoutMs: 30_000 })))
+
+    expect(error).toMatchObject({ code: 'WAIT_TIMED_OUT', detail: `Waited 5000ms for "${SPEC}", which had not started.` })
+    expect(Date.now() - REQUESTED_AT).toBe(5_000)
   })
 
   it('passes the per-read timeout to the connection', async () => {

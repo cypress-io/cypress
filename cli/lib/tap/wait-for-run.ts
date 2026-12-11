@@ -48,8 +48,6 @@ export interface WaitForRunOptions {
   spec: string
   /** When the spec was requested, in epoch milliseconds. */
   requestedAt: number
-  /** Whether a browser was already open when the spec was requested. */
-  hadBrowser: boolean
   /** The longest to wait for a verdict, in milliseconds; unbounded when absent. */
   waitTimeoutMs?: number
   /** How long to wait on any single read of the session. */
@@ -78,34 +76,17 @@ const isVerdict = (runState: TapRunState): runState is WaitedRun['runState'] => 
 }
 
 /**
- * Whether a verdict belongs to the run this command requested rather than to one
- * still on screen from before it. A run is named by when it started, on the same
- * machine's clock as `requestedAt`, so only a run that started after the request
- * can be the one it asked for. A spec that failed to build has no start time; its
- * failure counts once this run has been seen building, or when the browser was
- * opened for this request and so has nothing older to show.
+ * Whether a state belongs to an attempt made after the request rather than to one
+ * still on screen from before it. A run is named by when it started, and a build
+ * that failed by when it failed, both on the same machine's clock as `requestedAt`.
  */
-const isRequestedRun = (runState: TapRunState, options: WaitForRunOptions, seenInProgress: boolean): boolean => {
-  if (startedAfterRequest(runState, options)) {
-    return true
-  }
-
-  return startTimeOf(runState) === undefined && (seenInProgress || !options.hadBrowser)
-}
-
-// An unreadable start time is treated as none rather than as a run from before the
-// request, which would never match and leave the wait polling until its timeout.
-const startTimeOf = (runState: TapRunState): number | undefined => {
+const startedAfterRequest = (runState: TapRunState, options: WaitForRunOptions): boolean => {
   const startedAt = runState.startedAt ? Date.parse(runState.startedAt) : NaN
 
-  return Number.isNaN(startedAt) ? undefined : startedAt
+  return startedAt >= options.requestedAt
 }
 
-const startedAfterRequest = (runState: TapRunState, options: WaitForRunOptions): boolean => {
-  const startedAt = startTimeOf(runState)
-
-  return startedAt !== undefined && startedAt >= options.requestedAt
-}
+const hasStartTime = (runState: TapRunState): boolean => !!runState.startedAt
 
 /**
  * Polls the session until the requested spec reaches a verdict. A rerun of the same
@@ -126,6 +107,7 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
   let lastState: string | undefined
   let settlingSince: number | undefined
   let firstReadAt: number | undefined
+  let noSpecSince: number | undefined
 
   // Returns the verdict once the requested run has one, and undefined until then.
   const inspect = (runState: TapRunState): WaitedRun['runState'] | undefined => {
@@ -133,22 +115,36 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
 
     firstReadAt ??= Date.now()
 
+    // The runner page reloading onto the spec, as it does on a save, has no spec
+    // selected for a moment, so only one that stays deselected ends the wait.
+    if (spec === null && seenInProgress) {
+      noSpecSince ??= Date.now()
+
+      if (Date.now() - noSpecSince >= WAIT_SETTLE_LIMIT_MS) {
+        throw new TapError('RUN_INTERRUPTED', { detail: 'No spec is selected any more.' })
+      }
+
+      return undefined
+    }
+
+    noSpecSince = undefined
+
     // Another spec still on screen from before the request is expected until the
     // runner navigates; one that started after the request replaced ours.
     if (spec !== wanted) {
-      if (seenInProgress || startedAfterRequest(runState, options)) {
-        throw new TapError('RUN_INTERRUPTED', { detail: spec === null ? `No spec is selected any more.` : `Cypress is now on "${spec}".` })
+      if (spec !== null && (seenInProgress || startedAfterRequest(runState, options))) {
+        throw new TapError('RUN_INTERRUPTED', { detail: `Cypress is now on "${spec}".` })
       }
 
-      return notStarted()
+      return notStarted(spec)
     }
 
     // A run of this spec already under way when the request came in is not the
     // requested one, so it neither counts as that run starting nor holds off the
     // start limit.
     if (runState.state === 'loading' || runState.state === 'running') {
-      if (startTimeOf(runState) !== undefined && !startedAfterRequest(runState, options)) {
-        return notStarted()
+      if (hasStartTime(runState) && !startedAfterRequest(runState, options)) {
+        return notStarted(spec)
       }
 
       seenInProgress = true
@@ -157,26 +153,29 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       return undefined
     }
 
-    if (isVerdict(runState) && isRequestedRun(runState, options, seenInProgress)) {
+    if (isVerdict(runState) && startedAfterRequest(runState, options)) {
       return runState
     }
 
-    return seenInProgress ? undefined : notStarted(runState)
+    return seenInProgress ? undefined : notStarted(spec)
   }
 
-  // A spec that fails to build has no start time, so a rebuild that fails as fast as
-  // the page is read looks exactly like the failure already on screen. Once the start
-  // limit passes with that failure still showing, it is the spec's verdict either way.
-  const notStarted = (shown?: TapRunState): WaitedRun['runState'] | undefined => {
+  // Fails once the page has answered for the start limit without the requested spec
+  // starting, naming the spec Cypress is on instead when it is another one.
+  const notStarted = (shown: string | null): undefined => {
     if (firstReadAt === undefined || Date.now() - firstReadAt < WAIT_START_LIMIT_MS) {
       return undefined
     }
 
-    if (shown && isVerdict(shown) && startTimeOf(shown) === undefined) {
-      return shown
-    }
+    const instead = shown === null || shown === wanted ? '' : `; Cypress is on "${shown}"`
 
-    throw new TapError('SPEC_START_FAILED', { detail: `"${wanted}" had not started after ${WAIT_START_LIMIT_MS / 1000}s.` })
+    throw new TapError('SPEC_START_FAILED', { detail: `"${wanted}" had not started after ${WAIT_START_LIMIT_MS / 1000}s${instead}.` })
+  }
+
+  const timedOut = (): TapError => {
+    return new TapError('WAIT_TIMED_OUT', {
+      detail: `Waited ${options.waitTimeoutMs}ms for "${wanted}"${lastState ? `, which was last ${lastState}` : ', which had not started'}.`,
+    })
   }
 
   // Waits for the next read, or throws once the deadline has passed. The last wait
@@ -185,14 +184,35 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
     const now = Date.now()
 
     if (now >= deadline) {
-      throw new TapError('WAIT_TIMED_OUT', {
-        detail: `Waited ${options.waitTimeoutMs}ms for "${wanted}"${lastState ? `, which was last ${lastState}` : ', which had not started'}.`,
-      })
+      throw timedOut()
     }
 
     const interval = now - startedWaiting < WAIT_SLOW_POLL_AFTER_MS ? WAIT_POLL_INTERVAL_MS : WAIT_SLOW_POLL_INTERVAL_MS
 
     await new Promise((resolve) => setTimeout(resolve, Math.min(interval, deadline - now)))
+  }
+
+  // A read that hangs is bounded by the per-read timeout, which can be longer than
+  // what is left of --wait-timeout, so the deadline is enforced around it too.
+  const beforeDeadline = async <T>(work: Promise<T>): Promise<T> => {
+    if (deadline === Infinity) {
+      return work
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    // The read left behind still settles later; its failure is no longer anyone's to report.
+    work.catch(() => {})
+
+    const expiry = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => reject(timedOut()), Math.max(deadline - Date.now(), 0))
+    })
+
+    try {
+      return await Promise.race([work, expiry])
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   while (true) {
@@ -203,7 +223,7 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
         throw new TapError('NO_BROWSER_ATTACHED')
       }
 
-      const runState = await withTapConnection(session as ReadySessionState, async (connection) => {
+      const runState = await beforeDeadline(withTapConnection(session as ReadySessionState, async (connection) => {
         while (true) {
           const verdict = inspect(await readRunStateOn(connection))
 
@@ -215,7 +235,7 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
 
           await nextPoll()
         }
-      }, options.callTimeoutMs)
+      }, options.callTimeoutMs))
 
       return { runState, session: await latestSession(options.session.pid, session) }
     } catch (err) {

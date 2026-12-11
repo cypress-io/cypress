@@ -112,7 +112,6 @@ const runSpec = async (options: TapCliOptions, args: { spec: string }, commandOp
         session,
         spec,
         requestedAt,
-        hadBrowser: session.cdpBrowserWsUrl !== null,
         waitTimeoutMs,
         callTimeoutMs: options.timeout,
       })

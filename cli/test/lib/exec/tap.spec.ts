@@ -1355,17 +1355,14 @@ describe('lib/exec/tap', () => {
       it('carries why the spec could not run and the plugins error', async () => {
         mockLiveResolved(liveSession({ pluginsError: { message: 'The plugins process exited unexpectedly' } }))
         mockSessionGraphql()
-        mockConnection(schema, { result: { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 3, state: 'failed', startedAt: null, error: 'Error: Webpack Compilation Error' } } satisfies TapExecResult)
-
-        // The session had no browser before the run, so a build failure with no start time is this run's.
-        vi.mocked(resolveLiveSession)
-        .mockResolvedValueOnce({ session: liveSession({ cdpBrowserWsUrl: null }), reason: 'only', candidateCount: 1 })
+        // A build that fails is named by when it failed.
+        mockConnection(schema, { result: { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 3, state: 'failed', startedAt: STARTED_AT, error: 'Error: Webpack Compilation Error' } } satisfies TapExecResult)
 
         expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(1)
         expect(JSON.parse(logger.print())).toEqual({
           spec: 'cypress/e2e/login.cy.ts',
           status: 'failed',
-          startedAt: null,
+          startedAt: STARTED_AT,
           error: 'Error: Webpack Compilation Error',
           pluginsError: 'The plugins process exited unexpectedly',
         })

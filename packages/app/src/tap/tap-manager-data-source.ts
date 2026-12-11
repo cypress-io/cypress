@@ -109,6 +109,15 @@ export const tapManagerDataSource = {
     }
   },
 
+  // When that build failure was reported, as an ISO timestamp.
+  getScriptErrorTime (): string | undefined {
+    try {
+      return useAutStore().scriptErrorAt ?? undefined
+    } catch {
+      return undefined
+    }
+  },
+
   // Why the spec threw while it was loading, such as a component spec that failed to
   // compile. The runner still reports a run for it, with a failing test it generates
   // for the error. Cleared at the start of every run, like the build failure.
