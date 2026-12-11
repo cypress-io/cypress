@@ -22,8 +22,8 @@ export const getCommandLogWithText = (command, type?) => {
 // This work around is super hacky to get the appState from the Test Mobx Observable Model
 // this is needed to pause the runner to assert on the test
 export const findAppStateFromTest = function (dom) {
-  let key = _.keys(dom).find((key) => key.startsWith('__reactFiber')) as string
-  let internalInstance = dom[key]
+  const key = _.keys(dom).find((key) => key.startsWith('__reactFiber')) as string
+  const internalInstance = dom[key]
 
   if (internalInstance == null) return null
 
@@ -35,6 +35,7 @@ export const findAppStateFromTest = function (dom) {
 export const clickCommandLog = (sel, type?) => {
   // trigger the LONG_RUNNING_THRESHOLD to display the command line
   // this adds time to test but makes a more accurate test as React 18+ does not rerender when setting internals
+  // eslint-disable-next-line cypress/no-unnecessary-waiting -- LONG_RUNNING_THRESHOLD has to pass before the command shows in the log
   return cy.wait(2000)
   .then(() => {
     const commandLogEl = getCommandLogWithText(sel, type)
@@ -55,8 +56,8 @@ export const clickCommandLog = (sel, type?) => {
 
     inner.get(0).click()
 
-    // wait slightly for a repaint of the reporter
-    cy.wait(10).then(() => {
+    // retry until the reporter repaints
+    cy.wrap(null, { log: false }).should(() => {
       // make sure command was pinned, otherwise throw a better error message
       expect(cy.$$('.runnable-active .command-pin', getReporterDocument()).length, 'command should be pinned').ok
     })
@@ -72,6 +73,17 @@ export const shouldBeCalledOnce = (stub) => wrapped(stub).should('be.calledOnce'
 export const shouldBeCalledWithCount = (num) => (stub) => wrapped(stub).should('have.callCount', num)
 
 export const shouldNotBeCalled = (stub) => wrapped(stub).should('not.be.called')
+
+// The driver runs in the runner's window, so its timers are top's, not the spec's.
+// cy.spy can't wrap that setTimeout: each call it records updates the spy's command
+// log entry through a debounced setTimeout, which recurses.
+export const spyOnDriverSetTimeout = () => {
+  const spy = Cypress.sinon.spy(top!, 'setTimeout')
+
+  Cypress.once('test:after:run', () => spy.restore())
+
+  return spy
+}
 
 export const assertLogLength = (logs, expectedLength) => {
   const receivedLogs = logs.map((x, index) => `\n\n${index} - ${x.get('name')}: ${x.get('message')}`).join('\n')
@@ -180,7 +192,7 @@ export const makeRequestForCookieBehaviorTests = (
   }
 
   return new Promise<void>((resolve, reject) => {
-    let xhr = new XMLHttpRequest()
+    const xhr = new XMLHttpRequest()
 
     xhr.open('GET', url)
     xhr.withCredentials = Cypress._.isBoolean(credentials) ? credentials : false

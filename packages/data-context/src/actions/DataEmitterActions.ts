@@ -43,14 +43,6 @@ abstract class DataEmitterEvents {
   }
 
   /**
-   * Emitted when we have modified part of the backend and want to show
-   * a notification to possibly restart the app
-   */
-  devChange () {
-    this._emit('devChange')
-  }
-
-  /**
    * Emitted when there is a change in the date related to refetching specs
    */
   specPollingUpdate (lastUpdated: string | null) {
@@ -232,11 +224,11 @@ export class DataEmitterActions extends DataEmitterEvents {
    *                                                               the particular event. When the `listenerCount` is zero, then there are no
    *                                                               longer any subscribers for that event
    */
-  subscribeTo <T> (evt: keyof DataEmitterEvents, opts?: {sendInitial: boolean, initialValue?: T, filter?: (val: any) => boolean, onUnsubscribe?: (listenerCount: number) => void }): AsyncGenerator<T> {
+  subscribeTo <T> (evt: keyof DataEmitterEvents, opts?: { sendInitial: boolean, initialValue?: T, filter?: (val: any) => boolean, onUnsubscribe?: (listenerCount: number) => void }): AsyncGenerator<T> {
     const { sendInitial = true } = opts ?? {}
     let hasSentInitial = false
     let dfd: PromiseWithResolvers<any> | undefined
-    let pending: any[] = []
+    const pending: any[] = []
     let done = false
 
     function subscribed (value: any) {
@@ -285,7 +277,7 @@ export class DataEmitterActions extends DataEmitterEvents {
       throw: async (error: Error) => {
         throw error
       },
-      return: async (): Promise<{ done: true, value: T | undefined}> => {
+      return: async (): Promise<{ done: true, value: T | undefined }> => {
         this.pub.off(evt, subscribed)
 
         if (opts?.onUnsubscribe) {

@@ -22,9 +22,14 @@ const format = (data) => {
 }
 
 function removeLeadingSlash (str: string) {
-  let li = Math.max(str.indexOf('/'), str.indexOf('\\'))
+  const li = Math.max(str.indexOf('/'), str.indexOf('\\'))
 
   return str.substring(li + 1)
+}
+
+// Only an empty string fails a non-empty string check, so quote strings to keep it visible
+const formatNonEmptyStringArg = (value) => {
+  return _.isString(value) ? `'${value}'` : $utils.stringifyActual(value)
 }
 
 const formatConfigFile = (projectRoot: Cypress.Config['projectRoot'], configFile: Cypress.Config['configFile']) => {
@@ -55,6 +60,14 @@ const cmd = (command, args = '') => {
   return `\`${prefix}${command}(${args})\``
 }
 
+const previousCommandSection = (previous?: string) => {
+  if (!previous) {
+    return ''
+  }
+
+  return `\n\nThe previous command that ran was:\n\n  > ${cmd(previous)}`
+}
+
 const queryFnToString = (queryFn) => `.${queryFn.commandName}(${queryFn.args.map($utils.stringifyActual).join(', ')})`
 
 export const subjectChainToString = (subjectChain) => {
@@ -65,12 +78,111 @@ export const subjectChainToString = (subjectChain) => {
   return prefix + queryFns.map(queryFnToString).join('')
 }
 
+const aLocator = (kind: string) => `${kind === 'element' ? 'an' : 'a'} ${kind} locator`
+
+// how the experimental driver expects each kind of locator to be used
+const locatorUsage = (kind: string) => {
+  if (kind === 'window') {
+    return 'Pass it to `cy.stub()` or `cy.spy()`, or chain `.its()` off it to target one of its properties.'
+  }
+
+  return 'Pass it to `cy.wrap()` and chain commands off it, such as `.invoke()`, `.its()` or `.should()`.'
+}
+
+// what to use instead of a name read or called on a locator, by the group locators.ts files it under
+const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
+  switch (group) {
+    case 'traversal':
+      return stripIndent`
+        Chain the query off the command instead, so it runs in the AUT:
+
+          cy.get('ul').find('li').should('have.length', 3)`
+    case 'measurement':
+      return stripIndent`
+        Read the element's own measurements in the AUT with \`.its()\` or \`.invoke()\`, or assert on a style with \`.should()\`:
+
+          cy.wrap($el).its('offsetHeight').should('be.gt', 100)
+          cy.wrap($el).invoke('getBoundingClientRect').its('top').should('be.gt', 0)
+          cy.wrap($el).should('have.css', 'background-color', 'rgb(220, 38, 38)')`
+    case 'action':
+      return stripIndent`
+        Act on it with Cypress commands instead:
+
+          cy.wrap($el).click()
+          cy.wrap($el).trigger('mouseover')`
+    case 'index':
+      return stripIndent`
+        It holds no elements to index or count. Assert on how many it finds, or pick one with \`.eq()\` and act on it, read its properties with \`.its()\` or call its methods with \`.invoke()\`:
+
+          cy.wrap($el).should('have.length', 3)
+          cy.wrap($el).eq(0).click()
+          cy.wrap($el).eq(0).its('scrollWidth').should('be.gt', 100)
+          cy.wrap($el).eq(0).invoke('toDataURL')`
+    case 'read':
+      return stripIndent`
+        Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:
+
+          cy.wrap($el).its('textContent').should('include', 'Saved')
+          cy.wrap($el).should('have.attr', 'href', '/checkout')`
+    case 'document_query':
+      return stripIndent`
+        Query the AUT with ${cmd('get')}, or search the document with \`.find()\`:
+
+          cy.get('form')
+          cy.document().find('form')`
+    case 'document_property':
+      return stripIndent`
+        Read or call it in the AUT with \`.its()\` or \`.invoke()\`:
+
+          cy.document().its('${name}')`
+    case 'window_location':
+      return `Read the AUT's location with ${cmd('location')}, ${cmd('url')} or ${cmd('hash')}.`
+    case 'window_document':
+      return `Use ${cmd('document')}, which yields a document locator.`
+    case 'window_scroll':
+      return stripIndent`
+        Scroll the AUT's window with ${cmd('scrollTo')}, and read its position with ${cmd('document')}:
+
+          cy.window().scrollTo(0, 500)
+          cy.document().its('documentElement.scrollTop').should('eq', 500)`
+    case 'window_property':
+      return `The AUT window's values can't be read from the test. ${locatorUsage('window')}`
+    default:
+      if (kind !== 'element') {
+        return locatorUsage(kind)
+      }
+
+      return stripIndent`
+        jQuery's methods aren't available in the AUT. Call the element's own DOM method there with \`.invoke()\`:
+
+          cy.wrap($el).invoke('setAttribute', 'aria-expanded', 'true')`
+  }
+}
+
 const getScreenshotDocsPath = (cmd) => {
   if (cmd === 'Cypress.Screenshot.defaults') {
     return 'screenshot-api'
   }
 
   return 'screenshot'
+}
+
+const statusCodeFlagsInvalid = (command, { failOnStatusCode, retryOnStatusCodeFailure }) => {
+  return {
+    message: stripIndent`\
+      ${cmd(command)} was called with options that cannot be used together:
+
+        { failOnStatusCode: ${$utils.stringifyActual(failOnStatusCode)}, retryOnStatusCodeFailure: ${$utils.stringifyActual(retryOnStatusCodeFailure)} }
+
+      \`retryOnStatusCodeFailure\` retries when the response has a status code other than \`2xx\` or \`3xx\`, and fails if the last retry gets one too. It requires \`failOnStatusCode: true\`.
+
+      Pass one of these combinations instead:
+
+        1. To retry on these status codes, pass \`{ failOnStatusCode: true, retryOnStatusCodeFailure: true }\`.
+        2. To fail on these status codes without retrying, which is the default, pass \`{ failOnStatusCode: true, retryOnStatusCodeFailure: false }\`.
+        3. To not fail on these status codes, pass \`{ failOnStatusCode: false, retryOnStatusCodeFailure: false }\`.`,
+    docsUrl: `https://on.cypress.io/${command}`,
+  }
 }
 
 const getRedirects = (obj, phrase, listIndentSize) => {
@@ -532,7 +644,7 @@ export default {
     },
     invalid_argument (obj) {
       return {
-        message: `${cmd('{{cmd}}')} must be passed a non-empty string as its 1st argument. You passed: \`{{file}}\`.`,
+        message: `${cmd('{{cmd}}')} must be passed a non-empty string as its 1st argument. You passed: \`${formatNonEmptyStringArg(obj.file)}\`.`,
         docsUrl: `https://on.cypress.io/${_.toLower(obj.cmd)}`,
       }
     },
@@ -606,6 +718,30 @@ export default {
         message: `${cmd('{{cmd}}')} timed out waiting \`{{timeout}}ms\` to complete.`,
         docsUrl: `https://on.cypress.io/${_.toLower(obj.cmd)}`,
       }
+    },
+  },
+
+  // Shared by every `cy.getBy*()` query. Each query passes its own `cmd` and `docsUrl`.
+  get_by: {
+    docsUrl: '{{docsUrl}}',
+    invalid_options: `${cmd('{{cmd}}')} only accepts an options object as its second argument. You passed: \`{{options}}\``,
+    invalid_option: `${cmd('{{cmd}}')} does not accept the \`{{option}}\` option.{{hint}} It accepts: {{accepted}}.`,
+    invalid_option_boolean: `${cmd('{{cmd}}')} only accepts a \`boolean\` for its \`{{option}}\` option. You passed: \`{{value}}\``,
+    invalid_option_matcher: `${cmd('{{cmd}}')} only accepts a string, number, regular expression, or function for its \`{{option}}\` option. You passed: \`{{value}}\``,
+    invalid_option_timeout: `${cmd('{{cmd}}')} only accepts a \`number\` for its \`timeout\` option. You passed: \`{{timeout}}\``,
+    not_found: 'Expected to find {{description}}{{scope}}, but never did.{{hints}}',
+    found: 'Expected not to find {{description}}{{scope}}, but continuously found it.',
+
+    getByRole: {
+      docsUrl: 'https://on.cypress.io/getbyrole',
+      invalid_role: `${cmd('getByRole')} requires a role as its first argument, such as \`'button'\` or \`'heading'\`. You passed: \`{{matcher}}\``,
+      option_hint: ' To narrow the results by `{{option}}`, chain {{alternative}} instead.',
+      roles_hint: 'Here are the {{accessible}}roles that were found, with the accessible name of each element:\n\n{{roles}}',
+      no_roles: 'No elements with a role were found.',
+      no_accessible_roles: 'No accessible elements with a role were found, but some elements may be hidden from the accessibility tree. To include them, pass `{ hidden: true }`.',
+      role_with_whitespace: `${cmd('getByRole')} was passed the role \`{{role}}\`, but a role is a single word with no spaces, such as \`'button'\`. Query one role at a time.`,
+      no_native_element: `${cmd('getByRole')} was passed \`native: true\`, but HTML has no native element with the role \`{{role}}\`, so only a \`role\` attribute can give an element that role. Remove \`native: true\` to find it.`,
+      native_hint: 'Some elements have the role "{{role}}" only through a `role` attribute, so they were skipped. The native elements for this role are: {{tags}}. To include elements with a `role` attribute, pass `{ native: false }`.',
     },
   },
 
@@ -903,20 +1039,13 @@ export default {
       docsUrl: 'https://on.cypress.io/api/custom-queries',
     },
     invoking_child_without_parent (obj) {
-      return stripIndent`\
-        Oops, it looks like you are trying to call a child command before running a parent command.
+      return {
+        message: stripIndent`\
+          ${cmd(obj.cmd, obj.args)} failed because it is not chained off a command that yields a subject.
 
-        You wrote code that looks like this:
-
-        \`${cmd(obj.cmd, obj.args)}\`
-
-        A child command must be chained after a parent because it operates on a previous subject.
-
-        For example - if we were issuing the child command \`click\`...
-
-        cy
-          .get('button') // parent command must come first
-          .click()       // then child command comes second`
+          ${cmd(obj.cmd)} runs on the subject yielded by the command it is chained off, so calling it directly off \`cy\` gives it no subject. Chain it off a command that yields a subject, such as ${cmd('get')} or ${cmd('wrap')}.`,
+        docsUrl: 'https://on.cypress.io/introduction-to-cypress',
+      }
     },
     no_cy: '`Cypress.cy` is `undefined`. You may be trying to query outside of a running test. Cannot call `Cypress.$()`',
     no_runner: 'Cannot call `Cypress#run` without a runner instance.',
@@ -1127,7 +1256,7 @@ export default {
 
           You passed: ${format(eventName)}`, 10)
       },
-      req_continue_fn_only: '\`req.continue\` requires the parameter to be a function',
+      req_continue_fn_only: '`req.continue` requires the parameter to be a function',
       event_needs_handler: `\`req.on()\` requires the second parameter to be a function.`,
       defineproperty_is_not_allowed: `\`defineProperty()\` is not allowed.`,
       setprototypeof_is_not_allowed: `\`setPrototypeOf()\` is not allowed.`,
@@ -1395,19 +1524,15 @@ export default {
         docsUrl: 'https://on.cypress.io/request',
       }
     },
-    status_code_flags_invalid: {
-      message: stripIndent`\
-        ${cmd('request')} was invoked with \`{ failOnStatusCode: false, retryOnStatusCodeFailure: true }\`.
-
-        \`failOnStatusCode\` must be \`true\` if \`retryOnStatusCodeFailure\` is \`true\`.`,
-      docsUrl: 'https://on.cypress.io/request',
+    status_code_flags_invalid (obj) {
+      return statusCodeFlagsInvalid('request', obj)
     },
     auth_invalid: {
       message: `${cmd('request')} must be passed an object literal for the \`auth\` option.`,
       docsUrl: 'https://on.cypress.io/request',
     },
     encoding_invalid: {
-      message: `${cmd('request')} was called with invalid encoding: \`{{encoding}}\`. Encoding can be: \`utf8\`, \`utf16le\`, \`latin1\`, \`base64\`, \`hex\`, \`ascii\`, \`binary\`, \`latin1\`, \`ucs2\`, \`utf16le\`, or any other encoding supported by Node\'s Buffer encoding.`,
+      message: `${cmd('request')} was called with invalid encoding: \`{{encoding}}\`. Encoding can be: \`utf8\`, \`utf16le\`, \`latin1\`, \`base64\`, \`hex\`, \`ascii\`, \`binary\`, \`latin1\`, \`ucs2\`, \`utf16le\`, or any other encoding supported by Node's Buffer encoding.`,
       docsUrl: 'https://on.cypress.io/request',
     },
     gzip_invalid: {
@@ -1429,7 +1554,6 @@ export default {
         If you're trying to send a \`x-www-form-urlencoded\` request then pass either a string or object literal to the \`body\` property.`,
       docsUrl: 'https://on.cypress.io/request',
     },
-    /* eslint-disable indent */
     loading_failed (obj) {
       return {
         message: cyStripIndent(`\
@@ -1518,7 +1642,6 @@ export default {
         docsUrl: 'https://on.cypress.io/request',
       }
     },
-    /* eslint-enable indent */
     url_missing: {
       message: `${cmd('request')} requires a \`url\`. You did not provide a \`url\`.`,
       docsUrl: 'https://on.cypress.io/request',
@@ -1731,6 +1854,70 @@ export default {
     },
   },
 
+  experimental_driver: {
+    origin_unavailable: `${cmd('origin')} is not available when the experimental driver is enabled. The experimental driver runs commands against a cross-origin AUT directly, so run them without ${cmd('origin')}.`,
+    unsupported_option ({ cmd: command, option }) {
+      return `${cmd(command)} does not support the \`${option}\` option when the experimental driver is enabled.`
+    },
+    confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
+    stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
+    visit_before_load_did_not_run: `${cmd('visit')} could not run its \`onBeforeLoad\` callback in the page before it loaded.`,
+    unsupported_argument ({ cmd: command }) {
+      return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`
+    },
+    awaiting_aut ({ cmd: command }) {
+      return `${cmd(command)} is waiting for the AUT to answer.`
+    },
+    multiple_requires_array ({ cmd: command }) {
+      return `${cmd(command)} was passed \`{ multiple: true }\`, which should only be used when the subject is an array, but the subject is not an array.`
+    },
+    array_subject ({ cmd: command, prop }) {
+      const action = command === 'invoke' ? `call \`${prop}\` on` : `read \`${prop}\` from`
+
+      return `The subject is an array of elements, so ${cmd(command)} used the array itself. To ${action} each element, pass \`{ multiple: true }\`. To use a single element, narrow the subject with ${cmd('first')} or use a path such as \`.${command}('0.${prop}')\`.`
+    },
+    single_element_index ({ cmd: command, prop, rest }) {
+      const fix = rest ? `Use \`.${command}('${rest}')\`.` : `Use the subject as it is, without \`.${command}(${prop})\`.`
+
+      return `The subject is a single element, not an array, so ${cmd(command)} looked for \`${prop}\` on the element itself. ${fix}`
+    },
+    single_element_length ({ cmd: command }) {
+      return `The subject is a single element, not an array, so ${cmd(command)} found no \`length\` on it. To check how many elements a query found, use \`.should('have.length', n)\`.`
+    },
+    unsupported_jquery: `\`cy.$$('{{selector}}')\` and \`Cypress.$('{{selector}}')\` can't query the AUT when the experimental driver is enabled, since it's cross-origin to the test. Use \`cy.get('{{selector}}')\` instead.`,
+    not_remote_subject ({ cmd: command }) {
+      return `${cmd(command)} can only act on elements that a query such as ${cmd('get')} found in the AUT when the experimental driver is enabled.`
+    },
+    unsupported_subject ({ cmd: command }) {
+      return `${cmd(command)} does not support this subject when the experimental driver is enabled. A remote subject only chains queries such as \`.get()\`, \`.find()\`, \`.contains()\` and the traversals, \`.frame()\`, \`.shadow()\`, and actions and assertions.`
+    },
+    locator_misuse ({ what, name, group, kind }) {
+      return `\`${what}\` can't be used on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself, so nothing can be read from it or called on it in the test.\n\n${locatorMisuseAdvice(kind, name, group)}`
+    },
+    locator_assertion ({ kind }) {
+      if (kind === 'window') {
+        return `A window locator can't be asserted on, since the AUT window's values can't be read from the test when the experimental driver is enabled. ${locatorUsage(kind)}`
+      }
+
+      return stripIndent`
+        ${_.capitalize(aLocator(kind))} can't be asserted on directly, since the ${kind} is in the AUT when the experimental driver is enabled. Chain the assertion off the command that yielded the locator, or off \`cy.wrap()\`:
+
+          cy.wrap(locator).should('have.text', 'Save')`
+    },
+    locator_comparison: `Locators can't be compared when the experimental driver is enabled. A locator describes how to find elements in the AUT, so two locators that find the same element can differ, and two that are equal can find different elements.`,
+    should_callback_locator ({ kind }) {
+      if (kind === 'window') {
+        return `${cmd('should')} and ${cmd('and')} can't take a callback when the subject is a window locator, since the AUT window's values can't be read from the test. ${locatorUsage(kind)}`
+      }
+
+      return stripIndent`
+        ${cmd('should')} and ${cmd('and')} can't take a callback when the subject is ${aLocator(kind)}, since the ${kind} is in the AUT when the experimental driver is enabled. Use an assertion string, or read the value in the AUT first:
+
+          cy.get('button').should('have.text', 'Save')
+          cy.get('button').its('textContent').should((text) => { ... })`
+    },
+  },
+
   query_command: {
     docsUrl: 'https://on.cypress.io/custom-commands',
 
@@ -1846,12 +2033,14 @@ export default {
         `,
         docsUrl: 'https://on.cypress.io/session',
       },
-      wrongArgOptionUnexpected: {
-        message: stripIndent`
-        ${cmd('session')} was passed an invalid option: **{{key}}**
-        Available options are: \`validate\`
-        `,
-        docsUrl: 'https://on.cypress.io/session',
+      wrongArgOptionUnexpected: ({ validOpts }: { validOpts: string[] }) => {
+        return {
+          message: stripIndent`
+          ${cmd('session')} was passed an invalid option: **{{key}}**
+          Available options are: ${[...validOpts].sort().map((opt) => `\`${opt}\``).join(', ')}
+          `,
+          docsUrl: 'https://on.cypress.io/session',
+        }
       },
       wrongArgOptionInvalid: {
         message: stripIndent`
@@ -1980,28 +2169,20 @@ export default {
       }
     },
     not_window_or_document (obj) {
-      return stripIndent`\
+      return `${stripIndent`\
         ${cmd(obj.name)} failed because it requires the subject be a global \`${obj.type}\` object.
 
         The subject received was:
 
-          > \`${obj.subject}\`
-
-        The previous command that ran was:
-
-          > ${cmd(obj.previous)}`
+          > \`${obj.subject}\``}${previousCommandSection(obj.previous)}`
     },
     not_element (obj) {
-      return stripIndent`\
+      return `${stripIndent`\
         ${cmd(obj.name)} failed because it requires a DOM element.
 
         The subject received was:
 
-          > \`${obj.subject}\`
-
-        The previous command that ran was:
-
-          > ${cmd(obj.previous)}`
+          > \`${obj.subject}\``}${previousCommandSection(obj.previous)}`
     },
     not_element_empty_subject (obj) {
       return stripIndent`\
@@ -2054,6 +2235,21 @@ export default {
     },
   },
 
+  test_timeout: {
+    runnable: {
+      message: 'The {{runnable}} was stopped because it ran longer than `testTimeout` (`{{ms}}ms`).',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+    before_each_and_test: {
+      message: 'The test was stopped because it and its `beforeEach` hooks ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+    after_each: {
+      message: 'The test\'s `afterEach` hooks were stopped because they ran longer than `testTimeout` (`{{ms}}ms`) together. Time ran out in the {{runnable}}.',
+      docsUrl: 'https://on.cypress.io/configuration#Timeouts',
+    },
+  },
+
   tick: {
     invalid_argument: {
       message: `\`clock.tick()\`/${cmd('tick')} only accepts a number as their argument. You passed: \`{{arg}}\``,
@@ -2082,9 +2278,11 @@ export default {
   },
 
   trigger: {
-    invalid_argument: {
-      message: `${cmd('trigger')} must be passed a non-empty string as its 1st argument. You passed: \`{{cmd}}\`.`,
-      docsUrl: 'https://on.cypress.io/trigger',
+    invalid_argument ({ eventName }) {
+      return {
+        message: `${cmd('trigger')} must be passed a non-empty string as its 1st argument. You passed: \`${formatNonEmptyStringArg(eventName)}\`.`,
+        docsUrl: 'https://on.cypress.io/trigger',
+      }
     },
     multiple_elements: {
       message: `${cmd('trigger')} can only be called on a single element. Your subject contained {{num}} elements.`,
@@ -2125,7 +2323,7 @@ export default {
       docsUrl: 'https://on.cypress.io/type',
     },
     invalid_week: {
-      message: `Typing into a \`week\` input with ${cmd('type')} requires a valid week with the format \`YYYY-Www\`, where \`W\` is the literal character \`W\` and \`ww\` is the week number (00-53). You passed: \`{{chars}}\``,
+      message: `Typing into a \`week\` input with ${cmd('type')} requires a valid week with the format \`YYYY-Www\`, where \`W\` is the literal character \`W\` and \`ww\` is the week number (01-53). You passed: \`{{chars}}\``,
       docsUrl: 'https://on.cypress.io/type',
     },
     multiple_elements: {
@@ -2264,12 +2462,9 @@ export default {
         docsUrl: 'https://on.cypress.io/visit',
       }
     },
-    status_code_flags_invalid: stripIndent`\
-      These options are incompatible with each other.
-
-       - To retry on non-2xx status codes, pass { failOnStatusCode: true, retryOnStatusCodeFailure: true }.
-       - To not retry on non-2xx status codes, pass { failOnStatusCode: true, retryOnStatusCodeFailure: true }.
-       - To fail on non-2xx status codes without retrying (the default behavior), pass { failOnStatusCode: true, retryOnStatusCodeFailure: false }`,
+    status_code_flags_invalid (obj) {
+      return statusCodeFlagsInvalid('visit', obj)
+    },
     invalid_1st_arg: {
       message: `${cmd('visit')} must be called with a \`url\` or an \`options\` object containing a \`url\` as its 1st argument`,
       docsUrl: 'https://on.cypress.io/visit',

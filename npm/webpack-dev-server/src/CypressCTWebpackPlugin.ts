@@ -1,16 +1,16 @@
 import type { Compiler, Compilation } from 'webpack'
 import type webpack from 'webpack'
 import type { EventEmitter } from 'events'
-import _ from 'lodash'
 import fs from 'fs-extra'
 import path from 'path'
+import { isDeepStrictEqual } from 'node:util'
 
 interface CypressCTWebpackPluginOptions {
   files: Cypress.Cypress['spec'][]
   projectRoot: string
   supportFile: string | false
   devServerEvents: EventEmitter
-  webpack: Function
+  webpack: typeof webpack
   indexHtmlFile: string
 }
 
@@ -29,7 +29,8 @@ export class CypressCTWebpackPlugin {
   private files: Cypress.Cypress['spec'][] = []
   private supportFile: string | false
   private compilation: Compilation | null = null
-  private webpack: Function
+  private compiler: Compiler | null = null
+  private webpack: typeof webpack
   private indexHtmlFile: string
 
   private readonly projectRoot: string
@@ -53,25 +54,33 @@ export class CypressCTWebpackPlugin {
     }
   }
 
-  private beforeCompile = async (compilationParams: object, callback: Function) => {
+  private beforeCompile = async (compilationParams: object, callback: () => void) => {
     if (!this.compilation) {
       callback()
 
       return
     }
 
-    // Ensure we don't try to load files that have been removed from the file system
-    // but have not yet been detected by the onSpecsChange handler
+    let files: Cypress.Spec[]
+    let foundFiles: (Cypress.Spec | null)[]
 
-    const foundFiles = (await Promise.all(this.files.map(async (file) => {
-      try {
-        const exists = await fs.pathExists(file.absolute)
+    // onSpecsChange can replace the list while the checks are pending. Checking again until
+    // the list holds still means this compile builds the newest list, filtered.
+    do {
+      files = this.files
 
-        return exists ? file : null
-      } catch (e) {
-        return null
-      }
-    })))
+      // Ensure we don't try to load files that have been removed from the file system
+      // but have not yet been detected by the onSpecsChange handler
+      foundFiles = await Promise.all(files.map(async (file) => {
+        try {
+          const exists = await fs.pathExists(file.absolute)
+
+          return exists ? file : null
+        } catch (e) {
+          return null
+        }
+      }))
+    } while (this.files !== files)
 
     this.files = foundFiles.filter((file) => file !== null) as Cypress.Spec[]
 
@@ -81,7 +90,8 @@ export class CypressCTWebpackPlugin {
   /*
    * `webpack --watch` watches the existing specs and their dependencies for changes.
    * When new specs are created, we need to trigger a recompilation to add the new specs
-   * as dependencies. This hook informs webpack that `component-index.html` has been "updated on disk",
+   * as dependencies. Invalidating the watcher makes webpack-dev-middleware hold spec requests until the rebuild.
+   * Without a watcher, this informs webpack that `component-index.html` has been "updated on disk",
    * causing a recompilation (and pulling the new specs in as dependencies). We use the component
    * index file because we know that it will be there since the project is using Component Testing.
    *
@@ -90,12 +100,19 @@ export class CypressCTWebpackPlugin {
    *
    * See https://github.com/cypress-io/cypress/issues/24398
    */
-  private onSpecsChange = async ({ specs, options }: { specs: Cypress.Cypress['spec'][], options?: { neededForJustInTimeCompile: boolean}}) => {
-    if (!this.compilation || _.isEqual(specs, this.files)) {
+  private onSpecsChange = async ({ specs, options }: { specs: Cypress.Cypress['spec'][], options?: { neededForJustInTimeCompile: boolean } }) => {
+    if (!this.compilation || isDeepStrictEqual(specs, this.files)) {
       return
     }
 
     this.files = specs
+
+    if (this.compiler?.watching) {
+      this.compiler.watching.invalidate()
+
+      return
+    }
+
     const inputFileSystem = this.compilation.inputFileSystem
     // TODO: don't use a sync fs method here
     // eslint-disable-next-line no-restricted-syntax
@@ -114,7 +131,7 @@ export class CypressCTWebpackPlugin {
   private addCompilationHooks = (compilation: Compilation) => {
     this.compilation = compilation
 
-    const loader = (this.webpack as typeof webpack).NormalModule.getCompilationHooks(compilation).loader
+    const loader = this.webpack.NormalModule.getCompilationHooks(compilation).loader
 
     loader.tap('CypressCTPlugin', this.addLoaderContext)
   }
@@ -125,6 +142,7 @@ export class CypressCTWebpackPlugin {
   apply (compiler: unknown): void {
     const _compiler = compiler as Compiler
 
+    this.compiler = _compiler
     this.devServerEvents.on('dev-server:specs:changed', this.onSpecsChange)
     _compiler.hooks.beforeCompile.tapAsync('CypressCTPlugin', this.beforeCompile)
     _compiler.hooks.compilation.tap('CypressCTPlugin', (compilation) => this.addCompilationHooks(compilation))

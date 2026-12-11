@@ -5,13 +5,27 @@ import $dom from '../dom'
 import $errUtils from '../cypress/error_utils'
 import type { ICypress } from '../cypress'
 import type { $Cy } from '../cypress/cy'
+import { isElementSnapshot, isLocator, isRemoteSubject, resolveRemoteSubject } from './remote'
+import type { ElementSnapshot } from './remote/element_snapshot'
 
 const butRe = /,? but\b/
 const bTagOpen = /\*\*/g
 const bTagClosed = /\*\*/g
-const stackTracesRe = / at .*\n/gm
+const stackTracesRe = / at .*\n/g
 
 const IS_DOM_TYPES = [$dom.isElement, $dom.isDocument, $dom.isWindow]
+
+// reads a property of the value under assertion, returning undefined instead
+// of throwing when the read fails, as it does with a SecurityError when the
+// value is a cross-origin window, such as the one `cy.go()` yields after
+// navigating to another origin
+const getProperty = (value, property: string) => {
+  try {
+    return value ? value[property] : undefined
+  } catch {
+    return undefined
+  }
+}
 
 const invokeWith = (value) => {
   return (fn) => {
@@ -52,11 +66,17 @@ const isDomSubjectAndMatchesValue = (value, subject) => {
 }
 
 const exists = (subject, cy: $Cy) => {
+  // a locator is metadata, which exists whether or not its steps find anything
+  if (isLocator(subject)) {
+    return
+  }
+
   // prevent any additional logs since this is an implicit assertion
   cy.state('onBeforeLog', () => false)
 
   // verify the $el exists and use our default error messages
   try {
+    // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- chai property assertion, which throws when the subject is missing
     cy.expect(subject).to.exist
   } finally {
     cy.state('onBeforeLog', null)
@@ -108,7 +128,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
     const assertions: any[] = []
 
     // grab the rest of the queue'd commands
-    for (let cmd of cy.queue.slice(index)) {
+    for (const cmd of cy.queue.slice(index)) {
       // don't break on utilities, just skip over them
       if (cmd.is('utility')) {
         continue
@@ -157,11 +177,11 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
       message = message.substring(0, message.search(butRe))
     }
 
-    if (value && value.isSinonProxy) {
+    if (getProperty(value, 'isSinonProxy')) {
       message = message.replace(stackTracesRe, '\n')
     }
 
-    let parsed = parseValueActualAndExpected(value, actual, expected)
+    const parsed = parseValueActualAndExpected(value, actual, expected)
     // TODO: make it more specific after defining the type for Cypress.log().
     let obj: Record<string, any> = {
       ...parsed,
@@ -207,7 +227,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
       name: 'assert',
       message,
       passed,
-      selector: value ? value.selector : undefined,
+      selector: getProperty(value, 'selector'),
       timeout: 0,
       type (current, subject) {
         // if our current command has arguments assume
@@ -249,7 +269,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
           log.snapshot()
         }
 
-        // @ts-ignore
+        // @ts-expect-error - issuesCommunicatingOrFinding is a Cypress-specific error property
         if (err && (!hasLoggedError || (err.issuesCommunicatingOrFinding && index === logs.length - 1))) {
           hasLoggedError = true
 
@@ -268,6 +288,8 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
     onFail?: (err?, isDefaultAssertionErr?: boolean, cmds?: any[]) => void
     onRetry?: () => any
     subjectFn?: () => any
+    // what a locator subject's steps found on this attempt
+    _remoteSnapshot?: ElementSnapshot
   }
 
   return {
@@ -292,7 +314,11 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         // but not non-dom subjects
         switch (callbacks.ensureExistenceFor) {
           case 'dom': {
-            const $el = determineEl(options.$el, subject)
+            const $el = callbacks._remoteSnapshot ?? determineEl(options.$el, subject)
+
+            if (isElementSnapshot($el)) {
+              return elExists($el, cy)
+            }
 
             if (!$dom.isJquery($el)) {
               return
@@ -365,7 +391,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         }
 
         if (_.isFunction(onRetry)) {
-          //@ts-expect-error
+          // @ts-expect-error - options is a Record<string, any>, which retryOptions does not accept
           return cy.retry(onRetry, options)
         }
 
@@ -378,6 +404,24 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         } catch (err) {
           return onFailFn(err)
         }
+      }
+
+      // A locator is only metadata, so every attempt asks the agent for the current elements and
+      // runs the assertions against that snapshot. The commands after them still get the locator.
+      if (isRemoteSubject(subject) && !callbacks._remoteSnapshot) {
+        const locator = subject
+
+        options._remoteReads ??= { styles: [], descendants: [] }
+
+        return resolveRemoteSubject(Cypress, locator, options._log, options._remoteReads)
+        .then((resolved) => {
+          return cy.verifyUpcomingAssertions(resolved, options, {
+            ...callbacks,
+            subjectFn: undefined,
+            _remoteSnapshot: resolved,
+          })
+        }, onFailFn)
+        .then((result) => (isElementSnapshot(result) ? result.locator : result))
       }
 
       // bail if we have no assertions and apply
@@ -425,7 +469,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         subjects.forEach((subject, i) => {
           const cmd = cmds[i]
 
-          cmd.set('subject', subject)
+          cmd.set('subject', isElementSnapshot(subject) ? subject.locator : subject)
           cmd.skip() // technically this passed because it already ran
         })
 

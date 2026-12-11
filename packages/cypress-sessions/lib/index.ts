@@ -36,6 +36,17 @@ export interface CypressSession {
   serverPort: number
   sessionId: string
   testingType: SessionTestingType
+  /**
+   * `starting` marks a record written before the project server is up, so it names no
+   * server to reach (`serverPort` is 0); the full record replaces it once the server starts.
+   */
+  status?: 'starting'
+  /**
+   * Why the project could not load: on a `starting` record whose load failed, or in a running
+   * session's probe response when its configuration broke after it started. The record of a
+   * running session on disk never carries it.
+   */
+  loadError?: { message: string }
 }
 
 export interface LiveSessionState extends CypressSession {
@@ -48,6 +59,13 @@ export interface LiveSessionState extends CypressSession {
   machineId: string | null
   /** Cloud user id of the logged-in user, or `null` when logged out or not yet resolved. */
   userId: string | null
+  /**
+   * Why the plugins process exited after the session started. The project stays loaded and
+   * the browser stays drivable, so unlike `loadError` it does not stop tap commands, but
+   * `setupNodeEvents`, `cy.task`, the preprocessor and, in component testing, the dev server are
+   * gone until the configuration loads again.
+   */
+  pluginsError?: { message: string }
 }
 
 export interface ReadySessionState extends LiveSessionState {
@@ -60,6 +78,10 @@ export const TAP_SUPPORTED_BROWSER_FAMILY = 'chromium'
 // null family means no browser is open yet — nothing to call unsupported.
 export const isTapSupportedBrowser = (browserFamily: string | null): boolean => {
   return browserFamily === null || browserFamily === TAP_SUPPORTED_BROWSER_FAMILY
+}
+
+export const isStartingRecord = (record: CypressSession): boolean => {
+  return record.status === 'starting'
 }
 
 export const recordFileName = (pid: number): string => {
@@ -96,6 +118,11 @@ const isValidTestingType = (value: any): value is SessionTestingType => {
   return value === 'e2e' || value === 'component' || value === null
 }
 
+/** Whether a value is a `loadError`, as a record or a live session's probe response carries it */
+export const isLoadError = (value: unknown): value is { message: string } => {
+  return typeof value === 'object' && value !== null && 'message' in value && typeof value.message === 'string'
+}
+
 export const isCompatibleRecord = (record: any): record is CypressSession => {
   return Boolean(record)
     && typeof record.schemaVersion === 'number'
@@ -106,4 +133,8 @@ export const isCompatibleRecord = (record: any): record is CypressSession => {
     && typeof record.sessionId === 'string'
     && record.sessionId.length > 0
     && isValidTestingType(record.testingType)
+    && (record.status === undefined || record.status === 'starting')
+    && (record.serverPort !== 0 || record.status === 'starting')
+    && (record.loadError === undefined || isLoadError(record.loadError))
+    && (record.status !== 'starting' || record.loadError !== undefined)
 }

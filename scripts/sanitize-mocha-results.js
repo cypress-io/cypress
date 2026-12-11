@@ -4,7 +4,7 @@
 const Bluebird = require('bluebird')
 const fs = require('fs').promises
 const path = require('path')
-const { readProcessEnv } = require('./circle-env')
+const { readProcessEnv } = require('./circle-env.mts')
 
 const REPORTS_PATH = '/tmp/cypress/junit'
 
@@ -18,7 +18,7 @@ function isAllowlistedEnv (key, value) {
     ['true', 'false', 'TRUE', 'FALSE', 'True', 'False'].includes(value)
     || value.length < 4
     // allow some envs that are not sensitive
-    || ['nodejs_version', 'NODE_VERSION', 'CF_DOMAIN', 'SKIP_RELEASE_CHANGELOG_VALIDATION_FOR_BRANCHES', 'CIRCLE_PROJECT_REPONAME', 'CIRCLE_PR_REPONAME', 'CIRCLE_BRANCH', 'CIRCLE_PROJECT_USERNAME',
+    || ['nodejs_version', 'NODE_VERSION', 'NEXT_VERSION', 'CF_DOMAIN', 'CIRCLE_PROJECT_REPONAME', 'CIRCLE_PR_REPONAME', 'CIRCLE_BRANCH', 'CIRCLE_PROJECT_USERNAME',
       'HOME', 'HOMEPATH', 'PLATFORM', 'HOSTNAME', 'PWD', 'INIT_CWD', 'USER', 'SUDO_USER', 'USERNAME', 'USERPROFILE', 'LOGNAME', 'npm_config_loglevel'].includes(key)
     // ignore npm_package_ envs https://docs.npmjs.com/cli/v11/using-npm/scripts#packagejson-vars
     || key.startsWith('npm_package_')
@@ -33,7 +33,7 @@ async function checkReportFile (filename, circleEnv) {
   try {
     report = await fs.readFile(path.join(REPORTS_PATH, filename))
   } catch (err) {
-    throw new Error(`Unable to read the report in ${filename}: ${err.message}`)
+    throw new Error(`Unable to read the report in ${filename}: ${err.message}`, { cause: err })
   }
 
   // go through all the env vars and check if they're in the report,
@@ -81,7 +81,7 @@ async function sanitizeMochaResults () {
   try {
     filenames = await fs.readdir(REPORTS_PATH)
   } catch (err) {
-    throw new Error(`Problem reading from ${REPORTS_PATH}: ${err.message}`)
+    throw new Error(`Problem reading from ${REPORTS_PATH}: ${err.message}`, { cause: err })
   }
 
   const resultCount = filenames.length

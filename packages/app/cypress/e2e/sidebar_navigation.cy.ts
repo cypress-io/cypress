@@ -13,13 +13,27 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
 
     it('can tab through navigation', () => {
       cy.get('body').focus()
-      .tab().should('have.attr', 'data-cy', 'toggle-sidebar').should('have.prop', 'tagName', 'BUTTON')
-      .tab().should('have.attr', 'data-cy', 'sidebar-header').should('have.attr', 'role', 'button')
-      .tab().should('have.attr', 'href', '#/specs').should('have.prop', 'tagName', 'A')
-      .tab().should('have.attr', 'href', '#/runs').should('have.prop', 'tagName', 'A')
-      .tab().should('have.attr', 'href', '#/debug').should('have.prop', 'tagName', 'A')
-      .tab().should('have.attr', 'href', '#/settings').should('have.prop', 'tagName', 'A')
-      .tab().should('have.attr', 'data-cy', 'keyboard-modal-trigger').should('have.prop', 'tagName', 'BUTTON')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'data-cy', 'toggle-sidebar').should('have.prop', 'tagName', 'BUTTON')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'data-cy', 'sidebar-header').should('have.attr', 'role', 'button')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'href', '#/specs').should('have.prop', 'tagName', 'A')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'href', '#/runs').should('have.prop', 'tagName', 'A')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'href', '#/debug').should('have.prop', 'tagName', 'A')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'href', '#/settings').should('have.prop', 'tagName', 'A')
+
+      cy.press(Cypress.Keyboard.Keys.TAB)
+      cy.focused().should('have.attr', 'data-cy', 'keyboard-modal-trigger').should('have.prop', 'tagName', 'BUTTON')
     })
 
     it('has appropriate aria attributes', () => {
@@ -167,21 +181,24 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
         cy.contains('todos').should('be.visible')
       }).as('switchTestingType').click()
 
-      cy.findByRole('dialog', {
+      cy.getByRole('dialog', {
         name: 'Choose a testing type',
+        native: false,
       }).should('be.visible')
 
       cy.get('[data-cy-testingtype=e2e]').within(() => {
         cy.contains('Running')
       }).click()
 
-      cy.findByRole('dialog', {
+      cy.getByRole('dialog', {
         name: 'Choose a testing type',
+        native: false,
       }).should('not.exist')
 
       cy.get('@switchTestingType').click()
-      cy.findByRole('dialog', {
+      cy.getByRole('dialog', {
         name: 'Choose a testing type',
+        native: false,
       }).should('be.visible')
 
       cy.get('[data-cy-testingtype=e2e]').within(() => {
@@ -329,21 +346,24 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       cy.specsPageIsVisible('new-project')
 
       cy.get('[data-cy="sidebar-header"]').as('switchTestingType').click()
-      cy.findByRole('dialog', {
+      cy.getByRole('dialog', {
         name: 'Choose a testing type',
+        native: false,
       }).should('be.visible')
 
       cy.get('[data-cy-testingtype=component]').within(() => {
         cy.contains('Running')
       }).click()
 
-      cy.findByRole('dialog', {
+      cy.getByRole('dialog', {
         name: 'Choose a testing type',
+        native: false,
       }).should('not.exist')
 
       cy.get('@switchTestingType').click()
-      cy.findByRole('dialog', {
+      cy.getByRole('dialog', {
         name: 'Choose a testing type',
+        native: false,
       }).should('be.visible')
 
       cy.withCtx((ctx, o) => {

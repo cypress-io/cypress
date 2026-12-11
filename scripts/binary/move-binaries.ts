@@ -2,23 +2,14 @@ import _ from 'lodash'
 
 import { s3helpers } from './s3-api'
 const debug = require('debug')('cypress:binary')
-import la from 'lazy-ass'
+import assert from 'assert'
 import is from 'check-more-types'
 
 import minimist from 'minimist'
 import pluralize from 'pluralize'
-
-// inquirer-confirm is missing type definition
-// @ts-ignore
-import confirm from 'inquirer-confirm'
-
-// ignore TS errors - legacy JS util without types
-// @ts-ignore
+import { createInterface } from 'node:readline/promises'
 import uploadUtils from './util/upload'
-
-// @ts-ignore
 import { getUploadDirForPlatform } from './upload-build-artifact'
-// @ts-ignore
 import { zipName, getFullUploadPath } from './upload'
 
 /**
@@ -98,10 +89,17 @@ export const findBuildByCommit = (commit: commit, s3paths: string[]) => {
  */
 export const prompts = {
   async shouldCopy () {
-    await confirm({
-      question: 'Would you like to proceed? This will overwrite existing files',
-      default: false,
-    })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+
+    try {
+      const answer = await rl.question('Would you like to proceed? This will overwrite existing files (y/N) ')
+
+      if (!['y', 'yes'].includes(answer.trim().toLowerCase())) {
+        throw new Error('Copying was not confirmed')
+      }
+    } finally {
+      rl.close()
+    }
   },
 }
 
@@ -131,8 +129,8 @@ export const moveBinaries = async (args = []) => {
 
   debug('moveBinaries with options %o', options)
 
-  la(is.commitId(options.commit), 'missing or invalid commit SHA', options)
-  la(is.semver(options.version), 'missing version to collect', options)
+  assert(is.commitId(options.commit), `missing or invalid commit SHA: ${options.commit}`)
+  assert(is.semver(options.version), `missing version to collect: ${options.version}`)
 
   const releaseOptions: ReleaseInformation = {
     commit: options.commit,
@@ -156,15 +154,14 @@ export const moveBinaries = async (args = []) => {
     const onlyPlatform = options.platformArch
 
     console.log('only moving single platform %s', onlyPlatform)
-    la(uploadUtils.isValidPlatformArch(onlyPlatform), 'invalid platform-arch', onlyPlatform)
+    assert(uploadUtils.isValidPlatformArch(onlyPlatform), `invalid platform-arch: ${onlyPlatform}`)
     platforms = platforms.filter((p) => p === onlyPlatform)
   }
 
-  la(platforms.length, 'no platforms to move', platforms)
+  assert(platforms.length, 'no platforms to move')
 
   for (const platformArch of platforms) {
-    la(uploadUtils.isValidPlatformArch(platformArch),
-      'invalid platform arch', platformArch)
+    assert(uploadUtils.isValidPlatformArch(platformArch), `invalid platform arch: ${platformArch}`)
 
     const uploadDir = getUploadDirForPlatform({
       version: releaseOptions.version,

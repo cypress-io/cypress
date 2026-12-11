@@ -1,4 +1,3 @@
-/* eslint-disable prefer-rest-params */
 import _ from 'lodash'
 import Promise from 'bluebird'
 import debugFn from 'debug'
@@ -25,6 +24,8 @@ import { create as createLocation } from '../cy/location'
 import type { IAssertions } from '../cy/assertions'
 import { create as createAssertions } from '../cy/assertions'
 import { bindToListeners } from '../cy/listeners'
+import { createDriver } from '../cy/driver'
+import type { Driver } from '../cy/driver/types'
 import { $Chainer } from './chainer'
 import type { ITimer } from '../cy/timers'
 import { create as createTimer } from '../cy/timers'
@@ -153,15 +154,19 @@ const ensureRunnable = (cy, cmd) => {
   }
 }
 
-interface ICyFocused extends Omit<
+type ICyFocused = Omit<
   IFocused,
   'documentHasFocus' | 'interceptFocus' | 'interceptBlur'
-> { }
+>
 
-interface ICySnapshots extends Omit<
+type ICySnapshots = Omit<
   ISnapshots,
   'onCssModified' | 'onBeforeWindowLoad'
-> { }
+>
+
+// How many times each runnable has started. Hooks are reused across tests and retries,
+// so this tells a completion from an earlier run apart from one for the current run.
+const runnableRuns = new WeakMap<object, number>()
 
 export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssertions, IRetries, IJQuery, ILocation, ITimer, IChai, IAliases, ICySnapshots, ICyFocused {
   id: string
@@ -175,6 +180,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     keyboard: Keyboard
     mouse: Mouse
   }
+
   queue: CommandQueue
 
   timeout: ITimeouts['timeout']
@@ -216,6 +222,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   getStyles: ISnapshots['getStyles']
 
   resetTimer: ReturnType<typeof createTimer>['reset']
+  driver: Driver
   resetStability: ReturnType<typeof createStability>['reset']
   overrides: IOverrides
 
@@ -227,8 +234,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   interceptBlur: ReturnType<typeof createFocused>['interceptBlur']
 
   private testConfigOverride: TestConfigOverride
-  private commandFns: Record<string, Function> = {}
-  private queryFns: Record<string, Function> = {}
+  private commandFns: Record<string, (...args: any[]) => any> = {}
+  private queryFns: Record<string, (...args: any[]) => any> = {}
 
   constructor (specWindow: SpecWindow, Cypress: ICypress, Cookies: ICookies, state: StateFunc, config: ICypress['config']) {
     super()
@@ -241,9 +248,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.config = config
     this.Cypress = Cypress
     this.Cookies = Cookies
-    // TODO: this should be awaited
-    /* tslint:disable:no-floating-promises */
-    initVideoRecorder(Cypress)
+    // The constructor can't wait on recording, and initVideoRecorder swallows its own errors
+    void initVideoRecorder(Cypress)
 
     this.testConfigOverride = new TestConfigOverride()
 
@@ -283,8 +289,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.assert = assertions.assert
     this.verifyUpcomingAssertions = assertions.verifyUpcomingAssertions
 
-    const onFinishAssertions = function () {
-      return assertions.finishAssertions.apply(window, arguments as any)
+    const onFinishAssertions = function (...args: Parameters<typeof assertions.finishAssertions>) {
+      return assertions.finishAssertions.apply(window, args)
     }
 
     const retries = createRetries(Cypress, state, this.timeout, this.clearTimeout, this.whenStable, onFinishAssertions)
@@ -371,6 +377,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     }
 
     handleCrossOriginCookies(Cypress)
+
+    // last, since the driver can replace members set above
+    this.driver = createDriver(Cypress, this, state)
   }
 
   isCy (val) {
@@ -387,18 +396,48 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       return this.state('onFail')(err)
     }
 
+    options = _.defaults(options, {
+      async: false,
+    })
+
+    const finish = (err) => {
+      // if the test has a (done) callback, we fail the test with that
+      const d = this.state('done')
+
+      if (d) {
+        return d(err)
+      }
+
+      // if this failure was asynchronously called (outside the promise chain)
+      // but the promise chain is still active, reject it. if we're inside
+      // the promise chain, this isn't necessary and will actually mess it up
+      const r = this.state('reject')
+
+      if (options.async && r) {
+        return r(err)
+      }
+
+      // we're in the promise chain, so throw the error and it will
+      // get caught by mocha and fail the test
+      throw err
+    }
+
     // this means the error has already been through this handler and caught
-    // again. but we don't need to run it through again, so we can re-throw
-    // it and it will fail the test as-is
+    // again, so we don't need to run it through again
     if (err && err.hasFailed) {
+      // A 'fail' handler rethrew an error raised outside the promise chain.
+      // Throwing would reach that caller, which has no way to fail the test.
+      // Keep hasFailed so the queue's own cy.fail call rethrows the error
+      // without running the 'fail' handlers again.
+      if (options.async) {
+        return finish(err)
+      }
+
+      // re-throw it and it will fail the test as-is
       delete err.hasFailed
 
       throw err
     }
-
-    options = _.defaults(options, {
-      async: false,
-    })
 
     let rets
 
@@ -429,30 +468,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     // store the error on state now
     this.state('error', err)
 
-    const cy = this
-
-    const finish = function (err) {
-      // if the test has a (done) callback, we fail the test with that
-      const d = cy.state('done')
-
-      if (d) {
-        return d(err)
-      }
-
-      // if this failure was asynchronously called (outside the promise chain)
-      // but the promise chain is still active, reject it. if we're inside
-      // the promise chain, this isn't necessary and will actually mess it up
-      const r = cy.state('reject')
-
-      if (options.async && r) {
-        return r(err)
-      }
-
-      // we're in the promise chain, so throw the error and it will
-      // get caught by mocha and fail the test
-      throw err
-    }
-
     // this means the error came from a 'fail' handler, so don't send
     // 'cy:fail' action again, just finish up
     if (err.isCyFailErr) {
@@ -480,7 +495,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       // and if any of these throw synchronously immediately error
       cyFailErr.isCyFailErr = true
 
-      return this.fail(cyFailErr)
+      return this.fail(cyFailErr, options)
     }
 
     // bail if we had callbacks attached
@@ -534,6 +549,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
         try {
           // Test to see if we can communicate with the AUT.
+          // eslint-disable-next-line chai-friendly/no-unused-expressions -- reading href throws when the AUT is cross-origin
           autWindow.location.href
           isRunnerAbleToCommunicateWithAUT = true
         } catch (err: any) {
@@ -650,6 +666,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     return this.doneEarly()
   }
 
+  cancelPendingCommands () {
+    this.queue.endEarly({ canceled: false })
+  }
+
   // reset is called before each test
   reset (test) {
     try {
@@ -683,10 +703,13 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   addCommandSync (name, fn) {
+    // normalizedUserInvocationStack drops this wrapper's frame from user stacks by
+    // the name the browser infers from `cy[name] = function`, so keep that shape
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- see above
     const cy = this
 
-    cy[name] = function () {
-      return fn.apply(cy.runnableCtx(name), arguments)
+    cy[name] = function (...args) {
+      return fn.apply(cy.runnableCtx(name), args)
     }
   }
 
@@ -695,6 +718,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   addCommand ({ name, fn, type, prevSubject }) {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the user-stack filter matches `cy[name]`, see addCommandSync
     const cy = this
 
     this.commandFns[name] = fn
@@ -748,13 +772,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     cy[name] = function (...args) {
       ensureRunnable(cy, name)
 
-      // for privileged commands, we send a message to the server that verifies
-      // them as coming from the spec. the fulfillment of this promise means
-      // the message was received. the implementation for those commands
-      // checks to make sure this promise is fulfilled before sending its
-      // websocket message for running the command to ensure prevent a race
-      // condition where running the command happens before the command is
-      // verified
+      // for privileged commands invoked from the spec, the privileged channel
+      // returns a function the command calls with its options to verify them
+      // with the server before sending its websocket message to run them
       const privilegeVerification = Cypress.emitMap('command:invocation', { name, args })
 
       // this is the first call on cypress
@@ -811,6 +831,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   addQuery ({ name, fn }) {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the user-stack filter matches `cy[name]`, see addCommandSync
     const cy = this
 
     this.queryFns[name] = fn
@@ -855,13 +876,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     cy[name] = function (...args) {
       ensureRunnable(cy, name)
 
-      // for privileged commands, we send a message to the server that verifies
-      // them as coming from the spec. the fulfillment of this promise means
-      // the message was received. the implementation for those commands
-      // checks to make sure this promise is fulfilled before sending its
-      // websocket message for running the command to ensure prevent a race
-      // condition where running the command happens before the command is
-      // verified
+      // for privileged commands invoked from the spec, the privileged channel
+      // returns a function the command calls with its options to verify them
+      // with the server before sending its websocket message to run them
       const privilegeVerification = Cypress.emitMap('command:invocation', { name, args })
 
       // this is the first call on cypress
@@ -981,9 +998,25 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       return runnable.fn = fn
     }
 
+    const run = (runnableRuns.get(runnable) ?? 0) + 1
+
+    runnableRuns.set(runnable, run)
+
+    // Once a newer run of this runnable has started (a retry clears mocha's timedOut on the
+    // reused hook), mocha would count a late done() or promise from this run as a second
+    // completion of the new run and fail it, so those are dropped.
+    const isStaleRun = () => runnableRuns.get(runnable) !== run
+
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- runnable.fn forwards its own `this` and `arguments` to the user's test function
     const cy = this
 
     runnable.fn = function () {
+      // Assigning `args[0]` below leaves an arguments object's length alone, so
+      // the test function gets `done` only when mocha passed one; a rest array
+      // would grow and pass it regardless
+      // eslint-disable-next-line prefer-rest-params
+      const args = arguments
+
       restore()
 
       const timeout = cy.config('defaultCommandTimeout')
@@ -1005,9 +1038,13 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
         let done
 
         if (fn.length) {
-          const originalDone = arguments[0]
+          const originalDone = args[0]
 
-          arguments[0] = (done = function (err) {
+          args[0] = (done = function (err) {
+            if (isStaleRun()) {
+              return null
+            }
+
             // TODO: handle no longer error when ended early
             cy.doneEarly()
 
@@ -1025,7 +1062,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
           cy.state('done', done)
         }
 
-        let ret = __stackReplacementMarker(fn, this, arguments)
+        let ret = __stackReplacementMarker(fn, this, args)
 
         // if we returned a value from fn
         // and enqueued some new commands
@@ -1070,7 +1107,19 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
             cy.warnMixingPromisesAndCommands()
           }
 
-          return ret
+          const customPromise = ret
+
+          return new Promise((resolve, reject) => {
+            customPromise.then((value) => {
+              if (!isStaleRun()) {
+                resolve(value)
+              }
+            }, (err) => {
+              if (!isStaleRun()) {
+                reject(err)
+              }
+            })
+          })
         }
 
         // if we're cy or we've enqueued commands
@@ -1121,14 +1170,12 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   private contentWindowListeners (contentWindow) {
-    const cy = this
-
     bindToListeners(contentWindow, {
       // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
       onError: (handlerType) => (event) => {
         const { originalErr, err, promise } = $errUtils.errorFromUncaughtEvent(handlerType, event) as ErrorFromProjectRejectionEvent
 
-        const handled = cy.onUncaughtException({
+        const handled = this.onUncaughtException({
           err,
           promise,
           handlerType,
@@ -1137,49 +1184,49 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
         debugErrors('uncaught AUT error: %o', originalErr)
 
-        $errUtils.logError(cy.Cypress, handlerType, originalErr, handled)
+        $errUtils.logError(this.Cypress, handlerType, originalErr, handled)
 
         // return undefined so the browser does its default
         // uncaught exception behavior (logging to console)
         return undefined
       },
-      onHistoryNav (delta) {
-        cy.state('navHistoryDelta', delta)
+      onHistoryNav: (delta) => {
+        this.state('navHistoryDelta', delta)
       },
-      onSubmit (e) {
-        return cy.Cypress.action('app:form:submitted', e)
+      onSubmit: (e) => {
+        return this.Cypress.action('app:form:submitted', e)
       },
-      onLoad () { },
-      onBeforeUnload (e) {
-        cy.isStable(false, 'beforeunload')
+      onLoad: () => { },
+      onBeforeUnload: (e) => {
+        this.isStable(false, 'beforeunload')
 
-        cy.Cookies.setInitial()
+        this.Cookies.setInitial()
 
-        cy.resetTimer()
+        this.resetTimer()
 
-        cy.Cypress.action('app:window:before:unload', e)
+        this.Cypress.action('app:window:before:unload', e)
 
         // return undefined so our beforeunload handler
         // doesn't trigger a confirmation dialog
         return undefined
       },
-      onUnload (e) {
-        return cy.Cypress.action('app:window:unload', e)
+      onUnload: (e) => {
+        return this.Cypress.action('app:window:unload', e)
       },
-      onNavigation (...args) {
-        return cy.Cypress.action('app:navigation:changed', ...args)
+      onNavigation: (...args) => {
+        return this.Cypress.action('app:navigation:changed', ...args)
       },
-      onAlert (str) {
-        return cy.Cypress.action('app:window:alert', str)
+      onAlert: (str) => {
+        return this.Cypress.action('app:window:alert', str)
       },
-      onConfirm (str) {
-        const results = cy.Cypress.action('app:window:confirm', str)
+      onConfirm: (str) => {
+        const results = this.Cypress.action('app:window:confirm', str)
 
         // return false if ANY results are false
         // else true
         const ret = !_.some(results, returnedFalse)
 
-        cy.Cypress.action('app:window:confirmed', str, ret)
+        this.Cypress.action('app:window:confirmed', str, ret)
 
         return ret
       },
@@ -1201,7 +1248,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       $errUtils.throwErrByPath('miscellaneous.invoking_child_without_parent', {
         args: {
           cmd: name,
-          args: _.isString(args[0]) ? `\"${stringifiedArg}\"` : stringifiedArg,
+          args: _.isString(args[0]) ? `"${stringifiedArg}"` : stringifiedArg,
         },
       })
     }
@@ -1215,7 +1262,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       // make sure our current subject is valid for
       // what we expect in this command
 
-      // @ts-ignore
+      // @ts-expect-error - ensure.isType expects a Chainable, not the $Cy instance
       Cypress.ensure.isType(subject, prevSubject as any, this.state('current').get('name'), this)
     }
 
@@ -1389,20 +1436,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   private doneEarly () {
-    this.queue.cleanup()
-
-    // we only need to worry about doneEarly when
-    // it comes from a manual event such as stopping
-    // Cypress or when we yield a (done) callback
-    // and could arbitrarily call it whenever we want
-    const p = this.state('promise')
-
-    // if our outer promise is pending
-    // then cancel outer and inner
-    // and set canceled to be true
-    if (p && p.isPending()) {
-      this.state('canceled', true)
-      this.state('cancel')()
-    }
+    this.queue.endEarly({ canceled: true })
   }
 }

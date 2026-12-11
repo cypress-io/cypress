@@ -148,6 +148,7 @@ describe('Proxy Logging', () => {
         fetch('/some-url')
       }, 100)
 
+      // eslint-disable-next-line cypress/no-unnecessary-waiting -- the fetch has to fire while cy.wait() is running
       cy.wait(200).then(() => {
         expect(logs).to.have.length(1)
         expect(logs[0].message).to.eq('')
@@ -173,6 +174,29 @@ describe('Proxy Logging', () => {
           const img = new Image()
 
           img.src = src
+        })
+      })
+
+      it('shows the response status of an intercepted non-xhr/fetch request', () => {
+        const src = `/fixtures/media/cypress.png?${Date.now()}`
+        const imageLogs: any[] = []
+
+        cy.on('log:changed', (log) => {
+          if (log.displayName === 'image') imageLogs.push(log)
+        })
+
+        cy.intercept('/fixtures/**/*.png*')
+        .then(() => {
+          const img = new Image()
+
+          img.src = src
+        })
+
+        cy.wrap(imageLogs).should((logs) => {
+          expect(logs[logs.length - 1]?.renderProps).to.include({
+            indicator: 'successful',
+            message: `GET 200 ${src}`,
+          })
         })
       })
 

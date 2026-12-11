@@ -1,6 +1,6 @@
-import { assertLogLength } from '../../../support/utils'
+import { assertLogLength, spyOnDriverSetTimeout } from '../../../support/utils'
 
-const { _, Promise, $ } = Cypress
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/check', () => {
   beforeEach(function () {
@@ -293,12 +293,14 @@ describe('src/cy/commands/actions/check', () => {
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$(':checkbox:first').on('change', (e) => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get(':checkbox:first').check().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
@@ -556,7 +558,7 @@ describe('src/cy/commands/actions/check', () => {
         })
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include(' cannot be checked/unchecked because it has no \`value\` attribute')
+          expect(err.message).to.include(' cannot be checked/unchecked because it has no `value` attribute')
 
           done()
         })
@@ -1218,7 +1220,7 @@ describe('src/cy/commands/actions/check', () => {
         })
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include(' cannot be checked/unchecked because it has no \`value\` attribute')
+          expect(err.message).to.include(' cannot be checked/unchecked because it has no `value` attribute')
 
           done()
         })

@@ -36,34 +36,26 @@ Note: you should not ever need to build the .js files manually. `@packages/ts` p
 yarn workspace @packages/server build-prod
 ```
 
-* `yarn test-unit` executes unit tests in [`test/unit`](./test/unit) on both runners: mocha owns `*_spec.ts` (`yarn test-unit-mocha`) and vitest owns `*.spec.ts` (`yarn test-unit-vitest`)
-* `yarn test-integration` executes integration tests in [`test/integration`](./test/integration)
-* `yarn test-performance` executes performance tests in [`test/performance`](./test/performance)
+* `yarn test-unit` executes unit tests in [`test/unit`](./test/unit) with vitest
+* `yarn test-integration` executes integration tests in [`test/integration`](./test/integration) with vitest
+* `yarn test-performance` executes performance tests in [`test/performance`](./test/performance) with vitest
 
-You can also use the `test-watch` command to rerun a test file whenever there is a change:
-
-```bash
-yarn test-watch /test/path/to/spec.js
-```
+To rerun a spec whenever there is a change, run vitest in watch mode with the matching config, such as `yarn vitest test/unit/routes.spec.ts` or `yarn vitest --config vitest.integration.config.ts test/integration/cli.spec.ts`.
 
 ### Running individual unit tests
 
 ```bash
-yarn test <path/to/test>
-yarn test test/unit/cache_spec.ts
+yarn test-unit test/unit/routes.spec.ts
 ## or
-yarn test-unit-mocha cache_spec ## shorthand, uses globbing to find spec
-## vitest specs (*.spec.ts)
-yarn test-unit-vitest test/unit/routes.spec.ts
+yarn test-unit routes ## filters spec files by substring
 ```
 
 ### Running individual integration tests
 
 ```bash
-yarn test <path/to/test>
-yarn test test/integration/cli_spec.js
+yarn test-integration test/integration/cli.spec.ts
 ## or
-yarn test-integration cli_spec ## shorthand, uses globbing to find spec
+yarn test-integration cli ## filters spec files by substring
 ```
 
 ### Running e2e/system tests
@@ -72,15 +64,9 @@ yarn test-integration cli_spec ## shorthand, uses globbing to find spec
 
 ### Updating snapshots
 
-Prepend `SNAPSHOT_UPDATE=1` to any test command. See [`snap-shot-it` instructions](https://github.com/bahmutov/snap-shot-it#advanced-use) for more info.
+Pass vitest's `-u` flag.
 
 ```bash
-SNAPSHOT_UPDATE=1 yarn test test/unit/api_spec.js
-SNAPSHOT_UPDATE=1 yarn test test/integration/cli_spec.js
+yarn test-unit test/unit/reporter.spec.ts -u
+yarn test-integration test/integration/cypress.spec.ts -u
 ```
-
-### V8 Snapshots
-
-In order to improve start up time, Cypress uses [electron mksnapshot](https://github.com/electron/mksnapshot) for generating [v8 snapshots](https://v8.dev/blog/custom-startup-snapshots) for both development and production.
-
-Cypress code is automatically set up to run using snapshots. If you want to run Cypress in development without the v8 snapshot (for debugging purposes or to see if there's a problem with the snapshot or the code itself) you can set the environment variable `DISABLE_SNAPSHOT_REQUIRE` to 1 or true.

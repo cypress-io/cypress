@@ -24,17 +24,17 @@ See `scripts/build.js`. Note that the built npm package will include [NPM_README
 From the repo's root, you can run unit tests with:
 
 ```bash
-yarn test-unit --scope cypress
-yarn test-watch --scope cypress
-yarn test-debug --scope cypress
+yarn workspace cypress test-unit
+yarn workspace cypress run vitest watch
+yarn workspace cypress test-debug
 ```
 
 ### Updating snapshots
 
-Prepend `SNAPSHOT_UPDATE=1` to any test command. See [`snap-shot-it` instructions](https://github.com/bahmutov/snap-shot-it#advanced-use) for more info.
+Pass `--update` to Vitest to regenerate snapshots when the output changes intentionally.
 
 ```bash
-SNAPSHOT_UPDATE=1 yarn test-unit --scope cypress
+yarn workspace cypress test-unit --update
 ```
 
 #### Type Linting
@@ -98,7 +98,7 @@ There are a few steps when adding a new sub-package.
 3. Add the sub-package's name to the following locations:
   - **`cli/.gitignore`**
   - **`cli/scripts/post-build.js`**
-  - **`.eslintignore`** (under cli/sub-package)
+  - the `ignores` list in **`cli/eslint.config.ts`**
 4. DO NOT manually update the **package.json** file. Running `yarn build` will automate this process.
 5. Commit the changed files.
 

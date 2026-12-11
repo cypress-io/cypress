@@ -1,4 +1,4 @@
-const { parserOpts, releaseRules } = require('./scripts/semantic-commits/change-categories')
+const { parserOpts, releaseRules, writerOpts } = require('./scripts/semantic-commits/change-categories')
 
 module.exports = {
   plugins: [
@@ -11,6 +11,7 @@ module.exports = {
       {
         preset: 'angular',
         parserOpts,
+        writerOpts,
       }
     ],
     ['@semantic-release/changelog', {
@@ -22,7 +23,8 @@ module.exports = {
       ],
       message: 'chore: release ${nextRelease.gitTag}\n\n[skip ci]',
     }],
-    '@semantic-release/npm',
+    // A dry run never publishes, so it skips the npm auth check and needs no NPM_TOKEN
+    ['@semantic-release/npm', { npmPublish: !process.env.SEMANTIC_RELEASE_SKIP_NPM_PUBLISH }],
   ],
   extends: 'semantic-release-monorepo',
   branches: [

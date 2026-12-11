@@ -11,6 +11,7 @@ cy.wrap(6).should('be.at.least', 5)
 cy.wrap(4).should('be.below', 5)
 
 function argsTest () {
+  // eslint-disable-next-line prefer-rest-params -- `be.arguments` asserts on an arguments object
   cy.wrap(arguments).should('be.arguments')
 }
 
@@ -45,8 +46,11 @@ cy.wrap(undefined).should('be.undefined')
 
 cy.wrap(6).should('be.within', 5, 10)
 
-namespace ChangeSingleParam {
+;
+
+() => {
   let dots = ''
+
   function addDot () { dots += '.' }
   function getDots () { return dots }
   cy.wrap(addDot).should('change', getDots)

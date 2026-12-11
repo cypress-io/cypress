@@ -19,11 +19,11 @@ export type InjectionOpts = {
   shouldInjectDocumentDomain: boolean
 }
 
-const doctypeRe = /<\!doctype.*?>/i
+const doctypeRe = /<!doctype.*?>/i
 const headRe = /<head(?!er).*?>/i
 const bodyRe = /<body.*?>/i
 const htmlRe = /<html.*?>/i
-const bootstrapScriptRe = /(<script[^>]*\bdata-cy-bootstrap\b[^>]*>)([\s\S]*?)(<\/script>)/i
+const bootstrapScriptRe = /(<script[^>]+\bdata-cy-bootstrap\b[^>]*>)([\s\S]*?)(<\/script>)/i
 
 function getHtmlToInject (opts: InjectionOpts & SecurityOpts) {
   const {

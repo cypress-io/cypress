@@ -27,9 +27,10 @@ import PinIcon from '@packages/frontend-shared/src/assets/icons/object-pin_x16.s
 import RunningIcon from '@packages/frontend-shared/src/assets/icons/status-running_x16.svg'
 import { IconGeneralChatBubble, IconTechnologyAngleBrackets } from '@cypress-design/react-icon'
 import { SelfHealedBadge } from '../lib/selfHealedBadge'
+import { CircleRegularIcon, CircleSolidIcon } from '../lib/font-awesome-icons'
 
 const displayName = (model: CommandModel) => model.displayName || model.name
-const nameClassName = (name: string) => name.replace(/(\s+)/g, '-')
+const nameClassName = (name: string) => name.replace(/\s+/g, '-')
 
 const md = new Markdown()
 const mdOnlyHTML = new Markdown('zero').enable(['html_inline', 'html_block'])
@@ -41,7 +42,7 @@ const asterisksRegex = /^\*\*(.+?)\*\*$/gs
 // `expected **<span>** to have CSS property **background-color** with the value **rgb(0, 0, 0)**, but the value was **rgba(0, 0, 0, 0)**`
 // `expected **foo** to have length above **1** but got **0**`
 // `Custom message expected **<span>** to exist in the DOM`
-const assertionRegex = /^.*?expected | to[^\*]+| not[^\*]+| with[^\*]+|,? but[^\*]+/g
+const assertionRegex = /^.*?expected | to[^*]+| not[^*]+| with[^*]+|,? but[^*]+/g
 
 // used to format the display of command messages and error messages
 // we use markdown syntax within our error messages (code ticks, urls, etc)
@@ -51,7 +52,7 @@ export const formattedMessage = (message: string, name?: string) => {
 
   // if the command has url args, don't format those chars like __ and ~~
   if (name === 'visit' || name === 'request' || name === 'origin') {
-    return message
+    return _.escape(message)
   }
 
   // the command message is formatted as '(Optional Custom Msg:) expected <actual> to {assertion} <expected>'
@@ -128,7 +129,7 @@ interface NavColumnsProps {
 const NavColumns: React.FC<NavColumnsProps> = observer(({ model, isPinned, toggleColumnPin }) => (
   <>
     <div className='command-number-column' onClick={toggleColumnPin}>
-      {model._isPending() && <RunningIcon data-cy="reporter-running-icon" className='fa-spin' />}
+      {model._isPending() && <RunningIcon data-cy="reporter-running-icon" className='command-running-icon' />}
       {(!model._isPending() && isPinned) && <PinIcon className='command-pin' />}
       {(!model._isPending() && !isPinned) && model.number}
     </div>
@@ -264,6 +265,12 @@ const Aliases: React.FC<AliasesProps> = observer(({ model }: AliasesProps) => {
 
 Aliases.displayName = 'Aliases'
 
+const MessageIndicator = ({ indicator, wentToOrigin }: Pick<RenderProps, 'indicator' | 'wentToOrigin'>) => {
+  const Icon = wentToOrigin ? CircleSolidIcon : CircleRegularIcon
+
+  return <Icon className={`command-message-indicator command-message-indicator-${indicator}`} />
+}
+
 interface MessageProps {
   model: CommandModel
 }
@@ -271,18 +278,11 @@ interface MessageProps {
 const Message: React.FC<MessageProps> = observer(({ model }: MessageProps) => (
   <span className='command-message'>
     {!!model.renderProps.indicator && (
-      <i
-        className={
-          cs(
-            model.renderProps.wentToOrigin ? 'fas' : 'far',
-            'fa-circle',
-            `command-message-indicator-${model.renderProps.indicator}`,
-          )
-        }
-      />
+      <MessageIndicator indicator={model.renderProps.indicator} wentToOrigin={model.renderProps.wentToOrigin} />
     )}
     {!!model.displayMessage && <span
       className='command-message-text'
+      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it renders the command message, except for visit, request and origin, whose URL passes through unescaped
       dangerouslySetInnerHTML={{ __html: formattedMessage(model.displayMessage, model.name) }}
     />}
     {model.isSelfHealed && (
@@ -331,7 +331,7 @@ interface CommandProps {
   model: CommandModel
   aliasesWithDuplicates: Array<Alias> | null
   groupId?: number
-  scrollIntoView: Function
+  scrollIntoView: () => void
 }
 
 const CommandDetails: React.FC<CommandDetailsProps> = observer(({ model, groupId, aliasesWithDuplicates }) => (
@@ -344,8 +344,7 @@ const CommandDetails: React.FC<CommandDetailsProps> = observer(({ model, groupId
     {!!groupId && model.type === 'system' && model.state === 'failed' && <StateIcon data-cy='failed-icon-indicator' aria-hidden state={model.state} iconSize='12' />}
     {model.referencesAlias ?
       <AliasesReferences model={model} aliasesWithDuplicates={aliasesWithDuplicates} />
-      : <Message model={model} />
-    }
+      : <Message model={model} />}
   </span>
 ))
 
@@ -413,6 +412,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
     * @see https://github.com/cypress-io/cypress/issues/31530 for more details
     */
     scrollIntoView()
+  // eslint-disable-next-line @eslint-react/exhaustive-deps -- scrolls once, when the command is added
   }, [])
 
   if (model.group && groupId !== model.group) {
@@ -463,7 +463,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
   const getFeedbackUrl = useCallback(
     async () => {
       try {
-        // @ts-ignore
+        // @ts-expect-error - the declared backendRequestHandler type has an emitter parameter that the driver's implementation does not take
         const result = await Cypress.backendRequestHandler(
           'prompt:backend:request',
           'prompt:get-feedback-url',
@@ -474,7 +474,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
         return 'https://on.cypress.io/report-cy-prompt-issue'
       }
     },
-    [Cypress],
+    [],
   )
 
   // snapshot rules
@@ -636,7 +636,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
             testId={model.testId}
             commandId={model.id}
             // if the err is recovered and the current command is a log group, nest the test error within the group
-            groupLevel={model.group && model.hasChildren ? ++groupLevel : groupLevel}
+            groupLevel={model.group && model.hasChildren ? groupLevel + 1 : groupLevel}
           />
         </li>
       )}

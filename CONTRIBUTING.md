@@ -189,7 +189,6 @@ Here is a list of the core packages in this repository with a short description,
  | [launchpad](./packages/launchpad)       | `@packages/launchpad`    | The portal to running Cypress that displays in `open` mode.                        |
  | [net-stubbing](./packages/net-stubbing) | `@packages/net-stubbing` | Contains server side code for Cypress' network stubbing features.         |
  | [network](./packages/network)         | `@packages/network`     | Various utilities related to networking.                                     |
- | [packherd-require](./packages/packherd-require) | `@packages/packherd-require` | Loads modules that have been bundled by `@tooling/packherd`.  |
  | [proxy](./packages/proxy)             | `@packages/proxy`       | Code for Cypress' network proxy layer.                                       |
  | [reporter](./packages/reporter)       | `@packages/reporter`    | The reporter shows the running results of the tests (The Command Log UI).    |
  | [resolve-dist](./packages/resolve-dist)       | `@packages/resolve-dist`    | Centralizes the resolution of paths to compiled/static assets from server-side code..    |
@@ -200,18 +199,7 @@ Here is a list of the core packages in this repository with a short description,
  | [socket](./packages/socket)           | `@packages/socket`      | A wrapper around socket.io to provide common libraries.                      |
  | [ts](./packages/ts)                   | `@packages/ts`          | A centralized version of typescript.                                         |
  | [types](./packages/types)             | `@packages/types`          | The shared internal Cypress types.                                         |
- | [v8-snapshot-require](./packages/v8-snapshot-require) | `@packages/v8-snapshot-require` | Tool to load a snapshot for Electron applications that was created by `@tooling/v8-snapshot`. |
  | [web-config](./packages/web-config)             | `@packages/web-config`          | The web-related configuration.                                         |
-
-Private packages involved in development of the app live within the [`tooling`](./tooling) directory and are in the `@tooling/` namespace. They are discrete modules with different responsibilities, but each is necessary for development of the Cypress app and is not necessarily useful outside of the Cypress app.
-
-Here is a list of the packages in this repository with a short description, located within the [`tooling`](./tooling) directory:
-
- | Folder Name                           | Package Name            | Purpose                                                                      |
- | :------------------------------------ | :---------------------- | :--------------------------------------------------------------------------- |
- | [electron-mksnapshot](./tooling/electron-mksnapshot) | `electron-mksnapshot` | A rewrite of [electron/mksnapshot](https://github.com/electron/mksnapshot) to support multiple versions. |
- | [packherd](./tooling/packherd)        | `packherd`              | Herds all dependencies reachable from an entry and packs them.               |
- | [v8-snapshot](./tooling/v8-snapshot)  | `v8-snapshot`           | Tool to create a snapshot for Electron applications.                         |
 
 Public packages live within the [`npm`](./npm) folder and are standalone modules that get independently published to npm under the `@cypress/` namespace. These packages generally contain extensions, plugins, or other packages that are complementary to, yet independent of, the main Cypress app.
 
@@ -220,7 +208,6 @@ Here is a list of the npm packages in this repository:
  | Folder Name                                            | Package Name                       | Purpose                                                                      |
  | :----------------------------------------------------- | :--------------------------------- | :--------------------------------------------------------------------------- |
  | [angular](./npm/angular)                               | `@cypress/angular`                   | Cypress component testing for Angular.     |
- | [eslint-plugin-dev](./npm/eslint-plugin-dev)           | `@cypress/eslint-plugin-dev`       | Eslint plugin for internal development.          |
  | [grep](./npm/grep)                                       | `@cypress/grep`                     | Filter tests using substring                        |
  | [mount-utils](./npm/mount-utils)                       | `@cypress/mount-utils`             | Common functionality for Vue/React/Angular adapters. |
  | [react](./npm/react)                                   | `@cypress/react`                   | Cypress component testing for React.             |
@@ -248,9 +235,14 @@ You must have the following installed on your system to contribute locally:
 
 `sudo apt install build-essential` meets the additional requirements to run `node-gyp` in the context of building Cypress from source.
 `python` is pre-installed on Debian-based systems including Ubuntu.
-The default Python versions included with Debian `>=11` and Ubuntu `>=22.04`, which range from Python `3.9` - `3.13`, are all compatible with Cypress requirements.
 
-For Ubuntu `>=24.04`, disable "Unprivileged user namespace restrictions" permanently for the entire system by executing the following commands that are derived from the [Ubuntu 24.04 Release notes](https://discourse.ubuntu.com/t/noble-numbat-release-notes/39890):
+Minimum versions are:
+
+- Debian >=12 (x64)
+- Debian 13 (arm64)
+- Ubuntu >=24.04 (x64 & arm64)
+
+For Ubuntu, disable "Unprivileged user namespace restrictions" permanently for the entire system by executing the following commands that are derived from the [Ubuntu 24.04 Release notes](https://discourse.ubuntu.com/t/noble-numbat-release-notes/39890):
 
 ```shell
 echo "kernel.apparmor_restrict_unprivileged_userns=0" | sudo tee /etc/sysctl.d/60-apparmor-namespace.conf
@@ -267,11 +259,13 @@ If you do not disable these restrictions for the affected Ubuntu versions, then 
 
 #### Windows
 
-Follow the instructions in [Using Python on Windows](https://docs.python.org/3/using/windows.html) to install the current [version of Python](https://www.python.org/downloads/) (`3.14`).
+Follow the instructions in [Using Python on Windows](https://docs.python.org/3/using/windows.html) to install the current [version of Python](https://www.python.org/downloads/).
 
 Install [Visual Studio 2022 Build Tools](https://aka.ms/vs/17/release/vs_buildtools.exe), selecting the `Desktop development with C++` workload.
 
 Refer to the `node-gyp` [Windows](https://github.com/nodejs/node-gyp/blob/main/README.md#on-windows) documentation section for a description of alternate ways of providing the `node-gyp` execution environment and for troubleshooting information.
+
+During `yarn` installation you may see `warning Error running install script for optional dependency` for `cpu-features`, followed by a `node-gyp` build error such as `error MSB8020: The build tools for ClangCL (Platform Toolset = 'ClangCL') cannot be found`. You can ignore it. `cpu-features` is an optional dependency of `ssh2`, which reaches the repo only through `dockerode` in [system-tests](./system-tests/package.json). `ssh2` works without it, and the installation completes successfully.
 
 #### Corepack
 
@@ -313,6 +307,10 @@ yarn cypress:run --project /project/folder --record --key <key>
 ```
 
 Alternatively, you can run `yarn dev` at the root of this repository to bypass the CLI. This will launch "global" mode, where you can then select a project.
+
+Neither command restarts when you change server-side code, such as `packages/server`, `packages/data-context` or `packages/scaffold-config`. Stop the command and run it again to pick up those changes.
+
+GraphQL errors show up in the browser's DevTools console. To print them in the terminal too, with each error's field path and, where known, its operation name, plus the stack when a resolver throws, run with `DEBUG=cypress:data-context:graphql:errors`. `DEBUG=cypress:*` includes it.
 
 #### Adding new Dependencies
 
@@ -401,7 +399,7 @@ Many Cypress packages print out debugging information to console via the `debug`
 ### Coding Style
 
 We use [eslint](https://eslint.org/) to lint all JavaScript code and follow rules specified in
-[@cypress/eslint-plugin-dev](./npm/eslint-plugin-dev) plugin.
+[@packages/eslint-config](./packages/eslint-config).
 
 This project uses a Git pre-commit hook to lint staged files before committing. See the [`lint-staged` project](https://github.com/okonet/lint-staged) for details.
 `lint-staged` will try to auto-fix any lint errors with `eslint --fix`, so if it fails, you must manually fix the lint errors before committing.
@@ -557,7 +555,7 @@ The repository has one protected branch:
 
 - `develop` contains the current latest "pre-release" code for the Cypress app and contains the already published code of all [standalone npm packages](./npm) Cypress maintains. This branch is set as the default branch, and all pull requests should be made against this branch.
 
-We want to publish our [standalone npm packages](./npm) continuously as new features are added. Therefore, after any pull request that changes independent `@cypress/` packages in the [`npm`](./npm) directory will automatically publish when a PR is merged directly into `develop` and the entire build passes. We used [`semantic-release`](https://semantic-release.gitbook.io/semantic-release/) to automate the release of these packages to npm.
+We want to publish our [standalone npm packages](./npm) continuously as new features are added. Therefore, after any pull request that changes independent `@cypress/` packages in the [`npm`](./npm) directory will automatically publish when a PR is merged directly into `develop` and the entire build passes. We use [`semantic-release`](https://semantic-release.org/intro/) to automate the release of these packages to npm.
 
 We do not continuously deploy the Cypress binary, so `develop` contains all of the new features and fixes that are staged to go out in the next update of the main Cypress app. If you make changes to an npm package that can't be published until the binary is also updated, the pull request should clearly state that it should not be merged until the next scheduled Cypress app release date.
 
@@ -587,14 +585,14 @@ We do not continuously deploy the Cypress binary, so `develop` contains all of t
     - `refactor` - A code change that neither fixes a bug nor adds a feature
     - `revert` - Reverts a previous commit
     - `test` - Adding missing or correcting existing tests
-- For user-facing changes that will be released with the next Cypress version, be sure to add a changelog entry to the appropriate section in [`cli/CHANGELOG.md`](./cli/CHANGELOG.md). See [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md) for more details.
+- Do not add a changelog entry. Each release's changelog is drafted at release time from the pull requests it contains, using the PR title, the description (especially "How has the user experience changed?") and linked issues, so describe user-facing changes there. See [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md) for more details.
 - Fill out the [Pull Request Template](./.github/PULL_REQUEST_TEMPLATE.md) completely within the body of the PR. If you feel some areas are not relevant add `N/A` as opposed to deleting those sections. PRs will not be reviewed if this template is not filled in.
 - Please check the "Allow edits from maintainers" checkbox when submitting your PR. This will make it easier for the maintainers to make minor adjustments, to help with tests or any other changes we may need.
 ![Allow edits from maintainers checkbox](https://user-images.githubusercontent.com/1271181/31393427-b3105d44-ada9-11e7-80f2-0dac51e3919e.png)
 - Before marking your PR as Ready for Review, do a self-review of your own diff:
   - Read every changed line as if you were the reviewer seeing it for the first time.
   - Verify that no debug output, commented-out code, or unintended files are included.
-  - Confirm that the PR title prefix and changelog entry (if required) are correct.
+  - Confirm that the PR title prefix is correct.
   - Check that the PR template is fully filled out and tests have been added or updated.
 
   Self-review catches the most common reviewer feedback before it is ever left as a comment.
@@ -620,18 +618,18 @@ We do not restrict or require disclosure of AI usage, but contributors are respo
 
 When submitting a pull request, please ensure that:
 
-- **You understand the code you are submitting.**  
+- **You understand the code you are submitting.**
   You should be able to explain how the change works and why it is correct.
 
-- **You have reviewed and validated AI-assisted changes.**  
+- **You have reviewed and validated AI-assisted changes.**
   AI-generated output may contain mistakes, unnecessary complexity, or patterns that do not match the repository.
 
 - **Your changes follow the existing codebase conventions and architecture.**
 
-- **Your pull request remains focused and reviewable.**  
+- **Your pull request remains focused and reviewable.**
   Avoid submitting large AI-generated changes that you have not carefully reviewed.
 
-- **The repository's pull request template is preserved.**  
+- **The repository's pull request template is preserved.**
   AI tools may help draft content, but contributors should keep the template structure intact and ensure the final content is accurate.
 
 Reviewers may ask clarifying questions about changes. As with any contribution, authors remain responsible for the correctness, maintainability, and quality of the code they submit.
@@ -691,6 +689,7 @@ Below are guidelines to help during code review. If any of the following require
 
 - [ ] The code works and performs its intended function with the correct logic.
 - [ ] Performance has been factored in (for example, the code cleans up after itself to not cause memory leaks).
+- [ ] Every new or changed regex has been measured as described in [Writing performant regular expressions](./guides/writing-performant-regular-expressions.md), and the PR states where its input comes from and how large it gets.
 - [ ] The code guards against edge cases and invalid input and has tests to cover it.
 
 #### Maintainability
@@ -723,7 +722,7 @@ Below are some guidelines Cypress uses when reviewing dependency updates.
 #### Dependency Updates Checklist
 
 - [ ] Code using the dependency has been updated to accommodate any breaking changes
-- [ ] The dependency still supports the version of Node that the package requires.
+- [ ] The dependency still supports the version of Node that the package requires. Check the dependency's `engines.node` against the Node the code actually runs on, not the development Node in `.node-version`. The `cypress` CLI and the config/plugins child process run on the user's Node, so their floor is `engines.node` in [`cli/package.json`](./cli/package.json). See [Runtime targets](./AGENTS.md#runtime-targets) for the other runtimes.
 - [ ] Appropriate labels have been added to the PR (for example: label `type: breaking change` if it is a breaking change)
 
 ## Releases

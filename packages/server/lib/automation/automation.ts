@@ -1,10 +1,11 @@
 import Bluebird from 'bluebird'
 import { randomUUID } from 'crypto'
-import { Cookies } from './cookie/automation'
+import { Cookies, getCookieUrl } from './cookie/automation'
 import { Screenshot } from './screenshot'
 import type { BrowserPreRequest } from '@packages/proxy'
 import type { AutomationCommands, AutomationMiddleware, OnRequestEvent, OnServiceWorkerClientSideRegistrationUpdated, OnServiceWorkerRegistrationUpdated, OnServiceWorkerVersionUpdated } from '@packages/types'
-import { cookieJar } from './cookie/jar'
+import type { SerializableAutomationCookie } from './cookie/jar'
+import { automationCookieToToughCookie, cookieJar, tryCanonicalDomain, writtenToJar } from './cookie/jar'
 import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/service-worker-manager'
 import Debug from 'debug'
 import { AutomationNotImplemented } from './automation_not_implemented'
@@ -25,6 +26,46 @@ type AutomationOptions = {
   onServiceWorkerVersionUpdated?: OnServiceWorkerVersionUpdated
   onServiceWorkerClientSideRegistrationUpdated?: OnServiceWorkerClientSideRegistrationUpdated
   onServiceWorkerClientEvent: ServiceWorkerEventHandler
+}
+
+// `cy.request()` and `cy.setCookie()` reach the browser without passing through the
+// proxy, so the jar never sees the new value on its own. A stale copy there wins over
+// the browser's on the next AUT frame navigation, since jar cookies take precedence
+// when both carry the same name.
+// See https://github.com/cypress-io/cypress/issues/34891
+const syncSetCookieToJar = (cookie: SerializableAutomationCookie) => {
+  // resolved the same way `Cookies.setCookie` resolves the url it hands the browser,
+  // so the jar ends up holding the cookie the browser was actually told to set
+  const url = cookie.url ?? getCookieUrl(cookie)
+
+  try {
+    const { hostname, pathname } = new URL(url)
+
+    // refresh only a cookie the jar already tracks. seeding one it has never held would
+    // shadow a same-origin `document.cookie` write, which reaches the browser but not
+    // the jar. the lookup goes over https so it is not scheme-restricted: `getCookies`
+    // withholds a Secure cookie from an http url, and this url's scheme follows the
+    // cookie's own `secure` flag, which `cy.setCookie()` leaves false by default
+    if (!cookieJar.getCookies(`https://${hostname}${pathname}`).some(({ key }) => key === cookie.name)) {
+      return
+    }
+
+    const toughCookie = automationCookieToToughCookie(cookie, hostname)
+
+    // browsers treat an unspecified SameSite as Lax, which is what `CookieJar.parse`
+    // applies to cookies arriving on a response. `cy.setCookie()` also accepts the
+    // extension vocabulary's literal 'unspecified', which means the same thing but
+    // which tough-cookie does not recognise and so treats as None. without this the
+    // jar copy is attached to cross-site requests the browser would withhold it from
+    if (!toughCookie.sameSite || cookie.sameSite === 'unspecified') {
+      toughCookie.sameSite = 'lax'
+    }
+
+    // no request drives this write, so there is no same-site context to apply
+    cookieJar.setCookie(toughCookie, url, undefined)
+  } catch (err) {
+    debug('adding cookie to jar failed %o', { cookie, err })
+  }
 }
 
 export class Automation {
@@ -152,6 +193,14 @@ export class Automation {
           return this.cookies.getCookie(data, automate)
         case 'set:cookie':
           return this.cookies.setCookie(data, automate)
+          .then((automationCookie) => {
+            // the sync runs only once the automation resolves, so a namespaced or
+            // browser-rejected cookie never reaches the jar
+            // a newer write may own the jar entry by now, and a sync would put this one back
+            if (!writtenToJar.has(data)) syncSetCookieToJar(data)
+
+            return automationCookie
+          })
         case 'set:cookies':
           return this.cookies.setCookies(data, automate)
         case 'add:cookies':
@@ -163,16 +212,43 @@ export class Automation {
           ])
           .spread((automationResult) => automationResult)
         case 'clear:cookie':
-          return Bluebird.all([
-            this.cookies.clearCookie(data, automate),
-            cookieJar.removeCookie(data),
-          ])
-          .spread((automationResult) => automationResult)
+          return this.cookies.clearCookie(data, automate)
+          .then(async (cleared) => {
+            // the browser clears one cookie, which may be one set for a parent domain
+            const domain = tryCanonicalDomain(cleared?.domain || data.domain) ?? ''
+            const inJar = cookieJar.getAllCookies().filter((cookie) => cookie.key === data.name && cookie.domain === domain)
+
+            if (!cleared?.path || inJar.every((cookie) => cookie.path === cleared.path)) {
+              cookieJar.removeCookie({ name: data.name, domain })
+
+              return cleared
+            }
+
+            // Chromium clears the cookie at every path, other browsers only the one they return
+            const remaining = await this.cookies.getCookies({ domain }, automate).catch(() => undefined)
+            const isRemaining = (path: string) => {
+              // without the browser's answer, only the cookie it returned is known to be cleared
+              if (!remaining) return path !== cleared.path
+
+              return remaining.some((cookie) => cookie && cookie.name === data.name && cookie.path === path && tryCanonicalDomain(cookie.domain) === domain)
+            }
+
+            inJar.forEach(({ path }) => {
+              if (path && !isRemaining(path)) cookieJar.removeCookie({ name: data.name, domain, path })
+            })
+
+            return cleared
+          })
         case 'change:cookie':
           return this.cookies.changeCookie(data)
         case 'create:download':
         case 'canceled:download':
         case 'complete:download':
+        case 'remote:uncaught:exception':
+        case 'remote:window:before:load':
+        case 'remote:stub:call':
+        case 'remote:dialog':
+        case 'remote:navigation':
           return data
         default:
           return automate(data)

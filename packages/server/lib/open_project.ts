@@ -1,7 +1,7 @@
 import _ from 'lodash'
-import la from 'lazy-ass'
 import Debug from 'debug'
 import assert from 'assert'
+import { inspect } from 'util'
 import { EventEmitter } from 'events'
 import { ProjectBase } from './project-base'
 import browsers from './browsers'
@@ -20,11 +20,18 @@ import { isBrowserNetworkMode, ensureProxyServer } from './util/network-mode'
 import { GracefulExit, getPeerWaitTimeoutMs } from './util/graceful-exit'
 import { translateEgressPolicyToLaunchOpts } from './util/egress-policy'
 import { resolveTrustedCertificateFingerprints } from './util/spki'
+import { createMtlsBridge } from './mtls'
+import type { MtlsBridgeLaunchOpts } from './mtls'
+import { getCypressReservedPathPrefixes } from './adapters/internal-routes'
+import { getServiceWorkerInstrumentationExpression } from '@packages/proxy/lib/http/util/service-worker-injector'
+import * as appData from './util/app_data'
 
 const debug = Debug('cypress:server:open_project')
 
 export class OpenProject extends EventEmitter {
   private projectBase: ProjectBase | null = null
+  private _mtlsBridge?: MtlsBridgeLaunchOpts
+  private _mtlsBridgeReady?: Promise<MtlsBridgeLaunchOpts | undefined>
   relaunchBrowser: (() => Promise<BrowserInstance | null>) = () => {
     throw new Error('bad relaunch')
   }
@@ -66,10 +73,12 @@ export class OpenProject extends EventEmitter {
 
     assert(this.projectBase, 'Cannot launch runner if projectBase is undefined!')
 
+    if (!_.isPlainObject(browser)) {
+      throw new Error(`expected browser object, got ${inspect(browser)}`)
+    }
+
     debug('resetting project state, preparing to launch browser %s for spec %o options %o',
       browser.name, spec, prevOptions)
-
-    la(_.isPlainObject(browser), 'expected browser object:', browser)
 
     // reset to reset server and socket state because
     // of potential domain changes, request buffers, etc
@@ -92,6 +101,38 @@ export class OpenProject extends EventEmitter {
     // re-deriving it from config, so the two can never disagree.
     const useBrowserNetworkInterception = isBrowserNetworkMode(cfg, browser)
 
+    // The browser presents no client certificate of its own — CDP exposes no way to give it
+    // one — so configured origins are steered at a local bridge that performs the handshake
+    // from this process. Nothing starts when no certificate is configured.
+    //
+    // The bridge outlives this launch on purpose. Its ports reach the browser as
+    // `--host-resolver-rules`, which is read once at launch, and a later spec reuses that
+    // browser rather than relaunching it — so rebinding here would leave every spec after
+    // the first steered at a port that no longer exists. One bridge per project keeps the
+    // ports the browser was told about valid for as long as that browser runs.
+    // the in-flight promise is stored, not the resolved value: two overlapping launches
+    // would otherwise both pass the guard and bind a second full set of listeners, and the
+    // loser would be orphaned still bound, with the browser possibly steered at it
+    if (useBrowserNetworkInterception && cfg.clientCertificates?.length && !this._mtlsBridgeReady) {
+      const ready = createMtlsBridge({
+        clientCertificates: cfg.clientCertificates,
+        caFolder: appData.path('proxy'),
+      })
+
+      this._mtlsBridgeReady = ready
+
+      // A rejection must not be cached: a transient bind or CA failure would otherwise be
+      // replayed to every later launch, so the run could never recover without reopening
+      // the project. The await below still surfaces this attempt's failure to the caller.
+      ready.catch(() => {
+        if (this._mtlsBridgeReady === ready) {
+          this._mtlsBridgeReady = undefined
+        }
+      })
+    }
+
+    this._mtlsBridge = await this._mtlsBridgeReady
+
     const options: BrowserLaunchOpts = {
       browser: browser as FoundBrowser & { isHeadless: boolean },
       url,
@@ -105,6 +146,11 @@ export class OpenProject extends EventEmitter {
       downloadsFolder: cfg.downloadsFolder,
       experimentalModifyObstructiveThirdPartyCode: cfg.experimentalModifyObstructiveThirdPartyCode,
       experimentalWebKitSupport: cfg.experimentalWebKitSupport,
+      experimentalDriver: 'experimentalDriver' in cfg && cfg.experimentalDriver === true,
+      // the experimental driver requires baseUrl, which the proxy keeps as the primary origin
+      remoteAutScript: 'experimentalDriver' in cfg && cfg.experimentalDriver === true && cfg.baseUrl
+        ? { primaryOrigin: new URL(cfg.baseUrl).origin, namespace: cfg.namespace }
+        : undefined,
       ...prevOptions || {},
       useBrowserNetworkInterception,
       // proxy launch opts must win over prevOptions: args may carry a normalized
@@ -117,9 +163,11 @@ export class OpenProject extends EventEmitter {
         // trusted must be handed to the browser as SPKI fingerprints. A bad entry throws a
         // Cypress error naming the offending `trustedCertificates` entry.
         trustedCertificateFingerprints: resolveTrustedCertificateFingerprints(cfg.trustedCertificates ?? [], cfg.projectRoot),
-        ...translateEgressPolicyToLaunchOpts(cfg.hosts),
+        mtlsHostResolverRules: this._mtlsBridge?.hostResolverRules,
+        ...translateEgressPolicyToLaunchOpts(cfg.hosts, this._mtlsBridge?.origins),
         hosts: cfg.hosts,
         shouldClearPersistedServiceWorkers: cfg.testIsolation !== false,
+        serviceWorkerInstrumentation: getServiceWorkerInstrumentationExpression({ reservedPathPrefixes: getCypressReservedPathPrefixes(cfg) }),
         onPageCriClientReady: (client, isAUTFrame, onAUTFrameNavigated) => {
           return this.projectBase!.server.createCdpFetchNetworkRuntime(client, isAUTFrame, onAUTFrameNavigated)
         },
@@ -136,12 +184,12 @@ export class OpenProject extends EventEmitter {
     }
 
     // if we don't have the isHeaded property
-    // then we're in interactive mode and we
-    // can assume its a headed browser
+    // then we're in interactive mode, where
+    // it is headed unless `--headless` was passed
     // TODO: we should clean this up
     if (!_.has(browser, 'isHeaded')) {
-      browser.isHeaded = true
-      browser.isHeadless = false
+      browser.isHeadless = Boolean(this._ctx?.isHeadless)
+      browser.isHeaded = !browser.isHeadless
     }
 
     await this.projectBase.setCurrentSpecAndBrowser(spec, browser, useBrowserNetworkInterception)
@@ -252,6 +300,12 @@ export class OpenProject extends EventEmitter {
     return this.projectBase?.resetBrowserState()
   }
 
+  private async _closeMtlsBridge () {
+    await this._mtlsBridge?.close()
+    this._mtlsBridge = undefined
+    this._mtlsBridgeReady = undefined
+  }
+
   async closeOpenProjectAndBrowsers () {
     // Wait for the HTTP server to release its port before the next open
     // (cy-in-cy reopens on hardcoded 4455; Windows is especially sensitive).
@@ -260,6 +314,8 @@ export class OpenProject extends EventEmitter {
     } catch (e) {
       this._ctx?.logTraceError(e)
     }
+
+    await this._closeMtlsBridge()
 
     this.resetOpenProject()
 
@@ -336,6 +392,8 @@ export class OpenProject extends EventEmitter {
 
   async create (path: string, args: InitializeProjectOptions, options: OpenProjectLaunchOptions) {
     // ensure switching to a new project in cy-in-cy tests and from the launchpad starts with a clean slate
+    // — including any bridge, whose listeners stand for the previous project's origins
+    await this._closeMtlsBridge()
     this.reset()
     this._ctx = getCtx()
     debug('open_project create %s', path)

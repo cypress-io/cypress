@@ -6,6 +6,7 @@ import $errUtils from './error_utils'
 import type { $Cy } from './cy'
 import { isRunnerAbleToCommunicateWithAut } from '../util/commandAUTCommunication'
 import { getSuperDomainOrigin } from '@packages/network-tools'
+import { isDocumentLocator, isElementLocator, isWindowLocator } from '../cy/remote/locators'
 
 // verbose since subject validation runs on every retry of a query
 const debugVerbose = Debug('cypress-verbose:driver:ensure')
@@ -81,8 +82,18 @@ const isType = (subject, type, name: string, cy: $Cy) => {
     return `${copy.join(', ')} or ${last}`
   }
 
-  // every validation failed and we had more than one validation
+  // every validation failed
   if (errors.length === types.length) {
+    const current = cy.state('current')
+    const needsChainedSubject = current?.get('query') || current?.get('type') === 'child'
+
+    // Parent and dual commands can run without a subject, and a query replayed
+    // while another command resolves an alias validates under its own name
+    // rather than the running command's, so neither is told to chain off one
+    if (_.isUndefined(subject) && needsChainedSubject && current.get('name') === name) {
+      isChildCommand(current, current.get('args'), cy)
+    }
+
     err = errors[0]
 
     if (types.length > 1) {
@@ -104,8 +115,10 @@ const isChildCommand = (command, args, cy: $Cy) => {
     $errUtils.throwErrByPath('miscellaneous.invoking_child_without_parent', {
       args: {
         cmd: command.get('name'),
-        args: _.isString(args[0]) ? `\"${stringifiedArg}\"` : stringifiedArg,
+        args: _.isString(args[0]) ? `"${stringifiedArg}"` : stringifiedArg,
       },
+      // a chain only gains a subject from its own commands, so retrying can't help
+      errProps: { retry: false },
     })
   }
 }
@@ -166,7 +179,7 @@ const isAttached = (subject, name: string, cy: $Cy, onFail?) => {
   if ($dom.isDetached(subject)) {
     const current = cy.state('current')
 
-    const subjectChain = cy.subjectChain(current.get('chainerId'))
+    const subjectChain = cy.subjectChain(current?.get('chainerId'))
 
     debugVerbose('subject %s is detached after `%s`', $dom.stringify(subject), name)
 
@@ -178,18 +191,19 @@ const isAttached = (subject, name: string, cy: $Cy, onFail?) => {
 }
 
 const isElement = (subject, name: string, cy: $Cy, onFail?) => {
-  if (!$dom.isElement(subject)) {
+  // existence of a locator's elements is checked when the agent resolves it
+  if (!$dom.isElement(subject) && !isElementLocator(subject)) {
     const current = cy.state('current')
 
     if ($dom.isJquery(subject) && subject.length === 0) {
-      const subjectChain = cy.subjectChain(current.get('chainerId'))
-      const prevCommandWasQuery = current.get('prev').get('query')
+      const subjectChain = cy.subjectChain(current?.get('chainerId'))
+      const prevCommandWasQuery = current?.get('prev')?.get('query')
 
       if (prevCommandWasQuery) {
         $errUtils.throwErrByPath('subject.not_element_empty_subject', {
           onFail,
           args: {
-            name: current.get('name'),
+            name: current?.get('name') ?? name,
             subjectChain,
           },
         })
@@ -201,37 +215,38 @@ const isElement = (subject, name: string, cy: $Cy, onFail?) => {
       args: {
         name,
         subject: $utils.stringifyActual(subject),
-        previous: current.get('prev').get('name'),
+        previous: current?.get('prev')?.get('name'),
       },
     })
   }
 }
 
 const isWindow = (subject, name: string, cy: $Cy) => {
-  if (!$dom.isWindow(subject)) {
-    const prev = cy.state('current').get('prev')
+  // a window locator with a path targets one of the window's properties, not the window
+  if (!$dom.isWindow(subject) && !(isWindowLocator(subject) && subject.path.length === 0)) {
+    const prev = cy.state('current')?.get('prev')
 
     $errUtils.throwErrByPath('subject.not_window_or_document', {
       args: {
         name,
         type: 'window',
         subject: $utils.stringifyActual(subject),
-        previous: prev.get('name'),
+        previous: prev?.get('name'),
       },
     })
   }
 }
 
 const isDocument = (subject, name: string, cy: $Cy) => {
-  if (!$dom.isDocument(subject)) {
-    const prev = cy.state('current').get('prev')
+  if (!$dom.isDocument(subject) && !isDocumentLocator(subject)) {
+    const prev = cy.state('current')?.get('prev')
 
     $errUtils.throwErrByPath('subject.not_window_or_document', {
       args: {
         name,
         type: 'document',
         subject: $utils.stringifyActual(subject),
-        previous: prev.get('name'),
+        previous: prev?.get('name'),
       },
     })
   }

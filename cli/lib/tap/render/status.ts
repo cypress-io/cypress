@@ -8,6 +8,7 @@ import { pinnedBlock } from './pinned'
 const PHASE = {
   passed: { icon: stateBadge.passed.icon, tint: color.pass },
   failed: { icon: stateBadge.failed.icon, tint: color.fail },
+  error: { icon: color.fail('●'), tint: color.fail },
   running: { icon: color.pending('●'), tint: color.pending },
 } as const
 
@@ -40,6 +41,7 @@ export const renderStatusHuman = (status: TapStatus): string => {
     testingType: status.testingType ?? null,
     browserName: status.browserName ?? null,
     browserAttached: status.browserAttached,
+    pluginsError: status.pluginsError,
   }
 
   const progress = [phaseLine(status)]
@@ -54,6 +56,10 @@ export const renderStatusHuman = (status: TapStatus): string => {
   // only thing the run has to say.
   if (status.error) {
     blocks.push([color.fail(status.error)])
+  }
+
+  if (status.pluginsError) {
+    blocks.push([color.warn(status.pluginsError)])
   }
 
   if (status.pinned) {

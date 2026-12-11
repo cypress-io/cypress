@@ -1,11 +1,18 @@
+declare global {
+  namespace NodeJS {
+    interface Process {
+      // Electron adds process.log on Windows
+      log?: (str: string) => void
+    }
+  }
+}
+
 const _write = process.stdout.write
-// @ts-expect-error - process.log is not defined in the type system
 const _log = process.log
 
 export const restore = function () {
   // restore to the originals
   process.stdout.write = _write
-  // @ts-expect-error
   process.log = _log
 }
 
@@ -14,26 +21,23 @@ export const stdout = function () {
 
   // lazily backup write to enable injection
   const { write } = process.stdout
-  // @ts-expect-error
   const { log } = process
 
   // electron adds a new process.log
   // method for windows instead of process.stdout.write
   // https://github.com/cypress-io/cypress/issues/977
   if (log) {
-    // @ts-expect-error
-    process.log = function (str: string) {
+    process.log = function (str: string, ...rest) {
       logs.push(str)
 
-      return log.apply(this, arguments)
+      return log.call(this, str, ...rest)
     }
   }
 
-  process.stdout.write = function (str: string) {
+  process.stdout.write = function (str: string, ...rest) {
     logs.push(str)
 
-    // @ts-expect-error
-    return write.apply(this, arguments)
+    return write.call(this, str, ...rest)
   }
 
   return {

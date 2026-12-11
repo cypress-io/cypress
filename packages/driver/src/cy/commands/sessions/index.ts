@@ -29,14 +29,13 @@ export default function (Commands, Cypress, cy) {
   const sessions = sessionsManager.sessions
 
   Cypress.on('run:start', () => {
-    // @ts-ignore
-    Object.values(Cypress.state('activeSessions') || {}).forEach((sessionData: Cypress.ServerSessionData) => {
+    Object.values<Cypress.ServerSessionData>(Cypress.state('activeSessions') || {}).forEach((sessionData) => {
       if (sessionData.cacheAcrossSpecs) {
         sessionsManager.registeredSessions.set(sessionData.id, true)
       }
     })
 
-    Cypress.on('test:before:after:run:async', (test, Cypress, { nextTestHasTestIsolationOn }: {nextTestHasTestIsolationOn?: boolean} = {}) => {
+    Cypress.on('test:before:after:run:async', (test, Cypress, { nextTestHasTestIsolationOn }: { nextTestHasTestIsolationOn?: boolean } = {}) => {
       if (nextTestHasTestIsolationOn || nextTestHasTestIsolationOn === undefined) {
         return navigateAboutBlank({ inBetweenTestsAndNextTestHasTestIsolationOn: true })
       }
@@ -49,8 +48,13 @@ export default function (Commands, Cypress, cy) {
         return
       }
 
-      return sessions.clearCurrentSessionData()
-      .then(() => Cypress.backend('reset:rendered:html:origins'))
+      const renderedOrigins = await sessionsManager.clearSessionData()
+
+      // An empty set has nothing to reset. A page that finishes rendering after
+      // the read stays in the set, so the next test clears its storage too.
+      if (renderedOrigins.length) {
+        await Cypress.backend('reset:rendered:html:origins')
+      }
     })
   })
 
@@ -85,7 +89,7 @@ export default function (Commands, Cypress, cy) {
           const expectedType = validOpts[key]
 
           if (!expectedType) {
-            $errUtils.throwErrByPath('sessions.session.wrongArgOptionUnexpected', { args: { key } })
+            $errUtils.throwErrByPath('sessions.session.wrongArgOptionUnexpected', { args: { key, validOpts: Object.keys(validOpts) } })
           }
 
           const actualType = typeof value
@@ -174,7 +178,9 @@ export default function (Commands, Cypress, cy) {
 
               setSessionLogStatus('failed')
 
-              $errUtils.modifyErrMsg(err, `\n\nThis error occurred while ${statusMap.inProgress(step)} the session. Because the session setup failed, we failed the test.`, _.add)
+              if (!err.isTestTimeout) {
+                $errUtils.modifyErrMsg(err, `\n\nThis error occurred while ${statusMap.inProgress(step)} the session. Because the session setup failed, we failed the test.`, _.add)
+              }
 
               return err
             })
@@ -251,6 +257,8 @@ export default function (Commands, Cypress, cy) {
           return cy.then({ timeout: INTERNAL_COMMAND_TIMEOUT }, async () => {
             const isValidSession = true
             let caughtCommandErr = false
+            // Declared up front because onQueueFailed reads it when validate() throws
+            // synchronously, before the cy.then() below has assigned it
             let _commandToRunAfterValidation
 
             const enhanceErr = (err) => {
@@ -268,10 +276,9 @@ export default function (Commands, Cypress, cy) {
               })
 
               // show validation error and allow sessions workflow to recreate the session
-              if (step === 'restore') {
+              if (step === 'restore' && !err.isTestTimeout) {
                 $errUtils.modifyErrMsg(err, `\n\nThis error occurred while validating the restored session. Because validation failed, we will try to recreate the session.`, _.add)
 
-                // @ts-ignore
                 err.isRecovered = true
 
                 validateLog.set({
@@ -299,7 +306,10 @@ export default function (Commands, Cypress, cy) {
                 snapshot: true,
               })
 
-              $errUtils.modifyErrMsg(err, `\n\nThis error occurred while validating the ${statusMap.complete(step)} session. Because validation failed immediately after ${statusMap.inProgress(step)} the session, we failed the test.`, _.add)
+              // A testTimeout error isn't a failed validation
+              if (!err.isTestTimeout) {
+                $errUtils.modifyErrMsg(err, `\n\nThis error occurred while validating the ${statusMap.complete(step)} session. Because validation failed immediately after ${statusMap.inProgress(step)} the session, we failed the test.`, _.add)
+              }
 
               return err
             }
@@ -309,10 +319,12 @@ export default function (Commands, Cypress, cy) {
                 err = new Error(err)
               }
 
-              if (step === 'restore') {
+              // Recreating the session can't win back time, so a testTimeout
+              // error fails the test like a failed validation of a new session.
+              if (step === 'restore' && !err.isTestTimeout) {
                 const commands = queue.get()
                 // determine command queue index of _commandToRunAfterValidation's index
-                let index = _.findIndex(commands, (command: any) => {
+                const index = _.findIndex(commands, (command: any) => {
                   return (
                     _commandToRunAfterValidation
                     && command.attributes.chainerId === _commandToRunAfterValidation.chainerId
@@ -450,11 +462,7 @@ export default function (Commands, Cypress, cy) {
           return cy.whenStable(() => createSession(existingSession, step))
         })
         .then({ timeout: INTERNAL_COMMAND_TIMEOUT }, () => validateSession(existingSession, step))
-        .then({ timeout: INTERNAL_COMMAND_TIMEOUT }, async (isValidSession: boolean) => {
-          if (!isValidSession) {
-            return 'failed'
-          }
-
+        .then({ timeout: INTERNAL_COMMAND_TIMEOUT }, async () => {
           sessionsManager.registeredSessions.set(existingSession.id, true)
           await sessionsManager.saveSessionData(existingSession)
 
@@ -519,7 +527,7 @@ export default function (Commands, Cypress, cy) {
           }
 
           return restoreSessionWorkflow(session)
-        }).then({ timeout: INTERNAL_COMMAND_TIMEOUT }, (status: 'created' | 'restored' | 'recreated' | 'failed') => {
+        }).then({ timeout: INTERNAL_COMMAND_TIMEOUT }, (status: 'created' | 'restored' | 'recreated') => {
           return navigateAboutBlank()
           .then(() => {
             setSessionLogStatus(status)

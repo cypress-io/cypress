@@ -101,7 +101,7 @@ function retryQuery (command: $Command, ret: any, cy: $Cy) {
       subjectFn: () => {
         const subject = cy.subject(command.get('chainerId'))
 
-        // @ts-ignore
+        // @ts-expect-error - ensure.isType expects a Chainable, not the $Cy instance
         Cypress.ensure.isType(subject, command.get('prevSubject'), command.get('name'), cy)
 
         return ret(subject)
@@ -205,10 +205,10 @@ export class CommandQueue extends Queue<$Command> {
     })
   }
 
-  cleanup () {
+  cleanup ({ resetTimeout = true } = {}) {
     const runnable = this.state('runnable')
 
-    if (runnable && !runnable.isPending()) {
+    if (resetTimeout && runnable && !runnable.isPending()) {
       // make sure we reset the runnable's timeout now
       runnable.resetTimeout()
     }
@@ -231,6 +231,32 @@ export class CommandQueue extends Queue<$Command> {
 
     // Mark the state as stable, so that any cypress commands can be re-queued during the after / afterEach hooks
     this.state('isStable', true)
+  }
+
+  // Ends the command chain before it settles. A stop or an early done() cancels the run. A
+  // failed runnable only has its pending chain ended, so a late reply can't resume it under a
+  // later runnable: state('canceled') would make retrying commands in the remaining hooks give
+  // up after a single attempt, and mocha has already cleared the runnable's timer.
+  endEarly ({ canceled }: { canceled: boolean }) {
+    const isPending = !!this.state('promise')?.isPending()
+
+    if (!canceled && !isPending) {
+      return
+    }
+
+    this.cleanup({ resetTimeout: canceled })
+
+    if (!isPending) {
+      return
+    }
+
+    if (canceled) {
+      this.state('canceled', true)
+      this.state('cancel')()
+      Cypress.action('cy:canceled')
+    } else {
+      this.state('cancel')()
+    }
   }
 
   private runCommand (command: $Command) {
@@ -300,8 +326,6 @@ export class CommandQueue extends Queue<$Command> {
           command.set('queryFn', ret)
           ret = retryQuery(command, ret, this.cy)
         }
-      } catch (err) {
-        throw err
       } finally {
         // always remove this listener
         Cypress.removeListener('command:enqueued', commandEnqueued)
@@ -407,7 +431,7 @@ export class CommandQueue extends Queue<$Command> {
   }
 
   // TypeScript doesn't allow overriding functions with different type signatures
-  // @ts-ignore
+  // @ts-expect-error - run() has a different signature than Queue.run()
   run () {
     if (this.stopped) {
       this.cleanup()
@@ -444,39 +468,53 @@ export class CommandQueue extends Queue<$Command> {
         // trigger queue is almost finished
         Cypress.action('cy:command:queue:before:end')
 
-        // we need to wait after all commands have
-        // finished running if the application under
-        // test is no longer stable because we cannot
-        // move onto the next test until its finished
-        return this.stability.whenStable(() => {
-          Cypress.action('cy:command:queue:end')
-          this.stop()
+        const endQueue = () => {
+          // we need to wait after all commands have
+          // finished running if the application under
+          // test is no longer stable because we cannot
+          // move onto the next test until its finished
+          return this.stability.whenStable(() => {
+            Cypress.action('cy:command:queue:end')
+            this.stop()
 
-          const onQueueEnd = cy.state('onQueueEnd')
+            const onQueueEnd = cy.state('onQueueEnd')
 
-          if (onQueueEnd) {
-            onQueueEnd()
-          }
+            if (onQueueEnd) {
+              onQueueEnd()
+            }
 
-          return null
+            return null
+          })
+        }
+
+        if (!this.cy.driver.flushRemoteErrors) {
+          return endQueue()
+        }
+
+        return this.cy.driver.flushRemoteErrors().then(() => {
+          // an AUT error that arrived during the flush failed the test
+          return this.stopped ? null : endQueue()
         })
       }
 
       // store the previous timeout
       const prevTimeout = this.cy.timeout()
 
-      // If we have created a timeout but are in an unstable state, clear the
-      // timeout in favor of the on load timeout already running.
-      if (!this.state('isStable')) {
-        this.cy.clearTimeout()
-      }
-
       // store the current runnable
       const runnable = this.state('runnable')
 
+      // If we have created a timeout but are in an unstable state, clear the
+      // timeout in favor of the on load timeout already running.
+      if (this.state('isStable') === false) {
+        this.cy.clearTimeout()
+      } else if (!runnable.state) {
+        // Commands that time themselves clear the timer, and timeout() won't restart a cleared one
+        runnable.resetTimeout()
+      }
+
       Cypress.action('cy:command:start', command)
 
-      return Cypress.action<Promise<void>>('cy:command:start:async', command)
+      return Cypress.action('cy:command:start:async', command)
       .then(() => this.runCommand(command)!)
       .then(() => {
         // each successful command invocation should
@@ -528,9 +566,9 @@ export class CommandQueue extends Queue<$Command> {
 
       // since this failed this means that a specific command failed
       // and we should highlight it in red or insert a new command
-      // @ts-ignore
+      // @ts-expect-error - _.isObject() narrows err to object, which has no name property
       if (_.isObject(err) && !err.name) {
-        // @ts-ignore
+        // @ts-expect-error - _.isObject() narrows err to object, which has no name property
         err.name = 'CypressError'
       }
 
@@ -564,11 +602,7 @@ export class CommandQueue extends Queue<$Command> {
 
     this.state('promise', promise)
     this.state('reject', reject)
-    this.state('cancel', () => {
-      cancel()
-
-      Cypress.action('cy:canceled')
-    })
+    this.state('cancel', cancel)
 
     return promise
   }

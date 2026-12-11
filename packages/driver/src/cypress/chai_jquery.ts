@@ -3,6 +3,7 @@ import $dom from '../dom'
 import $elements from '../dom/elements'
 import type { Callbacks as AssertCallbacks, Methods, PartialAssertionArgs } from './assertions/assert'
 import { assert, assertDom, accessors, selectors, wrap } from './assertions/assert'
+import { isElementSnapshot } from '../cy/remote/element_snapshot'
 
 const maybeCastNumberToString = (num: number | string) => {
   // if this is a finite number (no Infinity or NaN)
@@ -51,7 +52,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
     )
   }
 
-  chai.Assertion.addMethod('data', function (...args) {
+  chai.Assertion.addMethod('data', function (...args: [name: string, value?: unknown, message?: string]) {
     // @ts-expect-error - Custom assertions expect messages for failures
     assertDom(this, chaiUtils, callbacks, 'data')
 
@@ -61,8 +62,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
       a = a.not
     }
 
-    // @ts-expect-error - TODO: Fix this
-    return a.property.apply(a, args)
+    return a.property(...args)
   })
 
   chai.Assertion.addMethod('class', function (className: string) {
@@ -154,7 +154,9 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
 
     // some elements return a number for the .value property
     // in this case, we don't want to cast the expected value to a string
-    if ($el[0] && !$elements.isValueNumberTypeElement($el[0])) {
+    const firstTagName = isElementSnapshot($el) ? $el.elements[0]?.tagName : $el[0] && $elements.getTagName($el[0])
+
+    if (firstTagName && !$elements.isValueNumberTypeTagName(firstTagName)) {
       value = maybeCastNumberToString(value)
     }
 
@@ -199,7 +201,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
 
   chai.Assertion.overwriteProperty('empty', (_super) => {
     return (function (...args) {
-      if ($dom.isDom(this._obj)) {
+      if ($dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
         return assert(
           this,
           chaiUtils,
@@ -220,7 +222,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
     return (function (...args) {
       const selector: string = args[0]
 
-      if ($dom.isDom(this._obj)) {
+      if ($dom.isDom(this._obj) || (isElementSnapshot(this._obj) && typeof selector === 'string')) {
         return assert(
           this,
           chaiUtils,
@@ -299,13 +301,13 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
         let negatedMessage: string
 
         if (_.isUndefined(actual)) {
-          message = `expected \#{this} to have ${description} ${inspect(name)}`
+          message = `expected #{this} to have ${description} ${inspect(name)}`
 
-          negatedMessage = `expected \#{this} not to have ${description} ${inspect(name)}`
+          negatedMessage = `expected #{this} not to have ${description} ${inspect(name)}`
         } else {
-          message = `expected \#{this} to have ${description} ${inspect(name)} with the value \#{exp}, but the value was \#{act}`
+          message = `expected #{this} to have ${description} ${inspect(name)} with the value #{exp}, but the value was #{act}`
 
-          negatedMessage = `expected \#{this} not to have ${description} ${inspect(name)} with the value \#{exp}, but the value was \#{act}`
+          negatedMessage = `expected #{this} not to have ${description} ${inspect(name)} with the value #{exp}, but the value was #{act}`
         }
 
         // only cast .attr() as a string

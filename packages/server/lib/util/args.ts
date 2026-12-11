@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import la from 'lazy-ass'
+import assert from 'assert'
 import path from 'path'
 import Debug from 'debug'
 import minimist from 'minimist'
@@ -33,6 +33,7 @@ const allowList = [
   'global',
   'group',
   'headed',
+  'headless',
   'inspectBrk',
   'key',
   'mode',
@@ -176,7 +177,7 @@ const JSONOrCoerce = (str: unknown): unknown => {
 }
 
 const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<string, unknown> => {
-  la(_.isString(argName) && Boolean(argName), 'missing config argName to be parsed')
+  assert(_.isString(argName) && Boolean(argName), 'missing config argName to be parsed')
 
   try {
     if (typeof str === 'object') {
@@ -201,7 +202,8 @@ const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<str
     .chain(str)
     .replace(nestedObjectsInCurlyBracesRe, commasToPipes)
     .replace(nestedArraysInSquareBracketsRe, commasToPipes)
-    .split(',')
+    // split only on commas that start a new key=value pair
+    .split(/,(?=[^,]*=)/)
     .map((pair: string) => {
       return pair.split(everythingAfterFirstEqualRe)
     })
@@ -409,7 +411,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
     options.execPath = tail[1]
   }
 
-  let { spec } = options
+  const { spec } = options
   const { env, expose, config, reporterOptions, outputPath, tag, autoCancelAfterFailures } = options
   let project = (options.project || options.runProject) as string | undefined
 

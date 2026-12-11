@@ -10,8 +10,10 @@ import type { LocationObject } from '../../cypress/location'
 import { $Location } from '../../cypress/location'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
 import { whatIsCircular } from '../../util/what-is-circular'
+import { delay } from '../../util/delay'
 import debugFn from 'debug'
 import type { StateFunc } from '../../cypress/state'
+import type { $Cy } from '../../cypress/cy'
 const debug = debugFn('cypress:driver:navigation')
 
 let id = null
@@ -21,7 +23,7 @@ let knownCommandCausedInstability: boolean = false
 const REQUEST_URL_OPTS = 'auth failOnStatusCode retryOnNetworkFailure retryOnStatusCodeFailure retryIntervals method body headers'
 .split(' ')
 
-const VISIT_OPTS = 'url log onBeforeLoad onLoad timeout requestTimeout'
+const VISIT_OPTS = 'url log onBeforeLoad onLoad args timeout requestTimeout'
 .split(' ')
 .concat(REQUEST_URL_OPTS)
 
@@ -444,7 +446,10 @@ interface InternalVisitOptions extends Partial<Cypress.VisitOptions> {
   hasAlreadyVisitedUrl: boolean
 }
 
-export const reload = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: StateFunc, config: Cypress.Config, args: any[]) => {
+// the experimental driver keeps the AUT cross-origin, so even WebKit has to reload and navigate it through automation
+const usesLegacyWebKitNavigation = (Cypress: Cypress.Cypress, cy: $Cy) => Cypress.isBrowser('webkit') && cy.driver.readsAutDirectly
+
+export const reload = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: Cypress.Cypress['config'], args: any[]) => {
   let forceReload
   let userOptions
   const throwArgsErr = () => {
@@ -476,13 +481,11 @@ export const reload = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: Sta
   }
 
   // clear the current timeout
-  // @ts-expect-error
-  cy.clearTimeout('reload')
+  cy.clearTimeout()
 
   let cleanup: (() => any) | null = null
   const options = _.defaults({}, userOptions, {
     log: true,
-    // @ts-expect-error
     timeout: config('pageLoadTimeout'),
   })
 
@@ -514,7 +517,7 @@ export const reload = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: Sta
       cy.once('window:load', resolve)
 
       // Since webkit doesn't have an automation client and doesn't support cy.origin(), we need to use the legacy method to reload the page
-      return Cypress.isBrowser('webkit') ? $utils.locReload(forceReload, state('window')) : Cypress.automation('reload:aut:frame', {
+      return usesLegacyWebKitNavigation(Cypress, cy) ? $utils.locReload(forceReload, state('window')) : Cypress.automation('reload:aut:frame', {
         forceReload,
       })
     })
@@ -530,10 +533,9 @@ export const reload = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: Sta
       cleanup()
     }
 
-    if (Cypress.isBrowser('webkit')) {
+    if (usesLegacyWebKitNavigation(Cypress, cy)) {
       // Make sure the reload command can communicate with the AUT.
       // if we failed for any other reason, we need to display the correct error to the user.
-      // @ts-expect-error
       Cypress.ensure.commandCanCommunicateWithAUT(cy)
     }
 
@@ -541,10 +543,9 @@ export const reload = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: Sta
   })
 }
 
-export const go = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: StateFunc, config: Cypress.Config, numberOrString: number | string, userOptions = {}) => {
+export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: Cypress.Cypress['config'], numberOrString: number | string, userOptions = {}) => {
   const options: Record<string, any> = _.defaults({}, userOptions, {
     log: true,
-    // @ts-expect-error
     timeout: config('pageLoadTimeout'),
   })
 
@@ -570,7 +571,6 @@ export const go = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: StateFu
         }
 
         // clear the current timeout
-        // @ts-expect-error
         cy.clearTimeout()
 
         cy.once('window:before:unload', beforeUnload)
@@ -594,10 +594,12 @@ export const go = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: StateFu
         const retWin = () => state('window')
 
         // Since webkit doesn't have an automation client and doesn't support cy.origin(), we need to use the legacy method to navigate the history
-        Cypress.isBrowser('webkit') ? state('window').history.go(num) : Cypress.automation('navigate:aut:history', { historyNumber: num })
+        const navigated = usesLegacyWebKitNavigation(Cypress, cy) ? state('window').history.go(num) : Cypress.automation('navigate:aut:history', { historyNumber: num })
 
-        Promise
-        .delay(100)
+        // the automation round trip can outlast the 100ms unload check, so only start it once the navigation is issued
+        return Promise
+        .resolve(navigated)
+        .then(() => delay(100))
         .then(() => {
           knownCommandCausedInstability = false
 
@@ -624,10 +626,9 @@ export const go = (Cypress: Cypress.Cypress, cy: Cypress.Cypress, state: StateFu
         cleanup()
       }
 
-      if (Cypress.isBrowser('webkit')) {
+      if (usesLegacyWebKitNavigation(Cypress, cy)) {
         // Make sure the reload command can communicate with the AUT.
         // if we failed for any other reason, we need to display the correct error to the user.
-        // @ts-expect-error
         Cypress.ensure.commandCanCommunicateWithAUT(cy)
       }
 
@@ -805,12 +806,22 @@ export default (Commands, Cypress, cy, state, config) => {
 
       options.hasAlreadyVisitedUrl = !!previouslyVisitedLocation
 
+      // the experimental driver runs the callbacks inside the AUT, which is cross-origin to the runner
+      const remoteCallbacks = cy.driver.visit && (onBeforeLoadIsUserDefined || onLoadIsUserDefined) ? cy.driver.visit.serializeCallbacks(userOptions) : undefined
+
+      if (remoteCallbacks) {
+        options.onBeforeLoad = () => {}
+        options.onLoad = () => {}
+      }
+
       if (!_.isUndefined(options.qs) && !_.isObject(options.qs)) {
         $errUtils.throwErrByPath('visit.invalid_qs', { args: { qs: String(options.qs) } })
       }
 
       if (options.retryOnStatusCodeFailure && !options.failOnStatusCode) {
-        $errUtils.throwErrByPath('visit.status_code_flags_invalid')
+        $errUtils.throwErrByPath('visit.status_code_flags_invalid', {
+          args: _.pick(options, 'failOnStatusCode', 'retryOnStatusCodeFailure'),
+        })
       }
 
       if (!isValidVisitMethod(options.method)) {
@@ -898,17 +909,26 @@ export default (Commands, Cypress, cy, state, config) => {
           // also, the page doesn't fully reload on hashchange, so we
           // can't and don't wait for before:window:load
           if (event === 'hashchange') {
-            win.addEventListener('hashchange', resolve)
+            // a driver that changes the hash itself waits for it, below
+            if (!cy.driver.visit) {
+              win.addEventListener('hashchange', resolve)
+            }
           } else {
             // listen for window:before:load and reject if it errors
             // otherwise, resolve once this event fires
             cy.once(event, onEvent)
-            cy.once('window:before:load', onBeforeLoad)
+
+            // the experimental driver runs onBeforeLoad in the AUT, whose window is cross-origin to this listener
+            if (cy.driver.readsAutDirectly) {
+              cy.once('window:before:load', onBeforeLoad)
+            }
           }
 
           cleanup = () => {
             if (event === 'hashchange') {
-              win.removeEventListener('hashchange', resolve)
+              if (!cy.driver.visit) {
+                win.removeEventListener('hashchange', resolve)
+              }
             } else {
               cy.removeListener(event, onEvent)
               cy.removeListener('window:before:load', onBeforeLoad)
@@ -919,13 +939,39 @@ export default (Commands, Cypress, cy, state, config) => {
 
           knownCommandCausedInstability = true
 
-          // if this is a cross origin spec bridge, we need to tell the primary to change
-          // the AUT iframe since we don't have access to it
-          if (Cypress.isCrossOriginSpecBridge) {
-            return Cypress.specBridgeCommunicator.toPrimary('visit:url', { url })
+          const navigate = () => {
+            // if this is a cross origin spec bridge, we need to tell the primary to change
+            // the AUT iframe since we don't have access to it
+            if (Cypress.isCrossOriginSpecBridge) {
+              return Cypress.specBridgeCommunicator.toPrimary('visit:url', { url })
+            }
+
+            if (!remoteCallbacks?.onBeforeLoad) {
+              return $utils.iframeSrc($autIframe, url)
+            }
+
+            return Promise.resolve(Cypress.automation('remote:visit:before:load', { ...remoteCallbacks, frameName: $autIframe.attr('name') }))
+            .then(() => $utils.iframeSrc($autIframe, url))
           }
 
-          return $utils.iframeSrc($autIframe, url)
+          if (event === 'hashchange' && cy.driver.visit) {
+            return cy.driver.visit.changeHash(url, navigate).then(() => resolve(win)).catch(reject)
+          }
+
+          return Promise.try(navigate).catch(reject)
+        })
+      }
+
+      const runRemoteCallbacks = () => {
+        return Promise.resolve(Cypress.automation('remote:visit:on:load', remoteCallbacks))
+        .then(({ beforeLoadRan, error }) => {
+          if (error) {
+            throw Object.assign($errUtils.makeErrFromObj(_.omit(error, 'phase')), { isCallbackError: true })
+          }
+
+          if (remoteCallbacks?.onBeforeLoad && !beforeLoadRan) {
+            $errUtils.throwErrByPath('experimental_driver.visit_before_load_did_not_run', { onFail: options._log, errProps: { isCallbackError: true } })
+          }
         })
       }
 
@@ -936,8 +982,19 @@ export default (Commands, Cypress, cy, state, config) => {
         // reset window on load
         win = state('window')
 
+        if (remoteCallbacks && runOnLoadCallback !== false) {
+          return runRemoteCallbacks().then(() => finishLoad({ totalTime }))
+        }
+
+        return finishLoad({ runOnLoadCallback, totalTime })
+      }
+
+      const finishLoad = ({ runOnLoadCallback, totalTime }: {
+        runOnLoadCallback?: boolean
+        totalTime?: number
+      }) => {
         // If we are visiting a cross origin domain and have onLoad or onBeforeLoad options specified, throw an error.
-        if (!isRunnerAbleToCommunicateWithAut()) {
+        if (!remoteCallbacks && !isRunnerAbleToCommunicateWithAut()) {
           if (onLoadIsUserDefined) {
             $errUtils.throwErrByPath('visit.invalid_cross_origin_on_load', { args: { url, autLocation: Cypress.state('autLocation') }, errProps: { isCallbackError: true } })
           }
@@ -969,7 +1026,8 @@ export default (Commands, Cypress, cy, state, config) => {
         return Promise.resolve(win)
       }
 
-      const visit = () => {
+      // the experimental driver reads a cross-origin AUT's URL from automation; legacy reads the window
+      const visit = (autHref?: string) => {
         // hold onto our existing url
         const existing = $utils.locExisting()
 
@@ -1007,7 +1065,7 @@ export default (Commands, Cypress, cy, state, config) => {
         // the AUT hasn't yet navigated to the secondary origin
         if (win) {
           try {
-            const current = $Location.create(win.location.href)
+            const current = $Location.create(autHref ?? win.location.href)
 
             // if all that is changing is the hash then we know
             // the browser won't actually make a new http request
@@ -1047,7 +1105,8 @@ export default (Commands, Cypress, cy, state, config) => {
 
         return requestUrl(url, options)
         .then((resp: any = {}) => {
-          let { url, originalUrl, cookies, redirects, filePath } = resp
+          const { cookies, redirects, filePath } = resp
+          let { url, originalUrl } = resp
 
           // reapply the existing hash
           url += existingHash
@@ -1085,7 +1144,8 @@ export default (Commands, Cypress, cy, state, config) => {
           const remoteOrigin = Cypress.config('injectDocumentDomain') ? remote.superDomainOrigin : remote.origin
           const existingOrigin = Cypress.config('injectDocumentDomain') ? existing.superDomainOrigin : existing.origin
 
-          if (remoteOrigin === existingOrigin || previouslyVisitedLocation || Cypress.isCrossOriginSpecBridge) {
+          // the experimental driver drives a cross-origin AUT, so the runner never follows it to another origin
+          if (!cy.driver.readsAutDirectly || remoteOrigin === existingOrigin || previouslyVisitedLocation || Cypress.isCrossOriginSpecBridge) {
             if (!previouslyVisitedLocation) {
               previouslyVisitedLocation = remote
             }
@@ -1111,10 +1171,9 @@ export default (Commands, Cypress, cy, state, config) => {
 
             $utils.locHref(newUri.toString(), window)
 
-            // we are returning a Promise which never resolves
-            // because we're changing top to be a brand new URL
-            // and want to block the rest of our commands
-            return Promise.delay(1e9)
+            // top is navigating to a brand new URL, so hold the rest of
+            // our commands with a wait that outlasts the page
+            return delay(1e9)
           })
         })
         .catch((err) => {
@@ -1176,7 +1235,9 @@ export default (Commands, Cypress, cy, state, config) => {
         })
       }
 
-      return visit()
+      const visiting = cy.driver.visit ? cy.driver.visit.getAutHref().then(visit) : visit()
+
+      return visiting
       .timeout(options.timeout, 'visit')
       .catch(Promise.TimeoutError, () => {
         return timedOutWaitingForPageLoad(options.timeout, options._log)

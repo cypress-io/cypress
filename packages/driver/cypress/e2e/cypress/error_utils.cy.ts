@@ -77,7 +77,7 @@ describe('driver/src/cypress/error_utils', () => {
     it('throws error when it is an error', () => {
       const err = new Error('Something unexpected')
 
-      // @ts-ignore
+      // @ts-expect-error - `extraProp` is a custom property added to test error copying
       err.extraProp = 'extra prop'
       const fn = () => {
         $errUtils.throwErr(err)
@@ -119,7 +119,7 @@ describe('driver/src/cypress/error_utils', () => {
 
   context('.errByPath', () => {
     beforeEach(() => {
-      // @ts-ignore
+      // @ts-expect-error - `__test_errors` is a test-only key not in the error messages type
       $errorMessages.__test_errors = {
         obj: {
           message: 'This is a simple error message',
@@ -362,7 +362,7 @@ describe('driver/src/cypress/error_utils', () => {
     let fn
 
     beforeEach(() => {
-      // @ts-ignore
+      // @ts-expect-error - `__test_errors` is a test-only key not in the error messages type
       $errorMessages.__test_errors = {
         test: 'Simple error {{message}}',
       }
@@ -518,6 +518,21 @@ describe('driver/src/cypress/error_utils', () => {
 
       expect(result.message).to.include('The following error originated from your application code, not from Cypress')
       expect(result.message).to.include('> original message')
+    })
+
+    it('strips ANSI escape codes from the original message', () => {
+      // Node's assert.strictEqual('Jane Doe', 'Jane Smith') message with FORCE_COLOR=1
+      err.message = 'Expected values to be strictly equal:\n\u001b[32mactual\u001b[39m \u001b[31mexpected\u001b[39m\n\n\u001b[39m\'\u001b[39m\u001b[39mJ\u001b[39m\u001b[39ma\u001b[39m\u001b[39mn\u001b[39m\u001b[39me\u001b[39m\u001b[39m \u001b[39m\u001b[32mD\u001b[39m\u001b[32mo\u001b[39m\u001b[32me\u001b[39m\u001b[31mS\u001b[39m\u001b[31mm\u001b[39m\u001b[31mi\u001b[39m\u001b[31mt\u001b[39m\u001b[31mh\u001b[39m\u001b[39m\'\u001b[39m\n'
+
+      const result = $errUtils.createUncaughtException({
+        frameType: 'app',
+        handlerType: 'error',
+        state,
+        err,
+      })
+
+      expect(result.message).not.to.include('\u001b')
+      expect(result.message).to.include('> Expected values to be strictly equal:\nactual expected\n\n\'Jane DoeSmith\'')
     })
 
     it('replaces original name and message in stack', () => {
@@ -687,7 +702,7 @@ describe('driver/src/cypress/error_utils', () => {
 
     it('calls Cypress.log with error name and message when error a string', () => {
       $errUtils.logError(cypressMock, 'error', 'Some string error')
-      expect(cypressMock.log).to.have.been.calledWithMatch(sinon.match.has('message', `Error: \"Some string error\"`))
+      expect(cypressMock.log).to.have.been.calledWithMatch(sinon.match.has('message', `Error: "Some string error"`))
     })
 
     it('calls Cypress.log with default error name and provided message message when error is an object with a message', () => {

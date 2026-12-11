@@ -3,13 +3,28 @@ import { useSelectorPlaygroundStore } from '../store/selector-playground-store'
 import { blankContents } from '../components/Blank'
 import { logger } from './logger'
 import _ from 'lodash'
-/* eslint-disable no-duplicate-imports */
 import type { DebouncedFunc } from 'lodash'
 import { useStudioStore } from '../store/studio-store'
 import { getElementDimensions, setOffset } from './dimensions'
 import { getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
 import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
+import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
+
+// Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
+// Firefox lets an unsandboxed popup navigate the runner through `opener.top`
+const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
+  'allow-downloads',
+  'allow-forms',
+  'allow-modals',
+  'allow-orientation-lock',
+  'allow-pointer-lock',
+  'allow-popups',
+  'allow-presentation',
+  'allow-same-origin',
+  'allow-scripts',
+  'allow-storage-access-by-user-activation',
+].join(' ')
 
 // JQuery bundled w/ Cypress
 type $CypressJQuery = any
@@ -44,6 +59,13 @@ export class AutIframe {
       title: `${AUT_FRAME_NAME_IDENTIFIER} '${this.projectName}'`,
       class: 'aut-iframe',
     })
+
+    // Chromium lets a same-site, cross-origin frame navigate top without user activation
+    const config = getRunnerConfigFromWindow()
+
+    if ('experimentalDriver' in config && config.experimentalDriver === true) {
+      $iframe.attr('sandbox', EXPERIMENTAL_DRIVER_AUT_SANDBOX)
+    }
 
     this.$iframe = $iframe
 
@@ -388,7 +410,7 @@ export class AutIframe {
 
     // create all containers (off-DOM)
     elementsToProcess.forEach(({ $el: $_el, dimensions }) => {
-      const container = this._addElementBoxModelLayers($_el, $body, dimensions)
+      const container = this._addElementBoxModelLayers($_el, dimensions)
 
       container.setAttribute('data-highlight-el', `true`)
       containers.push(container)
@@ -669,7 +691,7 @@ export class AutIframe {
   }
 
   private _isInViewport = (win: Window, el: HTMLElement) => {
-    let rect = el.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
 
     return (
       rect.top >= 0 &&
@@ -780,9 +802,7 @@ export class AutIframe {
     return box
   }
 
-  private _addElementBoxModelLayers ($el, $body, dimensions?: ReturnType<typeof getElementDimensions>) {
-    $body = $body || this.$('body')
-
+  private _addElementBoxModelLayers ($el, dimensions?: ReturnType<typeof getElementDimensions>) {
     const el = $el.get(0)
 
     // Use existing dimensions if provided to avoid redundant getComputedStyle calls

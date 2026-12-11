@@ -4,6 +4,8 @@ import Promise from 'bluebird'
 import $dom from '../../dom'
 import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
+import { addMissingPathHint, createRemoteEvaluator, fromEvaluatedValue, isRemoteSubject, isWindowLocator, mapEvaluateResult, resolveRemoteSubject } from '../remote'
+import { extendLocator, extendWindowLocator } from '../remote/locators'
 
 const returnFalseIfThenable = (key, ...args): boolean => {
   if ((key === 'then') && _.isFunction(args[0]) && _.isFunction(args[1])) {
@@ -99,7 +101,7 @@ export default function (Commands, Cypress, cy, state) {
     cy.once('command:enqueued', enqueuedCommand)
 
     const getRet = () => {
-      let ret = fn.apply(ctx, args)
+      const ret = fn.apply(ctx, args)
 
       if (ret && invokedCyCommand && !ret.then) {
         $errUtils.throwErrByPath('then.callback_mixes_sync_and_async', {
@@ -143,12 +145,12 @@ export default function (Commands, Cypress, cy, state) {
   // to allow the falsy value 0 to be used
   const isPath = (str) => (!!str || str === 0)
 
-  Commands.addQuery('its', function its (path, options: Partial<Cypress.Loggable & Cypress.Timeoutable> = {}, ...args) {
+  Commands.addQuery('its', function its (path, options: Partial<Cypress.Loggable & Cypress.Timeoutable & { multiple: boolean }> = {}, ...args) {
     // If we're being used in .invoke(), we us it. For any other current command (.its itself or a custom command),
     // we fall back to the .its() error messages.
     const cmd = this.get('name') === 'invoke' ? 'invoke' : 'its'
 
-    Cypress.ensure.isChildCommand(this, arguments, cy)
+    Cypress.ensure.isChildCommand(this, [path], cy)
 
     if (args.length) {
       $errUtils.throwErrByPath('invoke_its.invalid_num_of_args', { args: { cmd } })
@@ -179,11 +181,63 @@ export default function (Commands, Cypress, cy, state) {
     this.set('timeout', options.timeout)
     this.set('ensureExistenceFor', 'subject')
 
+    const evaluateRemote = createRemoteEvaluator(Cypress, 'its', path, [], !!options.multiple, cmd)
+    let lastRemote: Parameters<typeof addMissingPathHint>[4] | undefined
+    let lastResult: Parameters<typeof addMissingPathHint>[5] | undefined
+
+    this.set('onFail', (err) => {
+      if (lastRemote && lastResult) {
+        addMissingPathHint(err, cmd, path, !!options.multiple, lastRemote, lastResult)
+      }
+    })
+
     return (subject) => {
+      lastRemote = undefined
+
       if (subject == null) {
         $errUtils.throwErrByPath(`${cmd}.subject_null_or_undefined`, {
           args: { prop: path, cmd, value: subject },
         })
+      }
+
+      // the AUT window's values can't be read from the spec, so the path is only recorded, for cy.stub and cy.spy
+      if (isWindowLocator(subject)) {
+        const value = extendWindowLocator(subject, String(path))
+
+        cy.state('current') === this && log?.set({
+          consoleProps: () => ({ Property: `.${path}`, Subject: subject.selector, Yielded: value }),
+        })
+
+        return value
+      }
+
+      // the elements are in the AUT, so the property is read there
+      if (isRemoteSubject(subject)) {
+        const evaluation = evaluateRemote(subject)
+
+        lastResult = evaluation
+        lastRemote = subject
+
+        const value = mapEvaluateResult(cmd, !!options.multiple, evaluation, (result, index) => {
+          const itemValue = fromEvaluatedValue(subject, evaluation.step, !!options.multiple, result, index)
+
+          // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
+          if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
+            if (!result.has) {
+              $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd, prop: path, value: itemValue } })
+            }
+
+            $errUtils.throwErrByPath(`${cmd}.null_or_undefined_prop_value`, { args: { prop: path, value: itemValue } })
+          }
+
+          return itemValue
+        })
+
+        cy.state('current') === this && log?.set({
+          consoleProps: () => ({ Property: `.${path}`, Subject: subject.selector, Yielded: value }),
+        })
+
+        return value
       }
 
       subject = cy.getRemotejQueryInstance(subject) || subject
@@ -253,6 +307,15 @@ export default function (Commands, Cypress, cy, state) {
     this.set('_log', log)
 
     const itsFn = cy.now('its', path, options)
+    const invokeRemote = createRemoteEvaluator(Cypress, 'invoke', path, args, !!options.multiple, 'invoke')
+    let lastRemote: Parameters<typeof addMissingPathHint>[4] | undefined
+    let lastResult: Parameters<typeof addMissingPathHint>[5] | undefined
+
+    this.set('onFail', (err) => {
+      if (lastRemote && lastResult) {
+        addMissingPathHint(err, 'invoke', path, !!options.multiple, lastRemote, lastResult)
+      }
+    })
 
     // .its() has an implicit assertions that the return value shouldn't be null, but
     // .invoke() has no such requirement. Removing ensureExistenceFor resets implicit
@@ -260,6 +323,38 @@ export default function (Commands, Cypress, cy, state) {
     this.set('ensureExistenceFor', null)
 
     return (subject) => {
+      lastRemote = undefined
+
+      if (isWindowLocator(subject)) {
+        $errUtils.throwErrByPath('experimental_driver.unsupported_subject', { args: { cmd: 'invoke' }, errProps: { retry: false } })
+      }
+
+      // the elements are in the AUT, so the method runs there
+      if (isRemoteSubject(subject)) {
+        const evaluation = invokeRemote(subject)
+
+        lastResult = evaluation
+        lastRemote = subject
+
+        const value = mapEvaluateResult('invoke', !!options.multiple, evaluation, (result, index) => {
+          if (result.notFunction !== undefined) {
+            if (!result.has) {
+              $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
+            }
+
+            $errUtils.throwErrByPath('invoke.prop_not_a_function', { args: { prop: path, type: result.notFunction } })
+          }
+
+          return fromEvaluatedValue(subject, evaluation.step, !!options.multiple, result, index)
+        })
+
+        log && cy.state('current') === this && log.set({
+          consoleProps: () => ({ name: 'invoke', Function: `.${path}(${$utils.stringify(args)})`, Subject: subject.selector, 'With Arguments': args, Yielded: value }),
+        })
+
+        return value
+      }
+
       subject = cy.getRemotejQueryInstance(subject) || subject
 
       // We use its for its validation, even though we ignore the returned value.
@@ -276,7 +371,7 @@ export default function (Commands, Cypress, cy, state) {
         } })
       }
 
-      let value = parent[last](...args)
+      const value = parent[last](...args)
 
       log && cy.state('current') === this && log.set({
         $el: $dom.isElement(subject) ? subject : null,
@@ -309,7 +404,6 @@ export default function (Commands, Cypress, cy, state) {
 
     each (subject, options, fn) {
       let userOptions = options
-      const ctx = this
 
       if (_.isUndefined(fn)) {
         fn = userOptions
@@ -320,59 +414,68 @@ export default function (Commands, Cypress, cy, state) {
         $errUtils.throwErrByPath('each.invalid_argument')
       }
 
+      const eachItem = (items: unknown[]) => {
+        if (items.length === 0) {
+          return subject
+        }
+
+        let endEarly = false
+
+        const yieldItem = (el, index) => {
+          if (endEarly) {
+            return
+          }
+
+          if ($dom.isElement(el)) {
+            el = $dom.wrap(el)
+          }
+
+          const callback = () => {
+            const ret = fn.call(this, el, index, subject)
+
+            // if the return value is false then return early
+            if (ret === false) {
+              endEarly = true
+            }
+
+            return ret
+          }
+
+          return thenFn(el, userOptions, callback)
+        }
+
+        return Promise
+        .each(items, yieldItem)
+        .then(() => {
+          // cy.each does *not* want to use any subjects that the user's callback generated - therefore we break
+          // cypress' subject chaining logic, which by default would override this with any subjects generated by
+          // the callback function.
+          cy.breakSubjectLinksToCurrentChainer()
+
+          return subject
+        })
+      }
+
+      // the elements are in the AUT, so each callback gets a locator with steps that find just one of them
+      if (isRemoteSubject(subject)) {
+        return resolveRemoteSubject(Cypress, subject).then(({ length }) => {
+          return eachItem(_.times(length, (index) => extendLocator(subject, { type: 'traversal', method: 'eq', args: [index] }, subject.selector)))
+        })
+      }
+
       if (subject?.length === undefined) {
         return $errUtils.throwErrByPath('each.non_array', {
           args: { subject: $utils.stringify(subject) },
         })
       }
 
-      if (subject.length === 0) {
-        return subject
-      }
-
-      let endEarly = false
-
-      const yieldItem = (el, index) => {
-        if (endEarly) {
-          return
-        }
-
-        if ($dom.isElement(el)) {
-          el = $dom.wrap(el)
-        }
-
-        const callback = () => {
-          const ret = fn.call(ctx, el, index, subject)
-
-          // if the return value is false then return early
-          if (ret === false) {
-            endEarly = true
-          }
-
-          return ret
-        }
-
-        return thenFn(el, userOptions, callback)
-      }
-
-      // generate a real array since bluebird is finicky and
-      // doesnt want an 'array-like' structure like jquery instances
-      return Promise
-      .each(_.toArray(subject), yieldItem)
-      .then(() => {
-        // cy.each does *not* want to use any subjects that the user's callback generated - therefore we break
-        // cypress' subject chaining logic, which by default would override this with any subjects generated by
-        // the callback function.
-        cy.breakSubjectLinksToCurrentChainer()
-
-        return subject
-      })
+      // generate a real array since bluebird is finicky and doesnt want an 'array-like' structure like jquery instances
+      return eachItem(_.toArray(subject))
     },
   })
 
   Commands.addAll({ prevSubject: 'optional' }, {
     then (subject, userOptions, fn) {
-      // eslint-disable-next-line prefer-rest-params
       return thenFn.apply(this, [subject, userOptions, fn])
     },
   })

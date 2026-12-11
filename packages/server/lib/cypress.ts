@@ -6,17 +6,16 @@
 // synchronous requires the first go around just to
 // essentially do it all again when we boot the correct
 // mode.
-import os from 'os'
 import type { ChildProcess } from 'child_process'
 import Debug from 'debug'
 import { getPublicConfigKeys } from '@packages/config'
-import { toObject, toArray } from './util/args'
+import { toObject } from './util/args'
 import { telemetry } from '@packages/telemetry'
 import { warning as errorsWarning } from './errors'
 import { getCwd } from './cwd'
 import type { CypressError } from '@packages/errors'
 import { toNumber } from 'lodash'
-import { GracefulExit } from './util/graceful-exit'
+import { GracefulExit, getTeardownTimeoutMs } from './util/graceful-exit'
 import type { BrowserWindow } from 'electron'
 import type { CypressRunResult } from './modes/results'
 import { isRunning, scale, setRemoteDebuggingPort } from './util/electron-app'
@@ -123,6 +122,17 @@ export = {
         const serverMain = getCwd()
 
         const child: ChildProcess = await cypressElectron.open(serverMain, args)
+        const electronClosed = new Promise<void>((resolveClosed) => child.once('close', () => resolveClosed()))
+
+        // An interrupt reaches Electron too, and it tears down under the same budget as this process
+        GracefulExit.addStep(() => electronClosed, 'wait for Electron to exit', getTeardownTimeoutMs())
+
+        // A force exit can still come first. SIGTERM, not SIGKILL, so Electron's own exit still stops the browser it launched.
+        process.once('exit', () => {
+          if (child.exitCode === null && child.signalCode === null) {
+            child.kill('SIGTERM')
+          }
+        })
 
         child.on('close', (exitCode, signal) => {
           debug('electron closed with', { code: exitCode, signal })
@@ -160,8 +170,9 @@ export = {
 
     debug('from argv %o got options %o', argv, options)
 
+    // `cypress open` takes no --key, so open mode can only get a record key from the environment
     // @ts-expect-error TODO: Fix type that says attachRecordKey is not a function
-    telemetry.exporter()?.attachRecordKey(options.key)
+    telemetry.exporter()?.attachRecordKey(options.key ?? process.env.CYPRESS_RECORD_KEY)
 
     if (options.headless) {
       // --headless is same as --headed false

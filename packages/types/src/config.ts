@@ -1,4 +1,4 @@
-/// <reference path="../../../cli/types/cypress.d.ts" />
+/// <reference types="cypress" />
 
 import type { TestingType } from '.'
 
@@ -30,7 +30,7 @@ export interface FullConfig extends Partial<Cypress.RuntimeConfigOptions & Cypre
 // and are required when creating a project.
 export type ReceivedCypressOptions =
   Pick<Cypress.RuntimeConfigOptions, 'hosts' | 'projectName' | 'clientRoute' | 'devServerPublicPathRoute' | 'namespace' | 'report' | 'socketIoCookie' | 'configFile' | 'isTextTerminal' | 'isNewProject' | 'proxyUrl' | 'browsers' | 'browserUrl' | 'socketIoRoute' | 'arch' | 'platform' | 'spec' | 'specs' | 'browser' | 'version' | 'remote'>
-  & Pick<Cypress.ResolvedConfigOptions, 'chromeWebSecurity' | 'supportFolder' | 'fixturesFolder' | 'reporter' | 'reporterOptions' | 'screenshotsFolder' | 'supportFile' | 'baseUrl' | 'viewportHeight' | 'viewportWidth' | 'port' | 'experimentalInteractiveRunEvents' | 'userAgent' | 'downloadsFolder' | 'env' | 'excludeSpecPattern' | 'specPattern' | 'experimentalModifyObstructiveThirdPartyCode' | 'removeSRIAttributes' | 'injectDocumentDomain' | 'forceHttp1' | 'video' | 'videoCompression' | 'videosFolder' | 'resolvedNodeVersion' | 'resolvedNodePath' | 'trashAssetsBeforeRuns' | 'trustedCertificates' | 'experimentalWebKitSupport' | 'justInTimeCompile' | 'testIsolation'>
+  & Pick<Cypress.ResolvedConfigOptions, 'chromeWebSecurity' | 'supportFolder' | 'fixturesFolder' | 'reporter' | 'reporterOptions' | 'screenshotsFolder' | 'supportFile' | 'baseUrl' | 'viewportHeight' | 'viewportWidth' | 'port' | 'experimentalInteractiveRunEvents' | 'userAgent' | 'downloadsFolder' | 'env' | 'excludeSpecPattern' | 'specPattern' | 'experimentalModifyObstructiveThirdPartyCode' | 'removeSRIAttributes' | 'injectDocumentDomain' | 'forceHttp1' | 'video' | 'videoCompression' | 'videosFolder' | 'resolvedNodeVersion' | 'resolvedNodePath' | 'trashAssetsBeforeRuns' | 'trustedCertificates' | 'clientCertificates' | 'experimentalWebKitSupport' | 'justInTimeCompile' | 'testIsolation'>
 
 export type BannerState = {
   lastShown?: number
@@ -74,6 +74,6 @@ export type BreakingErrResult = {
 // Array format used for displaying resolved configuration in the UI
 export type CypressResolvedConfig = Array<{
   field: string
-  from: 'default'| 'config' | 'plugin' | 'env'
+  from: 'default' | 'config' | 'plugin' | 'env'
   value: string | number | boolean | Record<string, string> | Array<string>
 }>

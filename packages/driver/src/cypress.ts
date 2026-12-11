@@ -41,7 +41,6 @@ import type { StateFunc } from './cypress/state'
 
 import * as $Events from './cypress/events'
 import $Keyboard from './cy/keyboard'
-import * as resolvers from './cypress/resolvers'
 import { PrimaryOriginCommunicator, SpecBridgeCommunicator } from './cross-origin/communicator'
 import { setupAutEventHandlers } from './cypress/aut_event_handlers'
 
@@ -49,12 +48,13 @@ import type { CachedTestState, ReporterRunState, RunState } from '@packages/type
 import { DocumentDomainInjection } from '@packages/network-tools'
 import { setSpecContentSecurityPolicy } from './util/privileged_channel'
 
-import { telemetry } from '@packages/telemetry/browser/client'
+import { telemetry } from '@packages/telemetry/browser/attach'
 
 const debug = debugFn('cypress:driver:cypress')
 
 declare global {
   interface Window {
+    __attachToCypress?: (Cypress: Cypress.Cypress) => void
     __cySkipValidateConfig: boolean
     Cypress: Cypress.Cypress
     Runner: any
@@ -69,7 +69,7 @@ const jqueryProxyFn = function (...args) {
     $errUtils.throwErrByPath('miscellaneous.no_cy')
   }
 
-  return this.cy.$$.apply(this.cy, args)
+  return this.cy.$$(...args)
 }
 
 const throwPrivateCommandInterface = (method) => {
@@ -158,6 +158,7 @@ class $Cypress {
   specBridgeCommunicator: SpecBridgeCommunicator
   isCrossOriginSpecBridge: boolean
   on: any
+  once: any
   stackUtils: typeof $stackUtils | null = null
 
   // attach to $Cypress to access
@@ -175,8 +176,6 @@ class $Cypress {
   Log = LogUtils
   LocalStorage = $LocalStorage
   Mocha = $Mocha
-  resolveWindowReference = resolvers.resolveWindowReference
-  resolveLocationReference = resolvers.resolveLocationReference
   Mouse = {
     create: createMouse,
   }
@@ -197,6 +196,7 @@ class $Cypress {
       })
     },
   }
+
   utils = $utils
   _ = _
   Blob = blobUtil
@@ -337,7 +337,7 @@ class $Cypress {
     this.Cookies = $Cookies.create(config.namespace, domainName)
 
     // TODO: Remove this after $Events functions are added to $Cypress.
-    // @ts-ignore
+    // @ts-expect-error - ProxyLogging expects the public Cypress type, not $Cypress
     this.ProxyLogging = new ProxyLogging(this)
 
     return this.action('cypress:config', config)
@@ -416,7 +416,7 @@ class $Cypress {
     this.stackUtils = $stackUtils
 
     // wire up command create to cy
-    // @ts-expect-error
+    // @ts-expect-error - $Commands.create expects the public Cypress type, not $Cypress
     this.Commands = $Commands.create(this, this.cy, this.state, this.config)
 
     this.events.proxyTo(this.cy)
@@ -432,6 +432,18 @@ class $Cypress {
         projectRoot: this.config('projectRoot'),
         specRelativePath: this.spec.relative,
         specAbsolutePath: this.spec.absolute,
+      })
+      .catch((error) => {
+        // Only the spec's own scripts failing is a spec load error; a failure setting up the
+        // CSP below is not. The runner reports this as a failed test, which does not tell
+        // `cypress tap` that the spec itself threw while loading.
+        try {
+          this.emit('spec:load:error', error)
+        } catch (listenerError) {
+          // a throwing listener must not keep the failing test from being created
+        }
+
+        throw error
       })
       .then(() => {
         this.areSourceMapsAvailable = $sourceMapUtils.areSourceMapsAvailable()
@@ -789,6 +801,23 @@ class $Cypress {
 
       case 'app:uncaught:exception':
         return this.emitMap('uncaught:exception', ...args)
+
+      // the server reports these for the AUT whatever the driver, so one can arrive between specs, when there's no cy
+      case 'app:remote:uncaught:exception':
+        return this.cy?.driver.onRemoteUncaughtException?.(args[0])
+
+      // the AUT's window is cross-origin to the runner, so the handler gets it as cy.state('window') holds it
+      case 'app:remote:window:before:load':
+        return this.emit('window:before:load', this.state('window'))
+
+      case 'app:remote:stub:call':
+        return this.emit('internal:remote:stub:call', args[0])
+
+      case 'app:remote:dialog':
+        return this.cy?.driver.onRemoteDialog?.(args[0])
+
+      case 'app:remote:navigation':
+        return this.cy?.driver.onRemoteNavigation?.(args[0])
 
       case 'app:window:alert':
         return this.emit('window:alert', args[0])

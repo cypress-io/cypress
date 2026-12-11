@@ -63,13 +63,37 @@ describe('lib/util/replace_stream', function () {
     })
   })
 
+  // The replacement contains the pattern again, so it is replaced once only if
+  // the stream emits the replaced match before matching the next chunk. How far
+  // to emit comes from the match offset, which follows the capture groups in
+  // the arguments String#replace passes
+  it('emits a match replaced with capture groups before matching the next chunk', function () {
+    return new Promise<void>((resolve) => {
+      const ct = concatStream((body) => {
+        expect(body.toString()).toEqual('if (window.top.self === window) {}')
+
+        resolve()
+      })
+
+      const pt = new PassThrough()
+
+      const rs = replaceStream(/(window)\.(top)/g, '$1.$2.self')
+
+      pt.pipe(rs).pipe(ct)
+      pt.write('if (window.top')
+      pt.write(' === window) {}')
+
+      return pt.end()
+    })
+  })
+
   // test suite from the library this was meant to replace
   // minus tests for extra features that Cypress's implementation doesn't need
   // https://github.com/eugeneware/replacestream/blob/master/test/replace.js
   describe('original `replacestream` tests', function () {
     it('should be able to replace within a chunk', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining(script))
@@ -91,7 +115,7 @@ describe('lib/util/replace_stream', function () {
     })
 
     it('should be able to replace between chunks', function () {
-      let haystacks = [
+      const haystacks = [
         ['<!DOCTYPE html>',
           '<html>',
           ' <head>',
@@ -105,7 +129,7 @@ describe('lib/util/replace_stream', function () {
       ]
 
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining(script))
@@ -121,7 +145,7 @@ describe('lib/util/replace_stream', function () {
     })
 
     it('should be able to handle no matches', function () {
-      let haystacks = [
+      const haystacks = [
         ['<!DOCTYPE html>',
           '<html>',
           ' <head>',
@@ -135,7 +159,7 @@ describe('lib/util/replace_stream', function () {
       ]
 
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.not.stringContaining(script))
@@ -152,7 +176,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to handle dangling tails', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining('</he'))
@@ -171,10 +195,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should replace characters specified and not modify partial matches', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/ab/, 'Z')
+        const replace = replaceStream(/ab/, 'Z')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'Z',
             'a',
             'a',
@@ -196,10 +220,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should handle partial matches between complete matches', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/ab/g, 'Z')
+        const replace = replaceStream(/ab/g, 'Z')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'Z',
             'a',
             'Z',
@@ -221,10 +245,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should only replace characters specified', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/ab/, 'Z')
+        const replace = replaceStream(/ab/, 'Z')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'Z',
             'a',
             'b',
@@ -244,7 +268,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to use a replace function', function () {
       return new Promise<void>((resolve) => {
-        let haystacks = [
+        const haystacks = [
           ['<!DOCTYPE html>',
             '<html>',
             ' <head>',
@@ -258,7 +282,7 @@ describe('lib/util/replace_stream', function () {
         ]
 
         // @ts-expect-error - replace function is not typed
-        let replace = replaceStream(/<\/head>/, function (match: string) {
+        const replace = replaceStream(/<\/head>/, function (match: string) {
           expect(match).toEqual('</head>')
 
           return `${script}</head>`
@@ -279,7 +303,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to replace within a chunk using regex', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining(script))
@@ -302,7 +326,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to replace between chunks using regex', function () {
       return new Promise<void>((resolve) => {
-        let haystacks = [
+        const haystacks = [
           ['<!DOCTYPE html>',
             '<html>',
             ' <head>',
@@ -315,7 +339,7 @@ describe('lib/util/replace_stream', function () {
             '</html>'].join('\n'),
         ]
 
-        let replace = replaceStream(/fe+d/, 'foooooooood')
+        const replace = replaceStream(/fe+d/, 'foooooooood')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining('foooooooood'))
@@ -332,7 +356,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to handle no matches using regex', function () {
       return new Promise<void>((resolve) => {
-        let haystacks = [
+        const haystacks = [
           ['<!DOCTYPE html>',
             '<html>',
             ' <head>',
@@ -345,7 +369,7 @@ describe('lib/util/replace_stream', function () {
             '</html>'].join('\n'),
         ]
 
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.not.stringContaining(script))
@@ -362,7 +386,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to handle dangling tails using regex', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/head>/, `${script}</head>`)
+        const replace = replaceStream(/<\/head>/, `${script}</head>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining('</he'))
@@ -381,7 +405,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to handle multiple searches and replaces using regex',
       function () {
-        let haystacks = [
+        const haystacks = [
           ['<!DOCTYPE html>',
             '<html>',
             ' <head>',
@@ -399,10 +423,10 @@ describe('lib/util/replace_stream', function () {
         ]
 
         return new Promise<void>((resolve) => {
-          let replace = replaceStream(/<\/p>/g, ', world</p>')
+          const replace = replaceStream(/<\/p>/g, ', world</p>')
 
           replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-            let expected = [
+            const expected = [
               '<!DOCTYPE html>',
               '<html>',
               ' <head>',
@@ -432,7 +456,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be possible to specify the regexp flags when using a regex',
       function () {
-        let haystacks = [
+        const haystacks = [
           ['<!DOCTYPE html>',
             '<html>',
             ' <head>',
@@ -450,10 +474,10 @@ describe('lib/util/replace_stream', function () {
         ]
 
         return new Promise<void>((resolve) => {
-          let replace = replaceStream(/<\/P>/gm, ', world</P>')
+          const replace = replaceStream(/<\/P>/g, ', world</P>')
 
           replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-            let expected = [
+            const expected = [
               '<!DOCTYPE html>',
               '<html>',
               ' <head>',
@@ -483,10 +507,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should replace characters specified and not modify partial matches using regex', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/ab/, 'Z')
+        const replace = replaceStream(/ab/, 'Z')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'Z',
             'a',
             'a',
@@ -508,10 +532,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should handle partial matches between complete matches using regex', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/ab/g, 'Z')
+        const replace = replaceStream(/ab/g, 'Z')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'Z',
             'a',
             'Z',
@@ -533,10 +557,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should only replace characters specified using regex', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/ab/, 'Z')
+        const replace = replaceStream(/ab/, 'Z')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'Z',
             'a',
             'b',
@@ -556,7 +580,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to change each replacement value with a function using regex',
       function () {
-        let haystacks = [
+        const haystacks = [
           ['<!DOCTYPE html>',
             '<html>',
             ' <head>',
@@ -574,12 +598,12 @@ describe('lib/util/replace_stream', function () {
         ]
 
         return new Promise<void>((resolve) => {
-          let greetings = ['Hi', 'Hey', 'Gday', 'Bonjour', 'Greetings']
+          const greetings = ['Hi', 'Hey', 'Gday', 'Bonjour', 'Greetings']
 
-          let replace = replaceStream(/Hello/g, greetings.shift.bind(greetings))
+          const replace = replaceStream(/Hello/g, greetings.shift.bind(greetings))
 
           replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-            let expected = [
+            const expected = [
               '<!DOCTYPE html>',
               '<html>',
               ' <head>',
@@ -609,10 +633,10 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to replace captures using $1 notation', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/(a)(b)/g, 'this is $1 and this is $2 and this is again $1')
+        const replace = replaceStream(/(a)(b)/g, 'this is $1 and this is $2 and this is again $1')
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
-          let expected = [
+          const expected = [
             'this is a and this is b and this is again a',
             'a',
             'this is a and this is b and this is again a',
@@ -634,7 +658,7 @@ describe('lib/util/replace_stream', function () {
 
     it('should be able to replace when the match is a tail using a regex', function () {
       return new Promise<void>((resolve) => {
-        let replace = replaceStream(/<\/html>/g, `${script}</html>`)
+        const replace = replaceStream(/<\/html>/g, `${script}</html>`)
 
         replace.pipe(concatStream({ encoding: 'string' }, function (data) {
           expect(data).toEqual(expect.stringContaining(script))

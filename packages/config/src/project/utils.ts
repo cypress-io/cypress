@@ -10,7 +10,7 @@ import type {
 import type { ConfigValidationFailureInfo, CypressError } from '@packages/errors'
 import errors from '@packages/errors'
 
-import type { Config } from './types'
+import type { Config, GetFilesByGlob } from './types'
 
 import {
   allowed,
@@ -33,6 +33,10 @@ const debug = Debug('cypress:config:project:utils')
 // to honor whatever value the user configured.
 export function shouldHonorNumTestsKeptInMemory () {
   return process.env.CYPRESS_INTERNAL_HONOR_NUM_TESTS_KEPT_IN_MEMORY === 'true'
+}
+
+function isExperimentalDriverEnabled () {
+  return ['1', 'true'].includes(process.env.CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER ?? '')
 }
 
 const hideSpecialVals = function (val: string, key: string) {
@@ -91,8 +95,12 @@ const CYPRESS_ENV_PREFIX = 'CYPRESS_'
 
 const CYPRESS_ENV_PREFIX_LENGTH = CYPRESS_ENV_PREFIX.length
 
+// Names the app reads itself, which are not settings for the project's tests
 const CYPRESS_RESERVED_ENV_VARS = [
   'CYPRESS_INTERNAL_ENV',
+  'CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM',
+  'CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER',
+  'CYPRESS_AGENT_MODE',
 ]
 
 const CYPRESS_SPECIAL_ENV_VARS = [
@@ -175,7 +183,7 @@ export function parseEnv (cfg: Record<string, any>, cliEnvs: Record<string, any>
   resolveFrom('env', processEnvs)
   resolveFrom('cli', cliEnvs)
 
-  // configEnvs is from cypress.config.{js,ts,mjs,cjs}
+  // configEnvs is from cypress.config.{js,ts,mjs,cjs,mts,cts}
   // envFile is from cypress.env.json
   // processEnvs is from process env vars
   // cliEnvs is from CLI arguments
@@ -201,7 +209,7 @@ function parseExposed (cfg: Record<string, any>, cliExposeVars: Record<string, a
   resolveFrom('config', configExpose)
   resolveFrom('cli', cliExposeVars)
 
-  // configExpose is from cypress.config.{js,ts,mjs,cjs}
+  // configExpose is from cypress.config.{js,ts,mjs,cjs,mts,cts}
   // cliExposedVars is from CLI arguments
   return _.extend(configExpose, cliExposeVars)
 }
@@ -315,13 +323,13 @@ export function relativeToProjectRoot (projectRoot: string, file: string) {
   }
 
   // captures leading slash(es), both forward slash and back slash
-  const leadingSlashRe = /^[\/|\\]*(?![\/|\\])/
+  const leadingSlashRe = /^[/|\\]*(?![/|\\])/
 
   return file.replace(projectRoot, '').replace(leadingSlashRe, '')
 }
 
 // async function
-export async function setSupportFileAndFolder (obj: Config, getFilesByGlob: any) {
+export async function setSupportFileAndFolder (obj: Config, getFilesByGlob: GetFilesByGlob) {
   if (!obj.supportFile) {
     return Promise.resolve(obj)
   }
@@ -407,7 +415,7 @@ export function mergeDefaults (
   config: Config = {},
   options: Record<string, any> = {},
   cliConfig: Record<string, any> = {},
-  getFilesByGlob: any,
+  getFilesByGlob: GetFilesByGlob,
 ) {
   const resolved: any = {}
   const { testingType } = options
@@ -437,13 +445,13 @@ export function mergeDefaults (
     }
   }).value()
 
-  let url = config.baseUrl
+  const url = config.baseUrl
 
   if (url) {
     // replace multiple slashes at the end of string to single slash
     // so http://localhost/// will be http://localhost/
     // https://regexr.com/48rvt
-    config.baseUrl = url.replace(/\/\/+$/, '/')
+    config.baseUrl = url.replace(/\/{2,}$/, '/')
   }
 
   const defaultsForRuntime = getDefaultValues({
@@ -476,6 +484,13 @@ export function mergeDefaults (
     throw errors.throwErr('INVALID_CYPRESS_INTERNAL_ENV', config.cypressEnv)
   }
 
+  // left out unless enabled, so it doesn't show up in the config of a run that doesn't use it
+  if (isExperimentalDriverEnabled()) {
+    config.experimentalDriver = true
+  } else {
+    delete config.experimentalDriver
+  }
+
   delete config.envFile
 
   // when headless
@@ -493,7 +508,7 @@ export function mergeDefaults (
   config = setResolvedConfigValues(config, defaultsForRuntime, resolved)
 
   if (config.port) {
-    config = setUrls(config)
+    config = setUrls(config, testingType)
   }
 
   // validate config again here so that we catch configuration errors coming
@@ -506,6 +521,11 @@ export function mergeDefaults (
 
     return errors.throwErr('CONFIG_VALIDATION_ERROR', null, null, validationResult)
   }, testingType)
+
+  // component testing gets baseUrl from the dev server once it starts
+  if (config.experimentalDriver === true && !config.baseUrl && testingType !== 'component') {
+    return errors.throwErr('CONFIG_VALIDATION_MSG_ERROR', null, null, '`CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER` requires `baseUrl`. Set `baseUrl` to the URL of the app under test.')
+  }
 
   // `browsers` is omitted from the validation above because it is typically an empty
   // array at this point and is populated with the list of detected browsers later (see

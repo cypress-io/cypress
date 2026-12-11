@@ -2,7 +2,10 @@ import type { Mock, MockInstance } from 'vitest'
 import { describe, expect, beforeEach, afterEach, it, vi } from 'vitest'
 import _ from 'lodash'
 import zlib from 'zlib'
+import http from 'http'
+import { Socket } from 'net'
 import ResponseMiddleware from '../../../lib/http/response-middleware'
+import { createSyntheticExpressContext } from '../../../lib/adapters/synthetic-express-context'
 import { debugVerbose } from '../../../lib/http'
 import EventEmitter from 'events'
 import { testMiddleware } from './helpers'
@@ -11,7 +14,8 @@ import { Readable } from 'stream'
 import * as rewriter from '../../../lib/http/util/rewriter'
 import { nonceDirectives, problematicCspDirectives, unsupportedCSPDirectives } from '../../../lib/http/util/csp-header'
 import * as serviceWorkerInjector from '../../../lib/http/util/service-worker-injector'
-import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload'
+import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload.injected'
+import { CookieJar } from '@packages/server/lib/automation/cookie/jar'
 
 async function flushPromises () {
   return new Promise((resolve) => setTimeout(resolve, 0))
@@ -99,6 +103,24 @@ describe('http/response-middleware', function () {
       await testMiddleware([ClearCyInitialCookie], ctx)
 
       expect(cookie).toHaveBeenCalledWith('__cypress.unload', '', { domain: 'localhost', expires: new Date(0) })
+    })
+
+    it('expires the __cypress.initial cookie on a fully injected AUT frame document whose request lacked it', async function () {
+      const { ctx, cookie } = prepareContext({ wantsInjection: 'full', isInitial: false })
+
+      Object.assign(ctx.req, { isAUTFrame: true })
+
+      await testMiddleware([ClearCyInitialCookie], ctx)
+
+      expect(cookie).toHaveBeenCalledWith('__cypress.initial', '', { domain: 'localhost', expires: new Date(0) })
+    })
+
+    it('does not modify the __cypress.initial cookie for a partially injected document whose request lacked it', async function () {
+      const { ctx, cookie } = prepareContext({ wantsInjection: 'partial', isInitial: false })
+
+      await testMiddleware([ClearCyInitialCookie], ctx)
+
+      expect(cookie).not.toHaveBeenCalledWith('__cypress.initial', expect.anything(), expect.anything())
     })
 
     it('does not modify the __cypress.unload cookie when nothing is being injected', async function () {
@@ -394,7 +416,7 @@ describe('http/response-middleware', function () {
       expect(ctx.incomingResHadEmptyBody).toBe(false)
     })
 
-    let badHeaders = {
+    const badHeaders = {
       'bad-header ': 'value', //(contains trailling space)
       'Content Type': 'value', //(contains a space)
       'User-Agent:': 'value', //(contains a colon)
@@ -407,13 +429,37 @@ describe('http/response-middleware', function () {
       'X-Forwarded-For<1>': 'value', //(contains angle brackets)
     }
 
+    const contentDispositionWithEmoji = `attachment; filename="report-📊-raw-current.txt"; filename*=UTF-8''report-📊-raw-current.txt`
+
     it('removes invalid headers and leaves valid headers', async function () {
       prepareContext({ ...badHeaders, 'good-header': 'value' })
+      Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
 
       await testMiddleware([OmitProblematicHeaders], ctx)
       expect(ctx.res.set).toHaveBeenCalledOnce()
       expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ ...badHeaders }))
       expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
+    })
+
+    it('removes header values with characters Node cannot send', async function () {
+      prepareContext({ 'x-control': 'a\x01b', 'good-header': 'value' })
+      Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
+
+      await testMiddleware([OmitProblematicHeaders], ctx)
+      expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ 'x-control': expect.anything() }))
+      expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
+    })
+
+    it('keeps every header the browser accepted on the CDP Fetch synthetic response', async function () {
+      prepareContext({ ...badHeaders, 'content-disposition': contentDispositionWithEmoji, 'x-control': 'a\x01b' })
+      ctx.res = createSyntheticExpressContext({ url: 'http://localhost:3500/object-id' }).res
+
+      await testMiddleware([OmitProblematicHeaders], ctx)
+      expect(ctx.res.getHeader('content-disposition')).toEqual(contentDispositionWithEmoji)
+      expect(ctx.res.getHeader('x-control')).toEqual('a\x01b')
+      Object.entries(badHeaders).forEach(([name, value]) => {
+        expect(ctx.res.getHeader(name)).toEqual(value)
+      })
     })
 
     const validCspHeaderNames = [
@@ -575,6 +621,32 @@ describe('http/response-middleware', function () {
     }
   })
 
+  describe('PatchExpressSetHeader', function () {
+    const { PatchExpressSetHeader } = ResponseMiddleware
+    let ctx
+
+    beforeEach(async function () {
+      ctx = {
+        incomingRes: {
+          headers: {},
+        },
+        res: new http.ServerResponse(new http.IncomingMessage(new Socket())),
+      }
+
+      await testMiddleware([PatchExpressSetHeader], ctx)
+    })
+
+    it('returns the response when the header is valid', function () {
+      expect(ctx.res.setHeader('x-valid', 'value')).toBe(ctx.res)
+      expect(ctx.res.getHeader('x-valid')).toBe('value')
+    })
+
+    it('sets the header and returns the response when the value has an invalid character', function () {
+      expect(ctx.res.setHeader('x-invalid', 'a\u0000b')).toBe(ctx.res)
+      expect(ctx.res.getHeader('x-invalid')).toBe('a\u0000b')
+    })
+  })
+
   describe('MaybeSetOriginAgentClusterHeader', function () {
     const { MaybeSetOriginAgentClusterHeader } = ResponseMiddleware
     let ctx
@@ -690,6 +762,56 @@ describe('http/response-middleware', function () {
       expect(ctx.res.wantsInjection).toEqual('fullCrossOrigin')
     })
 
+    it('doesn\'t inject anything into the AUT with experimentalDriver', async function () {
+      prepareContext({
+        config: { experimentalDriver: true },
+        req: {
+          isAUTFrame: true,
+          cookies: {
+            '__cypress.initial': 'true',
+          },
+          headers: {},
+        },
+        incomingRes: {
+          headers: {
+            'content-type': 'text/html',
+          },
+        },
+      })
+
+      await testMiddleware([SetInjectionLevel], ctx)
+      expect(ctx.res.wantsInjection).toBe(false)
+    })
+
+    it('doesn\'t inject anything into frames inside the AUT with experimentalDriver', async function () {
+      prepareContext({
+        config: { experimentalDriver: true },
+        renderedHTMLOrigins: {},
+        getRenderedHTMLOrigins () {
+          return this.renderedHTMLOrigins
+        },
+        req: {
+          proxiedUrl: 'http://127.0.0.1:3501/iframe',
+          isAUTFrame: false,
+          cookies: {},
+          headers: {
+            'accept': [
+              'text/html',
+              'application/xhtml+xml',
+            ],
+          },
+        },
+        incomingRes: {
+          headers: {
+            'content-type': 'text/html',
+          },
+        },
+      })
+
+      await testMiddleware([SetInjectionLevel], ctx)
+      expect(ctx.res.wantsInjection).toBe(false)
+    })
+
     it('performs full injection on initial AUT html origin', async function () {
       prepareContext({
         req: {
@@ -718,7 +840,7 @@ describe('http/response-middleware', function () {
         },
         req: {
           proxiedUrl: 'http://127.0.0.1:3501/',
-          isAUTFrame: true,
+          isAUTFrame: false,
           cookies: {},
           headers: {
             'accept': [
@@ -738,7 +860,7 @@ describe('http/response-middleware', function () {
       expect(ctx.res.wantsInjection).toEqual('partial')
     })
 
-    it('injects partial when request is for top-level origin', async function () {
+    it('injects full for an AUT frame document without the initial cookie', async function () {
       prepareContext({
         renderedHTMLOrigins: {},
         getRenderedHTMLOrigins () {
@@ -763,7 +885,7 @@ describe('http/response-middleware', function () {
       })
 
       await testMiddleware([SetInjectionLevel], ctx)
-      expect(ctx.res.wantsInjection).toEqual('partial')
+      expect(ctx.res.wantsInjection).toEqual('full')
     })
 
     it('does not set Origin-Agent-Cluster header to false when injection is not expected', async function () {
@@ -775,6 +897,9 @@ describe('http/response-middleware', function () {
 
     it('sets Origin-Agent-Cluster header to false when injection is expected', async function () {
       prepareContext({
+        req: {
+          isFileServerRequest: true,
+        },
         incomingRes: {
           headers: {
             // simplest way to make injection expected
@@ -785,6 +910,43 @@ describe('http/response-middleware', function () {
 
       await testMiddleware([SetInjectionLevel], ctx)
       expect(ctx.res.setHeader).toHaveBeenCalledWith('Origin-Agent-Cluster', '?0')
+    })
+
+    it('injects partially for a file server error', async function () {
+      prepareContext({
+        req: {
+          isFileServerRequest: true,
+          cookies: {},
+        },
+        incomingRes: {
+          headers: {
+            'x-cypress-file-server-error': 'true',
+          },
+        },
+      })
+
+      await testMiddleware([SetInjectionLevel], ctx)
+
+      expect(ctx.res.wantsInjection).toEqual('partial')
+      expect(ctx.incomingRes.headers['x-cypress-file-server-error']).toEqual('true')
+    })
+
+    it('ignores and removes the file server error header on other responses', async function () {
+      prepareContext({
+        req: {
+          cookies: {},
+        },
+        incomingRes: {
+          headers: {
+            'x-cypress-file-server-error': 'true',
+          },
+        },
+      })
+
+      await testMiddleware([SetInjectionLevel], ctx)
+
+      expect(ctx.res.wantsInjection).toBe(false)
+      expect(ctx.incomingRes.headers['x-cypress-file-server-error']).toBeUndefined()
     })
 
     describe('CSP header nonce injection', () => {
@@ -802,7 +964,7 @@ describe('http/response-middleware', function () {
                 res: {
                   getHeaders () {
                     return {
-                      [`${headerName}`]: `fake-csp-directive fake-csp-value; ${validNonceDirectiveName} \'fake-src\'`,
+                      [`${headerName}`]: `fake-csp-directive fake-csp-value; ${validNonceDirectiveName} 'fake-src'`,
                     }
                   },
                   wantsInjection: 'full',
@@ -825,7 +987,7 @@ describe('http/response-middleware', function () {
                 res: {
                   getHeaders () {
                     return {
-                      [`${headerName}`]: `fake-csp-directive-0 fake-csp-value-0; ${validNonceDirectiveName} \'fake-src-0\',${validNonceDirectiveName} \'fake-src-1\'`,
+                      [`${headerName}`]: `fake-csp-directive-0 fake-csp-value-0; ${validNonceDirectiveName} 'fake-src-0',${validNonceDirectiveName} 'fake-src-1'`,
                     }
                   },
                   wantsInjection: 'full',
@@ -852,7 +1014,7 @@ describe('http/response-middleware', function () {
                 res: {
                   getHeaders () {
                     return {
-                      [`${headerName}`]: `fake-csp-directive fake-csp-value; ${validNonceDirectiveName} \'fake-src\'`,
+                      [`${headerName}`]: `fake-csp-directive fake-csp-value; ${validNonceDirectiveName} 'fake-src'`,
                     }
                   },
                   wantsInjection: false,
@@ -871,7 +1033,7 @@ describe('http/response-middleware', function () {
                 res: {
                   getHeaders () {
                     return {
-                      [`${nonCspHeader}`]: `${validNonceDirectiveName} \'fake-src\'`,
+                      [`${nonCspHeader}`]: `${validNonceDirectiveName} 'fake-src'`,
                     }
                   },
                   wantsInjection: 'full',
@@ -889,7 +1051,7 @@ describe('http/response-middleware', function () {
                   res: {
                     getHeaders () {
                       return {
-                        [`${headerName}`]: `${validNonceDirectiveName} \'self\'; fake-csp-directive fake-csp-value; ${otherNonceDirective} \'fake-src\'`,
+                        [`${headerName}`]: `${validNonceDirectiveName} 'self'; fake-csp-directive fake-csp-value; ${otherNonceDirective} 'fake-src'`,
                       }
                     },
                     wantsInjection: 'full',
@@ -912,7 +1074,7 @@ describe('http/response-middleware', function () {
                   res: {
                     getHeaders () {
                       return {
-                        [`${headerName}`]: `${validNonceDirectiveName} \'self\',fake-csp-directive fake-csp-value; ${otherNonceDirective} \'fake-src\'`,
+                        [`${headerName}`]: `${validNonceDirectiveName} 'self',fake-csp-directive fake-csp-value; ${otherNonceDirective} 'fake-src'`,
                       }
                     },
                     wantsInjection: 'full',
@@ -1243,6 +1405,70 @@ describe('http/response-middleware', function () {
       await testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
 
       expect(appendStub).not.toHaveBeenCalled()
+    })
+
+    it('blanks HttpOnly cookie values in the simulated cookies', async function () {
+      const cookieJar = new CookieJar()
+
+      cookieJar.setCookie('visible=1', 'http://www.foobar.com/', 'strict')
+      cookieJar.setCookie('hidden=1; HttpOnly', 'http://www.foobar.com/', 'strict')
+
+      const ctx = prepareContext({
+        cookieJar,
+        res: {
+          wantsInjection: 'fullCrossOrigin',
+        },
+      })
+
+      await testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
+
+      expect(ctx.simulatedCookies.map(({ name, value, httpOnly }) => ({ name, value, httpOnly }))).toEqual([
+        { name: 'visible', value: '1', httpOnly: false },
+        { name: 'hidden', value: '', httpOnly: true },
+      ])
+    })
+
+    it('blanks Secure cookie values in the simulated cookies of an insecure page', async function () {
+      const cookieJar = new CookieJar()
+
+      cookieJar.setCookie('visible=1', 'http://www.foobar.com/', 'strict')
+      cookieJar.setCookie('session=k3v9x2; Secure', 'https://www.foobar.com/', 'strict')
+
+      const ctx = prepareContext({
+        cookieJar,
+        res: {
+          wantsInjection: 'fullCrossOrigin',
+        },
+      })
+
+      await testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
+
+      expect(ctx.simulatedCookies.map(({ name, value, secure }) => ({ name, value, secure }))).toEqual([
+        { name: 'visible', value: '1', secure: false },
+        { name: 'session', value: '', secure: true },
+      ])
+    })
+
+    it('keeps Secure cookie values in the simulated cookies of a secure page', async function () {
+      const cookieJar = new CookieJar()
+
+      cookieJar.setCookie('session=k3v9x2; Secure', 'https://www.foobar.com/', 'strict')
+
+      const ctx = prepareContext({
+        cookieJar,
+        req: {
+          proxiedUrl: 'https://www.foobar.com/',
+        },
+        res: {
+          wantsInjection: 'fullCrossOrigin',
+        },
+      })
+
+      await testMiddleware([MaybeCopyCookiesFromIncomingRes], ctx)
+
+      expect(ctx.simulatedCookies.map(({ name, value, secure }) => ({ name, value, secure }))).toEqual([
+        { name: 'session', value: 'k3v9x2', secure: true },
+      ])
     })
 
     it('records cookie in jar but skips browser automation sync when top does not need simulating', async function () {
@@ -2084,6 +2310,27 @@ describe('http/response-middleware', function () {
       responseEndedWithEmptyBodyStub = vi.fn()
     })
 
+    it('records the AUT url for a cached document the AUT frame commits', async function () {
+      const setAUTUrl = vi.fn()
+
+      prepareContext({ setAUTUrl, req: { isAUTFrame: true, proxiedUrl: 'http://www.foobar.com/page' }, incomingRes: { statusCode: 304 } })
+      await testMiddleware([MaybeEndWithEmptyBody], ctx)
+
+      expect(setAUTUrl).toHaveBeenCalledExactlyOnceWith('http://www.foobar.com/page')
+    })
+
+    it('does not record the AUT url for a response the AUT frame does not commit', async function () {
+      const setAUTUrl = vi.fn()
+
+      prepareContext({ setAUTUrl, req: { isAUTFrame: true, proxiedUrl: 'http://www.foobar.com/page' }, incomingRes: { statusCode: 204 } })
+      await testMiddleware([MaybeEndWithEmptyBody], ctx)
+
+      prepareContext({ setAUTUrl, req: { isAUTFrame: false, proxiedUrl: 'http://www.foobar.com/image' }, incomingRes: { statusCode: 304 } })
+      await testMiddleware([MaybeEndWithEmptyBody], ctx)
+
+      expect(setAUTUrl).not.toHaveBeenCalled()
+    })
+
     it('calls responseEndedWithEmptyBody on protocolManager if protocolManager present and request is correlated and response must have empty body and response is cached', async function () {
       prepareContext({
         protocolManager: {
@@ -2376,6 +2623,7 @@ describe('http/response-middleware', function () {
         incomingRes: props.incomingRes,
         protocolManager: props.protocolManager,
         req: props.req,
+        setAUTUrl: props.setAUTUrl,
         incomingResHadEmptyBody: props.incomingResHadEmptyBody,
         netStubbingState: props.netStubbingState,
         res: props.res || {
@@ -2680,84 +2928,33 @@ describe('http/response-middleware', function () {
 
       await testMiddleware([MaybeInjectServiceWorker], ctx)
       expect(injectIntoServiceWorkerStub).toHaveBeenCalledOnce()
-
-      // toHaveBeenCalledWith/toEqual treat an `undefined`-valued property as
-      // equivalent to an absent key, so asserting the option key by name that
-      // way would pass even against a differently-named key. toStrictEqual
-      // does not make that elision, so it actually pins the key name.
-      expect(injectIntoServiceWorkerStub.mock.calls[0]).toStrictEqual(['foo', { disableServiceWorkerNavigationPreload: undefined, reservedPathPrefixes: undefined }])
-    })
-
-    it('passes the reserved path prefixes when useBrowserNetworkInterception is set on ctx', async function () {
-      prepareContext({
-        req: {
-          proxiedUrl: 'http://www.foobar.com:3501/service-worker.js',
-          headers: {
-            'service-worker': 'script',
-          },
-        },
-        reservedPathPrefixes: ['/__/', '/__cypress/'],
-        useBrowserNetworkInterception: true,
-      })
-
-      await testMiddleware([MaybeInjectServiceWorker], ctx)
-
-      expect(injectIntoServiceWorkerStub.mock.calls[0]).toStrictEqual(['foo', {
-        disableServiceWorkerNavigationPreload: true,
-        reservedPathPrefixes: ['/__/', '/__cypress/'],
-      }])
-    })
-
-    it('does not pass the reserved path prefixes when useBrowserNetworkInterception is unset on ctx', async function () {
-      prepareContext({
-        req: {
-          proxiedUrl: 'http://www.foobar.com:3501/service-worker.js',
-          headers: {
-            'service-worker': 'script',
-          },
-        },
-        reservedPathPrefixes: ['/__/', '/__cypress/'],
-      })
-
-      await testMiddleware([MaybeInjectServiceWorker], ctx)
-
-      expect(injectIntoServiceWorkerStub.mock.calls[0][1]).toStrictEqual({ disableServiceWorkerNavigationPreload: undefined, reservedPathPrefixes: undefined })
-    })
-
-    it('prepends the navigation preload expression when useBrowserNetworkInterception is set on ctx', async function () {
-      prepareContext({
-        req: {
-          proxiedUrl: 'http://www.foobar.com:3501/service-worker.js',
-          headers: {
-            'service-worker': 'script',
-          },
-        },
-        useBrowserNetworkInterception: true,
-      })
-
-      await testMiddleware([MaybeInjectServiceWorker], ctx)
-      expect(injectIntoServiceWorkerStub).toHaveBeenCalledWith('foo', expect.objectContaining({ disableServiceWorkerNavigationPreload: true }))
-
-      const rewritten = await streamToString(ctx.incomingResStream)
-
-      expect(rewritten).toContain(DISABLE_NAVIGATION_PRELOAD_EXPRESSION)
-    })
-
-    it('does not prepend the navigation preload expression when useBrowserNetworkInterception is unset on ctx', async function () {
-      prepareContext({
-        req: {
-          proxiedUrl: 'http://www.foobar.com:3501/service-worker.js',
-          headers: {
-            'service-worker': 'script',
-          },
-        },
-      })
-
-      await testMiddleware([MaybeInjectServiceWorker], ctx)
+      expect(injectIntoServiceWorkerStub.mock.calls[0]).toStrictEqual(['foo'])
 
       const rewritten = await streamToString(ctx.incomingResStream)
 
       expect(rewritten).not.toContain(DISABLE_NAVIGATION_PRELOAD_EXPRESSION)
+    })
+
+    // Chrome's update check refetches the script outside interception, so the
+    // installed script must match what the origin serves.
+    it('leaves the service worker script unmodified when useBrowserNetworkInterception is set on ctx', async function () {
+      prepareContext({
+        req: {
+          proxiedUrl: 'http://www.foobar.com:3501/service-worker.js',
+          headers: {
+            'service-worker': 'script',
+          },
+        },
+        useBrowserNetworkInterception: true,
+      })
+
+      const originalStream = ctx.incomingResStream
+
+      await testMiddleware([MaybeInjectServiceWorker], ctx)
+
+      expect(injectIntoServiceWorkerStub).not.toHaveBeenCalled()
+      expect(ctx.incomingResStream).toBe(originalStream)
+      expect(await streamToString(ctx.incomingResStream)).toBe('foo')
     })
 
     function prepareContext (props) {
@@ -3080,6 +3277,34 @@ describe('http/response-middleware', function () {
   describe('AttachPlainTextStreamFn', function () {
     const { AttachPlainTextStreamFn } = ResponseMiddleware
 
+    // https://github.com/cypress-io/cypress/issues/34387
+    it.each(['x-gzip', ' X-GZIP '])('decompresses the gzip alias in %s', async function (encoding) {
+      const ctx = {
+        debug: () => {},
+        res: { on: () => {}, off: () => {} },
+        incomingRes: { headers: { 'content-encoding': encoding } },
+        incomingResStream: Readable.from([zlib.gzipSync(Buffer.from('aliased'))]),
+        isGunzipped: false,
+        isBrotliDecompressed: false,
+        contentEncodingOrder: [],
+        makeResStreamPlainText: () => {},
+        onError: (err) => {
+          throw err
+        },
+      }
+
+      await testMiddleware([AttachPlainTextStreamFn], ctx)
+      ctx.makeResStreamPlainText()
+      expect(ctx.contentEncodingOrder).toEqual(['gzip'])
+      expect(ctx.isGunzipped).toBe(true)
+      const chunks: Buffer[] = []
+
+      for await (const chunk of ctx.incomingResStream) {
+        chunks.push(Buffer.from(chunk))
+      }
+      expect(Buffer.concat(chunks).toString()).toBe('aliased')
+    })
+
     it('decompresses Brotli and sets isBrotliDecompressed when content-encoding is br', async function () {
       const compressed = zlib.brotliCompressSync(Buffer.from('hello'))
       const stream = Readable.from([compressed])
@@ -3112,7 +3337,7 @@ describe('http/response-middleware', function () {
       expect(Buffer.concat(chunks).toString()).toBe('hello')
     })
 
-    it('decompresses layered content-encoding in reverse order (br then gzip for "gzip, br")', async function () {
+    it.each(['gzip, br', 'x-gzip, br'])('decompresses layered content-encoding in reverse order for %s', async function (encoding) {
       // content-encoding: gzip, br means gzip applied first, then br. Wire format: br(gzip(data)).
       const inner = zlib.gzipSync(Buffer.from('layered'))
       const outer = zlib.brotliCompressSync(inner)
@@ -3120,7 +3345,7 @@ describe('http/response-middleware', function () {
       const ctx = {
         debug: () => {},
         res: { on: () => {}, off: () => {} },
-        incomingRes: { headers: { 'content-encoding': 'gzip, br' } },
+        incomingRes: { headers: { 'content-encoding': encoding } },
         incomingResStream: stream,
         isGunzipped: false,
         isBrotliDecompressed: false,

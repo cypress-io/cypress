@@ -36,6 +36,8 @@ interface MatchedSpecs {
   specPattern: string | string[]
 }
 
+const MASKED_ENV_VALUE = '*****'
+
 const toArray = (val?: string | string[]) => val ? typeof val === 'string' ? [val] : val : undefined
 
 export function matchedSpecs ({
@@ -97,7 +99,7 @@ export function transformSpec ({
     name = name.slice(1)
   }
 
-  const LEADING_SLASH = /^\/|/g
+  const LEADING_SLASH = /^\//
   const relativeToCommonRoot = absolute.replace(commonRoot, '').replace(LEADING_SLASH, '')
 
   return {
@@ -117,7 +119,7 @@ export function getLongestCommonPrefixFromPaths (paths: string[]): string {
   if (!paths[0]) return ''
 
   function getPathParts (pathname: string) {
-    return pathname.split(/[\/\\]/g)
+    return pathname.split(/[/\\]/)
   }
 
   const lcp = getPathParts(paths[0])
@@ -150,7 +152,7 @@ export function getPathFromSpecPattern ({
 { specPattern: string
   testingType: TestingType
   fileExtensionToUse?: FileExtension
-  name?: string}) {
+  name?: string }) {
   function replaceWildCard (s: string, fallback: string) {
     return s.replace(/\*/g, fallback)
   }
@@ -162,7 +164,7 @@ export function getPathFromSpecPattern ({
   }
 
   // Remove double-slashes from dirname (like if specPattern has /**/*/)
-  let dirname = parsedGlob.path.dirname.replaceAll(/\/\/+/g, '/')
+  let dirname = parsedGlob.path.dirname.replaceAll(/\/{2,}/g, '/')
 
   // If a spec can be in any root dir, go ahead and use "cypress/"
   if (dirname.startsWith('**')) dirname = dirname.replace('**', 'cypress')
@@ -460,7 +462,7 @@ export class ProjectDataSource {
 
   async defaultSpecFileName (): Promise<string> {
     const { specPattern = [] } = await this.ctx.project.specPatterns()
-    let fileExtensionToUse: FileExtension = this.ctx.lifecycleManager.fileExtensionToUse
+    const fileExtensionToUse: FileExtension = this.ctx.lifecycleManager.fileExtensionToUse
 
     // If generating a component test then check whether there are JSX/TSX files present in the project.
     // If project uses JSX then user likely wants to use JSX for their tests as well.
@@ -591,7 +593,8 @@ export class ProjectDataSource {
         return {
           field: key,
           from: key,
-          value: Object.fromEntries(Object.entries(value).map(([field, { value }]) => [field, value])),
+          // The page under test can reach this field, and env values must only reach the spec through cy.env()
+          value: Object.fromEntries(Object.entries(value).map(([field, { value }]) => [field, key === 'env' ? MASKED_ENV_VALUE : value])),
         }
       }
 

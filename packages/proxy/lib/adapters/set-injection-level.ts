@@ -22,6 +22,10 @@ export async function setInjectionLevel (mw: ResponseInterceptionMiddlewareCtx):
 
   mw.res.isInitial = mw.req.cookies['__cypress.initial'] === 'true'
 
+  if (!mw.req.isFileServerRequest) {
+    delete mw.incomingRes.headers['x-cypress-file-server-error']
+  }
+
   const isHTML = resContentTypeIs(mw.incomingRes, 'text/html')
   const isRenderedHTML = reqWillRenderHtml(mw.req, mw.incomingRes)
 
@@ -59,6 +63,12 @@ export async function setInjectionLevel (mw: ResponseInterceptionMiddlewareCtx):
     isAUTFrame,
     urlDoesNotMatchPolicyBasedOnDomain,
   })
+
+  // the experimental driver drives the AUT and its frames over the automation protocol, so nothing is injected into them
+  if (mw.config && 'experimentalDriver' in mw.config && mw.config.experimentalDriver === true) {
+    mw.debug('- no injection (experimentalDriver)')
+    mw.res.wantsInjection = false
+  }
 
   if (mw.res.wantsInjection != null) {
     span?.setAttributes({
