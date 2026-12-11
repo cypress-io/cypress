@@ -8,7 +8,7 @@ import type { ActionOptions, ActionResult, ScrollOptions, SelectFileArgs, TypeOp
 import { callAgent, resolveRemoteSubject } from './index'
 import type { ElementSnapshot } from './element_snapshot'
 import { extendLocator } from './locators'
-import type { RemoteSubject } from './locators'
+import type { DocumentLocator, RemoteSubject, WindowLocator } from './locators'
 
 const ACTION_OPTIONS = ['force', 'position', 'x', 'y', 'scrollBehavior', 'shiftKey'] as const
 const TYPE_OPTIONS = ['delay', 'release', 'parseSpecialCharSequences'] as const
@@ -232,6 +232,32 @@ export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck
   })
 }
 
+// Acts on a window or document, which has no actionability to wait for, as the legacy driver's
+// cy.focus, cy.blur and cy.trigger skip it for one
+const pageAction = (Cypress: ICypress, cy: $Cy, subject: WindowLocator | DocumentLocator, options: Record<string, any>, act: () => PromiseLike<unknown>) => {
+  const log = createLog(Cypress, options)
+
+  return Promise.resolve(act())
+  .catch((err) => $errUtils.throwErr(err, { onFail: log }))
+  .then(() => subject)
+}
+
+export const remoteFocusWindow = (Cypress: ICypress, cy: $Cy, subject: WindowLocator, options: Record<string, any>) => {
+  return pageAction(Cypress, cy, subject, options, () => callAgent(Cypress, 'focus', { steps: subject.steps, index: 0, window: true }))
+}
+
+export const remoteBlurWindow = (Cypress: ICypress, cy: $Cy, subject: WindowLocator, options: Record<string, any>) => {
+  return pageAction(Cypress, cy, subject, options, () => callAgent(Cypress, 'blur', { steps: subject.steps, index: 0, window: true }))
+}
+
+export const remoteTriggerOnPage = (Cypress: ICypress, cy: $Cy, subject: WindowLocator | DocumentLocator, eventName: string, eventOptions: Record<string, unknown>, options: Record<string, any>) => {
+  const target = subject.__cypressLocator
+
+  return pageAction(Cypress, cy, subject, options, () => {
+    return callAgent(Cypress, 'trigger', { steps: subject.steps, index: 0, timeout: 0, eventName, eventOptions, target, options: {} })
+  })
+}
+
 export const remoteFocus = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'focus', subject, options, {
     validate: (resolved) => {
@@ -332,13 +358,13 @@ export const remoteScrollIntoView = (Cypress: ICypress, cy: $Cy, subject: Remote
   })
 }
 
-// scrolls the window when there's no subject
-export const remoteScrollTo = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject | undefined, x: number | string, y: number | string, scroll: ScrollOptions, options: Record<string, any>) => {
+// scrolls the window when the subject is a window locator or there's none
+export const remoteScrollTo = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject | WindowLocator | undefined, x: number | string, y: number | string, scroll: ScrollOptions, options: Record<string, any>) => {
   const timeout = options.timeout ?? Cypress.config('defaultCommandTimeout')
 
   cy.clearTimeout()
 
-  return callAgent(Cypress, 'scrollTo', { steps: subject?.steps ?? [], window: !subject, x, y, timeout, scroll }, timeout)
+  return callAgent(Cypress, 'scrollTo', { steps: subject?.steps ?? [], window: !subject || subject.__cypressLocator === 'window', x, y, timeout, scroll }, timeout)
   .catch((err) => $errUtils.throwErr(err, { onFail: options._log }))
   .then(() => subject ?? null)
 }

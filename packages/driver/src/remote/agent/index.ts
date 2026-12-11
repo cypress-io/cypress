@@ -39,6 +39,7 @@ import type {
   ClearLocalStorageArgs,
   ClickArgs,
   ElementArgs,
+  FocusArgs,
   EvaluateArgs,
   EvaluatedPath,
   EvaluateResult,
@@ -492,7 +493,13 @@ const type = (context: AgentContext, args: TypeArgs): Bluebird<ActionResult> => 
 // the same position the legacy driver logs, which Test Replay needs to mark where an action landed
 const pickCoords = (coords): ActionResult => ({ coords: _.pick(coords.fromAutWindow, 'top', 'left', 'topCenter', 'leftCenter', 'x', 'y') })
 
-const focus = (context: AgentContext, { steps, index }: ElementArgs) => {
+const focus = (context: AgentContext, { steps, index, window: isWindow }: FocusArgs) => {
+  if (isWindow) {
+    focused.fireFocus(window, {})
+
+    return null
+  }
+
   const el = resolveSubject(steps, index).get(0)
 
   focused.fireFocus(el, {})
@@ -504,8 +511,8 @@ const focus = (context: AgentContext, { steps, index }: ElementArgs) => {
   return null
 }
 
-const blur = (context: AgentContext, { steps, index }: ElementArgs) => {
-  focused.fireBlur(resolveSubject(steps, index).get(0))
+const blur = (context: AgentContext, { steps, index, window: isWindow }: FocusArgs) => {
+  focused.fireBlur(isWindow ? window : resolveSubject(steps, index).get(0))
 
   return null
 }
@@ -523,6 +530,12 @@ const submit = (context: AgentContext, { steps, index }: ElementArgs) => {
 }
 
 const trigger = (context: AgentContext, args: TriggerArgs) => {
+  if (args.target) {
+    dispatch(args.target === 'window' ? window : document, window, args.eventName, { ...args.eventOptions })
+
+    return null
+  }
+
   return verify('trigger', context, args, undefined, ($elToTrigger, coords) => {
     dispatch($elToTrigger.get(0), window, args.eventName, addEventCoords({ ...args.eventOptions }, coords))
 

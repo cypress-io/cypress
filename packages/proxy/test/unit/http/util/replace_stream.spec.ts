@@ -63,6 +63,30 @@ describe('lib/util/replace_stream', function () {
     })
   })
 
+  // The replacement contains the pattern again, so it is replaced once only if
+  // the stream emits the replaced match before matching the next chunk. How far
+  // to emit comes from the match offset, which follows the capture groups in
+  // the arguments String#replace passes
+  it('emits a match replaced with capture groups before matching the next chunk', function () {
+    return new Promise<void>((resolve) => {
+      const ct = concatStream((body) => {
+        expect(body.toString()).toEqual('if (window.top.self === window) {}')
+
+        resolve()
+      })
+
+      const pt = new PassThrough()
+
+      const rs = replaceStream(/(window)\.(top)/g, '$1.$2.self')
+
+      pt.pipe(rs).pipe(ct)
+      pt.write('if (window.top')
+      pt.write(' === window) {}')
+
+      return pt.end()
+    })
+  })
+
   // test suite from the library this was meant to replace
   // minus tests for extra features that Cypress's implementation doesn't need
   // https://github.com/eugeneware/replacestream/blob/master/test/replace.js

@@ -60,6 +60,12 @@ export const EXPERIMENTAL_DRIVER_SPECS = [
   'cypress/e2e/cy/experimental_driver_{actions,agents,aut_window,clock,commands,frames,isolation,isolation_dialogs,parity,tabs}.cy.ts',
 ]
 
+// these check whichever driver is on, so the default config and cypress.config-experimentalDriver.ts both run them
+export const BOTH_DRIVER_SPECS = [
+  'cypress/e2e/cy/experimental_driver.cy.ts',
+  'cypress/e2e/cy/custom_command_subjects.cy.ts',
+]
+
 export default defineConfig({
   ...baseConfig,
   e2e: {

@@ -1,6 +1,8 @@
 import _ from 'lodash'
 import Promise from 'bluebird'
+import { CY_IN_AUT_ERROR_NAME } from '@packages/types'
 import $errUtils from '../../cypress/error_utils'
+import $stackUtils from '../../cypress/stack_utils'
 import type { ICypress } from '../../cypress'
 import type { Log } from '../../cypress/log'
 import type { AgentContext, AgentError, AgentMethods, AgentResponse, EvaluateArgs, EvaluatedPath, EvaluateResult, EvaluateStep, FrameOwner, QueryStep, RemoteReads, TabUrl } from '../../remote/protocol'
@@ -152,6 +154,27 @@ export const serializeCallback = (fn: (...args: never[]) => unknown) => {
   }
 
   return `Object.values({ ${source} })[0]`
+}
+
+// What a callback sent to the AUT as source threw, explained when it threw only because it ran there
+export const fromSerializedCallbackError = (error: { name?: string, message: string, stack?: string }, callback: string): Error => {
+  if (error.name === CY_IN_AUT_ERROR_NAME) {
+    return $errUtils.errByPath('experimental_driver.cy_in_serialized_callback', { callback })
+  }
+
+  if (error.name === 'ReferenceError') {
+    const err = $errUtils.errByPath('experimental_driver.serialized_callback_reference_error', { callback, error: error.message })
+
+    err.name = error.name
+
+    if (error.stack) {
+      err.stack = $stackUtils.replacedStack(err, error.stack)
+    }
+
+    return err
+  }
+
+  return $errUtils.makeErrFromObj(error)
 }
 
 // The remote subject a query inside .within() is scoped to, which only a remote subject can be

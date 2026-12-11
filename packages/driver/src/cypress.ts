@@ -49,6 +49,8 @@ import { DocumentDomainInjection } from '@packages/network-tools'
 import { setSpecContentSecurityPolicy } from './util/privileged_channel'
 
 import { telemetry } from '@packages/telemetry/browser/attach'
+import { onPage } from './cypress/page_listeners'
+import { isExperimentalDriverEnabled } from './cy/remote'
 
 const debug = debugFn('cypress:driver:cypress')
 
@@ -158,7 +160,9 @@ class $Cypress {
   specBridgeCommunicator: SpecBridgeCommunicator
   isCrossOriginSpecBridge: boolean
   on: any
+  off: any
   once: any
+  listeners: any
   stackUtils: typeof $stackUtils | null = null
 
   // attach to $Cypress to access
@@ -382,6 +386,14 @@ class $Cypress {
     this.state(cachedTestState)
 
     return this.runner.run(fn)
+  }
+
+  onPage (event: unknown, optionsOrFn: unknown, fn?: unknown) {
+    if (!isExperimentalDriverEnabled(this)) {
+      return $errUtils.throwErrByPath('on_page.experimental_driver_only', { args: { on: 'Cypress' } })
+    }
+
+    return onPage(this, event, optionsOrFn, fn)
   }
 
   // Method to manually re-execute Runner (usually within $autIframe)
@@ -812,9 +824,12 @@ class $Cypress {
       case 'app:remote:uncaught:exception':
         return this.cy?.driver.onRemoteUncaughtException?.(args[0])
 
-      // the AUT's window is cross-origin to the runner, so the handler gets it as cy.state('window') holds it
+      // the AUT's window is cross-origin to the runner; the test's own handlers already ran inside the AUT
       case 'app:remote:window:before:load':
-        return this.emit('window:before:load', this.state('window'))
+        return this.emit('driver:window:before:load', this.state('window'))
+
+      case 'app:remote:page:hook:errors':
+        return this.cy?.driver.onRemotePageHookErrors?.(args[0].errors)
 
       case 'app:remote:stub:call':
         return this.emit('internal:remote:stub:call', args[0])
@@ -839,6 +854,12 @@ class $Cypress {
 
       case 'app:window:before:load':
         this.cy.onBeforeAppWindowLoad(args[0])
+        this.emit('driver:window:before:load', args[0])
+
+        // the experimental driver runs the test's window:before:load handlers in the AUT instead
+        if (this.cy?.driver.readsAutDirectly === false) {
+          return
+        }
 
         return this.emit('window:before:load', args[0])
 
@@ -857,6 +878,13 @@ class $Cypress {
           window: args[0],
           url: args[1],
         })
+
+        this.emit('driver:window:load', args[0])
+
+        // the experimental driver runs the test's window:load handlers in the AUT instead
+        if (this.cy?.driver.readsAutDirectly === false) {
+          return
+        }
 
         return this.emit('window:load', args[0])
 

@@ -37,6 +37,9 @@ export const REMOTE_SHADOW_ATTACHED_EVENT = '__cypressShadowAttached'
 // selection, which fires no `input` event
 export const REMOTE_FIELD_SET_EVENT = '__cypressFieldSet'
 
+// the name of the error a serialized callback throws when it reaches for `cy`, which doesn't exist in the AUT
+export const CY_IN_AUT_ERROR_NAME = 'CypressCyInAutError'
+
 export interface RemoteAutScriptConfig {
   // the origin the proxy treats as top: an AUT on any other origin gets simulated top-level cookies
   primaryOrigin: string
