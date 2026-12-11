@@ -1113,6 +1113,8 @@ describe('CdpFetchTransport', () => {
         originalBody?: Buffer
         documentPause?: boolean
         bodySkipped?: boolean
+        responseCode?: number
+        redirectPause?: boolean
       }) => {
         const request: CdpFetchTransportRequest = {
           id: 'network-1',
@@ -1128,10 +1130,11 @@ describe('CdpFetchTransport', () => {
         return codec.decodeResponse({
           ...request,
           requestId: 'fetch-request',
-          responseCode: 403,
-          responseStatusText: 'Forbidden',
+          responseCode: options.responseCode ?? 403,
+          responseStatusText: '',
           responseHeaders: options.responseHeaders,
           ...(options.documentPause ?? true ? { documentPause: true } : {}),
+          ...(options.redirectPause ? { redirectPause: true } : {}),
           originalBodyDigest: digestBody(options.originalBody ?? Buffer.alloc(0)),
           ...(options.bodySkipped ? { bodySkipped: true } : {}),
         })
@@ -1209,6 +1212,18 @@ describe('CdpFetchTransport', () => {
           pause: 'a document whose non-empty origin body middleware did not hand back',
           options: { originalBody: Buffer.from('<p>denied</p>') },
           body: undefined,
+        },
+        // Chrome fills a 304 from its cache, which a fulfilled response would
+        // replace with an empty body.
+        {
+          pause: 'a 304 for a cached document',
+          options: { responseCode: 304 },
+          body: undefined,
+        },
+        {
+          pause: 'a document redirect',
+          options: { responseCode: 302, redirectPause: true },
+          body: '',
         },
       ])('continues $pause even when middleware removed X-Frame-Options', ({ options, body }) => {
         const codec = createCdpFetchCodec()
