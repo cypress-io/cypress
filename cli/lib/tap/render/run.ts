@@ -16,6 +16,12 @@ const renderRequested = (result: TapRunResult): string => {
   ])
 }
 
+// With --wait the verdict can be minutes away, so the request is acknowledged as
+// soon as it is made rather than leaving the terminal silent until then.
+export const renderWaiting = (spec: string): string => {
+  return `${layout([[titleLine(color.pending('●'), `${spec} is running`), color.muted('waiting for it to finish')]])}\n`
+}
+
 const renderVerdict = (result: TapRunResult): string => {
   return layout([
     runProgressBlock(result),

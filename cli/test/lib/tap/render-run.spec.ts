@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stripVTControlCharacters } from 'util'
 
-import { renderRunHuman } from '../../../lib/tap/render/run'
+import { renderRunHuman, renderWaiting } from '../../../lib/tap/render/run'
 import type { TapRunResult } from '../../../lib/tap/commands/run'
 
 const render = (result: TapRunResult): string => stripVTControlCharacters(renderRunHuman(result))
@@ -30,6 +30,14 @@ describe('lib/tap/render/run', () => {
   })
 
   describe('with --wait', () => {
+    it('acknowledges the request while the verdict is still to come', () => {
+      expect(stripVTControlCharacters(renderWaiting('cypress/e2e/login.cy.ts'))).toBe([
+        '● cypress/e2e/login.cy.ts is running',
+        'waiting for it to finish',
+        '',
+      ].join('\n'))
+    })
+
     const startedAt = '2026-12-10T15:30:01.204Z'
     const startedLabel = `(started at ${new Date(startedAt).toLocaleTimeString('en-US')})`
 

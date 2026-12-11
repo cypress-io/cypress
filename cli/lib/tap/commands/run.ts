@@ -2,6 +2,8 @@ import { resolveLiveSession } from '../../cypress-sessions'
 import { TAP_TARGET, TapSpecsOperation, tapRunSpecOperation } from '@packages/cypress-sessions'
 import { querySessionGraphql } from '../session-gql'
 import { renderOutcome, renderTapFailure } from '../output'
+import { renderWaiting } from '../render/run'
+import logger from '../../logger'
 import { defineNativeCommand } from './definition'
 import type { TapErrorCode, LiveSessionState } from '@packages/cypress-sessions'
 import type { TapCliOptions, TapRunState } from '../types'
@@ -100,6 +102,10 @@ const runSpec = async (options: TapCliOptions, args: { spec: string }, commandOp
         renderOutcome('run', { spec, status: 'running', ...pluginsErrorOf(session) } satisfies TapRunResult, options.json)
 
         return 0
+      }
+
+      if (!options.json) {
+        logger.always(renderWaiting(spec))
       }
 
       const waited = await waitForRun({

@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import logger from '../../../lib/logger'
@@ -1326,6 +1327,19 @@ describe('lib/exec/tap', () => {
         })
 
         expect(call).toHaveBeenCalledWith('exec', ['run-state', {}, {}])
+      })
+
+      it('says it is waiting as soon as the spec is requested, then reports the verdict', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('passed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'])).toBe(0)
+
+        const lines = stripVTControlCharacters(logger.print()).split('\n')
+
+        expect(lines.slice(0, 3)).toEqual(['● cypress/e2e/login.cy.ts is running', 'waiting for it to finish', ''])
+        expect(lines.slice(3).join('\n')).toContain('✓ 4')
       })
 
       it('exits 1 when the requested run failed, without reporting it as a tap failure', async () => {
