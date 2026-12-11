@@ -1255,7 +1255,7 @@ export default {
 
   on_page: {
     experimental_driver_only ({ on }) {
-      return `\`${on}.onPage\` is only available with the experimental driver. Use \`${on}.on('window:before:load', fn)\` or \`${on}.on('window:load', fn)\` instead, or set \`experimentalDriver: true\`.`
+      return `\`${on}.onPage\` is only available with the experimental driver. Use \`${on}.on('window:before:load', fn)\` or \`${on}.on('window:load', fn)\` instead, or start Cypress with \`CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1\`.`
     },
     invalid_arguments ({ event }) {
       return `\`onPage\` takes \`'window:before:load'\` or \`'window:load'\`, an optional \`{ args }\` object and a handler, as in \`cy.onPage('window:before:load', { args }, (win, args) => {})\`. It was called with the event \`${event}\`.`
