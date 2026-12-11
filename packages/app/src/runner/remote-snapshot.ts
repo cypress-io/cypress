@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
+import { REMOTE_SNAPSHOT_ID_ATTR, remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 
 // the experimental driver's snapshot, which the server holds until the runner fetches it by id
 export interface RemoteSnapshotRef {
@@ -79,6 +79,22 @@ const alignElements = (keys: readonly string[], parsed: readonly Element[]) => {
   return aligned
 }
 
+// each element the agent marked with REMOTE_SNAPSHOT_ID_ATTR, by its number
+const markedElements = (parsed: readonly Element[]) => {
+  const marked: (Element | undefined)[] = []
+
+  parsed.forEach((el) => {
+    const id = el.getAttribute(REMOTE_SNAPSHOT_ID_ATTR)
+
+    if (id !== null) {
+      marked[Number(id)] = el
+      el.removeAttribute(REMOTE_SNAPSHOT_ID_ATTR)
+    }
+  })
+
+  return marked
+}
+
 interface ParseHTMLUnsafe {
   parseHTMLUnsafe: (html: string) => Document
 }
@@ -149,7 +165,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
 
   walkElements(parsed, (el) => parsedElements.push(el))
 
-  const elements = alignElements(snapshot.keys, parsedElements)
+  const elements = snapshot.keys.length ? alignElements(snapshot.keys, parsedElements) : markedElements(parsedElements)
   const children: [HTMLIFrameElement, RemoteSnapshotDocument['frames'][number]][] = []
   const sheets: [number, Element, string][] = []
   const canvases: [number, Element, string][] = []

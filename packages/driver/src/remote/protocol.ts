@@ -268,9 +268,15 @@ export interface SnapshotArgs {
   mark?: string
 }
 
+// for the calls that read back what a capture kept: its serialized document and its canvases
 export interface SnapshotCanvasesArgs {
   steps?: never
   capture: string
+}
+
+export interface SnapshotSerializeArgs extends SnapshotCanvasesArgs {
+  // the markup the server already holds, which the agent sends by name only
+  known?: string[]
 }
 
 export interface SnapshotMarkArgs {
@@ -280,7 +286,9 @@ export interface SnapshotMarkArgs {
 
 export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
-  snapshot: (args: SnapshotArgs) => RemoteSnapshotDocument
+  // copies the page; the server reads the copy with snapshotSerialize after the test moves on
+  snapshot: (args: SnapshotArgs) => { remoteFrames: number }
+  snapshotSerialize: (args: SnapshotSerializeArgs) => RemoteSnapshotDocument
   snapshotMark: (args: SnapshotMarkArgs) => null
   snapshotCanvases: (args: SnapshotCanvasesArgs) => (string | undefined)[]
   click: (args: ClickArgs) => ActionResult

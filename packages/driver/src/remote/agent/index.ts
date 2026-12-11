@@ -62,11 +62,12 @@ import type {
   RoleMiss,
   SnapshotArgs,
   SnapshotCanvasesArgs,
+  SnapshotSerializeArgs,
   SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
-import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, snapshotFrameOwner } from './snapshot'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, serializeCapture, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -996,6 +997,7 @@ const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
   snapshot,
   snapshotMark,
+  snapshotSerialize: (context: AgentContext, { capture, known }: SnapshotSerializeArgs) => serializeCapture(capture, known),
   snapshotCanvases: (context: AgentContext, { capture }: SnapshotCanvasesArgs) => captureCanvases(capture),
   click: (context: AgentContext, args: ClickArgs) => click(context, args),
   check,

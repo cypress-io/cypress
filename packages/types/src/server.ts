@@ -244,6 +244,9 @@ export interface RemoteSnapshotDocument {
   // the adopted stylesheets of the document (`host` -1) and of each open shadow root, by its host's position
   adoptedSheets: { host: number, css: string[] }[]
   frames: Record<number, RemoteSnapshotFrame>
+  // Names `html` and `keys` while a snapshot travels and is stored: the agent sends them only for
+  // markup the server doesn't hold yet, and the server fills them in when the runner reads it.
+  markup?: string
 }
 
 export interface RemoteSnapshotElementState {

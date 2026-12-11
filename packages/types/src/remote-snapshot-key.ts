@@ -1,3 +1,7 @@
+// Marks the elements of a snapshot's markup that its `elements`, `frames` and `adoptedSheets` name, by
+// their number, when it has no `keys`. The runner removes it once it has found them.
+export const REMOTE_SNAPSHOT_ID_ATTR = 'data-cypress-snapshot-id'
+
 interface KeyedElement {
   localName: string
   attributes: ArrayLike<{ name: string, value: string }>

@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument, RemoteSnapshotElementState } from '@packages/types'
-import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
+import { REMOTE_SNAPSHOT_ID_ATTR } from '@packages/types/src/remote-snapshot-key'
 
 const PAGE = '/fixtures/remote-snapshot.html'
 
@@ -33,9 +33,35 @@ const fetchSnapshot = (id: string): Promise<RemoteSnapshotDocument> => {
   })
 }
 
+// the tag of each element the agent marked in the markup, by its number
+const markedTags = (doc: RemoteSnapshotDocument) => {
+  const parseHTMLUnsafe: (html: string) => Document = Reflect.get(Document, 'parseHTMLUnsafe')
+  const tags: Record<number, string> = {}
+
+  const find = (root: ParentNode) => {
+    root.querySelectorAll('*').forEach((el) => {
+      const id = el.getAttribute(REMOTE_SNAPSHOT_ID_ATTR)
+
+      if (id !== null) {
+        tags[Number(id)] = el.localName
+      }
+
+      if (el.shadowRoot) {
+        find(el.shadowRoot)
+      }
+    })
+  }
+
+  find(parseHTMLUnsafe(doc.html))
+
+  return tags
+}
+
 // each element's state, with its tag
 const states = (doc: RemoteSnapshotDocument) => {
-  return Object.entries(doc.elements).map(([position, state]) => ({ tag: doc.keys[Number(position)].split(':')[0], ...state }))
+  const tags = markedTags(doc)
+
+  return Object.entries(doc.elements).map(([id, state]) => ({ tag: tags[Number(id)], ...state }))
 }
 
 const frameDocuments = (doc: RemoteSnapshotDocument) => {
@@ -259,7 +285,6 @@ describe('experimental driver: command log snapshots', () => {
   it('gives an unchanged page the same snapshot each time', () => {
     cy.then(() => Promise.all([takeSnapshot(), takeSnapshot()])).then((ids) => Promise.all(ids.map(fetchSnapshot))).then(([first, second]) => {
       expect(second.html).to.eq(first.html)
-      expect(second.keys).to.deep.eq(first.keys)
     })
   })
 
@@ -269,7 +294,6 @@ describe('experimental driver: command log snapshots', () => {
 
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
       expect(doc.html).to.include('data-state="changed"')
-      expect(doc.keys).to.include(remoteSnapshotElementKey({ localName: 'input', attributes: [{ name: 'id', value: 'text' }, { name: 'type', value: 'text' }, { name: 'data-state', value: 'changed' }] }))
     })
   })
 
@@ -444,9 +468,11 @@ describe('experimental driver: command log snapshots of a form', () => {
     cy.get('#password').should('have.value', 'correct horse battery staple')
 
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
-      // #password and #remembered; a field whose text is wider than it is also has a scroll position
-      expect(doc.elements[6].value, 'the typed password').to.eq('****************************')
-      expect(doc.elements[7].value, 'the password set by its value attribute').to.eq('**********************')
+      // #password and #remembered, in document order
+      const [typed, remembered] = states(doc).filter((state) => state.tag === 'input' && state.value?.startsWith('*'))
+
+      expect(typed.value, 'the typed password').to.eq('****************************')
+      expect(remembered.value, 'the password set by its value attribute').to.eq('**********************')
       expect(JSON.stringify(doc)).not.to.include('correct horse')
       expect(JSON.stringify(doc)).not.to.include('Analytical-Engine')
       expect(JSON.stringify(doc), 'a password in a template').not.to.include('Difference-Engine')
