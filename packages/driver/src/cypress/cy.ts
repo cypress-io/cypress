@@ -53,6 +53,7 @@ import type { ICypress } from '../cypress'
 import type { ICookies } from './cookies'
 import type { StateFunc, SubjectChain, QueryFunction } from './state'
 import { onPage } from './page_listeners'
+import { isExperimentalDriverEnabled } from '../cy/remote'
 
 const debugErrors = debugFn('cypress:driver:errors')
 
@@ -389,6 +390,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   onPage (event: unknown, optionsOrFn: unknown, fn?: unknown) {
+    if (!isExperimentalDriverEnabled(this.Cypress)) {
+      return $errUtils.throwErrByPath('on_page.experimental_driver_only', { args: { on: 'cy' } })
+    }
+
     return onPage(this, event, optionsOrFn, fn)
   }
 

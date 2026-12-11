@@ -50,6 +50,7 @@ import { setSpecContentSecurityPolicy } from './util/privileged_channel'
 
 import { telemetry } from '@packages/telemetry/browser/attach'
 import { onPage } from './cypress/page_listeners'
+import { isExperimentalDriverEnabled } from './cy/remote'
 
 const debug = debugFn('cypress:driver:cypress')
 
@@ -388,6 +389,10 @@ class $Cypress {
   }
 
   onPage (event: unknown, optionsOrFn: unknown, fn?: unknown) {
+    if (!isExperimentalDriverEnabled(this)) {
+      return $errUtils.throwErrByPath('on_page.experimental_driver_only', { args: { on: 'Cypress' } })
+    }
+
     return onPage(this, event, optionsOrFn, fn)
   }
 

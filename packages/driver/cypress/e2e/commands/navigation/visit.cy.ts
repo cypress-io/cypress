@@ -7,28 +7,11 @@ type FooWindow = Cypress.AUTWindow & { foo?: string }
 
 describe('src/cy/commands/navigation', () => {
   context('#visit', () => {
-    it('calls onPage handlers with the window and args until removed', () => {
-      const seen: string[] = []
-
+    it('refuses onPage, which only the experimental driver offers', () => {
       // @ts-expect-error onPage's types load only with the experimental driver's
-      const remove = cy.onPage('window:before:load', { args: { preset: 'tok_8f2c1a9e' } }, (win, { preset }) => {
-        seen.push(`before:load ${preset} ${win === cy.state('window')}`)
-      })
-
+      expect(() => cy.onPage('window:load', () => {}), 'cy.onPage').to.throw('`cy.onPage` is only available with the experimental driver')
       // @ts-expect-error onPage's types load only with the experimental driver's
-      cy.onPage('window:load', (win, args) => {
-        seen.push(`load ${args} ${win.document.readyState}`)
-      })
-
-      cy.visit('/fixtures/generic.html')
-      .then(() => {
-        expect(seen).to.deep.eq(['before:load tok_8f2c1a9e true', 'load undefined complete'])
-        remove()
-      })
-
-      cy.reload().then(() => {
-        expect(seen.slice(2)).to.deep.eq(['load undefined complete'])
-      })
+      expect(() => Cypress.onPage('window:before:load', () => {}), 'Cypress.onPage').to.throw('`Cypress.onPage` is only available with the experimental driver')
     })
 
     // TODO: fix this
