@@ -3,6 +3,8 @@ import Promise from 'bluebird'
 
 import $dom from '../../dom'
 import $errUtils from '../../cypress/error_utils'
+import { isElementSnapshot, isLocator, isRemoteSubject, resolveRemoteSubject } from '../remote'
+import type { RemoteReads } from '../../remote/protocol'
 
 const reExistence = /exist/
 const reHaveLength = /length/
@@ -32,6 +34,16 @@ const onBeforeLog = (log, command, commandLogId) => {
 
 export default function (Commands, Cypress, cy, state) {
   const shouldFnWithCallback = function (subject, fn) {
+    // the elements behind a locator are in the AUT, so there's nothing for the callback to read
+    const locator = isElementSnapshot(subject) ? subject.locator : subject
+
+    if (isLocator(locator)) {
+      $errUtils.throwErrByPath('experimental_driver.should_callback_locator', {
+        args: { kind: locator.__cypressLocator },
+        errProps: { retry: false },
+      })
+    }
+
     state('current')?.set('followedByShouldCallback', true)
 
     const commandEnqueued = (obj: Cypress.EnqueuedCommandAttributes) => {
@@ -99,6 +111,31 @@ export default function (Commands, Cypress, cy, state) {
       } finally {
         cy.state('onBeforeLog', undefined)
       }
+    }
+
+    // A .should() after a command that doesn't retry its assertions, such as .then(), runs on its own with
+    // a locator, so it asserts on what the locator finds now. An assertion that needs styles or descendants
+    // the snapshot lacks records them, and one more snapshot reads them.
+    if (isRemoteSubject(subject)) {
+      const locator = subject
+      const reads: RemoteReads = { styles: [], descendants: [] }
+      const countReads = () => reads.styles.length + reads.descendants.length
+
+      const assertOnSnapshot = () => {
+        const readsBefore = countReads()
+
+        return resolveRemoteSubject(Cypress, locator, undefined, reads)
+        .then((resolved) => shouldFn.call(this, resolved, chainers, ...args))
+        .catch((err) => {
+          if (countReads() > readsBefore) {
+            return assertOnSnapshot()
+          }
+
+          throw err
+        })
+      }
+
+      return assertOnSnapshot().then((result) => (isElementSnapshot(result) ? locator : result))
     }
 
     let exp = cy.expect(subject).to

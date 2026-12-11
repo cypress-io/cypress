@@ -321,13 +321,16 @@ const sendResponse = function (req, res, responseBody) {
   })
 }
 
-const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBody, expectedResponseSchema) {
-  let reqName; let reqVersion
+type BodySchema = NonNullable<RouteHandler['reqSchema']>
 
-  if (expectedRequestSchema) {
-    [reqName, reqVersion] = expectedRequestSchema
-  }
+const assertBodySchema = (schema: BodySchema, type: 'req' | 'res', body: unknown) => {
+  const [name, version] = schema
 
+  // @ts-expect-error - TS can't tie the version to its schema name once both come out of a union of tuples
+  assertSchema(name, version, type)(body)
+}
+
+const ensureSchema = function (onRequestBody, expectedRequestSchema: BodySchema | undefined, responseBody, expectedResponseSchema: BodySchema | undefined) {
   return async function (req, res) {
     const { body } = req
 
@@ -337,8 +340,7 @@ const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBod
 
     try {
       if (expectedRequestSchema) {
-        // @ts-expect-error - the schema name and version come from an untyped tuple, which cannot satisfy the generated schema keys
-        assertSchema(reqName, reqVersion, 'req')(body)
+        assertBodySchema(expectedRequestSchema, 'req', body)
       }
 
       res.expectedResponseSchema = expectedResponseSchema
@@ -382,10 +384,8 @@ const assertResponseBodySchema = function (req, res, next) {
     if (res.expectedResponseSchema && _.inRange(res.statusCode, 200, 299)) {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
 
-      const [resName, resVersion] = res.expectedResponseSchema
-
       try {
-        assertSchema(resName, resVersion, 'res')(body)
+        assertBodySchema(res.expectedResponseSchema, 'res', body)
       } catch (err) {
         console.log('Schema Error:', err.message)
 

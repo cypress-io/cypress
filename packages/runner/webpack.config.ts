@@ -1,10 +1,16 @@
 import { getCommonConfig, getSimpleConfig, getCopyWebpackPlugin } from '@packages/web-config/webpack.config.base'
+import { toAscii } from '@packages/web-config/ascii-only'
 import { HOST_MODULES_GLOBAL, HOST_MODULE_SPECIFIERS } from '@packages/types/src/host-modules'
 import { existsSync } from 'fs'
-import { glob } from 'fs/promises'
+import { glob, readdir, rm } from 'fs/promises'
 import { getPackageDetailsFromPatchFilename } from 'patch-package/dist/PackageDetails'
 import path from 'path'
 import type webpack from 'webpack'
+import { promisify } from 'util'
+import zlib from 'zlib'
+
+const brotliCompress = promisify(zlib.brotliCompress)
+const gzip = promisify(zlib.gzip)
 
 const commonConfig = getCommonConfig()
 const CopyWebpackPlugin = getCopyWebpackPlugin()
@@ -210,7 +216,90 @@ const assertNoPrebuiltNisePlugin = assertNotBundledPlugin(
   'nise should resolve to nise/lib/index.js and @sinonjs/text-encoding to an empty module, so check niseAliases.',
 )
 
-const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin]
+// Writes `cypress_runner.js.br` and `cypress_runner.js.gz` beside
+// `cypress_runner.js`, and the same for each other JS and CSS asset. The
+// server's runner controller sends these instead of compressing the bundle
+// again for every spec. Other builds delete them before compiling, because
+// `yarn watch` doesn't clear `dist` and the server would keep sending a stale
+// copy left by an earlier production build.
+const precompressPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    const isPrecompressed = (name: string) => /\.(?:js|css)$/.test(name)
+
+    if (process.env.NODE_ENV !== 'production') {
+      const removeSiblings = async () => {
+        const files = await readdir(compiler.outputPath).catch((err) => {
+          if (err.code === 'ENOENT') {
+            return []
+          }
+
+          throw err
+        })
+
+        await Promise.all(files.filter((file) => /\.(?:js|css)\.(?:br|gz)$/.test(file)).map((file) => rm(path.join(compiler.outputPath, file), { force: true })))
+      }
+
+      compiler.hooks.beforeRun.tapPromise('Precompress', removeSiblings)
+      compiler.hooks.watchRun.tapPromise('Precompress', removeSiblings)
+
+      return
+    }
+
+    // The async zlib calls run in parallel on libuv's thread pool rather than
+    // one after another on the main thread.
+    compiler.hooks.thisCompilation.tap('Precompress', (compilation) => {
+      compilation.hooks.processAssets.tapPromise({ name: 'Precompress', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_TRANSFER }, async (assets) => {
+        const siblings = await Promise.all(Object.entries(assets).filter(([name]) => isPrecompressed(name)).flatMap(([name, asset]) => {
+          const source = asset.buffer()
+
+          return [
+            // Quality 9, not the maximum of 11: the server sends these over
+            // localhost, where 11's smaller output saves next to nothing, and
+            // 11 takes many times longer to compress.
+            brotliCompress(source, {
+              params: {
+                [zlib.constants.BROTLI_PARAM_QUALITY]: 9,
+                [zlib.constants.BROTLI_PARAM_SIZE_HINT]: source.length,
+              },
+            }).then((compressed) => ({ file: `${name}.br`, compressed })),
+            gzip(source, { level: zlib.constants.Z_BEST_COMPRESSION }).then((compressed) => ({ file: `${name}.gz`, compressed })),
+          ]
+        }))
+
+        for (const { file, compressed } of siblings) {
+          compilation.emitAsset(file, new compiler.webpack.sources.RawSource(compressed))
+        }
+      })
+    })
+  },
+}
+
+// tldts's public suffix `'公司'` becomes `'\u516C\u53F8'`; see @packages/web-config/ascii-only.
+// It runs in development builds too: the proxy inlines the injection bundles into the AUT page in
+// the page's own charset, latin1 when it declares none, which turns any other character into `?`.
+const asciiOnlyPlugin: webpack.WebpackPluginInstance = {
+  apply (compiler) {
+    compiler.hooks.thisCompilation.tap('AsciiOnly', (compilation) => {
+      compilation.hooks.processAssets.tap({ name: 'AsciiOnly', stage: compiler.webpack.Compilation.PROCESS_ASSETS_STAGE_OPTIMIZE_INLINE }, (assets) => {
+        for (const [name, asset] of Object.entries(assets)) {
+          if (!name.endsWith('.js')) {
+            continue
+          }
+
+          const source = asset.source().toString()
+
+          try {
+            compilation.updateAsset(name, new compiler.webpack.sources.RawSource(toAscii(source)))
+          } catch (err) {
+            compilation.errors.push(new compiler.webpack.WebpackError(`${name} could not be written as ASCII: ${err.message}`))
+          }
+        }
+      })
+    })
+  },
+}
+
+const driverBundlePlugins = [...commonConfig.plugins, assertNoWhatwgUrlPlugin, assertNoDuplicatePackagesPlugin, assertNoPrebuiltNisePlugin, precompressPlugin]
 
 const mainConfig: webpack.Configuration = {
   ...commonConfig,
@@ -265,6 +354,8 @@ const diffAlias = {
   'diff': packageDir('diff', packageDir('sinon', driverDir)),
 }
 
+// Both runner bundles load bluebird from the root copy, which carries
+// patches/bluebird+3.5.3.patch, rather than the driver's own unpatched copy.
 mainConfig.resolve = {
   ...mainConfig.resolve,
   alias: {
@@ -287,7 +378,13 @@ const crossOriginConfig: webpack.Configuration = {
   },
   resolve: {
     ...commonConfig.resolve,
-    alias: { ...niseAliases, ...diffAlias },
+    alias: {
+      // The single-file browser build, which the driver's copy resolves to
+      // through its `browser` field
+      'bluebird': require.resolve('bluebird/js/browser/bluebird.js'),
+      ...niseAliases,
+      ...diffAlias,
+    },
   },
 }
 
@@ -384,7 +481,7 @@ export default async function () {
     }),
   ]
 
-  return [
+  const configs = [
     mainConfig,
     mainInjectionConfig,
     crossOriginConfig,
@@ -393,4 +490,10 @@ export default async function () {
     remoteAgentConfig,
     remoteClockConfig,
   ]
+
+  for (const config of configs) {
+    config.plugins = [...(config.plugins ?? []), asciiOnlyPlugin]
+  }
+
+  return configs
 }

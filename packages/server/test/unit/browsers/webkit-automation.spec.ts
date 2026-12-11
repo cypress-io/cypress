@@ -46,6 +46,7 @@ function createMockBrowser () {
       goto: vi.fn(async () => {}),
       screenshot: vi.fn(async () => Buffer.from('')),
       bringToFront: vi.fn(async () => {}),
+      evaluate: vi.fn(async (fn: () => unknown) => fn()),
     }
 
     const context: any = {
@@ -177,6 +178,35 @@ describe('lib/browsers/webkit-automation', () => {
       expect(mock.getLastPage().close, 'page should be closed to flush the video').toHaveBeenCalled()
       expect(pwVideo.saveAs).toHaveBeenCalledWith(videoApi.videoName)
     })
+
+    it('flushFrames waits for the page to paint a frame before resolving', async () => {
+      const frameCallbacks: Array<() => void> = []
+
+      vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frameCallbacks.push(cb))
+
+      try {
+        await createAutomation()
+
+        let flushed = false
+        const flush = capturedController.flushFrames!().then(() => {
+          flushed = true
+        })
+
+        await vi.waitFor(() => expect(frameCallbacks).toHaveLength(1))
+        frameCallbacks[0]()
+        expect(frameCallbacks).toHaveLength(2)
+
+        await Promise.resolve()
+        expect(flushed).toBe(false)
+
+        frameCallbacks[1]()
+        await flush
+
+        expect(flushed).toBe(true)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
   })
 
   describe('userAgent', () => {
@@ -231,12 +261,29 @@ describe('lib/browsers/webkit-automation', () => {
         resourceType: () => 'document',
         url: () => 'http://localhost:3000/index.html',
         headers: () => ({ accept: 'text/html' }),
-        frame: () => ({ parentFrame: () => runnerFrame }),
+        frame: () => ({ parentFrame: () => runnerFrame, page: () => mock.getLastPage() }),
       }
 
       await getRouteHandler()(route, request)
 
       expect(route.continue).toHaveBeenCalledWith({ headers: { 'accept': 'text/html', 'X-Cypress-Is-AUT-Frame': getMetadataHeaderValue() } })
+    })
+
+    it('does not mark a document request in a child frame of a popup the AUT opened', async () => {
+      await createAutomation()
+
+      const route = { continue: vi.fn() }
+      const popupFrame = { parentFrame: () => null }
+      const request = {
+        resourceType: () => 'document',
+        url: () => 'http://localhost:3000/index.html',
+        headers: () => ({ accept: 'text/html' }),
+        frame: () => ({ parentFrame: () => popupFrame, page: () => ({}) }),
+      }
+
+      await getRouteHandler()(route, request)
+
+      expect(route.continue).toHaveBeenCalledWith()
     })
 
     it('lets a new tab\'s first navigation through, though its frame does not exist yet', async () => {

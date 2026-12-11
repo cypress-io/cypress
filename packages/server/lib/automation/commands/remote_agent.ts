@@ -29,21 +29,13 @@ const frameNotFound = (owner: RemoteAgentFrameOwner, reason: string) => {
 // WebKit doesn't preload: Playwright can't preload into its utility world, and
 // installing as the AUT frame navigates makes a run slower than installing on first use.
 const getAgentPreloadSource = async (getSource: () => Promise<Buffer | string>, wrap = (source: string) => source) => {
-  return toAscii(`(() => {
+  return `(() => {
   const isAut = window.parent === window.top && window !== window.top && !${JSON.stringify(RUNNER_FRAME_NAME_IDENTIFIERS)}.some((id) => window.name.startsWith(id))
 
   if (isAut && /^https?:$/.test(location.protocol)) {
     ${whenDocumentHasRoot(wrap(String(await getSource())))}
   }
-})()`)
-}
-
-// The protocols handle the agent's few thousand non-ASCII characters slowly: Chrome
-// takes about 0.2ms each to register a script, over a second per spec, and Firefox
-// and WebKit install it faster without them. A `\u` escape means the same character
-// in a string, regex, identifier or comment.
-const toAscii = (source: string) => {
-  return source.replace(/[\u0080-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+})()`
 }
 
 // jQuery's selector engine can't initialize until the document has its root
@@ -195,7 +187,7 @@ export class CdpRemoteAgent {
   }
 
   private async install (contextId: Protocol.Runtime.ExecutionContextId) {
-    this.source ??= Promise.resolve(this.getSource()).then((source) => toAscii(String(source)))
+    this.source ??= Promise.resolve(this.getSource()).then(String)
 
     const { exceptionDetails } = await this.send('Runtime.evaluate', {
       contextId,
@@ -404,7 +396,7 @@ export class BidiRemoteAgent {
   }
 
   private async install (contextId: string) {
-    this.source ??= Promise.resolve(this.getSource()).then((source) => toAscii(String(source)))
+    this.source ??= Promise.resolve(this.getSource()).then(String)
 
     const result = await this.client.scriptEvaluate({
       expression: await this.source,
@@ -536,7 +528,7 @@ export class WebKitRemoteAgent {
   }
 
   private async install (frame: PlaywrightServerFrame) {
-    this.source ??= Promise.resolve(this.getSource()).then((source) => toAscii(String(source)))
+    this.source ??= Promise.resolve(this.getSource()).then(String)
 
     await this.evaluate(frame, 'loading', await this.source)
     debug('installed agent in the utility world of a WebKit frame')

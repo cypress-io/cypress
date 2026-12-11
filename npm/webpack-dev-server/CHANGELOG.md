@@ -1,49 +1,49 @@
-# [@[secure]/webpack-dev-server-v6.2.5](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.4...@[secure]/webpack-dev-server-v6.2.5) (2026-12-05)
+# [@cypress/webpack-dev-server-v6.2.5](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.4...@cypress/webpack-dev-server-v6.2.5) (2026-12-05)
 
 
 ### Bug Fixes
 
-* **webpack-dev-server:** only watch public/ in open mode when it exists ([#35658](https://github.com/[secure]-io/[secure]/issues/35658)) ([54ee54c](https://github.com/[secure]-io/[secure]/commit/54ee54c416af1d36b7a8a3478b3934fc7541d78b))
+* **webpack-dev-server:** only watch public/ in open mode when it exists ([#35658](https://github.com/cypress-io/cypress/issues/35658)) ([54ee54c](https://github.com/cypress-io/cypress/commit/54ee54c416af1d36b7a8a3478b3934fc7541d78b))
 
-# [@[secure]/webpack-dev-server-v6.2.4](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.3...@[secure]/webpack-dev-server-v6.2.4) (2026-12-04)
-
-
-### Bug Fixes
-
-* stop Cypress output files from triggering webpack rebuilds ([#35624](https://github.com/[secure]-io/[secure]/issues/35624)) ([1990420](https://github.com/[secure]-io/[secure]/commit/1990420b051f07e9176ca70e80b94f50afb7f5b2))
-
-# [@[secure]/webpack-dev-server-v6.2.3](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.2...@[secure]/webpack-dev-server-v6.2.3) (2026-12-02)
+# [@cypress/webpack-dev-server-v6.2.4](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.3...@cypress/webpack-dev-server-v6.2.4) (2026-12-04)
 
 
 ### Bug Fixes
 
-* compile Angular [secure] specs that the app build tsconfig excludes ([#35542](https://github.com/[secure]-io/[secure]/issues/35542)) ([277544c](https://github.com/[secure]-io/[secure]/commit/277544ccd68b9970ab495cf52bfad79bf94afe42))
+* stop Cypress output files from triggering webpack rebuilds ([#35624](https://github.com/cypress-io/cypress/issues/35624)) ([1990420](https://github.com/cypress-io/cypress/commit/1990420b051f07e9176ca70e80b94f50afb7f5b2))
 
-# [@[secure]/webpack-dev-server-v6.2.2](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.1...@[secure]/webpack-dev-server-v6.2.2) (2026-12-01)
-
-
-### Bug Fixes
-
-* compile `export *` in Next.js [secure] tests for projects with no pages directory ([#35546](https://github.com/[secure]-io/[secure]/issues/35546)) ([d001bcc](https://github.com/[secure]-io/[secure]/commit/d001bcc6d9a8cd84fda7e02a148ebc54e8adc25b))
-
-# [@[secure]/webpack-dev-server-v6.2.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.2.0...@[secure]/webpack-dev-server-v6.2.1) (2026-11-24)
+# [@cypress/webpack-dev-server-v6.2.3](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.2...@cypress/webpack-dev-server-v6.2.3) (2026-12-02)
 
 
 ### Bug Fixes
 
-* compile Angular [secure] specs when specPattern uses braces ([#35531](https://github.com/[secure]-io/[secure]/issues/35531)) ([df2ed7f](https://github.com/[secure]-io/[secure]/commit/df2ed7f5a402229abc404403287a71f77e911384))
+* compile Angular component specs that the app build tsconfig excludes ([#35542](https://github.com/cypress-io/cypress/issues/35542)) ([277544c](https://github.com/cypress-io/cypress/commit/277544ccd68b9970ab495cf52bfad79bf94afe42))
 
-# [@[secure]/webpack-dev-server-v6.2.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.1.2...@[secure]/webpack-dev-server-v6.2.0) (2026-11-14)
+# [@cypress/webpack-dev-server-v6.2.2](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.1...@cypress/webpack-dev-server-v6.2.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* compile `export *` in Next.js component tests for projects with no pages directory ([#35546](https://github.com/cypress-io/cypress/issues/35546)) ([d001bcc](https://github.com/cypress-io/cypress/commit/d001bcc6d9a8cd84fda7e02a148ebc54e8adc25b))
+
+# [@cypress/webpack-dev-server-v6.2.1](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.0...@cypress/webpack-dev-server-v6.2.1) (2026-11-24)
+
+
+### Bug Fixes
+
+* compile Angular component specs when specPattern uses braces ([#35531](https://github.com/cypress-io/cypress/issues/35531)) ([df2ed7f](https://github.com/cypress-io/cypress/commit/df2ed7f5a402229abc404403287a71f77e911384))
+
+# [@cypress/webpack-dev-server-v6.2.0](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.1.2...@cypress/webpack-dev-server-v6.2.0) (2026-11-14)
 
 
 ### chore
 
-* upgrade to ESLint 10 ([#35373](https://github.com/[secure]-io/[secure]/issues/35373)) ([9b05013](https://github.com/[secure]-io/[secure]/commit/9b05013f2831ec70563b8864710640622a741992))
+* upgrade to ESLint 10 ([#35373](https://github.com/cypress-io/cypress/issues/35373)) ([9b05013](https://github.com/cypress-io/cypress/commit/9b05013f2831ec70563b8864710640622a741992))
 
 
 ### Features
 
-* support webpack-dev-server v6 in @[secure]/webpack-dev-server ([#35040](https://github.com/[secure]-io/[secure]/issues/35040)) ([d1521e5](https://github.com/[secure]-io/[secure]/commit/d1521e5f7a5fe4294f96d2f785fc6f57bc93514c))
+* support webpack-dev-server v6 in @cypress/webpack-dev-server ([#35040](https://github.com/cypress-io/cypress/issues/35040)) ([d1521e5](https://github.com/cypress-io/cypress/commit/d1521e5f7a5fe4294f96d2f785fc6f57bc93514c))
 
 
 ### BREAKING CHANGES
@@ -84,43 +84,43 @@ jsonc pin note, whose ESLint 9.38 requirement is now met.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
 
-# [@[secure]/webpack-dev-server-v6.1.2](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.1.1...@[secure]/webpack-dev-server-v6.1.2) (2026-10-21)
+# [@cypress/webpack-dev-server-v6.1.2](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.1.1...@cypress/webpack-dev-server-v6.1.2) (2026-10-21)
 
 
 ### Bug Fixes
 
-* **webpack-dev-server:** keep a newer spec list when specs change during beforeCompile ([#34931](https://github.com/[secure]-io/[secure]/issues/34931)) ([4c64499](https://github.com/[secure]-io/[secure]/commit/4c64499fd0c3689872cc3442879f06b9f78e4070))
+* **webpack-dev-server:** keep a newer spec list when specs change during beforeCompile ([#34931](https://github.com/cypress-io/cypress/issues/34931)) ([4c64499](https://github.com/cypress-io/cypress/commit/4c64499fd0c3689872cc3442879f06b9f78e4070))
 
-# [@[secure]/webpack-dev-server-v6.1.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.1.0...@[secure]/webpack-dev-server-v6.1.1) (2026-10-21)
+# [@cypress/webpack-dev-server-v6.1.1](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.1.0...@cypress/webpack-dev-server-v6.1.1) (2026-10-21)
 
 
 ### Bug Fixes
 
-* show a clear error when the [secure] [secure] dev server fails to start ([#35081](https://github.com/[secure]-io/[secure]/issues/35081)) ([b7fd293](https://github.com/[secure]-io/[secure]/commit/b7fd293f3c71cb5080466a98860f73eee796f724))
+* show a clear error when the component testing dev server fails to start ([#35081](https://github.com/cypress-io/cypress/issues/35081)) ([b7fd293](https://github.com/cypress-io/cypress/commit/b7fd293f3c71cb5080466a98860f73eee796f724))
 
-# [@[secure]/webpack-dev-server-v6.1.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v6.0.0...@[secure]/webpack-dev-server-v6.1.0) (2026-10-06)
+# [@cypress/webpack-dev-server-v6.1.0](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.0.0...@cypress/webpack-dev-server-v6.1.0) (2026-10-06)
 
 
 ### Features
 
-* add cy.getByRole() query ([#34937](https://github.com/[secure]-io/[secure]/issues/34937)) ([9f0e4a9](https://github.com/[secure]-io/[secure]/commit/9f0e4a962eccde5c34faa09bf04576c769788303))
+* add cy.getByRole() query ([#34937](https://github.com/cypress-io/cypress/issues/34937)) ([9f0e4a9](https://github.com/cypress-io/cypress/commit/9f0e4a962eccde5c34faa09bf04576c769788303))
 
-# [@[secure]/webpack-dev-server-v6.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-dev-server-v5.6.3...@[secure]/webpack-dev-server-v6.0.0) (2026-08-26)
+# [@cypress/webpack-dev-server-v6.0.0](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v5.6.3...@cypress/webpack-dev-server-v6.0.0) (2026-08-26)
 
 
 ### breaking
 
-* release version 6.0.0 of @[secure]/webpack-dev-server ([cef29eb](https://github.com/[secure]-io/[secure]/commit/cef29eb9c1801e08b558d8da87121f867259b382))
+* release version 6.0.0 of @cypress/webpack-dev-server ([cef29eb](https://github.com/cypress-io/cypress/commit/cef29eb9c1801e08b558d8da87121f867259b382))
 
 
 ### Features
 
-* add Angular 22 [secure] [secure] support for Cypress 16 ([#34046](https://github.com/[secure]-io/[secure]/issues/34046)) ([df8980e](https://github.com/[secure]-io/[secure]/commit/df8980e474c4d7376a8ee30cd45e630945a176e5))
+* add Angular 22 component testing support for Cypress 16 ([#34046](https://github.com/cypress-io/cypress/issues/34046)) ([df8980e](https://github.com/cypress-io/cypress/commit/df8980e474c4d7376a8ee30cd45e630945a176e5))
 
 
 ### BREAKING CHANGES
 
-* update build target of @[secure]/webpack-dev-server from es2017 to es2022
+* update build target of @cypress/webpack-dev-server from es2017 to es2022
 
 # [@cypress/webpack-dev-server-v5.6.3](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v5.6.2...@cypress/webpack-dev-server-v5.6.3) (2026-08-10)
 

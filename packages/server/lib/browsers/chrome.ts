@@ -58,6 +58,12 @@ const _getDefaultChromePreferences = (): ChromePreferences => {
         profile_enabled: false, // Disable Chrome's "Save address" pop up
         credit_card_enabled: false, // Disable Chrome's "Save card" pop up
       },
+      profile: {
+        // Disable Chrome's "Change your password" pop up, which Chrome shows when a
+        // password entered on a page appears in a known data breach. Shared test
+        // credentials trigger it, and it covers the AUT until dismissed by hand.
+        password_manager_leak_detection: false,
+      },
       // Chrome 138+ gates the "Translate this page?" bubble on this pref alone.
       translate: {
         enabled: false,
@@ -379,7 +385,9 @@ const _disableRestorePagesPrompt = function (userDir) {
 }
 
 async function _recordVideo (cdpAutomation: CdpAutomation, videoOptions: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoOptions.useFfmpegVideoController()
+  const { writeVideoFrame } = await videoOptions.useFfmpegVideoController({
+    flushFrames: (write) => cdpAutomation.writeCurrentVideoFrame(write),
+  })
 
   await cdpAutomation.startVideoRecording(writeVideoFrame, screencastOpts())
 }
@@ -587,6 +595,18 @@ export = {
         args.push(`${DISABLE_FEATURES}${features}`)
       } else {
         args[disableFeaturesIndex] += `,${features}`
+      }
+    }
+
+    // The experimental driver sandboxes the AUT frame, and Chrome 158+ blocks el.focus()
+    // without user activation in sandboxed frames and every frame nested in them
+    if (options.experimentalDriver) {
+      const disableFeaturesIndex = args.findIndex((arg) => arg.startsWith(DISABLE_FEATURES))
+
+      if (disableFeaturesIndex === -1) {
+        args.push(`${DISABLE_FEATURES}BlockingFocusWithoutUserActivation`)
+      } else {
+        args[disableFeaturesIndex] += ',BlockingFocusWithoutUserActivation'
       }
     }
 

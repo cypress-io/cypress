@@ -1,11 +1,16 @@
-const path = require('path')
-const { exec } = require('child_process')
+import path from 'path'
+import { exec } from 'child_process'
+import { detect } from '@packages/launcher'
+import systemTests from '../lib/system-tests'
+import type { BrowserName } from '../lib/system-tests'
+import { DEFAULT_BROWSERS } from '../lib/normalizeStdout'
 
-const systemTests = require('../lib/system-tests').default
-const launcher = require('@packages/launcher')
+const isBrowserName = (name: string): name is BrowserName => {
+  return DEFAULT_BROWSERS.includes(name)
+}
 
-const absPath = (pathStr) => {
-  return new Promise((resolve, reject) => {
+const absPath = (pathStr: string) => {
+  return new Promise<string>((resolve, reject) => {
     if (path.basename(pathStr) !== pathStr) {
       return resolve(pathStr)
     }
@@ -40,13 +45,17 @@ describe('e2e launching browsers by path', () => {
   it('works with an installed browser path', async function () {
     const browserName = process.env.BROWSER || 'chrome'
 
+    if (!isBrowserName(browserName)) {
+      throw new Error(`BROWSER must be one of ${DEFAULT_BROWSERS.join(', ')}, got "${browserName}"`)
+    }
+
     // NOTE: Electron ships inside Cypress and WebKit comes from playwright-webkit, so neither has an installed path
     if (browserName === 'electron' || browserName === 'webkit') {
       return this.skip()
     }
 
     // Beta, Dev and Canary share the name, but the snapshot only normalizes the stable display name
-    const browser = (await launcher.detect()).find(({ name, channel }) => name === browserName && channel === 'stable')
+    const browser = (await detect()).find(({ name, channel }) => name === browserName && channel === 'stable')
 
     if (!browser) {
       throw new Error(`${browserName} must be installed for this test`)

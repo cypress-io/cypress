@@ -10,6 +10,7 @@ import type { LocationObject } from '../../cypress/location'
 import { $Location } from '../../cypress/location'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
 import { whatIsCircular } from '../../util/what-is-circular'
+import { delay } from '../../util/delay'
 import debugFn from 'debug'
 import type { StateFunc } from '../../cypress/state'
 import type { $Cy } from '../../cypress/cy'
@@ -598,7 +599,7 @@ export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: 
         // the automation round trip can outlast the 100ms unload check, so only start it once the navigation is issued
         return Promise
         .resolve(navigated)
-        .delay(100)
+        .then(() => delay(100))
         .then(() => {
           knownCommandCausedInstability = false
 
@@ -907,12 +908,11 @@ export default (Commands, Cypress, cy, state, config) => {
           // @see https://github.com/cypress-io/cypress/issues/652
           // also, the page doesn't fully reload on hashchange, so we
           // can't and don't wait for before:window:load
-          if (event === 'hashchange' && cy.driver.visit) {
-            const { waitForHashChange } = cy.driver.visit
-
-            Promise.delay(0).then(() => waitForHashChange(url)).then(() => resolve(win)).catch(reject)
-          } else if (event === 'hashchange') {
-            win.addEventListener('hashchange', resolve)
+          if (event === 'hashchange') {
+            // a driver that changes the hash itself waits for it, below
+            if (!cy.driver.visit) {
+              win.addEventListener('hashchange', resolve)
+            }
           } else {
             // listen for window:before:load and reject if it errors
             // otherwise, resolve once this event fires
@@ -939,19 +939,26 @@ export default (Commands, Cypress, cy, state, config) => {
 
           knownCommandCausedInstability = true
 
-          // if this is a cross origin spec bridge, we need to tell the primary to change
-          // the AUT iframe since we don't have access to it
-          if (Cypress.isCrossOriginSpecBridge) {
-            return Cypress.specBridgeCommunicator.toPrimary('visit:url', { url })
+          const navigate = () => {
+            // if this is a cross origin spec bridge, we need to tell the primary to change
+            // the AUT iframe since we don't have access to it
+            if (Cypress.isCrossOriginSpecBridge) {
+              return Cypress.specBridgeCommunicator.toPrimary('visit:url', { url })
+            }
+
+            if (!remoteCallbacks?.onBeforeLoad) {
+              return $utils.iframeSrc($autIframe, url)
+            }
+
+            return Promise.resolve(Cypress.automation('remote:visit:before:load', { ...remoteCallbacks, frameName: $autIframe.attr('name') }))
+            .then(() => $utils.iframeSrc($autIframe, url))
           }
 
-          if (!remoteCallbacks?.onBeforeLoad) {
-            return $utils.iframeSrc($autIframe, url)
+          if (event === 'hashchange' && cy.driver.visit) {
+            return cy.driver.visit.changeHash(url, navigate).then(() => resolve(win)).catch(reject)
           }
 
-          return Promise.resolve(Cypress.automation('remote:visit:before:load', { ...remoteCallbacks, frameName: $autIframe.attr('name') }))
-          .then(() => $utils.iframeSrc($autIframe, url))
-          .catch(reject)
+          return Promise.try(navigate).catch(reject)
         })
       }
 
@@ -1164,10 +1171,9 @@ export default (Commands, Cypress, cy, state, config) => {
 
             $utils.locHref(newUri.toString(), window)
 
-            // we are returning a Promise which never resolves
-            // because we're changing top to be a brand new URL
-            // and want to block the rest of our commands
-            return Promise.delay(1e9)
+            // top is navigating to a brand new URL, so hold the rest of
+            // our commands with a wait that outlasts the page
+            return delay(1e9)
           })
         })
         .catch((err) => {
