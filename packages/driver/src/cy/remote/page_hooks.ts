@@ -51,7 +51,8 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
   const fail = (err: Error) => {
     const reject = state('reject')
 
-    if (reject) {
+    // a finished run's reject is left in state and does nothing
+    if (reject && state('promise')?.isPending()) {
       return reject(err)
     }
 
@@ -73,10 +74,13 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
       const hooks = hooksFor('window:before:load')
 
       if (!sent || !_.isEqual(hooks, sent)) {
-        sent = hooks
+        // a copy, since a test can change an args object after it's sent
+        const snapshot = _.cloneDeep(hooks)
+
+        sent = snapshot
         syncing = Promise.resolve(Cypress.automation('remote:page:hooks:before:load', { hooks })).catch(() => {
           // so the next command sends them again
-          if (sent === hooks) {
+          if (sent === snapshot) {
             sent = undefined
           }
         })
