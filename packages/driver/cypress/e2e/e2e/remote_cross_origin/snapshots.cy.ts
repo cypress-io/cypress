@@ -477,6 +477,7 @@ describe('experimental driver: command log snapshots', () => {
       expect(JSON.stringify(doc)).not.to.include('Babbage-Engine')
       expect(doc.changes, 'what changed, rather than a copy').to.exist
       expect(markupOf(doc)).to.include('id="later-password"')
+      expect(stateOfId(doc, 'later-password')?.value, 'as many characters as the attribute set').to.eq('*'.repeat('Babbage-Engine-1837'.length))
     })
   })
 

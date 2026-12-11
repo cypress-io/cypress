@@ -1026,15 +1026,16 @@ const sendableHtml = (node: Element | ShadowRoot, html: string, inner: readonly 
 
 const fieldState = (el: Element): RemoteSnapshotElementState | undefined => {
   if (isTag(el, 'input')) {
+    // the markup leaves out a password's `value` attribute, so any value differs from it
+    if (el.type === 'password') {
+      return el.value ? { value: '*'.repeat(el.value.length), checked: el.checked } : undefined
+    }
+
     if (el.value === el.defaultValue && el.checked === el.defaultChecked) {
       return undefined
     }
 
     // a file input's value is a placeholder path, which the runner can't set
-    if (el.type === 'password') {
-      return { value: '*'.repeat(el.value.length), checked: el.checked }
-    }
-
     return el.type === 'file' ? { checked: el.checked } : { value: el.value, checked: el.checked }
   }
 
@@ -1124,6 +1125,11 @@ const changesSince = (current: Document, delta: DeltaState, hosts: readonly Live
 
     if (isElement(node) && delta.attributes.has(node)) {
       const password = isPassword(node)
+
+      // a password's `value` attribute is left out, so its value is read instead
+      if (password) {
+        delta.fields.add(node)
+      }
 
       change.attributes = Array.from(node.attributes, ({ name, value }): [string, string] => [name, value]).filter(([name]) => !password || name !== 'value')
       size += change.attributes.reduce((total, [name, value]) => total + name.length + value.length, 0)
