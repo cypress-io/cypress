@@ -23,8 +23,9 @@ export interface Driver {
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
   // errors the test's page handlers threw in the AUT before the page's scripts ran
   onRemotePageHookErrors?: (errors: RemotePageHookError[]) => void
-  // runs the test's page handlers once a page has loaded, rejecting with what the first one threw
-  runPageLoadHooks?: () => Bluebird<unknown>
+  // runs the test's page handlers once a page has loaded and fails the test with what the first one threw,
+  // resolving with whether the page navigated away before they finished
+  runPageLoadHooks?: () => Bluebird<{ navigatedAway: boolean }>
   // cy.reset() removes every cy listener, including the driver's own
   onListenersRemoved?: () => void
   // runs before each command, so the AUT is up to date with what the test did before it

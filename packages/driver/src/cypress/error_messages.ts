@@ -1802,7 +1802,7 @@ export default {
       return stripIndent`
         ${error}
 
-        ${callback} ran inside the AUT when the experimental driver is enabled, so it can't use variables from the test. Pass values in with the \`args\` option and read them from the callback's second argument.
+        ${callback} ran inside the AUT when the experimental driver is enabled, so it can't use variables from the test. If the missing name is one of them, pass its value in with the \`args\` option and read it from the callback's second argument.
 
         To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
     },
@@ -1811,6 +1811,15 @@ export default {
     },
     page_event_listener ({ event }) {
       return `\`${event}\` handlers can't be added with \`on\` when the experimental driver is enabled, because the test can't read the AUT's window. Use \`cy.onPage('${event}', { args }, (win, args) => {})\`, which runs the handler inside the AUT, or \`Cypress.onPage\` for one that lasts the spec.`
+    },
+    page_handler_args ({ event }) {
+      return `The \`args\` of a \`${event}\` handler are sent to the AUT as JSON when the experimental driver is enabled, so they can only hold strings, numbers, booleans, \`null\`, arrays and plain objects, with no cycles.`
+    },
+    page_handlers_not_sent ({ error }) {
+      return `Cypress couldn't add the test's \`window:before:load\` handlers to the AUT, so they wouldn't run on its next page load:\n\n${error}`
+    },
+    page_load_handler_timeout ({ timeout }) {
+      return `A \`window:load\` handler didn't finish within the \`pageLoadTimeout\` of ${timeout}ms. A handler that returns a promise holds up the page load until it settles.`
     },
     unsupported_argument ({ cmd: command }) {
       return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`

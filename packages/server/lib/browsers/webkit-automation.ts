@@ -70,8 +70,7 @@ export class WebKitAutomation {
     addPreloadScript: async (source) => {
       const script = await this.page.addInitScript({ content: source })
 
-      // older playwright-webkit can't remove an init script, so there onBeforeLoad also runs on later AUT loads
-      return async () => script?.dispose?.()
+      return () => script.dispose()
     },
     // Playwright awaits a promise the expression returns
     evaluateInAut: (expression) => this.getAutFrame().evaluate(expression),

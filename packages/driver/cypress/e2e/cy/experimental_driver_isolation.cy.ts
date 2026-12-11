@@ -320,6 +320,70 @@ describe('experimental driver page hooks', () => {
     cy.get('#preset').should('have.text', 'none')
   })
 
+  it('cy.onPage handlers last the test (1 of 2: adds one)', () => {
+    cy.onPage('window:before:load', (win) => {
+      Object.assign(win, { presetBeforeLoad: 'from the earlier test' })
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#preset').should('have.text', 'from the earlier test')
+  })
+
+  it('cy.onPage handlers last the test (2 of 2: it no longer runs)', () => {
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#preset').should('have.text', 'none')
+  })
+
+  describe('Cypress.onPage handlers last the spec', () => {
+    let remove: () => void
+
+    it('1 of 2: adds one', () => {
+      remove = Cypress.onPage('window:before:load', (win) => {
+        Object.assign(win, { presetBeforeLoad: 'from the spec' })
+      })
+
+      cy.visit('/fixtures/experimental-driver-isolation.html')
+      cy.get('#preset').should('have.text', 'from the spec')
+    })
+
+    it('2 of 2: it still runs', () => {
+      cy.visit('/fixtures/experimental-driver-isolation.html')
+      cy.get('#preset').should('have.text', 'from the spec')
+      cy.then(() => remove())
+    })
+  })
+
+  it('a handler added in .then() reaches the AUT before the next command', () => {
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.then(() => {
+      cy.onPage('window:before:load', (win) => {
+        Object.assign(win, { presetBeforeLoad: 'added in .then()' })
+      })
+    })
+
+    cy.reload()
+    cy.get('#preset').should('have.text', 'added in .then()')
+  })
+
+  it('a page that navigates away while a window:load handler awaits resolves the visit on the page it went to', () => {
+    cy.onPage('window:load', async (win) => {
+      const result = win.document.getElementById('probe-result')
+
+      if (win.location.search !== '?page=redirected') {
+        win.location.href = '?page=redirected'
+        await new Promise((resolve) => win.setTimeout(resolve, 2000))
+      }
+
+      if (result) {
+        result.textContent = 'handled the page it went to'
+      }
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#page', { timeout: 0 }).should('have.text', 'redirected')
+    cy.get('#probe-result', { timeout: 0 }).should('have.text', 'handled the page it went to')
+  })
+
   it('on refuses page events, pointing to onPage', () => {
     expect(() => cy.on('window:load', () => {}), 'cy.on').to.throw('Use `cy.onPage(')
     expect(() => Cypress.once('window:before:load', () => {}), 'Cypress.once').to.throw('Use `cy.onPage(')

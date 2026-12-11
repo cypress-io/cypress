@@ -1,7 +1,7 @@
 import _ from 'lodash'
 import Promise from 'bluebird'
 import type { EventEmitter2 } from 'eventemitter2'
-import type { RemotePageHook, RemotePageHookError } from '@packages/types'
+import type { RemotePageHook, RemotePageHookError, RemotePageLoadResult } from '@packages/types'
 import $errUtils from '../../cypress/error_utils'
 import type { ICypress } from '../../cypress'
 import type { $Cy } from '../../cypress/cy'
@@ -11,7 +11,16 @@ import { fromSerializedCallbackError, serializeCallback } from '.'
 
 type Emitter = Pick<EventEmitter2, 'on' | 'listeners'>
 
-const hasErrors = (value: unknown): value is { errors: RemotePageHookError[] } => Array.isArray(_.get(value, 'errors'))
+const isLoadResult = (value: unknown): value is RemotePageLoadResult => Array.isArray(_.get(value, 'errors'))
+
+// args reach the AUT as JSON, so ones JSON would throw on or change (a function, a Date, a cycle) are refused
+const isJson = (value: unknown) => {
+  try {
+    return value === undefined || _.isEqual(JSON.parse(JSON.stringify(value)), value)
+  } catch {
+    return false
+  }
+}
 
 // The handlers `cy.onPage` and `Cypress.onPage` add run inside the AUT with its real window. The driver doesn't
 // emit these events in the spec, and reads the listeners to send them to the AUT before each command and when a
@@ -38,6 +47,10 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
 
       if (!pageListener) {
         return []
+      }
+
+      if (!isJson(pageListener.args)) {
+        $errUtils.throwErrByPath('experimental_driver.page_handler_args', { args: { event } })
       }
 
       const source = sources.get(pageListener.fn) ?? serializeCallback(pageListener.fn)
@@ -78,11 +91,13 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
         const snapshot = _.cloneDeep(hooks)
 
         sent = snapshot
-        syncing = Promise.resolve(Cypress.automation('remote:page:hooks:before:load', { hooks })).catch(() => {
+        syncing = Promise.resolve(Cypress.automation('remote:page:hooks:before:load', { hooks })).catch((err) => {
           // so the next command sends them again
           if (sent === snapshot) {
             sent = undefined
           }
+
+          $errUtils.throwErrByPath('experimental_driver.page_handlers_not_sent', { args: { error: err.message } })
         })
       }
 
@@ -95,19 +110,36 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
       }
     },
 
-    // runs window:load handlers in the page that just loaded, rejecting with what the first one threw
+    // runs window:load handlers in the page that just loaded, failing the test with what the first one threw
     onLoad () {
-      const hooks = hooksFor('window:load')
+      const timeout = Cypress.config('pageLoadTimeout')
 
-      if (!hooks.length) {
-        return Promise.resolve()
-      }
+      return Promise.try(() => {
+        const hooks = hooksFor('window:load')
 
-      return Promise.resolve(Cypress.automation('remote:page:hooks:on:load', { hooks }))
-      .then((result) => {
-        if (hasErrors(result) && result.errors.length) {
-          throw toError(result.errors[0])
+        if (!hooks.length) {
+          return { navigatedAway: false }
         }
+
+        return Promise.resolve(Cypress.automation('remote:page:hooks:on:load', { hooks }))
+        .timeout(timeout)
+        .then((result) => {
+          if (isLoadResult(result) && result.errors.length) {
+            fail(toError(result.errors[0]))
+          }
+
+          return { navigatedAway: isLoadResult(result) && !!result.navigatedAway }
+        })
+      })
+      .catch(Promise.TimeoutError, () => {
+        fail($errUtils.errByPath('experimental_driver.page_load_handler_timeout', { timeout }))
+
+        return { navigatedAway: false }
+      })
+      .catch((err) => {
+        fail(err)
+
+        return { navigatedAway: false }
       })
     },
   }

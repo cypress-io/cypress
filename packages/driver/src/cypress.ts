@@ -845,6 +845,11 @@ class $Cypress {
         this.cy.onBeforeAppWindowLoad(args[0])
         this.emit('driver:window:before:load', args[0])
 
+        // the experimental driver runs the test's window:before:load handlers in the AUT instead
+        if (this.cy?.driver.readsAutDirectly === false) {
+          return
+        }
+
         return this.emit('window:before:load', args[0])
 
       case 'app:navigation:changed':

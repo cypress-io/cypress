@@ -601,21 +601,24 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
         // listeners time to be invoked prior to moving on, but not if
         // there is a cross-origin error and the cy.origin API is
         // not utilized
+        // the page navigated away while its load handlers awaited, so this load is for a page that's gone
+        let navigatedAway = false
+
         try {
           // Get the location even if we're cross origin.
           const remoteLocation = await this.getCrossOriginRemoteLocation()
 
           cy.state('autLocation', remoteLocation)
-          // before app:window:load resolves a pending visit, so the visit waits for async handlers; marked here because
-          // its errors are Cypress errors, which the catch below would take for cross-origin failures
+
+          // before app:window:load resolves a pending visit, so the visit waits for async handlers
           if (this.driver.runPageLoadHooks) {
-            await this.driver.runPageLoadHooks().catch((err) => {
-              throw Object.assign(err, { isFromWindowLoadEvent: true })
-            })
+            ({ navigatedAway } = await this.driver.runPageLoadHooks())
           }
 
-          this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
-          this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
+          if (!navigatedAway) {
+            this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
+            this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
+          }
         } catch (err: any) {
           // this catches errors thrown by user-registered event handlers
           // for `window:load`. this is used in the `catch` below so they
@@ -627,7 +630,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
           throw err
         } finally {
-          this.isStable(true, 'load')
+          // the next page's load ends the navigation
+          if (!navigatedAway) {
+            this.isStable(true, 'load')
+          }
         }
       } catch (err: any) {
         if (err.isFromWindowLoadEvent) {

@@ -1,6 +1,6 @@
 import Debug from 'debug'
 import { REMOTE_AUT_API } from '@packages/types'
-import type { RemotePageHook, RemotePageHookError } from '@packages/types'
+import type { RemotePageHook, RemotePageHookError, RemotePageLoadResult } from '@packages/types'
 import { IS_AUT_DOCUMENT, SERIALIZE_ERROR, withCyGuard, type AutScripts } from './remote_visit'
 
 const debug = Debug('cypress:server:automation:remote_page_hooks')
@@ -65,7 +65,7 @@ export class RemotePageHooks {
     return next
   }
 
-  async onLoad (hooks: RemotePageHook[]): Promise<{ errors: RemotePageHookError[] }> {
+  async onLoad (hooks: RemotePageHook[]): Promise<RemotePageLoadResult> {
     if (!hooks.length) {
       return { errors: [] }
     }
@@ -76,7 +76,7 @@ export class RemotePageHooks {
       // the handlers catch their own errors, so this is the page navigating away while one awaited, which ends it
       debug('window:load handlers ended without a result: %o', err)
 
-      return { errors: [] }
+      return { errors: [], navigatedAway: true }
     }
   }
 }

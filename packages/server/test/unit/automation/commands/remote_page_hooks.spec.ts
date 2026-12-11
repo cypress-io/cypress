@@ -116,13 +116,13 @@ describe('remote page hooks', () => {
       expect(transport.evaluateInAut).toHaveBeenCalledExactlyOnceWith(loadHooksExpression([setsAuth]), { awaitPromise: true })
     })
 
-    it('reports no errors when the page navigates away while a window:load handler awaits', async () => {
+    it('reports that the page navigated away while a window:load handler awaited', async () => {
       const transport = createTransport()
       const pageHooks = new RemotePageHooks(transport)
 
       transport.evaluateInAut.mockRejectedValue(new Error('Execution context was destroyed, most likely because of a navigation'))
 
-      await expect(pageHooks.onLoad([setsAuth])).resolves.toEqual({ errors: [] })
+      await expect(pageHooks.onLoad([setsAuth])).resolves.toEqual({ errors: [], navigatedAway: true })
     })
   })
 })
