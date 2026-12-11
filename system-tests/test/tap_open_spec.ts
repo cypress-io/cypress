@@ -79,7 +79,7 @@ const snapshotRendering = (name: string, text: string, extra: Array<[RegExp, str
   // The whole parenthetical, not just the clock digits: the label carries a meridiem
   // (and would carry a different shape under another locale or a 24-hour clock), so
   // scrubbing only the digits leaves an AM/PM that flips with the time of day.
-  .replace(/\(started at [^)]*\)/g, '(started at <time>)')
+  .replace(/\((started|failed) at [^)]*\)/g, '($1 at <time>)')
   .replace(/\b\d{1,2}:\d{2}:\d{2}(\.\d+)?\b/g, '<time>')
   // mm:ss only; colons on either side identify a file:line:column location.
   .replace(/(?<!:)\b\d{2}:\d{2}\b(?!:)/g, '<duration>')
