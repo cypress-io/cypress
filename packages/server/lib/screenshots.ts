@@ -267,18 +267,17 @@ const multipartConditionFn = function (data: Data, image) {
 }
 
 const stitchScreenshots = function (pixelRatio) {
-  const fullWidth = _
-  .chain(multipartImages)
-  .map('data.clip.width')
-  .min()
-  .multiply(pixelRatio)
-  .value()
+  const fullWidth = Math.round(
+    _.chain(multipartImages)
+    .map('data.clip.width')
+    .min()
+    .multiply(pixelRatio)
+    .value(),
+  )
 
-  const fullHeight = _
-  .chain(multipartImages)
-  .sumBy('data.clip.height')
-  .multiply(pixelRatio)
-  .value()
+  const fullHeight = _.sumBy(multipartImages, ({ data }) => {
+    return Math.round((data.clip?.height ?? 0) * pixelRatio)
+  })
 
   debug(`stitch ${multipartImages.length} images together`)
 
