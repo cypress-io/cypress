@@ -342,6 +342,22 @@ describe('remote:agent automation command', () => {
       expect(await agent.call(frame, unsettledRequest)).toEqual(unsettled)
       expect(callsTo('Runtime.releaseObjectGroup')).toHaveLength(1)
     })
+
+    it('keeps a result that comes back just after the time the command had left, since the round trip takes some of it', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        if (method === 'Runtime.callFunctionOn') {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+
+          return { result: { type: 'string', value: pageResult } }
+        }
+
+        return base(method, params)
+      })
+
+      expect(await agent.call(frame, unsettledRequest)).toEqual({ ok: true, value: { kind: 'value', value: 2 } })
+    })
   })
 
   it('leaves the agent world out of page evaluations', async () => {

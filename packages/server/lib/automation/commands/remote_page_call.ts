@@ -126,7 +126,10 @@ const UNLOADED = [
   'DiscardedBrowsingContextError',
 ]
 
-// The driver has stopped retrying by then, so this frees what the call holds rather than reporting to it
+// Past the command's timeout, so the driver has stopped retrying and its own error is the one reported: this frees what
+// the call holds, and a result that comes back before the timeout is never cut off by the round trip it took
+const UNSETTLED_GRACE = 1000
+
 export const settleWithin = async <T>(call: Promise<T>, timeout: number): Promise<{ settled: true, value: T } | { settled: false }> => {
   let timer: NodeJS.Timeout | undefined
 
@@ -134,7 +137,7 @@ export const settleWithin = async <T>(call: Promise<T>, timeout: number): Promis
     return await Promise.race([
       call.then((value) => ({ settled: true as const, value })),
       new Promise<{ settled: false }>((resolve) => {
-        timer = setTimeout(() => resolve({ settled: false }), timeout)
+        timer = setTimeout(() => resolve({ settled: false }), timeout + UNSETTLED_GRACE)
       }),
     ])
   } finally {

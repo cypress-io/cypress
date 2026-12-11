@@ -9,7 +9,7 @@ const expectStatus = (text: string) => cy.get('#status').should('have.text', tex
 
 // what the audit page and these tests keep on the AUT's window, which cy.evaluate callbacks read
 interface Window {
-  auditStore: { getState: () => { users: Record<number, { name: string }> }, saveUser: (user: { name: string }) => void }
+  auditStore: { getState: () => { users: Record<number, { name: string }> } }
   auditCalls?: number
   // set some time after the page loads
   lateStore: { value: string }
@@ -673,9 +673,7 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
 
     it('fails with the error the callback threw', (done) => {
       cy.on('fail', (err) => {
-        // the callback's own frames are left out, since they're positions in the function the server builds
         expect(err.message).to.include('The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet')
-        expect(err.message).not.to.match(/no store yet\n\n {4}/)
         done()
       })
 
@@ -683,18 +681,6 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.evaluate({ timeout: 1000 }, () => {
         throw new TypeError('no store yet')
       })
-    })
-
-    it('fails with the stack an error came from in the AUT\'s own scripts', (done) => {
-      cy.on('fail', (err) => {
-        const [, frames] = err.message.split('> TypeError: can\'t save Ada Lovelace before the store loads\n\n')
-
-        expect(frames.split('\n')[0]).to.match(/^ {4}.*saveUser.*experimental-driver-audit\.html:\d+:\d+\)?$/)
-        expect(frames).not.to.include('before the store loads')
-        done()
-      })
-
-      cy.evaluate({ timeout: 1000 }, () => window.auditStore.saveUser({ name: 'Ada Lovelace' }))
     })
 
     it('fails naming the callback when its promise never settles', (done) => {

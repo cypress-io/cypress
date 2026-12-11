@@ -26,16 +26,6 @@ const hasFunction = (value: unknown, seen = new Set<unknown>()): boolean => {
   return Object.values(value).some((item) => hasFunction(item, seen))
 }
 
-// The frames above the callback's own, as an indented code block: the callback and the function the server builds
-// around it are positions in that function, which match nothing in the spec, and Firefox gives them the page's URL.
-// V8's `Name: message` first line, which repeats the message, has no URL, so it's dropped too.
-const toStackFrames = ({ stack }: { stack?: string }) => {
-  const lines = stack?.split('\n').map((line) => line.trim()) ?? []
-  const callback = lines.findIndex((line) => line.includes('__cypressCallback'))
-
-  return lines.slice(0, callback === -1 ? undefined : callback).filter((line) => /https?:\/\//.test(line)).slice(0, 10).map((line) => `    ${line}`).join('\n')
-}
-
 const toTarget = (subject: unknown): { steps: readonly QueryStep[], subject: RemotePageCall['subject'] } => {
   if (isWindowLocator(subject)) {
     return { steps: [...subject.steps, DOCUMENT], subject: { kind: 'window', path: subject.path } }
@@ -110,7 +100,7 @@ export default (Commands, Cypress) => {
       }
 
       if (result.kind === 'threw') {
-        $errUtils.throwErrByPath('evaluate.callback_threw', { args: { ...result.error, frames: toStackFrames(result.error) } })
+        $errUtils.throwErrByPath('evaluate.callback_threw', { args: result.error })
       }
 
       yielded = result.kind === 'value' ? fromPageValue(result.value) : undefined
