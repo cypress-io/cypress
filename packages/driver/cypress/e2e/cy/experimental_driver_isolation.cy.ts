@@ -42,42 +42,31 @@ const probes = (go: Go) => {
   })
 
   describe('1 injection', () => {
-    it('window:before:load fires with the cross-origin window before each window:load', () => {
-      const events: string[] = []
-
-      cy.on('window:before:load', (win) => {
-        try {
-          events.push(`before:load ${win.location.href}`)
-        } catch (err) {
-          events.push(`before:load unreadable: ${(err as Error).name}`)
-        }
-      })
-
-      cy.on('window:load', () => {
-        events.push('load')
+    it('window:before:load runs in the AUT before its scripts, on every page it loads', () => {
+      cy.onPage('window:before:load', { args: { preset: 'from the hook' } }, (win, { preset }) => {
+        Object.assign(win, { presetBeforeLoad: preset })
+        win.localStorage.setItem('onboarding-dismissed', 'true')
       })
 
       go()
-      cy.get('#page').should('have.text', '1')
-      cy.wrap(events).should((e) => {
-        expect(e).to.have.length.greaterThan(0)
-        expect(e).to.deep.equal(Cypress._.flatten(Cypress._.times(e.length / 2, () => ['before:load unreadable: SecurityError', 'load'])))
-      })
+      cy.get('#preset').should('have.text', 'from the hook')
+      cy.get('#stored').should('have.text', 'true')
+      cy.get('#nav').click()
+      cy.get('#page').should('have.text', '2')
+      cy.get('#preset').should('have.text', 'from the hook')
     })
 
-    it('window:load fires with the cross-origin window', () => {
-      const urls: string[] = []
+    it('window:load runs in the AUT with its real window', () => {
+      cy.onPage('window:load', (win) => {
+        const result = win.document.getElementById('probe-result')
 
-      cy.on('window:load', (win) => {
-        try {
-          urls.push(win.location.href)
-        } catch (err) {
-          urls.push(`unreadable: ${(err as Error).name}`)
+        if (result) {
+          result.textContent = `window:load ${win.document.readyState}`
         }
       })
 
       go()
-      cy.wrap(urls).should((u) => expect(u.join()).to.include('unreadable: SecurityError'))
+      cy.get('#probe-result').should('have.text', 'window:load complete')
     })
 
     it('cy.clock/tick controls app timers', () => {
@@ -401,6 +390,258 @@ describe('experimental driver isolation', () => {
   describe('AUT on baseUrl', () => probes(goBaseUrl))
 
   describe('AUT on another site', () => probes(goOtherSite))
+})
+
+describe('experimental driver page hooks', () => {
+  // WebKit words it `Can't find variable: token`
+  const TOKEN_NOT_DEFINED = /token is not defined|Can't find variable: token/
+
+  const failsWith = (done: Mocha.Done, assert: (err: Error) => void) => {
+    cy.on('fail', (err) => {
+      assert(err)
+      done()
+    })
+  }
+
+  it('Cypress.onPage handlers run until removed', () => {
+    const remove = Cypress.onPage('window:before:load', (win) => {
+      Object.assign(win, { presetBeforeLoad: 'from Cypress.onPage' })
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#preset').should('have.text', 'from Cypress.onPage')
+    cy.then(remove)
+    cy.reload()
+    cy.get('#preset').should('have.text', 'none')
+  })
+
+  it('cy.onPage handlers last the test (1 of 2: adds one)', () => {
+    cy.onPage('window:before:load', (win) => {
+      Object.assign(win, { presetBeforeLoad: 'from the earlier test' })
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#preset').should('have.text', 'from the earlier test')
+  })
+
+  it('cy.onPage handlers last the test (2 of 2: it no longer runs)', () => {
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#preset').should('have.text', 'none')
+  })
+
+  describe('Cypress.onPage handlers last the spec', () => {
+    let remove: () => void
+
+    it('1 of 2: adds one', () => {
+      remove = Cypress.onPage('window:before:load', (win) => {
+        Object.assign(win, { presetBeforeLoad: 'from the spec' })
+      })
+
+      cy.visit('/fixtures/experimental-driver-isolation.html')
+      cy.get('#preset').should('have.text', 'from the spec')
+    })
+
+    it('2 of 2: it still runs', () => {
+      cy.visit('/fixtures/experimental-driver-isolation.html')
+      cy.get('#preset').should('have.text', 'from the spec')
+      cy.then(() => remove())
+    })
+  })
+
+  it('a handler added in .then() reaches the AUT before the next command', () => {
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.then(() => {
+      cy.onPage('window:before:load', (win) => {
+        Object.assign(win, { presetBeforeLoad: 'added in .then()' })
+      })
+    })
+
+    cy.reload()
+    cy.get('#preset').should('have.text', 'added in .then()')
+  })
+
+  it('a page that navigates away while a window:load handler awaits resolves the visit on the page it went to', () => {
+    cy.onPage('window:load', async (win) => {
+      const result = win.document.getElementById('probe-result')
+
+      if (win.location.search !== '?page=redirected') {
+        win.location.href = '?page=redirected'
+        await new Promise((resolve) => win.setTimeout(resolve, 2000))
+      }
+
+      if (result) {
+        result.textContent = 'handled the page it went to'
+      }
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#page', { timeout: 0 }).should('have.text', 'redirected')
+    cy.get('#probe-result', { timeout: 0 }).should('have.text', 'handled the page it went to')
+  })
+
+  it('a window:load handler that starts a slow navigation resolves the visit on the page it went to', () => {
+    cy.onPage('window:load', async (win) => {
+      if (win.location.pathname.endsWith('experimental-driver-isolation.html')) {
+        win.location.href = '/timeout?ms=2500'
+        await new Promise((resolve) => win.setTimeout(resolve, 5000))
+      }
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('body', { timeout: 0 }).should('have.text', 'timeout')
+  })
+
+  it('a window:load handler that requests a 204 response still finishes the visit', () => {
+    cy.onPage('window:load', async (win) => {
+      win.location.href = '/status-code?code=204'
+      await new Promise((resolve) => win.setTimeout(resolve, 500))
+      win.document.title = 'stayed'
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.title().should('eq', 'stayed')
+  })
+
+  it('on refuses page events, pointing to onPage', () => {
+    expect(() => cy.on('window:load', () => {}), 'cy.on').to.throw('Use `cy.onPage(')
+    expect(() => Cypress.once('window:before:load', () => {}), 'Cypress.once').to.throw('Use `cy.onPage(')
+
+    expect(cy.listeners('window:load')).to.have.length(0)
+    expect(Cypress.listeners('window:before:load')).to.have.length(0)
+  })
+
+  it('onPage refuses other events', () => {
+    // @ts-expect-error onPage only takes window:before:load and window:load
+    expect(() => cy.onPage('url:changed', () => {})).to.throw('It was called with the event `url:changed`')
+  })
+
+  it('a handler does not run in iframes inside the AUT', () => {
+    cy.onPage('window:before:load', (win) => {
+      win.addEventListener('DOMContentLoaded', () => {
+        const marker = win.document.createElement('p')
+
+        marker.id = 'hook-ran'
+        win.document.body.appendChild(marker)
+      })
+    })
+
+    cy.visit('/fixtures/experimental-driver-frames.html')
+    cy.get('#hook-ran').should('exist')
+    cy.get('#same').frame().find('#label').should('have.text', 'same-origin')
+    cy.get('#same').frame().find('#hook-ran').should('not.exist')
+    cy.get('#cross').frame().find('#hook-ran').should('not.exist')
+  })
+
+  it('a window:before:load handler that closes over a test variable fails, naming args', (done) => {
+    const token = 'tok_8f2c1a9e'
+
+    failsWith(done, (err) => {
+      expect(err.name).to.eq('ReferenceError')
+      expect(err.message).to.match(TOKEN_NOT_DEFINED)
+      expect(err.message).to.include('A `window:before:load` handler ran inside the AUT')
+      expect(err.message).to.include('`args`')
+    })
+
+    cy.onPage('window:before:load', (win) => {
+      win.localStorage.setItem('auth', token)
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+  })
+
+  it('cy.visit waits for an async window:load handler', () => {
+    cy.onPage('window:load', async (win) => {
+      await new Promise((resolve) => win.setTimeout(resolve, 500))
+      const result = win.document.getElementById('probe-result')
+
+      if (result) {
+        result.textContent = 'async window:load done'
+      }
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.get('#probe-result', { timeout: 0 }).should('have.text', 'async window:load done')
+  })
+
+  it('an async window:load handler that rejects fails the test', (done) => {
+    failsWith(done, (err) => {
+      expect(err.message).to.include('load hook rejected')
+    })
+
+    cy.onPage('window:load', async () => {
+      await null
+      throw new Error('load hook rejected')
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+  })
+
+  it('a window:load handler that throws fails the test', (done) => {
+    failsWith(done, (err) => {
+      expect(err.message).to.include('load hook boom')
+    })
+
+    cy.onPage('window:load', () => {
+      throw new Error('load hook boom')
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+  })
+
+  it('an onBeforeLoad that closes over a test variable fails, naming args', (done) => {
+    const token = 'tok_8f2c1a9e'
+
+    failsWith(done, (err) => {
+      expect(err.name).to.eq('ReferenceError')
+      expect(err.message).to.match(TOKEN_NOT_DEFINED)
+      expect(err.message).to.include('The `onBeforeLoad` callback ran inside the AUT')
+      expect(err.message).to.include('`args`')
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html', {
+      onBeforeLoad (win) {
+        win.localStorage.setItem('auth', token)
+      },
+    })
+  })
+
+  it('cy.stub inside onBeforeLoad fails, pointing to stubbing before cy.visit', (done) => {
+    failsWith(done, (err) => {
+      expect(err.message).to.include('The `onBeforeLoad` callback ran inside the AUT when the experimental driver is enabled, so it can\'t use `cy`')
+      expect(err.message).to.include('cy.window().then((win) => cy.stub(win, \'fetch\'))')
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html', {
+      onBeforeLoad (win) {
+        cy.stub(win, 'fetch')
+      },
+    })
+  })
+
+  it('waits for an async onLoad', () => {
+    cy.visit('/fixtures/experimental-driver-isolation.html', {
+      async onLoad (win) {
+        await new Promise((resolve) => win.setTimeout(resolve, 500))
+        win.document.getElementById('page')!.textContent = 'async onLoad finished'
+      },
+    })
+
+    // no retries, so this only passes if the visit waited for onLoad
+    cy.get('#page', { timeout: 0 }).should('have.text', 'async onLoad finished')
+  })
+
+  it('fails the visit when an async onLoad rejects', (done) => {
+    failsWith(done, (err) => {
+      expect(err.message).to.include('async onLoad boom')
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html', {
+      async onLoad () {
+        await Promise.resolve()
+        throw new Error('async onLoad boom')
+      },
+    })
+  })
 })
 
 // eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module

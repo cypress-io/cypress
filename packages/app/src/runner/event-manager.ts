@@ -184,6 +184,9 @@ export class EventManager {
         case 'remote:window:before:load':
           Cypress.action('app:remote:window:before:load', data)
           break
+        case 'remote:page:hook:errors':
+          Cypress.action('app:remote:page:hook:errors', data)
+          break
         case 'remote:stub:call':
           Cypress.action('app:remote:stub:call', data)
           break

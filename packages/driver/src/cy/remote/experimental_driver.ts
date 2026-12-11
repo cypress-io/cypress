@@ -10,8 +10,9 @@ import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
 import type { Driver } from '../driver/types'
-import { callAgent, isRemoteSubject, serializeCallback } from '.'
+import { callAgent, fromSerializedCallbackError, isRemoteSubject, serializeCallback } from '.'
 import { createRemoteClock } from './clock'
+import { createPageHooks } from './page_hooks'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
 import windowCommands from './commands/window'
@@ -80,6 +81,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
+  const pageHooks = createPageHooks(Cypress, cy, state)
+
   return {
     commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
@@ -142,6 +145,14 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
       $errUtils.logError(Cypress, handlerType, err, handled)
     },
 
+    beforeCommand: pageHooks.sync,
+
+    onListenersRemoved: pageHooks.onListenersRemoved,
+
+    onRemotePageHookErrors: pageHooks.onBeforeLoadErrors,
+
+    runPageLoadHooks: pageHooks.onLoad,
+
     getAutHostname: () => state('autLocation')?.hostname,
 
     createClock: (now, methods) => createRemoteClock(Cypress, now, methods),
@@ -157,6 +168,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
           onLoad: userOptions.onLoad && serializeCallback(userOptions.onLoad),
         }
       },
+
+      fromCallbackError: ({ phase, ...error }) => fromSerializedCallbackError(error, `The \`${phase}\` callback`),
 
       // the runner can't add a hashchange listener to a cross-origin window, so the agent adds one before the hash changes
       changeHash: (url, navigate) => {
