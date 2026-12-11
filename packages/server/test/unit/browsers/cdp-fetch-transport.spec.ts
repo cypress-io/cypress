@@ -1182,6 +1182,19 @@ describe('CdpFetchTransport', () => {
         expect(encoded.body).toBe(originalBody.toString('base64'))
       })
 
+      it('fulfills a 304 that a handler changed to a 200 when middleware removed X-Frame-Options', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseCode: 304,
+          responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }],
+        })
+
+        const encoded = codec.encodeResponse({ ...response, statusCode: 200, body: undefined, headers: {} })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseCode).toBe(200)
+      })
+
       it('continues a document whose frame-blocking headers middleware left alone', () => {
         const codec = createCdpFetchCodec()
         const response = decodePausedDocument(codec, {

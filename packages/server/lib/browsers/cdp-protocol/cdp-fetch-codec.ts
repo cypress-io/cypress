@@ -257,9 +257,9 @@ const FRAME_EMBEDDING_HEADERS = ['x-frame-options', 'content-security-policy']
  * or a frame-ancestors directive still leaves the AUT frame blocked
  * (net::ERR_BLOCKED_BY_RESPONSE). HTML documents are already fulfilled because
  * injection changes their body; this covers the ones Cypress does not inject
- * into, such as an empty error page. A redirect and a 304 are left out: Chrome
- * never frames a redirect, and it fills a 304 from its cache, which a fulfilled
- * response would replace with an empty body.
+ * into, such as an empty error page. A redirect and a response sent on as a
+ * 304 are left out: Chrome never frames a redirect, and it fills a 304 from its
+ * cache, which a fulfilled response would replace with an empty body.
  *
  * A stream-shaped response (bodySkipped) whose content-type changed is
  * continued instead: fulfilling needs the body, and its body was never read.
@@ -292,7 +292,7 @@ function encodePausedResponse (
 
   const frameEmbeddingModified = pausedResponse.documentPause === true
     && pausedResponse.redirectPause !== true
-    && pausedResponse.responseCode !== 304
+    && (response.statusCode ?? pausedResponse.responseCode) !== 304
     && middlewareHeaders !== undefined
     && FRAME_EMBEDDING_HEADERS.some((headerName) => {
       return headerValueOf(middlewareHeaders, headerName) !== headerValueOf(pausedResponse.responseHeaders, headerName)
