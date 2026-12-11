@@ -29,6 +29,7 @@ import { cdpNavigateHistory } from '../../automation/commands/navigate_history'
 import { cdpGetFrameTitle } from '../../automation/commands/get_frame_title'
 import { CdpRemoteAgent, CdpRemoteTabs, RemoteTabs, tabsNotSupported } from '../../automation/commands/remote_agent'
 import { RemoteVisit } from '../../automation/commands/remote_visit'
+import { RemotePageHooks } from '../../automation/commands/remote_page_hooks'
 import type { AutScripts } from '../../automation/commands/remote_visit'
 import { RemoteClock } from '../../automation/commands/remote_clock'
 import { answerRemoteDialog } from '../../automation/commands/remote_dialogs'
@@ -98,6 +99,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private remoteAgent: CdpRemoteAgent
   private remoteTabs: RemoteTabs | undefined
   private remoteVisit: RemoteVisit
+  private remotePageHooks: RemotePageHooks
   private remoteClock: RemoteClock
   private remoteStubs: RemoteStubs
   private remoteErrors: RemoteErrorReports
@@ -147,8 +149,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
         return () => sendDebuggerCommandFn('Page.removeScriptToEvaluateOnNewDocument', { identifier })
       },
-      evaluateInAut: async (expression) => {
-        const { result, exceptionDetails } = await evaluateInFrameContext(expression, sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame())
+      evaluateInAut: async (expression, options) => {
+        const { result, exceptionDetails } = await evaluateInFrameContext(expression, sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame(), options)
 
         if (exceptionDetails) {
           throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
@@ -159,6 +161,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     }
 
     this.remoteVisit = new RemoteVisit(autScripts)
+    this.remotePageHooks = new RemotePageHooks(autScripts)
     this.remoteClock = new RemoteClock(autScripts)
     this.remoteErrors = new RemoteErrorReports(autScripts.evaluateInAut)
     this.evaluateInAut = autScripts.evaluateInAut
@@ -883,6 +886,10 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         return this.remoteVisit.beforeLoad(data)
       case 'remote:visit:on:load':
         return this.remoteVisit.onLoad(data)
+      case 'remote:page:hooks:before:load':
+        return this.remotePageHooks.setBeforeLoad(data.hooks)
+      case 'remote:page:hooks:on:load':
+        return this.remotePageHooks.onLoad(data.hooks)
       default:
         throw new Error(`No automation handler registered for: '${message}'`)
     }

@@ -89,6 +89,76 @@ const locatorUsage = (kind: string) => {
   return 'Pass it to `cy.wrap()` and chain commands off it, such as `.invoke()`, `.its()` or `.should()`.'
 }
 
+// what to use instead of a name read or called on a locator, by the group locators.ts files it under
+const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
+  switch (group) {
+    case 'traversal':
+      return stripIndent`
+        Chain the query off the command instead, so it runs in the AUT:
+
+          cy.get('ul').find('li').should('have.length', 3)`
+    case 'measurement':
+      return stripIndent`
+        Read the element's own measurements in the AUT with \`.its()\` or \`.invoke()\`, or assert on a style with \`.should()\`:
+
+          cy.wrap($el).its('offsetHeight').should('be.gt', 100)
+          cy.wrap($el).invoke('getBoundingClientRect').its('top').should('be.gt', 0)
+          cy.wrap($el).should('have.css', 'background-color', 'rgb(220, 38, 38)')`
+    case 'action':
+      return stripIndent`
+        Act on it with Cypress commands instead:
+
+          cy.wrap($el).click()
+          cy.wrap($el).trigger('mouseover')`
+    case 'index':
+      return stripIndent`
+        It holds no elements to index or count. Assert on how many it finds, or pick one with \`.eq()\` and act on it, read its properties with \`.its()\` or call its methods with \`.invoke()\`:
+
+          cy.wrap($el).should('have.length', 3)
+          cy.wrap($el).eq(0).click()
+          cy.wrap($el).eq(0).its('scrollWidth').should('be.gt', 100)
+          cy.wrap($el).eq(0).invoke('toDataURL')`
+    case 'read':
+      return stripIndent`
+        Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:
+
+          cy.wrap($el).its('textContent').should('include', 'Saved')
+          cy.wrap($el).should('have.attr', 'href', '/checkout')`
+    case 'document_query':
+      return stripIndent`
+        Query the AUT with ${cmd('get')}, or search the document with \`.find()\`:
+
+          cy.get('form')
+          cy.document().find('form')`
+    case 'document_property':
+      return stripIndent`
+        Read or call it in the AUT with \`.its()\` or \`.invoke()\`:
+
+          cy.document().its('${name}')`
+    case 'window_location':
+      return `Read the AUT's location with ${cmd('location')}, ${cmd('url')} or ${cmd('hash')}.`
+    case 'window_document':
+      return `Use ${cmd('document')}, which yields a document locator.`
+    case 'window_scroll':
+      return stripIndent`
+        Scroll the AUT's window with ${cmd('scrollTo')}, and read its position with ${cmd('document')}:
+
+          cy.window().scrollTo(0, 500)
+          cy.document().its('documentElement.scrollTop').should('eq', 500)`
+    case 'window_property':
+      return `The AUT window's values can't be read from the test. ${locatorUsage('window')}`
+    default:
+      if (kind !== 'element') {
+        return locatorUsage(kind)
+      }
+
+      return stripIndent`
+        jQuery's methods aren't available in the AUT. Call the element's own DOM method there with \`.invoke()\`:
+
+          cy.wrap($el).invoke('setAttribute', 'aria-expanded', 'true')`
+  }
+}
+
 const getScreenshotDocsPath = (cmd) => {
   if (cmd === 'Cypress.Screenshot.defaults') {
     return 'screenshot-api'
@@ -1253,6 +1323,15 @@ export default {
     },
   },
 
+  on_page: {
+    experimental_driver_only ({ on }) {
+      return `\`${on}.onPage\` is only available with the experimental driver. Use \`${on}.on('window:before:load', fn)\` or \`${on}.on('window:load', fn)\` instead, or start Cypress with \`CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1\`.`
+    },
+    invalid_arguments ({ event }) {
+      return `\`onPage\` takes \`'window:before:load'\` or \`'window:load'\`, an optional \`{ args }\` object and a handler, as in \`cy.onPage('window:before:load', { args }, (win, args) => {})\`. It was called with the event \`${event}\`.`
+    },
+  },
+
   origin: {
     docsUrl: 'https://on.cypress.io/origin',
     invalid_url_argument: {
@@ -1792,6 +1871,29 @@ export default {
     confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
     stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
     visit_before_load_did_not_run: `${cmd('visit')} could not run its \`onBeforeLoad\` callback in the page before it loaded.`,
+    serialized_callback_reference_error ({ callback, error }) {
+      return stripIndent`
+        ${error}
+
+        ${callback} ran inside the AUT when the experimental driver is enabled, so it can't use variables from the test. If the missing name is one of them, pass its value in with the \`args\` option and read it from the callback's second argument.
+
+        To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
+    },
+    cy_in_serialized_callback ({ callback }) {
+      return `${callback} ran inside the AUT when the experimental driver is enabled, so it can't use \`cy\`. To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
+    },
+    page_event_listener ({ event }) {
+      return `\`${event}\` handlers can't be added with \`on\` when the experimental driver is enabled, because the test can't read the AUT's window. Use \`cy.onPage('${event}', { args }, (win, args) => {})\`, which runs the handler inside the AUT, or \`Cypress.onPage\` for one that lasts the spec.`
+    },
+    page_handler_args ({ event }) {
+      return `The \`args\` of a \`${event}\` handler are sent to the AUT as JSON when the experimental driver is enabled, so they can only hold strings, numbers, booleans, \`null\`, arrays and plain objects, with no cycles.`
+    },
+    page_handlers_not_sent ({ error }) {
+      return `Cypress couldn't add the test's \`window:before:load\` handlers to the AUT, so they wouldn't run on its next page load:\n\n${error}`
+    },
+    page_load_handler_timeout ({ timeout }) {
+      return `A \`window:load\` handler didn't finish within the \`pageLoadTimeout\` of ${timeout}ms. A handler that returns a promise holds up the page load until it settles.`
+    },
     unsupported_argument ({ cmd: command }) {
       return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`
     },
@@ -1821,11 +1923,8 @@ export default {
     unsupported_subject ({ cmd: command }) {
       return `${cmd(command)} does not support this subject when the experimental driver is enabled. A remote subject only chains queries such as \`.get()\`, \`.find()\`, \`.contains()\` and the traversals, \`.frame()\`, \`.shadow()\`, and actions and assertions.`
     },
-    locator_misuse ({ what, kind }) {
-      return stripIndent`
-        \`${what}\` can't be called on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself.
-
-        ${locatorUsage(kind)}`
+    locator_misuse ({ what, name, group, kind }) {
+      return `\`${what}\` can't be used on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself, so nothing can be read from it or called on it in the test.\n\n${locatorMisuseAdvice(kind, name, group)}`
     },
     locator_assertion ({ kind }) {
       if (kind === 'window') {
@@ -1847,7 +1946,7 @@ export default {
         ${cmd('should')} and ${cmd('and')} can't take a callback when the subject is ${aLocator(kind)}, since the ${kind} is in the AUT when the experimental driver is enabled. Use an assertion string, or read the value in the AUT first:
 
           cy.get('button').should('have.text', 'Save')
-          cy.get('button').invoke('text').should((text) => { ... })`
+          cy.get('button').its('textContent').should((text) => { ... })`
     },
   },
 

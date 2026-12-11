@@ -10,7 +10,7 @@ import type { Cfg } from './project-base'
 import type { SocketAllowed } from './util/socket_allowed'
 import { runner } from './controllers/runner'
 import { iframesController } from './controllers/iframes'
-import type { FoundSpec, RemoteUncaughtException } from '@packages/types'
+import type { FoundSpec, RemotePageHookError, RemoteUncaughtException } from '@packages/types'
 import { getCtx } from '@packages/data-context'
 import { tapGraphQLHTTP } from '@packages/data-context/graphql/makeGraphQLServer'
 import type { RemoteStates } from '@packages/network-tools'
@@ -58,6 +58,7 @@ export interface InitializeRoutes {
   browserCookies: DocumentCookieAutomation
   reportAutError: (uncaught: RemoteUncaughtException) => Promise<unknown>
   reportBeforeLoad: (url: string) => Promise<unknown>
+  reportPageHookErrors: (errors: RemotePageHookError[]) => Promise<unknown>
 }
 
 export const createCommonRoutes = ({
@@ -73,6 +74,7 @@ export const createCommonRoutes = ({
   browserCookies,
   reportAutError,
   reportBeforeLoad,
+  reportPageHookErrors,
 }: InitializeRoutes) => {
   const router = Router()
   const { clientRoute, namespace } = config
@@ -274,7 +276,7 @@ export const createCommonRoutes = ({
   })
 
   if ('experimentalDriver' in config && config.experimentalDriver === true) {
-    addRemoteAutRoutes(router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad })
+    addRemoteAutRoutes(router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad, reportPageHookErrors })
   }
 
   // A snapshot can hold other origins' frames, and the proxy routes /__cypress/* to here on every

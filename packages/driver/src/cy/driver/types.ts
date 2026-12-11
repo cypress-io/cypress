@@ -1,5 +1,5 @@
 import type Bluebird from 'bluebird'
-import type { RemoteDialog, RemoteNavigation, RemoteUncaughtException } from '@packages/types'
+import type { RemoteDialog, RemoteNavigation, RemotePageHookError, RemoteUncaughtException, RemoteVisitResult } from '@packages/types'
 import type { RemoteClock } from '../remote/clock'
 import type { ScreenshotPage } from '../commands/screenshot'
 import type { RemoteSnapshot } from '../remote/snapshots'
@@ -14,6 +14,9 @@ interface VisitCallbacks {
   onLoad?: string
 }
 
+// how a page's load handlers ended: `navigatedAway` when the page left before they finished, so its load never ends
+export type PageLoadStatus = 'loaded' | 'failed' | 'navigatedAway'
+
 // How the runner reaches the AUT. Leaving out an optional member keeps cy's default behavior.
 export interface Driver {
   // Registered ahead of the built-in commands. A built-in with the same name as one of these isn't registered.
@@ -26,6 +29,14 @@ export interface Driver {
   onRemoteNavigation?: (navigation: RemoteNavigation) => unknown
   // handles an uncaught error or rejection the server reports from the AUT
   onRemoteUncaughtException?: (uncaught: RemoteUncaughtException) => void
+  // errors the test's page handlers threw in the AUT before the page's scripts ran
+  onRemotePageHookErrors?: (errors: RemotePageHookError[]) => void
+  // runs the test's page handlers once a page has loaded and fails the test with what the first one threw
+  runPageLoadHooks?: () => Bluebird<PageLoadStatus>
+  // cy.reset() removes every cy listener, including the driver's own
+  onListenersRemoved?: () => void
+  // runs before each command, so the AUT is up to date with what the test did before it
+  beforeCommand?: () => Bluebird<unknown>
   // waits for AUT errors thrown before it was called to reach the driver
   flushRemoteErrors?: () => Bluebird<unknown>
   // the AUT's hostname, which cookie commands default their domain to
@@ -54,6 +65,8 @@ export interface Driver {
     // turns the onBeforeLoad and onLoad options into what runs them in the AUT; `args` is only in
     // the experimental driver's VisitOptions type, which the driver's own source doesn't load
     serializeCallbacks: (userOptions: Partial<Cypress.VisitOptions> & { args?: unknown }) => VisitCallbacks
+    // explains an error the callbacks threw only because they ran in the AUT
+    fromCallbackError: (error: NonNullable<RemoteVisitResult['error']>) => Error
     // changes only the hash to `url` with `navigate`, resolving once the AUT's hashchange listeners have run
     changeHash: (url: string, navigate: () => unknown) => Bluebird<unknown>
     // the AUT's current URL, which cy.visit compares with the one it's visiting

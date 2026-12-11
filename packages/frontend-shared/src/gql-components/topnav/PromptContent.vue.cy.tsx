@@ -45,5 +45,7 @@ describe('<PromptContent />', { viewportWidth: 500, viewportHeight: 800 }, () =>
 
     cy.contains('a', 'Introduction to CI')
     .should('have.attr', 'href', 'https://on.cypress.io/ci?utm_medium=CI+Prompt+1&utm_campaign=Learn+More&utm_source=Binary%3A+Launchpad')
+    .find('svg.icon-dark-gray-400')
+    .should('be.visible')
   })
 })

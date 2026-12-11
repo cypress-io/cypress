@@ -47,17 +47,16 @@ describe('experimental driver: navigation in a cross-origin AUT', () => {
 
   context('.visit()', () => {
     it('fires window:load for each visit', () => {
-      const onLoad = cy.spy()
-
-      cy.on('window:load', onLoad)
-
-      cy.visit('/fixtures/primary-origin.html').then(() => {
-        expect(onLoad).to.be.calledOnce
+      // the handler runs in the page, so it leaves its mark there
+      cy.onPage('window:load', (win) => {
+        win.document.body.setAttribute('data-window-load', win.location.pathname)
       })
 
-      cy.visit('http://www.foobar.com:3500/fixtures/dom.html').then(() => {
-        expect(onLoad).to.be.calledTwice
-      })
+      cy.visit('/fixtures/primary-origin.html')
+      cy.get('body').should('have.attr', 'data-window-load', '/fixtures/primary-origin.html')
+
+      cy.visit('http://www.foobar.com:3500/fixtures/dom.html')
+      cy.get('body').should('have.attr', 'data-window-load', '/fixtures/dom.html')
     })
 
     it('supports visiting baseUrl first', () => {
