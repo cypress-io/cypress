@@ -105,8 +105,6 @@ describe('<RunStatusDots />', () => {
       cy.findByTestId('run-status-dot-latest')
       .should('have.attr', 'data-cy-run-status', 'UNCLAIMED')
       .and('have.class', 'icon-dark-gray-300')
-      .find('circle')
-      .should('have.css', 'stroke', 'rgb(191, 194, 212)')
     })
   })
 

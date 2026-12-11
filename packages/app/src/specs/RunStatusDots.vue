@@ -208,7 +208,7 @@ const latestDot = computed(() => {
     case 'RUNNING':
       return { icon: RunningIcon, spin: true, status }
     case 'UNCLAIMED':
-      return { icon: null, spin: false, status }
+      return { icon: IconStatusQueuedOutline, spin: false, status }
     case 'FAILED':
       return { icon: FailedIcon, spin: false, status }
     case 'ERRORED':

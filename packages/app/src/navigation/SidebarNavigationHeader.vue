@@ -27,7 +27,7 @@
         stroke-color="teal-600"
         fill-color="jade-300"
         data-cy="testing-type-e2e"
-        class="shrink-0 mr-[20px]"
+        class="shrink-0 mr-[20px] children:transition children:duration-300"
       />
       <IconComponent
         v-else

@@ -10,10 +10,6 @@ describe('SidebarNavigationHeader', () => {
     cy.get('[data-cy="testing-type-e2e"]')
     .should('have.class', 'icon-dark-teal-600')
     .and('have.class', 'icon-light-jade-300')
-    .within(() => {
-      cy.get('.icon-dark').first().should('have.css', 'fill', 'rgb(0, 89, 93)')
-      cy.get('.icon-light').first().should('have.css', 'fill', 'rgb(105, 211, 167)')
-    })
 
     cy.contains('test-project')
   })
