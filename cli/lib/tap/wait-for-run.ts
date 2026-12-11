@@ -143,7 +143,14 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       return notStarted()
     }
 
+    // A run of this spec already under way when the request came in is not the
+    // requested one, so it neither counts as that run starting nor holds off the
+    // start limit.
     if (runState.state === 'loading' || runState.state === 'running') {
+      if (startTimeOf(runState) !== undefined && !startedAfterRequest(runState, options)) {
+        return notStarted()
+      }
+
       seenInProgress = true
       lastState = runState.state
 
@@ -154,15 +161,22 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       return runState
     }
 
-    return seenInProgress ? undefined : notStarted()
+    return seenInProgress ? undefined : notStarted(runState)
   }
 
-  const notStarted = (): undefined => {
-    if (firstReadAt !== undefined && Date.now() - firstReadAt >= WAIT_START_LIMIT_MS) {
-      throw new TapError('SPEC_START_FAILED', { detail: `"${wanted}" had not started after ${WAIT_START_LIMIT_MS / 1000}s.` })
+  // A spec that fails to build has no start time, so a rebuild that fails as fast as
+  // the page is read looks exactly like the failure already on screen. Once the start
+  // limit passes with that failure still showing, it is the spec's verdict either way.
+  const notStarted = (shown?: TapRunState): WaitedRun['runState'] | undefined => {
+    if (firstReadAt === undefined || Date.now() - firstReadAt < WAIT_START_LIMIT_MS) {
+      return undefined
     }
 
-    return undefined
+    if (shown && isVerdict(shown) && startTimeOf(shown) === undefined) {
+      return shown
+    }
+
+    throw new TapError('SPEC_START_FAILED', { detail: `"${wanted}" had not started after ${WAIT_START_LIMIT_MS / 1000}s.` })
   }
 
   // Waits for the next read, or throws once the deadline has passed. The last wait

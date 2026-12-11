@@ -138,7 +138,7 @@ describe('lib/tap/wait-for-run', () => {
     expect(value?.runState).toEqual(passed(AFTER_REQUEST))
   })
 
-  it('follows a rerun of the same spec to its own verdict', async () => {
+  it('reports the verdict of a rerun that replaced the requested run before it finished', async () => {
     const rerunAt = '2026-12-10T15:30:06.880Z'
 
     readsInTurn(running(), running(rerunAt), failed(rerunAt))
@@ -181,6 +181,16 @@ describe('lib/tap/wait-for-run', () => {
       await settle(waitForRun(options()))
 
       expect(call).toHaveBeenCalledTimes(4)
+    })
+
+    it('is reported as the verdict once the start limit passes with it still showing', async () => {
+      readsAlways(buildFailure)
+
+      const { value, error } = await settle(waitForRun(options()))
+
+      expect(error).toBeUndefined()
+      expect(value?.runState).toEqual(buildFailure)
+      expect(Date.now() - REQUESTED_AT).toBe(WAIT_START_LIMIT_MS)
     })
   })
 
@@ -231,6 +241,23 @@ describe('lib/tap/wait-for-run', () => {
       expect(error).toBeUndefined()
       expect(value?.runState).toEqual(passed(AFTER_REQUEST))
       expect(Date.now() - REQUESTED_AT).toBeGreaterThan(WAIT_START_LIMIT_MS)
+    })
+
+    it('fails when the run already under way at the request keeps running instead of restarting', async () => {
+      readsAlways(running(BEFORE_REQUEST))
+
+      const { error } = await settle(waitForRun(options()))
+
+      expect(error).toMatchObject({ code: 'SPEC_START_FAILED' })
+      expect(Date.now() - REQUESTED_AT).toBe(WAIT_START_LIMIT_MS)
+    })
+
+    it('waits out the run already under way at the request until the requested run starts', async () => {
+      readsInTurn(running(BEFORE_REQUEST), running(BEFORE_REQUEST), running(), passed(AFTER_REQUEST))
+
+      const { value } = await settle(waitForRun(options()))
+
+      expect(value?.runState).toEqual(passed(AFTER_REQUEST))
     })
 
     it('does not apply to a spec that has started, however long it runs', async () => {
