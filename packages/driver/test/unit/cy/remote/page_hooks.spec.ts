@@ -148,12 +148,12 @@ describe('remote page hooks', () => {
       expect(cy.fail).not.toHaveBeenCalled()
     })
 
-    it('fails the test with what an earlier handler threw when a later one navigated away', async () => {
+    it('fails the test with what an earlier handler threw when a later one navigated away, leaving the load to the next page', async () => {
       const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.resolve({ errors: [{ ...hookError, hook: 'window:load' }], navigatedAway: true }))
 
       addLoadHandler(Cypress)
 
-      await expect(pageHooks.onLoad()).resolves.toEqual('failed')
+      await expect(pageHooks.onLoad()).resolves.toEqual('navigatedAway')
       expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('dataset') }), { async: true })
     })
 
