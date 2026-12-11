@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Custom commands</title>
+</head>
+<body>
+  <h1 id="greeting">
+    Welcome
+  </h1>
+  <button id="save">Save</button>
+  <button id="archive" aria-disabled="true">Archive</button>
+  <p id="result"></p>
+
+  <script>
+    document.getElementById('save').addEventListener('click', () => {
+      document.getElementById('result').textContent = 'saved'
+    })
+
+    document.getElementById('archive').addEventListener('click', () => {
+      document.getElementById('result').textContent = 'archived'
+    })
+  </script>
+</body>
+</html>

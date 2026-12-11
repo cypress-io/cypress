@@ -48,6 +48,7 @@ Where the commands that work behave differently from the legacy driver:
 
 - **Commands yield locators, not elements.** A command whose subject would be DOM elements yields an element locator, `cy.document()` yields a document locator and `cy.window()` a window locator. A locator only describes how to find its target in the AUT: the query steps the agent runs there, and a description for the command log. It holds nothing read from the AUT, so it has no `length`, text or attributes. To use one, pass it to `cy.wrap()` and chain commands off it, such as `cy.wrap($el).click()` or `cy.wrap($el).its('textContent')`. The differences:
   - `.then()`, `.each()` and `.within()` callbacks get a locator. `.each()` gets one per element, which finds that element by its index.
+  - Custom commands get a locator as their subject, whatever their `prevSubject`, and so do `Cypress.Commands.overwrite()` callbacks. `prevSubject: 'element'` accepts an element locator. An overwrite can pass the locator straight to `originalFn`, since built-in commands take locators.
   - Each command runs the locator's steps again, so a locator finds whatever matches when the command runs, not the element that matched when it was yielded. A `cy.contains('Save')` locator stops matching once the text changes, and an `.each()` locator finds a different element if the list reorders.
   - Calling a jQuery method on a locator (`$el.text()`) fails with an error that names the alternative for that kind of method, as does indexing one (`$el[0]`). On a document or window locator, so does reading a common property or calling a common method (`doc.title`, `doc.querySelector()`, `win.location`, `win.scrollTo()`). Any other property, `length` included, reads as `undefined`, since Cypress and the libraries it uses probe values for properties such as `then`, `nodeType` and `length`. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
   - Asserting on a locator with `expect()`, comparing locators with `eq`, `equal` or `deep.equal`, and passing a callback to `.should()` or `.and()` when the subject is a locator also fail with an error. Assert with a string (`.should('have.text', 'Save')`), or read the value first: `.its('textContent').should((text) => …)`.
@@ -142,7 +143,40 @@ cy.location('pathname').should('eq', '/checkout')
 cy.window().scrollTo(0, 500)
 ```
 
-Custom commands with `prevSubject: 'document'` or `'window'`: use the subject through Cypress, which the legacy driver runs too.
+Custom commands and overwrites: use the subject through Cypress, which the legacy driver runs too. Read an element subject with `cy.wrap()` and `.its()` or `.invoke()`, which run in the AUT. jQuery's methods aren't available there, so read the DOM property instead, such as `textContent` for `.text()` and `getAttribute` for `.attr()`.
+
+```js
+// before
+Cypress.Commands.add('shouldHaveTrimmedText', { prevSubject: 'element' }, ($el, text) => {
+  expect($el.text().trim()).to.eq(text)
+})
+
+Cypress.Commands.overwrite('click', (originalFn, $el, ...args) => {
+  if ($el.attr('aria-disabled') === 'true') {
+    throw new Error('Clicked a disabled control')
+  }
+
+  return originalFn($el, ...args)
+})
+// after
+Cypress.Commands.add('shouldHaveTrimmedText', { prevSubject: 'element' }, (subject, text) => {
+  cy.wrap(subject).its('textContent').should((content) => {
+    expect(content.trim()).to.eq(text)
+  })
+})
+
+Cypress.Commands.overwrite('click', (originalFn, subject, ...args) => {
+  return cy.wrap(subject).invoke('getAttribute', 'aria-disabled').then((disabled) => {
+    if (disabled === 'true') {
+      throw new Error('Clicked a disabled control')
+    }
+
+    return originalFn(subject, ...args)
+  })
+})
+```
+
+A `prevSubject: 'document'` or `'window'` command gets the document or window locator:
 
 ```js
 Cypress.Commands.add('pressEscape', { prevSubject: 'document' }, (doc) => {
