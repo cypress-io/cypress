@@ -342,7 +342,7 @@ export class RemoteSnapshotStore {
     const cleared = this.cleared
     const canvases: CanvasCapture[] = []
 
-    const document = await serializeTree(automate, context, capture, captured, canvases, this.knownMarkups())
+    const document = await serializeTree(automate, context, capture, captured, canvases, this.holdKnownMarkups(holds))
 
     if (cleared !== this.cleared) {
       return undefined
@@ -382,8 +382,14 @@ export class RemoteSnapshotStore {
     return hash
   }
 
-  private knownMarkups () {
-    return [...this.agentMarkups].filter(([, hash]) => this.blobs.has(hash)).map(([name]) => name)
+  // held until this capture is stored, since the page leaves out the markup it names
+  private holdKnownMarkups (holds: string[]) {
+    return [...this.agentMarkups].filter(([, hash]) => this.blobs.has(hash)).map(([name, hash]) => {
+      holds.push(hash)
+      this.held.set(hash, (this.held.get(hash) ?? 0) + 1)
+
+      return name
+    })
   }
 
   // stores each distinct markup once, apart from the snapshots, which keep its hash in `markup`
@@ -409,8 +415,6 @@ export class RemoteSnapshotStore {
           throw new Error('the page sent markup by a name the server no longer holds')
         }
 
-        holds.push(hash)
-        this.held.set(hash, (this.held.get(hash) ?? 0) + 1)
         this.touch(hash)
       }
 

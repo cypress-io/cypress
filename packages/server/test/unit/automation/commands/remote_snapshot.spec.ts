@@ -237,6 +237,39 @@ describe('remote snapshot store', () => {
     expect(await store.getCompressed(id)).toBeUndefined()
   })
 
+  it('keeps markup it told the page it holds while that page\'s snapshot is read', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const reads = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '', keys: [], scroll: { x: 0, y: 240 } }))))
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let serializing!: () => void
+    const askedToSerialize = new Promise<void>((resolve) => {
+      serializing = resolve
+    })
+    const automate = vi.fn(async (message: string, request: any) => {
+      if (request.method === 'snapshotSerialize' && request.args.known.length) {
+        serializing()
+        await answered
+      }
+
+      return reads(message, request)
+    })
+
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+
+    await askedToSerialize
+    await store.delete([first.id])
+    answer()
+
+    expect(await read(second.id)).toEqual(doc({ scroll: { x: 0, y: 240 } }))
+  })
+
   it('stores an unchanged page once under different ids', async () => {
     const automate = agent(() => ok(doc()))
     const first = await store.capture(automate, { context: {} })

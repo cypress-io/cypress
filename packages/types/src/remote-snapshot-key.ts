@@ -67,14 +67,11 @@ export const applyRemoteSnapshotChanges = (doc: Document, changes: readonly Remo
     }
 
     if (html !== undefined) {
-      // WebKit's setHTMLUnsafe on a template doesn't reach its content
-      if ('localName' in target && target.localName === 'template') {
-        target.innerHTML = html
-      } else if (hasSetHTMLUnsafe(target)) {
-        target.setHTMLUnsafe(html)
-      } else {
+      if (!hasSetHTMLUnsafe(target)) {
         return false
       }
+
+      target.setHTMLUnsafe(html)
     }
 
     return true

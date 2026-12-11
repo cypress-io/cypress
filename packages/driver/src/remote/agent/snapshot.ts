@@ -178,7 +178,7 @@ const isElement = (target: unknown): target is Element => typeof target === 'obj
 
 const OBSERVED = { subtree: true, childList: true, attributes: true, characterData: true }
 
-// by string tag, since WebKit gives a template's content a `host` too
+// by string tag, since a same-origin iframe's shadow roots belong to its realm
 const isShadowRoot = (node: Node): node is ShadowRoot => Object.prototype.toString.call(node) === '[object ShadowRoot]'
 
 const isDocumentOrShadowRoot = (node: Node): node is Document | ShadowRoot => node.nodeType === Node.DOCUMENT_NODE || isShadowRoot(node)
@@ -314,8 +314,10 @@ const watchDocument = (doc: Document): DocumentWatch => {
   const observer = new MutationObserver(note)
 
   const noteScroll = (event: Event) => {
-    if (isElement(event.target)) {
-      watch.scrolled.add(event.target)
+    const [target] = event.composedPath()
+
+    if (isElement(target)) {
+      watch.scrolled.add(target)
     }
   }
 
@@ -365,6 +367,7 @@ const watchDocument = (doc: Document): DocumentWatch => {
 
   watch.observe(doc)
   doc.defaultView?.addEventListener(REMOTE_SHADOW_ATTACHED_EVENT, noteShadowRoot, { capture: true })
+  doc.defaultView?.addEventListener(AGENT_SCROLLED_EVENT, noteScroll, { capture: true, passive: true })
 
   for (const type of ['input', 'change', 'reset', REMOTE_FIELD_SET_EVENT]) {
     doc.defaultView?.addEventListener(type, noteField, { capture: true, passive: true })
@@ -377,12 +380,8 @@ const watchDocument = (doc: Document): DocumentWatch => {
   return watch
 }
 
-const WATCHES_GLOBAL = '__cypressSnapshotWatches'
-const installedWatches = Reflect.get(window, WATCHES_GLOBAL)
-// shared with the other script in this world, as `captures` is
-const watches: WeakMap<Document, DocumentWatch> = installedWatches instanceof WeakMap ? installedWatches : new WeakMap()
-
-Reflect.set(window, WATCHES_GLOBAL, watches)
+const watches = new WeakMap<Document, DocumentWatch>()
+const AGENT_SCROLLED_EVENT = '__cypressAgentScrolled'
 
 const watchOf = (doc: Document) => {
   let watch = watches.get(doc)
@@ -395,9 +394,11 @@ const watchOf = (doc: Document) => {
   return watch
 }
 
-// for a scroll the agent makes, since the next snapshot can come before its `scroll` event
-export const noteScrolled = (el: Element) => {
-  watchOf(el.ownerDocument).scrolled.add(el)
+// for a scroll the agent makes, since the next snapshot can come before its `scroll` event. An event,
+// so a parent frame's agent that captures this document in its own world sees it too.
+const noteScrolledHere = (el: Element) => {
+  watchOf(el.ownerDocument)
+  el.dispatchEvent(new CustomEvent(AGENT_SCROLLED_EVENT, { bubbles: true, composed: true }))
 }
 
 // A template's content is a fragment apart from the page, as is each nested template's content
@@ -914,12 +915,7 @@ interface SetHTMLUnsafe {
 
 const hasSetHTMLUnsafe = (node: object): node is SetHTMLUnsafe => typeof Reflect.get(node, 'setHTMLUnsafe') === 'function'
 
-// a template's content through innerHTML, which WebKit's getHTML and setHTMLUnsafe don't reach
 const htmlOf = (node: Element | ShadowRoot, shadowRoots: ShadowRoot[]): string => {
-  if (isElement(node) && isTag(node, 'template')) {
-    return node.innerHTML
-  }
-
   const getHTML = Reflect.get(node, 'getHTML')
 
   if (typeof getHTML !== 'function') {
@@ -976,13 +972,11 @@ const roundTrips = (node: Element | ShadowRoot, html: string, inner: readonly Li
     const context = inertDocument.createElementNS(like.namespaceURI, like.localName)
     const target: Element | ShadowRoot = isShadowRoot(node) ? context.attachShadow({ mode: 'open' }) : context
 
-    if (isTag(context, 'template')) {
-      context.innerHTML = html
-    } else if (hasSetHTMLUnsafe(target)) {
-      target.setHTMLUnsafe(html)
-    } else {
+    if (!hasSetHTMLUnsafe(target)) {
       return false
     }
+
+    target.setHTMLUnsafe(html)
 
     const parsedRoots: ShadowRoot[] = []
 
@@ -1091,6 +1085,10 @@ const changesSince = (current: Document, delta: DeltaState, hosts: readonly Live
     const change: RemoteSnapshotChange = { path: isShadowRoot(node) ? [...steps, 'shadow'] : steps }
 
     if (isElement(node) && delta.attributes.has(node)) {
+      if (isPassword(node) && node.hasAttribute('value')) {
+        return undefined
+      }
+
       change.attributes = Array.from(node.attributes, ({ name, value }): [string, string] => [name, value])
       size += change.attributes.reduce((total, [name, value]) => total + name.length + value.length, 0)
     }
@@ -1153,6 +1151,27 @@ const capturedFrame = (el: HTMLIFrameElement | HTMLFrameElement, context: Captur
 // each template's content as the last capture saw it
 const sentTemplates = new WeakMap<Element, string>()
 
+// A template's content is a fragment apart from the page, which this path doesn't observe, so each
+// capture compares it with the last capture's
+const changedTemplates = (roots: readonly (Document | ShadowRoot)[]) => {
+  const changed: Element[] = []
+
+  roots.forEach((root) => {
+    root.querySelectorAll('template').forEach((template) => {
+      const html = template.innerHTML
+      const sent = sentTemplates.get(template)
+
+      if (sent !== undefined && sent !== html) {
+        changed.push(template)
+      }
+
+      sentTemplates.set(template, html)
+    })
+  })
+
+  return changed
+}
+
 // Reads a document without changing it. The markup is sent once and then what changed since, so a
 // snapshot reads only what its watch saw change, and the elements it records state for.
 const captureDelta = (current: Document, watch: DocumentWatch, context: CaptureContext): DeltaDocument | undefined => {
@@ -1161,19 +1180,7 @@ const captureDelta = (current: Document, watch: DocumentWatch, context: CaptureC
   const hosts = liveHosts(watch, current)
   const liveRoots: (Document | ShadowRoot)[] = [current, ...hosts.map(({ shadowRoot }) => shadowRoot)]
 
-  // WebKit reports no mutations in a template's content to this world
-  liveRoots.forEach((root) => {
-    root.querySelectorAll('template').forEach((template) => {
-      const html = template.innerHTML
-      const sent = sentTemplates.get(template)
-
-      if (sent !== undefined && sent !== html) {
-        watch.delta?.children.add(template)
-      }
-
-      sentTemplates.set(template, html)
-    })
-  })
+  changedTemplates(liveRoots).forEach((template) => watch.delta?.children.add(template))
 
   let delta = watch.delta
   let changes = delta && changesSince(current, delta, hosts)
@@ -1368,6 +1375,7 @@ const copiedIn = (captured: CapturedDocument): number => {
 }
 
 interface KeptCapture {
+  read?: boolean
   remoteFrames: Element[]
   encoding: Promise<string | undefined>[]
   // until serialized
@@ -1379,16 +1387,13 @@ interface KeptCapture {
 // The server hops into a capture's cross-origin iframes by index, and serializes it and collects its
 // canvases after the test has moved on, while later captures in this frame may run
 const KEPT_CAPTURES = 8
+// captures the server hasn't read yet are kept past KEPT_CAPTURES, up to this many, since one whose
+// frame's hop failed is never read
+const MAX_UNREAD_CAPTURES = 64
 // Copies not yet serialized hold their elements in the page's memory. Past this many, the oldest are
 // serialized at once, which the command waits for.
 const MAX_UNSERIALIZED_ELEMENTS = 200_000
-const CAPTURES_GLOBAL = '__cypressSnapshotCaptures'
-const installed = Reflect.get(window, CAPTURES_GLOBAL)
-// shared by the snapshot-only script and the agent, which installs beside it in the same world and
-// then answers the calls for captures the snapshot-only script took
-const captures: Map<string, KeptCapture> = installed instanceof Map ? installed : new Map()
-
-Reflect.set(window, CAPTURES_GLOBAL, captures)
+const captures = new Map<string, KeptCapture>()
 
 const serializeKept = (kept: KeptCapture) => {
   if (kept.captured) {
@@ -1419,7 +1424,7 @@ const keepWithinBudget = (adding: number) => {
 
 // A subject in an iframe is marked in that frame's agent, which only the capture of that frame
 // sees, so a snapshot with a `mark` captures every iframe through its own hop.
-export const captureForServer = (capture: string, highlight: ReadonlySet<Element> = new Set(), mark?: string) => {
+const captureForServerHere = (capture: string, highlight: ReadonlySet<Element> = new Set(), mark?: string) => {
   const context: CaptureContext = { highlight, subjectPath: withAncestors(highlight), hopFrames: mark !== undefined, remoteFrames: [], encoding: [] }
   const captured = captureDocument(document, context)
   const copied = copiedIn(captured)
@@ -1427,7 +1432,11 @@ export const captureForServer = (capture: string, highlight: ReadonlySet<Element
 
   keepWithinBudget(copied)
   captures.set(capture, { remoteFrames, encoding, captured, copied })
-  Array.from(captures.keys()).slice(0, -KEPT_CAPTURES).forEach((key) => captures.delete(key))
+
+  const keys = Array.from(captures.keys())
+
+  keys.filter((key) => captures.get(key)?.read).slice(0, -KEPT_CAPTURES).forEach((key) => captures.delete(key))
+  keys.filter((key) => !captures.get(key)?.read).slice(0, -MAX_UNREAD_CAPTURES).forEach((key) => captures.delete(key))
 
   return { remoteFrames: remoteFrames.length }
 }
@@ -1457,7 +1466,7 @@ const withoutKnownMarkup = (doc: RemoteSnapshotDocument, known: ReadonlySet<stri
 }
 
 // the capture's document as the runner restores it, once the page is idle when it holds a copy
-export const serializeCapture = async (capture: string, known: string[] = []): Promise<RemoteSnapshotDocument> => {
+const serializeCaptureHere = async (capture: string, known: string[] = []): Promise<RemoteSnapshotDocument> => {
   if (captures.get(capture)?.copied) {
     await idle()
   }
@@ -1471,12 +1480,13 @@ export const serializeCapture = async (capture: string, known: string[] = []): P
 
   // the server reads each capture once
   kept.serialized = undefined
+  kept.read = true
 
   return withoutKnownMarkup(serialized, new Set(known))
 }
 
 // each canvas's PNG data URL by its `canvasEncoding`, or undefined when it can't be read
-export const captureCanvases = async (capture: string) => {
+const captureCanvasesHere = async (capture: string) => {
   const kept = captures.get(capture)
 
   if (!kept) {
@@ -1490,7 +1500,7 @@ export const captureCanvases = async (capture: string) => {
   return Promise.all(encoding)
 }
 
-export const snapshotFrameOwner = ([{ capture, index }]: [SnapshotFrameStep]): Element | string => {
+const snapshotFrameOwnerHere = ([{ capture, index }]: [SnapshotFrameStep]): Element | string => {
   const el = captures.get(capture)?.remoteFrames[index]
 
   if (!el) {
@@ -1499,3 +1509,35 @@ export const snapshotFrameOwner = ([{ capture, index }]: [SnapshotFrameStep]): E
 
   return el.isConnected ? el : 'it was removed from the page after the snapshot'
 }
+
+const here = {
+  noteScrolled: noteScrolledHere,
+  captureForServer: captureForServerHere,
+  serializeCapture: serializeCaptureHere,
+  captureCanvases: captureCanvasesHere,
+  snapshotFrameOwner: snapshotFrameOwnerHere,
+}
+
+type SnapshotModule = typeof here
+
+const isSnapshotModule = (value: unknown): value is SnapshotModule => {
+  return typeof value === 'object' && value !== null && Object.keys(here).every((name) => typeof Reflect.get(value, name) === 'function')
+}
+
+// The snapshot-only script and the agent both bundle this module and can run in the same world. The
+// first to load keeps the watches and captures, so each sees the other's captures and page state.
+const MODULE_GLOBAL = '__cypressSnapshotModule'
+const installedModule: unknown = Reflect.get(window, MODULE_GLOBAL)
+const snapshotModule = isSnapshotModule(installedModule) ? installedModule : here
+
+Reflect.set(window, MODULE_GLOBAL, snapshotModule)
+
+export const noteScrolled: SnapshotModule['noteScrolled'] = (el) => snapshotModule.noteScrolled(el)
+
+export const captureForServer: SnapshotModule['captureForServer'] = (...args) => snapshotModule.captureForServer(...args)
+
+export const serializeCapture: SnapshotModule['serializeCapture'] = (...args) => snapshotModule.serializeCapture(...args)
+
+export const captureCanvases: SnapshotModule['captureCanvases'] = (capture) => snapshotModule.captureCanvases(capture)
+
+export const snapshotFrameOwner: SnapshotModule['snapshotFrameOwner'] = (steps) => snapshotModule.snapshotFrameOwner(steps)

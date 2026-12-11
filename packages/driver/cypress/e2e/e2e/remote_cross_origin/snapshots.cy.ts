@@ -345,6 +345,16 @@ describe('experimental driver: command log snapshots', () => {
     })
   })
 
+  it('keeps a password out of the snapshot when the app sets it as an attribute later', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<input type="password" id="later-password">')`)
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('later-password').setAttribute('value', 'Babbage-Engine-1837')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(JSON.stringify(doc)).not.to.include('Babbage-Engine')
+    })
+  })
+
   it('captures a value the app sets without an input event', () => {
     cy.then(() => takeSnapshot())
     runInAut(`document.getElementById('text').value = 'set by the app'`)
@@ -425,6 +435,22 @@ describe('experimental driver: command log snapshots', () => {
     })
 
     cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('<span>after</span>')
+    })
+  })
+
+  it('captures a change inside a template in a page it copies', () => {
+    // the page changes the template on a timer, so nothing else changes between the snapshots
+    runInAut(`const table = document.createElement('table'); table.appendChild(document.createElement('tr')); document.body.appendChild(table); document.body.insertAdjacentHTML('beforeend', '<template id="copied-tpl"><span>before</span></template>'); setTimeout(() => { document.getElementById('copied-tpl').content.firstChild.textContent = 'after' }, 1000)`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes, 'a copy').to.be.undefined
+      expect(markupOf(doc)).to.include('<span>before</span>')
+    })
+
+    // a signal on the page to wait for would itself be a change, which refreshes the copy
+    // eslint-disable-next-line cypress/no-unnecessary-waiting
+    cy.wait(1500)
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
       expect(markupOf(doc)).to.include('<span>after</span>')
     })
