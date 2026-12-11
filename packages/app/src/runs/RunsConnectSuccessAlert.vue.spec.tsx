@@ -12,6 +12,8 @@ describe('<RunConnectSuccessAlert />', { viewportHeight: 400 }, () => {
         )
       },
     })
+
+    cy.get('svg.icon-dark-jade-500').should('have.length', 2).and('be.visible')
   })
 
   // https://github.com/cypress-io/cypress/issues/21856

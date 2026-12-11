@@ -21,8 +21,16 @@
         :gql="props.gql"
         @close="showModal = false"
       />
-      <component
-        :is="testingType.icon"
+      <IconTestingTypeE2ESolid
+        v-if="testingType === 'e2e'"
+        size="24"
+        stroke-color="teal-600"
+        fill-color="jade-300"
+        data-cy="testing-type-e2e"
+        class="shrink-0 mr-[20px]"
+      />
+      <IconComponent
+        v-else
         class="
             shrink-0 h-[24px]
             mr-[20px] w-[24px]
@@ -65,9 +73,8 @@ import { gql, useSubscription } from '@urql/vue'
 import type { SidebarNavigationHeaderFragment } from '../generated/graphql'
 import Tooltip from '@packages/frontend-shared/src/components/Tooltip.vue'
 import SwitchTestingTypeModal from './SwitchTestingTypeModal.vue'
-import IconE2E from '~icons/cy/testing-type-e2e-solid-simple'
 import IconComponent from '~icons/cy/testing-type-component-solid_x24'
-import { IconLoading } from '@cypress-design/vue-icon'
+import { IconLoading, IconTestingTypeE2ESolid } from '@cypress-design/vue-icon'
 import { SidebarNavigationHeaderBranchChangeDocument } from '../generated/graphql-test'
 
 gql`
@@ -100,19 +107,6 @@ const props = defineProps<{
   isNavBarExpanded: boolean
 }>()
 
-const TESTING_TYPE_MAP = {
-  e2e: {
-    name: 'E2E Testing',
-    icon: IconE2E,
-  },
-  component: {
-    name: 'Component Testing',
-    icon: IconComponent,
-  },
-} as const
-
-const testingType = computed(() => {
-  return props.gql?.currentProject?.currentTestingType ? TESTING_TYPE_MAP[props.gql?.currentProject.currentTestingType] : null
-})
+const testingType = computed(() => props.gql?.currentProject?.currentTestingType ?? null)
 
 </script>

@@ -63,8 +63,9 @@
           Learn the basics of running Cypress in CI.
         </p>
       </div>
-      <i-cy-arrow-outline-right
-        class="h-[20px] transform transition-transform ease-in w-[20px] duration-200 icon-dark-gray-400 group-hocus:translate-x-[2px]"
+      <IconArrowRightLarge
+        stroke-color="gray-400"
+        class="h-[20px] transform transition-transform ease-in w-[20px] duration-200 group-hocus:translate-x-[2px]"
       />
     </ExternalLink>
   </div>
@@ -138,6 +139,7 @@ import type { LinkWithParams } from '@packages/frontend-shared/src/utils/getUrlW
 import { getUrlWithParams } from '@packages/frontend-shared/src/utils/getUrlWithParams'
 import { useTimeout } from '@vueuse/core'
 import { computed } from 'vue'
+import { IconArrowRightLarge } from '@cypress-design/vue-icon'
 import type { DocsMenuVariant } from './DocsMenuContent.vue'
 import CircleCI from '@packages/frontend-shared/src/assets/logos/circleci.svg?url'
 import GitHubActions from '@packages/frontend-shared/src/assets/logos/github-actions.svg?url'

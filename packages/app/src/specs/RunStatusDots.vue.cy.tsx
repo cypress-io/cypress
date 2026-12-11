@@ -102,6 +102,11 @@ describe('<RunStatusDots />', () => {
       cy.findAllByTestId('run-status-dot-1').should('have.class', 'icon-light-gray-300')
       cy.findAllByTestId('run-status-dot-2').should('have.class', 'icon-light-gray-300')
       cy.findAllByTestId('run-status-dot-latest').should('not.have.class', 'animate-spin')
+      cy.findByTestId('run-status-dot-latest')
+      .should('have.attr', 'data-cy-run-status', 'UNCLAIMED')
+      .and('have.class', 'icon-dark-gray-300')
+      .find('circle')
+      .should('have.css', 'stroke', 'rgb(191, 194, 212)')
     })
   })
 
