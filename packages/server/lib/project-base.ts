@@ -634,6 +634,9 @@ export class ProjectBase extends EE {
       },
 
       onMocha: async (event, runnable) => {
+        // run mode's idle backstop counts every test and hook event as progress
+        this.emit('mocha:event', event)
+
         // bail if we dont have a
         // reporter instance
         if (!reporterInstance) {

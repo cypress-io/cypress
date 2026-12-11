@@ -820,6 +820,20 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/renderer-process-crashed`
   },
+  IDLE_TIMEOUT_EXCEEDED: (arg1: { browserName: string, idleDuration: string, envVarName: string, duringTest: boolean }) => {
+    const outcome = arg1.duringTest ?
+      'We have failed the current test and will skip the remaining specs.' :
+      'No test was running. We will skip the remaining specs.'
+
+    return errTemplate`\
+        Cypress made no progress for ${fmt.highlight(arg1.idleDuration)}, so it is ending the run.
+
+        No test or hook started or finished in ${fmt.highlight(arg1.browserName)} during that time. This usually means the page stopped responding, for example because the application blocked its main thread or the browser tab crashed. It can also mean Cypress was waiting on something that never replied.
+
+        ${fmt.off(outcome)}
+
+        To change the limit, set ${fmt.highlight(arg1.envVarName)} to a number of milliseconds. Set it to ${fmt.highlight('0')} to turn this check off.`
+  },
   BROWSER_CRASHED: (browserName: string, code: string | number, signal: string) => {
     return errTemplate`\
         We detected that the ${fmt.highlight(browserName)} process just crashed with code '${fmt.highlight(code)}' and signal '${fmt.highlight(signal)}'.

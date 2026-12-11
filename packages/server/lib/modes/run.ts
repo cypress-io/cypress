@@ -34,6 +34,9 @@ import { passWithNoTests } from './pass-with-no-tests'
 import type { EmptyRunOptions } from './pass-with-no-tests'
 import type { CypressError } from '@packages/errors'
 import { isRunningAsElectronProcess } from '../util/electron-app'
+import { getIdleLimitMs, IDLE_LIMIT_ENV_VAR, RunIdleBackstop } from '../util/run_idle_backstop'
+import { GracefulExit } from '../util/graceful-exit'
+import * as humanTime from '../util/human_time'
 
 type SetScreenshotMetadata = (data: TakeScreenshotProps) => void
 export type ScreenshotMetadata = ReturnType<typeof screenshotMetadata>
@@ -63,6 +66,88 @@ function isWebKitRecordingVideo (browser: Browser, videoRecording?: VideoRecordi
 
 let earlyExitTerminator = new EarlyExitTerminator()
 
+let idleBackstop: RunIdleBackstop | undefined
+// Set when the idle backstop fires: the spec that was running finishes and no further spec starts
+let stopRunAfterCurrentSpec = false
+// True from the start of a spec until its tests end. If the backstop fires in that window, it fails the running test
+let isRunningTests = false
+let idleBackstopForcedExit: NodeJS.Timeout | undefined
+
+// Once the backstop has fired the browser may never answer, so each end-of-spec step that waits on it gets this long
+const IDLE_BACKSTOP_STEP_TIMEOUT_MS = 10_000
+// Ends the process if the run still hasn't exited this long after the backstop fired, for example because `after:run` hangs
+const IDLE_BACKSTOP_FORCED_EXIT_MS = 2 * 60_000
+
+async function unlessIdleBackstopFired<T> (stepName: string, step: Promise<T>): Promise<T | undefined> {
+  if (!idleBackstop?.fired) return step
+
+  let timer: NodeJS.Timeout | undefined
+
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      debug('%s did not finish within %dms of the idle backstop firing, moving on', stepName, IDLE_BACKSTOP_STEP_TIMEOUT_MS)
+      resolve(undefined)
+    }, IDLE_BACKSTOP_STEP_TIMEOUT_MS)
+  })
+
+  try {
+    return await Promise.race([step, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function disarmIdleBackstop () {
+  idleBackstop?.disarm()
+  clearTimeout(idleBackstopForcedExit)
+  idleBackstopForcedExit = undefined
+}
+
+function armIdleBackstop (options: { project: Project, browser: Browser, onError: (err: Error) => void }) {
+  const { project, browser, onError } = options
+
+  disarmIdleBackstop()
+  idleBackstop = undefined
+  stopRunAfterCurrentSpec = false
+
+  const limitMs = getIdleLimitMs()
+
+  if (!limitMs) return
+
+  idleBackstop = new RunIdleBackstop({
+    limitMs,
+    onFire: () => {
+      stopRunAfterCurrentSpec = true
+
+      const err = errors.get('IDLE_TIMEOUT_EXCEEDED', {
+        browserName: browser.displayName,
+        idleDuration: humanTime.long(limitMs, false),
+        envVarName: IDLE_LIMIT_ENV_VAR,
+        duringTest: isRunningTests,
+      })
+
+      idleBackstopForcedExit = setTimeout(() => {
+        debug('run did not exit within %dms of the idle backstop firing, forcing exit', IDLE_BACKSTOP_FORCED_EXIT_MS)
+        void GracefulExit.exitGracefully(1)
+      }, IDLE_BACKSTOP_FORCED_EXIT_MS).unref()
+
+      if (isRunningTests) {
+        onError(err)
+
+        return
+      }
+
+      // No test to fail, so no spec results to keep: report the error and end the run here
+      console.log('')
+      errors.log(err)
+      void GracefulExit.exitGracefully(1)
+    },
+  })
+
+  project.on('mocha:event', () => idleBackstop?.progress())
+  idleBackstop.arm()
+}
+
 const relativeSpecPattern = (projectRoot, pattern) => {
   if (typeof pattern === 'string') {
     return pattern.replace(`${projectRoot}/`, '')
@@ -74,8 +159,16 @@ const relativeSpecPattern = (projectRoot, pattern) => {
 const iterateThroughSpecs = function (options: { specs: SpecFile[], runEachSpec: RunEachSpec, beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, config: Cfg }) {
   const { specs, runEachSpec, beforeSpecRun, afterSpecRun, config } = options
 
-  const serial = () => {
-    return Bluebird.mapSeries(specs, runEachSpec)
+  const serial = async () => {
+    const runs: unknown[] = []
+
+    for (const [index, spec] of specs.entries()) {
+      runs.push(await runEachSpec(spec, index, specs.length))
+
+      if (stopRunAfterCurrentSpec) break
+    }
+
+    return runs
   }
 
   const ranSpecs: SpecFile[] = []
@@ -106,6 +199,8 @@ const iterateThroughSpecs = function (options: { specs: SpecFile[], runEachSpec:
     runs.push(results)
 
     await afterSpecRun(specObject, results, config)
+
+    if (stopRunAfterCurrentSpec) return runs
 
     // recurse
     return parallelAndSerialWithRecord(runs)
@@ -663,6 +758,8 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
 
   const results = await listenForProjectEnd(project, exit)
 
+  isRunningTests = false
+
   debug('received project end')
 
   _.defaults(results, {
@@ -682,7 +779,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
   debug('received videoController %o', { videoController })
 
   if (videoController && !skippedSpec) {
-    await flushVideoFrames(videoController)
+    await unlessIdleBackstopFired('flushing video frames', flushVideoFrames(videoController))
   }
 
   if (screenshots) {
@@ -706,7 +803,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
     }
 
     try {
-      await videoController.endVideoCapture(!skippedSpec)
+      await unlessIdleBackstopFired('ending video capture', videoController.endVideoCapture(!skippedSpec))
       debug('ended video capture')
     } catch (err) {
       videoCaptureFailed = true
@@ -727,7 +824,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
   await runEvents.execute('after:spec', publicSpec, publicResults)
   afterSpecSpan?.end()
 
-  await protocolManager?.afterSpec()
+  await unlessIdleBackstopFired('Test Replay after spec', Promise.resolve(protocolManager?.afterSpec()))
 
   const videoName = videoRecording?.api.videoName
   const videoExists = videoName && await fs.pathExists(videoName)
@@ -765,7 +862,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
   // per spec anyway (see isWebKitRecordingVideo), so skip it.
   if (usingExperimentalSingleTabMode && !isLastSpec && !isWebKitRecordingVideo(browser, videoRecording)) {
     debug('single-tab mode: destroying AUT before next spec')
-    await project.server.destroyAut()
+    await unlessIdleBackstopFired('destroying the AUT', Promise.resolve(project.server.destroyAut()))
 
     // Even though single-tab mode intentionally keeps the same browser tab open
     // between specs, we still need to reset the server's network/proxy state so it
@@ -785,7 +882,7 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
 
     const resetTabsStartedAt = Date.now()
 
-    await openProject.resetBrowserTabsForNextSpec(shouldKeepTabOpen)
+    await unlessIdleBackstopFired('resetting browser tabs', openProject.resetBrowserTabsForNextSpec(shouldKeepTabOpen))
 
     debug('resetBrowserTabsForNextSpec completed in %dms', Date.now() - resetTabsStartedAt)
 
@@ -1011,6 +1108,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
   afterRunSpan?.end()
 
   await writeOutput(outputPath, publicResults)
+  disarmIdleBackstop()
   runSpan?.end()
 
   return results
@@ -1020,6 +1118,9 @@ async function runSpec (config, spec: SpecWithRelativeRoot, options: { project: 
   const { project, browser, onError } = options
   // waitForTestsToFinishRunning replaces the terminator once this spec finishes
   const specEarlyExitTerminator = earlyExitTerminator
+
+  isRunningTests = true
+  idleBackstop?.progress()
 
   const { isHeadless } = browser
 
@@ -1254,6 +1355,9 @@ async function ready (options: ReadyOptions) {
   if (browser.family === 'chromium') {
     runChromePolicyCheck(onWarning)
   }
+
+  // @ts-expect-error - browser is not typed correctly
+  armIdleBackstop({ project, browser, onError })
 
   async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
     const results = await runSpecs({

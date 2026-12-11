@@ -1,0 +1,7 @@
+[31mCypress made no progress for [33m60 minutes[39m[31m, so it is ending the run.[39m
+[31m[39m
+[31mNo test or hook started or finished in [33mFirefox[39m[31m during that time. This usually means the page stopped responding, for example because the application blocked its main thread or the browser tab crashed. It can also mean Cypress was waiting on something that never replied.[39m
+[31m[39m
+[31mNo test was running. We will skip the remaining specs.[39m
+[31m[39m
+[31mTo change the limit, set [33mCYPRESS_IDLE_TIMEOUT[39m[31m to a number of milliseconds. Set it to [33m0[39m[31m to turn this check off.[39m

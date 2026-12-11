@@ -165,6 +165,7 @@ describe('config/src/project/utils', () => {
         CYPRESS_INTERNAL_ENV: 'value',
         CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM: '4',
         CYPRESS_AGENT_MODE: '1',
+        CYPRESS_IDLE_TIMEOUT: '600000',
       } as unknown as NodeJS.ProcessEnv
 
       expect(getProcessEnvVars(envs)).toEqual({})

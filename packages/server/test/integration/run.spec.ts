@@ -355,6 +355,48 @@ describe('lib/modes/run', () => {
     expect(launches.find(({ spec }) => spec === 'baz.cy.ts')?.shouldLaunchNewTab).toBe(true)
   })
 
+  describe('idle backstop', () => {
+    it('fails the hung spec and skips the remaining specs when the run makes no progress', async () => {
+      process.env.CYPRESS_IDLE_TIMEOUT = '1000'
+
+      const launches: string[] = []
+
+      endFirstSpecOnEarlyExit(launches)
+
+      vi.spyOn(OpenProject.prototype, 'launch').mockImplementation(((_browser, spec) => {
+        launches.push(spec as unknown as string)
+
+        return Promise.resolve()
+      }) as any)
+
+      const exitEarly = vi.mocked(EarlyExitTerminator.prototype.exitEarly)
+
+      const results = await run(options, Promise.resolve())
+
+      expect(launches).toEqual(['foo.cy.ts'])
+      expect(exitEarly).toHaveBeenCalledOnce()
+      expect(exitEarly.mock.calls[0][0]).toMatchObject({ type: 'IDLE_TIMEOUT_EXCEEDED' })
+      expect(results.runs).toHaveLength(1)
+      expect(results.totalFailed).toBe(1)
+    })
+
+    it('stays off when CYPRESS_IDLE_TIMEOUT is unset', async () => {
+      delete process.env.CYPRESS_IDLE_TIMEOUT
+
+      const launches: string[] = []
+
+      vi.spyOn(OpenProject.prototype, 'launch').mockImplementation(((_browser, spec) => {
+        launches.push(spec as unknown as string)
+
+        return Promise.resolve()
+      }) as any)
+
+      await run(options, Promise.resolve())
+
+      expect(launches).toEqual(['foo.cy.ts', 'bar.cy.ts', 'baz.cy.ts'])
+    })
+  })
+
   describe('experimentalSingleTabRunMode', () => {
     // In single-tab run mode the browser tab is intentionally kept open between
     // specs, so the default per-tab teardown (which closes the tab and then calls

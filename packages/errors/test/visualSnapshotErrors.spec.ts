@@ -650,6 +650,12 @@ describe('visual error templates', () => {
         default: ['Electron'],
       }
     },
+    IDLE_TIMEOUT_EXCEEDED: () => {
+      return {
+        default: [{ browserName: 'Chrome', idleDuration: '60 minutes', envVarName: 'CYPRESS_IDLE_TIMEOUT', duringTest: true }],
+        noTestRunning: [{ browserName: 'Firefox', idleDuration: '60 minutes', envVarName: 'CYPRESS_IDLE_TIMEOUT', duringTest: false }],
+      }
+    },
     BROWSER_CRASHED: () => {
       return {
         default: ['Chrome', 'code', 'signal'],
