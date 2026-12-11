@@ -35,6 +35,12 @@ export const WAIT_SETTLE_LIMIT_MS = 60_000
  */
 export const WAIT_START_LIMIT_MS = 60_000
 
+/**
+ * How long past --wait-timeout a read may still answer. The last read is made at the
+ * deadline itself, so without this its verdict would always lose to the timeout.
+ */
+export const WAIT_FINAL_READ_GRACE_MS = 2_000
+
 // The failures a page that is still launching or reloading answers with. Any other
 // failure, such as the session exiting, ends the wait at once.
 const SETTLING_CODES: ReadonlySet<string> = new Set(['NO_BROWSER_ATTACHED', 'BINDING_NOT_FOUND', 'CDP_UNREACHABLE', 'STALE_HANDLE', 'RENDERER_UNRESPONSIVE'])
@@ -192,6 +198,12 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
     await new Promise((resolve) => setTimeout(resolve, Math.min(interval, deadline - now)))
   }
 
+  let expiryTimer: ReturnType<typeof setTimeout> | undefined
+
+  // Once a verdict is in hand nothing can time the wait out, not even closing the
+  // connection it was read over.
+  const disarmExpiry = (): void => clearTimeout(expiryTimer)
+
   // A read that hangs is bounded by the per-read timeout, which can be longer than
   // what is left of --wait-timeout, so the deadline is enforced around it too.
   const beforeDeadline = async <T>(work: Promise<T>): Promise<T> => {
@@ -199,19 +211,17 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       return work
     }
 
-    let timer: ReturnType<typeof setTimeout> | undefined
-
     // The read left behind still settles later; its failure is no longer anyone's to report.
     work.catch(() => {})
 
     const expiry = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(timedOut()), Math.max(deadline - Date.now(), 0))
+      expiryTimer = setTimeout(() => reject(timedOut()), Math.max(deadline - Date.now(), 0) + WAIT_FINAL_READ_GRACE_MS)
     })
 
     try {
       return await Promise.race([work, expiry])
     } finally {
-      clearTimeout(timer)
+      disarmExpiry()
     }
   }
 
@@ -230,6 +240,8 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
           settlingSince = undefined
 
           if (verdict) {
+            disarmExpiry()
+
             return verdict
           }
 

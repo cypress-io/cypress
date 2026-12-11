@@ -4,7 +4,7 @@ import { resolveLiveSession } from '../../../lib/cypress-sessions'
 import type { LiveSessionState } from '../../../lib/cypress-sessions'
 import { withTapConnection } from '../../../lib/tap/tap-connection'
 import type { TapConnection } from '../../../lib/tap/tap-connection'
-import { waitForRun, WAIT_POLL_INTERVAL_MS, WAIT_SETTLE_LIMIT_MS, WAIT_SLOW_POLL_AFTER_MS, WAIT_SLOW_POLL_INTERVAL_MS, WAIT_START_LIMIT_MS } from '../../../lib/tap/wait-for-run'
+import { waitForRun, WAIT_FINAL_READ_GRACE_MS, WAIT_POLL_INTERVAL_MS, WAIT_SETTLE_LIMIT_MS, WAIT_SLOW_POLL_AFTER_MS, WAIT_SLOW_POLL_INTERVAL_MS, WAIT_START_LIMIT_MS } from '../../../lib/tap/wait-for-run'
 import type { WaitForRunOptions } from '../../../lib/tap/wait-for-run'
 import type { TapRunState } from '../../../lib/tap/types'
 import { TapError } from '@packages/cypress-sessions'
@@ -352,13 +352,40 @@ describe('lib/tap/wait-for-run', () => {
     expect(error).toMatchObject({ code: 'WAIT_TIMED_OUT', detail: `Waited 3000ms for "${SPEC}", which had not started.` })
   })
 
-  it('times out at the deadline when a single read outlasts it', async () => {
+  it('times out just past the deadline when a single read outlasts it', async () => {
     call.mockReturnValue(new Promise(() => {}))
 
     const { error } = await settle(waitForRun(options({ waitTimeoutMs: 5_000, callTimeoutMs: 30_000 })))
 
     expect(error).toMatchObject({ code: 'WAIT_TIMED_OUT', detail: `Waited 5000ms for "${SPEC}", which had not started.` })
-    expect(Date.now() - REQUESTED_AT).toBe(5_000)
+    expect(Date.now() - REQUESTED_AT).toBe(5_000 + WAIT_FINAL_READ_GRACE_MS)
+  })
+
+  it('reports the verdict of the read made at the deadline itself', async () => {
+    readsInTurn(...Array.from({ length: 5 }, () => running()))
+    call.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve({ result: passed(AFTER_REQUEST) }), 50)))
+
+    const { value, error } = await settle(waitForRun(options({ waitTimeoutMs: 5_000 })))
+
+    expect(error).toBeUndefined()
+    expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+    expect(Date.now() - REQUESTED_AT).toBe(5_050)
+  })
+
+  it('reports a verdict in hand even when closing the connection runs past the deadline', async () => {
+    readsInTurn(passed(AFTER_REQUEST))
+    vi.mocked(withTapConnection).mockImplementationOnce(async (_session, fn) => {
+      const verdict = await fn({ call } as unknown as TapConnection)
+
+      await new Promise((resolve) => setTimeout(resolve, 10_000))
+
+      return verdict
+    })
+
+    const { value, error } = await settle(waitForRun(options({ waitTimeoutMs: 1_000 })))
+
+    expect(error).toBeUndefined()
+    expect(value?.runState).toEqual(passed(AFTER_REQUEST))
   })
 
   it('passes the per-read timeout to the connection', async () => {
