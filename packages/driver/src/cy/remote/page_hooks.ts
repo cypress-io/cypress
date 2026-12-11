@@ -125,14 +125,14 @@ export const createPageHooks = (Cypress: ICypress, cy: $Cy, state: StateFunc) =>
         return Promise.resolve(Cypress.automation('remote:page:hooks:on:load', { hooks }))
         .timeout(timeout)
         .then((result): PageLoadStatus => {
-          if (isLoadResult(result) && result.navigatedAway) {
-            return 'navigatedAway'
-          }
-
           if (isLoadResult(result) && result.errors.length) {
             fail(toError(result.errors[0]))
 
             return 'failed'
+          }
+
+          if (isLoadResult(result) && result.navigatedAway) {
+            return 'navigatedAway'
           }
 
           return 'loaded'

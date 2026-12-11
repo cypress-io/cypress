@@ -148,6 +148,15 @@ describe('remote page hooks', () => {
       expect(cy.fail).not.toHaveBeenCalled()
     })
 
+    it('fails the test with what an earlier handler threw when a later one navigated away', async () => {
+      const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.resolve({ errors: [{ ...hookError, hook: 'window:load' }], navigatedAway: true }))
+
+      addLoadHandler(Cypress)
+
+      await expect(pageHooks.onLoad()).resolves.toEqual('failed')
+      expect(cy.fail).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: expect.stringContaining('dataset') }), { async: true })
+    })
+
     it('fails the test with what the evaluation failed with', async () => {
       const destroyed = new Error('Execution context was destroyed, most likely because of a navigation')
       const { Cypress, cy, pageHooks } = createPageHooksWith(() => Promise.reject(destroyed))
