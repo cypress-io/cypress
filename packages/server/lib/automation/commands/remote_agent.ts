@@ -7,7 +7,7 @@ import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automa
 import type { Client as WebDriverClient } from 'webdriver'
 import type playwright from 'playwright-webkit'
 import type { ScriptEvaluateResult, ScriptRemoteValue } from 'webdriver/build/bidi/localTypes'
-import { pageCallDeclaration, pageCallFailed, pageCallPayload, pageTargetsExpression, toPageCallResponse } from './remote_page_call'
+import { pageCallDeclaration, pageCallFailed, pageCallInterrupted, pageCallPayload, pageTargetsExpression, toPageCallResponse } from './remote_page_call'
 
 const debug = Debug('cypress:server:automation:command:remote_agent')
 
@@ -174,12 +174,16 @@ export class CdpRemoteAgent {
     try {
       const { result: targets, exceptionDetails } = await this.send('Runtime.evaluate', {
         contextId,
-        expression: pageTargetsExpression(AGENT_GLOBAL, getSteps(request.args)),
+        expression: pageTargetsExpression(AGENT_GLOBAL, request.context, getSteps(request.args)),
         objectGroup,
       })
 
-      if (exceptionDetails || !targets.objectId) {
-        return pageCallFailed(`The remote agent threw while finding the subject: ${exceptionDetails?.exception?.description ?? exceptionDetails?.text}`)
+      if (exceptionDetails) {
+        return pageCallFailed(`The remote agent threw while finding the subject: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
+      }
+
+      if (!targets.objectId) {
+        return pageCallFailed(`The remote agent returned ${targets.type} instead of the subject's nodes.`)
       }
 
       const { result: properties } = await this.send('Runtime.getProperties', { objectId: targets.objectId, ownProperties: true })
@@ -191,19 +195,25 @@ export class CdpRemoteAgent {
         return { objectId: object.objectId }
       }))
 
-      const { result, exceptionDetails: threw } = await this.send('Runtime.callFunctionOn', {
-        objectId: nodes[0].objectId,
-        functionDeclaration: pageCallDeclaration(page),
-        arguments: [{ value: pageCallPayload(page) }, ...nodes],
-        awaitPromise: true,
-        returnByValue: true,
-      })
+      let called: Protocol.Runtime.CallFunctionOnResponse
 
-      if (threw) {
-        return pageCallFailed(`The callback could not run in the page: ${threw.exception?.description ?? threw.text}`, false)
+      try {
+        called = await this.send('Runtime.callFunctionOn', {
+          objectId: nodes[0].objectId,
+          functionDeclaration: pageCallDeclaration(page),
+          arguments: [{ value: pageCallPayload(page) }, ...nodes],
+          awaitPromise: true,
+          returnByValue: true,
+        })
+      } catch (err) {
+        return pageCallInterrupted(err instanceof Error ? err.message : String(err))
       }
 
-      return toPageCallResponse(result.value)
+      if (called.exceptionDetails) {
+        return pageCallInterrupted(called.exceptionDetails.exception?.description ?? called.exceptionDetails.text)
+      }
+
+      return toPageCallResponse(called.result.value)
     } finally {
       await this.send('Runtime.releaseObjectGroup', { objectGroup }).catch(() => {})
     }
@@ -427,18 +437,37 @@ export class BidiRemoteAgent {
 
   // A node's sharedId refers to it from any realm in its browsing context, including the page's own
   private async callInPage (contextId: string, request: RemoteAgentRequest, page: RemotePageCall) {
-    const targets = await this.withAgent(contextId, 'finding the subject', pageTargetsExpression(`window.${AGENT_GLOBAL}`, getSteps(request.args)))
-    const nodes: ScriptRemoteValue[] = targets.type === 'array' ? targets.value ?? [] : []
+    let targets: ScriptRemoteValue & { value?: any }
 
-    const result = await this.client.scriptCallFunction({
-      functionDeclaration: pageCallDeclaration(page),
-      awaitPromise: true,
-      target: { context: contextId },
-      arguments: [{ type: 'string', value: pageCallPayload(page) }, ...nodes.flatMap((node) => node.type === 'node' && node.sharedId ? [{ sharedId: node.sharedId }] : [])],
-    }) as ScriptEvaluateResult
+    try {
+      targets = await this.withAgent(contextId, 'finding the subject', pageTargetsExpression(`window.${AGENT_GLOBAL}`, request.context, getSteps(request.args)))
+    } catch (err) {
+      return pageCallFailed(err instanceof Error ? err.message : String(err))
+    }
+
+    const nodes: ScriptRemoteValue[] = targets.type === 'array' ? targets.value ?? [] : []
+    const sharedIds = nodes.flatMap((node) => node.type === 'node' && node.sharedId ? [{ sharedId: node.sharedId }] : [])
+
+    // a node left out would shift the rest, passing an element as the document
+    if (targets.type !== 'array' || !nodes.length || sharedIds.length !== nodes.length) {
+      return pageCallFailed('The remote agent found a subject that could not be passed to the page.')
+    }
+
+    let result: ScriptEvaluateResult
+
+    try {
+      result = await this.client.scriptCallFunction({
+        functionDeclaration: pageCallDeclaration(page),
+        awaitPromise: true,
+        target: { context: contextId },
+        arguments: [{ type: 'string', value: pageCallPayload(page) }, ...sharedIds],
+      }) as ScriptEvaluateResult
+    } catch (err) {
+      return pageCallInterrupted(err instanceof Error ? err.message : String(err))
+    }
 
     if (result.type === 'exception') {
-      return pageCallFailed(`The callback could not run in the page: ${result.exceptionDetails.text}`, false)
+      return pageCallInterrupted(result.exceptionDetails.text)
     }
 
     return toPageCallResponse(String(result.result.type === 'string' ? result.result.value : undefined))
@@ -583,12 +612,16 @@ export class WebKitRemoteAgent {
 
   // Playwright adopts each node into the main world when it's passed to an evaluation there
   private async callInPage (frame: PlaywrightServerFrame, request: RemoteAgentRequest, page: RemotePageCall) {
-    await this.withAgent(frame, 'finding the subject', 'undefined')
-
     let targets: PlaywrightServerHandle
 
     try {
-      targets = await frame._evaluateExpressionHandle(pageTargetsExpression(`window.${AGENT_GLOBAL}`, getSteps(request.args)), UTILITY)
+      await this.withAgent(frame, 'finding the subject', 'undefined')
+    } catch (err) {
+      return pageCallFailed(err instanceof Error ? err.message : String(err))
+    }
+
+    try {
+      targets = await frame._evaluateExpressionHandle(pageTargetsExpression(`window.${AGENT_GLOBAL}`, request.context, getSteps(request.args)), UTILITY)
     } catch (err) {
       return pageCallFailed(`The remote agent threw while finding the subject: ${err instanceof Error ? err.message : String(err)}`)
     }
@@ -601,7 +634,7 @@ export class WebKitRemoteAgent {
 
         return toPageCallResponse(String(result))
       } catch (err) {
-        return pageCallFailed(`The callback could not run in the page: ${err instanceof Error ? err.message : String(err)}`, false)
+        return pageCallInterrupted(err instanceof Error ? err.message : String(err))
       } finally {
         nodes.forEach((node) => node.dispose())
       }

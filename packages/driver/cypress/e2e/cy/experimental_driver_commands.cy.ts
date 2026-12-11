@@ -671,12 +671,130 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.evaluate(() => window.lateStore.value).should('eq', 'ready')
     })
 
-    it('fails with the error the callback threw', (done) => {
-      expectFailure(done, 'The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet')
+    it('fails with the error the callback threw, and the stack it threw from in the AUT', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet\n\n    ')
+        done()
+      })
 
       // long enough for the first call to come back, which a slow browser can take more than 100ms to do
       cy.evaluate({ timeout: 1000 }, () => {
         throw new TypeError('no store yet')
+      })
+    })
+
+    it('shows the callback in the console props when it fails', (done) => {
+      let evaluateLog
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'evaluate') {
+          evaluateLog = log
+        }
+      })
+
+      cy.on('fail', () => {
+        const { props } = evaluateLog.invoke('consoleProps')
+
+        expect(props.Function).to.include('no store yet')
+        expect(props).not.to.have.property('Yielded')
+        done()
+      })
+
+      cy.evaluate({ timeout: 1000 }, () => {
+        throw new TypeError('no store yet')
+      })
+    })
+
+    it('doesn\'t log with { log: false }', () => {
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => logNames.push(attrs.name))
+      cy.evaluate({ log: false }, () => window.auditStore.getState().users[7].name).should('eq', 'Ada Lovelace')
+      cy.then(() => expect(logNames).not.to.include('evaluate'))
+    })
+
+    it('fails without a callback', (done) => {
+      expectFailure(done, '`cy.evaluate()` must be passed a callback function, optionally after an options object.')
+
+      // @ts-expect-error - a selector instead of a callback
+      cy.evaluate('#list')
+    })
+
+    it('fails when args holds a function', (done) => {
+      expectFailure(done, '`cy.evaluate()` only takes arguments that can be sent to the AUT as JSON')
+
+      cy.evaluate({ args: { onSave: () => {} } }, ({ onSave }) => typeof onSave)
+    })
+
+    it('fails with the query\'s error when it finds no elements', (done) => {
+      expectFailure(done, 'Expected to find element: `.not-an-item`, but never found it.')
+
+      cy.get('.not-an-item', { timeout: 100 }).evaluate((els) => els.length)
+    })
+
+    it('retries while a property on the window path is missing, then names it', (done) => {
+      expectFailure(done, 'The subject of `cy.evaluate()` doesn\'t exist: `window.checkout` is `undefined` in the AUT.')
+
+      cy.window().its('checkout.total').evaluate({ timeout: 1000 }, (total) => total)
+    })
+
+    it('waits for a window path the app sets later', () => {
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          win.setTimeout(() => win.lateStore = { value: 'ready' }, 300)
+        },
+      })
+
+      cy.window().its('lateStore').evaluate((store: Window['lateStore']) => store.value).should('eq', 'ready')
+    })
+
+    it('yields a deep value up to its depth limit', () => {
+      cy.evaluate(() => {
+        let value: Record<string, unknown> = { leaf: 'Ada Lovelace' }
+
+        for (let depth = 0; depth < 25; depth++) {
+          value = { child: value }
+        }
+
+        return value
+      }).then((value) => {
+        let node: any = value
+
+        for (let depth = 0; depth < 21; depth++) {
+          node = node.child
+        }
+
+        expect(node).to.eq('[Object]')
+      })
+    })
+
+    it('fails when the result is too large to send to the test', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned a value larger than 1,000,000 characters of JSON')
+
+      cy.evaluate(() => Array.from({ length: 50000 }, (_, id) => ({ id, name: 'Ada Lovelace', email: 'ada.lovelace@example.com' })))
+    })
+
+    it('waits for the page a callback navigates to before the next command', () => {
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => logNames.push(attrs.name))
+      cy.evaluate(() => {
+        location.assign('experimental-driver-audit.html?page=2')
+      })
+
+      cy.evaluate(() => location.search).then((search) => {
+        expect(search).to.eq('?page=2')
+        expect(logNames).to.include('page load')
+      })
+    })
+
+    it('fails without running the callback again when the page unloads before it finishes', (done) => {
+      expectFailure(done, 'The page unloaded before the callback finished, so it has no result to yield.')
+
+      cy.evaluate(() => {
+        location.assign('experimental-driver-audit.html?page=2')
+
+        return new Promise(() => {})
       })
     })
 

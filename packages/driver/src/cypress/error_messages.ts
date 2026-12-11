@@ -500,7 +500,9 @@ export default {
     invalid_argument: `${cmd('evaluate')} must be passed a callback function, optionally after an options object.`,
     invalid_subject: `${cmd('evaluate')} can only be chained off elements, a document or a window from the AUT, such as what ${cmd('get')}, ${cmd('document')} or ${cmd('window')} yields. Start a new chain with ${cmd('evaluate')} and pass values in through the \`args\` option.`,
     returned_elements: `The ${cmd('evaluate')} callback returned an element, which can't be sent to the test. Return a value read from it instead, such as its text or a property, or find it with ${cmd('get')}.`,
-    callback_threw: ({ name, message }) => `The ${cmd('evaluate')} callback threw an error in the AUT:\n\n> ${name ? `${name}: ` : ''}${message}`,
+    callback_threw: ({ name, message, frames }) => `The ${cmd('evaluate')} callback threw an error in the AUT:\n\n> ${name ? `${name}: ` : ''}${message}${frames ? `\n\n${frames}` : ''}`,
+    result_too_large: `The ${cmd('evaluate')} callback returned a value larger than {{limit}} characters of JSON, which is too large to send to the test. Return only the part of it you need, such as one entry of a store rather than the whole store.`,
+    missing_property: `The subject of ${cmd('evaluate')} doesn't exist: \`{{path}}\` is \`{{value}}\` in the AUT.`,
   },
 
   end: {

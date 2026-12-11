@@ -216,7 +216,7 @@ export interface RemoteAgentRequest {
 //   window: the value at `path` on the window, then `args`
 export interface RemotePageCall {
   source: string
-  // JSON, with undefined and functions tagged as stub arguments are
+  // JSON, with undefined tagged as stub arguments are; the driver rejects functions
   args: unknown
   hasArgs: boolean
   subject: { kind: 'none' | 'elements' | 'document' } | { kind: 'window', path: readonly string[] }
@@ -227,6 +227,10 @@ export type RemotePageCallResult =
   | { kind: 'value', value: unknown }
   | { kind: 'elements' }
   | { kind: 'threw', error: { name?: string, message: string, stack?: string } }
+  // characters of JSON past which the value isn't sent back
+  | { kind: 'tooLarge', limit: number }
+  // a window subject's path reached null or undefined at the last key of `path`
+  | { kind: 'missingProperty', path: string[], value: 'null' | 'undefined' }
 
 // cy.visit's onBeforeLoad / onLoad, serialized to run in the AUT's own window
 export interface RemoteVisitCallbacks {

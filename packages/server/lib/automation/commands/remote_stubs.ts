@@ -12,10 +12,17 @@ const REGISTRY_KEY = 'Symbol.for(\'cypress:remote:stubs\')'
 // Arguments and return values cross to the spec as JSON. Values JSON can't carry are tagged so the
 // driver can revive them: undefined stays undefined and a function becomes a named placeholder.
 // With `toJSON`, an object that has a toJSON method is serialized as what it returns, as JSON.stringify does.
-export const serializerSource = ({ maxDepth = 5, toJSON = false } = {}) => {
+// With `maxSize`, it throws `{ __cypressTooLarge: true }` once the strings and keys it has walked pass that many characters.
+export const serializerSource = ({ maxDepth = 5, toJSON = false, maxSize }: { maxDepth?: number, toJSON?: boolean, maxSize?: number } = {}) => {
   return `(value) => {
-  const seen = new Set()
-  const walk = (value, depth) => {
+  const seen = new Set()${maxSize ? `
+  let size = 0
+  const count = (length) => {
+    size += length
+    if (size > ${maxSize}) throw { __cypressTooLarge: true }
+  }` : ''}
+  const walk = (value, depth) => {${maxSize ? `
+    count(typeof value === 'string' ? value.length + 1 : 1)` : ''}
     if (value === undefined) return { __cypressRemote: 'undefined' }
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
     if (typeof value === 'number') return Number.isFinite(value) ? value : String(value)
@@ -29,14 +36,25 @@ export const serializerSource = ({ maxDepth = 5, toJSON = false } = {}) => {
       if (typeof value.then === 'function') return '[Promise]'
       if (seen.has(value)) return '[Circular]'
       if (depth > ${maxDepth}) return '[Object]'${toJSON ? `
-      if (typeof value.toJSON === 'function') return walk(value.toJSON(), depth)` : ''}
+      if (typeof value.toJSON === 'function') return walk(value.toJSON(), depth + 1)` : ''}
       seen.add(value)
       if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
       if (value instanceof Error) return { name: value.name, message: value.message }
       const result = {}
-      for (const key of Object.keys(value)) result[key] = walk(value[key], depth + 1)
+      for (const key of Object.keys(value)) {${maxSize ? `
+        count(key.length + 1)` : ''}
+        let item
+        try {
+          item = value[key]
+        } catch (err) {
+          result[key] = '[Threw: ' + (err && err.message !== undefined ? err.message : String(err)) + ']'
+          continue
+        }
+        result[key] = walk(item, depth + 1)
+      }
       return result
-    } catch (err) {
+    } catch (err) {${maxSize ? `
+      if (err && err.__cypressTooLarge) throw err` : ''}
       return '[Object]'
     }
   }

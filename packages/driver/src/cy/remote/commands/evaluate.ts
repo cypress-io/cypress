@@ -12,6 +12,28 @@ const isOptions = (value: unknown): value is EvaluateOptions => _.isPlainObject(
 
 const DOCUMENT: QueryStep = { type: 'document' }
 
+const hasFunction = (value: unknown, seen = new Set<unknown>()): boolean => {
+  if (typeof value === 'function') {
+    return true
+  }
+
+  if (typeof value !== 'object' || value === null || seen.has(value)) {
+    return false
+  }
+
+  seen.add(value)
+
+  return Object.values(value).some((item) => hasFunction(item, seen))
+}
+
+// The AUT's stack frames as an indented code block, without the `Name: message` line V8 starts a stack with
+const toStackFrames = ({ name, message, stack }: { name?: string, message: string, stack?: string }) => {
+  const header = `${name ? `${name}: ` : ''}${message}`
+  const frames = stack?.startsWith(header) ? stack.slice(header.length) : stack
+
+  return frames?.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 10).map((line) => `    ${line}`).join('\n')
+}
+
 const toTarget = (subject: unknown): { steps: readonly QueryStep[], subject: RemotePageCall['subject'] } => {
   if (isWindowLocator(subject)) {
     return { steps: [...subject.steps, DOCUMENT], subject: { kind: 'window', path: subject.path } }
@@ -37,12 +59,27 @@ export default (Commands, Cypress) => {
     const hasArgs = _.has(options, 'args')
     const source = serializeCallback(fn)
     const isChild = this.hasPreviouslyLinkedCommand()
-    const log = Cypress.log({ hidden: shouldLog === false, timeout })
     const retried = createRetriedCall<RemotePageCallResult>('evaluate')
+    let lastSubject: unknown
+    let yielded: unknown
+
+    Cypress.log({
+      hidden: shouldLog === false,
+      timeout,
+      consoleProps: () => {
+        return _.omitBy({ Function: source, Arguments: hasArgs ? args : undefined, Subject: isChild ? String(lastSubject) : undefined, Yielded: yielded }, _.isUndefined)
+      },
+    })
 
     this.set('timeout', timeout)
 
     return (subject: unknown) => {
+      lastSubject = subject
+
+      if (hasFunction(args)) {
+        $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd: 'evaluate' }, errProps: { retry: false } })
+      }
+
       const target = isChild ? toTarget(subject) : { steps: [DOCUMENT], subject: { kind: 'none' } as const }
       // copied when the call starts, so a change made to `args` after the command was queued still reaches the AUT
       const result = retried(() => callPage(Cypress, target.steps, { source, args: toPageValue(args), hasArgs, subject: target.subject }))
@@ -51,19 +88,21 @@ export default (Commands, Cypress) => {
         $errUtils.throwErrByPath('evaluate.returned_elements', { errProps: { retry: false } })
       }
 
-      if (result.kind === 'threw') {
-        $errUtils.throwErrByPath('evaluate.callback_threw', { args: result.error })
+      if (result.kind === 'tooLarge') {
+        $errUtils.throwErrByPath('evaluate.result_too_large', { args: { limit: result.limit.toLocaleString('en-US') }, errProps: { retry: false } })
       }
 
-      const value = result.kind === 'value' ? fromPageValue(result.value) : undefined
+      if (result.kind === 'missingProperty') {
+        $errUtils.throwErrByPath('evaluate.missing_property', { args: { path: ['window', ...result.path].join('.'), value: result.value } })
+      }
 
-      log?.set({
-        consoleProps: () => {
-          return _.omitBy({ Function: source, Arguments: hasArgs ? args : undefined, Subject: isChild ? String(subject) : undefined, Yielded: value }, _.isUndefined)
-        },
-      })
+      if (result.kind === 'threw') {
+        $errUtils.throwErrByPath('evaluate.callback_threw', { args: { ...result.error, frames: toStackFrames(result.error) } })
+      }
 
-      return value
+      yielded = result.kind === 'value' ? fromPageValue(result.value) : undefined
+
+      return yielded
     }
   })
 }

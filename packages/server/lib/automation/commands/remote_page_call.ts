@@ -2,19 +2,21 @@ import type { RemotePageCall } from '@packages/types'
 import { serializerSource } from './remote_stubs'
 import { SERIALIZE_ERROR } from './remote_visit'
 
-// the inverse of the driver's toPageValue, for the callback's `args`
+// the inverse of the driver's toPageValue, for the callback's `args`, which the driver checks have no functions
 const REVIVE = `(value) => {
   const revive = (value) => {
     if (Array.isArray(value)) return value.map(revive)
     if (value === null || typeof value !== 'object') return value
     if (value.__cypressRemote === 'undefined') return undefined
-    if (value.__cypressRemote === 'function') return Object.defineProperty(function () {}, 'name', { value: value.name })
     const result = {}
     for (const key of Object.keys(value)) result[key] = revive(value[key])
     return result
   }
   return revive(value)
 }`
+
+// characters of JSON, past which the callback's value isn't sent back
+const MAX_RESULT_SIZE = 1_000_000
 
 // A node, or a non-empty array, jQuery object or element list of nodes. Checked by shape and by the prototype
 // chain's toStringTag, since a frame's nodes come from another realm, and so subclasses such as `select.options`
@@ -35,7 +37,8 @@ const IS_ELEMENTS = `(value) => {
 }`
 
 // The function the transports call in the page's main world, as `fn(payload, document, ...elements)`. `payload` is
-// the call as JSON, and the nodes are what the agent's pageTargets found. It resolves to a RemotePageCallResult as JSON.
+// the call as JSON, and the nodes are what the agent's pageTargets found. It resolves to a RemotePageCallResult as JSON,
+// with whether the page began to unload while the callback ran.
 // The callback's source is part of the function rather than evaluated, so the AUT's Content-Security-Policy doesn't
 // block it, and it's declared where the only other names are prefixed, so its free variables still reach the page's globals.
 export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) => {
@@ -44,35 +47,80 @@ export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) 
   return (async () => {
     const [payload, document, ...elements] = __cypressPageCall
     const { args, hasArgs, subject } = JSON.parse(payload)
-    const serialize = ${serializerSource({ maxDepth: 20, toJSON: true })}
+    const serialize = ${serializerSource({ maxDepth: 20, toJSON: true, maxSize: MAX_RESULT_SIZE })}
     const isElements = ${IS_ELEMENTS}
     const extra = hasArgs ? [(${REVIVE})(args)] : []
     let target
     if (subject.kind === 'elements') target = elements
     if (subject.kind === 'document') target = document
-    if (subject.kind === 'window') target = subject.path.reduce((value, key) => value == null ? value : value[key], document.defaultView)
-    let value
-    try {
-      value = await (subject.kind === 'none' ? __cypressCallback(...extra) : __cypressCallback(target, ...extra))
-    } catch (err) {
-      return JSON.stringify({ kind: 'threw', error: (${SERIALIZE_ERROR})(err) })
+    if (subject.kind === 'window') {
+      target = document.defaultView
+      for (let index = 0; index < subject.path.length; index++) {
+        target = target[subject.path[index]]
+        if (target === undefined || target === null) {
+          return JSON.stringify({ kind: 'missingProperty', path: subject.path.slice(0, index + 1), value: String(target) })
+        }
+      }
     }
-    // reading a cross-origin window's properties throws, which isn't the callback failing
-    let returnedElements = false
+    const view = document.defaultView
+    let navigating = false
+    const onBeforeUnload = () => {
+      navigating = true
+    }
+    view.addEventListener('beforeunload', onBeforeUnload)
     try {
-      returnedElements = isElements(value)
-    } catch (err) {}
-    return JSON.stringify(returnedElements ? { kind: 'elements' } : { kind: 'value', value: serialize(value) })
+      let value
+      try {
+        value = await (subject.kind === 'none' ? __cypressCallback(...extra) : __cypressCallback(target, ...extra))
+      } catch (err) {
+        return JSON.stringify({ kind: 'threw', error: (${SERIALIZE_ERROR})(err), navigating })
+      }
+      // reading a cross-origin window's properties throws, which isn't the callback failing
+      let returnedElements = false
+      try {
+        returnedElements = isElements(value)
+      } catch (err) {}
+      if (returnedElements) return JSON.stringify({ kind: 'elements', navigating })
+      try {
+        return JSON.stringify({ kind: 'value', value: serialize(value), navigating })
+      } catch (err) {
+        if (err && err.__cypressTooLarge) return JSON.stringify({ kind: 'tooLarge', limit: ${MAX_RESULT_SIZE}, navigating })
+        throw err
+      }
+    } finally {
+      view.removeEventListener('beforeunload', onBeforeUnload)
+    }
   })()
 }`
 }
 
 // the steps the agent resolves to the page call's nodes; a window or no subject only needs the document
-export const pageTargetsExpression = (agentGlobal: string, steps: unknown) => `${agentGlobal}.pageTargets(${JSON.stringify(steps)})`
+export const pageTargetsExpression = (agentGlobal: string, context: unknown, steps: unknown) => `${agentGlobal}.pageTargets(${JSON.stringify(context)}, ${JSON.stringify(steps)})`
 
 export const pageCallPayload = ({ args, hasArgs, subject }: RemotePageCall) => JSON.stringify({ args, hasArgs, subject })
 
 // what the transports return to the driver, as an agent response would be
-export const toPageCallResponse = (result: string) => ({ ok: true, value: JSON.parse(result) })
+export const toPageCallResponse = (json: string) => {
+  const { navigating, ...value } = JSON.parse(json)
+
+  return { ok: true, value, navigating }
+}
 
 export const pageCallFailed = (message: string, retry = true) => ({ ok: false, error: { name: 'Error', message, retry } })
+
+const UNLOADED = [
+  'Execution context was destroyed',
+  'Cannot find context with specified id',
+  'Inspected target navigated or closed',
+  // Firefox
+  'DiscardedBrowsingContextError',
+]
+
+// Once the main-world call has started, the callback may have run, so it isn't run again
+export const pageCallInterrupted = (message: string) => {
+  if (UNLOADED.some((text) => message.includes(text))) {
+    return { ...pageCallFailed('The page unloaded before the callback finished, so it has no result to yield.', false), navigating: true }
+  }
+
+  return pageCallFailed(`The callback could not run in the page: ${message}`, false)
+}
