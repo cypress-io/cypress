@@ -24,6 +24,8 @@ export interface Driver {
   // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
+  // The AUT's origins for cy.session and test isolation, most likely first. Without it, the runner's own origin.
+  getAutOrigins?: () => Bluebird<string[]>
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
   visit?: {

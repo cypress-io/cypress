@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sessions</title>
+</head>
+<body>
+  <p id="local"></p>
+  <p id="session"></p>
+  <button id="sign-in">Sign in</button>
+  <script>
+    function show () {
+      document.getElementById('local').textContent = localStorage.getItem('user') || ''
+      document.getElementById('session').textContent = sessionStorage.getItem('lastViewed') || ''
+    }
+
+    document.getElementById('sign-in').addEventListener('click', function () {
+      localStorage.setItem('user', 'Ada Lovelace')
+      sessionStorage.setItem('lastViewed', '/account/settings')
+      show()
+    })
+
+    show()
+  </script>
+</body>
+</html>
