@@ -4,7 +4,7 @@ import { resolveLiveSession } from '../../../lib/cypress-sessions'
 import type { LiveSessionState } from '../../../lib/cypress-sessions'
 import { withTapConnection } from '../../../lib/tap/tap-connection'
 import type { TapConnection } from '../../../lib/tap/tap-connection'
-import { waitForRun, WAIT_POLL_INTERVAL_MS, WAIT_SETTLE_LIMIT_MS, WAIT_SLOW_POLL_AFTER_MS, WAIT_SLOW_POLL_INTERVAL_MS } from '../../../lib/tap/wait-for-run'
+import { waitForRun, WAIT_POLL_INTERVAL_MS, WAIT_SETTLE_LIMIT_MS, WAIT_SLOW_POLL_AFTER_MS, WAIT_SLOW_POLL_INTERVAL_MS, WAIT_START_LIMIT_MS } from '../../../lib/tap/wait-for-run'
 import type { WaitForRunOptions } from '../../../lib/tap/wait-for-run'
 import type { TapRunState } from '../../../lib/tap/types'
 import { TapError } from '@packages/cypress-sessions'
@@ -198,6 +198,59 @@ describe('lib/tap/wait-for-run', () => {
     const { error } = await settle(waitForRun(options()))
 
     expect(error).toMatchObject({ code: 'RUN_INTERRUPTED', detail: 'No spec is selected any more.' })
+  })
+
+  it('fails as interrupted when another spec starts after the request before the requested one was seen', async () => {
+    readsInTurn({ ...running(), spec: 'cypress/e2e/login.cy.ts' })
+
+    const { error } = await settle(waitForRun(options()))
+
+    expect(error).toMatchObject({ code: 'RUN_INTERRUPTED', detail: 'Cypress is now on "cypress/e2e/login.cy.ts".' })
+  })
+
+  describe('a spec that never starts', () => {
+    it('fails once the page has answered for the start limit without the spec starting', async () => {
+      readsAlways(passed(BEFORE_REQUEST))
+
+      const { error } = await settle(waitForRun(options()))
+
+      expect(error).toMatchObject({ code: 'SPEC_START_FAILED', detail: `"${SPEC}" had not started after 60s.` })
+      expect(Date.now() - REQUESTED_AT).toBe(WAIT_START_LIMIT_MS)
+    })
+
+    it('counts the start limit from the first read the page answered, not from the request', async () => {
+      const unreadFor = 30 * WAIT_POLL_INTERVAL_MS
+      // 30 reads a second apart, then 5 at the slower pace: the spec starts 85s after
+      // the request, but only 55s after the page first answered.
+      const staleReads = Array.from({ length: 35 }, () => passed(BEFORE_REQUEST))
+
+      readsInTurn(...Array.from({ length: unreadFor / WAIT_POLL_INTERVAL_MS }, () => new TapError('NO_BROWSER_ATTACHED')), ...staleReads, running(), passed(AFTER_REQUEST))
+
+      const { value, error } = await settle(waitForRun(options()))
+
+      expect(error).toBeUndefined()
+      expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+      expect(Date.now() - REQUESTED_AT).toBeGreaterThan(WAIT_START_LIMIT_MS)
+    })
+
+    it('does not apply to a spec that has started, however long it runs', async () => {
+      const runningReads = Array.from({ length: 80 }, () => running())
+
+      readsInTurn(...runningReads, passed(AFTER_REQUEST))
+
+      const { value } = await settle(waitForRun(options()))
+
+      expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+      expect(Date.now() - REQUESTED_AT).toBeGreaterThan(2 * WAIT_START_LIMIT_MS)
+    })
+  })
+
+  it('treats an unreadable start time as none rather than as a run from before the request', async () => {
+    readsInTurn({ ...failed('not a timestamp') })
+
+    const { value } = await settle(waitForRun(options({ hadBrowser: false })))
+
+    expect(value?.runState.state).toBe('failed')
   })
 
   it('waits out a runner page that is still loading, and a browser not open yet', async () => {

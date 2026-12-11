@@ -28,6 +28,13 @@ export const WAIT_SLOW_POLL_AFTER_MS = 60_000
  */
 export const WAIT_SETTLE_LIMIT_MS = 60_000
 
+/**
+ * How long the runner page may keep answering without the requested spec starting.
+ * A spec that is building or running reports as such, so a page that shows neither
+ * for this long never received the request.
+ */
+export const WAIT_START_LIMIT_MS = 60_000
+
 // The failures a page that is still launching or reloading answers with. Any other
 // failure, such as the session exiting, ends the wait at once.
 const SETTLING_CODES: ReadonlySet<string> = new Set(['NO_BROWSER_ATTACHED', 'BINDING_NOT_FOUND', 'CDP_UNREACHABLE', 'STALE_HANDLE', 'RENDERER_UNRESPONSIVE'])
@@ -79,17 +86,32 @@ const isVerdict = (runState: TapRunState): runState is WaitedRun['runState'] => 
  * opened for this request and so has nothing older to show.
  */
 const isRequestedRun = (runState: TapRunState, options: WaitForRunOptions, seenInProgress: boolean): boolean => {
-  if (runState.startedAt) {
-    return Date.parse(runState.startedAt) >= options.requestedAt
+  if (startedAfterRequest(runState, options)) {
+    return true
   }
 
-  return seenInProgress || !options.hadBrowser
+  return startTimeOf(runState) === undefined && (seenInProgress || !options.hadBrowser)
+}
+
+// An unreadable start time is treated as none rather than as a run from before the
+// request, which would never match and leave the wait polling until its timeout.
+const startTimeOf = (runState: TapRunState): number | undefined => {
+  const startedAt = runState.startedAt ? Date.parse(runState.startedAt) : NaN
+
+  return Number.isNaN(startedAt) ? undefined : startedAt
+}
+
+const startedAfterRequest = (runState: TapRunState, options: WaitForRunOptions): boolean => {
+  const startedAt = startTimeOf(runState)
+
+  return startedAt !== undefined && startedAt >= options.requestedAt
 }
 
 /**
  * Polls the session until the requested spec reaches a verdict. A rerun of the same
  * spec, such as one a save starts, is followed to its own verdict; a switch to any
- * other spec after the requested one was seen running ends the wait as interrupted.
+ * other spec, once the requested one was seen running or by a run that started after
+ * the request, ends the wait as interrupted.
  *
  * One connection serves every read. The session is looked up again only when that
  * connection fails, which is also how a session that exited is noticed: its browser
@@ -103,17 +125,22 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
   let seenInProgress = false
   let lastState: string | undefined
   let settlingSince: number | undefined
+  let firstReadAt: number | undefined
 
   // Returns the verdict once the requested run has one, and undefined until then.
   const inspect = (runState: TapRunState): WaitedRun['runState'] | undefined => {
     const spec = runState.spec === null ? null : posixify(runState.spec)
 
+    firstReadAt ??= Date.now()
+
+    // Another spec still on screen from before the request is expected until the
+    // runner navigates; one that started after the request replaced ours.
     if (spec !== wanted) {
-      if (seenInProgress) {
+      if (seenInProgress || startedAfterRequest(runState, options)) {
         throw new TapError('RUN_INTERRUPTED', { detail: spec === null ? `No spec is selected any more.` : `Cypress is now on "${spec}".` })
       }
 
-      return undefined
+      return notStarted()
     }
 
     if (runState.state === 'loading' || runState.state === 'running') {
@@ -123,7 +150,19 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       return undefined
     }
 
-    return isVerdict(runState) && isRequestedRun(runState, options, seenInProgress) ? runState : undefined
+    if (isVerdict(runState) && isRequestedRun(runState, options, seenInProgress)) {
+      return runState
+    }
+
+    return seenInProgress ? undefined : notStarted()
+  }
+
+  const notStarted = (): undefined => {
+    if (firstReadAt !== undefined && Date.now() - firstReadAt >= WAIT_START_LIMIT_MS) {
+      throw new TapError('SPEC_START_FAILED', { detail: `"${wanted}" had not started after ${WAIT_START_LIMIT_MS / 1000}s.` })
+    }
+
+    return undefined
   }
 
   // Waits for the next read, or throws once the deadline has passed. The last wait

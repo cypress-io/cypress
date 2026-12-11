@@ -275,8 +275,9 @@ With --wait it instead blocks until the requested spec finishes, then reports
 its verdict, startedAt, test counts and, when it could not run, the error, the
 same fields status reports. It exits 0 when the spec passed and 1 when it
 failed. A rerun of the same spec, such as one started by saving it, is waited
-on too. If Cypress switches to another spec or stops responding first, it
-fails instead. Without --wait-timeout it waits for as long as the spec takes.
+on too. It fails instead if the spec has not started within a minute, if
+Cypress switches to another spec, or if Cypress stops responding for a minute.
+Without --wait-timeout it waits for as long as the spec takes.
 
 If the session's plugins process has stopped, the output also carries
 \`pluginsError\`. An end-to-end spec then fails to build with that reason as
