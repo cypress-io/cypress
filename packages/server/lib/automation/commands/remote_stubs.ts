@@ -12,8 +12,9 @@ const REGISTRY_KEY = 'Symbol.for(\'cypress:remote:stubs\')'
 // Arguments and return values cross to the spec as JSON. Values JSON can't carry are tagged so the
 // driver can revive them: undefined stays undefined and a function becomes a named placeholder.
 // With `toJSON`, an object that has a toJSON method is serialized as what it returns, as JSON.stringify does.
-// With `maxSize`, it throws `{ __cypressTooLarge: true }` once the strings and keys it has walked pass that many characters.
-export const serializerSource = ({ maxDepth = 5, toJSON = false, maxSize }: { maxDepth?: number, toJSON?: boolean, maxSize?: number } = {}) => {
+// With `isolateGetters`, a property whose getter throws becomes `'[Threw: <message>]'` rather than the whole object becoming `'[Object]'`.
+// With `maxSize`, it throws `{ __cypressTooLarge: true }` once what it has walked is sure to be more than that many characters of JSON.
+export const serializerSource = ({ maxDepth = 5, toJSON = false, isolateGetters = false, maxSize }: { maxDepth?: number, toJSON?: boolean, isolateGetters?: boolean, maxSize?: number } = {}) => {
   return `(value) => {
   const seen = new Set()${maxSize ? `
   let size = 0
@@ -36,13 +37,17 @@ export const serializerSource = ({ maxDepth = 5, toJSON = false, maxSize }: { ma
       if (typeof value.then === 'function') return '[Promise]'
       if (seen.has(value)) return '[Circular]'
       if (depth > ${maxDepth}) return '[Object]'${toJSON ? `
-      if (typeof value.toJSON === 'function') return walk(value.toJSON(), depth + 1)` : ''}
+      if (typeof value.toJSON === 'function') {${maxSize ? `
+        // the replacement is counted instead
+        size -= 1` : ''}
+        return walk(value.toJSON(), depth + 1)
+      }` : ''}
       seen.add(value)
       if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
       if (value instanceof Error) return { name: value.name, message: value.message }
       const result = {}
       for (const key of Object.keys(value)) {${maxSize ? `
-        count(key.length + 1)` : ''}
+        count(key.length + 1)` : ''}${isolateGetters ? `
         let item
         try {
           item = value[key]
@@ -50,7 +55,8 @@ export const serializerSource = ({ maxDepth = 5, toJSON = false, maxSize }: { ma
           result[key] = '[Threw: ' + (err && err.message !== undefined ? err.message : String(err)) + ']'
           continue
         }
-        result[key] = walk(item, depth + 1)
+        result[key] = walk(item, depth + 1)` : `
+        result[key] = walk(value[key], depth + 1)`}
       }
       return result
     } catch (err) {${maxSize ? `

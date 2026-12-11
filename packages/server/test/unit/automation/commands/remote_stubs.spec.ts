@@ -35,6 +35,15 @@ describe('remote stubs', () => {
       expect(page.calls()).toEqual([{ id: 'stub-1', args: ['ada'], returned: 'stubbed' }])
     })
 
+    it('records an argument whose getter throws as an unreadable object', () => {
+      const page = createWindow()
+
+      page.install([spec({ behaviors: [{ kind: 'returns', value: 'stubbed' }] })])
+      page.run('app.greet({ name: \'Ada Lovelace\', get email () { throw new Error(\'not loaded\') } })')
+
+      expect(page.calls()).toEqual([{ id: 'stub-1', args: ['[Object]'], returned: 'stubbed' }])
+    })
+
     it('calls through for a spy', () => {
       const page = createWindow()
 

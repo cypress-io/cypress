@@ -103,6 +103,8 @@ describe('remote page calls', () => {
     expect(await callInPage({ source: '() => Array.from({ length: 100000 }, (_, id) => ({ id, name: \'Ada Lovelace\' }))' }, [], { Array }))
     .toEqual({ kind: 'tooLarge', limit: 1000000 })
 
+    // numbers count once each as the value is walked, so only the JSON's own length catches this one
+    expect(await callInPage({ source: '() => Array.from({ length: 200000 }, () => 123456)' }, [], { Array })).toEqual({ kind: 'tooLarge', limit: 1000000 })
     expect(await callInPage({ source: '() => \'x\'.repeat(1000)' })).toEqual({ kind: 'value', value: 'x'.repeat(1000) })
   })
 

@@ -47,7 +47,7 @@ export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) 
   return (async () => {
     const [payload, document, ...elements] = __cypressPageCall
     const { args, hasArgs, subject } = JSON.parse(payload)
-    const serialize = ${serializerSource({ maxDepth: 20, toJSON: true, maxSize: MAX_RESULT_SIZE })}
+    const serialize = ${serializerSource({ maxDepth: 20, toJSON: true, isolateGetters: true, maxSize: MAX_RESULT_SIZE })}
     const isElements = ${IS_ELEMENTS}
     const extra = hasArgs ? [(${REVIVE})(args)] : []
     let target
@@ -81,12 +81,17 @@ export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) 
         returnedElements = isElements(value)
       } catch (err) {}
       if (returnedElements) return JSON.stringify({ kind: 'elements', navigating })
+      const tooLarge = JSON.stringify({ kind: 'tooLarge', limit: ${MAX_RESULT_SIZE}, navigating })
+      let json
       try {
-        return JSON.stringify({ kind: 'value', value: serialize(value), navigating })
+        json = JSON.stringify(serialize(value))
       } catch (err) {
-        if (err && err.__cypressTooLarge) return JSON.stringify({ kind: 'tooLarge', limit: ${MAX_RESULT_SIZE}, navigating })
+        if (err && err.__cypressTooLarge) return tooLarge
         throw err
       }
+      // the walk stops early only on a sure overrun, so this is the exact check
+      if (json.length > ${MAX_RESULT_SIZE}) return tooLarge
+      return '{"kind":"value","value":' + json + ',"navigating":' + navigating + '}'
     } finally {
       view.removeEventListener('beforeunload', onBeforeUnload)
     }
