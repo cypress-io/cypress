@@ -5,6 +5,7 @@ import type { RemoteAutCall, RemoteDialog, RemoteNavigation, RemoteUncaughtExcep
 import $errUtils from '../../cypress/error_utils'
 import $utils from '../../cypress/utils'
 import { $Location } from '../../cypress/location'
+import type { LocationObject } from '../../cypress/location'
 import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
@@ -19,6 +20,16 @@ import actions from './commands/actions'
 
 const returnedFalse = (result) => result === false
 
+const toHttpOrigin = (url: unknown) => {
+  if (typeof url !== 'string') {
+    return undefined
+  }
+
+  const { protocol, origin } = $Location.create(url)
+
+  return protocol === 'http:' || protocol === 'https:' ? origin : undefined
+}
+
 // Reaches the AUT through automation and the agent script the server puts in it, so the AUT can be
 // cross-origin to the runner.
 export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: StateFunc): Driver => {
@@ -31,6 +42,14 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   // cookie commands work through automation whatever the AUT's origin
   cy.retryIfCommandAUTOriginMismatch = (fn) => Promise.try(fn)
 
+  // the AUT is on about:blank between tests, when isolation clears the origin it was last on,
+  // so each page the runner sees load or asks about is remembered
+  let lastAutOrigin: string | undefined
+
+  const rememberAutOrigin = (href: unknown) => {
+    lastAutOrigin = toHttpOrigin(href) ?? lastAutOrigin
+  }
+
   cy.getCrossOriginRemoteLocation = async (win?: Window) => {
     const autWindow = win ?? state('window')
 
@@ -38,12 +57,18 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
       return $Location.create('')
     }
 
+    let location: LocationObject
+
     try {
-      return $Location.create($utils.locToString(autWindow))
+      location = $Location.create($utils.locToString(autWindow))
     } catch (e) {
       // nothing in a cross-origin AUT answers the postMessage the legacy driver sends
-      return $Location.create(await getAutUrl())
+      location = $Location.create(await getAutUrl())
     }
+
+    rememberAutOrigin(location.href)
+
+    return location
   }
 
   const { $$ } = cy
@@ -143,6 +168,15 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     },
 
     getAutHostname: () => state('autLocation')?.hostname,
+
+    // the runner is on an origin of its own, so it's never one of these
+    getAutOrigins: () => {
+      return getAutUrl().catch(() => undefined).then((href) => {
+        rememberAutOrigin(href)
+
+        return _.uniq(_.compact([lastAutOrigin, toHttpOrigin(Cypress.config('baseUrl'))]))
+      })
+    },
 
     createClock: (now, methods) => createRemoteClock(Cypress, now, methods),
 

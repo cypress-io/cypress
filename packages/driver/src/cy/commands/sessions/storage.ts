@@ -1,8 +1,8 @@
 import _ from 'lodash'
 
 import { $Location } from '../../../cypress/location'
-import { getRenderedHtmlOrigins, mapOrigins, withCurrentOrigin } from './origins'
-import { getCurrentOriginStorage, getPostMessageLocalStorage, setPostMessageLocalStorage } from './utils'
+import { getCurrentOrigin, getRenderedHtmlOrigins, mapOrigins, withCurrentOrigins } from './origins'
+import { getWindowOriginStorage, getPostMessageLocalStorage, setPostMessageLocalStorage } from './utils'
 
 export type StorageType = 'localStorage' | 'sessionStorage'
 
@@ -21,7 +21,7 @@ interface SetStoragesOptions {
   sessionStorage?: OriginStorageOptions[]
 }
 /**
-  * 1) if we only need currentOrigin localStorage, access sync
+  * 1) if we only need the window's own origin's localStorage, access sync
   * 2) if cross-origin http, we need to load in iframe from our proxy that will intercept all http reqs at /__cypress/automation/*
   *      and postMessage() the localStorage value to us
   * 3) if cross-origin https, since we pass-thru https connections in the proxy, we need to
@@ -39,7 +39,7 @@ export async function getStorage (Cypress: Cypress.Cypress, options: GetStorageO
     origin: 'currentOrigin',
   })
 
-  const currentOrigin = window.location.origin
+  const windowOrigin = window.location.origin
   const origins: Array<string> = await mapOrigins(Cypress, opts.origin)
   const results = {
     localStorage: [] as Cypress.OriginStorage[],
@@ -56,20 +56,20 @@ export async function getStorage (Cypress: Cypress.Cypress, options: GetStorageO
     }
   }
 
-  const currentOriginIndex = origins.indexOf(currentOrigin)
+  const windowOriginIndex = origins.indexOf(windowOrigin)
 
-  if (currentOriginIndex !== -1) {
-    origins.splice(currentOriginIndex, 1)
-    const currentOriginStorage = getCurrentOriginStorage()
+  if (windowOriginIndex !== -1) {
+    origins.splice(windowOriginIndex, 1)
+    const windowOriginStorage = getWindowOriginStorage()
 
-    pushValue(currentOrigin, currentOriginStorage)
+    pushValue(windowOrigin, windowOriginStorage)
   }
 
   if (_.isEmpty(origins)) {
     return results
   }
 
-  if (currentOrigin.startsWith('https:')) {
+  if (windowOrigin.startsWith('https:')) {
     _.remove(origins, (v) => v.startsWith('http:'))
   }
 
@@ -88,7 +88,7 @@ export async function getStorage (Cypress: Cypress.Cypress, options: GetStorageO
  */
 export async function clearStorage (Cypress: Cypress.Cypress, type?: StorageType): Promise<string[]> {
   const renderedOrigins = await getRenderedHtmlOrigins(Cypress)
-  const originOptions = withCurrentOrigin(renderedOrigins).map((origin) => ({ origin, clear: true }))
+  const originOptions = (await withCurrentOrigins(Cypress, renderedOrigins)).map((origin) => ({ origin, clear: true }))
   const options: SetStoragesOptions = {}
 
   if (!type || type === 'localStorage') {
@@ -107,12 +107,12 @@ export async function clearStorage (Cypress: Cypress.Cypress, type?: StorageType
 async function setStorageOnOrigins (Cypress: Cypress.Cypress, originOptions) {
   const specWindow = Cypress.state('specWindow')
 
-  const currentOrigin = window.location.origin
+  const windowOrigin = window.location.origin
 
-  const currentOriginIndex = _.findIndex(originOptions, { origin: currentOrigin })
+  const windowOriginIndex = _.findIndex(originOptions, { origin: windowOrigin })
 
-  if (currentOriginIndex !== -1) {
-    const opts = originOptions.splice(currentOriginIndex, 1)[0]
+  if (windowOriginIndex !== -1) {
+    const opts = originOptions.splice(windowOriginIndex, 1)[0]
 
     if (!_.isEmpty(opts.localStorage)) {
       if (opts.localStorage.clear) {
@@ -139,7 +139,7 @@ async function setStorageOnOrigins (Cypress: Cypress.Cypress, originOptions) {
 }
 
 export async function setStorage (Cypress: Cypress.Cypress, options: SetStoragesOptions) {
-  const currentOrigin = window.location.origin
+  const currentOrigin = await getCurrentOrigin(Cypress)
 
   function mapToCurrentOrigin (v) {
     return {
@@ -158,7 +158,8 @@ export async function setStorage (Cypress: Cypress.Cypress, options: SetStorages
     return mapToCurrentOrigin({ origin: v.origin, sessionStorage: _.pick(v, 'value', 'clear') })
   })
 
-  const storageOptions = _.map(_.groupBy(mappedLocalStorage.concat(mappedSessionStorage), 'origin'), (v) => _.merge({}, ...v))
+  // an entry for the current origin is dropped when there isn't one
+  const storageOptions = _.map(_.groupBy(_.filter(mappedLocalStorage.concat(mappedSessionStorage), 'origin'), 'origin'), (v) => _.merge({}, ...v))
 
   await setStorageOnOrigins(Cypress, storageOptions)
 }
