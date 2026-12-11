@@ -83,7 +83,12 @@
       value = 40
     })
     // app state the page keeps on its own objects, as a framework does
-    window.auditStore = { getState: () => ({ users: { 7: { name: 'Ada Lovelace' } } }) }
+    window.auditStore = {
+      getState: () => ({ users: { 7: { name: 'Ada Lovelace' } } }),
+      saveUser: function saveUser (user) {
+        throw new TypeError(`can't save ${user.name} before the store loads`)
+      },
+    }
     byId('list').__vue_app__ = { config: { globalProperties: { $store: { state: { user: 'Grace Hopper' } } } } }
 
     localStorage.setItem('audit', 'local')

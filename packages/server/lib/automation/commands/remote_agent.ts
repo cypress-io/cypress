@@ -7,7 +7,7 @@ import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automa
 import type { Client as WebDriverClient } from 'webdriver'
 import type playwright from 'playwright-webkit'
 import type { ScriptEvaluateResult, ScriptRemoteValue } from 'webdriver/build/bidi/localTypes'
-import { pageCallDeclaration, pageCallFailed, pageCallInterrupted, pageCallPayload, pageTargetsExpression, toPageCallResponse } from './remote_page_call'
+import { pageCallDeclaration, pageCallFailed, pageCallInterrupted, pageCallPayload, pageCallUnsettled, pageTargetsExpression, settleWithin, toPageCallResponse } from './remote_page_call'
 
 const debug = Debug('cypress:server:automation:command:remote_agent')
 
@@ -195,19 +195,25 @@ export class CdpRemoteAgent {
         return { objectId: object.objectId }
       }))
 
-      let called: Protocol.Runtime.CallFunctionOnResponse
+      let settled: Awaited<ReturnType<typeof settleWithin<Protocol.Runtime.CallFunctionOnResponse>>>
 
       try {
-        called = await this.send('Runtime.callFunctionOn', {
+        settled = await settleWithin(this.send('Runtime.callFunctionOn', {
           objectId: nodes[0].objectId,
           functionDeclaration: pageCallDeclaration(page),
           arguments: [{ value: pageCallPayload(page) }, ...nodes],
           awaitPromise: true,
           returnByValue: true,
-        })
+        }), page.timeout)
       } catch (err) {
         return pageCallInterrupted(err instanceof Error ? err.message : String(err))
       }
+
+      if (!settled.settled) {
+        return pageCallUnsettled()
+      }
+
+      const called = settled.value
 
       if (called.exceptionDetails) {
         return pageCallInterrupted(called.exceptionDetails.exception?.description ?? called.exceptionDetails.text)
@@ -453,18 +459,24 @@ export class BidiRemoteAgent {
       return pageCallFailed('The remote agent found a subject that could not be passed to the page.')
     }
 
-    let result: ScriptEvaluateResult
+    let settled: Awaited<ReturnType<typeof settleWithin<ScriptEvaluateResult>>>
 
     try {
-      result = await this.client.scriptCallFunction({
+      settled = await settleWithin(this.client.scriptCallFunction({
         functionDeclaration: pageCallDeclaration(page),
         awaitPromise: true,
         target: { context: contextId },
         arguments: [{ type: 'string', value: pageCallPayload(page) }, ...sharedIds],
-      }) as ScriptEvaluateResult
+      }) as Promise<ScriptEvaluateResult>, page.timeout)
     } catch (err) {
       return pageCallInterrupted(err instanceof Error ? err.message : String(err))
     }
+
+    if (!settled.settled) {
+      return pageCallUnsettled()
+    }
+
+    const result = settled.value
 
     if (result.type === 'exception') {
       return pageCallInterrupted(result.exceptionDetails.text)
@@ -630,9 +642,9 @@ export class WebKitRemoteAgent {
       const nodes = byIndex(await targets.internalGetProperties())
 
       try {
-        const result = await frame._evaluateExpression(`(call) => (${pageCallDeclaration(page)})(call.payload, ...call.nodes)`, MAIN_FUNCTION, { payload: pageCallPayload(page), nodes })
+        const settled = await settleWithin(frame._evaluateExpression(`(call) => (${pageCallDeclaration(page)})(call.payload, ...call.nodes)`, MAIN_FUNCTION, { payload: pageCallPayload(page), nodes }), page.timeout)
 
-        return toPageCallResponse(String(result))
+        return settled.settled ? toPageCallResponse(String(settled.value)) : pageCallUnsettled()
       } catch (err) {
         return pageCallInterrupted(err instanceof Error ? err.message : String(err))
       } finally {

@@ -9,7 +9,7 @@ const expectStatus = (text: string) => cy.get('#status').should('have.text', tex
 
 // what the audit page and these tests keep on the AUT's window, which cy.evaluate callbacks read
 interface Window {
-  auditStore: { getState: () => { users: Record<number, { name: string }> } }
+  auditStore: { getState: () => { users: Record<number, { name: string }> }, saveUser: (user: { name: string }) => void }
   auditCalls?: number
   // set some time after the page loads
   lateStore: { value: string }
@@ -671,9 +671,11 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.evaluate(() => window.lateStore.value).should('eq', 'ready')
     })
 
-    it('fails with the error the callback threw, and the stack it threw from in the AUT', (done) => {
+    it('fails with the error the callback threw', (done) => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet\n\n    ')
+        // the callback's own frames are left out, since they're positions in the function the server builds
+        expect(err.message).to.include('The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet')
+        expect(err.message).not.to.match(/no store yet\n\n {4}/)
         done()
       })
 
@@ -681,6 +683,31 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.evaluate({ timeout: 1000 }, () => {
         throw new TypeError('no store yet')
       })
+    })
+
+    it('fails with the stack an error came from in the AUT\'s own scripts', (done) => {
+      cy.on('fail', (err) => {
+        const [, frames] = err.message.split('> TypeError: can\'t save Ada Lovelace before the store loads\n\n')
+
+        expect(frames.split('\n')[0]).to.match(/^ {4}.*saveUser.*experimental-driver-audit\.html:\d+:\d+\)?$/)
+        expect(frames).not.to.include('before the store loads')
+        done()
+      })
+
+      cy.evaluate({ timeout: 1000 }, () => window.auditStore.saveUser({ name: 'Ada Lovelace' }))
+    })
+
+    it('fails naming the callback when its promise never settles', (done) => {
+      expectFailure(done, '`cy.evaluate()` is waiting for its callback to finish in the AUT. If the callback returns a promise, the promise hasn\'t settled.')
+
+      cy.evaluate({ timeout: 300 }, () => new Promise(() => {}))
+    })
+
+    it('fails when timeout isn\'t a number', (done) => {
+      expectFailure(done, '`cy.evaluate()` only accepts a `number` for its `timeout` option. You passed: `soon`')
+
+      // @ts-expect-error - a string timeout
+      cy.evaluate({ timeout: 'soon' }, () => 'ready')
     })
 
     it('shows the callback in the console props when it fails', (done) => {
@@ -703,6 +730,32 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.evaluate({ timeout: 1000 }, () => {
         throw new TypeError('no store yet')
       })
+    })
+
+    it('shows only what the last attempt yielded in the console props', (done) => {
+      let evaluateLog
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'evaluate') {
+          evaluateLog = log
+        }
+      })
+
+      cy.on('fail', () => {
+        expect(evaluateLog.invoke('consoleProps').props).not.to.have.property('Yielded')
+        done()
+      })
+
+      // yields once, then the assertion retries it and it throws
+      cy.evaluate({ timeout: 1000 }, () => {
+        window.auditCalls = (window.auditCalls ?? 0) + 1
+
+        if (window.auditCalls > 1) {
+          throw new TypeError('the store reset')
+        }
+
+        return window.auditCalls
+      }).should('eq', 2)
     })
 
     it('doesn\'t log with { log: false }', () => {
@@ -736,6 +789,22 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       expectFailure(done, 'The subject of `cy.evaluate()` doesn\'t exist: `window.checkout` is `undefined` in the AUT.')
 
       cy.window().its('checkout.total').evaluate({ timeout: 1000 }, (total) => total)
+    })
+
+    it('retries while a property on the window path throws when read, then names it', (done) => {
+      expectFailure(done, 'The subject of `cy.evaluate()` can\'t be read: reading `window.lockedStore` in the AUT threw:\n\n> the store is locked')
+
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          Object.defineProperty(win, 'lockedStore', {
+            get () {
+              throw new Error('the store is locked')
+            },
+          })
+        },
+      })
+
+      cy.window().its('lockedStore.value').evaluate({ timeout: 1000 }, (value) => value)
     })
 
     it('waits for a window path the app sets later', () => {

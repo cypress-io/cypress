@@ -220,6 +220,8 @@ export interface RemotePageCall {
   args: unknown
   hasArgs: boolean
   subject: { kind: 'none' | 'elements' | 'document' } | { kind: 'window', path: readonly string[] }
+  // ms the command has left, after which the server stops waiting on the callback
+  timeout: number
 }
 
 // a returned element can't cross to the spec, and a thrown error is passed on for the driver to report
@@ -231,6 +233,8 @@ export type RemotePageCallResult =
   | { kind: 'tooLarge', limit: number }
   // a window subject's path reached null or undefined at the last key of `path`
   | { kind: 'missingProperty', path: string[], value: 'null' | 'undefined' }
+  // reading the last key of `path` threw, as a getter or a cross-origin window does
+  | { kind: 'unreadableProperty', path: string[], message: string }
 
 // cy.visit's onBeforeLoad / onLoad, serialized to run in the AUT's own window
 export interface RemoteVisitCallbacks {

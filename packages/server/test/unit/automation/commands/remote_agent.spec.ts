@@ -10,11 +10,14 @@ import { evaluateInFrameContext } from '../../../../lib/automation/helpers/evalu
 
 type MockedSendDebuggerCommand = SendDebuggerCommand & Mock
 
-const page = { source: '(els) => els.length', args: { id: 7 }, hasArgs: true, subject: { kind: 'elements' as const } }
+const page = { source: '(els) => els.length', args: { id: 7 }, hasArgs: true, subject: { kind: 'elements' as const }, timeout: 4000 }
 const pageRequest = { method: 'pageCall', context: { config: {} }, args: { steps: [{ type: 'get', selector: 'li' }] }, page }
 const pageTargets = 'window.__cypressAgent.pageTargets({"config":{}}, [{"type":"get","selector":"li"}])'
 const payload = JSON.stringify({ args: page.args, hasArgs: true, subject: page.subject })
 const pageResult = JSON.stringify({ kind: 'value', value: 2 })
+// a callback whose promise the server stops waiting on almost at once
+const unsettledRequest = { ...pageRequest, page: { ...page, timeout: 10 } }
+const unsettled = { ok: false, error: { name: 'Error', message: 'The callback\'s promise didn\'t settle before the command timed out.', retry: false } }
 
 describe('remote:agent automation command', () => {
   // @ts-expect-error - partial mock of the frame
@@ -328,6 +331,17 @@ describe('remote:agent automation command', () => {
       expect(callsTo('Runtime.callFunctionOn')).toHaveLength(1)
       expect(callsTo('Runtime.releaseObjectGroup')).toHaveLength(1)
     })
+
+    it('stops waiting on a callback whose promise doesn\'t settle in the time the command has left, and releases its objects', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation((method: string, params?: any) => {
+        return method === 'Runtime.callFunctionOn' ? new Promise(() => {}) : base(method, params)
+      })
+
+      expect(await agent.call(frame, unsettledRequest)).toEqual(unsettled)
+      expect(callsTo('Runtime.releaseObjectGroup')).toHaveLength(1)
+    })
   })
 
   it('leaves the agent world out of page evaluations', async () => {
@@ -472,6 +486,13 @@ describe('remote:agent automation command', () => {
           navigating: true,
           error: { name: 'Error', message: 'The page unloaded before the callback finished, so it has no result to yield.', retry: false },
         })
+      })
+
+      it('stops waiting on a callback whose promise doesn\'t settle in the time the command has left', async () => {
+        withNodes([{ type: 'node', sharedId: 'document-id' }])
+        scriptCallFunction.mockReturnValueOnce(new Promise(() => {}))
+
+        expect(await bidiAgent.call('aut', unsettledRequest)).toEqual(unsettled)
       })
 
       it('returns an error that doesn\'t retry when the callback can\'t run', async () => {
@@ -639,6 +660,20 @@ describe('remote:agent automation command', () => {
           error: { name: 'Error', message: 'The page unloaded before the callback finished, so it has no result to yield.', retry: false },
         })
 
+        expect(targets.dispose).toHaveBeenCalledTimes(1)
+        expect(documentHandle.dispose).toHaveBeenCalledTimes(1)
+      })
+
+      it('stops waiting on a callback whose promise doesn\'t settle in the time the command has left, and disposes of the handles', async () => {
+        serverFrame._evaluateExpression.mockImplementation(async (expression: string, options: { world: string }) => {
+          if (options.world === 'main') {
+            return new Promise(() => {})
+          }
+
+          return expression === 'agent source' ? undefined : 'installed'
+        })
+
+        expect(await webkitAgent.call(autFrame, unsettledRequest)).toEqual(unsettled)
         expect(targets.dispose).toHaveBeenCalledTimes(1)
         expect(documentHandle.dispose).toHaveBeenCalledTimes(1)
       })

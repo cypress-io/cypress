@@ -26,12 +26,14 @@ const hasFunction = (value: unknown, seen = new Set<unknown>()): boolean => {
   return Object.values(value).some((item) => hasFunction(item, seen))
 }
 
-// The AUT's stack frames as an indented code block, without the `Name: message` line V8 starts a stack with
-const toStackFrames = ({ name, message, stack }: { name?: string, message: string, stack?: string }) => {
-  const header = `${name ? `${name}: ` : ''}${message}`
-  const frames = stack?.startsWith(header) ? stack.slice(header.length) : stack
+// The frames above the callback's own, as an indented code block: the callback and the function the server builds
+// around it are positions in that function, which match nothing in the spec, and Firefox gives them the page's URL.
+// V8's `Name: message` first line, which repeats the message, has no URL, so it's dropped too.
+const toStackFrames = ({ stack }: { stack?: string }) => {
+  const lines = stack?.split('\n').map((line) => line.trim()) ?? []
+  const callback = lines.findIndex((line) => line.includes('__cypressCallback'))
 
-  return frames?.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 10).map((line) => `    ${line}`).join('\n')
+  return lines.slice(0, callback === -1 ? undefined : callback).filter((line) => /https?:\/\//.test(line)).slice(0, 10).map((line) => `    ${line}`).join('\n')
 }
 
 const toTarget = (subject: unknown): { steps: readonly QueryStep[], subject: RemotePageCall['subject'] } => {
@@ -56,10 +58,16 @@ export default (Commands, Cypress) => {
     }
 
     const { args, log: shouldLog, timeout } = options
+
+    if (_.has(options, 'timeout') && !_.isFinite(timeout)) {
+      $errUtils.throwErrByPath('evaluate.invalid_option_timeout', { args: { timeout } })
+    }
+
     const hasArgs = _.has(options, 'args')
     const source = serializeCallback(fn)
     const isChild = this.hasPreviouslyLinkedCommand()
-    const retried = createRetriedCall<RemotePageCallResult>('evaluate')
+    const retried = createRetriedCall<RemotePageCallResult>('evaluate', 'evaluate.awaiting_callback')
+    const deadline = Date.now() + (timeout ?? Cypress.config('defaultCommandTimeout'))
     let lastSubject: unknown
     let yielded: unknown
 
@@ -75,6 +83,7 @@ export default (Commands, Cypress) => {
 
     return (subject: unknown) => {
       lastSubject = subject
+      yielded = undefined
 
       if (hasFunction(args)) {
         $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd: 'evaluate' }, errProps: { retry: false } })
@@ -82,7 +91,7 @@ export default (Commands, Cypress) => {
 
       const target = isChild ? toTarget(subject) : { steps: [DOCUMENT], subject: { kind: 'none' } as const }
       // copied when the call starts, so a change made to `args` after the command was queued still reaches the AUT
-      const result = retried(() => callPage(Cypress, target.steps, { source, args: toPageValue(args), hasArgs, subject: target.subject }))
+      const result = retried(() => callPage(Cypress, target.steps, { source, args: toPageValue(args), hasArgs, subject: target.subject, timeout: Math.max(deadline - Date.now(), 0) }))
 
       if (result.kind === 'elements') {
         $errUtils.throwErrByPath('evaluate.returned_elements', { errProps: { retry: false } })
@@ -94,6 +103,10 @@ export default (Commands, Cypress) => {
 
       if (result.kind === 'missingProperty') {
         $errUtils.throwErrByPath('evaluate.missing_property', { args: { path: ['window', ...result.path].join('.'), value: result.value } })
+      }
+
+      if (result.kind === 'unreadableProperty') {
+        $errUtils.throwErrByPath('evaluate.unreadable_property', { args: { path: ['window', ...result.path].join('.'), message: result.message } })
       }
 
       if (result.kind === 'threw') {

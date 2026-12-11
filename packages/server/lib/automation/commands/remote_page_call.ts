@@ -56,7 +56,11 @@ export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) 
     if (subject.kind === 'window') {
       target = document.defaultView
       for (let index = 0; index < subject.path.length; index++) {
-        target = target[subject.path[index]]
+        try {
+          target = target[subject.path[index]]
+        } catch (err) {
+          return JSON.stringify({ kind: 'unreadableProperty', path: subject.path.slice(0, index + 1), message: String(err && err.message !== undefined ? err.message : err) })
+        }
         if (target === undefined || target === null) {
           return JSON.stringify({ kind: 'missingProperty', path: subject.path.slice(0, index + 1), value: String(target) })
         }
@@ -121,6 +125,24 @@ const UNLOADED = [
   // Firefox
   'DiscardedBrowsingContextError',
 ]
+
+// The driver has stopped retrying by then, so this frees what the call holds rather than reporting to it
+export const settleWithin = async <T>(call: Promise<T>, timeout: number): Promise<{ settled: true, value: T } | { settled: false }> => {
+  let timer: NodeJS.Timeout | undefined
+
+  try {
+    return await Promise.race([
+      call.then((value) => ({ settled: true as const, value })),
+      new Promise<{ settled: false }>((resolve) => {
+        timer = setTimeout(() => resolve({ settled: false }), timeout)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export const pageCallUnsettled = () => pageCallFailed('The callback\'s promise didn\'t settle before the command timed out.', false)
 
 // Once the main-world call has started, the callback may have run, so it isn't run again
 export const pageCallInterrupted = (message: string) => {

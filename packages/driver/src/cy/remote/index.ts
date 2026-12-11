@@ -178,7 +178,7 @@ export const getRemoteWithinSubject = (getSubject: () => unknown, cmd: string) =
 // .its(), .invoke() and .evaluate() are synchronous queries that retry, while the AUT answers asynchronously, so each
 // attempt starts a call and the query reads what the last finished call returned. A call starts only once a retry
 // has seen the last outcome, so a call runs once unless an assertion retries it.
-export const createRetriedCall = <T>(cmd: string) => {
+export const createRetriedCall = <T>(cmd: string, awaitingErrPath = 'experimental_driver.awaiting_aut') => {
   let result: { value: T } | undefined
   let error: Error | undefined
   let pending = false
@@ -214,7 +214,7 @@ export const createRetriedCall = <T>(cmd: string) => {
     }
 
     if (!result) {
-      throw $errUtils.cypressErrByPath('experimental_driver.awaiting_aut', { args: { cmd } })
+      throw $errUtils.cypressErrByPath(awaitingErrPath, { args: { cmd } })
     }
 
     return result.value

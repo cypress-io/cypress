@@ -8,11 +8,14 @@ const node = (nodeName: string, props: Record<string, unknown> = {}) => ({ nodeT
 // stands in for the page's main world, where the transports call the declaration with the nodes they resolved;
 // a callback calls `navigate()` to fire the window's beforeunload listeners
 const runInPage = async (page: Partial<RemotePageCall> & Pick<RemotePageCall, 'source'>, nodes: object[] = [], globals: Record<string, unknown> = {}) => {
-  const call: RemotePageCall = { args: undefined, hasArgs: false, subject: { kind: 'none' }, ...page }
+  const call: RemotePageCall = { args: undefined, hasArgs: false, subject: { kind: 'none' }, timeout: 4000, ...page }
   const listeners = new Set<() => void>()
   const defaultView = {
     name: 'aut',
     store: { user: { name: 'Ada Lovelace' }, cart: null },
+    get checkoutFrame () {
+      throw new Error('Blocked a frame with origin "http://localhost:3500" from accessing a cross-origin frame.')
+    },
     addEventListener: (type: string, listener: () => void) => type === 'beforeunload' && listeners.add(listener),
     removeEventListener: (type: string, listener: () => void) => listeners.delete(listener),
   }
@@ -63,6 +66,11 @@ describe('remote page calls', () => {
     .toEqual({ kind: 'missingProperty', path: ['store', 'cart'], value: 'null' })
   })
 
+  it('reports a window path whose property throws when read without calling the callback', async () => {
+    expect(await callInPage({ source: '() => { throw new Error(\'the callback ran\') }', subject: { kind: 'window', path: ['checkoutFrame', 'cart'] } }))
+    .toEqual({ kind: 'unreadableProperty', path: ['checkoutFrame'], message: 'Blocked a frame with origin "http://localhost:3500" from accessing a cross-origin frame.' })
+  })
+
   it('reports whether the page began to unload while the callback ran, and stops listening once it returns', async () => {
     const submitted = await runInPage({ source: '() => { navigate(); return \'submitted\' }' })
 
@@ -107,7 +115,6 @@ describe('remote page calls', () => {
     expect(await callInPage({ source: '() => Array.from({ length: 100000 }, (_, id) => ({ id, name: \'Ada Lovelace\' }))' }, [], { Array }))
     .toEqual({ kind: 'tooLarge', limit: 1000000 })
 
-    // numbers count once each as the value is walked, so only the JSON's own length catches this one
     expect(await callInPage({ source: '() => Array.from({ length: 200000 }, () => 123456)' }, [], { Array })).toEqual({ kind: 'tooLarge', limit: 1000000 })
     expect(await callInPage({ source: '() => \'x\'.repeat(1000)' })).toEqual({ kind: 'value', value: 'x'.repeat(1000) })
   })

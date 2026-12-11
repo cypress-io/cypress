@@ -15,53 +15,65 @@ const REGISTRY_KEY = 'Symbol.for(\'cypress:remote:stubs\')'
 // With `isolateGetters`, a property whose getter throws becomes `'[Threw: <message>]'` rather than the whole object becoming `'[Object]'`.
 // With `maxSize`, it throws `{ __cypressTooLarge: true }` once what it has walked is sure to be more than that many characters of JSON.
 export const serializerSource = ({ maxDepth = 5, toJSON = false, isolateGetters = false, maxSize }: { maxDepth?: number, toJSON?: boolean, isolateGetters?: boolean, maxSize?: number } = {}) => {
+  const sized = (code: string) => maxSize ? code : ''
+
   return `(value) => {
-  const seen = new Set()${maxSize ? `
+  const seen = new Set()${sized(`
   let size = 0
   const count = (length) => {
     size += length
     if (size > ${maxSize}) throw { __cypressTooLarge: true }
-  }` : ''}
-  const walk = (value, depth) => {${maxSize ? `
-    count(typeof value === 'string' ? value.length + 1 : 1)` : ''}
-    if (value === undefined) return { __cypressRemote: 'undefined' }
-    if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
-    if (typeof value === 'number') return Number.isFinite(value) ? value : String(value)
-    if (typeof value === 'function') return { __cypressRemote: 'function', name: value.name }
-    if (typeof value !== 'object') return String(value)
+  }`)}
+  // each value's own JSON length, or a string's length without the escapes JSON.stringify adds
+  const leaf = (result) => {${sized(`
+    count(typeof result === 'string' ? result.length + 2 : JSON.stringify(result).length)`)}
+    return result
+  }
+  const walk = (value, depth) => {
+    if (value === undefined) return leaf({ __cypressRemote: 'undefined' })
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return leaf(value)
+    if (typeof value === 'number') return leaf(Number.isFinite(value) ? value : String(value))
+    if (typeof value === 'function') return leaf({ __cypressRemote: 'function', name: value.name })
+    if (typeof value !== 'object') return leaf(String(value))${sized(`
+    const start = size`)}
     try {
-      if (value === value.window) return '[Window]'
+      if (value === value.window) return leaf('[Window]')
       if (typeof value.nodeType === 'number' && typeof value.nodeName === 'string') {
-        return '<' + value.nodeName.toLowerCase() + (value.id ? '#' + value.id : '') + '>'
+        return leaf('<' + value.nodeName.toLowerCase() + (value.id ? '#' + value.id : '') + '>')
       }
-      if (typeof value.then === 'function') return '[Promise]'
-      if (seen.has(value)) return '[Circular]'
-      if (depth > ${maxDepth}) return '[Object]'${toJSON ? `
-      if (typeof value.toJSON === 'function') {${maxSize ? `
-        // the replacement is counted instead
-        size -= 1` : ''}
-        return walk(value.toJSON(), depth + 1)
-      }` : ''}
+      if (typeof value.then === 'function') return leaf('[Promise]')
+      if (seen.has(value)) return leaf('[Circular]')
+      if (depth > ${maxDepth}) return leaf('[Object]')${toJSON ? `
+      if (typeof value.toJSON === 'function') return walk(value.toJSON(), depth + 1)` : ''}
       seen.add(value)
-      if (Array.isArray(value)) return value.map((item) => walk(item, depth + 1))
-      if (value instanceof Error) return { name: value.name, message: value.message }
+      if (value instanceof Error) return leaf({ name: value.name, message: value.message })
+      if (Array.isArray(value)) {
+        const result = value.map((item) => walk(item, depth + 1))${sized(`
+        // brackets and commas
+        count(result.length ? result.length + 1 : 2)`)}
+        return result
+      }
       const result = {}
-      for (const key of Object.keys(value)) {${maxSize ? `
-        count(key.length + 1)` : ''}${isolateGetters ? `
+      for (const key of Object.keys(value)) {${sized(`
+        // quotes, colon and comma
+        count(key.length + 4)`)}${isolateGetters ? `
         let item
         try {
           item = value[key]
         } catch (err) {
-          result[key] = '[Threw: ' + (err && err.message !== undefined ? err.message : String(err)) + ']'
+          result[key] = leaf('[Threw: ' + (err && err.message !== undefined ? err.message : String(err)) + ']')
           continue
         }
         result[key] = walk(item, depth + 1)` : `
         result[key] = walk(value[key], depth + 1)`}
-      }
+      }${sized(`
+      // braces, less the comma counted for a last key
+      count(Object.keys(result).length ? 1 : 2)`)}
       return result
-    } catch (err) {${maxSize ? `
-      if (err && err.__cypressTooLarge) throw err` : ''}
-      return '[Object]'
+    } catch (err) {${sized(`
+      if (err && err.__cypressTooLarge) throw err
+      size = start`)}
+      return leaf('[Object]')
     }
   }
   return walk(value, 0)

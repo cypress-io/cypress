@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import vm from 'vm'
 import type { RemoteStubSpec } from '@packages/types'
-import { RESTORE_STUBS_SOURCE, RemoteStubs, installStubsSource } from '../../../../lib/automation/commands/remote_stubs'
+import { RESTORE_STUBS_SOURCE, RemoteStubs, installStubsSource, serializerSource } from '../../../../lib/automation/commands/remote_stubs'
 
 const createWindow = () => {
   const sent: string[] = []
@@ -23,6 +23,24 @@ const createWindow = () => {
 const spec = (overrides: Partial<RemoteStubSpec> = {}): RemoteStubSpec => {
   return { id: 'stub-1', type: 'stub', path: ['app', 'greet'], behaviors: [], ...overrides }
 }
+
+describe('serializerSource', () => {
+  const serializer = (options: Parameters<typeof serializerSource>[0]) => vm.runInNewContext(`(${serializerSource(options)})`, { JSON, Object, Array, Number, String, Error })
+  const order = { id: 7, customer: 'Ada Lovelace', coupon: undefined, total: 12.5, paid: false, items: [{ sku: 'ESP-1', quantity: 2 }, null], notes: {}, tags: [] }
+
+  it('counts the JSON\'s own length, so a value exactly at maxSize is kept', () => {
+    const length = JSON.stringify(serializer({ toJSON: true })(order)).length
+
+    expect(serializer({ toJSON: true, maxSize: length })(order)).toEqual(serializer({ toJSON: true })(order))
+    expect(() => serializer({ toJSON: true, maxSize: length - 1 })(order)).toThrow(expect.objectContaining({ __cypressTooLarge: true }))
+  })
+
+  it('stops walking once a list of small values passes maxSize', () => {
+    const missing = Array.from({ length: 900000 })
+
+    expect(() => serializer({ maxSize: 1000000 })(missing)).toThrow(expect.objectContaining({ __cypressTooLarge: true }))
+  })
+})
 
 describe('remote stubs', () => {
   describe('installStubsSource', () => {

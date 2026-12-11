@@ -503,6 +503,9 @@ export default {
     callback_threw: ({ name, message, frames }) => `The ${cmd('evaluate')} callback threw an error in the AUT:\n\n> ${name ? `${name}: ` : ''}${message}${frames ? `\n\n${frames}` : ''}`,
     result_too_large: `The ${cmd('evaluate')} callback returned a value larger than {{limit}} characters of JSON, which is too large to send to the test. Return only the part of it you need, such as one entry of a store rather than the whole store.`,
     missing_property: `The subject of ${cmd('evaluate')} doesn't exist: \`{{path}}\` is \`{{value}}\` in the AUT.`,
+    unreadable_property: `The subject of ${cmd('evaluate')} can't be read: reading \`{{path}}\` in the AUT threw:\n\n> {{message}}`,
+    awaiting_callback: `${cmd('evaluate')} is waiting for its callback to finish in the AUT. If the callback returns a promise, the promise hasn't settled.`,
+    invalid_option_timeout: `${cmd('evaluate')} only accepts a \`number\` for its \`timeout\` option. You passed: \`{{timeout}}\``,
   },
 
   end: {
