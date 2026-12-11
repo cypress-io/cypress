@@ -98,11 +98,11 @@ const calledBefore = (first: MockInstance, second: MockInstance) => {
   return firstOrder[0] < secondOrder[secondOrder.length - 1]
 }
 
-const createTestDataContext = () => {
+const createTestDataContext = (mode: 'run' | 'open' = 'run') => {
   return new DataContext({
     schema: graphqlSchema,
     schemaCloud,
-    mode: 'run',
+    mode,
     modeOptions: {},
     appApi: {} as AppApiShape,
     localSettingsApi: {
@@ -684,10 +684,11 @@ describe('lib/browsers/index', () => {
       const openCtx = createTestDataContext('open')
       const expectedError = new Error('browser failed to open')
 
-      sinon.stub(electron, 'open').rejects(expectedError)
-      sinon.stub(electron, 'clearInstanceState')
-      sinon.spy(openCtx.actions.app, 'setBrowserStatus')
-      sinon.stub(Promise, 'delay').resolves()
+      vi.spyOn(electron, 'open').mockRejectedValue(expectedError)
+      vi.spyOn(electron, 'clearInstanceState').mockImplementation(() => {})
+      const setBrowserStatus = vi.spyOn(openCtx.actions.app, 'setBrowserStatus')
+
+      vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
       const result = await browsers.open(
         { name: 'electron', family: 'chromium' } as any,
@@ -696,30 +697,27 @@ describe('lib/browsers/index', () => {
         openCtx,
       )
 
-      expect(result).to.be.null
-      expect((openCtx.actions.app.setBrowserStatus as SetBrowserStatusSpy).getCall(0).args[0]).eq('opening')
-      expect((openCtx.actions.app.setBrowserStatus as SetBrowserStatusSpy).getCall(1).args[0]).eq('closed')
+      expect(result).toBe(null)
+      expect(setBrowserStatus.mock.calls[0][0]).toBe('opening')
+      expect(setBrowserStatus.mock.calls[1][0]).toBe('closed')
     })
 
-    it('rethrows the error when browserLauncher.open throws in run mode', () => {
+    it('rethrows the error when browserLauncher.open throws in run mode', async () => {
       const url: TestUrl = 'http://localhost:3000'
       const expectedError = new Error('browser failed to open in run mode')
 
-      sinon.stub(electron, 'open').rejects(expectedError)
-      sinon.stub(electron, 'clearInstanceState')
-      sinon.stub(Promise, 'delay').resolves()
+      vi.spyOn(electron, 'open').mockRejectedValue(expectedError)
+      vi.spyOn(electron, 'clearInstanceState').mockImplementation(() => {})
+      vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      return browsers.open(
+      await expect(browsers.open(
         { name: 'electron', family: 'chromium' } as any,
         { url } as any,
         null,
         ctx,
-      ).then(() => {
-        throw new Error('should have thrown')
-      }).catch((err) => {
-        expect(err).to.eq(expectedError)
-        expect(ctx.coreData.app.browserStatus).to.eq('closed')
-      })
+      )).rejects.toBe(expectedError)
+
+      expect(ctx.coreData.app.browserStatus).toBe('closed')
     })
 
     it('resets status to closed when onError is called in open mode (e.g. Chrome window closed without process exit)', async () => {
@@ -731,20 +729,18 @@ describe('lib/browsers/index', () => {
         browserInstance.emit('exit')
       }
 
-      // Capture the options passed to electron.open so we can invoke the wrapped onError
       let capturedOnError: ((err: Error) => void) | undefined
 
-      sinon.stub(electron, 'open').callsFake((_browser, _url, opts) => {
+      vi.spyOn(electron, 'open').mockImplementation((_browser, _url, opts) => {
         capturedOnError = opts.onError
 
         return Promise.resolve(browserInstance)
       })
 
-      sinon.spy(openCtx.actions.app, 'setBrowserStatus')
-      sinon.stub(Promise, 'delay').resolves()
+      vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      const onBrowserClose = sinon.stub()
-      const onError = sinon.stub()
+      const onBrowserClose = vi.fn()
+      const onError = vi.fn()
 
       await browsers.open(
         { name: 'electron', family: 'chromium' } as any,
@@ -753,11 +749,11 @@ describe('lib/browsers/index', () => {
         openCtx,
       )
 
-      capturedOnError!(new Error('BROWSER_PROCESS_CLOSED_UNEXPECTEDLY'))
+      capturedOnError?.(new Error('BROWSER_PROCESS_CLOSED_UNEXPECTEDLY'))
 
-      expect(openCtx.coreData.app.browserStatus).to.eq('closed')
-      expect(onBrowserClose).to.have.been.calledOnce
-      expect(onError).to.have.been.calledOnce
+      expect(openCtx.coreData.app.browserStatus).toBe('closed')
+      expect(onBrowserClose).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledTimes(1)
     })
   })
 
