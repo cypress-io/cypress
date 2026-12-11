@@ -71,6 +71,10 @@ describe('remote page calls', () => {
     expect((await runInPage({ source: '() => \'stayed\'' })).result).toEqual({ kind: 'value', value: 'stayed', navigating: false })
     expect((await runInPage({ source: '() => { navigate(); throw new Error(\'checkout failed\') }' }, [], { Error })).result)
     .toMatchObject({ kind: 'threw', navigating: true })
+
+    // a getter that navigates while an oversized result is serialized
+    expect((await runInPage({ source: '() => ({ get order () { navigate(); return \'x\'.repeat(1000001) } })' })).result)
+    .toEqual({ kind: 'tooLarge', limit: 1000000, navigating: true })
   })
 
   it('awaits a returned promise', async () => {

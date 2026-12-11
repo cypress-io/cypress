@@ -81,16 +81,17 @@ export const pageCallDeclaration = ({ source }: Pick<RemotePageCall, 'source'>) 
         returnedElements = isElements(value)
       } catch (err) {}
       if (returnedElements) return JSON.stringify({ kind: 'elements', navigating })
-      const tooLarge = JSON.stringify({ kind: 'tooLarge', limit: ${MAX_RESULT_SIZE}, navigating })
+      // read after serializing, since a getter or toJSON can start a navigation
+      const tooLarge = () => JSON.stringify({ kind: 'tooLarge', limit: ${MAX_RESULT_SIZE}, navigating })
       let json
       try {
         json = JSON.stringify(serialize(value))
       } catch (err) {
-        if (err && err.__cypressTooLarge) return tooLarge
+        if (err && err.__cypressTooLarge) return tooLarge()
         throw err
       }
       // the walk stops early only on a sure overrun, so this is the exact check
-      if (json.length > ${MAX_RESULT_SIZE}) return tooLarge
+      if (json.length > ${MAX_RESULT_SIZE}) return tooLarge()
       return '{"kind":"value","value":' + json + ',"navigating":' + navigating + '}'
     } finally {
       view.removeEventListener('beforeunload', onBeforeUnload)
