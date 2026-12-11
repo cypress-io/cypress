@@ -11,6 +11,8 @@ const createWindow = ({ name = AUT_NAME, protocol = 'http:', nested = false } = 
 
   vm.runInContext('globalThis.window = globalThis', win)
   win.parent = nested ? {} : runner
+  win.events = new EventTarget()
+  win.addEventListener = win.events.addEventListener.bind(win.events)
   win.reportPageHookErrors = vi.fn()
   win[REMOTE_AUT_API] = { reportPageHookErrors: win.reportPageHookErrors }
 
@@ -60,7 +62,7 @@ describe('remote page hooks', () => {
     const result = JSON.parse(await vm.runInContext(loadHooksExpression([setsAuth, { source: '() => { throw new TypeError(\'load boom\') }' }]), win))
 
     expect(win.auth).toEqual('tok_8f2c1a9e')
-    expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load boom' })] })
+    expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load boom' })], navigatedAway: false })
   })
 
   it('awaits async window:load handlers in order and returns what they rejected with', async () => {
@@ -71,7 +73,19 @@ describe('remote page hooks', () => {
     ]), win))
 
     expect(win.steps).toEqual(['fetched', 'rendered'])
-    expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load rejected' })] })
+    expect(result).toEqual({ errors: [expect.objectContaining({ hook: 'window:load', name: 'TypeError', message: 'load rejected' })], navigatedAway: false })
+  })
+
+  it('answers that the page navigated away when the document unloads while a handler awaits', async () => {
+    const win = createWindow()
+    const loading = vm.runInContext(loadHooksExpression([
+      { source: '(win) => { win.location.href = \'/login\'; return new Promise(() => {}) }' },
+    ]), win)
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    win.events.dispatchEvent(new Event('pagehide'))
+
+    expect(JSON.parse(await loading)).toEqual({ errors: [], navigatedAway: true })
   })
 
   it('skips window:load handlers on about:blank', async () => {

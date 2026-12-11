@@ -396,6 +396,17 @@ describe('experimental driver page hooks', () => {
     cy.get('body', { timeout: 0 }).should('have.text', 'timeout')
   })
 
+  it('a window:load handler that requests a 204 response still finishes the visit', () => {
+    cy.onPage('window:load', async (win) => {
+      win.location.href = '/status-code?code=204'
+      await new Promise((resolve) => win.setTimeout(resolve, 500))
+      win.document.title = 'stayed'
+    })
+
+    cy.visit('/fixtures/experimental-driver-isolation.html')
+    cy.title().should('eq', 'stayed')
+  })
+
   it('on refuses page events, pointing to onPage', () => {
     expect(() => cy.on('window:load', () => {}), 'cy.on').to.throw('Use `cy.onPage(')
     expect(() => Cypress.once('window:before:load', () => {}), 'Cypress.once').to.throw('Use `cy.onPage(')

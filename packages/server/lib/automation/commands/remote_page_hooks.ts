@@ -27,13 +27,24 @@ export const beforeLoadHooksScript = (hooks: RemotePageHook[]) => {
   })()`
 }
 
+// Settles when the handlers finish or the document unloads, so a navigation a handler starts ends the evaluation
+// with an answer instead of a destroyed context. Downloads and 204 responses don't unload the document.
 export const loadHooksExpression = (hooks: RemotePageHook[]) => {
   return `(async () => {
     const errors = []
-    if (/^https?:$/.test(location.protocol)) {
+    if (!/^https?:$/.test(location.protocol)) return JSON.stringify({ errors })
+    let navigatedAway = false
+    const unloaded = new Promise((resolve) => {
+      window.addEventListener('pagehide', () => {
+        navigatedAway = true
+        resolve()
+      }, { once: true })
+    })
+    const run = (async () => {
       ${runHooks(hooks, 'window:load', { awaitEach: true })}
-    }
-    return JSON.stringify({ errors })
+    })()
+    await Promise.race([run, unloaded])
+    return JSON.stringify({ errors, navigatedAway })
   })()`
 }
 

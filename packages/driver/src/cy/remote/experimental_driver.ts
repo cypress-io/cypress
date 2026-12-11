@@ -108,10 +108,6 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     // stands in for the beforeunload and history listeners the runner can't add to a cross-origin AUT;
     // page loads still arrive through the AUT iframe's load event
     onRemoteNavigation (navigation: RemoteNavigation) {
-      if (navigation.event === 'started') {
-        pageHooks.onNavigationStarted()
-      }
-
       if (isRunnerAbleToCommunicateWithAut()) {
         return
       }
