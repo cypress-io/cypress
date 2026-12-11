@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import Promise from 'bluebird'
 import { CY_IN_AUT_ERROR_NAME } from '@packages/types'
+import type { RemotePageCall, RemotePageCallResult } from '@packages/types'
 import $errUtils from '../../cypress/error_utils'
 import $stackUtils from '../../cypress/stack_utils'
 import type { ICypress } from '../../cypress'
@@ -74,7 +75,7 @@ export const splitAtFrames = (allSteps: readonly QueryStep[]) => {
   return { tab, frames, steps: steps.length ? steps : [{ type: 'get', selector: 'body' } as const] }
 }
 
-export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, method: M, args: Parameters<AgentMethods[M]>[0], timeout?: number): Promise<ReturnType<AgentMethods[M]>> => {
+const sendToAgent = <T>(Cypress: AgentCypress, method: string, args: { steps?: readonly QueryStep[] }, page?: RemotePageCall, timeout?: number): Promise<T> => {
   let isInAutDocument = false
 
   return Promise.try(() => {
@@ -82,11 +83,11 @@ export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, m
 
     isInAutDocument = !tab && !frames.length
 
-    return Cypress.automation('remote:agent', { method, context: getContext(Cypress), args: { ...args, steps }, frames, tab })
+    return Cypress.automation('remote:agent', { method, context: getContext(Cypress), args: { ...args, steps }, frames, tab, page })
   })
   .then((reply) => {
-    // Safe because `remote:agent` returns whatever the agent's `call` resolved with
-    const response = reply as AgentResponse<ReturnType<AgentMethods[M]>>
+    // Safe because `remote:agent` returns whatever the agent's `call` resolved with, or the page call's result in the same shape
+    const response = reply as AgentResponse<T>
 
     // a tab or an iframe unloading, or a popup closing, doesn't take the AUT's page with it
     if (response.navigating && isInAutDocument) {
@@ -99,6 +100,15 @@ export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, m
 
     throw toError(response.error, timeout)
   })
+}
+
+export const callAgent = <M extends keyof AgentMethods>(Cypress: AgentCypress, method: M, args: Parameters<AgentMethods[M]>[0], timeout?: number): Promise<ReturnType<AgentMethods[M]>> => {
+  return sendToAgent(Cypress, method, args, undefined, timeout)
+}
+
+// Calls a function in the main world of the document the steps end in, passing it the nodes they find in the agent's world
+export const callPage = (Cypress: AgentCypress, steps: readonly QueryStep[], page: RemotePageCall): Promise<RemotePageCallResult> => {
+  return sendToAgent(Cypress, 'pageCall', { steps }, page)
 }
 
 // Runs a locator's steps in the AUT, for the assertions and the command log to read what they found
@@ -188,36 +198,26 @@ export const getRemoteWithinSubject = (getSubject: () => unknown, cmd: string) =
   return within
 }
 
-// what an evaluate call returned, with the step that finds an element it returned again
-interface RemoteEvaluation extends EvaluateResult {
-  step: EvaluateStep
-}
-
-// .its() and .invoke() are synchronous queries that retry, while the agent answers asynchronously,
-// so each attempt starts a call and the query reads what the last finished call returned
-export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs['kind'], path: string | number, args: unknown[], multiple: boolean, cmd: string) => {
-  let result: RemoteEvaluation | undefined
+// .its(), .invoke() and .evaluate() are synchronous queries that retry, while the AUT answers asynchronously, so each
+// attempt starts a call and the query reads what the last finished call returned. A call starts only once a retry
+// has seen the last outcome, so a call runs once unless an assertion retries it.
+export const createRetriedCall = <T>(cmd: string, awaitingErrPath = 'experimental_driver.awaiting_aut') => {
+  let result: { value: T } | undefined
   let error: Error | undefined
   let pending = false
-  // a call starts only once a retry has seen the last outcome, so .invoke() runs once unless an assertion retries it
   let unseen = false
 
-  return (subject: RemoteSubject): RemoteEvaluation => {
-    if (args.some((arg) => typeof arg === 'function')) {
-      $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd }, errProps: { retry: false } })
-    }
-
+  // `start` runs before the call counts as pending, so one that throws fails this attempt rather than leaving
+  // every retry waiting on a call that never started
+  return (start: () => PromiseLike<T>): T => {
     if (!pending && !unseen) {
-      // copied when the call starts, so the legacy driver never walks the arguments and a change made to them
-      // after the command was queued still reaches the AUT. Copied before the call counts as pending, so a copy
-      // that throws fails this attempt rather than leaving every retry waiting on a call that never started.
-      const step: EvaluateStep = { type: 'evaluate', kind, path: String(path), args: args.map(toPageValue) }
+      const call = start()
 
       pending = true
 
-      callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: step.path, args: step.args, multiple })
+      Promise.resolve(call)
       .then((value) => {
-        result = { ...value, step }
+        result = { value }
         error = undefined
       }, (err) => {
         error = err
@@ -237,10 +237,34 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
     }
 
     if (!result) {
-      throw $errUtils.cypressErrByPath('experimental_driver.awaiting_aut', { args: { cmd } })
+      throw $errUtils.cypressErrByPath(awaitingErrPath, { args: { cmd } })
     }
 
-    return result
+    return result.value
+  }
+}
+
+// what an evaluate call returned, with the step that finds an element it returned again
+interface RemoteEvaluation extends EvaluateResult {
+  step: EvaluateStep
+}
+
+export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs['kind'], path: string | number, args: unknown[], multiple: boolean, cmd: string) => {
+  const retried = createRetriedCall<RemoteEvaluation>(cmd)
+
+  return (subject: RemoteSubject): RemoteEvaluation => {
+    if (args.some((arg) => typeof arg === 'function')) {
+      $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd }, errProps: { retry: false } })
+    }
+
+    return retried(() => {
+      // copied when the call starts, so the legacy driver never walks the arguments and a change made to them
+      // after the command was queued still reaches the AUT
+      const step: EvaluateStep = { type: 'evaluate', kind, path: String(path), args: args.map(toPageValue) }
+
+      return callAgent(Cypress, 'evaluate', { steps: subject.steps, kind, path: step.path, args: step.args, multiple })
+      .then((value) => ({ ...value, step }))
+    })
   }
 }
 

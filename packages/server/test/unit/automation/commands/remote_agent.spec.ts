@@ -5,11 +5,20 @@ import type { SendDebuggerCommand } from '../../../../lib/browsers/cdp-protocol/
 import type { ScriptRemoteValue } from 'webdriver/build/bidi/localTypes'
 import { BidiRemoteAgent, CdpRemoteAgent, CdpRemoteTabs, RemoteTabs, WebKitRemoteAgent } from '../../../../lib/automation/commands/remote_agent'
 import type { CdpTab } from '../../../../lib/automation/commands/remote_agent'
+import { pageCallDeclaration } from '../../../../lib/automation/commands/remote_page_call'
 import { evaluateInFrameContext } from '../../../../lib/automation/helpers/evaluate_in_frame_context'
 
 type MockedSendDebuggerCommand = SendDebuggerCommand & Mock
 
 const INSTALLED_LEVEL = `window.__cypressAgent !== undefined ? 'agent' : window.__cypressSnapshot !== undefined ? 'snapshot' : 'none'`
+const page = { source: '(els) => els.length', args: { id: 7 }, hasArgs: true, subject: { kind: 'elements' as const }, timeout: 4000 }
+const pageRequest = { method: 'pageCall', context: { config: {} }, args: { steps: [{ type: 'get', selector: 'li' }] }, page }
+const pageTargets = 'window.__cypressAgent.pageTargets({"config":{}}, [{"type":"get","selector":"li"}])'
+const payload = JSON.stringify({ args: page.args, hasArgs: true, subject: page.subject })
+const pageResult = JSON.stringify({ kind: 'value', value: 2 })
+// a callback whose promise the server stops waiting on almost at once
+const unsettledRequest = { ...pageRequest, page: { ...page, timeout: 10 } }
+const unsettled = { ok: false, error: { name: 'Error', message: 'The callback\'s promise didn\'t settle before the command timed out.', retry: false } }
 
 describe('remote:agent automation command', () => {
   // @ts-expect-error - partial mock of the frame
@@ -202,6 +211,176 @@ describe('remote:agent automation command', () => {
     })
   })
 
+  describe('page calls', () => {
+    beforeEach(() => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        if (params?.expression?.startsWith('__cypressAgent.pageTargets')) {
+          return { result: { type: 'object', objectId: 'targets' } }
+        }
+
+        if (method === 'Runtime.getProperties') {
+          return { result: [
+            { name: '1', value: { type: 'object', objectId: 'agent-li' } },
+            { name: '0', value: { type: 'object', objectId: 'agent-document' } },
+            { name: 'length', value: { type: 'number', value: 2 } },
+          ] }
+        }
+
+        if (method === 'DOM.describeNode') {
+          return { node: { backendNodeId: params.objectId === 'agent-document' ? 1 : 2 } }
+        }
+
+        if (method === 'DOM.resolveNode') {
+          return { object: { objectId: `main-${params.backendNodeId}` } }
+        }
+
+        if (method === 'Runtime.callFunctionOn') {
+          return { result: { type: 'string', value: pageResult } }
+        }
+
+        return base(method, params)
+      })
+    })
+
+    it('hands the nodes the agent finds to the main world of their frame and calls the callback there', async () => {
+      expect(await agent.call(frame, pageRequest)).toEqual({ ok: true, value: { kind: 'value', value: 2 } })
+
+      const [[, targets]] = callsTo('Runtime.evaluate').filter(([, params]) => params?.expression?.includes('pageTargets'))
+      const { objectGroup } = targets
+
+      expect(targets).toEqual({ contextId: 10, expression: '__cypressAgent.pageTargets({"config":{}}, [{"type":"get","selector":"li"}])', objectGroup })
+      expect(callsTo('DOM.resolveNode').map(([, params]) => params)).toEqual([{ backendNodeId: 1, objectGroup }, { backendNodeId: 2, objectGroup }])
+      expect(callsTo('Runtime.callFunctionOn')).toEqual([['Runtime.callFunctionOn', {
+        objectId: 'main-1',
+        functionDeclaration: pageCallDeclaration(page),
+        arguments: [{ value: payload }, { objectId: 'main-1' }, { objectId: 'main-2' }],
+        awaitPromise: true,
+        returnByValue: true,
+      }]])
+
+      expect(callsTo('Runtime.releaseObjectGroup')).toEqual([['Runtime.releaseObjectGroup', { objectGroup }]])
+    })
+
+    it('returns a retryable error when the agent throws finding the subject', async () => {
+      await agent.call(frame, request)
+      send.mockResolvedValueOnce({ result: { type: 'undefined' }, exceptionDetails: { text: 'Uncaught', exception: { description: 'Error: Syntax error, unrecognized expression: li[' } } })
+
+      expect(await agent.call(frame, pageRequest)).toEqual({
+        ok: false,
+        error: { name: 'Error', message: 'The remote agent threw while finding the subject: Error: Syntax error, unrecognized expression: li[', retry: true },
+      })
+
+      expect(callsTo('Runtime.callFunctionOn')).toEqual([])
+    })
+
+    it('returns an error that doesn\'t retry when the callback can\'t be parsed', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        return method === 'Runtime.callFunctionOn'
+          ? { result: { type: 'undefined' }, exceptionDetails: { text: 'Uncaught', exception: { description: 'SyntaxError: Unexpected token \'}\'' } } }
+          : base(method, params)
+      })
+
+      expect(await agent.call(frame, pageRequest)).toEqual({
+        ok: false,
+        error: { name: 'Error', message: 'The callback could not run in the page: SyntaxError: Unexpected token \'}\'', retry: false },
+      })
+
+      expect(callsTo('Runtime.releaseObjectGroup')).toHaveLength(1)
+    })
+
+    it('passes only the document when the subject is a window or there is none', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        return method === 'Runtime.getProperties'
+          ? { result: [{ name: '0', value: { type: 'object', objectId: 'agent-document' } }, { name: 'length', value: { type: 'number', value: 1 } }] }
+          : base(method, params)
+      })
+
+      const windowPage = { ...page, subject: { kind: 'window' as const, path: ['store'] } }
+
+      expect(await agent.call(frame, { ...pageRequest, page: windowPage })).toEqual({ ok: true, value: { kind: 'value', value: 2 } })
+      expect(callsTo('Runtime.callFunctionOn').map(([, params]) => params.arguments)).toEqual([[{ value: JSON.stringify({ args: page.args, hasArgs: true, subject: windowPage.subject }) }, { objectId: 'main-1' }]])
+    })
+
+    it('says what the agent returned when it isn\'t the subject\'s nodes', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        return params?.expression?.startsWith('__cypressAgent.pageTargets') ? { result: { type: 'undefined' } } : base(method, params)
+      })
+
+      expect(await agent.call(frame, pageRequest)).toEqual({
+        ok: false,
+        error: { name: 'Error', message: 'The remote agent returned undefined instead of the subject\'s nodes.', retry: true },
+      })
+    })
+
+    it('passes on that the page began to unload while the callback ran', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        return method === 'Runtime.callFunctionOn'
+          ? { result: { type: 'string', value: JSON.stringify({ kind: 'value', value: 'submitted', navigating: true }) } }
+          : base(method, params)
+      })
+
+      expect(await agent.call(frame, pageRequest)).toEqual({ ok: true, value: { kind: 'value', value: 'submitted' }, navigating: true })
+    })
+
+    it('reports a page that unloads during the call as a navigation, without running the callback again', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        if (method === 'Runtime.callFunctionOn') {
+          throw new Error('Execution context was destroyed.')
+        }
+
+        return base(method, params)
+      })
+
+      expect(await agent.call(frame, pageRequest)).toEqual({
+        ok: false,
+        navigating: true,
+        error: { name: 'Error', message: 'The page unloaded before the callback finished, so it has no result to yield.', retry: false },
+      })
+
+      expect(callsTo('Runtime.callFunctionOn')).toHaveLength(1)
+      expect(callsTo('Runtime.releaseObjectGroup')).toHaveLength(1)
+    })
+
+    it('stops waiting on a callback whose promise doesn\'t settle in the time the command has left, and releases its objects', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation((method: string, params?: any) => {
+        return method === 'Runtime.callFunctionOn' ? new Promise(() => {}) : base(method, params)
+      })
+
+      expect(await agent.call(frame, unsettledRequest)).toEqual(unsettled)
+      expect(callsTo('Runtime.releaseObjectGroup')).toHaveLength(1)
+    })
+
+    it('keeps a result that comes back just after the time the command had left, since the round trip takes some of it', async () => {
+      const base = send.getMockImplementation()!
+
+      send.mockImplementation(async (method: string, params?: any) => {
+        if (method === 'Runtime.callFunctionOn') {
+          await new Promise((resolve) => setTimeout(resolve, 50))
+
+          return { result: { type: 'string', value: pageResult } }
+        }
+
+        return base(method, params)
+      })
+
+      expect(await agent.call(frame, unsettledRequest)).toEqual({ ok: true, value: { kind: 'value', value: 2 } })
+    })
+  })
+
   it('leaves the agent world out of page evaluations', async () => {
     addContext(5)
     // @ts-expect-error - partial mock of the execution context
@@ -340,6 +519,93 @@ describe('remote:agent automation command', () => {
       ])
     })
 
+    it('calls the callback in the page\'s own realm with the sharedId of each node the agent finds', async () => {
+      installed.add('aut')
+      const nodes = [{ type: 'node', sharedId: 'document-id' }, { type: 'node', sharedId: 'li-id' }]
+
+      scriptEvaluate.mockResolvedValueOnce({ type: 'success', realm: 'realm', result: { type: 'array', value: nodes } })
+
+      const scriptCallFunction = vi.fn(async () => ({ type: 'success', realm: 'realm', result: { type: 'string', value: pageResult } }))
+
+      // @ts-expect-error - partial mock of the webdriver client
+      bidiAgent = new BidiRemoteAgent({ scriptEvaluate, scriptAddPreloadScript, scriptCallFunction }, () => Promise.resolve('agent source'))
+
+      expect(await bidiAgent.call('aut', pageRequest)).toEqual({ ok: true, value: { kind: 'value', value: 2 } })
+      expect(evaluated()).toEqual([{ target: { context: 'aut', sandbox: '__cypress_remote_agent' }, expression: guarded(pageTargets), awaitPromise: true }])
+      expect(scriptCallFunction).toHaveBeenCalledWith({
+        functionDeclaration: pageCallDeclaration(page),
+        awaitPromise: true,
+        target: { context: 'aut' },
+        arguments: [{ type: 'string', value: payload }, { sharedId: 'document-id' }, { sharedId: 'li-id' }],
+      })
+    })
+
+    describe('page calls that fail', () => {
+      let scriptCallFunction: Mock
+
+      const withNodes = (nodes: unknown[]) => {
+        scriptEvaluate.mockResolvedValueOnce({ type: 'success', realm: 'realm', result: { type: 'array', value: nodes } })
+      }
+
+      beforeEach(() => {
+        installed.add('aut')
+        scriptCallFunction = vi.fn(async () => ({ type: 'success', realm: 'realm', result: { type: 'string', value: pageResult } }))
+
+        // @ts-expect-error - partial mock of the webdriver client
+        bidiAgent = new BidiRemoteAgent({ scriptEvaluate, scriptAddPreloadScript, scriptCallFunction }, () => Promise.resolve('agent source'))
+      })
+
+      it('returns a retryable error when the agent throws finding the subject', async () => {
+        scriptEvaluate.mockResolvedValueOnce({ type: 'exception', exceptionDetails: { text: 'SyntaxError: unrecognized expression: li[' }, realm: 'realm' })
+
+        expect(await bidiAgent.call('aut', pageRequest)).toEqual({
+          ok: false,
+          error: { name: 'Error', message: 'The remote agent threw while finding the subject: SyntaxError: unrecognized expression: li[', retry: true },
+        })
+
+        expect(scriptCallFunction).not.toHaveBeenCalled()
+      })
+
+      it('fails rather than shifting the nodes when one has no sharedId', async () => {
+        withNodes([{ type: 'node', sharedId: 'document-id' }, { type: 'node' }, { type: 'node', sharedId: 'li-id' }])
+
+        expect(await bidiAgent.call('aut', pageRequest)).toEqual({
+          ok: false,
+          error: { name: 'Error', message: 'The remote agent found a subject that could not be passed to the page.', retry: true },
+        })
+
+        expect(scriptCallFunction).not.toHaveBeenCalled()
+      })
+
+      it('reports a page that unloads during the call as a navigation, without running the callback again', async () => {
+        withNodes([{ type: 'node', sharedId: 'document-id' }])
+        scriptCallFunction.mockRejectedValueOnce(new Error('WebDriver Bidi command "script.callFunction" failed with error: no such frame - DiscardedBrowsingContextError: Actor \'MessageHandlerFrame\' destroyed before query \'MessageHandlerFrameParent:sendCommand\' was resolved'))
+
+        expect(await bidiAgent.call('aut', pageRequest)).toEqual({
+          ok: false,
+          navigating: true,
+          error: { name: 'Error', message: 'The page unloaded before the callback finished, so it has no result to yield.', retry: false },
+        })
+      })
+
+      it('stops waiting on a callback whose promise doesn\'t settle in the time the command has left', async () => {
+        withNodes([{ type: 'node', sharedId: 'document-id' }])
+        scriptCallFunction.mockReturnValueOnce(new Promise(() => {}))
+
+        expect(await bidiAgent.call('aut', unsettledRequest)).toEqual(unsettled)
+      })
+
+      it('returns an error that doesn\'t retry when the callback can\'t run', async () => {
+        withNodes([{ type: 'node', sharedId: 'document-id' }])
+        scriptCallFunction.mockResolvedValueOnce({ type: 'exception', realm: 'realm', exceptionDetails: { text: 'SyntaxError: expected expression, got \'}\'' } })
+
+        expect(await bidiAgent.call('aut', pageRequest)).toEqual({
+          ok: false,
+          error: { name: 'Error', message: 'The callback could not run in the page: SyntaxError: expected expression, got \'}\'', retry: false },
+        })
+      })
+    })
+
     it('throws when the agent call throws in the page', async () => {
       installed.add('aut')
       scriptEvaluate.mockResolvedValueOnce({ type: 'exception', exceptionDetails: { text: 'TypeError: boom' }, realm: 'realm' })
@@ -434,6 +700,83 @@ describe('remote:agent automation command', () => {
       serverFrames.get(autFrame)._evaluateExpression.mockRejectedValueOnce(new Error('TypeError: boom'))
 
       await expect(webkitAgent.call(autFrame, request)).rejects.toThrow(`The remote agent threw while running 'resolve': TypeError: boom`)
+    })
+
+    it('passes the agent\'s node handles to an evaluation in the main world, which adopts them', async () => {
+      const documentHandle = { asElement: vi.fn(), dispose: vi.fn() }
+      const liHandle = { asElement: vi.fn(), dispose: vi.fn() }
+      const targets = { asElement: vi.fn(), dispose: vi.fn(), internalGetProperties: vi.fn(async () => new Map<string, unknown>([['1', liHandle], ['length', {}], ['0', documentHandle]])) }
+      const serverFrame = serverFrames.get(autFrame)
+
+      serverFrame._evaluateExpressionHandle.mockResolvedValueOnce(targets)
+      serverFrame._evaluateExpression.mockImplementation(async (expression: string, options: { world: string }) => {
+        return options.world === 'main' ? pageResult : (expression === 'agent source' ? undefined : 'installed')
+      })
+
+      expect(await webkitAgent.call(autFrame, pageRequest)).toEqual({ ok: true, value: { kind: 'value', value: 2 } })
+      expect(serverFrame._evaluateExpressionHandle).toHaveBeenCalledWith(pageTargets, utility)
+      expect(serverFrame._evaluateExpression.mock.calls.at(-1)).toEqual([
+        `(call) => (${pageCallDeclaration(page)})(call.payload, ...call.nodes)`,
+        { world: 'main', isFunction: true },
+        { payload, nodes: [documentHandle, liHandle] },
+      ])
+
+      expect([targets, documentHandle, liHandle].every((handle) => handle.dispose.mock.calls.length === 1)).toBe(true)
+    })
+
+    describe('page calls that fail', () => {
+      let documentHandle: { asElement: Mock, dispose: Mock }
+      let targets: { asElement: Mock, dispose: Mock, internalGetProperties: Mock }
+      let serverFrame: any
+
+      beforeEach(() => {
+        documentHandle = { asElement: vi.fn(), dispose: vi.fn() }
+        targets = { asElement: vi.fn(), dispose: vi.fn(), internalGetProperties: vi.fn(async () => new Map<string, unknown>([['0', documentHandle]])) }
+        serverFrame = serverFrames.get(autFrame)
+        serverFrame._evaluateExpressionHandle.mockResolvedValueOnce(targets)
+      })
+
+      it('returns a retryable error when the agent throws finding the subject', async () => {
+        serverFrame._evaluateExpressionHandle.mockReset().mockRejectedValueOnce(new Error('SyntaxError: unrecognized expression: li['))
+
+        expect(await webkitAgent.call(autFrame, pageRequest)).toEqual({
+          ok: false,
+          error: { name: 'Error', message: 'The remote agent threw while finding the subject: SyntaxError: unrecognized expression: li[', retry: true },
+        })
+      })
+
+      it('reports a page that unloads during the call as a navigation and disposes of the handles', async () => {
+        serverFrame._evaluateExpression.mockImplementation(async (expression: string, options: { world: string }) => {
+          if (options.world === 'main') {
+            throw new Error('Execution context was destroyed, most likely because of a navigation')
+          }
+
+          return expression === 'agent source' ? undefined : 'installed'
+        })
+
+        expect(await webkitAgent.call(autFrame, pageRequest)).toEqual({
+          ok: false,
+          navigating: true,
+          error: { name: 'Error', message: 'The page unloaded before the callback finished, so it has no result to yield.', retry: false },
+        })
+
+        expect(targets.dispose).toHaveBeenCalledTimes(1)
+        expect(documentHandle.dispose).toHaveBeenCalledTimes(1)
+      })
+
+      it('stops waiting on a callback whose promise doesn\'t settle in the time the command has left, and disposes of the handles', async () => {
+        serverFrame._evaluateExpression.mockImplementation(async (expression: string, options: { world: string }) => {
+          if (options.world === 'main') {
+            return new Promise(() => {})
+          }
+
+          return expression === 'agent source' ? undefined : 'installed'
+        })
+
+        expect(await webkitAgent.call(autFrame, unsettledRequest)).toEqual(unsettled)
+        expect(targets.dispose).toHaveBeenCalledTimes(1)
+        expect(documentHandle.dispose).toHaveBeenCalledTimes(1)
+      })
     })
 
     it('fails clearly when the frame comes from a client that is not in-process', async () => {

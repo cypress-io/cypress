@@ -16,6 +16,7 @@ import querying from './commands/querying'
 import windowCommands from './commands/window'
 import actions from './commands/actions'
 import { createRemoteSnapshots } from './snapshots'
+import evaluate from './commands/evaluate'
 
 const returnedFalse = (result) => result === false
 
@@ -42,7 +43,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   const pageHooks = createPageHooks(Cypress, cy, state)
 
   return {
-    commands: [querying, windowCommands, actions],
+    commands: [querying, windowCommands, actions, evaluate],
     readsAutDirectly: false,
     getAutUrl,
     resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),
