@@ -89,6 +89,9 @@ if (isAut) {
 if (isAut && isHttp) {
   // synchronous, so window:before:load reaches the driver before the page's scripts run
   requestSync('POST', route('before-load'), { url: location.href })
+
+  // the test's window:before:load handlers run after this script, which is registered first
+  api.reportPageHookErrors = (errors: unknown) => requestSync('POST', route('page-hook-errors'), { errors })
 }
 
 if (isAut && isHttp && cypressRemoteAutConfig.reportErrors) {

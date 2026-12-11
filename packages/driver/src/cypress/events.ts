@@ -23,7 +23,8 @@ type CyEvents = {
 export type Events = EventEmitter2 & CyEvents
 
 export function extend (obj): Events {
-  const events: EventEmitter2 & Partial<CyEvents> = new EventEmitter2()
+  // so a driver can check listeners as they're added
+  const events: EventEmitter2 & Partial<CyEvents> = new EventEmitter2({ newListener: true })
 
   events.setMaxListeners(Infinity)
 

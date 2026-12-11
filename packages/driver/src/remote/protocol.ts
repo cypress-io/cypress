@@ -163,6 +163,13 @@ export interface ElementArgs extends ResolveArgs {
 export interface TriggerArgs extends ClickArgs {
   eventName: string
   eventOptions: Record<string, unknown>
+  // dispatches on the window or document of the frame or tab the steps enter, without waiting for actionability
+  target?: 'window' | 'document'
+}
+
+export interface FocusArgs extends ElementArgs {
+  // focuses or blurs the window of the frame or tab the steps enter
+  window?: boolean
 }
 
 export interface SelectArgs extends ClickArgs {
@@ -266,10 +273,10 @@ export type AgentMethods = {
   check: (args: CheckArgs) => ActionResult | null
   type: (args: TypeArgs) => ActionResult
   clearLocalStorage: (args: ClearLocalStorageArgs) => null
-  focus: (args: ElementArgs) => null
-  blur: (args: ElementArgs) => null
+  focus: (args: FocusArgs) => null
+  blur: (args: FocusArgs) => null
   submit: (args: ElementArgs) => null
-  trigger: (args: TriggerArgs) => ActionResult
+  trigger: (args: TriggerArgs) => ActionResult | null
   select: (args: SelectArgs) => ActionResult
   selectFile: (args: SelectFileArgs) => ActionResult
   scrollIntoView: (args: ScrollIntoViewArgs) => null

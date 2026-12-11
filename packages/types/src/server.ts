@@ -254,6 +254,25 @@ export interface RemoteVisitResult {
   error?: { phase: 'onBeforeLoad' | 'onLoad', name?: string, message: string, stack?: string }
 }
 
+// a window:before:load or window:load handler, serialized to run in the AUT's own window
+export interface RemotePageHook {
+  source: string
+  args?: unknown
+}
+
+export interface RemotePageHookError {
+  hook: 'window:before:load' | 'window:load'
+  name?: string
+  message: string
+  stack?: string
+}
+
+export interface RemotePageLoadResult {
+  errors: RemotePageHookError[]
+  // the document unloaded while a handler awaited, so the next page's load runs them again
+  navigatedAway?: boolean
+}
+
 export interface RemoteUncaughtException {
   handlerType: 'error' | 'unhandledrejection'
   error: { name?: string, message: string, stack?: string }
@@ -336,6 +355,9 @@ export interface AutomationCommands {
   'remote:visit:on:load': CommandSignature<RemoteVisitCallbacks, RemoteVisitResult>
   'remote:uncaught:exception': CommandSignature<RemoteUncaughtException, void>
   'remote:window:before:load': CommandSignature<{ url: string }, void>
+  'remote:page:hook:errors': CommandSignature<{ errors: RemotePageHookError[] }, void>
+  'remote:page:hooks:before:load': CommandSignature<{ hooks: RemotePageHook[] }, void>
+  'remote:page:hooks:on:load': CommandSignature<{ hooks: RemotePageHook[] }, RemotePageLoadResult>
   'remote:stub:add': CommandSignature<RemoteStubSpec, void>
   'remote:stub:update': CommandSignature<Pick<RemoteStubSpec, 'id' | 'behaviors'>, void>
   'remote:stubs:reset': CommandSignature<void, void>
