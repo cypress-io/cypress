@@ -8,7 +8,7 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
-import { bundleFromCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
+import { bundleFromCoordinator, cloudWorkerFromEnv, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
 import preprocessor from '../plugins/preprocessor'
 import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
 import * as ciProvider from '../util/ci_provider'
@@ -1288,7 +1288,7 @@ async function ready (options: ReadyOptions) {
   const coordinator = workers > 1 ? startCoordinator({
     specs,
     workers,
-    record: record ? { ciBuildId } : undefined,
+    record: record ? { ciBuildId, hostId: randomUUID() } : undefined,
     bundle: (filePath) => preprocessor.getFile(filePath, config),
     // component testing sets baseUrl to the dev server it started
     devServer: testingType === 'component' && config.baseUrl ? { port: Number(new URL(config.baseUrl).port), updateSpecs: emitSpecsChanged } : undefined,
@@ -1385,6 +1385,7 @@ async function ready (options: ReadyOptions) {
       projectRoot,
       projectName,
       specPattern,
+      workers: isWorker ? cloudWorkerFromEnv() : coordinator?.cloudWorker,
       runAllSpecs,
       onError,
       quiet: options.quiet,

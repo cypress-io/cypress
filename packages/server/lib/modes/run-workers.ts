@@ -9,7 +9,7 @@ import * as errors from '../errors'
 import type { SpecWithRelativeRoot } from '@packages/types'
 import { defaultStats } from '../util/graceful_crash_handling'
 import type { RunResult } from './results'
-import { WORKER_INDEX_ENV } from '../util/worker_index'
+import { WORKER_COUNT_ENV, WORKER_HOST_ID_ENV, WORKER_INDEX_ENV } from '../util/worker_index'
 import type { SpecsChangedOptions } from '../plugins/dev-server'
 
 const debug = Debug('cypress:server:workers')
@@ -178,11 +178,16 @@ export function runTimes (runs: any[], { concurrent }: { concurrent: boolean }) 
 
 export const SHARED_DEV_SERVER_PORT_ENV = 'CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT'
 
-export const workerEnv = (base: NodeJS.ProcessEnv, workerIndex: number, colors: boolean, runAsNode = false, devServerPort?: number): NodeJS.ProcessEnv => {
+export const workerEnv = (base: NodeJS.ProcessEnv, workerIndex: number, colors: boolean, runAsNode = false, devServerPort?: number, cloudWorkers?: Omit<CloudWorkerDetails, 'index'>): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = {
     ...base,
     FORCE_COLOR: colors ? '1' : base.FORCE_COLOR,
     [WORKER_INDEX_ENV]: String(workerIndex),
+  }
+
+  if (cloudWorkers) {
+    env[WORKER_COUNT_ENV] = String(cloudWorkers.count)
+    env[WORKER_HOST_ID_ENV] = cloudWorkers.hostId
   }
 
   if (devServerPort) {
@@ -205,6 +210,26 @@ const flagsWithValue = new Set(['--workers', '--port', '-p', '--worker-index', '
 
 export interface RecordSettings {
   ciBuildId?: string
+  /** Tells Cloud which machines ran on this host, since every worker records as a machine of its own. */
+  hostId?: string
+}
+
+/** Sent to Cloud when creating the run, so it can tell workers from machines. */
+export interface CloudWorkerDetails {
+  count: number
+  index: number
+  hostId: string
+}
+
+/** The details the coordinator handed a spawned worker, or undefined when it isn't recording. */
+export const cloudWorkerFromEnv = (env: NodeJS.ProcessEnv = process.env): CloudWorkerDetails | undefined => {
+  const count = Number(env[WORKER_COUNT_ENV])
+  const index = Number(env[WORKER_INDEX_ENV])
+  const hostId = env[WORKER_HOST_ID_ENV]
+
+  if (!hostId || !Number.isInteger(count) || !Number.isInteger(index)) return undefined
+
+  return { count, index, hostId }
 }
 
 export const workerArgv = (argv: string[], workerIndex: number, record?: RecordSettings) => {
@@ -344,6 +369,8 @@ export interface Coordinator {
   compileDevServerSpecs: () => void | Promise<void>
   /** Lets spawned workers start running specs, which they hold off on until `before:run` has finished. */
   startRun: () => void
+  /** The coordinator's own details for Cloud, set when recording. */
+  cloudWorker?: CloudWorkerDetails
 }
 
 /**
@@ -392,6 +419,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   const children: ChildProcess[] = []
 
   const workerCount = spawnCount + 1
+  const cloudWorkers = record?.hostId ? { count: workerCount, hostId: record.hostId } : undefined
   let releaseOwnOutput: (() => string) | undefined
   let announced = false
 
@@ -430,7 +458,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
       stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
       // keeps Dates and other non-JSON values in per-spec results intact
       serialization: 'advanced',
-      env: workerEnv(process.env, index, Boolean(process.stdout.isTTY), Boolean(entryScript), devServer?.port),
+      env: workerEnv(process.env, index, Boolean(process.stdout.isTTY), Boolean(entryScript), devServer?.port, cloudWorkers),
     })
 
     children.push(child)
@@ -496,6 +524,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   return {
     compileDevServerSpecs,
     startRun,
+    cloudWorker: cloudWorkers && { ...cloudWorkers, index: 0 },
     hooks (cloud = {}) {
       return {
         async beforeSpecRun () {

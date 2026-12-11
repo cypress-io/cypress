@@ -277,6 +277,12 @@ describe('cypress run --workers --record', () => {
     expect(new Set(createRuns.map((r) => r.body.ciBuildId)).size).to.eq(1)
     expect(createRuns[0].body.ciBuildId).to.match(/^local-/)
 
+    const workers = createRuns.map((r) => r.body.workers)
+
+    expect(workers.map((w) => w.count)).to.deep.eq([3, 3, 3])
+    expect(workers.map((w) => w.index).sort()).to.deep.eq([0, 1, 2])
+    expect(new Set(workers.map((w) => w.hostId)).size).to.eq(1)
+
     const claimed = requests.filter((r) => /^POST \/runs\/[^/]+\/instances$/.test(r.url))
 
     // each worker asks once more and gets no spec

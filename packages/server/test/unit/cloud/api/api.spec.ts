@@ -968,6 +968,25 @@ describe('lib/cloud/api', () => {
       })
     })
 
+    it('sends which worker of which host created the run when recording with --workers', () => {
+      vi.spyOn(api.rp, 'post')
+      .mockResolvedValueOnce({ encrypt: false, apiUrl: `${API_BASEURL}/` })
+      .mockResolvedValueOnce({ runId: 'foo' })
+
+      const workers = { count: 3, index: 1, hostId: '6f1c2a5e-8f0b-4c7d-9a3e-2b1d4c5e6f70' }
+      const project = {
+        set protocolManager (val) {},
+        get protocolManager () {
+          return protocolManager
+        },
+      }
+
+      return api.createRun({ ...buildProps, project, workers })
+      .then(() => {
+        expect(api.rp.post).toHaveBeenLastCalledWith(expect.objectContaining({ body: expect.objectContaining({ workers }) }))
+      })
+    })
+
     it('tags errors', () => {
       nock(API_BASEURL)
       .matchHeader('x-route-version', '4')

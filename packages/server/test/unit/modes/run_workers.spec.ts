@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BlockPrinter,
   bundleFromCoordinator,
+  cloudWorkerFromEnv,
   devServerSpecsToCoordinator,
   holdStdout,
   reportWorkerFinished,
@@ -166,6 +167,26 @@ describe('lib/modes/run-workers', () => {
 
     it('keeps the inherited FORCE_COLOR when stdout is not a terminal', () => {
       expect(workerEnv({ FORCE_COLOR: '0' }, 1, false).FORCE_COLOR).toBe('0')
+    })
+
+    it('tells a recorded worker how many workers its host runs and which host that is', () => {
+      expect(workerEnv({}, 1, false, false, undefined, { count: 3, hostId: 'host-1' })).toMatchObject({
+        CYPRESS_INTERNAL_WORKER_COUNT: '3',
+        CYPRESS_INTERNAL_WORKER_HOST_ID: 'host-1',
+      })
+
+      expect(workerEnv({}, 1, false)).not.toHaveProperty('CYPRESS_INTERNAL_WORKER_HOST_ID')
+    })
+  })
+
+  describe('cloudWorkerFromEnv', () => {
+    it('reads the details the coordinator handed a recorded worker', () => {
+      expect(cloudWorkerFromEnv({ CYPRESS_WORKER_INDEX: '2', CYPRESS_INTERNAL_WORKER_COUNT: '3', CYPRESS_INTERNAL_WORKER_HOST_ID: 'host-1' }))
+      .toEqual({ count: 3, index: 2, hostId: 'host-1' })
+    })
+
+    it('is undefined for a worker that is not recording', () => {
+      expect(cloudWorkerFromEnv({ CYPRESS_WORKER_INDEX: '2' })).toBeUndefined()
     })
   })
 
@@ -379,6 +400,28 @@ describe('lib/modes/run-workers', () => {
       await new Promise((resolve) => setImmediate(resolve))
 
       expect(child.send).toHaveBeenCalledWith({ type: 'runStarted' })
+    })
+
+    it('gives recorded workers the same host id and the number of workers it started', () => {
+      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+
+      vi.mocked(spawn).mockReturnValue(child as any)
+
+      // three workers asked for, but two specs only start two
+      const coordinator = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 3, record: { ciBuildId: 'local-1', hostId: 'host-1' }, bundle: vi.fn(), write: () => {} })
+
+      expect(coordinator.cloudWorker).toEqual({ count: 2, index: 0, hostId: 'host-1' })
+      expect(vi.mocked(spawn).mock.calls[0][2]!.env).toMatchObject({
+        CYPRESS_WORKER_INDEX: '1',
+        CYPRESS_INTERNAL_WORKER_COUNT: '2',
+        CYPRESS_INTERNAL_WORKER_HOST_ID: 'host-1',
+      })
+    })
+
+    it('has no Cloud details when not recording', () => {
+      vi.mocked(spawn).mockReturnValue(Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) }) as any)
+
+      expect(startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: () => {} }).cloudWorker).toBeUndefined()
     })
 
     it('disconnects spawned workers on exit so they tear down instead of being killed', () => {
