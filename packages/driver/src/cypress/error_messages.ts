@@ -1323,6 +1323,15 @@ export default {
     },
   },
 
+  on_page: {
+    experimental_driver_only ({ on }) {
+      return `\`${on}.onPage\` is only available with the experimental driver. Use \`${on}.on('window:before:load', fn)\` or \`${on}.on('window:load', fn)\` instead, or start Cypress with \`CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1\`.`
+    },
+    invalid_arguments ({ event }) {
+      return `\`onPage\` takes \`'window:before:load'\` or \`'window:load'\`, an optional \`{ args }\` object and a handler, as in \`cy.onPage('window:before:load', { args }, (win, args) => {})\`. It was called with the event \`${event}\`.`
+    },
+  },
+
   origin: {
     docsUrl: 'https://on.cypress.io/origin',
     invalid_url_argument: {
@@ -1862,6 +1871,29 @@ export default {
     confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
     stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
     visit_before_load_did_not_run: `${cmd('visit')} could not run its \`onBeforeLoad\` callback in the page before it loaded.`,
+    serialized_callback_reference_error ({ callback, error }) {
+      return stripIndent`
+        ${error}
+
+        ${callback} ran inside the AUT when the experimental driver is enabled, so it can't use variables from the test. If the missing name is one of them, pass its value in with the \`args\` option and read it from the callback's second argument.
+
+        To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
+    },
+    cy_in_serialized_callback ({ callback }) {
+      return `${callback} ran inside the AUT when the experimental driver is enabled, so it can't use \`cy\`. To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
+    },
+    page_event_listener ({ event }) {
+      return `\`${event}\` handlers can't be added with \`on\` when the experimental driver is enabled, because the test can't read the AUT's window. Use \`cy.onPage('${event}', { args }, (win, args) => {})\`, which runs the handler inside the AUT, or \`Cypress.onPage\` for one that lasts the spec.`
+    },
+    page_handler_args ({ event }) {
+      return `The \`args\` of a \`${event}\` handler are sent to the AUT as JSON when the experimental driver is enabled, so they can only hold strings, numbers, booleans, \`null\`, arrays and plain objects, with no cycles.`
+    },
+    page_handlers_not_sent ({ error }) {
+      return `Cypress couldn't add the test's \`window:before:load\` handlers to the AUT, so they wouldn't run on its next page load:\n\n${error}`
+    },
+    page_load_handler_timeout ({ timeout }) {
+      return `A \`window:load\` handler didn't finish within the \`pageLoadTimeout\` of ${timeout}ms. A handler that returns a promise holds up the page load until it settles.`
+    },
     unsupported_argument ({ cmd: command }) {
       return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`
     },

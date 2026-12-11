@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { CY_IN_AUT_ERROR_NAME } from '@packages/types'
 import vm from 'vm'
 import type { Protocol } from 'devtools-protocol'
 import type { SendDebuggerCommand } from '../../../../lib/browsers/cdp-protocol/cdp_automation'
@@ -21,49 +22,78 @@ describe('remote visit callbacks', () => {
     onLoad: '(win, args) => { win.loaded = `${win.preset}:${args.value}` }',
   }
 
-  it('runs onBeforeLoad then onLoad in the AUT window with args', () => {
+  it('runs onBeforeLoad then onLoad in the AUT window with args', async () => {
     const win = createWindow('aut')
 
     vm.runInContext(beforeLoadScript({ ...callbacks, frameName: 'aut' }), win)
 
     expect(win.preset).toEqual('from the test')
-    expect(JSON.parse(vm.runInContext(onLoadExpression(callbacks), win))).toEqual({ beforeLoadRan: true })
+    expect(JSON.parse(await vm.runInContext(onLoadExpression(callbacks), win))).toEqual({ beforeLoadRan: true })
     expect(win.loaded).toEqual('from the test:from the test')
   })
 
-  it('skips frames other than the AUT', () => {
+  it('skips frames other than the AUT', async () => {
     const win = createWindow('spec')
 
     vm.runInContext(beforeLoadScript({ ...callbacks, frameName: 'aut' }), win)
 
     expect(win.preset).toBeUndefined()
-    expect(JSON.parse(vm.runInContext(onLoadExpression({ ...callbacks, onLoad: undefined }), win))).toEqual({ beforeLoadRan: false })
+    expect(JSON.parse(await vm.runInContext(onLoadExpression({ ...callbacks, onLoad: undefined }), win))).toEqual({ beforeLoadRan: false })
   })
 
-  it('reports an onBeforeLoad error and does not run onLoad', () => {
+  it('reports an onBeforeLoad error and does not run onLoad', async () => {
     const win = createWindow('aut')
 
     vm.runInContext(beforeLoadScript({ ...callbacks, frameName: 'aut', onBeforeLoad: '() => { throw new TypeError(\'before boom\') }' }), win)
 
-    const result = JSON.parse(vm.runInContext(onLoadExpression(callbacks), win))
+    const result = JSON.parse(await vm.runInContext(onLoadExpression(callbacks), win))
 
     expect(result).toMatchObject({ beforeLoadRan: true, error: { phase: 'onBeforeLoad', name: 'TypeError', message: 'before boom' } })
     expect(win.loaded).toBeUndefined()
   })
 
-  it('reports an onLoad error', () => {
+  it('reports an onLoad error', async () => {
     const win = createWindow('aut')
-    const result = JSON.parse(vm.runInContext(onLoadExpression({ ...callbacks, onLoad: '() => { throw \'load boom\' }' }), win))
+    const result = JSON.parse(await vm.runInContext(onLoadExpression({ ...callbacks, onLoad: '() => { throw \'load boom\' }' }), win))
 
     expect(result).toEqual({ beforeLoadRan: false, error: { phase: 'onLoad', message: 'load boom' } })
   })
 
-  it('ignores a result left by another visit', () => {
+  it('waits for an async onLoad and reports its rejection', async () => {
+    const win = createWindow('aut')
+
+    await vm.runInContext(onLoadExpression({ ...callbacks, onLoad: 'async (win) => { await null; win.loaded = true }' }), win)
+
+    expect(win.loaded).toBe(true)
+
+    const result = JSON.parse(await vm.runInContext(onLoadExpression({ ...callbacks, onLoad: 'async () => { await null; throw new Error(\'async boom\') }' }), win))
+
+    expect(result).toMatchObject({ error: { phase: 'onLoad', name: 'Error', message: 'async boom' } })
+  })
+
+  it('names the error when a callback reaches for cy', async () => {
+    const win = createWindow('aut')
+
+    vm.runInContext(beforeLoadScript({ ...callbacks, frameName: 'aut', onBeforeLoad: '(win) => { cy.stub(win, \'fetch\') }' }), win)
+
+    const result = JSON.parse(await vm.runInContext(onLoadExpression(callbacks), win))
+
+    expect(result).toMatchObject({ error: { phase: 'onBeforeLoad', name: CY_IN_AUT_ERROR_NAME } })
+  })
+
+  it('leaves a ReferenceError for a variable from the test', async () => {
+    const win = createWindow('aut')
+    const result = JSON.parse(await vm.runInContext(onLoadExpression({ ...callbacks, onLoad: '(win) => { win.auth = token }' }), win))
+
+    expect(result).toMatchObject({ error: { phase: 'onLoad', name: 'ReferenceError', message: 'token is not defined' } })
+  })
+
+  it('ignores a result left by another visit', async () => {
     const win = createWindow('aut')
 
     vm.runInContext(beforeLoadScript({ ...callbacks, token: 'visit-0', frameName: 'aut' }), win)
 
-    expect(JSON.parse(vm.runInContext(onLoadExpression({ ...callbacks, onLoad: undefined }), win))).toEqual({ beforeLoadRan: false })
+    expect(JSON.parse(await vm.runInContext(onLoadExpression({ ...callbacks, onLoad: undefined }), win))).toEqual({ beforeLoadRan: false })
   })
 
   describe('RemoteVisit', () => {
@@ -87,7 +117,7 @@ describe('remote visit callbacks', () => {
 
       await expect(visit.onLoad(callbacks)).resolves.toEqual({ beforeLoadRan: true })
       expect(transport.remove).toHaveBeenCalledOnce()
-      expect(transport.evaluateInAut).toHaveBeenCalledWith(onLoadExpression(callbacks))
+      expect(transport.evaluateInAut).toHaveBeenCalledWith(onLoadExpression(callbacks), { awaitPromise: true })
     })
 
     it('removes a preload script a failed visit left behind', async () => {

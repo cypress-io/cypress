@@ -17,6 +17,7 @@ describe('lib/remote_aut_routes', () => {
   }
   const reportAutError = vi.fn(async () => {})
   const reportBeforeLoad = vi.fn(async () => {})
+  const reportPageHookErrors = vi.fn(async () => {})
 
   beforeEach(async () => {
     const app = express()
@@ -28,7 +29,7 @@ describe('lib/remote_aut_routes', () => {
       next()
     })
 
-    addRemoteAutRoutes(router, { namespace: '__cypress', getNetworkProxy: () => ({ setCredentials }) as any, browserCookies, reportAutError, reportBeforeLoad })
+    addRemoteAutRoutes(router, { namespace: '__cypress', getNetworkProxy: () => ({ setCredentials }) as any, browserCookies, reportAutError, reportBeforeLoad, reportPageHookErrors })
     app.use(router)
 
     server = app.listen(0)
@@ -99,6 +100,29 @@ describe('lib/remote_aut_routes', () => {
     it('refuses a report for another origin\'s page', async () => {
       expect((await post('before-load', { url: 'http://www.idp.com:3500/' })).status).toBe(400)
       expect(reportBeforeLoad).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST remote/page-hook-errors', () => {
+    it('reports what the window:before:load handlers threw, keeping only the error fields', async () => {
+      const res = await post('page-hook-errors', {
+        errors: [
+          { hook: 'window:before:load', name: 'ReferenceError', message: 'token is not defined', stack: 'ReferenceError: token is not defined', extra: 'dropped' },
+          { hook: 'window:load', message: 'not a before:load handler' },
+          { hook: 'window:before:load', message: 42 },
+        ],
+      })
+
+      expect(res.status).toBe(204)
+      expect(reportPageHookErrors).toHaveBeenCalledExactlyOnceWith([
+        { hook: 'window:before:load', name: 'ReferenceError', message: 'token is not defined', stack: 'ReferenceError: token is not defined' },
+      ])
+    })
+
+    it('refuses a report with no errors', async () => {
+      expect((await post('page-hook-errors', { errors: [] })).status).toBe(400)
+      expect((await post('page-hook-errors', {})).status).toBe(400)
+      expect(reportPageHookErrors).not.toHaveBeenCalled()
     })
   })
 

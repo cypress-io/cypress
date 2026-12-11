@@ -29,6 +29,9 @@ export const isRunnerFrameName = (name?: string) => {
 // the experimental driver's main-world AUT script exposes its controls here, for the driver to call over the automation protocol
 export const REMOTE_AUT_API = '__cypressRemoteAut'
 
+// the name of the error a serialized callback throws when it reaches for `cy`, which doesn't exist in the AUT
+export const CY_IN_AUT_ERROR_NAME = 'CypressCyInAutError'
+
 export interface RemoteAutScriptConfig {
   // the origin the proxy treats as top: an AUT on any other origin gets simulated top-level cookies
   primaryOrigin: string
