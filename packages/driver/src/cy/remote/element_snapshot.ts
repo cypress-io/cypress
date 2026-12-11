@@ -2,6 +2,7 @@ import _ from 'lodash'
 import $ from 'jquery'
 import type { RemoteElementProps, RemoteReads } from '../../remote/protocol'
 import type { RemoteSubject } from './locator_types'
+import { fromPageValue } from './stub_values'
 
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,
@@ -37,6 +38,31 @@ const PROPS = {
   disabled: (el: RemoteElementProps) => el.disabled,
   value: (el: RemoteElementProps) => el.value,
   tagName: (el: RemoteElementProps) => el.tagName.toUpperCase(),
+}
+
+export const createRemoteReads = (): RemoteReads => ({ styles: [], descendants: [], props: [], matches: [] })
+
+export const countRemoteReads = (reads: RemoteReads) => _.sumBy(Object.values(reads), 'length')
+
+type Matcher = (el: RemoteElementProps) => boolean
+
+// The snapshot's own answer for each comma-separated part, or undefined when any part needs the AUT
+const snapshotMatchers = (selector: string) => {
+  const matchers = selector.split(',').map((part) => {
+    const trimmed = part.trim()
+
+    if (SUPPORTED_PSEUDOS[trimmed]) {
+      return SUPPORTED_PSEUDOS[trimmed]
+    }
+
+    if (trimmed && SIMPLE_SELECTOR.test(trimmed)) {
+      return (el: RemoteElementProps) => matchesSimpleSelector(el, trimmed)
+    }
+
+    return undefined
+  })
+
+  return matchers.every((matcher): matcher is Matcher => matcher !== undefined) ? matchers : undefined
 }
 
 const unsupported = (what: string) => {
@@ -100,29 +126,47 @@ export class ElementSnapshot {
   }
 
   prop (name: string) {
-    if (!PROPS[name]) {
-      throw unsupported(`.prop('${name}')`)
+    const el = this.elements[0]
+
+    if (PROPS[name]) {
+      return el ? PROPS[name](el) : undefined
     }
 
-    return this.elements[0] ? PROPS[name](this.elements[0]) : undefined
+    if (!el) {
+      return undefined
+    }
+
+    if (!el.props || !(name in el.props)) {
+      throw this.unread('props', name, `.prop('${name}')`)
+    }
+
+    return fromPageValue(el.props[name])
   }
 
   is (selector: string) {
-    const matchers = selector.split(',').map((part) => {
-      const trimmed = part.trim()
+    if (typeof selector !== 'string') {
+      throw unsupported('.is()')
+    }
 
-      if (SUPPORTED_PSEUDOS[trimmed]) {
-        return SUPPORTED_PSEUDOS[trimmed]
-      }
+    const matchers = snapshotMatchers(selector)
 
-      if (trimmed && SIMPLE_SELECTOR.test(trimmed)) {
-        return (el: RemoteElementProps) => matchesSimpleSelector(el, trimmed)
-      }
+    if (matchers) {
+      return this.elements.some((el) => matchers.some((matches) => matches(el)))
+    }
 
-      throw unsupported(`.is('${selector}')`)
-    })
+    // an invalid selector fails here at once instead of in the AUT on every retry until the timeout
+    try {
+      $(document.createElement('div')).is(selector)
+    } catch (err) {
+      err.retry = false
+      throw err
+    }
 
-    return this.elements.some((el) => matchers.some((matches) => matches(el)))
+    if (this.elements.some((el) => !el.matches || !(selector in el.matches))) {
+      throw this.unread('matches', selector, `.is('${selector}')`)
+    }
+
+    return this.elements.some((el) => el.matches![selector])
   }
 
   css (name: string) {

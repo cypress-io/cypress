@@ -6,6 +6,7 @@ import $errUtils from '../cypress/error_utils'
 import type { ICypress } from '../cypress'
 import type { $Cy } from '../cypress/cy'
 import { isElementSnapshot, isLocator, isRemoteSubject, resolveRemoteSubject } from './remote'
+import { createRemoteReads } from './remote/element_snapshot'
 import type { ElementSnapshot } from './remote/element_snapshot'
 
 const butRe = /,? but\b/
@@ -411,7 +412,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
       if (isRemoteSubject(subject) && !callbacks._remoteSnapshot) {
         const locator = subject
 
-        options._remoteReads ??= { styles: [], descendants: [] }
+        options._remoteReads ??= createRemoteReads()
 
         return resolveRemoteSubject(Cypress, locator, options._log, options._remoteReads)
         .then((resolved) => {

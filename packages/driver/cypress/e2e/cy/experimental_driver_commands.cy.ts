@@ -366,14 +366,44 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
   },
   assertions: {
     'match a simple selector': () => cy.get('#two').should('match', 'li.item.two').and('match', 'p, #two').and('not.match', 'ul'),
-    'match an unsupported selector': () => {
+    'match any selector': () => {
+      cy.get('#two')
+      .should('match', 'ul > li')
+      .and('match', 'li:nth-child(2)')
+      .and('not.match', 'li:nth-child(1)')
+      .and('match', '[data-count="2"]')
+      .and('match', 'p, #list > .two')
+    },
+    'match an invalid selector fails at once': () => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('is not supported on a subject from the experimental driver')
+        expect(err.message).to.include('Syntax error, unrecognized expression: li[')
       })
 
-      cy.get('#two').should('match', 'ul > li').then(() => {
+      cy.get('#two', { timeout: 10000 }).should('match', 'li[').then(() => {
         throw new Error('expected the assertion to fail')
       })
+    },
+    'have.prop beyond the snapshot': () => {
+      cy.get('#next-page')
+      .should('have.prop', 'href', `${AUDIT_ORIGIN}/fixtures/experimental-driver-audit.html?page=2`)
+      .and('have.prop', 'hash', '')
+      .and('not.have.prop', 'indeterminate')
+    },
+    'have.prop in a .should() after .then()': () => {
+      cy.get('#next-page').then(($el) => $el).should('have.prop', 'pathname', '/fixtures/experimental-driver-audit.html')
+    },
+    'have.prop and match retry until the element changes': () => {
+      cy.get('#check').should('have.prop', 'indeterminate', false).and('not.match', '[data-state="ready"]')
+      cy.get('#check').trigger('delayed-change')
+      cy.get('#check').should('have.prop', 'indeterminate', true).and('match', '[data-state="ready"]')
+    },
+    'contain on a submit input matches whole words of its value': () => {
+      cy.get('#sign-up')
+      .should('contain', 'up')
+      .and('contain', 'Sign up')
+      .and('contain', 'Sign up now')
+      .and('not.contain', 'Sig')
+      .and('not.contain', 'up no')
     },
     'be.visible on a hidden element says why': () => {
       cy.on('fail', (err) => {

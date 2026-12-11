@@ -291,6 +291,8 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
     ...(reads && {
       styles: _.fromPairs(reads.styles.map((name) => [name, $el.css(name)])),
       descendants: _.fromPairs(reads.descendants.map((selector) => [selector, $el.has(selector).length > 0])),
+      props: _.fromPairs(reads.props.map((name) => [name, toDriverValue(null, $el.prop(name), false)])),
+      matches: _.fromPairs(reads.matches.map((selector) => [selector, $el.is(selector)])),
     }),
   }
 }
