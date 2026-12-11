@@ -5,7 +5,7 @@ const check = require('check-more-types')
 const fse = require('fs-extra')
 const os = require('os')
 const Promise = require('bluebird')
-const { fromSSO, fromEnv, fromWebToken } = require('@aws-sdk/credential-providers')
+const { fromSSO, fromEnv } = require('@aws-sdk/credential-providers')
 const _ = require('lodash')
 
 const { purgeCloudflareCache } = require('./purge-cloudflare-cache')
@@ -51,17 +51,6 @@ const S3Configuration = {
 const getS3Credentials = async function () {
   // sso is not required for CirceCI
   if (process.env.CIRCLECI) {
-    // The release workflow assumes a role through CircleCI OIDC instead of
-    // reading static keys from a context.
-    if (process.env.AWS_ROLE_ARN && process.env.CIRCLE_OIDC_TOKEN_V2) {
-      return fromWebToken({
-        roleArn: process.env.AWS_ROLE_ARN,
-        webIdentityToken: process.env.CIRCLE_OIDC_TOKEN_V2,
-        roleSessionName: `cypress-release-${process.env.CIRCLE_BUILD_NUM}`,
-        clientConfig: { region: 'us-east-1' },
-      })()
-    }
-
     return fromEnv()()
   }
 

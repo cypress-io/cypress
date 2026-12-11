@@ -39,7 +39,7 @@ jobs:
         - release-node-modules-install
 
   - release-prepare-artifacts:
-      context: test-runner:release
+      context: [ test-runner:release, test-runner:upload ]
       requires:
         - release-node-modules-install
 
@@ -64,7 +64,7 @@ jobs:
         - approve-npm-published
 
   - release-update-manifest:
-      context: test-runner:release
+      context: [ test-runner:release, test-runner:upload ]
       requires:
         - approve-release-promotion
 
