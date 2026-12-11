@@ -67,6 +67,7 @@ import type {
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
+import { REMOTE_FIELD_SET_EVENT } from '@packages/types/src/injection'
 import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, serializeCapture, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
@@ -884,6 +885,13 @@ const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, p
   }
 
   const returned = fn.apply(parent, args.map(fromDriverValue))
+
+  // The page's own report of a field a script set patches the main world, which the agent's world
+  // doesn't share, so a method such as stepUp or setRangeText called here is reported here
+  if (parent?.nodeType === Node.ELEMENT_NODE) {
+    parent.dispatchEvent(new Event(REMOTE_FIELD_SET_EVENT, { composed: true }))
+  }
+
   // a promise can't cross as JSON, so .invoke() yields what it resolves to
   const value = await returned
 

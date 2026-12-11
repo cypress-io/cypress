@@ -287,6 +287,11 @@ const watchDocument = (doc: Document): DocumentWatch => {
         generations.set(record.target, (generations.get(record.target) ?? 0) + 1)
       }
 
+      // document.open() removes every listener on the document and its window along with its children
+      if (record.type === 'childList' && record.target === doc) {
+        listen()
+      }
+
       if (watch.delta) {
         if (record.type === 'attributes' && isElement(record.target)) {
           watch.delta.attributes.add(record.target)
@@ -365,13 +370,18 @@ const watchDocument = (doc: Document): DocumentWatch => {
     hosts: new Set(),
   }
 
-  watch.observe(doc)
-  doc.defaultView?.addEventListener(REMOTE_SHADOW_ATTACHED_EVENT, noteShadowRoot, { capture: true })
-  doc.defaultView?.addEventListener(AGENT_SCROLLED_EVENT, noteScroll, { capture: true, passive: true })
+  const listen = () => {
+    doc.addEventListener('scroll', noteScroll, { capture: true, passive: true })
+    doc.defaultView?.addEventListener(REMOTE_SHADOW_ATTACHED_EVENT, noteShadowRoot, { capture: true })
+    doc.defaultView?.addEventListener(AGENT_SCROLLED_EVENT, noteScroll, { capture: true, passive: true })
 
-  for (const type of ['input', 'change', 'reset', REMOTE_FIELD_SET_EVENT]) {
-    doc.defaultView?.addEventListener(type, noteField, { capture: true, passive: true })
+    for (const type of ['input', 'change', 'reset', REMOTE_FIELD_SET_EVENT]) {
+      doc.defaultView?.addEventListener(type, noteField, { capture: true, passive: true })
+    }
   }
+
+  watch.observe(doc)
+  listen()
 
   if (doc.documentElement) {
     findHosts(doc.documentElement)
@@ -475,16 +485,17 @@ type PathStep = number | 'shadow'
 
 // how many times each node's children have changed, which an element's cached index is good for
 const generations = new WeakMap<Node, number>()
-const indexes = new WeakMap<Element, { parent: Node, generation: number, index: number }>()
+const indexes = new WeakMap<Element, { parent: ParentNode, generation: number, index: number }>()
 
 // An element's index among its parent's element children. A capture takes the page's mutation
-// records first, so a parent whose children changed has a new generation.
+// records first, so a parent whose children changed has a new generation, unless they changed while
+// it was out of the page, where the observer doesn't reach.
 const indexOf = (el: Element) => {
   const parent = el.parentNode
   const generation = parent ? generations.get(parent) ?? 0 : 0
   const cached = indexes.get(el)
 
-  if (cached && cached.parent === parent && cached.generation === generation) {
+  if (cached && cached.parent === parent && cached.generation === generation && parent.children[cached.index] === el) {
     return cached.index
   }
 
@@ -887,7 +898,7 @@ const serializeClone = (cloned: ClonedDocument): RemoteSnapshotDocument => {
   // after marking, which changes the markup
   const { id, html } = markupOf(root, cloned.doctype)
 
-  return { html, baseUri: cloned.baseUri, scroll: cloned.scroll, keys: [], elements, adoptedSheets, frames, markup: id }
+  return { html, baseUri: cloned.baseUri, scroll: cloned.scroll, elements, adoptedSheets, frames, markup: id }
 }
 
 const countCopied = (cloned: ClonedDocument): number => {
@@ -964,16 +975,28 @@ const isCoveredBy = (node: Element | ShadowRoot, children: ReadonlySet<Node>) =>
   }
 }
 
-// Whether the runner's parse of `html` as `node`'s children is the page's: the parser moves or adds
-// elements in markup a script built, such as a <tr> straight in a <table>, which a path then misses
-const roundTrips = (node: Element | ShadowRoot, html: string, inner: readonly LiveHost[]) => {
+// a password's `value` attribute taken out of a parse, which a framework such as React keeps in step
+// with what was typed
+const withoutPasswordValues = (roots: readonly ParentNode[], serialize: () => string): string | undefined => {
+  if (!roots.some(hasPasswordValue)) {
+    return undefined
+  }
+
+  roots.forEach(stripPasswordValues)
+
+  return serialize()
+}
+
+// `node`'s children as the runner is sent them, if its parse of `html` is the page's: the parser moves
+// or adds elements in markup a script built, such as a <tr> straight in a <table>, which a path then misses
+const sendableHtml = (node: Element | ShadowRoot, html: string, inner: readonly LiveHost[]): string | undefined => {
   try {
     const like = isShadowRoot(node) ? node.host : node
     const context = inertDocument.createElementNS(like.namespaceURI, like.localName)
     const target: Element | ShadowRoot = isShadowRoot(node) ? context.attachShadow({ mode: 'open' }) : context
 
     if (!hasSetHTMLUnsafe(target)) {
-      return false
+      return undefined
     }
 
     target.setHTMLUnsafe(html)
@@ -985,15 +1008,19 @@ const roundTrips = (node: Element | ShadowRoot, html: string, inner: readonly Li
       const shadowRoot = steps && resolvePath(target, steps)?.shadowRoot
 
       if (!shadowRoot) {
-        return false
+        return undefined
       }
 
       parsedRoots.push(shadowRoot)
     }
 
-    return htmlOf(target, parsedRoots) === html
+    if (htmlOf(target, parsedRoots) !== html) {
+      return undefined
+    }
+
+    return withoutPasswordValues([target, ...parsedRoots], () => htmlOf(target, parsedRoots)) ?? html
   } catch (err) {
-    return false
+    return undefined
   }
 }
 
@@ -1025,18 +1052,17 @@ const fieldState = (el: Element): RemoteSnapshotElementState | undefined => {
 // the fields under `root` whose state differs from their markup
 const changedFields = (root: ParentNode) => Array.from(root.querySelectorAll('input, textarea, option')).filter((el) => fieldState(el) !== undefined)
 
-// The page's markup, if the runner's parse of it is the page. A password's `value` attribute
-// leaves the page to the copy, which removes it.
+// the page's markup, if the runner's parse of it is the page
 const fullMarkup = (current: Document, hosts: readonly LiveHost[]): DeltaState | undefined => {
   const root = current.documentElement
   const shadowRoots = hosts.map(({ shadowRoot }) => shadowRoot)
 
-  if (!root || !hasParseHTMLUnsafe(Document) || [current, ...shadowRoots].some(hasPasswordValue)) {
+  if (!root || !hasParseHTMLUnsafe(Document)) {
     return undefined
   }
 
-  const html = serializeRoot(root, doctype(current), shadowRoots)
-  const parsed = Document.parseHTMLUnsafe(html)
+  const page = serializeRoot(root, doctype(current), shadowRoots)
+  const parsed = Document.parseHTMLUnsafe(page)
   const parsedRoots: ShadowRoot[] = []
 
   for (const { steps } of hosts) {
@@ -1049,9 +1075,13 @@ const fullMarkup = (current: Document, hosts: readonly LiveHost[]): DeltaState |
     parsedRoots.push(shadowRoot)
   }
 
-  if (!parsed.documentElement || serializeRoot(parsed.documentElement, doctype(parsed), parsedRoots) !== html) {
+  const parsedRoot = parsed.documentElement
+
+  if (!parsedRoot || serializeRoot(parsedRoot, doctype(parsed), parsedRoots) !== page) {
     return undefined
   }
+
+  const html = withoutPasswordValues([parsed, ...parsedRoots], () => serializeRoot(parsedRoot, doctype(parsed), parsedRoots)) ?? page
 
   return { id: nextMarkupId(), html, children: new Set(), attributes: new Set(), childLists: new Map(), fields: new Set([current, ...shadowRoots].flatMap(changedFields)) }
 }
@@ -1072,7 +1102,15 @@ const changesSince = (current: Document, delta: DeltaState, hosts: readonly Live
   for (const node of new Set<Element | ShadowRoot>([...children, ...delta.attributes])) {
     const el = isShadowRoot(node) ? node.host : node
 
-    if (!el.isConnected || el.ownerDocument !== current || isCoveredBy(node, children)) {
+    // a node out of the page is sent again by the change that puts it back
+    if (!el.isConnected || el.ownerDocument !== current) {
+      delta.attributes.delete(el)
+      delta.children.delete(node)
+      delta.childLists.delete(node)
+      continue
+    }
+
+    if (isCoveredBy(node, children)) {
       continue
     }
 
@@ -1085,25 +1123,18 @@ const changesSince = (current: Document, delta: DeltaState, hosts: readonly Live
     const change: RemoteSnapshotChange = { path: isShadowRoot(node) ? [...steps, 'shadow'] : steps }
 
     if (isElement(node) && delta.attributes.has(node)) {
-      if (isPassword(node) && node.hasAttribute('value')) {
-        return undefined
-      }
+      const password = isPassword(node)
 
-      change.attributes = Array.from(node.attributes, ({ name, value }): [string, string] => [name, value])
+      change.attributes = Array.from(node.attributes, ({ name, value }): [string, string] => [name, value]).filter(([name]) => !password || name !== 'value')
       size += change.attributes.reduce((total, [name, value]) => total + name.length + value.length, 0)
     }
 
     if (children.has(node)) {
       const inner = hosts.filter(({ host }) => host !== node && isWithin(host, node))
       const innerRoots = inner.map(({ shadowRoot }) => shadowRoot)
+      const html = sendableHtml(node, htmlOf(node, innerRoots), inner)
 
-      if ([node, ...innerRoots].some(hasPasswordValue)) {
-        return undefined
-      }
-
-      const html = htmlOf(node, innerRoots)
-
-      if (!roundTrips(node, html, inner)) {
+      if (html === undefined) {
         return undefined
       }
 
@@ -1324,7 +1355,6 @@ const captureDelta = (current: Document, watch: DocumentWatch, context: CaptureC
   return {
     html: delta.html,
     markup: delta.id,
-    keys: [],
     baseUri: current.baseURI,
     scroll: { x: view?.scrollX ?? 0, y: view?.scrollY ?? 0 },
     elements,
@@ -1462,7 +1492,7 @@ const withoutKnownMarkup = (doc: RemoteSnapshotDocument, known: ReadonlySet<stri
     frames[Number(position)] = frame.kind === 'document' ? { kind: 'document', document: withoutKnownMarkup(frame.document, known) } : frame
   })
 
-  return doc.markup && known.has(doc.markup) ? { ...doc, html: '', keys: [], frames } : { ...doc, frames }
+  return doc.markup && known.has(doc.markup) ? { ...doc, html: '', frames } : { ...doc, frames }
 }
 
 // the capture's document as the runner restores it, once the page is idle when it holds a copy

@@ -1,5 +1,5 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { REMOTE_SNAPSHOT_ID_ATTR, applyRemoteSnapshotChanges, remoteSnapshotElementKey, resolveRemoteSnapshotPath } from '@packages/types/src/remote-snapshot-key'
+import { REMOTE_SNAPSHOT_ID_ATTR, applyRemoteSnapshotChanges, resolveRemoteSnapshotPath } from '@packages/types/src/remote-snapshot-key'
 
 // the experimental driver's snapshot, which the server holds until the runner fetches it by id
 export interface RemoteSnapshotRef {
@@ -15,8 +15,8 @@ export const isRemoteSnapshotRef = (snapshot: unknown): snapshot is RemoteSnapsh
   return typeof snapshot === 'object' && snapshot !== null && 'remote' in snapshot && typeof snapshot.remote === 'object' && snapshot.remote !== null && 'id' in snapshot.remote
 }
 
-// The same walk as the agent's capture, so the elements line up with a snapshot's `tags`. A parsed
-// snapshot runs no scripts, so a noscript's contents are elements, not text.
+// Every element, entering each shadow root. A parsed snapshot runs no scripts, so a noscript's
+// contents are elements, not text.
 const walkElements = (root: ParentNode, visit: (el: Element) => void) => {
   const walk = (parent: ParentNode) => {
     for (let el = parent.firstElementChild; el; el = el.nextElementSibling) {
@@ -52,33 +52,6 @@ export const findHighlighted = (root: ParentNode, highlightAttr: string): Elemen
   return found
 }
 
-// how far past an element the parse may have added others before it, such as a <tbody>
-const ALIGN_LOOKAHEAD = 8
-
-// Gives each captured position the parsed element with its key, skipping elements the parser added.
-// A captured element the parser dropped or moved elsewhere, such as content fostered out of a
-// table, has none.
-const alignElements = (keys: readonly string[], parsed: readonly Element[]) => {
-  const parsedKeys = parsed.map(remoteSnapshotElementKey)
-  const aligned: (Element | undefined)[] = []
-  let next = 0
-
-  keys.forEach((key, position) => {
-    const end = Math.min(parsed.length, next + ALIGN_LOOKAHEAD + 1)
-
-    for (let candidate = next; candidate < end; candidate++) {
-      if (parsedKeys[candidate] === key) {
-        aligned[position] = parsed[candidate]
-        next = candidate + 1
-
-        return
-      }
-    }
-  })
-
-  return aligned
-}
-
 // each element the agent marked with REMOTE_SNAPSHOT_ID_ATTR, by its number
 const markedElements = (parsed: readonly Element[]) => {
   const marked: (Element | undefined)[] = []
@@ -95,12 +68,12 @@ const markedElements = (parsed: readonly Element[]) => {
   return marked
 }
 
-const parsedElementsOf = (parsed: Document, keys: readonly string[]) => {
+const parsedElementsOf = (parsed: Document) => {
   const parsedElements: Element[] = []
 
   walkElements(parsed, (el) => parsedElements.push(el))
 
-  return keys.length ? alignElements(keys, parsedElements) : markedElements(parsedElements)
+  return markedElements(parsedElements)
 }
 
 const locatedElements = (parsed: Document, locate: NonNullable<RemoteSnapshotDocument['locate']>) => {
@@ -184,7 +157,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     return []
   }
 
-  const elements = snapshot.locate ? locatedElements(parsed, snapshot.locate) : parsedElementsOf(parsed, snapshot.keys)
+  const elements = snapshot.locate ? locatedElements(parsed, snapshot.locate) : parsedElementsOf(parsed)
   const children: [HTMLIFrameElement, RemoteSnapshotDocument['frames'][number]][] = []
   const sheets: [number, Element, string][] = []
   const canvases: [number, Element, string][] = []

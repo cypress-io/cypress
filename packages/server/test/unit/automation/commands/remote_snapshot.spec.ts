@@ -14,7 +14,6 @@ const doc = (overrides: Partial<RemoteSnapshotDocument> = {}): RemoteSnapshotDoc
     html: '<!DOCTYPE html><html><head></head><body><p id="greeting">Hello, Ada Lovelace</p></body></html>',
     baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
     scroll: { x: 0, y: 0 },
-    keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'p:qk55l9'],
     elements: {},
     adoptedSheets: [],
     frames: {},
@@ -74,10 +73,35 @@ describe('remote snapshot store', () => {
 
   const storedFiles = async () => (await fs.promises.readdir(dir, { recursive: true }).catch(() => [])).filter((file) => /\.(?:json\.gz|png)$/.test(file))
 
-  const read = async (id: string) => {
+  const unzip = (compressed: Buffer) => JSON.parse(String(zlib.gunzipSync(compressed)))
+
+  // a snapshot with its markups filled in, as the runner reads it
+  const read = async (id: string): Promise<RemoteSnapshotDocument | undefined> => {
     const compressed = await store.getCompressed(id)
 
-    return compressed && JSON.parse(String(zlib.gunzipSync(compressed)))
+    if (!compressed) {
+      return undefined
+    }
+
+    const snapshot: RemoteSnapshotDocument = unzip(compressed)
+    const documents = (document: RemoteSnapshotDocument): RemoteSnapshotDocument[] => {
+      return [document, ...Object.values(document.frames).flatMap((frame) => (frame.kind === 'document' ? documents(frame.document) : []))]
+    }
+
+    for (const document of documents(snapshot)) {
+      if (document.markup) {
+        const markup = await store.getMarkup(document.markup)
+
+        if (!markup) {
+          return undefined
+        }
+
+        document.html = unzip(markup).html
+        delete document.markup
+      }
+    }
+
+    return snapshot
   }
 
   beforeEach(async () => {
@@ -215,7 +239,7 @@ describe('remote snapshot store', () => {
   it('asks for markup it already holds by name only, and fills it in when the snapshot is read', async () => {
     const markup = 'k3v9q2x7w1-0'
     const full = doc({ markup })
-    const named = doc({ markup, html: '', keys: [], scroll: { x: 0, y: 240 } })
+    const named = doc({ markup, html: '', scroll: { x: 0, y: 240 } })
     const automate = agent(inOrder(ok(full), ok(named)))
 
     const first = await store.capture(automate, { context: {} })
@@ -232,14 +256,14 @@ describe('remote snapshot store', () => {
   })
 
   it('does not store a snapshot that names markup the server no longer holds', async () => {
-    const { id } = await store.capture(agent(() => ok(doc({ markup: 'k3v9q2x7w1-4', html: '', keys: [] }))), { context: {} })
+    const { id } = await store.capture(agent(() => ok(doc({ markup: 'k3v9q2x7w1-4', html: '' }))), { context: {} })
 
     expect(await store.getCompressed(id)).toBeUndefined()
   })
 
   it('keeps markup it told the page it holds while that page\'s snapshot is read', async () => {
     const markup = 'k3v9q2x7w1-0'
-    const reads = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '', keys: [], scroll: { x: 0, y: 240 } }))))
+    const reads = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '', scroll: { x: 0, y: 240 } }))))
     let answer!: () => void
     const answered = new Promise<void>((resolve) => {
       answer = resolve
@@ -270,6 +294,51 @@ describe('remote snapshot store', () => {
     expect(await read(second.id)).toEqual(doc({ scroll: { x: 0, y: 240 } }))
   })
 
+  it('serves a markup apart from the snapshots that share it, by an id that names only the markup', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const automate = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '', scroll: { x: 0, y: 240 } }))))
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+    const [stored, again] = [unzip((await store.getCompressed(first.id))!), unzip((await store.getCompressed(second.id))!)]
+
+    expect(stored.html).toEqual('')
+    expect(stored.markup).toMatch(UUID)
+    expect(again.markup).toEqual(stored.markup)
+    expect(unzip((await store.getMarkup(stored.markup))!)).toEqual({ html: doc().html })
+    expect(await store.getMarkup(first.id)).toBeUndefined()
+    expect(await store.getCompressed(stored.markup)).toBeUndefined()
+  })
+
+  it('removes a markup once no snapshot shows it, and stops telling the page it holds it', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const automate = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '' })), ok(doc({ markup: 'k3v9q2x7w1-1' }))))
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+
+    await store.settle(second.id)
+
+    const markupId = unzip((await store.getCompressed(second.id))!).markup
+
+    await store.delete([first.id])
+    expect(await store.getMarkup(markupId)).toBeDefined()
+
+    await store.delete([second.id])
+    expect(await store.getMarkup(markupId)).toBeUndefined()
+    expect(await storedFiles()).toEqual([])
+
+    await store.settle((await store.capture(automate, { context: {} })).id)
+
+    const serializeCalls = automate.mock.calls.filter(([, request]) => request.method === 'snapshotSerialize')
+
+    expect(serializeCalls[2][1].args.known).toEqual([])
+  })
+
   it('stores an unchanged page once under different ids', async () => {
     const automate = agent(() => ok(doc()))
     const first = await store.capture(automate, { context: {} })
@@ -289,7 +358,6 @@ describe('remote snapshot store', () => {
     const withCanvas = (greeting: string) => {
       return doc({
         html: `<!DOCTYPE html><html><head></head><body><p>${greeting}</p><canvas id="chart"></canvas></body></html>`,
-        keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'p:ztntfp', 'canvas:ci1sq0'],
         elements: { 4: { canvasEncoding: 0 } },
       })
     }
@@ -685,7 +753,6 @@ describe('remote snapshot store', () => {
       const png = `data:image/png;base64,${crypto.randomBytes(3000).toString('base64')}`
       const twoCanvases = doc({
         html: '<!DOCTYPE html><html><head></head><body><canvas></canvas><canvas></canvas></body></html>',
-        keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'canvas:ztntfp', 'canvas:ztntfp'],
         elements: { 3: { canvasEncoding: 0 }, 4: { canvasEncoding: 1 } },
       })
       const later = sized('Grace')

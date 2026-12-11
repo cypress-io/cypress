@@ -319,6 +319,35 @@ export const createCommonRoutes = ({
     res.send(compressed)
   })
 
+  router.get(`/${namespace}/remote-snapshots/markups/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
+    if (!isRemoteRunnerRequest(req)) {
+      debug('refusing snapshot markup request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
+      res.sendStatus(403)
+
+      return
+    }
+
+    let compressed: Buffer | undefined
+
+    try {
+      compressed = await remoteSnapshots.getMarkup(req.params.id)
+    } catch (err) {
+      next(err)
+
+      return
+    }
+
+    if (!compressed) {
+      res.sendStatus(404)
+
+      return
+    }
+
+    // an id always names the same markup, which the runner keeps for the snapshots that share it
+    res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' })
+    res.send(compressed)
+  })
+
   router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
     if (!isRemoteRunnerRequest(req)) {
       debug('refusing snapshot image request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })

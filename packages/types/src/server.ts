@@ -231,25 +231,23 @@ export interface RemoteUncaughtException {
 }
 
 // One document's DOM for command log time-travel under the experimental driver. `html` is its
-// markup with open shadow roots; `elements` holds what markup doesn't, keyed by each element's
-// position in a walk of the document that enters each open shadow root before the host's children.
+// markup with open shadow roots; `elements` holds what markup doesn't, by a number that `locate` or
+// REMOTE_SNAPSHOT_ID_ATTR places.
 export interface RemoteSnapshotDocument {
   html: string
   baseUri: string
   scroll: { x: number, y: number }
-  // every element's `remoteSnapshotElementKey` by position, which the runner aligns its parse of
-  // `html` with, since parsing markup a script built can add, drop or move elements
-  keys: string[]
   elements: Record<number, RemoteSnapshotElementState>
   // the adopted stylesheets of the document (`host` -1) and of each open shadow root, by its host's position
   adoptedSheets: { host: number, css: string[] }[]
   frames: Record<number, RemoteSnapshotFrame>
-  // Names `html` and `keys` while a snapshot travels and is stored: the agent sends them only for
-  // markup the server doesn't hold yet, and the server fills them in when the runner reads it.
+  // Names `html` while a snapshot travels and is stored: the agent sends it only for markup the server
+  // doesn't hold yet, and the runner fetches it by the id the server stores here.
   markup?: string
   // what changed since `html` was taken, applied to its parse in order
   changes?: RemoteSnapshotChange[]
-  // where each element `elements`, `frames` and `adoptedSheets` number is, after `changes`, in place of `keys`
+  // where each element `elements`, `frames` and `adoptedSheets` number is, after `changes`, in place of
+  // REMOTE_SNAPSHOT_ID_ATTR
   locate?: RemoteSnapshotPath[]
 }
 

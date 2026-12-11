@@ -10,7 +10,6 @@ import type { RemoteAgentFrameOwner, RemoteSnapshotDocument, RemoteSnapshotEleme
 const debug = Debug('cypress:server:automation:remote_snapshot')
 
 const gzip = promisify(zlib.gzip)
-const gunzip = promisify(zlib.gunzip)
 
 type Automate = (message: 'remote:agent', data: { method: string, context: unknown, args: unknown, frames: RemoteAgentFrameOwner[] }) => PromiseLike<any>
 
@@ -223,11 +222,12 @@ export class RemoteSnapshotStore {
   private blobs = new Map<string, StoredBlob>()
   // random id -> content hash, so an id says nothing about a page's content
   private ids = new Map<string, string>()
-  // an image keeps one id, so a page whose canvases didn't change gives the same JSON
-  private imageIds = new Map<string, string>()
+  // an image or markup keeps one id, so a page whose canvases didn't change gives the same JSON, and
+  // the runner can keep a markup that snapshots share
+  private publicIds = new Map<string, string>()
   // the agent's name for a markup -> the content hash it's stored under
   private agentMarkups = new Map<string, string>()
-  // a snapshot's content hash -> the content hashes of the canvas images and markup it shows
+  // a snapshot's content hash -> the content hashes of the canvas images and markups it shows
   private shows = new Map<string, string[]>()
   // writes still running, so two of the same content store it once
   private writing = new Map<string, Promise<void>>()
@@ -392,7 +392,7 @@ export class RemoteSnapshotStore {
     })
   }
 
-  // stores each distinct markup once, apart from the snapshots, which keep its hash in `markup`
+  // stores each distinct markup once, apart from the snapshots, which keep its id in `markup`
   private async storeMarkups (document: RemoteSnapshotDocument, cleared: number, holds: string[]) {
     const documents: RemoteSnapshotDocument[] = []
 
@@ -406,7 +406,7 @@ export class RemoteSnapshotStore {
       let hash: string | undefined
 
       if (doc.html) {
-        hash = await this.write(JSON.stringify({ html: doc.html, keys: doc.keys }), 'markup', 'json.gz', cleared, holds, (json) => gzip(json))
+        hash = await this.write(JSON.stringify({ html: doc.html }), 'markup', 'json.gz', cleared, holds, (json) => gzip(json))
         this.agentMarkups.set(doc.markup, hash)
       } else {
         hash = this.agentMarkups.get(doc.markup)
@@ -418,9 +418,8 @@ export class RemoteSnapshotStore {
         this.touch(hash)
       }
 
-      doc.markup = hash
+      doc.markup = this.publicIdOf(hash)
       doc.html = ''
-      doc.keys = []
 
       return hash
     }))
@@ -443,14 +442,7 @@ export class RemoteSnapshotStore {
         return undefined
       }
 
-      let id = this.imageIds.get(hash)
-
-      if (!id) {
-        id = this.newId(hash)
-        this.imageIds.set(hash, id)
-      }
-
-      state.canvasImage = id
+      state.canvasImage = this.publicIdOf(hash)
 
       return hash
     }))
@@ -535,9 +527,48 @@ export class RemoteSnapshotStore {
     return id
   }
 
+  private publicIdOf (hash: string) {
+    let id = this.publicIds.get(hash)
+
+    if (!id) {
+      id = this.newId(hash)
+      this.publicIds.set(hash, id)
+    }
+
+    return id
+  }
+
+  // drops a blob and every name for it, returning its file
+  private forget (hash: string) {
+    const blob = this.blobs.get(hash)
+
+    if (!blob) {
+      return undefined
+    }
+
+    this.blobs.delete(hash)
+    this.shows.delete(hash)
+    this.storedBytes -= blob.bytes
+
+    const id = this.publicIds.get(hash)
+
+    if (id) {
+      this.publicIds.delete(hash)
+      this.ids.delete(id)
+    }
+
+    this.agentMarkups.forEach((markup, name) => {
+      if (markup === hash) {
+        this.agentMarkups.delete(name)
+      }
+    })
+
+    return blob.file
+  }
+
   // the first blobs are the oldest, and the snapshot to keep is newer than all but its images
   private async evict (keep: string) {
-    for (const [hash, blob] of this.blobs) {
+    for (const hash of this.blobs.keys()) {
       if (this.storedBytes <= this.maxBytes || hash === keep) {
         break
       }
@@ -546,11 +577,11 @@ export class RemoteSnapshotStore {
         continue
       }
 
-      this.blobs.delete(hash)
-      this.imageIds.delete(hash)
-      this.shows.delete(hash)
-      this.storedBytes -= blob.bytes
-      await fs.promises.rm(blob.file, { force: true })
+      const file = this.forget(hash)
+
+      if (file) {
+        await fs.promises.rm(file, { force: true })
+      }
     }
   }
 
@@ -571,27 +602,8 @@ export class RemoteSnapshotStore {
     const kept = new Set([...this.ids.values()].filter((hash) => this.blobs.get(hash)?.kind === 'snapshot').concat([...this.held.keys()]))
     const shown = new Set([...kept].flatMap((hash) => [hash, ...this.shows.get(hash) ?? []]))
     const unused = [...deleted].filter((hash) => !kept.has(hash))
-    const images = unused.flatMap((hash) => this.shows.get(hash) ?? []).filter((hash) => !shown.has(hash))
-    const files = [...new Set([...unused, ...images])].flatMap((hash) => {
-      const blob = this.blobs.get(hash)
-
-      if (!blob) {
-        return []
-      }
-
-      this.blobs.delete(hash)
-      this.shows.delete(hash)
-      this.storedBytes -= blob.bytes
-
-      const imageId = this.imageIds.get(hash)
-
-      if (imageId) {
-        this.imageIds.delete(hash)
-        this.ids.delete(imageId)
-      }
-
-      return [blob.file]
-    })
+    const parts = unused.flatMap((hash) => this.shows.get(hash) ?? []).filter((hash) => !shown.has(hash))
+    const files = [...new Set([...unused, ...parts])].flatMap((hash) => this.forget(hash) ?? [])
 
     await Promise.all(files.map((file) => fs.promises.rm(file, { force: true })))
   }
@@ -621,43 +633,17 @@ export class RemoteSnapshotStore {
     await this.pending.get(id)
   }
 
-  // the gzipped JSON of a snapshot, or undefined when it was never stored or has been evicted
+  // The gzipped JSON of a snapshot, or undefined when it was never stored or has been evicted. Each
+  // of its documents names its markup by an id in `markup`, which getMarkup reads.
   async getCompressed (id: string): Promise<Buffer | undefined> {
     await this.settle(id)
 
-    const compressed = await this.read(id, 'snapshot')
+    return this.read(id, 'snapshot')
+  }
 
-    if (!compressed) {
-      return undefined
-    }
-
-    const document: RemoteSnapshotDocument = JSON.parse((await gunzip(compressed)).toString())
-    const documents: RemoteSnapshotDocument[] = []
-
-    forEachDocument(document, (doc) => documents.push(doc))
-
-    const complete = await Promise.all(documents.map(async (doc) => {
-      if (!doc.markup) {
-        return true
-      }
-
-      const blob = this.blobs.get(doc.markup)
-      const markup = blob?.kind === 'markup' ? await fs.promises.readFile(blob.file).catch(() => undefined) : undefined
-
-      if (!markup) {
-        return false
-      }
-
-      const { html, keys } = JSON.parse((await gunzip(markup)).toString())
-
-      doc.html = html
-      doc.keys = keys
-      delete doc.markup
-
-      return true
-    }))
-
-    return complete.every(Boolean) ? gzip(JSON.stringify(document)) : undefined
+  // the gzipped JSON `{ html }` of a markup, by the id a snapshot's `markup` gives
+  getMarkup (id: string): Promise<Buffer | undefined> {
+    return this.read(id, 'markup')
   }
 
   // the PNG of a snapshot's canvas, by its `canvasImage` id
@@ -673,7 +659,7 @@ export class RemoteSnapshotStore {
     this.writing.clear()
     this.ids.clear()
     this.blobs.clear()
-    this.imageIds.clear()
+    this.publicIds.clear()
     this.agentMarkups.clear()
     this.shows.clear()
     this.storedBytes = 0
