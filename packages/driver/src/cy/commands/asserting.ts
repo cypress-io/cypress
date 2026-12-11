@@ -251,14 +251,12 @@ export default function (Commands, Cypress, cy, state) {
   }
 
   Commands.addAll({ type: 'assertion', prevSubject: true }, {
-    should () {
-      // Cast to `any` to pass all arguments
-      return shouldFn.apply(this, arguments as any)
+    should (...args: Parameters<typeof shouldFn>) {
+      return shouldFn.apply(this, args)
     },
 
-    and () {
-      // Cast to `any` to pass all arguments
-      return shouldFn.apply(this, arguments as any)
+    and (...args: Parameters<typeof shouldFn>) {
+      return shouldFn.apply(this, args)
     },
   })
 }
