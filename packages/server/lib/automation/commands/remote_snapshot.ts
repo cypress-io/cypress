@@ -23,7 +23,10 @@ const PREVIOUS_CAPTURE_WAIT_MS = 5000
 const CANVAS_WAIT_MS = 10000
 
 const callAgent = async (automate: Automate, request: { method: string, context: unknown, args: unknown, frames: RemoteAgentFrameOwner[] }) => {
+  const started = Date.now()
   const reply = await automate('remote:agent', request)
+
+  debug('agent %s took %dms', request.method, Date.now() - started)
 
   if (!reply?.ok) {
     throw new Error(reply?.error?.message ?? `the agent gave no answer to '${request.method}'`)
