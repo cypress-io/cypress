@@ -1,5 +1,4 @@
 import _ from 'lodash'
-import Promise from 'bluebird'
 
 import type { Clock } from '../../cypress/clock'
 import { create as createClock } from '../../cypress/clock'
@@ -8,14 +7,9 @@ import type { RemoteClock } from '../remote/clock'
 
 // what the legacy clock and the experimental driver's clock share
 type CyClock = Pick<Clock | RemoteClock, 'setSystemTime' | 'details'> & {
-  // the experimental driver's clock runs in the AUT, so its tick resolves once the AUT has ticked
-  tick(ms, options?: any): number | PromiseLike<number>
+  tick(ms, options?: any): number
   restore(options?: any): void
   bind(win): unknown
-}
-
-const isThenable = (value: unknown): value is PromiseLike<unknown> => {
-  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'then') === 'function'
 }
 
 // create a global clock
@@ -28,6 +22,9 @@ export default function (Commands, Cypress, cy, state) {
     }
 
     clock = null
+
+    // the experimental driver restores the AUT's clock in the background, and the next test's page mustn't get it
+    return cy.driver?.clockRequests?.drain()
   }
 
   // reset before a run
@@ -143,15 +140,14 @@ export default function (Commands, Cypress, cy, state) {
           }
         }
 
-        if (isThenable(ret)) {
-          return ret.then((value) => {
-            endLog()
+        // the experimental driver's AUT ticks after this returns, so the snapshot waits for it
+        const clockRequests = cy.driver.clockRequests
 
-            return value
-          })
+        if (clockRequests) {
+          clockRequests.settled().then(endLog)
+        } else {
+          endLog()
         }
-
-        endLog()
 
         return ret
       }
@@ -199,13 +195,14 @@ export default function (Commands, Cypress, cy, state) {
         $errUtils.throwErrByPath('tick.no_clock')
       }
 
-      const ticked = clock!.tick(ms, options)
+      const current = clock!
 
-      if (isThenable(ticked)) {
-        return Promise.resolve(ticked).then(() => clock)
-      }
+      current.tick(ms, options)
 
-      return clock
+      const clockRequests = cy.driver.clockRequests
+
+      // waits for the experimental driver's AUT to tick, and fails with what its timers threw
+      return clockRequests ? clockRequests.flush().then(() => current) : current
     },
   })
 }

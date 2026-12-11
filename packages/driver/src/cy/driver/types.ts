@@ -1,6 +1,6 @@
 import type Bluebird from 'bluebird'
 import type { RemoteDialog, RemoteNavigation, RemotePageHookError, RemoteUncaughtException, RemoteVisitResult } from '@packages/types'
-import type { RemoteClock } from '../remote/clock'
+import type { ClockRequests, RemoteClock } from '../remote/clock'
 import type { ScreenshotPage } from '../commands/screenshot'
 
 type CommandModule = (Commands, Cypress, cy, state, config) => void
@@ -35,6 +35,8 @@ export interface Driver {
   // AUT errors reach the driver asynchronously, so this waits for any thrown before it was called
   flushRemoteErrors?: () => Bluebird<unknown>
   getAutHostname?: () => string | undefined
+  // the clock's calls that haven't reached the AUT yet
+  clockRequests?: ClockRequests
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   createScreenshotPage?: (subject: unknown) => ScreenshotPage
   visit?: {

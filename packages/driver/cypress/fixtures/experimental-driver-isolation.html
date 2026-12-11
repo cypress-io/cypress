@@ -10,6 +10,7 @@
   <p id="loaded-at"></p>
   <button id="start-timer">Start timer</button>
   <button id="show-time">Show time</button>
+  <button id="throw-from-timer">Throw from timer</button>
   <p id="timer-result"></p>
   <a id="nav" href="experimental-driver-isolation.html?page=2">Next page</a>
   <a id="hash" href="#section">Section</a>
@@ -90,6 +91,7 @@
       result('timer-result', 'waiting')
       setTimeout(() => result('timer-result', 'fired'), 1000)
     })
+    document.getElementById('throw-from-timer').addEventListener('click', () => { setTimeout(() => { throw new Error('timer boom') }, 1000) })
     document.getElementById('show-time').addEventListener('click', () => { result('timer-result', `now:${Date.now()}`) })
     document.getElementById('compute').addEventListener('click', () => { result('probe-result', `computed:${window.appMath.double(2)},${window.appMath.double(3)}`) })
     document.getElementById('delayed').addEventListener('click', () => { setTimeout(() => result('delayed-result', 'done'), 10000) })

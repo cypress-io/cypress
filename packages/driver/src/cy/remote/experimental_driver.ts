@@ -11,7 +11,7 @@ import type { StateFunc } from '../../cypress/state'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
 import type { Driver } from '../driver/types'
 import { callAgent, fromSerializedCallbackError, isRemoteSubject, serializeCallback } from '.'
-import { createRemoteClock } from './clock'
+import { createClockRequests, createRemoteClock } from './clock'
 import { createPageHooks } from './page_hooks'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
@@ -82,12 +82,16 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
   const pageHooks = createPageHooks(Cypress, cy, state)
+  const clockRequests = createClockRequests()
 
   return {
     commands: [querying, windowCommands, actions],
     readsAutDirectly: false,
 
-    flushRemoteErrors: () => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}),
+    flushRemoteErrors: () => {
+      return clockRequests.flush()
+      .then(() => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}))
+    },
 
     // The server has already answered the dialog; it blocks the runner too while it's open.
     // A window:confirm handler can't change that answer, so it's flagged.
@@ -145,7 +149,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
       $errUtils.logError(Cypress, handlerType, err, handled)
     },
 
-    beforeCommand: pageHooks.sync,
+    beforeCommand: () => clockRequests.flush().then(() => pageHooks.sync()),
 
     onListenersRemoved: pageHooks.onListenersRemoved,
 
@@ -155,7 +159,9 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
     getAutHostname: () => state('autLocation')?.hostname,
 
-    createClock: (now, methods) => createRemoteClock(Cypress, now, methods),
+    clockRequests,
+
+    createClock: (now, methods) => createRemoteClock(Cypress, clockRequests, now, methods),
 
     createScreenshotPage: (subject) => createRemotePage(Cypress, isRemoteSubject(subject) ? subject : undefined),
 

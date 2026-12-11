@@ -195,8 +195,8 @@ Cypress.Commands.add('stubOpen', { prevSubject: 'window' }, (win) => {
 ## `cy.clock` and `cy.tick`
 
 - **The clock runs in the AUT** (Cypress's `@sinonjs/fake-timers` clock, bundled as `cypress_remote_clock.js`) and is installed in every page the AUT loads while it's on, starting from the time it was created with, as legacy rebinds its clock to each new window.
-- **`clock.tick()` returns a promise** of the new time instead of the time itself; use `cy.tick()`, which waits for it. `clock.details()`, used by the command log, returns the state after the last install or tick.
-- **`clock.setSystemTime()` and `clock.restore()`** are sent without waiting; later commands still see their effect.
+- **`clock.tick()`, `clock.setSystemTime()` and `clock.restore()` return before the AUT has run them.** `tick` returns the new time and `details()` reflects each call right away, as in legacy. The next command, and the end of the test, wait for the AUT to catch up, so they see the call's effect and fail with any error it threw. Code later in the same `.then` can't see the effect in the AUT, such as the time `new win.Date()` returns.
+- **An error a timer callback throws during `clock.tick()`** fails the next command or `cy.tick()`, not the `clock.tick()` call.
 - **Timers in the AUT's own iframes aren't faked**, as with legacy.
 
 ## Test Replay
