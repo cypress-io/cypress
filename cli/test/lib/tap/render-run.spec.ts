@@ -50,6 +50,13 @@ describe('lib/tap/render/run', () => {
       ].join('\n'))
     })
 
+    it('labels the time of a spec that failed to build as when it failed, since it never started', () => {
+      const failedAt = '2026-12-10T15:30:02.418Z'
+      const output = render({ spec: 'cypress/e2e/login.cy.ts', status: 'failed', startedAt: failedAt, error: 'Error: Webpack Compilation Error' })
+
+      expect(output.split('\n')[0]).toBe(`✖ cypress/e2e/login.cy.ts  (failed at ${new Date(failedAt).toLocaleTimeString('en-US')})`)
+    })
+
     it('reports a spec that failed to build with its reason and the plugins error, and no counts', () => {
       const output = render({ spec: 'cypress/e2e/login.cy.ts', status: 'failed', startedAt: null, error: 'Error: Webpack Compilation Error', pluginsError: 'The plugins process exited unexpectedly' })
 

@@ -286,6 +286,14 @@ describe('lib/tap/wait-for-run', () => {
     })
   })
 
+  it('takes a verdict with an unreadable start time once the requested run was seen in progress', async () => {
+    readsInTurn({ spec: SPEC, totalSpecs: 4, state: 'loading', startedAt: null }, failed('not a timestamp'))
+
+    const { value } = await settle(waitForRun(options()))
+
+    expect(value?.runState).toEqual(failed('not a timestamp'))
+  })
+
   it('never takes a verdict with an unreadable start time for the requested run', async () => {
     readsInTurn(failed('not a timestamp'), passed(AFTER_REQUEST))
 

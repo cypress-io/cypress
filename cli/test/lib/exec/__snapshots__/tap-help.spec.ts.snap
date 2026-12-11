@@ -348,7 +348,7 @@ while loading, such as a component spec that fails to compile, also carries
 error, beside the counts of its run.
 
 From loading onwards the output carries \`startedAt\`, the spec every other field
-describes (null while loading, and for a spec that failed to build, when the
+describes (null while loading; for a spec that failed to build, the time the
 build failed). In the event of a rerun the previous spec's
 verdict remains visible until the new one begins, identical on every other
 field, so use \`startedAt\` to validate whether output describes the previous

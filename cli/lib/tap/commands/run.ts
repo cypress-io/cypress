@@ -24,7 +24,7 @@ export interface TapRunResult {
    * `status` for that. With `--wait`, the verdict of the run the request started.
    */
   status: 'running' | 'passed' | 'failed'
-  /** With `--wait`, the run the verdict describes, named by its start time; `null` for a spec that failed to build. */
+  /** With `--wait`, the run the verdict describes, named by its start time; for a spec that failed to build, the time the build failed. */
   startedAt?: string | null
   /** With `--wait`, the number of tests the spec declares. */
   totalTests?: number

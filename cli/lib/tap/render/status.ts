@@ -17,6 +17,7 @@ const phaseOf = (status: string) => PHASE[status as keyof typeof PHASE] ?? { ico
 // Where the session is: the selected spec led by its phase icon and trailed by
 // the run's start time, or — before a spec is selected — the phase on its own.
 // The icon carries the phase over a spec, so the line doesn't also spell it out.
+// A spec that failed to build never started, so its time is when it failed.
 const phaseLine = (status: RunProgress): string => {
   const { icon, tint } = phaseOf(status.status)
 
@@ -24,10 +25,12 @@ const phaseLine = (status: RunProgress): string => {
     return `${icon} ${tint(status.status)}`
   }
 
-  return titleLine(icon, status.spec, status.startedAt ? startedAtLabel(status.startedAt) : undefined)
+  const failedToBuild = !!status.error && !status.results
+
+  return titleLine(icon, status.spec, status.startedAt ? startedAtLabel(status.startedAt, failedToBuild ? 'failed' : 'started') : undefined)
 }
 
-type RunProgress = Pick<TapStatus, 'status' | 'spec' | 'startedAt' | 'results'>
+type RunProgress = Pick<TapStatus, 'status' | 'spec' | 'startedAt' | 'results' | 'error'>
 
 // The selected spec's phase and, once it has run, its counts. `run --wait` reports
 // a finished run with the same block, so the two read the same verdict the same way.

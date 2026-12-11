@@ -92,7 +92,7 @@ const startedAfterRequest = (runState: TapRunState, options: WaitForRunOptions):
   return startedAt >= options.requestedAt
 }
 
-const hasStartTime = (runState: TapRunState): boolean => !!runState.startedAt
+const hasStartTime = (runState: TapRunState): boolean => !Number.isNaN(Date.parse(runState.startedAt ?? ''))
 
 /**
  * Polls the session until the requested spec reaches a verdict. A rerun of the same
@@ -159,7 +159,9 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       return undefined
     }
 
-    if (isVerdict(runState) && startedAfterRequest(runState, options)) {
+    // A verdict whose time cannot be read can't be told apart from an older one, so
+    // it counts only once this run was seen in progress, rather than never.
+    if (isVerdict(runState) && (startedAfterRequest(runState, options) || (seenInProgress && !hasStartTime(runState)))) {
       return runState
     }
 
