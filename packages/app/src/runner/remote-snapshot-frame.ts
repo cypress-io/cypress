@@ -21,6 +21,8 @@ export class RemoteSnapshotFrame {
   readonly $iframe: JQuery<HTMLIFrameElement>
   // counts what was last asked for, so a snapshot that finishes loading late isn't shown
   private render = 0
+  // the render whose snapshot is still being fetched and drawn
+  private loading?: number
 
   constructor ($: (html: string, attrs: object) => JQuery<HTMLIFrameElement>, name: string, readonly client: RemoteSnapshotClient, private highlight: Highlight) {
     this.$iframe = $('<iframe>', {
@@ -50,8 +52,25 @@ export class RemoteSnapshotFrame {
   }
 
   async show ({ remote }: RemoteSnapshotRef, { coords, highlightAttr = 'data-cypress-el' }: RemoteSnapshotProps) {
-    const frame = this.$iframe[0]
     const render = ++this.render
+
+    this.loading = render
+
+    try {
+      await this.load(render, remote, coords, highlightAttr)
+    } finally {
+      if (this.loading === render) {
+        this.loading = undefined
+      }
+    }
+  }
+
+  get isLoading () {
+    return this.loading === this.render
+  }
+
+  private async load (render: number, remote: RemoteSnapshotRef['remote'], coords: RemoteSnapshotProps['coords'], highlightAttr: string) {
+    const frame = this.$iframe[0]
     let snapshot: RemoteSnapshotDocument | undefined
     let failure: string | undefined
 

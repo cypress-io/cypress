@@ -107,6 +107,7 @@ function createIframeModel () {
     autIframe.highlightEl,
     autIframe.doesAUTMatchTopSuperDomainOrigin,
     getEventManager(),
+    autIframe.isSnapshotLoading,
   )
 
   iframeModel.listen()
