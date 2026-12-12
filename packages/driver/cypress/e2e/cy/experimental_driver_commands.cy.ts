@@ -205,7 +205,9 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     'a locator fails loudly when it\'s used directly': () => {
       cy.get('#two').then(($el) => {
+        // @ts-expect-error a locator has no jQuery `.css()`
         expect(() => $el.css('color')).to.throw('`.css()` can\'t be used on an element locator')
+        // @ts-expect-error a locator has no jQuery `.find()`
         expect(() => $el.find('span')).to.throw('`.find()` can\'t be used on an element locator')
         expect(() => expect($el).to.have.text('Two')).to.throw('An element locator can\'t be asserted on directly')
       })
@@ -404,6 +406,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         expect(err.message).to.include('`.css()` can\'t be used on an element locator')
       })
 
+      // @ts-expect-error a locator isn't a jQuery object, which is what this checks at run time
       cy.get('#two').then(($el) => $el.css('display')).then(() => {
         throw new Error('expected .css() to fail')
       })

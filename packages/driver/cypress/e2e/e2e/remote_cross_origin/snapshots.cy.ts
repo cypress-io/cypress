@@ -19,7 +19,7 @@ const idOf = (snapshot: unknown): PromiseLike<string> => {
 }
 
 // takes a snapshot the way a command's log does, highlighting the log's subject
-const takeSnapshot = (subject?: JQuery<HTMLElement>) => {
+const takeSnapshot = (subject?: Cypress.ElementLocator) => {
   const log = subject ? Cypress.log({ name: 'snapshot', $el: subject }) : undefined
 
   return idOf(cy.createSnapshot('snapshot', undefined, undefined, log))

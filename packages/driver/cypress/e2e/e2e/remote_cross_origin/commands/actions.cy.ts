@@ -124,7 +124,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
 
   context('an action that fails its checks', () => {
     const timeout = 100
-    const failures: [string, (subject: Cypress.Chainable<JQuery<HTMLElement>>) => unknown, string][] = [
+    const failures: [string, (subject: Cypress.Chainable<Cypress.ElementLocator>) => unknown, string][] = [
       ['submit', (subject) => subject.submit({ timeout }), '`cy.submit()` can only be called on a `<form>`'],
       ['trigger', (subject) => subject.trigger('mouseover', { timeout }), '`cy.trigger()` can only be called on a single element'],
       ['blur', (subject) => subject.blur({ timeout }), '`cy.blur()` can only be called when there is a currently focused element'],
@@ -150,7 +150,7 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
         })
 
         cy.get('a[data-cy="dom-link"]').click()
-        act(cy.get<HTMLElement>(name === 'blur' ? '#input' : 'input'))
+        act(cy.get(name === 'blur' ? '#input' : 'input'))
       })
     }
   })

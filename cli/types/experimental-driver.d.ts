@@ -6,6 +6,11 @@
 //
 // TypeScript prefers overloads from the declaration of `Chainable` it reads last, so this file
 // loads the public types first for its overloads to win.
+//
+// A call that matches none of these overloads still matches a public one, so it compiles with the
+// public types' `JQuery` subject. That covers traversals passed an element, jQuery object or function,
+// which the driver rejects at run time, and custom commands added with `prevSubject: 'element'`, whose
+// subject `PrevSubjectMap` types as `JQuery` and an interface merge can't redeclare.
 /// <reference path="./index.d.ts" />
 
 declare namespace Cypress {
@@ -49,6 +54,27 @@ declare namespace Cypress {
     readonly path: readonly string[]
   }
 
+  /**
+   * What `.its()` and `.invoke()` act on in the AUT for an element or document locator: the document for a
+   * document locator, and the element for an element locator that finds one. A locator carries no element
+   * type, so this is `HTMLElement`.
+   */
+  type LocatorTarget<L> = L extends DocumentLocator ? Document : HTMLElement
+
+  /**
+   * The property names `.its()` offers as completions on an element or document locator, such as
+   * `'textContent'` and `'validationMessage'` on an element and `'title'` on a document.
+   */
+  type LocatorPropertyName<L> = keyof LocatorTarget<L> & string
+
+  /**
+   * The method names `.invoke()` offers as completions on an element or document locator, such as
+   * `'getAttribute'` and `'getBoundingClientRect'` on an element.
+   */
+  type LocatorMethodName<L> = {
+    [K in keyof LocatorTarget<L>]: LocatorTarget<L>[K] extends (...args: any[]) => any ? K : never
+  }[keyof LocatorTarget<L>] & string
+
   interface Chainable<Subject = any> {
     /**
      * Get a locator for the AUT's window, which `cy.stub()` and `cy.spy()` target.
@@ -57,6 +83,275 @@ declare namespace Cypress {
      *    cy.window().then((win) => cy.stub(win, 'open'))
      */
     window(options?: Partial<Loggable & Timeoutable>): Chainable<WindowLocator>
+
+    /**
+     * Get a locator for the AUT's document. Chain `.its()`, `.invoke()` or `.find()` off it.
+     *
+     * @example
+     *    cy.document().its('title').should('eq', 'Checkout')
+     */
+    document(options?: Partial<Loggable & Timeoutable>): Chainable<DocumentLocator>
+
+    /**
+     * Get what an alias holds. An element alias yields a fresh element locator.
+     *
+     * @example
+     *    cy.get('@user').its('name').should('eq', 'Jane Doe')
+     */
+    get<S = any>(alias: `@${string}`, options?: Partial<Loggable & Timeoutable & Withinable & Shadow>): Chainable<S>
+
+    // The element-yielding overloads below keep the public overloads' type parameters, unused here,
+    // so a call that passes one, such as `cy.get<HTMLInputElement>('#name')`, still matches them.
+
+    /**
+     * Get an element locator for the elements matching a selector. Pass it to `cy.wrap()` or chain commands off it.
+     *
+     * @example
+     *    cy.get('#name').type('Jane Doe')
+     *    cy.get('#name').its('validationMessage').should('eq', 'Please fill out this field.')
+     */
+    get<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable & Withinable & Shadow>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the descendants of the subject that match a selector.
+     *
+     * @example
+     *    cy.get('form').find('input[name="email"]').type('jane.doe@example.com')
+     */
+    find<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable & Shadow>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the deepest element containing the content, within the subject if there is one.
+     *
+     * @example
+     *    cy.contains('button', 'Save').click()
+     */
+    contains<E extends Node = HTMLElement>(content: string | number | RegExp, options?: Partial<Loggable & Timeoutable & CaseMatchable & Shadow>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the deepest element containing the content, within the subject if there is one.
+     *
+     * @example
+     *    cy.contains('button', 'Save').click()
+     */
+    contains<E extends Node = HTMLElement>(selector: string, text: string | number | RegExp, options?: Partial<Loggable & Timeoutable & CaseMatchable & Shadow>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the elements with an ARIA role.
+     *
+     * @example
+     *    cy.getByRole('button', { name: 'Save' }).click()
+     */
+    getByRole<E extends Node = HTMLElement>(role: import('./aria-query').ARIARole | (string & {}), options?: Partial<GetByRoleOptions>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the `<html>` element, or inside `.within()` the within subject.
+     */
+    root<E extends Node = HTMLHtmlElement>(options?: Partial<LogTimeoutOptions>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the focused element.
+     */
+    focused(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    // Traversals run in the AUT, so they take selectors and numbers, not elements or functions.
+
+    /**
+     * Get an element locator for the first element the subject finds.
+     */
+    first(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the last element the subject finds.
+     */
+    last<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the element at an index of those the subject finds.
+     */
+    eq<E extends Node = HTMLElement>(index: number, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the elements the subject finds that match a selector.
+     */
+    filter<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the elements the subject finds that don't match a selector.
+     */
+    not(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the children of the elements the subject finds, optionally filtered by a selector.
+     */
+    children<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the children of the elements the subject finds, optionally filtered by a selector.
+     */
+    children<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the closest ancestor, starting from each element itself, that matches a selector.
+     */
+    closest<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the parent of each element the subject finds, optionally filtered by a selector.
+     */
+    parent<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the parent of each element the subject finds, optionally filtered by a selector.
+     */
+    parent<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the ancestors of the elements the subject finds, optionally filtered by a selector.
+     */
+    parents<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the ancestors of the elements the subject finds, optionally filtered by a selector.
+     */
+    parents<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the ancestors of the elements the subject finds, up to the first that matches a selector.
+     */
+    parentsUntil<E extends Node = HTMLElement>(selector: string, filter?: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the ancestors of the elements the subject finds, up to the first that matches a selector.
+     */
+    parentsUntil<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the siblings of the elements the subject finds, optionally filtered by a selector.
+     */
+    siblings<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the siblings of the elements the subject finds, optionally filtered by a selector.
+     */
+    siblings<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the next sibling of each element the subject finds, optionally filtered by a selector.
+     */
+    next<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the next sibling of each element the subject finds, optionally filtered by a selector.
+     */
+    next<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for all following siblings of the elements the subject finds, optionally filtered by a selector.
+     */
+    nextAll<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for all following siblings of the elements the subject finds, optionally filtered by a selector.
+     */
+    nextAll<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the following siblings of the elements the subject finds, up to the first that matches a selector.
+     */
+    nextUntil<E extends Node = HTMLElement>(selector: string, filter?: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the following siblings of the elements the subject finds, up to the first that matches a selector.
+     */
+    nextUntil<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the previous sibling of each element the subject finds, optionally filtered by a selector.
+     */
+    prev<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the previous sibling of each element the subject finds, optionally filtered by a selector.
+     */
+    prev<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for all preceding siblings of the elements the subject finds, optionally filtered by a selector.
+     */
+    prevAll<E extends Node = HTMLElement>(options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for all preceding siblings of the elements the subject finds, optionally filtered by a selector.
+     */
+    prevAll<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the preceding siblings of the elements the subject finds, up to the first that matches a selector.
+     */
+    prevUntil<E extends Node = HTMLElement>(selector: string, filter?: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+    /**
+     * Get an element locator for the preceding siblings of the elements the subject finds, up to the first that matches a selector.
+     */
+    prevUntil<E extends Node = HTMLElement>(selector: string, options?: Partial<Loggable & Timeoutable>): Chainable<ElementLocator>
+
+    /**
+     * Get an element locator for the shadow roots of the elements the subject finds.
+     */
+    shadow(options?: Partial<LogTimeoutOptions>): Chainable<ElementLocator>
+
+    /**
+     * Call a function with a locator for each element the subject finds, which finds that element by its index.
+     *
+     * @example
+     *    cy.get('li').each((item, index) => {
+     *      cy.wrap(item).should('have.attr', 'data-index', String(index))
+     *    })
+     */
+    each(this: Chainable<ElementLocator>, fn: (item: ElementLocator, index: number, subject: ElementLocator) => void): Chainable<ElementLocator>
+    /**
+     * Call a function with a locator for each element the subject finds, which finds that element by its index.
+     *
+     * @example
+     *    cy.get('li').each((item, index) => {
+     *      cy.wrap(item).should('have.attr', 'data-index', String(index))
+     *    })
+     */
+    each(this: Chainable<ElementLocator>, options: Partial<Timeoutable>, fn: (item: ElementLocator, index: number, subject: ElementLocator) => void): Chainable<ElementLocator>
+
+    /**
+     * Read a property of what an element or document locator finds, in the AUT. Property names of an element,
+     * or of the document, autocomplete. A locator that finds several elements reads the property of their
+     * array, such as `.its('0.textContent')`. A value comes back as a JSON copy, and an element as a new locator.
+     *
+     * @example
+     *    cy.get('#name').its('validationMessage').should('eq', 'Please fill out this field.')
+     *    cy.document().its('title').should('eq', 'Checkout')
+     */
+    its<L extends ElementLocator | DocumentLocator>(
+      this: Chainable<L>,
+      propertyPath: LocatorPropertyName<L> | (string & {}) | number,
+      options?: Partial<Loggable & Timeoutable & MultipleOptions>,
+    ): Chainable
+
+    /**
+     * Call a method of what an element or document locator finds, in the AUT. Method names of an element,
+     * or of the document, autocomplete. jQuery's methods, such as `'text'` and `'prop'`, aren't available.
+     * A value comes back as a JSON copy, and an element as a new locator.
+     *
+     * @example
+     *    cy.get('#name').invoke('getAttribute', 'name').should('eq', 'name')
+     *    cy.get('li').invoke({ multiple: true }, 'getAttribute', 'id').should('deep.equal', ['one', 'two'])
+     */
+    invoke<L extends ElementLocator | DocumentLocator>(
+      this: Chainable<L>,
+      functionName: LocatorMethodName<L> | (string & {}),
+      ...args: any[]
+    ): Chainable
+    /**
+     * Call a method of what an element or document locator finds, in the AUT. Method names of an element,
+     * or of the document, autocomplete. jQuery's methods, such as `'text'` and `'prop'`, aren't available.
+     * A value comes back as a JSON copy, and an element as a new locator.
+     *
+     * @example
+     *    cy.get('#name').invoke('getAttribute', 'name').should('eq', 'name')
+     *    cy.get('li').invoke({ multiple: true }, 'getAttribute', 'id').should('deep.equal', ['one', 'two'])
+     */
+    invoke<L extends ElementLocator | DocumentLocator>(
+      this: Chainable<L>,
+      options: Partial<Loggable & Timeoutable & MultipleOptions>,
+      functionName: LocatorMethodName<L> | (string & {}),
+      ...args: any[]
+    ): Chainable
 
     /**
      * Extend a window locator's path to a property of the AUT's window, without reading its value.
@@ -91,7 +386,7 @@ declare namespace Cypress {
      *    .find('#card-number')
      *    .type('4242 4242 4242 4242')
      */
-    frame(options?: Partial<LogTimeoutOptions>): Chainable<JQuery<HTMLBodyElement>>
+    frame(options?: Partial<LogTimeoutOptions>): Chainable<ElementLocator>
 
     /**
      * Get the `<body>` of a tab the app opened, such as a login popup. A string matches any
@@ -101,7 +396,7 @@ declare namespace Cypress {
      *    cy.get('#sign-in-with-idp').click()
      *    cy.tab(/login\.idp/).find('#username').type('ada')
      */
-    tab(url?: string | RegExp, options?: Partial<LogTimeoutOptions>): Chainable<JQuery<HTMLBodyElement>>
+    tab(url?: string | RegExp, options?: Partial<LogTimeoutOptions>): Chainable<ElementLocator>
 
     /**
      * Get a property of the subject. With `multiple: true`, the subject must be an array, such as the elements
@@ -197,6 +492,17 @@ declare namespace Cypress {
   }
 
   interface Cypress {
+    /**
+     * Create a command log. `$el` takes the element or document locator a command yielded, which the
+     * log's snapshots highlight.
+     *
+     * @example
+     *    cy.get('#save').then((save) => {
+     *      Cypress.log({ name: 'save', $el: save })
+     *    })
+     */
+    log(options: Partial<Omit<LogConfig, '$el'>> & { $el?: ElementLocator | DocumentLocator }): Log
+
     /**
      * Adds a `window:before:load` or `window:load` handler that runs inside the AUT for the rest of the spec.
      */

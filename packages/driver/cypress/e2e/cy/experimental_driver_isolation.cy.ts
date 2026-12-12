@@ -290,6 +290,7 @@ const probes = (go: Go) => {
       cy.get('#dbl').then(($el) => {
         expect(Cypress.dom.isElement($el)).to.be.false
         expect(kindOf($el)).to.eq('element')
+        // @ts-expect-error a locator isn't a jQuery object, which is what this checks at run time
         expect(() => $el.text()).to.throw('`.text()` can\'t be used on an element locator')
       })
     })
@@ -301,16 +302,23 @@ const probes = (go: Go) => {
           expect(use).to.throw('With the experimental driver enabled').and.to.have.property('message').that.includes(alternative)
         }
 
+        // @ts-expect-error a locator has no jQuery `.find()`
         fails(() => $buttons.find('span').length, 'Chain the query off the command instead')
+        // @ts-expect-error a locator has no jQuery `.offset()`
         fails(() => $buttons.offset()?.top, 'cy.wrap($el).invoke(\'getBoundingClientRect\')')
+        // @ts-expect-error a locator has no jQuery `.css()`
         fails(() => $buttons.css('background-color'), 'cy.wrap($el).should(\'have.css\'')
+        // @ts-expect-error a locator has no jQuery `.click()`
         fails(() => $buttons.click(), 'Act on it with Cypress commands instead')
         fails(() => $buttons[0], 'cy.wrap($el).eq(0).its(\'scrollWidth\')')
+        // @ts-expect-error a locator has no jQuery `.get()`
         fails(() => $buttons.get(0), 'cy.wrap($el).eq(0).click()')
       })
 
       cy.document().then((doc) => {
+        // @ts-expect-error a document locator has no `title`
         expect(() => doc.title).to.throw('`.title` can\'t be used on a document locator').and.to.have.property('message').that.includes('cy.document().its(\'title\')')
+        // @ts-expect-error a document locator has no `querySelector()`
         expect(() => doc.querySelector('button')).to.throw('cy.document().find(\'form\')')
       })
 
@@ -329,6 +337,7 @@ const probes = (go: Go) => {
       })
 
       go()
+      // @ts-expect-error a document locator isn't a document, which is what this checks at run time
       cy.document().then((doc) => doc.title)
     })
 
