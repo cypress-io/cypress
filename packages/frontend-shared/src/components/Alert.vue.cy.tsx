@@ -113,7 +113,8 @@ describe('<Alert />', () => {
       </Alert>))
       .get(alertBodySelector).should('be.visible')
       .get(alertHeaderSelector).click()
-      .get(alertBodySelector).should('be.visible')
+
+      cy.get(alertBodySelector).should('be.visible')
     })
 
     it('has a "dismiss" suffixIcon by default', () => {
@@ -137,8 +138,9 @@ describe('<Alert />', () => {
         <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}/>
       </div>))
 
-      cy.get(suffixIconSelector).focus().click()
-      .get(alertHeaderSelector).should('not.exist')
+      cy.get(suffixIconSelector).focus()
+      cy.get(suffixIconSelector).click()
+      cy.get(alertHeaderSelector).should('not.exist')
     })
 
     it('accepts a custom dismiss icon, via slot', () => {
@@ -187,7 +189,8 @@ describe('<Alert />', () => {
 
       cy.mount(<Alert collapsible title={alertTitle} modelValue={modelValue.value} {...methods}/>)
       cy.get(alertBodySelector).should('not.exist')
-      cy.get(alertHeaderSelector).click().get(alertBodySelector).should('not.exist')
+      cy.get(alertHeaderSelector).click()
+      cy.get(alertBodySelector).should('not.exist')
     })
   })
 

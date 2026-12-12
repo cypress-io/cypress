@@ -20,7 +20,8 @@ describe('<UpdateCypressModal />', { viewportWidth: 1000, viewportHeight: 750 },
     cy.contains('To upgrade to the latest version, first close this app, then paste the command below into your terminal:').should('be.visible')
 
     cy.findByDisplayValue(`npm i cypress@${latestVersion}`).should('be.visible')
-    cy.findByLabelText('Close').click().then(() => {
+    cy.findByLabelText('Close').click()
+    cy.then(() => {
       expect(handleClose).to.have.been.calledOnce
     })
   })

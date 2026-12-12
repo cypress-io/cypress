@@ -28,7 +28,8 @@ describe('RecordRunModal', () => {
 
     cy.mount(<RecordRunModalVue onCancel={closeStub} utmMedium="Nav" />)
 
-    cy.getByRole('button', { name: 'Close' }).click().then(() => {
+    cy.getByRole('button', { name: 'Close' }).click()
+    cy.then(() => {
       expect(closeStub).to.have.been.called
     })
   })

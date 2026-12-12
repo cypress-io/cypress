@@ -19,7 +19,10 @@ describe('<EnvironmentSetup />', { viewportWidth: 800 }, () => {
     }).filter('[aria-expanded="false"]')
     .should('have.attr', 'aria-haspopup', 'true')
     .click()
-    .should('have.attr', 'aria-expanded', 'true')
+
+    cy.getByRole('button', {
+      name: 'Pick a framework',
+    }).should('have.attr', 'aria-expanded', 'true')
 
     cy.get('li').spread(($firstLi, $secondLi) => {
       cy.wrap($firstLi).should('contain', 'React.js')

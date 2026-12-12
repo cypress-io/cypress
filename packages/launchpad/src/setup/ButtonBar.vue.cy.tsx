@@ -18,18 +18,16 @@ describe('<ButtonBar />', () => {
 
   it('should trigger the next function', () => {
     cy.mount(() => <ButtonBar next={nextLabel} back={backLabel} nextFn={nextFn} backFn={backFn} canNavigateForward={true} />)
-    cy.contains(nextLabel)
-    .click()
-    .then(() => {
+    cy.contains(nextLabel).click()
+    cy.then(() => {
       expect(nextFn).to.have.been.calledOnce
     })
   })
 
   it('should trigger the back function', () => {
     cy.mount(() => <ButtonBar next={nextLabel} back={backLabel} nextFn={nextFn} backFn={backFn} />)
-    cy.contains(backLabel)
-    .click()
-    .then(() => {
+    cy.contains(backLabel).click()
+    cy.then(() => {
       expect(backFn).to.have.been.calledOnce
     })
   })
@@ -41,9 +39,8 @@ describe('<ButtonBar />', () => {
       <ButtonBar next={nextLabel} back={backLabel} nextFn={nextFn} backFn={backFn} altFn={altFunction} alt="Install manually" />
     ))
 
-    cy.findAllByLabelText('Install manually')
-    .click()
-    .then(() => {
+    cy.findAllByLabelText('Install manually').click()
+    cy.then(() => {
       expect(altFunction).to.have.been.calledOnce
     })
   })

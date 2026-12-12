@@ -19,11 +19,11 @@ export const dropFileWithPath = (subject, filePath) => {
   dataTransfer.items.add(attachedFile)
   subject[0].files = dataTransfer.files
 
-  return cy.wrap(subject)
-  .trigger('dragstart')
-  .trigger('drag')
-  .trigger('dragenter')
-  .trigger('drop', { dataTransfer })
+  cy.wrap(subject).trigger('dragstart')
+  cy.wrap(subject).trigger('drag')
+  cy.wrap(subject).trigger('dragenter')
+
+  return cy.wrap(subject).trigger('drop', { dataTransfer })
 }
 
 Cypress.Commands.add('dropFileWithPath', { prevSubject: 'element' }, dropFileWithPath)

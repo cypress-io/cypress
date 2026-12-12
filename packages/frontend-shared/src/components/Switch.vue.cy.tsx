@@ -16,9 +16,8 @@ describe('<Switch />', () => {
       </div>
     ))
 
-    cy.get('button')
-    .click()
-    .then(() => {
+    cy.get('button').click()
+    cy.then(() => {
       expect(valueRef.value).to.be.true
     })
   })

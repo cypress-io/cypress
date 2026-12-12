@@ -464,6 +464,8 @@ function visitLaunchpad (options: { showWelcome?: boolean, spinnerTimeout?: numb
 function skipWelcome () {
   // click Continue on Welcome page
   // and wait for the button to disappear
+  // The assertion is on the clicked button itself, and callers get it as the yielded subject
+  // eslint-disable-next-line cypress/unsafe-to-chain-command
   return cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue')
   .click()
   .should('not.exist')

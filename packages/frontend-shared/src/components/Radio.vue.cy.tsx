@@ -26,7 +26,8 @@ describe('<Radio />', () => {
         options={options} />
     </div>))
 
-    cy.findByText('Public').click().then(() => {
+    cy.findByText('Public').click()
+    cy.then(() => {
       expect(value.value).to.eq('public')
     })
   })

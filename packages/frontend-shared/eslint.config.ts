@@ -10,6 +10,12 @@ export default [
   frontendReactConfig(),
   ...graphqlConfig(),
   {
+    files: ['**/*.cy.{js,jsx,ts,tsx}', 'cypress/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
+  {
     languageOptions: {
       parserOptions: {
         tsconfigRootDir: __dirname,

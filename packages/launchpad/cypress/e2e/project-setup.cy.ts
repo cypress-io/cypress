@@ -207,9 +207,8 @@ describe('Launchpad: Setup Project', () => {
       .within(() => {
         cy.get('h2').contains('Key differences').should('be.visible')
 
-        cy.getByRole('button', { name: 'Close' })
-        .focus()
-        .type('{enter}')
+        cy.getByRole('button', { name: 'Close' }).focus()
+        cy.getByRole('button', { name: 'Close' }).type('{enter}')
       })
 
       cy.get('#app').should('not.have.attr', 'aria-hidden')
@@ -387,9 +386,8 @@ describe('Launchpad: Setup Project', () => {
 
         verifyWelcomePage({ e2eIsConfigured: true, ctIsConfigured: false })
 
-        cy.contains('button', 'Component Testing')
-        .focus()
-        .realPress('Enter')
+        cy.contains('button', 'Component Testing').focus()
+        cy.realPress('Enter')
 
         cy.findByText('Confirm the front-end framework and bundler used in your project.')
 
@@ -515,9 +513,8 @@ describe('Launchpad: Setup Project', () => {
 
         verifyWelcomePage({ e2eIsConfigured: false, ctIsConfigured: false })
 
-        cy.contains('button', 'Component Testing')
-        .focus()
-        .realPress('Enter')
+        cy.contains('button', 'Component Testing').focus()
+        cy.realPress('Enter')
 
         cy.findByText('Confirm the front-end framework and bundler used in your project.')
 
@@ -558,9 +555,8 @@ describe('Launchpad: Setup Project', () => {
 
         verifyWelcomePage({ e2eIsConfigured: false, ctIsConfigured: false })
 
-        cy.contains('button', 'Component Testing')
-        .focus()
-        .realPress('Enter')
+        cy.contains('button', 'Component Testing').focus()
+        cy.realPress('Enter')
 
         cy.findByText('Confirm the front-end framework and bundler used in your project.')
 

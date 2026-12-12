@@ -178,7 +178,8 @@ describe('Launchpad Top Nav Workflows', () => {
       })
 
       it('shows popover with additional doc links', () => {
-        cy.get('@docsButton').click().should('have.attr', 'aria-expanded', 'true')
+        cy.get('@docsButton').click()
+        cy.findByTestId(headerBarId).getByRole('button', { name: 'Docs' }).should('have.attr', 'aria-expanded', 'true')
 
         cy.getByRole('heading', { name: 'Getting started' }).filter('h2')
         cy.getByRole('heading', { name: 'References' }).filter('h2')
