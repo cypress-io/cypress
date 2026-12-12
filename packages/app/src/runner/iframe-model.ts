@@ -38,6 +38,7 @@ export class IframeModel {
     private highlightEl: ({ body }: any, opts: any) => void,
     private isAUTSameOrigin: () => boolean,
     private eventManager: EventManager,
+    private isSnapshotLoading: () => boolean = () => false,
   ) {
     this._reset()
   }
@@ -147,7 +148,8 @@ export class IframeModel {
       let i = 0
 
       this.intervalId = window.setInterval(() => {
-        if (this.isSnapshotPinned) return
+        // a snapshot slower than the interval would otherwise be replaced before it's ever shown
+        if (this.isSnapshotPinned || this.isSnapshotLoading()) return
 
         i += 1
         if (!snapshots[i]) {

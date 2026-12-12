@@ -62,4 +62,36 @@ describe('RemoteSnapshotFrame', () => {
       expect(highlight).to.have.been.calledOnceWith(frame.$iframe[0].contentDocument, { coords, highlightAttr: 'data-cypress-el' })
     })
   })
+
+  it('reports a snapshot as loading until it is shown, and not once another is asked for', () => {
+    const client = createRemoteSnapshotClient('__cypress')
+    let deliver: (snapshot: RemoteSnapshotDocument) => void = () => {}
+
+    cy.stub(client, 'get').returns(new Promise<RemoteSnapshotDocument>((resolve) => {
+      deliver = resolve
+    }))
+
+    const frame = new RemoteSnapshotFrame((html, attrs) => Cypress.$<HTMLIFrameElement>(html, attrs), 'snapshot', client, cy.stub())
+
+    Cypress.$(document.body).append(frame.$iframe)
+
+    const shown = frame.show({ remote: { id: Promise.resolve('8a1d4c7e-2f3b-4a6c-9d8e-5b7f1c2a3e4d'), subjectOutsideAutDocument: false } }, {})
+
+    cy.wrap(frame).its('isLoading').should('eq', true)
+    cy.then(() => {
+      deliver(page('<p>Saved</p>'))
+
+      return shown
+    })
+
+    cy.then(() => {
+      expect(frame.isLoading).to.eq(false)
+
+      void frame.show({ remote: { id: new Promise(() => {}), subjectOutsideAutDocument: false } }, {})
+      expect(frame.isLoading).to.eq(true)
+
+      frame.hide()
+      expect(frame.isLoading).to.eq(false)
+    })
+  })
 })
