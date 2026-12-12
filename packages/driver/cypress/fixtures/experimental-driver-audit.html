@@ -27,6 +27,8 @@
   </form>
 
   <input id="outside" autocomplete="off" />
+  <!-- outside #form, so it isn't submitted and isn't the form's default button -->
+  <input id="sign-up" type="submit" value="Sign up now" />
   <!-- sized to its options, so the click point lands on an <option> -->
   <select id="fruits" multiple size="2">
     <option value="apple">Apple</option>
@@ -71,6 +73,13 @@
     byId('role-button').addEventListener('dblclick', () => status('dblclicked'))
     byId('role-button').addEventListener('contextmenu', () => status('rightclicked'))
     byId('two').addEventListener('custom-event', () => status('custom-event'))
+    // changes a property and an attribute the snapshot doesn't carry after a delay, for assertions to retry until they see it
+    byId('check').addEventListener('delayed-change', () => {
+      setTimeout(() => {
+        byId('check').indeterminate = true
+        byId('check').setAttribute('data-state', 'ready')
+      }, 200)
+    })
     document.querySelectorAll('.item').forEach((item) => item.addEventListener('click', () => status(`item:${item.textContent}`)))
     byId('scroller').addEventListener('scroll', () => status('scrolled'))
     // kept apart from #status, since actionability can scroll the window before an action

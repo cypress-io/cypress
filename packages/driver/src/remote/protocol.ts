@@ -84,6 +84,9 @@ export interface RemoteElementProps {
   // only what a retrying assertion asked for in RemoteReads
   styles?: Record<string, string>
   descendants?: Record<string, boolean>
+  // tagged as in stub_values, so a property that is undefined still has a key
+  props?: Record<string, unknown>
+  matches?: Record<string, boolean>
 }
 
 export interface AgentError {
@@ -94,10 +97,13 @@ export interface AgentError {
   timedOut?: boolean
 }
 
-// computed styles and descendant selectors a snapshot can't answer without reading the AUT
+// computed styles, descendant selectors, properties and selectors to match that a snapshot can't answer
+// without reading the AUT
 export interface RemoteReads {
   styles: string[]
   descendants: string[]
+  props: string[]
+  matches: string[]
 }
 
 export interface ResolveArgs {
