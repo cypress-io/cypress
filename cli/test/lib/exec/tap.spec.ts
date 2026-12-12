@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import logger from '../../../lib/logger'
@@ -1287,6 +1288,116 @@ describe('lib/exec/tap', () => {
       expect(await tap.start(['run', 'cypress/e2e/login.cy.ts'], {})).toBe(1)
       expect(logger.print()).toContain(TAP_ERROR_COPY.NO_SESSION.description)
       expect(querySessionGraphql).not.toHaveBeenCalled()
+    })
+
+    describe('with --wait', () => {
+      const REQUESTED_AT = Date.parse('2026-12-10T15:30:00.000Z')
+      const STARTED_AT = '2026-12-10T15:30:01.204Z'
+
+      beforeEach(() => {
+        vi.useFakeTimers({ now: REQUESTED_AT, toFake: ['Date'] })
+      })
+
+      const finished = (state: 'passed' | 'failed', extra: Record<string, unknown> = {}): TapExecResult => {
+        return {
+          result: {
+            spec: 'cypress/e2e/login.cy.ts',
+            totalSpecs: 3,
+            state,
+            startedAt: STARTED_AT,
+            totalTests: 4,
+            results: state === 'passed' ? { passed: 4, failed: 0, pending: 0, skipped: 0 } : { passed: 3, failed: 1, pending: 0, skipped: 0 },
+            ...extra,
+          },
+        }
+      }
+
+      it('blocks until the requested run finishes, reports its verdict, and exits 0 when it passed', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        const call = mockConnection(schema, finished('passed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toEqual({
+          spec: 'cypress/e2e/login.cy.ts',
+          status: 'passed',
+          startedAt: STARTED_AT,
+          totalTests: 4,
+          results: { passed: 4, failed: 0, pending: 0, skipped: 0 },
+        })
+
+        expect(call).toHaveBeenCalledWith('exec', ['run-state', {}, {}])
+      })
+
+      it('says it is waiting as soon as the spec is requested, then reports the verdict', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('passed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'])).toBe(0)
+
+        const lines = stripVTControlCharacters(logger.print()).split('\n')
+
+        expect(lines.slice(0, 3)).toEqual(['● cypress/e2e/login.cy.ts is running', 'waiting for it to finish', ''])
+        expect(lines.slice(3).join('\n')).toContain('✓ 4')
+      })
+
+      it('exits 1 when the requested run failed, without reporting it as a tap failure', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('failed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '-w'], { json: true })).toBe(1)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'failed', results: { failed: 1 } })
+        expect(vi.mocked(console.error)).not.toHaveBeenCalled()
+      })
+
+      it('carries why the spec could not run and the plugins error', async () => {
+        mockLiveResolved(liveSession({ pluginsError: { message: 'The plugins process exited unexpectedly' } }))
+        mockSessionGraphql()
+        // A build that fails is named by when it failed.
+        mockConnection(schema, { result: { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 3, state: 'failed', startedAt: STARTED_AT, error: 'Error: Webpack Compilation Error' } } satisfies TapExecResult)
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(1)
+        expect(JSON.parse(logger.print())).toEqual({
+          spec: 'cypress/e2e/login.cy.ts',
+          status: 'failed',
+          startedAt: STARTED_AT,
+          error: 'Error: Webpack Compilation Error',
+          pluginsError: 'The plugins process exited unexpectedly',
+        })
+      })
+
+      it('follows the session it requested the run from by pid', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('passed'))
+
+        await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], {})
+
+        expect(resolveLiveSession).toHaveBeenLastCalledWith({ session: 4242, cwd: process.cwd() })
+      })
+
+      it('renders a failure that ends the wait and exits 1', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, { error: { code: 'BINDING_THREW', detail: 'run-state threw: TypeError: Cannot read properties of undefined (reading \'getStartTime\')' } } satisfies TapExecResult)
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], {})).toBe(1)
+        expect(logger.print()).toContain(TAP_ERROR_COPY.BINDING_THREW.description)
+      })
+
+      it('rejects --wait-timeout without --wait before resolving a session', async () => {
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait-timeout', '30000'], {})).toBe(1)
+        expect(logger.print()).toContain('--wait-timeout')
+        expect(resolveLiveSession).not.toHaveBeenCalled()
+      })
+
+      it('rejects a --wait-timeout that is not a positive integer before resolving a session', async () => {
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait', '--wait-timeout', '2m'], {})).toBe(1)
+        expect(logger.print()).toContain('--wait-timeout')
+        expect(resolveLiveSession).not.toHaveBeenCalled()
+      })
     })
   })
 
