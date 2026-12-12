@@ -1749,6 +1749,14 @@ declare namespace Cypress {
       functionName: 'prop',
       propertyName: Subject extends JQuery<any> ? JQueryElementPropertyName<Subject> | (string & {}) : never,
     ): Chainable
+    /**
+     * Read a property of the DOM element in a jQuery subject, like `.invoke('prop', name)`,
+     * with options for logging and timeout.
+     *
+     * @see https://on.cypress.io/invoke
+     * @example
+     *    cy.get('#name').invoke({ timeout: 10000 }, 'prop', 'validationMessage').should('eq', 'Please fill out this field.')
+     */
     invoke(
       options: Partial<Loggable & Timeoutable>,
       functionName: 'prop',
@@ -1758,8 +1766,8 @@ declare namespace Cypress {
     /**
      * Invoke a function on the previously yielded subject, and yield what it returns.
      *
-     * On a jQuery subject, this calls jQuery methods, so it reads the DOM in a way that retries with
-     * the assertion that follows: `.invoke('text')` and `.invoke('html')` yield `string`,
+     * On a jQuery subject, it calls a jQuery method, and like any `.invoke()` it retries with the
+     * assertion that follows: `.invoke('text')` and `.invoke('html')` yield `string`,
      * `.invoke('val')` yields `string | number | string[] | undefined`, `.invoke('attr', name)`
      * yields `string | undefined`, and `.invoke('width')`, `.invoke('height')` and
      * `.invoke('outerWidth')` yield `number | undefined`.
@@ -1778,6 +1786,14 @@ declare namespace Cypress {
       functionName: K,
       ...args: any[]
     ): Chainable<R>
+    /**
+     * Invoke a function on the previously yielded subject, like `.invoke(functionName, ...args)`,
+     * with options for logging and timeout.
+     *
+     * @see https://on.cypress.io/invoke
+     * @example
+     *    cy.wrap({ total: () => 42 }).invoke({ log: false }, 'total').should('eq', 42)
+     */
     invoke<K extends keyof Subject, F extends ((...args: any[]) => any) & Subject[K], R = ReturnType<F>>(
       options: Partial<Loggable & Timeoutable>,
       functionName: K,
