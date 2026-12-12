@@ -212,5 +212,30 @@ describe('scroller', () => {
       fireContainerScroll(container)
       expect(onUserScroll).not.to.have.been.called
     })
+
+    it('calls addUserScrollListener callbacks on user scroll but not programmatic scroll', () => {
+      const container = getContainer()
+      const onUserScroll = sinon.spy()
+      const addedListener = sinon.spy()
+
+      scroller.setContainer(container, onUserScroll)
+      scroller.addUserScrollListener(addedListener)
+      scroller.scrollIntoView(getElement({ offsetTop: 600 }))
+      clock.tick(16)
+      fireContainerScroll(container)
+      clock.tick(16)
+      fireContainerScroll(container)
+      clock.tick(16)
+      fireContainerScroll(container)
+      expect(addedListener).not.to.have.been.called
+
+      fireContainerScroll(container)
+      clock.tick(15)
+      fireContainerScroll(container)
+      clock.tick(15)
+      fireContainerScroll(container)
+      expect(onUserScroll).to.have.been.calledOnce
+      expect(addedListener).to.have.been.calledOnce
+    })
   })
 })
