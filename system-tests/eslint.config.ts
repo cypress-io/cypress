@@ -111,9 +111,9 @@ export default [
       // patterns are the scenario under test
       'mocha/consistent-structure': 'off',
       'mocha/no-return-and-done': 'off',
-      // fixture specs chain off actions to build the command logs and errors
-      // that system tests assert on, so splitting a chain changes the
-      // scenario under test
+      // fixture specs chain off actions the way user specs do, and some of
+      // those chains build the command logs and errors that system tests
+      // assert on
       'cypress/unsafe-to-chain-command': 'off',
       // import-x cannot parse the `.d.mts` types of @vitejs/plugin-vue
       'import-x/default': 'off',

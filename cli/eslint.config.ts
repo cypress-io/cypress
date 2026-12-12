@@ -26,8 +26,7 @@ export default [
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-unused-expressions': 'off',
-      // Type tests chain off action commands to check which commands the
-      // chainer types allow after them
+      // Type tests chain off action commands to check the types they yield
       'cypress/unsafe-to-chain-command': 'off',
     },
   },
