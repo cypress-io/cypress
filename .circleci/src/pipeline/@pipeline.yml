@@ -3068,6 +3068,282 @@ jobs:
             export NPM_ID_TOKEN=$(circleci run oidc get --claims '{"aud": "npm:registry.npmjs.org"}')
             yarn npm-release
 
+  # Jobs for the `release` workflow (workflows/release.yml). Those that hold
+  # release credentials run in the test-runner:release context, which is
+  # restricted to the release group and to develop and vN, so an approval from
+  # anyone outside the group fails at the next credentialed job.
+  release-resolve-version:
+    executor: node-slim
+    resource_class: small.gen2
+    working_directory: ~/cypress
+    steps:
+      - checkout
+      - run:
+          name: Work out the version this pipeline would release
+          command: |
+            set -euo pipefail
+
+            # Install only what get-next-version needs, at the versions
+            # package.json pins, instead of the whole workspace.
+            NEXT_VERSION_DEPS=$(node -p "const deps = require('./package.json').devDependencies; ['semver', 'conventional-recommended-bump', 'minimist'].map((name) => name + '@' + deps[name]).join(' ')")
+            (cd .. && npm i --no-save $NEXT_VERSION_DEPS)
+
+            VERSION=$(node ./scripts/get-next-version.js)
+            echo "$VERSION" > ~/release-version
+            echo "Approving approve-release releases cypress@$VERSION from << pipeline.git.branch >> at << pipeline.git.revision >>."
+      - persist_to_workspace:
+          root: ~/
+          paths:
+            - release-version
+
+  # Checks that only warn: approve-release waits for this job however it
+  # finishes, so a failure is shown before approval without blocking it.
+  release-preflight:
+    executor: node-slim
+    resource_class: small.gen2
+    working_directory: ~/cypress
+    steps:
+      - checkout
+      - run:
+          name: Check for a newer kitchensink and broken on.cypress.io links
+          command: |
+            FAILED=0
+
+            PINNED=$(node -p "require('./packages/example/package.json').devDependencies['cypress-example-kitchensink']")
+            LATEST=$(npm view cypress-example-kitchensink version)
+            if [[ "$PINNED" != "$LATEST" ]]; then
+              echo "packages/example pins cypress-example-kitchensink $PINNED, but $LATEST is on npm. Releasing this commit ships the older kitchensink."
+              FAILED=1
+            fi
+
+            node scripts/check-on-cypress-links.mts || FAILED=1
+
+            exit $FAILED
+
+  release-validate:
+    docker:
+      - image: cimg/base:stable
+    resource_class: small.gen2
+    environment:
+      PIPELINE_ID: << pipeline.id >>
+      BRANCH: << pipeline.git.branch >>
+    steps:
+      - attach_workspace:
+          at: ~/
+      - run:
+          name: Check the pipeline passed and the version is releasable
+          command: |
+            set -euo pipefail
+
+            VERSION=$(cat ~/release-version)
+
+            ITEMS="[]"
+            PAGE=""
+            while :; do
+              RESP=$(curl -sfS "https://circleci.com/api/v2/pipeline/$PIPELINE_ID/workflow?page-token=$PAGE")
+              ITEMS=$(jq -n --argjson a "$ITEMS" --argjson b "$(echo "$RESP" | jq '.items')" '$a + $b')
+              PAGE=$(echo "$RESP" | jq -r '.next_page_token // empty')
+              [[ -n "$PAGE" ]] || break
+            done
+
+            # A rerun adds a workflow with the same name, so only the newest
+            # run of each counts. Earlier runs of this release workflow are
+            # skipped along with this one.
+            NOT_PASSED=$(jq -rn --argjson items "$ITEMS" --arg self "$CIRCLE_WORKFLOW_ID" '
+              ($items[] | select(.id == $self) | .name) as $release
+              | [$items[] | select(.name != $release)]
+              | group_by(.name) | map(max_by(.created_at))
+              | map(select(.status != "success") | "\(.name) (\(.status))")
+              | join(", ")')
+
+            if [[ -n "$NOT_PASSED" ]]; then
+              echo "Every other workflow in this pipeline must pass before releasing. Not passed: $NOT_PASSED"
+              exit 1
+            fi
+
+            if [[ "$BRANCH" =~ ^v([0-9]+)$ ]]; then
+              if [[ "${VERSION%%.*}" != "${BASH_REMATCH[1]}" ]]; then
+                echo "$VERSION is not a $BRANCH release"
+                exit 1
+              fi
+              TAG="latest-$BRANCH"
+            else
+              TAG=latest
+            fi
+
+            if curl -sf "https://registry.npmjs.org/cypress/$VERSION" > /dev/null; then
+              echo "cypress@$VERSION is already on npm"
+              exit 1
+            fi
+
+            # Stops an older pipeline from being released after a newer one.
+            CURRENT=$(curl -sfS https://registry.npmjs.org/-/package/cypress/dist-tags | jq -r --arg t "$TAG" '.[$t] // empty')
+            if [[ -n "$CURRENT" ]] && [[ "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+              echo "cypress@$VERSION is not newer than $TAG ($CURRENT)"
+              exit 1
+            fi
+
+            echo "Releasing cypress@$VERSION from $BRANCH at $CIRCLE_SHA1"
+
+  release-prepare-artifacts:
+    <<: *defaults
+    steps:
+      - restore_cached_workspace
+      - run:
+          name: Move the binaries to the release folder and build the stable npm package
+          command: |
+            yarn prepare-release-artifacts --yes \
+              --sha << pipeline.git.revision >> \
+              --version "$(cat ~/release-version)" \
+              --branch << pipeline.git.branch >>
+      - persist_to_workspace:
+          root: /tmp
+          paths:
+            - cypress-prod.tgz
+      - store_artifacts:
+          path: /tmp/cypress-prod.tgz
+
+  release-open-docker-images-pr:
+    executor: node-slim
+    resource_class: small.gen2
+    working_directory: ~/cypress
+    steps:
+      - attach_workspace:
+          at: ~/
+      - run:
+          name: Open the cypress-docker-images PR for this release
+          command: |
+            node scripts/open-docker-images-pr.mts \
+              --version "$(cat ~/release-version)" \
+              --branch << pipeline.git.branch >>
+
+  # Needs ANTHROPIC_API_KEY, and RELEASE_GITHUB_TOKEN rights in cypress-documentation.
+  release-draft-changelog:
+    <<: *defaults
+    steps:
+      - restore_cached_workspace
+      - run:
+          name: Open the cypress-documentation changelog PR for this release
+          command: node scripts/draft-changelog.mts --version "$(cat ~/release-version)"
+
+  release-update-manifest:
+    <<: *defaults
+    steps:
+      - restore_cached_workspace
+      - run:
+          name: Check that the npm dist-tag points at the release
+          command: |
+            set -euo pipefail
+
+            VERSION=$(cat ~/release-version)
+            if [[ "<< pipeline.git.branch >>" == "develop" ]]; then
+              TAG=latest
+            else
+              TAG="latest-<< pipeline.git.branch >>"
+            fi
+
+            # The registry can take several minutes to show a dist-tag change.
+            for _ in $(seq 1 20); do
+              CURRENT=$(npm view cypress "dist-tags.$TAG")
+              if [[ "$CURRENT" == "$VERSION" ]]; then
+                exit 0
+              fi
+              echo "dist-tags.$TAG is $CURRENT, waiting for $VERSION"
+              sleep 30
+            done
+
+            echo "dist-tags.$TAG never reached $VERSION. On develop, run 'npm dist-tag add cypress@$VERSION' before approving."
+            exit 1
+      - run:
+          name: Update the download manifest
+          command: yarn binary-release --version "$(cat ~/release-version)"
+
+  release-tag-and-github-release:
+    docker:
+      - image: cimg/base:stable
+    resource_class: small.gen2
+    environment:
+      SHA: << pipeline.git.revision >>
+      BRANCH: << pipeline.git.branch >>
+    steps:
+      - attach_workspace:
+          at: ~/
+      - run:
+          name: Tag the release commit and create the GitHub release
+          command: |
+            set -euo pipefail
+
+            VERSION=$(cat ~/release-version)
+            API="https://api.github.com/repos/$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME"
+            post () {
+              curl -sfS -X POST \
+                -H "Authorization: Bearer $RELEASE_GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "$API/$1" -d "$2"
+            }
+            # Prints the HTTP status and writes the body to $2.
+            get () {
+              curl -sS -o "$2" -w '%{http_code}' \
+                -H "Authorization: Bearer $RELEASE_GITHUB_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "$API/$1"
+            }
+
+            # A rerun after a partial failure finds the tag or release the earlier attempt made.
+            TAG="v$VERSION"
+            REF_STATUS=$(get "git/ref/tags/$TAG" /tmp/tag-ref)
+            if [[ "$REF_STATUS" == 404 ]]; then
+              TAG_SHA=$(post git/tags "$(jq -n --arg t "$TAG" --arg s "$SHA" '{tag: $t, message: $t, object: $s, type: "commit"}')" | jq -r .sha)
+              post git/refs "$(jq -n --arg t "$TAG" --arg s "$TAG_SHA" '{ref: "refs/tags/\($t)", sha: $s}')" > /dev/null
+            elif [[ "$REF_STATUS" == 200 ]]; then
+              TAGGED=$(jq -r .object.sha /tmp/tag-ref)
+              if [[ "$(jq -r .object.type /tmp/tag-ref)" == tag ]]; then
+                [[ "$(get "git/tags/$TAGGED" /tmp/tag-object)" == 200 ]] || { cat /tmp/tag-object; exit 1; }
+                TAGGED=$(jq -r .object.sha /tmp/tag-object)
+              fi
+              if [[ "$TAGGED" != "$SHA" ]]; then
+                echo "$TAG already exists and points at $TAGGED, not $SHA"
+                exit 1
+              fi
+              echo "$TAG already points at $SHA"
+            else
+              echo "GET git/ref/tags/$TAG returned $REF_STATUS: $(cat /tmp/tag-ref)"
+              exit 1
+            fi
+
+            # A previous major must not become the repo's latest release.
+            if [[ "$BRANCH" == "develop" ]]; then
+              MAKE_LATEST=true
+            else
+              MAKE_LATEST=false
+            fi
+
+            RELEASE_STATUS=$(get "releases/tags/$TAG" /tmp/release)
+            if [[ "$RELEASE_STATUS" == 200 ]]; then
+              echo "The $TAG release already exists: $(jq -r .html_url /tmp/release)"
+            elif [[ "$RELEASE_STATUS" == 404 ]]; then
+              post releases "$(jq -n --arg t "$TAG" --arg l "$MAKE_LATEST" --arg a "${VERSION//./-}" \
+                '{tag_name: $t, name: $t, body: "Changelog: https://docs.cypress.io/app/references/changelog#\($a)", make_latest: $l}')" \
+                | jq -r .html_url
+            else
+              echo "GET releases/tags/$TAG returned $RELEASE_STATUS: $(cat /tmp/release)"
+              exit 1
+            fi
+
+  # Redeploying unchanged content makes no commit, so this runs on every
+  # develop release rather than only after a kitchensink bump.
+  release-deploy-example:
+    <<: *defaults
+    steps:
+      - restore_cached_workspace
+      - run:
+          name: Deploy the kitchensink to example.cypress.io
+          command: |
+            yarn workspace @packages/example deploy \
+              --repo "https://x-access-token:${RELEASE_GITHUB_TOKEN}@github.com/$CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME.git" \
+              --user "$RELEASE_GIT_AUTHOR" \
+              --message "chore: deploy example for $(cat ~/release-version)"
+
   create-build-artifacts:
     <<: *defaults
     parameters:

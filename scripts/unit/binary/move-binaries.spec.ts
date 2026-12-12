@@ -167,5 +167,23 @@ describe('move-binaries', () => {
         expect(result).toMatchSnapshot('collected builds and copied desktop')
       })
     })
+
+    it('copies without asking for confirmation when --yes is passed', async () => {
+      const sha = '455046b928c861d4457b2ec5426a51de1fda74fd'
+      const build = `beta/binary/3.3.0/darwin-x64/circle-develop-${sha}-102457/`
+
+      vi.spyOn(uploadUtils, 'getValidPlatformArchs').mockReturnValue(['darwin-x64'])
+      vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({})
+      vi.spyOn(s3helpers, 'makeS3').mockReturnValue({})
+      vi.spyOn(s3helpers, 'listS3Objects').mockResolvedValue([build])
+      vi.spyOn(s3helpers, 'verifyZipFileExists').mockResolvedValue(undefined)
+      const copyS3 = vi.spyOn(s3helpers, 'copyS3').mockResolvedValue(undefined)
+      const shouldCopy = vi.spyOn(moveBinaries.prompts, 'shouldCopy')
+
+      await move([null, null, '--sha', sha, '--version', '3.3.0', '--yes'])
+
+      expect(shouldCopy).not.toHaveBeenCalled()
+      expect(copyS3).toHaveBeenCalledWith(`${build}cypress.zip`, 'desktop/3.3.0/darwin-x64/cypress.zip', 'cdn.cypress.io', 'application/zip', 'public-read', {})
+    })
   })
 })

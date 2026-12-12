@@ -1,0 +1,19 @@
+Package: microsoft-edge-stable
+Version: 158.0.4370.45-1
+Architecture: amd64
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_158.0.4370.45-1_amd64.deb
+
+Package: microsoft-edge-beta
+Version: 159.0.4402.36-1
+Architecture: amd64
+Filename: pool/main/m/microsoft-edge-beta/microsoft-edge-beta_159.0.4402.36-1_amd64.deb
+
+Package: microsoft-edge-stable
+Version: 158.0.4370.61-1
+Architecture: amd64
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_158.0.4370.61-1_amd64.deb
+
+Package: microsoft-edge-stable
+Version: 95.0.1020.38-1
+Architecture: amd64
+Filename: pool/main/m/microsoft-edge-stable/microsoft-edge-stable_95.0.1020.38-1_amd64.deb

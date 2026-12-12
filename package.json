@@ -63,6 +63,7 @@
     "check-lockfile-drift": "./scripts/check-lockfile-drift.sh",
     "check-markdown-links": "markdown-link-check --quiet --config scripts/markdown-link-check.json $(git ls-files '*.md' '*.mdx')",
     "check-node-version": "node scripts/check-node-version.js",
+    "check-on-cypress-links": "node scripts/check-on-cypress-links.mts",
     "check-regex": "node scripts/check-regex.js",
     "check-ts": "yarn lerna run check-ts",
     "clean": "lerna run clean --no-bail || echo 'ok, errors while cleaning'",
@@ -162,6 +163,7 @@
     "yargs-unparser": "1.6.4"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.17.0",
     "@aws-sdk/client-s3": "3.485.0",
     "@aws-sdk/credential-providers": "3.53.0",
     "@cypress/request": "^4.0.0",
