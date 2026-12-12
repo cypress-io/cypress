@@ -11,7 +11,7 @@ This guide records where the experimental driver behaves differently from the le
 - **The runner never moves.** It's served from `cypress-runner.<baseUrl's site>` (or Cypress's own `localhost:<port>` when `baseUrl` is localhost or an IP), cross-origin to the AUT, and every `cy.visit` only changes the AUT iframe's `src`. Legacy moves the runner to the first origin a test visits and restarts the test; the experimental driver never restarts a test.
 - **The AUT iframe is sandboxed**, so the app can't navigate the top frame.
 - **The proxy injects nothing into the AUT** when the experimental driver is on. It skips the driver bootstrap for the AUT and every frame inside it, so the app's `frameElement` is its own. Instead, the automation protocol adds one script (`packages/runner/injection/remote-aut.ts`) to the main world of every frame. In every frame, it wraps `XMLHttpRequest.prototype.open` to mark synchronous requests, as the bootstrap does, since `cy.intercept` can't run a route handler for one while it blocks the runner's thread. In an AUT on an origin other than `baseUrl`'s, it also patches `document.cookie`, `fetch` and `XMLHttpRequest` so the page gets the cookies it would have as top (see Cookies and storage). In the AUT, it wraps `setTimeout`, `setInterval` and `requestAnimationFrame` so `cy.screenshot` can pause them, as the bootstrap does, and in Firefox and WebKit it reports the AUT's uncaught errors (see Uncaught errors). A run that records to Test Replay injects its recorder too (see Test Replay).
-- **Driver specs that need it** are listed in `EXPERIMENTAL_DRIVER_SPECS` in `packages/driver/cypress.config.ts`: the `cy/experimental_driver_*` specs that only exercise the experimental driver (`experimental_driver_isolation*` asserts the deviations below against an AUT on baseUrl and on another site), and `e2e/remote_cross_origin/`, which ports the `cy.origin` specs without `cy.origin`. They run with `yarn workspace @packages/driver cypress:run:experimental-driver` (in CI, the `driver-integration-tests-*-experimental-driver` jobs), which sets the environment variable, and the default driver config excludes them. `cy/experimental_driver.cy.ts` runs in both the default and experimental-driver runs, and checks whichever driver is on.
+- **Driver specs that need it** are listed in `EXPERIMENTAL_DRIVER_SPECS` in `packages/driver/cypress.config.ts`: the `cy/experimental_driver_*` specs that only exercise the experimental driver (`experimental_driver_isolation*` asserts the deviations below against an AUT on baseUrl and on another site), and `e2e/remote_cross_origin/`, which ports the `cy.origin` specs without `cy.origin`. They run with `yarn workspace @packages/driver cypress:run:experimental-driver` (in CI, the `driver-integration-tests-*-experimental-driver` jobs), which sets the environment variable, and the default driver config excludes them. The specs in `BOTH_DRIVER_SPECS`, such as `cy/experimental_driver.cy.ts`, run in both the default and experimental-driver runs, and check whichever driver is on.
 - **WebKit** launches Playwright in-process, which needs playwright-webkit 1.59.0 or later, and depends on Playwright internals (its utility world).
 
 ## Testing a change
@@ -19,7 +19,7 @@ This guide records where the experimental driver behaves differently from the le
 A change to the driver, the runner's injection scripts, the proxy, or browser automation under `packages/server/lib/browsers` can break either driver, so check both:
 
 - **Legacy driver:** run the specs for the area you changed with `yarn workspace @packages/driver cypress:run -- --spec <path-to-spec>`.
-- **Experimental driver:** run `yarn workspace @packages/driver cypress:run:experimental-driver`, which runs only the specs in `EXPERIMENTAL_DRIVER_SPECS` plus `cy/experimental_driver.cy.ts`. Pass `--spec` to narrow it to one of those.
+- **Experimental driver:** run `yarn workspace @packages/driver cypress:run:experimental-driver`, which runs only the specs in `EXPERIMENTAL_DRIVER_SPECS` and `BOTH_DRIVER_SPECS`. Pass `--spec` to narrow it to one of those.
 - **Put experimental-only behavior in the experimental driver** (`packages/driver/src/cy/remote/experimental_driver.ts`), so a run without the environment variable behaves as it does on `develop`. `createDriver` in `cy/driver/index.ts` is the one place the driver reads `experimentalDriver`; it sets `cy.driver` once per spec. A command that works differently under the experimental driver goes in `cy/remote/commands/`, which registers ahead of the built-ins and replaces the built-in of the same name. A difference inside a shared command goes through a hook on the `Driver` interface (`cy/driver/types.ts`) that the legacy driver leaves out. Anything that has to change both drivers goes under [Changes that affect every run](#changes-that-affect-every-run).
 
 ## Cookies and storage
@@ -38,37 +38,164 @@ A change to the driver, the runner's injection scripts, the proxy, or browser au
 
 | | Commands |
 | --- | --- |
-| **Work** | `cy.get` (including `includeShadowDom`), `.find`, `.eq`, `.contains`, every other traversal (`.first`, `.last`, `.filter`, `.not`, `.children`, `.parent`, `.parents`, `.parentsUntil`, `.closest`, `.siblings`, `.next`, `.nextAll`, `.nextUntil`, `.prev`, `.prevAll`, `.prevUntil`), `.shadow`, `.frame`, `cy.tab`, `cy.root`, `cy.focused`, `cy.document`, `cy.getByRole`, aliases (`.as` / `cy.get('@alias')`), `.should` (including a callback), `.then`, `.each`, `.within`, `.its`, `.invoke`, `.click`, `.dblclick`, `.rightclick`, `.type`, `.clear`, `.check`, `.uncheck`, `.select`, `.selectFile`, `.focus`, `.blur`, `.submit`, `.trigger`, `.scrollIntoView`, `.scrollTo` (an element or the window), `cy.visit`, `cy.reload`, `cy.go`, `cy.url`, `cy.location`, `cy.hash`, `cy.title`, `cy.viewport`, `cy.session`, `cy.screenshot` and `.screenshot`, every cookie command, every storage command, `cy.press` |
+| **Work** | `cy.get` (including `includeShadowDom`), `.find`, `.eq`, `.contains` (including `includeShadowDom`), every other traversal (`.first`, `.last`, `.filter`, `.not`, `.children`, `.parent`, `.parents`, `.parentsUntil`, `.closest`, `.siblings`, `.next`, `.nextAll`, `.nextUntil`, `.prev`, `.prevAll`, `.prevUntil`), `.shadow`, `.frame`, `cy.tab`, `cy.root`, `cy.focused`, `cy.document`, `cy.getByRole`, aliases (`.as` / `cy.get('@alias')`), `.should`, `.then`, `.each`, `.within`, `.its`, `.invoke`, `.click`, `.dblclick`, `.rightclick`, `.type`, `.clear`, `.check`, `.uncheck`, `.select`, `.selectFile`, `.focus`, `.blur`, `.submit`, `.trigger`, `.scrollIntoView`, `.scrollTo` (an element or the window), `cy.visit`, `cy.reload`, `cy.go`, `cy.url`, `cy.location`, `cy.hash`, `cy.title`, `cy.viewport`, `cy.session`, `cy.screenshot` and `.screenshot`, every cookie command, every storage command, `cy.press`, `cy.evaluate` |
 | **Not available** | `cy.origin` fails with an error: the experimental driver runs commands against a cross-origin AUT directly, so tests drop it and run its commands in place. |
-| **Limited** | `cy.window` yields a stand-in for `cy.stub` / `cy.spy` (see below). |
+| **Limited** | `cy.window` yields a window locator, for `cy.stub` / `cy.spy` (see below). `.should` and `.and` can't take a callback when the subject is a locator. |
 
 Unchanged by the experimental driver, and so not probed: commands that never touch the AUT (`cy.request`, `cy.intercept`, `cy.wait`, `cy.task`, `cy.exec`, `cy.fixture`, `cy.readFile`, `cy.writeFile`, `cy.log`, `cy.wrap`, `.spread`, `cy.debug`, `cy.pause`), and limits WebKit already has with the legacy driver (`cy.press` and `cy.origin` aren't supported there).
 
 Where the commands that work behave differently from the legacy driver:
 
-- **`.then($el => …)`, `.each(($el) => …)` and `.within(($el) => …)` hand the callback a read-only snapshot** of the elements, taken when the command runs, which is what a `.should(callback)` gets too. It answers `length`, `text()`, `html()`, `val()`, `attr()`, `prop()` (`id`, `checked`, `selected`, `disabled`, `value`, `tagName`), `is()` with the common pseudo-selectors, `hasClass()`, `data()`, and `eq()` / `first()` / `last()`. Every other jQuery method, and indexing (`$el[0]`), throws an error pointing to `.invoke()` / `.its()`. `cy.wrap($el)` acts on the element again. Queries inside `.within()` are scoped to its subject.
-- **`cy.document()`** yields a remote subject for the AUT's document. `.its()` and `.invoke()` read the document itself (`cy.document().its('title')`) and `.find()` searches it, but a callback or assertion gets a snapshot, so `.should('have.property', 'title')` or `.then((doc) => doc.title)` doesn't read the document.
-- **`cy.getByRole()`** matches in the AUT. Its `name` can't be a function, and a failure doesn't list the roles on the page.
-- **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches, so `cy.document().its('cookie')` reads the browser's cookies. `cy.window()` yields a stand-in rather than a remote subject, so `cy.window().its('appStore')` yields another stand-in instead of reading the app. Their results come back as JSON: an `.invoke()` that returns the subject (`.invoke('show')`) yields the subject, `.its(1)` yields that element, and any other element becomes a description such as `<li#two>`. `.invoke()` can't take a function argument.
+- **Commands yield locators, not elements.** A command whose subject would be DOM elements yields an element locator, `cy.document()` yields a document locator and `cy.window()` a window locator. A locator only describes how to find its target in the AUT: the query steps the agent runs there, and a description for the command log. It holds nothing read from the AUT, so it has no `length`, text or attributes. To use one, pass it to `cy.wrap()` and chain commands off it, such as `cy.wrap($el).click()` or `cy.wrap($el).its('textContent')`. The differences:
+  - `.then()`, `.each()` and `.within()` callbacks get a locator. `.each()` gets one per element, which finds that element by its index.
+  - Custom commands get a locator as their subject, whatever their `prevSubject`, and so do `Cypress.Commands.overwrite()` callbacks. `prevSubject: 'element'` accepts an element locator. An overwrite can pass the locator straight to `originalFn`, since built-in commands take locators.
+  - Each command runs the locator's steps again, so a locator finds whatever matches when the command runs, not the element that matched when it was yielded. A `cy.contains('Save')` locator stops matching once the text changes, and an `.each()` locator finds a different element if the list reorders.
+  - Calling a jQuery method on a locator (`$el.text()`) fails with an error that names the alternative for that kind of method, as does indexing one (`$el[0]`). On a document or window locator, so does reading a common property or calling a common method (`doc.title`, `doc.querySelector()`, `win.location`, `win.scrollTo()`). Any other property, `length` included, reads as `undefined`, since Cypress and the libraries it uses probe values for properties such as `then`, `nodeType` and `length`. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
+  - Asserting on a locator with `expect()`, comparing locators with `eq`, `equal` or `deep.equal`, and passing a callback to `.should()` or `.and()` when the subject is a locator also fail with an error. Assert with a string (`.should('have.text', 'Save')`), or read the value first: `.its('textContent').should((text) => …)`.
+  - Commands that take a window or document take the locators: `cy.window().scrollTo()`, `.focus()`, `.blur()` and `.trigger()`, `cy.document().trigger()`, and `.screenshot()` off either, which captures the page. So do custom commands added with `prevSubject: 'window'` or `'document'`, which get the locator and use it through `cy.wrap()`, `cy.stub()` or `cy.spy()`. A window locator with a property path, from `.its()`, isn't a window, so these commands reject it.
+  - Locators are plain, frozen objects that survive JSON, so `.as()` aliases and `cy.task` round trips keep them. Their steps aren't a public format.
+- **`cy.document()`'s locator** chains `.its()` and `.invoke()`, which read the document itself (`cy.document().its('title')`), and `.find()`, which searches it.
+- **`cy.getByRole()`** matches in the AUT, and its `name` can't be a function.
+- **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches, so `cy.document().its('cookie')` reads the browser's cookies. They act on what the locator finds rather than a jQuery object. When it finds one element they act on that element, so `cy.get('#foo').invoke('getBoundingClientRect')` calls its method. When it finds several they act on an array of them, so `cy.get('li').its('length')` counts them, `cy.get('li').its('0.textContent')` reads the first, and `.its(1)` yields a locator for the second. Count the elements a query found with `.should('have.length', n)` rather than `.its('length')`, which reads a single element's own `length`, such as a `<select>`'s option count. jQuery's methods (`.invoke('text')`) aren't available. With `{ multiple: true }` (types in `cypress/types/experimental-driver`), an array has the path applied to each element and yields an array of the results, as in `.its('textContent', { multiple: true })` or `.invoke({ multiple: true }, 'getAttribute', 'id')`; on anything else it fails. Without it, an error reading an array says how to reach its elements. `.its()` on a window locator yields another window locator for that property path instead of reading the app (`cy.window().its('appStore')`), and `.invoke()` fails with an error. `.invoke()` can't take a function argument. Only elements and values that can be serialized come back:
+  - An element or a non-empty list of elements (a jQuery object, `NodeList`, `HTMLCollection` or array of elements) yields an element locator whose steps rerun the path or call in the AUT, so it chains like any other element subject: `cy.get('input').its('form').submit()`, `cy.get('li').invoke('closest', 'ul').find('li')`. Like any locator, it finds its elements again on each use, so an `.invoke()` of a method with side effects (`.invoke('insertRow')`) calls the method again each time the locator is used. An `.invoke()` that returns the subject's own elements (`.invoke('closest', 'li')`) yields the subject. With `{ multiple: true }`, each element's result is a locator of its own.
+  - Any other value comes back as a JSON copy, not the live object. An object with a `toJSON()`, such as a `DOMRect`, `Date` or `URL`, comes back as what that returns. Other objects keep their enumerable properties, including those a DOM object such as a `ValidityState`, `DOMTokenList` or `CSSStyleDeclaration` defines as getters on its prototype, but not its methods. An empty `NodeList` or `HTMLCollection`, or one holding other nodes such as text, comes back as an array, so `cy.get('table').its('rows').should('be.empty')` passes on an empty table. A node or window that isn't returned as an element keeps only its own properties. Functions become placeholders that keep their name, and an element inside another value, or one that a promise resolves to, becomes a description such as `<li#two>`.
+  - An `.invoke()` whose method returns a promise yields what it resolves to, and fails if it rejects.
 
+- **`.trigger()` dispatches its event from the agent's isolated world**, so the page only sees the options its event constructor takes. Options the constructor doesn't take, which legacy sets on the event afterwards, aren't visible to the page's listeners: `.trigger('keydown', { key: 'Escape' })` reaches them with `key` undefined. Pass the matching constructor, as in `.trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Escape' })`.
 - **Actions only act on elements a query found in the AUT.** An action on any other element, such as one in the spec's own document (`cy.wrap(Cypress.$(document.body)).click()`), fails with an error.
 - **Traversals** run in the AUT, so their arguments must be selectors or numbers. Passing an element, jQuery object or function fails with an error.
-- **`.check()` / `.uncheck()` with values** yield the whole subject, not only the matching elements.
-- **`.select()`** matches options once, after the `<select>` passes actionability, instead of retrying until a matching option appears, and doesn't click each matched `<option>`.
+- **`.select()`** doesn't click each matched `<option>`.
 - **`.selectFile()`** sends the files' contents to the AUT as base64.
-- **`cy.clearLocalStorage()`** yields `null` rather than the AUT's `Storage` object.
-- **A `cy.visit()` that only changes the hash** waits until automation reports the new URL, instead of listening for `hashchange` in the AUT's window.
-- **`cy.screenshot()`** has the agent scroll the AUT, add blackouts and pause animations, and the AUT script pause the AUT's timers. Its `onBeforeScreenshot` / `onAfterScreenshot` callbacks get an empty jQuery object instead of the element or the AUT's document element, and `.screenshot()` on a remote subject that matches several elements captures the first rather than failing.
+- **`cy.clearLocalStorage()`** yields a window locator for `window.localStorage`, as `cy.window().its('localStorage')` does, rather than the AUT's `Storage` object.
+- **`cy.screenshot()`** has the agent scroll the AUT, add blackouts and pause animations, and the AUT script pause the AUT's timers. Its `onBeforeScreenshot` / `onAfterScreenshot` callbacks get an empty jQuery object instead of the element or the AUT's document element.
 - **`cy.$$(selector)` and `Cypress.$(selector)` fail with an error.** Without a context, jQuery searches the runner's document, not the cross-origin AUT's. Building elements from HTML (`Cypress.$('<div>')`) and wrapping elements still work.
-- **The `match` assertion** (`.should('match', selector)`) on a remote element takes a tag, `#id` and `.class` compound (`li.item#two`), a list of them, or the pseudo-classes `is()` supports, which it answers from the snapshot. Any other selector fails with an error.
-- **`have.css` and `have.descendants`** read the AUT when an attempt finds the snapshot lacks the style or selector, so the first such assertion on a subject takes one extra retry. `.css()` and `.has()` in a `.should()` callback do the same, but fail with an error in a `.then()`, `.each()` or `.within()` callback, which doesn't retry. `have.data` reads `data-*` attributes from the snapshot, as legacy's jQuery does.
+- **The `match` assertion** (`.should('match', selector)`) on an element locator takes a tag, `#id` and `.class` compound (`li.item#two`), a list of them, or the pseudo-classes `:visible`, `:hidden`, `:checked`, `:selected`, `:disabled`, `:enabled`, `:focus` and `:empty`, which it answers from what the agent reads from each element. Any other selector fails with an error.
+- **`have.css` and `have.descendants`** read the AUT when an attempt finds the agent hasn't read that style or selector yet, so the first such assertion on a subject takes one extra retry. `have.data` reads the `data-*` attributes the agent reports, as legacy's jQuery does.
 - **`.frame()`** enters the first element that matches, and each iframe level adds a round trip to every retry.
-- **No DOM snapshots** of a cross-origin AUT, so command log time-travel shows nothing for it.
+- **DOM snapshots are captured in the AUT and kept on the server.** The agent sends a page's markup with its first snapshot, and with each later one only the elements whose attributes or children changed since, found with a `MutationObserver`, reading its same-origin iframes in place; cross-origin iframes are reached through the frame hop, and the server stores it gzipped on disk; the command log holds only an id. Iframes the test never acted in get a small snapshot-only script instead of the whole agent. The runner fetches a snapshot when it's shown, and its markup apart from it, which it keeps for the snapshots that share it, and draws it in a frame sandboxed without scripts, over the live AUT, which keeps its size, scroll position and focus underneath. The differences from legacy:
+  - Cross-origin iframes are captured rather than shown blank. An iframe that hasn't loaded, or that the hop can't reach, shows why it's missing.
+  - Open shadow roots are captured, where legacy snapshots leave them empty, and a subject inside one is highlighted. Closed shadow roots aren't captured, since nothing outside the page can read them.
+  - A `<canvas>` is drawn as an `<img>` of its contents, because a frame without scripts shows a canvas's fallback content instead. The page's CSS rules that select it by the `canvas` tag don't apply. The server stores each distinct canvas image once, apart from the snapshots that show it. The image is encoded with `toBlob`, which Firefox does in the background and Chromium in the page's idle time, or about a second later on a page that's never idle. WebKit encodes it while the page waits. The server collects the images after the test has moved on, so a canvas whose page navigated away first, other than by `cy.visit()`, `cy.reload()`, `cy.go()` or test isolation, shows as a broken image. A snapshot is shown once its canvas images have loaded, for up to a second, and until then the snapshot or live AUT already on screen stays.
+  - A subject is highlighted by running its query steps again when the snapshot is taken, so an element the command removed isn't highlighted. A subject `.invoke()` yielded isn't highlighted at all, since running its steps again would call the method again. A subject in an iframe is marked in that frame first, so that snapshot reaches every iframe, same-origin ones included, through the frame hop, at one round trip per frame. Its highlight box is drawn inside that frame's snapshot. If the subject's iframe is gone, the snapshot is taken without a highlight. A click's hit box is drawn in the frame too, and not at all if the command removed its subject there.
+  - In a page that's copied (see below), the elements a snapshot records state for carry a `data-cypress-snapshot-id` attribute, which the runner finds them by and then removes, so markup a script built that parsing changes, such as a table row without a `<tbody>`, keeps its form state and highlights. An element the parser drops, such as a form inside another form, loses them.
+  - A password field shows as many characters as it held, but the snapshot doesn't store them, and its `value` attribute is left out.
+  - The agent reads every element's scroll position only in a page's first snapshot. Later snapshots read it from elements that were scrolled in the previous one, elements that have fired a `scroll` event since, and the subject and the elements that contain it. So an element the page scrolls for the first time just before a snapshot, before its `scroll` event fires, shows unscrolled.
+  - A snapshot names the elements it records state for by their position among their parents, which the runner finds in its parse of the markup with the changes applied. The markup is sent again once the changes reach a tenth of its size. Form fields are read only once the page has changed them since the markup: the agent listens for `input`, `change` and `reset`, and the AUT script reports a field a script changes through `value`, `checked`, `valueAsNumber`, `valueAsDate`, `selected`, `selectedIndex` (on a `<select>` or its `options`), `stepUp()`, `stepDown()` or `setRangeText()`, as does the agent for a method the test calls with `.invoke()`. A script that changes a field any other way without firing `input` or `change` leaves the snapshot showing the field as it last saw it. Stylesheets, canvases and the scroll positions of elements that scrolled are read for every snapshot. A `<template>`'s content, which the `MutationObserver` doesn't reach, is compared with the last snapshot's for every snapshot.
+  - A page whose markup the browser's parser would rearrange, such as rows a script added straight to a `<table>`, which the parser puts in a `<tbody>`, is copied with `importNode` instead, for every snapshot after that until the page navigates, even once the markup would parse the same again. The copy is reused until a `MutationObserver` reports a change, and serialized once the page is idle after the command. The agent keeps a document's last copy, and up to 200,000 copied elements not yet serialized across its captures; past that it serializes the oldest before the command goes on.
+  - A `<link>` stylesheet is stored as its rules, with relative URLs in them resolved against the stylesheet, and shown as a `<style>`, so rules added with `insertRule` appear.
+  - Clicking a link in a snapshot doesn't follow it.
+  - An iframe's `sandbox` attribute is left out of its snapshot, since a frame sandboxed without `allow-same-origin` couldn't be drawn. Its scripts still don't run.
+  - A `<meta http-equiv="refresh">` is left out, so a snapshot doesn't navigate away.
+  - A capture holds the next command's automation while the agent reads what changed, or copies the page; serializing a copy, encoding canvases and storing the snapshot happen while the test goes on. A page the app navigates away from before its copy is serialized loses that snapshot, which shows as no longer stored. `cy.visit()`, `cy.reload()`, `cy.go()` and test isolation's reset of the page between tests wait longer, until the snapshot and its canvas images are stored, since leaving the page loses canvases not yet collected. Each wait gives up after 5 seconds, for a page that never answers, such as one blocked by an `alert()`. A command that goes ahead then can show in the snapshot. The server reads the page for one capture at a time, and starts the next after the same 5 seconds.
+  - The server deletes a test's snapshots once the test falls out of `numTestsKeptInMemory`, where legacy keeps them in the browser until then. It also keeps at most 512 MB of compressed snapshots per run and drops the oldest past that, which then show as no longer stored. It clears them when a spec starts. They're stored in a `cypress-snapshots-<pid>-*` folder in the system temp folder that only the user running Cypress can read. The folder is removed when Cypress exits, and a folder that a killed process left is removed by the next run.
+  - Only the runner's own origin can read a stored snapshot; the `/__cypress/remote-snapshots/` route answers 403 to any other page, the AUT's included.
+  - Restoring needs `Document.parseHTMLUnsafe` and `Element.getHTML` (Chrome 125, Firefox 128, Safari 18).
 - **Navigations are reported by the browser's protocol**, not by listeners in the AUT. A page load the app starts adds a "page load" log and makes the next command wait for it, and a URL change without a page load adds a "new url" log, as in legacy. The differences:
   - `window:before:unload` and `window:unload` don't fire.
   - The "new url" log's "Url Updated By" is `hashchange` or `history` rather than `pushState` / `replaceState`.
   - WebKit has no event for a URL change within a document, so it counts any AUT frame navigation without a navigation request in flight as one.
   - Firefox reports `history.pushState` and `replaceState` only in releases with `browsingContext.historyUpdated`.
+
+### Migrating code that reads locators
+
+A callback that reads the element, document or window it's given works with the legacy driver and fails with the experimental driver. Move the read into a command, which runs it in the AUT. Each error names the change for that kind of read.
+
+Traversals: chain the query instead of calling it in the callback.
+
+```js
+// before
+cy.get('ul').then(($ul) => expect($ul.find('li').length).to.eq(3))
+// after
+cy.get('ul').find('li').should('have.length', 3)
+```
+
+Measurements and `.css()`: read the element's own measurements with `.its()` or `.invoke()`, or assert on a style with `have.css`.
+
+```js
+// before
+cy.get('.panel').then(($p) => expect($p.outerHeight()).to.be.gt(100))
+cy.get('.toast').then(($t) => expect($t.css('background-color')).to.eq('rgb(220, 38, 38)'))
+// after
+cy.get('.panel').its('offsetHeight').should('be.gt', 100)
+cy.get('.toast').should('have.css', 'background-color', 'rgb(220, 38, 38)')
+```
+
+Actions and events: use Cypress commands.
+
+```js
+// before
+cy.get('.menu').then(($menu) => $menu.trigger('mouseover'))
+// after
+cy.get('.menu').trigger('mouseover')
+```
+
+The native element (`$el[0]`, `.get(0)`) and `.length`, which reads as `undefined`: pick an element with `.eq()`, then `.its()` and `.invoke()` act on it. Without `.eq()` they act on the element itself only when the locator finds one, and on an array of them when it finds several. `have.length` counts them.
+
+```js
+// before
+cy.get('canvas').then(($c) => $c[0].toDataURL())
+cy.get('li').then(($li) => expect($li.length).to.eq(3))
+// after
+cy.get('canvas').eq(0).invoke('toDataURL')
+cy.get('li').should('have.length', 3)
+```
+
+The document: read it with `.its()` or `.invoke()` off `cy.document()`, and query it with `cy.get()`.
+
+```js
+// before
+cy.document().then((doc) => expect(doc.title).to.eq('Checkout'))
+// after
+cy.document().its('title').should('eq', 'Checkout')
+```
+
+The window: use the command that reads or changes what the callback reached for, such as `cy.location()`, `cy.document()` or `cy.window().scrollTo()`, and stub or spy on its methods. Its own values can't be read from the test.
+
+```js
+// before
+cy.window().then((win) => expect(win.location.pathname).to.eq('/checkout'))
+cy.window().then((win) => win.scrollTo(0, 500))
+// after
+cy.location('pathname').should('eq', '/checkout')
+cy.window().scrollTo(0, 500)
+```
+
+Custom commands and overwrites: use the subject through Cypress. Assert on an element subject off `cy.wrap()`, which works with both drivers. Reading a value out of it differs: `.its()` and `.invoke()` act on the element itself with the experimental driver (`.its('textContent')`) and on a jQuery object with the legacy driver (`.invoke('text')`).
+
+```js
+// before
+Cypress.Commands.add('shouldHaveText', { prevSubject: 'element' }, ($el, text) => {
+  expect($el.text()).to.eq(text)
+})
+
+Cypress.Commands.overwrite('click', (originalFn, $el, ...args) => {
+  if ($el.attr('aria-disabled') === 'true') {
+    throw new Error('Clicked a disabled control')
+  }
+
+  return originalFn($el, ...args)
+})
+// after
+Cypress.Commands.add('shouldHaveText', { prevSubject: 'element' }, (subject, text) => {
+  cy.wrap(subject).should('have.text', text)
+})
+
+Cypress.Commands.overwrite('click', (originalFn, subject, ...args) => {
+  return cy.wrap(subject).should('not.have.attr', 'aria-disabled', 'true').then(() => originalFn(subject, ...args))
+})
+```
+
+A `prevSubject: 'document'` or `'window'` command gets the document or window locator, and uses it through Cypress, which the legacy driver runs too:
+
+```js
+Cypress.Commands.add('pressEscape', { prevSubject: 'document' }, (doc) => {
+  cy.wrap(doc).trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Escape' })
+})
+
+Cypress.Commands.add('stubOpen', { prevSubject: 'window' }, (win) => {
+  cy.stub(win, 'open').as('open')
+})
+```
 
 ## Tabs
 
@@ -77,11 +204,15 @@ Where the commands that work behave differently from the legacy driver:
 - **`cy.url`, `cy.title`, `cy.reload`, `cy.go` and screenshots** act on the AUT, not on the tab from `cy.tab()`.
 - **The newest matching tab** is used, and tabs aren't brought to the front.
 
-## `cy.visit` callbacks
+## `cy.visit` callbacks and page events
 
 - **`onBeforeLoad` and `onLoad` run inside the AUT's own window**, sent as source. They can't use the test's variables, closures or commands such as `cy.stub`; values come in through the new `args` option (JSON) as their second argument.
-- **`onBeforeLoad`** runs before the AUT's scripts in the document the visit loads. On playwright-webkit too old to remove an init script, it also runs on later AUT loads.
-- **`window:before:load` and `window:load` fire with the cross-origin window**, so a handler can't read or change the page. The AUT script reports `window:before:load` over a synchronous internal request at document start, so it reaches the driver before the page's scripts run, but the handler runs in the runner while the page goes on loading. Use `cy.visit()`'s `onBeforeLoad`, which runs in the AUT, to change the page before its scripts run.
+- **`onBeforeLoad`** runs before the AUT's scripts in the document the visit loads.
+- **`onLoad` is awaited**, so an `async` callback finishes, and its rejection fails the visit, before the visit resolves.
+- **Code that runs on page load is added with `cy.onPage` or `Cypress.onPage`, and runs inside the AUT's own window**, sent as source: `cy.onPage('window:before:load', { args }, (win, args) => {})`. A `window:before:load` handler runs before the scripts of every document the AUT frame loads, including ones a click or a redirect loads, and a `window:load` handler runs once each loads. A `window:load` handler that returns a promise is awaited for up to `pageLoadTimeout` (past that the test fails, though the handler keeps running in the page), and the visit or reload that loaded the page waits for it; a click that navigates doesn't. The legacy driver doesn't await `window:load` handlers. What either kind of handler throws or rejects with fails the test, even once its commands have finished, and so does a failure to send `window:before:load` handlers to the AUT. If the page navigates away while a `window:load` handler awaits, the handler ends there and the next page's load runs the handlers again. Neither runs in the app's own iframes. Values come in through `args`, which have to survive a JSON round trip: a function, a `Date` or a cycle fails the next command. A handler added with `cy.onPage` lasts the test and one added with `Cypress.onPage` lasts the spec; each call returns a function that removes the handler. The driver reads the handlers before each command and sends `window:before:load` ones to the AUT when they've changed, so one added in the middle of a command (such as in a `.then()` callback) reaches the AUT before the next command, not before a page load that command triggers. The spec never calls them, so `this`, a returned value and the spec's own state aren't available to them. `onPage` is only available with the experimental driver; under the legacy driver it throws, pointing to `on`.
+- **`on` and `once` refuse `window:before:load` and `window:load`**: `cy.on('window:load', fn)` throws, pointing to `onPage`, since the spec can't read the AUT's window. A spy or a counter in the test can't watch page loads: have an `onPage` handler change the page and assert on that.
+- **A callback or handler that fails because it ran in the AUT says so.** A `ReferenceError` adds that it ran in the AUT and that, if the missing name is a test variable it closed over, its value comes in through `args` (the error may also come from the app's own code that the handler called); using `cy` throws an error pointing to `cy.window().then((win) => cy.stub(win, 'fetch'))` before `cy.visit()`. That's how to stub the AUT's window before its scripts run: `cy.window()` yields a window locator, and a stub or spy created on it before the visit is installed in every new AUT document.
+- **What a `window:before:load` handler throws fails the test**, reported over a synchronous internal request before the page's scripts run, and so does what a `window:load` handler throws.
 
 ## Uncaught errors
 
@@ -94,9 +225,19 @@ Where the commands that work behave differently from the legacy driver:
 - **`window:alert`, `window:confirm` and `window:confirmed` fire afterwards**, as notifications. A `window:confirm` handler that returns `false` can't refuse the confirm; Cypress warns and suggests `cy.stub(win, 'confirm').returns(false)`, which replaces `confirm` so no dialog opens.
 - **Headed runs** briefly show the real dialog.
 
+## `cy.evaluate`
+
+- **`cy.evaluate(fn)` runs `fn` in the page's main world** and yields what it returns, for what the agent's isolated world can't see: the app's own objects, framework instances such as `__vue_app__`, expandos and custom elements' class properties. It's only registered with the experimental driver; the legacy driver has no `cy.evaluate`, and its types are in `cypress/types/experimental-driver`.
+- **As a parent command its first argument is `args`**, if the options pass one: `cy.evaluate({ args: { id: 7 } }, ({ id }) => window.store.getState().users[id].name)`. **Chained, its first argument is the subject**, and `args` is the second. After any command that yields elements (`cy.get()`, `cy.contains()`, `.find()`, `.first()`, `.frame()`, `cy.tab()` and so on) that's the array of elements it finds, after `cy.document()` the document, and after `cy.window()` the window, or the value at the path `.its()` added to it, retrying while a property on that path is `null` or `undefined` or throws when read, as a cross-origin window does. A query that finds no elements fails with its usual error, as with any command chained off it. Any other subject fails with an error.
+- **The agent's world finds the subject's elements, and the server hands them to the main world** by reference (CDP `DOM.resolveNode`, BiDi `sharedId`, Playwright adopting the handles). It runs in the iframe or tab the subject is in, and in the AUT as a parent command.
+- **`fn` is sent as source**, as part of a function the protocol calls rather than evaluated, so the AUT's Content-Security-Policy doesn't block it. It can't use the test's variables, closures or `cy` commands, and code a build step or coverage tool adds to it, such as `_this`, a downleveled `async` or coverage counters, throws a `ReferenceError` in the AUT.
+- **`args` and the result cross as JSON**, so objects lose their prototypes. `args` can't hold functions, which fails with an error as `.invoke()` does. In the result, an object with a `toJSON()` comes back as what that returns, `undefined` survives, functions become placeholders that keep their name, a property whose getter throws becomes `'[Threw: <message>]'`, and an element nested in the result becomes a description such as `<li#two>`. A returned promise is awaited, for as long as the command's `timeout` allows: one that never settles fails the command, and the server stops waiting on it. Returning an element, or an array, `NodeList`, `HTMLCollection` or jQuery object of elements, fails with an error, as does a result over 1,000,000 characters of JSON: return the part you need rather than a whole store or component instance.
+- **A callback that navigates** (`form.submit()`, `location.assign()`) and then returns yields its value, and the next command waits for the new page as it does after a click. If the page unloads before `fn` finishes, such as while it awaits a promise, the command fails rather than running `fn` again. A navigation that starts after `fn` returns, such as a form submission the browser schedules, isn't seen until the browser reports it.
+- **It retries with the assertions that follow it**, as `.invoke()` does: it runs once unless an assertion fails, and each retry runs `fn` again, side effects included. An error `fn` throws is retried too, so `cy.evaluate(() => window.store.getState())` waits for the app to create its store.
+
 ## `cy.stub` and `cy.spy`
 
-- **`cy.window()` yields a stand-in** that only records the property path it's read along, for `cy.stub(win, 'open')` or `cy.spy(win.console, 'log')`. Reading values from it doesn't work.
+- **`cy.window()` yields a window locator**, which `cy.stub` and `cy.spy` target: `cy.window().then((win) => cy.stub(win, 'open'))`. Reach an object on the window with `.its()`, which records the property path rather than reading it: `cy.window().its('console').then((console) => cy.spy(console, 'log'))`. Reading a property off the locator itself yields `undefined` or, for a common one such as `win.location`, fails with an error.
 - **A recorder in the AUT** replaces the method and reports each call to a sinon spy in the spec, so `.as()`, `cy.get('@alias').should(...)` and the command log work. Calls arrive asynchronously, so assert with `.should()` rather than a bare `expect` right after an action.
 - **Arguments and return values are JSON copies.** Functions become named placeholders (so `sinon.match.func` matches), DOM nodes become strings like `<button#id>`, and `this` isn't recorded.
 - **Behaviors** are `returns`, `resolves`, `throws`, `rejects`, `callsFake` (run in the AUT, without the test's variables) and `callThrough`, plus their `withArgs` versions. `withArgs` compares arguments as JSON, so sinon matchers aren't supported there.

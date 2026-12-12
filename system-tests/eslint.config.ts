@@ -101,6 +101,7 @@ export default [
       'no-restricted-properties': 'off',
       'no-restricted-syntax': 'off',
       'prefer-const': 'off',
+      'prefer-rest-params': 'off',
       'vue/require-default-prop': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait
       // errors that system tests assert on, so their fixed waits are the

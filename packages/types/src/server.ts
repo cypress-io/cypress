@@ -205,7 +205,36 @@ export interface RemoteAgentRequest {
   frames?: RemoteAgentFrameOwner[]
   // a tab the app opened to run in, instead of the AUT
   tab?: { url?: string | { source: string, flags: string } }
+  // calls a function in the page's main world with what the agent's `pageTargets` finds, instead of calling `method`
+  page?: RemotePageCall
 }
+
+// A function run in the main world of the document the steps end in. Its first argument is
+//   none: `args`
+//   elements: the elements `steps` found, then `args`
+//   document: the document, then `args`
+//   window: the value at `path` on the window, then `args`
+export interface RemotePageCall {
+  source: string
+  // JSON, with undefined tagged as stub arguments are; the driver rejects functions
+  args: unknown
+  hasArgs: boolean
+  subject: { kind: 'none' | 'elements' | 'document' } | { kind: 'window', path: readonly string[] }
+  // ms the command has left, after which the server stops waiting on the callback
+  timeout: number
+}
+
+// a returned element can't cross to the spec, and a thrown error is passed on for the driver to report
+export type RemotePageCallResult =
+  | { kind: 'value', value: unknown }
+  | { kind: 'elements' }
+  | { kind: 'threw', error: { name?: string, message: string, stack?: string } }
+  // characters of JSON past which the value isn't sent back
+  | { kind: 'tooLarge', limit: number }
+  // a window subject's path reached null or undefined at the last key of `path`
+  | { kind: 'missingProperty', path: string[], value: 'null' | 'undefined' }
+  // reading the last key of `path` threw, as a getter or a cross-origin window does
+  | { kind: 'unreadableProperty', path: string[], message: string }
 
 // cy.visit's onBeforeLoad / onLoad, serialized to run in the AUT's own window
 export interface RemoteVisitCallbacks {
@@ -225,9 +254,90 @@ export interface RemoteVisitResult {
   error?: { phase: 'onBeforeLoad' | 'onLoad', name?: string, message: string, stack?: string }
 }
 
+// a window:before:load or window:load handler, serialized to run in the AUT's own window
+export interface RemotePageHook {
+  source: string
+  args?: unknown
+}
+
+export interface RemotePageHookError {
+  hook: 'window:before:load' | 'window:load'
+  name?: string
+  message: string
+  stack?: string
+}
+
+export interface RemotePageLoadResult {
+  errors: RemotePageHookError[]
+  // the document unloaded while a handler awaited, so the next page's load runs them again
+  navigatedAway?: boolean
+}
+
 export interface RemoteUncaughtException {
   handlerType: 'error' | 'unhandledrejection'
   error: { name?: string, message: string, stack?: string }
+}
+
+// One document's DOM for command log time-travel under the experimental driver. `html` is its
+// markup with open shadow roots; `elements` holds what markup doesn't, by a number that `locate` or
+// REMOTE_SNAPSHOT_ID_ATTR places.
+export interface RemoteSnapshotDocument {
+  html: string
+  baseUri: string
+  scroll: { x: number, y: number }
+  elements: Record<number, RemoteSnapshotElementState>
+  // the adopted stylesheets of the document (`host` -1) and of each open shadow root, by its host's position
+  adoptedSheets: { host: number, css: string[] }[]
+  frames: Record<number, RemoteSnapshotFrame>
+  // Names `html` while a snapshot travels and is stored: the agent sends it only for markup the server
+  // doesn't hold yet, and the runner fetches it by the id the server stores here.
+  markup?: string
+  // what changed since `html` was taken, applied to its parse in order
+  changes?: RemoteSnapshotChange[]
+  // where each element `elements`, `frames` and `adoptedSheets` number is, after `changes`, in place of
+  // REMOTE_SNAPSHOT_ID_ATTR
+  locate?: RemoteSnapshotPath[]
+}
+
+// An element's index among its parent's element children at each level from the document, with
+// 'shadow' where the path steps from a host into its shadow root
+export type RemoteSnapshotPath = (number | 'shadow')[]
+
+// An element's attributes or children as they are now, or a shadow root's children when `path` ends
+// in 'shadow'
+export interface RemoteSnapshotChange {
+  path: RemoteSnapshotPath
+  attributes?: [string, string][]
+  html?: string
+}
+
+export interface RemoteSnapshotElementState {
+  value?: string
+  checked?: boolean
+  selected?: boolean
+  // a <style>'s rules, or a <link rel=stylesheet>'s when the page can read them
+  css?: string
+  // a canvas's place in its capture's encodings, which the server collects and replaces with `canvasImage`
+  canvasEncoding?: number
+  canvasImage?: string
+  scroll?: [number, number]
+  highlight?: true
+}
+
+export type RemoteSnapshotFrame =
+  | { kind: 'document', document: RemoteSnapshotDocument }
+  // a cross-origin frame, which the server captures through the frame hop by its index among the frames this capture found
+  | { kind: 'remote', index: number }
+  | { kind: 'missing', reason: string }
+
+export interface RemoteSnapshotRequest {
+  context: unknown
+  // where the subject's elements are, to mark them for highlighting
+  highlight?: { frames: RemoteAgentFrameOwner[], steps: unknown[] }
+}
+
+export interface RemoteSnapshotResult {
+  id: string
 }
 
 // what a cy.stub or cy.spy on the AUT's window does when the app calls it; `args` limits it to matching calls
@@ -303,10 +413,17 @@ export interface AutomationCommands {
   'navigate:aut:history': CommandSignature<{ historyNumber: number }, void>
   'get:aut:title': CommandSignature<void, string>
   'remote:agent': CommandSignature<RemoteAgentRequest, unknown>
+  'remote:snapshot': CommandSignature<RemoteSnapshotRequest, RemoteSnapshotResult>
+  'remote:snapshot:settle': CommandSignature<RemoteSnapshotResult, void>
+  'remote:snapshots:clear': CommandSignature<Record<string, never>, void>
+  'remote:snapshots:delete': CommandSignature<{ ids: string[] }, void>
   'remote:visit:before:load': CommandSignature<RemoteVisitBeforeLoad, void>
   'remote:visit:on:load': CommandSignature<RemoteVisitCallbacks, RemoteVisitResult>
   'remote:uncaught:exception': CommandSignature<RemoteUncaughtException, void>
   'remote:window:before:load': CommandSignature<{ url: string }, void>
+  'remote:page:hook:errors': CommandSignature<{ errors: RemotePageHookError[] }, void>
+  'remote:page:hooks:before:load': CommandSignature<{ hooks: RemotePageHook[] }, void>
+  'remote:page:hooks:on:load': CommandSignature<{ hooks: RemotePageHook[] }, RemotePageLoadResult>
   'remote:stub:add': CommandSignature<RemoteStubSpec, void>
   'remote:stub:update': CommandSignature<Pick<RemoteStubSpec, 'id' | 'behaviors'>, void>
   'remote:stubs:reset': CommandSignature<void, void>

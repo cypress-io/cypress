@@ -25,7 +25,7 @@ import type { IAssertions } from '../cy/assertions'
 import { create as createAssertions } from '../cy/assertions'
 import { bindToListeners } from '../cy/listeners'
 import { createDriver } from '../cy/driver'
-import type { Driver } from '../cy/driver/types'
+import type { Driver, PageLoadStatus } from '../cy/driver/types'
 import { $Chainer } from './chainer'
 import type { ITimer } from '../cy/timers'
 import { create as createTimer } from '../cy/timers'
@@ -36,6 +36,7 @@ import { create as createRetries } from '../cy/retries'
 import type { IStability } from '../cy/stability'
 import { create as createStability } from '../cy/stability'
 import type { ISnapshots } from '../cy/snapshots'
+import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import { create as createSnapshots } from '../cy/snapshots'
 import { $Command } from './command'
 import { CommandQueue } from './command_queue'
@@ -52,6 +53,8 @@ import $sourceMapUtils from './source_map_utils'
 import type { ICypress } from '../cypress'
 import type { ICookies } from './cookies'
 import type { StateFunc, SubjectChain, QueryFunction } from './state'
+import { onPage } from './page_listeners'
+import { isExperimentalDriverEnabled } from '../cy/remote'
 
 const debugErrors = debugFn('cypress:driver:errors')
 
@@ -161,7 +164,7 @@ type ICyFocused = Omit<
 
 type ICySnapshots = Omit<
   ISnapshots,
-  'onCssModified' | 'onBeforeWindowLoad'
+  'onCssModified' | 'onBeforeWindowLoad' | 'createSnapshot'
 >
 
 // How many times each runnable has started. Hooks are reused across tests and retries,
@@ -217,7 +220,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   aliasNotFoundFor: IAliases['aliasNotFoundFor']
   getXhrTypeByAlias: IAliases['getXhrTypeByAlias']
 
-  createSnapshot: ISnapshots['createSnapshot']
+  createSnapshot: (...args: Parameters<ISnapshots['createSnapshot']>) => ReturnType<ISnapshots['createSnapshot']> | RemoteSnapshot
   detachDom: ISnapshots['detachDom']
   getStyles: ISnapshots['getStyles']
 
@@ -238,7 +241,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   private queryFns: Record<string, (...args: any[]) => any> = {}
 
   constructor (specWindow: SpecWindow, Cypress: ICypress, Cookies: ICookies, state: StateFunc, config: ICypress['config']) {
-    super()
+    // so a driver can check listeners as they're added
+    super({ newListener: true })
 
     state('specWindow', specWindow)
 
@@ -289,24 +293,32 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.assert = assertions.assert
     this.verifyUpcomingAssertions = assertions.verifyUpcomingAssertions
 
-    const onFinishAssertions = function () {
-      return assertions.finishAssertions.apply(window, arguments as any)
+    const onFinishAssertions = function (...args: Parameters<typeof assertions.finishAssertions>) {
+      return assertions.finishAssertions.apply(window, args)
     }
 
     const retries = createRetries(Cypress, state, this.timeout, this.clearTimeout, this.whenStable, onFinishAssertions)
 
     this.retry = retries.retry
-    this.retryIfCommandAUTOriginMismatch = retries.retryIfCommandAUTOriginMismatch
+    this.retryIfCommandAUTOriginMismatch = (fn, timeout) => {
+      // a driver that reaches the AUT through automation can run the command whatever the AUT's origin
+      return this.driver.readsAutDirectly ? retries.retryIfCommandAUTOriginMismatch.call(this, fn, timeout) : Promise.try(fn)
+    }
 
     const jquery = createJQuery(state)
 
-    this.$$ = jquery.$$
+    this.$$ = (selector, context?) => {
+      this.driver.beforeJquery?.(selector, context)
+
+      return jquery.$$(selector, context)
+    }
+
     this.getRemotejQueryInstance = jquery.getRemotejQueryInstance
 
     const location = createLocation(state)
 
     this.getRemoteLocation = location.getRemoteLocation
-    this.getCrossOriginRemoteLocation = location.getCrossOriginRemoteLocation
+    this.getCrossOriginRemoteLocation = (win?) => location.getCrossOriginRemoteLocation(win, this.driver.getAutUrl)
 
     const focused = createFocused(state)
 
@@ -328,8 +340,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     const timer = createTimer(Cypress)
 
-    this.pauseTimers = timer.pauseTimers
-    this.resetTimer = timer.reset
+    this.pauseTimers = (shouldPause) => (this.driver.pauseTimers ?? timer.pauseTimers)(shouldPause)
+    this.resetTimer = () => (this.driver.resetTimers ?? timer.reset)()
 
     const { expect } = createChai!(specWindow, state, this.assert)
 
@@ -344,9 +356,17 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.aliasNotFoundFor = aliases.aliasNotFoundFor
     this.getXhrTypeByAlias = aliases.getXhrTypeByAlias
 
-    const snapshots = createSnapshots(this.$$, state)
+    const snapshots = createSnapshots(jquery.$$, state)
 
-    this.createSnapshot = snapshots.createSnapshot
+    this.createSnapshot = (name?, $elToHighlight?, preprocessedSnapshot?, relatedLog?) => {
+      // a spec bridge's snapshot arrives already taken
+      if (this.driver.takeSnapshot && !preprocessedSnapshot) {
+        return this.driver.takeSnapshot(name, relatedLog)
+      }
+
+      return snapshots.createSnapshot(name, $elToHighlight, preprocessedSnapshot, relatedLog)
+    }
+
     this.detachDom = snapshots.detachDom
     this.getStyles = snapshots.getStyles
 
@@ -378,12 +398,19 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     handleCrossOriginCookies(Cypress)
 
-    // last, since the driver can replace members set above
     this.driver = createDriver(Cypress, this, state)
   }
 
   isCy (val) {
     return (val === this) || $utils.isInstanceOf(val, $Chainer)
+  }
+
+  onPage (event: unknown, optionsOrFn: unknown, fn?: unknown) {
+    if (!isExperimentalDriverEnabled(this.Cypress)) {
+      return $errUtils.throwErrByPath('on_page.experimental_driver_only', { args: { on: 'cy' } })
+    }
+
+    return onPage(this, event, optionsOrFn, fn)
   }
 
   isStopped () {
@@ -595,14 +622,24 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
         // listeners time to be invoked prior to moving on, but not if
         // there is a cross-origin error and the cy.origin API is
         // not utilized
+        let loadStatus: PageLoadStatus = 'loaded'
+
         try {
           // Get the location even if we're cross origin.
           const remoteLocation = await this.getCrossOriginRemoteLocation()
 
           cy.state('autLocation', remoteLocation)
-          this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
 
-          this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
+          // before app:window:load resolves a pending visit, so the visit waits for async handlers
+          if (this.driver.runPageLoadHooks) {
+            loadStatus = await this.driver.runPageLoadHooks()
+          }
+
+          // a load whose handlers failed has already failed the test, and one the page left belongs to a page that's gone
+          if (loadStatus === 'loaded') {
+            this.Cypress.action('app:window:load', this.state('window'), remoteLocation.href)
+            this.Cypress.primaryOriginCommunicator.toAllSpecBridges('window:load', { url: remoteLocation.href })
+          }
         } catch (err: any) {
           // this catches errors thrown by user-registered event handlers
           // for `window:load`. this is used in the `catch` below so they
@@ -614,7 +651,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
           throw err
         } finally {
-          this.isStable(true, 'load')
+          // the next page's load ends the navigation
+          if (loadStatus !== 'navigatedAway') {
+            this.isStable(true, 'load')
+          }
         }
       } catch (err: any) {
         if (err.isFromWindowLoadEvent) {
@@ -696,6 +736,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       this.resetTimer()
       this.resetStability()
       this.removeAllListeners()
+      this.driver.onListenersRemoved?.()
       this.testConfigOverride.restoreAndSetTestConfigOverrides(test, this.Cypress.config, this.Cypress.expose)
     } catch (err) {
       this.fail(err)
@@ -708,8 +749,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     // eslint-disable-next-line @typescript-eslint/no-this-alias -- see above
     const cy = this
 
-    cy[name] = function () {
-      return fn.apply(cy.runnableCtx(name), arguments)
+    cy[name] = function (...args) {
+      return fn.apply(cy.runnableCtx(name), args)
     }
   }
 
@@ -1011,6 +1052,12 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     const cy = this
 
     runnable.fn = function () {
+      // Assigning `args[0]` below leaves an arguments object's length alone, so
+      // the test function gets `done` only when mocha passed one; a rest array
+      // would grow and pass it regardless
+      // eslint-disable-next-line prefer-rest-params
+      const args = arguments
+
       restore()
 
       const timeout = cy.config('defaultCommandTimeout')
@@ -1032,9 +1079,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
         let done
 
         if (fn.length) {
-          const originalDone = arguments[0]
+          const originalDone = args[0]
 
-          arguments[0] = (done = function (err) {
+          args[0] = (done = function (err) {
             if (isStaleRun()) {
               return null
             }
@@ -1056,7 +1103,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
           cy.state('done', done)
         }
 
-        let ret = __stackReplacementMarker(fn, this, arguments)
+        let ret = __stackReplacementMarker(fn, this, args)
 
         // if we returned a value from fn
         // and enqueued some new commands

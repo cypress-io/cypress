@@ -13,11 +13,11 @@ describe('runner/iframe-model', () => {
     return { id, testId: 'r2', snapshots: [{ name: 'before' }, { name: 'after' }] } as unknown as AutSnapshot
   }
 
-  const build = () => {
+  const build = (isSnapshotLoading = () => false) => {
     const eventManager = createEventManager()
     const detachDom = cy.stub().returns(LIVE_DOM)
     const restoreDom = cy.stub()
-    const model = new IframeModel(detachDom, restoreDom, cy.stub(), () => true, eventManager)
+    const model = new IframeModel(detachDom, restoreDom, cy.stub(), () => true, eventManager, isSnapshotLoading)
 
     model.listen()
 
@@ -76,6 +76,24 @@ describe('runner/iframe-model', () => {
     cy.wrap(null).should(() => {
       expect(restoreDom).not.to.have.been.calledWith(LIVE_DOM)
       expect(model.originalState?.body).to.eq(LIVE_DOM.body)
+    })
+  })
+
+  it('waits for a snapshot still loading before previewing the next one', () => {
+    let loading = true
+    const { eventManager, restoreDom } = build(() => loading)
+    const restored = () => restoreDom.getCalls().map((call) => call.args[0].name)
+
+    cy.clock()
+    cy.then(() => eventManager.localBus.emit('show:snapshot', snapshotProps('log-1')))
+    cy.tick(1600).then(() => {
+      expect(restored()).to.deep.eq(['before'])
+
+      loading = false
+    })
+
+    cy.tick(800).then(() => {
+      expect(restored()).to.deep.eq(['before', 'after'])
     })
   })
 })

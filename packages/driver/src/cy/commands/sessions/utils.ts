@@ -211,7 +211,7 @@ function navigateAboutBlank ({ inBetweenTestsAndNextTestHasTestIsolationOn }: { 
   }
 
   return new Promise((resolve) => {
-    cy.once('window:load', resolve)
+    cy.once('driver:window:load', resolve)
 
     try {
       Cypress.action('cy:url:changed', '')

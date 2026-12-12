@@ -4,8 +4,11 @@ import $ from 'jquery'
 import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
-import { isRemoteElement } from '../cy/remote/remote_element'
+import { isElementSnapshot } from '../cy/remote/element_snapshot'
+import { isRemoteSubject } from '../cy/remote/locators'
+import type { RemoteSubject } from '../cy/remote/locators'
 import type { ISnapshots } from '../cy/snapshots'
+import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import $dom from '../dom'
 import $utils from './utils'
 import $errUtils from './error_utils'
@@ -492,12 +495,14 @@ const defaults = function (state: StateFunc, config, obj) {
 }
 
 export class Log {
-  createSnapshot: ISnapshots['createSnapshot']
+  createSnapshot: (...args: Parameters<ISnapshots['createSnapshot']>) => ReturnType<ISnapshots['createSnapshot']> | RemoteSnapshot
   state: StateFunc
   config: any
   fireChangeEvent: DebouncedFunc<((log) => (void | undefined))>
 
   _hasInitiallyLogged: boolean = false
+  // the experimental driver's subject, which its snapshots highlight in place of $el
+  remoteSubject?: RemoteSubject
   private attributes: Record<string, any> = { }
   private _emittedAttrs: Record<string, any> = {}
 
@@ -616,6 +621,8 @@ export class Log {
 
     if (obj && obj.$el) {
       this.setElAttrs()
+    } else if (obj && '$el' in obj) {
+      this.remoteSubject = undefined
     }
 
     this._hasInitiallyLogged && this.fireChangeEvent(this)
@@ -734,16 +741,23 @@ export class Log {
       return
     }
 
-    // a remote element has nothing in the runner to highlight, only a snapshot to count, and
-    // the IDs Test Replay gave its elements, for highlighting them in a replay
-    if (isRemoteElement($el)) {
+    // a remote subject has nothing in the runner to highlight, only a snapshot, which finds its
+    // elements again from its query steps
+    if (isRemoteSubject($el) || isElementSnapshot($el)) {
       this.unset('$el')
+      this.remoteSubject = isElementSnapshot($el) ? $el.locator : $el
 
-      return this.set({
-        numElements: $el.length,
-        visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
-        protocolElementIds: _.compact(_.map($el.elements, 'protocolElementId')),
-      })
+      // a resolved one also has elements to count, and the IDs Test Replay gave them, for
+      // highlighting them in a replay
+      if (isElementSnapshot($el)) {
+        this.set({
+          numElements: $el.length,
+          visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
+          protocolElementIds: _.compact(_.map($el.elements, 'protocolElementId')),
+        })
+      }
+
+      return
     }
 
     if (_.isElement($el)) {
@@ -797,7 +811,12 @@ export class Log {
     })
 
     // 2. merge in any other properties
-    return this.set(log.get())
+    this.set(log.get())
+
+    // a remote subject lives outside the attributes, which carry only its `$el: undefined` placeholder
+    this.remoteSubject = log.remoteSubject
+
+    return this
   }
 
   _shouldAutoEnd () {

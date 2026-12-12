@@ -38,7 +38,8 @@ export default (Commands, Cypress: InternalCypress.Cypress, cy: Cypress.cy, stat
         return $errUtils.throwErrByPath('webkit.origin')
       }
 
-      const userInvocationStack = state('current').get('userInvocationStack')
+      const originCommand = state('current')
+      const userInvocationStack = originCommand.get('userInvocationStack')
 
       // store the invocation stack in the case that `cy.origin` errors
       communicator.userInvocationStack = userInvocationStack
@@ -128,6 +129,28 @@ export default (Commands, Cypress: InternalCypress.Cypress, cy: Cypress.cy, stat
         let settled = false
         let timeoutId: ReturnType<typeof setTimeout> | undefined
 
+        // When something outside the callback fails the queue, such as
+        // testTimeout, the queue fails the command's last log, which is one
+        // the spec bridge sent, so the origin log has to be failed here. It
+        // wraps the handler already set, such as cy.session()'s while
+        // cy.origin() runs inside a session's setup.
+        const parentOnQueueFailed = state('onQueueFailed')
+
+        state('onQueueFailed', (err, queue) => {
+          // An early done() cancels this command without failing the queue, so this
+          // handler stays set until the next test resets state. Only fail the origin
+          // log when this command is the one that failed, not a later afterEach command.
+          if (state('current') === originCommand) {
+            log?.error(err)
+          }
+
+          return parentOnQueueFailed ? parentOnQueueFailed(err, queue) : err
+        })
+
+        const restoreOnQueueFailed = () => {
+          state('onQueueFailed', parentOnQueueFailed)
+        }
+
         const cleanup = (): void => {
           settled = true
           clearTimeout(timeoutId)
@@ -138,12 +161,20 @@ export default (Commands, Cypress: InternalCypress.Cypress, cy: Cypress.cy, stat
           communicator.off('bridge:ready', onBridgeReady)
         }
 
+        // A cancel doesn't reach the spec bridge on its own, so tell it to
+        // stop running the callback. Leaves the onQueueFailed handler set,
+        // since the queue calls it after cancelling the command.
         onCancel && onCancel(() => {
+          if (!settled) {
+            communicator.toSpecBridge(origin, 'stop:origin:fn')
+          }
+
           cleanup()
         })
 
         const _resolve = ({ subject, unserializableSubjectType }) => {
           cleanup()
+          restoreOnQueueFailed()
 
           // record what was yielded so `consoleProps` can display it without
           // ever exposing the unserializable subject proxy, which throws on access
@@ -160,6 +191,7 @@ export default (Commands, Cypress: InternalCypress.Cypress, cy: Cypress.cy, stat
           // Prevent cypress from trying to add the function to the error log
           err.onFail = () => {}
           cleanup()
+          restoreOnQueueFailed()
           log?.error(err)
           reject(err)
         }

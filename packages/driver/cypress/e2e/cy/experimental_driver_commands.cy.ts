@@ -1,9 +1,20 @@
+/// <reference types="cypress/types/experimental-driver" />
+
 // Every command that touches the AUT, one per test, run against a cross-origin AUT with the experimental driver.
 // A command the experimental driver doesn't support yet is listed in UNSUPPORTED with the reason, and skipped.
 const AUDIT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-audit.html'
 const AUDIT_ORIGIN = 'http://www.foobar.com:3500'
 
 const expectStatus = (text: string) => cy.get('#status').should('have.text', text)
+
+// what the audit page and these tests keep on the AUT's window, which cy.evaluate callbacks read
+interface Window {
+  auditStore: { getState: () => { users: Record<number, { name: string }> } }
+  auditCalls?: number
+  // set some time after the page loads
+  lateStore: { value: string }
+  elements?: string
+}
 
 const AUDIT_CASES: Record<string, Record<string, () => void>> = {
   queries: {
@@ -50,13 +61,13 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#two').as('two')
       cy.get('@two').should('have.text', 'Two')
     },
-    its: () => cy.get('.item').its('length').should('eq', 3),
-    invoke: () => cy.get('#two').invoke('text').should('eq', 'Two'),
+    its: () => cy.get('#two').its('textContent').should('eq', 'Two'),
+    invoke: () => cy.get('#two').invoke('getAttribute', 'data-count').should('eq', '2'),
     each: () => {
       const texts: string[] = []
 
       cy.get('.item').each(($el) => {
-        texts.push($el.text())
+        cy.wrap($el).its('textContent').then((text) => texts.push(text))
       })
 
       cy.wrap(texts).should('deep.equal', ['One', 'Two', 'Three'])
@@ -68,18 +79,118 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     'then($el)': () => {
       cy.get('#two').then(($el) => {
-        expect($el.text()).to.eq('Two')
+        cy.wrap($el).should('have.text', 'Two')
       })
     },
-    'its an element\'s property': () => cy.get('#text').its('0.value').should('eq', ''),
+    'its a property of an array of elements': () => cy.get('.item').its('length').should('eq', 3),
+    'its the element a single match of get yields': () => cy.get('#two').its('dataset.label').should('eq', 'two'),
+    'its an element of an array by index': () => cy.get('.item').its('0.textContent').should('eq', 'One'),
     'its an index yields the element': () => cy.get('.item').its(1).should('have.text', 'Two'),
-    'invoke a method that returns a value': () => cy.get('#two').invoke('attr', 'id').should('eq', 'two'),
+    'its with multiple reads each element': () => {
+      cy.get('.item').its('textContent', { multiple: true }).should('deep.equal', ['One', 'Two', 'Three'])
+    },
+    'its with multiple keeps null values': () => {
+      cy.get('.item').its('onclick', { multiple: true }).should('deep.equal', [null, null, null])
+    },
+    'its with multiple fails on a property the elements lack': () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('property: `notAProperty` does not exist on your subject')
+      })
+
+      cy.get('.item').its('notAProperty', { multiple: true, timeout: 100 }).then(() => {
+        throw new Error('expected .its() to fail')
+      })
+    },
+    'invoke with multiple calls each element': () => {
+      cy.get('.item').invoke({ multiple: true }, 'getAttribute', 'class').should('deep.equal', ['item', 'item two', 'item'])
+    },
+    'its the element first yields': () => cy.get('.item').first().its('textContent').should('eq', 'One'),
+    'invoke the element eq yields': () => cy.get('.item').eq(1).invoke('getAttribute', 'class').should('eq', 'item two'),
+    'its the element contains yields': () => cy.contains('Two').its('dataset.label').should('eq', 'two'),
+    'its the element root yields': () => cy.root().its('tagName').should('eq', 'HTML'),
+    'its a null property': () => cy.get('#two').last().its('onclick').should('be.null'),
     'invoke a method that changes the element': () => {
-      cy.get('#text').invoke('val', 'from invoke').should('have.value', 'from invoke')
+      cy.get('#text').invoke('setAttribute', 'placeholder', 'from invoke')
+      cy.get('#text').should('have.attr', 'placeholder', 'from invoke')
+    },
+    'invoke a method that returns the element yields the subject': () => {
+      cy.get('#two').first().invoke('closest', 'li').should('have.text', 'Two')
+    },
+    'invoke a method that returns a DOMRect': () => {
+      cy.get('#two').first().invoke('getBoundingClientRect').should((rect) => {
+        expect(rect).to.include.all.keys('x', 'y', 'width', 'height', 'top', 'right', 'bottom', 'left')
+        expect(rect.width).to.be.greaterThan(0)
+      })
+    },
+    'its an element yields a locator': () => {
+      cy.get('.item').first().its('nextElementSibling').should('have.class', 'two').click()
+      expectStatus('item:Two')
+    },
+    'its an element chains like an element subject': () => {
+      cy.get('#text').its('form').submit()
+      expectStatus('submitted:')
+    },
+    'invoke a method that returns another element yields a locator': () => {
+      cy.get('#two').invoke('closest', 'ul').find('li').should('have.length', 3)
+    },
+    'its an HTMLCollection yields a locator for its elements': () => {
+      cy.get('#list').its('children').should('have.length', 3).last().should('have.text', 'Three')
+    },
+    'its a subclass of HTMLCollection yields a locator for its elements': () => {
+      cy.get('#form').its('elements').should('have.length', 5)
+      cy.get('#fruit').its('options').last().should('have.value', 'banana')
+    },
+    'its an empty element list yields a value': () => {
+      cy.get('#table').its('rows').should('be.empty')
+      cy.get('#table').its('rows').then((rows) => {
+        expect(rows).to.have.property('length', 0)
+      })
+
+      cy.get('#outside').its('labels').should('have.property', 'length', 0)
+    },
+    'invoke a method that returns a NodeList yields a locator for its elements': () => {
+      cy.get('#list').invoke('querySelectorAll', '.item').eq(1).should('have.id', 'two')
+    },
+    'its with multiple yields a locator for each element': () => {
+      cy.get('.item').its('nextElementSibling', { multiple: true }).then((siblings) => {
+        expect(siblings).to.have.length(3)
+        cy.wrap(siblings[0]).should('have.id', 'two')
+        cy.wrap(siblings[1]).should('have.text', 'Three')
+        expect(siblings[2]).to.be.null
+      })
+    },
+    'invoke reruns a method with side effects each time its locator is used': () => {
+      cy.get('#table').invoke('insertRow').then(($row) => {
+        cy.get('#table').its('rows.length').then((rows) => {
+          cy.wrap($row).should('exist')
+          cy.get('#table').its('rows.length').should('eq', rows + 1)
+        })
+      })
+    },
+    'its an object with prototype getters yields their values': () => {
+      cy.get('#text').its('validity').should('include', { valid: true, valueMissing: false, typeMismatch: false })
+    },
+    'its a DOMTokenList yields its values': () => {
+      cy.get('#two').its('classList').should('include', { 0: 'item', 1: 'two', length: 2, value: 'item two' })
+    },
+    'its a CSSStyleDeclaration yields its values': () => {
+      cy.get('#scroller').its('style').should('include', { height: '50px', overflow: 'auto' })
+    },
+    'invoke a nested method': () => cy.get('#two').first().invoke('classList.contains', 'two').should('be.true'),
+    'invoke yields what a returned promise resolves to': () => cy.document().invoke('hasStorageAccess').should('be.a', 'boolean'),
+    'invoke fails when a returned promise rejects': () => {
+      cy.on('fail', (err) => {
+        // FontFaceSet.load rejects a font it can't parse with a SyntaxError
+        expect(err.name).to.eq('SyntaxError')
+      })
+
+      cy.document().invoke({ multiple: false, timeout: 100 }, 'fonts.load', 'not a font').then(() => {
+        throw new Error('expected .invoke() to fail')
+      })
     },
     'each acts on each element': () => {
-      cy.get('.item').each(($el) => {
-        if ($el.hasClass('two')) {
+      cy.get('.item').each(($el, index) => {
+        if (index === 1) {
           cy.wrap($el).click()
         }
       })
@@ -92,16 +203,33 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         cy.root().should('have.id', 'list')
       })
     },
-    'a snapshot fails loudly on what it can\'t answer': () => {
+    'a locator fails loudly when it\'s used directly': () => {
       cy.get('#two').then(($el) => {
-        expect(() => $el[0]).to.throw('is not supported on a subject from the experimental driver')
-        expect(() => $el.css('color')).to.throw('`.css(\'color\')` is not supported')
-        expect(() => $el.find('span')).to.throw('`.find()` is not supported')
+        expect(() => $el.css('color')).to.throw('`.css()` can\'t be used on an element locator')
+        expect(() => $el.find('span')).to.throw('`.find()` can\'t be used on an element locator')
+        expect(() => expect($el).to.have.text('Two')).to.throw('An element locator can\'t be asserted on directly')
       })
     },
-    'should(callback)': () => {
+    'locators can\'t be compared': () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('Locators can\'t be compared')
+      })
+
+      cy.get('#two').then(($el) => {
+        cy.get('#two').should('eq', $el).then(() => {
+          throw new Error('expected the comparison to fail')
+        })
+      })
+    },
+    'should(callback) on a locator fails': () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('can\'t take a callback when the subject is an element locator')
+      })
+
       cy.get('#two').should(($el) => {
-        expect($el).to.have.text('Two')
+        expect($el).to.exist
+      }).then(() => {
+        throw new Error('expected the callback to fail')
       })
     },
   },
@@ -261,20 +389,19 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         expect(err.message).to.include('This element `<li#two.item.two>` is not visible').and.include('Computed: `display: none`')
       })
 
-      cy.get('#two').invoke('attr', 'style', 'display: none')
+      cy.get('#two').invoke('setAttribute', 'style', 'display: none')
       cy.get('#two', { timeout: 100 }).should('be.visible').then(() => {
         throw new Error('expected the assertion to fail')
       })
     },
     'have.css': () => cy.get('#scroller').should('have.css', 'overflow', 'auto').and('not.have.css', 'display', 'none'),
     'have.css retries until the style changes': () => {
-      cy.get('#scroller').invoke('attr', 'style', 'height: 50px; overflow: hidden')
+      cy.get('#scroller').invoke('setAttribute', 'style', 'height: 50px; overflow: hidden')
       cy.get('#scroller').should('have.css', 'overflow', 'hidden')
     },
-    '.css() in a should callback': () => cy.get('#two').should(($el) => expect($el.css('display')).to.eq('list-item')),
     '.css() in a then callback': () => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('`.css(\'display\')` is not supported on a subject from the experimental driver')
+        expect(err.message).to.include('`.css()` can\'t be used on an element locator')
       })
 
       cy.get('#two').then(($el) => $el.css('display')).then(() => {
@@ -354,7 +481,7 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       })
     }
 
-    const pageCookies = () => cy.get('body').invoke('attr', 'data-page-cookie')
+    const pageCookies = () => cy.get('body').invoke('getAttribute', 'data-page-cookie')
 
     it('drops a cookie set for a parent domain', () => {
       visitWritingCookies(['parentKey=value; Domain=foobar.com; Path=/'])
@@ -379,6 +506,375 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
           expect(String(pageCookie).split('; ').filter((cookie) => cookie.startsWith('pathKey=')).sort()).to.deep.eq(remaining)
         })
       })
+    })
+  })
+
+  describe('its and invoke on an array of elements', () => {
+    const expectFailure = (done: Mocha.Done, ...messages: string[]) => {
+      cy.on('fail', (err) => {
+        messages.forEach((message) => expect(err.message).to.include(message))
+        done()
+      })
+    }
+
+    it('suggests multiple or a single element when .its() reads a path the array lacks', (done) => {
+      expectFailure(done,
+        'property: `textContent` does not exist on your subject',
+        'To read `textContent` from each element, pass `{ multiple: true }`',
+        '`cy.first()` or use a path such as `.its(\'0.textContent\')`')
+
+      cy.get('.item').its('textContent', { timeout: 100 })
+    })
+
+    it('suggests multiple or a single element when .invoke() calls a method the array lacks', (done) => {
+      expectFailure(done,
+        'property: `getAttribute` does not exist on your subject',
+        'To call `getAttribute` on each element, pass `{ multiple: true }`',
+        '`.invoke(\'0.getAttribute\')`')
+
+      cy.get('.item').invoke({ multiple: false, timeout: 100 }, 'getAttribute', 'id')
+    })
+
+    it('suggests multiple or a single element when an assertion on an array\'s missing property fails', (done) => {
+      expectFailure(done,
+        'expected undefined to equal \'One\'',
+        'To read `textContent` from each element, pass `{ multiple: true }`')
+
+      cy.get('.item').its('textContent', { timeout: 100 }).should('eq', 'One')
+    })
+
+    it('suggests dropping the index when .its() indexes a single element', (done) => {
+      expectFailure(done,
+        'property: `0.textContent` does not exist on your subject',
+        'The subject is a single element, not an array, so `cy.its()` looked for `0.textContent` on the element itself. Use `.its(\'textContent\')`.')
+
+      cy.get('#two').its('0.textContent', { timeout: 100 })
+    })
+
+    it('suggests dropping the index when an assertion on an indexed single element fails', (done) => {
+      expectFailure(done,
+        'expected undefined to equal \'Two\'',
+        'Use `.its(\'textContent\')`.')
+
+      cy.get('#two').its('0.textContent', { timeout: 100 }).should('eq', 'Two')
+    })
+
+    it('suggests using the subject when .its() reads index 0 of a single element', (done) => {
+      expectFailure(done, 'Use the subject as it is, without `.its(0)`.')
+
+      cy.get('#two').its(0, { timeout: 100 })
+    })
+
+    it('suggests have.length when an assertion on a single element\'s length fails', (done) => {
+      expectFailure(done,
+        'expected undefined to equal 1',
+        'To check how many elements a query found, use `.should(\'have.length\', n)`.')
+
+      cy.get('#two').its('length', { timeout: 100 }).should('eq', 1)
+    })
+
+    it('suggests dropping the index when .invoke() indexes a single element', (done) => {
+      expectFailure(done, 'Use `.invoke(\'getAttribute\')`.')
+
+      cy.get('#two').invoke({ multiple: false, timeout: 100 }, '0.getAttribute', 'id')
+    })
+
+    it('fails { multiple: true } on a single element', (done) => {
+      expectFailure(done, '`cy.its()` was passed `{ multiple: true }`, which should only be used when the subject is an array')
+
+      cy.get('#two').its('textContent', { multiple: true, timeout: 100 })
+    })
+  })
+
+  describe('cy.evaluate', () => {
+    const expectFailure = (done: Mocha.Done, message: string) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include(message)
+        done()
+      })
+    }
+
+    it('yields what the callback returns in the AUT\'s window', () => {
+      cy.evaluate(() => window.auditStore.getState().users[7].name).should('eq', 'Ada Lovelace')
+    })
+
+    it('passes args as the first argument', () => {
+      cy.evaluate({ args: { id: 7 } }, ({ id }) => window.auditStore.getState().users[id].name).should('eq', 'Ada Lovelace')
+    })
+
+    it('passes the elements a locator finds, then args', () => {
+      cy.get('.item').evaluate({ args: { separator: ', ' } }, (els: HTMLElement[], { separator }) => els.map((el) => el.textContent).join(separator))
+      .should('eq', 'One, Two, Three')
+    })
+
+    it('chains off any command that yields elements', () => {
+      const ids = (els: HTMLElement[]) => els.map((el) => el.id || el.textContent)
+
+      cy.contains('li', 'Two').evaluate(ids).should('deep.equal', ['two'])
+      cy.get('.item').first().evaluate(ids).should('deep.equal', ['One'])
+      cy.get('.item').last().evaluate(ids).should('deep.equal', ['Three'])
+      cy.get('#list').find('.two').evaluate(ids).should('deep.equal', ['two'])
+      cy.get('#two').siblings().evaluate(ids).should('deep.equal', ['One', 'Three'])
+      cy.getByRole('button', { name: 'Role button', native: false }).evaluate(ids).should('deep.equal', ['role-button'])
+      cy.get('#host').shadow().find('#in-shadow').evaluate(ids).should('deep.equal', ['in-shadow'])
+    })
+
+    it('reads a custom element\'s class property', () => {
+      cy.get('audit-slider').evaluate(([slider]: (HTMLElement & { value: number })[]) => slider.value).should('eq', 40)
+    })
+
+    it('reads a property the app set on an element', () => {
+      cy.get('#list').evaluate(([list]) => list.__vue_app__.config.globalProperties.$store.state.user).should('eq', 'Grace Hopper')
+    })
+
+    it('passes the document after cy.document()', () => {
+      cy.document().evaluate((doc: Document) => [doc.title, doc === document]).should('deep.equal', ['Audit Page', true])
+    })
+
+    it('passes the window after cy.window(), or the value at the path .its() added', () => {
+      cy.window().evaluate({ args: { id: 7 } }, (win: Window, { id }) => win.auditStore.getState().users[id].name).should('eq', 'Ada Lovelace')
+      cy.window().its('auditStore').evaluate((store: Window['auditStore']) => store.getState().users[7].name).should('eq', 'Ada Lovelace')
+    })
+
+    it('awaits a returned promise', () => {
+      cy.evaluate(() => new Promise((resolve) => setTimeout(() => resolve('resolved'), 50))).should('eq', 'resolved')
+      cy.evaluate(async () => 'async').should('eq', 'async')
+    })
+
+    it('yields undefined, and what toJSON returns, as JSON.stringify does', () => {
+      cy.evaluate(() => ({ missing: undefined, at: new Date(0), list: [1, 'two'] }))
+      .should('deep.equal', { missing: undefined, at: '1970-01-01T00:00:00.000Z', list: [1, 'two'] })
+    })
+
+    it('resolves a name the callback doesn\'t declare to the page\'s global', () => {
+      cy.evaluate(() => {
+        window.elements = 'the page\'s global'
+
+        // @ts-expect-error - a bare global, which the call's own variables mustn't shadow
+        return elements
+      }).should('eq', 'the page\'s global')
+    })
+
+    it('runs the callback again only when an assertion retries it', () => {
+      cy.evaluate(() => window.auditCalls = (window.auditCalls ?? 0) + 1)
+      cy.evaluate(() => window.auditCalls).should('eq', 1)
+      cy.evaluate(() => window.auditCalls = (window.auditCalls ?? 0) + 1).should('eq', 4)
+    })
+
+    it('retries a callback that throws until it stops', () => {
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          win.setTimeout(() => win.lateStore = { value: 'ready' }, 300)
+        },
+      })
+
+      cy.evaluate(() => window.lateStore.value).should('eq', 'ready')
+    })
+
+    it('fails with the error the callback threw', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('The `cy.evaluate()` callback threw an error in the AUT:\n\n> TypeError: no store yet')
+        done()
+      })
+
+      // long enough for the first call to come back, which a slow browser can take more than 100ms to do
+      cy.evaluate({ timeout: 1000 }, () => {
+        throw new TypeError('no store yet')
+      })
+    })
+
+    it('fails naming the callback when its promise never settles', (done) => {
+      expectFailure(done, '`cy.evaluate()` is waiting for its callback to finish in the AUT. If the callback returns a promise, the promise hasn\'t settled.')
+
+      cy.evaluate({ timeout: 300 }, () => new Promise(() => {}))
+    })
+
+    it('fails when timeout isn\'t a number', (done) => {
+      expectFailure(done, '`cy.evaluate()` only accepts a `number` for its `timeout` option. You passed: `soon`')
+
+      // @ts-expect-error - a string timeout
+      cy.evaluate({ timeout: 'soon' }, () => 'ready')
+    })
+
+    it('shows the callback in the console props when it fails', (done) => {
+      let evaluateLog
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'evaluate') {
+          evaluateLog = log
+        }
+      })
+
+      cy.on('fail', () => {
+        const { props } = evaluateLog.invoke('consoleProps')
+
+        expect(props.Function).to.include('no store yet')
+        expect(props).not.to.have.property('Yielded')
+        done()
+      })
+
+      cy.evaluate({ timeout: 1000 }, () => {
+        throw new TypeError('no store yet')
+      })
+    })
+
+    it('shows only what the last attempt yielded in the console props', (done) => {
+      let evaluateLog
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'evaluate') {
+          evaluateLog = log
+        }
+      })
+
+      cy.on('fail', () => {
+        expect(evaluateLog.invoke('consoleProps').props).not.to.have.property('Yielded')
+        done()
+      })
+
+      // yields once, then the assertion retries it and it throws
+      cy.evaluate({ timeout: 1000 }, () => {
+        window.auditCalls = (window.auditCalls ?? 0) + 1
+
+        if (window.auditCalls > 1) {
+          throw new TypeError('the store reset')
+        }
+
+        return window.auditCalls
+      }).should('eq', 2)
+    })
+
+    it('doesn\'t log with { log: false }', () => {
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => logNames.push(attrs.name))
+      cy.evaluate({ log: false }, () => window.auditStore.getState().users[7].name).should('eq', 'Ada Lovelace')
+      cy.then(() => expect(logNames).not.to.include('evaluate'))
+    })
+
+    it('fails without a callback', (done) => {
+      expectFailure(done, '`cy.evaluate()` must be passed a callback function, optionally after an options object.')
+
+      // @ts-expect-error - a selector instead of a callback
+      cy.evaluate('#list')
+    })
+
+    it('fails when args holds a function', (done) => {
+      expectFailure(done, '`cy.evaluate()` only takes arguments that can be sent to the AUT as JSON')
+
+      cy.evaluate({ args: { onSave: () => {} } }, ({ onSave }) => typeof onSave)
+    })
+
+    it('fails with the query\'s error when it finds no elements', (done) => {
+      expectFailure(done, 'Expected to find element: `.not-an-item`, but never found it.')
+
+      cy.get('.not-an-item', { timeout: 100 }).evaluate((els) => els.length)
+    })
+
+    it('retries while a property on the window path is missing, then names it', (done) => {
+      expectFailure(done, 'The subject of `cy.evaluate()` doesn\'t exist: `window.checkout` is `undefined` in the AUT.')
+
+      cy.window().its('checkout.total').evaluate({ timeout: 1000 }, (total) => total)
+    })
+
+    it('retries while a property on the window path throws when read, then names it', (done) => {
+      expectFailure(done, 'The subject of `cy.evaluate()` can\'t be read: reading `window.lockedStore` in the AUT threw:\n\n> the store is locked')
+
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          Object.defineProperty(win, 'lockedStore', {
+            get () {
+              throw new Error('the store is locked')
+            },
+          })
+        },
+      })
+
+      cy.window().its('lockedStore.value').evaluate({ timeout: 1000 }, (value) => value)
+    })
+
+    it('waits for a window path the app sets later', () => {
+      cy.visit(AUDIT_PAGE, {
+        onLoad (win) {
+          win.setTimeout(() => win.lateStore = { value: 'ready' }, 300)
+        },
+      })
+
+      cy.window().its('lateStore').evaluate((store: Window['lateStore']) => store.value).should('eq', 'ready')
+    })
+
+    it('yields a deep value up to its depth limit', () => {
+      cy.evaluate(() => {
+        let value: Record<string, unknown> = { leaf: 'Ada Lovelace' }
+
+        for (let depth = 0; depth < 25; depth++) {
+          value = { child: value }
+        }
+
+        return value
+      }).then((value) => {
+        let node: any = value
+
+        for (let depth = 0; depth < 21; depth++) {
+          node = node.child
+        }
+
+        expect(node).to.eq('[Object]')
+      })
+    })
+
+    it('fails when the result is too large to send to the test', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned a value larger than 1,000,000 characters of JSON')
+
+      cy.evaluate(() => Array.from({ length: 50000 }, (_, id) => ({ id, name: 'Ada Lovelace', email: 'ada.lovelace@example.com' })))
+    })
+
+    it('waits for the page a callback navigates to before the next command', () => {
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => logNames.push(attrs.name))
+      cy.evaluate(() => {
+        location.assign('experimental-driver-audit.html?page=2')
+      })
+
+      cy.evaluate(() => location.search).then((search) => {
+        expect(search).to.eq('?page=2')
+        expect(logNames).to.include('page load')
+      })
+    })
+
+    it('fails without running the callback again when the page unloads before it finishes', (done) => {
+      expectFailure(done, 'The page unloaded before the callback finished, so it has no result to yield.')
+
+      cy.evaluate(() => {
+        location.assign('experimental-driver-audit.html?page=2')
+
+        return new Promise(() => {})
+      })
+    })
+
+    it('fails when the callback returns an element', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.evaluate(() => document.body)
+    })
+
+    it('fails when the callback returns a list of elements', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.get('.item').evaluate((els) => els)
+    })
+
+    it('fails when the callback returns a subclass of an element list', (done) => {
+      expectFailure(done, 'The `cy.evaluate()` callback returned an element, which can\'t be sent to the test')
+
+      cy.get('#fruit').evaluate(([select]: HTMLSelectElement[]) => select.options)
+    })
+
+    it('fails when chained off a value from the test', (done) => {
+      expectFailure(done, '`cy.evaluate()` can only be chained off elements, a document or a window from the AUT')
+
+      cy.wrap({ id: 7 }).evaluate(() => 1)
     })
   })
 

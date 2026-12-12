@@ -90,7 +90,8 @@ function retryQuery (command: $Command, ret: any, cy: $Cy) {
   const options = {
     timeout: command.get('timeout'),
     error: null,
-    _log: command.get('_log'),
+    // the log a remote subject's resolved elements are recorded on, for its snapshot to highlight
+    _log: command.get('_log') ?? command.getLastLog(),
   }
 
   const onRetry = () => {
@@ -500,18 +501,22 @@ export class CommandQueue extends Queue<$Command> {
       // store the previous timeout
       const prevTimeout = this.cy.timeout()
 
-      // If we have created a timeout but are in an unstable state, clear the
-      // timeout in favor of the on load timeout already running.
-      if (!this.state('isStable')) {
-        this.cy.clearTimeout()
-      }
-
       // store the current runnable
       const runnable = this.state('runnable')
+
+      // If we have created a timeout but are in an unstable state, clear the
+      // timeout in favor of the on load timeout already running.
+      if (this.state('isStable') === false) {
+        this.cy.clearTimeout()
+      } else if (!runnable.state) {
+        // Commands that time themselves clear the timer, and timeout() won't restart a cleared one
+        runnable.resetTimeout()
+      }
 
       Cypress.action('cy:command:start', command)
 
       return Cypress.action('cy:command:start:async', command)
+      .then(() => this.cy.driver.beforeCommand?.())
       .then(() => this.runCommand(command)!)
       .then(() => {
         // each successful command invocation should

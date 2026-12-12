@@ -14,6 +14,8 @@ import { patchDocumentCookie } from './patches/cross-origin/cookies'
 import { patchFetch } from './patches/cross-origin/fetch'
 import { patchXmlHttpRequest as patchCrossOriginXmlHttpRequest } from './patches/cross-origin/xmlHttpRequest'
 import { patchXmlHttpRequest } from './patches/xmlHttpRequest'
+import { patchAttachShadow } from './patches/attachShadow'
+import { patchFieldSetters } from './patches/fieldSetters'
 import type { RequestCredentials } from './patches/cross-origin/utils'
 import { createTimers } from './timers'
 
@@ -67,6 +69,12 @@ const toReportedError = (value: unknown): RemoteUncaughtException['error'] => {
   return { message: `An unknown error has occurred: ${value}` }
 }
 
+// snapshots cover the AUT and the frames inside it, never the runner's own top frame
+if (window !== window.top) {
+  patchAttachShadow(window)
+  patchFieldSetters(window)
+}
+
 // what the driver calls in the AUT over the automation protocol
 const api: Record<string, (...args: any[]) => unknown> = {}
 
@@ -89,6 +97,9 @@ if (isAut) {
 if (isAut && isHttp) {
   // synchronous, so window:before:load reaches the driver before the page's scripts run
   requestSync('POST', route('before-load'), { url: location.href })
+
+  // the test's window:before:load handlers run after this script, which is registered first
+  api.reportPageHookErrors = (errors: unknown) => requestSync('POST', route('page-hook-errors'), { errors })
 }
 
 if (isAut && isHttp && cypressRemoteAutConfig.reportErrors) {

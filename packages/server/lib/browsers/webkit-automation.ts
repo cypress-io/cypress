@@ -14,8 +14,10 @@ import type { CDPSocketServer } from '@packages/socket'
 import { WebKitCDPBridge } from './webkit-cdp-bridge'
 import { AUT_FRAME_NAME_IDENTIFIER, isRunnerFrameName } from '@packages/types'
 import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
+import { FINAL_FRAME_HOLD_FILTER } from '../video_filters'
 import { RemoteTabs, WebKitRemoteAgent } from '../automation/commands/remote_agent'
 import { RemoteVisit } from '../automation/commands/remote_visit'
+import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
 import type { AutScripts } from '../automation/commands/remote_visit'
 import { RemoteClock } from '../automation/commands/remote_clock'
 import { answerRemoteDialog, isRemoteDialogType } from '../automation/commands/remote_dialogs'
@@ -68,13 +70,15 @@ export class WebKitAutomation {
     addPreloadScript: async (source) => {
       const script = await this.page.addInitScript({ content: source })
 
-      // older playwright-webkit can't remove an init script, so there onBeforeLoad also runs on later AUT loads
-      return async () => script?.dispose?.()
+      return () => script.dispose()
     },
+    // Playwright awaits a promise the expression returns
     evaluateInAut: (expression) => this.getAutFrame().evaluate(expression),
   }
 
   private remoteVisit = new RemoteVisit(this.autScripts)
+
+  private remotePageHooks = new RemotePageHooks(this.autScripts)
 
   private remoteClock = new RemoteClock(this.autScripts)
 
@@ -208,6 +212,9 @@ export class WebKitAutomation {
       writeVideoFrame: () => {
         throw new Error('writeVideoFrame called, but WebKit does not support streaming frame data.')
       },
+      // WebKit's recording stops when the page closes, so let the page paint its final state first.
+      // The second animation frame only starts once the first one has been painted.
+      flushFrames: () => this.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))),
       async restart () {
         // WebKit records to a page-scoped Playwright video that is finalized on page close, so a
         // single controller cannot be restarted to record a second spec. Instead of re-using the
@@ -220,7 +227,8 @@ export class WebKitAutomation {
         // otherwise compressing with all these dupe frames can take a really long time
         // https://stackoverflow.com/q/37088517/3474615
         outputOptions: ['-vsync vfr'],
-        videoFilters: 'mpdecimate',
+        // WebKit's recording holds the last frame by repeating it, and mpdecimate drops those repeats, so hold it again
+        videoFilters: `mpdecimate,${FINAL_FRAME_HOLD_FILTER}`,
       },
       startedVideoCapture,
     })
@@ -625,6 +633,10 @@ export class WebKitAutomation {
         return await this.remoteVisit.beforeLoad(data)
       case 'remote:visit:on:load':
         return await this.remoteVisit.onLoad(data)
+      case 'remote:page:hooks:before:load':
+        return await this.remotePageHooks.setBeforeLoad(data.hooks)
+      case 'remote:page:hooks:on:load':
+        return await this.remotePageHooks.onLoad(data.hooks)
       case 'remote:agent':
         return await this.remoteTabs.call(data, () => this.remoteAgent.call(this.getAutFrame(), data))
       case 'focus:browser:window':

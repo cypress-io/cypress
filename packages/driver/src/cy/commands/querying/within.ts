@@ -3,7 +3,7 @@ import _ from 'lodash'
 import { $Command } from '../../../cypress/command'
 import $errUtils from '../../../cypress/error_utils'
 import group from '../../logGroup'
-import { isRemoteElement, isRemoteSubject, resolveRemoteSubject } from '../../remote'
+import { isRemoteSubject, resolveRemoteSubject } from '../../remote'
 
 export default (Commands, Cypress, cy, state) => {
   const withinFn = (subject, fn) => {
@@ -108,14 +108,14 @@ export default (Commands, Cypress, cy, state) => {
           $errUtils.throwErrByPath('within.invalid_argument', { onFail: log })
         }
 
-        // the callback gets a snapshot of a remote subject; the queries inside it are scoped by its steps
-        if (isRemoteSubject(subject) && !isRemoteElement(subject)) {
-          return resolveRemoteSubject(Cypress, subject).then((resolved) => {
-            if (resolved.length > 1) {
-              $errUtils.throwErrByPath('within.multiple_elements', { args: { num: resolved.length }, onFail: log })
+        // the queries inside the callback are scoped by the locator's steps
+        if (isRemoteSubject(subject)) {
+          return resolveRemoteSubject(Cypress, subject).then(({ length }) => {
+            if (length > 1) {
+              $errUtils.throwErrByPath('within.multiple_elements', { args: { num: length }, onFail: log })
             }
 
-            return withinFn(resolved, fn)
+            return withinFn(subject, fn)
           })
         }
 

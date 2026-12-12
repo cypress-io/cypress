@@ -2079,6 +2079,10 @@ describe('lib/browsers/chrome', () => {
     it('disables HTTPS-First balanced mode', () => {
       expect(chrome._getDefaultChromePreferences().default).toHaveProperty('https_first_balanced_mode_enabled', false)
     })
+
+    it('disables password leak detection', () => {
+      expect(chrome._getDefaultChromePreferences().default).toHaveProperty(['profile', 'password_manager_leak_detection'], false)
+    })
   })
 
   describe('#_getChromePreferencesWithDefaults', () => {
