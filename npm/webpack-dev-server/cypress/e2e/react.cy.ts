@@ -136,7 +136,8 @@ for (const project of WEBPACK_REACT) {
       cy.getByRole('button', { name: 'Create new spec' }).should('be.visible').click()
 
       cy.getByRole('dialog', { native: false }).within(() => {
-        cy.get('input').clear().type('src/App.cy.jsx')
+        cy.get('input').clear()
+        cy.get('input').type('src/App.cy.jsx')
         cy.contains('button', 'Create spec').click()
       })
 
