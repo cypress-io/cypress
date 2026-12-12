@@ -844,6 +844,63 @@ cy
     })
 }
 
+// CypressTriggerEventConstructorTests
+{
+  cy.get('canvas').trigger('mousedown') // $ExpectType Chainable<JQuery<HTMLCanvasElement>>
+  cy.get('canvas').trigger('mousedown', { eventConstructor: 'MouseEvent', button: 0, clientX: 40 })
+  cy.get('canvas').trigger('mousedown', 'center', { eventConstructor: 'MouseEvent', button: 0 })
+  cy.get('canvas').trigger('mousedown', 10, 20, { eventConstructor: 'PointerEvent', pointerId: 1 })
+  cy.get('input').trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Enter' })
+  cy.get('div').trigger('my-custom-event', { eventConstructor: 'CustomEvent', detail: { id: 42 } })
+
+  // A name outside the suggestions, or one held in a `string`, still compiles: the
+  // driver looks it up on the application's window at runtime
+  cy.get('div').trigger('beforeinput', { eventConstructor: 'TextEvent' })
+  const triggerWith = (constructorName: string) => {
+    cy.get('div').trigger('mousedown', { eventConstructor: constructorName })
+    cy.get('div').trigger('my-custom-event', { eventConstructor: constructorName })
+    const options: Partial<Cypress.TriggerOptions> = { eventConstructor: constructorName }
+
+    cy.get('div').trigger('mousedown', options)
+
+    const stringName: Cypress.TriggerEventConstructor = constructorName // $ExpectError
+  }
+
+  cy.get('div').trigger('mousedown', { eventConstructor: 1 }) // $ExpectError
+  cy.get('div').trigger('my-custom-event', { eventConstructor: 1 }) // $ExpectError
+
+  const knownName: Cypress.TriggerEventConstructor = 'WheelEvent'
+
+  cy.get('div').trigger('wheel', { eventConstructor: knownName, deltaY: 120 })
+  const typoName: Cypress.TriggerEventConstructor = 'MouseEvnt' // $ExpectError
+
+  // Lists the union exactly: a missing name or an extra one fails to compile
+  const allNames: Record<Cypress.TriggerEventConstructor, true> = {
+    Event: true,
+    UIEvent: true,
+    MouseEvent: true,
+    PointerEvent: true,
+    WheelEvent: true,
+    DragEvent: true,
+    KeyboardEvent: true,
+    FocusEvent: true,
+    InputEvent: true,
+    CompositionEvent: true,
+    TouchEvent: true,
+    CustomEvent: true,
+    ClipboardEvent: true,
+    AnimationEvent: true,
+    TransitionEvent: true,
+    SubmitEvent: true,
+    ProgressEvent: true,
+    MessageEvent: true,
+    StorageEvent: true,
+    HashChangeEvent: true,
+    PopStateEvent: true,
+    ErrorEvent: true,
+  }
+}
+
 // CypressClockTests
 {
   // timestamp

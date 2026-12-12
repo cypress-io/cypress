@@ -4445,6 +4445,39 @@ declare namespace Cypress {
   }
 
   /**
+   * Names of DOM event constructors that `.trigger()` can build an event with,
+   * offered as suggestions for the `eventConstructor` option.
+   *
+   * `.trigger()` looks the name up on the application's `window` and calls it with
+   * `new`, so any constructor that window defines works, including ones not listed here.
+   * A name the window doesn't define fails the command. `TouchEvent` is only defined in
+   * browsers with touch support, such as Chromium-based browsers.
+   */
+  type TriggerEventConstructor =
+    | 'Event'
+    | 'UIEvent'
+    | 'MouseEvent'
+    | 'PointerEvent'
+    | 'WheelEvent'
+    | 'DragEvent'
+    | 'KeyboardEvent'
+    | 'FocusEvent'
+    | 'InputEvent'
+    | 'CompositionEvent'
+    | 'TouchEvent'
+    | 'CustomEvent'
+    | 'ClipboardEvent'
+    | 'AnimationEvent'
+    | 'TransitionEvent'
+    | 'SubmitEvent'
+    | 'ProgressEvent'
+    | 'MessageEvent'
+    | 'StorageEvent'
+    | 'HashChangeEvent'
+    | 'PopStateEvent'
+    | 'ErrorEvent'
+
+  /**
    * Options to change the default behavior of .trigger()
    */
   interface TriggerOptions extends Loggable, Timeoutable, ActionableOptions {
@@ -4461,11 +4494,21 @@ declare namespace Cypress {
      */
     cancelable: boolean
     /**
-     * The type of the event you want to trigger
+     * The name of the constructor to build the event with, such as `'MouseEvent'` or
+     * `'KeyboardEvent'`. It is looked up on the application's `window`, so any event
+     * constructor that window defines is accepted; the names in
+     * {@link Cypress.TriggerEventConstructor} are suggested.
+     *
+     * Pass the constructor that matches the event whenever you pass event properties.
+     * The default plain `Event` knows none of them, so it attaches every property as-is
+     * to an event of the wrong type: a `mousedown` with `button` or `clientX` should use
+     * `'MouseEvent'`, and a `keydown` with `key` should use `'KeyboardEvent'`.
      *
      * @default 'Event'
+     * @example
+     *    cy.get('canvas').trigger('mousedown', { eventConstructor: 'MouseEvent', button: 0, clientX: 40 })
      */
-    eventConstructor: string
+    eventConstructor: TriggerEventConstructor | (string & {})
   }
 
   /**
