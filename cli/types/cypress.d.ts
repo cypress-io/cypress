@@ -14,6 +14,12 @@ declare namespace Cypress {
   interface JQueryWithSelector<TElement = HTMLElement> extends JQuery<TElement> {
     selector?: string | null
   }
+  /**
+   * The property names of the DOM element in a jQuery subject: `'validationMessage'` and `'files'`
+   * for `JQuery<HTMLInputElement>`, `'href'` for `JQuery<HTMLAnchorElement>`. `never` for any other subject.
+   * `.invoke('prop', name)` offers these names as completions.
+   */
+  type JQueryElementPropertyName<Subject> = Subject extends JQuery<infer E> ? keyof E & string : never
 
   interface PrevSubjectMap<O = unknown> {
     optional: O
@@ -1726,9 +1732,47 @@ declare namespace Cypress {
     hash(options?: Partial<Loggable & Timeoutable>): Chainable<string>
 
     /**
-     * Invoke a function on the previously yielded subject.
+     * Read a property of the DOM element in a jQuery subject, with jQuery's `.prop()`.
+     * Unlike reading it in a `.then()` callback, this retries with the assertion that follows
+     * and shows in the Command Log.
+     *
+     * Property names of the element type autocomplete (`'validationMessage'`, `'files'` and
+     * `'scrollWidth'` on an `<input>`, `'href'` on an `<a>`), and any other name is accepted,
+     * for custom elements and expando properties. The yielded value is typed `any`.
      *
      * @see https://on.cypress.io/invoke
+     * @example
+     *    cy.get('#name').invoke('prop', 'validationMessage').should('eq', 'Please fill out this field.')
+     *    cy.get('.list').invoke('prop', 'scrollHeight').should('be.greaterThan', 100)
+     */
+    invoke(
+      functionName: 'prop',
+      propertyName: Subject extends JQuery<any> ? JQueryElementPropertyName<Subject> | (string & {}) : never,
+    ): Chainable
+    invoke(
+      options: Partial<Loggable & Timeoutable>,
+      functionName: 'prop',
+      propertyName: Subject extends JQuery<any> ? JQueryElementPropertyName<Subject> | (string & {}) : never,
+    ): Chainable
+
+    /**
+     * Invoke a function on the previously yielded subject, and yield what it returns.
+     *
+     * On a jQuery subject, this calls jQuery methods, so it reads the DOM in a way that retries with
+     * the assertion that follows: `.invoke('text')` and `.invoke('html')` yield `string`,
+     * `.invoke('val')` yields `string | number | string[] | undefined`, `.invoke('attr', name)`
+     * yields `string | undefined`, and `.invoke('width')`, `.invoke('height')` and
+     * `.invoke('outerWidth')` yield `number | undefined`.
+     *
+     * The yielded type comes from the method's last overload, which for jQuery methods is the
+     * getter. Setter forms such as `.invoke('val', 'Jane')` and `.invoke('attr', 'name', 'value')`
+     * yield the jQuery subject at run time but are typed as the getter's value, and
+     * `.invoke('css', name)` yields a string at run time but is typed `JQuery.PlainObject<string>`.
+     *
+     * @see https://on.cypress.io/invoke
+     * @example
+     *    cy.get('h1').invoke('text').should('eq', 'Welcome')
+     *    cy.wrap({ total: () => 42 }).invoke('total').should('eq', 42)
      */
     invoke<K extends keyof Subject, F extends ((...args: any[]) => any) & Subject[K], R = ReturnType<F>>(
       functionName: K,

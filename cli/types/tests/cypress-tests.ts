@@ -482,6 +482,65 @@ declare namespace Cypress {
   cy.get('.trigger-input-range').invoke('val', 25) // $ExpectType Chainable<string | number | string[] | undefined>
 }
 
+// CypressInvokeDomReadTests
+{
+  // the element's property names are what .invoke('prop', name) offers as completions
+  const inputProperty: Cypress.JQueryElementPropertyName<JQuery<HTMLInputElement>> = 'validationMessage'
+  const filesProperty: Cypress.JQueryElementPropertyName<JQuery<HTMLInputElement>> = 'files'
+  const anchorProperty: Cypress.JQueryElementPropertyName<JQuery<HTMLAnchorElement>> = 'href'
+  // @ts-expect-error a div has no href
+  const divProperty: Cypress.JQueryElementPropertyName<JQuery<HTMLDivElement>> = 'href'
+  // @ts-expect-error not a property of an input
+  const madeUpProperty: Cypress.JQueryElementPropertyName<JQuery<HTMLInputElement>> = 'notAProperty'
+
+  type NonDomPropertyName = Cypress.JQueryElementPropertyName<{ prop: () => number }> // $ExpectType never
+
+  cy.get('#name').invoke('prop', 'validationMessage') // $ExpectType Chainable<any>
+  cy.get('input').invoke('prop', 'files') // $ExpectType Chainable<any>
+  cy.get('a').invoke('prop', 'href') // $ExpectType Chainable<any>
+  cy.get('.list').invoke('prop', 'innerText') // $ExpectType Chainable<any>
+  cy.get('.list').invoke('prop', 'scrollWidth') // $ExpectType Chainable<any>
+  cy.get('input').invoke({ timeout: 10000 }, 'prop', 'validationMessage') // $ExpectType Chainable<any>
+  cy.get('input').invoke({ log: false }, 'prop', 'files') // $ExpectType Chainable<any>
+
+  // custom element and expando properties still compile
+  cy.get('user-card').invoke('prop', 'userName') // $ExpectType Chainable<any>
+  cy.get('input').invoke({ log: false }, 'prop', 'reactFiberKey') // $ExpectType Chainable<any>
+
+  // a computed name, and code that relies on the any it yields, still compile
+  const propertyName = ['scrollTop', 'scrollLeft'][0]
+
+  cy.get('.list').invoke('prop', propertyName) // $ExpectType Chainable<any>
+  cy.get('input[type=file]').invoke('prop', 'files').then((files) => files[0].name)
+
+  // assertions chain off the result
+  cy.get('.list').invoke('prop', 'scrollWidth').should('be.greaterThan', 10)
+  cy.get('#name').invoke('prop', 'validationMessage').should('eq', 'Please fill out this field.')
+  cy.get('a').invoke('prop', 'href').should('include', '/users/jane-doe')
+
+  // other jQuery reads, as they are typed by the generic overload
+  cy.get('h1').invoke('text') // $ExpectType Chainable<string>
+  cy.get('.bio').invoke('html') // $ExpectType Chainable<string>
+  cy.get('input').invoke('val') // $ExpectType Chainable<string | number | string[] | undefined>
+  cy.get('a').invoke('attr', 'href') // $ExpectType Chainable<string | undefined>
+  cy.get('.list').invoke('outerWidth') // $ExpectType Chainable<number | undefined>
+  cy.get('.list').invoke('width') // $ExpectType Chainable<number | undefined>
+  cy.get('.list').invoke('height') // $ExpectType Chainable<number | undefined>
+  cy.get('h1').invoke({ timeout: 10000 }, 'text') // $ExpectType Chainable<string>
+  cy.get('h1').invoke('text').should('eq', 'Welcome back, Jane')
+
+  // setters and css(name) keep their existing types, to stay backward compatible
+  cy.get('input').invoke('prop', 'value', 'Jane Doe') // $ExpectType Chainable<any>
+  cy.get('input').invoke('val', 'Jane Doe') // $ExpectType Chainable<string | number | string[] | undefined>
+  cy.get('a').invoke('attr', 'href', '/users/jane-doe') // $ExpectType Chainable<string | undefined>
+  cy.get('h1').invoke('css', 'color') // $ExpectType Chainable<PlainObject<string>>
+
+  // a 'prop' method on a non-DOM subject still goes through the generic overload
+  cy.wrap({ prop: (name: string) => name.length }).invoke('prop', 'id') // $ExpectType Chainable<number>
+  cy.wrap({ fn: (): number => 1 }).invoke('fn') // $ExpectType Chainable<number>
+  cy.wrap({ fn: (): number => 1 }).invoke({ log: false }, 'fn') // $ExpectType Chainable<number>
+}
+
 cy.wrap({ foo: ['bar', 'baz'] })
   .its('foo')
   .then(([first, second]) => {
