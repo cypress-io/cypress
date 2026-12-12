@@ -1104,6 +1104,154 @@ describe('CdpFetchTransport', () => {
       })
     })
 
+    // Chrome decides whether a document may load in a frame from the headers the
+    // origin sent, even when continueResponse overrides them, so removing a
+    // frame-blocking header has to be fulfilled.
+    // https://github.com/cypress-io/cypress/issues/35666
+    describe('encoding a document whose frame-blocking headers middleware changed', () => {
+      const decodePausedDocument = (codec: ReturnType<typeof createCdpFetchCodec>, options: {
+        responseHeaders: Protocol.Fetch.HeaderEntry[]
+        originalBody?: Buffer
+        documentPause?: boolean
+        bodySkipped?: boolean
+        responseCode?: number
+        redirectPause?: boolean
+      }) => {
+        const request: CdpFetchTransportRequest = {
+          id: 'network-1',
+          url: 'https://app.example.test/login?error',
+          method: 'GET',
+          headers: {},
+          initialPriority: 'VeryHigh',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        }
+
+        codec.decodeRequest(request)
+
+        return codec.decodeResponse({
+          ...request,
+          requestId: 'fetch-request',
+          responseCode: options.responseCode ?? 403,
+          responseStatusText: '',
+          responseHeaders: options.responseHeaders,
+          ...(options.documentPause ?? true ? { documentPause: true } : {}),
+          ...(options.redirectPause ? { redirectPause: true } : {}),
+          originalBodyDigest: digestBody(options.originalBody ?? Buffer.alloc(0)),
+          ...(options.bodySkipped ? { bodySkipped: true } : {}),
+        })
+      }
+
+      it('fulfills an empty document whose X-Frame-Options middleware removed', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseHeaders: [
+            { name: 'X-Frame-Options', value: 'DENY' },
+            { name: 'Date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' },
+          ],
+        })
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: undefined,
+          headers: { date: 'Wed, 09 Dec 2026 16:29:02 GMT' },
+        })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseCode).toBe(403)
+        expect(encoded.responseHeaders).toStrictEqual([{ name: 'date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' }])
+        expect(encoded.body).toBeUndefined()
+      })
+
+      it('fulfills a document with its origin body when middleware stripped frame-ancestors from its CSP', () => {
+        const codec = createCdpFetchCodec()
+        const originalBody = Buffer.from('{"error":"invalid_state"}')
+        const response = decodePausedDocument(codec, {
+          originalBody,
+          responseHeaders: [
+            { name: 'Content-Type', value: 'application/json' },
+            { name: 'Content-Security-Policy', value: 'default-src \'self\'; frame-ancestors \'none\'' },
+          ],
+        })
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: originalBody,
+          headers: { 'content-type': 'application/json', 'content-security-policy': 'default-src \'self\'' },
+        })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.body).toBe(originalBody.toString('base64'))
+      })
+
+      it('fulfills a 304 that a handler changed to a 200 when middleware removed X-Frame-Options', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseCode: 304,
+          responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }],
+        })
+
+        const encoded = codec.encodeResponse({ ...response, statusCode: 200, body: undefined, headers: {} })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseCode).toBe(200)
+      })
+
+      it('continues a document whose frame-blocking headers middleware left alone', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseHeaders: [{ name: 'Date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' }],
+        })
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: undefined,
+          headers: { 'date': 'Wed, 09 Dec 2026 16:29:02 GMT', 'x-custom': 'yes' },
+        })
+
+        expect(encoded.fulfilled).toBe(false)
+      })
+
+      it.each([
+        {
+          pause: 'a response that is not a document',
+          options: { documentPause: false },
+          body: Buffer.alloc(0),
+        },
+        {
+          pause: 'a document whose body was never read',
+          options: { bodySkipped: true },
+          body: Buffer.alloc(0),
+        },
+        {
+          pause: 'a document whose non-empty origin body middleware did not hand back',
+          options: { originalBody: Buffer.from('<p>denied</p>') },
+          body: undefined,
+        },
+        // Chrome fills a 304 from its cache, which a fulfilled response would
+        // replace with an empty body.
+        {
+          pause: 'a 304 for a cached document',
+          options: { responseCode: 304 },
+          body: undefined,
+        },
+        {
+          pause: 'a document redirect',
+          options: { responseCode: 302, redirectPause: true },
+          body: '',
+        },
+      ])('continues $pause even when middleware removed X-Frame-Options', ({ options, body }) => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          ...options,
+          responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }],
+        })
+
+        const encoded = codec.encodeResponse({ ...response, body, headers: {} })
+
+        expect(encoded.fulfilled).toBe(false)
+      })
+    })
+
     // A body we cannot prove came from the origin has to be fulfilled, or a
     // rewrite would be silently dropped in favor of the origin bytes.
     it('fulfills a response pause with no origin body digest to compare against', () => {
@@ -3730,6 +3878,54 @@ describe('CdpFetchTransport', () => {
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
       })
+    })
+
+    // https://github.com/cypress-io/cypress/issues/35666
+    it('fulfills an empty document when middleware removes its X-Frame-Options', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept })
+      const onRequestPaused = await startTransport(transport, client)
+
+      httpIntercept.use(async (req, next) => {
+        const response = await next(req)
+
+        return { ...response, body: undefined, headers: { date: 'Wed, 09 Dec 2026 16:29:02 GMT' } }
+      })
+
+      const handled = onRequestPaused(createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        url: 'https://app.example.test/login?error',
+      }))
+
+      await tick()
+
+      const response = createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        url: 'https://app.example.test/login?error',
+        responseStatusCode: 403,
+      })
+
+      response.responseHeaders = [
+        { name: 'X-Frame-Options', value: 'DENY' },
+        { name: 'Content-Length', value: '0' },
+        { name: 'Date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' },
+      ]
+
+      await onRequestPaused(response)
+
+      await handled
+
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 403,
+        responsePhrase: 'Forbidden',
+        responseHeaders: [{ name: 'date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' }],
+      })
+
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
     })
 
     it('fetches the response body while the pause is still valid, even when nothing reads it', async () => {
