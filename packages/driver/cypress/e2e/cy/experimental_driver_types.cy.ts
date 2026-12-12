@@ -6,9 +6,11 @@ const PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-audit.html
 
 type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false
 
-type SubjectOf<C> = C extends Cypress.Chainable<infer S> ? S : never
-
 const expectExactType = <Actual, Expected>(..._notExpected: Equals<Actual, Expected> extends true ? [] : [actualTypeDiffers: never]) => {}
+
+// `expectYield<string>()(cy.wrap('Jane'))` fails to compile unless the chain yields exactly `string`, and
+// returns the chain, so assertions chain straight off it
+const expectYield = <Expected>() => <S>(chain: Cypress.Chainable<S>, ..._notExpected: Equals<S, Expected> extends true ? [] : [yieldsAnotherType: never]) => chain
 
 const kindOf = (value: unknown) => Reflect.get(Object(value), '__cypressLocator')
 
@@ -59,21 +61,15 @@ describe('experimental driver: the types match what commands yield', () => {
 
   it('an alias yields what it holds', () => {
     cy.wrap({ name: 'Jane Doe' }).as('user')
-    const user = cy.get<{ name: string }>('@user')
-
-    expectExactType<SubjectOf<typeof user>, { name: string }>()
-    user.its('name').should('eq', 'Jane Doe')
+    expectYield<{ name: string }>()(cy.get<{ name: string }>('@user')).its('name').should('eq', 'Jane Doe')
   })
 
   it('cy.document() yields a document locator', () => {
-    const document = cy.document()
-
-    expectExactType<SubjectOf<typeof document>, Cypress.DocumentLocator>()
-    document.then((subject) => {
+    expectYield<Cypress.DocumentLocator>()(cy.document()).then((subject) => {
       expect(kindOf(subject)).to.eq('document')
     })
 
-    document.its('title').should('eq', 'Audit Page')
+    cy.document().its('title').should('eq', 'Audit Page')
   })
 
   it('.each() passes an element locator for each element', () => {
@@ -86,28 +82,15 @@ describe('experimental driver: the types match what commands yield', () => {
   })
 
   it('.its() and .invoke() read the element, and yield any', () => {
-    const validationMessage = cy.get('#text').its('validationMessage')
-    const id = cy.get('#text').invoke('getAttribute', 'id')
-    const ids = cy.get('li.item').invoke({ multiple: true }, 'getAttribute', 'class')
-
-    expectExactType<SubjectOf<typeof validationMessage>, any>()
-    expectExactType<SubjectOf<typeof id>, any>()
-    expectExactType<SubjectOf<typeof ids>, any>()
-
-    validationMessage.should('eq', '')
-    id.should('eq', 'text')
-    ids.should('deep.equal', ['item', 'item two', 'item'])
-    cy.get('li').its('0.textContent').should('eq', 'One')
+    expectYield<any>()(cy.get('#text').its('validationMessage')).should('eq', '')
+    expectYield<any>()(cy.get('#text').invoke('getAttribute', 'id')).should('eq', 'text')
+    expectYield<any>()(cy.get('li.item').invoke({ multiple: true }, 'getAttribute', 'class')).should('deep.equal', ['item', 'item two', 'item'])
+    expectYield<any>()(cy.get('li').its('0.textContent')).should('eq', 'One')
   })
 
   it('subjects that aren\'t locators keep their public types', () => {
-    const total = cy.wrap({ total: (): number => 42 }).invoke('total')
-    const name = cy.wrap({ name: 'Jane Doe' }).its('name')
-
-    expectExactType<SubjectOf<typeof total>, number>()
-    expectExactType<SubjectOf<typeof name>, string>()
-    total.should('eq', 42)
-    name.should('eq', 'Jane Doe')
+    expectYield<number>()(cy.wrap({ total: (): number => 42 }).invoke('total')).should('eq', 42)
+    expectYield<string>()(cy.wrap({ name: 'Jane Doe' }).its('name')).should('eq', 'Jane Doe')
 
     cy.wrap(['Jane Doe', 'John Doe']).each((fullName: string) => {
       expect(fullName).to.match(/Doe$/)
