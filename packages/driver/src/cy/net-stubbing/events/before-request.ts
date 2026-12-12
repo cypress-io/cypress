@@ -9,7 +9,7 @@ import {
   SERIALIZABLE_REQ_PROPS,
 } from '../types'
 
-import { parseJsonBody, stringifyJsonBody } from './utils'
+import { lowercaseHttpHeaderKeys, parseJsonBody, stringifyJsonBody } from './utils'
 import {
   validateStaticResponse,
   parseStaticResponseShorthand,
@@ -49,6 +49,8 @@ export const onBeforeRequest: HandlerFn<CyHttpMessages.IncomingRequest> = (Cypre
   const { data: req, requestId, subscription } = frame
   const { routeId } = subscription
   const route = getRoute(routeId)
+
+  req.headers = lowercaseHttpHeaderKeys(req.headers)
 
   const bodyParsed = parseJsonBody(req)
 
