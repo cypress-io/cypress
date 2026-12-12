@@ -15,6 +15,7 @@ import { cypressSessions } from '../../lib/cypress-sessions'
 import { privilegedCommandsManager } from '../../lib/privileged-commands/privileged-commands-manager'
 import * as plugins from '../../lib/plugins'
 import { render } from '../../lib/template_engine'
+import { remoteSnapshots } from '../../lib/automation/commands/remote_snapshot'
 
 const expressStubs = vi.hoisted(() => {
   return {
@@ -1069,5 +1070,94 @@ describe('lib/routes', () => {
         expect(res.sendStatus).toHaveBeenCalledWith(500)
       })
     })
+  })
+
+  describe('remote snapshot routes', () => {
+    const route = (path: string) => {
+      const router = makeRouter()
+
+      // Safe because the routes only call the router's get, post, all and use
+      expressStubs.Router.mockReturnValue(router as any)
+
+      // Safe because the snapshot routes read only these members of each
+      createCommonRoutes({
+        config: {
+          clientRoute: '/__/',
+          namespace: '__cypress',
+          experimentalDriver: true,
+          baseUrl: 'http://localhost:3500',
+          port: 59123,
+        } as Cfg,
+        getSpec: vi.fn().mockReturnValue({}),
+        getNetworkProxy: () => ({ handleHttpRequest: () => {} } as unknown as NetworkProxy),
+        nodeProxy: {} as HttpProxy,
+        onError: () => {},
+        remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
+        socketAllowed: makeSocketAllowed(),
+        isBrowserNetworkMode: () => false,
+        testingType: 'e2e',
+      })
+
+      const args = router.get.mock.calls.find((call) => call[0] === path)
+
+      return args?.[args.length - 1]
+    }
+
+    const runnerRequest = (id: string) => {
+      return makeRequest({
+        params: { id },
+        proxiedUrl: `http://localhost:59123/__cypress/remote-snapshots/${id}`,
+        headers: { 'sec-fetch-site': 'same-origin' },
+      })
+    }
+
+    it('passes a failed snapshot read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getCompressed').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/:id')(runnerRequest('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
+    })
+
+    it('passes a failed canvas image read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getImage').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/images/:id')(runnerRequest('8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
+    })
+
+    const refused = [
+      { name: 'a page on the AUT origin', proxiedUrl: 'http://localhost:3500/__cypress/remote-snapshots/', secFetchSite: 'same-origin' },
+      { name: 'a page on another site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: 'cross-site' },
+      { name: 'a request with no Sec-Fetch-Site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: undefined },
+    ]
+
+    for (const { name, proxiedUrl, secFetchSite } of refused) {
+      it(`refuses a snapshot and its canvas image to ${name}`, async () => {
+        const getCompressed = vi.spyOn(remoteSnapshots, 'getCompressed')
+        const getImage = vi.spyOn(remoteSnapshots, 'getImage')
+
+        for (const [path, id] of [['/__cypress/remote-snapshots/:id', '3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'], ['/__cypress/remote-snapshots/images/:id', '8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d']]) {
+          const sendStatus = vi.fn()
+          const req = makeRequest({ params: { id }, proxiedUrl: `${proxiedUrl}${id}`, headers: secFetchSite ? { 'sec-fetch-site': secFetchSite } : {} })
+
+          await route(path)(req, { sendStatus }, vi.fn())
+
+          expect(sendStatus).toHaveBeenCalledWith(403)
+        }
+
+        expect(getCompressed).not.toHaveBeenCalled()
+        expect(getImage).not.toHaveBeenCalled()
+      })
+    }
   })
 })

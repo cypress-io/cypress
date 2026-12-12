@@ -31,6 +31,10 @@ export const getRunnerRemoteAgentContents = () => {
   return getRunnerContents('cypress_remote_agent.js')
 }
 
+export const getRunnerRemoteSnapshotContents = () => {
+  return getRunnerContents('cypress_remote_snapshot.js')
+}
+
 export const getRunnerRemoteClockContents = () => {
   return getRunnerContents('cypress_remote_clock.js')
 }

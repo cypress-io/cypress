@@ -36,6 +36,7 @@ import { create as createRetries } from '../cy/retries'
 import type { IStability } from '../cy/stability'
 import { create as createStability } from '../cy/stability'
 import type { ISnapshots } from '../cy/snapshots'
+import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import { create as createSnapshots } from '../cy/snapshots'
 import { $Command } from './command'
 import { CommandQueue } from './command_queue'
@@ -163,7 +164,7 @@ type ICyFocused = Omit<
 
 type ICySnapshots = Omit<
   ISnapshots,
-  'onCssModified' | 'onBeforeWindowLoad'
+  'onCssModified' | 'onBeforeWindowLoad' | 'createSnapshot'
 >
 
 // How many times each runnable has started. Hooks are reused across tests and retries,
@@ -219,7 +220,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   aliasNotFoundFor: IAliases['aliasNotFoundFor']
   getXhrTypeByAlias: IAliases['getXhrTypeByAlias']
 
-  createSnapshot: ISnapshots['createSnapshot']
+  createSnapshot: (...args: Parameters<ISnapshots['createSnapshot']>) => ReturnType<ISnapshots['createSnapshot']> | RemoteSnapshot
   detachDom: ISnapshots['detachDom']
   getStyles: ISnapshots['getStyles']
 
@@ -299,17 +300,25 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     const retries = createRetries(Cypress, state, this.timeout, this.clearTimeout, this.whenStable, onFinishAssertions)
 
     this.retry = retries.retry
-    this.retryIfCommandAUTOriginMismatch = retries.retryIfCommandAUTOriginMismatch
+    this.retryIfCommandAUTOriginMismatch = (fn, timeout) => {
+      // a driver that reaches the AUT through automation can run the command whatever the AUT's origin
+      return this.driver.readsAutDirectly ? retries.retryIfCommandAUTOriginMismatch.call(this, fn, timeout) : Promise.try(fn)
+    }
 
     const jquery = createJQuery(state)
 
-    this.$$ = jquery.$$
+    this.$$ = (selector, context?) => {
+      this.driver.beforeJquery?.(selector, context)
+
+      return jquery.$$(selector, context)
+    }
+
     this.getRemotejQueryInstance = jquery.getRemotejQueryInstance
 
     const location = createLocation(state)
 
     this.getRemoteLocation = location.getRemoteLocation
-    this.getCrossOriginRemoteLocation = location.getCrossOriginRemoteLocation
+    this.getCrossOriginRemoteLocation = (win?) => location.getCrossOriginRemoteLocation(win, this.driver.getAutUrl)
 
     const focused = createFocused(state)
 
@@ -331,8 +340,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     const timer = createTimer(Cypress)
 
-    this.pauseTimers = timer.pauseTimers
-    this.resetTimer = timer.reset
+    this.pauseTimers = (shouldPause) => (this.driver.pauseTimers ?? timer.pauseTimers)(shouldPause)
+    this.resetTimer = () => (this.driver.resetTimers ?? timer.reset)()
 
     const { expect } = createChai!(specWindow, state, this.assert)
 
@@ -347,9 +356,17 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.aliasNotFoundFor = aliases.aliasNotFoundFor
     this.getXhrTypeByAlias = aliases.getXhrTypeByAlias
 
-    const snapshots = createSnapshots(this.$$, state)
+    const snapshots = createSnapshots(jquery.$$, state)
 
-    this.createSnapshot = snapshots.createSnapshot
+    this.createSnapshot = (name?, $elToHighlight?, preprocessedSnapshot?, relatedLog?) => {
+      // a spec bridge's snapshot arrives already taken
+      if (this.driver.takeSnapshot && !preprocessedSnapshot) {
+        return this.driver.takeSnapshot(name, relatedLog)
+      }
+
+      return snapshots.createSnapshot(name, $elToHighlight, preprocessedSnapshot, relatedLog)
+    }
+
     this.detachDom = snapshots.detachDom
     this.getStyles = snapshots.getStyles
 
@@ -381,7 +398,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     handleCrossOriginCookies(Cypress)
 
-    // last, since the driver can replace members set above
     this.driver = createDriver(Cypress, this, state)
   }
 

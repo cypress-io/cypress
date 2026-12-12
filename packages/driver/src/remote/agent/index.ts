@@ -61,9 +61,13 @@ import type {
   ResolveArgs,
   ResolveResult,
   RoleMiss,
+  SnapshotArgs,
+  SnapshotCanvasesArgs,
+  SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -319,7 +323,12 @@ const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveR
 
 // The server reads the element by reference to ask CDP which frame it owns, or
 // the string as the reason there isn't one
-const frameOwner = (steps: readonly QueryStep[]): HTMLElement | string => {
+const frameOwner = (steps: readonly QueryStep[]): Element | string => {
+  // a snapshot names the cross-origin iframes it found by index
+  if (isSnapshotFrameSteps(steps)) {
+    return snapshotFrameOwner(steps)
+  }
+
   const el = runSteps(steps).get(0)
 
   if (!el) {
@@ -949,8 +958,50 @@ const serializeError = (err: any): AgentError => {
   }
 }
 
+// A subject inside an iframe below the AUT, which the server marks before a snapshot so the
+// capture of its frame can highlight it. Keyed by mark, since a capture can start while an earlier
+// one is still reaching this frame.
+const KEPT_MARKS = 8
+const snapshotMarks = new Map<string, Element[]>()
+
+// the subject was found with these steps just before, so failing now only costs the highlight
+const subjectElements = (steps: QueryStep[]) => {
+  try {
+    return runSteps(steps).toArray()
+  } catch (err) {
+    return []
+  }
+}
+
+const snapshot = (context: AgentContext, { capture, steps, mark }: SnapshotArgs) => {
+  const highlight = new Set<Element>(steps?.length ? subjectElements(steps) : [])
+
+  if (mark) {
+    snapshotMarks.get(mark)?.forEach((el) => highlight.add(el))
+    snapshotMarks.delete(mark)
+  }
+
+  return captureForServer(capture, highlight, mark)
+}
+
+const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
+  snapshotMarks.set(mark, subjectElements(steps))
+
+  // a capture that never reached this frame leaves its mark behind
+  for (const old of snapshotMarks.keys()) {
+    if (snapshotMarks.size <= KEPT_MARKS) break
+
+    snapshotMarks.delete(old)
+  }
+
+  return null
+}
+
 const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
+  snapshot,
+  snapshotMark,
+  snapshotCanvases: (context: AgentContext, { capture }: SnapshotCanvasesArgs) => captureCanvases(capture),
   click: (context: AgentContext, args: ClickArgs) => click(context, args),
   check,
   type,

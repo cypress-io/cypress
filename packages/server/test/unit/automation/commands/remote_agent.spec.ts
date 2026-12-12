@@ -10,6 +10,7 @@ import { evaluateInFrameContext } from '../../../../lib/automation/helpers/evalu
 
 type MockedSendDebuggerCommand = SendDebuggerCommand & Mock
 
+const INSTALLED_LEVEL = `window.__cypressAgent !== undefined ? 'agent' : window.__cypressSnapshot !== undefined ? 'snapshot' : 'none'`
 const page = { source: '(els) => els.length', args: { id: 7 }, hasArgs: true, subject: { kind: 'elements' as const }, timeout: 4000 }
 const pageRequest = { method: 'pageCall', context: { config: {} }, args: { steps: [{ type: 'get', selector: 'li' }] }, page }
 const pageTargets = 'window.__cypressAgent.pageTargets({"config":{}}, [{"type":"get","selector":"li"}])'
@@ -23,10 +24,11 @@ describe('remote:agent automation command', () => {
   // @ts-expect-error - partial mock of the frame
   const frame: Protocol.Page.Frame = { id: 'aut' }
   const request = { method: 'resolve', context: { config: {} }, args: [{ type: 'get', selector: '#input' }] }
-  const expression = `__cypressAgent.call("resolve", {"config":{}}, [{"type":"get","selector":"#input"}])`
+  const expression = `window.__cypressAgent.call("resolve", {"config":{}}, [{"type":"get","selector":"#input"}])`
 
   let send: MockedSendDebuggerCommand
   let installedWorlds: Set<number>
+  let snapshotWorlds: Set<number>
   let contexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription>
   let nextWorldId: number
   let ownerResult: Protocol.Runtime.RemoteObject
@@ -42,6 +44,7 @@ describe('remote:agent automation command', () => {
   beforeEach(() => {
     contexts = new Map()
     installedWorlds = new Set()
+    snapshotWorlds = new Set()
     nextWorldId = 10
     ownerResult = { type: 'object', subtype: 'node', objectId: 'iframe-object' }
 
@@ -60,11 +63,17 @@ describe('remote:agent automation command', () => {
         return { result: { type: 'undefined' } }
       }
 
-      if (params?.expression === 'window.__cypressAgent !== undefined') {
-        return { result: { type: 'boolean', value: installedWorlds.has(params.contextId) } }
+      if (params?.expression === 'snapshot source') {
+        snapshotWorlds.add(params.contextId)
+
+        return { result: { type: 'undefined' } }
       }
 
-      if (params?.expression?.startsWith('__cypressAgent.frameOwner')) {
+      if (params?.expression === INSTALLED_LEVEL) {
+        return { result: { type: 'string', value: installedWorlds.has(params.contextId) ? 'agent' : snapshotWorlds.has(params.contextId) ? 'snapshot' : 'none' } }
+      }
+
+      if (params?.expression?.startsWith('window.__cypressAgent.frameOwner') || params?.expression?.startsWith('(window.__cypressAgent ?? window.__cypressSnapshot).frameOwner')) {
         return { result: ownerResult }
       }
 
@@ -79,7 +88,7 @@ describe('remote:agent automation command', () => {
       return { result: { type: 'object', value: { ok: true, value: { elements: [] } } } }
     }) as MockedSendDebuggerCommand
 
-    agent = new CdpRemoteAgent(send, contexts, () => Promise.resolve('agent source'))
+    agent = new CdpRemoteAgent(send, contexts, () => Promise.resolve('agent source'), () => Promise.resolve('snapshot source'))
   })
 
   it('loads the agent into an isolated world once and calls it there', async () => {
@@ -88,7 +97,7 @@ describe('remote:agent automation command', () => {
 
     expect(callsTo('Page.createIsolatedWorld')).toEqual([['Page.createIsolatedWorld', { frameId: 'aut', worldName: '__cypress_remote_agent' }]])
     expect(callsTo('Runtime.evaluate').map(([, params]) => params)).toEqual([
-      { contextId: 10, expression: 'window.__cypressAgent !== undefined', returnByValue: true },
+      { contextId: 10, expression: INSTALLED_LEVEL, returnByValue: true },
       { contextId: 10, expression: 'agent source' },
       { contextId: 10, expression, awaitPromise: true, returnByValue: true },
       { contextId: 10, expression, awaitPromise: true, returnByValue: true },
@@ -102,7 +111,7 @@ describe('remote:agent automation command', () => {
     await agent.call(frame, request)
 
     expect(callsTo('Page.createIsolatedWorld')).toEqual([])
-    expect(callsTo('Runtime.evaluate').map(([, params]) => params?.expression)).toEqual(['window.__cypressAgent !== undefined', expression])
+    expect(callsTo('Runtime.evaluate').map(([, params]) => params?.expression)).toEqual([INSTALLED_LEVEL, expression])
   })
 
   it('installs the agent in the preload\'s world when the preload didn\'t', async () => {
@@ -112,7 +121,7 @@ describe('remote:agent automation command', () => {
 
     expect(callsTo('Page.createIsolatedWorld')).toEqual([])
     expect(callsTo('Runtime.evaluate').map(([, params]) => [params?.contextId, params?.expression])).toEqual([
-      [5, 'window.__cypressAgent !== undefined'],
+      [5, INSTALLED_LEVEL],
       [5, 'agent source'],
       [5, expression],
     ])
@@ -136,6 +145,18 @@ describe('remote:agent automation command', () => {
 
     expect(callsTo('Page.createIsolatedWorld')).toHaveLength(2)
     expect(callsTo('Runtime.evaluate').at(-1)?.[1]).toMatchObject({ contextId: 11, expression })
+  })
+
+  it('forgets the worlds navigations destroyed', async () => {
+    for (let navigation = 0; navigation < 5; navigation++) {
+      await agent.call(frame, request)
+      contexts.clear()
+    }
+
+    await agent.call(frame, request)
+
+    expect(Reflect.get(agent, 'worlds').size).toBe(1)
+    expect(Reflect.get(agent, 'installed').size).toBe(1)
   })
 
   it('recreates the world once when the context disappears mid-call', async () => {
@@ -165,10 +186,10 @@ describe('remote:agent automation command', () => {
 
       expect(callsTo('Page.createIsolatedWorld').map(([, params]) => params?.frameId)).toEqual(['aut', 'child'])
       expect(callsTo('Runtime.evaluate').map(([, params]) => [params?.contextId, params?.expression])).toEqual([
-        [10, 'window.__cypressAgent !== undefined'],
+        [10, INSTALLED_LEVEL],
         [10, 'agent source'],
-        [10, '__cypressAgent.frameOwner([{"type":"get","selector":"#pay"}])'],
-        [11, 'window.__cypressAgent !== undefined'],
+        [10, 'window.__cypressAgent.frameOwner([{"type":"get","selector":"#pay"}])'],
+        [11, INSTALLED_LEVEL],
         [11, 'agent source'],
         [11, expression],
       ])
@@ -370,6 +391,53 @@ describe('remote:agent automation command', () => {
     expect(callsTo('Runtime.evaluate')).toEqual([['Runtime.evaluate', { expression: 'window.location.href', contextId: 6 }]])
   })
 
+  describe('snapshots', () => {
+    const snapshotRequest = { method: 'snapshot', context: { config: {} }, args: {}, frames: [{ steps: [{ type: 'snapshotFrame', index: 0 }], selector: 'iframe' }] }
+    const snapshotCall = '(window.__cypressAgent ?? window.__cypressSnapshot).call("snapshot", {"config":{}}, {})'
+
+    it('installs only the snapshot script in a frame that has neither script', async () => {
+      installedWorlds.add(10)
+
+      await agent.call(frame, snapshotRequest)
+
+      expect(callsTo('Runtime.evaluate').map(([, params]) => [params?.contextId, params?.expression])).toEqual([
+        [10, INSTALLED_LEVEL],
+        [10, '(window.__cypressAgent ?? window.__cypressSnapshot).frameOwner([{"type":"snapshotFrame","index":0}])'],
+        [11, INSTALLED_LEVEL],
+        [11, 'snapshot source'],
+        [11, snapshotCall],
+      ])
+    })
+
+    it('installs the agent for a snapshot that finds its subject by steps', async () => {
+      const steps = [{ type: 'get', selector: '#text' }]
+
+      await agent.call(frame, { ...snapshotRequest, args: { steps }, frames: [] })
+
+      expect(callsTo('Runtime.evaluate').map(([, params]) => [params?.contextId, params?.expression])).toEqual([
+        [10, INSTALLED_LEVEL],
+        [10, 'agent source'],
+        [10, `window.__cypressAgent.call("snapshot", {"config":{}}, ${JSON.stringify({ steps })})`],
+      ])
+    })
+
+    it('installs the agent beside the snapshot script when the frame is first acted in', async () => {
+      await agent.call(frame, { ...snapshotRequest, frames: [] })
+      await agent.call(frame, request)
+      await agent.call(frame, { ...snapshotRequest, frames: [] })
+
+      expect(callsTo('Runtime.evaluate').map(([, params]) => [params?.contextId, params?.expression])).toEqual([
+        [10, INSTALLED_LEVEL],
+        [10, 'snapshot source'],
+        [10, snapshotCall],
+        [10, INSTALLED_LEVEL],
+        [10, 'agent source'],
+        [10, expression],
+        [10, snapshotCall],
+      ])
+    })
+  })
+
   describe('over BiDi', () => {
     const callExpression = `(async () => JSON.stringify(await window.__cypressAgent.call("resolve", {"config":{}}, [{"type":"get","selector":"#input"}])))()`
     const guarded = (expr: string) => `window.__cypressAgent === undefined ? "__cypress_remote_agent_missing__" : ${expr}`
@@ -395,7 +463,13 @@ describe('remote:agent automation command', () => {
           return success({ type: 'undefined' })
         }
 
-        if (expression.startsWith('window.__cypressAgent === undefined') && !installed.has(target.context)) {
+        if (expression === 'snapshot source') {
+          installed.add(target.context)
+
+          return success({ type: 'undefined' })
+        }
+
+        if (/^\(?window\.__cypressAgent/.test(expression) && expression.includes('=== undefined ?') && !installed.has(target.context)) {
           return success({ type: 'string', value: '__cypress_remote_agent_missing__' })
         }
 
@@ -409,7 +483,7 @@ describe('remote:agent automation command', () => {
       scriptAddPreloadScript = vi.fn(async () => ({ script: 'preload' }))
 
       // @ts-expect-error - partial mock of the webdriver client
-      bidiAgent = new BidiRemoteAgent({ scriptEvaluate, scriptAddPreloadScript }, () => Promise.resolve('agent source'))
+      bidiAgent = new BidiRemoteAgent({ scriptEvaluate, scriptAddPreloadScript }, () => Promise.resolve('agent source'), () => Promise.resolve('snapshot source'))
     })
 
     it('preloads the agent into its sandbox as a string that only a frame passing the guard evaluates', async () => {
@@ -419,6 +493,16 @@ describe('remote:agent automation command', () => {
 
       expect(params.sandbox).toEqual('__cypress_remote_agent')
       expect(params.functionDeclaration).toContain('(0, eval)("agent source")')
+    })
+
+    it('installs only the snapshot script for a snapshot in a frame that has neither script', async () => {
+      await bidiAgent.call('aut', { method: 'snapshot', context: { config: {} }, args: {} })
+
+      expect(evaluated().map(({ expression }) => expression)).toEqual([
+        '(window.__cypressAgent ?? window.__cypressSnapshot) === undefined ? "__cypress_remote_agent_missing__" : (async () => JSON.stringify(await (window.__cypressAgent ?? window.__cypressSnapshot).call("snapshot", {"config":{}}, {})))()',
+        'snapshot source',
+        '(async () => JSON.stringify(await (window.__cypressAgent ?? window.__cypressSnapshot).call("snapshot", {"config":{}}, {})))()',
+      ])
     })
 
     it('installs the agent in the frame\'s sandbox when it is missing and calls it there', async () => {
