@@ -820,6 +820,10 @@ commands:
         description: optional Cypress Cloud group name suffix (after -force-http1 when set)
         type: string
         default: ''
+      workers:
+        description: optional --workers value; empty runs one Cypress process per container
+        type: string
+        default: ''
       guard:
         description: set to false to skip this job (not relevant to changed files)
         type: boolean
@@ -900,13 +904,19 @@ commands:
               SPEC_ARGS=(--spec "$SPEC")
             fi
 
+            WORKERS="<< parameters.workers >>"
+            WORKER_ARGS=()
+            if [[ -n "$WORKERS" ]]; then
+              WORKER_ARGS=(--workers "$WORKERS")
+            fi
+
             PARALLEL="--parallel --group ${GROUP}"
 
             if [[ -v MAIN_RECORD_KEY ]]; then
               # internal PR
               CYPRESS_RECORD_KEY=$MAIN_RECORD_KEY \
               CYPRESS_INTERNAL_ENABLE_TELEMETRY="true" \
-              yarn $YARN_CMD --record $PARALLEL --browser <<parameters.browser>> --runner-ui "${SPEC_ARGS[@]}"
+              yarn $YARN_CMD --record $PARALLEL --browser <<parameters.browser>> --runner-ui "${SPEC_ARGS[@]}" "${WORKER_ARGS[@]}"
             else
               # external PR
               if [[ -n "$SPEC" ]]; then
@@ -919,7 +929,7 @@ commands:
               if [[ -z "$TESTFILES" ]]; then
                 echo "Empty list of test files"
               fi
-              yarn $YARN_CMD --browser <<parameters.browser>> --spec $TESTFILES --runner-ui
+              yarn $YARN_CMD --browser <<parameters.browser>> --spec $TESTFILES --runner-ui "${WORKER_ARGS[@]}"
             fi
           working_directory: packages/driver
       - sanitize-verify-and-store-mocha-results
@@ -1443,6 +1453,10 @@ commands:
         description: Test command to run to start Cypress tests
         type: string
         default: "npm run e2e"
+      run-args:
+        description: Arguments added after --browser, such as "--workers 3"
+        type: string
+        default: ""
       build-project:
         description: Should the project build script be executed
         type: boolean
@@ -1564,7 +1578,7 @@ commands:
                       name: Run tests using browser "<<parameters.browser>>"
                       working_directory: /tmp/<<parameters.repo>>/<<parameters.folder>>
                       command: |
-                        <<parameters.command>> -- --browser <<parameters.browser>>
+                        <<parameters.command>> -- --browser <<parameters.browser>> <<parameters.run-args>>
             - unless:
                 condition: <<parameters.browser>>
                 steps:
@@ -1583,7 +1597,7 @@ commands:
                       working_directory: /tmp/<<parameters.repo>>
                       command: |
                         source ./ci-ensure-node.sh
-                        <<parameters.command>> -- --browser <<parameters.browser>>
+                        <<parameters.command>> -- --browser <<parameters.browser>> <<parameters.run-args>>
             - unless:
                 condition: <<parameters.browser>>
                 steps:
@@ -2645,8 +2659,15 @@ jobs:
       parallelism:
         type: integer
         default: 5
+      workers:
+        description: optional --workers value
+        type: string
+        default: ''
+      resource_class:
+        type: string
+        default: medium+.gen2
     parallelism: << parameters.parallelism >>
-    resource_class: medium+.gen2
+    resource_class: << parameters.resource_class >>
     steps:
       - run-driver-integration-tests:
           browser: chrome
@@ -2654,6 +2675,7 @@ jobs:
           force-http1: << parameters.force-http1 >>
           spec: << parameters.spec >>
           record-group-suffix: << parameters.record-group-suffix >>
+          workers: << parameters.workers >>
           guard: << pipeline.parameters.run-driver-tests >>
 
   driver-integration-tests-chrome-inject-document-domain:
@@ -2960,6 +2982,7 @@ jobs:
 
   npm-react:
     <<: *defaults
+    resource_class: large.gen2
     steps:
       - halt-if-skipped:
           guard: << pipeline.parameters.run-npm-react-tests >>
@@ -2969,7 +2992,7 @@ jobs:
           command: node scripts/lerna-build.js --scope=@cypress/react
       - run:
           name: Run tests
-          command: yarn test
+          command: yarn cy:run --workers 3
           working_directory: npm/react
       - sanitize-verify-and-store-mocha-results:
           testResultsPath: npm/react/test_results
@@ -3159,7 +3182,15 @@ jobs:
       resource_class:
         type: string
         default: medium+.gen2
+      parallelism:
+        type: integer
+        default: 1
+      run-args:
+        description: Arguments added to cypress run, such as "--workers 2"
+        type: string
+        default: ''
     resource_class: << parameters.resource_class >>
+    parallelism: << parameters.parallelism >>
     steps:
       - restore_cached_workspace
       - clone-repo-and-checkout-branch:
@@ -3177,7 +3208,7 @@ jobs:
       - run:
           name: Run Kitchensink example project
           command: |
-            yarn cypress:run --project /tmp/cypress-example-kitchensink
+            yarn cypress:run --project /tmp/cypress-example-kitchensink << parameters.run-args >>
 
   test-kitchensink-against-staging:
     <<: *defaults
@@ -3444,10 +3475,20 @@ jobs:
 
   test-binary-against-kitchensink-chrome:
     <<: *defaults
+    parameters:
+      <<: *defaultsParameters
+      resource_class:
+        type: string
+        default: large.gen2
+      workers:
+        type: string
+        default: '3'
+    resource_class: << parameters.resource_class >>
     steps:
       - test-binary-against-repo:
           repo: cypress-example-kitchensink
           browser: chrome
+          run-args: --workers << parameters.workers >>
           executor: << parameters.executor >>
 
   test-binary-against-cypress-realworld-app:

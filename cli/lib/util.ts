@@ -225,8 +225,10 @@ const parseOpts = (opts: any): any => {
     'record',
     'runnerUi',
     'runProject',
+    'shard',
     'spec',
-    'tag')
+    'tag',
+    'workers')
 
   if (opts.exit) {
     opts = _.omit(opts, 'exit')

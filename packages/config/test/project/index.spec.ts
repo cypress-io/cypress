@@ -27,6 +27,36 @@ describe('config/src/project/index', () => {
       })
     })
 
+    it('keeps the worker subfolder on a downloadsFolder from setupNodeEvents', () => {
+      const cfg = { workerIndex: 2, downloadsFolder: '/proj/cypress/downloads/worker-2', resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { downloadsFolder: '/proj/artifacts' }, 'e2e').downloadsFolder).toBe('/proj/artifacts/worker-2')
+    })
+
+    it('keeps the worker subfolder once when setupNodeEvents returns other values', () => {
+      const cfg = { workerIndex: 2, downloadsFolder: '/proj/cypress/downloads/worker-2', env: {}, resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { env: { apiUrl: 'https://api.example.com' } }, 'e2e').downloadsFolder).toBe('/proj/cypress/downloads/worker-2')
+    })
+
+    it('keeps the worker subfolder once when setupNodeEvents returns the config it was given', () => {
+      const cfg = { workerIndex: 2, downloadsFolder: '/proj/cypress/downloads/worker-2', resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { ...cfg }, 'e2e').downloadsFolder).toBe('/proj/cypress/downloads/worker-2')
+    })
+
+    it('leaves a per-worker downloadsFolder from setupNodeEvents alone', () => {
+      const cfg = { workerIndex: 2, downloadsFolder: '/proj/cypress/downloads/worker-2', resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { downloadsFolder: '/proj/artifacts/worker-2' }, 'e2e').downloadsFolder).toBe('/proj/artifacts/worker-2')
+    })
+
+    it('leaves a downloadsFolder from setupNodeEvents alone outside --workers', () => {
+      const cfg = { workerIndex: 0, downloadsFolder: '/proj/cypress/downloads', resolved: {} }
+
+      expect(updateWithPluginValues(cfg as any, { downloadsFolder: '/proj/artifacts' }, 'e2e').downloadsFolder).toBe('/proj/artifacts')
+    })
+
     it('ignores experimentalDriver from setupNodeEvents', () => {
       expect(updateWithPluginValues({ experimentalDriver: false } as any, { experimentalDriver: true }, 'e2e')).toEqual({
         experimentalDriver: false,

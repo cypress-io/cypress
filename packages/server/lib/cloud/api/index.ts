@@ -33,6 +33,7 @@ import { transformError } from './axios_middleware/transform_error'
 import { DecryptionError } from './cloud_request_errors'
 import { isNonRetriableCertErrorCode } from '../network/non_retriable_cert_error_codes'
 import { filterRuntimeConfigForRecording } from '../../config'
+import type { CloudWorkerDetails } from '../../modes/run-workers'
 
 // Import cloud validation types for better type safety
 import type {
@@ -288,6 +289,7 @@ type CreateRunOptions = CreateRunRequestType & {
   projectRoot: string
   project: ProjectBase
   timeout?: number
+  workers?: CloudWorkerDetails
 }
 
 // Use cloud validation types for better type safety
@@ -404,6 +406,7 @@ export default {
             'specPattern',
             'tags',
             'testingType',
+            'workers',
           ]),
           runnerCapabilities,
         }

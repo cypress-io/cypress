@@ -54,6 +54,7 @@ const allowList = [
   'runnerUi',
   'noRunnerUi',
   'runProject',
+  'shard',
   'smokeTest',
   'spec',
   'tag',
@@ -62,6 +63,8 @@ const allowList = [
   'userNodePath',
   'userNodeVersion',
   'version',
+  'workerIndex',
+  'workers',
 ] as const
 
 /** Parsed CLI argv object returned by {@link toObject}. */
@@ -365,6 +368,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
     'smoke-test': 'smokeTest',
     'testing-type': 'testingType',
     'posix-exit-codes': 'posixExitCodes',
+    'worker-index': 'workerIndex',
   }
 
   // takes an array of args and converts
@@ -372,7 +376,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   let options = minimist(argv, {
     alias,
     // never cast the following CLI arguments
-    string: ['ci-build-id'],
+    string: ['ci-build-id', 'shard'],
   }) as ParsedCypressArgv
 
   debug('parsed argv options %o', { options })

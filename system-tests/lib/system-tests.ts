@@ -224,6 +224,14 @@ type ExecOptions = {
    */
   outputPath?: string
   /**
+   * Split the run across this many local Cypress processes.
+   */
+  workers?: number
+  /**
+   * Run one share of the specs, such as `'2/4'`.
+   */
+  shard?: string
+  /**
    * Set a run tag.
    */
   tag?: string
@@ -562,6 +570,14 @@ function appendExecHarnessOptionSuffixes (args: string[], options: ExecOptions) 
 
   if (options.passWithNoTests) {
     args.push('--pass-with-no-tests')
+  }
+
+  if (options.workers != null) {
+    args.push(`--workers=${options.workers}`)
+  }
+
+  if (options.shard != null) {
+    args.push(`--shard=${options.shard}`)
   }
 
   if (options.posixExitCodes) {
