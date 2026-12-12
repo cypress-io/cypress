@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as videoCapture from '../../lib/video_capture'
+import { findFfmpeg } from '../../lib/util/ffmpeg'
 import path from 'path'
 import fse from 'fs-extra'
 import os from 'os'
@@ -67,6 +68,16 @@ Output file #0 does not contain any stream\n`
 }
 
 describe('Video Capture', () => {
+  beforeAll(async () => {
+    const ffmpeg = await findFfmpeg()
+
+    if (!ffmpeg.found) {
+      throw new Error(`These specs need an ffmpeg with libx264 on the PATH or at FFMPEG_PATH (${ffmpeg.reason})`)
+    }
+
+    videoCapture.setFfmpegPath(ffmpeg.path)
+  })
+
   afterEach(async () => {
     vi.restoreAllMocks()
 

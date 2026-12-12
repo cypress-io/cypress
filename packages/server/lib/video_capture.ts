@@ -4,7 +4,6 @@ import Debug from 'debug'
 import ffmpeg from 'fluent-ffmpeg'
 import stream from 'stream'
 import Bluebird from 'bluebird'
-import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
 import { fs } from './util/fs'
 import type { ProcessOptions, WriteVideoFrame } from '@packages/types'
 import sizeOf from 'image-size'
@@ -15,9 +14,11 @@ const debugVerbose = Debug('cypress-verbose:server:video')
 // extra verbose logs for logging individual frames
 const debugFrames = Debug('cypress-verbose:server:video:frames')
 
-debug('using ffmpeg from %s', ffmpegPath)
+export function setFfmpegPath (ffmpegPath: string) {
+  debug('using ffmpeg from %s', ffmpegPath)
 
-ffmpeg.setFfmpegPath(ffmpegPath)
+  ffmpeg.setFfmpegPath(ffmpegPath)
+}
 
 const deferredPromise = function () {
   let reject
