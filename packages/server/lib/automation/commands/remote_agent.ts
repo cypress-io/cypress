@@ -26,7 +26,7 @@ const hasSteps = (args: unknown) => {
   return Array.isArray(steps) && steps.length > 0
 }
 
-const SNAPSHOT_METHODS = ['snapshot', 'snapshotCanvases']
+const SNAPSHOT_METHODS = ['snapshot', 'snapshotSerialize', 'snapshotCanvases']
 
 const levelOf = (request: RemoteAgentRequest): AgentLevel => (SNAPSHOT_METHODS.includes(request.method) && !hasSteps(request.args) ? 'snapshot' : 'agent')
 

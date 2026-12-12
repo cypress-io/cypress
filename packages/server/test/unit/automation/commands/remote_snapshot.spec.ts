@@ -14,7 +14,6 @@ const doc = (overrides: Partial<RemoteSnapshotDocument> = {}): RemoteSnapshotDoc
     html: '<!DOCTYPE html><html><head></head><body><p id="greeting">Hello, Ada Lovelace</p></body></html>',
     baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
     scroll: { x: 0, y: 0 },
-    keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'p:qk55l9'],
     elements: {},
     adoptedSheets: [],
     frames: {},
@@ -23,6 +22,45 @@ const doc = (overrides: Partial<RemoteSnapshotDocument> = {}): RemoteSnapshotDoc
 }
 
 const ok = (value: unknown) => ({ ok: true, value })
+
+// the most cross-origin iframes a document names, in it and in its same-origin frames
+const remoteFrameCount = (document: RemoteSnapshotDocument): number => {
+  return Math.max(0, ...Object.values(document.frames).map((frame) => {
+    if (frame.kind === 'remote') {
+      return frame.index + 1
+    }
+
+    return frame.kind === 'document' ? remoteFrameCount(frame.document) : 0
+  }))
+}
+
+type Reply = { ok: boolean, value?: any, error?: { message: string } }
+
+// An agent that answers `snapshot` with what `respond` gives, as the page's copy, and answers
+// `snapshotSerialize` for that capture and frame with the copy's document
+const agent = (respond: (message: string, request: any) => Reply | Promise<Reply>) => {
+  const copies = new Map<string, Reply>()
+  const keyOf = (request: any) => `${request.args.capture}|${JSON.stringify(request.frames)}`
+
+  return vi.fn(async (message: string, request: any): Promise<Reply> => {
+    if (request.method === 'snapshotSerialize') {
+      return copies.get(keyOf(request)) ?? { ok: false, error: { message: 'The page dropped the snapshot before it was read.' } }
+    }
+
+    const reply = await respond(message, request)
+
+    if (request.method !== 'snapshot' || !reply?.ok) {
+      return reply
+    }
+
+    copies.set(keyOf(request), reply)
+
+    return ok({ remoteFrames: remoteFrameCount(reply.value) })
+  })
+}
+
+// answers each snapshot with the next of `replies`
+const inOrder = (...replies: Reply[]) => () => replies.shift() ?? { ok: false, error: { message: 'no more replies' } }
 
 const UUID = /^[0-9a-f-]{36}$/
 const capture = expect.stringMatching(UUID)
@@ -35,10 +73,35 @@ describe('remote snapshot store', () => {
 
   const storedFiles = async () => (await fs.promises.readdir(dir, { recursive: true }).catch(() => [])).filter((file) => /\.(?:json\.gz|png)$/.test(file))
 
-  const read = async (id: string) => {
+  const unzip = (compressed: Buffer) => JSON.parse(String(zlib.gunzipSync(compressed)))
+
+  // a snapshot with its markups filled in, as the runner reads it
+  const read = async (id: string): Promise<RemoteSnapshotDocument | undefined> => {
     const compressed = await store.getCompressed(id)
 
-    return compressed && JSON.parse(String(zlib.gunzipSync(compressed)))
+    if (!compressed) {
+      return undefined
+    }
+
+    const snapshot: RemoteSnapshotDocument = unzip(compressed)
+    const documents = (document: RemoteSnapshotDocument): RemoteSnapshotDocument[] => {
+      return [document, ...Object.values(document.frames).flatMap((frame) => (frame.kind === 'document' ? documents(frame.document) : []))]
+    }
+
+    for (const document of documents(snapshot)) {
+      if (document.markup) {
+        const markup = await store.getMarkup(document.markup)
+
+        if (!markup) {
+          return undefined
+        }
+
+        document.html = unzip(markup).html
+        delete document.markup
+      }
+    }
+
+    return snapshot
   }
 
   beforeEach(async () => {
@@ -52,7 +115,7 @@ describe('remote snapshot store', () => {
   })
 
   it('captures the page and stores it under a random id', async () => {
-    const automate = vi.fn().mockResolvedValue(ok(doc()))
+    const automate = agent(() => ok(doc()))
     const { id } = await store.capture(automate, { context: {} })
 
     expect(id).toMatch(UUID)
@@ -61,7 +124,7 @@ describe('remote snapshot store', () => {
   })
 
   it('passes a subject in the AUT to the capture as steps', async () => {
-    const automate = vi.fn().mockResolvedValue(ok(doc()))
+    const automate = agent(() => ok(doc()))
     const steps = [{ type: 'get', selector: '#greeting' }]
 
     await store.capture(automate, { context: {}, highlight: { frames: [], steps } })
@@ -72,7 +135,7 @@ describe('remote snapshot store', () => {
   it('marks a subject in an iframe first and passes the mark to every capture', async () => {
     const frames = [{ steps: [{ type: 'get', selector: '#cross' }], selector: '#cross' }]
     const steps = [{ type: 'get', selector: '#child-check' }]
-    const automate = vi.fn((message, { method, frames: hops }) => {
+    const automate = agent((message, { method, frames: hops }) => {
       if (method === 'snapshotMark') {
         return Promise.resolve(ok(null))
       }
@@ -90,7 +153,7 @@ describe('remote snapshot store', () => {
   })
 
   it('captures cross-origin iframes through the frame hop, and notes the ones it could not', async () => {
-    const automate = vi.fn((message, { frames }) => {
+    const automate = agent((message, { frames }) => {
       if (!frames.length) {
         return Promise.resolve(ok(doc({ frames: { 3: { kind: 'remote', index: 0 }, 5: { kind: 'remote', index: 1 } } })))
       }
@@ -111,7 +174,7 @@ describe('remote snapshot store', () => {
   })
 
   it('captures the cross-origin iframes inside a same-origin iframe', async () => {
-    const automate = vi.fn((message, { frames }) => {
+    const automate = agent((message, { frames }) => {
       if (!frames.length) {
         return Promise.resolve(ok(doc({ frames: { 3: { kind: 'document', document: doc({ frames: { 4: { kind: 'remote', index: 0 } } }) } } })))
       }
@@ -127,14 +190,14 @@ describe('remote snapshot store', () => {
 
   it('captures the page without a highlight when the subject in an iframe is gone', async () => {
     const frames = [{ steps: [{ type: 'get', selector: '#cross' }], selector: '#cross' }]
-    const automate = vi.fn((message, { method }) => {
+    const automate = agent((message, { method }) => {
       return Promise.resolve(method === 'snapshotMark' ? { ok: false, error: { message: 'Could not find `#cross`: it was removed from the page' } } : ok(doc()))
     })
 
     const { id } = await store.capture(automate, { context: {}, highlight: { frames, steps: [{ type: 'get', selector: '#child-check' }] } })
 
     expect(await read(id)).toEqual(doc())
-    expect(automate).toHaveBeenLastCalledWith('remote:agent', { method: 'snapshot', context: {}, args: { capture }, frames: [] })
+    expect(automate).toHaveBeenCalledWith('remote:agent', { method: 'snapshot', context: {}, args: { capture }, frames: [] })
   })
 
   it('reads the page for one capture at a time', async () => {
@@ -143,7 +206,7 @@ describe('remote snapshot store', () => {
     const firstHop = new Promise<void>((resolve) => {
       release = resolve
     })
-    const automate = vi.fn(async (message, { frames, args }) => {
+    const automate = agent(async (message, { frames, args }) => {
       const name = args.steps?.[0]?.selector ?? 'none'
 
       calls.push(`${frames.length ? 'hop' : 'snapshot'} ${name}`)
@@ -168,13 +231,116 @@ describe('remote snapshot store', () => {
   })
 
   it('rejects when the page itself could not be captured', async () => {
-    const automate = vi.fn().mockResolvedValue({ ok: false, error: { message: 'the page is navigating' } })
+    const automate = agent(() => ({ ok: false, error: { message: 'the page is navigating' } }))
 
     await expect(store.capture(automate, { context: {} })).rejects.toThrow('the page is navigating')
   })
 
+  it('asks for markup it already holds by name only, and fills it in when the snapshot is read', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const full = doc({ markup })
+    const named = doc({ markup, html: '', scroll: { x: 0, y: 240 } })
+    const automate = agent(inOrder(ok(full), ok(named)))
+
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+    const serializeCalls = automate.mock.calls.filter(([, request]) => request.method === 'snapshotSerialize')
+
+    expect(serializeCalls[0][1].args.known).toEqual([])
+    expect(serializeCalls[1][1].args.known).toEqual([markup])
+    expect(await read(first.id)).toEqual(doc())
+    expect(await read(second.id)).toEqual(doc({ scroll: { x: 0, y: 240 } }))
+  })
+
+  it('does not store a snapshot that names markup the server no longer holds', async () => {
+    const { id } = await store.capture(agent(() => ok(doc({ markup: 'k3v9q2x7w1-4', html: '' }))), { context: {} })
+
+    expect(await store.getCompressed(id)).toBeUndefined()
+  })
+
+  it('keeps markup it told the page it holds while that page\'s snapshot is read', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const reads = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '', scroll: { x: 0, y: 240 } }))))
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    let serializing!: () => void
+    const askedToSerialize = new Promise<void>((resolve) => {
+      serializing = resolve
+    })
+    const automate = vi.fn(async (message: string, request: any) => {
+      if (request.method === 'snapshotSerialize' && request.args.known.length) {
+        serializing()
+        await answered
+      }
+
+      return reads(message, request)
+    })
+
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+
+    await askedToSerialize
+    await store.delete([first.id])
+    answer()
+
+    expect(await read(second.id)).toEqual(doc({ scroll: { x: 0, y: 240 } }))
+  })
+
+  it('serves a markup apart from the snapshots that share it, by an id that names only the markup', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const automate = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '', scroll: { x: 0, y: 240 } }))))
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+    const [stored, again] = [unzip((await store.getCompressed(first.id))!), unzip((await store.getCompressed(second.id))!)]
+
+    expect(stored.html).toEqual('')
+    expect(stored.markup).toMatch(UUID)
+    expect(again.markup).toEqual(stored.markup)
+    expect(unzip((await store.getMarkup(stored.markup))!)).toEqual({ html: doc().html })
+    expect(await store.getMarkup(first.id)).toBeUndefined()
+    expect(await store.getCompressed(stored.markup)).toBeUndefined()
+  })
+
+  it('removes a markup once no snapshot shows it, and stops telling the page it holds it', async () => {
+    const markup = 'k3v9q2x7w1-0'
+    const automate = agent(inOrder(ok(doc({ markup })), ok(doc({ markup, html: '' })), ok(doc({ markup: 'k3v9q2x7w1-1' }))))
+    const first = await store.capture(automate, { context: {} })
+
+    await store.settle(first.id)
+
+    const second = await store.capture(automate, { context: {} })
+
+    await store.settle(second.id)
+
+    const markupId = unzip((await store.getCompressed(second.id))!).markup
+
+    await store.delete([first.id])
+    expect(await store.getMarkup(markupId)).toBeDefined()
+
+    await store.delete([second.id])
+    expect(await store.getMarkup(markupId)).toBeUndefined()
+    expect(await storedFiles()).toEqual([])
+
+    await store.settle((await store.capture(automate, { context: {} })).id)
+
+    const serializeCalls = automate.mock.calls.filter(([, request]) => request.method === 'snapshotSerialize')
+
+    expect(serializeCalls[2][1].args.known).toEqual([])
+  })
+
   it('stores an unchanged page once under different ids', async () => {
-    const automate = vi.fn().mockResolvedValue(ok(doc()))
+    const automate = agent(() => ok(doc()))
     const first = await store.capture(automate, { context: {} })
     const second = await store.capture(automate, { context: {} })
 
@@ -192,7 +358,6 @@ describe('remote snapshot store', () => {
     const withCanvas = (greeting: string) => {
       return doc({
         html: `<!DOCTYPE html><html><head></head><body><p>${greeting}</p><canvas id="chart"></canvas></body></html>`,
-        keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'p:ztntfp', 'canvas:ci1sq0'],
         elements: { 4: { canvasEncoding: 0 } },
       })
     }
@@ -201,7 +366,7 @@ describe('remote snapshot store', () => {
     const pages = (documents: RemoteSnapshotDocument[], encoded: () => Promise<unknown> = () => Promise.resolve(ok([RED_DATA_URL]))) => {
       const queue = [...documents]
 
-      return vi.fn((message, { method }) => (method === 'snapshotCanvases' ? encoded() : Promise.resolve(ok(queue.length > 1 ? queue.shift() : queue[0]))))
+      return agent((message, { method }) => (method === 'snapshotCanvases' ? encoded() : Promise.resolve(ok(queue.length > 1 ? queue.shift() : queue[0]))))
     }
 
     it('stores a canvas\'s image apart from the snapshot, which keeps its id', async () => {
@@ -215,7 +380,7 @@ describe('remote snapshot store', () => {
     })
 
     it('stores the canvases of captured cross-origin iframes the same way', async () => {
-      const automate = vi.fn((message, { method, frames }) => {
+      const automate = agent((message, { method, frames }) => {
         if (method === 'snapshotCanvases') {
           return Promise.resolve(ok(frames.length ? [RED_DATA_URL] : []))
         }
@@ -287,7 +452,7 @@ describe('remote snapshot store', () => {
     })
 
     it('stores a snapshot after a clear while the same content from before it is still being written', async () => {
-      const automate = vi.fn().mockResolvedValue(ok(doc()))
+      const automate = agent(() => ok(doc()))
       const writeFile = fs.promises.writeFile
       let finishWriting!: () => void
       const written = new Promise<void>((resolve) => {
@@ -439,7 +604,7 @@ describe('remote snapshot store', () => {
         const shown = await store.capture(pages([withCanvas('Hello, Ada Lovelace')]), { context: {} })
 
         await held
-        await store.settle((await store.capture(vi.fn().mockResolvedValue(ok(large)), { context: {} })).id)
+        await store.settle((await store.capture(agent(() => ok(large)), { context: {} })).id)
         written()
 
         const { canvasImage } = (await read(shown.id)).elements[4]
@@ -494,11 +659,7 @@ describe('remote snapshot store', () => {
 
       store = new RemoteSnapshotStore(dir, (await storedSize(ada)) + (await storedSize(alan)) + 10)
 
-      const automate = vi.fn()
-      .mockResolvedValueOnce(ok(ada))
-      .mockResolvedValueOnce(ok(grace))
-      .mockResolvedValueOnce(ok(ada))
-      .mockResolvedValueOnce(ok(alan))
+      const automate = agent(inOrder(ok(ada), ok(grace), ok(ada), ok(alan)))
 
       const captureStored = async () => {
         const result = await store.capture(automate, { context: {} })
@@ -531,10 +692,7 @@ describe('remote snapshot store', () => {
 
       vi.spyOn(fs.promises, 'rm').mockImplementationOnce((...args: Parameters<typeof rm>) => removed.then(() => rm(...args)))
 
-      const automate = vi.fn()
-      .mockResolvedValueOnce(ok(ada))
-      .mockResolvedValueOnce(ok(grace))
-      .mockResolvedValueOnce(ok(ada))
+      const automate = agent(inOrder(ok(ada), ok(grace), ok(ada)))
 
       await store.settle((await store.capture(automate, { context: {} })).id)
       const evicting = await store.capture(automate, { context: {} })
@@ -572,12 +730,12 @@ describe('remote snapshot store', () => {
         return mkdir(...args)
       })
 
-      await store.capture(vi.fn().mockResolvedValue(ok(ada)), { context: {} })
+      await store.capture(agent(() => ok(ada)), { context: {} })
 
       await vi.waitFor(() => expect(fs.promises.mkdir).toHaveBeenCalledWith(firstGeneration, expect.anything()))
       await store.clear()
 
-      const current = await store.capture(vi.fn().mockResolvedValue(ok(grace)), { context: {} })
+      const current = await store.capture(agent(() => ok(grace)), { context: {} })
 
       await store.settle(current.id)
 
@@ -595,14 +753,13 @@ describe('remote snapshot store', () => {
       const png = `data:image/png;base64,${crypto.randomBytes(3000).toString('base64')}`
       const twoCanvases = doc({
         html: '<!DOCTYPE html><html><head></head><body><canvas></canvas><canvas></canvas></body></html>',
-        keys: ['html:ztntfp', 'head:ztntfp', 'body:ztntfp', 'canvas:ztntfp', 'canvas:ztntfp'],
         elements: { 3: { canvasEncoding: 0 }, 4: { canvasEncoding: 1 } },
       })
       const later = sized('Grace')
       const agentFor = (documents: RemoteSnapshotDocument[]) => {
         const queue = [...documents]
 
-        return vi.fn((message, { method }) => Promise.resolve(ok(method === 'snapshotCanvases' ? [png, png] : queue.shift())))
+        return agent((message, { method }) => Promise.resolve(ok(method === 'snapshotCanvases' ? [png, png] : queue.shift())))
       }
       const probe = new RemoteSnapshotStore(path.join(dir, 'probe'))
       const probeId = (await probe.capture(agentFor([structuredClone(twoCanvases)]), { context: {} })).id
@@ -623,7 +780,7 @@ describe('remote snapshot store', () => {
   })
 
   it('forgets every snapshot when cleared', async () => {
-    const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
+    const { id } = await store.capture(agent(() => ok(doc())), { context: {} })
 
     await store.settle(id)
     await store.clear()
@@ -639,11 +796,11 @@ describe('remote snapshot store', () => {
       finishRemoving = resolve
     })
 
-    await store.settle((await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })).id)
+    await store.settle((await store.capture(agent(() => ok(doc())), { context: {} })).id)
     vi.spyOn(fs.promises, 'rm').mockImplementationOnce((...args: Parameters<typeof rm>) => removing.then(() => rm(...args)))
 
     const cleared = store.clear()
-    const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc({ html: '<!DOCTYPE html><html><head></head><body><p>Hello, Grace Hopper</p></body></html>' }))), { context: {} })
+    const { id } = await store.capture(agent(() => ok(doc({ html: '<!DOCTYPE html><html><head></head><body><p>Hello, Grace Hopper</p></body></html>' }))), { context: {} })
 
     await store.settle(id)
     finishRemoving()
@@ -656,7 +813,7 @@ describe('remote snapshot store', () => {
     vi.spyOn(os, 'tmpdir').mockReturnValue(dir)
     store = new RemoteSnapshotStore()
 
-    await store.settle((await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })).id)
+    await store.settle((await store.capture(agent(() => ok(doc())), { context: {} })).id)
 
     const [folder] = await fs.promises.readdir(dir)
     const [file] = (await fs.promises.readdir(path.join(dir, folder), { recursive: true })).filter((name) => name.endsWith('.json.gz'))
@@ -670,7 +827,7 @@ describe('remote snapshot store', () => {
 
   it('lets the other exit listeners run when it cannot remove its folder at exit', async () => {
     const once = vi.spyOn(process, 'once').mockReturnValue(process)
-    const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
+    const { id } = await store.capture(agent(() => ok(doc())), { context: {} })
 
     await store.settle(id)
     vi.spyOn(fs, 'rmSync').mockImplementation(() => {
@@ -694,7 +851,7 @@ describe('remote snapshot store', () => {
   })
 
   it('answers undefined for a snapshot whose file was removed while it was being read', async () => {
-    const { id } = await store.capture(vi.fn().mockResolvedValue(ok(doc())), { context: {} })
+    const { id } = await store.capture(agent(() => ok(doc())), { context: {} })
 
     await store.settle(id)
     await Promise.all((await storedFiles()).map((file) => fs.promises.rm(path.join(dir, file))))

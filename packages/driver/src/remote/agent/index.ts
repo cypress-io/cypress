@@ -63,11 +63,13 @@ import type {
   RoleMiss,
   SnapshotArgs,
   SnapshotCanvasesArgs,
+  SnapshotSerializeArgs,
   SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
-import { captureCanvases, captureForServer, isSnapshotFrameSteps, snapshotFrameOwner } from './snapshot'
+import { REMOTE_FIELD_SET_EVENT } from '@packages/types/src/injection'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, serializeCapture, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -648,7 +650,15 @@ const runScroll = (target, to, scroll: ScrollOptions) => {
   return new Bluebird((resolve, reject) => {
     $(asScrollContainer(target)).scrollTo(to, {
       ...scroll,
-      done: () => resolve(null),
+      done: () => {
+        const container = target === window ? undefined : $(target).get(0)
+
+        if (container) {
+          noteScrolled(container)
+        }
+
+        resolve(null)
+      },
       fail: () => {
         try {
           $errUtils.throwErrByPath('scrollTo.animation_failed')
@@ -888,6 +898,13 @@ const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, p
   }
 
   const returned = fn.apply(parent, args.map(fromDriverValue))
+
+  // The page's own report of a field a script set patches the main world, which the agent's world
+  // doesn't share, so a method such as stepUp or setRangeText called here is reported here
+  if (parent?.nodeType === Node.ELEMENT_NODE) {
+    parent.dispatchEvent(new Event(REMOTE_FIELD_SET_EVENT, { composed: true }))
+  }
+
   // a promise can't cross as JSON, so .invoke() yields what it resolves to
   const value = await returned
 
@@ -1001,6 +1018,7 @@ const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
   snapshot,
   snapshotMark,
+  snapshotSerialize: (context: AgentContext, { capture, known }: SnapshotSerializeArgs) => serializeCapture(capture, known),
   snapshotCanvases: (context: AgentContext, { capture }: SnapshotCanvasesArgs) => captureCanvases(capture),
   click: (context: AgentContext, args: ClickArgs) => click(context, args),
   check,

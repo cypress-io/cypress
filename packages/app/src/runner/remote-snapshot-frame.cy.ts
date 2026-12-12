@@ -1,18 +1,12 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 import { createRemoteSnapshotClient } from './remote-snapshot-client'
 import { RemoteSnapshotFrame } from './remote-snapshot-frame'
 
-const key = (localName: string, attributes: Record<string, string> = {}) => {
-  return remoteSnapshotElementKey({ localName, attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })) })
-}
-
-const page = (body: string, keys: string[], frames: RemoteSnapshotDocument['frames'] = {}): RemoteSnapshotDocument => {
+const page = (body: string, frames: RemoteSnapshotDocument['frames'] = {}): RemoteSnapshotDocument => {
   return {
     html: `<!DOCTYPE html><html><head></head><body>${body}</body></html>`,
     baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
     scroll: { x: 0, y: 0 },
-    keys: [key('html'), key('head'), key('body'), ...keys],
     elements: {},
     adoptedSheets: [],
     frames,
@@ -21,10 +15,10 @@ const page = (body: string, keys: string[], frames: RemoteSnapshotDocument['fram
 
 // a page whose #inner frame holds a button, highlighted or not
 const framed = (highlighted: boolean) => {
-  return page('<iframe id="inner"></iframe>', [key('iframe', { id: 'inner' })], {
+  return page('<iframe id="inner" data-cypress-snapshot-id="3"></iframe>', {
     3: {
       kind: 'document',
-      document: { ...page('<button id="save">Save</button>', [key('button', { id: 'save' })]), elements: highlighted ? { 3: { highlight: true } } : {} },
+      document: { ...page('<button id="save" data-cypress-snapshot-id="3">Save</button>'), elements: highlighted ? { 3: { highlight: true } } : {} },
     },
   })
 }
@@ -64,7 +58,7 @@ describe('RemoteSnapshotFrame', () => {
   })
 
   it('draws the hit box in the page for a subject in it that is gone', () => {
-    show(page('<p>Saved</p>', [key('p')]), false).then(({ frame, highlight }) => {
+    show(page('<p>Saved</p>'), false).then(({ frame, highlight }) => {
       expect(highlight).to.have.been.calledOnceWith(frame.$iframe[0].contentDocument, { coords, highlightAttr: 'data-cypress-el' })
     })
   })
@@ -85,7 +79,7 @@ describe('RemoteSnapshotFrame', () => {
 
     cy.wrap(frame).its('isLoading').should('eq', true)
     cy.then(() => {
-      deliver(page('<p>Saved</p>', [key('p')]))
+      deliver(page('<p>Saved</p>'))
 
       return shown
     })

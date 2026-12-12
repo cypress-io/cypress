@@ -27,4 +27,14 @@ describe('experimental driver snapshot captures', () => {
 
     expect(agent.snapshotFrameOwner([{ type: 'snapshotFrame', capture: CAPTURE, index: 0 }])).toBe(document.getElementById('child'))
   })
+
+  it('keeps a capture the server has not read while later captures are taken', async () => {
+    const agent = await loadScript()
+    const later = Array.from({ length: 20 }, (_, index) => `c1a2b3d4-0000-4000-8000-${String(index).padStart(12, '0')}`)
+
+    agent.captureForServer(CAPTURE)
+    later.forEach((capture) => agent.captureForServer(capture))
+
+    expect((await agent.serializeCapture(CAPTURE)).html).toContain('Ada Lovelace')
+  })
 })

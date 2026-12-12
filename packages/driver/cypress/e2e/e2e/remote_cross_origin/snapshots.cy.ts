@@ -1,6 +1,13 @@
 import type { RemoteSnapshotDocument, RemoteSnapshotElementState } from '@packages/types'
+import { REMOTE_SNAPSHOT_ID_ATTR, applyRemoteSnapshotChanges, resolveRemoteSnapshotPath } from '@packages/types/src/remote-snapshot-key'
 
 const PAGE = '/fixtures/remote-snapshot.html'
+
+// The AUT is cross-origin, so code reaches it as an inline handler rather than through cy.window()
+const runInAut = (code: string) => {
+  cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
+  cy.get('body').trigger('click', { force: true })
+}
 
 const idOf = (snapshot: unknown): PromiseLike<string> => {
   if (typeof snapshot !== 'object' || snapshot === null || !('remote' in snapshot) || typeof snapshot.remote !== 'object' || snapshot.remote === null || !('id' in snapshot.remote)) {
@@ -18,17 +25,109 @@ const takeSnapshot = (subject?: JQuery<HTMLElement>) => {
   return idOf(cy.createSnapshot('snapshot', undefined, undefined, log))
 }
 
-const fetchSnapshot = (id: string): Promise<RemoteSnapshotDocument> => {
-  return fetch(`/__cypress/remote-snapshots/${id}`).then((res) => {
-    expect(res.status, 'runner reads the snapshot').to.eq(200)
+const fetchJson = async (url: string) => {
+  const res = await fetch(url)
 
-    return res.json()
-  })
+  expect(res.status, `runner reads ${url}`).to.eq(200)
+
+  return res.json()
+}
+
+// a snapshot with each document's markup filled in, as the runner reads it; `markup` stays to compare
+const fetchSnapshot = async (id: string): Promise<RemoteSnapshotDocument> => {
+  const snapshot: RemoteSnapshotDocument = await fetchJson(`/__cypress/remote-snapshots/${id}`)
+  const documents = (doc: RemoteSnapshotDocument): RemoteSnapshotDocument[] => [doc, ...Object.values(doc.frames).flatMap((frame) => (frame.kind === 'document' ? documents(frame.document) : []))]
+
+  await Promise.all(documents(snapshot).map(async (doc) => {
+    if (doc.markup) {
+      doc.html = (await fetchJson(`/__cypress/remote-snapshots/markups/${doc.markup}`)).html
+    }
+  }))
+
+  return snapshot
+}
+
+const shadowRootsIn = (root: ParentNode): ShadowRoot[] => {
+  return Array.from(root.querySelectorAll('*')).flatMap((el) => (el.shadowRoot ? [el.shadowRoot, ...shadowRootsIn(el.shadowRoot)] : []))
+}
+
+// the snapshot's markup with what changed since it applied, as the runner rebuilds it
+const rebuilt = (doc: RemoteSnapshotDocument) => {
+  const parseHTMLUnsafe: (html: string) => Document = Reflect.get(Document, 'parseHTMLUnsafe')
+  const parsed = parseHTMLUnsafe(doc.html)
+
+  expect(applyRemoteSnapshotChanges(parsed, doc.changes ?? []), 'the changes fit the markup').to.be.true
+
+  return parsed
+}
+
+const markupOf = (doc: RemoteSnapshotDocument): string => {
+  if (!doc.changes) {
+    return doc.html
+  }
+
+  const parsed = rebuilt(doc)
+
+  return Reflect.get(parsed.documentElement, 'getHTML').call(parsed.documentElement, { shadowRoots: shadowRootsIn(parsed) })
+}
+
+// each element the snapshot names, by its number, in the runner's rebuild of it
+const markedElements = (doc: RemoteSnapshotDocument) => {
+  const elements: Record<number, Element | undefined> = {}
+
+  if (doc.locate) {
+    const parsed = rebuilt(doc)
+
+    doc.locate.forEach((path, number) => {
+      const found = resolveRemoteSnapshotPath(parsed, path)
+
+      elements[number] = found && 'localName' in found ? found : undefined
+    })
+
+    return elements
+  }
+
+  const find = (root: ParentNode) => {
+    root.querySelectorAll('*').forEach((el) => {
+      const id = el.getAttribute(REMOTE_SNAPSHOT_ID_ATTR)
+
+      if (id !== null) {
+        elements[Number(id)] = el
+      }
+
+      if (el.shadowRoot) {
+        find(el.shadowRoot)
+      }
+    })
+  }
+
+  find(Reflect.get(Document, 'parseHTMLUnsafe')(doc.html))
+
+  return elements
+}
+
+const markedTags = (doc: RemoteSnapshotDocument) => Cypress._.mapValues(markedElements(doc), (el) => el?.localName ?? 'not found')
+
+// the `id` of each element the snapshot highlights, in this document
+const highlightedIds = (doc: RemoteSnapshotDocument) => {
+  const elements = markedElements(doc)
+
+  return Object.entries(doc.elements).filter(([, { highlight }]) => highlight).map(([number]) => elements[Number(number)]?.id)
+}
+
+// the state the snapshot records for the element with this `id`, in this document
+const stateOfId = (doc: RemoteSnapshotDocument, id: string) => {
+  const elements = markedElements(doc)
+  const found = Object.entries(doc.elements).find(([number]) => elements[Number(number)]?.id === id)
+
+  return found?.[1]
 }
 
 // each element's state, with its tag
 const states = (doc: RemoteSnapshotDocument) => {
-  return Object.entries(doc.elements).map(([position, state]) => ({ tag: doc.keys[Number(position)].split(':')[0], ...state }))
+  const tags = markedTags(doc)
+
+  return Object.entries(doc.elements).map(([id, state]) => ({ tag: tags[Number(id)], ...state }))
 }
 
 const frameDocuments = (doc: RemoteSnapshotDocument) => {
@@ -59,8 +158,8 @@ describe('experimental driver: command log snapshots', () => {
 
     cy.get('#check').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
       expect(doc.baseUri).to.eq(`http://localhost:3500${PAGE}`)
-      expect(doc.html).to.include('<template shadowrootmode="open"')
-      expect(doc.html).to.include('id="in-shadow"')
+      expect(markupOf(doc)).to.include('<template shadowrootmode="open"')
+      expect(markupOf(doc)).to.include('id="in-shadow"')
 
       expect(states(doc)).to.deep.include({ tag: 'input', value: 'Ada Lovelace', checked: false })
       expect(states(doc)).to.deep.include({ tag: 'input', value: 'on', checked: true, highlight: true })
@@ -245,7 +344,314 @@ describe('experimental driver: command log snapshots', () => {
     cy.get('#text').type('typed after the snapshot')
 
     cy.then(() => id).then(fetchSnapshot).then((doc) => {
-      expect(states(doc)).to.deep.include({ tag: 'input', value: '', checked: false })
+      expect(states(doc).filter((state) => state.value === 'typed after the snapshot')).to.be.empty
+    })
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(stateOfId(doc, 'text')?.value).to.eq('typed after the snapshot')
+    })
+  })
+
+  it('gives an unchanged page the same snapshot each time', () => {
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((first) => {
+      cy.then(() => takeSnapshot()).then(fetchSnapshot).then((second) => {
+        expect(second.markup, 'the markup the first snapshot sent').to.eq(first.markup)
+        expect(second.changes).to.be.empty
+      })
+    })
+  })
+
+  it('sends what changed since the markup instead of the markup again', () => {
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((first) => {
+      runInAut(`document.getElementById('static').setAttribute('data-state', 'changed')`)
+
+      cy.then(() => takeSnapshot()).then(fetchSnapshot).then((second) => {
+        expect(second.markup).to.eq(first.markup)
+        expect(second.changes?.map(({ html }) => html), 'only attributes changed').to.deep.eq([undefined, undefined])
+        expect(markupOf(second)).to.include('data-state="changed"')
+      })
+    })
+  })
+
+  it('sends only changes after an element is added to the page and removed again', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`const probe = document.documentElement.appendChild(document.createElement('fieldset')); probe.remove(); document.getElementById('static').setAttribute('data-state', 'changed')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes?.map(({ html }) => html), 'only attributes changed').to.deep.eq([undefined, undefined])
+      expect(markupOf(doc)).not.to.include('fieldset')
+    })
+  })
+
+  it('sends the markup again once what changed passes a tenth of it', () => {
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((first) => {
+      runInAut(`document.getElementById('static').textContent = 'Ada Lovelace '.repeat(2000)`)
+
+      cy.then(() => takeSnapshot()).then(fetchSnapshot).then((second) => {
+        expect(second.markup).not.to.eq(first.markup)
+        expect(second.changes).to.be.empty
+        expect(second.html).to.include('Ada Lovelace Ada Lovelace')
+      })
+    })
+  })
+
+  it('sends what changed in a same-origin frame since its markup', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('same').contentDocument.body.setAttribute('data-state', 'saved')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      const frame = frameDocuments(doc).find((frameDoc) => frameDoc.baseUri.includes('nest=foobar'))!
+
+      expect(frame.changes, 'what changed in the frame').not.to.be.empty
+      expect(markupOf(frame)).to.include('data-state="saved"')
+    })
+  })
+
+  // the page's MutationObserver doesn't see a subtree while it's out of the page
+  it('restores state to the right elements after a subtree is reordered while out of the page', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<div id="rows"><input id="first-row"><input id="second-row"></div>')`)
+    cy.get('#first-row').type('Ada')
+    cy.get('#second-row').type('Grace')
+    cy.then(() => takeSnapshot())
+    runInAut(`const rows = document.getElementById('rows'); rows.remove(); setTimeout(() => { rows.prepend(rows.querySelector('#second-row')); document.body.append(rows) }, 50)`)
+    cy.get('#rows input').first().should('have.id', 'second-row')
+
+    cy.get('#first-row').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
+      expect(stateOfId(doc, 'first-row')?.value).to.eq('Ada')
+      expect(stateOfId(doc, 'second-row')?.value).to.eq('Grace')
+      expect(highlightedIds(doc)).to.deep.eq(['first-row'])
+    })
+  })
+
+  it('captures a field in a shadow root that is typed in or set by the app', () => {
+    runInAut(`document.getElementById('open-host').shadowRoot.innerHTML += '<input id="shadow-given"><input id="shadow-family">'`)
+    cy.then(() => takeSnapshot())
+    cy.get('#open-host').shadow().find('#shadow-given').type('Ada')
+    runInAut(`document.getElementById('open-host').shadowRoot.getElementById('shadow-family').value = 'Lovelace'`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes, 'what changed, rather than a copy').to.exist
+      expect(stateOfId(doc, 'shadow-given')?.value).to.eq('Ada')
+      expect(stateOfId(doc, 'shadow-family')?.value).to.eq('Lovelace')
+    })
+  })
+
+  it('captures fields a method the test invokes changes', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<form id="profile"><input id="age" type="number" value="36"><textarea id="bio">Lovelace</textarea><input id="nickname" value="Ada"></form>')`)
+    cy.then(() => takeSnapshot())
+    cy.get('#age').invoke('stepUp', 2)
+    cy.get('#bio').invoke('setRangeText', 'Ada ', 0, 0)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(stateOfId(doc, 'age')?.value).to.eq('38')
+      expect(stateOfId(doc, 'bio')?.value).to.eq('Ada Lovelace')
+    })
+
+    cy.get('#nickname').clear().type('Countess')
+    cy.get('#profile').invoke('reset')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(stateOfId(doc, 'nickname'), 'back to its markup').to.be.undefined
+      expect(stateOfId(doc, 'age')).to.be.undefined
+    })
+  })
+
+  it('captures a field typed in after the page rewrites itself with document.write', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`setTimeout(() => { document.open(); document.write('<!DOCTYPE html><html><body><input id="rewritten"></body></html>'); document.close() })`)
+    cy.get('#rewritten')
+    cy.then(() => takeSnapshot())
+    cy.get('#rewritten').type('Grace Hopper')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(stateOfId(doc, 'rewritten')?.value).to.eq('Grace Hopper')
+    })
+  })
+
+  it('keeps a password out of the snapshot when the app sets it as an attribute later', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<input type="password" id="later-password">')`)
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('later-password').setAttribute('value', 'Babbage-Engine-1837')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(JSON.stringify(doc)).not.to.include('Babbage-Engine')
+      expect(doc.changes, 'what changed, rather than a copy').to.exist
+      expect(markupOf(doc)).to.include('id="later-password"')
+      expect(stateOfId(doc, 'later-password')?.value, 'as many characters as the attribute set').to.eq('*'.repeat('Babbage-Engine-1837'.length))
+    })
+  })
+
+  it('keeps a password out of the snapshot when the app adds it to a template\'s content later', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<template id="sign-in"><p>Sign in</p></template>')`)
+    cy.then(() => takeSnapshot())
+    // built in the page, so the handler's own markup doesn't carry it
+    runInAut(`document.getElementById('sign-in').content.append(Object.assign(document.createElement('input'), { type: 'password', id: 'template-password' })); document.getElementById('sign-in').content.lastChild.setAttribute('value', ['Jacquard', 'Loom', '1804'].join('-'))`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes, 'what changed, rather than a copy').to.exist
+      expect(markupOf(doc)).to.include('id="template-password"')
+      expect(JSON.stringify(doc)).not.to.include('Jacquard-Loom')
+    })
+  })
+
+  it('captures a value the app sets without an input event', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('text').value = 'set by the app'`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc)).to.deep.include({ tag: 'input', value: 'set by the app', checked: false })
+    })
+  })
+
+  it('captures values the app sets as numbers or dates, by stepping or replacing a range, or through the options collection', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<input id="quantity" type="number" value="1"><input id="due" type="date"><textarea id="notes">Lovelace</textarea><select id="plan"><option>Starter</option><option>Team</option></select>')`)
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('quantity').valueAsNumber = 40; document.getElementById('quantity').stepUp(2); document.getElementById('due').valueAsDate = new Date(Date.UTC(2026, 0, 2)); document.getElementById('notes').setRangeText('Ada ', 0, 0); document.getElementById('plan').options.selectedIndex = 1`)
+    cy.get('#plan').should('have.value', 'Team')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).map(({ value }) => value)).to.include.members(['42', '2026-01-02', 'Ada Lovelace'])
+
+      const parsed = rebuilt(doc)
+      const selectedInPlan = Object.entries(doc.elements).filter(([, { selected }]) => selected).map(([number]) => resolveRemoteSnapshotPath(parsed, doc.locate![Number(number)])).filter((el) => el?.parentNode === parsed.getElementById('plan'))
+
+      expect(selectedInPlan.map((el) => el?.textContent)).to.deep.eq(['Team'])
+    })
+  })
+
+  it('captures a radio that checking another in its group unchecked', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<input type="radio" name="pet" value="cat" id="cat" checked><input type="radio" name="pet" value="dog" id="dog">')`)
+    cy.then(() => takeSnapshot())
+    cy.get('#dog').check()
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc)).to.deep.include({ tag: 'input', value: 'cat', checked: false })
+      expect(states(doc)).to.deep.include({ tag: 'input', value: 'dog', checked: true })
+    })
+  })
+
+  it('copies a page whose markup the parser would rearrange, and still highlights in it', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`const table = document.createElement('table'); table.id = 'built'; table.appendChild(document.createElement('tr')).appendChild(document.createElement('td')).textContent = 'Customer 42'; document.body.appendChild(table)`)
+
+    cy.get('#built td').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes, 'a copy, not changes').to.be.undefined
+      expect(markupOf(doc)).to.include('Customer 42')
+      expect(highlighted(doc).map(({ tag }) => tag)).to.deep.eq(['td'])
+    })
+  })
+
+  it('captures an attribute changed since the last snapshot', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`document.getElementById('text').setAttribute('data-state', 'changed')`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('data-state="changed"')
+    })
+  })
+
+  it('captures an element added with a shadow root it got before it was added', () => {
+    cy.then(() => takeSnapshot())
+    runInAut(`const host = document.createElement('div'); host.attachShadow({ mode: 'open' }).innerHTML = '<span>added with its shadow root</span>'; document.body.appendChild(host)`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('added with its shadow root')
+    })
+  })
+
+  it('captures content added to a shadow root attached since the last snapshot', () => {
+    runInAut(`document.addEventListener('keydown', () => { document.getElementById('scroller').attachShadow({ mode: 'open' }).innerHTML = '<span>attached later</span>' }, { once: true })`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).not.to.include('attached later')
+    })
+
+    cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('attached later')
+    })
+  })
+
+  it('captures a change inside a template since the last snapshot', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<template id="tpl"><span>before</span></template>'); document.addEventListener('keydown', () => { document.getElementById('tpl').content.firstChild.textContent = 'after' }, { once: true })`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('<span>before</span>')
+    })
+
+    cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('<span>after</span>')
+    })
+  })
+
+  it('captures a change inside a template nested in a template since the last snapshot', () => {
+    runInAut(`document.body.insertAdjacentHTML('beforeend', '<template id="outer"><template id="inner"><span>before</span></template></template>'); document.addEventListener('keydown', () => { document.getElementById('outer').content.querySelector('template').content.firstChild.textContent = 'after' }, { once: true })`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('<span>before</span>')
+    })
+
+    cy.get('body').trigger('keydown')
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('<span>after</span>')
+    })
+  })
+
+  it('captures a change inside a template in a page it copies', () => {
+    // the page changes the template on a timer, so nothing else changes between the snapshots
+    runInAut(`const table = document.createElement('table'); table.appendChild(document.createElement('tr')); document.body.appendChild(table); document.body.insertAdjacentHTML('beforeend', '<template id="copied-tpl"><span>before</span></template>'); setTimeout(() => { document.getElementById('copied-tpl').content.firstChild.textContent = 'after' }, 1000)`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(doc.changes, 'a copy').to.be.undefined
+      expect(markupOf(doc)).to.include('<span>before</span>')
+    })
+
+    // a signal on the page to wait for would itself be a change, which refreshes the copy
+    // eslint-disable-next-line cypress/no-unnecessary-waiting
+    cy.wait(1500)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).to.include('<span>after</span>')
+    })
+  })
+
+  it('leaves out a closed shadow root, even one marked serializable', () => {
+    runInAut(`document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'closed', serializable: true }).innerHTML = '<span>closed content</span>'`)
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(markupOf(doc)).not.to.include('closed content')
+    })
+  })
+
+  it('captures an element in a shadow root the page scrolled since the last snapshot', () => {
+    runInAut(`const box = document.createElement('div'); box.id = 'shadow-scroller'; box.style.cssText = 'height: 50px; overflow: auto'; box.innerHTML = '<div style="height: 500px">tall</div>'; document.getElementById('open-host').shadowRoot.appendChild(box)`)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)).to.be.undefined
+    })
+
+    runInAut(`const box = document.getElementById('open-host').shadowRoot.getElementById('shadow-scroller'); box.addEventListener('scroll', () => document.body.setAttribute('data-scrolled', box.scrollTop), { once: true }); box.scrollTop = 120`)
+    cy.get('body').should('have.attr', 'data-scrolled', '120')
+
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)?.scroll).to.deep.eq([0, 120])
+    })
+  })
+
+  it('captures an element scrolled since the last snapshot, and scrolled back', () => {
+    cy.get('#scroller').scrollTo(0, 120)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)?.scroll).to.deep.eq([0, 120])
+    })
+
+    cy.get('#scroller').scrollTo(0, 0)
+    cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)).to.be.undefined
+    })
+  })
+
+  it('captures the containers an action scrolled its subject into view in', () => {
+    runInAut(`document.getElementById('scroller').insertAdjacentHTML('beforeend', '<button id="deep">deep</button>')`)
+    cy.then(() => takeSnapshot())
+    cy.get('#deep').click()
+
+    cy.get('#deep').then((subject) => takeSnapshot(subject)).then(fetchSnapshot).then((doc) => {
+      expect(states(doc).find((state) => state.scroll)?.scroll?.[1]).to.be.greaterThan(0)
     })
   })
 
@@ -263,7 +669,7 @@ describe('experimental driver: command log snapshots', () => {
       return Cypress.Promise.all([loaded, Cypress.action('cy:visit:blank', { testIsolation: true })]).then(() => id)
     }).then(fetchSnapshot).then((doc) => {
       expect(doc.baseUri).to.eq(`http://localhost:3500${PAGE}`)
-      expect(highlighted(doc)).to.deep.include({ tag: 'input', value: '', checked: false, highlight: true })
+      expect(highlightedIds(doc)).to.deep.eq(['text'])
       expect(states(doc).find((state) => state.tag === 'canvas')?.canvasImage, 'the canvas, collected before the page was blanked').to.be.a('string')
     })
   })
@@ -342,9 +748,11 @@ describe('experimental driver: command log snapshots of a form', () => {
     cy.get('#password').should('have.value', 'correct horse battery staple')
 
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
-      // #password and #remembered; a field whose text is wider than it is also has a scroll position
-      expect(doc.elements[6].value, 'the typed password').to.eq('****************************')
-      expect(doc.elements[7].value, 'the password set by its value attribute').to.eq('**********************')
+      // #password and #remembered, in document order
+      const [typed, remembered] = states(doc).filter((state) => state.tag === 'input' && state.value?.startsWith('*'))
+
+      expect(typed.value, 'the typed password').to.eq('****************************')
+      expect(remembered.value, 'the password set by its value attribute').to.eq('**********************')
       expect(JSON.stringify(doc)).not.to.include('correct horse')
       expect(JSON.stringify(doc)).not.to.include('Analytical-Engine')
       expect(JSON.stringify(doc), 'a password in a template').not.to.include('Difference-Engine')

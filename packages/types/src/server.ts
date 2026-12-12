@@ -279,19 +279,36 @@ export interface RemoteUncaughtException {
 }
 
 // One document's DOM for command log time-travel under the experimental driver. `html` is its
-// markup with open shadow roots; `elements` holds what markup doesn't, keyed by each element's
-// position in a walk of the document that enters each open shadow root before the host's children.
+// markup with open shadow roots; `elements` holds what markup doesn't, by a number that `locate` or
+// REMOTE_SNAPSHOT_ID_ATTR places.
 export interface RemoteSnapshotDocument {
   html: string
   baseUri: string
   scroll: { x: number, y: number }
-  // every element's `remoteSnapshotElementKey` by position, which the runner aligns its parse of
-  // `html` with, since parsing markup a script built can add, drop or move elements
-  keys: string[]
   elements: Record<number, RemoteSnapshotElementState>
   // the adopted stylesheets of the document (`host` -1) and of each open shadow root, by its host's position
   adoptedSheets: { host: number, css: string[] }[]
   frames: Record<number, RemoteSnapshotFrame>
+  // Names `html` while a snapshot travels and is stored: the agent sends it only for markup the server
+  // doesn't hold yet, and the runner fetches it by the id the server stores here.
+  markup?: string
+  // what changed since `html` was taken, applied to its parse in order
+  changes?: RemoteSnapshotChange[]
+  // where each element `elements`, `frames` and `adoptedSheets` number is, after `changes`, in place of
+  // REMOTE_SNAPSHOT_ID_ATTR
+  locate?: RemoteSnapshotPath[]
+}
+
+// An element's index among its parent's element children at each level from the document, with
+// 'shadow' where the path steps from a host into its shadow root
+export type RemoteSnapshotPath = (number | 'shadow')[]
+
+// An element's attributes or children as they are now, or a shadow root's children when `path` ends
+// in 'shadow'
+export interface RemoteSnapshotChange {
+  path: RemoteSnapshotPath
+  attributes?: [string, string][]
+  html?: string
 }
 
 export interface RemoteSnapshotElementState {

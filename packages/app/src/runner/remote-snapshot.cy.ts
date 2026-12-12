@@ -1,11 +1,10 @@
 import type { RemoteSnapshotDocument } from '@packages/types'
-import { remoteSnapshotElementKey } from '@packages/types/src/remote-snapshot-key'
 import { findHighlighted, findHighlightedDocument, renderRemoteSnapshot } from './remote-snapshot'
 
 const HIGHLIGHT_ATTR = 'data-cypress-el'
 
 // what the experimental driver captured from packages/driver/cypress/fixtures/remote-snapshot.html
-// after typing, checking, selecting and scrolling, with #check as the subject, as the server stores it
+// after typing, checking, selecting and scrolling, with #check as the subject, as the runner reads it
 const loadSnapshot = (): Cypress.Chainable<RemoteSnapshotDocument> => cy.fixture('remote-snapshot.json')
 
 // the PNG of the fixture's canvas, which the page fills red
@@ -22,10 +21,6 @@ const render = (snapshot: RemoteSnapshotDocument) => {
   renderRemoteSnapshot(frame.contentDocument!, snapshot, HIGHLIGHT_ATTR, imageUrl)
 
   return frame.contentDocument!
-}
-
-const key = (localName: string, attributes: Record<string, string> = {}) => {
-  return remoteSnapshotElementKey({ localName, attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })) })
 }
 
 const colorOf = (el: Element | null | undefined) => (el ? el.ownerDocument.defaultView!.getComputedStyle(el).color : 'missing')
@@ -151,10 +146,9 @@ describe('renderRemoteSnapshot', () => {
   // a table a script built without a <tbody>, which parsing its markup adds
   it('restores state to the right elements when parsing adds elements the page did not have', () => {
     const doc = render({
-      html: '<!DOCTYPE html><html><head></head><body><table><tr><td><input id="first"></td></tr></table><input id="second"></body></html>',
+      html: '<!DOCTYPE html><html><head></head><body><table><tr><td><input id="first" data-cypress-snapshot-id="6"></td></tr></table><input id="second" data-cypress-snapshot-id="7"></body></html>',
       baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
       scroll: { x: 0, y: 0 },
-      keys: [key('html'), key('head'), key('body'), key('table'), key('tr'), key('td'), key('input', { id: 'first' }), key('input', { id: 'second' })],
       elements: { 6: { value: 'Ada Lovelace' }, 7: { value: 'Grace Hopper', highlight: true } },
       adoptedSheets: [],
       frames: {},
@@ -166,12 +160,92 @@ describe('renderRemoteSnapshot', () => {
     expect(Array.from(doc.querySelectorAll(`[${HIGHLIGHT_ATTR}]`), (el) => el.id)).to.deep.eq(['second'])
   })
 
+  it('applies what changed since the markup, and restores state by path', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><p id="status">idle</p><div id="host"><template shadowrootmode="open"><input id="inner"></template></div><ul><li>Ada</li><li>Grace</li></ul></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/customers.html',
+      scroll: { x: 0, y: 0 },
+      changes: [
+        { path: [0, 1, 0], html: 'saved Grace' },
+        { path: [0, 1, 2, 1], attributes: [['class', 'done']] },
+        { path: [0, 1, 1, 'shadow'], html: '<input id="inner"><span id="added">added in the shadow root</span>' },
+      ],
+      locate: [[0, 1, 2, 1], [0, 1, 1, 'shadow', 0]],
+      elements: { 0: { highlight: true }, 1: { value: 'Grace Hopper', checked: false } },
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.querySelector('#status')!.textContent).to.eq('saved Grace')
+    expect(doc.querySelector('li.done')!.textContent).to.eq('Grace')
+    expect(findHighlighted(doc, HIGHLIGHT_ATTR).map((el) => el.textContent)).to.deep.eq(['Grace'])
+
+    const shadowRoot = doc.querySelector('#host')!.shadowRoot!
+
+    expect(shadowRoot.querySelector('#added')!.textContent).to.eq('added in the shadow root')
+    expect(shadowRoot.querySelector<HTMLInputElement>('#inner')!.value).to.eq('Grace Hopper')
+  })
+
+  it('removes the attributes an element no longer has, and replaces a template\'s content', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><p id="status" class="busy" title="Saving Ada Lovelace">saving</p><template id="row"><span>Ada</span></template></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/customers.html',
+      scroll: { x: 0, y: 0 },
+      changes: [
+        { path: [0, 1, 0], attributes: [['id', 'status']] },
+        { path: [0, 1, 1], html: '<span>Grace</span>' },
+      ],
+      locate: [],
+      elements: {},
+      adoptedSheets: [],
+      frames: {},
+    })
+    const template = doc.querySelector<HTMLTemplateElement>('#row')!
+
+    expect(Array.from(doc.querySelector('#status')!.attributes, ({ name }) => name)).to.deep.eq(['id'])
+    expect(template.content.textContent).to.eq('Grace')
+    expect(template.childElementCount).to.eq(0)
+  })
+
+  it('applies each change to the page as the changes before it left it', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><ul id="customers"><li>Ada</li></ul></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/customers.html',
+      scroll: { x: 0, y: 0 },
+      changes: [
+        { path: [0, 1, 0], html: '<li>Ada</li><li>Grace</li>' },
+        { path: [0, 1, 0, 1], attributes: [['class', 'done']] },
+      ],
+      locate: [[0, 1, 0, 1]],
+      elements: { 0: { highlight: true } },
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.querySelector('li.done')!.textContent).to.eq('Grace')
+    expect(findHighlighted(doc, HIGHLIGHT_ATTR).map((el) => el.textContent)).to.deep.eq(['Grace'])
+  })
+
+  it('says so when what changed does not fit the markup', () => {
+    const doc = render({
+      html: '<!DOCTYPE html><html><head></head><body><p>idle</p></body></html>',
+      baseUri: 'http://localhost:3500/fixtures/customers.html',
+      scroll: { x: 0, y: 0 },
+      changes: [{ path: [0, 1, 4], html: 'saved' }],
+      locate: [],
+      elements: {},
+      adoptedSheets: [],
+      frames: {},
+    })
+
+    expect(doc.body.textContent).to.include('couldn\'t be rebuilt')
+  })
+
   it('stays on the snapshot of a page with a meta refresh', () => {
     const doc = render({
       html: `<!DOCTYPE html><html><head><meta http-equiv="Refresh" content="0; url=${window.location.origin}/"></head><body><p id="greeting">Hello, Ada Lovelace</p></body></html>`,
       baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
       scroll: { x: 0, y: 0 },
-      keys: [key('html'), key('head'), key('meta', { 'http-equiv': 'Refresh', content: `0; url=${window.location.origin}/` }), key('body'), key('p', { id: 'greeting' })],
       elements: {},
       adoptedSheets: [],
       frames: {},
@@ -189,10 +263,9 @@ describe('renderRemoteSnapshot', () => {
     const src = 'http://www.foobar.com:3500/fixtures/remote-snapshot-child.html'
     const onerror = 'document.body.dataset.ran = "true"'
     const doc = render({
-      html: `<!DOCTYPE html><html><head></head><body><iframe id="sandboxed" sandbox="allow-scripts" src="${src}"></iframe></body></html>`,
+      html: `<!DOCTYPE html><html><head></head><body><iframe id="sandboxed" sandbox="allow-scripts" src="${src}" data-cypress-snapshot-id="3"></iframe></body></html>`,
       baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
       scroll: { x: 0, y: 0 },
-      keys: [key('html'), key('head'), key('body'), key('iframe', { id: 'sandboxed', sandbox: 'allow-scripts', src })],
       elements: {},
       adoptedSheets: [],
       frames: {
@@ -202,7 +275,6 @@ describe('renderRemoteSnapshot', () => {
             html: `<!DOCTYPE html><html><head></head><body><p id="inside">Hello, Ada Lovelace</p><img src="x" onerror='${onerror}'></body></html>`,
             baseUri: src,
             scroll: { x: 0, y: 0 },
-            keys: [key('html'), key('head'), key('body'), key('p', { id: 'inside' }), key('img', { src: 'x', onerror })],
             elements: {},
             adoptedSheets: [],
             frames: {},
@@ -223,14 +295,9 @@ describe('renderRemoteSnapshot', () => {
   // a form a script put inside another, whose tag parsing its markup drops
   it('restores state to the right elements when parsing drops an element the page had', () => {
     const doc = render({
-      html: '<!DOCTYPE html><html><head></head><body><form id="outer"><form id="inner"><input id="given"><input id="family"></form></form><form id="second"><input id="title"></form></body></html>',
+      html: '<!DOCTYPE html><html><head></head><body><form id="outer"><form id="inner"><input id="given" data-cypress-snapshot-id="5"><input id="family" data-cypress-snapshot-id="6"></form></form><form id="second"><input id="title" data-cypress-snapshot-id="8"></form></body></html>',
       baseUri: 'http://localhost:3500/fixtures/remote-snapshot.html',
       scroll: { x: 0, y: 0 },
-      keys: [
-        key('html'), key('head'), key('body'),
-        key('form', { id: 'outer' }), key('form', { id: 'inner' }), key('input', { id: 'given' }), key('input', { id: 'family' }),
-        key('form', { id: 'second' }), key('input', { id: 'title' }),
-      ],
       elements: { 5: { value: 'Ada' }, 6: { value: 'Lovelace' }, 8: { value: 'Countess', highlight: true } },
       adoptedSheets: [],
       frames: {},
