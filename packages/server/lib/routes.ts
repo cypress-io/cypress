@@ -131,16 +131,18 @@ export const createCommonRoutes = ({
   }
 
   // The runner document is served to the origin the browser addressed: this
-  // server by a loopback name on its port, or the primary origin the runner
-  // navigated to. A path-only request only addresses us directly on the
-  // browser (CDP) network path; under the proxy it means the browser was not
-  // launched through Cypress.
+  // server by a loopback name on its port, the primary origin the runner
+  // navigated to, or the experimental driver's runner origin. A path-only
+  // request only addresses us directly on the browser (CDP) network path;
+  // under the proxy it means the browser was not launched through Cypress.
   const isRunnerDocumentRequest = (req: Request & { proxiedUrl?: string }) => {
     const proxiedUrl = req.proxiedUrl ?? ''
 
     if (fullyQualifiedRe.test(proxiedUrl)) {
       try {
-        return isLoopbackHost(new URL(proxiedUrl).host, req.socket.localPort) || remoteStates.isPrimarySuperDomainOrigin(proxiedUrl)
+        const url = new URL(proxiedUrl)
+
+        return isLoopbackHost(url.host, req.socket.localPort) || socketAllowed.isTrustedOrigin(url.origin)
       } catch {
         return false
       }

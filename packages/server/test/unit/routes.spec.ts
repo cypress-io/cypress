@@ -447,10 +447,17 @@ describe('lib/routes', () => {
   })
 
   describe('clientRoute guard', () => {
-    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin }: { primaryOrigin?: string } = {}) {
+    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin, remoteRunnerOrigin }: { primaryOrigin?: string, remoteRunnerOrigin?: string } = {}) {
       const router = makeRouter()
 
       expressStubs.Router.mockReturnValue(router as any)
+
+      const socketAllowed = makeSocketAllowed()
+      const trustsOwnOrigin = vi.mocked(socketAllowed.isTrustedOrigin).getMockImplementation()!
+
+      vi.mocked(socketAllowed.isTrustedOrigin).mockImplementation((origin: string) => {
+        return trustsOwnOrigin(origin) || origin === primaryOrigin || origin === remoteRunnerOrigin
+      })
 
       createCommonRoutes({
         config: {
@@ -465,11 +472,8 @@ describe('lib/routes', () => {
         },
         nodeProxy: {} as HttpProxy,
         onError: () => {},
-        remoteStates: {
-          hasPrimary: vi.fn().mockReturnValue(!!primaryOrigin),
-          isPrimarySuperDomainOrigin: vi.fn((url: string) => !!primaryOrigin && new URL(url).origin === primaryOrigin),
-        } as unknown as RemoteStates,
-        socketAllowed: makeSocketAllowed(),
+        remoteStates: {} as RemoteStates,
+        socketAllowed,
         isBrowserNetworkMode: () => isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -507,6 +511,12 @@ describe('lib/routes', () => {
         const handler = getClientRouteHandler(false, { primaryOrigin: 'http://www.foobar.com' })
 
         expect(await serve(handler, { proxiedUrl: 'http://www.foobar.com/__/', headers: { host: 'www.foobar.com' } })).toEqual([false, false])
+      })
+
+      it('serves the runner app for a request proxied to the experimental driver\'s runner origin', async () => {
+        const handler = getClientRouteHandler(false, { primaryOrigin: 'http://www.foobar.com', remoteRunnerOrigin: 'http://cypress-runner.foobar.com' })
+
+        expect(await serve(handler, { proxiedUrl: 'http://cypress-runner.foobar.com/__/', headers: { host: 'cypress-runner.foobar.com' } })).toEqual([false, false])
       })
 
       it('serves Whoops for a request proxied to another origin', async () => {

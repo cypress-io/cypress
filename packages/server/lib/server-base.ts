@@ -19,7 +19,7 @@ import type { NetStubbingState } from '@packages/net-stubbing'
 import { DriverInterceptRegistrationAdapter, netStubbingState } from '@packages/net-stubbing'
 import { get as fixtureGet } from './fixture'
 import { agent, clientCertificates, httpUtils, concatStream } from '@packages/network'
-import { DocumentDomainInjection, getPath, getSupportedAcceptEncoding, parseUrlIntoHostProtocolDomainTldPort, removeDefaultPort } from '@packages/network-tools'
+import { DocumentDomainInjection, getPath, getRemoteRunnerOrigin, getSupportedAcceptEncoding, parseUrlIntoHostProtocolDomainTldPort, removeDefaultPort } from '@packages/network-tools'
 import type { NetworkProxy, BrowserPreRequest } from '@packages/proxy'
 import type { SocketCt } from './socket-ct'
 import * as errors from './errors'
@@ -323,11 +323,17 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     }
 
     this._remoteStates = new RemoteStates(remoteStatePorts, this._documentDomainInjection)
-    this.socketAllowed = new SocketAllowed(this._remoteStates, () => {
+    const getServerPort = () => {
       // address() is null once the server closes
       const address = this._server?.address()
 
       return address && typeof address === 'object' ? address.port : undefined
+    }
+
+    this.socketAllowed = new SocketAllowed(this._remoteStates, getServerPort, () => {
+      const port = getServerPort()
+
+      return this._experimentalDriver && this._baseUrl && port !== undefined ? getRemoteRunnerOrigin(this._baseUrl, port) : undefined
     })
   }
 
