@@ -17,6 +17,7 @@ import windowCommands from './commands/window'
 import actions from './commands/actions'
 import { createRemoteSnapshots } from './snapshots'
 import evaluate from './commands/evaluate'
+import { wrapCustomQuery } from './custom_queries'
 
 const returnedFalse = (result) => result === false
 
@@ -49,6 +50,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     getAutUrl,
     resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),
     pauseTimers: (shouldPause) => callAut({ method: 'timers', args: ['pause', Boolean(shouldPause)] }),
+
+    wrapCustomQuery,
 
     beforeJquery (selector, context) {
       // without a context jQuery searches the runner's document, since the AUT's is cross-origin

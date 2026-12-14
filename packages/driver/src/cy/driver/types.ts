@@ -4,6 +4,7 @@ import type { ClockRequests, RemoteClock } from '../remote/clock'
 import type { ScreenshotPage } from '../commands/screenshot'
 import type { RemoteSnapshot } from '../remote/snapshots'
 import type { Log } from '../../cypress/log'
+import type { QueryFactory } from '../remote/custom_queries'
 
 type CommandModule = (Commands, Cypress, cy, state, config) => void
 
@@ -46,6 +47,8 @@ export interface Driver {
   // control the AUT's timers in place of the app:timers actions
   resetTimers?: () => unknown
   pauseTimers?: (shouldPause: boolean) => unknown
+  // wraps a query the test added with Commands.addQuery() or overwrote with Commands.overwriteQuery()
+  wrapCustomQuery?: (name: string, fn: QueryFactory, overwritten: boolean) => QueryFactory
   // called before each cy.$$ query, which it can stop by throwing
   beforeJquery?: (selector: unknown, context: unknown) => void
   // takes a command log snapshot in place of copying the AUT's DOM; one a spec bridge sends is still reified as legacy does

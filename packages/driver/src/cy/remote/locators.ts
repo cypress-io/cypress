@@ -47,11 +47,19 @@ const describeUse = (name: string, isMethod: boolean) => {
   return isMethod ? `.${name}()` : `.${name}`
 }
 
+const misuseErrors = new WeakSet<object>()
+
+export const isLocatorMisuse = (err: unknown): boolean => typeof err === 'object' && err !== null && misuseErrors.has(err)
+
 const misuse = (locator: Locator, name: string, group: string, isMethod: boolean) => {
-  return $errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
+  const err = $errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
     args: { what: describeUse(name, isMethod), name, group, kind: locator.__cypressLocator },
     errProps: { retry: false },
   })
+
+  misuseErrors.add(err)
+
+  return err
 }
 
 // Shared by every locator. Its members aren't enumerable, so JSON, deep equality and the

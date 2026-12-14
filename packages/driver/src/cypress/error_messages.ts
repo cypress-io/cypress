@@ -1938,6 +1938,19 @@ export default {
     locator_misuse ({ what, name, group, kind }) {
       return `\`${what}\` can't be used on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself, so nothing can be read from it or called on it in the test.\n\n${locatorMisuseAdvice(kind, name, group)}`
     },
+    custom_query ({ cmd: command, overwritten, cause }) {
+      const query = overwritten ? `The \`Cypress.Commands.overwriteQuery()\` of ${cmd(command)}` : `The custom query ${cmd(command)}`
+
+      return `${query} read the AUT directly, which custom queries can't do yet when the experimental driver is enabled. ${cause}\n\n${stripIndent`
+        A query's subject is a locator, which describes how to find elements in the AUT but holds none of them, and the AUT's window and document can't be read from the test. Build the query from built-in queries instead, which find their elements in the AUT. \`cy.now()\` returns a built-in query's function, and an overwrite can yield what \`originalFn\` returns:
+
+          Cypress.Commands.addQuery('getButton', (label) => {
+            const getButtons = cy.now('get', 'button')
+            const containing = cy.now('contains', label)
+
+            return (subject) => containing(getButtons(subject))
+          })`}`
+    },
     locator_assertion ({ kind }) {
       if (kind === 'window') {
         return `A window locator can't be asserted on, since the AUT window's values can't be read from the test when the experimental driver is enabled. ${locatorUsage(kind)}`
