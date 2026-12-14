@@ -80,7 +80,7 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 
 Before the first step, it checks every login and setting the remaining steps use: `gh`, `npm`, Claude Code, the AWS SSO session for the `prod` profile (or `AWS_PROFILE`), and the Cloudflare and `cypress-bot` variables from the prerequisites. It offers to run the login command for any that isn't logged in, and lists whatever is still missing before it starts.
 
-If it stops, or you answer no, run it again on the same commit to continue from that step. To do that step by hand instead, follow it below, then run `yarn release --skip` to mark it done and continue from the next one. When it finishes, do steps 15, 20 and 21.
+If it stops, or you answer no, run it again on the same commit to continue from that step. To do that step by hand instead, follow it below, then run `yarn release --skip` to mark it done and continue from the next one. When it finishes, do steps 20 and 21.
 
 ### Steps to Publish a New Version
 

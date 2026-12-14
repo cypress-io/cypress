@@ -623,9 +623,9 @@ const steps: Step[] = [
   },
   {
     id: 'smoke-test',
-    title: 'Smoke test the published version and merge the docs PR',
+    title: 'Smoke test the published version',
     async run ({ version }) {
-      await confirm(`Smoke test cypress@${version} from npm (step 10), then merge the docs PR, so the release comments link to a live changelog section. Done?`)
+      await confirm(`Smoke test cypress@${version} from npm (step 10). Did it work?`)
     },
   },
   {
@@ -657,6 +657,23 @@ const steps: Step[] = [
     },
   },
   {
+    id: 'merge-prs',
+    title: 'Merge the docs and Docker images PRs',
+    async run () {
+      // The release comments link to the changelog section, so it has to be live first.
+      await confirm('Merge the docs PR and the Docker images PR (step 15). Done?')
+    },
+  },
+  {
+    id: 'example',
+    title: 'Deploy example.cypress.io',
+    developOnly: true,
+    async run ({ version }) {
+      await confirm('Build and deploy the kitchensink to example.cypress.io?')
+      run('yarn', ['workspace', '@packages/example', 'deploy', '--message', `chore: deploy example for ${version}`])
+    },
+  },
+  {
     id: 'github-release',
     title: 'Tag the commit and create the GitHub release',
     needs: ['github'],
@@ -679,15 +696,6 @@ const steps: Step[] = [
       run('node', [...args, '--dry-run'])
       await confirm('Post these comments as cypress-bot?')
       run('node', args)
-    },
-  },
-  {
-    id: 'example',
-    title: 'Deploy example.cypress.io',
-    developOnly: true,
-    async run ({ version }) {
-      await confirm('Build and deploy the kitchensink to example.cypress.io?')
-      run('yarn', ['workspace', '@packages/example', 'deploy', '--message', `chore: deploy example for ${version}`])
     },
   },
 ]
@@ -791,7 +799,7 @@ const main = async () => {
     say(`Done: ${label(step)}`)
   }
 
-  process.stdout.write(`\ncypress@${state.version} is released. Merge the Docker images PR (step 15), tell the team develop is open (step 20), and update the example projects (step 21).\n`)
+  process.stdout.write(`\ncypress@${state.version} is released. Tell the team develop is open (step 20), and update the example projects (step 21).\n`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
