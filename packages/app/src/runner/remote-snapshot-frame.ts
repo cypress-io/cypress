@@ -9,9 +9,36 @@ const SANDBOX = 'allow-same-origin'
 
 const IMAGE_WAIT_MS = 1000
 
+// an image that can't be read, so the <img> shows the browser's broken-image icon
+const BROKEN_IMAGE = 'data:,'
+
 interface RemoteSnapshotProps {
   coords?: { x: number, y: number }
   highlightAttr?: string
+}
+
+// The blob URLs one render draws its canvases from, freed together once the render isn't shown
+class ImageUrls {
+  private urls: string[] = []
+  private freed = false
+
+  create (blob: Blob) {
+    if (this.freed) {
+      return BROKEN_IMAGE
+    }
+
+    const url = URL.createObjectURL(blob)
+
+    this.urls.push(url)
+
+    return url
+  }
+
+  free () {
+    this.freed = true
+    this.urls.forEach((url) => URL.revokeObjectURL(url))
+    this.urls = []
+  }
 }
 
 type Highlight = (doc: Document, props: { coords?: RemoteSnapshotProps['coords'], highlightAttr: string }) => void
@@ -23,6 +50,7 @@ export class RemoteSnapshotFrame {
   private render = 0
   // the render whose snapshot is still being fetched and drawn
   private loading?: number
+  private shownImages = new ImageUrls()
 
   constructor ($: (html: string, attrs: object) => JQuery<HTMLIFrameElement>, name: string, readonly client: RemoteSnapshotClient, private highlight: Highlight) {
     this.$iframe = $('<iframe>', {
@@ -101,50 +129,81 @@ export class RemoteSnapshotFrame {
       return
     }
 
-    const imageUrl = (id: string) => this.client.imageUrl(id)
     // shown with its canvases drawn, unless an image is slow; one that fails to load shows as broken
     const deadline = Date.now() + IMAGE_WAIT_MS
     const settle = (loading: Promise<unknown>[]) => {
       return Promise.race([Promise.all(loading), new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())))])
     }
+    const urls = new ImageUrls()
+    const loaded = new Map<string, string>()
+    const loading = new Map(canvasImageIds(snapshot).map((id) => {
+      return [id, this.client.image(id).then((blob) => urls.create(blob), () => BROKEN_IMAGE).then((url) => {
+        loaded.set(id, url)
 
-    // loaded before the snapshot is written, so the snapshot already shown stays until they're ready;
-    // the image route's cache header lets the snapshot's own images reuse these loads
-    await settle(canvasImageIds(snapshot).map((id) => {
-      const img = new Image()
-
-      img.src = imageUrl(id)
-
-      return img.decode().catch(() => {})
+        return url
+      })]
     }))
+    let written = false
 
-    if (render !== this.render) {
-      return
-    }
+    try {
+      // loaded before the snapshot is written, so the snapshot already shown stays until they're ready;
+      // in the frame's document, since Firefox draws a blob URL decoded in another document a frame late
+      await settle([...loading.values()].map(async (url) => {
+        const img = doc.createElement('img')
 
-    const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, imageUrl)
+        img.src = await url
 
-    // a frame's agent measures click coordinates in that frame's viewport, so its subject is highlighted there
-    // and coordinates measured in an iframe whose subject is gone have no document to go in
-    const highlightDoc = findHighlightedDocument(doc, highlightAttr) ?? (coords && !remote.subjectOutsideAutDocument ? doc : undefined)
+        return img.decode().catch(() => {})
+      }))
 
-    if (highlightDoc) {
-      this.highlight(highlightDoc, { coords, highlightAttr })
-    }
+      if (render !== this.render) {
+        return
+      }
 
-    await settle(images.map((img) => img.decode().catch(() => {})))
+      const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, (img, id) => {
+        const url = loaded.get(id)
 
-    if (render === this.render) {
-      show()
+        if (url) {
+          img.src = url
+        } else {
+          void loading.get(id)?.then((later) => {
+            img.src = later
+          })
+        }
+      })
+
+      written = true
+      this.shownImages.free()
+      this.shownImages = urls
+
+      // a frame's agent measures click coordinates in that frame's viewport, so its subject is highlighted there
+      // and coordinates measured in an iframe whose subject is gone have no document to go in
+      const highlightDoc = findHighlightedDocument(doc, highlightAttr) ?? (coords && !remote.subjectOutsideAutDocument ? doc : undefined)
+
+      if (highlightDoc) {
+        this.highlight(highlightDoc, { coords, highlightAttr })
+      }
+
+      await settle(images.map((img) => img.decode().catch(() => {})))
+
+      if (render === this.render) {
+        show()
+      }
+    } finally {
+      if (!written) {
+        urls.free()
+      }
     }
   }
 
   hide () {
     this.render++
     this.$iframe.css('visibility', 'hidden')
+    this.shownImages.free()
   }
 
   destroy () {
+    this.shownImages.free()
     this.$iframe.remove()
     this.client.clear()
   }

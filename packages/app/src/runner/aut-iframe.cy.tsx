@@ -321,8 +321,7 @@ describe('AutIframe', () => {
       it('shows the snapshot once its canvas images have loaded', () => {
         const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 
-        // with the cache header the image route sends, which preloading relies on
-        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' }, delay: 500 }).as('image')
+        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'no-store' }, delay: 500 }).as('image')
 
         cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
         cy.get('@image.all').should('have.length', 1)
@@ -336,6 +335,55 @@ describe('AutIframe', () => {
 
           expect(img.complete).to.be.true
           expect(img.naturalWidth).to.eq(40)
+          // the route's CORP header blocks an <img> loading it wherever the browser sees that as cross-origin
+          expect(img.src).to.match(/^blob:/)
+        })
+      })
+
+      it('frees the blob URLs of a snapshot once another replaces it', () => {
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
+        const NEXT_IMAGE = '6d0a4f2e-8b3c-4e1d-9f7a-2c5b8e1d4a3f'
+        const srcOf = () => snapshotFrame.contentDocument!.querySelector<HTMLImageElement>('#canvas')!.src
+        let first = ''
+
+        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png' } })
+        cy.spy(URL, 'revokeObjectURL').as('revoke')
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.wrap(null).should(() => {
+          expect(srcOf()).to.match(/^blob:/)
+        }).then(() => {
+          first = srcOf()
+        })
+
+        cy.fixture('remote-snapshot.json').then((snapshot) => {
+          fetchSnapshot.resolves(JSON.parse(JSON.stringify(snapshot).replace('9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56', NEXT_IMAGE)))
+          autIframe.restoreDom({ remote: { id: Promise.resolve('8c4e1b7a-2d5f-4a9e-b3c6-7f0d1e9a5b2c') } })
+        })
+
+        cy.wrap(null).should(() => {
+          expect(srcOf()).to.match(/^blob:/).and.not.eq(first)
+        })
+
+        cy.get('@revoke').should((revoke) => {
+          expect(revoke).to.have.been.calledWith(first)
+          expect(revoke).not.to.have.been.calledWith(srcOf())
+        })
+      })
+
+      it('shows a canvas image the server refuses as broken', () => {
+        const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
+
+        cy.intercept('/__cypress/remote-snapshots/images/*', { statusCode: 403 })
+
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.wrap(snapshotFrame).should('be.visible')
+        cy.wrap(null).should(() => {
+          const img = snapshotFrame.contentDocument!.querySelector<HTMLImageElement>('#canvas')!
+
+          expect(img.complete).to.be.true
+          expect(img.naturalWidth).to.eq(0)
         })
       })
 
@@ -345,18 +393,23 @@ describe('AutIframe', () => {
         const blankCanvases: string[] = []
         let watching = true
 
-        cy.intercept(`/__cypress/remote-snapshots/images/${NEXT_IMAGE}`, { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=3600' }, delay: 800 }).as('nextImage')
+        let firstImage = ''
+
+        cy.intercept(`/__cypress/remote-snapshots/images/${NEXT_IMAGE}`, { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png', 'cache-control': 'no-store' }, delay: 800 }).as('nextImage')
         cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
         cy.wrap(snapshotFrame).should('be.visible')
 
         cy.fixture('remote-snapshot.json').then((snapshot) => {
+          firstImage = snapshotFrame.contentDocument!.querySelector<HTMLImageElement>('#canvas')!.src
+
           fetchSnapshot.resolves(JSON.parse(JSON.stringify(snapshot).replace('9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56', NEXT_IMAGE)))
 
           // every frame while switching, since a blank canvas would only show for the image's load time
           const watch = () => {
             const img = snapshotFrame.contentDocument?.querySelector<HTMLImageElement>('#canvas')
 
-            if (img?.src.endsWith(NEXT_IMAGE) && !img.complete && getComputedStyle(snapshotFrame).visibility === 'visible') {
+            // an <img> with no src yet is complete, so a missing src counts as blank too
+            if (img && img.src !== firstImage && (!img.getAttribute('src') || !img.complete) && getComputedStyle(snapshotFrame).visibility === 'visible') {
               blankCanvases.push(img.src)
             }
 
@@ -372,8 +425,9 @@ describe('AutIframe', () => {
         cy.wrap(null).should(() => {
           const img = snapshotFrame.contentDocument!.querySelector<HTMLImageElement>('#canvas')!
 
-          expect(img.src).to.match(new RegExp(`${NEXT_IMAGE}$`))
+          expect(img.src).not.to.eq(firstImage)
           expect(img.complete).to.be.true
+          expect(img.naturalWidth).to.eq(40)
         })
 
         cy.then(() => {
