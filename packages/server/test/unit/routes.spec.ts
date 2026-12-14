@@ -1,9 +1,9 @@
 import type { NetworkProxy } from '@packages/proxy'
 import type HttpProxy from 'http-proxy'
-import type { RemoteStates } from '@packages/network-tools'
+import { DocumentDomainInjection, RemoteStates } from '@packages/network-tools'
 import type { DataContext } from '@packages/data-context'
 import type { Cfg } from '../../lib/project-base'
-import type { SocketAllowed } from '../../lib/util/socket_allowed'
+import { SocketAllowed } from '../../lib/util/socket_allowed'
 import path from 'path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -135,6 +135,7 @@ describe('lib/routes', () => {
           }),
         } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       }
@@ -447,10 +448,16 @@ describe('lib/routes', () => {
   })
 
   describe('clientRoute guard', () => {
-    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin }: { primaryOrigin?: string } = {}) {
+    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin, remoteRunnerOrigin }: { primaryOrigin?: string, remoteRunnerOrigin?: string } = {}) {
       const router = makeRouter()
 
       expressStubs.Router.mockReturnValue(router as any)
+
+      const remoteStates = new RemoteStates(() => ({ server: listenPort, fileServer: 2021 }), DocumentDomainInjection.InjectionBehavior({ injectDocumentDomain: false, testingType: 'e2e' }))
+
+      if (primaryOrigin) {
+        remoteStates.set(primaryOrigin)
+      }
 
       createCommonRoutes({
         config: {
@@ -465,11 +472,9 @@ describe('lib/routes', () => {
         },
         nodeProxy: {} as HttpProxy,
         onError: () => {},
-        remoteStates: {
-          hasPrimary: vi.fn().mockReturnValue(!!primaryOrigin),
-          isPrimarySuperDomainOrigin: vi.fn((url: string) => !!primaryOrigin && new URL(url).origin === primaryOrigin),
-        } as unknown as RemoteStates,
-        socketAllowed: makeSocketAllowed(),
+        remoteStates,
+        socketAllowed: new SocketAllowed(remoteStates, () => listenPort, () => remoteRunnerOrigin),
+        getRemoteRunnerOrigin: () => remoteRunnerOrigin,
         isBrowserNetworkMode: () => isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -507,6 +512,12 @@ describe('lib/routes', () => {
         const handler = getClientRouteHandler(false, { primaryOrigin: 'http://www.foobar.com' })
 
         expect(await serve(handler, { proxiedUrl: 'http://www.foobar.com/__/', headers: { host: 'www.foobar.com' } })).toEqual([false, false])
+      })
+
+      it('serves the runner app for a request proxied to the experimental driver\'s runner origin', async () => {
+        const handler = getClientRouteHandler(false, { primaryOrigin: 'http://www.foobar.com', remoteRunnerOrigin: 'http://cypress-runner.foobar.com' })
+
+        expect(await serve(handler, { proxiedUrl: 'http://cypress-runner.foobar.com/__/', headers: { host: 'cypress-runner.foobar.com' } })).toEqual([false, false])
       })
 
       it('serves Whoops for a request proxied to another origin', async () => {
@@ -570,6 +581,7 @@ describe('lib/routes', () => {
           current: vi.fn().mockReturnValue(remoteState),
         } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -808,6 +820,7 @@ describe('lib/routes', () => {
           hasPrimary: vi.fn().mockReturnValue(false),
         } as unknown as RemoteStates,
         socketAllowed,
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       })
@@ -1045,6 +1058,7 @@ describe('lib/routes', () => {
           onError: () => {},
           remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
           socketAllowed: makeSocketAllowed(),
+          getRemoteRunnerOrigin: () => undefined,
           isBrowserNetworkMode: () => false,
           testingType: 'e2e',
         })
@@ -1085,8 +1099,6 @@ describe('lib/routes', () => {
           clientRoute: '/__/',
           namespace: '__cypress',
           experimentalDriver: true,
-          baseUrl: 'http://localhost:3500',
-          port: 59123,
         } as Cfg,
         getSpec: vi.fn().mockReturnValue({}),
         getNetworkProxy: () => ({ handleHttpRequest: () => {} } as unknown as NetworkProxy),
@@ -1094,6 +1106,7 @@ describe('lib/routes', () => {
         onError: () => {},
         remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => 'http://localhost:59123',
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       })

@@ -14,7 +14,11 @@ const debug = Debug('cypress:server:util:socket_allowed')
 export class SocketAllowed {
   allowedLocalPorts: number[] = []
 
-  constructor (private remoteStates: RemoteStates, private getServerPort: () => number | undefined) {}
+  constructor (
+    private remoteStates: RemoteStates,
+    private getServerPort: () => number | undefined,
+    private getRemoteRunnerOrigin: () => string | undefined = () => undefined,
+  ) {}
 
   /**
    * Add a socket to the allowed list.
@@ -71,7 +75,7 @@ export class SocketAllowed {
   }
 
   /**
-   * Is this origin the primary remote state's origin or the server's own origin?
+   * Is this origin the primary remote state's origin, the server's own origin, or the experimental driver's runner origin?
    */
   isTrustedOrigin = (origin: string) => {
     if (!fullyQualifiedRe.test(origin)) {
@@ -81,6 +85,8 @@ export class SocketAllowed {
     const serverPort = this.getServerPort()
     // URL drops a default port, as browsers do when reporting an origin
     let isTrusted = serverPort !== undefined && origin === new URL(`http://localhost:${serverPort}`).origin
+
+    isTrusted ||= origin === this.getRemoteRunnerOrigin()
 
     try {
       isTrusted ||= this.remoteStates.hasPrimary() && this.remoteStates.isPrimarySuperDomainOrigin(origin)
