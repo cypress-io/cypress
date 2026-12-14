@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { betaPackageUrl, npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { betaPackageUrl, isOlderPin, npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -27,6 +27,12 @@ describe('release', () => {
   it('points at the pre-release package built for the platform', () => {
     expect(betaPackageUrl({ version: '16.6.0', branch: 'develop', sha: SHA, platform: 'darwin-arm64' }))
     .toBe(`https://cdn.cypress.io/beta/npm/16.6.0/darwin-arm64/develop-${SHA}/cypress.tgz`)
+  })
+
+  it('treats only an older kitchensink pin as out of date', () => {
+    expect(isOlderPin('7.0.5', '7.1.0')).toBe(true)
+    expect(isOlderPin('7.0.5', '7.0.5')).toBe(false)
+    expect(isOlderPin('7.1.0', '7.0.5')).toBe(false)
   })
 
   it('picks the npm tags for each release branch', () => {

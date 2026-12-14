@@ -47,6 +47,12 @@ export const betaPackageUrl = ({ version, branch, sha, platform = `${process.pla
   return `https://cdn.cypress.io/beta/npm/${version}/${platform}/${branch}-${sha}/cypress.tgz`
 }
 
+export const isOlderPin = (pinned: string, latest: string) => {
+  const version = semver.coerce(pinned)
+
+  return !version || semver.lt(version, latest)
+}
+
 export const npmTags = (branch: string) => {
   const major = branch.match(/^v(\d+)$/)?.[1]
 
@@ -336,11 +342,13 @@ const steps: Step[] = [
       const pinned = JSON.parse(readFileSync(path.join(ROOT, 'packages/example/package.json'), 'utf8')).devDependencies['cypress-example-kitchensink']
       const latestKitchensink = (await json('https://registry.npmjs.org/cypress-example-kitchensink/latest'))?.version
 
-      if (pinned === latestKitchensink) {
-        say(`packages/example pins cypress-example-kitchensink ${pinned}, the latest on npm.`)
-      } else {
+      if (!latestKitchensink) {
+        say(`Warning: could not read the latest cypress-example-kitchensink from npm. packages/example pins ${pinned}.`)
+      } else if (isOlderPin(pinned, latestKitchensink)) {
         say(`packages/example pins cypress-example-kitchensink ${pinned}, but ${latestKitchensink} is on npm. Shipping ${latestKitchensink} needs the step 3 release PR and a new build.`)
         await confirm(`Release with cypress-example-kitchensink ${pinned}?`)
+      } else {
+        say(`packages/example pins cypress-example-kitchensink ${pinned}; ${latestKitchensink} is the latest on npm.`)
       }
 
       // Broken links don't block the release, since fixing one needs a new commit and build.
