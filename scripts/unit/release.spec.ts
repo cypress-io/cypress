@@ -13,7 +13,7 @@ describe('release', () => {
       { name: 'darwin-x64', status: 'success', created_at: '2026-12-10T02:00:00Z' },
       { name: 'darwin-arm64', status: 'running', created_at: '2026-12-10T02:00:00Z' },
       { name: 'setup-workflow', status: 'failed', created_at: '2026-12-10T02:00:00Z' },
-    ])).toEqual(['windows (never ran)', 'darwin-arm64 (running)'])
+    ])).toEqual(['darwin-arm64 (running)', 'windows (never ran)'])
   })
 
   it('stops paging pipelines once a page reaches back before the commit', () => {
@@ -66,7 +66,7 @@ describe('release', () => {
         'POST repos/cypress-io/cypress/releases': { status: 201, data: { html_url: 'https://github.com/cypress-io/cypress/releases/tag/v15.21.3' } },
       })
 
-      expect(await tagAndRelease(github, { version: '15.21.3', sha: SHA, branch: 'v15' })).toBe('https://github.com/cypress-io/cypress/releases/tag/v15.21.3')
+      expect(await tagAndRelease(github, { version: '15.21.3', sha: SHA, branch: 'v15' })).toEqual({ url: 'https://github.com/cypress-io/cypress/releases/tag/v15.21.3', tagCreated: true, releaseCreated: true })
       expect(calls).toContain('POST repos/cypress-io/cypress/git/refs {"ref":"refs/tags/v15.21.3","sha":"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"}')
       expect(calls.at(-1)).toContain('"make_latest":"false"')
       expect(calls.at(-1)).toContain('changelog#15-21-3')
@@ -79,8 +79,7 @@ describe('release', () => {
         'POST repos/cypress-io/cypress/releases': { status: 201, data: { html_url: 'https://github.com/cypress-io/cypress/releases/tag/v16.6.0' } },
       })
 
-      await tagAndRelease(github, { version: '16.6.0', sha: SHA, branch: 'develop' })
-
+      expect(await tagAndRelease(github, { version: '16.6.0', sha: SHA, branch: 'develop' })).toMatchObject({ tagCreated: false, releaseCreated: true })
       expect(calls.filter((call) => call.includes('git/tags') && call.startsWith('POST'))).toEqual([])
       expect(calls.at(-1)).toContain('"make_latest":"true"')
     })

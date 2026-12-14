@@ -88,7 +88,7 @@ The script:
 - Waits while you do steps 9 and 10 and merge the documentation PR, so the changelog section the release comments link to is live.
 - Does steps 13 and 14, then steps 16 to 19. Steps 13 and 16 are `develop` only.
 
-It asks before anything it can't take back: publishing, moving `latest`, tagging, commenting and deploying. Its progress and a log are in `~/.cypress-release/<commit sha>`, so a stopped or failed run picks up where it left off. The version is saved there on the first run, because `get-next-version` gives the following version once `latest` moves.
+It prints each command before running it, what each check found, and what it skipped because an earlier run already did it. It asks before anything it can't take back: publishing, moving `latest`, tagging, commenting and deploying. Its progress is saved in `~/.cypress-release/<commit sha>`, so a stopped or failed run picks up where it left off. The version is saved there on the first run, because `get-next-version` gives the following version once `latest` moves.
 
 When it finishes, continue from step 15, merging the Docker images PR, then do steps 20 and 21.
 

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stdin, stdout } from 'node:process'
@@ -18,13 +18,13 @@ export type GitHub = (method: string, route: string, body?: unknown) => Promise<
 
 type State = { sha: string, branch: string, version: string, done: string[] }
 type Options = { replace: boolean }
-type Context = State & Options & { dir: string, githubToken: string, log: (line: string) => void }
+type Context = State & Options & { dir: string, githubToken: string }
 type Step = { id: string, title: string, developOnly?: boolean, run: (ctx: Context) => Promise<void> }
 
 class Stopped extends Error {}
 
 // A rerun adds a workflow with the same name, so only the newest run of each counts.
-export const unfinishedWorkflows = (workflows: Workflow[]) => {
+export const platformResults = (workflows: Workflow[]) => {
   const newest = new Map<string, Workflow>()
 
   for (const workflow of workflows) {
@@ -35,10 +35,11 @@ export const unfinishedWorkflows = (workflows: Workflow[]) => {
     }
   }
 
-  return [
-    ...PLATFORM_WORKFLOWS.filter((name) => !newest.has(name)).map((name) => `${name} (never ran)`),
-    ...[...newest.values()].filter(({ name, status }) => PLATFORM_WORKFLOWS.includes(name) && status !== 'success').map(({ name, status }) => `${name} (${status})`),
-  ]
+  return PLATFORM_WORKFLOWS.map((name) => ({ name, status: newest.get(name)?.status ?? 'never ran' }))
+}
+
+export const unfinishedWorkflows = (workflows: Workflow[]) => {
+  return platformResults(workflows).filter(({ status }) => status !== 'success').map(({ name, status }) => `${name} (${status})`)
 }
 
 export const npmTags = (branch: string) => {
@@ -87,8 +88,9 @@ const expectOk = ({ status, data }: { status: number, data: any }, what: string)
 export const tagAndRelease = async (github: GitHub, { version, sha, branch }: { version: string, sha: string, branch: string }) => {
   const tag = `v${version}`
   const ref = await github('GET', `repos/${REPO}/git/ref/tags/${tag}`)
+  const tagCreated = ref.status === 404
 
-  if (ref.status === 404) {
+  if (tagCreated) {
     const object = expectOk(await github('POST', `repos/${REPO}/git/tags`, { tag, message: tag, object: sha, type: 'commit' }), `Creating the ${tag} tag`)
 
     expectOk(await github('POST', `repos/${REPO}/git/refs`, { ref: `refs/tags/${tag}`, sha: object.sha }), `Creating refs/tags/${tag}`)
@@ -107,7 +109,7 @@ export const tagAndRelease = async (github: GitHub, { version, sha, branch }: { 
   const existing = await github('GET', `repos/${REPO}/releases/tags/${tag}`)
 
   if (existing.status !== 404) {
-    return expectOk(existing, `GET releases/tags/${tag}`).html_url
+    return { url: expectOk(existing, `GET releases/tags/${tag}`).html_url, tagCreated, releaseCreated: false }
   }
 
   // A previous major must not become the repository's latest release.
@@ -118,12 +120,17 @@ export const tagAndRelease = async (github: GitHub, { version, sha, branch }: { 
     make_latest: branch === 'develop' ? 'true' : 'false',
   }), `Creating the ${tag} release`)
 
-  return release.html_url
+  return { url: release.html_url, tagCreated, releaseCreated: true }
 }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim()
 
+const say = (line: string) => process.stdout.write(`${line}\n`)
+
+// Tokens are passed through `env`, never `args`, so the echoed command holds no secrets.
 const run = (command: string, args: string[], env: Record<string, string> = {}) => {
+  say(`$ ${[command, ...args].map((arg) => (/^[\w@./:=-]+$/.test(arg) ? arg : `'${arg}'`)).join(' ')}`)
+
   const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env } })
 
   if (result.status !== 0) {
@@ -143,7 +150,7 @@ const ask = async (question: string) => {
 
 const confirm = async (question: string) => {
   if (!await ask(question)) {
-    throw new Stopped('Stopped here. Run `yarn release` again to continue from this step.')
+    throw new Stopped('Run `yarn release` again to continue from this step.')
   }
 }
 
@@ -192,10 +199,12 @@ const waitForDistTag = async (tag: string, version: string) => {
     }
 
     if (current === version) {
+      say(`dist-tags.${tag} is ${version}.`)
+
       return
     }
 
-    process.stdout.write(`dist-tags.${tag} is ${current}, waiting for ${version}\n`)
+    say(`dist-tags.${tag} is ${current}, waiting for ${version}`)
     await new Promise((resolve) => setTimeout(resolve, 30_000))
   }
 
@@ -260,21 +269,30 @@ const steps: Step[] = [
     id: 'check',
     title: 'Check that this commit can be released',
     async run ({ sha, branch, version }) {
-      git('fetch', 'origin', branch)
+      run('git', ['fetch', 'origin', branch])
 
       if (spawnSync('git', ['merge-base', '--is-ancestor', sha, `origin/${branch}`], { cwd: ROOT }).status !== 0) {
         throw new Error(`${sha} is not on origin/${branch}`)
       }
 
+      say(`${sha.slice(0, 10)} is on origin/${branch}.`)
+      say(`Looking up the CircleCI workflows for ${sha.slice(0, 10)}...`)
+
       const workflows = await workflowsFor(sha, branch, git('show', '-s', '--format=%cI', sha))
+
+      for (const { name, status } of platformResults(workflows)) {
+        say(`  ${name}: ${status}`)
+      }
+
+      const latestTag = npmTags(branch).latest
+      const published = await isPublished(version)
+      const current = (await distTags())[latestTag]
+
+      say(`cypress@${version} is ${published ? 'already' : 'not yet'} on npm. ${latestTag} is ${current ?? 'not set'}.`)
+
       const problems = [
-        ...unfinishedWorkflows(workflows).map((workflow) => `Every CircleCI workflow for ${sha.slice(0, 10)} must pass: ${workflow}`),
-        ...releaseProblems({
-          version,
-          branch,
-          published: await isPublished(version),
-          current: (await distTags())[npmTags(branch).latest],
-        }),
+        ...unfinishedWorkflows(workflows).map((workflow) => `Every platform workflow for ${sha.slice(0, 10)} must pass: ${workflow}`),
+        ...releaseProblems({ version, branch, published, current }),
       ]
 
       if (problems.length) {
@@ -284,13 +302,15 @@ const steps: Step[] = [
       const pinned = JSON.parse(readFileSync(path.join(ROOT, 'packages/example/package.json'), 'utf8')).devDependencies['cypress-example-kitchensink']
       const latestKitchensink = (await json('https://registry.npmjs.org/cypress-example-kitchensink/latest'))?.version
 
-      // Neither blocks the release, since fixing either needs a new commit and build.
-      if (pinned !== latestKitchensink) {
-        process.stdout.write(`\npackages/example pins cypress-example-kitchensink ${pinned}, but ${latestKitchensink} is on npm, so this release ships the older one.\n`)
-      }
+      // Neither warning blocks the release, since fixing either needs a new commit and build.
+      say(pinned === latestKitchensink
+        ? `packages/example pins cypress-example-kitchensink ${pinned}, the latest on npm.`
+        : `Warning: packages/example pins cypress-example-kitchensink ${pinned}, but ${latestKitchensink} is on npm, so this release ships the older one.`)
 
-      if (spawnSync('node', ['scripts/check-on-cypress-links.mts'], { cwd: ROOT, stdio: 'inherit' }).status !== 0) {
-        process.stdout.write('\nSome on.cypress.io links in shipped code do not resolve.\n')
+      try {
+        run('node', ['scripts/check-on-cypress-links.mts'])
+      } catch {
+        say('Warning: some on.cypress.io links in shipped code do not resolve.')
       }
 
       await confirm(`Release cypress@${version} from ${branch} at ${sha}?`)
@@ -310,6 +330,7 @@ const steps: Step[] = [
       }
 
       copyFileSync('/tmp/releaseData/releaseData.json', path.join(dir, 'releaseData.json'))
+      say(`Saved the release data for ${version} to ${path.join(dir, 'releaseData.json')}.`)
     },
   },
   {
@@ -324,9 +345,10 @@ const steps: Step[] = [
     title: 'Move the binaries to desktop/ and build the npm package',
     async run ({ dir, sha, version, branch, replace }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
-      process.stdout.write('This needs an AWS SSO session (step 5 of the guide).\n')
+      say('This needs an AWS SSO session (step 5 of the guide).')
       run('yarn', ['prepare-release-artifacts', '--sha', sha, '--version', version, '--branch', branch, ...(replace ? ['--replace'] : [])])
       copyFileSync('/tmp/cypress-prod.tgz', path.join(dir, 'cypress-prod.tgz'))
+      say(`Saved the npm package to ${path.join(dir, 'cypress-prod.tgz')}.`)
     },
   },
   {
@@ -342,7 +364,9 @@ const steps: Step[] = [
     async run ({ dir, version, branch }) {
       const tag = npmTags(branch).publish
 
-      if (!await isPublished(version)) {
+      if (await isPublished(version)) {
+        say(`cypress@${version} is already on npm, so it isn't published again.`)
+      } else {
         run('npm', ['whoami'])
         await confirm(`Publish cypress@${version} under the ${tag} tag? This can't be undone.`)
         run('npm', ['publish', path.join(dir, 'cypress-prod.tgz'), '--tag', tag])
@@ -370,8 +394,12 @@ const steps: Step[] = [
     title: 'Move the latest npm tag',
     developOnly: true,
     async run ({ version }) {
-      if ((await distTags()).latest !== version) {
-        await confirm(`Point latest at cypress@${version}?`)
+      const current = (await distTags()).latest
+
+      if (current === version) {
+        say(`latest already points at cypress@${version}.`)
+      } else {
+        await confirm(`Point latest at cypress@${version}? It points at ${current} now.`)
         run('npm', ['dist-tag', 'add', `cypress@${version}`])
       }
 
@@ -391,7 +419,9 @@ const steps: Step[] = [
     title: 'Tag the commit and create the GitHub release',
     async run ({ githubToken, version, sha, branch }) {
       await confirm(`Tag ${sha} as v${version} and create the GitHub release?`)
-      process.stdout.write(`${await tagAndRelease(github(githubToken), { version, sha, branch })}\n`)
+      const { url, tagCreated, releaseCreated } = await tagAndRelease(github(githubToken), { version, sha, branch })
+
+      say(`${tagCreated ? 'Created' : 'Found'} the v${version} tag on ${sha.slice(0, 10)}, and ${releaseCreated ? 'created' : 'found'} the release: ${url}`)
     },
   },
   {
@@ -454,9 +484,14 @@ const main = async () => {
     throw new Error(`${sha} is being released from ${state.branch}. Pass --branch ${state.branch}, or delete ${dir} to start over.`)
   }
 
+  const all = remainingSteps(steps, { branch, done: [] })
   const todo = remainingSteps(steps, state)
+  const label = (step: Step) => `[${all.indexOf(step) + 1}/${all.length}] ${step.title}`
 
-  process.stdout.write(`Releasing cypress@${state.version} from ${branch} at ${sha}\n${todo.map((step) => `  - ${step.title}`).join('\n') || '  Nothing left to do.'}\n\n`)
+  say(`Releasing cypress@${state.version} from ${branch} at ${sha}`)
+  say(`Progress is saved in ${dir}.`)
+  say(all.map((step) => `  ${state.done.includes(step.id) ? 'done' : '    '}  ${label(step)}`).join('\n'))
+  say(todo.length ? '' : 'Nothing left to do.')
 
   if (dryRun) {
     return
@@ -465,17 +500,15 @@ const main = async () => {
   mkdirSync(dir, { recursive: true })
 
   const githubToken = process.env.GH_TOKEN ?? ghToken()
-  const ctx: Context = { ...state, replace, dir, githubToken, log: (line) => appendFileSync(path.join(dir, 'release.log'), `${new Date().toISOString()} ${line}\n`) }
+  const ctx: Context = { ...state, replace, dir, githubToken }
 
   for (const step of todo) {
-    process.stdout.write(`\n== ${step.title}\n`)
-    ctx.log(`start ${step.id}`)
+    say(`\n== ${label(step)}`)
 
     try {
       await step.run(ctx)
     } catch (err: any) {
-      ctx.log(`${err instanceof Stopped ? 'stopped' : 'failed'} ${step.id}: ${err.message}`)
-      process.stderr.write(`\n${err.message}\n`)
+      process.stderr.write(`\n${err instanceof Stopped ? 'Stopped' : 'Failed'} at ${label(step)}:\n${err.message}\n`)
       process.exitCode = 1
 
       return
@@ -483,7 +516,7 @@ const main = async () => {
 
     state.done.push(step.id)
     writeFileSync(statePath, JSON.stringify(state, null, 2))
-    ctx.log(`done ${step.id}`)
+    say(`Done: ${label(step)}`)
   }
 
   process.stdout.write(`\ncypress@${state.version} is released. Merge the Docker images PR (step 15), tell the team develop is open (step 20), and update the example projects (step 21).\n`)
