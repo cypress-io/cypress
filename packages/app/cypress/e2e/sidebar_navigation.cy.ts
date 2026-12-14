@@ -304,7 +304,12 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       })
     })
 
-    // TODO: Remove skip when we fix cy.reload() in Cypress in Cypress - UNIFY-1346
+    // TODO: cy.reload() works in Cypress in Cypress now (UNIFY-1346), but this test's
+    // steps are stale. The specs list starts closed, so the toggle opens it and the drag
+    // lands on the specs list instead of the reporter. `lastArg` is the preference type
+    // ('global'), not the value. After the reload the runner is already open, with
+    // 'fixture.js' only in the reporter iframe. And the setPreferences stub keeps the new
+    // width from being saved, so it reverts to 450 after the reload.
     it.skip('resize nav and persist the state after refresh', () => {
       cy.contains('fixture.js').click()
 
@@ -319,7 +324,7 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
         .trigger('mousemove', { clientX: 400 })
         .trigger('mouseup', { eventConstructor: 'MouseEvent' })
 
-        cy.withCtx((ctx, o) => {
+        cy.withRetryableCtx((ctx, o) => {
           expect((ctx.actions.localSettings.setPreferences as SinonStub).lastCall.lastArg).to.eq('{"reporterWidth":336}')
         })
 
