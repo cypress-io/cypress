@@ -1,4 +1,19 @@
 const AGENTS_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html'
+const STUBS_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-stubs.html'
+
+// The locator's type has no `ga`, so reading it stays a type error; assigning one is forwarded to the AUT.
+// Safe because the test only assigns to it.
+const withGa = (win: Cypress.WindowLocator) => win as Cypress.WindowLocator & { ga?: unknown }
+
+const expectStubFailure = (done: Mocha.Done, ...messages: string[]) => {
+  cy.on('fail', (err) => {
+    for (const message of messages) {
+      expect(err.message).to.include(message)
+    }
+
+    done()
+  })
+}
 
 describe('experimental driver: dialogs, stubs and spies', () => {
   describe('dialogs', () => {
@@ -90,6 +105,125 @@ describe('experimental driver: dialogs, stubs and spies', () => {
       cy.visit(AGENTS_PAGE)
       cy.get('#compute').click()
       cy.get('#probe-result').should('have.text', 'computed:4,6')
+    })
+  })
+
+  describe('objects the page creates and assigned stubs', () => {
+    it('stubs a method on an object the page creates as it loads', () => {
+      cy.window().its('analytics').then((analytics) => {
+        cy.stub(analytics, 'track').as('track').returns('stubbed')
+      })
+
+      cy.visit(STUBS_PAGE)
+      cy.get('#track').click()
+      cy.get('#result').should('have.text', 'tracked:stubbed')
+      cy.get('@track').should('have.been.calledWith', 'page viewed').and('have.been.calledWith', 'signed up')
+    })
+
+    it('defines a stub assigned to the window before the visit', () => {
+      cy.window().then((win) => {
+        withGa(win).ga = cy.stub().as('ga').returns('sent')
+      })
+
+      cy.visit(STUBS_PAGE)
+      cy.get('#ga').click()
+      cy.get('#result').should('have.text', 'ga:sent')
+      cy.get('@ga').should('have.been.calledOnceWith', 'send', 'click')
+    })
+
+    it('defines a stub assigned to the window after the visit, with behaviors set afterwards', () => {
+      cy.visit(STUBS_PAGE)
+      cy.window().then((win) => {
+        const ga = cy.stub().as('ga')
+
+        withGa(win).ga = ga
+        ga.withArgs('send').returns('queued')
+      })
+
+      cy.get('#ga').click()
+      cy.get('#result').should('have.text', 'ga:queued')
+      cy.get('@ga').should('have.been.calledOnceWith', 'send', 'click')
+    })
+
+    it('fails when a value other than a stub or spy is assigned to the window', (done) => {
+      expectStubFailure(done, 'Only a stub or spy from `cy.stub()` or `cy.spy()` can be assigned to a window locator, as in `win.ga = cy.stub()`')
+
+      cy.window().then((win) => {
+        withGa(win).ga = () => 'sent'
+      })
+    })
+  })
+
+  describe('stubs that can\'t be applied', () => {
+    beforeEach(() => {
+      cy.visit(STUBS_PAGE)
+    })
+
+    it('fails when the page has no such object', (done) => {
+      expectStubFailure(done, 'Cypress could not apply `segment.track` in the AUT: `window.segment` doesn\'t exist in the AUT.', 'create the stub before `cy.visit()`')
+
+      cy.window().its('segment').then((segment) => {
+        cy.stub(segment, 'track')
+      })
+
+      cy.get('#track').click()
+    })
+
+    it('fails when the object has no such method', (done) => {
+      expectStubFailure(done, 'Cypress could not apply `analytics.trak` in the AUT: `window.analytics.trak` doesn\'t exist in the AUT')
+
+      cy.window().its('analytics').then((analytics) => {
+        cy.stub(analytics, 'trak')
+      })
+
+      cy.get('#track').click()
+    })
+
+    it('fails for an element locator', (done) => {
+      expectStubFailure(done, '`cy.stub()` can\'t replace a method on an element locator', 'cy.window().its(\'HTMLElement.prototype\')')
+
+      cy.get('#name').then(($el) => {
+        cy.stub($el, 'focus')
+      })
+    })
+
+    it('fails for an element read from an element locator by index', (done) => {
+      expectStubFailure(done, 'cy.window().its(\'HTMLElement.prototype\').then((proto) => cy.stub(proto, \'focus\'))')
+
+      cy.get('#name').then(($el) => {
+        cy.stub($el[0], 'focus')
+      })
+    })
+
+    it('fails for a document locator', (done) => {
+      expectStubFailure(done, '`cy.spy()` can\'t replace a method on a document locator', 'cy.window().its(\'document\').then((doc) => cy.spy(doc, \'execCommand\'))')
+
+      cy.document().then((doc) => {
+        cy.spy(doc, 'execCommand')
+      })
+    })
+
+    it('fails for a value read from an element', (done) => {
+      expectStubFailure(done, '`cy.stub()` can\'t replace a method on a value read from the AUT, which is a copy of it')
+
+      cy.get('#name').its('dataset').then((dataset) => {
+        cy.stub(dataset, 'toString')
+      })
+    })
+  })
+
+  describe('callsFake', () => {
+    it('fails naming a test variable the fake reads', (done) => {
+      const greeting = 'Good morning'
+
+      expectStubFailure(done, 'The `callsFake` function for `app.greet` runs inside the AUT when the experimental driver is enabled, so it can\'t use `greeting`', 'Return static data with `.returns()`')
+
+      cy.visit(STUBS_PAGE)
+      cy.window().its('app').then((app) => {
+        cy.stub(app, 'greet').callsFake((name) => `${greeting}, ${name}`)
+      })
+
+      cy.get('#greet').click()
     })
   })
 })

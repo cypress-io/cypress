@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import vm from 'vm'
-import type { RemoteStubSpec } from '@packages/types'
+import { AUT_FRAME_NAME_IDENTIFIER, type RemoteStubSpec } from '@packages/types'
 import { RESTORE_STUBS_SOURCE, RemoteStubs, installStubsSource, serializerSource } from '../../../../lib/automation/commands/remote_stubs'
 
 const createWindow = () => {
@@ -9,13 +9,17 @@ const createWindow = () => {
 
   vm.runInContext(`
     globalThis.window = globalThis
+    window.name = '${AUT_FRAME_NAME_IDENTIFIER}'
+    window.location = { protocol: 'http:' }
     window.app = { greet: (name) => 'hello ' + name, calls: 0 }
   `, win)
 
   return {
     win,
     calls: () => sent.map((payload) => JSON.parse(payload)),
-    install: (specs: RemoteStubSpec[]) => vm.runInContext(`(${installStubsSource(specs)})(send)`, win),
+    // returns what the current document couldn't install
+    install: (specs: RemoteStubSpec[]) => JSON.parse(vm.runInContext(`(${installStubsSource(specs)})(send)`, win)),
+    preload: (specs: RemoteStubSpec[]) => vm.runInContext(`(${installStubsSource(specs, { autOnly: true })})(send)`, win),
     run: (code: string) => vm.runInContext(code, win),
   }
 }
@@ -110,12 +114,104 @@ describe('remote stubs', () => {
       expect(page.run('app.greet(\'ada\')')).toEqual('hello ada')
     })
 
-    it('skips a path that doesn\'t exist yet', () => {
+    it('reports an owner or method the current document doesn\'t have, without stubbing it', () => {
       const page = createWindow()
 
-      page.install([spec({ path: ['missing', 'method'] })])
+      expect(page.install([
+        spec({ id: 'stub-1', path: ['analytics', 'track'] }),
+        spec({ id: 'stub-2', path: ['app', 'api', 'save'] }),
+        spec({ id: 'stub-3', path: ['app', 'greeet'] }),
+      ])).toEqual([
+        { id: 'stub-1', missing: 'owner', path: 'analytics' },
+        { id: 'stub-2', missing: 'owner', path: 'app.api' },
+        { id: 'stub-3', missing: 'method', path: 'app.greeet' },
+      ])
 
-      expect(page.run('window.missing')).toBeUndefined()
+      expect(page.run('[window.analytics, \'greeet\' in app]')).toEqual([undefined, false])
+    })
+
+    it('reports nothing in a blank document, which the preload script replaces', () => {
+      const page = createWindow()
+
+      page.run('window.location = { protocol: \'about:\' }')
+
+      expect(page.install([spec({ path: ['analytics', 'track'] })])).toEqual([])
+    })
+
+    it('defines an assigned stub even when the window has no such method', () => {
+      const page = createWindow()
+
+      expect(page.install([spec({ path: ['ga'], assigned: true, behaviors: [{ kind: 'returns', value: 'tracked' }] })])).toEqual([])
+      expect(page.run('ga(\'send\', \'pageview\')')).toEqual('tracked')
+      expect(page.calls()).toEqual([{ id: 'stub-1', args: ['send', 'pageview'], returned: 'tracked' }])
+    })
+
+    it('stubs an object the page creates after the preload script, and again each time it\'s replaced', () => {
+      const page = createWindow()
+
+      page.preload([spec({ path: ['analytics', 'track'], behaviors: [{ kind: 'returns', value: 'stubbed' }] })])
+      page.run('window.analytics = []')
+
+      expect(page.run('analytics.track(\'signup\')')).toEqual('stubbed')
+
+      page.run('window.analytics = { track: () => \'real\' }')
+
+      expect(page.run('analytics.track(\'purchase\')')).toEqual('stubbed')
+      expect(page.calls().map(({ args }) => args)).toEqual([['signup'], ['purchase']])
+    })
+
+    it('traps each level of a deeper path the page creates', () => {
+      const page = createWindow()
+
+      page.preload([spec({ path: ['shop', 'api', 'save'], behaviors: [{ kind: 'returns', value: 'saved' }] })])
+      page.run('window.shop = {}; shop.api = { save: () => \'real\' }')
+
+      expect(page.run('shop.api.save()')).toEqual('saved')
+    })
+
+    it('updates a stub still waiting for its object without reporting it missing', () => {
+      const page = createWindow()
+
+      page.preload([spec({ path: ['analytics', 'track'] })])
+
+      expect(page.install([spec({ path: ['analytics', 'track'], behaviors: [{ kind: 'returns', value: 'updated' }] })])).toEqual([])
+
+      page.run('window.analytics = { track: () => \'real\' }')
+
+      expect(page.run('analytics.track()')).toEqual('updated')
+    })
+
+    it('reports a fake that reads a name the page doesn\'t have, and returns undefined to the page', () => {
+      const page = createWindow()
+
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: '() => fixture.user' }] })])
+
+      expect(page.run('app.greet(\'ada\')')).toBeUndefined()
+      expect(page.calls()).toEqual([{
+        id: 'stub-1',
+        args: ['ada'],
+        returned: { __cypressRemote: 'undefined' },
+        fakeError: expect.objectContaining({ name: 'ReferenceError', message: 'fixture is not defined' }),
+      }])
+    })
+
+    it('rethrows any other error a fake throws', () => {
+      const page = createWindow()
+
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: '() => { throw new TypeError(\'bad input\') }' }] })])
+
+      expect(() => page.run('app.greet()')).toThrow('bad input')
+      expect(page.calls()[0].fakeError).toBeUndefined()
+    })
+
+    it('turns a trap back into a plain property on restore', () => {
+      const page = createWindow()
+
+      page.preload([spec({ path: ['analytics', 'track'] })])
+      page.run('window.analytics = { track: () => \'real\' }')
+      page.run(`(${RESTORE_STUBS_SOURCE})()`)
+
+      expect(page.run('[analytics.track(), Object.getOwnPropertyDescriptor(window, \'analytics\').writable]')).toEqual(['real', true])
     })
   })
 
@@ -151,6 +247,12 @@ describe('remote stubs', () => {
       await Promise.all([added, updated])
 
       expect(transport.addPreloadScript).toHaveBeenLastCalledWith(installStubsSource([spec({ behaviors: [{ kind: 'returns', value: 1 }] })], { autOnly: true }))
+    })
+
+    it('fails when the current document is missing what the stub needs, so the driver can report it', async () => {
+      transport.callInAut.mockResolvedValue(JSON.stringify([{ id: 'stub-1', missing: 'owner', path: 'analytics' }]))
+
+      await expect(stubs.add(spec({ path: ['analytics', 'track'] }))).rejects.toThrow('`window.analytics` doesn\'t exist in the AUT. To stub an object the page creates as it loads, create the stub before `cy.visit()`.')
     })
 
     it('removes the preload script and restores the document on reset', async () => {

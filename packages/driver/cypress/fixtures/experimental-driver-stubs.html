@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Experimental driver stubs</title>
+</head>
+<body>
+  <button id="track">Track</button>
+  <button id="ga">Send to ga</button>
+  <button id="greet">Greet</button>
+  <input id="name" type="text" value="Ada Lovelace" />
+  <p id="result"></p>
+
+  <script>
+    const result = (text) => { document.getElementById('result').textContent = text }
+
+    // created as the page loads, as an analytics snippet would
+    window.analytics = { track: (event) => `real:${event}` }
+    window.analytics.track('page viewed')
+    window.app = { greet: (name) => `hello ${name}` }
+
+    document.getElementById('track').addEventListener('click', () => result(`tracked:${window.analytics.track('signed up')}`))
+    document.getElementById('ga').addEventListener('click', () => result(`ga:${typeof window.ga === 'function' ? window.ga('send', 'click') : 'missing'}`))
+    document.getElementById('greet').addEventListener('click', () => result(`greeted:${window.app.greet('Ada')}`))
+  </script>
+</body>
+</html>

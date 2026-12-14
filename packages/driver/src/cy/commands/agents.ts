@@ -5,10 +5,12 @@ import Promise from 'bluebird'
 
 import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
-import type { RemoteStubBehavior, RemoteStubCall } from '@packages/types'
-import { serializeCallback } from '../remote'
-import { isWindowLocator } from '../remote/locators'
-import { fromPageValue, toPageError, toPageValue } from '../remote/stub_values'
+import $stackUtils from '../../cypress/stack_utils'
+import type { RemoteStubBehavior, RemoteStubCall, RemoteStubSpec } from '@packages/types'
+import { isExperimentalDriverEnabled, serializeCallback } from '../remote'
+import { isDocumentLocator, isRemoteSubject, isWindowLocator, setWindowAssignmentHandler } from '../remote/locators'
+import type { WindowLocator } from '../remote/locators'
+import { fromPageValue, isPageValue, toPageError, toPageValue } from '../remote/stub_values'
 
 type Counts = {
   spy: number
@@ -18,9 +20,60 @@ type Counts = {
 
 // the spec's half of a stub or spy on the AUT's window, which records the calls the AUT reports
 interface RemoteAgent {
-  agent: sinon.SinonSpy
-  setReturned: (value: unknown) => void
+  // its path from the AUT's window, such as `analytics.track`
+  method: string
+  record: (args: unknown[], returned: unknown) => void
 }
+
+// A stub or spy created without a target, which `win.ga = cy.stub()` can send to the AUT. Its behaviors
+// are kept as they're set, so they can be sent when it's assigned and each time they change.
+interface Assignable {
+  type: 'spy' | 'stub'
+  behaviors: RemoteStubBehavior[]
+  ids: string[]
+}
+
+const BEHAVIORS: Record<string, (...params: any[]) => RemoteStubBehavior> = {
+  returns: (value) => ({ kind: 'returns', value: toPageValue(value) }),
+  resolves: (value) => ({ kind: 'resolves', value: toPageValue(value) }),
+  throws: (error) => ({ kind: 'throws', error: toPageError(error) }),
+  rejects: (error) => ({ kind: 'rejects', error: toPageError(error) }),
+  callsFake: (fn) => ({ kind: 'callsFake', source: serializeCallback(fn) }),
+  callThrough: () => ({ kind: 'callThrough' }),
+}
+
+// Calls `onBehavior` with each behavior set on the agent or a `withArgs` child of it, which still applies
+// the behavior to the agent itself if it has one of its own.
+const trackBehaviors = (agent, onBehavior: (behavior: RemoteStubBehavior) => void) => {
+  const track = (target, args?: unknown[]) => {
+    for (const [name, toBehavior] of Object.entries(BEHAVIORS)) {
+      const own = target[name]
+
+      target[name] = (...params) => {
+        const behavior = toBehavior(...params)
+
+        onBehavior(args ? { ...behavior, args } : behavior)
+
+        return typeof own === 'function' ? own.apply(target, params) : target
+      }
+    }
+  }
+
+  track(agent)
+
+  const { withArgs } = agent
+
+  agent.withArgs = function (...args) {
+    const child = withArgs.apply(this, args)
+
+    track(child, args.map(toPageValue))
+
+    return child
+  }
+}
+
+// `fixture is not defined` in Chrome and Firefox, `Can't find variable: fixture` in WebKit
+const missingName = (message: string) => /^(\S+) is not defined/.exec(message)?.[1] ?? /^Can't find variable: (\S+)/.exec(message)?.[1]
 
 let counts: Counts | null = null
 
@@ -160,12 +213,17 @@ export default function (Commands, Cypress, cy, state) {
 
   // stubs and spies on the AUT's window under the experimental driver, by the id the AUT reports calls with
   const remoteAgents = new Map<string, RemoteAgent>()
+  const assignables = new WeakMap<object, Assignable>()
   // cy.stub() and its behavior methods are synchronous, but each change reaches the AUT through automation.
   // The next command waits for them, so a stub can't be called before the behavior set up for it is in place.
   const pendingRemoteChanges = new Set<Promise<unknown>>()
   let isWaitingForRemoteChanges = false
+  // the first change the AUT couldn't apply, which fails the next command
+  let remoteChangeError: Error | undefined
 
   const resetRemoteAgents = () => {
+    remoteChangeError = undefined
+
     if (!remoteAgents.size) {
       return
     }
@@ -179,8 +237,31 @@ export default function (Commands, Cypress, cy, state) {
   Cypress.on('test:before:run', resetAndSetSandbox)
   Cypress.on('test:before:run', resetRemoteAgents)
 
+  const fail = (err: Error) => {
+    const reject = state('reject')
+
+    // a finished run's reject is left in state and does nothing
+    if (reject && state('promise')?.isPending()) {
+      return reject(err)
+    }
+
+    return cy.fail(err, { async: true })
+  }
+
+  const fakeReferenceError = (method: string, error: NonNullable<RemoteStubCall['fakeError']>) => {
+    const err = $errUtils.errByPath('experimental_driver.stub_fake_reference_error', { method, name: missingName(error.message) ?? 'a name', error: `${error.name}: ${error.message}` })
+
+    err.name = error.name
+
+    if (error.stack) {
+      err.stack = $stackUtils.replacedStack(err, error.stack)
+    }
+
+    return err
+  }
+
   // the AUT reports each call to a remote stub or spy, which is replayed on its agent so sinon records it
-  Cypress.on('internal:remote:stub:call', ({ id, args, returned }: RemoteStubCall) => {
+  Cypress.on('internal:remote:stub:call', ({ id, args, returned, fakeError }: RemoteStubCall) => {
     const remote = remoteAgents.get(id)
 
     if (!remote) {
@@ -189,8 +270,58 @@ export default function (Commands, Cypress, cy, state) {
 
     const replayArgs = fromPageValue(args)
 
-    remote.setReturned(fromPageValue(returned))
-    remote.agent(...(Array.isArray(replayArgs) ? replayArgs : []))
+    remote.record(Array.isArray(replayArgs) ? replayArgs : [], fromPageValue(returned))
+
+    if (fakeError) {
+      fail(fakeReferenceError(remote.method, fakeError))
+    }
+  })
+
+  const sendRemote = (method: string, message: 'remote:stub:add' | 'remote:stub:update', data: RemoteStubSpec | Pick<RemoteStubSpec, 'id' | 'behaviors'>) => {
+    const change = Promise.resolve(Cypress.automation(message, data))
+    .catch((err) => {
+      remoteChangeError = remoteChangeError ?? $errUtils.errByPath('experimental_driver.stub_not_applied', { method, message: err.message })
+    })
+    .finally(() => pendingRemoteChanges.delete(change))
+
+    pendingRemoteChanges.add(change)
+
+    // registered on first use so a spec that never stubs the AUT's window doesn't wait on it
+    if (!isWaitingForRemoteChanges) {
+      isWaitingForRemoteChanges = true
+      Cypress.on('command:start:async', () => {
+        return Promise.all(pendingRemoteChanges).then(() => {
+          const err = remoteChangeError
+
+          remoteChangeError = undefined
+
+          if (err) {
+            throw err
+          }
+        })
+      })
+    }
+  }
+
+  const remoteId = (type: 'spy' | 'stub') => `${type}-${_.uniqueId()}-${Date.now()}`
+
+  // `win.ga = cy.stub()` defines `ga` in the AUT as that stub, in the current document and every later one
+  setWindowAssignmentHandler((locator: WindowLocator, prop: string, value: unknown) => {
+    const assignable = typeof value === 'function' ? assignables.get(value) : undefined
+
+    if (!assignable) {
+      return $errUtils.throwErrByPath('experimental_driver.window_assignment', { args: { prop } })
+    }
+
+    const id = remoteId(assignable.type)
+    const path = [...locator.path, prop]
+    // Safe because only cy.stub() and cy.spy() add agents to `assignables`, and `invoke` is sinon's own, untyped
+    const agent = value as sinon.SinonSpy & { invoke: (func: () => unknown, thisValue: unknown, args: unknown[]) => unknown }
+
+    // replayed with the AUT's return value rather than through the agent, so its behaviors don't run in the spec too
+    remoteAgents.set(id, { method: path.join('.'), record: (args, returned) => agent.invoke(() => returned, undefined, args) })
+    assignable.ids.push(id)
+    sendRemote(path.join('.'), 'remote:stub:add', { id, type: assignable.type, path, behaviors: assignable.behaviors, assigned: true })
   })
 
   const wrap = function (ctx, type, agent, obj, method, count?) {
@@ -306,63 +437,60 @@ export default function (Commands, Cypress, cy, state) {
   // a recorder in the AUT replaces the property and returns what the stub's behaviors say, and the
   // agent here records each call it reports, for assertions, aliases and the command log.
   const remoteAgent = function (ctx, type: 'spy' | 'stub', path: readonly string[]) {
-    const id = `${type}-${_.uniqueId()}-${Date.now()}`
+    const id = remoteId(type)
+    const method = path.join('.')
     const behaviors: RemoteStubBehavior[] = []
     let returned: unknown
 
     const agent = wrap(ctx, type, sandbox.spy(function () {
       return returned
-    }), `[AUT window]`, path.join('.'))
+    }), `[AUT window]`, method)
 
-    remoteAgents.set(id, { agent, setReturned: (value) => returned = value })
+    remoteAgents.set(id, {
+      method,
+      record: (args, value) => {
+        returned = value
+        agent(...args)
+      },
+    })
 
-    const send = (message: 'remote:stub:add' | 'remote:stub:update', data) => {
-      const change = Promise.resolve(Cypress.automation(message, data))
-      .catch((err) => $errUtils.warnByPath('experimental_driver.stub_not_applied', { args: { method: path.join('.'), message: err.message } }))
-      .finally(() => pendingRemoteChanges.delete(change))
-
-      pendingRemoteChanges.add(change)
-
-      // registered on first use so a spec that never stubs the AUT's window doesn't wait on it
-      if (!isWaitingForRemoteChanges) {
-        isWaitingForRemoteChanges = true
-        Cypress.on('command:start:async', () => Promise.all(pendingRemoteChanges))
-      }
-    }
-
-    const addBehaviors = (target, args?: unknown[]) => {
-      const add = (behavior: RemoteStubBehavior) => {
-        behaviors.push(args ? { ...behavior, args } : behavior)
-        send('remote:stub:update', { id, behaviors })
-
-        return target
-      }
-
-      Object.assign(target, {
-        returns: (value) => add({ kind: 'returns', value: toPageValue(value) }),
-        resolves: (value) => add({ kind: 'resolves', value: toPageValue(value) }),
-        throws: (error) => add({ kind: 'throws', error: toPageError(error) }),
-        rejects: (error) => add({ kind: 'rejects', error: toPageError(error) }),
-        callsFake: (fn) => add({ kind: 'callsFake', source: serializeCallback(fn) }),
-        callThrough: () => add({ kind: 'callThrough' }),
+    if (type === 'stub') {
+      trackBehaviors(agent, (behavior) => {
+        behaviors.push(behavior)
+        sendRemote(method, 'remote:stub:update', { id, behaviors })
       })
     }
 
-    if (type === 'stub') {
-      addBehaviors(agent)
+    sendRemote(method, 'remote:stub:add', { id, type, path: [...path], behaviors })
 
-      const { withArgs } = agent
+    return agent
+  }
 
-      agent.withArgs = function (...args) {
-        const child = withArgs.apply(this, args)
+  // a stub or spy here wouldn't reach the AUT, so it fails rather than doing nothing
+  const ensureReachable = (cmd: 'spy' | 'stub', obj: unknown) => {
+    if (isRemoteSubject(obj) || isPageValue(obj)) {
+      const kind = isRemoteSubject(obj) ? (isDocumentLocator(obj) ? 'document' : 'element') : 'value'
 
-        addBehaviors(child, args.map(toPageValue))
+      $errUtils.throwErrByPath('experimental_driver.stub_unreachable_target', { args: { cmd, kind } })
+    }
+  }
 
-        return child
-      }
+  // under the experimental driver, a stub or spy without a target can be assigned to the AUT's window
+  const makeAssignable = (type: 'spy' | 'stub', agent) => {
+    if (!isExperimentalDriverEnabled(Cypress)) {
+      return agent
     }
 
-    send('remote:stub:add', { id, type, path, behaviors })
+    const assignable: Assignable = { type, behaviors: [], ids: [] }
+
+    assignables.set(agent, assignable)
+
+    if (type === 'stub') {
+      trackBehaviors(agent, (behavior) => {
+        assignable.behaviors.push(behavior)
+        assignable.ids.forEach((id) => sendRemote(remoteAgents.get(id)?.method ?? '', 'remote:stub:update', { id, behaviors: assignable.behaviors }))
+      })
+    }
 
     return agent
   }
@@ -372,9 +500,12 @@ export default function (Commands, Cypress, cy, state) {
       return remoteAgent(this, 'spy', [...obj.path, method])
     }
 
-    const theSpy = sandbox.spy(obj, method)
+    ensureReachable('spy', obj)
 
-    return wrap(this, 'spy', theSpy, obj, method)
+    const theSpy = sandbox.spy(obj, method)
+    const wrapped = wrap(this, 'spy', theSpy, obj, method)
+
+    return obj === undefined ? makeAssignable('spy', wrapped) : wrapped
   }
 
   const stub = function (obj, method: string) {
@@ -382,10 +513,13 @@ export default function (Commands, Cypress, cy, state) {
       return remoteAgent(this, 'stub', [...obj.path, method])
     }
 
+    ensureReachable('stub', obj)
+
     // TODO: make the code below work with `packages/runner` type check without casting to `never`.
     const theStub = sandbox.stub.call(sandbox, obj, method as never)
+    const wrapped = wrap(this, 'stub', theStub, obj, method)
 
-    return wrap(this, 'stub', theStub, obj, method)
+    return obj === undefined ? makeAssignable('stub', wrapped) : wrapped
   }
 
   return Commands.addAllSync({

@@ -117,7 +117,11 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
           cy.wrap($el).should('have.length', 3)
           cy.wrap($el).eq(0).click()
           cy.wrap($el).eq(0).its('scrollWidth').should('be.gt', 100)
-          cy.wrap($el).eq(0).invoke('toDataURL')`
+          cy.wrap($el).eq(0).invoke('toDataURL')
+
+        To stub or spy on an element's method, do it on the prototype the element inherits it from:
+
+          cy.window().its('HTMLElement.prototype').then((proto) => cy.stub(proto, 'focus'))`
     case 'read':
       return stripIndent`
         Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:
@@ -1882,6 +1886,40 @@ export default {
     },
     confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
     stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
+    stub_unreachable_target ({ cmd: command, kind }) {
+      const what = {
+        element: 'an element locator',
+        document: 'a document locator',
+        value: 'a value read from the AUT, which is a copy of it',
+      }[kind]
+
+      return stripIndent`
+        ${cmd(command)} can't replace a method on ${what} when the experimental driver is enabled, since the AUT is cross-origin to the test. It only reaches the AUT through a path from ${cmd('window')}.
+
+        Stub the object through that path, or stub the prototype that provides the method:
+
+          cy.window().its('document').then((doc) => cy.${command}(doc, 'execCommand'))
+          cy.window().its('HTMLElement.prototype').then((proto) => cy.${command}(proto, 'focus'))`
+    },
+    window_assignment ({ prop }) {
+      return stripIndent`
+        Only a stub or spy from \`cy.stub()\` or \`cy.spy()\` can be assigned to a window locator, as in \`win.${prop} = cy.stub()\`, when the experimental driver is enabled. The AUT's window is cross-origin to the test, so other values can't be set on it from here.
+
+        To give the page a value, pass it with ${cmd('visit')}'s \`args\` option and set it in \`onBeforeLoad\`:
+
+          cy.visit('/', { args: { ${prop}: value }, onBeforeLoad (win, args) { win.${prop} = args.${prop} } })`
+    },
+    stub_fake_reference_error ({ method, name, error }) {
+      return stripIndent`
+        ${error}
+
+        The \`callsFake\` function for \`${method}\` runs inside the AUT when the experimental driver is enabled, so it can't use \`${name}\` if that's a variable from the test. Instead:
+
+          - Return static data with \`.returns()\`, \`.resolves()\` or \`.withArgs(x).returns(y)\`.
+          - Read the calls from the stub or its alias, with \`callCount\` and \`args\`, rather than recording them in a variable.
+          - Pass data with ${cmd('visit')}'s \`args\` option, set it on the window in \`onBeforeLoad\`, and read it from \`window\` in the fake.
+          - Call the original method with \`.callThrough()\`.`
+    },
     visit_before_load_did_not_run: `${cmd('visit')} could not run its \`onBeforeLoad\` callback in the page before it loaded.`,
     serialized_callback_reference_error ({ callback, error }) {
       return stripIndent`

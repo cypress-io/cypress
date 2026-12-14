@@ -355,12 +355,16 @@ export interface RemoteStubSpec {
   // property path from the AUT's window, such as ['console', 'log']
   path: string[]
   behaviors: RemoteStubBehavior[]
+  // assigned to the window, as in `win.ga = cy.stub()`, so it defines the method rather than replacing one
+  assigned?: boolean
 }
 
 export interface RemoteStubCall {
   id: string
   args: unknown[]
   returned?: unknown
+  // a ReferenceError a callsFake threw, which means it read a name the AUT doesn't have, such as a test variable
+  fakeError?: { name: string, message: string, stack?: string }
 }
 
 export interface RemoteDialog {

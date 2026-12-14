@@ -144,12 +144,35 @@ export const extendLocator = (locator: RemoteSubject, step: QueryStep, selector:
   return createRemoteSubject([...locator.steps, step], selector)
 }
 
+type WindowAssignmentHandler = (locator: WindowLocator, prop: string, value: unknown) => void
+
+let onWindowAssignment: WindowAssignmentHandler | undefined
+
+// cy.stub and cy.spy handle `win.ga = cy.stub()`, which defines `ga` in the AUT
+export const setWindowAssignmentHandler = (handler: WindowAssignmentHandler) => {
+  onWindowAssignment = handler
+}
+
 export const createWindowLocator = (steps: readonly QueryStep[] = [], path: readonly string[] = []): WindowLocator => {
-  return create<WindowLocator>({
+  const locator = create<WindowLocator>({
     __cypressLocator: 'window',
     steps,
     path,
     selector: ['window', ...path].join('.'),
+  })
+
+  // Only a name the locator doesn't have is forwarded, and nothing is added to the frozen locator itself,
+  // so assigning to one of its own fields still fails as it would on any frozen object.
+  return new Proxy(locator, {
+    set (target, prop, value, receiver) {
+      if (typeof prop !== 'string' || Object.prototype.hasOwnProperty.call(target, prop) || !onWindowAssignment) {
+        return Reflect.set(target, prop, value, receiver)
+      }
+
+      onWindowAssignment(receiver, prop, value)
+
+      return true
+    },
   })
 }
 
