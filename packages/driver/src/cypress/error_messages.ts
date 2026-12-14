@@ -1886,6 +1886,8 @@ export default {
     },
     confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
     stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
+    stub_missing_owner: `Cypress could not apply \`{{method}}\` in the AUT: \`window.{{path}}\` doesn't exist in the current page. To stub an object the page creates as it loads, create the stub before ${cmd('visit')}, which installs it once the page creates the object.`,
+    stub_missing_method: `Cypress could not apply \`{{method}}\` in the AUT: \`window.{{path}}\` doesn't exist in the current page, so there's no method to stub.`,
     stub_unreachable_target ({ cmd: command, kind }) {
       const what = {
         element: 'an element locator',

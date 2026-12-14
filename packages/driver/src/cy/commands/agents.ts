@@ -6,7 +6,7 @@ import Promise from 'bluebird'
 import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
 import $stackUtils from '../../cypress/stack_utils'
-import type { RemoteStubBehavior, RemoteStubCall, RemoteStubSpec } from '@packages/types'
+import type { RemoteStubBehavior, RemoteStubCall, RemoteStubFakeError, RemoteStubMissing, RemoteStubSpec } from '@packages/types'
 import { isExperimentalDriverEnabled, serializeCallback } from '../remote'
 import { isDocumentLocator, isRemoteSubject, isWindowLocator, setWindowAssignmentHandler } from '../remote/locators'
 import type { WindowLocator } from '../remote/locators'
@@ -220,9 +220,15 @@ export default function (Commands, Cypress, cy, state) {
   let isWaitingForRemoteChanges = false
   // the first change the AUT couldn't apply, which fails the next command
   let remoteChangeError: Error | undefined
+  // stubs the current document lacks an object or method for, which fail the next command unless it loads a new page
+  let missingRemoteStubs: { method: string, missing: RemoteStubMissing }[] = []
+  // bumped for each test, so a change from an earlier test that settles late is dropped
+  let remoteTest = 0
 
   const resetRemoteAgents = () => {
+    remoteTest += 1
     remoteChangeError = undefined
+    missingRemoteStubs = []
 
     if (!remoteAgents.size) {
       return
@@ -248,7 +254,7 @@ export default function (Commands, Cypress, cy, state) {
     return cy.fail(err, { async: true })
   }
 
-  const fakeReferenceError = (method: string, error: NonNullable<RemoteStubCall['fakeError']>) => {
+  const fakeReferenceError = (method: string, error: RemoteStubFakeError) => {
     const err = $errUtils.errByPath('experimental_driver.stub_fake_reference_error', { method, name: missingName(error.message) ?? 'a name', error: `${error.name}: ${error.message}` })
 
     err.name = error.name
@@ -261,26 +267,44 @@ export default function (Commands, Cypress, cy, state) {
   }
 
   // the AUT reports each call to a remote stub or spy, which is replayed on its agent so sinon records it
-  Cypress.on('internal:remote:stub:call', ({ id, args, returned, fakeError }: RemoteStubCall) => {
-    const remote = remoteAgents.get(id)
+  Cypress.on('internal:remote:stub:call', (call: RemoteStubCall) => {
+    const remote = remoteAgents.get(call.id)
 
     if (!remote) {
       return
     }
 
-    const replayArgs = fromPageValue(args)
+    // an async fake's rejection comes after the call it belongs to was recorded
+    if ('args' in call) {
+      const replayArgs = fromPageValue(call.args)
 
-    remote.record(Array.isArray(replayArgs) ? replayArgs : [], fromPageValue(returned))
+      remote.record(Array.isArray(replayArgs) ? replayArgs : [], fromPageValue(call.returned))
+    }
 
-    if (fakeError) {
-      fail(fakeReferenceError(remote.method, fakeError))
+    if (call.fakeError) {
+      fail(fakeReferenceError(remote.method, call.fakeError))
     }
   })
 
+  // The preload script installs a stub when a later page creates what this one lacks, so only a command
+  // that loads a page lets the stub wait for it.
+  const NAVIGATION_COMMANDS = ['visit', 'reload', 'go']
+
+  const missingStubError = ({ method, missing }: { method: string, missing: RemoteStubMissing }) => {
+    return $errUtils.errByPath(`experimental_driver.stub_missing_${missing.missing}`, { method, path: missing.path })
+  }
+
   const sendRemote = (method: string, message: 'remote:stub:add' | 'remote:stub:update', data: RemoteStubSpec | Pick<RemoteStubSpec, 'id' | 'behaviors'>) => {
+    const test = remoteTest
     const change = Promise.resolve(Cypress.automation(message, data))
-    .catch((err) => {
-      remoteChangeError = remoteChangeError ?? $errUtils.errByPath('experimental_driver.stub_not_applied', { method, message: err.message })
+    .then((missing?: RemoteStubMissing) => {
+      if (missing && test === remoteTest) {
+        missingRemoteStubs.push({ method, missing })
+      }
+    }, (err) => {
+      if (test === remoteTest) {
+        remoteChangeError = remoteChangeError ?? $errUtils.errByPath('experimental_driver.stub_not_applied', { method, message: err.message })
+      }
     })
     .finally(() => pendingRemoteChanges.delete(change))
 
@@ -289,11 +313,12 @@ export default function (Commands, Cypress, cy, state) {
     // registered on first use so a spec that never stubs the AUT's window doesn't wait on it
     if (!isWaitingForRemoteChanges) {
       isWaitingForRemoteChanges = true
-      Cypress.on('command:start:async', () => {
+      Cypress.on('command:start:async', (command) => {
         return Promise.all(pendingRemoteChanges).then(() => {
-          const err = remoteChangeError
+          const err = remoteChangeError ?? (NAVIGATION_COMMANDS.includes(command.get('name')) || !missingRemoteStubs.length ? undefined : missingStubError(missingRemoteStubs[0]))
 
           remoteChangeError = undefined
+          missingRemoteStubs = []
 
           if (err) {
             throw err

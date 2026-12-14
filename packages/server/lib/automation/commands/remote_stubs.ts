@@ -1,5 +1,5 @@
 import Debug from 'debug'
-import type { RemoteStubCall, RemoteStubSpec } from '@packages/types'
+import type { RemoteStubCall, RemoteStubMissing, RemoteStubSpec } from '@packages/types'
 import { IS_AUT_DOCUMENT } from './remote_visit'
 
 const debug = Debug('cypress:server:automation:remote_stubs')
@@ -119,6 +119,8 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
       || indexed.filter(({ behavior }) => !behavior.args).pop()
   }
   const isObject = (value) => (typeof value === 'object' && value !== null) || typeof value === 'function'
+  const isReferenceError = (err) => !!err && err.name === 'ReferenceError'
+  const toFakeError = (err) => ({ name: err.name, message: err.message, stack: err.stack })
   const createReplacement = (entry) => function (...args) {
     const { spec, fakes } = registry.specs.get(entry.id)
     const { original } = entry
@@ -142,8 +144,17 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
           try {
             returned = fakes[spec.id + '/' + index].apply(this, args)
           } catch (err) {
-            if (!err || err.name !== 'ReferenceError') throw err
-            fakeError = { name: err.name, message: err.message, stack: err.stack }
+            if (!isReferenceError(err)) throw err
+            fakeError = toFakeError(err)
+          }
+          // an async fake rejects with it instead, which is reported once it does
+          if (returned && typeof returned.then === 'function') {
+            returned = returned.then(undefined, (err) => {
+              if (!isReferenceError(err)) throw err
+              try {
+                registry.send(JSON.stringify({ id: spec.id, fakeError: toFakeError(err) }))
+              } catch (sendErr) {}
+            })
           }
         }
       }
@@ -176,6 +187,11 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
     registry.traps.push(created)
     return created
   }
+  const restore = ({ owner, method, previous, replacement }) => {
+    if (owner[method] !== replacement) return
+    if (previous.had) owner[method] = previous.value
+    else delete owner[method]
+  }
   const isPending = (id) => !registry.stubs.has(id) && registry.traps.some((found) => found.ids.has(id))
   // installs the stub on the object at its path, returning what's missing when it can't
   const place = (id, report) => {
@@ -195,14 +211,16 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
     let entry = registry.stubs.get(id)
     if (entry && entry.owner === owner && owner[method] === entry.replacement) return
     if (report && !spec.assigned && !(method in owner)) return { id, missing: 'method', path: spec.path.join('.') }
-    if (entry && entry.owner[entry.method] === entry.replacement) entry.owner[entry.method] = entry.original
+    if (entry) restore(entry)
     if (!entry) {
       entry = { id, method }
       entry.replacement = createReplacement(entry)
       registry.stubs.set(id, entry)
     }
     entry.owner = owner
-    // a stub assigned to the window replaces whatever was there, as the assignment would
+    // what restoring puts back, which for an assigned stub is whatever it replaced, or no property at all
+    entry.previous = { had: method in owner, value: owner[method] }
+    // a stub assigned to the window replaces whatever was there, as the assignment would, so it has nothing to call through to
     entry.original = spec.assigned ? undefined : owner[method]
     owner[method] = entry.replacement
   }
@@ -220,8 +238,10 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
 export const RESTORE_STUBS_SOURCE = `() => {
   const registry = window[${REGISTRY_KEY}]
   if (!registry) return
-  for (const { owner, method, original, replacement } of registry.stubs.values()) {
-    if (owner[method] === replacement) owner[method] = original
+  for (const { owner, method, previous, replacement } of registry.stubs.values()) {
+    if (owner[method] !== replacement) continue
+    if (previous.had) owner[method] = previous.value
+    else delete owner[method]
   }
   for (const { owner, key, value } of registry.traps) {
     Object.defineProperty(owner, key, { value, writable: true, configurable: true, enumerable: true })
@@ -231,19 +251,8 @@ export const RESTORE_STUBS_SOURCE = `() => {
   registry.traps = []
 }`
 
-// What the current document is missing for a stub, as the driver's error shows it
-const describeMissing = ({ missing, path }: RemoteStubProblem) => {
-  if (missing === 'owner') {
-    return `\`window.${path}\` doesn't exist in the AUT. To stub an object the page creates as it loads, create the stub before \`cy.visit()\`.`
-  }
-
-  return `\`window.${path}\` doesn't exist in the AUT, so there's no method to stub.`
-}
-
-interface RemoteStubProblem {
+interface RemoteStubProblem extends RemoteStubMissing {
   id: string
-  missing: 'owner' | 'method'
-  path: string
 }
 
 const parseProblems = (result: unknown): RemoteStubProblem[] => {
@@ -269,10 +278,12 @@ export class RemoteStubs {
 
   constructor (private transport: RemoteStubsTransport) {}
 
+  // resolves with what the current document lacks for the stub, which the preload script still waits for in later ones
   add (spec: RemoteStubSpec) {
     return this.enqueue(async () => {
       this.specs.set(spec.id, spec)
-      await this.apply(spec)
+
+      return this.apply(spec)
     })
   }
 
@@ -282,8 +293,11 @@ export class RemoteStubs {
 
       if (spec) {
         spec.behaviors = behaviors
-        await this.apply(spec)
+
+        return this.apply(spec)
       }
+
+      return undefined
     })
   }
 
@@ -295,7 +309,7 @@ export class RemoteStubs {
     })
   }
 
-  private enqueue (fn: () => Promise<void>) {
+  private enqueue<T> (fn: () => Promise<T>) {
     const next = this.queue.then(fn)
 
     this.queue = next.catch(() => {})
@@ -303,16 +317,14 @@ export class RemoteStubs {
     return next
   }
 
-  private async apply (changed: RemoteStubSpec) {
+  private async apply (changed: RemoteStubSpec): Promise<RemoteStubMissing | undefined> {
     await this.clearPreloadScript()
     this.removePreloadScript = await this.transport.addPreloadScript(installStubsSource([...this.specs.values()], { autOnly: true }))
     // there may be no document to stub yet, and the preload script covers the next one
     const result = await this.transport.callInAut(installStubsSource([changed])).catch((err) => debug('could not stub the current document: %s', err?.message))
     const problem = parseProblems(result).find(({ id }) => id === changed.id)
 
-    if (problem) {
-      throw new Error(describeMissing(problem))
-    }
+    return problem && { missing: problem.missing, path: problem.path }
   }
 
   private async clearPreloadScript () {

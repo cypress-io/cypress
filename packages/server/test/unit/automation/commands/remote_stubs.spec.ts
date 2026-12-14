@@ -195,6 +195,31 @@ describe('remote stubs', () => {
       }])
     })
 
+    it('reports a ReferenceError an async fake rejects with, and resolves undefined for the page', async () => {
+      const page = createWindow()
+
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: 'async () => fixture.user' }] })])
+
+      await expect(page.run('app.greet(\'ada\')')).resolves.toBeUndefined()
+      expect(page.calls()).toEqual([
+        { id: 'stub-1', args: ['ada'], returned: '[Promise]' },
+        { id: 'stub-1', fakeError: expect.objectContaining({ name: 'ReferenceError', message: 'fixture is not defined' }) },
+      ])
+    })
+
+    it('restores what an assigned stub replaced, or removes the property it added', () => {
+      const page = createWindow()
+
+      page.install([
+        spec({ id: 'stub-1', path: ['app', 'greet'], assigned: true }),
+        spec({ id: 'stub-2', path: ['ga'], assigned: true }),
+      ])
+
+      page.run(`(${RESTORE_STUBS_SOURCE})()`)
+
+      expect(page.run('[app.greet(\'ada\'), \'ga\' in window]')).toEqual(['hello ada', false])
+    })
+
     it('rethrows any other error a fake throws', () => {
       const page = createWindow()
 
@@ -249,10 +274,17 @@ describe('remote stubs', () => {
       expect(transport.addPreloadScript).toHaveBeenLastCalledWith(installStubsSource([spec({ behaviors: [{ kind: 'returns', value: 1 }] })], { autOnly: true }))
     })
 
-    it('fails when the current document is missing what the stub needs, so the driver can report it', async () => {
+    it('resolves with what the current document lacks for the stub, so the driver can report it', async () => {
       transport.callInAut.mockResolvedValue(JSON.stringify([{ id: 'stub-1', missing: 'owner', path: 'analytics' }]))
 
-      await expect(stubs.add(spec({ path: ['analytics', 'track'] }))).rejects.toThrow('`window.analytics` doesn\'t exist in the AUT. To stub an object the page creates as it loads, create the stub before `cy.visit()`.')
+      await expect(stubs.add(spec({ path: ['analytics', 'track'] }))).resolves.toEqual({ missing: 'owner', path: 'analytics' })
+      await expect(stubs.update({ id: 'stub-1', behaviors: [] })).resolves.toEqual({ missing: 'owner', path: 'analytics' })
+    })
+
+    it('resolves with nothing when the stub is installed', async () => {
+      transport.callInAut.mockResolvedValue('[]')
+
+      await expect(stubs.add(spec())).resolves.toBeUndefined()
     })
 
     it('removes the preload script and restores the document on reset', async () => {

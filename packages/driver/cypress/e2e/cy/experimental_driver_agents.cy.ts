@@ -120,6 +120,18 @@ describe('experimental driver: dialogs, stubs and spies', () => {
       cy.get('@track').should('have.been.calledWith', 'page viewed').and('have.been.calledWith', 'signed up')
     })
 
+    it('waits for the next page when the current one lacks the object and the next command visits', () => {
+      cy.visit(AGENTS_PAGE)
+      cy.window().its('analytics').then((analytics) => {
+        cy.stub(analytics, 'track').as('track').returns('stubbed')
+      })
+
+      cy.visit(STUBS_PAGE)
+      cy.get('#track').click()
+      cy.get('#result').should('have.text', 'tracked:stubbed')
+      cy.get('@track').should('have.been.calledWith', 'signed up')
+    })
+
     it('defines a stub assigned to the window before the visit', () => {
       cy.window().then((win) => {
         withGa(win).ga = cy.stub().as('ga').returns('sent')
@@ -160,7 +172,7 @@ describe('experimental driver: dialogs, stubs and spies', () => {
     })
 
     it('fails when the page has no such object', (done) => {
-      expectStubFailure(done, 'Cypress could not apply `segment.track` in the AUT: `window.segment` doesn\'t exist in the AUT.', 'create the stub before `cy.visit()`')
+      expectStubFailure(done, 'Cypress could not apply `segment.track` in the AUT: `window.segment` doesn\'t exist in the current page.', 'create the stub before `cy.visit()`')
 
       cy.window().its('segment').then((segment) => {
         cy.stub(segment, 'track')
@@ -170,7 +182,7 @@ describe('experimental driver: dialogs, stubs and spies', () => {
     })
 
     it('fails when the object has no such method', (done) => {
-      expectStubFailure(done, 'Cypress could not apply `analytics.trak` in the AUT: `window.analytics.trak` doesn\'t exist in the AUT')
+      expectStubFailure(done, 'Cypress could not apply `analytics.trak` in the AUT: `window.analytics.trak` doesn\'t exist in the current page, so there\'s no method to stub.')
 
       cy.window().its('analytics').then((analytics) => {
         cy.stub(analytics, 'trak')
@@ -224,6 +236,20 @@ describe('experimental driver: dialogs, stubs and spies', () => {
       })
 
       cy.get('#greet').click()
+    })
+
+    it('fails naming a test variable an async fake reads', (done) => {
+      const greeting = 'Good morning'
+
+      expectStubFailure(done, 'The `callsFake` function for `app.greet` runs inside the AUT when the experimental driver is enabled, so it can\'t use `greeting`')
+
+      cy.visit(STUBS_PAGE)
+      cy.window().its('app').then((app) => {
+        cy.stub(app, 'greet').as('greet').callsFake(async (name) => `${greeting}, ${name}`)
+      })
+
+      cy.get('#greet').click()
+      cy.get('@greet').should('have.been.calledOnceWith', 'Ada')
     })
   })
 })

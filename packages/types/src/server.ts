@@ -359,12 +359,28 @@ export interface RemoteStubSpec {
   assigned?: boolean
 }
 
-export interface RemoteStubCall {
-  id: string
-  args: unknown[]
-  returned?: unknown
-  // a ReferenceError a callsFake threw, which means it read a name the AUT doesn't have, such as a test variable
-  fakeError?: { name: string, message: string, stack?: string }
+export interface RemoteStubFakeError {
+  name: string
+  message: string
+  stack?: string
+}
+
+// A call to a remote stub or spy, or the ReferenceError a fake's promise later rejected with, which has no args
+export type RemoteStubCall =
+  | {
+    id: string
+    args: unknown[]
+    returned?: unknown
+    // a ReferenceError a callsFake threw, which means it read a name the AUT doesn't have, such as a test variable
+    fakeError?: RemoteStubFakeError
+  }
+  | { id: string, fakeError: RemoteStubFakeError }
+
+// what the AUT's current document lacks for a stub: an object on its path, or the method itself
+export interface RemoteStubMissing {
+  missing: 'owner' | 'method'
+  // from the window, such as `app.api` or `analytics.track`
+  path: string
 }
 
 export interface RemoteDialog {
@@ -428,8 +444,8 @@ export interface AutomationCommands {
   'remote:page:hook:errors': CommandSignature<{ errors: RemotePageHookError[] }, void>
   'remote:page:hooks:before:load': CommandSignature<{ hooks: RemotePageHook[] }, void>
   'remote:page:hooks:on:load': CommandSignature<{ hooks: RemotePageHook[] }, RemotePageLoadResult>
-  'remote:stub:add': CommandSignature<RemoteStubSpec, void>
-  'remote:stub:update': CommandSignature<Pick<RemoteStubSpec, 'id' | 'behaviors'>, void>
+  'remote:stub:add': CommandSignature<RemoteStubSpec, RemoteStubMissing | undefined>
+  'remote:stub:update': CommandSignature<Pick<RemoteStubSpec, 'id' | 'behaviors'>, RemoteStubMissing | undefined>
   'remote:stubs:reset': CommandSignature<void, void>
   'remote:stub:call': CommandSignature<RemoteStubCall, void>
   'remote:dialog': CommandSignature<RemoteDialog, void>
