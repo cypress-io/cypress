@@ -372,6 +372,31 @@ describe('AutIframe', () => {
         })
       })
 
+      it('frees the blob URLs of a snapshot still loading when the frame is destroyed', () => {
+        const created: string[] = []
+
+        cy.intercept('/__cypress/remote-snapshots/images/*', { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png' }, delay: 600 }).as('image')
+        cy.spy(URL, 'revokeObjectURL').as('revoke')
+        cy.stub(URL, 'createObjectURL').callsFake((blob: Blob) => {
+          const url = (URL.createObjectURL as sinon.SinonStub).wrappedMethod(blob)
+
+          created.push(url)
+
+          return url
+        })
+
+        // the image arrives within the wait, so the load writes the snapshot after the frame is gone
+        cy.then(() => autIframe.restoreDom({ remote: { id: Promise.resolve('3f9c2a7e-5b1d-4c8e-9a6f-0e2d7b4c1a85') } }))
+        cy.get('@image.all').should('have.length', 1)
+        cy.then(() => autIframe.remoteSnapshotFrame!.destroy())
+        cy.wait('@image')
+
+        cy.get('@revoke').should((revoke) => {
+          expect(created).not.to.be.empty
+          created.forEach((url) => expect(revoke).to.have.been.calledWith(url))
+        })
+      })
+
       it('shows a canvas image the server refuses as broken', () => {
         const snapshotFrame = autIframe.remoteSnapshotFrame!.$iframe[0]
 

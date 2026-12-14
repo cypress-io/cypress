@@ -203,7 +203,7 @@ export class RemoteSnapshotFrame {
   }
 
   destroy () {
-    this.shownImages.free()
+    this.hide()
     this.$iframe.remove()
     this.client.clear()
   }
