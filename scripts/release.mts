@@ -182,7 +182,13 @@ const isPublished = async (version: string) => {
 
 const waitForDistTag = async (tag: string, version: string) => {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const current = (await distTags())[tag]
+    let current: string
+
+    try {
+      current = (await distTags())[tag]
+    } catch (err: any) {
+      current = `unknown (${err.message})`
+    }
 
     if (current === version) {
       return

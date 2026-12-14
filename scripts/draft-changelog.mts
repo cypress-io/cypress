@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -54,7 +54,7 @@ const draftWithApi = async (system: string, user: string) => {
   return { reply: message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join(''), model: message.model }
 }
 
-// Runs in an empty directory so no project CLAUDE.md is added to the prompt.
+// Keeps the releaser's own CLAUDE.md, rules, memory and hooks out of the draft; `--bare` would too, but it only accepts an API key.
 const draftWithCli = (system: string, user: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'draft-changelog-'))
 
@@ -64,7 +64,14 @@ const draftWithCli = (system: string, user: string) => {
     const run = spawnSync('claude', [
       '-p', '--model', MODEL, '--effort', 'high', '--system-prompt-file', path.join(dir, 'system.md'),
       '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json',
-    ], { cwd: dir, input: user, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      '--settings', JSON.stringify({ disableAllHooks: true, autoMemoryEnabled: false, claudeMdExcludes: [path.join(homedir(), '.claude', '**')] }),
+    ], {
+      cwd: dir,
+      input: user,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      env: { ...process.env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },
+    })
 
     if (run.error) {
       throw new Error(`Could not run claude (${run.error.message}). Install Claude Code or set ANTHROPIC_API_KEY.`)
