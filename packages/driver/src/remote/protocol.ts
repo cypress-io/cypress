@@ -1,11 +1,12 @@
 // Shared between the driver and the agent the server injects into the AUT frame.
 // Everything here crosses the automation protocol, so it must stay JSON-serializable.
+import type { RemoteSnapshotDocument } from '@packages/types'
 
 export type QueryStep =
   | { type: 'get', selector: string, includeShadowDom?: boolean }
   // a jQuery traversal such as find, eq, closest or nextAll, run like the legacy driver's
   | { type: 'traversal', method: string, args: (string | number)[], includeShadowDom?: boolean }
-  | { type: 'contains', selector: string }
+  | { type: 'contains', selector: string, includeShadowDom?: boolean }
   // the shadow roots of the elements before it
   | { type: 'shadow' }
   // the focused element, or nothing
@@ -18,13 +19,26 @@ export type QueryStep =
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
   | { type: 'tab', url?: TabUrl }
+  // the elements before it whose `value` property, not attribute, is one of `values`, as cy.check(values) yields
+  | { type: 'value', values: unknown[] }
+  | EvaluateStep
+
+// reruns an .its() path or an .invoke() call against the elements the steps before it find, and keeps
+// the elements it returns, so an element that .its() or .invoke() yields is found again on each use
+export interface EvaluateStep {
+  type: 'evaluate'
+  kind: 'its' | 'invoke'
+  path: string
+  // invoke's arguments, as values that survive JSON
+  args: unknown[]
+}
 
 // A RegExp doesn't survive JSON, so its parts are sent instead
 export type TabUrl = string | { source: string, flags: string }
 
 // The steps that find one iframe, run in the frame that contains it
 export interface FrameOwner {
-  steps: QueryStep[]
+  steps: readonly QueryStep[]
   selector: string
 }
 
@@ -38,6 +52,9 @@ export interface AgentContext {
   browser: Cypress.Browser
   // whether Test Replay is recording, so elements carry their protocolElementId
   isProtocolEnabled: boolean
+  // the running test attempt, so state the agent keeps across calls, such as modifiers
+  // held by cy.type({ release: false }), starts fresh in each test as the legacy driver's does
+  testAttempt?: string
   config: {
     visibilityStrategy: Cypress.Config['visibilityStrategy']
     scrollBehavior: Cypress.Config['scrollBehavior']
@@ -84,12 +101,21 @@ export interface RemoteReads {
 }
 
 export interface ResolveArgs {
-  steps: QueryStep[]
+  steps: readonly QueryStep[]
   reads?: RemoteReads
+}
+
+// Why steps that end in a role found nothing, which cy.getByRole's failure explains as the legacy driver's does
+export interface RoleMiss {
+  // where the role was searched, such as ` within the element: <form#login>`, or '' for the body
+  scope: string
+  // the roles present there
+  hint: string
 }
 
 export interface ResolveResult {
   elements: RemoteElementProps[]
+  roleMiss?: RoleMiss
 }
 
 export interface ActionOptions {
@@ -120,6 +146,10 @@ export interface ClickArgs extends ResolveArgs {
   event?: 'click' | 'dblclick' | 'rightclick'
 }
 
+export interface CheckArgs extends ClickArgs {
+  command: 'check' | 'uncheck'
+}
+
 export interface TypeArgs extends ClickArgs {
   chars: string
   options: TypeOptions
@@ -134,6 +164,13 @@ export interface ElementArgs extends ResolveArgs {
 export interface TriggerArgs extends ClickArgs {
   eventName: string
   eventOptions: Record<string, unknown>
+  // dispatches on the window or document of the frame or tab the steps enter, without waiting for actionability
+  target?: 'window' | 'document'
+}
+
+export interface FocusArgs extends ElementArgs {
+  // focuses or blurs the window of the frame or tab the steps enter
+  window?: boolean
 }
 
 export interface SelectArgs extends ClickArgs {
@@ -198,16 +235,21 @@ export interface ScreenshotElementPosition {
   fromElWindow: { top: number }
 }
 
-// .its() / .invoke() run against the jQuery object a remote subject's steps find
-export interface EvaluateArgs extends ResolveArgs {
-  kind: 'its' | 'invoke'
-  path: string
-  // invoke's arguments, as values that survive JSON
-  args: unknown[]
+// the URL a hash-only cy.visit goes to, whose hashchange it waits for
+export interface HashChangeArgs extends ResolveArgs {
+  url: string
 }
 
-export interface EvaluateResult {
-  // JSON, with undefined, functions and elements tagged as in stub_values
+// .its() / .invoke() run against the jQuery object a remote subject's steps find
+export interface EvaluateArgs extends ResolveArgs, Omit<EvaluateStep, 'type'> {
+  // evaluate the path on each element of an array subject
+  multiple: boolean
+}
+
+export interface EvaluatedPath {
+  // JSON, with undefined and functions tagged as in stub_values. Elements are tagged too: the subject's
+  // own as `subject`, and any others the path or call returns as `elements`, which the driver re-finds
+  // with an EvaluateStep.
   value: unknown
   // whether the path exists, which the legacy errors tell apart from a null value
   has: boolean
@@ -215,19 +257,56 @@ export interface EvaluateResult {
   notFunction?: string
 }
 
+export interface EvaluateResult {
+  isArray: boolean
+  // one per element with `multiple`, which leaves it empty for a subject that isn't an array; otherwise one for the subject
+  results: EvaluatedPath[]
+}
+
 export interface ActionResult {
   coords: { top: number, left: number, topCenter: number, leftCenter: number, x: number, y: number }
 }
 
+// `steps` finds the subject in this frame; `mark` names a subject the server marked in it beforehand
+export interface SnapshotArgs {
+  // names the capture, for its frame hops and canvases
+  capture: string
+  steps?: QueryStep[]
+  mark?: string
+}
+
+// for the calls that read back what a capture kept: its serialized document and its canvases
+export interface SnapshotCanvasesArgs {
+  steps?: never
+  capture: string
+}
+
+export interface SnapshotSerializeArgs extends SnapshotCanvasesArgs {
+  // the markup the server already holds, which the agent sends by name only
+  known?: string[]
+}
+
+export interface SnapshotMarkArgs {
+  steps: QueryStep[]
+  mark: string
+}
+
 export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
+  // copies the page; the server reads the copy with snapshotSerialize after the test moves on
+  snapshot: (args: SnapshotArgs) => { remoteFrames: number }
+  snapshotSerialize: (args: SnapshotSerializeArgs) => RemoteSnapshotDocument
+  snapshotMark: (args: SnapshotMarkArgs) => null
+  snapshotCanvases: (args: SnapshotCanvasesArgs) => (string | undefined)[]
   click: (args: ClickArgs) => ActionResult
+  // null when the element is already in that state
+  check: (args: CheckArgs) => ActionResult | null
   type: (args: TypeArgs) => ActionResult
   clearLocalStorage: (args: ClearLocalStorageArgs) => null
-  focus: (args: ElementArgs) => null
-  blur: (args: ElementArgs) => null
+  focus: (args: FocusArgs) => null
+  blur: (args: FocusArgs) => null
   submit: (args: ElementArgs) => null
-  trigger: (args: TriggerArgs) => ActionResult
+  trigger: (args: TriggerArgs) => ActionResult | null
   select: (args: SelectArgs) => ActionResult
   selectFile: (args: SelectFileArgs) => ActionResult
   scrollIntoView: (args: ScrollIntoViewArgs) => null
@@ -239,6 +318,8 @@ export type AgentMethods = {
   screenshotScrollTo: (args: ScreenshotScrollArgs) => null
   screenshotElementPosition: (args: ElementArgs) => ScreenshotElementPosition
   evaluate: (args: EvaluateArgs) => EvaluateResult
+  listenForHashChange: (args: HashChangeArgs) => null
+  waitForHashChange: (args: ResolveArgs) => null
 }
 
 export type AgentResponse<T> = ({ ok: true, value: T } | { ok: false, error: AgentError }) & { navigating?: boolean }

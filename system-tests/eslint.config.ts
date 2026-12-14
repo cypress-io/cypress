@@ -101,6 +101,7 @@ export default [
       'no-restricted-properties': 'off',
       'no-restricted-syntax': 'off',
       'prefer-const': 'off',
+      'prefer-rest-params': 'off',
       'vue/require-default-prop': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait
       // errors that system tests assert on, so their fixed waits are the
@@ -111,6 +112,10 @@ export default [
       // patterns are the scenario under test
       'mocha/consistent-structure': 'off',
       'mocha/no-return-and-done': 'off',
+      // fixture specs chain off actions the way user specs do, and some of
+      // those chains build the command logs and errors that system tests
+      // assert on
+      'cypress/unsafe-to-chain-command': 'off',
       // import-x cannot parse the `.d.mts` types of @vitejs/plugin-vue
       'import-x/default': 'off',
       'import-x/namespace': 'off',

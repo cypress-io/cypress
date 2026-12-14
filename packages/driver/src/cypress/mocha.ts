@@ -425,12 +425,12 @@ const patchRunnableRun = (Cypress) => {
 }
 
 function patchTestClone () {
-  Test.prototype.clone = function () {
+  Test.prototype.clone = function (...args) {
     if (this._retriesBeforeEachFailedTestFn) {
       this.fn = this._retriesBeforeEachFailedTestFn
     }
 
-    const ret = testClone.apply(this, arguments)
+    const ret = testClone.apply(this, args)
 
     // carry over testConfig, id, and order
     ret._testConfig = this._testConfig
@@ -503,8 +503,8 @@ function createCalculateTestStatus (Cypress: Cypress.Cypress) {
 }
 
 function patchRunnerRunTests () {
-  Runner.prototype.runTests = function () {
-    const suite = arguments[0]
+  Runner.prototype.runTests = function (...args) {
+    const suite = args[0]
 
     const _slice = suite.tests.slice
 
@@ -512,17 +512,17 @@ function patchRunnerRunTests () {
     // however Mocha calls `.slice` on this property and thus we no longer have a reference
     // to the internal test queue. So we replace the .slice method
     // in a way that we keep a reference to the returned array. we name it suite.testsQueue
-    suite.tests.slice = function () {
+    suite.tests.slice = function (...sliceArgs) {
       this.slice = _slice
 
-      const ret = _slice.apply(this, arguments)
+      const ret = _slice.apply(this, sliceArgs)
 
       suite.testsQueue = ret
 
       return ret
     }
 
-    const ret = runnerRunTests.apply(this, arguments)
+    const ret = runnerRunTests.apply(this, args)
 
     return ret
   }

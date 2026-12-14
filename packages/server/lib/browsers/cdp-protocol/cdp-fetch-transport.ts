@@ -20,6 +20,12 @@ import { isTakenBodyReadError, readResponseBody } from './read-response-body'
 
 const debug = debugModule('cypress:server:browsers:cdp-fetch-transport')
 
+// The AUT injection marks synchronous XHRs with this header (see
+// packages/runner/injection/patches/xmlHttpRequest.ts).
+const isSyncRequest = (event: Protocol.Fetch.RequestPausedEvent): boolean => {
+  return Object.keys(event.request.headers).some((name) => name.toLowerCase() === 'x-cypress-is-sync-request')
+}
+
 type CdpFetchClient = Pick<ICriClient, 'send' | 'on' | 'off'>
 
 type CdpFetchRequest = Protocol.Fetch.RequestPausedEvent['request']
@@ -130,9 +136,10 @@ type CdpFetchTransportOptions = {
    *
    * `hasMatchingRoute` is the request-stage route-match result stashed on the
    * response-pause deferred (see the `next` callback in `interceptRequest`) —
-   * the authoritative match, not a response-time re-match.
+   * the authoritative match, not a response-time re-match. `isSyncRequest` is
+   * likewise read at request stage.
    */
-  shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean }) => boolean
+  shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean, isSyncRequest: boolean }) => boolean
   /**
    * True when a body the transport reads should be read in chunks with
    * Fetch.takeResponseBodyAsStream instead of one Fetch.getResponseBody. A
@@ -207,6 +214,9 @@ type ResponsePauseDeferred = PromiseWithResolvers<CdpFetchTransportResponse> & {
   // back from the middleware onion — read by resolveResponse's shouldStreamBody
   // call so classification agrees with the interception that actually ran.
   hadMatchingRoutes?: boolean
+  // Set from the request-stage headers: request middleware strips the header
+  // before continuing, so the response pause no longer carries it.
+  isSyncRequest?: boolean
   // Chrome's cookie store as it was when the request was continued, read for
   // requests a cy.intercept route matched. Resolves to undefined when the read
   // failed.
@@ -616,6 +626,7 @@ export class CdpFetchTransport {
         ...Promise.withResolvers<CdpFetchTransportResponse>(),
         headersReady: Promise.withResolvers<void>(),
         ...(event.networkId ? { networkKey: this.getNetworkKey(event.networkId, sessionId) } : {}),
+        isSyncRequest: isSyncRequest(event),
       }
 
       // reset()/stop() may reject this before the continue callback races on
@@ -903,7 +914,7 @@ export class CdpFetchTransport {
     deferred.headersReady.resolve()
 
     // no predicate composed → materialize everything
-    const bodySkipped = this.options.shouldStreamBody?.(event, { hasMatchingRoute: deferred.hadMatchingRoutes ?? false }) ?? false
+    const bodySkipped = this.options.shouldStreamBody?.(event, { hasMatchingRoute: deferred.hadMatchingRoutes ?? false, isSyncRequest: deferred.isSyncRequest ?? false }) ?? false
     const redirectPause = isRedirectPause(event)
     let originalBody: Buffer
     let bodyTaken = false

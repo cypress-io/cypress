@@ -4,7 +4,9 @@ import $errUtils from '../../../cypress/error_utils'
 import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import { setUpContains, setUpGet } from '../../commands/querying/querying'
 import type { ContainsOptions, GetOptions } from '../../commands/querying/querying'
-import { describeQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
+import { explainMiss } from '../../commands/querying/get_by'
+import { GET_BY_ROLE, describeQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
+import type { RoleMiss } from '../../../remote/protocol'
 import { extendRemoteSubject, getRemoteWithinSubject, isRemoteSubject, throwUnsupportedOption } from '..'
 
 export default (Commands, Cypress, cy) => {
@@ -34,13 +36,15 @@ export default (Commands, Cypress, cy) => {
   })
 
   Commands.addQuery('contains', function contains (filter, text, userOptions: ContainsOptions = {}) {
-    const { selector, displayName } = setUpContains.call(this, Cypress, cy, filter, text, userOptions)
+    // the options can come as the text argument, so they're read from what setUpContains parsed
+    const { selector, displayName, getOptions } = setUpContains.call(this, Cypress, cy, filter, text, userOptions)
     const withinSubject = cy.state('withinSubjectChain')
+    const includeShadowDom = resolveShadowDomInclusion(Cypress, getOptions.includeShadowDom)
 
     return (subject) => {
       const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, 'contains') : undefined)
 
-      return extendRemoteSubject('contains', scope, { type: 'contains', selector }, displayName)
+      return extendRemoteSubject('contains', scope, { type: 'contains', selector, includeShadowDom }, displayName)
     }
   })
 
@@ -68,9 +72,16 @@ export default (Commands, Cypress, cy) => {
     return () => extendRemoteSubject('focused', undefined, { type: 'focused' }, 'focused')
   })
 
-  // the matching runs in the AUT, so the name has to cross as JSON; a failure there has no search to describe
+  // the matching runs in the AUT, so the name has to cross as JSON
   Commands.addQuery('getByRole', function getByRole (roleArg: unknown, userOptions: unknown = {}) {
     const { role, options, includeShadowDom, withinSubject } = setUpGetByRole(this, Cypress, cy, roleArg, userOptions)
+
+    // onFail can't wait on the AUT, so it explains the last search, which resolveRemoteSubject recorded on the command
+    this.set('onFail', (err) => {
+      const miss: RoleMiss | undefined = this.get('roleMiss')
+
+      explainMiss(err, GET_BY_ROLE, { description: describeQuery(role, options), scope: miss?.scope ?? '', hint: miss && (() => miss.hint) })
+    })
 
     const { name: matcher } = options
 

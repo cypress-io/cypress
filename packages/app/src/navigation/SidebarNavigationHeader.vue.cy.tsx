@@ -7,7 +7,10 @@ describe('SidebarNavigationHeader', () => {
       render: (gql) => <div class="p-[16px]"><SidebarNavigationHeader gql={gql} isNavBarExpanded /></div>,
     })
 
-    cy.get('[data-cy="testing-type-e2e"]').should('exist')
+    cy.get('[data-cy="testing-type-e2e"]')
+    .should('have.class', 'icon-dark-teal-600')
+    .and('have.class', 'icon-light-jade-300')
+
     cy.contains('test-project')
   })
 
