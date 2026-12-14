@@ -38,6 +38,7 @@ describe('draft-changelog', () => {
   it('picks out user-facing types', () => {
     expect(isUserFacing(parseCommit('a', 'fix: keep functions serialized into the browser out of the start bundle (#35555)')!)).toBe(true)
     expect(isUserFacing(parseCommit('b', 'chore: remove mocked-env dependency (#35591)')!)).toBe(false)
+    expect(isUserFacing({ sha: 'c', type: 'constructor', breaking: false, pr: 35592, subject: 'constructor: not a real type (#35592)' })).toBe(false)
   })
 
   // No subject in the history uses the `!` marker yet, so these follow the Conventional Commits format.
@@ -99,6 +100,23 @@ describe('draft-changelog', () => {
     expect(unchecked).toEqual(['https://docs.cypress.io/api/commands/screenshot', '/api/commands/task'])
   })
 
+  it('keeps the draft when a short link cannot be checked', async () => {
+    const text = '- [`cy.visit()`](https://on.cypress.io/visit) and [`cy.task()`](https://on.cypress.io/task) changed.'
+    const resolve = async (slug: string) => {
+      if (slug === 'task') {
+        throw new TypeError('fetch failed')
+      }
+
+      return 'https://docs.cypress.io/api/commands/visit'
+    }
+
+    const { text: rewritten, unresolved, failed } = await toDocsLinks(text, resolve)
+
+    expect(rewritten).toBe('- [`cy.visit()`](/api/commands/visit) and [`cy.task()`](https://on.cypress.io/task) changed.')
+    expect(unresolved).toEqual([])
+    expect(failed).toEqual([{ slug: 'task', reason: 'fetch failed' }])
+  })
+
   it('splits the reply into its parts', () => {
     const draft = parseDraft('<changelog>\n**Bugfixes:**\n\n- Fixed it.\n</changelog>\n<omitted>\n- #35595: removes a dependency nothing in the binary loaded\n</omitted>\n<review_notes>\n</review_notes>')
 
@@ -108,7 +126,7 @@ describe('draft-changelog', () => {
 
   it('lists pull requests the draft neither links nor omits', () => {
     const draft = {
-      changelog: '- Fixed a regression. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).\n- Fixed it. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).',
+      changelog: '- Fixed a regression. Fixes [#35549](https://github.com/cypress-io/cypress/issues/35549).\n- Fixed it. Fixed in [#35561](https://github.com/cypress-io/cypress/pull/35561).\n- See [cypress-documentation#6120](https://github.com/cypress-io/cypress-documentation/issues/6120).',
       omitted: '- #35598: test-only',
     }
 
@@ -118,7 +136,8 @@ describe('draft-changelog', () => {
       { number: 35598, issues: [] },
       { number: 35566, issues: [] },
       { number: 3556, issues: [] },
-    ])).toEqual([35566, 3556])
+      { number: 35570, issues: ['6120'] },
+    ])).toEqual([35566, 3556, 35570])
   })
 
   it('takes the newest sections as style examples', () => {

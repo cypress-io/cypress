@@ -44,7 +44,6 @@ interface Desktop {
 
 interface LastBuild extends Desktop {
   destinationPath: string
-  metadata: Record<string, string>
 }
 
 /**
@@ -126,7 +125,7 @@ export const moveBinaries = async (args = []) => {
 
   const options = minimist(args.slice(2), {
     string: supportedOptions,
-    boolean: ['yes', 'replace'],
+    boolean: ['replace'],
     alias: {
       commit: ['sha'],
       version: ['v'],
@@ -215,7 +214,6 @@ export const moveBinaries = async (args = []) => {
       platformArch,
       s3zipPath,
       destinationPath,
-      metadata: await s3helpers.getUserMetadata(aws.bucket, s3zipPath, s3) ?? {},
     })
   }
 
@@ -229,9 +227,7 @@ export const moveBinaries = async (args = []) => {
   console.log(lastBuilds.map((v) => v.s3zipPath).join('\n'))
 
   try {
-    if (!options.yes) {
-      await prompts.shouldCopy()
-    }
+    await prompts.shouldCopy()
   } catch (e) {
     console.log('Copying has been canceled')
 
@@ -249,7 +245,7 @@ export const moveBinaries = async (args = []) => {
     console.log('copying test runner %s to %s', lastBuild.platformArch, destinationPath)
 
     await s3helpers.copyS3(lastBuild.s3zipPath, destinationPath, aws.bucket,
-      'application/zip', 'public-read', s3, { ...lastBuild.metadata, commit: releaseOptions.commit })
+      'application/zip', 'public-read', s3, { commit: releaseOptions.commit })
 
     testRunners.push({
       platformArch: lastBuild.platformArch,

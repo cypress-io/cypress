@@ -188,7 +188,9 @@ const lookups: Record<string, () => Promise<Latest>> = {
     return version ? { key: 'EDGE_VERSION', version } : { key: 'EDGE_VERSION', version: null, note: 'the stable index lists no microsoft-edge-stable package' }
   },
   GECKODRIVER_VERSION: async () => {
-    const { tag_name: tag } = await json('https://api.github.com/repos/mozilla/geckodriver/releases/latest')
+    const token = process.env.RELEASE_GITHUB_TOKEN
+    // Shared CI IPs often exhaust GitHub's unauthenticated rate limit.
+    const { tag_name: tag } = await json('https://api.github.com/repos/mozilla/geckodriver/releases/latest', token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
 
     return { key: 'GECKODRIVER_VERSION', version: tag.replace(/^v/, '') }
   },

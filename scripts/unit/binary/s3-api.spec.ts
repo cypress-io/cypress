@@ -97,9 +97,15 @@ describe('s3-api', () => {
 
       return {
         calls,
-        copyObject (params, cb) {
+        async headObject (params) {
+          calls.push({ head: params })
+
+          return { Metadata: { checksum: 'a3f1c9e2', size: '209402916' }, CacheControl: 'no-cache', ContentType: 'application/zip' }
+        },
+        async copyObject (params) {
           calls.push(params)
-          setImmediate(() => cb(null, {}))
+
+          return {}
         },
       }
     }
@@ -109,17 +115,23 @@ describe('s3-api', () => {
 
       await s3helpers.copyS3('beta/a.zip', 'desktop/a.zip', 'cdn.cypress.io', 'application/zip', 'public-read', s3)
 
+      expect(s3.calls).toHaveLength(1)
       expect(s3.calls[0]).toMatchObject({ MetadataDirective: 'COPY' })
       expect(s3.calls[0]).not.toHaveProperty('Metadata')
     })
 
-    it('replaces the metadata when given', async () => {
+    it('adds to the source metadata and keeps its Cache-Control', async () => {
       const s3 = recordingS3()
-      const metadata = { checksum: 'a3f1c9e2', commit: '455046b928c861d4457b2ec5426a51de1fda74fd' }
 
-      await s3helpers.copyS3('beta/a.zip', 'desktop/a.zip', 'cdn.cypress.io', 'application/zip', 'public-read', s3, metadata)
+      await s3helpers.copyS3('beta/a.zip', 'desktop/a.zip', 'cdn.cypress.io', 'application/zip', 'public-read', s3, { commit: '455046b928c861d4457b2ec5426a51de1fda74fd' })
 
-      expect(s3.calls[0]).toMatchObject({ MetadataDirective: 'REPLACE', Metadata: metadata })
+      expect(s3.calls[0]).toEqual({ head: { Bucket: 'cdn.cypress.io', Key: 'beta/a.zip' } })
+      expect(s3.calls[1]).toMatchObject({
+        MetadataDirective: 'REPLACE',
+        Metadata: { checksum: 'a3f1c9e2', size: '209402916', commit: '455046b928c861d4457b2ec5426a51de1fda74fd' },
+        CacheControl: 'no-cache',
+        ContentType: 'application/zip',
+      })
     })
   })
 })

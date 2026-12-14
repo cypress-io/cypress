@@ -83,36 +83,47 @@ export const s3helpers = {
   },
 
   /**
-   * Copies one S3 object into another key. Its metadata is copied,
-   * unless `metadata` is passed to replace it.
+   * Copies one S3 object into another key with its metadata. `addMetadata` is
+   * merged into the source's user metadata.
    * For copying a public zip file use content 'application/zip'
    * and ACL 'public-read'
    */
-  copyS3 (sourceKey: string, destinationKey: string, bucket: string,
+  async copyS3 (sourceKey: string, destinationKey: string, bucket: string,
     contentType: string, acl: ObjectCannedACL,
-    s3: S3, metadata?: Record<string, string>): Promise<CopyObjectCommandOutput> {
-    return new Promise((resolve, reject) => {
-      debug('copying %s in bucket %s to %s', sourceKey, bucket, destinationKey)
+    s3: S3, addMetadata?: Record<string, string>): Promise<CopyObjectCommandOutput> {
+    debug('copying %s in bucket %s to %s', sourceKey, bucket, destinationKey)
 
-      const params: CopyObjectCommandInput = {
-        Bucket: bucket,
-        CopySource: `${bucket}/${sourceKey}`,
-        Key: destinationKey,
-        ...(metadata ? { Metadata: metadata, MetadataDirective: 'REPLACE' } : { MetadataDirective: 'COPY' }),
-        ContentType: contentType,
-        ACL: acl,
+    let metadata: Partial<CopyObjectCommandInput> = { MetadataDirective: 'COPY' }
+
+    // Adding user metadata means replacing all of it, which also resets headers
+    // like Cache-Control unless they are passed again.
+    if (addMetadata) {
+      const source = await s3.headObject({ Bucket: bucket, Key: sourceKey })
+
+      metadata = {
+        MetadataDirective: 'REPLACE',
+        Metadata: { ...source.Metadata, ...addMetadata },
+        CacheControl: source.CacheControl,
+        ContentDisposition: source.ContentDisposition,
+        ContentEncoding: source.ContentEncoding,
+        ContentLanguage: source.ContentLanguage,
+        Expires: source.Expires,
       }
+    }
 
-      s3.copyObject(params, (err, data) => {
-        if (err) {
-          return reject(err)
-        }
-
-        debug('result of copying')
-        debug('%o', data)
-        resolve(data)
-      })
+    const data = await s3.copyObject({
+      Bucket: bucket,
+      CopySource: `${bucket}/${sourceKey}`,
+      Key: destinationKey,
+      ...metadata,
+      ContentType: contentType,
+      ACL: acl,
     })
+
+    debug('result of copying')
+    debug('%o', data)
+
+    return data
   },
 
   /**

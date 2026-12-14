@@ -29,7 +29,7 @@ export const parseCommit = (sha: string, subject: string): Commit | null => {
   return { sha, type: match[1], breaking: !!match[2], pr: Number(match[3]), subject }
 }
 
-export const isUserFacing = ({ type, breaking }: Commit) => breaking || type in userFacingChanges
+export const isUserFacing = ({ type, breaking }: Commit) => breaking || Object.hasOwn(userFacingChanges, type)
 
 // `revert: "fix: truncate long strings in chai inspect (#33512)" (#33611)` reverts #33512.
 const REVERT = /\brevert:? "[^"]*\(#(\d+)\)"/i
@@ -98,9 +98,17 @@ export const toDocsLinks = async (text: string, resolveShortLink: (slug: string)
   const unchecked = [...new Set([...text.matchAll(/\]\(((?:https:\/\/docs\.cypress\.io)?\/[^)\s]*)\)/g)].map(([, link]) => link))]
   const targets = new Map<string, string>()
   const unresolved: string[] = []
+  const failed: { slug: string, reason: string }[] = []
 
   for (const slug of slugs) {
-    const target = await resolveShortLink(slug)
+    let target: string | null
+
+    try {
+      target = await resolveShortLink(slug)
+    } catch (err: any) {
+      failed.push({ slug, reason: err.message })
+      continue
+    }
 
     if (target?.startsWith('https://docs.cypress.io/')) {
       targets.set(slug, target)
@@ -111,7 +119,7 @@ export const toDocsLinks = async (text: string, resolveShortLink: (slug: string)
 
   const result = text.replace(/\(https:\/\/on\.cypress\.io\/([\w-]+)(?=[#)])/g, (link, slug) => (targets.has(slug) ? `(${targets.get(slug)}` : link))
 
-  return { text: result.replaceAll('(https://docs.cypress.io/', '(/'), unresolved, unchecked }
+  return { text: result.replaceAll('(https://docs.cypress.io/', '(/'), unresolved, unchecked, failed }
 }
 
 // on.cypress.io redirects an unknown slug to `https://docs.cypress.io/<slug>`, which
@@ -142,7 +150,7 @@ export const parseDraft = (text: string) => {
 // A PR is accounted for once the draft links it or one of its issues, or omits it.
 export const unaccountedFor = (draft: { changelog: string, omitted: string }, prs: { number: number, issues: string[] }[]) => {
   return prs.filter(({ number, issues }) => {
-    const linked = [`/pull/${number})`, ...issues.map((issue) => `/issues/${issue})`)].some((link) => draft.changelog.includes(link))
+    const linked = [`/cypress-io/cypress/pull/${number})`, ...issues.map((issue) => `/cypress-io/cypress/issues/${issue})`)].some((link) => draft.changelog.includes(link))
     const omitted = [...draft.omitted.matchAll(/#(\d+)\b/g)].some(([, omittedNumber]) => Number(omittedNumber) === number)
 
     return !linked && !omitted
@@ -350,7 +358,7 @@ ${files}
 
   const reply = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
   const draft = parseDraft(reply)
-  const { text: changelog, unresolved, unchecked } = await toDocsLinks(draft.changelog, resolveShortLink)
+  const { text: changelog, unresolved, unchecked, failed } = await toDocsLinks(draft.changelog, resolveShortLink)
   const missing = unaccountedFor(draft, prs)
   const updated = insertSection(mdx, version, releaseDate, changelog)
 
@@ -359,6 +367,7 @@ ${files}
     ...unreadIssues.map(({ issue, pr, reason }) => `- [#${issue}](https://github.com/cypress-io/cypress/issues/${issue}), linked from #${pr}, could not be read (${reason}), so the draft did not see it.`),
     ...missing.map((number) => `- [#${number}](https://github.com/cypress-io/cypress/pull/${number}) is neither linked in the section nor listed as omitted.`),
     ...unresolved.map((slug) => `- \`https://on.cypress.io/${slug}\` does not redirect to a docs page.`),
+    ...failed.map(({ slug, reason }) => `- \`https://on.cypress.io/${slug}\` could not be checked (${reason}).`),
     ...unchecked.map((link) => `- \`${link}\` was written as a docs link rather than a short link, so nothing checked that it exists.`),
   ]
   const summary = `new ${version} section in \`${CHANGELOG}\`, dated ${releaseDate}, drafted by Claude (\`${message.model}\`) from the ${prs.length} pull requests with a user-facing type merged since the previous release (\`${from.slice(0, 7)}..${git('rev-parse', '--short', to).trim()}\` in cypress-io/cypress)`
