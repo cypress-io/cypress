@@ -39,7 +39,8 @@ describe('ReactIsland', () => {
 
     cy.mount(() => <CounterIsland label="Specs run" count={count.value} onIncrement={() => count.value++} />)
 
-    cy.contains('button', 'Increment from React').click().click()
+    cy.contains('button', 'Increment from React').click()
+    cy.contains('button', 'Increment from React').click()
     cy.get('[data-cy="react-label"]').should('have.text', 'Specs run: 2')
   })
 
