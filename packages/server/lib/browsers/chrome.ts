@@ -358,13 +358,18 @@ const _removeRootExtension = () => {
 const PERSISTED_WEB_STORAGE_PATHS = [
   'Cookies',
   'Cookies-journal',
+  // where Chrome moves the cookie database once its network service is sandboxed
+  path.join('Network', 'Cookies'),
+  path.join('Network', 'Cookies-journal'),
   'IndexedDB',
-  'Interest Groups',
-  'Interest Groups-journal',
+  'InterestGroups',
+  'InterestGroups-journal',
+  'InterestGroups-wal',
   'Local Storage',
   'Session Storage',
-  'Shared Storage',
-  'Shared Storage-wal',
+  'SharedStorage',
+  'SharedStorage-journal',
+  'SharedStorage-wal',
   'WebStorage',
 ]
 

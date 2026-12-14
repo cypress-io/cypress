@@ -252,7 +252,7 @@ describe('lib/browsers/chrome', () => {
 
       it('deletes the site data the profile kept from earlier sessions before launching', async () => {
         launchSpy.mockImplementation(async () => {
-          expect(removedPaths()).toHaveLength(10)
+          expect(removedPaths()).toHaveLength(14)
 
           return launchedBrowser
         })
@@ -261,9 +261,12 @@ describe('lib/browsers/chrome', () => {
 
         expect(removedPaths()).toEqual(expect.arrayContaining([
           '/profile/dir/Default/Cookies',
+          '/profile/dir/Default/Network/Cookies',
           '/profile/dir/Default/IndexedDB',
+          '/profile/dir/Default/InterestGroups',
           '/profile/dir/Default/Local Storage',
           '/profile/dir/Default/Session Storage',
+          '/profile/dir/Default/SharedStorage',
           '/profile/dir/Default/WebStorage',
         ]))
 
