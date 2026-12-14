@@ -162,6 +162,8 @@ export const pinCommand = defineCommand('pin', async (_params, { 'test-id': test
     tapManagerDataSource.pinSnapshot({ ...props, snapshots }, index, test, logId)
   }
 
+  await tapManagerDataSource.waitForSnapshotShown()
+
   const pinned = getPinnedView(runner)
 
   // The app is the record of the pin, so a pin it did not take is not a result.

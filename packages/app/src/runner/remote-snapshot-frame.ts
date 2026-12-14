@@ -50,6 +50,7 @@ export class RemoteSnapshotFrame {
   private render = 0
   // the render whose snapshot is still being fetched and drawn
   private loading?: number
+  private latest: Promise<void> = Promise.resolve()
   private shownImages = new ImageUrls()
 
   constructor ($: (html: string, attrs: object) => JQuery<HTMLIFrameElement>, name: string, readonly client: RemoteSnapshotClient, private highlight: Highlight) {
@@ -84,8 +85,12 @@ export class RemoteSnapshotFrame {
 
     this.loading = render
 
+    const loaded = this.load(render, remote, coords, highlightAttr)
+
+    this.latest = loaded.catch(() => {})
+
     try {
-      await this.load(render, remote, coords, highlightAttr)
+      await loaded
     } finally {
       if (this.loading === render) {
         this.loading = undefined
@@ -95,6 +100,16 @@ export class RemoteSnapshotFrame {
 
   get isLoading () {
     return this.loading === this.render
+  }
+
+  // resolves once the snapshot last asked for is drawn, or dropped for a newer one
+  async settled () {
+    let awaited: Promise<void>
+
+    do {
+      awaited = this.latest
+      await awaited
+    } while (awaited !== this.latest)
   }
 
   private async load (render: number, remote: RemoteSnapshotRef['remote'], coords: RemoteSnapshotProps['coords'], highlightAttr: string) {

@@ -164,4 +164,14 @@ export const tapManagerDataSource = {
   unpinSnapshot (): void {
     eventManager()?.snapshotUnpinned()
   },
+
+  // The experimental driver fetches a snapshot before drawing it, so until then the
+  // AUT area still shows what it showed before the pin.
+  async waitForSnapshotShown (): Promise<void> {
+    try {
+      await getAutIframeModel().snapshotSettled()
+    } catch {
+      // No AUT iframe in this context — nothing is being drawn.
+    }
+  },
 }
