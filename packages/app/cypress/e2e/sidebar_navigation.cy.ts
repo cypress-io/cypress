@@ -42,6 +42,8 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       .should('have.attr', 'aria-expanded', 'true')
       .should('have.attr', 'aria-label', 'Collapse sidebar')
       .click()
+
+      cy.findByTestId('toggle-sidebar')
       .should('have.attr', 'aria-expanded', 'false')
       .should('have.attr', 'aria-label', 'Expand sidebar')
 
@@ -179,7 +181,9 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       cy.findByTestId('sidebar-header').within(() => {
         cy.findByTestId('testing-type-e2e').should('be.visible')
         cy.contains('todos').should('be.visible')
-      }).as('switchTestingType').click()
+      })
+
+      cy.findByTestId('sidebar-header').as('switchTestingType').click()
 
       cy.getByRole('dialog', {
         name: 'Choose a testing type',
@@ -188,7 +192,9 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
 
       cy.get('[data-cy-testingtype=e2e]').within(() => {
         cy.contains('Running')
-      }).click()
+      })
+
+      cy.get('[data-cy-testingtype=e2e]').click()
 
       cy.getByRole('dialog', {
         name: 'Choose a testing type',
@@ -212,7 +218,9 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
 
       cy.get('[data-cy-testingtype="component"]').within(() => {
         cy.contains('Configured')
-      }).click()
+      })
+
+      cy.get('[data-cy-testingtype="component"]').click()
 
       cy.withCtx((ctx) => {
         expect(ctx.coreData.app.relaunchBrowser).eq(true)
@@ -296,8 +304,8 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       cy.get('[data-cy="reporter-panel"]').invoke('outerWidth').should('eq', 450)
 
       cy.get('[data-cy="panel2ResizeHandle"]').trigger('mousedown', { eventConstructor: 'MouseEvent' })
-      .trigger('mousemove', { clientX: 400 })
-      .trigger('mouseup', { eventConstructor: 'MouseEvent' })
+      cy.get('[data-cy="panel2ResizeHandle"]').trigger('mousemove', { clientX: 400 })
+      cy.get('[data-cy="panel2ResizeHandle"]').trigger('mouseup', { eventConstructor: 'MouseEvent' })
 
       cy.withRetryableCtx((ctx, o) => {
         expect((ctx.actions.localSettings.setPreferences as SinonStub).lastCall.args[0]).to.eq('{"reporterWidth":336}')
@@ -316,8 +324,8 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
 
       cy.get('[data-cy="reporter-panel"]').invoke('outerWidth').then(($initialWidth) => {
         cy.get('[data-cy="panel2ResizeHandle"]').trigger('mousedown', { eventConstructor: 'MouseEvent' })
-        .trigger('mousemove', { clientX: 400 })
-        .trigger('mouseup', { eventConstructor: 'MouseEvent' })
+        cy.get('[data-cy="panel2ResizeHandle"]').trigger('mousemove', { clientX: 400 })
+        cy.get('[data-cy="panel2ResizeHandle"]').trigger('mouseup', { eventConstructor: 'MouseEvent' })
 
         cy.withCtx((ctx, o) => {
           expect((ctx.actions.localSettings.setPreferences as SinonStub).lastCall.lastArg).to.eq('{"reporterWidth":336}')
@@ -353,7 +361,9 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
 
       cy.get('[data-cy-testingtype=component]').within(() => {
         cy.contains('Running')
-      }).click()
+      })
+
+      cy.get('[data-cy-testingtype=component]').click()
 
       cy.getByRole('dialog', {
         name: 'Choose a testing type',
@@ -374,7 +384,9 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
 
       cy.get('[data-cy-testingtype="e2e"]').within(() => {
         cy.contains('Not Configured')
-      }).click()
+      })
+
+      cy.get('[data-cy-testingtype="e2e"]').click()
 
       cy.withRetryableCtx((ctx) => {
         expect(ctx.coreData.app.relaunchBrowser).eq(false)

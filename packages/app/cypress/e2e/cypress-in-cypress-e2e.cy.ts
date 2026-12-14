@@ -23,9 +23,8 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
     cy.findByTestId('select-browser').click()
     cy.get('[data-cy="viewport-size"]').should('be.visible')
 
-    cy.contains('Chrome 1')
-    .focus()
-    .type('{esc}')
+    cy.contains('Chrome 1').focus()
+    cy.contains('Chrome 1').type('{esc}')
 
     // TODO: restore when Percy CSS is fixed. See https://github.com/cypress-io/cypress/issues/23435
     // snapshotAUTPanel('browsers open')

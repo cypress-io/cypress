@@ -128,7 +128,8 @@ describe('App: Specs', () => {
 
           expectedScaffoldPaths.forEach((spec) => {
             // Validate that links for each generated spec are rendered
-            cy.get(`a[href="#/specs/runner?file=${spec}"`).scrollIntoView().should('exist')
+            cy.get(`a[href="#/specs/runner?file=${spec}"`).scrollIntoView()
+            cy.get(`a[href="#/specs/runner?file=${spec}"`).should('exist')
           })
         })
 
@@ -182,7 +183,8 @@ describe('App: Specs', () => {
           // cy.percySnapshot('Invalid spec error') // TODO: restore when Percy CSS is fixed. See https://github.com/cypress-io/cypress/issues/23435
 
           // Create spec
-          cy.get('@enterSpecInput').clear().type(getPathForPlatform('cypress/e2e/MyTest.cy.js'))
+          cy.get('@enterSpecInput').clear()
+          cy.get('@enterSpecInput').type(getPathForPlatform('cypress/e2e/MyTest.cy.js'))
           cy.contains('button', 'Create spec').should('not.be.disabled').click()
           cy.contains('h2', 'Great! The spec was successfully added')
 
@@ -294,7 +296,8 @@ describe('App: Specs', () => {
           // cy.percySnapshot('Invalid spec error') // TODO: restore when Percy CSS is fixed. See https://github.com/cypress-io/cypress/issues/23435
 
           // Create spec
-          cy.get('@enterSpecInput').clear().type(getPathForPlatform('cypress/e2e/MyTest.cy.ts'))
+          cy.get('@enterSpecInput').clear()
+          cy.get('@enterSpecInput').type(getPathForPlatform('cypress/e2e/MyTest.cy.ts'))
           cy.contains('button', 'Create spec').should('not.be.disabled').click()
           cy.contains('h2', 'Great! The spec was successfully added')
 
@@ -431,7 +434,8 @@ describe('App: Specs', () => {
           // cy.percySnapshot('Invalid spec error') // TODO: restore when Percy CSS is fixed. See https://github.com/cypress-io/cypress/issues/23435
 
           // Create spec
-          cy.get('@enterSpecInput').clear().type(getPathForPlatform('src/MyTest.cy.js'))
+          cy.get('@enterSpecInput').clear()
+          cy.get('@enterSpecInput').type(getPathForPlatform('src/MyTest.cy.js'))
           cy.contains('button', 'Create spec').should('not.be.disabled').click()
           cy.contains('h2', 'Great! The spec was successfully added')
 
@@ -498,7 +502,8 @@ describe('App: Specs', () => {
         cy.findAllByLabelText('Enter a relative path...')
         .as('enterSpecInput')
 
-        cy.get('@enterSpecInput').clear().type(getPathForPlatform('src/e2e/MyTest.spec.jsx'))
+        cy.get('@enterSpecInput').clear()
+        cy.get('@enterSpecInput').type(getPathForPlatform('src/e2e/MyTest.spec.jsx'))
 
         cy.contains('We recommend naming your spec to match the following pattern: ')
         // cy.percySnapshot('Non-recommended spec pattern warning') // TODO: restore when Percy CSS is fixed. See https://github.com/cypress-io/cypress/issues/23435
@@ -589,7 +594,8 @@ describe('App: Specs', () => {
           cy.get('@CreateEmptySpecDialog').within(() => {
             cy.findByLabelText('Enter a relative path...').invoke('val').should('eq', getPathForPlatform('cypress/component/ComponentName.cy.tsx'))
 
-            cy.findByLabelText('Enter a relative path...').clear().type('cypress/my-empty-spec.cy.js')
+            cy.findByLabelText('Enter a relative path...').clear()
+            cy.findByLabelText('Enter a relative path...').type('cypress/my-empty-spec.cy.js')
 
             cy.getByRole('button', { name: 'Create spec' }).click()
           })
@@ -618,7 +624,8 @@ describe('App: Specs', () => {
           cy.get('@CreateEmptySpecDialog').within(() => {
             cy.findByLabelText('Enter a relative path...').invoke('val').should('eq', getPathForPlatform('cypress/component/ComponentName.cy.tsx'))
 
-            cy.findByLabelText('Enter a relative path...').clear().type('cypress/my-empty-spec.cy.js')
+            cy.findByLabelText('Enter a relative path...').clear()
+            cy.findByLabelText('Enter a relative path...').type('cypress/my-empty-spec.cy.js')
 
             cy.getByRole('button', { name: 'Create spec' }).click()
           })
@@ -638,7 +645,8 @@ describe('App: Specs', () => {
           cy.get('@CreateEmptySpecDialog').within(() => {
             cy.findByLabelText('Enter a relative path...').invoke('val').should('eq', getPathForPlatform('cypress/component/ComponentName.cy.tsx'))
 
-            cy.findByLabelText('Enter a relative path...').clear().type('cypress/my-empty-spec.cy.js')
+            cy.findByLabelText('Enter a relative path...').clear()
+            cy.findByLabelText('Enter a relative path...').type('cypress/my-empty-spec.cy.js')
 
             cy.getByRole('button', { name: 'Create spec' }).click()
           })
