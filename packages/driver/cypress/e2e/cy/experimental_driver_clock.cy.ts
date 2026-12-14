@@ -85,6 +85,20 @@ describe('experimental driver: cy.clock', () => {
     cy.get('#page')
   })
 
+  it('fails the test with an error a timer threw during clock.tick() at the end of the test', (done) => {
+    cy.on('fail', (err) => {
+      expect(err.message).to.include('timer boom')
+      done()
+    })
+
+    cy.visit(CLOCK_PAGE)
+    cy.clock()
+    cy.get('#throw-from-timer').click()
+    cy.clock().then((clock) => {
+      clock.tick(1000)
+    })
+  })
+
   it('fails cy.tick() with an error a timer threw', (done) => {
     cy.on('fail', (err) => {
       expect(err.message).to.include('timer boom')
