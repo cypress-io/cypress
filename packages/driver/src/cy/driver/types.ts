@@ -1,6 +1,6 @@
 import type Bluebird from 'bluebird'
 import type { RemoteDialog, RemoteNavigation, RemotePageHookError, RemoteUncaughtException, RemoteVisitResult } from '@packages/types'
-import type { RemoteClock } from '../remote/clock'
+import type { ClockRequests, RemoteClock } from '../remote/clock'
 import type { ScreenshotPage } from '../commands/screenshot'
 import type { RemoteSnapshot } from '../remote/snapshots'
 import type { Log } from '../../cypress/log'
@@ -58,6 +58,8 @@ export interface Driver {
   beforeBlankPage?: () => PromiseLike<unknown> | undefined
   // receives the snapshots of command logs dropped once their test is past numTestsKeptInMemory
   releaseSnapshots?: (snapshots: unknown[]) => void
+  // the clock's calls that haven't reached the AUT yet
+  clockRequests?: ClockRequests
   // the clock cy.clock controls in place of one installed on the AUT's window
   createClock?: (now: number | undefined, methods: string[] | undefined) => RemoteClock
   // what cy.screenshot changes in the AUT's document around a capture
