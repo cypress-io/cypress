@@ -4,13 +4,13 @@ import type { ErrorRequestHandler, Request, Response } from 'express'
 import { Router } from 'express'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
-import { domainPropsToHostname, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
+import { domainPropsToHostname, getRemoteRunnerOrigin, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
 import type { NetworkProxy } from '@packages/proxy'
 import type { Cfg } from './project-base'
 import type { SocketAllowed } from './util/socket_allowed'
 import { runner } from './controllers/runner'
 import { iframesController } from './controllers/iframes'
-import type { FoundSpec, RemoteUncaughtException } from '@packages/types'
+import type { FoundSpec, RemotePageHookError, RemoteUncaughtException } from '@packages/types'
 import { getCtx } from '@packages/data-context'
 import { tapGraphQLHTTP } from '@packages/data-context/graphql/makeGraphQLServer'
 import type { RemoteStates } from '@packages/network-tools'
@@ -26,6 +26,7 @@ import { getOrigin, privilegedCommandsManager } from './privileged-commands/priv
 import { cypressSessions } from './cypress-sessions'
 import { SESSIONS_ROUTE_PREFIX, TAP_GRAPHQL_ROUTE_PREFIX } from '@packages/cypress-sessions'
 import { addRemoteAutRoutes } from './remote_aut_routes'
+import { remoteSnapshots } from './automation/commands/remote_snapshot'
 import type { DocumentCookieAutomation } from './automation/cookie/document-cookie'
 import { CYPRESS_CY_PROMPT_ROUTE, CYPRESS_STUDIO_ROUTE, fullyQualifiedRe, isLoopbackHost, isTrustedInternalLoopback, resolveProxyUrlBase } from './adapters/internal-routes'
 
@@ -57,6 +58,7 @@ export interface InitializeRoutes {
   browserCookies: DocumentCookieAutomation
   reportAutError: (uncaught: RemoteUncaughtException) => Promise<unknown>
   reportBeforeLoad: (url: string) => Promise<unknown>
+  reportPageHookErrors: (errors: RemotePageHookError[]) => Promise<unknown>
 }
 
 export const createCommonRoutes = ({
@@ -72,6 +74,7 @@ export const createCommonRoutes = ({
   browserCookies,
   reportAutError,
   reportBeforeLoad,
+  reportPageHookErrors,
 }: InitializeRoutes) => {
   const router = Router()
   const { clientRoute, namespace } = config
@@ -273,8 +276,109 @@ export const createCommonRoutes = ({
   })
 
   if ('experimentalDriver' in config && config.experimentalDriver === true) {
-    addRemoteAutRoutes(router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad })
+    addRemoteAutRoutes(router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad, reportPageHookErrors })
   }
+
+  // A snapshot can hold other origins' frames, and the proxy routes /__cypress/* to here on every
+  // origin, so only the runner's own same-origin requests may read one. Its same-origin GET has no
+  // Origin header, so this reads Sec-Fetch-Site.
+  const isRemoteRunnerRequest = (req: Request & { proxiedUrl?: string }) => {
+    const proxiedUrl = req.proxiedUrl ?? ''
+
+    if (!('experimentalDriver' in config && config.experimentalDriver === true) || !config.baseUrl || config.port == null || !fullyQualifiedRe.test(proxiedUrl)) {
+      return false
+    }
+
+    return new URL(proxiedUrl).origin === getRemoteRunnerOrigin(config.baseUrl, config.port) && req.headers['sec-fetch-site'] === 'same-origin'
+  }
+
+  router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
+    if (!isRemoteRunnerRequest(req)) {
+      debug('refusing snapshot request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
+      res.sendStatus(403)
+
+      return
+    }
+
+    let compressed: Buffer | undefined
+
+    // Express 4 leaves an async handler's rejection unhandled
+    try {
+      compressed = await remoteSnapshots.getCompressed(req.params.id)
+    } catch (err) {
+      next(err)
+
+      return
+    }
+
+    if (!compressed) {
+      res.sendStatus(404)
+
+      return
+    }
+
+    res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' })
+    res.send(compressed)
+  })
+
+  router.get(`/${namespace}/remote-snapshots/markups/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
+    if (!isRemoteRunnerRequest(req)) {
+      debug('refusing snapshot markup request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
+      res.sendStatus(403)
+
+      return
+    }
+
+    let compressed: Buffer | undefined
+
+    try {
+      compressed = await remoteSnapshots.getMarkup(req.params.id)
+    } catch (err) {
+      next(err)
+
+      return
+    }
+
+    if (!compressed) {
+      res.sendStatus(404)
+
+      return
+    }
+
+    // an id always names the same markup, which the runner keeps for the snapshots that share it
+    res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' })
+    res.send(compressed)
+  })
+
+  router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
+    if (!isRemoteRunnerRequest(req)) {
+      debug('refusing snapshot image request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
+      res.sendStatus(403)
+
+      return
+    }
+
+    let png: Buffer | undefined
+
+    try {
+      png = await remoteSnapshots.getImage(req.params.id)
+    } catch (err) {
+      next(err)
+
+      return
+    }
+
+    if (!png) {
+      res.sendStatus(404)
+
+      return
+    }
+
+    // an id always names the same image, so snapshots that show it share one download. Chrome sends
+    // `/__cypress/*` on the AUT's origin to this same URL, so the cached copy must not answer the AUT.
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600', 'Vary': 'Sec-Fetch-Site' })
+    res.send(png)
+  })
 
   router.get(`/${config.namespace}/automation/getLocalStorage`, (req, res) => {
     res.render(path.join(__dirname, './html/get-local-storage.html'), {

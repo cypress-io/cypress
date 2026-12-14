@@ -113,11 +113,21 @@ const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, p
   })
 }
 
+const createLog = (Cypress: ICypress, options: Record<string, any>) => {
+  return options._log ?? Cypress.log({ hidden: options.log === false, timeout: options.timeout })
+}
+
+// the log of an action the legacy driver snapshots before acting, which highlights the subject in both
+const createLogBefore = (Cypress: ICypress, subject: RemoteSubject, options: Record<string, any>) => {
+  const log = createLog(Cypress, options)
+
+  log?.set({ $el: subject }).snapshot('before', { next: 'after' })
+
+  return log
+}
+
 export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>, event: 'click' | 'dblclick' | 'rightclick' = 'click') => {
-  const log = Cypress.log({
-    hidden: options.log === false,
-    timeout: options.timeout,
-  })
+  const log = createLogBefore(Cypress, subject, options)
 
   return runRemoteAction({
     Cypress,
@@ -158,12 +168,8 @@ export const remoteType = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, c
   })
 }
 
-const createLog = (Cypress: ICypress, options: Record<string, any>) => {
-  return options._log ?? Cypress.log({ hidden: options.log === false, timeout: options.timeout })
-}
-
-const elementAction = (Cypress: ICypress, cy: $Cy, name: string, subject: RemoteSubject, options: Record<string, any>, args: Omit<RemoteActionArgs, 'Cypress' | 'cy' | 'name' | 'subject' | 'options' | 'log'>) => {
-  return runRemoteAction({ Cypress, cy, name, subject, options, log: createLog(Cypress, options), ...args })
+const elementAction = (Cypress: ICypress, cy: $Cy, name: string, subject: RemoteSubject, options: Record<string, any>, args: Omit<RemoteActionArgs, 'Cypress' | 'cy' | 'name' | 'subject' | 'options'>) => {
+  return runRemoteAction({ Cypress, cy, name, subject, options, ...args, log: args.log ?? createLog(Cypress, options) })
 }
 
 const throwIfMultiple = (resolved: ElementSnapshot, errPath: string, log?: Log) => {
@@ -183,7 +189,7 @@ export const remoteClear = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, 
 // validated against the legacy driver's rules from what the agent reports, then clicked like cy.click.
 // With values it yields only the elements whose value is one of them.
 export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck', subject: RemoteSubject, values: unknown[], options: Record<string, any>) => {
-  const log = createLog(Cypress, options)
+  const log = createLogBefore(Cypress, subject, options)
   const unchanged: string[] = []
 
   return runRemoteAction({
@@ -292,6 +298,7 @@ export const remoteBlur = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, o
 
 export const remoteSubmit = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'submit', subject, options, {
+    log: createLogBefore(Cypress, subject, options),
     validate: (resolved) => {
       if (resolved.elements.some((el) => el.tagName !== 'form')) {
         $errUtils.throwErrByPath('submit.not_on_form', { onFail: options._log, args: { node: resolved.node, word: resolved.length > 1 ? 'contains' : 'is' } })

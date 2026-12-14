@@ -41,7 +41,7 @@ export default function (Commands, Cypress, cy, state) {
   // its reset function
   Cypress.prependListener('test:before:after:run:async', reset)
 
-  Cypress.on('window:before:load', (contentWindow) => {
+  Cypress.on('driver:window:before:load', (contentWindow) => {
     // if a clock has been created before this event (likely before
     // a cy.visit(), then bind that clock to the new window
     if (clock) {

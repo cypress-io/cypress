@@ -509,12 +509,12 @@ export const reload = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, conf
       cleanup = () => {
         knownCommandCausedInstability = false
 
-        return cy.removeListener('window:load', resolve)
+        return cy.removeListener('driver:window:load', resolve)
       }
 
       knownCommandCausedInstability = true
 
-      cy.once('window:load', resolve)
+      cy.once('driver:window:load', resolve)
 
       // Since webkit doesn't have an automation client and doesn't support cy.origin(), we need to use the legacy method to reload the page
       return usesLegacyWebKitNavigation(Cypress, cy) ? $utils.locReload(forceReload, state('window')) : Cypress.automation('reload:aut:frame', {
@@ -577,12 +577,12 @@ export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: 
 
         const didLoad = new Promise((resolve) => {
           cleanup = function () {
-            cy.removeListener('window:load', resolve)
+            cy.removeListener('driver:window:load', resolve)
 
             return cy.removeListener('window:before:unload', beforeUnload)
           }
 
-          return cy.once('window:load', resolve)
+          return cy.once('driver:window:load', resolve)
         })
 
         knownCommandCausedInstability = true
@@ -732,7 +732,7 @@ export default (Commands, Cypress, cy, state, config) => {
     })
   }
 
-  Cypress.on('window:before:load', (contentWindow) => {
+  Cypress.on('driver:window:before:load', (contentWindow) => {
     // if a user-loaded script redefines document.querySelectorAll and
     // numTestsKeptInMemory is 0 (no snapshotting), jQuery thinks
     // that document.querySelectorAll is not available (it tests to see that
@@ -807,7 +807,8 @@ export default (Commands, Cypress, cy, state, config) => {
       options.hasAlreadyVisitedUrl = !!previouslyVisitedLocation
 
       // the experimental driver runs the callbacks inside the AUT, which is cross-origin to the runner
-      const remoteCallbacks = cy.driver.visit && (onBeforeLoadIsUserDefined || onLoadIsUserDefined) ? cy.driver.visit.serializeCallbacks(userOptions) : undefined
+      const remoteVisit = cy.driver.visit
+      const remoteCallbacks = remoteVisit && (onBeforeLoadIsUserDefined || onLoadIsUserDefined) ? remoteVisit.serializeCallbacks(userOptions) : undefined
 
       if (remoteCallbacks) {
         options.onBeforeLoad = () => {}
@@ -918,7 +919,8 @@ export default (Commands, Cypress, cy, state, config) => {
             // otherwise, resolve once this event fires
             cy.once(event, onEvent)
 
-            // the experimental driver runs onBeforeLoad in the AUT, whose window is cross-origin to this listener
+            // the experimental driver runs onBeforeLoad in the AUT, whose window is cross-origin to this listener.
+            // On the public event, so it runs after the test's own window:before:load handlers.
             if (cy.driver.readsAutDirectly) {
               cy.once('window:before:load', onBeforeLoad)
             }
@@ -965,8 +967,8 @@ export default (Commands, Cypress, cy, state, config) => {
       const runRemoteCallbacks = () => {
         return Promise.resolve(Cypress.automation('remote:visit:on:load', remoteCallbacks))
         .then(({ beforeLoadRan, error }) => {
-          if (error) {
-            throw Object.assign($errUtils.makeErrFromObj(_.omit(error, 'phase')), { isCallbackError: true })
+          if (error && remoteVisit) {
+            throw Object.assign(remoteVisit.fromCallbackError(error), { isCallbackError: true })
           }
 
           if (remoteCallbacks?.onBeforeLoad && !beforeLoadRan) {
@@ -1152,7 +1154,7 @@ export default (Commands, Cypress, cy, state, config) => {
 
             url = $Location.fullyQualifyUrl(url)
 
-            return changeIframeSrc(url, 'window:load')
+            return changeIframeSrc(url, 'driver:window:load')
             .then(() => {
               return onLoad(resp)
             })
@@ -1235,7 +1237,7 @@ export default (Commands, Cypress, cy, state, config) => {
         })
       }
 
-      const visiting = cy.driver.visit ? cy.driver.visit.getAutHref().then(visit) : visit()
+      const visiting = remoteVisit ? remoteVisit.getAutHref().then(visit) : visit()
 
       return visiting
       .timeout(options.timeout, 'visit')

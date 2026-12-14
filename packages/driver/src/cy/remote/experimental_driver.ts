@@ -3,20 +3,21 @@ import Promise from 'bluebird'
 import type { RemoteAutCall, RemoteDialog, RemoteNavigation, RemoteUncaughtException } from '@packages/types'
 
 import $errUtils from '../../cypress/error_utils'
-import $utils from '../../cypress/utils'
 import { $Location } from '../../cypress/location'
-import type { LocationObject } from '../../cypress/location'
 import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
 import { isRunnerAbleToCommunicateWithAut } from '../../util/commandAUTCommunication'
 import type { Driver } from '../driver/types'
-import { callAgent, isRemoteSubject, serializeCallback } from '.'
+import { callAgent, fromSerializedCallbackError, isRemoteSubject, serializeCallback } from '.'
 import { createRemoteClock } from './clock'
+import { createPageHooks } from './page_hooks'
 import { createRemotePage } from './screenshot_page'
 import querying from './commands/querying'
 import windowCommands from './commands/window'
 import actions from './commands/actions'
+import { createRemoteSnapshots } from './snapshots'
+import evaluate from './commands/evaluate'
 
 const returnedFalse = (result) => result === false
 
@@ -34,66 +35,20 @@ const toHttpOrigin = (url: unknown) => {
 // cross-origin to the runner.
 export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: StateFunc): Driver => {
   const callAut = (call: RemoteAutCall) => Promise.resolve(Cypress.automation('remote:aut:call', call)).catch(() => {})
-  const getAutUrl = () => Promise.resolve(Cypress.automation('get:aut:url', {}))
-
-  cy.resetTimer = () => callAut({ method: 'timers', args: ['reset'] })
-  cy.pauseTimers = (shouldPause) => callAut({ method: 'timers', args: ['pause', Boolean(shouldPause)] })
-
-  // cookie commands work through automation whatever the AUT's origin
-  cy.retryIfCommandAUTOriginMismatch = (fn) => Promise.try(fn)
 
   // the AUT is on about:blank between tests, when isolation clears the origin it was last on,
-  // so each page the runner sees load or asks about is remembered
+  // so every read of the AUT's URL, including the one on each page load, remembers its origin
   let lastAutOrigin: string | undefined
 
-  const rememberAutOrigin = (href: unknown) => {
-    lastAutOrigin = toHttpOrigin(href) ?? lastAutOrigin
+  const getAutUrl = () => {
+    return Promise.resolve(Cypress.automation('get:aut:url', {})).tap((href) => {
+      lastAutOrigin = toHttpOrigin(href) ?? lastAutOrigin
+    })
   }
 
-  cy.getCrossOriginRemoteLocation = async (win?: Window) => {
-    const autWindow = win ?? state('window')
+  const remoteSnapshots = createRemoteSnapshots(Cypress)
 
-    if (!autWindow) {
-      return $Location.create('')
-    }
-
-    let location: LocationObject
-
-    try {
-      location = $Location.create($utils.locToString(autWindow))
-    } catch (e) {
-      // nothing in a cross-origin AUT answers the postMessage the legacy driver sends
-      location = $Location.create(await getAutUrl())
-    }
-
-    rememberAutOrigin(location.href)
-
-    return location
-  }
-
-  const { $$ } = cy
-
-  cy.$$ = (selector, context?) => {
-    // without a context jQuery searches the runner's document, since the AUT's is cross-origin
-    if (context == null && typeof selector === 'string' && !selector.trim().startsWith('<') && !isRunnerAbleToCommunicateWithAut()) {
-      $errUtils.throwErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
-    }
-
-    return $$(selector, context)
-  }
-
-  const { createSnapshot } = cy
-
-  cy.createSnapshot = (name?, $elToHighlight?, preprocessedSnapshot?, relatedLog?) => {
-    // the runner can't clone a cross-origin AUT's document
-    if (!preprocessedSnapshot && state('document') && !isRunnerAbleToCommunicateWithAut()) {
-      Cypress.action('cy:snapshot', name)
-
-      return null
-    }
-
-    return createSnapshot(name, $elToHighlight, preprocessedSnapshot, relatedLog)
-  }
+  remoteSnapshots.clear()
 
   // the agent script in a cross-origin AUT keeps its own document.cookie jar
   Cypress.on('set:cookie', (cookie) => callAut({ method: 'cookies', args: ['set:cookie', cookie] }))
@@ -105,9 +60,35 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
+  const pageHooks = createPageHooks(Cypress, cy, state)
+
   return {
-    commands: [querying, windowCommands, actions],
+    commands: [querying, windowCommands, actions, evaluate],
     readsAutDirectly: false,
+    getAutUrl,
+    resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),
+    pauseTimers: (shouldPause) => callAut({ method: 'timers', args: ['pause', Boolean(shouldPause)] }),
+
+    beforeJquery (selector, context) {
+      // without a context jQuery searches the runner's document, since the AUT's is cross-origin
+      if (context == null && typeof selector === 'string' && !selector.trim().startsWith('<') && !isRunnerAbleToCommunicateWithAut()) {
+        $errUtils.throwErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
+      }
+    },
+
+    // the AUT's document is captured on the server, which holds it so the runner doesn't have to
+    takeSnapshot (name, relatedLog) {
+      Cypress.action('cy:snapshot', name)
+
+      return {
+        name,
+        timestamp: performance.now() + performance.timeOrigin,
+        remote: remoteSnapshots.take(relatedLog?.remoteSubject),
+      }
+    },
+    beforeAutomation: remoteSnapshots.beforeAutomation,
+    beforeBlankPage: remoteSnapshots.beforeBlankPage,
+    releaseSnapshots: remoteSnapshots.release,
 
     flushRemoteErrors: () => Promise.resolve(Cypress.automation('remote:errors:flush', {})).catch(() => {}),
 
@@ -167,13 +148,19 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
       $errUtils.logError(Cypress, handlerType, err, handled)
     },
 
+    beforeCommand: pageHooks.sync,
+
+    onListenersRemoved: pageHooks.onListenersRemoved,
+
+    onRemotePageHookErrors: pageHooks.onBeforeLoadErrors,
+
+    runPageLoadHooks: pageHooks.onLoad,
+
     getAutHostname: () => state('autLocation')?.hostname,
 
     // the runner is on an origin of its own, so it's never one of these
     getAutOrigins: () => {
-      return getAutUrl().catch(() => undefined).then((href) => {
-        rememberAutOrigin(href)
-
+      return getAutUrl().catch(() => undefined).then(() => {
         return _.uniq(_.compact([lastAutOrigin, toHttpOrigin(Cypress.config('baseUrl'))]))
       })
     },
@@ -192,6 +179,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
         }
       },
 
+      fromCallbackError: ({ phase, ...error }) => fromSerializedCallbackError(error, `The \`${phase}\` callback`),
+
       // the runner can't add a hashchange listener to a cross-origin window, so the agent adds one before the hash changes
       changeHash: (url, navigate) => {
         return callAgent(Cypress, 'listenForHashChange', { steps: [], url })
@@ -199,7 +188,8 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
         .then(() => callAgent(Cypress, 'waitForHashChange', { steps: [] }))
       },
 
-      getAutHref: () => getAutUrl().then((href) => typeof href === 'string' ? href : undefined).catch(() => undefined),
+      // cy.visit sets the iframe's src itself, so it waits here for snapshots to collect their canvases
+      getAutHref: () => remoteSnapshots.stored().then(getAutUrl).then((href) => typeof href === 'string' ? href : undefined).catch(() => undefined),
     },
   }
 }

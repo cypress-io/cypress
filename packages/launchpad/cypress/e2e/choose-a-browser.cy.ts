@@ -215,7 +215,8 @@ describe('Choose a browser page', () => {
 
       cy.intercept('mutation-OpenBrowserList_SetBrowser').as('setBrowser')
 
-      cy.get('@firefoxItem').click().find('label').then(($label) => {
+      cy.get('@firefoxItem').click()
+      cy.getByRole('radio', { name: 'Firefox v6', native: false }).find('label').then(($label) => {
         cy.wait('@setBrowser').its('request.body.variables.id').should('eq', $label.attr('for'))
       })
 

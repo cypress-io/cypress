@@ -50,7 +50,9 @@ describe('TestingTypePicker', () => {
       cy.contains('Disabled').should('be.visible')
 
       cy.contains('install Cypress').should('have.attr', 'href', 'https://on.cypress.io/installing-cypress')
-    }).click()
+    })
+
+    cy.get('[data-cy-testingtype="component"]').click()
 
     cy.get('@pick').should('not.have.been.called')
   })
