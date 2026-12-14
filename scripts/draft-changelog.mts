@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -16,6 +17,68 @@ const DOCS_REPO = 'cypress-io/cypress-documentation'
 const DOCS_BASE = 'main'
 const CHANGELOG = 'docs/app/releases/changelog.mdx'
 const MODEL = 'claude-opus-5-5'
+
+// `claude -p --output-format json` prints one result object for the whole run.
+export const parseCliResult = (output: string) => {
+  const result = JSON.parse(output)
+
+  if (result.is_error || result.subtype !== 'success') {
+    throw new Error(`claude -p failed: ${result.result ?? result.subtype}`)
+  }
+
+  if (result.stop_reason !== 'end_turn') {
+    throw new Error(`The draft stopped with ${result.stop_reason}`)
+  }
+
+  const models = Object.keys(result.modelUsage ?? {})
+
+  return { reply: result.result as string, model: models.includes(MODEL) ? MODEL : models.join(', ') }
+}
+
+const draftWithApi = async (system: string, user: string) => {
+  const message = await new Anthropic().beta.messages.stream({
+    model: MODEL,
+    max_tokens: 64000,
+    thinking: { type: 'adaptive' },
+    output_config: { effort: 'high' },
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system,
+    messages: [{ role: 'user', content: user }],
+  }).finalMessage()
+
+  if (message.stop_reason !== 'end_turn') {
+    throw new Error(`The draft stopped with ${message.stop_reason}`)
+  }
+
+  return { reply: message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join(''), model: message.model }
+}
+
+// Runs in an empty directory so no project CLAUDE.md is added to the prompt.
+const draftWithCli = (system: string, user: string) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'draft-changelog-'))
+
+  try {
+    writeFileSync(path.join(dir, 'system.md'), system)
+
+    const run = spawnSync('claude', [
+      '-p', '--model', MODEL, '--effort', 'high', '--system-prompt-file', path.join(dir, 'system.md'),
+      '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json',
+    ], { cwd: dir, input: user, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+
+    if (run.error) {
+      throw new Error(`Could not run claude (${run.error.message}). Install Claude Code or set ANTHROPIC_API_KEY.`)
+    }
+
+    if (!run.stdout.trim()) {
+      throw new Error(`claude -p exited with ${run.status}: ${run.stderr}`)
+    }
+
+    return parseCliResult(run.stdout)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
 
 export type Commit = { sha: string, type: string, breaking: boolean, pr: number, subject: string }
 
@@ -257,7 +320,7 @@ const main = async () => {
   const token = process.env.RELEASE_GITHUB_TOKEN ?? process.env.GH_TOKEN
 
   if (!version || !token) {
-    throw new Error('Usage: RELEASE_GITHUB_TOKEN=… ANTHROPIC_API_KEY=… node scripts/draft-changelog.mts --version X.Y.Z [--from <ref>] [--to <ref>] [--date YYYY-MM-DD] [--dry-run | --prompt-only]')
+    throw new Error('Usage: RELEASE_GITHUB_TOKEN=… [ANTHROPIC_API_KEY=…] node scripts/draft-changelog.mts --version X.Y.Z [--from <ref>] [--to <ref>] [--date YYYY-MM-DD] [--dry-run | --prompt-only]')
   }
 
   const github: GitHub = async (url, init = {}) => {
@@ -341,22 +404,7 @@ ${files}
     return
   }
 
-  const message = await new Anthropic().beta.messages.stream({
-    model: MODEL,
-    max_tokens: 64000,
-    thinking: { type: 'adaptive' },
-    output_config: { effort: 'high' },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system,
-    messages: [{ role: 'user', content: user }],
-  }).finalMessage()
-
-  if (message.stop_reason !== 'end_turn') {
-    throw new Error(`The draft stopped with ${message.stop_reason}`)
-  }
-
-  const reply = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('')
+  const { reply, model } = process.env.ANTHROPIC_API_KEY ? await draftWithApi(system, user) : draftWithCli(system, user)
   const draft = parseDraft(reply)
   const { text: changelog, unresolved, unchecked, failed } = await toDocsLinks(draft.changelog, resolveShortLink)
   const missing = unaccountedFor(draft, prs)
@@ -370,7 +418,7 @@ ${files}
     ...failed.map(({ slug, reason }) => `- \`https://on.cypress.io/${slug}\` could not be checked (${reason}).`),
     ...unchecked.map((link) => `- \`${link}\` was written as a docs link rather than a short link, so nothing checked that it exists.`),
   ]
-  const summary = `new ${version} section in \`${CHANGELOG}\`, dated ${releaseDate}, drafted by Claude (\`${message.model}\`) from the ${prs.length} pull requests with a user-facing type merged since the previous release (\`${from.slice(0, 7)}..${git('rev-parse', '--short', to).trim()}\` in cypress-io/cypress)`
+  const summary = `new ${version} section in \`${CHANGELOG}\`, dated ${releaseDate}, drafted by Claude (\`${model}\`) from the ${prs.length} pull requests with a user-facing type merged since the previous release (\`${from.slice(0, 7)}..${git('rev-parse', '--short', to).trim()}\` in cypress-io/cypress)`
   const review = `Read every entry against its pull request before merging, and update the date if the release ships on another day.
 ${checks.length ? `\n**Checks that failed:**\n\n${checks.join('\n')}\n` : ''}${draft.notes ? `\n**From the draft:**\n\n${draft.notes}\n` : ''}${draft.omitted ? `\n**Left out by the draft:**\n\n${draft.omitted}\n` : ''}`
   const body = `## Release
@@ -384,7 +432,7 @@ Target release: Cypress App ${version}
 ## Notes for reviewers
 
 ${review}
-Opened by the Cypress release workflow.`
+Opened by \`yarn release\`.`
 
   if (dryRun) {
     process.stdout.write(`## ${version}\n\n_Released ${releaseDate}_\n\n${changelog}\n\n---\n\n${body}\n`)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, parseCliResult, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -115,6 +115,21 @@ describe('draft-changelog', () => {
     expect(rewritten).toBe('- [`cy.visit()`](/api/commands/visit) and [`cy.task()`](https://on.cypress.io/task) changed.')
     expect(unresolved).toEqual([])
     expect(failed).toEqual([{ slug: 'task', reason: 'fetch failed' }])
+  })
+
+  it('reads the reply and model from claude -p JSON output', () => {
+    const result = (fields: Record<string, unknown>) => {
+      return JSON.stringify({
+        type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', num_turns: 1,
+        result: '<changelog>\n**Bugfixes:**\n\n- Fixed it.\n</changelog>',
+        modelUsage: { 'claude-opus-5-5': { outputTokens: 2048 } },
+        ...fields,
+      })
+    }
+
+    expect(parseCliResult(result({}))).toEqual({ reply: '<changelog>\n**Bugfixes:**\n\n- Fixed it.\n</changelog>', model: 'claude-opus-5-5' })
+    expect(() => parseCliResult(result({ is_error: true, result: 'Not logged in · Please run /login', stop_reason: 'stop_sequence' }))).toThrow('claude -p failed: Not logged in')
+    expect(() => parseCliResult(result({ stop_reason: 'max_tokens' }))).toThrow('The draft stopped with max_tokens')
   })
 
   it('splits the reply into its parts', () => {

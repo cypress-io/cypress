@@ -283,7 +283,6 @@ const steps: Step[] = [
     id: 'changelog',
     title: 'Draft the changelog section and open the docs PR',
     async run ({ githubToken, version }) {
-      requireEnv('ANTHROPIC_API_KEY')
       run('node', ['scripts/draft-changelog.mts', '--version', version], { RELEASE_GITHUB_TOKEN: githubToken })
     },
   },

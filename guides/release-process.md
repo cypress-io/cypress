@@ -75,7 +75,7 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 
 `yarn release` walks through steps 6 to 19 below on your machine, with your own credentials, and stops for you to check each step that needs it. Use it instead of the manual steps once the prerequisites and steps 1 to 5 are done. Run a step by hand instead when the script can't finish it, then run `yarn release` again so it continues from the next step.
 
-1. Do steps 1 to 5, and set the prerequisite environment variables plus `ANTHROPIC_API_KEY` (in 1Password). Check that `npm whoami` prints your npm user and that `gh auth status` shows a login that can push to `cypress-io/cypress-documentation` and `cypress-io/cypress-docker-images` and create releases in `cypress-io/cypress`. The script uses that `gh` token, or `GH_TOKEN` if it's set.
+1. Do steps 1 to 5, and set the prerequisite environment variables. The changelog is drafted with your local `claude` CLI (Claude Code), signed in, or with the API when `ANTHROPIC_API_KEY` is set. Check that `npm whoami` prints your npm user and that `gh auth status` shows a login that can push to `cypress-io/cypress-documentation` and `cypress-io/cypress-docker-images` and create releases in `cypress-io/cypress`. The script uses that `gh` token, or `GH_TOKEN` if it's set.
 2. Check out the commit to release, with no uncommitted changes, and run `yarn release`, or `yarn release --branch vN` for a previous major. `yarn release --dry-run` lists the steps left without running any.
 
 The script:
@@ -184,7 +184,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     - Optionally, do more thorough tests, for example test the new version of Cypress against the Cypress Cloud repo.
 
 11. Review the release-specific documentation and changelog PR in [cypress-documentation](https://github.com/cypress-io/cypress-documentation). If there is not already a release-specific PR open, create one.
-    - To draft the section without `yarn release`, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` and `ANTHROPIC_API_KEY` set. Drop `--dry-run` to commit it to `release/X.Y.Z`.
+    - To draft the section without `yarn release`, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` set. It drafts with the `claude` CLI, or with the API when `ANTHROPIC_API_KEY` is set. Drop `--dry-run` to commit it to `release/X.Y.Z`.
     - Otherwise, draft the changelog section for this version in cypress-documentation's [`docs/app/releases/changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) from the user-facing PRs merged since the last release (their titles, descriptions, especially "How has the user experience changed?", diffs and linked issues), following [Writing the Cypress Changelog](./writing-the-cypress-changelog.md). Adjust any `docs.cypress.io` links to use host-relative paths.
     - Add the release date in `_Released MMM DD, YYYY_` format below the version header in the `changelog.mdx` entry.
     - Merge any release-specific documentation changes into the main release PR.
