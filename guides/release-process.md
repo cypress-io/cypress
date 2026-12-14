@@ -147,6 +147,8 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
     You can pass `--dry-run` to see the commands this would run under the hood.
 
+    Each binary copied to `desktop` records the commit it was built from. If `desktop` already has binaries for this version from another commit, or from before commits were recorded, the script stops without copying anything and lists them. Binaries from the same commit are copied again, so a rerun after a partial failure works. Once you've confirmed the existing binaries should be replaced, for example because a first release attempt was abandoned before publishing to npm, pass `--replace`. The `release-prepare-artifacts` job never passes it, so when that job stops here, run the script by hand with `--replace`, then rerun the job.
+
     **Previous major**: pass the branch the build ran on, because the pre-release npm package is stored under it:
 
     ```shell

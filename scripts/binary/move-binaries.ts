@@ -42,6 +42,11 @@ interface Desktop {
   platformArch: platformArch
 }
 
+interface LastBuild extends Desktop {
+  destinationPath: string
+  metadata: Record<string, string>
+}
+
 /**
  * Parses a binary S3 path like
  * "beta/binary/3.3.0/darwin-x64/circle-develop-47e98fa1d0b18867a74da91a719d0f1ae73fcbc7-100/"
@@ -121,7 +126,7 @@ export const moveBinaries = async (args = []) => {
 
   const options = minimist(args.slice(2), {
     string: supportedOptions,
-    boolean: ['yes'],
+    boolean: ['yes', 'replace'],
     alias: {
       commit: ['sha'],
       version: ['v'],
@@ -147,7 +152,8 @@ export const moveBinaries = async (args = []) => {
   const s3 = s3helpers.makeS3(credentials)
 
   // found s3 paths with last build for same commit for all platforms
-  const lastBuilds: Desktop[] = []
+  const lastBuilds: LastBuild[] = []
+  const conflicts: string[] = []
 
   let platforms: platformArch[] = uploadUtils.getValidPlatformArchs() as platformArch[]
 
@@ -193,10 +199,28 @@ export const moveBinaries = async (args = []) => {
 
     await s3helpers.verifyZipFileExists(s3zipPath, aws.bucket, s3)
 
+    const destinationPath = getFullUploadPath({
+      folder: aws.folder,
+      version: releaseOptions.version,
+      platformArch,
+      name: zipName,
+    })
+    const existing = await s3helpers.findUserMetadata(aws.bucket, destinationPath, s3)
+
+    if (existing && existing.commit !== releaseOptions.commit) {
+      conflicts.push(`${destinationPath} is from ${existing.commit ? `commit ${existing.commit}` : 'an unknown commit'}`)
+    }
+
     lastBuilds.push({
       platformArch,
       s3zipPath,
+      destinationPath,
+      metadata: await s3helpers.getUserMetadata(aws.bucket, s3zipPath, s3) ?? {},
     })
+  }
+
+  if (conflicts.length && !options.replace) {
+    throw new Error(`${releaseOptions.version} already has binaries from another build, so nothing was copied:\n${conflicts.join('\n')}\nPass --replace to overwrite them with commit ${releaseOptions.commit}.`)
   }
 
   console.log('Copying %s for commit %s',
@@ -220,18 +244,12 @@ export const moveBinaries = async (args = []) => {
   const testRunners: Desktop[] = []
 
   for (const lastBuild of lastBuilds) {
-    const options = {
-      folder: aws.folder,
-      version: releaseOptions.version,
-      platformArch: lastBuild.platformArch,
-      name: zipName,
-    }
-    const destinationPath = getFullUploadPath(options)
+    const { destinationPath } = lastBuild
 
     console.log('copying test runner %s to %s', lastBuild.platformArch, destinationPath)
 
     await s3helpers.copyS3(lastBuild.s3zipPath, destinationPath, aws.bucket,
-      'application/zip', 'public-read', s3)
+      'application/zip', 'public-read', s3, { ...lastBuild.metadata, commit: releaseOptions.commit })
 
     testRunners.push({
       platformArch: lastBuild.platformArch,
@@ -242,5 +260,5 @@ export const moveBinaries = async (args = []) => {
   await uploadUtils.purgeDesktopAppAllPlatforms(releaseOptions.version, zipName)
 
   // return all available information
-  return { lastBuilds, testRunners }
+  return { lastBuilds: lastBuilds.map(({ platformArch, s3zipPath }) => ({ platformArch, s3zipPath })), testRunners }
 }

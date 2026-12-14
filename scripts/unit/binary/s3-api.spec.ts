@@ -48,4 +48,72 @@ describe('s3-api', () => {
       expect(list).toStrictEqual([])
     })
   })
+
+  describe('s3helpers.findUserMetadata', () => {
+    const { s3helpers } = require('../../binary/s3-api')
+
+    const s3Answering = (err, data?) => {
+      return {
+        headObject (params, cb) {
+          setImmediate(() => cb(err, data))
+        },
+      }
+    }
+
+    it('resolves the object\'s user metadata', async () => {
+      const metadata = { checksum: 'a3f1c9e2', size: '209402916', commit: '455046b928c861d4457b2ec5426a51de1fda74fd' }
+
+      expect(await s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(null, { Metadata: metadata }))).toStrictEqual(metadata)
+    })
+
+    it('resolves an empty object for an object without user metadata', async () => {
+      expect(await s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(null, {}))).toStrictEqual({})
+    })
+
+    it('resolves null when the object does not exist', async () => {
+      const err = Object.assign(new Error('UnknownError'), { name: 'NotFound', $metadata: { httpStatusCode: 404 } })
+
+      expect(await s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(err))).toBeNull()
+    })
+
+    it('rejects on any other error', async () => {
+      const err = Object.assign(new Error('Forbidden'), { name: 'Forbidden', $metadata: { httpStatusCode: 403 } })
+
+      await expect(s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(err))).rejects.toThrow('Forbidden')
+    })
+  })
+
+  describe('s3helpers.copyS3', () => {
+    const { s3helpers } = require('../../binary/s3-api')
+
+    const recordingS3 = () => {
+      const calls: any[] = []
+
+      return {
+        calls,
+        copyObject (params, cb) {
+          calls.push(params)
+          setImmediate(() => cb(null, {}))
+        },
+      }
+    }
+
+    it('copies the source metadata by default', async () => {
+      const s3 = recordingS3()
+
+      await s3helpers.copyS3('beta/a.zip', 'desktop/a.zip', 'cdn.cypress.io', 'application/zip', 'public-read', s3)
+
+      expect(s3.calls[0]).toMatchObject({ MetadataDirective: 'COPY' })
+      expect(s3.calls[0]).not.toHaveProperty('Metadata')
+    })
+
+    it('replaces the metadata when given', async () => {
+      const s3 = recordingS3()
+      const metadata = { checksum: 'a3f1c9e2', commit: '455046b928c861d4457b2ec5426a51de1fda74fd' }
+
+      await s3helpers.copyS3('beta/a.zip', 'desktop/a.zip', 'cdn.cypress.io', 'application/zip', 'public-read', s3, metadata)
+
+      expect(s3.calls[0]).toMatchObject({ MetadataDirective: 'REPLACE', Metadata: metadata })
+    })
+  })
 })

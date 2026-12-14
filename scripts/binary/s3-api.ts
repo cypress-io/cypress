@@ -83,13 +83,14 @@ export const s3helpers = {
   },
 
   /**
-   * Copies one S3 object into another key, metadata is copied.
+   * Copies one S3 object into another key. Its metadata is copied,
+   * unless `metadata` is passed to replace it.
    * For copying a public zip file use content 'application/zip'
    * and ACL 'public-read'
    */
   copyS3 (sourceKey: string, destinationKey: string, bucket: string,
     contentType: string, acl: ObjectCannedACL,
-    s3: S3): Promise<CopyObjectCommandOutput> {
+    s3: S3, metadata?: Record<string, string>): Promise<CopyObjectCommandOutput> {
     return new Promise((resolve, reject) => {
       debug('copying %s in bucket %s to %s', sourceKey, bucket, destinationKey)
 
@@ -97,8 +98,7 @@ export const s3helpers = {
         Bucket: bucket,
         CopySource: `${bucket}/${sourceKey}`,
         Key: destinationKey,
-        // when we copy S3 object, copy the original metadata, if any
-        MetadataDirective: 'COPY',
+        ...(metadata ? { Metadata: metadata, MetadataDirective: 'REPLACE' } : { MetadataDirective: 'COPY' }),
         ContentType: contentType,
         ACL: acl,
       }
@@ -137,6 +137,19 @@ export const s3helpers = {
         debug('%o', data.Metadata)
         resole(data.Metadata)
       })
+    })
+  },
+
+  /**
+   * Like getUserMetadata, but resolves null when the object doesn't exist.
+   */
+  findUserMetadata (bucket: string, key: string, s3: S3): Promise<Record<string, string> | null> {
+    return s3helpers.getUserMetadata(bucket, key, s3).then((metadata) => metadata ?? {}, (err) => {
+      if (err?.name === 'NotFound' || err?.$metadata?.httpStatusCode === 404) {
+        return null
+      }
+
+      throw err
     })
   },
 
