@@ -889,12 +889,13 @@ const fromDriverValue = (value: unknown) => {
 const isElementNode = (value: unknown) => (value as Node | null | undefined)?.nodeType === Node.ELEMENT_NODE
 
 // `.its('0.__vue_app__')` on `<div id="app">` gives `__vue_app__`. The page may have set such a name on the element
-// in its own world, which this isolated world doesn't share. A leading index on a single element is passed over,
-// since the legacy driver read it off a jQuery object; a missing index or `length` is a mistaken shape instead.
+// in its own world, which this isolated world doesn't share. A leading index on a single element that has no `0`
+// of its own, as a form or `<select>` does, is passed over, since the legacy driver read it off a jQuery object;
+// a missing index or `length` is a mistaken shape instead.
 const getMissingOnElement = (target: unknown, path: string) => {
   const parts = _.toPath(path)
 
-  if (isElementNode(target) && parts[0] === '0') {
+  if (isElementNode(target) && parts[0] === '0' && !('0' in (target as object))) {
     parts.shift()
   }
 

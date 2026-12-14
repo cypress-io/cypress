@@ -636,6 +636,18 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('#list').invoke({ multiple: false, timeout: 100 }, 'prop', 'gridApi')
     })
 
+    it('explains that .invoke() calls an indexed jQuery method on the element itself', (done) => {
+      expectFailure(done, '`cy.invoke()` calls `text` on the element itself when the experimental driver is enabled, not on a jQuery object')
+
+      cy.get('.item').invoke({ multiple: false, timeout: 100 }, '0.text')
+    })
+
+    it('reads a form\'s own index 0 rather than passing over it', (done) => {
+      expectFailure(done, '`cy.its()` found no `__vue_app__` on the element while reading `0.form.__vue_app__`')
+
+      cy.get('#form').its('0.form.__vue_app__', { timeout: 100 })
+    })
+
     it('fails .invoke() with a function argument right away, naming cy.evaluate()', (done) => {
       const start = Date.now()
 

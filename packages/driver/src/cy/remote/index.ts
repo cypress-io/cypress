@@ -318,7 +318,7 @@ export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | numb
     return
   }
 
-  if (cmd === 'invoke' && String(path) === missingOnElement && typeof $.fn[missingOnElement] === 'function') {
+  if (cmd === 'invoke' && _.last(_.toPath(path)) === missingOnElement && typeof $.fn[missingOnElement] === 'function') {
     $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0] }, errProps: { retry: false } })
   }
 
