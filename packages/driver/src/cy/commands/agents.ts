@@ -22,7 +22,16 @@ type Counts = {
 interface RemoteAgent {
   // its path from the AUT's window, such as `analytics.track`
   method: string
+  // the test that created it, so a report that arrives after that test is dropped
+  test: number
+  behaviors: () => RemoteStubBehavior[]
   record: (args: unknown[], returned: unknown) => void
+}
+
+interface MissingRemoteStub {
+  id: string
+  method: string
+  missing: RemoteStubMissing
 }
 
 // A stub or spy created without a target, which `win.ga = cy.stub()` can send to the AUT. Its behaviors
@@ -220,15 +229,22 @@ export default function (Commands, Cypress, cy, state) {
   let isWaitingForRemoteChanges = false
   // the first change the AUT couldn't apply, which fails the next command
   let remoteChangeError: Error | undefined
-  // stubs the current document lacks an object or method for, which fail the next command unless it loads a new page
-  let missingRemoteStubs: { method: string, missing: RemoteStubMissing }[] = []
-  // bumped for each test, so a change from an earlier test that settles late is dropped
+  // stubs the current document lacks an object or method for, which fail the next command unless it navigates
+  let missingRemoteStubs: MissingRemoteStub[] = []
+  // stubs a navigation may have given what they lacked, checked again once it's done
+  let recheckRemoteStubs: MissingRemoteStub[] = []
+  // bumped when a test ends and when the next one starts, so a report or change that settles late is dropped
   let remoteTest = 0
 
-  const resetRemoteAgents = () => {
+  const endRemoteTest = () => {
     remoteTest += 1
     remoteChangeError = undefined
     missingRemoteStubs = []
+    recheckRemoteStubs = []
+  }
+
+  const resetRemoteAgents = () => {
+    endRemoteTest()
 
     if (!remoteAgents.size) {
       return
@@ -242,6 +258,7 @@ export default function (Commands, Cypress, cy, state) {
   // to reset the counts + the sandbox
   Cypress.on('test:before:run', resetAndSetSandbox)
   Cypress.on('test:before:run', resetRemoteAgents)
+  Cypress.on('test:after:run', endRemoteTest)
 
   const fail = (err: Error) => {
     const reject = state('reject')
@@ -270,7 +287,7 @@ export default function (Commands, Cypress, cy, state) {
   Cypress.on('internal:remote:stub:call', (call: RemoteStubCall) => {
     const remote = remoteAgents.get(call.id)
 
-    if (!remote) {
+    if (!remote || remote.test !== remoteTest) {
       return
     }
 
@@ -286,11 +303,12 @@ export default function (Commands, Cypress, cy, state) {
     }
   })
 
-  // The preload script installs a stub when a later page creates what this one lacks, so only a command
-  // that loads a page lets the stub wait for it.
+  // A command that may load a new page lets a stub wait for it: the preload script installs the stub once
+  // that page creates what this one lacks. It's checked again after the command, since `cy.go` or a
+  // hash-only `cy.visit` can stay in the same document.
   const NAVIGATION_COMMANDS = ['visit', 'reload', 'go']
 
-  const missingStubError = ({ method, missing }: { method: string, missing: RemoteStubMissing }) => {
+  const missingStubError = ({ method, missing }: MissingRemoteStub) => {
     return $errUtils.errByPath(`experimental_driver.stub_missing_${missing.missing}`, { method, path: missing.path })
   }
 
@@ -299,7 +317,7 @@ export default function (Commands, Cypress, cy, state) {
     const change = Promise.resolve(Cypress.automation(message, data))
     .then((missing?: RemoteStubMissing) => {
       if (missing && test === remoteTest) {
-        missingRemoteStubs.push({ method, missing })
+        missingRemoteStubs.push({ id: data.id, method, missing })
       }
     }, (err) => {
       if (test === remoteTest) {
@@ -314,14 +332,29 @@ export default function (Commands, Cypress, cy, state) {
     if (!isWaitingForRemoteChanges) {
       isWaitingForRemoteChanges = true
       Cypress.on('command:start:async', (command) => {
+        const isNavigation = NAVIGATION_COMMANDS.includes(command.get('name'))
+
+        if (!isNavigation) {
+          // an update applies the stub to the current document again, reporting it if it's still missing
+          recheckRemoteStubs.forEach(({ id, method }) => sendRemote(method, 'remote:stub:update', { id, behaviors: remoteAgents.get(id)?.behaviors() ?? [] }))
+          recheckRemoteStubs = []
+        }
+
         return Promise.all(pendingRemoteChanges).then(() => {
-          const err = remoteChangeError ?? (NAVIGATION_COMMANDS.includes(command.get('name')) || !missingRemoteStubs.length ? undefined : missingStubError(missingRemoteStubs[0]))
+          const err = remoteChangeError
+          const missing = missingRemoteStubs
 
           remoteChangeError = undefined
           missingRemoteStubs = []
 
           if (err) {
             throw err
+          }
+
+          if (isNavigation) {
+            recheckRemoteStubs.push(...missing)
+          } else if (missing.length) {
+            throw missingStubError(missing[0])
           }
         })
       })
@@ -344,7 +377,13 @@ export default function (Commands, Cypress, cy, state) {
     const agent = value as sinon.SinonSpy & { invoke: (func: () => unknown, thisValue: unknown, args: unknown[]) => unknown }
 
     // replayed with the AUT's return value rather than through the agent, so its behaviors don't run in the spec too
-    remoteAgents.set(id, { method: path.join('.'), record: (args, returned) => agent.invoke(() => returned, undefined, args) })
+    remoteAgents.set(id, {
+      method: path.join('.'),
+      test: remoteTest,
+      behaviors: () => assignable.behaviors,
+      record: (args, returned) => agent.invoke(() => returned, undefined, args),
+    })
+
     assignable.ids.push(id)
     sendRemote(path.join('.'), 'remote:stub:add', { id, type: assignable.type, path, behaviors: assignable.behaviors, assigned: true })
   })
@@ -473,6 +512,8 @@ export default function (Commands, Cypress, cy, state) {
 
     remoteAgents.set(id, {
       method,
+      test: remoteTest,
+      behaviors: () => behaviors,
       record: (args, value) => {
         returned = value
         agent(...args)

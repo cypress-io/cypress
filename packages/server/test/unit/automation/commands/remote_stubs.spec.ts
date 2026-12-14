@@ -195,12 +195,15 @@ describe('remote stubs', () => {
       }])
     })
 
-    it('reports a ReferenceError an async fake rejects with, and resolves undefined for the page', async () => {
+    it('reports a ReferenceError an async fake rejects with, and gives the page the fake\'s own promise', async () => {
       const page = createWindow()
 
-      page.install([spec({ behaviors: [{ kind: 'callsFake', source: 'async () => fixture.user' }] })])
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: '() => (window.fakePromise = (async () => fixture.user)())' }] })])
 
-      await expect(page.run('app.greet(\'ada\')')).resolves.toBeUndefined()
+      const returned = page.run('app.greet(\'ada\')')
+
+      expect(returned).toBe(page.run('window.fakePromise'))
+      await expect(returned).rejects.toThrow('fixture is not defined')
       expect(page.calls()).toEqual([
         { id: 'stub-1', args: ['ada'], returned: '[Promise]' },
         { id: 'stub-1', fakeError: expect.objectContaining({ name: 'ReferenceError', message: 'fixture is not defined' }) },
@@ -218,6 +221,15 @@ describe('remote stubs', () => {
       page.run(`(${RESTORE_STUBS_SOURCE})()`)
 
       expect(page.run('[app.greet(\'ada\'), \'ga\' in window]')).toEqual(['hello ada', false])
+    })
+
+    it('returns a thenable that isn\'t a promise as it is', () => {
+      const page = createWindow()
+
+      page.run('window.thenable = { then () { window.thenCalled = true }, id: 8 }')
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: '() => window.thenable' }] })])
+
+      expect(page.run('[app.greet() === window.thenable, window.thenCalled]')).toEqual([true, undefined])
     })
 
     it('rethrows any other error a fake throws', () => {

@@ -132,6 +132,18 @@ describe('experimental driver: dialogs, stubs and spies', () => {
       cy.get('@track').should('have.been.calledWith', 'signed up')
     })
 
+    it('fails after a navigation that stays in the same document, which still lacks the object', (done) => {
+      expectStubFailure(done, 'Cypress could not apply `analytics.track` in the AUT: `window.analytics` doesn\'t exist in the current page.')
+
+      cy.visit(AGENTS_PAGE)
+      cy.window().its('analytics').then((analytics) => {
+        cy.stub(analytics, 'track')
+      })
+
+      cy.visit(`${AGENTS_PAGE}#later`)
+      cy.get('#open')
+    })
+
     it('defines a stub assigned to the window before the visit', () => {
       cy.window().then((win) => {
         withGa(win).ga = cy.stub().as('ga').returns('sent')

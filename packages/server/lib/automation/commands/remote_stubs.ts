@@ -147,10 +147,11 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
             if (!isReferenceError(err)) throw err
             fakeError = toFakeError(err)
           }
-          // an async fake rejects with it instead, which is reported once it does
-          if (returned && typeof returned.then === 'function') {
-            returned = returned.then(undefined, (err) => {
-              if (!isReferenceError(err)) throw err
+          // An async fake rejects with it instead, which is reported once it does. The page still gets the
+          // fake's own promise; only a native one is watched, since calling another thenable's then can run its code.
+          if (returned instanceof Promise) {
+            returned.then(undefined, (err) => {
+              if (!isReferenceError(err)) return
               try {
                 registry.send(JSON.stringify({ id: spec.id, fakeError: toFakeError(err) }))
               } catch (sendErr) {}
