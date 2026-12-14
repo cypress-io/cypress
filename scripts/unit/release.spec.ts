@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { betaPackageUrl, isOlderPin, npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { betaPackageUrl, isOlderPin, needsFor, npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -33,6 +33,10 @@ describe('release', () => {
     expect(isOlderPin('7.0.5', '7.1.0')).toBe(true)
     expect(isOlderPin('7.0.5', '7.0.5')).toBe(false)
     expect(isOlderPin('7.1.0', '7.0.5')).toBe(false)
+  })
+
+  it('collects what the remaining steps need, once each', () => {
+    expect(needsFor([{ needs: ['github'] }, {}, { needs: ['github', 'claude'] }, { needs: ['npm'] }])).toEqual(['github', 'claude', 'npm'])
   })
 
   it('picks the npm tags for each release branch', () => {

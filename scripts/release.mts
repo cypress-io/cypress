@@ -19,7 +19,9 @@ export type GitHub = (method: string, route: string, body?: unknown) => Promise<
 type State = { sha: string, branch: string, version: string, done: string[] }
 type Options = { replace: boolean }
 type Context = State & Options & { dir: string, githubToken: string }
-type Step = { id: string, title: string, developOnly?: boolean, run: (ctx: Context) => Promise<void> }
+export type Need = 'github' | 'claude' | 'aws' | 'cloudflare' | 'npm' | 'cypress-bot'
+
+type Step = { id: string, title: string, developOnly?: boolean, needs?: Need[], run: (ctx: Context) => Promise<void> }
 
 class Stopped extends Error {}
 
@@ -150,10 +152,22 @@ const run = (command: string, args: string[], env: Record<string, string> = {}) 
 }
 
 const ask = async (question: string) => {
+  // A closed input, such as piped stdin that has run out, counts as no.
+  if (stdin.readableEnded) {
+    say(`${question} (y/N) no answer, so no`)
+
+    return false
+  }
+
   const rl = createInterface({ input: stdin, output: stdout })
 
   try {
-    return ['y', 'yes'].includes((await rl.question(`${question} (y/N) `)).trim().toLowerCase())
+    const answer = await new Promise<string>((resolve) => {
+      rl.once('close', () => resolve(''))
+      rl.question(`${question} (y/N) `).then(resolve, () => resolve(''))
+    })
+
+    return ['y', 'yes'].includes(answer.trim().toLowerCase())
   } finally {
     rl.close()
   }
@@ -186,19 +200,133 @@ const awsSignedIn = () => {
   return check.status === 0
 }
 
+// Runs a login command only after the releaser agrees, then checks that it worked.
+const offerLogin = async (problem: string, command: string[], check: () => boolean) => {
+  say(problem)
+
+  if (!await ask(`Run \`${command.join(' ')}\` now?`)) {
+    return false
+  }
+
+  try {
+    run(command[0], command.slice(1))
+  } catch {
+    return false
+  }
+
+  return check()
+}
+
 // An SSO session can expire during a release, which would otherwise surface as an S3 error partway through a copy.
-const ensureAwsSession = () => {
+const ensureAwsSession = async () => {
   if (awsSignedIn()) {
     say(`The AWS SSO session for the \`${awsProfile()}\` profile is valid.`)
 
     return
   }
 
-  say(`The AWS SSO session for the \`${awsProfile()}\` profile has expired or was never started. Finish signing in in the browser.`)
-  run('aws', ['sso', 'login', '--profile', awsProfile()])
+  if (!await offerLogin(`The AWS SSO session for the \`${awsProfile()}\` profile has expired or was never started.`, ['aws', 'sso', 'login', '--profile', awsProfile()], awsSignedIn)) {
+    throw new Stopped(`Sign in with \`aws sso login --profile ${awsProfile()}\`.`)
+  }
+}
 
-  if (!awsSignedIn()) {
-    throw new Error(`Still not signed in to AWS with the \`${awsProfile()}\` profile.`)
+// The changelog draft runs on claude-opus-5-5, which older Claude Code versions can't use.
+const CLAUDE_CODE_MIN_VERSION = '2.1.280'
+
+const output = (command: string, args: string[]) => {
+  const result = spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+
+  return result.error ? null : { ok: result.status === 0, stdout: result.stdout.trim() }
+}
+
+export const needsFor = (todo: { needs?: Need[] }[]) => [...new Set(todo.flatMap((step) => step.needs ?? []))]
+
+// Checks every login and setting the remaining steps use, offering to log in where a command can, so a missing one
+// stops the release before it starts instead of partway through.
+const preflight = async (needs: Need[]) => {
+  const missing: string[] = []
+  const env = (names: string[], what: string) => {
+    const unset = names.filter((name) => !process.env[name])
+
+    if (unset.length) {
+      missing.push(`Set ${unset.join(', ')} (${what}, in 1Password).`)
+    } else {
+      say(`${what}: set.`)
+    }
+  }
+
+  if (needs.length) {
+    say('Checking the logins and settings the remaining steps use:')
+  }
+
+  for (const need of needs) {
+    if (need === 'github') {
+      const signedIn = () => !!output('gh', ['auth', 'token'])?.ok
+
+      if (process.env.GH_TOKEN) {
+        say('GitHub: using GH_TOKEN.')
+      } else if (!output('gh', ['--version'])) {
+        missing.push('Install the GitHub CLI and run `gh auth login`, or set GH_TOKEN.')
+      } else if (signedIn() || await offerLogin('GitHub: the gh CLI is not logged in.', ['gh', 'auth', 'login'], signedIn)) {
+        say('GitHub: logged in with the gh CLI.')
+      } else {
+        missing.push('Log in with `gh auth login`, or set GH_TOKEN.')
+      }
+    }
+
+    if (need === 'npm') {
+      const whoami = () => output('npm', ['whoami'])
+
+      if (whoami()?.ok || await offerLogin('npm: not logged in.', ['npm', 'login'], () => !!whoami()?.ok)) {
+        say(`npm: logged in as ${whoami()?.stdout}.`)
+      } else {
+        missing.push('Log in with `npm login`, as a user who can publish cypress.')
+      }
+    }
+
+    if (need === 'claude') {
+      const installed = () => semver.coerce(output('claude', ['--version'])?.stdout)
+      const signedIn = () => {
+        try {
+          return JSON.parse(output('claude', ['auth', 'status'])?.stdout ?? '{}').loggedIn === true
+        } catch {
+          return false
+        }
+      }
+      const current = () => !!installed() && semver.gte(installed()!, CLAUDE_CODE_MIN_VERSION)
+
+      if (process.env.ANTHROPIC_API_KEY) {
+        say('Claude: using ANTHROPIC_API_KEY for the changelog draft.')
+      } else if (!installed()) {
+        missing.push('Install Claude Code, or set ANTHROPIC_API_KEY, for the changelog draft.')
+      } else if (!current() && !await offerLogin(`Claude: Claude Code ${installed()} is older than ${CLAUDE_CODE_MIN_VERSION}, which the changelog draft needs.`, ['claude', 'update'], current)) {
+        missing.push(`Update Claude Code to ${CLAUDE_CODE_MIN_VERSION} or newer with \`claude update\`, or set ANTHROPIC_API_KEY.`)
+      } else if (signedIn() || await offerLogin('Claude: Claude Code is not logged in.', ['claude', 'auth', 'login'], signedIn)) {
+        say(`Claude: Claude Code ${installed()} is logged in.`)
+      } else {
+        missing.push('Log in with `claude auth login`, or set ANTHROPIC_API_KEY.')
+      }
+    }
+
+    if (need === 'aws') {
+      try {
+        await ensureAwsSession()
+      } catch (err: any) {
+        missing.push(err.message)
+      }
+    }
+
+    if (need === 'cloudflare') {
+      env(['CF_TOKEN', 'CF_ZONEID'], 'Cloudflare')
+    }
+
+    if (need === 'cypress-bot') {
+      env(['GITHUB_APP_ID', 'GITHUB_APP_CYPRESS_INSTALLATION_ID', 'GITHUB_PRIVATE_KEY'], 'cypress-bot GitHub App')
+    }
+  }
+
+  if (missing.length) {
+    throw new Stopped(`Before the release can start:\n${missing.map((line) => `- ${line}`).join('\n')}\nThen run \`yarn release\` again.`)
   }
 }
 
@@ -379,6 +507,7 @@ const steps: Step[] = [
   {
     id: 'release-data',
     title: 'Save the issues and pull requests in the release',
+    needs: ['github'],
     async run ({ dir, githubToken, version }) {
       // It covers what merged after `latest`, so it has to be saved before `latest` moves.
       run('node', ['scripts/semantic-commits/save-binary-release-data.js'], { GH_TOKEN: githubToken })
@@ -396,6 +525,7 @@ const steps: Step[] = [
   {
     id: 'changelog',
     title: 'Draft the changelog section and open the docs PR',
+    needs: ['github', 'claude'],
     async run ({ githubToken, version }) {
       run('node', ['scripts/draft-changelog.mts', '--version', version], { RELEASE_GITHUB_TOKEN: githubToken })
     },
@@ -403,9 +533,10 @@ const steps: Step[] = [
   {
     id: 'artifacts',
     title: 'Move the binaries to desktop/ and build the npm package',
+    needs: ['aws', 'cloudflare'],
     async run ({ dir, sha, version, branch, replace }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
-      ensureAwsSession()
+      await ensureAwsSession()
       run('yarn', ['prepare-release-artifacts', '--sha', sha, '--version', version, '--branch', branch, ...(replace ? ['--replace'] : [])])
       copyFileSync('/tmp/cypress-prod.tgz', path.join(dir, 'cypress-prod.tgz'))
       say(`Saved the npm package to ${path.join(dir, 'cypress-prod.tgz')}.`)
@@ -421,6 +552,7 @@ const steps: Step[] = [
   {
     id: 'publish',
     title: 'Publish to npm',
+    needs: ['npm'],
     async run ({ dir, version, branch }) {
       const tag = npmTags(branch).publish
 
@@ -438,6 +570,7 @@ const steps: Step[] = [
   {
     id: 'docker-pr',
     title: 'Open the cypress-docker-images PR',
+    needs: ['github'],
     async run ({ githubToken, version, branch }) {
       run('node', ['scripts/open-docker-images-pr.mts', '--version', version, '--branch', branch], { RELEASE_GITHUB_TOKEN: githubToken })
     },
@@ -453,6 +586,7 @@ const steps: Step[] = [
     id: 'promote',
     title: 'Move the latest npm tag',
     developOnly: true,
+    needs: ['npm'],
     async run ({ version }) {
       const current = (await distTags()).latest
 
@@ -469,15 +603,17 @@ const steps: Step[] = [
   {
     id: 'manifest',
     title: 'Update the download manifest',
+    needs: ['aws', 'cloudflare'],
     async run ({ version }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
-      ensureAwsSession()
+      await ensureAwsSession()
       run('yarn', ['binary-release', '--version', version])
     },
   },
   {
     id: 'github-release',
     title: 'Tag the commit and create the GitHub release',
+    needs: ['github'],
     async run ({ githubToken, version, sha, branch }) {
       await confirm(`Tag ${sha} as v${version} and create the GitHub release?`)
       const { url, tagCreated, releaseCreated } = await tagAndRelease(github(githubToken), { version, sha, branch })
@@ -488,6 +624,7 @@ const steps: Step[] = [
   {
     id: 'comments',
     title: 'Comment on the issues and pull requests in the release',
+    needs: ['cypress-bot'],
     async run ({ dir, version }) {
       requireEnv('GITHUB_APP_ID', 'GITHUB_APP_CYPRESS_INSTALLATION_ID', 'GITHUB_PRIVATE_KEY')
 
@@ -522,9 +659,15 @@ const ghToken = () => {
 }
 
 const main = async () => {
-  const { values: { branch = 'develop', 'dry-run': dryRun, replace } } = parseArgs({
-    // --replace lets move-binaries overwrite binaries already in desktop/X.Y.Z from another commit.
-    options: { 'branch': { type: 'string' }, 'dry-run': { type: 'boolean', default: false }, 'replace': { type: 'boolean', default: false } },
+  const { values: { branch = 'develop', 'dry-run': dryRun, replace, skip } } = parseArgs({
+    options: {
+      'branch': { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
+      // Lets move-binaries overwrite binaries already in desktop/X.Y.Z from another commit.
+      'replace': { type: 'boolean', default: false },
+      // Marks the next step done, for one the releaser finished by hand.
+      'skip': { type: 'boolean', default: false },
+    },
   })
 
   npmTags(branch)
@@ -559,6 +702,18 @@ const main = async () => {
   }
 
   mkdirSync(dir, { recursive: true })
+
+  if (skip && todo.length) {
+    const [step] = todo
+
+    await confirm(`Mark ${label(step)} as done without running it?`)
+    state.done.push(step.id)
+    writeFileSync(statePath, JSON.stringify(state, null, 2))
+    todo.shift()
+    say(`Skipped: ${label(step)}`)
+  }
+
+  await preflight(needsFor(todo))
 
   const githubToken = process.env.GH_TOKEN ?? ghToken()
   const ctx: Context = { ...state, replace, dir, githubToken }
