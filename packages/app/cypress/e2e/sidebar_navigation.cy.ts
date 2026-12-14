@@ -304,12 +304,12 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       })
     })
 
-    // TODO: cy.reload() works in Cypress in Cypress now (UNIFY-1346), but this test's
-    // steps are stale. The specs list starts closed, so the toggle opens it and the drag
-    // lands on the specs list instead of the reporter. `lastArg` is the preference type
-    // ('global'), not the value. After the reload the runner is already open, with
-    // 'fixture.js' only in the reporter iframe. And the setPreferences stub keeps the new
-    // width from being saved, so it reverts to 450 after the reload.
+    // TODO: Fix these steps so the test can run. The specs list starts closed, so the
+    // toggle opens it and the drag lands on the specs list instead of the reporter.
+    // `lastArg` is the preference type ('global'), not the value. After the reload,
+    // 'fixture.js' only appears inside the reporter iframe, so `cy.contains` can't find
+    // it. And stubbing setPreferences keeps the new width from being saved, so the
+    // reload brings back the starting width.
     it.skip('resize nav and persist the state after refresh', () => {
       cy.contains('fixture.js').click()
 
