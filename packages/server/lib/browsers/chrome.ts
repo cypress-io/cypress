@@ -376,8 +376,13 @@ const PERSISTED_WEB_STORAGE_PATHS = [
 // CDP can only clear storage one named origin at a time, so the open-mode
 // profile's leftovers from earlier sessions are deleted before Chrome starts.
 const _removePersistedWebStorage = async (userDir: string): Promise<void> => {
-  await Promise.all(PERSISTED_WEB_STORAGE_PATHS.map((storagePath) => {
-    return fs.remove(path.join(userDir, 'Default', storagePath))
+  await Promise.all(PERSISTED_WEB_STORAGE_PATHS.map(async (storagePath) => {
+    try {
+      await fs.remove(path.join(userDir, 'Default', storagePath))
+    } catch (err) {
+      // a file another process still holds open (EBUSY on Windows) must not block the launch
+      debug('could not remove %s from the profile: %o', storagePath, err)
+    }
   }))
 }
 
@@ -927,6 +932,9 @@ export = {
 
     const userDir = utils.getProfileDir(browser, isTextTerminal)
 
+    // ahead of the before:browser:launch hook, so files the hook adds to the profile survive
+    await _removePersistedWebStorage(userDir)
+
     const [port, rawPreferences] = await Bluebird.all([
       protocol.getRemoteDebuggingPort(),
       _getChromePreferences(userDir),
@@ -958,8 +966,6 @@ export = {
     finalPreferences = _removeCypressTheme(finalPreferences)
 
     debug('final Chrome preferences to be written: %o', finalPreferences)
-
-    await _removePersistedWebStorage(userDir)
 
     const [extDest] = await Bluebird.all([
       this._writeExtension(
