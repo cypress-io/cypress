@@ -34,6 +34,13 @@ export const parseCliResult = (output: string) => {
   return { reply: result.result as string, model: models.includes(MODEL) ? MODEL : models.join(', ') }
 }
 
+// Claude Code prefers an API key in the environment over the login, so a leftover key would replace the verified login.
+export const claudeEnv = (env: NodeJS.ProcessEnv = process.env) => {
+  const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ...rest } = env
+
+  return rest
+}
+
 // Keeps the releaser's own CLAUDE.md, rules, memory and hooks out of the draft; `--bare` would too, but it only accepts an API key.
 const draftWithCli = (system: string, user: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'draft-changelog-'))
@@ -50,7 +57,7 @@ const draftWithCli = (system: string, user: string) => {
       input: user,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
-      env: { ...process.env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },
+      env: { ...claudeEnv(), CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },
     })
 
     if (run.error) {

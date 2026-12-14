@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import semver from 'semver'
+import { claudeEnv } from './draft-changelog.mts'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const REPO = 'cypress-io/cypress'
@@ -249,8 +250,8 @@ const ensureAwsSession = async () => {
 // The changelog draft runs on claude-opus-5-5, which older Claude Code versions can't use.
 const CLAUDE_CODE_MIN_VERSION = '2.1.280'
 
-const output = (command: string, args: string[]) => {
-  const result = spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+const output = (command: string, args: string[], env = process.env) => {
+  const result = spawnSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env })
 
   return result.error ? null : { ok: result.status === 0, stdout: result.stdout.trim() }
 }
@@ -301,10 +302,10 @@ const preflight = async (needs: Need[]) => {
     }
 
     if (need === 'claude') {
-      const installed = () => semver.coerce(output('claude', ['--version'])?.stdout)
+      const installed = () => semver.coerce(output('claude', ['--version'], claudeEnv())?.stdout)
       const signedIn = () => {
         try {
-          return JSON.parse(output('claude', ['auth', 'status'])?.stdout ?? '{}').loggedIn === true
+          return JSON.parse(output('claude', ['auth', 'status'], claudeEnv())?.stdout ?? '{}').loggedIn === true
         } catch {
           return false
         }

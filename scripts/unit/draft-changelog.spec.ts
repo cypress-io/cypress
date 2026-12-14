@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapLimit, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, parseCliResult, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { claudeEnv, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, parseCliResult, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -232,5 +232,10 @@ describe('draft-changelog', () => {
     await commitSection(docs, { branch: 'release/16.6.0', parent: '2a8c4e6f0b1d3f5a7c9e1b3d5f7a9c0e2b4d6f81', branchExists: false, content: '# Changelog\n', message: 'docs: add the 16.6.0 changelog section' })
 
     expect(calls[4]).toBe('POST git/refs {"ref":"refs/heads/release/16.6.0","sha":"9b3e5d1f7a2c4e6b8d0f1a3c5e7b9d2f4a6c8e01"}')
+  })
+
+  it('runs claude on its login even when an API key is in the environment', () => {
+    expect(claudeEnv({ HOME: '/Users/jane.doe', ANTHROPIC_API_KEY: 'sk-ant-api03-Xq7mR2vL9kP4wN8tY3bC6hJ1', ANTHROPIC_AUTH_TOKEN: 'sk-ant-oat01-Hd5sF8gK2nM7qT4vW9zB3cL6' }))
+    .toEqual({ HOME: '/Users/jane.doe' })
   })
 })
