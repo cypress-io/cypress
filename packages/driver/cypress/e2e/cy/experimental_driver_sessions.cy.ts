@@ -104,9 +104,14 @@ describe('origins', () => {
     cy.then(() => mapOrigins(Cypress, 'currentOrigin')).should('deep.equal', ['http://www.foobar.com:3500'])
   })
 
-  // as with chromeWebSecurity off, when the runner reads the AUT's location without asking for its URL
+  // as with chromeWebSecurity off, the runner reads the page's location without asking for the AUT's URL,
+  // then runs the page's load hooks
   it('the AUT loads a page the runner can read', () => {
-    cy.then(() => Cypress.emit('internal:window:load', { type: 'same:origin', url: 'http://localhost:3501/fixtures/generic.html' }))
+    cy.then(() => {
+      cy.state('autLocation', Cypress.Location.create('http://localhost:3501/fixtures/generic.html'))
+
+      return Cypress.cy.driver.runPageLoadHooks?.()
+    })
   })
 
   it('\'currentOrigin\' is the origin of that page', () => {

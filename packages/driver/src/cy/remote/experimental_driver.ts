@@ -60,9 +60,6 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
 
-  // a load the runner can read itself, such as with chromeWebSecurity off, never reads the AUT's URL
-  Cypress.on('internal:window:load', (details) => rememberAutOrigin(details.url))
-
   const pageHooks = createPageHooks(Cypress, cy, state)
 
   return {
@@ -158,7 +155,13 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
     onRemotePageHookErrors: pageHooks.onBeforeLoadErrors,
 
-    runPageLoadHooks: pageHooks.onLoad,
+    // every load sets autLocation first, including one the runner reads without asking for the AUT's URL,
+    // such as with chromeWebSecurity off, and one whose handlers fail or leave the page
+    runPageLoadHooks: () => {
+      rememberAutOrigin(state('autLocation')?.href)
+
+      return pageHooks.onLoad()
+    },
 
     getAutHostname: () => state('autLocation')?.hostname,
 
