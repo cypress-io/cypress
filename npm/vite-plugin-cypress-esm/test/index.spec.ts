@@ -1,3 +1,4 @@
+import { extname } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import { CypressEsm } from '../src'
 
@@ -9,7 +10,7 @@ const transform = (code: string, id = '/src/entry.ts'): string | undefined => {
   }
 
   // Safe because the plugin's transform hook is synchronous and returns either nothing or `{ code }`
-  const result = plugin.transform.call({} as any, code, id, { moduleType: 'js', rawId: id, attributes: {} }) as { code: string } | undefined
+  const result = plugin.transform.call({} as any, code, id, { moduleType: extname(id.split('?')[0]).slice(1).toLowerCase(), rawId: id, attributes: {} }) as { code: string } | undefined
 
   // The debug flag passed to the runtime depends on the DEBUG env var, which is irrelevant here
   return result?.code.replace(/, (?:true|false|undefined)\)/g, ')')
