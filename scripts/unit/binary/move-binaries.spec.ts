@@ -186,6 +186,21 @@ describe('move-binaries', () => {
       expect(copyS3).toHaveBeenCalledWith(`${build}cypress.zip`, 'desktop/3.3.0/darwin-x64/cypress.zip', 'cdn.cypress.io', 'application/zip', 'public-read', {}, { commit: sha })
     })
 
+    it('fails without copying when copying is declined', async () => {
+      const sha = '455046b928c861d4457b2ec5426a51de1fda74fd'
+
+      vi.spyOn(uploadUtils, 'getValidPlatformArchs').mockReturnValue(['darwin-x64'])
+      vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({})
+      vi.spyOn(s3helpers, 'makeS3').mockReturnValue({})
+      vi.spyOn(s3helpers, 'listS3Objects').mockResolvedValue([`beta/binary/3.3.0/darwin-x64/circle-develop-${sha}-102457/`])
+      vi.spyOn(s3helpers, 'verifyZipFileExists').mockResolvedValue(undefined)
+      vi.spyOn(moveBinaries.prompts, 'shouldCopy').mockRejectedValue(new Error('Copying canceled'))
+      const copyS3 = vi.spyOn(s3helpers, 'copyS3').mockResolvedValue(undefined)
+
+      await expect(move([null, null, '--sha', sha, '--version', '3.3.0'])).rejects.toThrow('Copying has been canceled')
+      expect(copyS3).not.toHaveBeenCalled()
+    })
+
     describe('when the version already has binaries', () => {
       const sha = '455046b928c861d4457b2ec5426a51de1fda74fd'
       const otherSha = 'ec36bf013224942f6198bf831d62af64b9b16cf5'

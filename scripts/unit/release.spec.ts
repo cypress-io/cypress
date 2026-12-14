@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { npmTags, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -14,6 +14,14 @@ describe('release', () => {
       { name: 'darwin-arm64', status: 'running', created_at: '2026-12-10T02:00:00Z' },
       { name: 'setup', status: 'success', created_at: '2026-12-10T02:00:00Z' },
     ])).toEqual(['windows (never ran)', 'darwin-arm64 (running)'])
+  })
+
+  it('stops paging pipelines once a page reaches back before the commit', () => {
+    const page = [{ created_at: '2026-12-11T02:00:45.168Z' }, { created_at: '2026-12-11T00:28:09.767Z' }]
+
+    expect(pastCommit(page, '2026-12-11T00:27:41Z')).toBe(false)
+    expect(pastCommit(page, '2026-12-11T01:00:00Z')).toBe(true)
+    expect(pastCommit([], '2026-12-11T01:00:00Z')).toBe(false)
   })
 
   it('picks the npm tags for each release branch', () => {

@@ -229,9 +229,8 @@ export const moveBinaries = async (args = []) => {
   try {
     await prompts.shouldCopy()
   } catch (e) {
-    console.log('Copying has been canceled')
-
-    return
+    // Fails the command, so scripts that run it stop instead of continuing without the binaries.
+    throw new Error('Copying has been canceled', { cause: e })
   }
 
   console.log('Copying ...')

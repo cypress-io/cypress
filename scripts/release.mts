@@ -160,7 +160,25 @@ const json = async (url: string) => {
   return res.ok ? res.json() : null
 }
 
-const distTags = async () => (await json('https://registry.npmjs.org/-/package/cypress/dist-tags')) ?? {}
+const distTags = async (): Promise<Record<string, string>> => {
+  const res = await fetch('https://registry.npmjs.org/-/package/cypress/dist-tags')
+
+  if (!res.ok) {
+    throw new Error(`The npm registry returned ${res.status} for the cypress dist-tags`)
+  }
+
+  return res.json()
+}
+
+const isPublished = async (version: string) => {
+  const res = await fetch(`https://registry.npmjs.org/cypress/${version}`)
+
+  if (res.status !== 200 && res.status !== 404) {
+    throw new Error(`The npm registry returned ${res.status} for cypress@${version}`)
+  }
+
+  return res.status === 200
+}
 
 const waitForDistTag = async (tag: string, version: string) => {
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -177,12 +195,16 @@ const waitForDistTag = async (tag: string, version: string) => {
   throw new Error(`dist-tags.${tag} never reached ${version}`)
 }
 
-export const workflowsFor = async (sha: string, branch: string) => {
+// Pipelines are listed newest first, and none for a commit is created before the commit itself.
+export const pastCommit = (pipelines: { created_at: string }[], committedAt: string) => {
+  return pipelines.length > 0 && Date.parse(pipelines[pipelines.length - 1].created_at) < Date.parse(committedAt)
+}
+
+export const workflowsFor = async (sha: string, branch: string, committedAt: string) => {
   const workflows: Workflow[] = []
   let pageToken: string | undefined
 
-  // The pipelines that built the commit are among the branch's most recent.
-  for (let page = 0; page < 5; page++) {
+  while (true) {
     const res = await json(`https://circleci.com/api/v2/project/gh/${REPO}/pipeline?branch=${encodeURIComponent(branch)}${pageToken ? `&page-token=${pageToken}` : ''}`)
 
     if (!res) {
@@ -200,7 +222,7 @@ export const workflowsFor = async (sha: string, branch: string) => {
       } while (workflowPage)
     }
 
-    if (!res.next_page_token) {
+    if (!res.next_page_token || pastCommit(res.items, committedAt)) {
       break
     }
 
@@ -233,13 +255,13 @@ const steps: Step[] = [
         throw new Error(`${sha} is not on origin/${branch}`)
       }
 
-      const workflows = await workflowsFor(sha, branch)
+      const workflows = await workflowsFor(sha, branch, git('show', '-s', '--format=%cI', sha))
       const problems = [
         ...unfinishedWorkflows(workflows).map((workflow) => `Every CircleCI workflow for ${sha.slice(0, 10)} must pass: ${workflow}`),
         ...releaseProblems({
           version,
           branch,
-          published: (await fetch(`https://registry.npmjs.org/cypress/${version}`)).ok,
+          published: await isPublished(version),
           current: (await distTags())[npmTags(branch).latest],
         }),
       ]
@@ -309,7 +331,7 @@ const steps: Step[] = [
     async run ({ dir, version, branch }) {
       const tag = npmTags(branch).publish
 
-      if (!(await fetch(`https://registry.npmjs.org/cypress/${version}`)).ok) {
+      if (!await isPublished(version)) {
         run('npm', ['whoami'])
         await confirm(`Publish cypress@${version} under the ${tag} tag? This can't be undone.`)
         run('npm', ['publish', path.join(dir, 'cypress-prod.tgz'), '--tag', tag])
