@@ -526,6 +526,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       testingType,
       reportAutError: async (uncaught) => this._automation?.push('remote:uncaught:exception', uncaught),
       reportBeforeLoad: async (url) => this._automation?.push('remote:window:before:load', { url }),
+      reportPageHookErrors: async (errors) => this._automation?.push('remote:page:hook:errors', { errors }),
       // the browsers the experimental driver supports handle cookies in automation middleware, so nothing goes to an automation client
       browserCookies: {
         getCookies: async (filter) => {

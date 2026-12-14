@@ -152,6 +152,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       'no-console': 'error',
       'prefer-spread': 'error',
+      'prefer-rest-params': 'error',
       'no-prototype-builtins': 'error',
       // A `let` that a closure reads before its later assignment has to stay
       // declared up front: as a `const` at the assignment, an early call throws
@@ -244,7 +245,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     // `off` here should be re-enabled once their violations are fixed; that
     // work is tracked in https://github.com/cypress-io/cypress/issues/35250
     rules: {
-      'prefer-rest-params': 'off',
       'no-async-promise-executor': 'off',
 
       '@typescript-eslint/no-require-imports': 'off',

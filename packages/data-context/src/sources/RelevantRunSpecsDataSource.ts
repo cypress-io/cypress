@@ -84,6 +84,10 @@ export class RelevantRunSpecsDataSource {
     return nodes || []
   }
 
+  stopPolling () {
+    this.#poller?.stop()
+  }
+
   pollForSpecs (runId: string, info: GraphQLResolveInfo) {
     debug(`pollForSpecs called`)
     //TODO Get spec counts before poll starts

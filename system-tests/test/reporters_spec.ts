@@ -1,8 +1,8 @@
-const path = require('path')
-const { fs } = require('@packages/server/lib/util/fs')
-const { globAsync: glob } = require('@packages/server/lib/util/glob')
-const systemTests = require('../lib/system-tests').default
-const Fixtures = require('../lib/fixtures')
+import path from 'path'
+import { fs } from '@packages/server/lib/util/fs'
+import { globAsync as glob } from '@packages/server/lib/util/glob'
+import systemTests from '../lib/system-tests'
+import Fixtures from '../lib/fixtures'
 
 const e2ePath = Fixtures.projectPath('e2e')
 
@@ -193,7 +193,7 @@ describe('e2e reporters', () => {
       processEnv: {
         MOCHA_COLORS: 1,
         CI: 1,
-        CIRCLECI: true,
+        CIRCLECI: 'true',
       },
     }).then((result) => {
       expect(result.stdout.match(/passes inherited(.*)/)[1], 'when verifying "passes inherited" test time colors').to.contain('\u001b[33m')

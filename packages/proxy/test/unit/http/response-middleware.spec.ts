@@ -105,6 +105,24 @@ describe('http/response-middleware', function () {
       expect(cookie).toHaveBeenCalledWith('__cypress.unload', '', { domain: 'localhost', expires: new Date(0) })
     })
 
+    it('expires the __cypress.initial cookie on a fully injected AUT frame document whose request lacked it', async function () {
+      const { ctx, cookie } = prepareContext({ wantsInjection: 'full', isInitial: false })
+
+      Object.assign(ctx.req, { isAUTFrame: true })
+
+      await testMiddleware([ClearCyInitialCookie], ctx)
+
+      expect(cookie).toHaveBeenCalledWith('__cypress.initial', '', { domain: 'localhost', expires: new Date(0) })
+    })
+
+    it('does not modify the __cypress.initial cookie for a partially injected document whose request lacked it', async function () {
+      const { ctx, cookie } = prepareContext({ wantsInjection: 'partial', isInitial: false })
+
+      await testMiddleware([ClearCyInitialCookie], ctx)
+
+      expect(cookie).not.toHaveBeenCalledWith('__cypress.initial', expect.anything(), expect.anything())
+    })
+
     it('does not modify the __cypress.unload cookie when nothing is being injected', async function () {
       const { ctx, cookie } = prepareContext({ wantsInjection: false, isInitial: false })
 
@@ -822,7 +840,7 @@ describe('http/response-middleware', function () {
         },
         req: {
           proxiedUrl: 'http://127.0.0.1:3501/',
-          isAUTFrame: true,
+          isAUTFrame: false,
           cookies: {},
           headers: {
             'accept': [
@@ -842,7 +860,7 @@ describe('http/response-middleware', function () {
       expect(ctx.res.wantsInjection).toEqual('partial')
     })
 
-    it('injects partial when request is for top-level origin', async function () {
+    it('injects full for an AUT frame document without the initial cookie', async function () {
       prepareContext({
         renderedHTMLOrigins: {},
         getRenderedHTMLOrigins () {
@@ -867,7 +885,7 @@ describe('http/response-middleware', function () {
       })
 
       await testMiddleware([SetInjectionLevel], ctx)
-      expect(ctx.res.wantsInjection).toEqual('partial')
+      expect(ctx.res.wantsInjection).toEqual('full')
     })
 
     it('does not set Origin-Agent-Cluster header to false when injection is not expected', async function () {

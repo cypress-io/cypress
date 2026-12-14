@@ -5,10 +5,10 @@ import {
   trimInnerText,
   shouldBeCalledWithCount,
   shouldBeCalledOnce,
+  spyOnDriverSetTimeout,
 } from '../../../support/utils'
 
 const { _, $ } = Cypress
-const { Promise } = Cypress
 
 const expectTextEndsWith = (expected) => {
   return ($el) => {
@@ -137,12 +137,14 @@ describe('src/cy/commands/actions/type - #type', () => {
   })
 
   it('delays 50ms before resolving', () => {
+    let setTimeout
+
     cy.$$(':text:first').on('change', (e) => {
-      cy.spy(Promise, 'delay')
+      setTimeout = spyOnDriverSetTimeout()
     })
 
     cy.get(':text:first').type('foo{enter}').then(() => {
-      expect(Promise.delay).to.be.calledWith(50, 'type')
+      expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
     })
   })
 

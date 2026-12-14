@@ -126,7 +126,17 @@ export class HtmlDataSource {
       this.makeServeConfig(),
     ])
 
-    return this.replaceBody(appHtml, serveConfig, isBrowserNetworkMode)
+    return this.replaceBody(this.preloadRunnerBundle(appHtml, serveConfig.namespace), serveConfig, isBrowserNetworkMode)
+  }
+
+  /**
+   * Starts downloading the runner bundle as the page starts loading, instead of
+   * once main.ts runs `injectBundle`. Its URL, `as="script"` and missing
+   * `crossorigin` match the preload and script `injectBundle` adds, so the
+   * browser reuses this response rather than downloading the bundle twice.
+   */
+  private preloadRunnerBundle (html: string, namespace: string) {
+    return html.replace('<head>', () => `<head>\n  <link rel="preload" as="script" href="/${namespace}/runner/cypress_runner.js">`)
   }
 
   /**

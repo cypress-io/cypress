@@ -10,6 +10,7 @@ import $elements from '../dom/elements'
 import type { HTMLTextLikeElement, HTMLTextLikeInputElement } from '../dom/elements'
 import $selection from '../dom/selection'
 import $utils from '../cypress/utils'
+import { delay } from '../util/delay'
 import $window from '../dom/window'
 import type { Log } from '../cypress/log'
 import type { StateFunc } from '../cypress/state'
@@ -858,7 +859,7 @@ export class Keyboard {
       if (options.delay) {
         return Promise
         .try(fn)
-        .delay(options.delay)
+        .then(() => delay(options.delay))
       }
 
       return Promise

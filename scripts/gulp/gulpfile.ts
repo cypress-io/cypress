@@ -272,7 +272,7 @@ gulplog.warn = function (...args: string[]) {
     didntExitCorrectly = true
   }
 
-  return warn.apply(this, arguments)
+  return warn.apply(this, args)
 }
 
 process.on('exit', () => {

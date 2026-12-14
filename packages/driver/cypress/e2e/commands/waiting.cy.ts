@@ -1,5 +1,5 @@
 /* eslint-disable cypress/no-unnecessary-waiting -- these specs test cy.wait itself, including waiting a fixed time */
-import { assertLogLength } from '../../support/utils'
+import { assertLogLength, spyOnDriverSetTimeout } from '../../support/utils'
 const { _, Promise } = Cypress
 let reqQueue: XMLHttpRequest[] = []
 
@@ -23,11 +23,11 @@ beforeEach(() => {
 describe('src/cy/commands/waiting', () => {
   context('#wait', () => {
     describe('number argument', () => {
-      it('passes delay onto Promise', () => {
-        const delay = cy.spy(Promise, 'delay')
+      it('passes the delay to setTimeout', () => {
+        const setTimeout = spyOnDriverSetTimeout()
 
         cy.wait(50).then(() => {
-          expect(delay).to.be.calledWith(50, 'wait')
+          expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
         })
       })
 

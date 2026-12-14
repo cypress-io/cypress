@@ -556,7 +556,14 @@ const CopyResponseStatusCode: ResponseMiddleware = function () {
 }
 
 const ClearCyInitialCookie: ResponseMiddleware = function () {
-  setInitialCookie(this.res, this.remoteStates.current(), false)
+  // The AUT's `beforeunload` can write `__cypress.initial` after a back/forward navigation's
+  // request has gone out, so a fully injected AUT document expires it even if the request lacked it
+  if (this.req.isAUTFrame && this.res.wantsInjection === 'full') {
+    setCookie(this.res, '__cypress.initial', '', this.remoteStates.current().domainName)
+  } else {
+    setInitialCookie(this.res, this.remoteStates.current(), false)
+  }
+
   clearUnloadCookie(this.res, this.remoteStates.current())
   this.next()
 }

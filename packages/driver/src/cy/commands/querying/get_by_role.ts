@@ -11,7 +11,7 @@ import {
   hasNativeRole,
   summarizeRoles,
 } from '../../../dom/accessibility'
-import { explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
+import { describeScope, explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
 import { isNativeOnly, matchesRole } from './role_match'
 import type { GetByRoleOptions } from './role_match'
 import type { GetByQuery, GetByRoot, Search } from './get_by'
@@ -45,7 +45,7 @@ const getNativeHint = (roots: GetByRoot[], role: string, options: GetByRoleOptio
   return `${$errUtils.errByPath('get_by.getByRole.native_hint', { role, tags }).message}\n\n`
 }
 
-const GET_BY_ROLE: GetByQuery<GetByRoleOptions> = {
+export const GET_BY_ROLE: GetByQuery<GetByRoleOptions> = {
   name: 'getByRole',
   docsUrl: 'https://on.cypress.io/getbyrole',
   options: {
@@ -96,7 +96,7 @@ export const describeQuery = (role: string, { name, hidden = false, native }: Ge
 
 // Lists the roles that are present, so a typo or a wrong guess about an
 // element's role is easy to spot.
-const getNotFoundHint = (roots: GetByRoot[], role: string, options: GetByRoleOptions) => {
+export const getNotFoundHint = (roots: GetByRoot[], role: string, options: GetByRoleOptions) => {
   const cache = new AccessibilityCache()
   const { hidden = false, native } = options
   const nativeHint = isNativeOnly(role, native) ? getNativeHint(roots, role, options, cache) : ''
@@ -144,7 +144,7 @@ export default (Commands, Cypress, cy) => {
     this.set('onFail', (err) => {
       explainMiss(err, GET_BY_ROLE, {
         description: describeQuery(role, options),
-        search: lastSearch,
+        scope: describeScope(lastSearch?.$scope),
         hint: () => getNotFoundHint(lastSearch?.roots ?? [], role, options),
       })
     })

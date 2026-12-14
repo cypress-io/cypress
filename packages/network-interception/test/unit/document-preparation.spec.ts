@@ -3,7 +3,19 @@ import { resolveInjectionLevel, resolveWantsSecurityRemoved } from '../../lib/co
 
 describe('core/document-preparation', () => {
   describe('resolveInjectionLevel', () => {
-    it('returns partial for file-server errors on non-initial loads', () => {
+    it('returns partial for file-server errors on non-initial loads outside the AUT frame', () => {
+      expect(resolveInjectionLevel({
+        hasFileServerError: true,
+        isInitial: false,
+        isHTML: true,
+        isRenderedHTML: true,
+        isReqMatchSuperDomainOrigin: true,
+        isAUTFrame: false,
+        urlDoesNotMatchPolicyBasedOnDomain: false,
+      })).toBe('partial')
+    })
+
+    it('returns full for file-server errors in the AUT frame without the initial cookie', () => {
       expect(resolveInjectionLevel({
         hasFileServerError: true,
         isInitial: false,
@@ -11,6 +23,30 @@ describe('core/document-preparation', () => {
         isRenderedHTML: true,
         isReqMatchSuperDomainOrigin: true,
         isAUTFrame: true,
+        urlDoesNotMatchPolicyBasedOnDomain: false,
+      })).toBe('full')
+    })
+
+    it('returns full for AUT frame HTML without the initial cookie', () => {
+      expect(resolveInjectionLevel({
+        hasFileServerError: false,
+        isInitial: false,
+        isHTML: true,
+        isRenderedHTML: true,
+        isReqMatchSuperDomainOrigin: true,
+        isAUTFrame: true,
+        urlDoesNotMatchPolicyBasedOnDomain: false,
+      })).toBe('full')
+    })
+
+    it('returns partial for rendered HTML outside the AUT frame without the initial cookie', () => {
+      expect(resolveInjectionLevel({
+        hasFileServerError: false,
+        isInitial: false,
+        isHTML: true,
+        isRenderedHTML: true,
+        isReqMatchSuperDomainOrigin: true,
+        isAUTFrame: false,
         urlDoesNotMatchPolicyBasedOnDomain: false,
       })).toBe('partial')
     })

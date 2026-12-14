@@ -1,5 +1,6 @@
 import type { AppCaptureProtocolInterface, CDPClient, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
   getDbMetadata (): { offset: number, size: number } {
@@ -34,8 +35,18 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     return Promise.resolve()
   }
 
-  afterSpec (): Promise<void> {
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
+
+  cdpReconnect (): Promise<void> {
     return Promise.resolve()
+  }
+
+  afterSpec (): Promise<undefined> {
+    return Promise.resolve(undefined)
   }
 
   connectToBrowser (cdpClient: CDPClient): Promise<void> {

@@ -49,17 +49,24 @@
   Cypress.config({ testIsolation: false }) // $ExpectError
 
   Cypress.config('taskTimeout') // $ExpectType number
+  Cypress.config('testTimeout') // $ExpectType number
   Cypress.config('includeShadowDom') // $ExpectType boolean
   Cypress.config('keystrokeDelay') // $ExpectType number | null
 }
 
 // CypressEnvTests
 {
-  // Just making sure these are valid - no real type safety
   cy.env(['KEY_1', 'KEY_2']) // $ExpectType Chainable<Record<string, any>>
   cy.env(['KEY_1', 'KEY_2'], { log: false }) // $ExpectType Chainable<Record<string, any>>
   cy.env(['KEY_1', 'KEY_2'], { timeout: 1000 }) // $ExpectType Chainable<Record<string, any>>
   cy.env<{ KEY_1: string }>(['KEY_1'], { log: false, timeout: 1000 }) // $ExpectType Chainable<{ KEY_1: string; }>
+  cy.env<{ KEY_1: string }>(['KEY_2']) // $ExpectError
+  const widenedKeys = ['KEY_1']
+
+  cy.env<{ KEY_1: string }>(widenedKeys) // $ExpectError
+  const constKeys = ['KEY_1'] as const
+
+  cy.env<{ KEY_1: string }>(constKeys) // $ExpectType Chainable<{ KEY_1: string; }>
 }
 
 // CypressExposeTests
@@ -95,7 +102,7 @@
 declare namespace Cypress {
   interface Chainable {
     newCommand: (arg: string) => Chainable<number>
-    newQuery: (arg: string) => Chainable<number>
+    newQuery: (selector: string, options?: Partial<Timeoutable>) => Chainable<number>
   }
 }
 
@@ -368,9 +375,12 @@ declare namespace Cypress {
     options // $ExpectType Partial<Loggable & Timeoutable & ScreenshotOptions> | undefined
   })
 
-  Cypress.Commands.addQuery('newQuery', function (arg) {
+  Cypress.Commands.addQuery('newQuery', function (selector, options) {
     this // $ExpectType Command
-    arg // $ExpectType string
+    selector // $ExpectType string
+    options // $ExpectType Partial<Timeoutable> | undefined
+    this.set('timeout', options?.timeout)
+    this.set('timeout', '1000') // $ExpectError
 
     return () => 3
   })
@@ -834,6 +844,65 @@ cy
     })
 }
 
+// CypressTriggerEventConstructorTests
+{
+  cy.get('canvas').trigger('mousedown') // $ExpectType Chainable<JQuery<HTMLCanvasElement>>
+  cy.get('canvas').trigger('mousedown', { eventConstructor: 'MouseEvent', button: 0, clientX: 40 })
+  cy.get('canvas').trigger('mousedown', 'center', { eventConstructor: 'MouseEvent', button: 0 })
+  cy.get('canvas').trigger('mousedown', 10, 20, { eventConstructor: 'PointerEvent', pointerId: 1 })
+  cy.get('input').trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Enter' })
+  cy.get('div').trigger('my-custom-event', { eventConstructor: 'CustomEvent', detail: { id: 42 } })
+
+  cy.get('[popover]').trigger('toggle', { eventConstructor: 'ToggleEvent', oldState: 'closed', newState: 'open' })
+
+  // Names outside the suggestions, and values typed `string`, still compile
+  cy.window().trigger('pageshow', { eventConstructor: 'PageTransitionEvent', persisted: true })
+  const triggerWith = (constructorName: string) => {
+    cy.get('div').trigger('mousedown', { eventConstructor: constructorName })
+    cy.get('div').trigger('my-custom-event', { eventConstructor: constructorName })
+    const options: Partial<Cypress.TriggerOptions> = { eventConstructor: constructorName }
+
+    cy.get('div').trigger('mousedown', options)
+
+    const stringName: Cypress.TriggerEventConstructor = constructorName // $ExpectError
+  }
+
+  cy.get('div').trigger('mousedown', { eventConstructor: 1 }) // $ExpectError
+  cy.get('div').trigger('my-custom-event', { eventConstructor: 1 }) // $ExpectError
+
+  const knownName: Cypress.TriggerEventConstructor = 'WheelEvent'
+  const typoName: Cypress.TriggerEventConstructor = 'MouseEvnt' // $ExpectError
+
+  cy.get('div').trigger('wheel', { eventConstructor: knownName, deltaY: 120 })
+
+  // Lists the union exactly: a missing name or an extra one fails to compile
+  const allNames: Record<Cypress.TriggerEventConstructor, true> = {
+    Event: true,
+    UIEvent: true,
+    MouseEvent: true,
+    PointerEvent: true,
+    WheelEvent: true,
+    DragEvent: true,
+    KeyboardEvent: true,
+    FocusEvent: true,
+    InputEvent: true,
+    CompositionEvent: true,
+    TouchEvent: true,
+    CustomEvent: true,
+    ClipboardEvent: true,
+    AnimationEvent: true,
+    TransitionEvent: true,
+    SubmitEvent: true,
+    ToggleEvent: true,
+    ProgressEvent: true,
+    MessageEvent: true,
+    StorageEvent: true,
+    HashChangeEvent: true,
+    PopStateEvent: true,
+    ErrorEvent: true,
+  }
+}
+
 // CypressClockTests
 {
   // timestamp
@@ -1105,6 +1174,7 @@ cy
     responseTimeout: 6000,
     scrollBehavior: 'center',
     taskTimeout: 6000,
+    testTimeout: 30000,
     viewportHeight: 200,
     viewportWidth: 200,
     waitForAnimations: false,

@@ -2491,7 +2491,7 @@ declare namespace Cypress {
      *      expect(KEY_2).to.be.a('number')
      *    })
      */
-    env<T extends object>(keys: string[], options?: Partial<Loggable & Timeoutable>): Chainable<T>
+    env<T extends object>(keys: ReadonlyArray<Extract<keyof T, string>>, options?: Partial<Loggable & Timeoutable>): Chainable<T>
 
     /**
      * Enables you to work with the subject yielded from the previous command.
@@ -3415,6 +3415,17 @@ declare namespace Cypress {
      */
     taskTimeout: number
     /**
+     * Time limit, in milliseconds, for each test and its hooks. When the limit is reached, the test fails the same way a command timeout fails it. `0` means no limit.
+     *
+     * A test that returns a promise and runs no commands still fails at the limit, but without calling `fail` event handlers.
+     *
+     * Each test's `beforeEach` hooks and the test itself share one limit, and its `afterEach` hooks share a second, so cleanup still runs after a slow test. Each `before` and `after` hook gets its own limit, taken from its `describe` block or the global config, not from a test's options. A retry starts with fresh limits.
+     *
+     * `cy.pause()` stops the clock. Pausing in the browser's DevTools or at a `debugger` statement doesn't, so the test can fail as soon as you continue.
+     * @default 0
+     */
+    testTimeout: number
+    /**
      * Path to folder where application files will attempt to be served from
      * @default root project folder
      */
@@ -3789,7 +3800,7 @@ declare namespace Cypress {
   }
 
   interface SuiteConfigOverrides extends Partial<
-    Pick<ConfigOptions, 'animationDistanceThreshold' | 'blockHosts' | 'defaultCommandTimeout' | 'visibilityStrategy' | 'includeShadowDom' | 'numTestsKeptInMemory' | 'pageLoadTimeout' | 'redirectionLimit' | 'requestTimeout' | 'responseTimeout' | 'retries' | 'screenshotOnRunFailure' | 'slowTestThreshold' | 'scrollBehavior' | 'taskTimeout' | 'viewportHeight' | 'viewportWidth' | 'waitForAnimations'>
+    Pick<ConfigOptions, 'animationDistanceThreshold' | 'blockHosts' | 'defaultCommandTimeout' | 'visibilityStrategy' | 'includeShadowDom' | 'numTestsKeptInMemory' | 'pageLoadTimeout' | 'redirectionLimit' | 'requestTimeout' | 'responseTimeout' | 'retries' | 'screenshotOnRunFailure' | 'slowTestThreshold' | 'scrollBehavior' | 'taskTimeout' | 'testTimeout' | 'viewportHeight' | 'viewportWidth' | 'waitForAnimations'>
   >, Partial<Pick<ResolvedConfigOptions, 'baseUrl' | 'testIsolation'>> {
     browser?: IsBrowserMatcher | IsBrowserMatcher[]
     keystrokeDelay?: number
@@ -3797,7 +3808,7 @@ declare namespace Cypress {
   }
 
   interface TestConfigOverrides extends Partial<
-    Pick<ConfigOptions, 'animationDistanceThreshold' | 'blockHosts' | 'defaultCommandTimeout' | 'visibilityStrategy' | 'includeShadowDom' | 'numTestsKeptInMemory' | 'pageLoadTimeout' | 'redirectionLimit' | 'requestTimeout' | 'responseTimeout' | 'retries' | 'screenshotOnRunFailure' | 'slowTestThreshold' | 'scrollBehavior' | 'taskTimeout' | 'viewportHeight' | 'viewportWidth' | 'waitForAnimations'>
+    Pick<ConfigOptions, 'animationDistanceThreshold' | 'blockHosts' | 'defaultCommandTimeout' | 'visibilityStrategy' | 'includeShadowDom' | 'numTestsKeptInMemory' | 'pageLoadTimeout' | 'redirectionLimit' | 'requestTimeout' | 'responseTimeout' | 'retries' | 'screenshotOnRunFailure' | 'slowTestThreshold' | 'scrollBehavior' | 'taskTimeout' | 'testTimeout' | 'viewportHeight' | 'viewportWidth' | 'waitForAnimations'>
   >, Partial<Pick<ResolvedConfigOptions, 'baseUrl'>> {
     browser?: IsBrowserMatcher | IsBrowserMatcher[]
     keystrokeDelay?: number
@@ -4434,6 +4445,37 @@ declare namespace Cypress {
   }
 
   /**
+   * Event constructor names suggested for the `eventConstructor` option of `.trigger()`.
+   * The option accepts other names too: see {@link TriggerOptions.eventConstructor} for
+   * how a name is resolved. Not every browser defines `TouchEvent`; Chromium-based
+   * browsers do.
+   */
+  type TriggerEventConstructor =
+    | 'Event'
+    | 'UIEvent'
+    | 'MouseEvent'
+    | 'PointerEvent'
+    | 'WheelEvent'
+    | 'DragEvent'
+    | 'KeyboardEvent'
+    | 'FocusEvent'
+    | 'InputEvent'
+    | 'CompositionEvent'
+    | 'TouchEvent'
+    | 'CustomEvent'
+    | 'ClipboardEvent'
+    | 'AnimationEvent'
+    | 'TransitionEvent'
+    | 'SubmitEvent'
+    | 'ToggleEvent'
+    | 'ProgressEvent'
+    | 'MessageEvent'
+    | 'StorageEvent'
+    | 'HashChangeEvent'
+    | 'PopStateEvent'
+    | 'ErrorEvent'
+
+  /**
    * Options to change the default behavior of .trigger()
    */
   interface TriggerOptions extends Loggable, Timeoutable, ActionableOptions {
@@ -4450,11 +4492,25 @@ declare namespace Cypress {
      */
     cancelable: boolean
     /**
-     * The type of the event you want to trigger
+     * The name of the constructor `.trigger()` builds the event with, such as `'MouseEvent'`
+     * or `'KeyboardEvent'`. `.trigger()` looks the name up on the application's `window` and
+     * calls it with `new` and your event options. Any string is accepted, but the command
+     * fails if that window doesn't define the name, and the browser throws if scripts can't
+     * construct that event (such as `'TextEvent'`) or a field its constructor requires is
+     * missing. The names in {@link Cypress.TriggerEventConstructor} are suggested.
+     *
+     * Pass the constructor that matches the event whenever you pass event properties: a
+     * `mousedown` with `button` or `clientX` should use `'MouseEvent'`, and a `keydown` with
+     * `key` should use `'KeyboardEvent'`. Only the matching constructor sets those fields.
+     * With the default plain `Event`, `.trigger()` assigns them afterwards as plain properties
+     * of an event of the wrong type, and under the experimental driver the page's listeners
+     * don't see them at all.
      *
      * @default 'Event'
+     * @example
+     *    cy.get('canvas').trigger('mousedown', { eventConstructor: 'MouseEvent', button: 0, clientX: 40 })
      */
-    eventConstructor: string
+    eventConstructor: TriggerEventConstructor | (string & {})
   }
 
   /**
@@ -6946,6 +7002,7 @@ declare namespace Cypress {
     type: string
     chainerId: string
     injected: boolean
+    timeout?: number
     userInvocationStack?: string
     query?: boolean
     fn(...args: any[]): any

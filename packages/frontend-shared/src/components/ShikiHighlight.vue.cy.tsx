@@ -116,12 +116,10 @@ describe('<ShikiHighlight/>', { viewportWidth: 800, viewportHeight: 500 }, () =>
       cy.get('button').validateWithinViewport()
 
       cy.scrollTo('bottom', { duration: 100 })
-      .get('button')
-      .validateWithinViewport()
+      cy.get('button').validateWithinViewport()
 
       cy.scrollTo('top', { duration: 100 })
-      .get('button')
-      .validateWithinViewport()
+      cy.get('button').validateWithinViewport()
 
       cy.contains(code)
     })

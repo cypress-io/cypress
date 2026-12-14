@@ -4,6 +4,7 @@ import Debug from 'debug'
 
 import type { CypressError } from '../cypress/error_utils'
 import $errUtils from '../cypress/error_utils'
+import { delay } from '../util/delay'
 import type { ICypress } from '../cypress'
 import type { $Cy } from '../cypress/cy'
 import type { StateFunc } from '../cypress/state'
@@ -131,7 +132,7 @@ export const create = (Cypress: ICypress, state: StateFunc, timeout: $Cy['timeou
     }
 
     return Promise
-    .delay(interval)
+    .resolve(delay(interval))
     .then(() => {
       if (ended()) {
         return

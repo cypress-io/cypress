@@ -153,10 +153,9 @@ The preset also turns on the core rules `no-control-regex`, `no-misleading-chara
 
 A hit that is intentional takes `// eslint-disable-next-line <rule> -- <reason>`.
 
-Every workspace opts in. Not covered:
+Every workspace opts in, with no files excluded. The one config that doesn't is the repo root's `eslint.config.ts`, which lints only the config and tool files at the top of the repo.
 
-- The repo root's `eslint.config.ts`, which lints only the config and tool files at the top of the repo.
-- `packages/proxy`'s `lib/http/util/regex-rewriter.ts` and `lib/http/util/rewriter.ts`. They rewrite every script the proxy serves, so changes to their regexes are reviewed on their own against the rewriter's specs, and `proxy` passes them in the block's `ignores`.
+Fixing a hit can change what a regex matches, even when the fix is autofixed. Before changing a regex that runs on content the app under test serves, such as `packages/proxy`'s `lib/http/util/regex-rewriter.ts`, pin its current matches with unit tests and check that they still pass afterwards.
 
 `eslint-plugin-regexp` is ESM-only and needs ESLint 9.38 or later.
 

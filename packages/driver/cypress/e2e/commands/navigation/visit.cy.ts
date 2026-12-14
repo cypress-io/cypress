@@ -7,6 +7,13 @@ type FooWindow = Cypress.AUTWindow & { foo?: string }
 
 describe('src/cy/commands/navigation', () => {
   context('#visit', () => {
+    it('refuses onPage, which only the experimental driver offers', () => {
+      // @ts-expect-error onPage's types load only with the experimental driver's
+      expect(() => cy.onPage('window:load', () => {}), 'cy.onPage').to.throw('`cy.onPage` is only available with the experimental driver')
+      // @ts-expect-error onPage's types load only with the experimental driver's
+      expect(() => Cypress.onPage('window:before:load', () => {}), 'Cypress.onPage').to.throw('`Cypress.onPage` is only available with the experimental driver')
+    })
+
     // TODO: fix this
     it('sets timeout to Cypress.config(pageLoadTimeout)', {
       pageLoadTimeout: 4567,
@@ -20,13 +27,13 @@ describe('src/cy/commands/navigation', () => {
 
     describe('removes window:load listeners when testIsolation=true', () => {
       it('removes for first url visit', () => {
-        const listeners = cy.listeners('window:load')
+        const listeners = cy.listeners('driver:window:load')
 
-        const winLoad = cy.spy(cy, 'once').withArgs('window:load')
+        const winLoad = cy.spy(cy, 'once').withArgs('driver:window:load')
 
         cy.visit('/fixtures/generic.html').then(() => {
           expect(winLoad).to.be.calledOnce
-          expect(cy.listeners('window:load')).to.deep.eq(listeners)
+          expect(cy.listeners('driver:window:load')).to.deep.eq(listeners)
         })
       })
     })

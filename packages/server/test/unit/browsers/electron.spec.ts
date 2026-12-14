@@ -731,7 +731,7 @@ describe('lib/browsers/electron', () => {
 
       await electron._launch(win, url, automation, options, mockVideoApi, undefined, { attachCDPClient: vi.fn() })
 
-      expect(mockVideoApi.useFfmpegVideoController).toHaveBeenCalled()
+      expectCalledWith(mockVideoApi.useFfmpegVideoController, { flushFrames: expect.any(Function) })
       expectCalledWith(pageCriClient.on, 'Page.screencastFrame', expect.any(Function))
       expectCalledWith(pageCriClient.send, 'Page.startScreencast', screencastOpts())
     })

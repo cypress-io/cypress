@@ -276,6 +276,10 @@ export class RelevantRunsDataSource {
     }
   }
 
+  stopPolling () {
+    this.#runsPoller?.stop()
+  }
+
   pollForRuns (location: RelevantRunLocationEnum) {
     if (!this.#runsPoller) {
       this.#runsPoller = new Poller<'relevantRunChange', RelevantRun, { name: RelevantRunLocationEnum }>(this.ctx, 'relevantRunChange', this.#pollingInterval, async (subscriptions) => {

@@ -67,7 +67,10 @@ jobs:
       ## Update available and a branch/PR already exists
       - name: Checkout existing branch
         if: ${{ steps.check-need-for-pr.outputs.needs_branch_update == 'true' }}
-        run: git checkout ${{ steps.check-branch.outputs.branch_name }}
+        # Keeps running the base branch's scripts, since the existing branch can hold an older copy
+        run: |
+          git checkout ${{ steps.check-branch.outputs.branch_name }}
+          git checkout origin/${{ env.BASE_BRANCH }} -- scripts/github-actions
       - name: Check need for update on existing branch
         if: ${{ steps.check-need-for-pr.outputs.needs_branch_update == 'true' }}
         id: check-need-for-branch-update

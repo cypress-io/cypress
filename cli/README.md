@@ -24,17 +24,17 @@ See `scripts/build.js`. Note that the built npm package will include [NPM_README
 From the repo's root, you can run unit tests with:
 
 ```bash
-yarn test-unit --scope cypress
-yarn test-watch --scope cypress
-yarn test-debug --scope cypress
+yarn workspace cypress test-unit
+yarn workspace cypress run vitest watch
+yarn workspace cypress test-debug
 ```
 
 ### Updating snapshots
 
-Prepend `SNAPSHOT_UPDATE=1` to any test command. See [`snap-shot-it` instructions](https://github.com/bahmutov/snap-shot-it#advanced-use) for more info.
+Pass `--update` to Vitest to regenerate snapshots when the output changes intentionally.
 
 ```bash
-SNAPSHOT_UPDATE=1 yarn test-unit --scope cypress
+yarn workspace cypress test-unit --update
 ```
 
 #### Type Linting
