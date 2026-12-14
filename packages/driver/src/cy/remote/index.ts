@@ -318,8 +318,14 @@ export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | numb
     return
   }
 
-  if (cmd === 'invoke' && _.last(_.toPath(path)) === missingOnElement && typeof $.fn[missingOnElement] === 'function') {
-    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0] }, errProps: { retry: false } })
+  // only a method called on the subject's element, as in `.invoke('text')` or `.invoke('0.text')`, was meant for
+  // jQuery; a nested one such as `.invoke('form.show')` is the app's
+  const parts = _.toPath(path)
+  const index = parts.length === 2 && /^\d+$/.test(parts[0]) ? parts[0] : undefined
+  const isSubjectMethod = _.last(parts) === missingOnElement && (parts.length === 1 || index !== undefined)
+
+  if (cmd === 'invoke' && isSubjectMethod && typeof $.fn[missingOnElement] === 'function') {
+    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0], prefix: index === undefined ? '' : `${index}.` }, errProps: { retry: false } })
   }
 
   $errUtils.throwErrByPath('experimental_driver.isolated_property', { args: { cmd, path, missing: missingOnElement } })

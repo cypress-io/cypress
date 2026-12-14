@@ -1925,10 +1925,10 @@ export default {
 
           cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
     },
-    jquery_method ({ method, prop }) {
-      const read = method === 'prop' && typeof prop === 'string' ? `\`.its('${prop}')\`` : `\`.its('textContent')\``
+    jquery_method ({ method, prop, prefix }) {
+      const read = method === 'prop' && typeof prop === 'string' ? `\`.its('${prefix}${prop}')\`` : `\`.its('${prefix}textContent')\``
 
-      return `${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and the element has no \`${method}\` method. Read the element's properties with ${read}, or call its own methods, as in \`.invoke('getAttribute', 'id')\`.`
+      return `${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and the element has no \`${method}\` method. Read the element's properties with ${read}, or call its own methods, as in \`.invoke('${prefix}getAttribute', 'id')\`.`
     },
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`

@@ -637,9 +637,17 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
 
     it('explains that .invoke() calls an indexed jQuery method on the element itself', (done) => {
-      expectFailure(done, '`cy.invoke()` calls `text` on the element itself when the experimental driver is enabled, not on a jQuery object')
+      expectFailure(done,
+        '`cy.invoke()` calls `text` on the element itself when the experimental driver is enabled, not on a jQuery object',
+        'Read the element\'s properties with `.its(\'0.textContent\')`, or call its own methods, as in `.invoke(\'0.getAttribute\', \'id\')`')
 
       cy.get('.item').invoke({ multiple: false, timeout: 100 }, '0.text')
+    })
+
+    it('treats a nested method with a jQuery name as the app\'s', (done) => {
+      expectFailure(done, '`cy.invoke()` found no `show` on the element while reading `form.show`', '`cy.evaluate()`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'form.show')
     })
 
     it('reads a form\'s own index 0 rather than passing over it', (done) => {
