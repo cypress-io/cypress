@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { betaPackageUrl, npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -22,6 +22,11 @@ describe('release', () => {
     expect(pastCommit(page, '2026-12-11T00:27:41Z')).toBe(false)
     expect(pastCommit(page, '2026-12-11T01:00:00Z')).toBe(true)
     expect(pastCommit([], '2026-12-11T01:00:00Z')).toBe(false)
+  })
+
+  it('points at the pre-release package built for the platform', () => {
+    expect(betaPackageUrl({ version: '16.6.0', branch: 'develop', sha: SHA, platform: 'darwin-arm64' }))
+    .toBe(`https://cdn.cypress.io/beta/npm/16.6.0/darwin-arm64/develop-${SHA}/cypress.tgz`)
   })
 
   it('picks the npm tags for each release branch', () => {

@@ -42,6 +42,11 @@ export const unfinishedWorkflows = (workflows: Workflow[]) => {
   return platformResults(workflows).filter(({ status }) => status !== 'success').map(({ name, status }) => `${name} (${status})`)
 }
 
+// Each platform's pre-release package installs that platform's beta binary.
+export const betaPackageUrl = ({ version, branch, sha, platform = `${process.platform}-${process.arch}` }: { version: string, branch: string, sha: string, platform?: string }) => {
+  return `https://cdn.cypress.io/beta/npm/${version}/${platform}/${branch}-${sha}/cypress.tgz`
+}
+
 export const npmTags = (branch: string) => {
   const major = branch.match(/^v(\d+)$/)?.[1]
 
@@ -159,6 +164,35 @@ const requireEnv = (...names: string[]) => {
 
   if (missing.length) {
     throw new Stopped(`Set ${missing.join(', ')} (from 1Password), then run \`yarn release\` again to continue from this step.`)
+  }
+}
+
+// Matches the profile scripts/binary/util/upload.js reads credentials from.
+const awsProfile = () => process.env.AWS_PROFILE || 'prod'
+
+const awsSignedIn = () => {
+  const check = spawnSync('aws', ['sts', 'get-caller-identity', '--profile', awsProfile()], { stdio: 'ignore' })
+
+  if (check.error) {
+    throw new Error(`Could not run the AWS CLI (${check.error.message}). Install it and set up the \`${awsProfile()}\` profile as the guide's prerequisites describe.`)
+  }
+
+  return check.status === 0
+}
+
+// An SSO session can expire during a release, which would otherwise surface as an S3 error partway through a copy.
+const ensureAwsSession = () => {
+  if (awsSignedIn()) {
+    say(`The AWS SSO session for the \`${awsProfile()}\` profile is valid.`)
+
+    return
+  }
+
+  say(`The AWS SSO session for the \`${awsProfile()}\` profile has expired or was never started. Finish signing in in the browser.`)
+  run('aws', ['sso', 'login', '--profile', awsProfile()])
+
+  if (!awsSignedIn()) {
+    throw new Error(`Still not signed in to AWS with the \`${awsProfile()}\` profile.`)
   }
 }
 
@@ -302,11 +336,14 @@ const steps: Step[] = [
       const pinned = JSON.parse(readFileSync(path.join(ROOT, 'packages/example/package.json'), 'utf8')).devDependencies['cypress-example-kitchensink']
       const latestKitchensink = (await json('https://registry.npmjs.org/cypress-example-kitchensink/latest'))?.version
 
-      // Neither warning blocks the release, since fixing either needs a new commit and build.
-      say(pinned === latestKitchensink
-        ? `packages/example pins cypress-example-kitchensink ${pinned}, the latest on npm.`
-        : `Warning: packages/example pins cypress-example-kitchensink ${pinned}, but ${latestKitchensink} is on npm, so this release ships the older one.`)
+      if (pinned === latestKitchensink) {
+        say(`packages/example pins cypress-example-kitchensink ${pinned}, the latest on npm.`)
+      } else {
+        say(`packages/example pins cypress-example-kitchensink ${pinned}, but ${latestKitchensink} is on npm. Shipping ${latestKitchensink} needs the step 3 release PR and a new build.`)
+        await confirm(`Release with cypress-example-kitchensink ${pinned}?`)
+      }
 
+      // Broken links don't block the release, since fixing one needs a new commit and build.
       try {
         run('node', ['scripts/check-on-cypress-links.mts'])
       } catch {
@@ -314,6 +351,21 @@ const steps: Step[] = [
       }
 
       await confirm(`Release cypress@${version} from ${branch} at ${sha}?`)
+    },
+  },
+  {
+    id: 'pre-release',
+    title: 'Smoke test the pre-release build',
+    async run ({ version, branch, sha }) {
+      const url = betaPackageUrl({ version, branch, sha })
+
+      if (!(await fetch(url, { method: 'HEAD' })).ok) {
+        throw new Error(`There is no pre-release package for this platform at ${url}`)
+      }
+
+      say(`Install the pre-release build in a test project (npm i -D cypress@${url}) or globally (npm install -g ${url}).`)
+      say('Then open a project with `cypress open` and run a quick test, as step 1 of the guide describes.')
+      await confirm('Does the pre-release build work?')
     },
   },
   {
@@ -345,7 +397,7 @@ const steps: Step[] = [
     title: 'Move the binaries to desktop/ and build the npm package',
     async run ({ dir, sha, version, branch, replace }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
-      say('This needs an AWS SSO session (step 5 of the guide).')
+      ensureAwsSession()
       run('yarn', ['prepare-release-artifacts', '--sha', sha, '--version', version, '--branch', branch, ...(replace ? ['--replace'] : [])])
       copyFileSync('/tmp/cypress-prod.tgz', path.join(dir, 'cypress-prod.tgz'))
       say(`Saved the npm package to ${path.join(dir, 'cypress-prod.tgz')}.`)
@@ -411,6 +463,7 @@ const steps: Step[] = [
     title: 'Update the download manifest',
     async run ({ version }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
+      ensureAwsSession()
       run('yarn', ['binary-release', '--version', version])
     },
   },
