@@ -2142,7 +2142,7 @@ jobs:
   # either release train. `test-npm-package-release-script` is the dry run of
   # the @cypress/* publish that `npm-release` performs for real later in this
   # same pipeline; `save-binary-release-data.js` saves the release data that
-  # release-automations uses to comment on the issues a binary release resolved.
+  # `post-release-comments.mts` uses to comment on the issues a binary release resolved.
   # Neither depends on which paths changed.
   verify-release-readiness:
     <<: *defaults
@@ -3201,6 +3201,19 @@ jobs:
       - store_artifacts:
           path: /tmp/cypress-prod.tgz
 
+  # Collected before `latest` moves, since the data covers what merged after it.
+  release-save-release-data:
+    <<: *defaults
+    steps:
+      - restore_cached_workspace
+      - run: node ./scripts/semantic-commits/save-binary-release-data.js
+      - persist_to_workspace:
+          root: /tmp
+          paths:
+            - releaseData
+      - store_artifacts:
+          path: /tmp/releaseData
+
   release-open-docker-images-pr:
     executor: node-slim
     resource_class: small.gen2
@@ -3295,6 +3308,18 @@ jobs:
               echo "GET releases/tags/$TAG returned $RELEASE_STATUS: $(cat /tmp/release)"
               exit 1
             fi
+
+  # Needs the cypress-bot GitHub App credentials in test-runner:release.
+  release-comment-on-issues:
+    <<: *defaults
+    steps:
+      - restore_cached_workspace
+      - run:
+          name: Comment on, unlabel and lock the issues and pull requests in the release
+          command: |
+            node scripts/post-release-comments.mts \
+              --release-data ~/releaseData/releaseData.json \
+              --version "$(cat ~/release-version)"
 
   # Redeploying unchanged content makes no commit, so this runs on every
   # develop release rather than only after a kitchensink bump.

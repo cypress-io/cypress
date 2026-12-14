@@ -27,11 +27,8 @@ The `@cypress/`-namespaced NPM packages that live inside the [`/npm`](../npm) di
     ```
 
 - Set up the following environment variables:
-  - For the `release-automations` step, you will need setup the following envs:
-    - GitHub token - Found in 1Password.
-    - The `cypress-bot` GitHub app credentials. Found in 1Password.
+  - For commenting on the released issues in step 19, you'll need the `cypress-bot` GitHub app credentials. These can be found in 1Password.
     ```text
-    GITHUB_TOKEN="..."
     GITHUB_APP_CYPRESS_INSTALLATION_ID=
     GITHUB_APP_ID=
     GITHUB_PRIVATE_KEY=
@@ -47,7 +44,6 @@ The `@cypress/`-namespaced NPM packages that live inside the [`/npm`](../npm) di
   - [`cypress-realworld-app`](https://github.com/cypress-io/cypress-realworld-app)
   - [`cypress-documentation`](https://github.com/cypress-io/cypress-documentation)
   - [`cypress-docker-images`](https://github.com/cypress-io/cypress-docker-images)
-  - [cypress-io/release-automations][release-automations]
 
 
 If you don't have access to 1Password, ask a team member who has done a deploy.
@@ -77,7 +73,7 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 
 ### Publishing with the release workflow
 
-The `release` workflow in CircleCI builds the step 6 npm package, runs steps 16, 17 and 18 below, and opens the step 11 changelog PR and the step 12 Docker images PR. Moving the binaries and updating the download manifest stay manual, since they need AWS and Cloudflare credentials. Use it once its [one-time setup](#release-workflow-setup) is done. Run those steps by hand instead when the setup isn't in place yet, or when a workflow job fails partway and you need to finish the release.
+The `release` workflow in CircleCI builds the step 6 npm package, runs steps 16 to 19 below, and opens the step 11 changelog PR and the step 12 Docker images PR. Moving the binaries and updating the download manifest stay manual, since they need AWS and Cloudflare credentials. Use it once its [one-time setup](#release-workflow-setup) is done. Run those steps by hand instead when the setup isn't in place yet, or when a workflow job fails partway and you need to finish the release.
 
 Every pipeline on `develop` or `vN` that sets `run-platform-workflows=true` includes a `release` workflow: the nightly and weekly schedules, and any Trigger Pipeline run with that parameter. A run with `force-persist-artifacts=true` instead builds the same binaries but has no `release` workflow. It releases that pipeline's commit, at the version [`get-next-version`](./next-version.md) gives for it, which is the version its binaries were built with.
 
@@ -85,8 +81,8 @@ Every pipeline on `develop` or `vN` that sets `run-platform-workflows=true` incl
 2. In that pipeline's `release` workflow, check the version and commit that `release-resolve-version` prints. If `release-preflight` failed, read why: it flags a `cypress-example-kitchensink` release newer than the one `packages/example` pins, and `on.cypress.io` links that don't resolve. Neither blocks the release, since fixing either needs a new commit and build. Then approve `approve-release`. `release-validate` fails unless every other workflow in the pipeline passed and the version is newer than `latest` (or `latest-vN`) and not yet on npm. The workflow then builds the stable npm package.
 3. Do step 5, then move the binaries with `node ./scripts/binary.js move-binaries --sha <commit sha> --version X.Y.Z`, the part of step 6 that needs credentials. Download `cypress-prod.tgz` from the Artifacts tab of the `release-build-npm-package` job, and publish it by doing steps 7 and 8 with that file in place of `/tmp/cypress-prod.tgz`. Then approve `approve-npm-published`, which lets the workflow open the step 12 Docker images PR.
 4. Do steps 9 and 10. For step 11, edit the changelog section that `release-draft-changelog` committed to cypress-documentation's `release/X.Y.Z` branch. It adds to the branch if it already exists, so other changes for the release stay, and opens a draft PR from it or comments on the PR already open. Claude wrote the section from the pull requests with a user-facing type merged since the previous release, and the PR lists any it left out and anything it could not check. For step 12, review the PR that `release-open-docker-images-pr` opened in `cypress-docker-images`: it sets `CYPRESS_VERSION` and, for a `develop` release, moves each browser to its latest stable version that has a Linux download. For a `develop` release, also do step 13.
-5. Do step 14, then approve `approve-release-promotion`. The workflow tags the commit and creates the GitHub release.
-6. Continue from step 15. The workflow has already done steps 17 and 18, and for a `develop` release step 16 too: `release-deploy-example` redeploys `example.cypress.io` after the GitHub release.
+5. Do step 14 and merge the documentation PR from step 11, so the changelog section the release comments link to is live. Then approve `approve-release-promotion`. The workflow tags the commit, creates the GitHub release, and comments on the issues and pull requests in the release.
+6. Continue from step 15, merging the Docker images PR. The workflow has already done steps 17, 18 and 19, and for a `develop` release step 16 too: `release-deploy-example` redeploys `example.cypress.io` after the GitHub release.
 
 If a workflow failed on a flake, rerun it until it passes, then rerun the `release` workflow from failed.
 
@@ -94,7 +90,7 @@ If a workflow failed on a flake, rerun it until it passes, then rerun the `relea
 
 These are CircleCI and GitHub settings, not code:
 
-- **`test-runner:release` context**: restricted to the release group, with an expression restriction that allows only `develop` and `vN` branches. It holds `ANTHROPIC_API_KEY`, `RELEASE_GITHUB_TOKEN` and `RELEASE_GIT_AUTHOR`. An approval from someone outside the group fails at the next job that uses the context.
+- **`test-runner:release` context**: restricted to the release group, with an expression restriction that allows only `develop` and `vN` branches. It holds `ANTHROPIC_API_KEY`, `RELEASE_GITHUB_TOKEN`, `RELEASE_GIT_AUTHOR`, and the `cypress-bot` GitHub App's `GITHUB_APP_ID`, `GITHUB_APP_CYPRESS_INSTALLATION_ID` and base64-encoded `GITHUB_PRIVATE_KEY`, which `release-comment-on-issues` posts as. An approval from someone outside the group fails at the next job that uses the context.
 - **`RELEASE_GITHUB_TOKEN`**: a token that can create tags and releases in `cypress-io/cypress` and push to its `gh-pages` branch, and push branches and open pull requests in `cypress-io/cypress-docker-images` and `cypress-io/cypress-documentation`.
 - **`RELEASE_GIT_AUTHOR`**: the `Name <email>` the `gh-pages` deploy commits are authored as, matching the owner of `RELEASE_GITHUB_TOKEN`.
 
@@ -245,11 +241,13 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
     **Previous major**: uncheck "Set as the latest release", or pass `--latest=false` to `gh release create`, so the current major stays the latest release.
 
-19. Add a comment to each GH issue that has been resolved with the new published version. Download the `releaseData.json` artifact from the `verify-release-readiness` CircleCI job and run the following command inside of [cypress-io/release-automations][release-automations]:
+19. Comment on each issue and pull request in the release with the new published version, remove their `stage:` labels, and lock them as resolved. Download the `releaseData.json` artifact from the `verify-release-readiness` CircleCI job, which lists them, and run the following with the `cypress-bot` credentials set:
 
     ```shell
-    npm run do:comment -- --release-data <path_to_releaseData.json>
+    node scripts/post-release-comments.mts --release-data <path_to_releaseData.json> --version X.Y.Z
     ```
+
+    Pass `--dry-run` first to see the threads and the comment. A thread that already has the comment isn't commented on again, so the command can be rerun after a partial failure.
 
 20. Notify the team that `develop` is reopen. The release announcement to the [releases](https://cypressio.slack.com/archives/CQJB4V3QU) channel is automatically handled by the GitHub bot. If additional details are needed, they can posted as a reply to the release announcement.
 
@@ -259,5 +257,4 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
 Take a break, you deserve it! 👉😎👉
 
-[release-automations]: https://github.com/cypress-io/release-automations
 [cypress-example-kitchensink]: https://github.com/cypress-io/cypress-example-kitchensink
