@@ -4,7 +4,7 @@ import type { ErrorRequestHandler, Request, Response } from 'express'
 import { Router } from 'express'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
-import { domainPropsToHostname, getRemoteRunnerOrigin, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
+import { domainPropsToHostname, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
 import type { NetworkProxy } from '@packages/proxy'
 import type { Cfg } from './project-base'
 import type { SocketAllowed } from './util/socket_allowed'
@@ -52,6 +52,8 @@ export interface InitializeRoutes {
   getNetworkProxy: () => NetworkProxy | undefined
   remoteStates: RemoteStates
   socketAllowed: SocketAllowed
+  /** The experimental driver's runner origin, when the runner is served away from the AUT's origin */
+  getRemoteRunnerOrigin: () => string | undefined
   isBrowserNetworkMode: () => boolean
   onError: (...args: unknown[]) => any
   testingType: Cypress.TestingType
@@ -69,6 +71,7 @@ export const createCommonRoutes = ({
   getSpec,
   remoteStates,
   socketAllowed,
+  getRemoteRunnerOrigin,
   nodeProxy,
   onError,
   browserCookies,
@@ -287,11 +290,13 @@ export const createCommonRoutes = ({
   const isRemoteRunnerRequest = (req: Request & { proxiedUrl?: string }) => {
     const proxiedUrl = req.proxiedUrl ?? ''
 
-    if (!('experimentalDriver' in config && config.experimentalDriver === true) || !config.baseUrl || config.port == null || !fullyQualifiedRe.test(proxiedUrl)) {
+    const remoteRunnerOrigin = getRemoteRunnerOrigin()
+
+    if (!remoteRunnerOrigin || !fullyQualifiedRe.test(proxiedUrl)) {
       return false
     }
 
-    return new URL(proxiedUrl).origin === getRemoteRunnerOrigin(config.baseUrl, config.port) && req.headers['sec-fetch-site'] === 'same-origin'
+    return new URL(proxiedUrl).origin === remoteRunnerOrigin && req.headers['sec-fetch-site'] === 'same-origin'
   }
 
   router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
@@ -492,7 +497,7 @@ export const createCommonRoutes = ({
 
   router.get(`/${namespace}/iframes/*`, async (req, res) => {
     if (testingType === 'e2e') {
-      await iframesController.e2e({ config, getSpec, remoteStates }, req, res)
+      await iframesController.e2e({ config, getSpec, remoteStates, getRemoteRunnerOrigin }, req, res)
     }
 
     if (testingType === 'component') {

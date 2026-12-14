@@ -468,12 +468,50 @@ describe('lib/server-base', () => {
         expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
       })
 
-      it('takes a loopback runner origin\'s port from config', async () => {
-        _.extend(config, { baseUrl: 'http://localhost:3000' })
+      it('does not trust a runner origin when the experimental driver is off', async () => {
+        _.extend(config, { experimentalDriver: false })
+        server = new ServerBase(config)
+        vi.spyOn(server, 'createServer').mockResolvedValue(undefined)
 
         await server.open(config, getOpenOptions())
 
-        expect(server.socketAllowed.isTrustedOrigin('http://localhost:54321')).toBe(true)
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
+      })
+
+      it('does not trust a runner origin without a baseUrl', async () => {
+        _.extend(config, { baseUrl: null })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
+      })
+
+      it('takes a loopback runner origin\'s port from config', async () => {
+        _.extend(config, { baseUrl: 'http://127.0.0.1:3000' })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1:54321')).toBe(true)
+      })
+
+      it('trusts a loopback runner origin on the protocol\'s default port', async () => {
+        _.extend(config, { baseUrl: 'http://127.0.0.1:3000', port: 80 })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1')).toBe(true)
+      })
+
+      it('trusts the runner origin once the port is assigned after open', async () => {
+        _.extend(config, { baseUrl: 'http://127.0.0.1:3000', port: null })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1:54321')).toBe(false)
+
+        config.port = 54321
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1:54321')).toBe(true)
       })
     })
   })

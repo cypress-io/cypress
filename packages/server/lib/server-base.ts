@@ -529,6 +529,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       config,
       remoteStates: this._remoteStates,
       socketAllowed: this.socketAllowed,
+      getRemoteRunnerOrigin: () => this._remoteRunnerOrigin(),
       nodeProxy: this.nodeProxy,
       // Lazy: the CDP Fetch runtime swaps NetworkProxy at each launch, so the
       // routes must read whichever instance is current rather than capture one.

@@ -135,6 +135,7 @@ describe('lib/routes', () => {
           }),
         } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       }
@@ -473,6 +474,7 @@ describe('lib/routes', () => {
         onError: () => {},
         remoteStates,
         socketAllowed: new SocketAllowed(remoteStates, () => listenPort, () => remoteRunnerOrigin),
+        getRemoteRunnerOrigin: () => remoteRunnerOrigin,
         isBrowserNetworkMode: () => isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -579,6 +581,7 @@ describe('lib/routes', () => {
           current: vi.fn().mockReturnValue(remoteState),
         } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -817,6 +820,7 @@ describe('lib/routes', () => {
           hasPrimary: vi.fn().mockReturnValue(false),
         } as unknown as RemoteStates,
         socketAllowed,
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       })
@@ -1054,6 +1058,7 @@ describe('lib/routes', () => {
           onError: () => {},
           remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
           socketAllowed: makeSocketAllowed(),
+          getRemoteRunnerOrigin: () => undefined,
           isBrowserNetworkMode: () => false,
           testingType: 'e2e',
         })
@@ -1094,8 +1099,6 @@ describe('lib/routes', () => {
           clientRoute: '/__/',
           namespace: '__cypress',
           experimentalDriver: true,
-          baseUrl: 'http://localhost:3500',
-          port: 59123,
         } as Cfg,
         getSpec: vi.fn().mockReturnValue({}),
         getNetworkProxy: () => ({ handleHttpRequest: () => {} } as unknown as NetworkProxy),
@@ -1103,6 +1106,7 @@ describe('lib/routes', () => {
         onError: () => {},
         remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => 'http://localhost:59123',
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       })
