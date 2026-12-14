@@ -29,7 +29,7 @@ type Step = {
   needs?: Need[]
   run: (ctx: Context) => Promise<void>
   // Copies what the step produced into the release folder for later steps; `--skip` runs it too, for a step done by hand.
-  save?: (ctx: Pick<Context, 'dir' | 'version'>) => void
+  save?: (ctx: Pick<Context, 'dir' | 'version' | 'sha'>) => void
 }
 
 const readOutput = (file: string) => {
@@ -447,7 +447,7 @@ const github = (token: string): GitHub => {
   }
 }
 
-const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version'>) => {
+const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version' | 'sha'>) => {
   const data = readOutput('/tmp/releaseData/releaseData.json')
   const { nextVersion } = JSON.parse(data.toString())
 
@@ -459,8 +459,27 @@ const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version'>) => 
   say(`Saved the release data for ${version} to ${path.join(dir, 'releaseData.json')}.`)
 }
 
-const savePackage = ({ dir }: Pick<Context, 'dir' | 'version'>) => {
-  writeFileSync(path.join(dir, 'cypress-prod.tgz'), readOutput('/tmp/cypress-prod.tgz'))
+type PackageJson = { version?: string, buildInfo?: { stable?: boolean, commitSha?: string } }
+
+export const packageProblems = (pkg: PackageJson, { version, sha }: { version: string, sha: string }) => {
+  return [
+    pkg.version !== version && `is version ${pkg.version}, not ${version}`,
+    pkg.buildInfo?.commitSha !== sha && `was built from ${pkg.buildInfo?.commitSha ?? 'an unknown commit'}, not ${sha}`,
+    pkg.buildInfo?.stable !== true && 'is not marked stable',
+  ].filter((problem): problem is string => !!problem)
+}
+
+// A leftover package from an earlier release would otherwise be tested and published as this one.
+const savePackage = ({ dir, version, sha }: Pick<Context, 'dir' | 'version' | 'sha'>) => {
+  const file = '/tmp/cypress-prod.tgz'
+  const tgz = readOutput(file)
+  const problems = packageProblems(JSON.parse(execFileSync('tar', ['-xzOf', file, 'package/package.json'], { encoding: 'utf8' })), { version, sha })
+
+  if (problems.length) {
+    throw new Error(`${file} ${problems.join(', ')}. Build it again with \`yarn prepare-release-artifacts\`.`)
+  }
+
+  writeFileSync(path.join(dir, 'cypress-prod.tgz'), tgz)
   say(`Saved the npm package to ${path.join(dir, 'cypress-prod.tgz')}.`)
 }
 
@@ -736,7 +755,7 @@ const main = async () => {
     await confirm(`Mark ${label(step)} as done without running it?`)
 
     try {
-      step.save?.({ dir, version: state.version })
+      step.save?.({ dir, version: state.version, sha })
     } catch (err: any) {
       process.stderr.write(`\nCould not skip ${label(step)}:\n${err.message}\n`)
       process.exitCode = 1

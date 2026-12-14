@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { betaPackageUrl, isOlderPin, needsFor, npmTags, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { betaPackageUrl, isOlderPin, needsFor, npmTags, packageProblems, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -37,6 +37,14 @@ describe('release', () => {
 
   it('collects what the remaining steps need, once each', () => {
     expect(needsFor([{ needs: ['github'] }, {}, { needs: ['github', 'claude'] }, { needs: ['npm'] }])).toEqual(['github', 'claude', 'npm'])
+  })
+
+  it('accepts only the stable package built from this release', () => {
+    const buildInfo = { stable: true, commitSha: SHA, commitDate: '2026-12-08T14:53:08.000Z', commitBranch: 'develop' }
+
+    expect(packageProblems({ version: '16.6.0', buildInfo }, { version: '16.6.0', sha: SHA })).toEqual([])
+    expect(packageProblems({ version: '16.5.1', buildInfo: { ...buildInfo, commitSha: '2e9803948def356ddc036e9014f9961924e37c95', stable: false } }, { version: '16.6.0', sha: SHA }))
+    .toEqual(['is version 16.5.1, not 16.6.0', `was built from 2e9803948def356ddc036e9014f9961924e37c95, not ${SHA}`, 'is not marked stable'])
   })
 
   it('picks the npm tags for each release branch', () => {
