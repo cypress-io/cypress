@@ -71,28 +71,26 @@ Follow the same steps below. Where a step differs, it has a **Previous major** n
 
 The `@cypress/`-namespaced npm packages are only released from `develop`. A fix to one of them reaches previous-major users through a `develop` release, as long as that package's `cypress` peer range still includes the previous major.
 
-### Publishing with the release workflow
+### Publishing with `yarn release`
 
-The `release` workflow in CircleCI builds the step 6 npm package, runs steps 16 to 19 below, and opens the step 11 changelog PR and the step 12 Docker images PR. Moving the binaries and updating the download manifest stay manual, since they need AWS and Cloudflare credentials. Use it once its [one-time setup](#release-workflow-setup) is done. Run those steps by hand instead when the setup isn't in place yet, or when a workflow job fails partway and you need to finish the release.
+`yarn release` walks through steps 6 to 19 below on your machine, with your own credentials, and stops for you to check each step that needs it. Use it instead of the manual steps once the prerequisites and steps 1 to 5 are done. Run a step by hand instead when the script can't finish it, then run `yarn release` again so it continues from the next step.
 
-Every pipeline on `develop` or `vN` that sets `run-platform-workflows=true` includes a `release` workflow: the nightly and weekly schedules, and any Trigger Pipeline run with that parameter. A run with `force-persist-artifacts=true` instead builds the same binaries but has no `release` workflow. It releases that pipeline's commit, at the version [`get-next-version`](./next-version.md) gives for it, which is the version its binaries were built with.
+1. Do steps 1 to 5, and set the prerequisite environment variables plus `ANTHROPIC_API_KEY` (in 1Password). Check that `npm whoami` prints your npm user and that `gh auth status` shows a login that can push to `cypress-io/cypress-documentation` and `cypress-io/cypress-docker-images` and create releases in `cypress-io/cypress`. The script uses that `gh` token, or `GH_TOKEN` if it's set.
+2. Check out the commit to release, with no uncommitted changes, and run `yarn release`, or `yarn release --branch vN` for a previous major. `yarn release --dry-run` lists the steps left without running any.
 
-1. Do steps 1 to 4. The pipeline from step 4 is the one to release.
-2. In that pipeline's `release` workflow, check the version and commit that `release-resolve-version` prints. If `release-preflight` failed, read why: it flags a `cypress-example-kitchensink` release newer than the one `packages/example` pins, and `on.cypress.io` links that don't resolve. Neither blocks the release, since fixing either needs a new commit and build. Then approve `approve-release`. `release-validate` fails unless every other workflow in the pipeline passed, the version is newer than `latest` (or `latest-vN`) and not yet on npm, and a `vN` pipeline is releasing an `N.Y.Z` version. The workflow then builds the stable npm package.
-3. Do step 5, then move the binaries with `node ./scripts/binary.js move-binaries --sha <commit sha> --version X.Y.Z`, the part of step 6 that needs credentials. Download `cypress-prod.tgz` from the Artifacts tab of the `release-build-npm-package` job, and publish it by doing steps 7 and 8 with that file in place of `/tmp/cypress-prod.tgz`. Then approve `approve-npm-published`, which lets the workflow open the step 12 Docker images PR.
-4. Do steps 9 and 10. For step 11, edit the changelog section that `release-draft-changelog` committed to cypress-documentation's `release/X.Y.Z` branch. It adds to the branch if it already exists, so other changes for the release stay, and opens a draft PR from it or comments on the PR already open. Claude wrote the section from the pull requests with a user-facing type merged since the previous release, and the PR lists any it left out and anything it could not check. For step 12, review the PR that `release-open-docker-images-pr` opened in `cypress-docker-images`: it sets `CYPRESS_VERSION` and, for a `develop` release, moves each browser to its latest stable version that has a Linux download and `GECKODRIVER_VERSION` to the latest geckodriver release. For a `develop` release, also do step 13.
-5. Do step 14 and merge the documentation PR from step 11, so the changelog section the release comments link to is live. Then approve `approve-release-promotion`. The workflow tags the commit, creates the GitHub release, and comments on the issues and pull requests in the release.
-6. Continue from step 15, merging the Docker images PR. The workflow has already done steps 17, 18 and 19, and for a `develop` release step 16 too: `release-deploy-example` redeploys `example.cypress.io` after the GitHub release.
+The script:
 
-If a workflow failed on a flake, rerun it until it passes, then rerun the `release` workflow from failed.
+- Checks that the commit is on `origin/<branch>`, that every platform workflow built for it passed in CircleCI, and that the version is newer than `latest` (or `latest-vN`), not yet on npm, and for a `vN` release an `N.Y.Z` version. It also warns about a `cypress-example-kitchensink` release newer than the one `packages/example` pins, and about `on.cypress.io` links that don't resolve. Neither blocks the release, since fixing either needs a new commit and build.
+- Saves the release data for step 19 before `latest` moves, since it covers what merged after `latest`.
+- Drafts the step 11 changelog section and commits it to cypress-documentation's `release/X.Y.Z` branch. It adds to the branch if it already exists, so other changes for the release stay, and opens a draft PR from it or comments on the PR already open. Claude writes the section from the pull requests with a user-facing type merged since the previous release, and the PR lists any it left out and anything it could not check. Edit it as step 11 describes.
+- Does step 6, then waits while you test the npm package (step 7) and publishes it (step 8).
+- Opens the step 12 Docker images PR. It sets `CYPRESS_VERSION` and, for a `develop` release, moves each browser to its latest stable version that has a Linux download and `GECKODRIVER_VERSION` to the latest geckodriver release.
+- Waits while you do steps 9 and 10, plus step 13 for a `develop` release, and merge the documentation PR, so the changelog section the release comments link to is live.
+- Does step 14, then steps 16 to 19. Step 16 is `develop` only, as is moving `latest`.
 
-#### Release workflow setup
+It asks before anything it can't take back: publishing, moving `latest`, tagging, commenting and deploying. Its progress and a log are in `~/.cypress-release/<commit sha>`, so a stopped or failed run picks up where it left off. The version is saved there on the first run, because `get-next-version` gives the following version once `latest` moves.
 
-These are CircleCI and GitHub settings, not code:
-
-- **`test-runner:release` context**: restricted to the release group, with an expression restriction that allows only `develop` and `vN` branches. It holds `ANTHROPIC_API_KEY`, `RELEASE_GITHUB_TOKEN`, `RELEASE_GIT_AUTHOR`, and the `cypress-bot` GitHub App's `GITHUB_APP_ID`, `GITHUB_APP_CYPRESS_INSTALLATION_ID` and base64-encoded `GITHUB_PRIVATE_KEY`, which `release-comment-on-issues` posts as. An approval from someone outside the group fails at the next job that uses the context.
-- **`RELEASE_GITHUB_TOKEN`**: a token that can create tags and releases in `cypress-io/cypress` and push to its `gh-pages` branch, and push branches and open pull requests in `cypress-io/cypress-docker-images` and `cypress-io/cypress-documentation`.
-- **`RELEASE_GIT_AUTHOR`**: the `Name <email>` the `gh-pages` deploy commits are authored as, matching the owner of `RELEASE_GITHUB_TOKEN`.
+When it finishes, continue from step 15, merging the Docker images PR, then do steps 20 and 21.
 
 ### Steps to Publish a New Version
 
@@ -186,7 +184,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     - Optionally, do more thorough tests, for example test the new version of Cypress against the Cypress Cloud repo.
 
 11. Review the release-specific documentation and changelog PR in [cypress-documentation](https://github.com/cypress-io/cypress-documentation). If there is not already a release-specific PR open, create one.
-    - To draft the section without the release workflow, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` and `ANTHROPIC_API_KEY` set. Drop `--dry-run` to commit it to `release/X.Y.Z`.
+    - To draft the section without `yarn release`, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` and `ANTHROPIC_API_KEY` set. Drop `--dry-run` to commit it to `release/X.Y.Z`.
     - Otherwise, draft the changelog section for this version in cypress-documentation's [`docs/app/releases/changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) from the user-facing PRs merged since the last release (their titles, descriptions, especially "How has the user experience changed?", diffs and linked issues), following [Writing the Cypress Changelog](./writing-the-cypress-changelog.md). Adjust any `docs.cypress.io` links to use host-relative paths.
     - Add the release date in `_Released MMM DD, YYYY_` format below the version header in the `changelog.mdx` entry.
     - Merge any release-specific documentation changes into the main release PR.

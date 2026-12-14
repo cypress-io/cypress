@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest'
+import { npmTags, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import type { GitHub } from '../release.mts'
+
+const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
+
+describe('release', () => {
+  it('lists platform workflows that are missing or whose newest run did not pass', () => {
+    expect(unfinishedWorkflows([
+      { name: 'linux-x64', status: 'failed', created_at: '2026-12-10T02:00:00Z' },
+      { name: 'linux-x64', status: 'success', created_at: '2026-12-10T05:00:00Z' },
+      { name: 'linux-arm64', status: 'success', created_at: '2026-12-10T02:00:00Z' },
+      { name: 'darwin-x64', status: 'success', created_at: '2026-12-10T02:00:00Z' },
+      { name: 'darwin-arm64', status: 'running', created_at: '2026-12-10T02:00:00Z' },
+      { name: 'setup', status: 'success', created_at: '2026-12-10T02:00:00Z' },
+    ])).toEqual(['windows (never ran)', 'darwin-arm64 (running)'])
+  })
+
+  it('picks the npm tags for each release branch', () => {
+    expect(npmTags('develop')).toEqual({ publish: 'dev', latest: 'latest' })
+    expect(npmTags('v15')).toEqual({ publish: 'latest-v15', latest: 'latest-v15' })
+    expect(() => npmTags('release/16.6.0')).toThrow('not release/16.6.0')
+  })
+
+  it('reports why a version cannot be released', () => {
+    expect(releaseProblems({ version: '16.6.0', branch: 'develop', published: false, current: '16.5.1' })).toEqual([])
+    expect(releaseProblems({ version: '16.5.1', branch: 'develop', published: true, current: '16.5.1' })).toEqual([
+      'cypress@16.5.1 is already on npm',
+      'cypress@16.5.1 is not newer than latest (16.5.1)',
+    ])
+
+    expect(releaseProblems({ version: '16.0.0', branch: 'v15', published: false, current: '15.21.2' })).toEqual(['16.0.0 is not a v15 release'])
+  })
+
+  it('skips steps already done and the develop-only steps for a previous major', () => {
+    const steps = [{ id: 'check' }, { id: 'publish' }, { id: 'promote', developOnly: true }]
+
+    expect(remainingSteps(steps, { branch: 'develop', done: ['check'] }).map(({ id }) => id)).toEqual(['publish', 'promote'])
+    expect(remainingSteps(steps, { branch: 'v15', done: [] }).map(({ id }) => id)).toEqual(['check', 'publish'])
+  })
+
+  describe('tagAndRelease', () => {
+    const fakeGitHub = (responses: Record<string, { status: number, data: any }>) => {
+      const calls: string[] = []
+      const github: GitHub = async (method, route, body) => {
+        calls.push(`${method} ${route}${body ? ` ${JSON.stringify(body)}` : ''}`)
+
+        return responses[`${method} ${route}`] ?? { status: 404, data: { message: 'Not Found' } }
+      }
+
+      return { github, calls }
+    }
+
+    it('creates the tag and a release that is not latest for a previous major', async () => {
+      const { github, calls } = fakeGitHub({
+        'POST repos/cypress-io/cypress/git/tags': { status: 201, data: { sha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678' } },
+        'POST repos/cypress-io/cypress/git/refs': { status: 201, data: {} },
+        'POST repos/cypress-io/cypress/releases': { status: 201, data: { html_url: 'https://github.com/cypress-io/cypress/releases/tag/v15.21.3' } },
+      })
+
+      expect(await tagAndRelease(github, { version: '15.21.3', sha: SHA, branch: 'v15' })).toBe('https://github.com/cypress-io/cypress/releases/tag/v15.21.3')
+      expect(calls).toContain('POST repos/cypress-io/cypress/git/refs {"ref":"refs/tags/v15.21.3","sha":"a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"}')
+      expect(calls.at(-1)).toContain('"make_latest":"false"')
+      expect(calls.at(-1)).toContain('changelog#15-21-3')
+    })
+
+    it('finishes a release whose annotated tag an earlier run created', async () => {
+      const { github, calls } = fakeGitHub({
+        'GET repos/cypress-io/cypress/git/ref/tags/v16.6.0': { status: 200, data: { object: { type: 'tag', sha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678' } } },
+        'GET repos/cypress-io/cypress/git/tags/a1b2c3d4e5f60718293a4b5c6d7e8f9012345678': { status: 200, data: { object: { type: 'commit', sha: SHA } } },
+        'POST repos/cypress-io/cypress/releases': { status: 201, data: { html_url: 'https://github.com/cypress-io/cypress/releases/tag/v16.6.0' } },
+      })
+
+      await tagAndRelease(github, { version: '16.6.0', sha: SHA, branch: 'develop' })
+
+      expect(calls.filter((call) => call.includes('git/tags') && call.startsWith('POST'))).toEqual([])
+      expect(calls.at(-1)).toContain('"make_latest":"true"')
+    })
+
+    it('refuses a tag that points at another commit', async () => {
+      const { github } = fakeGitHub({
+        'GET repos/cypress-io/cypress/git/ref/tags/v16.6.0': { status: 200, data: { object: { type: 'commit', sha: 'f91c47e621d5a3b0c8e7f6a5b4c3d2e1f0a9b8c7' } } },
+      })
+
+      await expect(tagAndRelease(github, { version: '16.6.0', sha: SHA, branch: 'develop' })).rejects.toThrow('points at f91c47e621d5a3b0c8e7f6a5b4c3d2e1f0a9b8c7')
+    })
+  })
+})
