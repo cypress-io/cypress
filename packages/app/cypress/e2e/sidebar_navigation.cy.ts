@@ -1,4 +1,4 @@
-import type { SinonStub } from 'sinon'
+import type { SinonSpy, SinonStub } from 'sinon'
 
 describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
   context('accessibility', () => {
@@ -304,19 +304,11 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
       })
     })
 
-    // TODO: Fix these steps so the test can run. The specs list starts closed, so the
-    // toggle opens it and the drag lands on the specs list instead of the reporter.
-    // `lastArg` is the preference type ('global'), not the value. After the reload,
-    // 'fixture.js' only appears inside the reporter iframe, so `cy.contains` can't find
-    // it. And stubbing setPreferences keeps the new width from being saved, so the
-    // reload brings back the starting width.
-    it.skip('resize nav and persist the state after refresh', () => {
+    it('resize nav and persist the state after refresh', () => {
       cy.contains('fixture.js').click()
 
-      cy.reporter().find('.toggle-specs-button').click()
-
       cy.withCtx((ctx, o) => {
-        o.sinon.stub(ctx.actions.localSettings, 'setPreferences').resolves()
+        o.sinon.spy(ctx.actions.localSettings, 'setPreferences')
       })
 
       cy.get('[data-cy="reporter-panel"]').invoke('outerWidth').then(($initialWidth) => {
@@ -325,14 +317,13 @@ describe('Sidebar Navigation', { viewportWidth: 1280 }, () => {
         .trigger('mouseup', { eventConstructor: 'MouseEvent' })
 
         cy.withRetryableCtx((ctx, o) => {
-          expect((ctx.actions.localSettings.setPreferences as SinonStub).lastCall.lastArg).to.eq('{"reporterWidth":336}')
+          expect((ctx.actions.localSettings.setPreferences as SinonSpy).lastCall.args[0]).to.eq('{"reporterWidth":336}')
         })
 
         cy.get('[data-cy="reporter-panel"]').invoke('outerWidth').then(($updatedWidth) => {
           expect($updatedWidth).not.to.eq($initialWidth)
 
           cy.reload()
-          cy.contains('fixture.js').click()
 
           cy.get('[data-cy="reporter-panel"]').invoke('outerWidth').should(($refreshedWidth) => {
             expect($refreshedWidth).eq($updatedWidth)
