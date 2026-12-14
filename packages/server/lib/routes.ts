@@ -285,25 +285,26 @@ export const createCommonRoutes = ({
   }
 
   // A snapshot can hold other origins' frames, and the proxy routes /__cypress/* to here on every
-  // origin, so only the runner's own same-origin requests may read one. Its same-origin GET has no
-  // Origin header, so this reads Sec-Fetch-Site.
-  const isRemoteRunnerRequest = (req: Request & { proxiedUrl?: string }) => {
-    const proxiedUrl = req.proxiedUrl ?? ''
+  // origin, so only a request for the runner's origin may read one, and CORP stops other origins
+  // embedding one. The runner reads them all with fetch, which CORP doesn't apply to.
+  const refuseUnlessRemoteRunner = (req: Request & { proxiedUrl?: string }, res: Response) => {
+    res.set('Cross-Origin-Resource-Policy', 'same-origin')
 
+    const proxiedUrl = req.proxiedUrl ?? ''
     const remoteRunnerOrigin = getRemoteRunnerOrigin()
 
-    if (!remoteRunnerOrigin || !fullyQualifiedRe.test(proxiedUrl)) {
+    if (remoteRunnerOrigin && fullyQualifiedRe.test(proxiedUrl) && new URL(proxiedUrl).origin === remoteRunnerOrigin) {
       return false
     }
 
-    return new URL(proxiedUrl).origin === remoteRunnerOrigin && req.headers['sec-fetch-site'] === 'same-origin'
+    debug('refusing snapshot request for %s', proxiedUrl)
+    res.sendStatus(403)
+
+    return true
   }
 
   router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
-    if (!isRemoteRunnerRequest(req)) {
-      debug('refusing snapshot request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
-      res.sendStatus(403)
-
+    if (refuseUnlessRemoteRunner(req, res)) {
       return
     }
 
@@ -329,10 +330,7 @@ export const createCommonRoutes = ({
   })
 
   router.get(`/${namespace}/remote-snapshots/markups/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
-    if (!isRemoteRunnerRequest(req)) {
-      debug('refusing snapshot markup request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
-      res.sendStatus(403)
-
+    if (refuseUnlessRemoteRunner(req, res)) {
       return
     }
 
@@ -358,10 +356,7 @@ export const createCommonRoutes = ({
   })
 
   router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
-    if (!isRemoteRunnerRequest(req)) {
-      debug('refusing snapshot image request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
-      res.sendStatus(403)
-
+    if (refuseUnlessRemoteRunner(req, res)) {
       return
     }
 
@@ -381,9 +376,7 @@ export const createCommonRoutes = ({
       return
     }
 
-    // an id always names the same image, so snapshots that show it share one download. Chrome sends
-    // `/__cypress/*` on the AUT's origin to this same URL, so the cached copy must not answer the AUT.
-    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600', 'Vary': 'Sec-Fetch-Site' })
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'no-store' })
     res.send(png)
   })
 
