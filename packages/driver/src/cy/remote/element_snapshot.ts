@@ -1,6 +1,7 @@
 import _ from 'lodash'
 import $ from 'jquery'
-import type { QueryStep, RemoteElementProps, RemoteReads } from '../../remote/protocol'
+import type { RemoteElementProps, RemoteReads } from '../../remote/protocol'
+import type { RemoteSubject } from './locator_types'
 
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,
@@ -47,25 +48,13 @@ const unsupported = (what: string) => {
   return err
 }
 
-// The subject a remote query yields: the query steps that find its elements in
-// the AUT. Queries build it synchronously; the agent runs the steps when
-// assertions or actions need the elements.
-export class RemoteLocator {
-  constructor (readonly steps: QueryStep[], readonly selector: string) {}
-
-  extend (step: QueryStep, selector: string) {
-    return new RemoteLocator([...this.steps, step], selector)
-  }
-}
-
-// A locator together with a snapshot of what its steps found. It answers the
-// subset of the jQuery API that the DOM assertions read.
-export class RemoteElement extends RemoteLocator {
+// What a locator's steps found in the AUT on one attempt. Assertions and the command log read it
+// through the subset of the jQuery API the DOM assertions use; it's never yielded to a test.
+export class ElementSnapshot {
   readonly length: number
 
   // reads, when given, collects what the snapshot lacked, for a retrying assertion's next attempt to read
-  constructor (locator: RemoteLocator, readonly elements: RemoteElementProps[], readonly reads?: RemoteReads) {
-    super(locator.steps, locator.selector)
+  constructor (readonly locator: RemoteSubject, readonly elements: RemoteElementProps[], readonly reads?: RemoteReads) {
     this.length = elements.length
 
     // the elements are in the AUT, so indexing fails loudly instead of yielding undefined
@@ -78,19 +67,8 @@ export class RemoteElement extends RemoteLocator {
     })
   }
 
-  eq (index: number) {
-    const resolvedIndex = index < 0 ? this.length + index : index
-    const element = this.elements[resolvedIndex]
-
-    return new RemoteElement(this.extend({ type: 'traversal', method: 'eq', args: [index] }, this.selector), element ? [element] : [], this.reads)
-  }
-
-  first () {
-    return this.eq(0)
-  }
-
-  last () {
-    return this.eq(-1)
+  get selector () {
+    return this.locator.selector
   }
 
   get node () {
@@ -193,7 +171,8 @@ export class RemoteElement extends RemoteLocator {
       throw this.unread('descendants', selector, `.has('${selector}')`)
     }
 
-    return new RemoteElement(this.extend({ type: 'traversal', method: 'has', args: [selector] }, this.selector), this.elements.filter((el) => el.descendants![selector]), this.reads)
+    // the have.descendants assertion only counts what jQuery's .has() would keep
+    return { length: this.elements.filter((el) => el.descendants![selector]).length }
   }
 
   private unread (kind: keyof RemoteReads, value: string, what: string) {
@@ -209,20 +188,18 @@ export class RemoteElement extends RemoteLocator {
   }
 }
 
-// Any other jQuery method a test calls on a snapshot fails with a clear error. Only methods are
+// Any other jQuery method an assertion calls on a snapshot fails with a clear error. Only methods are
 // stubbed, so `jquery` stays undefined and the snapshot is never mistaken for a jQuery object.
 Object.keys($.fn).forEach((name) => {
-  if (typeof $.fn[name] !== 'function' || name in RemoteElement.prototype) {
+  if (typeof $.fn[name] !== 'function' || name in ElementSnapshot.prototype) {
     return
   }
 
-  Object.defineProperty(RemoteElement.prototype, name, {
+  Object.defineProperty(ElementSnapshot.prototype, name, {
     value () {
       throw unsupported(`.${name}()`)
     },
   })
 })
 
-export const isRemoteSubject = (subject: unknown): subject is RemoteLocator => subject instanceof RemoteLocator
-
-export const isRemoteElement = (subject: unknown): subject is RemoteElement => subject instanceof RemoteElement
+export const isElementSnapshot = (value: unknown): value is ElementSnapshot => value instanceof ElementSnapshot

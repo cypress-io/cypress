@@ -6,8 +6,8 @@ describe('experimental driver: window in a cross-origin AUT', () => {
 
   it('.window()', () => {
     cy.visit('http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html')
-    cy.window().then((win) => {
-      cy.spy(win.console, 'log').as('log')
+    cy.window().its('console').then((console) => {
+      cy.spy(console, 'log').as('log')
     })
 
     cy.get('#log').click()

@@ -60,8 +60,11 @@ describe('experimental driver: dialogs, stubs and spies', () => {
 
     it('spies on a method and still calls it', () => {
       cy.visit(AGENTS_PAGE)
-      cy.window().then((win) => {
-        cy.spy(win.console, 'log').as('log')
+      cy.window().its('console').then((console) => {
+        // @ts-expect-error a window locator is a path into the AUT's window, not the value at it
+        expect(console.log).to.be.undefined
+
+        cy.spy(console, 'log').as('log')
       })
 
       cy.get('#log').click()
@@ -71,8 +74,8 @@ describe('experimental driver: dialogs, stubs and spies', () => {
 
     it('picks a behavior by its arguments and runs a fake in the AUT', () => {
       cy.visit(AGENTS_PAGE)
-      cy.window().then((win) => {
-        const double = cy.stub(Reflect.get(win, 'appMath'), 'double').callsFake((n) => n * 10)
+      cy.window().its('appMath').then((appMath) => {
+        const double = cy.stub(appMath, 'double').callsFake((n) => n * 10)
 
         double.withArgs(2).returns(40)
         cy.wrap(double).as('double')

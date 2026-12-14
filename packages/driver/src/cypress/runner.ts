@@ -544,6 +544,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
           Cypress.primaryOriginCommunicator.toAllSpecBridges('sync:state', { 'duringUserTestExecution': false })
           // Remove window:load and window:before:load listeners so that navigating to about:blank doesn't fire in user code.
           cy.removeAllListeners('internal:window:load')
+          cy.removeAllListeners('driver:window:load')
           cy.removeAllListeners('window:before:load')
           cy.removeAllListeners('window:load')
 
@@ -2149,7 +2150,10 @@ export default {
         return _testFilter
       },
 
-      cleanupQueue (numTestsKeptInMemory) {
+      // returns the snapshots of the logs it cleans up
+      cleanupQueue (numTestsKeptInMemory): unknown[] {
+        const released: unknown[] = []
+
         const cleanup = (queue) => {
           if (queue.length > numTestsKeptInMemory) {
             const test = queue.shift()
@@ -2158,6 +2162,8 @@ export default {
 
             _.each(RUNNABLE_LOGS, (logs) => {
               return _.each(test[logs], (attrs) => {
+                released.push(...(attrs.snapshots ?? []))
+
                 // we know our attrs have been cleaned
                 // now, so lets store that
                 attrs._hasBeenCleanedUp = true
@@ -2170,7 +2176,9 @@ export default {
           }
         }
 
-        return cleanup(_testsQueue)
+        cleanup(_testsQueue)
+
+        return released
       },
 
       addLog (attrs, isInteractive) {

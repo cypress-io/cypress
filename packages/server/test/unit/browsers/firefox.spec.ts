@@ -220,8 +220,13 @@ describe('lib/browsers/firefox', () => {
         // the browser is reused across specs, so the per-spec video controller must be
         // re-created or compression fails with a missing controller.
         // @see https://github.com/cypress-io/cypress/issues/18415
-        expectCalledWith(videoApi.useFfmpegVideoController, { webmInput: true })
-        expectCalledWith(videoApi.onProjectCaptureVideoFrames, writeVideoFrame)
+        expectCalledWith(videoApi.useFfmpegVideoController, expect.objectContaining({ webmInput: true }))
+
+        const [onChunk] = videoApi.onProjectCaptureVideoFrames.mock.lastCall!
+        const chunk = Buffer.from('chunk for the next spec')
+
+        onChunk(chunk)
+        expect(writeVideoFrame).toHaveBeenCalledWith(chunk)
 
         const controllerOrder = videoApi.useFfmpegVideoController.mock.invocationCallOrder
         const navigateOrder = wdInstance.browsingContextNavigate.mock.invocationCallOrder
@@ -238,6 +243,76 @@ describe('lib/browsers/firefox', () => {
         // trailing frames from the finished spec's MediaRecorder bleed into the new spec's video.
         expect(captureOrder.length).toBeGreaterThan(0)
         expect(captureOrder[captureOrder.length - 1]).toBeGreaterThan(navigateOrder[0])
+      })
+
+      describe('flushing video frames', () => {
+        let writeVideoFrame: Mock
+        let flushFrames: () => Promise<void>
+        let onChunk: (data: Buffer) => void
+
+        beforeEach(async () => {
+          writeVideoFrame = vi.fn(() => true)
+          const videoApi = {
+            useFfmpegVideoController: vi.fn().mockResolvedValue({ writeVideoFrame, endVideoCapture: vi.fn().mockResolvedValue(undefined) }),
+            onProjectCaptureVideoFrames: vi.fn(),
+          }
+
+          options.videoApi = videoApi
+
+          await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+          flushFrames = videoApi.useFfmpegVideoController.mock.lastCall![0].flushFrames
+          onChunk = videoApi.onProjectCaptureVideoFrames.mock.lastCall![0]
+        })
+
+        // The flush passes chunks through without reading them, so these bytes stand in for
+        // MediaRecorder output rather than being a real webm chunk
+        it('finishes the flush only after writing a chunk recorded entirely after it started', async () => {
+          onChunk(Buffer.from('chunk recorded during the run'))
+
+          let flushed = false
+          const flush = flushFrames().then(() => {
+            flushed = true
+          })
+
+          onChunk(Buffer.from('chunk cut just before the run ended'))
+          await Promise.resolve()
+          expect(flushed).toBe(false)
+
+          const finalChunk = Buffer.from('chunk recorded after the run ended')
+
+          onChunk(finalChunk)
+          await flush
+
+          expect(writeVideoFrame).toHaveBeenLastCalledWith(finalChunk)
+          expect(flushed).toBe(true)
+        })
+
+        it('does not count a chunk the video dropped toward the flush', async () => {
+          onChunk(Buffer.from('chunk recorded during the run'))
+
+          let flushed = false
+          const flush = flushFrames().then(() => {
+            flushed = true
+          })
+
+          onChunk(Buffer.from('chunk cut just before the run ended'))
+          writeVideoFrame.mockReturnValueOnce(false)
+          onChunk(Buffer.from('chunk the video dropped'))
+          await Promise.resolve()
+          expect(flushed).toBe(false)
+
+          onChunk(Buffer.from('chunk recorded after the run ended'))
+          await flush
+
+          expect(flushed).toBe(true)
+        })
+
+        it('finishes the flush right away when the recorder never sent a chunk', async () => {
+          await flushFrames()
+
+          expect(writeVideoFrame).not.toHaveBeenCalled()
+        })
       })
 
       it('tears down the video controller and does not capture frames if BiDi setup fails', async () => {

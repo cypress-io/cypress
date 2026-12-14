@@ -58,6 +58,12 @@ const _getDefaultChromePreferences = (): ChromePreferences => {
         profile_enabled: false, // Disable Chrome's "Save address" pop up
         credit_card_enabled: false, // Disable Chrome's "Save card" pop up
       },
+      profile: {
+        // Disable Chrome's "Change your password" pop up, which Chrome shows when a
+        // password entered on a page appears in a known data breach. Shared test
+        // credentials trigger it, and it covers the AUT until dismissed by hand.
+        password_manager_leak_detection: false,
+      },
       // Chrome 138+ gates the "Translate this page?" bubble on this pref alone.
       translate: {
         enabled: false,
@@ -348,6 +354,39 @@ const _removeRootExtension = () => {
   .catchReturn(null)
 } // noop if doesn't exist fails for any reason
 
+// Site data a page can read back, under the profile's Default directory
+const PERSISTED_WEB_STORAGE_PATHS = [
+  'Cookies',
+  'Cookies-journal',
+  // where Chrome moves the cookie database once its network service is sandboxed
+  path.join('Network', 'Cookies'),
+  path.join('Network', 'Cookies-journal'),
+  'IndexedDB',
+  'InterestGroups',
+  'InterestGroups-journal',
+  'InterestGroups-wal',
+  'Local Storage',
+  'Session Storage',
+  'SharedStorage',
+  'SharedStorage-journal',
+  'SharedStorage-wal',
+  'WebStorage',
+]
+
+// CDP can only clear storage one named origin at a time, so the open-mode
+// profile's leftovers from earlier sessions are deleted before Chrome starts.
+const _removePersistedWebStorage = async (userDir: string): Promise<void> => {
+  await Promise.all(PERSISTED_WEB_STORAGE_PATHS.map(async (storagePath) => {
+    try {
+      // retries give a Chrome that is still exiting time to release its files on Windows
+      await fs.promises.rm(path.join(userDir, 'Default', storagePath), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    } catch (err) {
+      // a file another process still holds open must not block the launch
+      debug('could not remove %s from the profile: %o', storagePath, err)
+    }
+  }))
+}
+
 // https://github.com/cypress-io/cypress/issues/2048
 const _disableRestorePagesPrompt = function (userDir) {
   if (process.env.IGNORE_CHROME_PREFERENCES) {
@@ -379,7 +418,9 @@ const _disableRestorePagesPrompt = function (userDir) {
 }
 
 async function _recordVideo (cdpAutomation: CdpAutomation, videoOptions: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoOptions.useFfmpegVideoController()
+  const { writeVideoFrame } = await videoOptions.useFfmpegVideoController({
+    flushFrames: (write) => cdpAutomation.writeCurrentVideoFrame(write),
+  })
 
   await cdpAutomation.startVideoRecording(writeVideoFrame, screencastOpts())
 }
@@ -854,9 +895,7 @@ export = {
       // reset:browser:state on the connectToNewSpec path, and harmless there.
       // cache_storage goes along because clearing service_workers drops the
       // registration but leaves its caches, which a re-registered worker would
-      // serve last session's responses from. Cookies and local storage stay
-      // untouched: clearing those would log the profile out of every site it
-      // has visited.
+      // serve last session's responses from.
       //
       // Every origin holding a registration is cleared, not just the runner's
       // current one: without a baseUrl, the first cross-origin cy.visit moves
@@ -893,6 +932,9 @@ export = {
     const { isTextTerminal } = options
 
     const userDir = utils.getProfileDir(browser, isTextTerminal)
+
+    // ahead of the before:browser:launch hook, so files the hook adds to the profile survive
+    await _removePersistedWebStorage(userDir)
 
     const [port, rawPreferences] = await Bluebird.all([
       protocol.getRemoteDebuggingPort(),

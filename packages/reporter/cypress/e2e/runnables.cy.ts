@@ -211,7 +211,8 @@ describe('runnables', () => {
       cy.get('[data-cy="runnable-options-button"]').click()
       cy.get('[data-cy="more-options-runnable-popover"]').should('be.visible')
       cy.get('[data-cy="runnable-popover-open-ide"]').click()
-      cy.get(selector).click().then(() => {
+      cy.get(selector).click()
+      cy.then(() => {
         expect(runner.emit).to.be.calledWith('open:file:unified')
       })
     })
@@ -235,10 +236,10 @@ describe('runnables', () => {
     it('does not add a scroll listener in run mode', () => {
       render({}, 'run')
       appState.startRunning()
-      cy.get('.container')
-      .trigger('scroll')
-      .trigger('scroll')
-      .trigger('scroll').then(() => {
+      cy.get('.container').trigger('scroll')
+      cy.get('.container').trigger('scroll')
+      cy.get('.container').trigger('scroll')
+      cy.then(() => {
         expect(spy).not.to.have.been.calledWith(false)
       })
     })

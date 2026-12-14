@@ -583,6 +583,14 @@ describe('Routes', () => {
       })
     })
 
+    it('serves the runner app at the runner\'s origin', async function () {
+      const res = await t.rp('http://cypress-runner.foobar.com:8080/__/')
+
+      expect(res.statusCode).toBe(200)
+      expect(res.body).not.toMatch(/This browser was not launched through Cypress\./)
+      expect(res.body).toMatch(/window.__Cypress__ = true/)
+    })
+
     it('includes the privileged channel in the spec frame on the runner\'s origin', async function () {
       const res = await t.rp('http://cypress-runner.foobar.com:8080/__cypress/iframes/cypress/e2e/spec.cy.js')
 

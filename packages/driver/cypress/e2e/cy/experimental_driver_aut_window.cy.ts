@@ -1,5 +1,3 @@
-/// <reference types="cypress/types/experimental-driver" />
-
 const AUT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html'
 
 describe('experimental driver: the AUT window', () => {
@@ -236,8 +234,8 @@ describe('experimental driver: the AUT window', () => {
         expect(lastLog(logs, 'get').get('protocolElementIds')).to.deep.eq(['id-dbl'])
       })
 
-      cy.get('button').then(($buttons) => {
-        expect(lastLog(logs, 'get').get('protocolElementIds')).to.have.length($buttons.length)
+      cy.get('button').its('length').then((count) => {
+        expect(lastLog(logs, 'get').get('protocolElementIds')).to.have.length(count)
       })
     })
 

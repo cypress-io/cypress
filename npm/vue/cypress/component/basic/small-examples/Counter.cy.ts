@@ -23,10 +23,14 @@ describe('Counter', () => {
     cy.get('@subtract').click()
     cy.contains('Count: 0')
 
-    cy.get('@add').click().click().click().click()
+    cy.get('@add').click()
+    cy.get('@add').click()
+    cy.get('@add').click()
+    cy.get('@add').click()
     cy.contains('Count: 4')
 
-    cy.get('@subtract').click().click()
+    cy.get('@subtract').click()
+    cy.get('@subtract').click()
     cy.contains('Count: 2')
   })
 })

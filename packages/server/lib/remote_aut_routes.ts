@@ -2,12 +2,25 @@ import Debug from 'debug'
 import bodyParser from 'body-parser'
 import type { Request, Router } from 'express'
 import type { NetworkProxy } from '@packages/proxy'
-import type { RemoteUncaughtException } from '@packages/types'
+import type { RemotePageHookError, RemoteUncaughtException } from '@packages/types'
 import { cookieJar, toughCookieToAutomationCookie } from './automation/cookie/jar'
 import { setDocumentCookie } from './automation/cookie/document-cookie'
 import type { DocumentCookieAutomation } from './automation/cookie/document-cookie'
 
 const debug = Debug('cypress:server:remote-aut-routes')
+
+const toPageHookError = (error: any): RemotePageHookError | undefined => {
+  if (error?.hook !== 'window:before:load' || typeof error.message !== 'string') {
+    return undefined
+  }
+
+  return {
+    hook: error.hook,
+    name: typeof error.name === 'string' ? error.name : undefined,
+    message: error.message,
+    stack: typeof error.stack === 'string' ? error.stack : undefined,
+  }
+}
 
 const isHttpUrl = (url: unknown) => {
   try {
@@ -23,11 +36,12 @@ interface RemoteAutRouteOptions {
   browserCookies: DocumentCookieAutomation
   reportAutError: (uncaught: RemoteUncaughtException) => Promise<unknown>
   reportBeforeLoad: (url: string) => Promise<unknown>
+  reportPageHookErrors: (errors: RemotePageHookError[]) => Promise<unknown>
 }
 
 // The routes the experimental driver's main-world AUT script calls to make a cross-origin page behave as if
 // it were top-level, in place of the postMessage the legacy cross-origin injection sends to the runner.
-export const addRemoteAutRoutes = (router: Router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad }: RemoteAutRouteOptions) => {
+export const addRemoteAutRoutes = (router: Router, { namespace, getNetworkProxy, browserCookies, reportAutError, reportBeforeLoad, reportPageHookErrors }: RemoteAutRouteOptions) => {
   // a page only reaches the cookies of its own origin, as it could as top
   const getPageUrl = (req: Request & { proxiedUrl?: string }, url: unknown) => {
     try {
@@ -76,6 +90,21 @@ export const addRemoteAutRoutes = (router: Router, { namespace, getNetworkProxy,
 
     await reportBeforeLoad(pageUrl.href).catch((err) => {
       debug('failed to report the AUT\'s window:before:load: %o', err)
+    })
+
+    return res.sendStatus(204)
+  })
+
+  // the page waits on the reply, so the test fails before the page's scripts run
+  router.post(`/${namespace}/remote/page-hook-errors`, bodyParser.json(), async (req, res) => {
+    const errors = Array.isArray(req.body?.errors) ? req.body.errors.map(toPageHookError).filter((error) => error !== undefined) : []
+
+    if (!errors.length) {
+      return res.sendStatus(400)
+    }
+
+    await reportPageHookErrors(errors).catch((err) => {
+      debug('failed to report the window:before:load handlers\' errors: %o', err)
     })
 
     return res.sendStatus(204)

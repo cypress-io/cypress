@@ -1,75 +1,36 @@
-# [@[secure]/react-v10.0.2](https://github.com/[secure]-io/[secure]/compare/@[secure]/react-v10.0.1...@[secure]/react-v10.0.2) (2026-12-08)
+# [@cypress/react-v10.0.2](https://github.com/cypress-io/cypress/compare/@cypress/react-v10.0.1...@cypress/react-v10.0.2) (2026-12-08)
 
 
-### chore
+### Dependency Updates
 
-* upgrade to ESLint 10 ([#35373](https://github.com/[secure]-io/[secure]/issues/35373)) ([9b05013](https://github.com/[secure]-io/[secure]/commit/9b05013f2831ec70563b8864710640622a741992))
+* update axios to 1.22.0 ([#35714](https://github.com/cypress-io/cypress/issues/35714)) ([3f13bbe](https://github.com/cypress-io/cypress/commit/3f13bbecbbff3d8df1fc1e77c27e2028f9118e6c))
 
+# [@cypress/react-v10.0.1](https://github.com/cypress-io/cypress/compare/@cypress/react-v10.0.0...@cypress/react-v10.0.1) (2026-09-28)
 
-### BREAKING CHANGES
-
-* is the ESLint 10 minimum; its `recommended` config is
-unchanged.
-
-ESLint 10 no longer depends on `@eslint/js`, so the exact pin that kept
-the two in lockstep is replaced by a range on the same major.
-
-`eslint-plugin-react` stays at 7.37.5. It declares no ESLint 10 support,
-but its recommended rules run on it as long as `settings.react.version`
-stays explicit: `'detect'` calls `context.getFilename()`, which ESLint 10
-removed. `baseConfig.ts` says so next to the setting, and AGENTS.md
-records the expected peer warning and the rules that must stay off.
-
-`yarn lint` reports no new errors: U2 and U3 already cleared the
-`eslint-env` comments and the new recommended rules.
-
-AGENTS.md: update the peer version, the `eslint` range in "Adding a
-workspace", and the `@eslint/js` and `no-restricted-imports` pin notes.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
-
-* chore: drop rules ESLint 10's recommended now enables and refresh ESLint 9 docs
-
-`@eslint/js` 10 turns on `no-useless-assignment` and `no-unassigned-vars`
-in `recommended`, so `baseConfig` no longer sets them itself. Both still
-resolve to `error`.
-
-Update the docs that still described ESLint 9: the `.vscode` comment on
-`eslint.workingDirectories` (ESLint 10 finds config per file; the setting
-still matters because the extension loads ESLint from the working
-directory), the example package guide, the eslint-config README, and the
-jsonc pin note, whose ESLint 9.38 requirement is now met.
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
-
-# [@[secure]/react-v10.0.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/react-v10.0.0...@[secure]/react-v10.0.1) (2026-09-28)
-
-# [@[secure]/react-v10.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/react-v9.0.2...@[secure]/react-v10.0.0) (2026-08-26)
+# [@cypress/react-v10.0.0](https://github.com/cypress-io/cypress/compare/@cypress/react-v9.0.2...@cypress/react-v10.0.0) (2026-08-26)
 
 
 ### breaking
 
-* release version 10.0.0 of @[secure]/react ([5b8d317](https://github.com/[secure]-io/[secure]/commit/5b8d3171cff89f868611fb202e993a0692abc377))
-* remove `Cypress.env()` API, `env` testConfig override, and `allowCypressEnv` config option ([#33963](https://github.com/[secure]-io/[secure]/issues/33963)) ([e4fd8ad](https://github.com/[secure]-io/[secure]/commit/e4fd8ade91d832e80b3d18b612ca006ea7ba8fc5)), closes [project-base#getConfig](https://github.com/project-base/issues/getConfig)
+* release version 10.0.0 of @cypress/react ([5b8d317](https://github.com/cypress-io/cypress/commit/5b8d3171cff89f868611fb202e993a0692abc377))
+* remove `Cypress.env()` API, `env` testConfig override, and `allowCypressEnv` config option ([#33963](https://github.com/cypress-io/cypress/issues/33963)) ([e4fd8ad](https://github.com/cypress-io/cypress/commit/e4fd8ade91d832e80b3d18b612ca006ea7ba8fc5)), closes [project-base#getConfig](https://github.com/project-base/issues/getConfig)
 
 
 ### BREAKING CHANGES
 
 * Cypress.env() has been removed. Use Cypress.expose() for
-values that need to be accessible in the [secure], or cy.env() to read
+values that need to be accessible in the browser, or cy.env() to read
 server-side environment variables.
 
 env is no longer a valid key in per-test or suite config overrides. Test
-config overrides execute only in the [secure], so env values could never be
+config overrides execute only in the browser, so env values could never be
 applied via the server. Use expose: { KEY: value } as the direct replacement.
 
 allowCypressEnv has been removed from config. If the option is still present
-in a project's [secure].config, Cypress will warn the user to remove it.
+in a project's cypress.config, Cypress will warn the user to remove it.
 
-Also bumps @percy/[secure] to 3.1.8 for Cypress.expose() compatibility, removes
-env: {} from the [secure]-tests.ts type test, restores correct formatting and
+Also bumps @percy/cypress to 3.1.8 for Cypress.expose() compatibility, removes
+env: {} from the cypress-tests.ts type test, restores correct formatting and
 trailing newline state in pristine scaffold snapshot files, and adds a root
 .eslintignore to prevent lint-staged from reformatting those snapshot files.
 
@@ -77,9 +38,9 @@ Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
 
 * fix: compute isInteractive server-side for simulate-open-mode
 
-HtmlDataSource strips cfg.env before serializing config to the [secure],
+HtmlDataSource strips cfg.env before serializing config to the browser,
 so the driver cannot read INTERNAL_SIMULATE_OPEN_MODE from env. Compute
-* update build target of @[secure]/react from es6 to es2022
+* update build target of @cypress/react from es6 to es2022
 
 # [@cypress/react-v9.0.2](https://github.com/cypress-io/cypress/compare/@cypress/react-v9.0.1...@cypress/react-v9.0.2) (2026-04-13)
 

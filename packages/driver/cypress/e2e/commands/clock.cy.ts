@@ -388,7 +388,7 @@ describe('src/cy/commands/clock', () => {
         }
 
         cy.clock(null, ['setTimeout']).then((clock) => {
-          Cypress.emit('window:before:load', newWindow)
+          Cypress.emit('driver:window:before:load', newWindow)
           const onSetTimeout = cy.spy()
 
           newWindow.setTimeout(onSetTimeout)

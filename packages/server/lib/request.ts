@@ -2,7 +2,7 @@ import _ from 'lodash'
 import cypressRequest from '@cypress/request'
 import cypressRequestPromise from '@cypress/request-promise'
 import url from 'url'
-import tough from 'tough-cookie'
+import { Cookie } from 'tough-cookie'
 import debugModule from 'debug'
 import Promise from 'bluebird'
 import stream from 'stream'
@@ -10,6 +10,7 @@ import duplexify from 'duplexify'
 import { agent } from '@packages/network'
 import * as statusCode from './util/status_code'
 import { streamBuffer } from './util/stream_buffer'
+import { expiryTime, tryDomainMatch } from './automation/cookie/jar'
 
 const debug = debugModule('cypress:server:request')
 
@@ -18,7 +19,6 @@ const NETWORK_ERRORS = 'ECONNREFUSED ECONNRESET EPIPE EHOSTUNREACH EAI_AGAIN ENO
 const VERBOSE_REQUEST_OPTS = 'followRedirect strictSSL'.split(' ')
 const HTTP_CLIENT_REQUEST_EVENTS = 'abort connect continue information socket timeout upgrade'.split(' ')
 const TLS_VERSION_ERROR_RE = /TLSV1_ALERT_PROTOCOL_VERSION|UNSUPPORTED_PROTOCOL/
-const SAMESITE_NONE_RE = /; +samesite=(?:'none'|"none"|none)/i
 const ABSOLUTE_HTTP_URL_RE = /^https?:/
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
@@ -34,22 +34,10 @@ const redirectTarget = (location: string, resolvedUrl: string): string | true =>
   return ABSOLUTE_HTTP_URL_RE.test(location) ? resolvedUrl : true
 }
 
-const convertSameSiteToughToExtension = (sameSite, setCookie) => {
-  // tough-cookie@4.0.0 uses 'none' as a default, so run this regex to detect if
-  // SameSite=None was not explicitly set
-  // @see https://github.com/salesforce/tough-cookie/issues/191
-  const isUnspecified = (sameSite === 'none') && !SAMESITE_NONE_RE.test(setCookie)
-
-  if (isUnspecified) {
-    // not explicitly set, so fall back to the browser's default
-    return undefined
-  }
-
-  if (sameSite === 'none') {
-    return 'no_restriction'
-  }
-
-  return sameSite
+// SameSite=None becomes 'no_restriction', the extension's name for it. A cookie
+// without a SameSite stays undefined, so the browser applies its default
+const convertSameSiteToughToExtension = (sameSite) => {
+  return sameSite === 'none' ? 'no_restriction' : sameSite
 }
 
 const getOriginalHeaders = (req: Record<string, any> = {}) => {
@@ -618,7 +606,7 @@ export class Request {
     debug('setting cookies on browser %o', { url: parsedUrl.href, defaultDomain, cookies })
 
     return Promise.map(cookies as string[], (cyCookie) => {
-      let cookie: any = tough.Cookie.parse(cyCookie, { loose: true } as tough.Cookie.ParseOptions)
+      let cookie: any = Cookie.parse(cyCookie, { loose: true })
 
       debug('parsing cookie %o', { cyCookie, toughCookie: cookie })
 
@@ -638,19 +626,19 @@ export class Request {
         cookie.hostOnly = true
       }
 
-      if (!tough.domainMatch(defaultDomain!, cookie.domain)) {
+      if (!tryDomainMatch(defaultDomain!, cookie.domain)) {
         debug('domain match failed:', { defaultDomain })
 
         return
       }
 
-      const expiry = cookie.expiryTime()
+      const expiry = expiryTime(cookie)
 
       if (isFinite(expiry)) {
         cookie.expiry = expiry / 1000
       }
 
-      cookie.sameSite = convertSameSiteToughToExtension(cookie.sameSite, cyCookie)
+      cookie.sameSite = convertSameSiteToughToExtension(cookie.sameSite)
 
       cookie = _.pick(cookie, SERIALIZABLE_COOKIE_PROPS)
 

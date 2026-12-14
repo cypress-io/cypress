@@ -45,9 +45,8 @@ describe('<ExternalLink />', () => {
       })
     })
 
-    cy.contains('a', 'Click me!')
-    .focus()
-    .realPress('Enter')
+    cy.contains('a', 'Click me!').focus()
+    cy.realPress('Enter')
 
     cy.wrap(urlStub).should('have.been.calledWith', 'https://on.cypress.io/ci')
     cy.get('@onClickSpy').should('have.been.calledOnce')
@@ -64,9 +63,8 @@ describe('<ExternalLink />', () => {
       })
     })
 
-    cy.contains('a', 'Click me!')
-    .click()
-    .realPress('Enter')
+    cy.contains('a', 'Click me!').click()
+    cy.realPress('Enter')
 
     cy.wrap(urlStub).should('have.been.calledTwice')
     cy.get('@onClickSpy').should('have.been.calledTwice')
@@ -83,9 +81,8 @@ describe('<ExternalLink />', () => {
       })
     })
 
-    cy.contains('a', 'Click me!')
-    .focus()
-    .realPress('Space')
+    cy.contains('a', 'Click me!').focus()
+    cy.realPress('Space')
 
     cy.wrap(urlStub).should('not.be.called')
     cy.get('@onClickSpy').should('not.be.called')

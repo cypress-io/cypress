@@ -1,9 +1,9 @@
 import type { NetworkProxy } from '@packages/proxy'
 import type HttpProxy from 'http-proxy'
-import type { RemoteStates } from '@packages/network-tools'
+import { DocumentDomainInjection, RemoteStates } from '@packages/network-tools'
 import type { DataContext } from '@packages/data-context'
 import type { Cfg } from '../../lib/project-base'
-import type { SocketAllowed } from '../../lib/util/socket_allowed'
+import { SocketAllowed } from '../../lib/util/socket_allowed'
 import path from 'path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +15,7 @@ import { cypressSessions } from '../../lib/cypress-sessions'
 import { privilegedCommandsManager } from '../../lib/privileged-commands/privileged-commands-manager'
 import * as plugins from '../../lib/plugins'
 import { render } from '../../lib/template_engine'
+import { remoteSnapshots } from '../../lib/automation/commands/remote_snapshot'
 
 const expressStubs = vi.hoisted(() => {
   return {
@@ -134,6 +135,7 @@ describe('lib/routes', () => {
           }),
         } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       }
@@ -446,10 +448,16 @@ describe('lib/routes', () => {
   })
 
   describe('clientRoute guard', () => {
-    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin }: { primaryOrigin?: string } = {}) {
+    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin, remoteRunnerOrigin }: { primaryOrigin?: string, remoteRunnerOrigin?: string } = {}) {
       const router = makeRouter()
 
       expressStubs.Router.mockReturnValue(router as any)
+
+      const remoteStates = new RemoteStates(() => ({ server: listenPort, fileServer: 2021 }), DocumentDomainInjection.InjectionBehavior({ injectDocumentDomain: false, testingType: 'e2e' }))
+
+      if (primaryOrigin) {
+        remoteStates.set(primaryOrigin)
+      }
 
       createCommonRoutes({
         config: {
@@ -464,11 +472,9 @@ describe('lib/routes', () => {
         },
         nodeProxy: {} as HttpProxy,
         onError: () => {},
-        remoteStates: {
-          hasPrimary: vi.fn().mockReturnValue(!!primaryOrigin),
-          isPrimarySuperDomainOrigin: vi.fn((url: string) => !!primaryOrigin && new URL(url).origin === primaryOrigin),
-        } as unknown as RemoteStates,
-        socketAllowed: makeSocketAllowed(),
+        remoteStates,
+        socketAllowed: new SocketAllowed(remoteStates, () => listenPort, () => remoteRunnerOrigin),
+        getRemoteRunnerOrigin: () => remoteRunnerOrigin,
         isBrowserNetworkMode: () => isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -506,6 +512,12 @@ describe('lib/routes', () => {
         const handler = getClientRouteHandler(false, { primaryOrigin: 'http://www.foobar.com' })
 
         expect(await serve(handler, { proxiedUrl: 'http://www.foobar.com/__/', headers: { host: 'www.foobar.com' } })).toEqual([false, false])
+      })
+
+      it('serves the runner app for a request proxied to the experimental driver\'s runner origin', async () => {
+        const handler = getClientRouteHandler(false, { primaryOrigin: 'http://www.foobar.com', remoteRunnerOrigin: 'http://cypress-runner.foobar.com' })
+
+        expect(await serve(handler, { proxiedUrl: 'http://cypress-runner.foobar.com/__/', headers: { host: 'cypress-runner.foobar.com' } })).toEqual([false, false])
       })
 
       it('serves Whoops for a request proxied to another origin', async () => {
@@ -569,6 +581,7 @@ describe('lib/routes', () => {
           current: vi.fn().mockReturnValue(remoteState),
         } as unknown as RemoteStates,
         socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode,
         testingType: 'e2e',
       })
@@ -807,6 +820,7 @@ describe('lib/routes', () => {
           hasPrimary: vi.fn().mockReturnValue(false),
         } as unknown as RemoteStates,
         socketAllowed,
+        getRemoteRunnerOrigin: () => undefined,
         isBrowserNetworkMode: () => false,
         testingType: 'e2e',
       })
@@ -1044,6 +1058,7 @@ describe('lib/routes', () => {
           onError: () => {},
           remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
           socketAllowed: makeSocketAllowed(),
+          getRemoteRunnerOrigin: () => undefined,
           isBrowserNetworkMode: () => false,
           testingType: 'e2e',
         })
@@ -1069,5 +1084,111 @@ describe('lib/routes', () => {
         expect(res.sendStatus).toHaveBeenCalledWith(500)
       })
     })
+  })
+
+  describe('remote snapshot routes', () => {
+    const route = (path: string) => {
+      const router = makeRouter()
+
+      // Safe because the routes only call the router's get, post, all and use
+      expressStubs.Router.mockReturnValue(router as any)
+
+      // Safe because the snapshot routes read only these members of each
+      createCommonRoutes({
+        config: {
+          clientRoute: '/__/',
+          namespace: '__cypress',
+          experimentalDriver: true,
+        } as Cfg,
+        getSpec: vi.fn().mockReturnValue({}),
+        getNetworkProxy: () => ({ handleHttpRequest: () => {} } as unknown as NetworkProxy),
+        nodeProxy: {} as HttpProxy,
+        onError: () => {},
+        remoteStates: { hasPrimary: vi.fn().mockReturnValue(false) } as unknown as RemoteStates,
+        socketAllowed: makeSocketAllowed(),
+        getRemoteRunnerOrigin: () => 'http://localhost:59123',
+        isBrowserNetworkMode: () => false,
+        testingType: 'e2e',
+      })
+
+      const args = router.get.mock.calls.find((call) => call[0] === path)
+
+      return args?.[args.length - 1]
+    }
+
+    const runnerRequest = (id: string) => {
+      return makeRequest({
+        params: { id },
+        proxiedUrl: `http://localhost:59123/__cypress/remote-snapshots/${id}`,
+        headers: { 'sec-fetch-site': 'same-origin' },
+      })
+    }
+
+    it('passes a failed snapshot read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getCompressed').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/:id')(runnerRequest('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
+    })
+
+    it('passes a failed canvas image read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getImage').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/images/:id')(runnerRequest('8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
+    })
+
+    it('passes a failed markup read to the error handler', async () => {
+      const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
+
+      vi.spyOn(remoteSnapshots, 'getMarkup').mockRejectedValue(err)
+
+      const next = vi.fn()
+
+      await route('/__cypress/remote-snapshots/markups/:id')(runnerRequest('5d8e1f3a-7b2c-4e9d-a6f0-3c1b8e2d4f70'), { sendStatus: vi.fn() }, next)
+
+      expect(next).toHaveBeenCalledWith(err)
+    })
+
+    const refused = [
+      { name: 'a page on the AUT origin', proxiedUrl: 'http://localhost:3500/__cypress/remote-snapshots/', secFetchSite: 'same-origin' },
+      { name: 'a page on another site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: 'cross-site' },
+      { name: 'a request with no Sec-Fetch-Site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: undefined },
+    ]
+
+    for (const { name, proxiedUrl, secFetchSite } of refused) {
+      it(`refuses a snapshot, its markup and its canvas image to ${name}`, async () => {
+        const getCompressed = vi.spyOn(remoteSnapshots, 'getCompressed')
+        const getMarkup = vi.spyOn(remoteSnapshots, 'getMarkup')
+        const getImage = vi.spyOn(remoteSnapshots, 'getImage')
+
+        for (const [path, id] of [
+          ['/__cypress/remote-snapshots/:id', '3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'],
+          ['/__cypress/remote-snapshots/markups/:id', '5d8e1f3a-7b2c-4e9d-a6f0-3c1b8e2d4f70'],
+          ['/__cypress/remote-snapshots/images/:id', '8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'],
+        ]) {
+          const sendStatus = vi.fn()
+          const req = makeRequest({ params: { id }, proxiedUrl: `${proxiedUrl}${id}`, headers: secFetchSite ? { 'sec-fetch-site': secFetchSite } : {} })
+
+          await route(path)(req, { sendStatus }, vi.fn())
+
+          expect(sendStatus).toHaveBeenCalledWith(403)
+        }
+
+        expect(getCompressed).not.toHaveBeenCalled()
+        expect(getMarkup).not.toHaveBeenCalled()
+        expect(getImage).not.toHaveBeenCalled()
+      })
+    }
   })
 })

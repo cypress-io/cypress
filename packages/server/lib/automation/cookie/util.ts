@@ -1,6 +1,7 @@
 import type playwright from 'playwright-webkit'
-import { domainMatch, pathMatch } from 'tough-cookie'
+import { pathMatch } from 'tough-cookie'
 import { parseDomain } from '@packages/network-tools'
+import { tryDomainMatch } from './jar'
 
 // mirrors chrome.cookies.SameSiteStatus — the WebExtension-style sameSite vocabulary
 // the automation layer speaks
@@ -43,7 +44,7 @@ export function isHostOnlyCookie (cookie) {
 export const cookieMatches = (cookie: CyCookie | playwright.Cookie, filter?: CyCookieFilter, options?: { strictDomain: boolean }) => {
   if (filter?.domain) {
     // a domain cookie's leading dot doesn't change which host it's for
-    if (options?.strictDomain ? filter.domain.replace(/^\./, '') !== cookie.domain.replace(/^\./, '') : !domainMatch(filter?.domain, cookie.domain)) {
+    if (options?.strictDomain ? filter.domain.replace(/^\./, '') !== cookie.domain.replace(/^\./, '') : !tryDomainMatch(filter?.domain, cookie.domain)) {
       return false
     }
   }
