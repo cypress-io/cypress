@@ -224,7 +224,7 @@ export default function (Commands, Cypress, cy, state) {
           // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
           if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
             if (!result.has) {
-              throwMissingOnElement(cmd, path, [], false, result)
+              throwMissingOnElement(cmd, path, [], result)
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd, prop: path, value: itemValue } })
             }
 
@@ -340,7 +340,7 @@ export default function (Commands, Cypress, cy, state) {
         const value = mapEvaluateResult('invoke', !!options.multiple, evaluation, (result, index) => {
           if (result.notFunction !== undefined) {
             if (!result.has) {
-              throwMissingOnElement('invoke', path, args, evaluation.isArray && !options.multiple, result)
+              throwMissingOnElement('invoke', path, args, result)
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
             }
 

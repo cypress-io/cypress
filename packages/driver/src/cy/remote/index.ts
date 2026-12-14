@@ -313,9 +313,7 @@ export const addMissingPathHint = (err: Error, cmd: 'its' | 'invoke', path: stri
 // A path that breaks on an element most likely names a jQuery method, from a test written for the legacy driver's
 // jQuery subject, or a property the page set on the element in its own world, which the agent's isolated world
 // doesn't see
-// `readsIndex` says whether a leading index picked an element out of an array, rather than being passed over on a
-// single element or on each element with `{ multiple: true }`, so a suggested path keeps it only when it did
-export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | number, args: unknown[], readsIndex: boolean, { missingOnElement }: EvaluatedPath) => {
+export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | number, args: unknown[], { missingOnElement, passedOverIndex }: EvaluatedPath) => {
   if (missingOnElement === undefined) {
     return
   }
@@ -327,7 +325,7 @@ export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | numb
   const isSubjectMethod = _.last(parts) === missingOnElement && (parts.length === 1 || index !== undefined)
 
   if (cmd === 'invoke' && isSubjectMethod && typeof $.fn[missingOnElement] === 'function') {
-    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0], prefix: index !== undefined && readsIndex ? `${index}.` : '' }, errProps: { retry: false } })
+    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0], prefix: index === undefined || passedOverIndex ? '' : `${index}.` }, errProps: { retry: false } })
   }
 
   $errUtils.throwErrByPath('experimental_driver.isolated_property', { args: { cmd, path, missing: missingOnElement } })

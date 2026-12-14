@@ -894,8 +894,9 @@ const isElementNode = (value: unknown) => (value as Node | null | undefined)?.no
 // a missing index or `length` is a mistaken shape instead.
 const getMissingOnElement = (target: unknown, path: string) => {
   const parts = _.toPath(path)
+  const passedOverIndex = isElementNode(target) && parts[0] === '0' && !('0' in (target as object))
 
-  if (isElementNode(target) && parts[0] === '0' && !('0' in (target as object))) {
+  if (passedOverIndex) {
     parts.shift()
   }
 
@@ -903,7 +904,7 @@ const getMissingOnElement = (target: unknown, path: string) => {
 
   for (const part of parts) {
     if (value == null || !(part in Object(value))) {
-      return isElementNode(value) && part !== 'length' && !/^\d+$/.test(part) ? part : undefined
+      return isElementNode(value) && part !== 'length' && !/^\d+$/.test(part) ? { missingOnElement: part, passedOverIndex } : undefined
     }
 
     value = value[part]
@@ -913,9 +914,7 @@ const getMissingOnElement = (target: unknown, path: string) => {
 }
 
 const missingPath = (target: unknown, path: string, has: boolean) => {
-  const missingOnElement = has ? undefined : getMissingOnElement(target, path)
-
-  return missingOnElement === undefined ? { has } : { has, missingOnElement }
+  return { has, ...(has ? undefined : getMissingOnElement(target, path)) }
 }
 
 const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, path, args }: EvaluateArgs): Promise<EvaluatedPath> => {

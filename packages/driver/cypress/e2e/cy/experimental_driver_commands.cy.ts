@@ -650,6 +650,12 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('#two').invoke({ multiple: false, timeout: 100 }, '0.text')
     })
 
+    it('keeps an index that read an element\'s own child in the suggestion', (done) => {
+      expectFailure(done, 'Read the element\'s properties with `.its(\'1.value\')`')
+
+      cy.get('#form').invoke({ multiple: false, timeout: 100 }, '1.prop', 'value')
+    })
+
     it('treats a nested method with a jQuery name as the app\'s', (done) => {
       expectFailure(done, '`cy.invoke()` found no `show` on the element while reading `form.show`', '`cy.evaluate()`')
 
