@@ -212,7 +212,8 @@ export function getRemoteRunnerOrigin (autUrl: string, cypressPort: number | str
 
   // localhost and IPs have no registrable domain to put a subdomain under
   if (!parsedHost.domain) {
-    return `${protocol}//${hostname}:${cypressPort}`
+    // URL drops a default port, as browsers do when reporting an origin
+    return new URL(`${protocol}//${hostname}:${cypressPort}`).origin
   }
 
   return _.compact([`${protocol}//cypress-runner.${superDomain}`, port]).join(':')
