@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -35,25 +34,6 @@ export const parseCliResult = (output: string) => {
   return { reply: result.result as string, model: models.includes(MODEL) ? MODEL : models.join(', ') }
 }
 
-const draftWithApi = async (system: string, user: string) => {
-  const message = await new Anthropic().beta.messages.stream({
-    model: MODEL,
-    max_tokens: 64000,
-    thinking: { type: 'adaptive' },
-    output_config: { effort: 'high' },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system,
-    messages: [{ role: 'user', content: user }],
-  }).finalMessage()
-
-  if (message.stop_reason !== 'end_turn') {
-    throw new Error(`The draft stopped with ${message.stop_reason}`)
-  }
-
-  return { reply: message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join(''), model: message.model }
-}
-
 // Keeps the releaser's own CLAUDE.md, rules, memory and hooks out of the draft; `--bare` would too, but it only accepts an API key.
 const draftWithCli = (system: string, user: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'draft-changelog-'))
@@ -74,7 +54,7 @@ const draftWithCli = (system: string, user: string) => {
     })
 
     if (run.error) {
-      throw new Error(`Could not run claude (${run.error.message}). Install Claude Code or set ANTHROPIC_API_KEY.`)
+      throw new Error(`Could not run claude (${run.error.message}). Install Claude Code and run \`claude auth login\`.`)
     }
 
     if (!run.stdout.trim()) {
@@ -366,7 +346,7 @@ const main = async () => {
   const token = process.env.RELEASE_GITHUB_TOKEN ?? process.env.GH_TOKEN
 
   if (!version || !token) {
-    throw new Error('Usage: RELEASE_GITHUB_TOKEN=… [ANTHROPIC_API_KEY=…] node scripts/draft-changelog.mts --version X.Y.Z [--from <ref>] [--to <ref>] [--date YYYY-MM-DD] [--dry-run | --prompt-only]')
+    throw new Error('Usage: RELEASE_GITHUB_TOKEN=… node scripts/draft-changelog.mts --version X.Y.Z [--from <ref>] [--to <ref>] [--date YYYY-MM-DD] [--dry-run | --prompt-only]')
   }
 
   const github: GitHub = async (url, init = {}) => {
@@ -450,7 +430,7 @@ ${files}
     return
   }
 
-  const { reply, model } = process.env.ANTHROPIC_API_KEY ? await draftWithApi(system, user) : draftWithCli(system, user)
+  const { reply, model } = draftWithCli(system, user)
   const draft = parseDraft(reply)
   const { text: changelog, unresolved, unchecked, failed } = await toDocsLinks(draft.changelog, resolveShortLink)
   const missing = unaccountedFor(draft, prs)

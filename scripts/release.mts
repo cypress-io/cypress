@@ -295,16 +295,14 @@ const preflight = async (needs: Need[]) => {
       }
       const current = () => !!installed() && semver.gte(installed()!, CLAUDE_CODE_MIN_VERSION)
 
-      if (process.env.ANTHROPIC_API_KEY) {
-        say('Claude: using ANTHROPIC_API_KEY for the changelog draft.')
-      } else if (!installed()) {
-        missing.push('Install Claude Code, or set ANTHROPIC_API_KEY, for the changelog draft.')
+      if (!installed()) {
+        missing.push('Install Claude Code for the changelog draft.')
       } else if (!current() && !await offerLogin(`Claude: Claude Code ${installed()} is older than ${CLAUDE_CODE_MIN_VERSION}, which the changelog draft needs.`, ['claude', 'update'], current)) {
-        missing.push(`Update Claude Code to ${CLAUDE_CODE_MIN_VERSION} or newer with \`claude update\`, or set ANTHROPIC_API_KEY.`)
+        missing.push(`Update Claude Code to ${CLAUDE_CODE_MIN_VERSION} or newer with \`claude update\`.`)
       } else if (signedIn() || await offerLogin('Claude: Claude Code is not logged in.', ['claude', 'auth', 'login'], signedIn)) {
         say(`Claude: Claude Code ${installed()} is logged in.`)
       } else {
-        missing.push('Log in with `claude auth login`, or set ANTHROPIC_API_KEY.')
+        missing.push('Log in with `claude auth login`.')
       }
     }
 

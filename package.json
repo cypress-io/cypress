@@ -164,7 +164,6 @@
     "yargs-unparser": "1.6.4"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.17.0",
     "@aws-sdk/client-s3": "3.485.0",
     "@aws-sdk/credential-providers": "3.53.0",
     "@cypress/request": "^4.0.0",
