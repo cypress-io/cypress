@@ -238,16 +238,12 @@ describe('lib/browsers/chrome', () => {
     })
 
     describe('persisted web storage', () => {
-      let remove: MockInstance
+      let rm: MockInstance
 
-      const removedPaths = () => remove.mock.calls.map(([p]) => p).filter((p) => String(p).startsWith('/profile/dir/'))
+      const removedPaths = () => rm.mock.calls.map(([p]) => p)
 
       beforeEach(() => {
-        remove = vi.spyOn(fs, 'remove').mockImplementation(((p: string, callback?: () => void) => {
-          callback?.()
-
-          return Promise.resolve()
-        }) as any)
+        rm = vi.spyOn(fs.promises, 'rm').mockResolvedValue(undefined)
       })
 
       it('deletes the site data the profile kept from earlier sessions before the before:browser:launch hook runs', async () => {
@@ -274,19 +270,16 @@ describe('lib/browsers/chrome', () => {
           '/profile/dir/Default/WebStorage',
         ]))
 
+        expect(rm).toHaveBeenCalledWith('/profile/dir/Default/Cookies', { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
         expect(launchSpy).toHaveBeenCalledOnce()
       })
 
       it('still launches when a file in the profile cannot be deleted', async () => {
-        remove.mockImplementation(((p: string, callback?: () => void) => {
+        rm.mockImplementation(async (p) => {
           if (p === '/profile/dir/Default/Cookies') {
-            return Promise.reject(Object.assign(new Error(`EBUSY: resource busy or locked, unlink '${p}'`), { code: 'EBUSY' }))
+            throw Object.assign(new Error(`EBUSY: resource busy or locked, unlink '${p}'`), { code: 'EBUSY' })
           }
-
-          callback?.()
-
-          return Promise.resolve()
-        }) as any)
+        })
 
         await chrome.open({ isHeadless: true } as any, 'http://', mitmOpts as any, automation)
 

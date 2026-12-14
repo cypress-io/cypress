@@ -378,9 +378,10 @@ const PERSISTED_WEB_STORAGE_PATHS = [
 const _removePersistedWebStorage = async (userDir: string): Promise<void> => {
   await Promise.all(PERSISTED_WEB_STORAGE_PATHS.map(async (storagePath) => {
     try {
-      await fs.remove(path.join(userDir, 'Default', storagePath))
+      // retries give a Chrome that is still exiting time to release its files on Windows
+      await fs.promises.rm(path.join(userDir, 'Default', storagePath), { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     } catch (err) {
-      // a file another process still holds open (EBUSY on Windows) must not block the launch
+      // a file another process still holds open must not block the launch
       debug('could not remove %s from the profile: %o', storagePath, err)
     }
   }))
