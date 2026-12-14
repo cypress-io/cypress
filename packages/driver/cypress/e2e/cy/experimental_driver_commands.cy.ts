@@ -94,7 +94,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     'its with multiple fails on a property the elements lack': () => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('property: `notAProperty` does not exist on your subject')
+        expect(err.message).to.include('`cy.its()` found no `notAProperty` on the element while reading `notAProperty`')
       })
 
       cy.get('.item').its('notAProperty', { multiple: true, timeout: 100 }).then(() => {
@@ -583,6 +583,72 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       expectFailure(done, '`cy.its()` was passed `{ multiple: true }`, which should only be used when the subject is an array')
 
       cy.get('#two').its('textContent', { multiple: true, timeout: 100 })
+    })
+  })
+
+  describe('its and invoke on what the app sets', () => {
+    const expectFailure = (done: Mocha.Done, ...messages: string[]) => {
+      cy.on('fail', (err) => {
+        messages.forEach((message) => expect(err.message).to.include(message))
+        done()
+      })
+    }
+
+    it('still reads built-in properties of an element', () => {
+      cy.get('#check').its('checked').should('be.false')
+      cy.get('#text').invoke('setAttribute', 'value', 'Grace Hopper')
+      cy.get('#text').its('value').should('eq', 'Grace Hopper')
+      cy.get('.item').its('0.dataset').should('deep.equal', {})
+    })
+
+    it('explains that .its() can\'t see a property the app set on an element', (done) => {
+      expectFailure(done,
+        '`cy.its()` found no `__vue_app__` on the element while reading `0.__vue_app__.config.globalProperties.$store.state.user`',
+        'reads elements in an isolated world',
+        '`cy.evaluate()`')
+
+      cy.get('#list').its('0.__vue_app__.config.globalProperties.$store.state.user', { timeout: 100 })
+    })
+
+    it('explains that .its() can\'t see a custom element\'s class property', (done) => {
+      expectFailure(done, '`cy.its()` found no `value` on the element while reading `value`', 'reads elements in an isolated world')
+
+      cy.get('#slider').its('value', { timeout: 100 })
+    })
+
+    it('explains an assertion on a property the app set on an element', (done) => {
+      expectFailure(done, 'expected undefined to equal 40', '`cy.its()` found no `value` on the element')
+
+      cy.get('#slider').its('value', { timeout: 100 }).should('eq', 40)
+    })
+
+    it('explains that .invoke() can\'t see a method the app set on an element', (done) => {
+      expectFailure(done, '`cy.invoke()` found no `__vue_app__` on the element while reading `__vue_app__.mount`', '`cy.evaluate()`')
+
+      cy.get('#list').invoke({ multiple: false, timeout: 100 }, '__vue_app__.mount')
+    })
+
+    it('explains that .invoke() calls a jQuery method on the element itself', (done) => {
+      expectFailure(done,
+        '`cy.invoke()` calls `prop` on the element itself when the experimental driver is enabled, not on a jQuery object',
+        'Read the element\'s properties with `.its(\'gridApi\')`')
+
+      cy.get('#list').invoke({ multiple: false, timeout: 100 }, 'prop', 'gridApi')
+    })
+
+    it('fails .invoke() with a function argument right away, naming cy.evaluate()', (done) => {
+      const start = Date.now()
+
+      cy.on('fail', () => {
+        expect(Date.now() - start).to.be.lessThan(5000)
+      })
+
+      expectFailure(done,
+        '`cy.invoke()` can\'t take a function argument when the experimental driver is enabled',
+        'chain a query such as `cy.filter()` or `cy.find()`',
+        'use `cy.evaluate()`')
+
+      cy.get('.item').invoke({ multiple: false, timeout: 5000 }, 'filter', (i: number, el: HTMLElement) => el.textContent?.includes('Two'))
     })
   })
 

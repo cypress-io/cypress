@@ -4,7 +4,7 @@ import Promise from 'bluebird'
 import $dom from '../../dom'
 import $utils from '../../cypress/utils'
 import $errUtils from '../../cypress/error_utils'
-import { addMissingPathHint, createRemoteEvaluator, fromEvaluatedValue, isRemoteSubject, isWindowLocator, mapEvaluateResult, resolveRemoteSubject } from '../remote'
+import { addMissingPathHint, createRemoteEvaluator, fromEvaluatedValue, isRemoteSubject, isWindowLocator, mapEvaluateResult, resolveRemoteSubject, throwMissingOnElement } from '../remote'
 import { extendLocator, extendWindowLocator } from '../remote/locators'
 
 const returnFalseIfThenable = (key, ...args): boolean => {
@@ -224,6 +224,7 @@ export default function (Commands, Cypress, cy, state) {
           // with multiple, the yielded array is what gets asserted on, so null values are kept and only a property an element lacks fails
           if (itemValue == null && (options.multiple ? !result.has : !upcomingAssertion(this.get('next')))) {
             if (!result.has) {
+              throwMissingOnElement(cmd, path, [], result)
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd, prop: path, value: itemValue } })
             }
 
@@ -339,6 +340,7 @@ export default function (Commands, Cypress, cy, state) {
         const value = mapEvaluateResult('invoke', !!options.multiple, evaluation, (result, index) => {
           if (result.notFunction !== undefined) {
             if (!result.has) {
+              throwMissingOnElement('invoke', path, args, result)
               $errUtils.throwErrByPath('invoke_its.nonexistent_prop', { args: { cmd: 'invoke', prop: path, value: undefined } })
             }
 

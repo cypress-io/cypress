@@ -255,6 +255,8 @@ export interface EvaluatedPath {
   has: boolean
   // for invoke, the friendly type of a path that isn't a function
   notFunction?: string
+  // for a path that doesn't exist, the name it breaks at when what lacks that name is an element
+  missingOnElement?: string
 }
 
 export interface EvaluateResult {

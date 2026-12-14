@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import $ from 'jquery'
 import Promise from 'bluebird'
 import { CY_IN_AUT_ERROR_NAME } from '@packages/types'
 import type { RemotePageCall, RemotePageCallResult } from '@packages/types'
@@ -254,7 +255,7 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
 
   return (subject: RemoteSubject): RemoteEvaluation => {
     if (args.some((arg) => typeof arg === 'function')) {
-      $errUtils.throwErrByPath('experimental_driver.unsupported_argument', { args: { cmd }, errProps: { retry: false } })
+      $errUtils.throwErrByPath('experimental_driver.function_argument', { args: { cmd }, errProps: { retry: false } })
     }
 
     return retried(() => {
@@ -283,14 +284,20 @@ export const mapEvaluateResult = (cmd: 'its' | 'invoke', multiple: boolean, { is
 // elements, or `.its('0.textContent')` and `.its('length')` on a single element. The hint is added on failure
 // rather than when the path is read, so it also reaches a failed assertion on the undefined value.
 export const addMissingPathHint = (err: Error, cmd: 'its' | 'invoke', path: string | number, multiple: boolean, subject: RemoteSubject, { isArray, results }: EvaluateResult) => {
-  if (multiple || results.every(({ has }) => has) || _.last(subject.steps)?.type === 'document') {
+  if (multiple || results.every(({ has }) => has)) {
     return
   }
 
+  const missingOnElement = results[0]?.missingOnElement
   const [first, ...rest] = String(path).split('.')
   let hint: string | undefined
 
-  if (isArray) {
+  // .invoke() fails with this error itself, while .its() can yield the undefined value to an assertion
+  if (missingOnElement !== undefined) {
+    hint = cmd === 'its' ? $errUtils.errByPath('experimental_driver.isolated_property', { cmd, path, missing: missingOnElement }).message : undefined
+  } else if (_.last(subject.steps)?.type === 'document') {
+    return
+  } else if (isArray) {
     hint = $errUtils.errByPath('experimental_driver.array_subject', { cmd, prop: path }).message
   } else if (first === 'length') {
     hint = $errUtils.errByPath('experimental_driver.single_element_length', { cmd }).message
@@ -301,6 +308,21 @@ export const addMissingPathHint = (err: Error, cmd: 'its' | 'invoke', path: stri
   if (hint && !err.message.includes(hint)) {
     $errUtils.modifyErrMsg(err, hint, (message: string, hint: string) => `${message}\n\n${hint}`)
   }
+}
+
+// A path that breaks on an element most likely names a jQuery method, from a test written for the legacy driver's
+// jQuery subject, or a property the page set on the element in its own world, which the agent's isolated world
+// doesn't see
+export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | number, args: unknown[], { missingOnElement }: EvaluatedPath) => {
+  if (missingOnElement === undefined) {
+    return
+  }
+
+  if (cmd === 'invoke' && String(path) === missingOnElement && typeof $.fn[missingOnElement] === 'function') {
+    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0] }, errProps: { retry: false } })
+  }
+
+  $errUtils.throwErrByPath('experimental_driver.isolated_property', { args: { cmd, path, missing: missingOnElement } })
 }
 
 const isRemoteTag = (value: unknown, tag: string) => _.isPlainObject(value) && Reflect.get(value as object, '__cypressRemote') === tag

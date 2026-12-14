@@ -1909,6 +1909,27 @@ export default {
     unsupported_argument ({ cmd: command }) {
       return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`
     },
+    function_argument ({ cmd: command }) {
+      return stripIndent`
+        ${cmd(command)} can't take a function argument when the experimental driver is enabled, since it runs in the AUT and a function can't be sent there.
+
+        To narrow the elements, chain a query such as ${cmd('filter')} or ${cmd('find')}. To run your own code, use ${cmd('evaluate')}, which runs it in the AUT's page and yields what it returns:
+
+          cy.get('li').evaluate((items) => items.filter((item) => item.textContent.includes('Ada')).length)`
+    },
+    isolated_property ({ cmd: command, path, missing }) {
+      return stripIndent`
+        ${cmd(command)} found no \`${missing}\` on the element while reading \`${path}\`. With the experimental driver enabled, ${cmd(command)} reads elements in an isolated world, which shares the AUT's DOM but not its JavaScript, so it sees built-in properties such as \`value\`, \`checked\` and \`dataset\`, but not properties the app sets, such as a framework's \`__vue_app__\` or a custom element's class properties.
+
+        To read a property the app sets, use ${cmd('evaluate')}, which runs in the AUT's page:
+
+          cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
+    },
+    jquery_method ({ method, prop }) {
+      const read = method === 'prop' && typeof prop === 'string' ? `\`.its('${prop}')\`` : `\`.its('textContent')\``
+
+      return `${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and the element has no \`${method}\` method. Read the element's properties with ${read}, or call its own methods, as in \`.invoke('getAttribute', 'id')\`.`
+    },
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`
     },
