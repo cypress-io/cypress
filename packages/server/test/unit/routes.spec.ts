@@ -1,9 +1,9 @@
 import type { NetworkProxy } from '@packages/proxy'
 import type HttpProxy from 'http-proxy'
-import type { RemoteStates } from '@packages/network-tools'
+import { DocumentDomainInjection, RemoteStates } from '@packages/network-tools'
 import type { DataContext } from '@packages/data-context'
 import type { Cfg } from '../../lib/project-base'
-import type { SocketAllowed } from '../../lib/util/socket_allowed'
+import { SocketAllowed } from '../../lib/util/socket_allowed'
 import path from 'path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -452,12 +452,11 @@ describe('lib/routes', () => {
 
       expressStubs.Router.mockReturnValue(router as any)
 
-      const socketAllowed = makeSocketAllowed()
-      const trustsOwnOrigin = vi.mocked(socketAllowed.isTrustedOrigin).getMockImplementation()!
+      const remoteStates = new RemoteStates(() => ({ server: listenPort, fileServer: 2021 }), DocumentDomainInjection.InjectionBehavior({ injectDocumentDomain: false, testingType: 'e2e' }))
 
-      vi.mocked(socketAllowed.isTrustedOrigin).mockImplementation((origin: string) => {
-        return trustsOwnOrigin(origin) || origin === primaryOrigin || origin === remoteRunnerOrigin
-      })
+      if (primaryOrigin) {
+        remoteStates.set(primaryOrigin)
+      }
 
       createCommonRoutes({
         config: {
@@ -472,8 +471,8 @@ describe('lib/routes', () => {
         },
         nodeProxy: {} as HttpProxy,
         onError: () => {},
-        remoteStates: {} as RemoteStates,
-        socketAllowed,
+        remoteStates,
+        socketAllowed: new SocketAllowed(remoteStates, () => listenPort, () => remoteRunnerOrigin),
         isBrowserNetworkMode: () => isBrowserNetworkMode,
         testingType: 'e2e',
       })

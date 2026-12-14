@@ -330,11 +330,18 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       return address && typeof address === 'object' ? address.port : undefined
     }
 
-    this.socketAllowed = new SocketAllowed(this._remoteStates, getServerPort, () => {
-      const port = getServerPort()
+    this.socketAllowed = new SocketAllowed(this._remoteStates, getServerPort, () => this._remoteRunnerOrigin())
+  }
 
-      return this._experimentalDriver && this._baseUrl && port !== undefined ? getRemoteRunnerOrigin(this._baseUrl, port) : undefined
-    })
+  // Component testing keeps the runner on the dev server's origin, as config's rootUrl does
+  private _remoteRunnerOrigin () {
+    const config = this._openConfig
+
+    if (!this._experimentalDriver || this.testingType !== 'e2e' || !config?.baseUrl || config.port == null) {
+      return undefined
+    }
+
+    return getRemoteRunnerOrigin(config.baseUrl, config.port)
   }
 
   ensureProp = ensureProp

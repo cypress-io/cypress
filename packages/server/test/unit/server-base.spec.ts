@@ -448,6 +448,34 @@ describe('lib/server-base', () => {
 
       expect(server._httpsProxy).toBeUndefined()
     })
+
+    describe('the experimental driver\'s runner origin', () => {
+      beforeEach(() => {
+        _.extend(config, { experimentalDriver: true, baseUrl: 'http://www.foobar.com:4477', port: 54321 })
+        server = new ServerBase(config)
+        vi.spyOn(server, 'createServer').mockResolvedValue(undefined)
+      })
+
+      it('trusts the runner origin in e2e', async () => {
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(true)
+      })
+
+      it('does not trust a runner origin in component testing', async () => {
+        await server.open(config, getOpenOptions({ testingType: 'component' }))
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
+      })
+
+      it('takes a loopback runner origin\'s port from config', async () => {
+        _.extend(config, { baseUrl: 'http://localhost:3000' })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://localhost:54321')).toBe(true)
+      })
+    })
   })
 
   describe('#setNetworkMode', () => {
