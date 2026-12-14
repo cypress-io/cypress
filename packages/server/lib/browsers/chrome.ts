@@ -354,6 +354,28 @@ const _removeRootExtension = () => {
   .catchReturn(null)
 } // noop if doesn't exist fails for any reason
 
+// Site data a page can read back, under the profile's Default directory
+const PERSISTED_WEB_STORAGE_PATHS = [
+  'Cookies',
+  'Cookies-journal',
+  'IndexedDB',
+  'Interest Groups',
+  'Interest Groups-journal',
+  'Local Storage',
+  'Session Storage',
+  'Shared Storage',
+  'Shared Storage-wal',
+  'WebStorage',
+]
+
+// CDP can only clear storage one named origin at a time, so the open-mode
+// profile's leftovers from earlier sessions are deleted before Chrome starts.
+const _removePersistedWebStorage = async (userDir: string): Promise<void> => {
+  await Promise.all(PERSISTED_WEB_STORAGE_PATHS.map((storagePath) => {
+    return fs.remove(path.join(userDir, 'Default', storagePath))
+  }))
+}
+
 // https://github.com/cypress-io/cypress/issues/2048
 const _disableRestorePagesPrompt = function (userDir) {
   if (process.env.IGNORE_CHROME_PREFERENCES) {
@@ -862,9 +884,7 @@ export = {
       // reset:browser:state on the connectToNewSpec path, and harmless there.
       // cache_storage goes along because clearing service_workers drops the
       // registration but leaves its caches, which a re-registered worker would
-      // serve last session's responses from. Cookies and local storage stay
-      // untouched: clearing those would log the profile out of every site it
-      // has visited.
+      // serve last session's responses from.
       //
       // Every origin holding a registration is cleared, not just the runner's
       // current one: without a baseUrl, the first cross-origin cy.visit moves
@@ -933,6 +953,8 @@ export = {
     finalPreferences = _removeCypressTheme(finalPreferences)
 
     debug('final Chrome preferences to be written: %o', finalPreferences)
+
+    await _removePersistedWebStorage(userDir)
 
     const [extDest] = await Bluebird.all([
       this._writeExtension(

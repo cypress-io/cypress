@@ -237,6 +237,40 @@ describe('lib/browsers/chrome', () => {
       expectCalledWith(pageCriClient.send, 'Page.addScriptToEvaluateOnNewDocument', { source: 'remote AUT script' })
     })
 
+    describe('persisted web storage', () => {
+      let remove: MockInstance
+
+      const removedPaths = () => remove.mock.calls.map(([p]) => p).filter((p) => String(p).startsWith('/profile/dir/'))
+
+      beforeEach(() => {
+        remove = vi.spyOn(fs, 'remove').mockImplementation(((p: string, callback?: () => void) => {
+          callback?.()
+
+          return Promise.resolve()
+        }) as any)
+      })
+
+      it('deletes the site data the profile kept from earlier sessions before launching', async () => {
+        launchSpy.mockImplementation(async () => {
+          expect(removedPaths()).toHaveLength(10)
+
+          return launchedBrowser
+        })
+
+        await chrome.open({ isHeadless: true } as any, 'http://', mitmOpts as any, automation)
+
+        expect(removedPaths()).toEqual(expect.arrayContaining([
+          '/profile/dir/Default/Cookies',
+          '/profile/dir/Default/IndexedDB',
+          '/profile/dir/Default/Local Storage',
+          '/profile/dir/Default/Session Storage',
+          '/profile/dir/Default/WebStorage',
+        ]))
+
+        expect(launchSpy).toHaveBeenCalledOnce()
+      })
+    })
+
     it('leaves Fetch to the network runtime on the browser (CDP) network path', async () => {
       await chrome.open({ isHeadless: true } as any, 'http://', openOpts as any, automation)
 
