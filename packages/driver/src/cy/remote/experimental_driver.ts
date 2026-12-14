@@ -37,14 +37,14 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   const callAut = (call: RemoteAutCall) => Promise.resolve(Cypress.automation('remote:aut:call', call)).catch(() => {})
 
   // the AUT is on about:blank between tests, when isolation clears the origin it was last on,
-  // so every read of the AUT's URL, including the one on each page load, remembers its origin
+  // so each AUT location the runner reads or is told about is remembered
   let lastAutOrigin: string | undefined
 
-  const getAutUrl = () => {
-    return Promise.resolve(Cypress.automation('get:aut:url', {})).tap((href) => {
-      lastAutOrigin = toHttpOrigin(href) ?? lastAutOrigin
-    })
+  const rememberAutOrigin = (href: unknown) => {
+    lastAutOrigin = toHttpOrigin(href) ?? lastAutOrigin
   }
+
+  const getAutUrl = () => Promise.resolve(Cypress.automation('get:aut:url', {})).tap(rememberAutOrigin)
 
   const remoteSnapshots = createRemoteSnapshots(Cypress)
 
@@ -59,6 +59,9 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   })
 
   Cypress.on('clear:cookies', () => callAut({ method: 'cookies', args: ['clear:cookies'] }))
+
+  // a load the runner can read itself, such as with chromeWebSecurity off, never reads the AUT's URL
+  Cypress.on('internal:window:load', (details) => rememberAutOrigin(details.url))
 
   const pageHooks = createPageHooks(Cypress, cy, state)
 
@@ -128,6 +131,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
         return cy.getCrossOriginRemoteLocation()
         .then((remoteLocation) => {
           state('autLocation', remoteLocation)
+          rememberAutOrigin(remoteLocation.href)
         })
         .finally(() => {
           cy.isStable(true, 'load')
