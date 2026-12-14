@@ -3185,17 +3185,15 @@ jobs:
 
             echo "Releasing cypress@$VERSION from $BRANCH at $CIRCLE_SHA1"
 
-  release-prepare-artifacts:
+  release-build-npm-package:
     <<: *defaults
     steps:
       - restore_cached_workspace
       - run:
-          name: Move the binaries to the release folder and build the stable npm package
+          name: Build the stable npm package
           command: |
-            yarn prepare-release-artifacts --yes \
-              --sha << pipeline.git.revision >> \
-              --version "$(cat ~/release-version)" \
-              --branch << pipeline.git.branch >>
+            ./scripts/create-stable-npm-package.sh \
+              "https://cdn.cypress.io/beta/npm/$(cat ~/release-version)/linux-x64/<< pipeline.git.branch >>-<< pipeline.git.revision >>/cypress.tgz"
       - persist_to_workspace:
           root: /tmp
           paths:
@@ -3225,38 +3223,6 @@ jobs:
       - run:
           name: Open the cypress-documentation changelog PR for this release
           command: node scripts/draft-changelog.mts --version "$(cat ~/release-version)"
-
-  release-update-manifest:
-    <<: *defaults
-    steps:
-      - restore_cached_workspace
-      - run:
-          name: Check that the npm dist-tag points at the release
-          command: |
-            set -euo pipefail
-
-            VERSION=$(cat ~/release-version)
-            if [[ "<< pipeline.git.branch >>" == "develop" ]]; then
-              TAG=latest
-            else
-              TAG="latest-<< pipeline.git.branch >>"
-            fi
-
-            # The registry can take several minutes to show a dist-tag change.
-            for _ in $(seq 1 20); do
-              CURRENT=$(npm view cypress "dist-tags.$TAG")
-              if [[ "$CURRENT" == "$VERSION" ]]; then
-                exit 0
-              fi
-              echo "dist-tags.$TAG is $CURRENT, waiting for $VERSION"
-              sleep 30
-            done
-
-            echo "dist-tags.$TAG never reached $VERSION. On develop, run 'npm dist-tag add cypress@$VERSION' before approving."
-            exit 1
-      - run:
-          name: Update the download manifest
-          command: yarn binary-release --version "$(cat ~/release-version)"
 
   release-tag-and-github-release:
     docker:

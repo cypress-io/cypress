@@ -77,25 +77,24 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 
 ### Publishing with the release workflow
 
-The `release` workflow in CircleCI runs steps 6, 14, 16, 17 and 18 below without anyone needing AWS or Cloudflare credentials, and opens the step 11 changelog PR and the step 12 Docker images PR. Use it once its [one-time setup](#release-workflow-setup) is done. Run those steps by hand instead when the setup isn't in place yet, or when a workflow job fails partway and you need to finish the release.
+The `release` workflow in CircleCI builds the step 6 npm package, runs steps 16, 17 and 18 below, and opens the step 11 changelog PR and the step 12 Docker images PR. Moving the binaries and updating the download manifest stay manual, since they need AWS and Cloudflare credentials. Use it once its [one-time setup](#release-workflow-setup) is done. Run those steps by hand instead when the setup isn't in place yet, or when a workflow job fails partway and you need to finish the release.
 
 Every pipeline on `develop` or `vN` that sets `run-platform-workflows=true` includes a `release` workflow: the nightly and weekly schedules, and any Trigger Pipeline run with that parameter. A run with `force-persist-artifacts=true` instead builds the same binaries but has no `release` workflow. It releases that pipeline's commit, at the version [`get-next-version`](./next-version.md) gives for it, which is the version its binaries were built with.
 
 1. Do steps 1 to 4. The pipeline from step 4 is the one to release.
-2. In that pipeline's `release` workflow, check the version and commit that `release-resolve-version` prints. If `release-preflight` failed, read why: it flags a `cypress-example-kitchensink` release newer than the one `packages/example` pins, and `on.cypress.io` links that don't resolve. Neither blocks the release, since fixing either needs a new commit and build. Then approve `approve-release`. `release-validate` fails unless every other workflow in the pipeline passed and the version is newer than `latest` (or `latest-vN`) and not yet on npm. The workflow then moves the binaries and builds the stable npm package.
-3. Download `cypress-prod.tgz` from the Artifacts tab of the `release-prepare-artifacts` job, and publish it by doing steps 7 and 8 with that file in place of `/tmp/cypress-prod.tgz`. Then approve `approve-npm-published`, which lets the workflow open the step 12 Docker images PR.
+2. In that pipeline's `release` workflow, check the version and commit that `release-resolve-version` prints. If `release-preflight` failed, read why: it flags a `cypress-example-kitchensink` release newer than the one `packages/example` pins, and `on.cypress.io` links that don't resolve. Neither blocks the release, since fixing either needs a new commit and build. Then approve `approve-release`. `release-validate` fails unless every other workflow in the pipeline passed and the version is newer than `latest` (or `latest-vN`) and not yet on npm. The workflow then builds the stable npm package.
+3. Do step 5, then move the binaries with `node ./scripts/binary.js move-binaries --sha <commit sha> --version X.Y.Z`, the part of step 6 that needs credentials. Download `cypress-prod.tgz` from the Artifacts tab of the `release-build-npm-package` job, and publish it by doing steps 7 and 8 with that file in place of `/tmp/cypress-prod.tgz`. Then approve `approve-npm-published`, which lets the workflow open the step 12 Docker images PR.
 4. Do steps 9 and 10. For step 11, edit the changelog section that `release-draft-changelog` committed to cypress-documentation's `release/X.Y.Z` branch. It adds to the branch if it already exists, so other changes for the release stay, and opens a draft PR from it or comments on the PR already open. Claude wrote the section from the pull requests with a user-facing type merged since the previous release, and the PR lists any it left out and anything it could not check. For step 12, review the PR that `release-open-docker-images-pr` opened in `cypress-docker-images`: it sets `CYPRESS_VERSION` and, for a `develop` release, moves each browser to its latest stable version that has a Linux download. For a `develop` release, also do step 13.
-5. Approve `approve-release-promotion`. The workflow waits for `latest` (or `latest-vN`) to point at `X.Y.Z`, updates the download manifest, tags the commit and creates the GitHub release.
+5. Do step 14, then approve `approve-release-promotion`. The workflow tags the commit and creates the GitHub release.
 6. Continue from step 15. The workflow has already done steps 17 and 18, and for a `develop` release step 16 too: `release-deploy-example` redeploys `example.cypress.io` after the GitHub release.
 
 If a workflow failed on a flake, rerun it until it passes, then rerun the `release` workflow from failed.
 
 #### Release workflow setup
 
-These are CircleCI, AWS, npm and GitHub settings, not code:
+These are CircleCI and GitHub settings, not code:
 
-- **`test-runner:release` context**: restricted to the release group, with an expression restriction that allows only `develop` and `vN` branches. It holds `ANTHROPIC_API_KEY`, `CF_TOKEN`, `CF_ZONEID`, `RELEASE_GITHUB_TOKEN` and `RELEASE_GIT_AUTHOR`. An approval from someone outside the group fails at the next job that uses the context.
-- **AWS access**: `release-prepare-artifacts` and `release-update-manifest` also use the `test-runner:upload` context, whose keys upload the beta binaries. Those keys need write access to `desktop/` on `cdn.cypress.io`, where the binaries and the manifest go, not only `beta/`. They also need `s3:GetObject` on `desktop/` and `s3:ListBucket` on the bucket for that prefix: `move-binaries` checks each destination before copying, and without `s3:ListBucket` S3 answers 403 for a missing binary, which stops the release.
+- **`test-runner:release` context**: restricted to the release group, with an expression restriction that allows only `develop` and `vN` branches. It holds `ANTHROPIC_API_KEY`, `RELEASE_GITHUB_TOKEN` and `RELEASE_GIT_AUTHOR`. An approval from someone outside the group fails at the next job that uses the context.
 - **`RELEASE_GITHUB_TOKEN`**: a token that can create tags and releases in `cypress-io/cypress` and push to its `gh-pages` branch, and push branches and open pull requests in `cypress-io/cypress-docker-images` and `cypress-io/cypress-documentation`.
 - **`RELEASE_GIT_AUTHOR`**: the `Name <email>` the `gh-pages` deploy commits are authored as, matching the owner of `RELEASE_GITHUB_TOKEN`.
 
@@ -147,7 +146,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
     You can pass `--dry-run` to see the commands this would run under the hood.
 
-    Each binary copied to `desktop` records the commit it was built from. If `desktop` already has binaries for this version from another commit, or from before commits were recorded, the script stops without copying anything and lists them. Binaries from the same commit are copied again, so a rerun after a partial failure works. Once you've confirmed the existing binaries should be replaced, for example because a first release attempt was abandoned before publishing to npm, pass `--replace`. The `release-prepare-artifacts` job never passes it, so when that job stops here, run the script by hand with `--replace`, then rerun the job.
+    Each binary copied to `desktop` records the commit it was built from. If `desktop` already has binaries for this version from another commit, or from before commits were recorded, the script stops without copying anything and lists them. Binaries from the same commit are copied again, so a rerun after a partial failure works. Once you've confirmed the existing binaries should be replaced, for example because a first release attempt was abandoned before publishing to npm, pass `--replace`.
 
     **Previous major**: pass the branch the build ran on, because the pre-release npm package is stored under it:
 
