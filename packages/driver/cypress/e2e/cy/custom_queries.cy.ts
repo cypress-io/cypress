@@ -16,6 +16,8 @@ declare global {
       getButton(label: string): Chainable<JQuery<HTMLElement>>
       getByTextFromDocument(text: string): Chainable<JQuery<HTMLElement>>
       findBySelector(selector: string): Chainable<JQuery<HTMLElement>>
+      getWithJquery(selector: string): Chainable<JQuery<HTMLElement>>
+      selectedText(): Chainable<string>
     }
   }
 }
@@ -43,6 +45,16 @@ Cypress.Commands.addQuery('findBySelector', (selector: string) => {
 
     return Cypress.$(container.querySelectorAll(selector))
   }
+})
+
+// searches the AUT with Cypress.$(), as some plugins do
+Cypress.Commands.addQuery('getWithJquery', (selector: string) => {
+  return () => Cypress.$(selector)
+})
+
+// calls one of the window's methods on a window subject
+Cypress.Commands.addQuery('selectedText', () => {
+  return (subject: Window) => subject.getSelection()?.toString() ?? ''
 })
 
 let filterGetToVisible = false
@@ -100,6 +112,14 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
     cy.get('body').findBySelector('#greeting').should('have.text', 'Welcome')
   })
 
+  itWithLegacyDriver('a query searches the AUT with Cypress.$()', () => {
+    cy.getWithJquery('#greeting').should('have.text', 'Welcome')
+  })
+
+  itWithLegacyDriver('a query calls a method of its window subject', () => {
+    cy.window().selectedText().should('eq', '')
+  })
+
   itWithExperimentalDriver('an overwrite that reads what originalFn found as jQuery fails at once', (done) => {
     expectImmediateFailure(done,
       'The `Cypress.Commands.overwriteQuery()` of `cy.get()` read the AUT directly',
@@ -123,6 +143,22 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
       'TypeError')
 
     cy.get('body').findBySelector('#greeting')
+  })
+
+  itWithExperimentalDriver('a query that searches the AUT with Cypress.$() fails at once', (done) => {
+    expectImmediateFailure(done,
+      'The custom query `cy.getWithJquery()` read the AUT directly',
+      '`Cypress.$(\'#greeting\')` can\'t query the AUT')
+
+    cy.getWithJquery('#greeting')
+  })
+
+  itWithExperimentalDriver('a query that calls a method of its window subject fails at once', (done) => {
+    expectImmediateFailure(done,
+      'The custom query `cy.selectedText()` read the AUT directly',
+      'TypeError')
+
+    cy.window().selectedText()
   })
 })
 

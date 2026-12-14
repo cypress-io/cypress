@@ -1,13 +1,14 @@
 import $errUtils from '../../cypress/error_utils'
 import type { QueryFunction } from '../../cypress/state'
-import { isLocatorMisuse, isRemoteSubject } from './locators'
+import { isLocator } from './locators'
+import { isAutRead } from './aut_reads'
 
 export type QueryFactory = (this: unknown, ...args: unknown[]) => QueryFunction
 
-// `TypeError: subject.querySelector is not a function`, or the first paragraph of a locator
-// misuse error, which goes on to suggest built-in commands a query can't chain
+// `TypeError: subject.querySelector is not a function`, or the first paragraph of a Cypress
+// error, which may go on to suggest built-in commands a query can't chain
 const describeCause = (err: Error) => {
-  if (isLocatorMisuse(err)) {
+  if (isAutRead(err)) {
     return err.message.split('\n\n')[0]
   }
 
@@ -30,7 +31,7 @@ const readAutDirectly = (err: unknown, subject?: unknown): err is Error => {
     return false
   }
 
-  if (isLocatorMisuse(err)) {
+  if (isAutRead(err)) {
     return true
   }
 
@@ -42,7 +43,7 @@ const readAutDirectly = (err: unknown, subject?: unknown): err is Error => {
   }
 
   // a method a locator doesn't have, such as `subject.querySelector()`
-  return name === 'TypeError' && isRemoteSubject(subject)
+  return name === 'TypeError' && isLocator(subject)
 }
 
 // Fails a query added with Commands.addQuery() or overwritten with Commands.overwriteQuery()
