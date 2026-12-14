@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, parseCliResult, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { mapLimit, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, parseCliResult, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -98,6 +98,32 @@ describe('draft-changelog', () => {
 
     expect(unresolved).toEqual(['prompt-command'])
     expect(unchecked).toEqual(['https://docs.cypress.io/api/commands/screenshot', '/api/commands/task'])
+  })
+
+  it('keeps the section a short link redirects to unless the draft names its own', async () => {
+    const target = 'https://docs.cypress.io/app/references/error-messages#Cypress-detected-policy-settings-on-your-computer-that-may-cause-issues'
+    const text = '- See [policy settings](https://on.cypress.io/bad-browser-policy) and [error messages](https://on.cypress.io/bad-browser-policy#Run-is-not-accepting-any-new-groups).'
+
+    const { text: rewritten } = await toDocsLinks(text, async () => target)
+
+    expect(rewritten).toBe('- See [policy settings](/app/references/error-messages#Cypress-detected-policy-settings-on-your-computer-that-may-cause-issues) and [error messages](/app/references/error-messages#Run-is-not-accepting-any-new-groups).')
+  })
+
+  it('runs at most the given number of requests at once and keeps their order', async () => {
+    let running = 0
+    let most = 0
+
+    const results = await mapLimit([35555, 35561, 35566, 35591, 35598], 2, async (number) => {
+      running++
+      most = Math.max(most, running)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      running--
+
+      return `#${number}`
+    })
+
+    expect(results).toEqual(['#35555', '#35561', '#35566', '#35591', '#35598'])
+    expect(most).toBe(2)
   })
 
   it('keeps the draft when a short link cannot be checked', async () => {

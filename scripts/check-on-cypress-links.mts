@@ -33,7 +33,7 @@ export const findSlugs = (files: Record<string, string>) => {
 
 const status = async (slug: string) => {
   try {
-    return (await fetch(`https://on.cypress.io/${slug}`)).status
+    return (await fetch(`https://on.cypress.io/${slug}`, { signal: AbortSignal.timeout(15_000) })).status
   } catch (err) {
     return String(err)
   }

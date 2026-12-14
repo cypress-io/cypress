@@ -187,17 +187,56 @@ export const toDocsLinks = async (text: string, resolveShortLink: (slug: string)
     }
   }
 
-  const result = text.replace(/\(https:\/\/on\.cypress\.io\/([\w-]+)(?=[#)])/g, (link, slug) => (targets.has(slug) ? `(${targets.get(slug)}` : link))
+  // A fragment written in the draft wins over the one the short link redirects to.
+  const result = text.replace(/\(https:\/\/on\.cypress\.io\/([\w-]+)(#[^)\s]*)?\)/g, (link, slug, fragment) => {
+    const target = targets.get(slug)
+
+    return target ? `(${fragment ? target.split('#')[0] + fragment : target})` : link
+  })
 
   return { text: result.replaceAll('(https://docs.cypress.io/', '(/'), unresolved, unchecked, failed }
 }
 
 // on.cypress.io redirects an unknown slug to `https://docs.cypress.io/<slug>`, which
-// 404s, so only a page that loads counts as resolved.
+// 404s, so only a page that loads counts as resolved. `fetch` drops the redirect's
+// #fragment from `res.url`, so it is read from the Location header.
 const resolveShortLink = async (slug: string) => {
-  const res = await fetch(`https://on.cypress.io/${slug}`)
+  const redirect = await fetch(`https://on.cypress.io/${slug}`, { redirect: 'manual', signal: AbortSignal.timeout(15_000) })
+  const location = redirect.headers.get('location')
 
-  return res.ok ? res.url.split('?')[0] : null
+  if (!location) {
+    return null
+  }
+
+  const target = new URL(location, redirect.url)
+  const page = await fetch(target, { signal: AbortSignal.timeout(15_000) })
+
+  if (!page.ok) {
+    return null
+  }
+
+  const resolved = new URL(page.url)
+
+  resolved.search = ''
+  resolved.hash = target.hash
+
+  return resolved.toString()
+}
+
+// Keeps a large release from opening dozens of GitHub requests at once.
+export const mapLimit = async <T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) => {
+  const results: R[] = new Array(items.length)
+  let next = 0
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++
+
+      results[index] = await fn(items[index])
+    }
+  }))
+
+  return results
 }
 
 const tag = (text: string, name: string) => {
@@ -367,7 +406,7 @@ const main = async () => {
   }
 
   const unreadIssues: { issue: string, pr: number, reason: string }[] = []
-  const prs = await Promise.all(candidates.map(async (commit) => {
+  const prs = await mapLimit(candidates, 6, async (commit) => {
     const pr = await github(`repos/cypress-io/cypress/pulls/${commit.pr}`)
     const issues: string[] = getLinkedIssues(pr.body)
     const issueTexts = await Promise.all(issues.map(async (number) => {
@@ -399,7 +438,7 @@ ${files}
 </changed_files>
 </pull_request>`,
     }
-  }))
+  })
 
   const docsRules: string = await docs(`contents/docs/app/releases/AGENTS.md?ref=${DOCS_BASE}`, { raw: true })
   const system = SYSTEM(readFileSync(path.join(ROOT, 'guides/writing-the-cypress-changelog.md'), 'utf8'), docsRules, recentSections(mdx))

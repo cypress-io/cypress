@@ -76,7 +76,7 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 `yarn release` walks through steps 6 to 19 below on your machine, with your own credentials, and stops for you to check each step that needs it. Use it instead of the manual steps once the prerequisites and steps 1 to 5 are done. Run a step by hand instead when the script can't finish it, then run `yarn release` again so it continues from the next step.
 
 1. Do steps 1 to 5, and set the prerequisite environment variables. The changelog is drafted with your local `claude` CLI (Claude Code), signed in, or with the API when `ANTHROPIC_API_KEY` is set. Check that `npm whoami` prints your npm user and that `gh auth status` shows a login that can push to `cypress-io/cypress-documentation` and `cypress-io/cypress-docker-images` and create releases in `cypress-io/cypress`. The script uses that `gh` token, or `GH_TOKEN` if it's set.
-2. Check out the commit to release, with no uncommitted changes, and run `yarn release`, or `yarn release --branch vN` for a previous major. `yarn release --dry-run` lists the steps left without running any.
+2. Check out the commit to release, with no uncommitted changes, and run `yarn release`, or `yarn release --branch vN` for a previous major. `yarn release --dry-run` lists the steps left without running any. Add `--replace` only to overwrite binaries already in `desktop/X.Y.Z` from another commit, as `move-binaries --replace` does.
 
 The script:
 
@@ -85,8 +85,8 @@ The script:
 - Drafts the step 11 changelog section and commits it to cypress-documentation's `release/X.Y.Z` branch. It adds to the branch if it already exists, so other changes for the release stay, and opens a draft PR from it or comments on the PR already open. Claude writes the section from the pull requests with a user-facing type merged since the previous release, and the PR lists any it left out and anything it could not check. Edit it as step 11 describes.
 - Does step 6, then waits while you test the npm package (step 7) and publishes it (step 8).
 - Opens the step 12 Docker images PR. It sets `CYPRESS_VERSION` and, for a `develop` release, moves each browser to its latest stable version that has a Linux download and `GECKODRIVER_VERSION` to the latest geckodriver release.
-- Waits while you do steps 9 and 10, plus step 13 for a `develop` release, and merge the documentation PR, so the changelog section the release comments link to is live.
-- Does step 14, then steps 16 to 19. Step 16 is `develop` only, as is moving `latest`.
+- Waits while you do steps 9 and 10 and merge the documentation PR, so the changelog section the release comments link to is live.
+- Does steps 13 and 14, then steps 16 to 19. Steps 13 and 16 are `develop` only.
 
 It asks before anything it can't take back: publishing, moving `latest`, tagging, commenting and deploying. Its progress and a log are in `~/.cypress-release/<commit sha>`, so a stopped or failed run picks up where it left off. The version is saved there on the first run, because `get-next-version` gives the following version once `latest` moves.
 

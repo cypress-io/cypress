@@ -17,7 +17,8 @@ export type Workflow = { name: string, status: string, created_at: string }
 export type GitHub = (method: string, route: string, body?: unknown) => Promise<{ status: number, data: any }>
 
 type State = { sha: string, branch: string, version: string, done: string[] }
-type Context = State & { dir: string, githubToken: string, log: (line: string) => void }
+type Options = { replace: boolean }
+type Context = State & Options & { dir: string, githubToken: string, log: (line: string) => void }
 type Step = { id: string, title: string, developOnly?: boolean, run: (ctx: Context) => Promise<void> }
 
 class Stopped extends Error {}
@@ -36,7 +37,7 @@ export const unfinishedWorkflows = (workflows: Workflow[]) => {
 
   return [
     ...PLATFORM_WORKFLOWS.filter((name) => !newest.has(name)).map((name) => `${name} (never ran)`),
-    ...[...newest.values()].filter(({ status }) => status !== 'success').map(({ name, status }) => `${name} (${status})`),
+    ...[...newest.values()].filter(({ name, status }) => PLATFORM_WORKFLOWS.includes(name) && status !== 'success').map(({ name, status }) => `${name} (${status})`),
   ]
 }
 
@@ -223,6 +224,10 @@ export const workflowsFor = async (sha: string, branch: string, committedAt: str
       do {
         const res = await json(`https://circleci.com/api/v2/pipeline/${pipeline.id}/workflow${workflowPage ? `?page-token=${workflowPage}` : ''}`)
 
+        if (!res) {
+          throw new Error(`Could not list the CircleCI workflows of pipeline ${pipeline.number}`)
+        }
+
         workflows.push(...res.items)
         workflowPage = res.next_page_token ?? undefined
       } while (workflowPage)
@@ -317,10 +322,10 @@ const steps: Step[] = [
   {
     id: 'artifacts',
     title: 'Move the binaries to desktop/ and build the npm package',
-    async run ({ dir, sha, version, branch }) {
+    async run ({ dir, sha, version, branch, replace }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
       process.stdout.write('This needs an AWS SSO session (step 5 of the guide).\n')
-      run('yarn', ['prepare-release-artifacts', '--sha', sha, '--version', version, '--branch', branch])
+      run('yarn', ['prepare-release-artifacts', '--sha', sha, '--version', version, '--branch', branch, ...(replace ? ['--replace'] : [])])
       copyFileSync('/tmp/cypress-prod.tgz', path.join(dir, 'cypress-prod.tgz'))
     },
   },
@@ -417,9 +422,18 @@ export const remainingSteps = <T extends { id: string, developOnly?: boolean }>(
   return all.filter((step) => !done.includes(step.id) && (branch === 'develop' || !step.developOnly))
 }
 
+const ghToken = () => {
+  try {
+    return execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+  } catch {
+    throw new Error('Install the GitHub CLI and run `gh auth login`, or set GH_TOKEN.')
+  }
+}
+
 const main = async () => {
-  const { values: { branch = 'develop', 'dry-run': dryRun } } = parseArgs({
-    options: { 'branch': { type: 'string' }, 'dry-run': { type: 'boolean', default: false } },
+  const { values: { branch = 'develop', 'dry-run': dryRun, replace } } = parseArgs({
+    // --replace lets move-binaries overwrite binaries already in desktop/X.Y.Z from another commit.
+    options: { 'branch': { type: 'string' }, 'dry-run': { type: 'boolean', default: false }, 'replace': { type: 'boolean', default: false } },
   })
 
   npmTags(branch)
@@ -450,8 +464,8 @@ const main = async () => {
 
   mkdirSync(dir, { recursive: true })
 
-  const githubToken = process.env.GH_TOKEN ?? execFileSync('gh', ['auth', 'token'], { encoding: 'utf8' }).trim()
-  const ctx: Context = { ...state, dir, githubToken, log: (line) => appendFileSync(path.join(dir, 'release.log'), `${new Date().toISOString()} ${line}\n`) }
+  const githubToken = process.env.GH_TOKEN ?? ghToken()
+  const ctx: Context = { ...state, replace, dir, githubToken, log: (line) => appendFileSync(path.join(dir, 'release.log'), `${new Date().toISOString()} ${line}\n`) }
 
   for (const step of todo) {
     process.stdout.write(`\n== ${step.title}\n`)
@@ -476,5 +490,10 @@ const main = async () => {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  await main()
+  try {
+    await main()
+  } catch (err: any) {
+    process.stderr.write(`${err.message}\n`)
+    process.exitCode = 1
+  }
 }

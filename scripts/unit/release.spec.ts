@@ -12,7 +12,7 @@ describe('release', () => {
       { name: 'linux-arm64', status: 'success', created_at: '2026-12-10T02:00:00Z' },
       { name: 'darwin-x64', status: 'success', created_at: '2026-12-10T02:00:00Z' },
       { name: 'darwin-arm64', status: 'running', created_at: '2026-12-10T02:00:00Z' },
-      { name: 'setup', status: 'success', created_at: '2026-12-10T02:00:00Z' },
+      { name: 'setup-workflow', status: 'failed', created_at: '2026-12-10T02:00:00Z' },
     ])).toEqual(['windows (never ran)', 'darwin-arm64 (running)'])
   })
 
