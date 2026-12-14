@@ -1691,6 +1691,29 @@ declare namespace Cypress {
     getByRole<E extends Node = HTMLElement>(role: import('./aria-query').ARIARole | (string & {}), options?: Partial<GetByRoleOptions>): Chainable<JQuery<E>>
 
     /**
+     * Get every element whose own text matches `text`. An element's own text
+     * is its direct text, not counting the text of its children, so
+     * `<button>Save <b>draft</b></button>` has the text "Save". Text inside
+     * `<script>` and `<style>` is skipped, and a submit, button or reset
+     * `<input>` is matched by its value.
+     *
+     * A string must match the whole text, after trimming and collapsing
+     * whitespace, unless `exact` is `false`. A regular expression is tested
+     * against the text, and a function is called with the text and the element.
+     *
+     * To match text split across elements, use `cy.contains()`.
+     *
+     * Chained off an element, it searches that element's descendants.
+     *
+     * @see https://on.cypress.io/getbytext
+     * @example
+     *    cy.getByText('Order placed').should('be.visible')
+     *    cy.getByText(/^\d+ items? in your cart$/)
+     *    cy.get('[role=dialog]').getByText('delete', { exact: false })
+     */
+    getByText<E extends Node = HTMLElement>(text: string | number | RegExp | ((text: string, element: Element | null) => boolean), options?: Partial<GetByTextOptions>): Chainable<JQuery<E>>
+
+    /**
      * Get a browser cookie by its name.
      *
      * @see https://on.cypress.io/getcookie
@@ -3035,6 +3058,17 @@ declare namespace Cypress {
      * @default true for roles that HTML has an element for
      */
     native: boolean
+  }
+
+  interface GetByTextOptions extends Loggable, Timeoutable, Shadow {
+    /**
+     * Whether a string must match the whole text, with the same case. Set it
+     * to `false` to match text that contains the string, ignoring case. Has
+     * no effect on a regular expression or a function.
+     *
+     * @default true
+     */
+    exact: boolean
   }
 
   /**

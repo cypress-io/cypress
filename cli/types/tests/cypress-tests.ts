@@ -953,6 +953,31 @@ cy
   cy.getByRole('button', options)
 }
 
+// CypressGetByTextTests
+{
+  cy.getByText('Order placed') // $ExpectType Chainable<JQuery<HTMLElement>>
+  cy.getByText<HTMLButtonElement>('Save') // $ExpectType Chainable<JQuery<HTMLButtonElement>>
+  cy.getByText(/order placed/i)
+  cy.getByText(42)
+  cy.getByText((text, element) => {
+    text // $ExpectType string
+    element // $ExpectType Element | null
+
+    return text.startsWith('Order')
+  })
+
+  cy.getByText('order', { exact: false, log: false, timeout: 100, includeShadowDom: true })
+  cy.get('form').getByText('Save').click()
+  cy.getByText() // $ExpectError
+  cy.getByText({}) // $ExpectError
+  cy.getByText('Save', { exact: 'no' }) // $ExpectError
+  cy.getByText('Save', { selector: 'button' }) // $ExpectError
+
+  const options: Partial<Cypress.GetByTextOptions> = { exact: false }
+
+  cy.getByText('save', options)
+}
+
 // https://github.com/cypress-io/cypress/pull/5574
 // CypressLocationTests
 {

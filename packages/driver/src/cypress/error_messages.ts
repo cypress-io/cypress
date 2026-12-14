@@ -662,6 +662,13 @@ export default {
       no_native_element: `${cmd('getByRole')} was passed \`native: true\`, but HTML has no native element with the role \`{{role}}\`, so only a \`role\` attribute can give an element that role. Remove \`native: true\` to find it.`,
       native_hint: 'Some elements have the role "{{role}}" only through a `role` attribute, so they were skipped. The native elements for this role are: {{tags}}. To include elements with a `role` attribute, pass `{ native: false }`.',
     },
+
+    getByText: {
+      docsUrl: 'https://on.cypress.io/getbytext',
+      invalid_text: `${cmd('getByText')} requires the text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
+      option_hint: ' To narrow the results by `{{option}}`, use {{alternative}} instead.',
+      split_text_hint: 'The text is on the page, but split across more than one element, such as a `<b>` inside a `<button>`. `cy.getByText()` matches the text of one element at a time, not counting the text of its children. To match text across elements, use `cy.contains()`.',
+    },
   },
 
   getCookie: {

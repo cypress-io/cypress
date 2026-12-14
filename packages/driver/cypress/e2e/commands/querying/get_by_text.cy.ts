@@ -1,0 +1,248 @@
+describe('src/cy/commands/querying/get_by_text', () => {
+  const { _ } = Cypress
+
+  beforeEach(() => {
+    cy.visit('/fixtures/get_by_text.html')
+  })
+
+  const ids = ($el: JQuery) => $el.toArray().map((el) => el.id)
+
+  context('matching', () => {
+    it('finds an element by its whole text', () => {
+      cy.getByText('Order summary').should('have.id', 'basic-heading')
+    })
+
+    it('trims the text and collapses whitespace before matching', () => {
+      cy.getByText('Order placed').should('have.id', 'spaced')
+    })
+
+    it('needs the whole text, with the same case, by default', () => {
+      cy.getByText('Order').should('not.exist')
+      cy.getByText('order placed today').should('not.exist')
+    })
+
+    it('matches part of the text, ignoring case, with exact: false', () => {
+      cy.get('#basic').getByText('order placed', { exact: false }).then(($el) => {
+        expect(ids($el)).to.deep.eq(['spaced', 'case'])
+      })
+    })
+
+    it('tests a regular expression against the text', () => {
+      cy.getByText(/placed today$/i).should('have.id', 'case')
+    })
+
+    it('matches a number as text', () => {
+      cy.getByText(42).should('have.id', 'number')
+    })
+
+    it('calls a function with the text and the element', () => {
+      cy.getByText((text, element) => text === 'Order summary' && element?.tagName === 'H2').should('have.id', 'basic-heading')
+    })
+
+    it('matches only an element\'s own text, not its children\'s', () => {
+      cy.getByText('Save').should('have.id', 'split-button')
+      cy.getByText('draft').should('have.id', 'draft')
+      cy.getByText('Save draft').should('not.exist')
+    })
+
+    it('matches a submit, button or reset input by its value', () => {
+      cy.getByText('Submit order').then(($el) => {
+        expect(ids($el)).to.deep.eq(['submit-input'])
+      })
+    })
+
+    it('does not match text inside a script', () => {
+      cy.getByText('window.scriptText = \'Script text\'', { exact: false }).should('not.exist')
+    })
+
+    it('matches elements that are not visible', () => {
+      cy.getByText('Hidden text').should('have.id', 'hidden-text').and('not.be.visible')
+    })
+
+    it('yields every match, in document order', () => {
+      cy.getByText('Total').then(($el) => {
+        expect(ids($el)).to.deep.eq(['first-total', 'second-total'])
+      })
+    })
+
+    it('matches every element with a global regular expression', () => {
+      cy.getByText(/Total/g).should('have.length', 2)
+    })
+  })
+
+  context('scope', () => {
+    it('searches inside .within()', () => {
+      cy.get('#nested').within(() => {
+        cy.getByText('Total').should('have.id', 'second-total')
+      })
+    })
+
+    it('searches a chained subject', () => {
+      cy.get('#repeated').getByText('Total').should('have.length', 2)
+    })
+
+    it('does not match the subject itself', () => {
+      cy.get('#first-total').getByText('Total').should('not.exist')
+    })
+
+    it('searches shadow roots with includeShadowDom', () => {
+      cy.getByText('Shadow text').should('not.exist')
+      cy.getByText('Shadow text', { includeShadowDom: true }).should('have.id', 'shadow-text')
+      cy.get('#shadow-host').shadow().getByText('Shadow text').should('have.id', 'shadow-text')
+    })
+  })
+
+  context('retries', () => {
+    it('retries until an element appears', () => {
+      cy.getByText('Add message').click()
+      cy.getByText('Saved').should('have.id', 'message')
+    })
+
+    it('retries until the text changes', () => {
+      cy.get('#number').then(($el) => {
+        setTimeout(() => {
+          $el.text('43')
+        }, 100)
+      })
+
+      cy.getByText('43').should('have.id', 'number')
+    })
+  })
+
+  context('logging', () => {
+    beforeEach(function () {
+      this.logs = []
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.name === 'getByText') {
+          this.lastLog = log
+          this.logs.push(log)
+        }
+      })
+    })
+
+    it('logs the text and options', function () {
+      cy.getByText('order', { exact: false }).then(function ($el) {
+        const { lastLog } = this
+
+        expect(lastLog.get('message')).to.eq('order, {exact: false}')
+        expect(lastLog.get('type')).to.eq('parent')
+        expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+      })
+    })
+
+    it('logs as a child command when chained', function () {
+      cy.get('#repeated').getByText('Total').then(function () {
+        expect(this.lastLog.get('type')).to.eq('child')
+      })
+    })
+
+    it('includes the query in the console props', function () {
+      cy.get('#basic').getByText('Order summary').then(function ($el) {
+        const consoleProps = this.lastLog.invoke('consoleProps')
+
+        expect(consoleProps.name).to.eq('getByText')
+        expect(consoleProps.props).to.deep.eq({
+          Text: 'Order summary',
+          'Applied To': cy.$$('#basic').get(0),
+          Yielded: $el.get(0),
+          Elements: 1,
+        })
+      })
+    })
+  })
+
+  context('errors', {
+    defaultCommandTimeout: 100,
+  }, () => {
+    const expectError = (message: string, done: Mocha.Done, check?: (err: Cypress.CypressError) => void) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include(message)
+        check?.(err)
+        done()
+      })
+    }
+
+    _.each([
+      {
+        title: 'throws when the text is not a matcher',
+        args: [{}],
+        message: '`cy.getByText()` requires the text to find as its first argument: a string, number, regular expression, or function. You passed: `{}`',
+      },
+      {
+        title: 'throws when the text is blank',
+        args: ['  '],
+        message: '`cy.getByText()` requires the text to find as its first argument',
+      },
+      {
+        title: 'throws when the options are not an object',
+        args: ['Total', true],
+        message: '`cy.getByText()` only accepts an options object as its second argument. You passed: `true`',
+      },
+      {
+        title: 'throws when exact is not a boolean',
+        args: ['Total', { exact: 'no' }],
+        message: '`cy.getByText()` only accepts a `boolean` for its `exact` option. You passed: `no`',
+      },
+      {
+        title: 'points to .filter() for the selector option',
+        args: ['Total', { selector: 'p' }],
+        message: '`cy.getByText()` does not accept the `selector` option. To narrow the results by `selector`, use `.filter()` with that selector instead. It accepts: `exact`, `timeout`, `log`, `includeShadowDom`.',
+      },
+      {
+        title: 'points to a function matcher for the normalizer option',
+        args: ['Total', { normalizer: (text) => text }],
+        message: 'To narrow the results by `normalizer`, use a function as the text matcher instead.',
+      },
+    ], ({ title, args, message }) => {
+      it(title, (done) => {
+        expectError(message, done)
+
+        // @ts-expect-error the arguments are invalid on purpose
+        cy.getByText(...args)
+      })
+    })
+
+    it('describes what it looked for and where', (done) => {
+      expectError('Expected to find an element with the text "Missing" within the element: <section#basic>, but never did.', done, (err) => {
+        expect(err.docsUrl).to.eq('https://on.cypress.io/getbytext')
+        expect(err.message).not.to.include('cy.contains()')
+      })
+
+      cy.get('#basic').getByText('Missing')
+    })
+
+    it('describes a partial match', (done) => {
+      expectError('Expected to find an element whose text contains "missing", but never did.', done)
+
+      cy.getByText('missing', { exact: false })
+    })
+
+    it('shows a regular expression as written', (done) => {
+      expectError('Expected to find an element with text matching /missing/i, but never did.', done)
+
+      cy.getByText(/missing/i)
+    })
+
+    it('points to cy.contains() when the text is split across elements', (done) => {
+      expectError('Expected to find an element with the text "Save draft", but never did.', done, (err) => {
+        expect(err.message).to.include('The text is on the page, but split across more than one element')
+        expect(err.message).to.include('use `cy.contains()`')
+      })
+
+      cy.getByText('Save draft')
+    })
+
+    it('describes an element that was expected not to exist', (done) => {
+      expectError('Expected not to find an element with the text "Order summary", but continuously found it.', done)
+
+      cy.getByText('Order summary').should('not.exist')
+    })
+
+    it('fails when chained off a subject that is not an element', (done) => {
+      expectError('`cy.getByText()` failed because it requires', done)
+
+      cy.wrap('text').getByText('Total')
+    })
+  })
+})
