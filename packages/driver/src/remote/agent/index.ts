@@ -61,9 +61,15 @@ import type {
   ResolveArgs,
   ResolveResult,
   RoleMiss,
+  SnapshotArgs,
+  SnapshotCanvasesArgs,
+  SnapshotSerializeArgs,
+  SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
+import { REMOTE_FIELD_SET_EVENT } from '@packages/types/src/injection'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, serializeCapture, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -319,7 +325,12 @@ const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveR
 
 // The server reads the element by reference to ask CDP which frame it owns, or
 // the string as the reason there isn't one
-const frameOwner = (steps: readonly QueryStep[]): HTMLElement | string => {
+const frameOwner = (steps: readonly QueryStep[]): Element | string => {
+  // a snapshot names the cross-origin iframes it found by index
+  if (isSnapshotFrameSteps(steps)) {
+    return snapshotFrameOwner(steps)
+  }
+
   const el = runSteps(steps).get(0)
 
   if (!el) {
@@ -639,7 +650,15 @@ const runScroll = (target, to, scroll: ScrollOptions) => {
   return new Bluebird((resolve, reject) => {
     $(asScrollContainer(target)).scrollTo(to, {
       ...scroll,
-      done: () => resolve(null),
+      done: () => {
+        const container = target === window ? undefined : $(target).get(0)
+
+        if (container) {
+          noteScrolled(container)
+        }
+
+        resolve(null)
+      },
       fail: () => {
         try {
           $errUtils.throwErrByPath('scrollTo.animation_failed')
@@ -879,6 +898,13 @@ const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, p
   }
 
   const returned = fn.apply(parent, args.map(fromDriverValue))
+
+  // The page's own report of a field a script set patches the main world, which the agent's world
+  // doesn't share, so a method such as stepUp or setRangeText called here is reported here
+  if (parent?.nodeType === Node.ELEMENT_NODE) {
+    parent.dispatchEvent(new Event(REMOTE_FIELD_SET_EVENT, { composed: true }))
+  }
+
   // a promise can't cross as JSON, so .invoke() yields what it resolves to
   const value = await returned
 
@@ -949,8 +975,51 @@ const serializeError = (err: any): AgentError => {
   }
 }
 
+// A subject inside an iframe below the AUT, which the server marks before a snapshot so the
+// capture of its frame can highlight it. Keyed by mark, since a capture can start while an earlier
+// one is still reaching this frame.
+const KEPT_MARKS = 8
+const snapshotMarks = new Map<string, Element[]>()
+
+// the subject was found with these steps just before, so failing now only costs the highlight
+const subjectElements = (steps: QueryStep[]) => {
+  try {
+    return runSteps(steps).toArray()
+  } catch (err) {
+    return []
+  }
+}
+
+const snapshot = (context: AgentContext, { capture, steps, mark }: SnapshotArgs) => {
+  const highlight = new Set<Element>(steps?.length ? subjectElements(steps) : [])
+
+  if (mark) {
+    snapshotMarks.get(mark)?.forEach((el) => highlight.add(el))
+    snapshotMarks.delete(mark)
+  }
+
+  return captureForServer(capture, highlight, mark)
+}
+
+const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
+  snapshotMarks.set(mark, subjectElements(steps))
+
+  // a capture that never reached this frame leaves its mark behind
+  for (const old of snapshotMarks.keys()) {
+    if (snapshotMarks.size <= KEPT_MARKS) break
+
+    snapshotMarks.delete(old)
+  }
+
+  return null
+}
+
 const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
+  snapshot,
+  snapshotMark,
+  snapshotSerialize: (context: AgentContext, { capture, known }: SnapshotSerializeArgs) => serializeCapture(capture, known),
+  snapshotCanvases: (context: AgentContext, { capture }: SnapshotCanvasesArgs) => captureCanvases(capture),
   click: (context: AgentContext, args: ClickArgs) => click(context, args),
   check,
   type,
@@ -976,13 +1045,17 @@ const methods = {
 
 let testAttempt: string | undefined
 
-const call = async (method: keyof typeof methods, context: AgentContext, args: any): Promise<AgentResponse<unknown>> => {
+const prepare = (context: AgentContext) => {
   shim.setContext(context)
 
   if (context.testAttempt !== testAttempt) {
     testAttempt = context.testAttempt
     state('keyboardModifiers', null)
   }
+}
+
+const call = async (method: keyof typeof methods, context: AgentContext, args: any): Promise<AgentResponse<unknown>> => {
+  prepare(context)
 
   // the driver hears about the navigation from the browser too, but only after the next command may have started
   let navigating = false
@@ -1001,4 +1074,12 @@ const call = async (method: keyof typeof methods, context: AgentContext, args: a
   }
 }
 
-window[AGENT_GLOBAL] = { call, frameOwner }
+// The server passes these by reference to a function in the page's main world: the document,
+// which picks the frame to run in, then what the steps found
+const pageTargets = (context: AgentContext, steps: readonly QueryStep[]): Node[] => {
+  prepare(context)
+
+  return [document, ...runSteps(steps).toArray()]
+}
+
+window[AGENT_GLOBAL] = { call, frameOwner, pageTargets }

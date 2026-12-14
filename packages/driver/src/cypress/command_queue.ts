@@ -90,7 +90,8 @@ function retryQuery (command: $Command, ret: any, cy: $Cy) {
   const options = {
     timeout: command.get('timeout'),
     error: null,
-    _log: command.get('_log'),
+    // the log a remote subject's resolved elements are recorded on, for its snapshot to highlight
+    _log: command.get('_log') ?? command.getLastLog(),
   }
 
   const onRetry = () => {

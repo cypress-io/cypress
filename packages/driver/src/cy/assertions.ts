@@ -189,6 +189,8 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
 
     if ($dom.isElement(value)) {
       obj.$el = $dom.wrap(value)
+    } else if (isElementSnapshot(value)) {
+      obj.$el = value
     }
 
     // `verifying` represents whether we're deciding whether or not to resolve

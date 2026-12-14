@@ -36,6 +36,9 @@
   <!-- empty, for .invoke('insertRow'), which adds a row each time it's called -->
   <table id="table"></table>
 
+  <!-- its value is a class property, which only the page's own world sees -->
+  <audit-slider id="slider"></audit-slider>
+
   <div role="button" id="role-button">Role button</div>
   <div id="host"></div>
 
@@ -75,6 +78,13 @@
     window.addEventListener('resize', () => status(`width:${window.innerWidth}`))
 
     byId('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In shadow</button>'
+
+    customElements.define('audit-slider', class extends HTMLElement {
+      value = 40
+    })
+    // app state the page keeps on its own objects, as a framework does
+    window.auditStore = { getState: () => ({ users: { 7: { name: 'Ada Lovelace' } } }) }
+    byId('list').__vue_app__ = { config: { globalProperties: { $store: { state: { user: 'Grace Hopper' } } } } }
 
     localStorage.setItem('audit', 'local')
     sessionStorage.setItem('audit', 'session')

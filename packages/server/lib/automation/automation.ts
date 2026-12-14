@@ -9,6 +9,7 @@ import { automationCookieToToughCookie, cookieJar, tryCanonicalDomain, writtenTo
 import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/service-worker-manager'
 import Debug from 'debug'
 import { AutomationNotImplemented } from './automation_not_implemented'
+import { remoteSnapshots } from './commands/remote_snapshot'
 
 const debug = Debug('cypress:server:automation')
 
@@ -251,6 +252,14 @@ export class Automation {
         case 'remote:dialog':
         case 'remote:navigation':
           return data
+        case 'remote:snapshot':
+          return remoteSnapshots.capture(automate, data)
+        case 'remote:snapshot:settle':
+          return remoteSnapshots.settle(data.id)
+        case 'remote:snapshots:clear':
+          return remoteSnapshots.clear()
+        case 'remote:snapshots:delete':
+          return remoteSnapshots.delete(data.ids)
         default:
           return automate(data)
       }

@@ -29,7 +29,8 @@ it('renders empty Board', () => {
   .find('.square')
   .eq(0)
   .click()
-  .then(() => {
+
+  cy.then(() => {
     expect(onPlay).to.have.been.called
   })
 })

@@ -122,6 +122,39 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
     cy.get('#basic').its('files.0.size').should('eq', 3)
   })
 
+  context('an action that fails its checks', () => {
+    const timeout = 100
+    const failures: [string, (subject: Cypress.Chainable<JQuery<HTMLElement>>) => unknown, string][] = [
+      ['submit', (subject) => subject.submit({ timeout }), '`cy.submit()` can only be called on a `<form>`'],
+      ['trigger', (subject) => subject.trigger('mouseover', { timeout }), '`cy.trigger()` can only be called on a single element'],
+      ['blur', (subject) => subject.blur({ timeout }), '`cy.blur()` can only be called when there is a currently focused element'],
+    ]
+
+    for (const [name, act, message] of failures) {
+      it(`fails its own log with the error, for .${name}()`, (done) => {
+        const logs: Cypress.Log[] = []
+
+        cy.on('log:added', (attrs, log) => {
+          if (attrs.name === name) {
+            logs.push(log)
+          }
+        })
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include(message)
+          expect(logs).to.have.length(1)
+          expect(logs[0].get('state')).to.eq('failed')
+          expect(logs[0].get('error')).to.eq(err)
+
+          done()
+        })
+
+        cy.get('a[data-cy="dom-link"]').click()
+        act(cy.get<HTMLElement>(name === 'blur' ? '#input' : 'input'))
+      })
+    }
+  })
+
   context('commands that read or navigate the AUT', () => {
     beforeEach(() => {
       cy.get('a[data-cy="dom-link"]').click()

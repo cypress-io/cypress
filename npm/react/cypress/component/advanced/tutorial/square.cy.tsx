@@ -21,9 +21,8 @@ describe('Square', () => {
     // initially button is blank
     cy.get(selector).should('have.text', '')
     // but it changes text on click
-    cy.get(selector)
-    .click()
-    .should('have.text', 'X')
+    cy.get(selector).click()
+    cy.get(selector).should('have.text', 'X')
   })
 
   it('looks good', () => {
