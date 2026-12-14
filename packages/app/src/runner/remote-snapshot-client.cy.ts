@@ -75,9 +75,31 @@ describe('remote snapshot client', () => {
     cy.get('@markup.all').should('have.length', 1)
   })
 
-  it('names a canvas image by an absolute URL on the runner\'s origin', () => {
+  it('reads a canvas image once for every time it is drawn', () => {
+    const client = createRemoteSnapshotClient('__cypress')
+    const image = '9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56'
+
+    cy.intercept(`/__cypress/remote-snapshots/images/${image}`, { fixture: 'remote-snapshot-canvas.png,null', headers: { 'content-type': 'image/png' } }).as('image')
+
+    cy.then(() => Promise.all([client.image(image), client.image(image)])).then(([first, again]) => {
+      expect(again).to.eq(first)
+      expect(first.type).to.eq('image/png')
+    })
+
+    cy.get('@image.all').should('have.length', 1)
+  })
+
+  it('says a canvas image the server refuses can\'t be read', () => {
     const client = createRemoteSnapshotClient('__cypress')
 
-    expect(client.imageUrl('9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56')).to.eq(`${window.location.origin}/__cypress/remote-snapshots/images/9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56`)
+    cy.intercept('/__cypress/remote-snapshots/images/*', { statusCode: 403 })
+
+    cy.then(() => {
+      return client.image('9b2e6c1a-4f3d-4e8b-a5c7-1d0f2b3e4a56').then(() => {
+        throw new Error('expected the read to fail')
+      }, (err: Error) => {
+        expect(err.message).to.eq('the server answered 403')
+      })
+    })
   })
 })
