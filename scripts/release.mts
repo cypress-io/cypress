@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stdin, stdout } from 'node:process'
@@ -21,7 +21,23 @@ type Options = { replace: boolean }
 type Context = State & Options & { dir: string, githubToken: string }
 export type Need = 'github' | 'claude' | 'aws' | 'cloudflare' | 'npm' | 'cypress-bot'
 
-type Step = { id: string, title: string, developOnly?: boolean, needs?: Need[], run: (ctx: Context) => Promise<void> }
+type Step = {
+  id: string
+  title: string
+  developOnly?: boolean
+  needs?: Need[]
+  run: (ctx: Context) => Promise<void>
+  // Copies what the step produced into the release folder for later steps; `--skip` runs it too, for a step done by hand.
+  save?: (ctx: Pick<Context, 'dir' | 'version'>) => void
+}
+
+const readOutput = (file: string) => {
+  if (!existsSync(file)) {
+    throw new Stopped(`${file} doesn't exist. Run the step, by hand or with \`yarn release\`, so that it writes the file.`)
+  }
+
+  return readFileSync(file)
+}
 
 class Stopped extends Error {}
 
@@ -430,6 +446,23 @@ const github = (token: string): GitHub => {
   }
 }
 
+const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version'>) => {
+  const data = readOutput('/tmp/releaseData/releaseData.json')
+  const { nextVersion } = JSON.parse(data.toString())
+
+  if (nextVersion !== version) {
+    throw new Error(`The release data is for ${nextVersion}, not ${version}`)
+  }
+
+  writeFileSync(path.join(dir, 'releaseData.json'), data)
+  say(`Saved the release data for ${version} to ${path.join(dir, 'releaseData.json')}.`)
+}
+
+const savePackage = ({ dir }: Pick<Context, 'dir' | 'version'>) => {
+  writeFileSync(path.join(dir, 'cypress-prod.tgz'), readOutput('/tmp/cypress-prod.tgz'))
+  say(`Saved the npm package to ${path.join(dir, 'cypress-prod.tgz')}.`)
+}
+
 const steps: Step[] = [
   {
     id: 'check',
@@ -506,19 +539,12 @@ const steps: Step[] = [
     id: 'release-data',
     title: 'Save the issues and pull requests in the release',
     needs: ['github'],
-    async run ({ dir, githubToken, version }) {
+    async run (ctx) {
       // It covers what merged after `latest`, so it has to be saved before `latest` moves.
-      run('node', ['scripts/semantic-commits/save-binary-release-data.js'], { GH_TOKEN: githubToken })
-
-      const data = JSON.parse(readFileSync('/tmp/releaseData/releaseData.json', 'utf8'))
-
-      if (data.nextVersion !== version) {
-        throw new Error(`The release data is for ${data.nextVersion}, not ${version}`)
-      }
-
-      copyFileSync('/tmp/releaseData/releaseData.json', path.join(dir, 'releaseData.json'))
-      say(`Saved the release data for ${version} to ${path.join(dir, 'releaseData.json')}.`)
+      run('node', ['scripts/semantic-commits/save-binary-release-data.js'], { GH_TOKEN: ctx.githubToken })
+      saveReleaseData(ctx)
     },
+    save: saveReleaseData,
   },
   {
     id: 'changelog',
@@ -532,13 +558,15 @@ const steps: Step[] = [
     id: 'artifacts',
     title: 'Move the binaries to desktop/ and build the npm package',
     needs: ['aws', 'cloudflare'],
-    async run ({ dir, sha, version, branch, replace }) {
+    async run (ctx) {
+      const { sha, version, branch, replace } = ctx
+
       requireEnv('CF_TOKEN', 'CF_ZONEID')
       await ensureAwsSession()
       run('yarn', ['prepare-release-artifacts', '--sha', sha, '--version', version, '--branch', branch, ...(replace ? ['--replace'] : [])])
-      copyFileSync('/tmp/cypress-prod.tgz', path.join(dir, 'cypress-prod.tgz'))
-      say(`Saved the npm package to ${path.join(dir, 'cypress-prod.tgz')}.`)
+      savePackage(ctx)
     },
+    save: savePackage,
   },
   {
     id: 'test-package',
@@ -705,6 +733,16 @@ const main = async () => {
     const [step] = todo
 
     await confirm(`Mark ${label(step)} as done without running it?`)
+
+    try {
+      step.save?.({ dir, version: state.version })
+    } catch (err: any) {
+      process.stderr.write(`\nCould not skip ${label(step)}:\n${err.message}\n`)
+      process.exitCode = 1
+
+      return
+    }
+
     state.done.push(step.id)
     writeFileSync(statePath, JSON.stringify(state, null, 2))
     todo.shift()
