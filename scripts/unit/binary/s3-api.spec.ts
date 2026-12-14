@@ -76,10 +76,16 @@ describe('s3-api', () => {
       expect(await s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(err))).toBeNull()
     })
 
-    it('rejects on any other error', async () => {
-      const err = Object.assign(new Error('Forbidden'), { name: 'Forbidden', $metadata: { httpStatusCode: 403 } })
+    it('rejects with the permissions it needs when access is denied', async () => {
+      const err = Object.assign(new Error('UnknownError'), { name: 'Forbidden', $metadata: { httpStatusCode: 403 } })
 
-      await expect(s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(err))).rejects.toThrow('Forbidden')
+      await expect(s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(err))).rejects.toThrow('Access denied checking cdn.cypress.io/desktop/16.5.1/darwin-arm64/cypress.zip. Telling an existing object from a missing one needs s3:GetObject on it and s3:ListBucket on cdn.cypress.io.')
+    })
+
+    it('rejects on any other error', async () => {
+      const err = Object.assign(new Error('SlowDown'), { name: 'SlowDown', $metadata: { httpStatusCode: 503 } })
+
+      await expect(s3helpers.findUserMetadata('cdn.cypress.io', 'desktop/16.5.1/darwin-arm64/cypress.zip', s3Answering(err))).rejects.toThrow('SlowDown')
     })
   })
 

@@ -95,7 +95,7 @@ If a workflow failed on a flake, rerun it until it passes, then rerun the `relea
 These are CircleCI, AWS, npm and GitHub settings, not code:
 
 - **`test-runner:release` context**: restricted to the release group, with an expression restriction that allows only `develop` and `vN` branches. It holds `ANTHROPIC_API_KEY`, `CF_TOKEN`, `CF_ZONEID`, `RELEASE_GITHUB_TOKEN` and `RELEASE_GIT_AUTHOR`. An approval from someone outside the group fails at the next job that uses the context.
-- **AWS access**: `release-prepare-artifacts` and `release-update-manifest` also use the `test-runner:upload` context, whose keys upload the beta binaries. Those keys need write access to `desktop/` on `cdn.cypress.io`, where the binaries and the manifest go, not only `beta/`.
+- **AWS access**: `release-prepare-artifacts` and `release-update-manifest` also use the `test-runner:upload` context, whose keys upload the beta binaries. Those keys need write access to `desktop/` on `cdn.cypress.io`, where the binaries and the manifest go, not only `beta/`. They also need `s3:GetObject` on `desktop/` and `s3:ListBucket` on the bucket for that prefix: `move-binaries` checks each destination before copying, and without `s3:ListBucket` S3 answers 403 for a missing binary, which stops the release.
 - **`RELEASE_GITHUB_TOKEN`**: a token that can create tags and releases in `cypress-io/cypress` and push to its `gh-pages` branch, and push branches and open pull requests in `cypress-io/cypress-docker-images` and `cypress-io/cypress-documentation`.
 - **`RELEASE_GIT_AUTHOR`**: the `Name <email>` the `gh-pages` deploy commits are authored as, matching the owner of `RELEASE_GITHUB_TOKEN`.
 

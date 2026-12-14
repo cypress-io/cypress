@@ -149,6 +149,11 @@ export const s3helpers = {
         return null
       }
 
+      // Without s3:ListBucket, S3 answers 403 for a missing key too, so this can't be read as "missing".
+      if (err?.$metadata?.httpStatusCode === 403) {
+        throw new Error(`Access denied checking ${bucket}/${key}. Telling an existing object from a missing one needs s3:GetObject on it and s3:ListBucket on ${bucket}.`)
+      }
+
       throw err
     })
   },
