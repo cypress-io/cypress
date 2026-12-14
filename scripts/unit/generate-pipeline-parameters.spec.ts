@@ -45,7 +45,7 @@ const git = (cwd: string, ...args: string[]) => {
   execFileSync('git', ['-c', 'user.name=Jordan Avery', '-c', 'user.email=jordan.avery@example.com', ...args], { cwd, env: isolatedEnv(), stdio: 'ignore' })
 }
 
-// Runs the script the way a webhook push to develop does, so it diffs against
+// Runs the script the way a GitHub push to develop does, so it diffs against
 // HEAD~1 and never fetches from GitHub.
 const parametersForChange = (changedFile: string) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-params-'))
@@ -61,7 +61,7 @@ const parametersForChange = (changedFile: string) => {
     const { status, stdout, stderr } = spawnSync('bash', [script], {
       cwd,
       encoding: 'utf8',
-      env: { ...isolatedEnv(), CIRCLE_BRANCH: 'develop', TRIGGER_SOURCE: 'webhook', BASE_REVISION: '', RUN_ALL_JOBS: 'false' },
+      env: { ...isolatedEnv(), CIRCLE_BRANCH: 'develop', TRIGGER_TYPE: 'github_oauth', BASE_REVISION: '', RUN_ALL_JOBS: 'false' },
     })
 
     expect(status, stderr).toBe(0)
