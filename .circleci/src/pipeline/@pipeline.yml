@@ -3206,7 +3206,9 @@ jobs:
     <<: *defaults
     steps:
       - restore_cached_workspace
-      - run: node ./scripts/semantic-commits/save-binary-release-data.js
+      - run:
+          name: Save the issues and pull requests in the release
+          command: GH_TOKEN="$RELEASE_GITHUB_TOKEN" node ./scripts/semantic-commits/save-binary-release-data.js
       - persist_to_workspace:
           root: /tmp
           paths:

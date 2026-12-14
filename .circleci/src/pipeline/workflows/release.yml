@@ -43,6 +43,7 @@ jobs:
         - release-node-modules-install
 
   - release-save-release-data:
+      context: test-runner:release
       requires:
         - release-node-modules-install
 
@@ -66,6 +67,7 @@ jobs:
       type: approval
       requires:
         - approve-npm-published
+        - release-save-release-data
 
   - release-tag-and-github-release:
       context: test-runner:release
