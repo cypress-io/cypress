@@ -488,13 +488,6 @@ const steps: Step[] = [
     id: 'check',
     title: 'Check that this commit can be released',
     async run ({ sha, branch, version }) {
-      run('git', ['fetch', 'origin', branch])
-
-      if (spawnSync('git', ['merge-base', '--is-ancestor', sha, `origin/${branch}`], { cwd: ROOT }).status !== 0) {
-        throw new Error(`${sha} is not on origin/${branch}`)
-      }
-
-      say(`${sha.slice(0, 10)} is on origin/${branch}.`)
       say(`Looking up the CircleCI workflows for ${sha.slice(0, 10)}...`)
 
       const workflows = await workflowsFor(sha, branch, git('show', '-s', '--format=%cI', sha))
@@ -731,6 +724,19 @@ const main = async () => {
   }
 
   const sha = git('rev-parse', 'HEAD')
+
+  run('git', ['fetch', 'origin', branch])
+
+  if (spawnSync('git', ['merge-base', '--is-ancestor', sha, `origin/${branch}`], { cwd: ROOT }).status !== 0) {
+    const problem = `${sha} is not on origin/${branch}. Check out the commit to release from ${branch} and run this again.`
+
+    if (!dryRun) {
+      throw new Error(problem)
+    }
+
+    say(`Warning: ${problem}`)
+  }
+
   const dir = path.join(homedir(), '.cypress-release', sha)
   const statePath = path.join(dir, 'state.json')
   // Once `latest` moves, get-next-version gives the following version, so a resumed release reuses the saved one.
@@ -748,6 +754,7 @@ const main = async () => {
 
   say(`Releasing cypress@${state.version} from ${branch} at ${sha}`)
   say(`Progress is saved in ${dir}.`)
+  say('Plan:')
   say(all.map((step) => `  ${state.done.includes(step.id) ? 'done' : '    '}  ${label(step)}`).join('\n'))
   say(todo.length ? '' : 'Nothing left to do.')
 
