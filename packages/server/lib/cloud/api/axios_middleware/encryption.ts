@@ -59,7 +59,7 @@ const maybeDecryptErrorResponse = async (err: AxiosError<any> | Error & { error?
           err.response.data = await enc.decryptResponse(err.response.data, encryptionKey)
         }
       } catch (e) {
-        if (err.status && err.status >= 500 || err.status === 404) {
+        if ((err.status && err.status >= 500) || err.status === 404) {
           throw err
         }
 

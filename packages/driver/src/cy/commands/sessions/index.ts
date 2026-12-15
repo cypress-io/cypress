@@ -60,7 +60,7 @@ export default function (Commands, Cypress, cy) {
 
   Commands.addAll({
     session (id: string | object, setup: () => void, options: Cypress.SessionOptions = { cacheAcrossSpecs: false }) {
-      if (!id || !_.isString(id) && !_.isObject(id)) {
+      if (!id || (!_.isString(id) && !_.isObject(id))) {
         $errUtils.throwErrByPath('sessions.session.wrongArgId')
       }
 

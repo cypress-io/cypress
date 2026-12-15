@@ -35,7 +35,7 @@ function runCypress (
     options.env.tsConfig = join(context.workspaceRoot, options.tsConfig)
   }
 
-  const projectName = context.target && context.target.project || ''
+  const projectName = (context.target && context.target.project) || ''
   const workspace = context.getProjectMetadata(projectName)
 
   return from(workspace).pipe(
