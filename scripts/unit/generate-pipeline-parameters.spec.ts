@@ -45,9 +45,10 @@ const git = (cwd: string, ...args: string[]) => {
   execFileSync('git', ['-c', 'user.name=Jordan Avery', '-c', 'user.email=jordan.avery@example.com', ...args], { cwd, env: isolatedEnv(), stdio: 'ignore' })
 }
 
-// Runs the script the way a GitHub push to develop does, so it diffs against
-// HEAD~1 and never fetches from GitHub.
-const parametersForChange = (changedFile: string) => {
+// By default runs the script the way a GitHub push to develop does, so it diffs
+// against HEAD~1 and never fetches from GitHub. An `undefined` value unsets that
+// variable.
+const parametersForChange = (changedFile: string, envOverrides: Record<string, string | undefined> = {}) => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pipeline-params-'))
 
   try {
@@ -58,10 +59,11 @@ const parametersForChange = (changedFile: string) => {
     git(cwd, 'add', '.')
     git(cwd, 'commit', '-q', '-m', 'change')
 
+    const env = { ...isolatedEnv(), CIRCLE_BRANCH: 'develop', CIRCLE_USERNAME: 'jordan-avery', TRIGGER_TYPE: 'github_oauth', BASE_REVISION: '', RUN_ALL_JOBS: 'false', ...envOverrides }
     const { status, stdout, stderr } = spawnSync('bash', [script], {
       cwd,
       encoding: 'utf8',
-      env: { ...isolatedEnv(), CIRCLE_BRANCH: 'develop', TRIGGER_TYPE: 'github_oauth', BASE_REVISION: '', RUN_ALL_JOBS: 'false' },
+      env: Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)),
     })
 
     expect(status, stderr).toBe(0)
@@ -102,5 +104,31 @@ describe.skipIf(process.platform === 'win32')('generate-pipeline-parameters.sh',
     })
 
     expect(missing, `set unit_tests=true in generate-pipeline-parameters.sh for: ${missing.join(', ')}`).toStrictEqual([])
+  })
+
+  describe('trigger type', () => {
+    const driverChange = 'packages/driver/src/cy/example.ts'
+
+    it.each(['github_oauth', 'github_app'])('path-filters a %s push to develop', (triggerType) => {
+      const { parameters } = parametersForChange(driverChange, { TRIGGER_TYPE: triggerType })
+
+      expect(parameters['run-driver-tests']).toBe(true)
+      expect(parameters['run-server-tests']).toBe(false)
+      expect(parameters['bot-approval-required']).toBe(false)
+    })
+
+    it.each(['github_oauth', 'github_app'])('requires bot approval for a %s push with no CircleCI user', (triggerType) => {
+      const { parameters } = parametersForChange(driverChange, { TRIGGER_TYPE: triggerType, CIRCLE_USERNAME: undefined })
+
+      expect(parameters['bot-approval-required']).toBe(true)
+    })
+
+    it.each(['api', 'schedule', 'webhook', undefined])('runs every job on develop for trigger type %s', (triggerType) => {
+      const { parameters, stderr } = parametersForChange(driverChange, { TRIGGER_TYPE: triggerType, CIRCLE_USERNAME: undefined })
+
+      expect(stderr).toContain('is not a VCS push')
+      expect(parameters['run-server-tests']).toBe(true)
+      expect(parameters['bot-approval-required']).toBe(false)
+    })
   })
 })

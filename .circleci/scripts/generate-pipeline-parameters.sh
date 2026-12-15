@@ -51,10 +51,6 @@ docs_only=false
 # collides with that inherited value and CircleCI rejects the continuation with
 # "Conflicting pipeline parameters."
 
-# Restricted contexts check the pusher's GitHub team membership, which bots
-# (Renovate, cypress-bot, Cursor Agent) can't have. CircleCI leaves
-# CIRCLE_USERNAME empty for a pusher with no CircleCI account. Fork PRs
-# (pull/N) are excluded because approve-contributor-pr already gates them.
 # pipeline.trigger.type names the GitHub integration for a push; `webhook` means a
 # custom webhook only.
 vcs_push=false
@@ -62,6 +58,10 @@ case "${TRIGGER_TYPE:-}" in
   github_oauth|github_app) vcs_push=true ;;
 esac
 
+# Restricted contexts check the pusher's GitHub team membership, which bots
+# (Renovate, cypress-bot, Cursor Agent) can't have. CircleCI leaves
+# CIRCLE_USERNAME empty for a pusher with no CircleCI account. Fork PRs
+# (pull/N) are excluded because approve-contributor-pr already gates them.
 bot_approval_required=false
 if [[ "$vcs_push" == true ]] && [[ ! "${CIRCLE_BRANCH:-}" =~ ^pull/[0-9]+ ]] && [[ -z "${CIRCLE_USERNAME:-}" ]]; then
   bot_approval_required=true
