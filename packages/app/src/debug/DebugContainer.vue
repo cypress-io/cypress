@@ -267,5 +267,5 @@ const isScheduledToComplete = computed(() => !!run.value?.scheduledToCompleteAt)
 
 const reasonsRunIsHidden = computed(() => (run.value?.reasonsRunIsHidden || []) as CloudRunHidingReason[])
 
-const runAgeDays = computed(() => run.value?.createdAt && dayjs().diff(dayjs(run.value.createdAt), 'day') || 0)
+const runAgeDays = computed(() => (run.value?.createdAt && dayjs().diff(dayjs(run.value.createdAt), 'day')) || 0)
 </script>

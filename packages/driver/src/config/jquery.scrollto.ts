@@ -96,7 +96,7 @@ export function scrollTo (target, duration, settings) {
       }
     }
 
-    const offset = isFunction(settings.offset) && settings.offset(elem, targ) || settings.offset
+    const offset = (isFunction(settings.offset) && settings.offset(elem, targ)) || settings.offset
 
     $.each(settings.axis.split(''), function (i, axis) {
       const Pos = axis === 'x' ? 'Left' : 'Top'

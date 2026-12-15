@@ -90,7 +90,7 @@ export const Subscription = subscriptionType({
           }
         }
 
-        const canAccessStudioAI = studio.status === 'ENABLED' && ctx.coreData.activeBrowser && (await studio.canAccessStudioAI(ctx.coreData.activeBrowser as Cypress.Browser)) || false
+        const canAccessStudioAI = (studio.status === 'ENABLED' && ctx.coreData.activeBrowser && (await studio.canAccessStudioAI(ctx.coreData.activeBrowser as Cypress.Browser))) || false
 
         return {
           status: studio.status,

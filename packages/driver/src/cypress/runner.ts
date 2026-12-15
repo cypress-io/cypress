@@ -421,7 +421,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
 
             // make sure this test isnt the last test overall but also
             // isnt the last test in our filtered parent suite's tests array
-            if (test.final === false || (test !== _.last(allTests)) && (test !== _.last(tests))) {
+            if (test.final === false || ((test !== _.last(allTests)) && (test !== _.last(tests)))) {
               return true
             }
           }
@@ -1729,7 +1729,7 @@ export default {
           // if we've been told to skip hooks at a certain nested level
           // this happens if we're handling a runnable that is going to retry due to failing in a hook
           const shouldSkipRunnable = test._skipHooksWithLevelGreaterThan != null
-          && (isBeforeEachHook || isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan)
+          && (isBeforeEachHook || (isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan))
 
           if (shouldSkipRunnable) {
             return _next.call(this)
