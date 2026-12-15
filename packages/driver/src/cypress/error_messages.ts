@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import $ from 'jquery'
 import { stripIndent } from 'common-tags'
 import capitalize from 'underscore.string/capitalize'
 import $stackUtils from './stack_utils'
@@ -1908,6 +1909,68 @@ export default {
     },
     unsupported_argument ({ cmd: command }) {
       return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`
+    },
+    function_argument ({ cmd: command }) {
+      return stripIndent`
+        ${cmd(command)} can't take a function argument when the experimental driver is enabled, since it runs in the AUT and a function can't be sent there.
+
+        To narrow the elements, chain a query such as ${cmd('filter')} or ${cmd('find')}. To run your own code, use ${cmd('evaluate')}, which runs it in the AUT's page and yields what it returns:
+
+          cy.get('li').evaluate((items) => items.filter((item) => item.textContent.includes('Ada')).length)`
+    },
+    isolated_property ({ cmd: command, path, missing }) {
+      return stripIndent`
+        ${cmd(command)} found no \`${missing}\` on the element while reading \`${path}\`. Check the property's name. If it's one the app sets, such as a framework's \`__vue_app__\` or a custom element's class property, ${cmd(command)} can't see it: with the experimental driver enabled, it reads elements in an isolated world, which shares the AUT's DOM but not its JavaScript, so it only sees built-in properties such as \`value\`, \`checked\` and \`dataset\`.
+
+        To read a property the app sets, use ${cmd('evaluate')}, which runs in the AUT's page:
+
+          cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
+    },
+    jquery_method ({ method, args, index, target }) {
+      const [first, second] = args
+      const name = typeof first === 'string' ? first : undefined
+      // a string becomes a single-quoted literal, escaped as JSON escapes it: `O'Brien` becomes `'O\'Brien'`
+      const quote = (value: unknown) => typeof value === 'string' ? `'${JSON.stringify(value).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, '\\\'')}'` : JSON.stringify(value)
+      const path = (property: string) => quote(`${index === undefined ? '' : `${index}.`}${property}`)
+      const member = (base: string, property: string) => /^[A-Z_$][\w$]*$/i.test(property) ? `${base}.${property}` : `${base}[${quote(property)}]`
+      // jQuery maps attribute-style names to properties (`readonly` to `readOnly`), turns a dashed style name into the
+      // camelCase one a style declaration takes (`-webkit-transform` to `WebkitTransform`), and adds `px` to a number
+      // for a style that isn't unitless
+      // `propFix` is public on jQuery but missing from its types
+      const propName = (property: string): string => _.get($, ['propFix', property], property)
+      const isCustomStyle = (style: string) => style.startsWith('--')
+      const camelStyle = (style: string) => style.replace(/^-ms-/, 'ms-').replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase())
+      const styleValue = (style: string, value: unknown) => typeof value === 'number' && !isCustomStyle(style) && !$.cssNumber[camelStyle(style)] ? `${value}px` : value
+      const readStyle = (style: string) => isCustomStyle(style) ? `getComputedStyle(${target}).getPropertyValue(${quote(style)})` : member(`getComputedStyle(${target})`, camelStyle(style))
+      const evaluateSetter = (statements: string[]) => `To set it, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${statements.join('; ')} })\`.`
+      const entries: [string, unknown][] = _.isPlainObject(first) ? Object.entries(first as object) : name === undefined ? [] : [[name, second]]
+      const toSetters = (toStatement: (key: string, value: unknown) => string) => entries.length ? evaluateSetter(entries.map(([key, value]) => toStatement(key, value))) : undefined
+      // jQuery's own signatures: `val`, `text` and `html` set with one argument, `prop`, `attr` and `css` with two or an object
+      const isSetter = ['val', 'text', 'html'].includes(method) ? args.length > 0 : ['prop', 'attr', 'css'].includes(method) && (args.length > 1 || _.isPlainObject(first))
+      const setters = {
+        val: () => evaluateSetter([`${target}.value = ${quote(first)}`]),
+        text: () => evaluateSetter([`${target}.textContent = ${quote(first)}`]),
+        html: () => evaluateSetter([`${target}.innerHTML = ${quote(first)}`]),
+        prop: () => toSetters((key, value) => `${member(target, propName(key))} = ${quote(value)}`),
+        attr: () => name === undefined ? toSetters((key, value) => `${target}.setAttribute(${quote(key)}, ${quote(value)})`) : `To set an attribute, use \`.invoke(${path('setAttribute')}, ${quote(name)}, ${quote(second)})\`.`,
+        css: () => toSetters((key, value) => isCustomStyle(key) ? `${target}.style.setProperty(${quote(key)}, ${quote(value)})` : `${member(`${target}.style`, camelStyle(key))} = ${quote(styleValue(key, value))}`),
+      }
+      const getters = {
+        val: () => `To read its value, use \`.its(${path('value')})\`.`,
+        text: () => `To read its text, use \`.its(${path('textContent')})\`.`,
+        html: () => `To read its HTML, use \`.its(${path('innerHTML')})\`.`,
+        prop: () => `To read a property, use \`.its(${path(propName(name ?? 'value'))})\`.`,
+        attr: () => `To read an attribute, use \`.invoke(${path('getAttribute')}, ${quote(name ?? 'id')})\`.`,
+        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => ${readStyle(name ?? 'color')})\`.`,
+      }
+      const replacement = (isSetter ? setters : getters)[method]?.() ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke(${path('getAttribute')}, 'id')\`.`
+
+      return stripIndent`
+        ${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and found no \`${method}\` method on it. ${replacement}
+
+        If the app defines \`${method}\` on the element, as a component or custom element might, ${cmd('invoke')} can't see it, since it reads elements in an isolated world that shares the AUT's DOM but not its JavaScript. Call it with ${cmd('evaluate')}, which runs in the AUT's page:
+
+          .evaluate((elements) => ${target}.${method}())`
     },
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`

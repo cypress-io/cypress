@@ -886,15 +886,46 @@ const fromDriverValue = (value: unknown) => {
   return value
 }
 
+const isElementNode = (value: unknown) => (value as Node | null | undefined)?.nodeType === Node.ELEMENT_NODE
+
+// `.its('0.__vue_app__')` on `<div id="app">` gives `__vue_app__`. The page may have set such a name on the element
+// in its own world, which this isolated world doesn't share. A leading index on a single element that has no `0`
+// of its own, as a form or `<select>` does, is passed over, since the legacy driver read it off a jQuery object;
+// a missing index or `length` is a mistaken shape instead.
+const getMissingOnElement = (target: unknown, path: string) => {
+  const parts = _.toPath(path)
+  const passedOverIndex = isElementNode(target) && parts[0] === '0' && !('0' in (target as object))
+
+  if (passedOverIndex) {
+    parts.shift()
+  }
+
+  let value: any = target
+
+  for (const part of parts) {
+    if (value == null || !(part in Object(value))) {
+      return isElementNode(value) && part !== 'length' && !/^\d+$/.test(part) ? { missingOnElement: part, passedOverIndex } : undefined
+    }
+
+    value = value[part]
+  }
+
+  return undefined
+}
+
+const missingPath = (target: unknown, path: string, has: boolean) => {
+  return { has, ...(has ? undefined : getMissingOnElement(target, path)) }
+}
+
 const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, path, args }: EvaluateArgs): Promise<EvaluatedPath> => {
   if (kind === 'its') {
-    return { value: toDriverValue($subject, _.get(target, path), true), has: _.hasIn(target, path) }
+    return { value: toDriverValue($subject, _.get(target, path), true), ...missingPath(target, path, _.hasIn(target, path)) }
   }
 
   const { parent, last, fn } = getMethod(target, path)
 
   if (typeof fn !== 'function') {
-    return { value: toDriverValue($subject, fn, true), has: parent != null && last in Object(parent), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
+    return { value: toDriverValue($subject, fn, true), ...missingPath(target, path, parent != null && last in Object(parent)), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
   }
 
   const returned = fn.apply(parent, args.map(fromDriverValue))
