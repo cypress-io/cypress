@@ -32,6 +32,8 @@ A change to the driver, the runner's injection scripts, the proxy, or browser au
   - Each `fetch` / XHR waits for one round trip to Cypress before it is sent, as legacy's does. A synchronous XHR doesn't, so it gets the default credentials, as in legacy.
   - With `experimentalCspAllowList`, a `connect-src` that excludes the page's own origin blocks the internal routes, so the page's cookies fall back to the browser's third-party rules.
 
+- **`cy.session`, test isolation and the storage commands use the AUT's origin, not the runner's.** The runner's own origin is never cleared, saved or restored. `'currentOrigin'` means the origin of the last http(s) page the AUT loaded, or `baseUrl`'s before the AUT loads one. Test isolation always clears that origin and `baseUrl`'s, along with the origins the proxy saw render HTML. Legacy reads and writes its current origin's storage directly. The experimental driver goes through the same hidden iframe it uses for every other origin, so each origin it can't reach adds up to 2 seconds and logs a warning.
+
 ## Commands
 
 `packages/driver/cypress/e2e/cy/experimental_driver_commands.cy.ts` runs every command that touches the AUT against a cross-origin AUT, one per test. A command the experimental driver doesn't support yet is listed in its `UNSUPPORTED` table with the reason, and skipped; remove the entry when support lands. Results in Chrome, Firefox and WebKit:

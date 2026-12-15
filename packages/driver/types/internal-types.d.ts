@@ -125,6 +125,7 @@ declare namespace Cypress {
   interface Backend {
     (task: 'cross:origin:cookies:received'): Promise<void>
     (task: 'get:rendered:html:origins'): Promise<string[]>
+    (task: 'reset:rendered:html:origins'): Promise<void>
   }
 }
 
