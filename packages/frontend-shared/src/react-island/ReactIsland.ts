@@ -1,9 +1,11 @@
-import { defineComponent, h, onBeforeUnmount, shallowRef, toRaw, watchEffect } from 'vue'
-import type { PropType } from 'vue'
+import { defineComponent, h, inject, onBeforeUnmount, shallowRef, toRaw, unref, watchEffect } from 'vue'
+import type { PropType, Ref } from 'vue'
 import { createElement } from 'react'
 import type { ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
+import type { Client } from '@urql/core'
+import { Provider as UrqlProvider } from 'urql'
 import { toRawDeep } from './toRawDeep'
 
 /**
@@ -18,6 +20,10 @@ import { toRawDeep } from './toRawDeep'
  *
  * Attributes other than `component` and `props`, such as `class` or `data-cy`,
  * go to the island's container element, not to React.
+ *
+ * The island renders inside urql's React `Provider`, holding the same Client the
+ * Vue app installed with `app.use(urql, client)`, so React's `useQuery`,
+ * `useMutation` and `useSubscription` share the Vue app's graphcache.
  */
 export const ReactIsland = defineComponent({
   name: 'ReactIsland',
@@ -36,10 +42,15 @@ export const ReactIsland = defineComponent({
     // Kept out of Vue's reactivity: a ref would wrap the root in a proxy, and
     // React breaks in production builds when it's handed Vue proxies.
     let root: Root | null = null
+    // `@urql/vue` provides its Client under this key, wrapped in a `ref`, which
+    // makes the Client a reactive proxy, so it's unwrapped before React gets it.
+    const urqlClient = inject<Ref<Client> | null>('$urql', null)
 
     // `post` runs the first render once the host element is in the DOM
     const stop = watchEffect(() => {
-      const element = createElement(toRaw(props.component), toRawDeep(props.props))
+      const component = createElement(toRaw(props.component), toRawDeep(props.props))
+      const client = toRaw(unref(urqlClient))
+      const element = client ? createElement(UrqlProvider, { value: client }, component) : component
 
       if (!hostElement.value) {
         return
