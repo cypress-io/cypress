@@ -263,9 +263,9 @@ const requestProtocolElementId = (el: HTMLElement): string | undefined => {
 // What a retrying assertion asked for that any node can answer. A shadow root has no computed styles.
 const readNode = ($el: JQuery<HTMLElement>, reads: RemoteReads) => {
   return {
-    descendants: _.fromPairs(reads.descendants.map((selector) => [selector, $el.has(selector).length > 0])),
-    props: _.fromPairs(reads.props.map((name) => [name, toDriverValue(null, $el.prop(name), false)])),
-    matches: _.fromPairs(reads.matches.map((selector) => [selector, $el.is(selector)])),
+    descendants: reads.descendants.map((selector): [string, boolean] => [selector, $el.has(selector).length > 0]),
+    props: reads.props.map((name): [string, unknown] => [name, toDriverValue(null, $el.prop(name), false)]),
+    matches: reads.matches.map((selector): [string, boolean] => [selector, $el.is(selector)]),
   }
 }
 
@@ -298,7 +298,7 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
     empty: $el.is(':empty'),
     ...(isProtocolEnabled && { protocolElementId: requestProtocolElementId(el) }),
     ...(reads && {
-      styles: _.fromPairs(reads.styles.map((name) => [name, $el.css(name)])),
+      styles: reads.styles.map((name): [string, string] => [name, $el.css(name)]),
       ...readNode($el, reads),
     }),
   }

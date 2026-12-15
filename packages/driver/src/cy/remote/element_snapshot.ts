@@ -1,11 +1,18 @@
 import _ from 'lodash'
 import $ from 'jquery'
-import type { RemoteElementProps, RemoteReads } from '../../remote/protocol'
+import type { ReadEntries, RemoteElementProps, RemoteReads } from '../../remote/protocol'
 import type { RemoteSubject } from './locator_types'
 import { fromPageValue } from './stub_values'
 
 // Only the record's own keys, so a name every object inherits, such as `constructor`, isn't answered by Object.prototype
 const hasOwn = (obj: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(obj, key)
+
+// what the agent read for a key, or undefined when it hasn't read it yet
+const findRead = <T>(entries: ReadEntries<T> | undefined, key: string) => {
+  const entry = entries?.find(([readKey]) => readKey === key)
+
+  return entry && { value: entry[1] }
+}
 
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,
@@ -139,11 +146,13 @@ export class ElementSnapshot {
       return undefined
     }
 
-    if (!el.props || !hasOwn(el.props, name)) {
+    const read = findRead(el.props, name)
+
+    if (!read) {
       throw this.unread('props', name, `.prop('${name}')`)
     }
 
-    return fromPageValue(el.props[name])
+    return fromPageValue(read.value)
   }
 
   is (selector: string) {
@@ -165,11 +174,13 @@ export class ElementSnapshot {
       throw err
     }
 
-    if (this.elements.some((el) => !el.matches || !hasOwn(el.matches, selector))) {
+    const reads = this.elements.map((el) => findRead(el.matches, selector))
+
+    if (reads.some((read) => !read)) {
       throw this.unread('matches', selector, `.is('${selector}')`)
     }
 
-    return this.elements.some((el) => el.matches![selector])
+    return reads.some((read) => read?.value)
   }
 
   css (name: string) {
@@ -183,11 +194,13 @@ export class ElementSnapshot {
       return undefined
     }
 
-    if (!el.styles || !hasOwn(el.styles, name)) {
+    const read = findRead(el.styles, name)
+
+    if (!read) {
       throw this.unread('styles', name, `.css('${name}')`)
     }
 
-    return el.styles[name]
+    return read.value
   }
 
   // jQuery reads data from data-* attributes, which the snapshot has, so a detached element answers it
@@ -214,12 +227,14 @@ export class ElementSnapshot {
       throw unsupported('.has()')
     }
 
-    if (this.elements.some((el) => !el.descendants || !hasOwn(el.descendants, selector))) {
+    const reads = this.elements.map((el) => findRead(el.descendants, selector))
+
+    if (reads.some((read) => !read)) {
       throw this.unread('descendants', selector, `.has('${selector}')`)
     }
 
     // the have.descendants assertion only counts what jQuery's .has() would keep
-    return { length: this.elements.filter((el) => el.descendants![selector]).length }
+    return { length: reads.filter((read) => read?.value).length }
   }
 
   private unread (kind: keyof RemoteReads, value: string, what: string) {

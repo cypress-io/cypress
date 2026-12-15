@@ -395,6 +395,11 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#next-page').should('not.have.prop', 'toString')
     },
     'match a selector named like an object property': () => cy.get('#two').should('not.match', 'constructor'),
+    'reads named __proto__': () => {
+      cy.get('#next-page').should('not.have.prop', '__proto__')
+      cy.get('#two').should('not.match', '__proto__')
+      cy.get('#list').should('not.have.descendants', '__proto__')
+    },
     'have.prop in a .should() after .then()': () => {
       cy.get('#next-page').then(($el) => $el).should('have.prop', 'pathname', '/fixtures/experimental-driver-audit.html')
     },
