@@ -248,6 +248,46 @@ describe('experimental driver: the AUT window', () => {
       })
     })
 
+    it('puts the IDs on an action\'s log before each of its snapshots, for Test Replay to highlight', () => {
+      const idsAtSnapshot: Record<string, unknown>[] = []
+      const { createSnapshot } = cy
+
+      // Test Replay replaces cy.createSnapshot, and reads the log's IDs as it takes each snapshot.
+      // A logged stub call would take a snapshot of its own, calling the stub again.
+      cy.stub(cy, 'createSnapshot').log(false).callsFake((name, $el, preprocessed, relatedLog) => {
+        const command = relatedLog?.get('name')
+
+        if (['click', 'type', 'check', 'select', 'trigger'].includes(command)) {
+          idsAtSnapshot.push({ command, name, ids: relatedLog.get('protocolElementIds') })
+        }
+
+        return createSnapshot(name, $el, preprocessed, relatedLog)
+      })
+
+      Cypress.state('isProtocolEnabled', true)
+      visitAnsweringElementIdRequests()
+
+      cy.get('#dbl').click()
+      cy.get('#focus-me').type('a')
+      cy.get('#agree').check()
+      cy.get('#fruit').select('banana')
+      cy.get('#hover').trigger('mouseover')
+      .then(() => {
+        expect(idsAtSnapshot).to.deep.eq([
+          { command: 'click', name: 'before', ids: ['id-dbl'] },
+          { command: 'click', name: 'after', ids: ['id-dbl'] },
+          { command: 'type', name: 'before', ids: ['id-focus-me'] },
+          { command: 'type', name: 'after', ids: ['id-focus-me'] },
+          { command: 'check', name: 'before', ids: ['id-agree'] },
+          { command: 'check', name: 'after', ids: ['id-agree'] },
+          { command: 'select', name: 'before', ids: ['id-fruit'] },
+          { command: 'select', name: 'after', ids: ['id-fruit'] },
+          { command: 'trigger', name: 'before', ids: ['id-hover'] },
+          { command: 'trigger', name: 'after', ids: ['id-hover'] },
+        ])
+      })
+    })
+
     it('doesn\'t ask for IDs when Test Replay isn\'t recording', () => {
       visitAnsweringElementIdRequests()
 
