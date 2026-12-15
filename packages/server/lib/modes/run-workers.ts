@@ -206,12 +206,11 @@ export const workerEnv = (base: NodeJS.ProcessEnv, workerIndex: number, colors: 
   return env
 }
 
-const flagsWithValue = new Set(['--workers', '--port', '-p', '--worker-index', '--ci-build-id'])
+const flagsWithValue = new Set(['--workers', '--port', '-p', '--worker-index'])
 
 export interface RecordSettings {
-  ciBuildId?: string
   /** Tells Cloud which machines ran on this host, since every worker records as a machine of its own. */
-  hostId?: string
+  hostId: string
 }
 
 /** Sent to Cloud when creating the run, so it can tell workers from machines. */
@@ -232,7 +231,7 @@ export const cloudWorkerFromEnv = (env: NodeJS.ProcessEnv = process.env): CloudW
   return { count, index, hostId }
 }
 
-export const workerArgv = (argv: string[], workerIndex: number, record?: RecordSettings) => {
+export const workerArgv = (argv: string[], workerIndex: number) => {
   const args: string[] = []
 
   for (let i = 0; i < argv.length; i++) {
@@ -246,19 +245,17 @@ export const workerArgv = (argv: string[], workerIndex: number, record?: RecordS
     }
 
     // a second debugger on the same port would fail to bind
-    if (flag.startsWith('--inspect') || flag === '--parallel') continue
+    if (flag.startsWith('--inspect')) continue
 
     args.push(arg)
   }
 
-  const recordArgs = record ? ['--parallel', ...(record.ciBuildId ? ['--ci-build-id', record.ciBuildId] : [])] : []
-
-  return [...args, ...recordArgs, '--worker-index', String(workerIndex), '--port', '0']
+  return [...args, '--worker-index', String(workerIndex), '--port', '0']
 }
 
 /** Electron loads the app on its own, but as plain Node the worker needs the entry script first. */
-export const workerSpawnArgs = (argv: string[], workerIndex: number, { record, entryScript }: { record?: RecordSettings, entryScript?: string } = {}) => {
-  const args = workerArgv(argv, workerIndex, record)
+export const workerSpawnArgs = (argv: string[], workerIndex: number, { entryScript }: { entryScript?: string } = {}) => {
+  const args = workerArgv(argv, workerIndex)
 
   return entryScript ? [entryScript, ...args] : args
 }
@@ -394,7 +391,7 @@ export const workerExitNotice = (index: number, { code, signal, abandoned, finis
 export function startCoordinator ({ specs, workers, record, bundle, devServer, runAsNode = false, write = process.stdout.write.bind(process.stdout) }: {
   specs: SpecWithRelativeRoot[]
   workers: number
-  /** Set when recording: every worker joins the same Cloud run and gets its specs from Cloud. */
+  /** Set when recording: every worker gets its specs from Cloud, which decides how to group them from the host id. */
   record?: RecordSettings
   /** Bundles a spec or the support file for a worker and resolves with the output path. */
   bundle: (filePath: string) => PromiseLike<string>
@@ -419,7 +416,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   const children: ChildProcess[] = []
 
   const workerCount = spawnCount + 1
-  const cloudWorkers = record?.hostId ? { count: workerCount, hostId: record.hostId } : undefined
+  const cloudWorkers = record ? { count: workerCount, hostId: record.hostId } : undefined
   let releaseOwnOutput: (() => string) | undefined
   let announced = false
 
@@ -450,7 +447,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   const entryScript = runAsNode ? path.join(__dirname, '..', '..', 'index.js') : undefined
 
   for (let index = 1; index <= spawnCount; index++) {
-    const args = workerSpawnArgs(process.argv.slice(1), index, { record, entryScript })
+    const args = workerSpawnArgs(process.argv.slice(1), index, { entryScript })
 
     debug('spawning worker %d: %s %o', index, process.execPath, args)
 

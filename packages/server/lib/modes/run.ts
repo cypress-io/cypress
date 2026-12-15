@@ -11,7 +11,6 @@ import recordMode from './record'
 import { bundleFromCoordinator, cloudWorkerFromEnv, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
 import preprocessor from '../plugins/preprocessor'
 import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
-import * as ciProvider from '../util/ci_provider'
 import { randomUUID } from 'crypto'
 import * as errors from '../errors'
 import { Reporter } from '../reporter'
@@ -1162,14 +1161,7 @@ async function ready (options: ReadyOptions) {
     errors.throwErr('WORKERS_WITH_NO_EXIT')
   }
 
-  // recorded workers each join the same Cloud run as a separate machine
-  if (options.record && !isWorker && options.workers != null && options.workers !== 1) {
-    options.parallel = true
-
-    if (!options.ciBuildId && !ciProvider.provider()) {
-      options.ciBuildId = `local-${randomUUID()}`
-    }
-  }
+  const usesWorkers = isWorker || (options.workers != null && options.workers !== 1)
 
   const { record, key, ciBuildId, parallel, group, browser: browserName, tag, testingType, socketId, autoCancelAfterFailures } = options
 
@@ -1215,8 +1207,12 @@ async function ready (options: ReadyOptions) {
 
   if (record) {
     recordMode.throwIfNoProjectId(projectId, configFile)
-    recordMode.throwIfIncorrectCiBuildIdUsage(ciBuildId, parallel, group)
-    recordMode.throwIfIndeterminateCiBuildId(ciBuildId, parallel, group)
+
+    // Cloud joins a host's workers into one run from the host id they send, so it decides whether their build id flags fit
+    if (!usesWorkers) {
+      recordMode.throwIfIncorrectCiBuildIdUsage(ciBuildId, parallel, group)
+      recordMode.throwIfIndeterminateCiBuildId(ciBuildId, parallel, group)
+    }
   }
 
   // user code might have modified list of allowed browsers
@@ -1288,7 +1284,7 @@ async function ready (options: ReadyOptions) {
   const coordinator = workers > 1 ? startCoordinator({
     specs,
     workers,
-    record: record ? { ciBuildId, hostId: randomUUID() } : undefined,
+    record: record ? { hostId: randomUUID() } : undefined,
     bundle: (filePath) => preprocessor.getFile(filePath, config),
     // component testing sets baseUrl to the dev server it started
     devServer: testingType === 'component' && config.baseUrl ? { port: Number(new URL(config.baseUrl).port), updateSpecs: emitSpecsChanged } : undefined,

@@ -124,13 +124,13 @@ describe('lib/modes/run-workers', () => {
       .toEqual(['--run-project', '/p', '--browser', 'chrome', '--worker-index', '2', '--port', '0'])
     })
 
-    it('joins recorded workers to the same parallel Cloud run', () => {
-      expect(workerArgv(['--run-project', '/p', '--record', '--key', 'k', '--parallel', '--ci-build-id', 'from-cli', '--workers=2'], 1, { ciBuildId: 'local-123' }))
-      .toEqual(['--run-project', '/p', '--record', '--key', 'k', '--parallel', '--ci-build-id', 'local-123', '--worker-index', '1', '--port', '0'])
+    it('passes the recording flags through as given, so Cloud decides how to treat the workers', () => {
+      expect(workerArgv(['--run-project', '/p', '--record', '--key', 'f858a2bc-b469-4e48-be67-0876339ee7e1', '--parallel', '--ci-build-id', 'build-2041', '--workers=2'], 1))
+      .toEqual(['--run-project', '/p', '--record', '--key', 'f858a2bc-b469-4e48-be67-0876339ee7e1', '--parallel', '--ci-build-id', 'build-2041', '--worker-index', '1', '--port', '0'])
     })
 
-    it('leaves the build id to CI detection when there is none to share', () => {
-      expect(workerArgv(['--record'], 1, {})).toEqual(['--record', '--parallel', '--worker-index', '1', '--port', '0'])
+    it('does not add --parallel to a recorded worker', () => {
+      expect(workerArgv(['--record'], 1)).toEqual(['--record', '--worker-index', '1', '--port', '0'])
     })
   })
 
@@ -350,7 +350,7 @@ describe('lib/modes/run-workers', () => {
           capture?.mockRestore()
         }),
       }
-      const coordinator = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, record: {}, bundle: vi.fn(), write: () => {} })
+      const coordinator = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, record: { hostId: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61' }, bundle: vi.fn(), write: () => {} })
       const hooks = coordinator.hooks(cloud)
 
       expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts', instanceId: 'cloud-1' })
@@ -408,13 +408,13 @@ describe('lib/modes/run-workers', () => {
       vi.mocked(spawn).mockReturnValue(child as any)
 
       // three workers asked for, but two specs only start two
-      const coordinator = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 3, record: { ciBuildId: 'local-1', hostId: 'host-1' }, bundle: vi.fn(), write: () => {} })
+      const coordinator = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 3, record: { hostId: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61' }, bundle: vi.fn(), write: () => {} })
 
-      expect(coordinator.cloudWorker).toEqual({ count: 2, index: 0, hostId: 'host-1' })
+      expect(coordinator.cloudWorker).toEqual({ count: 2, index: 0, hostId: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61' })
       expect(vi.mocked(spawn).mock.calls[0][2]!.env).toMatchObject({
         CYPRESS_WORKER_INDEX: '1',
         CYPRESS_INTERNAL_WORKER_COUNT: '2',
-        CYPRESS_INTERNAL_WORKER_HOST_ID: 'host-1',
+        CYPRESS_INTERNAL_WORKER_HOST_ID: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61',
       })
     })
 

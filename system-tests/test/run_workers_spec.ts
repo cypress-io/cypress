@@ -255,7 +255,7 @@ describe('cypress run --workers --record', () => {
     },
   }))
 
-  it('joins every worker to one parallel Cloud run and gets each spec from Cloud once', async function () {
+  it('leaves it to Cloud to join the workers into one run, and gets each spec from Cloud once', async function () {
     await systemTests.exec(this, {
       key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
       configFile: 'cypress-with-project-id-without-video.config.js',
@@ -265,17 +265,14 @@ describe('cypress run --workers --record', () => {
       browser: 'electron',
       outputPath: recordedOutputPath,
       expectedExitCode: 0,
-      // on CircleCI the provider's build id would stand in for the generated one
-      processEnv: { CIRCLECI: undefined },
     })
 
     const requests = getRequests()
     const createRuns = requests.filter((r) => r.url === 'POST /runs')
 
     expect(createRuns).to.have.length(3)
-    expect(createRuns.every((r) => r.body.parallel === true)).to.be.true
-    expect(new Set(createRuns.map((r) => r.body.ciBuildId)).size).to.eq(1)
-    expect(createRuns[0].body.ciBuildId).to.match(/^local-/)
+    expect(createRuns.map((r) => r.body.parallel)).to.deep.eq([null, null, null])
+    expect(createRuns.map((r) => r.body.ciBuildId)).to.deep.eq([null, null, null])
 
     const workers = createRuns.map((r) => r.body.workers)
 
@@ -298,5 +295,25 @@ describe('cypress run --workers --record', () => {
 
     expect(results.runs.map((run) => path.basename(run.spec.relative)).sort()).to.deep.eq([...specs].sort())
     expect(results.totalFailed).to.eq(0)
+  })
+
+  it('passes --parallel through to every worker without needing a build id', async function () {
+    await systemTests.exec(this, {
+      key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
+      configFile: 'cypress-with-project-id-without-video.config.js',
+      spec: specs.join(','),
+      record: true,
+      parallel: true,
+      workers: 2,
+      browser: 'electron',
+      expectedExitCode: 0,
+      // a detected CI build id would make the run valid without the workers exemption
+      processEnv: { CIRCLECI: undefined },
+    })
+
+    const createRuns = getRequests().filter((r) => r.url === 'POST /runs')
+
+    expect(createRuns.map((r) => r.body.parallel)).to.deep.eq([true, true])
+    expect(createRuns.map((r) => r.body.ciBuildId)).to.deep.eq([null, null])
   })
 })
