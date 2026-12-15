@@ -50,6 +50,8 @@ export class RemoteSnapshotFrame {
   private render = 0
   // the render whose snapshot is still being fetched and drawn
   private loading?: number
+  // why the snapshot last asked for wasn't drawn, once it's done loading
+  private latest: Promise<string | undefined> = Promise.resolve(undefined)
   private shownImages = new ImageUrls()
 
   constructor ($: (html: string, attrs: object) => JQuery<HTMLIFrameElement>, name: string, readonly client: RemoteSnapshotClient, private highlight: Highlight) {
@@ -84,8 +86,12 @@ export class RemoteSnapshotFrame {
 
     this.loading = render
 
+    const loaded = this.load(render, remote, coords, highlightAttr)
+
+    this.latest = loaded.catch((err) => (err instanceof Error ? err.message : String(err)))
+
     try {
-      await this.load(render, remote, coords, highlightAttr)
+      await loaded
     } finally {
       if (this.loading === render) {
         this.loading = undefined
@@ -97,7 +103,33 @@ export class RemoteSnapshotFrame {
     return this.loading === this.render
   }
 
-  private async load (render: number, remote: RemoteSnapshotRef['remote'], coords: RemoteSnapshotProps['coords'], highlightAttr: string) {
+  // resolves with why the snapshot last asked for isn't shown, or with nothing once it's drawn or dropped for a newer one
+  async settled (timeoutMs: number): Promise<string | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timedOut = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve(`it didn't load within ${timeoutMs / 1000} seconds`), timeoutMs)
+    })
+
+    try {
+      return await Promise.race([this.lastLoaded(), timedOut])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  private async lastLoaded () {
+    let awaited: Promise<string | undefined>
+    let failure: string | undefined
+
+    do {
+      awaited = this.latest
+      failure = await awaited
+    } while (awaited !== this.latest)
+
+    return failure
+  }
+
+  private async load (render: number, remote: RemoteSnapshotRef['remote'], coords: RemoteSnapshotProps['coords'], highlightAttr: string): Promise<string | undefined> {
     const frame = this.$iframe[0]
     let snapshot: RemoteSnapshotDocument | undefined
     let failure: string | undefined
@@ -110,7 +142,7 @@ export class RemoteSnapshotFrame {
 
     // a newer snapshot was asked for, or the live AUT put back, while this one loaded
     if (render !== this.render) {
-      return
+      return undefined
     }
 
     // the click guard doesn't stop every navigation, and one to another origin leaves a frame the runner can't write to
@@ -119,14 +151,14 @@ export class RemoteSnapshotFrame {
     const show = () => this.$iframe.css('visibility', 'visible')
 
     if (!doc || render !== this.render) {
-      return
+      return undefined
     }
 
     if (!snapshot) {
       showSnapshotMessage(doc, `This snapshot can't be shown: ${failure}`)
       show()
 
-      return
+      return failure
     }
 
     // shown with its canvases drawn, unless an image is slow; one that fails to load shows as broken
@@ -157,7 +189,7 @@ export class RemoteSnapshotFrame {
       }))
 
       if (render !== this.render) {
-        return
+        return undefined
       }
 
       const images = renderRemoteSnapshot(doc, snapshot, highlightAttr, (img, id) => {
@@ -194,6 +226,8 @@ export class RemoteSnapshotFrame {
         urls.free()
       }
     }
+
+    return undefined
   }
 
   hide () {
