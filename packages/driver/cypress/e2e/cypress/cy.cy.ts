@@ -596,6 +596,7 @@ describe('driver/src/cypress/cy', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('closes each log as the query completes', (done) => {
       let getLog
 

@@ -106,6 +106,7 @@ describe('src/cy/commands/assertions', () => {
     })
 
     describe('#exist', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('uses $el.selector in expectation', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -137,6 +138,7 @@ describe('src/cy/commands/assertions', () => {
       // chai's `exists` alias is a separate property from `exist`, so verify it
       // gets Cypress's DOM-aware existence behavior and not chai's nullish check
       // (an empty jQuery object is non-null, so vanilla chai would pass `exists`).
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('uses DOM existence behavior for the exists alias', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -163,6 +165,7 @@ describe('src/cy/commands/assertions', () => {
     })
 
     describe('#be.visible', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('sets type to child', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -266,6 +269,7 @@ describe('src/cy/commands/assertions', () => {
         .to.throw('every invited user is listed: expected [ \'Ada Lovelace\', \'Grace Hopper\' ] to have a length of 3 but got 2')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('formats _obj with cypress', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -280,6 +284,7 @@ describe('src/cy/commands/assertions', () => {
         cy.get('button:first').should('have.length', 1)
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('formats error _obj with cypress', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -294,6 +299,7 @@ describe('src/cy/commands/assertions', () => {
         cy.get('body').should('have.length', 2)
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('formats _obj with cypress for `not.have.length`', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -308,6 +314,7 @@ describe('src/cy/commands/assertions', () => {
         cy.get('button:first').should('not.have.length', 2)
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('formats error _obj with cypress for `not.have.length`', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {

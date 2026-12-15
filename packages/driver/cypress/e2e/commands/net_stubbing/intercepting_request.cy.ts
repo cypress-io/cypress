@@ -140,6 +140,7 @@ describe('network stubbing', { retries: 15 }, function () {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
     it('can modify the request URL and headers', function (done) {
       cy.intercept('/does-not-exist', function (req) {
         expect(req.headers['foo']).to.eq('bar')
