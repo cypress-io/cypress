@@ -250,18 +250,23 @@ describe('experimental driver: the AUT window', () => {
 
     it('puts the IDs on an action\'s log before each of its snapshots, for Test Replay to highlight', () => {
       const idsAtSnapshot: Record<string, unknown>[] = []
-      const { createSnapshot } = cy
 
-      // Test Replay replaces cy.createSnapshot, and reads the log's IDs as it takes each snapshot.
-      // A logged stub call would take a snapshot of its own, calling the stub again.
-      cy.stub(cy, 'createSnapshot').log(false).callsFake((name, $el, preprocessed, relatedLog) => {
-        const command = relatedLog?.get('name')
+      // Test Replay reads the log's IDs as it takes each snapshot. It owns cy.createSnapshot while
+      // it records, as it does in CI, so this wraps each log's own copy instead.
+      cy.on('log:added', (attrs, log) => {
+        const command = log.get('name')
 
-        if (['click', 'type', 'check', 'select', 'trigger'].includes(command)) {
-          idsAtSnapshot.push({ command, name, ids: relatedLog.get('protocolElementIds') })
+        if (!['click', 'type', 'check', 'select', 'trigger'].includes(command)) {
+          return
         }
 
-        return createSnapshot(name, $el, preprocessed, relatedLog)
+        const { createSnapshot } = log
+
+        log.createSnapshot = (name, ...rest) => {
+          idsAtSnapshot.push({ command, name, ids: log.get('protocolElementIds') })
+
+          return createSnapshot(name, ...rest)
+        }
       })
 
       Cypress.state('isProtocolEnabled', true)
