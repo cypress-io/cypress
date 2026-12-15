@@ -48,7 +48,7 @@ describe('src/cy/commands/screenshot', () => {
       cy.spy(Cypress, 'action').log(false)
 
       const test = {
-        err: new Error,
+        err: new Error(),
       }
 
       const runnable = cy.state('runnable')
@@ -89,7 +89,7 @@ describe('src/cy/commands/screenshot', () => {
       cy.spy(Cypress, 'action').log(false)
 
       const test = {
-        err: new Error,
+        err: new Error(),
       }
 
       const runnable = cy.state('runnable')
@@ -156,7 +156,7 @@ describe('src/cy/commands/screenshot', () => {
 
       const test = {
         id: '123',
-        err: new Error,
+        err: new Error(),
       }
 
       const runnable = cy.state('runnable')
@@ -206,7 +206,7 @@ describe('src/cy/commands/screenshot', () => {
 
         const test = {
           id: '123',
-          err: new Error,
+          err: new Error(),
         }
 
         const runnable = cy.state('runnable')
@@ -249,7 +249,7 @@ describe('src/cy/commands/screenshot', () => {
 
         const test = {
           id: '123',
-          err: new Error,
+          err: new Error(),
         }
 
         const runnable = cy.state('runnable')
@@ -277,7 +277,7 @@ describe('src/cy/commands/screenshot', () => {
 
       const test = {
         id: '123',
-        err: new Error,
+        err: new Error(),
       }
       const runnable = cy.state('runnable')
 

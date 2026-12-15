@@ -104,7 +104,7 @@ describe('proxyHttpCodec', () => {
   it('decodes an origin response ctx into a neutral HttpResponse', () => {
     const ctx = createCtx()
     const request = proxyHttpCodec.decodeRequest(ctx)
-    const incomingRes = new IncomingMessage(new Socket)
+    const incomingRes = new IncomingMessage(new Socket())
 
     incomingRes.statusCode = 204
     ctx.httpInterceptIncomingRes = incomingRes
@@ -145,7 +145,7 @@ describe('proxyHttpCodec', () => {
   it('can encodeResponse after releaseRequest using the decoded response ctx', () => {
     const ctx = createCtx()
     const request = proxyHttpCodec.decodeRequest(ctx)
-    const incomingRes = new IncomingMessage(new Socket)
+    const incomingRes = new IncomingMessage(new Socket())
 
     incomingRes.statusCode = 200
     ctx.incomingRes = incomingRes
@@ -191,7 +191,7 @@ describe('proxyHttpCodec', () => {
       // The pipeline owns writing ctx.res for origin responses; encoding must
       // leave it alone to avoid a double write.
       const { ctx, res } = createCtxWithRes()
-      const incomingRes = new IncomingMessage(new Socket)
+      const incomingRes = new IncomingMessage(new Socket())
 
       proxyHttpCodec.decodeRequest(ctx)
 

@@ -25,7 +25,7 @@ describe('src/cy/commands/navigation', () => {
       it('sets error command state', function (done) {
         cy.stub(Cypress, 'backend').log(false)
         .withArgs('resolve:url')
-        .rejects(new Error)
+        .rejects(new Error())
 
         cy.on('fail', (err) => {
           const { lastLog } = this
@@ -42,7 +42,7 @@ describe('src/cy/commands/navigation', () => {
       it('logs once on error', function (done) {
         cy.stub(Cypress, 'backend').log(false)
         .withArgs('resolve:url')
-        .rejects(new Error)
+        .rejects(new Error())
 
         cy.on('fail', (err) => {
           assertLogLength(this.logs, 1)

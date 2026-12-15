@@ -217,8 +217,8 @@ export class CA {
 
     certServer.publicKey = keysServer.publicKey
     certServer.serialNumber = this.randomSerialNumber()
-    certServer.validity.notBefore = new Date
-    certServer.validity.notAfter = new Date
+    certServer.validity.notBefore = new Date()
+    certServer.validity.notAfter = new Date()
     certServer.validity.notAfter.setFullYear(certServer.validity.notBefore.getFullYear() + 2)
 
     const attrsServer = ServerAttrs.slice()

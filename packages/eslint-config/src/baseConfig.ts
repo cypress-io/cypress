@@ -104,7 +104,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/quote-props': 'off',
       '@stylistic/spaced-comment': 'off',
       '@stylistic/no-extra-parens': 'off',
-      '@stylistic/new-parens': 'off',
       '@stylistic/indent-binary-ops': 'off',
       '@stylistic/template-curly-spacing': 'off',
       '@stylistic/no-mixed-operators': 'off',
