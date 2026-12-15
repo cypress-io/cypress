@@ -198,6 +198,8 @@ describe('src/cy/commands/assertions', () => {
         if (assertionMessage) {
           expect(assertionMessage).to.equal(cy.state('current').get('logs')[1].get('message'))
           done()
+
+          return
         }
 
         assertionMessage = cy.state('current').get('logs')[1].get('message')

@@ -101,13 +101,15 @@ describe('Proxy Logging', () => {
             expect(Object.keys(log.consoleProps.props)).to.deep.eq(
               ['Resource Type', 'Method', 'URL', 'Request went to origin?', 'Request Headers', 'Response Status Code', 'Response Headers'],
             )
-
-            done()
           } catch (err) {
             // don't throw, eventually the log update will come in
             // eslint-disable-next-line no-console
             console.error('assertion error', err)
+
+            return
           }
+
+          done()
         })
       })
     })
@@ -271,13 +273,15 @@ describe('Proxy Logging', () => {
               RouteHandler: 'stubbed response',
               'RouteHandler Type': 'StaticResponse stub',
             })
-
-            done()
           } catch (error) {
             // don't throw, eventually the log update will come in
             // eslint-disable-next-line no-console
             console.error('assertion error', error)
+
+            return
           }
+
+          done()
         })
       })
 
@@ -296,13 +300,15 @@ describe('Proxy Logging', () => {
               indicator: 'successful',
               message: 'GET 304 /some-url',
             })
-
-            done()
           } catch (error) {
             // don't throw, eventually the log update will come in
             // eslint-disable-next-line no-console
             console.error('assertion error', error)
+
+            return
           }
+
+          done()
         })
       })
 

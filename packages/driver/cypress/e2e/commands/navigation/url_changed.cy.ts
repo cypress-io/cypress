@@ -354,6 +354,8 @@ describe('src/cy/commands/navigation', () => {
             expect(url).to.eq('http://localhost:3500/fixtures/pushState.html')
             Cypress.removeListener('url:changed', listener)
             done()
+
+            return
           }
 
           times++
@@ -411,6 +413,8 @@ describe('src/cy/commands/navigation', () => {
             expect(url).to.eq('http://localhost:3500/fixtures/replaceState.html')
             Cypress.removeListener('url:changed', listener)
             done()
+
+            return
           }
 
           times++

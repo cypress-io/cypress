@@ -36,7 +36,6 @@ export const mochaConfig: Linter.Config[] = [
       'mocha/no-async-in-sync-tests': 'off',
       'mocha/handle-done-callback': 'off',
       'mocha/no-conditional-tests': 'off',
-      'mocha/no-code-after-done': 'off',
       'mocha/consistent-structure': 'off',
     },
   },
