@@ -65,6 +65,8 @@ const draftWithCli = async (system: string, user: string) => {
     let out = ''
     let err = ''
 
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk) => {
       out += chunk
     })
@@ -73,6 +75,8 @@ const draftWithCli = async (system: string, user: string) => {
       err += chunk
     })
 
+    // A claude that exits before reading the prompt breaks the pipe; the exit status reports why.
+    child.stdin.on('error', () => {})
     child.stdin.end(user)
 
     const status = await new Promise<number | null>((resolve, reject) => {
