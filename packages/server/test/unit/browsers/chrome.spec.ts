@@ -237,6 +237,57 @@ describe('lib/browsers/chrome', () => {
       expectCalledWith(pageCriClient.send, 'Page.addScriptToEvaluateOnNewDocument', { source: 'remote AUT script' })
     })
 
+    describe('persisted web storage', () => {
+      let rm: MockInstance
+
+      const removedPaths = () => rm.mock.calls.map(([p]) => p)
+
+      beforeEach(() => {
+        rm = vi.spyOn(fs.promises, 'rm').mockResolvedValue(undefined)
+      })
+
+      it('deletes the site data the profile kept from earlier sessions before the before:browser:launch hook runs', async () => {
+        const executeBeforeBrowserLaunch = utils.executeBeforeBrowserLaunch
+
+        vi.spyOn(utils, 'executeBeforeBrowserLaunch').mockImplementation((...args) => {
+          expect(removedPaths()).toHaveLength(14)
+
+          return executeBeforeBrowserLaunch(...args)
+        })
+
+        await chrome.open({ isHeadless: true } as any, 'http://', mitmOpts as any, automation)
+
+        expect(utils.executeBeforeBrowserLaunch).toHaveBeenCalledOnce()
+
+        expect(removedPaths()).toEqual(expect.arrayContaining([
+          '/profile/dir/Default/Cookies',
+          '/profile/dir/Default/Network/Cookies',
+          '/profile/dir/Default/IndexedDB',
+          '/profile/dir/Default/InterestGroups',
+          '/profile/dir/Default/Local Storage',
+          '/profile/dir/Default/Session Storage',
+          '/profile/dir/Default/SharedStorage',
+          '/profile/dir/Default/WebStorage',
+        ]))
+
+        expect(rm).toHaveBeenCalledWith('/profile/dir/Default/Cookies', { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+        expect(launchSpy).toHaveBeenCalledOnce()
+      })
+
+      it('still launches when a file in the profile cannot be deleted', async () => {
+        rm.mockImplementation(async (p) => {
+          if (p === '/profile/dir/Default/Cookies') {
+            throw Object.assign(new Error(`EBUSY: resource busy or locked, unlink '${p}'`), { code: 'EBUSY' })
+          }
+        })
+
+        await chrome.open({ isHeadless: true } as any, 'http://', mitmOpts as any, automation)
+
+        expect(removedPaths()).toHaveLength(14)
+        expect(launchSpy).toHaveBeenCalledOnce()
+      })
+    })
+
     it('leaves Fetch to the network runtime on the browser (CDP) network path', async () => {
       await chrome.open({ isHeadless: true } as any, 'http://', openOpts as any, automation)
 

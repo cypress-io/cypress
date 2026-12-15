@@ -1120,9 +1120,33 @@ describe('lib/routes', () => {
       return makeRequest({
         params: { id },
         proxiedUrl: `http://localhost:59123/__cypress/remote-snapshots/${id}`,
-        headers: { 'sec-fetch-site': 'same-origin' },
       })
     }
+
+    const makeResponse = () => ({ set: vi.fn(), send: vi.fn(), sendStatus: vi.fn() })
+
+    // Chrome's browser network path sends the runner's reads to the Cypress origin, so Chrome labels them cross-site
+    it('serves the runner a snapshot, its markup and its canvas image, whatever Sec-Fetch-Site it sends', async () => {
+      vi.spyOn(remoteSnapshots, 'getCompressed').mockResolvedValue(Buffer.from('snapshot'))
+      vi.spyOn(remoteSnapshots, 'getMarkup').mockResolvedValue(Buffer.from('markup'))
+      vi.spyOn(remoteSnapshots, 'getImage').mockResolvedValue(Buffer.from('image'))
+
+      for (const [path, id, body] of [
+        ['/__cypress/remote-snapshots/:id', '3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60', 'snapshot'],
+        ['/__cypress/remote-snapshots/markups/:id', '5d8e1f3a-7b2c-4e9d-a6f0-3c1b8e2d4f70', 'markup'],
+        ['/__cypress/remote-snapshots/images/:id', '8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d', 'image'],
+      ]) {
+        const res = makeResponse()
+        const req = { ...runnerRequest(id), headers: { 'sec-fetch-site': 'cross-site' } }
+
+        await route(path)(req, res, vi.fn())
+
+        expect(res.sendStatus).not.toHaveBeenCalled()
+        expect(res.send).toHaveBeenCalledWith(Buffer.from(body))
+        expect(res.set).toHaveBeenCalledWith('Cross-Origin-Resource-Policy', 'same-origin')
+        expect(res.set).toHaveBeenCalledWith(expect.objectContaining({ 'Cache-Control': 'no-store' }))
+      }
+    })
 
     it('passes a failed snapshot read to the error handler', async () => {
       const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
@@ -1131,7 +1155,7 @@ describe('lib/routes', () => {
 
       const next = vi.fn()
 
-      await route('/__cypress/remote-snapshots/:id')(runnerRequest('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), { sendStatus: vi.fn() }, next)
+      await route('/__cypress/remote-snapshots/:id')(runnerRequest('3f9c1e2a-7b4d-4e8a-9c6f-1d2b3a4e5f60'), makeResponse(), next)
 
       expect(next).toHaveBeenCalledWith(err)
     })
@@ -1143,7 +1167,7 @@ describe('lib/routes', () => {
 
       const next = vi.fn()
 
-      await route('/__cypress/remote-snapshots/images/:id')(runnerRequest('8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'), { sendStatus: vi.fn() }, next)
+      await route('/__cypress/remote-snapshots/images/:id')(runnerRequest('8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'), makeResponse(), next)
 
       expect(next).toHaveBeenCalledWith(err)
     })
@@ -1155,18 +1179,18 @@ describe('lib/routes', () => {
 
       const next = vi.fn()
 
-      await route('/__cypress/remote-snapshots/markups/:id')(runnerRequest('5d8e1f3a-7b2c-4e9d-a6f0-3c1b8e2d4f70'), { sendStatus: vi.fn() }, next)
+      await route('/__cypress/remote-snapshots/markups/:id')(runnerRequest('5d8e1f3a-7b2c-4e9d-a6f0-3c1b8e2d4f70'), makeResponse(), next)
 
       expect(next).toHaveBeenCalledWith(err)
     })
 
     const refused = [
-      { name: 'a page on the AUT origin', proxiedUrl: 'http://localhost:3500/__cypress/remote-snapshots/', secFetchSite: 'same-origin' },
-      { name: 'a page on another site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: 'cross-site' },
-      { name: 'a request with no Sec-Fetch-Site', proxiedUrl: 'http://localhost:59123/__cypress/remote-snapshots/', secFetchSite: undefined },
+      { name: 'a request for the AUT origin', proxiedUrl: 'http://localhost:3500/__cypress/remote-snapshots/' },
+      { name: 'a request for another port on the runner\'s host', proxiedUrl: 'http://localhost:59124/__cypress/remote-snapshots/' },
+      { name: 'a request without an absolute URL', proxiedUrl: '/__cypress/remote-snapshots/' },
     ]
 
-    for (const { name, proxiedUrl, secFetchSite } of refused) {
+    for (const { name, proxiedUrl } of refused) {
       it(`refuses a snapshot, its markup and its canvas image to ${name}`, async () => {
         const getCompressed = vi.spyOn(remoteSnapshots, 'getCompressed')
         const getMarkup = vi.spyOn(remoteSnapshots, 'getMarkup')
@@ -1177,12 +1201,13 @@ describe('lib/routes', () => {
           ['/__cypress/remote-snapshots/markups/:id', '5d8e1f3a-7b2c-4e9d-a6f0-3c1b8e2d4f70'],
           ['/__cypress/remote-snapshots/images/:id', '8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d'],
         ]) {
-          const sendStatus = vi.fn()
-          const req = makeRequest({ params: { id }, proxiedUrl: `${proxiedUrl}${id}`, headers: secFetchSite ? { 'sec-fetch-site': secFetchSite } : {} })
+          const res = makeResponse()
+          const req = makeRequest({ params: { id }, proxiedUrl: `${proxiedUrl}${id}`, headers: { 'sec-fetch-site': 'same-origin' } })
 
-          await route(path)(req, { sendStatus }, vi.fn())
+          await route(path)(req, res, vi.fn())
 
-          expect(sendStatus).toHaveBeenCalledWith(403)
+          expect(res.sendStatus).toHaveBeenCalledWith(403)
+          expect(res.set).toHaveBeenCalledWith('Cross-Origin-Resource-Policy', 'same-origin')
         }
 
         expect(getCompressed).not.toHaveBeenCalled()

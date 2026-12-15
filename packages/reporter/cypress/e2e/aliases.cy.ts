@@ -54,7 +54,8 @@ describe('aliases', () => {
       .find('.command-interceptions')
       .should('have.text', 'some status no alias')
       .trigger('mouseover')
-      .get('.cy-tooltip')
+
+      cy.get('.cy-tooltip')
       .should('have.text', 'This request matched:cy.intercept() spy with no alias')
       .percySnapshot()
     })
@@ -83,7 +84,8 @@ describe('aliases', () => {
       .parent().find('.command-interceptions-count')
       .should('contain.text', '2')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with no aliascy.route() spy with no alias')
+
+      cy.get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with no aliascy.route() spy with no alias')
       .percySnapshot()
     })
 
@@ -113,7 +115,8 @@ describe('aliases', () => {
       .parent().find('.command-interceptions-count')
       .should('contains.text', '2')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @firstAliascy.intercept() spy with alias @myAlias')
+
+      cy.get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @firstAliascy.intercept() spy with alias @myAlias')
       .percySnapshot()
     })
 
@@ -137,7 +140,8 @@ describe('aliases', () => {
       .find('.command-interceptions')
       .should('have.text', 'some status myAlias')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @myAlias')
+
+      cy.get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @myAlias')
       .percySnapshot()
     })
   })
