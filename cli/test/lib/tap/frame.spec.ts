@@ -93,6 +93,16 @@ describe('lib/tap/aut/frame resolveAutFrame', () => {
     expect(frame).to.deep.eq({ frameId: 'aut-frame-id' })
   })
 
+  it('resolves the AUT frame when the snapshot frame goes away while it is checked', async () => {
+    const client = makePageClient(withRemoteSnapshotFrame(frameTree()), { snapshotVisible: true })
+
+    client.DOM.getFrameOwner.mockRejectedValue(new Error('Frame with the given id was not found.'))
+
+    const frame = await resolveAutFrame(client as any, SESSION_ID)
+
+    expect(frame).to.deep.eq({ frameId: 'aut-frame-id' })
+  })
+
   it('does not look for a shown snapshot frame under the legacy driver, which has none', async () => {
     const client = makePageClient(frameTree())
 

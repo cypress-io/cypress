@@ -103,6 +103,18 @@ describe('tap/commands/pin', () => {
     cy.wrap(() => answered).invoke('call').should('eq', true)
   })
 
+  it('fails, and releases the pin, when the app can\'t draw the snapshot', async () => {
+    const { unpinSnapshot, waitForSnapshotShown } = stubSource()
+
+    waitForSnapshotShown.resolves('it is no longer stored')
+
+    const outcome = await new TapManager(CYPRESS_VERSION).exec('pin', {}, { 'test-id': 'r2', 'command-id': '1' })
+
+    expect(outcome).to.deep.eq({ error: { code: 'SNAPSHOT_UNAVAILABLE', detail: 'The snapshot can\'t be shown: it is no longer stored' } })
+    expect(unpinSnapshot).to.have.been.calledOnce
+    expect(tapManagerDataSource.getPinnedSnapshot()).to.eq(undefined)
+  })
+
   it('pins a named snapshot via --at', async () => {
     const { pinSnapshot } = stubSource()
 

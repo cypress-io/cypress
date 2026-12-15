@@ -96,7 +96,14 @@ export const resolveAutFrame = async (client: CRI.Client, sessionId: string): Pr
 
   const snapshot = findFrame(frameTree as FrameNode, REMOTE_SNAPSHOT_FRAME_NAME_PREFIX)
 
-  if (snapshot && await isFrameVisible(client, sessionId, snapshot.id)) {
+  const showsSnapshot = snapshot && await isFrameVisible(client, sessionId, snapshot.id).catch((err) => {
+    // the frame can be removed or navigated after the frame tree was read
+    debug('could not check the snapshot frame %o: %s', snapshot, err)
+
+    return false
+  })
+
+  if (snapshot && showsSnapshot) {
     debug('resolved snapshot frame %o', snapshot)
 
     return { frameId: snapshot.id }
