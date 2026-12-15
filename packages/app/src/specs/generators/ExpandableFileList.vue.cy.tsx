@@ -77,7 +77,8 @@ describe('<ExpandableFileList />', { viewportHeight: 500, viewportWidth: 400 }, 
 
       cy.get('[data-testid=add-file]')
       .click()
-      .get(noResultsSelector).should('not.exist')
+
+      cy.get(noResultsSelector).should('not.exist')
     })
   })
 })

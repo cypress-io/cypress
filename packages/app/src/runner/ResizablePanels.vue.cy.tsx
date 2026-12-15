@@ -17,9 +17,11 @@ const assertWidth = (panel: ResizablePanelName, width: number) => {
 }
 
 const dragHandleToClientX = (panel: DraggablePanel, x: number) => {
-  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousedown', { eventConstructor: 'MouseEvent' })
-  .trigger('mousemove', { clientX: x })
-  .trigger('mouseup', { eventConstructor: 'MouseEvent' })
+  const handleSelector = `[data-cy="${panel}ResizeHandle"]`
+
+  cy.get(handleSelector).trigger('mousedown', { eventConstructor: 'MouseEvent' })
+  cy.get(handleSelector).trigger('mousemove', { clientX: x })
+  cy.get(handleSelector).trigger('mouseup', { eventConstructor: 'MouseEvent' })
 }
 
 // slot content

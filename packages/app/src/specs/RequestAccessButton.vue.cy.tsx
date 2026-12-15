@@ -48,7 +48,8 @@ describe('<RequestAccessButton />', () => {
 
       cy.get(requestAccessButtonSelector)
       .click()
-      .then(() => {
+
+      cy.then(() => {
         expect(requestAccessMutationTracker).to.have.been.called
       })
     })

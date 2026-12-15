@@ -52,17 +52,17 @@ describe('<FileMatch />', { viewportWidth: 600, viewportHeight: 300 }, () => {
         cy.get(extensionInputSelector).should('not.exist')
         cy.percySnapshot('before expand')
         cy.get(fileMatchButtonSelector).click()
-        .get(extensionInputSelector).should('be.visible')
+        cy.get(extensionInputSelector).should('be.visible')
 
         cy.percySnapshot('after expand')
         cy.get(fileMatchButtonSelector).click()
-        .get(extensionInputSelector).should('not.exist')
+        cy.get(extensionInputSelector).should('not.exist')
       })
 
       it('shows the extension textfield when expanded', () => {
         cy.get(extensionInputSelector).should('not.exist')
-        .get(fileMatchButtonSelector).click()
-        .get(extensionInputSelector)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(extensionInputSelector)
         .should('be.visible').and('have.value', initialExtension)
       })
 
@@ -72,52 +72,50 @@ describe('<FileMatch />', { viewportWidth: 600, viewportHeight: 300 }, () => {
 
       it('shows the file name textfield when expanded', () => {
         cy.get(fileMatchButtonSelector).click()
-        .get(filenameInputSelector).should('be.visible')
+        cy.get(filenameInputSelector).should('be.visible')
       })
 
       it('persists the file name search between collapsing and expanding', () => {
         const newText = 'New filename'
 
-        cy.get(filenameInputSelector).should('be.visible')
-        .clear()
-        .type(newText)
-        .get(fileMatchButtonSelector).click()
-        .get(anyFilenameInputSelector).should('have.length', 1)
-        .get(filenameInputSelector).should('have.value', newText)
-        .get(fileMatchButtonSelector).click()
-        .get(filenameInputSelector).should('have.value', newText)
+        cy.get(filenameInputSelector).should('be.visible').clear()
+        cy.get(filenameInputSelector).type(newText)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(anyFilenameInputSelector).should('have.length', 1)
+        cy.get(filenameInputSelector).should('have.value', newText)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(filenameInputSelector).should('have.value', newText)
       })
 
       it('persists the extension search between collapsing and expanding', () => {
         const newText = 'New extension'
 
         cy.get(extensionInputSelector).should('not.exist')
-        .get(fileMatchButtonSelector).click()
-        .get(extensionInputSelector).should('be.visible')
-        .clear()
-        .type(newText)
-        .get(fileMatchButtonSelector).click().click()
-        .get(extensionInputSelector).should('be.visible').and('have.value', newText)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(extensionInputSelector).should('be.visible').clear()
+        cy.get(extensionInputSelector).type(newText)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(extensionInputSelector).should('be.visible').and('have.value', newText)
       })
 
       it('displays the extension in the extension button when collapsed', () => {
         const newText = 'New extension'
 
         cy.get(extensionInputSelector).should('not.exist')
-        .get(fileMatchButtonSelector).click()
-        .get(extensionInputSelector).should('be.visible')
-        .clear()
-        .type(newText)
-        .get(fileMatchButtonSelector).click()
-        .should('contain.text', newText)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(extensionInputSelector).should('be.visible').clear()
+        cy.get(extensionInputSelector).type(newText)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(fileMatchButtonSelector).should('contain.text', newText)
       })
 
       it('does not display in the extension button when expanded', () => {
         cy.get(extensionInputSelector).should('not.exist')
-        .get(fileMatchButtonSelector).click()
-        .should('have.text', '')
-        .click()
-        .should('have.text', initialExtension)
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(fileMatchButtonSelector).should('have.text', '')
+        cy.get(fileMatchButtonSelector).click()
+        cy.get(fileMatchButtonSelector).should('have.text', initialExtension)
       })
     })
 
@@ -126,17 +124,15 @@ describe('<FileMatch />', { viewportWidth: 600, viewportHeight: 300 }, () => {
         const newExtension = '*.tsx'
 
         cy.get(fileMatchButtonSelector).click()
-        .get(extensionInputSelector)
-        .clear()
-        .type(newExtension)
-        .get('@onUpdateExtensionPatternSpy')
+        cy.get(extensionInputSelector).clear()
+        cy.get(extensionInputSelector).type(newExtension)
+        cy.get('@onUpdateExtensionPatternSpy')
         .should('have.been.calledWith', newExtension)
       })
 
       it('displays the initial extension pattern', () => {
-        cy.get(fileMatchButtonSelector).should('have.text', initialExtension)
-        .click()
-        .get(extensionInputSelector).should('have.value', initialExtension)
+        cy.get(fileMatchButtonSelector).should('have.text', initialExtension).click()
+        cy.get(extensionInputSelector).should('have.value', initialExtension)
       })
     })
 
@@ -145,7 +141,7 @@ describe('<FileMatch />', { viewportWidth: 600, viewportHeight: 300 }, () => {
         const newFilePattern = 'BaseComponent'
 
         cy.get(filenameInputSelector).type(newFilePattern)
-        .get('@onUpdatePatternSpy')
+        cy.get('@onUpdatePatternSpy')
         .should('have.been.calledWith', newFilePattern)
       })
     })

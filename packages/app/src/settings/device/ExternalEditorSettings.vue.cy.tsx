@@ -31,7 +31,7 @@ describe('<ExternalEditorSettings />', () => {
     })
 
     cy.get('[aria-haspopup=true]').click()
-    .get('[role=option]').should('be.visible')
+    cy.get('[role=option]').should('be.visible')
     .then(($options) => {
       cy.wrap($options.first()).click()
     })
