@@ -392,11 +392,9 @@ const main = async () => {
   const hasSection = published.includes(`\n## ${version}\n`)
 
   if (hasSection && !(redraft && branchSha)) {
-    if (redraft) {
-      throw new Error(`${DOCS_BASE} already has the ${version} section, so it can't be drafted again. Change it in a docs PR.`)
-    }
+    const note = redraft ? ', so it is left as it is. Change it in a docs PR' : ''
 
-    process.stdout.write(`${branchSha ? head : DOCS_BASE} already has a ${version} section in ${CHANGELOG}\n`)
+    process.stdout.write(`${branchSha ? head : DOCS_BASE} already has a ${version} section in ${CHANGELOG}${note}\n`)
 
     return
   }
