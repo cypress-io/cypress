@@ -188,6 +188,7 @@ describe('testTimeout', () => {
 
     // The reporter's Stop button calls Cypress.stop(), which cancels the
     // command queue through cy.stop()
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('stops the commands left in the cy.origin() callback when the run is stopped', (done) => {
       lateLogs.length = 0
 

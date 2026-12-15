@@ -204,6 +204,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
   // However, users may not have access to the AUT window object, so cy.window() yielded window objects
   // may return cross-origin errors.
   context('cross-origin AUT commands working with cy.origin()', () => {
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('.window()', (done) => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.window().then((win) => {
