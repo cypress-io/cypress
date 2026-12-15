@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { claudeEnv, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, nestedEntries, parseCliResult, parseCommit, parseDraft, recentSections, removeSection, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { claudeEnv, commitSection, earlierReverts, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, nestedEntries, parseCliResult, parseCommit, parseDraft, recentSections, removeSection, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -55,6 +55,19 @@ describe('draft-changelog', () => {
       'chore: Revert "dependency: update mime from 3.0.0 to 4.1.0 (#32936)" (#32975)',
       'Revert "chore: updating v8 snapshot cache" (#30391)',
     ])).toEqual([{ reverted: 33512, by: 33611 }])
+  })
+
+  it('lists reverts of an earlier release\'s user-facing change', () => {
+    expect(earlierReverts([
+      'Revert "fix: ensure root el mounting exists, remove userland html webpack plugin (#15870)" (#15949)',
+      'revert: "fix: truncate long strings in chai inspect (#33512)" (#33611)',
+      'fix: truncate long strings in chai inspect (#33512)',
+      'chore: Revert "dependency: update mime from 3.0.0 to 4.1.0 (#32936)" (#32975)',
+      'Revert "chore: updating v8 snapshot cache" (#30391)',
+    ])).toEqual([
+      { reverted: 15870, by: 15949, type: 'fix' },
+      { reverted: 32936, by: 32975, type: 'dependency' },
+    ])
   })
 
   it('formats the release date the way the docs changelog does', () => {

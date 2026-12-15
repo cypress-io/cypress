@@ -807,8 +807,10 @@ const steps: Step[] = [
     doing: 'Deploying example.cypress.io',
     developOnly: true,
     async run ({ version }) {
-      await confirm('Build and deploy the kitchensink to example.cypress.io?')
-      run('yarn', ['workspace', '@packages/example', 'deploy', '--message', `chore: deploy example for ${version}`])
+      run('yarn', ['workspace', '@packages/example', 'build'])
+      await confirm(`Look over ${path.join(ROOT, 'packages/example/build')}. Deploy it to example.cypress.io?`)
+      // `deploy` would build again first, so what ships could differ from what was looked over.
+      run('yarn', ['workspace', '@packages/example', 'run', 'gh-pages', '-d', 'build', '-b', 'gh-pages', '--message', `chore: deploy example for ${version}`])
     },
   },
   {
@@ -965,6 +967,7 @@ const main = async () => {
     }
 
     state.done.push(step.id)
+    state.rerun = state.rerun?.filter((id) => id !== step.id)
     writeFileSync(statePath, JSON.stringify(state, null, 2))
     todo.shift()
     say(`Skipped: ${label(step)}`)
@@ -972,7 +975,7 @@ const main = async () => {
 
   await preflight(needsFor(todo))
 
-  const githubToken = process.env.GH_TOKEN ?? ghToken()
+  const githubToken = needsFor(todo).includes('github') ? process.env.GH_TOKEN || ghToken() : ''
   const ctx: Context = { ...state, replace, dir, githubToken }
 
   for (const step of todo) {

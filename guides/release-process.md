@@ -73,7 +73,7 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 
 ### Publishing with `yarn release`
 
-`yarn release` runs steps 1 to 19 below on your machine, with your own logins. It prints what it does as it goes and asks before anything it can't undo.
+`yarn release` runs steps 1 to 19 below on your machine, with your own logins. Use it by default, and follow the numbered steps by hand when one of its tools or logins isn't available to you, or to finish a step it stopped at. It prints what it does as it goes and asks before anything it can't undo.
 
 1. Before release day, do step 3 if `cypress-example-kitchensink` has a release that `packages/example` doesn't pin yet, and wait for step 4's build of the commit to release.
 2. Check out that commit, with no uncommitted changes outside `scripts/`, and run `yarn release`, or `yarn release --branch vN` for a previous major. `--dry-run` lists the steps without running any, and `--replace` lets `move-binaries` overwrite binaries already in `desktop/X.Y.Z` from another commit.
@@ -176,7 +176,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     - Optionally, do more thorough tests, for example test the new version of Cypress against the Cypress Cloud repo.
 
 11. Review the release-specific documentation and changelog PR in [cypress-documentation](https://github.com/cypress-io/cypress-documentation). If there is not already a release-specific PR open, create one.
-    - To draft the section without `yarn release`, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` set. It drafts with the `claude` CLI, signed in. Drop `--dry-run` to commit it to `release/X.Y.Z`.
+    - To draft only the section, for example when you're doing the other steps by hand, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` set. It drafts with the `claude` CLI, signed in. Drop `--dry-run` to commit it to `release/X.Y.Z`.
     - Otherwise, draft the changelog section for this version in cypress-documentation's [`docs/app/releases/changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) from the user-facing PRs merged since the last release (their titles, descriptions, especially "How has the user experience changed?", diffs and linked issues), following [Writing the Cypress Changelog](./writing-the-cypress-changelog.md). Adjust any `docs.cypress.io` links to use host-relative paths.
     - Add the release date in `_Released MMM DD, YYYY_` format below the version header in the `changelog.mdx` entry.
     - Merge any release-specific documentation changes into the main release PR.

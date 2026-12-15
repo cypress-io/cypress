@@ -7,12 +7,12 @@ const LINK = /https?:\/\/on\.cypress\.io\/([\w-]+)/g
 
 // Tests point at made-up slugs on purpose, and Markdown keeps links for old releases.
 const NOT_SHIPPED = [
-  /^(system-tests|\.github|guides)\//,
+  /^(system-tests|\.github|guides|scripts)\//,
   /(^|\/)(test|tests|__snapshots__|__fixtures__|fixtures)\//,
   /^(packages|npm)\/[^/]+\/cypress\//,
   /\.(cy|spec)\.[a-z]+$/,
   /_spec\.[a-z]+$/,
-  /\.md$/,
+  /\.mdx?$/,
 ]
 
 export const isShipped = (file: string) => !NOT_SHIPPED.some((pattern) => pattern.test(file))

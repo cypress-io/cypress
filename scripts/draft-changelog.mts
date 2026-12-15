@@ -120,8 +120,7 @@ const REVERT = /\brevert:? "[^"]*\(#(\d+)\)"/i
 
 const PR_NUMBER = /\(#(\d+)\)$/
 
-// A pull request reverted within the range, and the revert itself, cancel out. A
-// revert of an earlier release's change is kept, since that change already shipped.
+// A pull request reverted within the range, and the revert itself, cancel out.
 export const findReverts = (subjects: string[]) => {
   const inRange = new Set(subjects.map((subject) => Number(subject.match(PR_NUMBER)?.[1])))
   const reverts: { reverted: number, by: number }[] = []
@@ -136,6 +135,21 @@ export const findReverts = (subjects: string[]) => {
   }
 
   return reverts
+}
+
+const REVERTED_SUBJECT = /\brevert:? "([^"]*)"/i
+
+// A revert subject, `revert: …` or GitHub's `Revert "…"`, has no user-facing type of its
+// own, so undoing a change an earlier release shipped is listed for the releaser instead.
+export const earlierReverts = (subjects: string[]) => {
+  const inRange = new Set(subjects.map((subject) => Number(subject.match(PR_NUMBER)?.[1])))
+
+  return subjects.flatMap((subject) => {
+    const reverted = parseCommit('', subject.match(REVERTED_SUBJECT)?.[1] ?? '')
+    const by = Number(subject.match(PR_NUMBER)?.[1])
+
+    return reverted && by && !inRange.has(reverted.pr) && isUserFacing(reverted) ? [{ reverted: reverted.pr, by, type: reverted.type }] : []
+  })
 }
 
 export const formatReleaseDate = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
@@ -288,7 +302,7 @@ const commitsBetween = (from: string, to: string) => {
   const dropped = new Set(reverts.flatMap(({ reverted, by }) => [reverted, by]))
   const commits = lines.map(([sha, subject]) => parseCommit(sha, subject)).filter((commit): commit is Commit => !!commit && !dropped.has(commit.pr))
 
-  return { commits, reverts }
+  return { commits, reverts, earlier: earlierReverts(lines.map(([, subject]) => subject)) }
 }
 
 const SYSTEM = (guide: string, docsRules: string, examples: string) => {
@@ -428,7 +442,7 @@ const main = async () => {
 
   const mdx = hasSection ? removeSection(published, version) : published
 
-  const { commits, reverts } = commitsBetween(from, to)
+  const { commits, reverts, earlier } = commitsBetween(from, to)
   const candidates = commits.filter(isUserFacing)
 
   if (!candidates.length) {
@@ -499,6 +513,7 @@ ${files}
   const updated = await format(insertSection(mdx, version, releaseDate, changelog), { ...prettierrc, filepath: CHANGELOG })
 
   const checks = [
+    ...earlier.map(({ reverted, by, type }) => `- [#${by}](https://github.com/cypress-io/cypress/pull/${by}) reverts [#${reverted}](https://github.com/cypress-io/cypress/pull/${reverted}), a \`${type}\` change from an earlier release. The draft didn't see it, so add an entry if users lose something.`),
     ...reverts.map(({ reverted, by }) => `- [#${reverted}](https://github.com/cypress-io/cypress/pull/${reverted}) was reverted by [#${by}](https://github.com/cypress-io/cypress/pull/${by}) in this range, so neither was drafted.`),
     ...unreadIssues.map(({ issue, pr, reason }) => `- [#${issue}](https://github.com/cypress-io/cypress/issues/${issue}), linked from #${pr}, could not be read (${reason}), so the draft did not see it.`),
     ...missing.map((number) => `- [#${number}](https://github.com/cypress-io/cypress/pull/${number}) is neither linked in the section nor listed as omitted.`),

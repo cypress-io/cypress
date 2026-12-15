@@ -12,6 +12,12 @@ describe('check-on-cypress-links', () => {
     expect(isShipped('packages/errors/test/__snapshots__/CLOUD_AUTO_CANCEL_MISMATCH.ansi')).toBe(false)
     expect(isShipped('system-tests/__snapshots__/plugins_spec.js')).toBe(false)
     expect(isShipped('cli/CHANGELOG.md')).toBe(false)
+    expect(isShipped('scripts/draft-changelog.mts')).toBe(false)
+  })
+
+  // No .mdx file is checked in yet, so this path only follows the naming pattern.
+  it('skips MDX like Markdown', () => {
+    expect(isShipped('npm/react/docs/mount.mdx')).toBe(false)
   })
 
   it('records each slug once, with the first file that uses it', () => {
