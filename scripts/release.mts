@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stdin, stdout } from 'node:process'
@@ -31,8 +31,10 @@ type Step = {
   developOnly?: boolean
   needs?: Need[]
   run: (ctx: Context) => Promise<void>
-  // Copies what the step produced into the release folder for later steps; `--skip` runs it too, for a step done by hand.
+  // Copies or checks what the step produced in the release folder for later steps; `--skip` runs it too, for a step done by hand.
   save?: (ctx: Pick<Context, 'dir' | 'version' | 'sha'>) => void
+  // A file the step writes into the release folder. --from deletes it, so --skip can't accept the old one.
+  output?: string
 }
 
 const readOutput = (file: string) => {
@@ -693,6 +695,7 @@ const steps: Step[] = [
       saveReleaseData(ctx)
     },
     save: saveReleaseData,
+    output: 'releaseData.json',
   },
   {
     id: 'changelog',
@@ -938,6 +941,10 @@ const main = async () => {
     state.rerun = [...new Set([...state.rerun ?? [], ...again.map((step) => step.id)])]
 
     if (again.length && !dryRun) {
+      for (const { output } of again) {
+        if (output) rmSync(path.join(dir, output), { force: true })
+      }
+
       writeFileSync(statePath, JSON.stringify(state, null, 2))
     }
   }
