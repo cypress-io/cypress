@@ -616,6 +616,12 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('#slider').its('value', { timeout: 100 })
     })
 
+    it('asks to check the name of a property the element lacks', (done) => {
+      expectFailure(done, '`cy.its()` found no `valeu` on the element while reading `valeu`. Check the property\'s name. If it\'s one the app sets')
+
+      cy.get('#text').its('valeu', { timeout: 100 })
+    })
+
     it('explains an assertion on a property the app set on an element', (done) => {
       expectFailure(done, 'expected undefined to equal 40', '`cy.its()` found no `value` on the element')
 
@@ -631,27 +637,54 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     it('explains that .invoke() calls a jQuery method on the element itself', (done) => {
       expectFailure(done,
         '`cy.invoke()` calls `prop` on the element itself when the experimental driver is enabled, not on a jQuery object',
-        'Read the element\'s properties with `.its(\'gridApi\')`')
+        'To read a property, use `.its(\'gridApi\')`')
 
       cy.get('#list').invoke({ multiple: false, timeout: 100 }, 'prop', 'gridApi')
+    })
+
+    it('suggests the element\'s own property for .invoke(\'val\')', (done) => {
+      expectFailure(done, 'To read its value, use `.its(\'value\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'val')
+    })
+
+    it('suggests getAttribute() for .invoke(\'attr\')', (done) => {
+      expectFailure(done, 'To read an attribute, use `.invoke(\'getAttribute\', \'id\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'id')
+    })
+
+    it('suggests getComputedStyle() in cy.evaluate() for .invoke(\'css\')', (done) => {
+      expectFailure(done, '`.evaluate((elements) => getComputedStyle(elements[0]).getPropertyValue(\'color\'))`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', 'color')
+    })
+
+    it('suggests cy.evaluate() for a method with a jQuery name that the app defines', (done) => {
+      expectFailure(done,
+        'If the app defines `show` on the element',
+        '.evaluate((elements) => elements[0].show())')
+
+      cy.get('#slider').invoke({ multiple: false, timeout: 100 }, 'show')
     })
 
     it('explains that .invoke() calls an indexed jQuery method on the element itself', (done) => {
       expectFailure(done,
         '`cy.invoke()` calls `text` on the element itself when the experimental driver is enabled, not on a jQuery object',
-        'Read the element\'s properties with `.its(\'0.textContent\')`, or call its own methods, as in `.invoke(\'0.getAttribute\', \'id\')`')
+        'To read its text, use `.its(\'0.textContent\')`',
+        '.evaluate((elements) => elements[0].text())')
 
       cy.get('.item').invoke({ multiple: false, timeout: 100 }, '0.text')
     })
 
     it('drops the index from the suggestion when it was passed over on a single element', (done) => {
-      expectFailure(done, 'Read the element\'s properties with `.its(\'textContent\')`, or call its own methods, as in `.invoke(\'getAttribute\', \'id\')`')
+      expectFailure(done, 'To read its text, use `.its(\'textContent\')`')
 
       cy.get('#two').invoke({ multiple: false, timeout: 100 }, '0.text')
     })
 
     it('keeps an index that read an element\'s own child in the suggestion', (done) => {
-      expectFailure(done, 'Read the element\'s properties with `.its(\'1.value\')`')
+      expectFailure(done, 'To read a property, use `.its(\'1.value\')`', '.evaluate((elements) => elements[1].prop())')
 
       cy.get('#form').invoke({ multiple: false, timeout: 100 }, '1.prop', 'value')
     })

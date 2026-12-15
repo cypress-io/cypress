@@ -1919,16 +1919,31 @@ export default {
     },
     isolated_property ({ cmd: command, path, missing }) {
       return stripIndent`
-        ${cmd(command)} found no \`${missing}\` on the element while reading \`${path}\`. With the experimental driver enabled, ${cmd(command)} reads elements in an isolated world, which shares the AUT's DOM but not its JavaScript, so it sees built-in properties such as \`value\`, \`checked\` and \`dataset\`, but not properties the app sets, such as a framework's \`__vue_app__\` or a custom element's class properties.
+        ${cmd(command)} found no \`${missing}\` on the element while reading \`${path}\`. Check the property's name. If it's one the app sets, such as a framework's \`__vue_app__\` or a custom element's class property, ${cmd(command)} can't see it: with the experimental driver enabled, it reads elements in an isolated world, which shares the AUT's DOM but not its JavaScript, so it only sees built-in properties such as \`value\`, \`checked\` and \`dataset\`.
 
         To read a property the app sets, use ${cmd('evaluate')}, which runs in the AUT's page:
 
           cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
     },
-    jquery_method ({ method, prop, prefix }) {
-      const read = method === 'prop' && typeof prop === 'string' ? `\`.its('${prefix}${prop}')\`` : `\`.its('${prefix}textContent')\``
+    jquery_method ({ method, arg, index }) {
+      const prefix = index === undefined ? '' : `${index}.`
+      const name = typeof arg === 'string' ? arg : undefined
+      const replacements = {
+        val: `To read its value, use \`.its('${prefix}value')\`.`,
+        text: `To read its text, use \`.its('${prefix}textContent')\`.`,
+        html: `To read its HTML, use \`.its('${prefix}innerHTML')\`.`,
+        prop: `To read a property, use \`.its('${prefix}${name ?? 'value'}')\`.`,
+        attr: `To read an attribute, use \`.invoke('${prefix}getAttribute', '${name ?? 'id'}')\`.`,
+        css: `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => getComputedStyle(elements[${index ?? 0}]).getPropertyValue('${name ?? 'color'}'))\`.`,
+      }
+      const replacement = replacements[method] ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke('${prefix}getAttribute', 'id')\`.`
 
-      return `${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and the element has no \`${method}\` method. Read the element's properties with ${read}, or call its own methods, as in \`.invoke('${prefix}getAttribute', 'id')\`.`
+      return stripIndent`
+        ${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and found no \`${method}\` method on it. ${replacement}
+
+        If the app defines \`${method}\` on the element, as a component or custom element might, ${cmd('invoke')} can't see it, since it reads elements in an isolated world that shares the AUT's DOM but not its JavaScript. Call it with ${cmd('evaluate')}, which runs in the AUT's page:
+
+          .evaluate((elements) => elements[${index ?? 0}].${method}())`
     },
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`

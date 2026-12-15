@@ -325,7 +325,7 @@ export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | numb
   const isSubjectMethod = _.last(parts) === missingOnElement && (parts.length === 1 || index !== undefined)
 
   if (cmd === 'invoke' && isSubjectMethod && typeof $.fn[missingOnElement] === 'function') {
-    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, prop: args[0], prefix: index === undefined || passedOverIndex ? '' : `${index}.` }, errProps: { retry: false } })
+    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, arg: args[0], index: passedOverIndex ? undefined : index }, errProps: { retry: false } })
   }
 
   $errUtils.throwErrByPath('experimental_driver.isolated_property', { args: { cmd, path, missing: missingOnElement } })
