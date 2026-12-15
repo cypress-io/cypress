@@ -568,8 +568,16 @@ const waitForDockerPr = async (token: string, version: string) => {
   }
 }
 
+const releaseDataCommand = (dir: string) => ['scripts/semantic-commits/save-binary-release-data.js', '--out', dir]
+
 const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version' | 'sha'>) => {
-  const data = readOutput('/tmp/releaseData/releaseData.json')
+  const file = path.join(dir, 'releaseData.json')
+
+  if (!existsSync(file)) {
+    throw new Stopped(`${file} doesn't exist. Write it with \`node ${releaseDataCommand(dir).join(' ')}\`, or run the step with \`yarn release\`.`)
+  }
+
+  const data = readFileSync(file)
   const { nextVersion, prsInRelease } = JSON.parse(data.toString())
 
   if (nextVersion !== version) {
@@ -580,8 +588,7 @@ const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version' | 'sh
     throw new Error('The release data lists no pull requests. Check that GitHub accepts the token, then run the step again.')
   }
 
-  writeFileSync(path.join(dir, 'releaseData.json'), data)
-  say(`Saved the release data for ${version} to ${path.join(dir, 'releaseData.json')}.`)
+  say(`Saved the release data for ${version} to ${file}.`)
 }
 
 type PackageJson = { version?: string, buildInfo?: { stable?: boolean, commitSha?: string } }
@@ -682,7 +689,7 @@ const steps: Step[] = [
     needs: ['github'],
     async run (ctx) {
       // It covers what merged after `latest`, so it has to be saved before `latest` moves.
-      run('node', ['scripts/semantic-commits/save-binary-release-data.js'], { GH_TOKEN: ctx.githubToken })
+      run('node', releaseDataCommand(ctx.dir), { GH_TOKEN: ctx.githubToken })
       saveReleaseData(ctx)
     },
     save: saveReleaseData,
