@@ -100,7 +100,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       // enabling them, even with customized options, may result in large diffs.
       '@stylistic/indent': 'off', // ['warn', 2, { MemberExpression: 0 }],
       '@stylistic/operator-linebreak': 'off',
-      '@stylistic/max-statements-per-line': 'off',
       '@stylistic/quote-props': 'off',
       '@stylistic/spaced-comment': 'off',
       '@stylistic/no-extra-parens': 'off',

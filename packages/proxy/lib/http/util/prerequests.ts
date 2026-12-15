@@ -199,7 +199,8 @@ export class PreRequests {
     }
 
     if (pendingRequest) {
-      let cdpLagDuration; let proxyRequestCorrelationDuration = 0
+      let cdpLagDuration
+      let proxyRequestCorrelationDuration = 0
 
       if (browserPreRequest.cdpRequestWillBeSentReceivedTimestamp) {
         if (browserPreRequest.cdpRequestWillBeSentTimestamp) {
