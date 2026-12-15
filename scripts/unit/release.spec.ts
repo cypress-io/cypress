@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { betaPackageUrl, dockerPrProblem, isOlderPin, needsFor, npmTags, packageProblems, pastCommit, releaseProblems, remainingSteps, rerunFrom, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { betaPackageUrl, dockerPrStatus, isOlderPin, needsFor, npmTags, packageProblems, pastCommit, releaseProblems, remainingSteps, rerunFrom, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { DockerPr, GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -142,24 +142,25 @@ describe('rerunFrom', () => {
   })
 })
 
-describe('dockerPrProblem', () => {
+describe('dockerPrStatus', () => {
   const pr: DockerPr = { url: 'https://github.com/cypress-io/cypress-docker-images/pull/1696', state: 'OPEN', checks: 'SUCCESS', approvals: 1, changesRequested: false }
+  const kind = (overrides: Partial<DockerPr> | null) => dockerPrStatus(overrides && { ...pr, ...overrides }, '16.6.0').kind
 
   it('is ready when its checks passed and it is approved, or it is merged', () => {
-    expect(dockerPrProblem(pr, '16.6.0')).toBeNull()
-    expect(dockerPrProblem({ ...pr, state: 'MERGED', approvals: 0 }, '16.6.0')).toBeNull()
+    expect(kind({})).toBe('ready')
+    expect(kind({ state: 'MERGED', approvals: 0 })).toBe('ready')
   })
 
-  it('waits while its checks run', () => {
-    expect(dockerPrProblem({ ...pr, checks: 'PENDING' }, '16.6.0')).toBe('wait')
-    expect(dockerPrProblem({ ...pr, checks: null }, '16.6.0')).toBe('wait')
+  it('waits while its checks run or it has no approving review', () => {
+    expect(kind({ checks: 'PENDING' })).toBe('wait')
+    expect(kind({ checks: null })).toBe('wait')
+    expect(dockerPrStatus({ ...pr, approvals: 0 }, '16.6.0')).toEqual({ kind: 'wait', message: `The cypress-docker-images PR's checks passed. Waiting for an approving review: ${pr.url}` })
   })
 
-  it('names what keeps it from being ready', () => {
-    expect(dockerPrProblem(null, '16.6.0')).toBe('There\'s no cypress-docker-images PR from cypress-16.6.0-release-prep. Open it by hand from the guide\'s Docker step.')
-    expect(dockerPrProblem({ ...pr, checks: 'FAILURE' }, '16.6.0')).toBe(`The cypress-docker-images PR's checks failed: ${pr.url}`)
-    expect(dockerPrProblem({ ...pr, approvals: 0 }, '16.6.0')).toBe(`The cypress-docker-images PR needs an approving review: ${pr.url}`)
-    expect(dockerPrProblem({ ...pr, changesRequested: true }, '16.6.0')).toBe(`The cypress-docker-images PR needs an approving review: ${pr.url}`)
-    expect(dockerPrProblem({ ...pr, state: 'CLOSED' }, '16.6.0')).toBe(`The cypress-docker-images PR is closed: ${pr.url}`)
+  it('asks when it cannot become ready on its own', () => {
+    expect(dockerPrStatus(null, '16.6.0')).toEqual({ kind: 'ask', message: 'There\'s no cypress-docker-images PR from cypress-16.6.0-release-prep.' })
+    expect(dockerPrStatus({ ...pr, checks: 'FAILURE' }, '16.6.0')).toEqual({ kind: 'ask', message: `The cypress-docker-images PR's checks failed: ${pr.url}` })
+    expect(kind({ changesRequested: true })).toBe('ask')
+    expect(kind({ state: 'CLOSED' })).toBe('ask')
   })
 })

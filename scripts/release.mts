@@ -472,33 +472,37 @@ const github = (token: string): GitHub => {
 
 export type DockerPr = { url: string, state: string, checks: string | null, approvals: number, changesRequested: boolean }
 
-// 'wait' while its checks run; otherwise what keeps it from being ready, or null when it's ready.
-export const dockerPrProblem = (pr: DockerPr | null, version: string): string | null => {
+// `wait` while its checks run or it waits for a review; `ask` when it can't become ready on its own.
+export const dockerPrStatus = (pr: DockerPr | null, version: string): { kind: 'ready' | 'wait' | 'ask', message: string } => {
   if (!pr) {
-    return `There's no cypress-docker-images PR from cypress-${version}-release-prep. Open it by hand from the guide's Docker step.`
+    return { kind: 'ask', message: `There's no cypress-docker-images PR from cypress-${version}-release-prep.` }
   }
 
   if (pr.state === 'MERGED') {
-    return null
+    return { kind: 'ready', message: `The cypress-docker-images PR is merged: ${pr.url}` }
   }
 
   if (pr.state !== 'OPEN') {
-    return `The cypress-docker-images PR is ${pr.state.toLowerCase()}: ${pr.url}`
+    return { kind: 'ask', message: `The cypress-docker-images PR is ${pr.state.toLowerCase()}: ${pr.url}` }
   }
 
   if (!pr.checks || ['PENDING', 'EXPECTED'].includes(pr.checks)) {
-    return 'wait'
+    return { kind: 'wait', message: `Waiting for the cypress-docker-images PR's checks: ${pr.url}` }
   }
 
   if (pr.checks !== 'SUCCESS') {
-    return `The cypress-docker-images PR's checks failed: ${pr.url}`
+    return { kind: 'ask', message: `The cypress-docker-images PR's checks failed: ${pr.url}` }
   }
 
-  if (pr.changesRequested || !pr.approvals) {
-    return `The cypress-docker-images PR needs an approving review: ${pr.url}`
+  if (pr.changesRequested) {
+    return { kind: 'ask', message: `The cypress-docker-images PR has changes requested: ${pr.url}` }
   }
 
-  return null
+  if (!pr.approvals) {
+    return { kind: 'wait', message: `The cypress-docker-images PR's checks passed. Waiting for an approving review: ${pr.url}` }
+  }
+
+  return { kind: 'ready', message: `The cypress-docker-images PR's checks passed and it's approved: ${pr.url}` }
 }
 
 const dockerPr = async (token: string, version: string): Promise<DockerPr | null> => {
@@ -537,23 +541,29 @@ const dockerPr = async (token: string, version: string): Promise<DockerPr | null
 
 // The new images have to build before users are pointed at the version they ship.
 const waitForDockerPr = async (token: string, version: string) => {
-  const started = Date.now()
+  let last = ''
 
   for (;;) {
-    const pr = await dockerPr(token, version)
-    const problem = dockerPrProblem(pr, version)
+    const { kind, message } = dockerPrStatus(await dockerPr(token, version), version)
 
-    if (!problem) {
-      say(`The cypress-docker-images PR is ready: ${pr?.url}`)
+    if (kind === 'ready') {
+      say(message)
 
       return
     }
 
-    if (problem !== 'wait') {
-      throw new Stopped(`${problem}\nRun the release again once it's ready.`)
+    if (kind === 'ask') {
+      say(styleText('yellow', message))
+      await confirm('Continue anyway?')
+
+      return
     }
 
-    say(styleText('dim', `Waiting for the cypress-docker-images PR's checks to finish (${Math.round((Date.now() - started) / 60000)} min so far): ${pr?.url}`))
+    if (message !== last) {
+      say(`${message}\nChecking every minute. Press Ctrl-C to stop, and run the release again to continue from this step.`)
+      last = message
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 60_000))
   }
 }
