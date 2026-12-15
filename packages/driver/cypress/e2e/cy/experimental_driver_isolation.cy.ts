@@ -172,6 +172,18 @@ const probes = (go: Go) => {
         cy.document().its('cookie.length')
       })
 
+      it('.its() of a bracketed path through cookie fails the same way', (done) => {
+        failsWithCookieError('its', done)
+        go()
+        cy.document().its('cookie[0]')
+      })
+
+      it('.its() of a bracketed cookie property fails the same way', (done) => {
+        failsWithCookieError('its', done)
+        go()
+        cy.document().its('[\'cookie\']')
+      })
+
       it('.invoke(\'cookie\') fails the same way', (done) => {
         failsWithCookieError('invoke', done)
         go()

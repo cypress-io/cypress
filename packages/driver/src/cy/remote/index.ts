@@ -255,8 +255,9 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
 
   return (subject: RemoteSubject): RemoteEvaluation => {
     // the agent's isolated world reads the native `document.cookie`, which can hold different cookies from the
-    // AUT script's patched one that the page's own code reads
-    if (_.last(subject.steps)?.type === 'document' && String(path).split('.')[0] === 'cookie') {
+    // AUT script's patched one that the page's own code reads. The path is parsed as lodash's `_.get` parses it in
+    // the agent, so `cookie[0]` and `['cookie']` start at `cookie` too.
+    if (_.last(subject.steps)?.type === 'document' && _.toPath(String(path))[0] === 'cookie') {
       $errUtils.throwErrByPath('experimental_driver.document_cookie', { args: { cmd }, errProps: { retry: false } })
     }
 
