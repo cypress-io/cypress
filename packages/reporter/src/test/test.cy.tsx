@@ -30,7 +30,8 @@ describe('test/test.tsx', () => {
 
     cy.percySnapshot()
 
-    cy.contains('foobar').click().realHover()
+    cy.contains('foobar').click()
+    cy.contains('foobar').realHover()
     cy.get('[data-cy="launch-studio"]').should('not.exist')
     cy.percySnapshot()
   })
@@ -61,7 +62,8 @@ describe('test/test.tsx', () => {
 
     cy.percySnapshot()
 
-    cy.contains('foobar').click().realHover()
+    cy.contains('foobar').click()
+    cy.contains('foobar').realHover()
 
     cy.get('[data-cy="launch-studio"]').should('exist')
 

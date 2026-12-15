@@ -65,6 +65,30 @@ describe('createSyntheticExpressContext', () => {
     expect(req.query).to.deep.equal({ foo: 'bar', baz: 'two words' })
   })
 
+  it('keeps every value of a repeated query param, as Express does', () => {
+    const { req } = createSyntheticExpressContext({
+      id: 'network-1',
+      url: 'https://example.test/records?filter=%7B%22operator%22%3A%22LT%22%7D&filter=%7B%22operator%22%3A%22GT%22%7D&page=2',
+    })
+
+    expect(req.query).to.deep.equal({
+      filter: ['{"operator":"LT"}', '{"operator":"GT"}'],
+      page: '2',
+    })
+  })
+
+  it('nests bracketed query param keys, as Express does', () => {
+    const { req } = createSyntheticExpressContext({
+      id: 'network-1',
+      url: 'https://example.test/records?page[size]=10&sort[]=name&sort[]=date',
+    })
+
+    expect(req.query).to.deep.equal({
+      page: { size: '10' },
+      sort: ['name', 'date'],
+    })
+  })
+
   it('leaves httpVersion unset rather than reporting a protocol it cannot know', () => {
     const { req } = createSyntheticExpressContext({
       id: 'network-1',

@@ -42,6 +42,8 @@ export interface Driver {
   flushRemoteErrors?: () => Bluebird<unknown>
   // the AUT's hostname, which cookie commands default their domain to
   getAutHostname?: () => string | undefined
+  // the AUT's origins for cy.session and test isolation, most likely first; without it, the runner's own origin
+  getAutOrigins?: () => Bluebird<string[]>
   // reads the AUT's URL when the AUT is cross-origin to the runner
   getAutUrl?: () => PromiseLike<string>
   // control the AUT's timers in place of the app:timers actions

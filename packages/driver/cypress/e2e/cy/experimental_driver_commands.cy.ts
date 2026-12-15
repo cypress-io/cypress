@@ -94,7 +94,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     },
     'its with multiple fails on a property the elements lack': () => {
       cy.on('fail', (err) => {
-        expect(err.message).to.include('property: `notAProperty` does not exist on your subject')
+        expect(err.message).to.include('`cy.its()` found no `notAProperty` on the element while reading `notAProperty`')
       })
 
       cy.get('.item').its('notAProperty', { multiple: true, timeout: 100 }).then(() => {
@@ -457,6 +457,18 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
   })
 
+  it('fails cy.prompt without waiting for its Cloud code', (done) => {
+    const backend = cy.stub(Cypress, 'backend').log(false).callThrough()
+
+    cy.on('fail', (err) => {
+      expect(err.message).to.eq('`cy.prompt` is currently not supported with the experimental driver, but will be supported in a future release.\n\nTo use `cy.prompt`, use the legacy driver.')
+      expect(backend).not.to.be.calledWith('wait:for:prompt:ready')
+      done()
+    })
+
+    cy.prompt(['Click the "Two" item'])
+  })
+
   it('fails an action on an element that isn\'t in the AUT', (done) => {
     cy.on('fail', (err) => {
       expect(err.message).to.include('`cy.click()` can only act on elements that a query such as `cy.get()` found in the AUT')
@@ -583,6 +595,173 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       expectFailure(done, '`cy.its()` was passed `{ multiple: true }`, which should only be used when the subject is an array')
 
       cy.get('#two').its('textContent', { multiple: true, timeout: 100 })
+    })
+  })
+
+  describe('its and invoke on what the app sets', () => {
+    const expectFailure = (done: Mocha.Done, ...messages: string[]) => {
+      cy.on('fail', (err) => {
+        messages.forEach((message) => expect(err.message).to.include(message))
+        done()
+      })
+    }
+
+    it('still reads built-in properties of an element', () => {
+      cy.get('#check').its('checked').should('be.false')
+      cy.get('#text').invoke('setAttribute', 'value', 'Grace Hopper')
+      cy.get('#text').its('value').should('eq', 'Grace Hopper')
+      cy.get('.item').its('0.dataset').should('deep.equal', {})
+    })
+
+    it('explains that .its() can\'t see a property the app set on an element', (done) => {
+      expectFailure(done,
+        '`cy.its()` found no `__vue_app__` on the element while reading `0.__vue_app__.config.globalProperties.$store.state.user`',
+        'reads elements in an isolated world',
+        '`cy.evaluate()`')
+
+      cy.get('#list').its('0.__vue_app__.config.globalProperties.$store.state.user', { timeout: 100 })
+    })
+
+    it('explains that .its() can\'t see a custom element\'s class property', (done) => {
+      expectFailure(done, '`cy.its()` found no `value` on the element while reading `value`', 'reads elements in an isolated world')
+
+      cy.get('#slider').its('value', { timeout: 100 })
+    })
+
+    it('asks to check the name of a property the element lacks', (done) => {
+      expectFailure(done, '`cy.its()` found no `valeu` on the element while reading `valeu`. Check the property\'s name. If it\'s one the app sets')
+
+      cy.get('#text').its('valeu', { timeout: 100 })
+    })
+
+    it('explains an assertion on a property the app set on an element', (done) => {
+      expectFailure(done, 'expected undefined to equal 40', '`cy.its()` found no `value` on the element')
+
+      cy.get('#slider').its('value', { timeout: 100 }).should('eq', 40)
+    })
+
+    it('explains that .invoke() can\'t see a method the app set on an element', (done) => {
+      expectFailure(done, '`cy.invoke()` found no `__vue_app__` on the element while reading `__vue_app__.mount`', '`cy.evaluate()`')
+
+      cy.get('#list').invoke({ multiple: false, timeout: 100 }, '__vue_app__.mount')
+    })
+
+    it('explains that .invoke() calls a jQuery method on the element itself', (done) => {
+      expectFailure(done,
+        '`cy.invoke()` calls `prop` on the element itself when the experimental driver is enabled, not on a jQuery object',
+        'To read a property, use `.its(\'gridApi\')`')
+
+      cy.get('#list').invoke({ multiple: false, timeout: 100 }, 'prop', 'gridApi')
+    })
+
+    it('suggests the element\'s own property for .invoke(\'val\')', (done) => {
+      expectFailure(done, 'To read its value, use `.its(\'value\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'val')
+    })
+
+    it('suggests setting the element\'s own property for .invoke(\'val\') with a value', (done) => {
+      expectFailure(done, 'To set it, use `cy.evaluate()`, as in `.evaluate((elements) => { elements[0].value = \'Ada Lovelace\' })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'val', 'Ada Lovelace')
+    })
+
+    it('suggests setAttribute() for .invoke(\'attr\') with a value', (done) => {
+      expectFailure(done, 'To set an attribute, use `.invoke(\'setAttribute\', \'title\', \'Ada Lovelace\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'title', 'Ada Lovelace')
+    })
+
+    it('escapes the values it puts in a suggestion', (done) => {
+      expectFailure(done, 'To set an attribute, use `.invoke(\'setAttribute\', \'title\', \'O\\\'Brien\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'title', 'O\'Brien')
+    })
+
+    it('suggests a statement for each entry of an object passed to a jQuery setter', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].setAttribute(\'title\', \'Ada Lovelace\'); elements[0].setAttribute(\'aria-label\', \'Name\') })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', { title: 'Ada Lovelace', 'aria-label': 'Name' })
+    })
+
+    it('maps a jQuery property name to the element\'s own property', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].readOnly = true; elements[0][\'aria-checked\'] = \'true\' })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'prop', { readonly: true, 'aria-checked': 'true' })
+    })
+
+    it('writes style names as a style declaration takes them and adds jQuery\'s px to a number', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].style.marginTop = \'8px\'; elements[0].style.opacity = 0.5; elements[0].style.WebkitTransform = \'none\'; elements[0].style.cssFloat = \'left\'; elements[0].style.setProperty(\'--accent\', \'teal\') })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', { 'margin-top': 8, opacity: 0.5, '-webkit-transform': 'none', cssFloat: 'left', '--accent': 'teal' })
+    })
+
+    it('suggests getAttribute() for .invoke(\'attr\')', (done) => {
+      expectFailure(done, 'To read an attribute, use `.invoke(\'getAttribute\', \'id\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'id')
+    })
+
+    it('suggests getComputedStyle() in cy.evaluate() for .invoke(\'css\')', (done) => {
+      expectFailure(done, '`.evaluate((elements) => getComputedStyle(elements[0]).color)`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', 'color')
+    })
+
+    it('suggests cy.evaluate() for a method with a jQuery name that the app defines', (done) => {
+      expectFailure(done,
+        'If the app defines `show` on the element',
+        '.evaluate((elements) => elements[0].show())')
+
+      cy.get('#slider').invoke({ multiple: false, timeout: 100 }, 'show')
+    })
+
+    it('explains that .invoke() calls an indexed jQuery method on the element itself', (done) => {
+      expectFailure(done,
+        '`cy.invoke()` calls `text` on the element itself when the experimental driver is enabled, not on a jQuery object',
+        'To read its text, use `.its(\'0.textContent\')`',
+        '.evaluate((elements) => elements[0].text())')
+
+      cy.get('.item').invoke({ multiple: false, timeout: 100 }, '0.text')
+    })
+
+    it('drops the index from the suggestion when it was passed over on a single element', (done) => {
+      expectFailure(done, 'To read its text, use `.its(\'textContent\')`')
+
+      cy.get('#two').invoke({ multiple: false, timeout: 100 }, '0.text')
+    })
+
+    it('keeps an index that read an element\'s own child in the suggestion', (done) => {
+      expectFailure(done, 'To read a property, use `.its(\'1.value\')`', '.evaluate((elements) => elements[0][1].prop())')
+
+      cy.get('#form').invoke({ multiple: false, timeout: 100 }, '1.prop', 'value')
+    })
+
+    it('treats a nested method with a jQuery name as the app\'s', (done) => {
+      expectFailure(done, '`cy.invoke()` found no `show` on the element while reading `form.show`', '`cy.evaluate()`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'form.show')
+    })
+
+    it('reads a form\'s own index 0 rather than passing over it', (done) => {
+      expectFailure(done, '`cy.its()` found no `__vue_app__` on the element while reading `0.form.__vue_app__`')
+
+      cy.get('#form').its('0.form.__vue_app__', { timeout: 100 })
+    })
+
+    it('fails .invoke() with a function argument right away, naming cy.evaluate()', (done) => {
+      const start = Date.now()
+
+      cy.on('fail', () => {
+        expect(Date.now() - start).to.be.lessThan(5000)
+      })
+
+      expectFailure(done,
+        '`cy.invoke()` can\'t take a function argument when the experimental driver is enabled',
+        'chain a query such as `cy.filter()` or `cy.find()`',
+        'use `cy.evaluate()`')
+
+      cy.get('.item').invoke({ multiple: false, timeout: 5000 }, 'filter', (i: number, el: HTMLElement) => el.textContent?.includes('Two'))
     })
   })
 

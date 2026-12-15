@@ -7,44 +7,39 @@ describe('Cypress Studio - Assertions and Right-Click Menu', () => {
     cy.waitForSpecToFinish()
 
     cy.getAutIframe().within(() => {
-      cy.get('#increment').rightclick().then(() => {
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('be enabled').realClick()
-      })
+      cy.get('#increment').rightclick()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('be enabled').realClick()
     })
 
     cy.get('.cm-line').should('contain.text', `cy.get('#increment').should('be.enabled');`)
 
     cy.getAutIframe().within(() => {
-      cy.get('#increment').rightclick().then(() => {
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('be visible').realClick()
-      })
+      cy.get('#increment').rightclick()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('be visible').realClick()
     })
 
     cy.get('.cm-line').should('contain.text', `cy.get('#increment').should('be.visible');`)
 
     cy.getAutIframe().within(() => {
-      cy.get('#increment').rightclick().then(() => {
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('have text').realHover()
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('Increment').realClick()
-      })
+      cy.get('#increment').rightclick()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('have text').realHover()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('Increment').realClick()
     })
 
     cy.get('.cm-line').should('contain.text', `cy.get('#increment').should('have.text', 'Increment');`)
 
     cy.getAutIframe().within(() => {
-      cy.get('#increment').rightclick().then(() => {
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('have id').realHover()
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('increment').realClick()
-      })
+      cy.get('#increment').rightclick()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('have id').realHover()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('increment').realClick()
     })
 
     cy.get('.cm-line').should('contain.text', `cy.get('#increment').should('have.id', 'increment');`)
 
     cy.getAutIframe().within(() => {
-      cy.get('#increment').rightclick().then(() => {
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('have attr').realHover()
-        cy.get('.__cypress-studio-assertions-menu').shadow().contains('onclick').realClick()
-      })
+      cy.get('#increment').rightclick()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('have attr').realHover()
+      cy.get('.__cypress-studio-assertions-menu').shadow().contains('onclick').realClick()
     })
 
     cy.get('.cm-line').should('contain.text', `cy.get('#increment').should('have.attr', 'onclick', 'increment()');`)

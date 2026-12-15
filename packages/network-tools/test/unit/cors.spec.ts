@@ -563,6 +563,12 @@ describe('lib/cors', () => {
       expect(getRemoteRunnerOrigin('http://localhost:3000', 1234)).toEqual('http://localhost:1234')
       expect(getRemoteRunnerOrigin('http://127.0.0.1:3000', 1234)).toEqual('http://127.0.0.1:1234')
     })
+
+    it('omits Cypress\'s port when it is the protocol\'s default', () => {
+      expect(getRemoteRunnerOrigin('http://127.0.0.1:3000', 80)).toEqual('http://127.0.0.1')
+      expect(getRemoteRunnerOrigin('https://localhost:3000', 443)).toEqual('https://localhost')
+      expect(getRemoteRunnerOrigin('http://[::1]:3000', '80')).toEqual('http://[::1]')
+    })
   })
 
   describe('.policyFromConfig', () => {

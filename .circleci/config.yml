@@ -114,7 +114,7 @@ commands:
           condition:
             not:
               or:
-                - equal: [<<pipeline.trigger_source>>, 'api']
+                - equal: [<<pipeline.trigger.type>>, 'api']
                 - equal: [<<pipeline.git.branch>>, 'develop']
                 - matches:
                     pattern: /^release\/.*/
@@ -190,7 +190,7 @@ jobs:
               name: Generate path-filtered pipeline parameters
               environment:
                 RUN_ALL_JOBS: << pipeline.parameters.run-all-jobs >>
-                TRIGGER_SOURCE: "<< pipeline.trigger_source >>"
+                TRIGGER_TYPE: "<< pipeline.trigger.type >>"
                 BASE_REVISION: "<< pipeline.git.base_revision >>"
               command: |
                 bash .circleci/scripts/generate-pipeline-parameters.sh \

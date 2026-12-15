@@ -13,8 +13,13 @@ describe('#retry', () => {
   it('retries after delay and returns result of subsequent passing attempt', async () => {
     const fn = vi.fn()
 
-    fn.mockImplementationOnce(() => { throw new Error('fail') })
-    fn.mockImplementationOnce(() => { return 'passes 2nd attempt' })
+    fn.mockImplementationOnce(() => {
+      throw new Error('fail')
+    })
+
+    fn.mockImplementationOnce(() => {
+      return 'passes 2nd attempt'
+    })
 
     const result = await retry(fn, { delayBetweenTries: 1 })
 
@@ -25,11 +30,25 @@ describe('#retry', () => {
   it('retries up to timeout and returns result of subsequent passing attempt', async () => {
     const fn = vi.fn()
 
-    fn.mockImplementationOnce(() => { throw new Error('fail') })
-    fn.mockImplementationOnce(() => { throw new Error('fail') })
-    fn.mockImplementationOnce(() => { throw new Error('fail') })
-    fn.mockImplementationOnce(() => { throw new Error('fail') })
-    fn.mockImplementationOnce(() => { return 'passes 5th attempt' })
+    fn.mockImplementationOnce(() => {
+      throw new Error('fail')
+    })
+
+    fn.mockImplementationOnce(() => {
+      throw new Error('fail')
+    })
+
+    fn.mockImplementationOnce(() => {
+      throw new Error('fail')
+    })
+
+    fn.mockImplementationOnce(() => {
+      throw new Error('fail')
+    })
+
+    fn.mockImplementationOnce(() => {
+      return 'passes 5th attempt'
+    })
 
     const result = await retry(fn, { delayBetweenTries: 1 })
 

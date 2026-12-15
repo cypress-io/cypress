@@ -29,7 +29,8 @@ const parseResult = (xml) => {
 async function checkReportFile (filename) {
   console.log(`Checking that ${filename} contains a valid report...`)
 
-  let xml; let result
+  let xml
+  let result
 
   try {
     xml = await fs.readFile(path.join(REPORTS_PATH, filename))

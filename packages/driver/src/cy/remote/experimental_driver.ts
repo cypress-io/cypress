@@ -3,6 +3,7 @@ import Promise from 'bluebird'
 import type { RemoteAutCall, RemoteDialog, RemoteNavigation, RemoteUncaughtException } from '@packages/types'
 
 import $errUtils from '../../cypress/error_utils'
+import { $Location } from '../../cypress/location'
 import type { $Cy } from '../../cypress/cy'
 import type { ICypress } from '../../cypress'
 import type { StateFunc } from '../../cypress/state'
@@ -17,16 +18,36 @@ import windowCommands from './commands/window'
 import actions from './commands/actions'
 import { createRemoteSnapshots } from './snapshots'
 import evaluate from './commands/evaluate'
+import prompt from './commands/prompt'
 import { wrapCustomQuery } from './custom_queries'
 import { markAutRead } from './aut_reads'
 
 const returnedFalse = (result) => result === false
 
+const toHttpOrigin = (url: unknown) => {
+  if (typeof url !== 'string') {
+    return undefined
+  }
+
+  const { protocol, origin } = $Location.create(url)
+
+  return protocol === 'http:' || protocol === 'https:' ? origin : undefined
+}
+
 // Reaches the AUT through automation and the agent script the server puts in it, so the AUT can be
 // cross-origin to the runner.
 export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: StateFunc): Driver => {
   const callAut = (call: RemoteAutCall) => Promise.resolve(Cypress.automation('remote:aut:call', call)).catch(() => {})
-  const getAutUrl = () => Promise.resolve(Cypress.automation('get:aut:url', {}))
+
+  // the AUT is on about:blank between tests, when isolation clears the origin it was last on,
+  // so each AUT location the runner reads or is told about is remembered
+  let lastAutOrigin: string | undefined
+
+  const rememberAutOrigin = (href: unknown) => {
+    lastAutOrigin = toHttpOrigin(href) ?? lastAutOrigin
+  }
+
+  const getAutUrl = () => Promise.resolve(Cypress.automation('get:aut:url', {})).tap(rememberAutOrigin)
 
   const remoteSnapshots = createRemoteSnapshots(Cypress)
 
@@ -46,7 +67,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   const clockRequests = createClockRequests()
 
   return {
-    commands: [querying, windowCommands, actions, evaluate],
+    commands: [querying, windowCommands, actions, evaluate, prompt],
     readsAutDirectly: false,
     getAutUrl,
     resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),
@@ -116,6 +137,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
         return cy.getCrossOriginRemoteLocation()
         .then((remoteLocation) => {
           state('autLocation', remoteLocation)
+          rememberAutOrigin(remoteLocation.href)
         })
         .finally(() => {
           cy.isStable(true, 'load')
@@ -142,9 +164,22 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
 
     onRemotePageHookErrors: pageHooks.onBeforeLoadErrors,
 
-    runPageLoadHooks: pageHooks.onLoad,
+    // every load sets autLocation first, including one the runner reads without asking for the AUT's URL,
+    // such as with chromeWebSecurity off, and one whose handlers fail or leave the page
+    runPageLoadHooks: () => {
+      rememberAutOrigin(state('autLocation')?.href)
+
+      return pageHooks.onLoad()
+    },
 
     getAutHostname: () => state('autLocation')?.hostname,
+
+    // the runner is on an origin of its own, so it's never one of these
+    getAutOrigins: () => {
+      return getAutUrl().catch(() => undefined).then(() => {
+        return _.uniq(_.compact([lastAutOrigin, toHttpOrigin(Cypress.config('baseUrl'))]))
+      })
+    },
 
     clockRequests,
 
