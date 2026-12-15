@@ -5,6 +5,8 @@ const CACHE_SIZE = 10
 // a markup is shared by the snapshots taken while a page changed little, so more of them are kept
 const MARKUP_CACHE_SIZE = 20
 
+const IMAGE_CACHE_SIZE = 20
+
 // the oldest goes first, since Maps keep insertion order, and a failed fetch is asked for again
 const cached = <T>(cache: Map<string, Promise<T>>, size: number, key: string, fetchIt: () => Promise<T>) => {
   const found = cache.get(key)
@@ -29,15 +31,17 @@ const cached = <T>(cache: Map<string, Promise<T>>, size: number, key: string, fe
   return fetched
 }
 
-const readJson = async <T>(url: string): Promise<T> => {
+const read = async (url: string): Promise<Response> => {
   const res = await fetch(url, { credentials: 'same-origin' })
 
   if (!res.ok) {
     throw new Error(res.status === 404 ? 'it is no longer stored' : `the server answered ${res.status}`)
   }
 
-  return res.json()
+  return res
 }
+
+const readJson = async <T>(url: string): Promise<T> => (await read(url)).json()
 
 const documentsOf = (doc: RemoteSnapshotDocument): RemoteSnapshotDocument[] => {
   return [doc, ...Object.values(doc.frames).flatMap((frame) => (frame.kind === 'document' ? documentsOf(frame.document) : []))]
@@ -47,6 +51,7 @@ const documentsOf = (doc: RemoteSnapshotDocument): RemoteSnapshotDocument[] => {
 export const createRemoteSnapshotClient = (namespace: string) => {
   const cache = new Map<string, Promise<RemoteSnapshotDocument>>()
   const markups = new Map<string, Promise<string>>()
+  const images = new Map<string, Promise<Blob>>()
 
   const getMarkup = (id: string) => {
     return cached(markups, MARKUP_CACHE_SIZE, id, () => readJson<{ html: string }>(`/${namespace}/remote-snapshots/markups/${encodeURIComponent(id)}`).then(({ html }) => html))
@@ -68,14 +73,16 @@ export const createRemoteSnapshotClient = (namespace: string) => {
       })
     },
 
-    // absolute, since a snapshot's <base> points relative URLs at the AUT
-    imageUrl (id: string) {
-      return new URL(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`, window.location.origin).href
+    // An <img> pointed at the route would be a no-cors request, which the route's CORP header blocks
+    // wherever the browser sees it as cross-origin, so the image is read here and drawn from a blob URL.
+    image (id: string): Promise<Blob> {
+      return cached(images, IMAGE_CACHE_SIZE, id, async () => (await read(`/${namespace}/remote-snapshots/images/${encodeURIComponent(id)}`)).blob())
     },
 
     clear () {
       cache.clear()
       markups.clear()
+      images.clear()
     },
   }
 }

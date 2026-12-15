@@ -138,9 +138,9 @@ export const findHighlightedDocument = (doc: Document, highlightAttr: string): D
 
 // Writes a snapshot into `doc`, which must be in a frame sandboxed without allow-scripts, since a
 // snapshot's markup comes from the AUT. Marks the elements the capture highlighted with `highlightAttr`,
-// and draws each canvas from the absolute URL `imageUrl` gives for its stored image. Returns those
+// and replaces each canvas with an image that `drawImage` points at its stored image. Returns those
 // images, in this document and its frames, which load after it returns.
-export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string, imageUrl: (id: string) => string): HTMLImageElement[] => {
+export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocument, highlightAttr: string, drawImage: (img: HTMLImageElement, id: string) => void): HTMLImageElement[] => {
   const win = doc.defaultView
 
   if (!win || !hasParseHTMLUnsafe(win.Document)) {
@@ -194,7 +194,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     if (state.canvasImage && el.localName === 'canvas') {
-      canvases.push([position, el, imageUrl(state.canvasImage)])
+      canvases.push([position, el, state.canvasImage])
     }
   })
 
@@ -215,14 +215,14 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
   })
 
   // a frame without scripting shows a canvas's fallback content instead of its bitmap
-  canvases.forEach(([position, el, src]) => {
+  canvases.forEach(([position, el, id]) => {
     const img = parsed.createElement('img')
 
     for (const { name, value } of Array.from(el.attributes)) {
       img.setAttribute(name, value)
     }
 
-    img.src = src
+    drawImage(img, id)
     images.push(img)
     el.replaceWith(img)
     elements[position] = img
@@ -287,7 +287,7 @@ export const renderRemoteSnapshot = (doc: Document, snapshot: RemoteSnapshotDocu
     }
 
     if (frame.kind === 'document') {
-      images.push(...renderRemoteSnapshot(childDoc, frame.document, highlightAttr, imageUrl))
+      images.push(...renderRemoteSnapshot(childDoc, frame.document, highlightAttr, drawImage))
     } else {
       showSnapshotMessage(childDoc, frame.kind === 'missing' ? `This frame wasn't captured: ${frame.reason}` : 'This frame wasn\'t captured.')
     }

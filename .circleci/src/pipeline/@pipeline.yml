@@ -12,7 +12,7 @@ chrome-for-testing-stable-version: &chrome-for-testing-stable-version "160.0.819
 # Pin from https://product-details.mozilla.org/1.0/firefox_versions.json (LATEST_FIREFOX_VERSION, LATEST_FIREFOX_RELEASED_DEVEL_VERSION).
 # Mozilla's product-details field name uses "DEVEL"; their public-facing channel is called Beta.
 firefox-stable-version: &firefox-stable-version "162.0"
-firefox-beta-version: &firefox-beta-version "163.0b2"
+firefox-beta-version: &firefox-beta-version "163.0b3"
 base-internal-trixie: &base-internal-trixie cypress/base-internal:24.22.1-trixie
 base-internal-yarn-berry: &base-internal-yarn-berry cypress/base-internal:24.22.1-yarn-berry
 # Lowest Node.js version we support of the minimum major version supported

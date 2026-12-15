@@ -58,7 +58,8 @@ describe('run-all-specs', () => {
 
     cy.get('[data-cy=sidebar-link-specs-page]').click()
 
-    cy.findByLabelText('Search specs').clear().type('spec-a')
+    cy.findByLabelText('Search specs').clear()
+    cy.findByLabelText('Search specs').type('spec-a')
     cy.get('[data-cy=spec-list-file]').contains('spec-b').should('not.exist')
 
     clickRunAllSpecs('cypress/e2e')
@@ -78,7 +79,8 @@ describe('run-all-specs', () => {
 
     cy.get('[data-cy=sidebar-link-specs-page]').click()
 
-    cy.findByLabelText('Search specs').clear().type('spec-a')
+    cy.findByLabelText('Search specs').clear()
+    cy.findByLabelText('Search specs').type('spec-a')
     cy.get('[data-cy=spec-list-file]').contains('spec-b').should('not.exist')
 
     clickRunAllSpecs('folder-a')

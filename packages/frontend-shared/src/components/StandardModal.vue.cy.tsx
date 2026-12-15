@@ -151,20 +151,21 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
     })
 
     it('closes when Close button is clicked', () => {
-      cy.get('@closeButton')
-      .click()
-      .then(() => {
+      cy.get('@closeButton').click()
+      cy.then(() => {
         cy.get('@updateSpy').should('have.been.calledOnceWith', false)
       })
     })
 
     it('closes with Space key on close button', () => {
-      cy.get('@closeButton').focus().realPress('Space')
+      cy.get('@closeButton').focus()
+      cy.realPress('Space')
       cy.get('@updateSpy').should('have.been.calledOnceWith', false)
     })
 
     it('closes with enter key on close button', () => {
-      cy.get('@closeButton').focus().realPress('Enter')
+      cy.get('@closeButton').focus()
+      cy.realPress('Enter')
       cy.get('@updateSpy').should('have.been.calledOnceWith', false)
     })
 

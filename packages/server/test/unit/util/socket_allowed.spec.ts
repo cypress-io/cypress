@@ -128,6 +128,18 @@ describe('lib/util/socket_allowed', function () {
       expect(sw.isTrustedOrigin(`http://localhost:${SERVER_PORT}`)).toBe(false)
     })
 
+    it('trusts the experimental driver\'s runner origin, which differs from the primary', () => {
+      const remoteStates = createRemoteStates()
+
+      sw = new SocketAllowed(remoteStates, () => SERVER_PORT, () => 'http://cypress-runner.foobar.com:3500')
+      remoteStates.set('http://www.foobar.com:3500/index.html')
+
+      expect(sw.isTrustedOrigin('http://cypress-runner.foobar.com:3500')).toBe(true)
+      expect(sw.isTrustedOrigin('http://www.foobar.com:3500')).toBe(true)
+      expect(sw.isTrustedOrigin('http://cypress-runner.foobar.com:3501')).toBe(false)
+      expect(sw.isTrustedOrigin('http://cypress-runner.other.com:3500')).toBe(false)
+    })
+
     it('trusts the server\'s own origin on a default port', () => {
       sw = new SocketAllowed(createRemoteStates(), () => 80)
 
