@@ -266,12 +266,21 @@ const requestProtocolElementId = (el: HTMLElement): string | undefined => {
   return protocolElementId
 }
 
+// What a retrying assertion asked for that any node can answer. A shadow root has no computed styles.
+const readNode = ($el: JQuery<HTMLElement>, reads: RemoteReads) => {
+  return {
+    descendants: reads.descendants.map((selector): [string, boolean] => [selector, $el.has(selector).length > 0]),
+    props: reads.props.map((name): [string, unknown] => [name, toDriverValue(null, $el.prop(name), false)]),
+    matches: reads.matches.map((selector): [string, boolean] => [selector, $el.is(selector)]),
+  }
+}
+
 const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEnabled: boolean): RemoteElementProps => {
   const $el = $(el)
 
   // a shadow root from .shadow() is a node but not an element
   if (!el.tagName) {
-    return { node: el.nodeName, tagName: el.nodeName.toLowerCase(), id: '', classes: [], text: el.textContent ?? '', html: (el as Partial<HTMLElement>).innerHTML ?? '', value: undefined, attributes: {}, visible: true, checked: false, selected: false, disabled: false, focused: false, focusable: false, empty: !el.childNodes.length }
+    return { node: el.nodeName, tagName: el.nodeName.toLowerCase(), id: '', classes: [], text: el.textContent ?? '', html: (el as Partial<HTMLElement>).innerHTML ?? '', value: undefined, attributes: {}, visible: true, checked: false, selected: false, disabled: false, focused: false, focusable: false, empty: !el.childNodes.length, ...(reads && readNode($el, reads)) }
   }
 
   const visible = $dom.isVisible(el)
@@ -295,8 +304,8 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
     empty: $el.is(':empty'),
     ...(isProtocolEnabled && { protocolElementId: requestProtocolElementId(el) }),
     ...(reads && {
-      styles: _.fromPairs(reads.styles.map((name) => [name, $el.css(name)])),
-      descendants: _.fromPairs(reads.descendants.map((selector) => [selector, $el.has(selector).length > 0])),
+      styles: reads.styles.map((name): [string, string] => [name, $el.css(name)]),
+      ...readNode($el, reads),
     }),
   }
 }

@@ -241,13 +241,19 @@ chai.use((chai, u) => {
       })
     })
 
+    // Whether `value` holds `text` as whole words, as the legacy driver's `[value~='text']` selector
+    // matches it: `Sign up` holds `up` and `Sign up` but not `Sig`
+    const hasWord = (value: string | undefined, text: string) => {
+      return value !== undefined && ` ${value.replace(/[\x20\t\r\n\f]+/g, ' ')} `.includes(` ${text} `)
+    }
+
     const containFn1 = (_super) => {
       return (function (text, ...rest) {
         let obj = this._obj
 
         if (isElementSnapshot(obj)) {
           return this.assert(
-            obj.elements.some((el) => el.text.includes(text) || (el.tagName === 'input' && el.attributes.type === 'submit' && String(el.value).includes(text))),
+            obj.elements.some((el) => el.text.includes(text) || (el.attributes.type === 'submit' && hasWord(el.attributes.value, text))),
             'expected #{this} to contain #{exp}',
             'expected #{this} not to contain #{exp}',
             text,
