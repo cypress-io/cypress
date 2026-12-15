@@ -1932,15 +1932,16 @@ export default {
       // a string becomes a single-quoted literal, escaped as JSON escapes it: `O'Brien` becomes `'O\'Brien'`
       const quote = (value: unknown) => typeof value === 'string' ? `'${JSON.stringify(value).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, '\\\'')}'` : JSON.stringify(value)
       const path = (property: string) => quote(`${index === undefined ? '' : `${index}.`}${property}`)
-      const access = (property: string) => /^[A-Z_$][\w$]*$/i.test(property) ? `${target}.${property}` : `${target}[${quote(property)}]`
-      // jQuery maps attribute-style names to properties (`readonly` to `readOnly`), takes camelCase style names and adds
-      // `px` to a number for a style that isn't unitless, while the element's own methods take neither
+      const member = (base: string, property: string) => /^[A-Z_$][\w$]*$/i.test(property) ? `${base}.${property}` : `${base}[${quote(property)}]`
+      // jQuery maps attribute-style names to properties (`readonly` to `readOnly`), turns a dashed style name into the
+      // camelCase one a style declaration takes (`-webkit-transform` to `WebkitTransform`), and adds `px` to a number
+      // for a style that isn't unitless
       // `propFix` is public on jQuery but missing from its types
       const propName = (property: string): string => _.get($, ['propFix', property], property)
       const isCustomStyle = (style: string) => style.startsWith('--')
       const camelStyle = (style: string) => style.replace(/^-ms-/, 'ms-').replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase())
-      const dashedStyle = (style: string) => isCustomStyle(style) ? style : style.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).replace(/^ms-/, '-ms-')
       const styleValue = (style: string, value: unknown) => typeof value === 'number' && !isCustomStyle(style) && !$.cssNumber[camelStyle(style)] ? `${value}px` : value
+      const readStyle = (style: string) => isCustomStyle(style) ? `getComputedStyle(${target}).getPropertyValue(${quote(style)})` : member(`getComputedStyle(${target})`, camelStyle(style))
       const evaluateSetter = (statements: string[]) => `To set it, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${statements.join('; ')} })\`.`
       const entries: [string, unknown][] = _.isPlainObject(first) ? Object.entries(first as object) : name === undefined ? [] : [[name, second]]
       const toSetters = (toStatement: (key: string, value: unknown) => string) => entries.length ? evaluateSetter(entries.map(([key, value]) => toStatement(key, value))) : undefined
@@ -1950,9 +1951,9 @@ export default {
         val: () => evaluateSetter([`${target}.value = ${quote(first)}`]),
         text: () => evaluateSetter([`${target}.textContent = ${quote(first)}`]),
         html: () => evaluateSetter([`${target}.innerHTML = ${quote(first)}`]),
-        prop: () => toSetters((key, value) => `${access(propName(key))} = ${quote(value)}`),
+        prop: () => toSetters((key, value) => `${member(target, propName(key))} = ${quote(value)}`),
         attr: () => name === undefined ? toSetters((key, value) => `${target}.setAttribute(${quote(key)}, ${quote(value)})`) : `To set an attribute, use \`.invoke(${path('setAttribute')}, ${quote(name)}, ${quote(second)})\`.`,
-        css: () => toSetters((key, value) => `${target}.style.setProperty(${quote(dashedStyle(key))}, ${quote(styleValue(key, value))})`),
+        css: () => toSetters((key, value) => isCustomStyle(key) ? `${target}.style.setProperty(${quote(key)}, ${quote(value)})` : `${member(`${target}.style`, camelStyle(key))} = ${quote(styleValue(key, value))}`),
       }
       const getters = {
         val: () => `To read its value, use \`.its(${path('value')})\`.`,
@@ -1960,7 +1961,7 @@ export default {
         html: () => `To read its HTML, use \`.its(${path('innerHTML')})\`.`,
         prop: () => `To read a property, use \`.its(${path(propName(name ?? 'value'))})\`.`,
         attr: () => `To read an attribute, use \`.invoke(${path('getAttribute')}, ${quote(name ?? 'id')})\`.`,
-        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => getComputedStyle(${target}).getPropertyValue(${quote(dashedStyle(name ?? 'color'))}))\`.`,
+        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => ${readStyle(name ?? 'color')})\`.`,
       }
       const replacement = (isSetter ? setters : getters)[method]?.() ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke(${path('getAttribute')}, 'id')\`.`
 

@@ -678,10 +678,10 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'prop', { readonly: true, 'aria-checked': 'true' })
     })
 
-    it('dashes a camelCase style name and adds jQuery\'s px to a number', (done) => {
-      expectFailure(done, '`.evaluate((elements) => { elements[0].style.setProperty(\'margin-top\', \'8px\'); elements[0].style.setProperty(\'opacity\', 0.5) })`')
+    it('writes style names as a style declaration takes them and adds jQuery\'s px to a number', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].style.marginTop = \'8px\'; elements[0].style.opacity = 0.5; elements[0].style.WebkitTransform = \'none\'; elements[0].style.cssFloat = \'left\'; elements[0].style.setProperty(\'--accent\', \'teal\') })`')
 
-      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', { marginTop: 8, opacity: 0.5 })
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', { 'margin-top': 8, opacity: 0.5, '-webkit-transform': 'none', cssFloat: 'left', '--accent': 'teal' })
     })
 
     it('suggests getAttribute() for .invoke(\'attr\')', (done) => {
@@ -691,7 +691,7 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
 
     it('suggests getComputedStyle() in cy.evaluate() for .invoke(\'css\')', (done) => {
-      expectFailure(done, '`.evaluate((elements) => getComputedStyle(elements[0]).getPropertyValue(\'color\'))`')
+      expectFailure(done, '`.evaluate((elements) => getComputedStyle(elements[0]).color)`')
 
       cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', 'color')
     })
