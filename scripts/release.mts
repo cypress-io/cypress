@@ -941,11 +941,11 @@ const main = async () => {
     state.rerun = [...new Set([...state.rerun ?? [], ...again.map((step) => step.id)])]
 
     if (again.length && !dryRun) {
+      writeFileSync(statePath, JSON.stringify(state, null, 2))
+
       for (const { output } of again) {
         if (output) rmSync(path.join(dir, output), { force: true })
       }
-
-      writeFileSync(statePath, JSON.stringify(state, null, 2))
     }
   }
 
