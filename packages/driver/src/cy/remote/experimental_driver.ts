@@ -17,6 +17,7 @@ import windowCommands from './commands/window'
 import actions from './commands/actions'
 import { createRemoteSnapshots } from './snapshots'
 import evaluate from './commands/evaluate'
+import prompt from './commands/prompt'
 
 const returnedFalse = (result) => result === false
 
@@ -44,7 +45,7 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
   const clockRequests = createClockRequests()
 
   return {
-    commands: [querying, windowCommands, actions, evaluate],
+    commands: [querying, windowCommands, actions, evaluate, prompt],
     readsAutDirectly: false,
     getAutUrl,
     resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),

@@ -457,6 +457,18 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
   })
 
+  it('fails cy.prompt without waiting for its Cloud code', (done) => {
+    const backend = cy.stub(Cypress, 'backend').log(false).callThrough()
+
+    cy.on('fail', (err) => {
+      expect(err.message).to.eq('`cy.prompt` is currently not supported with the experimental driver, but will be supported in a future release.\n\nTo use `cy.prompt`, use the legacy driver.')
+      expect(backend).not.to.be.calledWith('wait:for:prompt:ready')
+      done()
+    })
+
+    cy.prompt(['Click the "Two" item'])
+  })
+
   it('fails an action on an element that isn\'t in the AUT', (done) => {
     cy.on('fail', (err) => {
       expect(err.message).to.include('`cy.click()` can only act on elements that a query such as `cy.get()` found in the AUT')
