@@ -31,6 +31,10 @@ describe('src/cy/commands/querying/get_by_text', () => {
       cy.getByText(/placed today$/i).should('have.id', 'case')
     })
 
+    it('ignores exact: false for a regular expression', () => {
+      cy.getByText(/PLACED TODAY$/, { exact: false }).should('not.exist')
+    })
+
     it('matches a number as text', () => {
       cy.getByText(42).should('have.id', 'number')
     })
@@ -55,6 +59,11 @@ describe('src/cy/commands/querying/get_by_text', () => {
       cy.getByText('window.scriptText = \'Script text\'', { exact: false }).should('not.exist')
     })
 
+    it('does not match text inside a style in the body', () => {
+      cy.get('#ignored style').should('have.text', '.style-text { color: rebeccapurple; }')
+      cy.getByText('.style-text { color: rebeccapurple; }').should('not.exist')
+    })
+
     it('matches elements that are not visible', () => {
       cy.getByText('Hidden text').should('have.id', 'hidden-text').and('not.be.visible')
     })
@@ -67,6 +76,20 @@ describe('src/cy/commands/querying/get_by_text', () => {
 
     it('matches every element with a global regular expression', () => {
       cy.getByText(/Total/g).should('have.length', 2)
+    })
+
+    // A global or sticky regex starts each test where its last match ended, so
+    // a match on one element would make the element right after it fail.
+    it('matches adjacent elements with a global regular expression', () => {
+      cy.get('#adjacent').getByText(/Refund/g).then(($el) => {
+        expect(ids($el)).to.deep.eq(['first-refund', 'second-refund'])
+      })
+    })
+
+    it('matches adjacent elements with a sticky regular expression', () => {
+      cy.get('#adjacent').getByText(/Refund/y).then(($el) => {
+        expect(ids($el)).to.deep.eq(['first-refund', 'second-refund'])
+      })
     })
   })
 
@@ -188,6 +211,11 @@ describe('src/cy/commands/querying/get_by_text', () => {
         title: 'points to .filter() for the selector option',
         args: ['Total', { selector: 'p' }],
         message: '`cy.getByText()` does not accept the `selector` option. To narrow the results by `selector`, use `.filter()` with that selector instead. It accepts: `exact`, `timeout`, `log`, `includeShadowDom`.',
+      },
+      {
+        title: 'points to .not() for the ignore option',
+        args: ['Total', { ignore: 'p' }],
+        message: 'To narrow the results by `ignore`, use `.not()` with that selector instead.',
       },
       {
         title: 'points to a function matcher for the normalizer option',
