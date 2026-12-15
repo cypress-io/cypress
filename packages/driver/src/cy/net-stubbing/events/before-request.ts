@@ -303,6 +303,7 @@ export const onBeforeRequest: HandlerFn<CyHttpMessages.IncomingRequest> = (Cypre
 
     // copy changeable attributes of userReq to req
     _.merge(req, _.pick(userReq, SERIALIZABLE_REQ_PROPS))
+    req.headers = lowercaseHttpHeaderKeys(req.headers)
 
     updateRequest(req)
 
