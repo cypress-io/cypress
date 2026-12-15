@@ -1526,6 +1526,11 @@ export default {
       `,
       docsUrl: 'https://on.cypress.io/proxy-configuration',
     },
+    promptExperimentalDriverUnsupported: stripIndent`\
+      \`cy.prompt\` is not supported when \`experimentalDriver\` is enabled yet. Support is coming in a later release.
+
+      To use \`cy.prompt\`, turn off \`experimentalDriver\`.
+    `,
   },
 
   reload: {
