@@ -56,7 +56,7 @@ Where the commands that work behave differently from the legacy driver:
   - Locators are plain, frozen objects that survive JSON, so `.as()` aliases and `cy.task` round trips keep them. Their steps aren't a public format.
 - **`cy.document()`'s locator** chains `.its()` and `.invoke()`, which read the document itself (`cy.document().its('title')`), and `.find()`, which searches it.
 - **`cy.getByRole()`** matches in the AUT, and its `name` can't be a function.
-- **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches, so `cy.document().its('cookie')` reads the browser's cookies. They act on what the locator finds rather than a jQuery object. When it finds one element they act on that element, so `cy.get('#foo').invoke('getBoundingClientRect')` calls its method. When it finds several they act on an array of them, so `cy.get('li').its('length')` counts them, `cy.get('li').its('0.textContent')` reads the first, and `.its(1)` yields a locator for the second. Count the elements a query found with `.should('have.length', n)` rather than `.its('length')`, which reads a single element's own `length`, such as a `<select>`'s option count. jQuery's methods (`.invoke('text')`) aren't available. With `{ multiple: true }` (types in `cypress/types/experimental-driver`), an array has the path applied to each element and yields an array of the results, as in `.its('textContent', { multiple: true })` or `.invoke({ multiple: true }, 'getAttribute', 'id')`; on anything else it fails. Without it, an error reading an array says how to reach its elements. `.its()` on a window locator yields another window locator for that property path instead of reading the app (`cy.window().its('appStore')`), and `.invoke()` fails with an error. `.invoke()` can't take a function argument. Only elements and values that can be serialized come back:
+- **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches, so `cy.document().its('cookie')` reads the browser's cookies. They act on what the locator finds rather than a jQuery object. When it finds one element they act on that element, so `cy.get('#foo').invoke('getBoundingClientRect')` calls its method. When it finds several they act on an array of them, so `cy.get('li').its('length')` counts them, `cy.get('li').its('0.textContent')` reads the first, and `.its(1)` yields a locator for the second. Count the elements a query found with `.should('have.length', n)` rather than `.its('length')`, which reads a single element's own `length`, such as a `<select>`'s option count. jQuery's methods (`.invoke('text')`) aren't available, and calling one fails with an error that suggests the element's own property or method, such as `.its('value')` for `val`, and `cy.evaluate()` for a method of that name the app defines, as a component might define `show`. A path that breaks on a property an element lacks, such as a misspelled name or one the app sets (`.its('__vue_app__')`) or a custom element's class property, fails with an error that names `cy.evaluate()`, since the isolated world can't see it; `.its()` retries it as it does any missing property. With `{ multiple: true }` (types in `cypress/types/experimental-driver`), an array has the path applied to each element and yields an array of the results, as in `.its('textContent', { multiple: true })` or `.invoke({ multiple: true }, 'getAttribute', 'id')`; on anything else it fails. Without it, an error reading an array says how to reach its elements. `.its()` on a window locator yields another window locator for that property path instead of reading the app (`cy.window().its('appStore')`), and `.invoke()` fails with an error. `.invoke()` can't take a function argument, and fails right away with an error that suggests chaining a query or using `cy.evaluate()`. Only elements and values that can be serialized come back:
   - An element or a non-empty list of elements (a jQuery object, `NodeList`, `HTMLCollection` or array of elements) yields an element locator whose steps rerun the path or call in the AUT, so it chains like any other element subject: `cy.get('input').its('form').submit()`, `cy.get('li').invoke('closest', 'ul').find('li')`. Like any locator, it finds its elements again on each use, so an `.invoke()` of a method with side effects (`.invoke('insertRow')`) calls the method again each time the locator is used. An `.invoke()` that returns the subject's own elements (`.invoke('closest', 'li')`) yields the subject. With `{ multiple: true }`, each element's result is a locator of its own.
   - Any other value comes back as a JSON copy, not the live object. An object with a `toJSON()`, such as a `DOMRect`, `Date` or `URL`, comes back as what that returns. Other objects keep their enumerable properties, including those a DOM object such as a `ValidityState`, `DOMTokenList` or `CSSStyleDeclaration` defines as getters on its prototype, but not its methods. An empty `NodeList` or `HTMLCollection`, or one holding other nodes such as text, comes back as an array, so `cy.get('table').its('rows').should('be.empty')` passes on an empty table. A node or window that isn't returned as an element keeps only its own properties. Functions become placeholders that keep their name, and an element inside another value, or one that a promise resolves to, becomes a description such as `<li#two>`.
   - An `.invoke()` whose method returns a promise yields what it resolves to, and fails if it rejects.
@@ -195,6 +195,46 @@ Cypress.Commands.add('pressEscape', { prevSubject: 'document' }, (doc) => {
 Cypress.Commands.add('stubOpen', { prevSubject: 'window' }, (win) => {
   cy.stub(win, 'open').as('open')
 })
+```
+
+### Migrating code that reads what the app sets
+
+`.its()` and `.invoke()` read elements in the agent's isolated world, so they can't reach the app's own objects, and they can't take a function. Each of these fails with an error that names the replacement. Use `cy.evaluate()`, which runs in the page's main world, or chain a query.
+
+A function argument to `.invoke()`: chain the query, or run the code with `cy.evaluate()`.
+
+```js
+// before
+cy.get('li').invoke('filter', (i, el) => el.textContent.includes('Ada')).should('have.length', 1)
+// after
+cy.get('li').filter(':contains("Ada")').should('have.length', 1)
+cy.get('li').evaluate((items) => items.filter((item) => item.textContent.includes('Ada')).length).should('eq', 1)
+```
+
+A property the app sets on an element, such as a framework instance, an expando or a custom element's class property: read it with `cy.evaluate()`, which gets the array of elements the query found. Built-in properties such as `value`, `checked` and `dataset` still work with `.its()`.
+
+```js
+// before
+cy.get('#app').its('0.__vue_app__.config.globalProperties.$store.state.user')
+cy.get('my-date-picker').its('0.selectedDate').should('eq', '2026-03-14')
+cy.get('.grid').invoke('prop', 'gridApi')
+// after
+cy.get('#app').evaluate(([app]) => app.__vue_app__.config.globalProperties.$store.state.user)
+cy.get('my-date-picker').evaluate(([picker]) => picker.selectedDate).should('eq', '2026-03-14')
+cy.get('.grid').evaluate(([grid]) => grid.gridApi.getDisplayedRowCount())
+```
+
+An object from the app's window: `win.store` reads as `undefined` off the window locator, so there's nothing to wrap. Reach it with `cy.window().its()` and work with it in `cy.evaluate()`, or start from `cy.evaluate()`.
+
+```js
+// before
+cy.window().then((win) => cy.wrap(win.store).invoke('dispatch', { type: 'login', user: 'jane.doe@example.com' }))
+cy.window().then((win) => cy.wrap(win.store).its('state.cart.items').should('have.length', 2))
+cy.window().then((win) => cy.wrap(win.api.fetchProfile()))
+// after
+cy.window().its('store').evaluate((store) => store.dispatch({ type: 'login', user: 'jane.doe@example.com' }))
+cy.evaluate(() => window.store.state.cart.items.length).should('eq', 2)
+cy.evaluate(() => window.api.fetchProfile())
 ```
 
 ## Tabs

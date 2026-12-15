@@ -172,7 +172,8 @@ describe('tests', () => {
 
       cy.contains('failed with retries')
       .scrollIntoView()
-      .percySnapshot()
+
+      cy.percySnapshot()
     })
   })
 

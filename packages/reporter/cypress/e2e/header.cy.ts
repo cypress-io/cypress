@@ -140,9 +140,8 @@ describe('header', () => {
           cy.get('[data-cy="more-options-runnable-popover"]').should('be.visible')
 
           cy.get(switchSelector).invoke('attr', 'aria-checked').should('eq', 'true')
-          cy.get('body').type('a').then(() => {
-            cy.get(switchSelector).invoke('attr', 'aria-checked').should('eq', 'false')
-          })
+          cy.get('body').type('a')
+          cy.get(switchSelector).invoke('attr', 'aria-checked').should('eq', 'false')
         })
 
         it('the auto-scroll toggle emits save:state event when clicked', () => {

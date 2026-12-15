@@ -405,7 +405,7 @@ describe('commands', () => {
         )
 
         cy.get('.command-prompt-get-feedback').click()
-        .then(() => {
+        cy.then(() => {
           expect(events.emit).to.be.calledWith('external:open', feedbackUrl)
         })
       })
@@ -431,7 +431,7 @@ describe('commands', () => {
         )
 
         cy.get('.command-prompt-get-feedback').click()
-        .then(() => {
+        cy.then(() => {
           expect(events.emit).to.be.calledWith('external:open', fallbackUrl)
         })
       })

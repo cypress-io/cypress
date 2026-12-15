@@ -4,7 +4,7 @@ import type { ErrorRequestHandler, Request, Response } from 'express'
 import { Router } from 'express'
 import send from 'send'
 import { getPathToDist } from '@packages/resolve-dist'
-import { domainPropsToHostname, getRemoteRunnerOrigin, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
+import { domainPropsToHostname, serializeForInlineScript, toFileServerUrl } from '@packages/network-tools'
 import type { NetworkProxy } from '@packages/proxy'
 import type { Cfg } from './project-base'
 import type { SocketAllowed } from './util/socket_allowed'
@@ -52,6 +52,8 @@ export interface InitializeRoutes {
   getNetworkProxy: () => NetworkProxy | undefined
   remoteStates: RemoteStates
   socketAllowed: SocketAllowed
+  /** The experimental driver's runner origin, when the runner is served away from the AUT's origin */
+  getRemoteRunnerOrigin: () => string | undefined
   isBrowserNetworkMode: () => boolean
   onError: (...args: unknown[]) => any
   testingType: Cypress.TestingType
@@ -69,6 +71,7 @@ export const createCommonRoutes = ({
   getSpec,
   remoteStates,
   socketAllowed,
+  getRemoteRunnerOrigin,
   nodeProxy,
   onError,
   browserCookies,
@@ -131,16 +134,18 @@ export const createCommonRoutes = ({
   }
 
   // The runner document is served to the origin the browser addressed: this
-  // server by a loopback name on its port, or the primary origin the runner
-  // navigated to. A path-only request only addresses us directly on the
-  // browser (CDP) network path; under the proxy it means the browser was not
-  // launched through Cypress.
+  // server by a loopback name on its port, the primary origin the runner
+  // navigated to, or the experimental driver's runner origin. A path-only
+  // request only addresses us directly on the browser (CDP) network path;
+  // under the proxy it means the browser was not launched through Cypress.
   const isRunnerDocumentRequest = (req: Request & { proxiedUrl?: string }) => {
     const proxiedUrl = req.proxiedUrl ?? ''
 
     if (fullyQualifiedRe.test(proxiedUrl)) {
       try {
-        return isLoopbackHost(new URL(proxiedUrl).host, req.socket.localPort) || remoteStates.isPrimarySuperDomainOrigin(proxiedUrl)
+        const url = new URL(proxiedUrl)
+
+        return isLoopbackHost(url.host, req.socket.localPort) || socketAllowed.isTrustedOrigin(url.origin)
       } catch {
         return false
       }
@@ -280,23 +285,26 @@ export const createCommonRoutes = ({
   }
 
   // A snapshot can hold other origins' frames, and the proxy routes /__cypress/* to here on every
-  // origin, so only the runner's own same-origin requests may read one. Its same-origin GET has no
-  // Origin header, so this reads Sec-Fetch-Site.
-  const isRemoteRunnerRequest = (req: Request & { proxiedUrl?: string }) => {
-    const proxiedUrl = req.proxiedUrl ?? ''
+  // origin, so only a request for the runner's origin may read one, and CORP stops other origins
+  // embedding one. The runner reads them all with fetch, which CORP doesn't apply to.
+  const refuseUnlessRemoteRunner = (req: Request & { proxiedUrl?: string }, res: Response) => {
+    res.set('Cross-Origin-Resource-Policy', 'same-origin')
 
-    if (!('experimentalDriver' in config && config.experimentalDriver === true) || !config.baseUrl || config.port == null || !fullyQualifiedRe.test(proxiedUrl)) {
+    const proxiedUrl = req.proxiedUrl ?? ''
+    const remoteRunnerOrigin = getRemoteRunnerOrigin()
+
+    if (remoteRunnerOrigin && fullyQualifiedRe.test(proxiedUrl) && new URL(proxiedUrl).origin === remoteRunnerOrigin) {
       return false
     }
 
-    return new URL(proxiedUrl).origin === getRemoteRunnerOrigin(config.baseUrl, config.port) && req.headers['sec-fetch-site'] === 'same-origin'
+    debug('refusing snapshot request for %s', proxiedUrl)
+    res.sendStatus(403)
+
+    return true
   }
 
   router.get(`/${namespace}/remote-snapshots/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
-    if (!isRemoteRunnerRequest(req)) {
-      debug('refusing snapshot request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
-      res.sendStatus(403)
-
+    if (refuseUnlessRemoteRunner(req, res)) {
       return
     }
 
@@ -322,10 +330,7 @@ export const createCommonRoutes = ({
   })
 
   router.get(`/${namespace}/remote-snapshots/markups/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
-    if (!isRemoteRunnerRequest(req)) {
-      debug('refusing snapshot markup request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
-      res.sendStatus(403)
-
+    if (refuseUnlessRemoteRunner(req, res)) {
       return
     }
 
@@ -351,10 +356,7 @@ export const createCommonRoutes = ({
   })
 
   router.get(`/${namespace}/remote-snapshots/images/:id`, async (req: Request & { proxiedUrl?: string }, res, next) => {
-    if (!isRemoteRunnerRequest(req)) {
-      debug('refusing snapshot image request %o', { proxiedUrl: req.proxiedUrl, secFetchSite: req.headers['sec-fetch-site'] })
-      res.sendStatus(403)
-
+    if (refuseUnlessRemoteRunner(req, res)) {
       return
     }
 
@@ -374,9 +376,7 @@ export const createCommonRoutes = ({
       return
     }
 
-    // an id always names the same image, so snapshots that show it share one download. Chrome sends
-    // `/__cypress/*` on the AUT's origin to this same URL, so the cached copy must not answer the AUT.
-    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600', 'Vary': 'Sec-Fetch-Site' })
+    res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'no-store' })
     res.send(png)
   })
 
@@ -490,7 +490,7 @@ export const createCommonRoutes = ({
 
   router.get(`/${namespace}/iframes/*`, async (req, res) => {
     if (testingType === 'e2e') {
-      await iframesController.e2e({ config, getSpec, remoteStates }, req, res)
+      await iframesController.e2e({ config, getSpec, remoteStates, getRemoteRunnerOrigin }, req, res)
     }
 
     if (testingType === 'component') {

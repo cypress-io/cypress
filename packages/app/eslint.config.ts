@@ -8,6 +8,12 @@ export default [
   ...frontendOverrides,
   frontendReactConfig(),
   ...graphqlConfig(),
+  {
+    files: ['cypress/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
   // The component specs' `specPattern` also takes in `*.spec.*` files
   ...mochaConfig.map((block) => ({ ...block, files: ['src/**/*.spec.{js,jsx,ts,tsx}'] })),
   {

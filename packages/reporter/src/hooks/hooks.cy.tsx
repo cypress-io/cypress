@@ -21,7 +21,8 @@ describe('hooks/hooks.tsx', () => {
 
     cy.percySnapshot()
 
-    cy.contains('TEST BODY').click().realHover()
+    cy.contains('TEST BODY').click()
+    cy.contains('TEST BODY').realHover()
     cy.percySnapshot()
   })
 })

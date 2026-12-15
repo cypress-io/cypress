@@ -305,7 +305,8 @@ describe('runner/cypress sessions.ui.spec', {
     })
 
     cy.log('validate new session was created in first test')
-    cy.reporter().find('.test').eq(0).click().within(() => {
+    cy.reporter().find('.test').eq(0).click()
+    cy.reporter().find('.test').eq(0).within(() => {
       validateSessionsInstrumentPanel(['user1'])
 
       cy.get('.command-name-session').contains('created')
@@ -512,7 +513,8 @@ describe('runner/cypress sessions.ui.spec', {
         .should(commandPassed ? 'not.have.class' : 'have.class', 'is-open')
 
         if (commandPassed) {
-          cy.get(testAlias).scrollIntoView().click()
+          cy.get(testAlias).scrollIntoView()
+          cy.get(testAlias).click()
         }
 
         cy.get(testAlias)
@@ -524,10 +526,8 @@ describe('runner/cypress sessions.ui.spec', {
           .should('contain', commandPassed ? 'recreated' : 'failed')
 
           if (commandPassed) {
-            cy.get('@session_command')
-            .scrollIntoView()
-            .find('.command-expander')
-            .click()
+            cy.get('@session_command').scrollIntoView()
+            cy.get('@session_command').find('.command-expander').click()
           }
 
           cy.get('@session_command')

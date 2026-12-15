@@ -132,7 +132,8 @@ describe('App: Spec List - Flaky Indicator', () => {
 
       isFlaky ? flakyCounter++ : nonFlakyCounter++
     })
-    .then(() => {
+
+    cy.then(() => {
       expect(nonFlakyCounter).to.be.greaterThan(0, 'Test fails to validate flaky badge does not appear on non-flaky tests')
       expect(flakyCounter).to.be.greaterThan(0, 'Test fails to validate flaky badge does appear on flaky tests')
     })

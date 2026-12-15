@@ -46,7 +46,8 @@ describe('App: Spec List (E2E)', () => {
   }
 
   const clearSearchAndType = (search: string) => {
-    return cy.get('@searchField').clear().type(search)
+    cy.get('@searchField').clear()
+    cy.get('@searchField').type(search)
   }
 
   context('with no saved spec filter', () => {
@@ -154,7 +155,8 @@ describe('App: Spec List (E2E)', () => {
       Cypress.automation('remote:debugger:protocol', { command: 'Target.getTargets' }).then((res) => {
         numTargets = res.targetInfos.length
 
-        cy.findAllByTestId('spec-item-link').first().click({ metaKey: true }).then(async () => {
+        cy.findAllByTestId('spec-item-link').first().click({ metaKey: true })
+        cy.then(async () => {
           await Cypress.automation('remote:debugger:protocol', { command: 'Target.getTargets' }).then((res) => {
             newNumTargets = res.targetInfos.length
           })
@@ -183,7 +185,8 @@ describe('App: Spec List (E2E)', () => {
 
         cy.get('button').contains('3 of 28 matches')
 
-        cy.findByLabelText('Search specs').clear().type('asdf')
+        cy.findByLabelText('Search specs').clear()
+        cy.findByLabelText('Search specs').type('asdf')
         cy.findAllByTestId('spec-item')
         .should('have.length', 0)
 
