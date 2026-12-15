@@ -83,7 +83,12 @@ describe('activateMainTab', () => {
       vi.advanceTimersByTimeAsync(ACTIVATION_TIMEOUT + 1),
     ])
 
-    expect(window.removeEventListener).toHaveBeenCalledExactlyOnceWith('message', expect.any(Function))
+    expect(window.postMessage).toHaveBeenCalledExactlyOnceWith({ message: 'cypress:extension:activate:main:tab' })
+    expect(window.addEventListener).toHaveBeenCalledExactlyOnceWith('message', expect.any(Function))
+
+    const [, onMessage] = vi.mocked(window.addEventListener).mock.calls[0]
+
+    expect(window.removeEventListener).toHaveBeenCalledExactlyOnceWith('message', onMessage)
   })
 
   describe('when cy in cy', () => {
