@@ -461,7 +461,7 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     const backend = cy.stub(Cypress, 'backend').log(false).callThrough()
 
     cy.on('fail', (err) => {
-      expect(err.message).to.include('`cy.prompt` is not supported when `experimentalDriver` is enabled yet')
+      expect(err.message).to.eq('`cy.prompt` is currently not supported with the experimental driver, but will be supported in a future release.\n\nTo use `cy.prompt`, use the legacy driver.')
       expect(backend).not.to.be.calledWith('wait:for:prompt:ready')
       done()
     })
