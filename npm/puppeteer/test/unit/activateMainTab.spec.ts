@@ -76,22 +76,14 @@ describe('activateMainTab', () => {
   it('sends a tab activation request to the plugin, and rejects if it times out', async () => {
     vi.mocked(mockBrowser.pages).mockResolvedValue([mockPage] as Page[])
 
-    return new Promise<void>(async (resolve) => {
-      mockPage.evaluate = vi.fn().mockImplementation(async (fn, ...args) => {
-        try {
-          await fn(...args)
-        } catch (error) {
-          expect(window.removeEventListener).toHaveBeenCalledExactlyOnceWith('message', expect.any(Function))
-          expect(error).toBeUndefined()
-          resolve()
-        }
-      })
+    // The rejection assertion has to be attached before the timers advance, or
+    // the timeout's rejection goes unhandled.
+    await Promise.all([
+      expect(activateMainTab(mockBrowser as Browser)).rejects.toBeUndefined(),
+      vi.advanceTimersByTimeAsync(ACTIVATION_TIMEOUT + 1),
+    ])
 
-        const activationPromise = activateMainTab(mockBrowser as Browser)
-
-        await vi.advanceTimersByTimeAsync(ACTIVATION_TIMEOUT + 1)
-        await activationPromise
-    })
+    expect(window.removeEventListener).toHaveBeenCalledExactlyOnceWith('message', expect.any(Function))
   })
 
   describe('when cy in cy', () => {
