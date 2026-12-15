@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { claudeEnv, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, parseCliResult, parseCommit, parseDraft, recentSections, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { claudeEnv, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, parseCliResult, parseCommit, parseDraft, recentSections, removeSection, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -237,5 +237,21 @@ describe('draft-changelog', () => {
   it('runs claude on its login even when an API key is in the environment', () => {
     expect(claudeEnv({ HOME: '/Users/jane.doe', ANTHROPIC_API_KEY: 'sk-ant-api03-Xq7mR2vL9kP4wN8tY3bC6hJ1', ANTHROPIC_AUTH_TOKEN: 'sk-ant-oat01-Hd5sF8gK2nM7qT4vW9zB3cL6' }))
     .toEqual({ HOME: '/Users/jane.doe' })
+  })
+})
+
+describe('removeSection', () => {
+  const mdx = '# Changelog\n\n## 16.6.0\n\n_Released 12/15/2026_\n\n**Bugfixes:**\n\n- Fixed a hang.\n\n## 16.5.1\n\n_Released 12/8/2026_\n'
+
+  it('removes the version\'s section up to the next one', () => {
+    expect(removeSection(mdx, '16.6.0')).toBe('# Changelog\n\n## 16.5.1\n\n_Released 12/8/2026_\n')
+  })
+
+  it('removes the last section to the end of the file', () => {
+    expect(removeSection(mdx, '16.5.1')).toBe('# Changelog\n\n## 16.6.0\n\n_Released 12/15/2026_\n\n**Bugfixes:**\n\n- Fixed a hang.\n\n')
+  })
+
+  it('leaves the file alone without that section', () => {
+    expect(removeSection(mdx, '16.7.0')).toBe(mdx)
   })
 })

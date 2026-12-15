@@ -17,7 +17,8 @@ export type Workflow = { name: string, status: string, created_at: string }
 
 export type GitHub = (method: string, route: string, body?: unknown) => Promise<{ status: number, data: any }>
 
-type State = { sha: string, branch: string, version: string, done: string[] }
+// `rerun` lists the steps --from reopened, so a step that would otherwise keep what it made earlier redoes it.
+type State = { sha: string, branch: string, version: string, done: string[], rerun?: string[] }
 type Options = { replace: boolean }
 type Context = State & Options & { dir: string, githubToken: string }
 export type Need = 'github' | 'claude' | 'aws' | 'cloudflare' | 'npm' | 'cypress-bot'
@@ -585,8 +586,8 @@ const steps: Step[] = [
     id: 'changelog',
     title: 'Draft the changelog section and open the docs PR',
     needs: ['github', 'claude'],
-    async run ({ githubToken, version }) {
-      run('node', ['scripts/draft-changelog.mts', '--version', version], { RELEASE_GITHUB_TOKEN: githubToken })
+    async run ({ githubToken, version, rerun }) {
+      run('node', ['scripts/draft-changelog.mts', '--version', version, ...(rerun?.includes('changelog') ? ['--redraft'] : [])], { RELEASE_GITHUB_TOKEN: githubToken })
     },
   },
   {
@@ -720,6 +721,10 @@ export const remainingSteps = <T extends { id: string, developOnly?: boolean }>(
 }
 
 export const rerunFrom = <T extends { id: string }>(all: T[], done: string[], from: string): T[] => {
+  if (done.includes('publish')) {
+    throw new Error('--from can\'t run steps again once cypress is on npm: the check, release data and changelog compare against npm, and the Docker images PR step keeps an open PR. Redo a step by hand from the guide, then pass --skip if it\'s the next one.')
+  }
+
   const start = /^\d+$/.test(from) ? Number(from) - 1 : all.findIndex((step) => step.id === from)
 
   if (!all[start]) {
@@ -797,6 +802,7 @@ const main = async () => {
     }
 
     state.done = state.done.filter((id) => !again.some((step) => step.id === id))
+    state.rerun = [...new Set([...state.rerun ?? [], ...again.map((step) => step.id)])]
 
     if (again.length && !dryRun) {
       writeFileSync(statePath, JSON.stringify(state, null, 2))
@@ -858,6 +864,7 @@ const main = async () => {
     }
 
     state.done.push(step.id)
+    state.rerun = state.rerun?.filter((id) => id !== step.id)
     writeFileSync(statePath, JSON.stringify(state, null, 2))
     say(`Done: ${label(step)}`)
   }

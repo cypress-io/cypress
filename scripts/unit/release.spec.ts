@@ -132,6 +132,10 @@ describe('rerunFrom', () => {
     expect(rerunFrom(all, ['check'], '3')).toEqual([])
   })
 
+  it('throws once cypress is on npm', () => {
+    expect(() => rerunFrom([...all, { id: 'publish' }], ['check', 'pre-release', 'release-data', 'changelog', 'publish'], '3')).toThrow('--from can\'t run steps again once cypress is on npm')
+  })
+
   it('throws for a step that does not exist', () => {
     expect(() => rerunFrom(all, [], '5')).toThrow('--from 5 isn\'t a step. Pass a step\'s number, 1 to 4, or its id: check, pre-release, release-data, changelog.')
     expect(() => rerunFrom(all, [], 'publish')).toThrow('--from publish isn\'t a step')

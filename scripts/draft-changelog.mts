@@ -298,6 +298,17 @@ ${examples}
 </recent_sections>`
 }
 
+export const removeSection = (mdx: string, version: string) => {
+  const headings = [...mdx.matchAll(/^## (\d+\.\d+\.\d+)$/gm)]
+  const at = headings.findIndex(([, existing]) => existing === version)
+
+  if (at === -1) {
+    return mdx
+  }
+
+  return `${mdx.slice(0, headings[at].index)}${mdx.slice(headings[at + 1]?.index ?? mdx.length)}`
+}
+
 export const recentSections = (mdx: string, count = 3) => {
   const starts = [...mdx.matchAll(/^## \d+\.\d+\.\d+$/gm)].map((match) => match.index ?? 0)
 
@@ -347,9 +358,11 @@ const main = async () => {
       'date': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       'prompt-only': { type: 'boolean', default: false },
+      // Replaces the section already on release/X.Y.Z instead of keeping it.
+      'redraft': { type: 'boolean', default: false },
     },
   })
-  const { version, to = 'HEAD', 'dry-run': dryRun, 'prompt-only': promptOnly } = values
+  const { version, to = 'HEAD', 'dry-run': dryRun, 'prompt-only': promptOnly, redraft } = values
   const token = process.env.RELEASE_GITHUB_TOKEN ?? process.env.GH_TOKEN
 
   if (!version || !token) {
@@ -375,13 +388,20 @@ const main = async () => {
   const docs: GitHub = (url, init) => github(`repos/${DOCS_REPO}/${url}`, init)
   const branchSha = await findBranch(docs, head)
   const parent = branchSha ?? (await docs(`git/ref/heads/${DOCS_BASE}`)).object.sha
-  const mdx: string = await docs(`contents/${CHANGELOG}?ref=${parent}`, { raw: true })
+  const published: string = await docs(`contents/${CHANGELOG}?ref=${parent}`, { raw: true })
+  const hasSection = published.includes(`\n## ${version}\n`)
 
-  if (mdx.includes(`\n## ${version}\n`)) {
+  if (hasSection && !(redraft && branchSha)) {
+    if (redraft) {
+      throw new Error(`${DOCS_BASE} already has the ${version} section, so it can't be drafted again. Change it in a docs PR.`)
+    }
+
     process.stdout.write(`${branchSha ? head : DOCS_BASE} already has a ${version} section in ${CHANGELOG}\n`)
 
     return
   }
+
+  const mdx = hasSection ? removeSection(published, version) : published
 
   const { commits, reverts } = commitsBetween(from, to)
   const candidates = commits.filter(isUserFacing)
@@ -474,7 +494,7 @@ Opened by \`yarn release\`.`
   }
 
   const title = `docs: prepare for the ${version} release`
-  const sha = await commitSection(docs, { branch: head, parent, branchExists: !!branchSha, content: updated, message: `docs: add the ${version} changelog section` })
+  const sha = await commitSection(docs, { branch: head, parent, branchExists: !!branchSha, content: updated, message: `docs: ${hasSection ? 'redraft' : 'add'} the ${version} changelog section` })
   const [open] = await docs(`pulls?state=open&head=cypress-io:${encodeURIComponent(head)}`)
 
   if (open) {
