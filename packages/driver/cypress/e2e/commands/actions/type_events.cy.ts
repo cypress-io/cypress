@@ -356,7 +356,7 @@ describe('src/cy/commands/actions/type - #type events', () => {
 
     // https://github.com/cypress-io/cypress/issues/20283
     // TODO: implement this test
-    it('fires when element is tabbed away from')// , ->
+    it('fires when element is tabbed away from') // , ->
     //   changed = 0
 
     //   cy.$$(":text:first").change ->
