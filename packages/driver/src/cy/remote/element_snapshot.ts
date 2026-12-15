@@ -4,6 +4,9 @@ import type { RemoteElementProps, RemoteReads } from '../../remote/protocol'
 import type { RemoteSubject } from './locator_types'
 import { fromPageValue } from './stub_values'
 
+// Only the record's own keys, so a name every object inherits, such as `constructor`, isn't answered by Object.prototype
+const hasOwn = (obj: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(obj, key)
+
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,
   ':hidden': (el: RemoteElementProps) => !el.visible,
@@ -51,7 +54,7 @@ const snapshotMatchers = (selector: string) => {
   const matchers = selector.split(',').map((part) => {
     const trimmed = part.trim()
 
-    if (SUPPORTED_PSEUDOS[trimmed]) {
+    if (hasOwn(SUPPORTED_PSEUDOS, trimmed)) {
       return SUPPORTED_PSEUDOS[trimmed]
     }
 
@@ -128,7 +131,7 @@ export class ElementSnapshot {
   prop (name: string) {
     const el = this.elements[0]
 
-    if (PROPS[name]) {
+    if (hasOwn(PROPS, name)) {
       return el ? PROPS[name](el) : undefined
     }
 
@@ -136,7 +139,7 @@ export class ElementSnapshot {
       return undefined
     }
 
-    if (!el.props || !(name in el.props)) {
+    if (!el.props || !hasOwn(el.props, name)) {
       throw this.unread('props', name, `.prop('${name}')`)
     }
 
@@ -162,7 +165,7 @@ export class ElementSnapshot {
       throw err
     }
 
-    if (this.elements.some((el) => !el.matches || !(selector in el.matches))) {
+    if (this.elements.some((el) => !el.matches || !hasOwn(el.matches, selector))) {
       throw this.unread('matches', selector, `.is('${selector}')`)
     }
 
@@ -180,7 +183,7 @@ export class ElementSnapshot {
       return undefined
     }
 
-    if (!el.styles || !(name in el.styles)) {
+    if (!el.styles || !hasOwn(el.styles, name)) {
       throw this.unread('styles', name, `.css('${name}')`)
     }
 
@@ -211,7 +214,7 @@ export class ElementSnapshot {
       throw unsupported('.has()')
     }
 
-    if (this.elements.some((el) => !el.descendants || !(selector in el.descendants))) {
+    if (this.elements.some((el) => !el.descendants || !hasOwn(el.descendants, selector))) {
       throw this.unread('descendants', selector, `.has('${selector}')`)
     }
 

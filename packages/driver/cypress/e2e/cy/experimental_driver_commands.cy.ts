@@ -389,6 +389,12 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       .and('have.prop', 'hash', '')
       .and('not.have.prop', 'indeterminate')
     },
+    // have.prop with only a name yields the property, so each runs on its own subject
+    'have.prop with a name every object inherits': () => {
+      cy.get('#next-page').should('not.have.prop', 'constructor')
+      cy.get('#next-page').should('not.have.prop', 'toString')
+    },
+    'match a selector named like an object property': () => cy.get('#two').should('not.match', 'constructor'),
     'have.prop in a .should() after .then()': () => {
       cy.get('#next-page').then(($el) => $el).should('have.prop', 'pathname', '/fixtures/experimental-driver-audit.html')
     },
