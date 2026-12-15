@@ -43,12 +43,7 @@ This package provides a unified ESLint configuration that combines multiple popu
 - **Padding**: Enforces blank lines between statements
 
 ### Temporarily Disabled Rules
-Some recommended rules are turned off because the codebase still has many violations. They are the rules set to `off` in the "gold standard, but have many violations" block of [`src/baseConfig.ts`](./src/baseConfig.ts):
-- Core rule: `no-async-promise-executor`
-- TypeScript-specific rules (`@typescript-eslint/*`)
-- Mocha testing rules, set in [`src/mochaConfig.ts`](./src/mochaConfig.ts) (`mocha/no-exclusive-tests` stays an error)
-- Vue component rules
-- Cypress-specific rules
+Some recommended rules are turned off because the codebase still has many violations. The current list is the rules set to `off` in the "gold standard, but have many violations" blocks of [`src/baseConfig.ts`](./src/baseConfig.ts) and [`src/mochaConfig.ts`](./src/mochaConfig.ts).
 
 Re-enabling them, one rule or a small group at a time, is tracked in [cypress-io/cypress#35250](https://github.com/cypress-io/cypress/issues/35250).
 
