@@ -115,7 +115,7 @@
 
 cy.get('.query-btn').should('contain', 'Button')
 
-cy.get('#querying .well>button:first').should('contain', 'Button')
+cy.get('#querying .well>button').first().should('contain', 'Button')
 //              ↲
 // Use CSS selectors just like jQuery</code></pre>
         </div>
@@ -229,8 +229,8 @@ cy.get('.query-button')
             <a href="https://on.cypress.io/within"><code>.within()</code></a>
           </p>
             <pre><code class="javascript">cy.get('.query-form').within(() => {
-  cy.get('input:first').should('have.attr', 'placeholder', 'Email')
-  cy.get('input:last').should('have.attr', 'placeholder', 'Password')
+  cy.get('input').first().should('have.attr', 'placeholder', 'Email')
+  cy.get('input').last().should('have.attr', 'placeholder', 'Password')
 })</code></pre>
         </div>
         <div class="col-xs-5">
@@ -333,6 +333,6 @@ cy.get('.query-ul').within(() => {
   <script src="/assets/js/vendor/jquery-1.12.0.min.cbb11b58.js"></script>
   <script src="/assets/js/vendor/bootstrap.min.c5b5b2fa.js"></script>
   <script src="/assets/js/vendor/highlight.pack.4cbe7783.js"></script>
-  <script src="/assets/js/scripts.314646ab.js"></script>
+  <script src="/assets/js/scripts.5f757a24.js"></script>
 </body>
 </html>

@@ -86,7 +86,7 @@
         <div class="col-xs-7">
           <h4 id="$"><a href="https://on.cypress.io/$">Cypress.$</a></h4>
           <p>To call a jQuery method, use the <a href="https://on.cypress.io/$"><code>Cypress.$</code></a> command.</p>
-          <pre><code class="javascript">let $li = Cypress.$('.utility-jquery li:first')
+          <pre><code class="javascript">let $li = Cypress.$('.utility-jquery li').first()
 
 cy.wrap($li).should('not.have.class', 'active')
 cy.wrap($li).click()
@@ -185,6 +185,6 @@ cy.then(() =>
   <script src="assets/js/vendor/jquery-1.12.0.min.cbb11b58.js"></script>
   <script src="assets/js/vendor/bootstrap.min.c5b5b2fa.js"></script>
   <script src="assets/js/vendor/highlight.pack.4cbe7783.js"></script>
-  <script src="assets/js/scripts.314646ab.js"></script>
+  <script src="assets/js/scripts.5f757a24.js"></script>
 </body>
 </html>
