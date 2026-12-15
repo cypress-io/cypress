@@ -281,11 +281,23 @@ const preflight = async (needs: Need[]) => {
       const signedIn = () => !!output('gh', ['auth', 'token'])?.ok
 
       if (process.env.GH_TOKEN) {
-        say('GitHub: using GH_TOKEN.')
+        const login = await githubLogin(process.env.GH_TOKEN)
+
+        if (login) {
+          say(`GitHub: using GH_TOKEN, as ${login}.`)
+        } else {
+          missing.push('GitHub rejects GH_TOKEN. Unset it to use your `gh` login, or set it to a working token.')
+        }
       } else if (!output('gh', ['--version'])) {
         missing.push('Install the GitHub CLI and run `gh auth login`, or set GH_TOKEN.')
       } else if (signedIn() || await offerLogin('GitHub: the gh CLI is not logged in.', ['gh', 'auth', 'login'], signedIn)) {
-        say('GitHub: logged in with the gh CLI.')
+        const login = await githubLogin(ghToken())
+
+        if (login) {
+          say(`GitHub: logged in with the gh CLI as ${login}.`)
+        } else {
+          missing.push('GitHub rejects the gh CLI\'s token. Log in again with `gh auth login`.')
+        }
       } else {
         missing.push('Log in with `gh auth login`, or set GH_TOKEN.')
       }
@@ -343,6 +355,12 @@ const preflight = async (needs: Need[]) => {
   if (missing.length) {
     throw new Stopped(`Before the release can start:\n${missing.map((line) => `- ${line}`).join('\n')}\nThen run \`yarn release\` again.`)
   }
+}
+
+const githubLogin = async (token: string): Promise<string | undefined> => {
+  const res = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${token}` } })
+
+  return res.ok ? (await res.json()).login : undefined
 }
 
 const json = async (url: string) => {
@@ -449,10 +467,14 @@ const github = (token: string): GitHub => {
 
 const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version' | 'sha'>) => {
   const data = readOutput('/tmp/releaseData/releaseData.json')
-  const { nextVersion } = JSON.parse(data.toString())
+  const { nextVersion, prsInRelease } = JSON.parse(data.toString())
 
   if (nextVersion !== version) {
     throw new Error(`The release data is for ${nextVersion}, not ${version}`)
+  }
+
+  if (!prsInRelease?.length) {
+    throw new Error('The release data lists no pull requests. Check that GitHub accepts the token, then run the step again.')
   }
 
   writeFileSync(path.join(dir, 'releaseData.json'), data)
@@ -697,6 +719,16 @@ export const remainingSteps = <T extends { id: string, developOnly?: boolean }>(
   return all.filter((step) => !done.includes(step.id) && (branch === 'develop' || !step.developOnly))
 }
 
+export const rerunFrom = <T extends { id: string }>(all: T[], done: string[], from: string): T[] => {
+  const start = /^\d+$/.test(from) ? Number(from) - 1 : all.findIndex((step) => step.id === from)
+
+  if (!all[start]) {
+    throw new Error(`--from ${from} isn't a step. Pass a step's number, 1 to ${all.length}, or its id: ${all.map((step) => step.id).join(', ')}.`)
+  }
+
+  return all.slice(start).filter((step) => done.includes(step.id))
+}
+
 const ghToken = () => {
   try {
     return execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -706,7 +738,7 @@ const ghToken = () => {
 }
 
 const main = async () => {
-  const { values: { branch = 'develop', 'dry-run': dryRun, replace, skip } } = parseArgs({
+  const { values: { branch = 'develop', 'dry-run': dryRun, replace, skip, from } } = parseArgs({
     options: {
       'branch': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
@@ -714,6 +746,8 @@ const main = async () => {
       'replace': { type: 'boolean', default: false },
       // Marks the next step done, for one the releaser finished by hand.
       'skip': { type: 'boolean', default: false },
+      // Runs a finished step, and every finished step after it, again. Takes the step's number or id.
+      'from': { type: 'string' },
     },
   })
 
@@ -750,13 +784,34 @@ const main = async () => {
   }
 
   const all = remainingSteps(steps, { branch, done: [] })
-  const todo = remainingSteps(steps, state)
   const label = (step: Step) => `[${all.indexOf(step) + 1}/${all.length}] ${step.title}`
 
   say(`Releasing cypress@${state.version} from ${branch} at ${sha}`)
   say(`Progress is saved in ${dir}.`)
+
+  if (from) {
+    const again = rerunFrom(all, state.done, from)
+
+    if (again.length && !dryRun) {
+      await confirm(`Run these finished steps again?\n${again.map((step) => `  ${label(step)}`).join('\n')}\n`)
+    }
+
+    state.done = state.done.filter((id) => !again.some((step) => step.id === id))
+
+    if (again.length && !dryRun) {
+      writeFileSync(statePath, JSON.stringify(state, null, 2))
+    }
+  }
+
+  const todo = remainingSteps(steps, state)
+
   say('Plan:')
   say(all.map((step) => `  ${state.done.includes(step.id) ? 'done' : '    '}  ${label(step)}`).join('\n'))
+
+  if (state.done.length) {
+    say('To run a finished step again, pass --from <its number>.')
+  }
+
   say(todo.length ? '' : 'Nothing left to do.')
 
   if (dryRun) {

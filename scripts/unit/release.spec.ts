@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { betaPackageUrl, isOlderPin, needsFor, npmTags, packageProblems, pastCommit, releaseProblems, remainingSteps, tagAndRelease, unfinishedWorkflows } from '../release.mts'
+import { betaPackageUrl, isOlderPin, needsFor, npmTags, packageProblems, pastCommit, releaseProblems, remainingSteps, rerunFrom, tagAndRelease, unfinishedWorkflows } from '../release.mts'
 import type { GitHub } from '../release.mts'
 
 const SHA = '2be67aa34c5bdbebadc6932ad8f2ab657cdbf663'
@@ -114,5 +114,26 @@ describe('release', () => {
 
       await expect(tagAndRelease(github, { version: '16.6.0', sha: SHA, branch: 'develop' })).rejects.toThrow('points at f91c47e621d5a3b0c8e7f6a5b4c3d2e1f0a9b8c7')
     })
+  })
+})
+
+describe('rerunFrom', () => {
+  const all = [{ id: 'check' }, { id: 'pre-release' }, { id: 'release-data' }, { id: 'changelog' }]
+
+  it('returns the finished steps from the given number on', () => {
+    expect(rerunFrom(all, ['check', 'pre-release', 'release-data'], '2')).toEqual([{ id: 'pre-release' }, { id: 'release-data' }])
+  })
+
+  it('takes a step id', () => {
+    expect(rerunFrom(all, ['check', 'pre-release', 'release-data'], 'release-data')).toEqual([{ id: 'release-data' }])
+  })
+
+  it('returns nothing when no step from there on is finished', () => {
+    expect(rerunFrom(all, ['check'], '3')).toEqual([])
+  })
+
+  it('throws for a step that does not exist', () => {
+    expect(() => rerunFrom(all, [], '5')).toThrow('--from 5 isn\'t a step. Pass a step\'s number, 1 to 4, or its id: check, pre-release, release-data, changelog.')
+    expect(() => rerunFrom(all, [], 'publish')).toThrow('--from publish isn\'t a step')
   })
 })
