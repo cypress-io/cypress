@@ -417,16 +417,16 @@ describe('http/response-middleware', function () {
     })
 
     const badHeaders = {
-      'bad-header ': 'value', //(contains trailling space)
-      'Content Type': 'value', //(contains a space)
-      'User-Agent:': 'value', //(contains a colon)
-      'Accept-Encoding;': 'value', //(contains a semicolon)
-      '@Origin': 'value', //(contains an at symbol)
-      'Authorization?': 'value', //(contains a question mark)
-      'X-My-Header/Version': 'value', //(contains a slash)
-      'Referer[1]': 'value', //(contains square brackets)
-      'If-None-Match{1}': 'value', //(contains curly braces)
-      'X-Forwarded-For<1>': 'value', //(contains angle brackets)
+      'bad-header ': 'value', // (contains trailling space)
+      'Content Type': 'value', // (contains a space)
+      'User-Agent:': 'value', // (contains a colon)
+      'Accept-Encoding;': 'value', // (contains a semicolon)
+      '@Origin': 'value', // (contains an at symbol)
+      'Authorization?': 'value', // (contains a question mark)
+      'X-My-Header/Version': 'value', // (contains a slash)
+      'Referer[1]': 'value', // (contains square brackets)
+      'If-None-Match{1}': 'value', // (contains curly braces)
+      'X-Forwarded-For<1>': 'value', // (contains angle brackets)
     }
 
     const contentDispositionWithEmoji = `attachment; filename="report-📊-raw-current.txt"; filename*=UTF-8''report-📊-raw-current.txt`

@@ -152,7 +152,7 @@ const DEFAULT_FLAGS = [
   'enable-precise-memory-info',
 
   // Uncomment to force the deprecation of upload events
-  //`--enable-features=PermissionsPolicyUnload,DeprecateUnload`,
+  // `--enable-features=PermissionsPolicyUnload,DeprecateUnload`,
 ]
 
 // prepend -- to each flag and concatenate them together

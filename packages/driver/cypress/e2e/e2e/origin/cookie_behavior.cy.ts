@@ -1149,7 +1149,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                   cy.getCookie('bar1').should('equal', null)
                   // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                //expected future assertion
+                // expected future assertion
                 // cy.getCookie('bar1').its('value').should('equal', 'baz1')
                 } else {
                   cy.getCookie('bar1').should('equal', null)
@@ -1180,7 +1180,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 cy.getCookie('bar1').should('equal', null)
                 // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                //expected future assertion
+                // expected future assertion
                 // cy.getCookie('bar1').its('value').should('equal', 'baz1')
 
                 cy.window().then((win) => {
@@ -1237,7 +1237,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                   cy.getCookie('bar1').should('equal', null)
                   // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                  //expected future assertion
+                  // expected future assertion
                   // cy.getCookie('bar1').its('value').should('equal', 'baz1')
                 } else {
                   cy.getCookie('bar1').should('equal', null)
@@ -1273,7 +1273,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 cy.getCookie('bar1').should('equal', null)
                 // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                //expected future assertion
+                // expected future assertion
                 // cy.getCookie('bar1').its('value').should('equal', 'baz1')
 
                 cy.window().then((win) => {

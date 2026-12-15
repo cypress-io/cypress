@@ -3716,7 +3716,7 @@ describe('mouse state', () => {
     })
 
     it('handles disabled attr', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3745,7 +3745,7 @@ describe('mouse state', () => {
     })
 
     it('handles disabled attr added on mousedown', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3772,7 +3772,7 @@ describe('mouse state', () => {
     })
 
     it('can click new element after mousemove sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3781,7 +3781,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3803,7 +3803,7 @@ describe('mouse state', () => {
     })
 
     it('can click new element after mousemove sequence [disabled]', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3812,7 +3812,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3844,7 +3844,7 @@ describe('mouse state', () => {
     })
 
     it('can target new element after mousedown sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3853,7 +3853,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3879,7 +3879,7 @@ describe('mouse state', () => {
     })
 
     it('can target new element after mouseup sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'>#btn</button>`)
+      const btn = cy.$$(/* html */`<button id='btn'>#btn</button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3888,7 +3888,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'>#cover</div>`)
+      const cover = cy.$$(/* html */`<div id='cover'>#cover</div>`)
       .css('background-color', 'salmon')
       .css('position', 'relative')
       .css('height', 50)
@@ -3919,7 +3919,7 @@ describe('mouse state', () => {
     })
 
     it('responds to changes in move handlers', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3928,7 +3928,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
