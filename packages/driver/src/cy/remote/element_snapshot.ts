@@ -1,7 +1,18 @@
 import _ from 'lodash'
 import $ from 'jquery'
-import type { RemoteElementProps, RemoteReads } from '../../remote/protocol'
+import type { ReadEntries, RemoteElementProps, RemoteReads } from '../../remote/protocol'
 import type { RemoteSubject } from './locator_types'
+import { fromPageValue } from './stub_values'
+
+// Only the record's own keys, so a name every object inherits, such as `constructor`, isn't answered by Object.prototype
+const hasOwn = (obj: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(obj, key)
+
+// what the agent read for a key, or undefined when it hasn't read it yet
+const findRead = <T>(entries: ReadEntries<T> | undefined, key: string) => {
+  const entry = entries?.find(([readKey]) => readKey === key)
+
+  return entry && { value: entry[1] }
+}
 
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,
@@ -37,6 +48,31 @@ const PROPS = {
   disabled: (el: RemoteElementProps) => el.disabled,
   value: (el: RemoteElementProps) => el.value,
   tagName: (el: RemoteElementProps) => el.tagName.toUpperCase(),
+}
+
+export const createRemoteReads = (): RemoteReads => ({ styles: [], descendants: [], props: [], matches: [] })
+
+export const countRemoteReads = (reads: RemoteReads) => _.sumBy(Object.values(reads), 'length')
+
+type Matcher = (el: RemoteElementProps) => boolean
+
+// The snapshot's own answer for each comma-separated part, or undefined when any part needs the AUT
+const snapshotMatchers = (selector: string) => {
+  const matchers = selector.split(',').map((part) => {
+    const trimmed = part.trim()
+
+    if (hasOwn(SUPPORTED_PSEUDOS, trimmed)) {
+      return SUPPORTED_PSEUDOS[trimmed]
+    }
+
+    if (trimmed && SIMPLE_SELECTOR.test(trimmed)) {
+      return (el: RemoteElementProps) => matchesSimpleSelector(el, trimmed)
+    }
+
+    return undefined
+  })
+
+  return matchers.every((matcher): matcher is Matcher => matcher !== undefined) ? matchers : undefined
 }
 
 const unsupported = (what: string) => {
@@ -100,29 +136,51 @@ export class ElementSnapshot {
   }
 
   prop (name: string) {
-    if (!PROPS[name]) {
-      throw unsupported(`.prop('${name}')`)
+    const el = this.elements[0]
+
+    if (hasOwn(PROPS, name)) {
+      return el ? PROPS[name](el) : undefined
     }
 
-    return this.elements[0] ? PROPS[name](this.elements[0]) : undefined
+    if (!el) {
+      return undefined
+    }
+
+    const read = findRead(el.props, name)
+
+    if (!read) {
+      throw this.unread('props', name, `.prop('${name}')`)
+    }
+
+    return fromPageValue(read.value)
   }
 
   is (selector: string) {
-    const matchers = selector.split(',').map((part) => {
-      const trimmed = part.trim()
+    if (typeof selector !== 'string') {
+      throw unsupported('.is()')
+    }
 
-      if (SUPPORTED_PSEUDOS[trimmed]) {
-        return SUPPORTED_PSEUDOS[trimmed]
-      }
+    const matchers = snapshotMatchers(selector)
 
-      if (trimmed && SIMPLE_SELECTOR.test(trimmed)) {
-        return (el: RemoteElementProps) => matchesSimpleSelector(el, trimmed)
-      }
+    if (matchers) {
+      return this.elements.some((el) => matchers.some((matches) => matches(el)))
+    }
 
-      throw unsupported(`.is('${selector}')`)
-    })
+    // an invalid selector fails here at once instead of in the AUT on every retry until the timeout
+    try {
+      $(document.createElement('div')).is(selector)
+    } catch (err) {
+      err.retry = false
+      throw err
+    }
 
-    return this.elements.some((el) => matchers.some((matches) => matches(el)))
+    const reads = this.elements.map((el) => findRead(el.matches, selector))
+
+    if (reads.some((read) => !read)) {
+      throw this.unread('matches', selector, `.is('${selector}')`)
+    }
+
+    return reads.some((read) => read?.value)
   }
 
   css (name: string) {
@@ -136,11 +194,13 @@ export class ElementSnapshot {
       return undefined
     }
 
-    if (!el.styles || !(name in el.styles)) {
+    const read = findRead(el.styles, name)
+
+    if (!read) {
       throw this.unread('styles', name, `.css('${name}')`)
     }
 
-    return el.styles[name]
+    return read.value
   }
 
   // jQuery reads data from data-* attributes, which the snapshot has, so a detached element answers it
@@ -167,12 +227,14 @@ export class ElementSnapshot {
       throw unsupported('.has()')
     }
 
-    if (this.elements.some((el) => !el.descendants || !(selector in el.descendants))) {
+    const reads = this.elements.map((el) => findRead(el.descendants, selector))
+
+    if (reads.some((read) => !read)) {
       throw this.unread('descendants', selector, `.has('${selector}')`)
     }
 
     // the have.descendants assertion only counts what jQuery's .has() would keep
-    return { length: this.elements.filter((el) => el.descendants![selector]).length }
+    return { length: reads.filter((read) => read?.value).length }
   }
 
   private unread (kind: keyof RemoteReads, value: string, what: string) {

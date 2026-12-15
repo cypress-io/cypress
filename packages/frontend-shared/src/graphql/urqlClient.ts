@@ -109,7 +109,7 @@ export async function makeUrqlClient (config: UrqlClientConfig): Promise<Client>
 
   // GraphQL and urql are not used in app + run mode, so we don't add the
   // pub sub exchange.
-  if (config.target === 'launchpad' || config.target === 'app' && !cypressInRunMode) {
+  if (config.target === 'launchpad' || (config.target === 'app' && !cypressInRunMode)) {
     exchanges.push(pubSubExchange(io))
   }
 

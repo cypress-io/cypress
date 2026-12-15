@@ -9,7 +9,7 @@ export default [
   frontendReactConfig(),
   ...graphqlConfig(),
   {
-    files: ['cypress/**'],
+    files: ['cypress/**', 'src/**/*.cy.{js,jsx,ts,tsx}'],
     rules: {
       'cypress/unsafe-to-chain-command': 'error',
     },

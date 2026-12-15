@@ -28,7 +28,8 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
 
     cy.findByLabelText('Search specs')
     .type(searchString, { delay: 0 })
-    .get('@search').its('value').should('eq', searchString)
+
+    cy.get('@search').its('value').should('eq', searchString)
   })
 
   it('clears search field when clear button is clicked', () => {
@@ -39,11 +40,13 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
 
     cy.findByLabelText('Search specs')
     .type('abcd', { delay: 0 })
-    .get('@search').its('value').should('eq', 'abcd')
+
+    cy.get('@search').its('value').should('eq', 'abcd')
 
     cy.findByTestId('clear-search-button')
     .click()
-    .get('@search').its('value').should('eq', '')
+
+    cy.get('@search').its('value').should('eq', '')
   })
 
   it('emits a new spec event', () => {
@@ -57,7 +60,8 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
     /></div>))
     .get(buttonSelector)
     .click()
-    .get('@new-spec')
+
+    cy.get('@new-spec')
     .should('have.been.called')
   })
 
@@ -76,7 +80,8 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
 
     cy.contains('button', 'View spec pattern')
     .click()
-    .get('@show-spec-pattern-modal')
+
+    cy.get('@show-spec-pattern-modal')
     .should('have.been.called')
   })
 

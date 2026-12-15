@@ -54,6 +54,7 @@ describe('Proxy Logging', () => {
     it('fetch log shows resource type, url, method, and status code and has expected snapshots and consoleProps', {
       // TODO(webkit): fix+unskip for webkit release
       browser: '!webkit',
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     }, (done) => {
       // tslint:disable:no-floating-promises
       fetch('/some-url')
@@ -112,6 +113,7 @@ describe('Proxy Logging', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
     it('does not log an unintercepted non-xhr/fetch request', (done) => {
       const img = new Image()
       const logs: any[] = []
@@ -215,6 +217,7 @@ describe('Proxy Logging', () => {
         .visit('/fixtures/empty.html')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('intercept log has consoleProps with intercept info', (done) => {
         cy.intercept('/some-url', 'stubbed response').as('alias')
         .then(() => {
@@ -281,6 +284,7 @@ describe('Proxy Logging', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('shows successful indicator for 304 Not Modified responses', (done) => {
         cy.intercept('/some-url', { statusCode: 304 }).as('alias')
         .then(() => {

@@ -169,7 +169,7 @@ function sourceWebpack (config: WebpackDevServerConfig, framework: SourcedDepend
   }
 
   ;(Module as ModuleClass)._resolveFilename = function (request, parent, isMain, options) {
-    if (request === 'webpack' || request.startsWith('webpack/') && !options?.paths) {
+    if (request === 'webpack' || (request.startsWith('webpack/') && !options?.paths)) {
       const resolveFilename = originalModuleResolveFilename(request, parent, isMain, {
         paths: [webpack.importPath],
       })

@@ -17,7 +17,8 @@ function testEmptySpecModal (fullDefaultSpecFileName: string, specName: string) 
     it('is dismissed when you click outside', () => {
       cy.get(modalSelector)
       .click(0, 0)
-      .get(modalSelector)
+
+      cy.get(modalSelector)
       .should('not.exist')
     })
 
@@ -25,7 +26,8 @@ function testEmptySpecModal (fullDefaultSpecFileName: string, specName: string) 
       cy.get(modalSelector)
       .get(modalCloseSelector)
       .click()
-      .get(modalSelector)
+
+      cy.get(modalSelector)
       .should('not.exist')
     })
   })
@@ -54,9 +56,8 @@ function testEmptySpecModal (fullDefaultSpecFileName: string, specName: string) 
       cy.get('button[type="submit"').as('submit').should('not.be.disabled')
 
       // try to submit an empty path which is invalid
-      cy.get('input')
-      .clear()
-      .type('{enter}')
+      cy.get('input').clear()
+      cy.get('input').type('{enter}')
 
       // should stay on current state
       cy.contains('h2', 'Enter the path for your new spec')
@@ -275,7 +276,8 @@ describe('playground', () => {
       />
     </>)).get(triggerButtonSelector)
     .click()
-    .get(modalSelector)
+
+    cy.get(modalSelector)
     .should('be.visible')
     .get(modalCloseSelector)
   })

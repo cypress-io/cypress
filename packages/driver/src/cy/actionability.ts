@@ -50,7 +50,8 @@ const toScrollIntoViewOptions = (scrollBehavior) => {
 }
 
 const getPositionFromArguments = function (positionOrX, y, options) {
-  let position; let x
+  let position
+  let x
 
   if (_.isObject(positionOrX)) {
     options = positionOrX

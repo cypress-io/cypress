@@ -71,6 +71,7 @@ describe('src/cy/commands/actions/click', () => {
       cy.get('#button').click()
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
     it('bubbles up native click event', (done) => {
       const click = () => {
         cy.state('window').removeEventListener('click', click)
@@ -2581,6 +2582,7 @@ describe('src/cy/commands/actions/click', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const button = cy.$$('button:first')
 

@@ -20,7 +20,7 @@ const getSessionDetailsByDomain = (sessState: Cypress.SessionData) => {
 
 const isSecureContext = (url: string) => url.startsWith('https:')
 
-const getCurrentOriginStorage = () => {
+const getWindowOriginStorage = () => {
   // localStorage.length property is not always accurate, we must stringify to check for entries
   // for ex) try setting localStorage.key = 'val' and reading localStorage.length, may be 0.
   const _localStorageStr = JSON.stringify(window.localStorage)
@@ -291,7 +291,7 @@ const statusMap = {
 }
 
 export {
-  getCurrentOriginStorage,
+  getWindowOriginStorage,
   setPostMessageLocalStorage,
   getConsoleProps,
   getPostMessageLocalStorage,

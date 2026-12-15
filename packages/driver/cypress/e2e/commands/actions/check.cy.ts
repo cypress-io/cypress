@@ -607,6 +607,7 @@ describe('src/cy/commands/actions/check', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const chk = $(':checkbox:first')
 
@@ -1270,6 +1271,7 @@ describe('src/cy/commands/actions/check', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const chk = $(':checkbox:first')
 

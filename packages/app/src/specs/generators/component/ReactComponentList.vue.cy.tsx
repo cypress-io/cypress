@@ -43,7 +43,8 @@ describe('ReactComponentList', () => {
 
     cy.mount(<ReactComponentList file={mockFile} onSelectItem={onSelectItemStub} />)
 
-    cy.contains('FooBar').should('be.visible').click().then(() => {
+    cy.contains('FooBar').should('be.visible').click()
+    cy.then(() => {
       expect(onSelectItemStub).to.be.calledOnceWith({ file: mockFile, item: { exportName: 'FooBar', isDefault: false } })
     })
 
