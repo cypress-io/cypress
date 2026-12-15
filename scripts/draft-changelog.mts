@@ -446,6 +446,10 @@ const main = async () => {
   const candidates = commits.filter(isUserFacing)
 
   if (!candidates.length) {
+    if (earlier.length) {
+      throw new Error(`No pull requests with a user-facing type merged between ${from} and ${to}, but some revert an earlier release's change. Write the section by hand:\n${earlier.map(({ reverted, by }) => `  #${by} reverts #${reverted}`).join('\n')}`)
+    }
+
     process.stdout.write(`No pull requests with a user-facing type merged between ${from} and ${to}\n`)
 
     return
