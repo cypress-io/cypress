@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { claudeEnv, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, parseCliResult, parseCommit, parseDraft, recentSections, removeSection, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
+import { claudeEnv, commitSection, findBranch, findReverts, formatReleaseDate, insertSection, isUserFacing, mapLimit, nestedEntries, parseCliResult, parseCommit, parseDraft, recentSections, removeSection, toDocsLinks, unaccountedFor } from '../draft-changelog.mts'
 
 const changelog = `---
 title: 'Changelog: Cypress App'
@@ -253,5 +253,20 @@ describe('removeSection', () => {
 
   it('leaves the file alone without that section', () => {
     expect(removeSection(mdx, '16.7.0')).toBe(mdx)
+  })
+})
+
+describe('nestedEntries', () => {
+  it('lists the lines nested under an entry', () => {
+    const changelog = '**Dependency Updates:**\n\n- Upgraded `tough-cookie` from `4.1.3` to `5.1.2`.\n  - Domains added to the list since 2020, such as `vercel.app`: cookies can no longer be scoped to them.\n\n  Addressed in [#35642](https://github.com/cypress-io/cypress/pull/35642).\n- Upgraded `axios` from `1.20.0` to `1.22.0`.'
+
+    expect(nestedEntries(changelog)).toEqual([
+      '- Domains added to the list since 2020, such as `vercel.app`: cookies can no longer be scoped to them.',
+      'Addressed in [#35642](https://github.com/cypress-io/cypress/pull/35642).',
+    ])
+  })
+
+  it('finds nothing in flat entries', () => {
+    expect(nestedEntries('**Bugfixes:**\n\n- Fixed a hang. Fixes [#35500](https://github.com/cypress-io/cypress/issues/35500).')).toEqual([])
   })
 })

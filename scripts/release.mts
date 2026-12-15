@@ -5,7 +5,7 @@ import path from 'node:path'
 import { stdin, stdout } from 'node:process'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { parseArgs } from 'node:util'
+import { parseArgs, styleText } from 'node:util'
 import semver from 'semver'
 import { claudeEnv } from './draft-changelog.mts'
 
@@ -26,6 +26,8 @@ export type Need = 'github' | 'claude' | 'aws' | 'cloudflare' | 'npm' | 'cypress
 type Step = {
   id: string
   title: string
+  // The title as it's happening, shown while the step runs.
+  doing: string
   developOnly?: boolean
   needs?: Need[]
   run: (ctx: Context) => Promise<void>
@@ -158,9 +160,11 @@ const git = (...args: string[]) => execFileSync('git', args, { cwd: ROOT, encodi
 
 const say = (line: string) => process.stdout.write(`${line}\n`)
 
+const warn = (line: string) => say(styleText('yellow', `Warning: ${line}`))
+
 // Tokens are passed through `env`, never `args`, so the echoed command holds no secrets.
 const run = (command: string, args: string[], env: Record<string, string> = {}) => {
-  say(`$ ${[command, ...args].map((arg) => (/^[\w@./:=-]+$/.test(arg) ? arg : `'${arg}'`)).join(' ')}`)
+  say(styleText('dim', `$ ${[command, ...args].map((arg) => (/^[\w@./:=-]+$/.test(arg) ? arg : `'${arg}'`)).join(' ')}`))
 
   const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', env: { ...process.env, ...env } })
 
@@ -182,7 +186,7 @@ const ask = async (question: string) => {
   try {
     const answer = await new Promise<string>((resolve) => {
       rl.once('close', () => resolve(''))
-      rl.question(`${question} (y/N) `).then(resolve, () => resolve(''))
+      rl.question(`${styleText('bold', question)} (y/N) `).then(resolve, () => resolve(''))
     })
 
     return ['y', 'yes'].includes(answer.trim().toLowerCase())
@@ -466,6 +470,94 @@ const github = (token: string): GitHub => {
   }
 }
 
+export type DockerPr = { url: string, state: string, checks: string | null, approvals: number, changesRequested: boolean }
+
+// 'wait' while its checks run; otherwise what keeps it from being ready, or null when it's ready.
+export const dockerPrProblem = (pr: DockerPr | null, version: string): string | null => {
+  if (!pr) {
+    return `There's no cypress-docker-images PR from cypress-${version}-release-prep. Open it by hand from the guide's Docker step.`
+  }
+
+  if (pr.state === 'MERGED') {
+    return null
+  }
+
+  if (pr.state !== 'OPEN') {
+    return `The cypress-docker-images PR is ${pr.state.toLowerCase()}: ${pr.url}`
+  }
+
+  if (!pr.checks || ['PENDING', 'EXPECTED'].includes(pr.checks)) {
+    return 'wait'
+  }
+
+  if (pr.checks !== 'SUCCESS') {
+    return `The cypress-docker-images PR's checks failed: ${pr.url}`
+  }
+
+  if (pr.changesRequested || !pr.approvals) {
+    return `The cypress-docker-images PR needs an approving review: ${pr.url}`
+  }
+
+  return null
+}
+
+const dockerPr = async (token: string, version: string): Promise<DockerPr | null> => {
+  const query = `query($head: String!) {
+    repository(owner: "cypress-io", name: "cypress-docker-images") {
+      pullRequests(headRefName: $head, first: 1, orderBy: { field: CREATED_AT, direction: DESC }) {
+        nodes {
+          url state reviewDecision
+          reviews(states: APPROVED) { totalCount }
+          commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+        }
+      }
+    }
+  }`
+  const res = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ query, variables: { head: `cypress-${version}-release-prep` } }),
+  })
+  const body = await res.json().catch(() => null)
+
+  if (!res.ok || !body?.data) {
+    throw new Error(`Looking up the cypress-docker-images PR returned ${res.status}: ${JSON.stringify(body?.errors ?? body)}`)
+  }
+
+  const pr = body.data.repository.pullRequests.nodes[0]
+
+  return pr ? {
+    url: pr.url,
+    state: pr.state,
+    checks: pr.commits.nodes[0]?.commit.statusCheckRollup?.state ?? null,
+    approvals: pr.reviews.totalCount,
+    changesRequested: pr.reviewDecision === 'CHANGES_REQUESTED',
+  } : null
+}
+
+// The new images have to build before users are pointed at the version they ship.
+const waitForDockerPr = async (token: string, version: string) => {
+  const started = Date.now()
+
+  for (;;) {
+    const pr = await dockerPr(token, version)
+    const problem = dockerPrProblem(pr, version)
+
+    if (!problem) {
+      say(`The cypress-docker-images PR is ready: ${pr?.url}`)
+
+      return
+    }
+
+    if (problem !== 'wait') {
+      throw new Stopped(`${problem}\nRun the release again once it's ready.`)
+    }
+
+    say(styleText('dim', `Waiting for the cypress-docker-images PR's checks to finish (${Math.round((Date.now() - started) / 60000)} min so far): ${pr?.url}`))
+    await new Promise((resolve) => setTimeout(resolve, 60_000))
+  }
+}
+
 const saveReleaseData = ({ dir, version }: Pick<Context, 'dir' | 'version' | 'sha'>) => {
   const data = readOutput('/tmp/releaseData/releaseData.json')
   const { nextVersion, prsInRelease } = JSON.parse(data.toString())
@@ -510,6 +602,7 @@ const steps: Step[] = [
   {
     id: 'check',
     title: 'Check that this commit can be released',
+    doing: 'Checking that this commit can be released',
     async run ({ sha, branch, version }) {
       say(`Looking up the CircleCI workflows for ${sha.slice(0, 10)}...`)
 
@@ -538,7 +631,7 @@ const steps: Step[] = [
       const latestKitchensink = (await json('https://registry.npmjs.org/cypress-example-kitchensink/latest'))?.version
 
       if (!latestKitchensink) {
-        say(`Warning: could not read the latest cypress-example-kitchensink from npm. packages/example pins ${pinned}.`)
+        warn(`could not read the latest cypress-example-kitchensink from npm. packages/example pins ${pinned}.`)
       } else if (isOlderPin(pinned, latestKitchensink)) {
         say(`packages/example pins cypress-example-kitchensink ${pinned}, but ${latestKitchensink} is on npm. Shipping ${latestKitchensink} needs the step 3 release PR and a new build.`)
         await confirm(`Release with cypress-example-kitchensink ${pinned}?`)
@@ -550,7 +643,7 @@ const steps: Step[] = [
       try {
         run('node', ['scripts/check-on-cypress-links.mts'])
       } catch {
-        say('Warning: some on.cypress.io links in shipped code do not resolve.')
+        warn('some on.cypress.io links in shipped code do not resolve.')
       }
 
       await confirm(`Release cypress@${version} from ${branch} at ${sha}?`)
@@ -559,6 +652,7 @@ const steps: Step[] = [
   {
     id: 'pre-release',
     title: 'Smoke test the pre-release build',
+    doing: 'Smoke testing the pre-release build',
     async run ({ version, branch, sha }) {
       const url = betaPackageUrl({ version, branch, sha })
 
@@ -574,6 +668,7 @@ const steps: Step[] = [
   {
     id: 'release-data',
     title: 'Save the issues and pull requests in the release',
+    doing: 'Saving the issues and pull requests in the release',
     needs: ['github'],
     async run (ctx) {
       // It covers what merged after `latest`, so it has to be saved before `latest` moves.
@@ -585,6 +680,7 @@ const steps: Step[] = [
   {
     id: 'changelog',
     title: 'Draft the changelog section and open the docs PR',
+    doing: 'Drafting the changelog section and opening the docs PR',
     needs: ['github', 'claude'],
     async run ({ githubToken, version, rerun }) {
       run('node', ['scripts/draft-changelog.mts', '--version', version, ...(rerun?.includes('changelog') ? ['--redraft'] : [])], { RELEASE_GITHUB_TOKEN: githubToken })
@@ -593,6 +689,7 @@ const steps: Step[] = [
   {
     id: 'artifacts',
     title: 'Move the binaries to desktop/ and build the npm package',
+    doing: 'Moving the binaries to desktop/ and building the npm package',
     needs: ['aws', 'cloudflare'],
     async run (ctx) {
       const { sha, version, branch, replace } = ctx
@@ -607,13 +704,17 @@ const steps: Step[] = [
   {
     id: 'test-package',
     title: 'Test the npm package',
+    doing: 'Testing the npm package',
     async run ({ dir }) {
-      await confirm(`Install ${path.join(dir, 'cypress-prod.tgz')} (npm install -g <path>) and test it. Did it work?`)
+      say('In a test project, install the package and run Cypress with it:')
+      say(styleText('cyan', `  npm install -D ${path.join(dir, 'cypress-prod.tgz')}`))
+      await confirm('Did it install and run?')
     },
   },
   {
     id: 'publish',
     title: 'Publish to npm',
+    doing: 'Publishing to npm',
     needs: ['npm'],
     async run ({ dir, version, branch }) {
       const tag = npmTags(branch).publish
@@ -632,6 +733,7 @@ const steps: Step[] = [
   {
     id: 'docker-pr',
     title: 'Open the cypress-docker-images PR',
+    doing: 'Opening the cypress-docker-images PR',
     needs: ['github'],
     async run ({ githubToken, version, branch }) {
       run('node', ['scripts/open-docker-images-pr.mts', '--version', version, '--branch', branch], { RELEASE_GITHUB_TOKEN: githubToken })
@@ -640,6 +742,7 @@ const steps: Step[] = [
   {
     id: 'smoke-test',
     title: 'Smoke test the published version',
+    doing: 'Smoke testing the published version',
     async run ({ version }) {
       await confirm(`Smoke test cypress@${version} from npm (step 10). Did it work?`)
     },
@@ -647,9 +750,12 @@ const steps: Step[] = [
   {
     id: 'promote',
     title: 'Move the latest npm tag',
+    doing: 'Moving the latest npm tag',
     developOnly: true,
-    needs: ['npm'],
-    async run ({ version }) {
+    needs: ['npm', 'github'],
+    async run ({ version, githubToken }) {
+      await waitForDockerPr(githubToken, version)
+
       const current = (await distTags()).latest
 
       if (current === version) {
@@ -665,6 +771,7 @@ const steps: Step[] = [
   {
     id: 'manifest',
     title: 'Update the download manifest',
+    doing: 'Updating the download manifest',
     needs: ['aws', 'cloudflare'],
     async run ({ version }) {
       requireEnv('CF_TOKEN', 'CF_ZONEID')
@@ -675,7 +782,11 @@ const steps: Step[] = [
   {
     id: 'merge-prs',
     title: 'Merge the docs and Docker images PRs',
-    async run () {
+    doing: 'Merging the docs and Docker images PRs',
+    needs: ['github'],
+    async run ({ version, githubToken }) {
+      await waitForDockerPr(githubToken, version)
+
       // The release comments link to the changelog section, so it has to be live first.
       await confirm('Merge the docs PR and the Docker images PR (step 15). Done?')
     },
@@ -683,6 +794,7 @@ const steps: Step[] = [
   {
     id: 'example',
     title: 'Deploy example.cypress.io',
+    doing: 'Deploying example.cypress.io',
     developOnly: true,
     async run ({ version }) {
       await confirm('Build and deploy the kitchensink to example.cypress.io?')
@@ -692,6 +804,7 @@ const steps: Step[] = [
   {
     id: 'github-release',
     title: 'Tag the commit and create the GitHub release',
+    doing: 'Tagging the commit and creating the GitHub release',
     needs: ['github'],
     async run ({ githubToken, version, sha, branch }) {
       await confirm(`Tag ${sha} as v${version} and create the GitHub release?`)
@@ -703,6 +816,7 @@ const steps: Step[] = [
   {
     id: 'comments',
     title: 'Comment on the issues and pull requests in the release',
+    doing: 'Commenting on the issues and pull requests in the release',
     needs: ['cypress-bot'],
     async run ({ dir, version }) {
       requireEnv('GITHUB_APP_ID', 'GITHUB_APP_CYPRESS_INSTALLATION_ID', 'GITHUB_PRIVATE_KEY')
@@ -774,7 +888,7 @@ const main = async () => {
       throw new Error(problem)
     }
 
-    say(`Warning: ${problem}`)
+    warn(problem)
   }
 
   const dir = path.join(homedir(), '.cypress-release', sha)
@@ -791,7 +905,7 @@ const main = async () => {
   const all = remainingSteps(steps, { branch, done: [] })
   const label = (step: Step) => `[${all.indexOf(step) + 1}/${all.length}] ${step.title}`
 
-  say(`Releasing cypress@${state.version} from ${branch} at ${sha}`)
+  say(styleText('bold', `Releasing cypress@${state.version} from ${branch} at ${sha}`))
   say(`Progress is saved in ${dir}.`)
 
   if (from) {
@@ -811,8 +925,8 @@ const main = async () => {
 
   const todo = remainingSteps(steps, state)
 
-  say('Plan:')
-  say(all.map((step) => `  ${state.done.includes(step.id) ? 'done' : '    '}  ${label(step)}`).join('\n'))
+  say(styleText('bold', 'Plan:'))
+  say(all.map((step) => (state.done.includes(step.id) ? styleText('dim', `  done  ${label(step)}`) : `        ${label(step)}`)).join('\n'))
 
   if (state.done.length) {
     say('To run a finished step again, pass --from <its number>.')
@@ -834,7 +948,7 @@ const main = async () => {
     try {
       step.save?.({ dir, version: state.version, sha })
     } catch (err: any) {
-      process.stderr.write(`\nCould not skip ${label(step)}:\n${err.message}\n`)
+      process.stderr.write(`\n${styleText(['bold', 'red'], `Could not skip ${label(step)}:`)}\n${err.message}\n`)
       process.exitCode = 1
 
       return
@@ -852,12 +966,12 @@ const main = async () => {
   const ctx: Context = { ...state, replace, dir, githubToken }
 
   for (const step of todo) {
-    say(`\n== ${label(step)}`)
+    say(styleText(['bold', 'cyan'], `\n[${all.indexOf(step) + 1}/${all.length}] ${step.doing}...`))
 
     try {
       await step.run(ctx)
     } catch (err: any) {
-      process.stderr.write(`\n${err instanceof Stopped ? 'Stopped' : 'Failed'} at ${label(step)}:\n${err.message}\n`)
+      process.stderr.write(`\n${styleText(['bold', err instanceof Stopped ? 'yellow' : 'red'], `${err instanceof Stopped ? 'Stopped' : 'Failed'} at ${label(step)}:`)}\n${err.message}\n`)
       process.exitCode = 1
 
       return
@@ -866,7 +980,7 @@ const main = async () => {
     state.done.push(step.id)
     state.rerun = state.rerun?.filter((id) => id !== step.id)
     writeFileSync(statePath, JSON.stringify(state, null, 2))
-    say(`Done: ${label(step)}`)
+    say(styleText('green', `✔ Done: ${label(step)}`))
   }
 
   process.stdout.write(`\ncypress@${state.version} is released. Tell the team develop is open (step 20), and update the example projects (step 21).\n`)
@@ -876,7 +990,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     await main()
   } catch (err: any) {
-    process.stderr.write(`${err.message}\n`)
+    process.stderr.write(`${styleText('red', err.message)}\n`)
     process.exitCode = 1
   }
 }

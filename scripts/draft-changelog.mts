@@ -1,10 +1,11 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { format } from 'prettier'
 
 const require = createRequire(import.meta.url)
 const { getLinkedIssues } = require('./semantic-commits/get-linked-issues')
@@ -42,36 +43,58 @@ export const claudeEnv = (env: NodeJS.ProcessEnv = process.env) => {
 }
 
 // Keeps the releaser's own CLAUDE.md, rules, memory and hooks out of the draft; `--bare` would too, but it only accepts an API key.
-const draftWithCli = (system: string, user: string) => {
+const say = (line: string) => process.stdout.write(`${line}\n`)
+
+const draftWithCli = async (system: string, user: string) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'draft-changelog-'))
+  const started = Date.now()
+  // A draft takes minutes, so say it's still going rather than look stuck.
+  const ticker = setInterval(() => say(`  Still drafting (${Math.round((Date.now() - started) / 1000)}s so far)...`), 30_000)
 
   try {
     writeFileSync(path.join(dir, 'system.md'), system)
 
-    const run = spawnSync('claude', [
+    const child = spawn('claude', [
       '-p', '--model', MODEL, '--effort', 'high', '--system-prompt-file', path.join(dir, 'system.md'),
       '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json',
       '--settings', JSON.stringify({ disableAllHooks: true, autoMemoryEnabled: false, claudeMdExcludes: [path.join(homedir(), '.claude', '**')] }),
     ], {
       cwd: dir,
-      input: user,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
       env: { ...claudeEnv(), CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },
     })
+    let out = ''
+    let err = ''
 
-    if (run.error) {
-      throw new Error(`Could not run claude (${run.error.message}). Install Claude Code and run \`claude auth login\`.`)
+    child.stdout.on('data', (chunk) => {
+      out += chunk
+    })
+
+    child.stderr.on('data', (chunk) => {
+      err += chunk
+    })
+
+    child.stdin.end(user)
+
+    const status = await new Promise<number | null>((resolve, reject) => {
+      child.once('error', (error) => reject(new Error(`Could not run claude (${error.message}). Install Claude Code and run \`claude auth login\`.`)))
+      child.once('close', resolve)
+    })
+
+    if (!out.trim()) {
+      throw new Error(`claude -p exited with ${status}: ${err}`)
     }
 
-    if (!run.stdout.trim()) {
-      throw new Error(`claude -p exited with ${run.status}: ${run.stderr}`)
-    }
-
-    return parseCliResult(run.stdout)
+    return parseCliResult(out)
   } finally {
+    clearInterval(ticker)
     rmSync(dir, { recursive: true, force: true })
   }
+}
+
+// An entry with a nested list or a second paragraph needs blank lines inside it, and
+// one blank line inside any entry makes the whole list render with paragraph spacing.
+export const nestedEntries = (changelog: string) => {
+  return changelog.split('\n').filter((line) => /^\s+\S/.test(line)).map((line) => line.trim())
 }
 
 export type Commit = { sha: string, type: string, breaking: boolean, pr: number, subject: string }
@@ -410,6 +433,8 @@ const main = async () => {
     return
   }
 
+  say(`Reading ${candidates.length} pull requests with a user-facing type, and the issues they link...`)
+
   const unreadIssues: { issue: string, pr: number, reason: string }[] = []
   const prs = await mapLimit(candidates, 6, async (commit) => {
     const pr = await github(`repos/cypress-io/cypress/pulls/${commit.pr}`)
@@ -455,11 +480,19 @@ ${files}
     return
   }
 
-  const { reply, model } = draftWithCli(system, user)
+  say(`Asking Claude (${MODEL}) to draft the section. This usually takes a few minutes...`)
+
+  const { reply, model } = await draftWithCli(system, user)
   const draft = parseDraft(reply)
+
+  say('Checking the draft\'s on.cypress.io links...')
+
   const { text: changelog, unresolved, unchecked, failed } = await toDocsLinks(draft.changelog, resolveShortLink)
   const missing = unaccountedFor(draft, prs)
-  const updated = insertSection(mdx, version, releaseDate, changelog)
+  const nested = nestedEntries(changelog)
+  // The docs repo's CI fails on anything Prettier would change, so format with its settings.
+  const prettierrc = JSON.parse(await docs(`contents/.prettierrc?ref=${DOCS_BASE}`, { raw: true }))
+  const updated = await format(insertSection(mdx, version, releaseDate, changelog), { ...prettierrc, filepath: CHANGELOG })
 
   const checks = [
     ...reverts.map(({ reverted, by }) => `- [#${reverted}](https://github.com/cypress-io/cypress/pull/${reverted}) was reverted by [#${by}](https://github.com/cypress-io/cypress/pull/${by}) in this range, so neither was drafted.`),
@@ -468,6 +501,7 @@ ${files}
     ...unresolved.map((slug) => `- \`https://on.cypress.io/${slug}\` does not redirect to a docs page.`),
     ...failed.map(({ slug, reason }) => `- \`https://on.cypress.io/${slug}\` could not be checked (${reason}).`),
     ...unchecked.map((link) => `- \`${link}\` was written as a docs link rather than a short link, so nothing checked that it exists.`),
+    ...nested.map((line) => `- An entry has a nested line, which makes its list render with extra spacing between every entry. Fold it into the entry: \`${line.slice(0, 80)}\``),
   ]
   const summary = `new ${version} section in \`${CHANGELOG}\`, dated ${releaseDate}, drafted by Claude (\`${model}\`) from the ${prs.length} pull requests with a user-facing type merged since the previous release (\`${from.slice(0, 7)}..${git('rev-parse', '--short', to).trim()}\` in cypress-io/cypress)`
   const review = `Read every entry against its pull request before merging, and update the date if the release ships on another day.
@@ -492,6 +526,9 @@ Opened by \`yarn release\`.`
   }
 
   const title = `docs: prepare for the ${version} release`
+
+  say(`Committing the section to ${head} in ${DOCS_REPO}...`)
+
   const sha = await commitSection(docs, { branch: head, parent, branchExists: !!branchSha, content: updated, message: `docs: ${hasSection ? 'redraft' : 'add'} the ${version} changelog section` })
   const [open] = await docs(`pulls?state=open&head=cypress-io:${encodeURIComponent(head)}`)
 
@@ -502,7 +539,7 @@ Opened by \`yarn release\`.`
     return
   }
 
-  const pr = await docs('pulls', { method: 'POST', body: JSON.stringify({ title, head, base: DOCS_BASE, body, draft: true }) })
+  const pr = await docs('pulls', { method: 'POST', body: JSON.stringify({ title, head, base: DOCS_BASE, body }) })
 
   process.stdout.write(`Opened ${pr.html_url}\n`)
 }
