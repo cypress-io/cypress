@@ -1918,6 +1918,9 @@ export default {
 
           cy.get('li').evaluate((items) => items.filter((item) => item.textContent.includes('Ada')).length)`
     },
+    document_cookie ({ cmd: command }) {
+      return `${cmd(command)} can't read \`cookie\` from a document locator when the experimental driver is enabled. It reads the document in an isolated world, which doesn't see how Cypress gives a cross-origin AUT its cookies, so the value can differ from the \`document.cookie\` the page's own code sees. Read cookies with ${cmd('getCookie')} or ${cmd('getCookies')}, and change them with ${cmd('setCookie')} or ${cmd('clearCookie')}.`
+    },
     isolated_property ({ cmd: command, path, missing }) {
       return stripIndent`
         ${cmd(command)} found no \`${missing}\` on the element while reading \`${path}\`. Check the property's name. If it's one the app sets, such as a framework's \`__vue_app__\` or a custom element's class property, ${cmd(command)} can't see it: with the experimental driver enabled, it reads elements in an isolated world, which shares the AUT's DOM but not its JavaScript, so it only sees built-in properties such as \`value\`, \`checked\` and \`dataset\`.

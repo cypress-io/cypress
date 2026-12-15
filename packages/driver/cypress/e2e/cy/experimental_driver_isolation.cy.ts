@@ -147,6 +147,52 @@ const probes = (go: Go) => {
       cy.document().its('title').should('eq', 'Isolation spike')
     })
 
+    describe('reading cookie from the document', () => {
+      const failsWithCookieError = (cmd: string, done: Mocha.Done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include(`\`cy.${cmd}()\` can't read \`cookie\` from a document locator`)
+          expect(err.message).to.include('`cy.getCookie()`')
+          expect(err.message).to.include('`cy.getCookies()`')
+          expect(err.message).to.include('`cy.setCookie()`')
+          expect(err.message).to.include('`cy.clearCookie()`')
+
+          done()
+        })
+      }
+
+      it('.its(\'cookie\') fails with an error that names the cookie commands', (done) => {
+        failsWithCookieError('its', done)
+        go()
+        cy.document().its('cookie')
+      })
+
+      it('.its() of a path through cookie fails the same way', (done) => {
+        failsWithCookieError('its', done)
+        go()
+        cy.document().its('cookie.length')
+      })
+
+      it('.invoke(\'cookie\') fails the same way', (done) => {
+        failsWithCookieError('invoke', done)
+        go()
+        cy.document().invoke('cookie')
+      })
+
+      it('.invoke() of a method on cookie fails the same way', (done) => {
+        failsWithCookieError('invoke', done)
+        go()
+        cy.document().invoke('cookie.split', ';')
+      })
+
+      it('other reads of the document and the cookie commands still work', () => {
+        go()
+        cy.setCookie('session', 'b3f1c9a2e7d4')
+        cy.getCookie('session').its('value').should('eq', 'b3f1c9a2e7d4')
+        cy.document().its('title').should('eq', 'Isolation spike')
+        cy.document().invoke('hasFocus').should('be.a', 'boolean')
+      })
+    })
+
     it('cy.focused after click', () => {
       go()
       cy.get('#focus-me').click()

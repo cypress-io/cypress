@@ -254,6 +254,12 @@ export const createRemoteEvaluator = (Cypress: AgentCypress, kind: EvaluateArgs[
   const retried = createRetriedCall<RemoteEvaluation>(cmd)
 
   return (subject: RemoteSubject): RemoteEvaluation => {
+    // the agent's isolated world reads the native `document.cookie`, which can hold different cookies from the
+    // AUT script's patched one that the page's own code reads
+    if (_.last(subject.steps)?.type === 'document' && String(path).split('.')[0] === 'cookie') {
+      $errUtils.throwErrByPath('experimental_driver.document_cookie', { args: { cmd }, errProps: { retry: false } })
+    }
+
     if (args.some((arg) => typeof arg === 'function')) {
       $errUtils.throwErrByPath('experimental_driver.function_argument', { args: { cmd }, errProps: { retry: false } })
     }
