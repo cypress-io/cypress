@@ -2142,7 +2142,7 @@ jobs:
   # either release train. `test-npm-package-release-script` is the dry run of
   # the @cypress/* publish that `npm-release` performs for real later in this
   # same pipeline; `save-binary-release-data.js` saves the release data that
-  # release-automations uses to comment on the issues a binary release resolved.
+  # `yarn release` uses to comment on the issues a binary release resolved.
   # Neither depends on which paths changed.
   verify-release-readiness:
     <<: *defaults
