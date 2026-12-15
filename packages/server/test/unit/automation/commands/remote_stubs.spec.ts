@@ -195,19 +195,25 @@ describe('remote stubs', () => {
       }])
     })
 
-    it('reports a ReferenceError an async fake rejects with, and gives the page the fake\'s own promise', async () => {
+    it('reports a ReferenceError an async fake rejects with, and resolves undefined for the page', async () => {
       const page = createWindow()
 
-      page.install([spec({ behaviors: [{ kind: 'callsFake', source: '() => (window.fakePromise = (async () => fixture.user)())' }] })])
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: 'async () => fixture.user' }] })])
 
-      const returned = page.run('app.greet(\'ada\')')
-
-      expect(returned).toBe(page.run('window.fakePromise'))
-      await expect(returned).rejects.toThrow('fixture is not defined')
+      await expect(page.run('app.greet(\'ada\')')).resolves.toBeUndefined()
       expect(page.calls()).toEqual([
         { id: 'stub-1', args: ['ada'], returned: '[Promise]' },
         { id: 'stub-1', fakeError: expect.objectContaining({ name: 'ReferenceError', message: 'fixture is not defined' }) },
       ])
+    })
+
+    it('passes any other rejection from an async fake on to the page', async () => {
+      const page = createWindow()
+
+      page.install([spec({ behaviors: [{ kind: 'callsFake', source: 'async () => { throw new Error(\'network down\') }' }] })])
+
+      await expect(page.run('app.greet()')).rejects.toThrow('network down')
+      expect(page.calls().filter((call) => call.fakeError)).toEqual([])
     })
 
     it('restores what an assigned stub replaced, or removes the property it added', () => {

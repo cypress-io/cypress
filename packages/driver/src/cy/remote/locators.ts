@@ -148,7 +148,7 @@ type WindowAssignmentHandler = (locator: WindowLocator, prop: string, value: unk
 
 let onWindowAssignment: WindowAssignmentHandler | undefined
 
-// cy.stub and cy.spy handle `win.ga = cy.stub()`, which defines `ga` in the AUT
+// cy.stub and cy.spy handle `win.sendEvent = cy.stub()`, which defines `sendEvent` in the AUT
 export const setWindowAssignmentHandler = (handler: WindowAssignmentHandler) => {
   onWindowAssignment = handler
 }

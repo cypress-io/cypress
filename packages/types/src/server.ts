@@ -355,7 +355,7 @@ export interface RemoteStubSpec {
   // property path from the AUT's window, such as ['console', 'log']
   path: string[]
   behaviors: RemoteStubBehavior[]
-  // assigned to the window, as in `win.ga = cy.stub()`, so it defines the method rather than replacing one
+  // assigned to the window, as in `win.sendEvent = cy.stub()`, so it defines the method rather than replacing one
   assigned?: boolean
 }
 

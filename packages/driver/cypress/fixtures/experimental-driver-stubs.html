@@ -5,8 +5,9 @@
 </head>
 <body>
   <button id="track">Track</button>
-  <button id="ga">Send to ga</button>
+  <button id="send-event">Send event</button>
   <button id="greet">Greet</button>
+  <button id="save">Save</button>
   <input id="name" type="text" value="Ada Lovelace" />
   <p id="result"></p>
 
@@ -17,9 +18,13 @@
     window.analytics = { track: (event) => `real:${event}` }
     window.analytics.track('page viewed')
     window.app = { greet: (name) => `hello ${name}` }
+    window.api = { save: async () => 'saved' }
 
     document.getElementById('track').addEventListener('click', () => result(`tracked:${window.analytics.track('signed up')}`))
-    document.getElementById('ga').addEventListener('click', () => result(`ga:${typeof window.ga === 'function' ? window.ga('send', 'click') : 'missing'}`))
+    // sendEvent is a global the page calls only if something, such as a third-party script, defines it
+    document.getElementById('send-event').addEventListener('click', () => result(`sent:${typeof window.sendEvent === 'function' ? window.sendEvent('click') : 'missing'}`))
+    // fire and forget, as pages often do with analytics or background saves
+    document.getElementById('save').addEventListener('click', () => { window.api.save({ name: 'Ada Lovelace' }) })
     document.getElementById('greet').addEventListener('click', () => result(`greeted:${window.app.greet('Ada')}`))
   </script>
 </body>

@@ -34,7 +34,7 @@ interface MissingRemoteStub {
   missing: RemoteStubMissing
 }
 
-// A stub or spy created without a target, which `win.ga = cy.stub()` can send to the AUT. Its behaviors
+// A stub or spy created without a target, which `win.sendEvent = cy.stub()` can send to the AUT. Its behaviors
 // are kept as they're set, so they can be sent when it's assigned and each time they change.
 interface Assignable {
   type: 'spy' | 'stub'
@@ -363,7 +363,7 @@ export default function (Commands, Cypress, cy, state) {
 
   const remoteId = (type: 'spy' | 'stub') => `${type}-${_.uniqueId()}-${Date.now()}`
 
-  // `win.ga = cy.stub()` defines `ga` in the AUT as that stub, in the current document and every later one
+  // `win.sendEvent = cy.stub()` defines `sendEvent` in the AUT as that stub, in the current document and every later one
   setWindowAssignmentHandler((locator: WindowLocator, prop: string, value: unknown) => {
     const assignable = typeof value === 'function' ? assignables.get(value) : undefined
 

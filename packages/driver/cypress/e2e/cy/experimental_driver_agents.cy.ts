@@ -1,9 +1,9 @@
 const AGENTS_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html'
 const STUBS_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-stubs.html'
 
-// The locator's type has no `ga`, so reading it stays a type error; assigning one is forwarded to the AUT.
+// The locator's type has no `sendEvent`, so reading it stays a type error; assigning one is forwarded to the AUT.
 // Safe because the test only assigns to it.
-const withGa = (win: Cypress.WindowLocator) => win as Cypress.WindowLocator & { ga?: unknown }
+const withSendEvent = (win: Cypress.WindowLocator) => win as Cypress.WindowLocator & { sendEvent?: unknown }
 
 const expectStubFailure = (done: Mocha.Done, ...messages: string[]) => {
   cy.on('fail', (err) => {
@@ -146,34 +146,34 @@ describe('experimental driver: dialogs, stubs and spies', () => {
 
     it('defines a stub assigned to the window before the visit', () => {
       cy.window().then((win) => {
-        withGa(win).ga = cy.stub().as('ga').returns('sent')
+        withSendEvent(win).sendEvent = cy.stub().as('sendEvent').returns('accepted')
       })
 
       cy.visit(STUBS_PAGE)
-      cy.get('#ga').click()
-      cy.get('#result').should('have.text', 'ga:sent')
-      cy.get('@ga').should('have.been.calledOnceWith', 'send', 'click')
+      cy.get('#send-event').click()
+      cy.get('#result').should('have.text', 'sent:accepted')
+      cy.get('@sendEvent').should('have.been.calledOnceWith', 'click')
     })
 
     it('defines a stub assigned to the window after the visit, with behaviors set afterwards', () => {
       cy.visit(STUBS_PAGE)
       cy.window().then((win) => {
-        const ga = cy.stub().as('ga')
+        const sendEvent = cy.stub().as('sendEvent')
 
-        withGa(win).ga = ga
-        ga.withArgs('send').returns('queued')
+        withSendEvent(win).sendEvent = sendEvent
+        sendEvent.withArgs('click').returns('queued')
       })
 
-      cy.get('#ga').click()
-      cy.get('#result').should('have.text', 'ga:queued')
-      cy.get('@ga').should('have.been.calledOnceWith', 'send', 'click')
+      cy.get('#send-event').click()
+      cy.get('#result').should('have.text', 'sent:queued')
+      cy.get('@sendEvent').should('have.been.calledOnceWith', 'click')
     })
 
     it('fails when a value other than a stub or spy is assigned to the window', (done) => {
-      expectStubFailure(done, 'Only a stub or spy from `cy.stub()` or `cy.spy()` can be assigned to a window locator, as in `win.ga = cy.stub()`')
+      expectStubFailure(done, 'Only a stub or spy from `cy.stub()` or `cy.spy()` can be assigned to a window locator, as in `win.sendEvent = cy.stub()`')
 
       cy.window().then((win) => {
-        withGa(win).ga = () => 'sent'
+        withSendEvent(win).sendEvent = () => 'accepted'
       })
     })
   })
@@ -248,6 +248,24 @@ describe('experimental driver: dialogs, stubs and spies', () => {
       })
 
       cy.get('#greet').click()
+    })
+
+    it('leaves an async fake\'s rejection unhandled when the page ignores its promise', (done) => {
+      cy.on('uncaught:exception', (err) => {
+        expect(err.message).to.include('network down')
+        done()
+
+        return false
+      })
+
+      cy.visit(STUBS_PAGE)
+      cy.window().its('api').then((api) => {
+        cy.stub(api, 'save').callsFake(async () => {
+          throw new Error('network down')
+        })
+      })
+
+      cy.get('#save').click()
     })
 
     it('fails naming a test variable an async fake reads', (done) => {

@@ -147,13 +147,16 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
             if (!isReferenceError(err)) throw err
             fakeError = toFakeError(err)
           }
-          // An async fake rejects with it instead, which is reported once it does. The page still gets the
-          // fake's own promise; only a native one is watched, since calling another thenable's then can run its code.
+          // An async fake rejects with it instead, so the page gets a promise that reports it and resolves
+          // undefined, as for a synchronous fake. Any other rejection passes through, so one the page ignores
+          // still reaches uncaught:exception. Only a native promise is chained, since calling another
+          // thenable's then can run its code.
           if (returned instanceof Promise) {
-            returned.then(undefined, (err) => {
-              if (!isReferenceError(err)) return
+            const id = spec.id
+            returned = returned.then(undefined, (err) => {
+              if (!isReferenceError(err)) throw err
               try {
-                registry.send(JSON.stringify({ id: spec.id, fakeError: toFakeError(err) }))
+                registry.send(JSON.stringify({ id, fakeError: toFakeError(err) }))
               } catch (sendErr) {}
             })
           }
