@@ -2,7 +2,7 @@
 // experimental driver gives them a locator as their subject and can't read the AUT for them, so
 // one that reads the AUT itself fails at once, while one built from built-in queries still works.
 
-// set for the whole run by CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER, so this spec runs in both the default and experimental-driver runs
+// NOTE: set for the whole run by CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER, so this spec runs in both the default and experimental-driver runs, and skips the tests for the other driver
 const experimentalDriver = Cypress.config('experimentalDriver' as keyof Cypress.Config) === true
 const itWithExperimentalDriver = experimentalDriver ? it : it.skip
 const itWithLegacyDriver = experimentalDriver ? it.skip : it
@@ -23,6 +23,7 @@ declare global {
 }
 
 Cypress.Commands.addQuery('getButton', (label: string) => {
+  // Safe because get and contains are queries, so cy.now() returns their function rather than a promise
   const getButtons = cy.now('get', 'button') as (subject: unknown) => unknown
   const containing = cy.now('contains', label) as (subject: unknown) => unknown
 
@@ -139,7 +140,7 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
 
   itWithExperimentalDriver('a query that reads its subject\'s DOM element fails at once', (done) => {
     expectImmediateFailure(done,
-      'The custom query `cy.findBySelector()` read the AUT directly',
+      'The custom query `cy.findBySelector()` threw a `TypeError` while its subject was a locator, so it may have read the AUT directly',
       'TypeError')
 
     cy.get('body').findBySelector('#greeting')
@@ -155,7 +156,7 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
 
   itWithExperimentalDriver('a query that calls a method of its window subject fails at once', (done) => {
     expectImmediateFailure(done,
-      'The custom query `cy.selectedText()` read the AUT directly',
+      'The custom query `cy.selectedText()` threw a `TypeError` while its subject was a locator, so it may have read the AUT directly',
       'TypeError')
 
     cy.window().selectedText()

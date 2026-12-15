@@ -78,7 +78,14 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     beforeJquery (selector, context) {
       // without a context jQuery searches the runner's document, since the AUT's is cross-origin
       if (context == null && typeof selector === 'string' && !selector.trim().startsWith('<') && !isRunnerAbleToCommunicateWithAut()) {
-        throw markAutRead($errUtils.cypressErrByPath('experimental_driver.unsupported_jquery', { args: { selector } }))
+        const err = $errUtils.cypressErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
+
+        // starts the stack at this frame, without the frames that built the error
+        if (Error.captureStackTrace) {
+          Error.captureStackTrace(err)
+        }
+
+        throw markAutRead(err)
       }
     },
 
