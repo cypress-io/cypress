@@ -21,9 +21,9 @@ import { toRawDeep } from './toRawDeep'
  * Attributes other than `component` and `props`, such as `class` or `data-cy`,
  * go to the island's container element, not to React.
  *
- * The island renders inside urql's React `Provider`, holding the same Client the
- * Vue app installed with `app.use(urql, client)`, so React's `useQuery`,
- * `useMutation` and `useSubscription` share the Vue app's graphcache.
+ * When the Vue app has installed urql with `app.use(urql, client)`, the island
+ * renders inside urql's React `Provider` holding that Client, so React's
+ * `useQuery`, `useMutation` and `useSubscription` share the Vue app's graphcache.
  */
 export const ReactIsland = defineComponent({
   name: 'ReactIsland',

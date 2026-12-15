@@ -6,8 +6,7 @@ const debugSubscription = Debug('cypress:app:graphql-subscription')
 
 /**
  * urql's React `useSubscription`, logging each subscription it opens to
- * `cypress:app:graphql-subscription`, as `useSubscription` in `./graphql` does
- * for Vue components.
+ * `cypress:app:graphql-subscription`.
  */
 export const useSubscription: typeof urqlUseSubscription = (...args) => {
   const [{ query, variables, pause }] = args
