@@ -313,7 +313,9 @@ export const addMissingPathHint = (err: Error, cmd: 'its' | 'invoke', path: stri
 // A path that breaks on an element most likely names a jQuery method, from a test written for the legacy driver's
 // jQuery subject, or a property the page set on the element in its own world, which the agent's isolated world
 // doesn't see
-export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | number, args: unknown[], { missingOnElement, passedOverIndex }: EvaluatedPath) => {
+// `element` is how `cy.evaluate()` reaches what the path started from: the array of elements a query found when
+// the path indexes into it, as in `.invoke('0.text')` on several elements, or else the element at its position
+export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | number, args: unknown[], element: string, { missingOnElement, passedOverIndex }: EvaluatedPath) => {
   if (missingOnElement === undefined) {
     return
   }
@@ -323,9 +325,10 @@ export const throwMissingOnElement = (cmd: 'its' | 'invoke', path: string | numb
   const parts = _.toPath(path)
   const index = parts.length === 2 && /^\d+$/.test(parts[0]) ? parts[0] : undefined
   const isSubjectMethod = _.last(parts) === missingOnElement && (parts.length === 1 || index !== undefined)
+  const keptIndex = passedOverIndex ? undefined : index
 
   if (cmd === 'invoke' && isSubjectMethod && typeof $.fn[missingOnElement] === 'function') {
-    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, arg: args[0], index: passedOverIndex ? undefined : index }, errProps: { retry: false } })
+    $errUtils.throwErrByPath('experimental_driver.jquery_method', { args: { method: missingOnElement, args, index: keptIndex, target: keptIndex === undefined ? element : `${element}[${keptIndex}]` }, errProps: { retry: false } })
   }
 
   $errUtils.throwErrByPath('experimental_driver.isolated_property', { args: { cmd, path, missing: missingOnElement } })

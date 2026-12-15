@@ -648,6 +648,18 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'val')
     })
 
+    it('suggests setting the element\'s own property for .invoke(\'val\') with a value', (done) => {
+      expectFailure(done, 'To set it, use `cy.evaluate()`, as in `.evaluate((elements) => { elements[0].value = \'Ada Lovelace\' })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'val', 'Ada Lovelace')
+    })
+
+    it('suggests setAttribute() for .invoke(\'attr\') with a value', (done) => {
+      expectFailure(done, 'To set an attribute, use `.invoke(\'setAttribute\', \'title\', \'Ada Lovelace\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'title', 'Ada Lovelace')
+    })
+
     it('suggests getAttribute() for .invoke(\'attr\')', (done) => {
       expectFailure(done, 'To read an attribute, use `.invoke(\'getAttribute\', \'id\')`')
 
@@ -684,7 +696,7 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
 
     it('keeps an index that read an element\'s own child in the suggestion', (done) => {
-      expectFailure(done, 'To read a property, use `.its(\'1.value\')`', '.evaluate((elements) => elements[1].prop())')
+      expectFailure(done, 'To read a property, use `.its(\'1.value\')`', '.evaluate((elements) => elements[0][1].prop())')
 
       cy.get('#form').invoke({ multiple: false, timeout: 100 }, '1.prop', 'value')
     })

@@ -1925,25 +1925,38 @@ export default {
 
           cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
     },
-    jquery_method ({ method, arg, index }) {
+    jquery_method ({ method, args, index, target }) {
       const prefix = index === undefined ? '' : `${index}.`
-      const name = typeof arg === 'string' ? arg : undefined
-      const replacements = {
-        val: `To read its value, use \`.its('${prefix}value')\`.`,
-        text: `To read its text, use \`.its('${prefix}textContent')\`.`,
-        html: `To read its HTML, use \`.its('${prefix}innerHTML')\`.`,
-        prop: `To read a property, use \`.its('${prefix}${name ?? 'value'}')\`.`,
-        attr: `To read an attribute, use \`.invoke('${prefix}getAttribute', '${name ?? 'id'}')\`.`,
-        css: `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => getComputedStyle(elements[${index ?? 0}]).getPropertyValue('${name ?? 'color'}'))\`.`,
+      const [first, second] = args
+      const name = typeof first === 'string' ? first : undefined
+      const literal = (value: unknown) => typeof value === 'string' ? `'${value}'` : JSON.stringify(value)
+      const assign = (property: string, value: unknown) => `To set it, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${target}.${property} = ${literal(value)} })\`.`
+      // jQuery's own signatures: `val`, `text` and `html` set with one argument, `prop`, `attr` and `css` with two
+      const isSetter = ['val', 'text', 'html'].includes(method) ? args.length > 0 : ['prop', 'attr', 'css'].includes(method) && (args.length > 1 || _.isPlainObject(first))
+      const setters = {
+        val: () => assign('value', first),
+        text: () => assign('textContent', first),
+        html: () => assign('innerHTML', first),
+        prop: () => name === undefined ? undefined : assign(name, second),
+        attr: () => name === undefined ? undefined : `To set an attribute, use \`.invoke('${prefix}setAttribute', '${name}', ${literal(second)})\`.`,
+        css: () => name === undefined ? undefined : `To set a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${target}.style.setProperty('${name}', ${literal(second)}) })\`.`,
       }
-      const replacement = replacements[method] ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke('${prefix}getAttribute', 'id')\`.`
+      const getters = {
+        val: () => `To read its value, use \`.its('${prefix}value')\`.`,
+        text: () => `To read its text, use \`.its('${prefix}textContent')\`.`,
+        html: () => `To read its HTML, use \`.its('${prefix}innerHTML')\`.`,
+        prop: () => `To read a property, use \`.its('${prefix}${name ?? 'value'}')\`.`,
+        attr: () => `To read an attribute, use \`.invoke('${prefix}getAttribute', '${name ?? 'id'}')\`.`,
+        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => getComputedStyle(${target}).getPropertyValue('${name ?? 'color'}'))\`.`,
+      }
+      const replacement = (isSetter ? setters : getters)[method]?.() ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke('${prefix}getAttribute', 'id')\`.`
 
       return stripIndent`
         ${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and found no \`${method}\` method on it. ${replacement}
 
         If the app defines \`${method}\` on the element, as a component or custom element might, ${cmd('invoke')} can't see it, since it reads elements in an isolated world that shares the AUT's DOM but not its JavaScript. Call it with ${cmd('evaluate')}, which runs in the AUT's page:
 
-          .evaluate((elements) => elements[${index ?? 0}].${method}())`
+          .evaluate((elements) => ${target}.${method}())`
     },
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`
