@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import $ from 'jquery'
 import { stripIndent } from 'common-tags'
 import capitalize from 'underscore.string/capitalize'
 import $stackUtils from './stack_utils'
@@ -1926,30 +1927,42 @@ export default {
           cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
     },
     jquery_method ({ method, args, index, target }) {
-      const prefix = index === undefined ? '' : `${index}.`
       const [first, second] = args
       const name = typeof first === 'string' ? first : undefined
-      const literal = (value: unknown) => typeof value === 'string' ? `'${value}'` : JSON.stringify(value)
-      const assign = (property: string, value: unknown) => `To set it, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${target}.${property} = ${literal(value)} })\`.`
-      // jQuery's own signatures: `val`, `text` and `html` set with one argument, `prop`, `attr` and `css` with two
+      // a string becomes a single-quoted literal, escaped as JSON escapes it: `O'Brien` becomes `'O\'Brien'`
+      const quote = (value: unknown) => typeof value === 'string' ? `'${JSON.stringify(value).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, '\\\'')}'` : JSON.stringify(value)
+      const path = (property: string) => quote(`${index === undefined ? '' : `${index}.`}${property}`)
+      const access = (property: string) => /^[A-Z_$][\w$]*$/i.test(property) ? `${target}.${property}` : `${target}[${quote(property)}]`
+      // jQuery maps attribute-style names to properties (`readonly` to `readOnly`), takes camelCase style names and adds
+      // `px` to a number for a style that isn't unitless, while the element's own methods take neither
+      // `propFix` is public on jQuery but missing from its types
+      const propName = (property: string): string => _.get($, ['propFix', property], property)
+      const isCustomStyle = (style: string) => style.startsWith('--')
+      const camelStyle = (style: string) => style.replace(/^-ms-/, 'ms-').replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase())
+      const dashedStyle = (style: string) => isCustomStyle(style) ? style : style.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`).replace(/^ms-/, '-ms-')
+      const styleValue = (style: string, value: unknown) => typeof value === 'number' && !isCustomStyle(style) && !$.cssNumber[camelStyle(style)] ? `${value}px` : value
+      const evaluateSetter = (statements: string[]) => `To set it, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${statements.join('; ')} })\`.`
+      const entries: [string, unknown][] = _.isPlainObject(first) ? Object.entries(first as object) : name === undefined ? [] : [[name, second]]
+      const toSetters = (toStatement: (key: string, value: unknown) => string) => entries.length ? evaluateSetter(entries.map(([key, value]) => toStatement(key, value))) : undefined
+      // jQuery's own signatures: `val`, `text` and `html` set with one argument, `prop`, `attr` and `css` with two or an object
       const isSetter = ['val', 'text', 'html'].includes(method) ? args.length > 0 : ['prop', 'attr', 'css'].includes(method) && (args.length > 1 || _.isPlainObject(first))
       const setters = {
-        val: () => assign('value', first),
-        text: () => assign('textContent', first),
-        html: () => assign('innerHTML', first),
-        prop: () => name === undefined ? undefined : assign(name, second),
-        attr: () => name === undefined ? undefined : `To set an attribute, use \`.invoke('${prefix}setAttribute', '${name}', ${literal(second)})\`.`,
-        css: () => name === undefined ? undefined : `To set a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${target}.style.setProperty('${name}', ${literal(second)}) })\`.`,
+        val: () => evaluateSetter([`${target}.value = ${quote(first)}`]),
+        text: () => evaluateSetter([`${target}.textContent = ${quote(first)}`]),
+        html: () => evaluateSetter([`${target}.innerHTML = ${quote(first)}`]),
+        prop: () => toSetters((key, value) => `${access(propName(key))} = ${quote(value)}`),
+        attr: () => name === undefined ? toSetters((key, value) => `${target}.setAttribute(${quote(key)}, ${quote(value)})`) : `To set an attribute, use \`.invoke(${path('setAttribute')}, ${quote(name)}, ${quote(second)})\`.`,
+        css: () => toSetters((key, value) => `${target}.style.setProperty(${quote(dashedStyle(key))}, ${quote(styleValue(key, value))})`),
       }
       const getters = {
-        val: () => `To read its value, use \`.its('${prefix}value')\`.`,
-        text: () => `To read its text, use \`.its('${prefix}textContent')\`.`,
-        html: () => `To read its HTML, use \`.its('${prefix}innerHTML')\`.`,
-        prop: () => `To read a property, use \`.its('${prefix}${name ?? 'value'}')\`.`,
-        attr: () => `To read an attribute, use \`.invoke('${prefix}getAttribute', '${name ?? 'id'}')\`.`,
-        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => getComputedStyle(${target}).getPropertyValue('${name ?? 'color'}'))\`.`,
+        val: () => `To read its value, use \`.its(${path('value')})\`.`,
+        text: () => `To read its text, use \`.its(${path('textContent')})\`.`,
+        html: () => `To read its HTML, use \`.its(${path('innerHTML')})\`.`,
+        prop: () => `To read a property, use \`.its(${path(propName(name ?? 'value'))})\`.`,
+        attr: () => `To read an attribute, use \`.invoke(${path('getAttribute')}, ${quote(name ?? 'id')})\`.`,
+        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => getComputedStyle(${target}).getPropertyValue(${quote(dashedStyle(name ?? 'color'))}))\`.`,
       }
-      const replacement = (isSetter ? setters : getters)[method]?.() ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke('${prefix}getAttribute', 'id')\`.`
+      const replacement = (isSetter ? setters : getters)[method]?.() ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke(${path('getAttribute')}, 'id')\`.`
 
       return stripIndent`
         ${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and found no \`${method}\` method on it. ${replacement}

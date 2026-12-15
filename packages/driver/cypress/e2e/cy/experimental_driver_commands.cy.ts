@@ -660,6 +660,30 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
       cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'title', 'Ada Lovelace')
     })
 
+    it('escapes the values it puts in a suggestion', (done) => {
+      expectFailure(done, 'To set an attribute, use `.invoke(\'setAttribute\', \'title\', \'O\\\'Brien\')`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', 'title', 'O\'Brien')
+    })
+
+    it('suggests a statement for each entry of an object passed to a jQuery setter', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].setAttribute(\'title\', \'Ada Lovelace\'); elements[0].setAttribute(\'aria-label\', \'Name\') })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'attr', { title: 'Ada Lovelace', 'aria-label': 'Name' })
+    })
+
+    it('maps a jQuery property name to the element\'s own property', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].readOnly = true; elements[0][\'aria-checked\'] = \'true\' })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'prop', { readonly: true, 'aria-checked': 'true' })
+    })
+
+    it('dashes a camelCase style name and adds jQuery\'s px to a number', (done) => {
+      expectFailure(done, '`.evaluate((elements) => { elements[0].style.setProperty(\'margin-top\', \'8px\'); elements[0].style.setProperty(\'opacity\', 0.5) })`')
+
+      cy.get('#text').invoke({ multiple: false, timeout: 100 }, 'css', { marginTop: 8, opacity: 0.5 })
+    })
+
     it('suggests getAttribute() for .invoke(\'attr\')', (done) => {
       expectFailure(done, 'To read an attribute, use `.invoke(\'getAttribute\', \'id\')`')
 
