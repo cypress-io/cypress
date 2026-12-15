@@ -105,7 +105,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/no-extra-parens': 'off',
       '@stylistic/new-parens': 'off',
       '@stylistic/indent-binary-ops': 'off',
-      '@stylistic/template-curly-spacing': 'off',
       '@stylistic/jsx-tag-spacing': 'off',
       '@stylistic/jsx-function-call-newline': 'off',
       '@stylistic/jsx-wrap-multilines': 'off',

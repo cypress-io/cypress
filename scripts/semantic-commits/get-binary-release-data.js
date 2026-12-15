@@ -144,12 +144,12 @@ const getReleaseData = async (latestReleaseInfo) => {
         pullRequest = await fetchPullRequest(octokit, ref.issue)
         debug(`Pull request #${ref.issue} found!`)
       } catch (err) {
-        debug(`Error while fetching PR #${ ref.issue}:`, err)
+        debug(`Error while fetching PR #${ref.issue}:`, err)
         // If we have tried to fetch all other references and all of them failed,
         // print the failure of the last reference and exit
         if (idx === refs.length) {
           debug(`all references exhausted and no PR could be found!`)
-          console.log(`Error while fetching PR #${ ref.issue}:`, err)
+          console.log(`Error while fetching PR #${ref.issue}:`, err)
           throw err
         } else {
           // otherwise, we still might be able to link a PR to the commit

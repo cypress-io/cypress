@@ -101,7 +101,7 @@ export function scrollTo (target, duration, settings) {
     $.each(settings.axis.split(''), function (i, axis) {
       const Pos = axis === 'x' ? 'Left' : 'Top'
       const pos = Pos.toLowerCase()
-      const key = `scroll${ Pos}`
+      const key = `scroll${Pos}`
       const prev = $elem[key]()
       const max = $scrollTo.max(elem, axis)
 
@@ -179,7 +179,7 @@ $scrollTo.max = function (elem, axis) {
     return elem[scroll] - elem[`client${Dim}`]
   }
 
-  const size = `client${ Dim}`
+  const size = `client${Dim}`
   const doc = elem.ownerDocument || elem.document
   const html = doc.documentElement
   const body = doc.body

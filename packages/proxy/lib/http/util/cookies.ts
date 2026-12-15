@@ -251,7 +251,7 @@ export class CookiesHelper {
     const shouldSetCookieGivenSiteContext = shouldAttachAndSetCookies(this.request.url, this.currentAUTUrl, this.request.resourceType, this.request.credentialLevel, this.request.isAUTFrame)
 
     if (!shouldSetCookieGivenSiteContext) {
-      this.debug(`not setting cookie for ${this.request.url} with simulated top ${ this.currentAUTUrl} for ${ this.request.resourceType}:${this.request.credentialLevel}, cookie: ${toughCookie}`)
+      this.debug(`not setting cookie for ${this.request.url} with simulated top ${this.currentAUTUrl} for ${this.request.resourceType}:${this.request.credentialLevel}, cookie: ${toughCookie}`)
 
       return
     }
