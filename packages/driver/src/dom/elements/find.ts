@@ -36,7 +36,7 @@ export const getAllParents = (el: HTMLElement, untilSelectorOrEl?: string | HTML
   const collectParents = (parents, node) => {
     const parent = getParentNode(node)
 
-    if (!parent || untilSelectorOrEl && $(parent).is(untilSelectorOrEl)) {
+    if (!parent || (untilSelectorOrEl && $(parent).is(untilSelectorOrEl))) {
       return parents
     }
 

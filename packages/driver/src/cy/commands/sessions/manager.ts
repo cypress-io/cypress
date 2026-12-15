@@ -105,9 +105,6 @@ export default class SessionsManager {
       this.Cypress.log(getLogProperties('clearCurrentSessionData'))
     }
 
-    window.localStorage.clear()
-    window.sessionStorage.clear()
-
     const [renderedOrigins] = await Promise.all([
       clearStorage(this.Cypress),
       this.sessions.clearCookies(),

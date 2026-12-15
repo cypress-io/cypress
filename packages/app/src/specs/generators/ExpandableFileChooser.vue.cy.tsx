@@ -47,7 +47,8 @@ describe('<ExpandableFileChooser />', () => {
 
     cy.mount(() => (<ExpandableFileChooser extensionPattern={extensionPattern} files={allFiles} />))
     .get(filenameInputSelector).type(query, { delay: 0 })
-    .get(fileRowSelector)
+
+    cy.get(fileRowSelector)
     .should('have.length.at.least', expectedMatches)
     .and('have.length.below', allFiles.length)
   })
@@ -76,7 +77,8 @@ describe('<ExpandableFileChooser />', () => {
 
       // Type some stuff in that will at least partially match components
       .type(query, { delay: 0 })
-      .get(fileRowSelector)
+
+      cy.get(fileRowSelector)
       .then(($rows) => {
         // Figure out how many files were actually matched and make sure
         // that they're out of the total files passed in
@@ -84,12 +86,12 @@ describe('<ExpandableFileChooser />', () => {
         .should('contain.text', `${$rows.length} of ${allFiles.length} matches`)
 
         // Get back to an empty state where all files are shown
-        .get(filenameInputSelector).clear()
-        .get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length } matches`)
+        cy.get(filenameInputSelector).clear()
+        cy.get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length } matches`)
 
         // Go to the no matches state
-        .get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
-        .get(fileMatchIndicatorSelector).should('contain.text', 'No matches')
+        cy.get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
+        cy.get(fileMatchIndicatorSelector).should('contain.text', 'No matches')
       })
     })
   })
@@ -110,7 +112,8 @@ describe('<ExpandableFileChooser />', () => {
         cy.mount(() => (<ExpandableFileChooser extensionPattern={extensionPattern} files={allFiles} />))
         .get(filenameInputSelector)
         .type(nonExistentFileName, { delay: 0 })
-        .get(noResultsSelector)
+
+        cy.get(noResultsSelector)
         .should('contain.text', 'No results matched your search:')
         .and('contain.text', nonExistentFileName)
       })
@@ -123,20 +126,21 @@ describe('<ExpandableFileChooser />', () => {
 
         // Add some text to the extension to make it different than the
         // initial one
-        .get(extensionInputSelector).clear().type(existentExtensionPattern, { delay: 0 })
+        cy.get(extensionInputSelector).clear()
+        cy.get(extensionInputSelector).type(existentExtensionPattern, { delay: 0 })
 
         // Add some text to the file name search to make it different than the
         // initial one
-        .get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
+        cy.get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
 
         // Clear
-        .get(noResultsClearButtonSelector).click()
+        cy.get(noResultsClearButtonSelector).click()
 
         // Extension pattern is still the same
-        .get(extensionInputSelector).should('have.value', existentExtensionPattern)
+        cy.get(extensionInputSelector).should('have.value', existentExtensionPattern)
 
         // And the file name input has been is cleared
-        .get(filenameInputSelector).should('have.value', '')
+        cy.get(filenameInputSelector).should('have.value', '')
       })
     })
 
@@ -166,9 +170,10 @@ describe('<ExpandableFileChooser />', () => {
         .should('have.text', extensionPattern)
         .click()
 
-        .get(extensionInputSelector).clear().type(existentExtensionPattern, { delay: 0 })
-        .get(noResultsClearButtonSelector).click()
-        .get(extensionInputSelector).should('have.value', extensionPattern)
+        cy.get(extensionInputSelector).clear()
+        cy.get(extensionInputSelector).type(existentExtensionPattern, { delay: 0 })
+        cy.get(noResultsClearButtonSelector).click()
+        cy.get(extensionInputSelector).should('have.value', extensionPattern)
       })
     })
   })
@@ -192,18 +197,18 @@ describe('<ExpandableFileChooser />', () => {
     .click()
 
     // Clear the extension
-    .get(extensionInputSelector)
+    cy.get(extensionInputSelector)
     .clear()
 
     // Make sure we emit the update event with "clear"
-    .get('@onUpdateExtensionSpy').should('have.been.calledOnceWith', '')
+    cy.get('@onUpdateExtensionSpy').should('have.been.calledOnceWith', '')
 
     // Type a new extension in
-    .get(extensionInputSelector)
+    cy.get(extensionInputSelector)
     .type(newExtension, { delay: 0 })
 
     // Validate it's in there
-    .get(extensionInputSelector)
+    cy.get(extensionInputSelector)
     .should('have.value', newExtension)
 
     // debounce should cause this to hit

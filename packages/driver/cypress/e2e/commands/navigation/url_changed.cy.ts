@@ -342,6 +342,7 @@ describe('src/cy/commands/navigation', () => {
     })
 
     describe('history.pushState', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits url:changed event', (done) => {
         let times = 1
 
@@ -401,6 +402,7 @@ describe('src/cy/commands/navigation', () => {
     })
 
     describe('history.replaceState', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits url:changed event', (done) => {
         let times = 1
 

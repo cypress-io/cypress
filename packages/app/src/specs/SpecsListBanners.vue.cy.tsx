@@ -292,7 +292,7 @@ describe('<SpecsListBanners />', { viewportHeight: 260, defaultCommandTimeout: 1
 
     it('should trigger callback on button click', () => {
       cy.findByTestId('refresh-button').click()
-      .then(() => {
+      cy.then(() => {
         expect(refetchCallback).to.have.been.called
       })
     })
@@ -324,7 +324,7 @@ describe('<SpecsListBanners />', { viewportHeight: 260, defaultCommandTimeout: 1
 
     it('should trigger callback on button click', () => {
       cy.findByTestId('reconnect-button').click()
-      .then(() => {
+      cy.then(() => {
         expect(reconnectCallback).to.have.been.called
       })
     })

@@ -191,6 +191,7 @@ describe('src/cy/commands/assertions', () => {
      *
      * https://stackoverflow.com/questions/15276873/is-javascript-test-saving-state-in-the-regex
      */
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('should be consistent with log message across retries', (done) => {
       let assertionMessage
 
@@ -376,6 +377,7 @@ describe('src/cy/commands/assertions', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('resolves all 3 assertions', (done) => {
         const logs: Cypress.Log[] = []
 
@@ -667,6 +669,7 @@ describe('src/cy/commands/assertions', () => {
         cy.get('button:first', { timeout: 500 }).should('have.class', 'does-not-have-class')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('has a pending state while retrying for commands with onFail', function (done) {
         cy.on('command:retry', () => {
           // Wait for the readFile response to come back from the server

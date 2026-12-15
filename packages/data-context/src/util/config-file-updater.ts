@@ -305,6 +305,6 @@ interface Splicer {
 }
 
 function matchKey (prop: namedTypes.ObjectProperty, key: string): boolean {
-  return prop.key.type === 'Identifier' && prop.key.name === key
-    || prop.key.type === 'StringLiteral' && prop.key.value === key
+  return (prop.key.type === 'Identifier' && prop.key.name === key)
+    || (prop.key.type === 'StringLiteral' && prop.key.value === key)
 }

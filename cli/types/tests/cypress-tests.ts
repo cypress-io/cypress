@@ -205,7 +205,9 @@ declare namespace Cypress {
     // $ExpectType string
     arg
 
-    return cy.wrap(new Promise<number>((resolve) => { resolve(5) }))
+    return cy.wrap(new Promise<number>((resolve) => {
+      resolve(5)
+    }))
   })
 
   Cypress.Commands.addAll({
@@ -334,7 +336,9 @@ declare namespace Cypress {
       // $ExpectType any
       arg
 
-      return cy.wrap(new Promise<number>((resolve) => { resolve(5) }))
+      return cy.wrap(new Promise<number>((resolve) => {
+        resolve(5)
+      }))
     },
   })
 

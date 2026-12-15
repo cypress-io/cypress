@@ -416,7 +416,7 @@ export default function (Commands, Cypress, cy, state, config) {
           onReady ($elToClick) {
             const activeElement = $elements.getActiveElByDocument($elToClick)
 
-            if (!options.force && activeElement === null || !$dom.isTextLike($elToClick.get(0))) {
+            if ((!options.force && activeElement === null) || !$dom.isTextLike($elToClick.get(0))) {
               throwError($el)
             }
 

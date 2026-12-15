@@ -30,6 +30,7 @@ describe('src/cy/commands/assertions', () => {
       cy.noop({}).should('have.property', 'foo')
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('snapshots immediately and sets child', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name !== 'assert') {
@@ -49,6 +50,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('sets type to child current command had arguments but does not match subject', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -64,6 +66,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('sets type to parent when assertion did not involve current subject and didnt have arguments', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -79,6 +82,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('removes rest of line when passing assertion includes \', but\' for jQuery subjects', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -94,6 +98,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('does not replaces instances of word \'but\' with \'and\' for failing assertion', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -112,6 +117,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('does not replace \'button\' with \'andton\'', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -129,6 +135,7 @@ describe('src/cy/commands/assertions', () => {
     })
 
     // https://github.com/cypress-io/cypress/issues/16570
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('handles BigInt correctly', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -153,6 +160,7 @@ describe('src/cy/commands/assertions', () => {
       expect(foo).not.to.be.instanceOf(HTMLElement)
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('#consoleProps for regular objects', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -177,6 +185,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('#consoleProps for DOM objects', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -201,6 +210,7 @@ describe('src/cy/commands/assertions', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('#consoleProps for errors', (done) => {
       cy.on('log:added', (attrs, log) => {
         if (attrs.name === 'assert') {
@@ -234,6 +244,7 @@ describe('src/cy/commands/assertions', () => {
     })
 
     describe('#patchAssert', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('wraps #{this} and #{exp} in #{b}', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -261,6 +272,7 @@ describe('src/cy/commands/assertions', () => {
       })
 
       describe('jQuery elements', () => {
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('sets _obj to selector', (done) => {
           cy.on('log:added', (attrs, log) => {
             if (attrs.name === 'assert') {
@@ -277,6 +289,7 @@ describe('src/cy/commands/assertions', () => {
           })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('matches empty string attributes', (done) => {
           cy.on('log:added', (attrs, log) => {
             if (attrs.name === 'assert') {
@@ -303,6 +316,7 @@ describe('src/cy/commands/assertions', () => {
         })
 
         describe('without selector', () => {
+          // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
           it('exists', (done) => {
             cy.on('log:added', (attrs, log) => {
               if (attrs.name === 'assert') {
@@ -323,6 +337,7 @@ describe('src/cy/commands/assertions', () => {
             })
           })
 
+          // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
           it('uses element name', (done) => {
             cy.on('log:added', (attrs, log) => {
               if (attrs.name === 'assert') {
@@ -344,6 +359,7 @@ describe('src/cy/commands/assertions', () => {
         })
 
         describe('property assertions', () => {
+          // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
           it('has property', (done) => {
             cy.on('log:added', (attrs, log) => {
               if (attrs.name === 'assert') {

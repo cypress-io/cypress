@@ -52,7 +52,8 @@ describe('<FileChooser />', () => {
 
     cy.mount(() => (<FileChooser extensionPattern={extensionPattern} files={allFiles} />))
     .get(filenameInputSelector).type(query, { delay: 0 })
-    .get(fileRowSelector)
+
+    cy.get(fileRowSelector)
     .should('have.length.at.least', expectedMatches)
     .and('have.length.below', allFiles.length)
   })
@@ -81,7 +82,8 @@ describe('<FileChooser />', () => {
 
       // Type some stuff in that will at least partially match components
       .type(query, { delay: 0 })
-      .get(fileRowSelector)
+
+      cy.get(fileRowSelector)
       .then(($rows) => {
         // Figure out how many files were actually matched and make sure
         // that they're out of the total files passed in
@@ -89,12 +91,12 @@ describe('<FileChooser />', () => {
         .should('contain.text', `${$rows.length} of ${allFiles.length} matches`)
 
         // Get back to an empty state where all files are shown
-        .get(filenameInputSelector).clear()
-        .get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length } matches`)
+        cy.get(filenameInputSelector).clear()
+        cy.get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length } matches`)
 
         // Go to the no matches state
-        .get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
-        .get(fileMatchIndicatorSelector).should('contain.text', 'No matches')
+        cy.get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
+        cy.get(fileMatchIndicatorSelector).should('contain.text', 'No matches')
       })
     })
   })
@@ -115,7 +117,8 @@ describe('<FileChooser />', () => {
         cy.mount(() => (<FileChooser extensionPattern={extensionPattern} files={allFiles} />))
         .get(filenameInputSelector)
         .type(nonExistentFileName, { delay: 0 })
-        .get(noResultsSelector)
+
+        cy.get(noResultsSelector)
         .should('contain.text', 'No results matched your search:')
         .and('contain.text', nonExistentFileName)
       })
@@ -128,20 +131,21 @@ describe('<FileChooser />', () => {
 
         // Add some text to the extension to make it different than the
         // initial one
-        .get(extensionInputSelector).clear().type(existentExtensionPattern, { delay: 0 })
+        cy.get(extensionInputSelector).clear()
+        cy.get(extensionInputSelector).type(existentExtensionPattern, { delay: 0 })
 
         // Add some text to the file name search to make it different than the
         // initial one
-        .get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
+        cy.get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
 
         // Clear
-        .get(noResultsClearButtonSelector).click()
+        cy.get(noResultsClearButtonSelector).click()
 
         // Extension pattern is still the same
-        .get(extensionInputSelector).should('have.value', existentExtensionPattern)
+        cy.get(extensionInputSelector).should('have.value', existentExtensionPattern)
 
         // And the file name input has been is cleared
-        .get(filenameInputSelector).should('have.value', '')
+        cy.get(filenameInputSelector).should('have.value', '')
       })
     })
 
@@ -171,9 +175,10 @@ describe('<FileChooser />', () => {
         .should('have.text', extensionPattern)
         .click()
 
-        .get(extensionInputSelector).clear().type(existentExtensionPattern, { delay: 0 })
-        .get(noResultsClearButtonSelector).click()
-        .get(extensionInputSelector).should('have.value', extensionPattern)
+        cy.get(extensionInputSelector).clear()
+        cy.get(extensionInputSelector).type(existentExtensionPattern, { delay: 0 })
+        cy.get(noResultsClearButtonSelector).click()
+        cy.get(extensionInputSelector).should('have.value', extensionPattern)
       })
     })
   })
@@ -195,10 +200,11 @@ describe('<FileChooser />', () => {
         <button data-testid="toggle-button" onClick={() => loading.value = !loading.value}>Toggle Loading</button>
         <FileChooser files={allFiles} loading={loading.value} extensionPattern={extensionPattern} /></div>))
       .get(loadingSelector).should('be.visible')
-      .get(buttonSelector).click()
-      .get(loadingSelector).should('not.be.visible')
-      .get(buttonSelector).click()
-      .get(loadingSelector).should('be.visible')
+
+      cy.get(buttonSelector).click()
+      cy.get(loadingSelector).should('not.be.visible')
+      cy.get(buttonSelector).click()
+      cy.get(loadingSelector).should('be.visible')
     })
   })
 
@@ -221,18 +227,18 @@ describe('<FileChooser />', () => {
     .click()
 
     // Clear the extension
-    .get(extensionInputSelector)
+    cy.get(extensionInputSelector)
     .clear()
 
     // Make sure we emit the update event with "clear"
-    .get('@onUpdateExtensionSpy').should('have.been.calledOnceWith', '')
+    cy.get('@onUpdateExtensionSpy').should('have.been.calledOnceWith', '')
 
     // Type a new extension in
-    .get(extensionInputSelector)
+    cy.get(extensionInputSelector)
     .type(newExtension, { delay: 0 })
 
     // Validate it's in there
-    .get(extensionInputSelector)
+    cy.get(extensionInputSelector)
     .should('have.value', newExtension)
 
     // debounce should cause this to hit
@@ -251,7 +257,8 @@ describe('<FileChooser />', () => {
         extensionPattern={extensionPattern}
         files={allFiles}></FileChooser>))
 
-    cy.findAllByTestId('file-list-row').first().click().then(() => {
+    cy.findAllByTestId('file-list-row').first().click()
+    cy.then(() => {
       expect(onSelectFileStub).to.be.calledOnce
     })
   })
