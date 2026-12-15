@@ -339,7 +339,8 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
       moveToRunsPage()
       cy.findByText('Connect a Cypress Cloud project').click()
       cy.contains('button', 'Create project').click()
-      cy.findByText('This project is now connected to Cypress Cloud!', { timeout: 10000 }).scrollIntoView().should('be.visible')
+      cy.findByText('This project is now connected to Cypress Cloud!', { timeout: 10000 }).scrollIntoView()
+      cy.findByText('This project is now connected to Cypress Cloud!').should('be.visible')
 
       cy.withCtx(async (ctx) => {
         const config = await ctx.project.getConfig()
@@ -758,7 +759,8 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
           return obj.result
         })
 
-        cy.contains('button', 'Try again').click().should('not.exist')
+        cy.contains('button', 'Try again').click()
+        cy.contains('button', 'Try again').should('not.exist')
       })
     })
 
