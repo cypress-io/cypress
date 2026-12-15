@@ -719,8 +719,9 @@ const main = async () => {
 
   npmTags(branch)
 
-  if (git('status', '--porcelain', '--untracked-files=no')) {
-    throw new Error('Commit or set aside your changes first: the release builds and drafts from the checked-out commit.')
+  // Nothing under scripts/ ships, so a fixed or newer copy of the release scripts can run on the release commit.
+  if (git('status', '--porcelain', '--untracked-files=no', '--', '.', ':(exclude)scripts')) {
+    throw new Error('Commit or set aside your changes outside scripts/ first: the release builds and drafts from the checked-out commit.')
   }
 
   const sha = git('rev-parse', 'HEAD')

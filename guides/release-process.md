@@ -76,11 +76,13 @@ The `@cypress/`-namespaced npm packages are only released from `develop`. A fix 
 `yarn release` runs steps 1 to 19 below on your machine, with your own logins. It prints what it does as it goes and asks before anything it can't undo.
 
 1. Before release day, do step 3 if `cypress-example-kitchensink` has a release that `packages/example` doesn't pin yet, and wait for step 4's build of the commit to release.
-2. Check out that commit, with no uncommitted changes, and run `yarn release`, or `yarn release --branch vN` for a previous major. `--dry-run` lists the steps without running any, and `--replace` lets `move-binaries` overwrite binaries already in `desktop/X.Y.Z` from another commit.
+2. Check out that commit, with no uncommitted changes outside `scripts/`, and run `yarn release`, or `yarn release --branch vN` for a previous major. `--dry-run` lists the steps without running any, and `--replace` lets `move-binaries` overwrite binaries already in `desktop/X.Y.Z` from another commit.
 
 Before the first step, it checks every login and setting the remaining steps use: `gh`, `npm`, Claude Code, the AWS SSO session for the `prod` profile (or `AWS_PROFILE`), and the Cloudflare and `cypress-bot` variables from the prerequisites. It offers to run the login command for any that isn't logged in, and lists whatever is still missing before it starts.
 
 If it stops, or you answer no, run it again on the same commit to continue from that step. To do that step by hand instead, follow it below, then run `yarn release --skip` to mark it done and continue from the next one. When it finishes, do steps 20 and 21.
+
+To run release scripts newer than the release commit, such as a fix made mid-release, check out the commit and then bring in the newer scripts with `git checkout <branch> -- scripts/`. Then run `node scripts/release.mts`, since the release commit's `package.json` may not have a `release` script.
 
 ### Steps to Publish a New Version
 
