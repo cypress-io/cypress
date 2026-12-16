@@ -181,7 +181,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       ],
       'no-restricted-syntax': [
         // esquery tool: https://estools.github.io/esquery/
-        'warn',
+        'error',
         {
           // match sync FS methods except for `existsSync`
           // examples: fse.readFileSync, fs.readFileSync, this.ctx.fs.readFileSync...
@@ -230,6 +230,14 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
           ],
         },
       ],
+    },
+  },
+
+  {
+    // Sync fs only matters where it blocks the event loop of a Cypress run; in tests it doesn't
+    files: testFiles,
+    rules: {
+      'no-restricted-syntax': 'off',
     },
   },
 
