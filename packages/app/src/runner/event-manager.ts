@@ -939,7 +939,7 @@ export class EventManager {
     })
 
     const hasActiveStudio = !!this.studioStore.testId ||
-                           !!this.studioStore.newTestLineNumber
+      !!this.studioStore.newTestLineNumber
 
     const studioSingleTestActive = this.studioStore.newTestLineNumber != null || !!this.studioStore.testId
 

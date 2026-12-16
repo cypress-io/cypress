@@ -61,10 +61,10 @@ const onOpen = () => {
 const onClose = (e: MouseEvent | FocusEvent) => {
   // Check if relatedTarget is a DOM element and is contained within the popper
   if (e.relatedTarget &&
-      typeof e.relatedTarget === 'object' &&
-      'nodeType' in e.relatedTarget &&
-      popperElement.value &&
-      popperElement.value.contains(e.relatedTarget as Node)) {
+    typeof e.relatedTarget === 'object' &&
+    'nodeType' in e.relatedTarget &&
+    popperElement.value &&
+    popperElement.value.contains(e.relatedTarget as Node)) {
     return
   }
 
