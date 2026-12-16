@@ -36,6 +36,9 @@ interface RemoteActionArgs {
   subject: RemoteSubject
   options: Record<string, any>
   log?: Log
+  // Takes the log's "before" snapshot once the subject is resolved, so the log carries the
+  // resolved elements' Test Replay IDs, which Test Replay reads as it takes the snapshot
+  snapshotBefore?: boolean
   // checks the resolved elements before any is acted on
   validate?: (resolved: ElementSnapshot) => void
   // resolves with no result when it skips the element
@@ -48,7 +51,7 @@ interface RemoteActionArgs {
 // Runs one action per element through the agent, which retries actionability
 // itself until `timeout`, then verifies upcoming assertions against freshly
 // resolved elements.
-const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, perform, yields = subject, consoleProps }: RemoteActionArgs) => {
+const runRemoteAction = ({ Cypress, cy, name, subject, options, log, snapshotBefore, validate, perform, yields = subject, consoleProps }: RemoteActionArgs) => {
   const timeout = options.timeout ?? Cypress.config('defaultCommandTimeout')
 
   // the agent enforces `timeout`, so the runnable's own timer must not race it
@@ -58,6 +61,10 @@ const runRemoteAction = ({ Cypress, cy, name, subject, options, log, validate, p
   .then((resolved) => {
     // highlight what the action acts on now, not what an earlier query found
     log?.set({ $el: resolved })
+
+    if (snapshotBefore) {
+      log?.snapshot('before', { next: 'after' })
+    }
 
     if (!resolved.length) {
       $errUtils.throwErrByPath('subject.not_element_empty_subject', {
@@ -117,13 +124,10 @@ const createLog = (Cypress: ICypress, options: Record<string, any>) => {
   return options._log ?? Cypress.log({ hidden: options.log === false, timeout: options.timeout })
 }
 
-// the log of an action the legacy driver snapshots before acting, which highlights the subject in both
+// the log of an action the legacy driver snapshots before acting, which highlights the subject in
+// both, including in a snapshot of an error before it's resolved
 const createLogBefore = (Cypress: ICypress, subject: RemoteSubject, options: Record<string, any>) => {
-  const log = createLog(Cypress, options)
-
-  log?.set({ $el: subject }).snapshot('before', { next: 'after' })
-
-  return log
+  return createLog(Cypress, options)?.set({ $el: subject })
 }
 
 export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>, event: 'click' | 'dblclick' | 'rightclick' = 'click') => {
@@ -136,6 +140,7 @@ export const remoteClick = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, 
     subject,
     options,
     log,
+    snapshotBefore: true,
     perform: (index, timeout) => {
       return callAgent(Cypress, 'click', {
         steps: subject.steps,
@@ -156,6 +161,7 @@ export const remoteType = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, c
     subject,
     options,
     log: options._log,
+    snapshotBefore: true,
     perform: (index, timeout) => {
       return callAgent(Cypress, 'type', {
         steps: subject.steps,
@@ -199,6 +205,7 @@ export const remoteCheck = (Cypress: ICypress, cy: $Cy, type: 'check' | 'uncheck
     subject,
     options,
     log,
+    snapshotBefore: true,
     yields: values.length ? extendLocator(subject, { type: 'value', values }, subject.selector) : subject,
     consoleProps: () => {
       return unchanged.length ? { Note: unchanged.map((inputType) => `This ${inputType} was already ${type}ed. No operation took place.`).join('\n') } : {}
@@ -299,6 +306,7 @@ export const remoteBlur = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, o
 export const remoteSubmit = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'submit', subject, options, {
     log: createLogBefore(Cypress, subject, options),
+    snapshotBefore: true,
     validate: (resolved) => {
       if (resolved.elements.some((el) => el.tagName !== 'form')) {
         $errUtils.throwErrByPath('submit.not_on_form', { onFail: options._log, args: { node: resolved.node, word: resolved.length > 1 ? 'contains' : 'is' } })
@@ -314,6 +322,7 @@ export const remoteSubmit = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject,
 
 export const remoteTrigger = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, eventName: string, eventOptions: Record<string, unknown>, options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'trigger', subject, options, {
+    snapshotBefore: true,
     validate: (resolved) => throwIfMultiple(resolved, 'trigger.multiple_elements', options._log),
     perform: (index, timeout) => {
       return callAgent(Cypress, 'trigger', { steps: subject.steps, index, timeout, eventName, eventOptions, options: toActionOptions(Cypress, options) }, timeout)
@@ -323,6 +332,7 @@ export const remoteTrigger = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject
 
 export const remoteSelect = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, values: (string | number)[], options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'select', subject, options, {
+    snapshotBefore: true,
     validate: (resolved) => {
       const el = resolved.elements[0]
 
@@ -344,6 +354,7 @@ export const remoteSelect = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject,
 
 export const remoteSelectFile = (Cypress: ICypress, cy: $Cy, subject: RemoteSubject, files: SelectFileArgs['files'], action: SelectFileArgs['action'], options: Record<string, any>) => {
   return elementAction(Cypress, cy, 'selectFile', subject, options, {
+    snapshotBefore: true,
     validate: (resolved) => throwIfMultiple(resolved, 'selectFile.multiple_elements', options._log),
     perform: (index, timeout) => {
       return callAgent(Cypress, 'selectFile', { steps: subject.steps, index, timeout, files, action, options: toActionOptions(Cypress, options) }, timeout)

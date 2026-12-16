@@ -118,7 +118,11 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
           cy.wrap($el).should('have.length', 3)
           cy.wrap($el).eq(0).click()
           cy.wrap($el).eq(0).its('scrollWidth').should('be.gt', 100)
-          cy.wrap($el).eq(0).invoke('toDataURL')`
+          cy.wrap($el).eq(0).invoke('toDataURL')
+
+        To stub or spy on an element's method, do it on the prototype the element inherits it from:
+
+          cy.window().its('HTMLElement.prototype').then((proto) => cy.stub(proto, 'focus'))`
     case 'read':
       return stripIndent`
         Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:
@@ -1888,6 +1892,42 @@ export default {
     },
     confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
     stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
+    stub_missing_owner: `Cypress could not apply \`{{method}}\` in the AUT: \`window.{{path}}\` doesn't exist in the current page. To stub an object the page creates as it loads, create the stub before ${cmd('visit')}, which installs it once the page creates the object.`,
+    stub_missing_method: `Cypress could not apply \`{{method}}\` in the AUT: \`window.{{path}}\` doesn't exist in the current page, so there's no method to stub.`,
+    stub_unreachable_target ({ cmd: command, kind }) {
+      const what = {
+        element: 'an element locator',
+        document: 'a document locator',
+        value: 'a value read from the AUT, which is a copy of it',
+      }[kind]
+
+      return stripIndent`
+        ${cmd(command)} can't replace a method on ${what} when the experimental driver is enabled, since the AUT is cross-origin to the test. It only reaches the AUT through a path from ${cmd('window')}.
+
+        Stub the object through that path, or stub the prototype that provides the method:
+
+          cy.window().its('document').then((doc) => cy.${command}(doc, 'execCommand'))
+          cy.window().its('HTMLElement.prototype').then((proto) => cy.${command}(proto, 'focus'))`
+    },
+    window_assignment ({ prop }) {
+      return stripIndent`
+        Only a stub or spy from \`cy.stub()\` or \`cy.spy()\` can be assigned to a window locator, as in \`win.${prop} = cy.stub()\`, when the experimental driver is enabled. The AUT's window is cross-origin to the test, so other values can't be set on it from here.
+
+        To give the page a value, pass it with ${cmd('visit')}'s \`args\` option and set it in \`onBeforeLoad\`:
+
+          cy.visit('/', { args: { ${prop}: value }, onBeforeLoad (win, args) { win.${prop} = args.${prop} } })`
+    },
+    stub_fake_reference_error ({ method, name, error }) {
+      return stripIndent`
+        ${error}
+
+        The \`callsFake\` function for \`${method}\` runs inside the AUT when the experimental driver is enabled, so it can't use \`${name}\` if that's a variable from the test. Instead:
+
+          - Return static data with \`.returns()\`, \`.resolves()\` or \`.withArgs(x).returns(y)\`.
+          - Read the calls from the stub or its alias, with \`callCount\` and \`args\`, rather than recording them in a variable.
+          - Pass data with ${cmd('visit')}'s \`args\` option, set it on the window in \`onBeforeLoad\`, and read it from \`window\` in the fake.
+          - Call the original method with \`.callThrough()\`.`
+    },
     visit_before_load_did_not_run: `${cmd('visit')} could not run its \`onBeforeLoad\` callback in the page before it loaded.`,
     serialized_callback_reference_error ({ callback, error }) {
       return stripIndent`
@@ -2008,6 +2048,20 @@ export default {
     },
     locator_misuse ({ what, name, group, kind }) {
       return `\`${what}\` can't be used on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself, so nothing can be read from it or called on it in the test.\n\n${locatorMisuseAdvice(kind, name, group)}`
+    },
+    custom_query ({ cmd: command, overwritten, certain, cause }) {
+      const query = overwritten ? `The \`Cypress.Commands.overwriteQuery()\` of ${cmd(command)}` : `The custom query ${cmd(command)}`
+      const what = certain ? 'read the AUT directly' : 'threw a `TypeError` while its subject was a locator, so it may have read the AUT directly'
+
+      return `${query} ${what}, which custom queries can't do yet when the experimental driver is enabled. ${cause}\n\n${stripIndent`
+        A query's subject is a locator, which describes how to find elements in the AUT but holds none of them, and the AUT's window and document can't be read from the test. Build the query from built-in queries instead, which find their elements in the AUT. \`cy.now()\` returns a built-in query's function, and an overwrite can yield what \`originalFn\` returns:
+
+          Cypress.Commands.addQuery('getButton', (label) => {
+            const getButtons = cy.now('get', 'button')
+            const containing = cy.now('contains', label)
+
+            return (subject) => containing(getButtons(subject))
+          })`}`
     },
     locator_assertion ({ kind }) {
       if (kind === 'window') {

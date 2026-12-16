@@ -6,6 +6,7 @@ import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
 import $elements from '../../../dom/elements'
 import type { Log } from '../../../cypress/log'
+import type { SetUpOptions } from './set_up_options'
 
 const newLineRe = /\n/g
 
@@ -32,7 +33,7 @@ export const normalizeValues = (valueOrTextOrIndex) => {
 // every option's selected state, since a multiple select can change without its selectedIndex changing
 const getSelection = (select: HTMLSelectElement) => _.map(select.options, 'selected')
 
-export const setUpSelect = (Cypress, subject, valueOrTextOrIndex, userOptions: Partial<Cypress.SelectOptions>) => {
+export const setUpSelect = (Cypress, subject, valueOrTextOrIndex, userOptions: Partial<Cypress.SelectOptions>, { snapshotBefore = true }: SetUpOptions = {}) => {
   if (
     !_.isNumber(valueOrTextOrIndex)
     && !_.isString(valueOrTextOrIndex)
@@ -74,7 +75,9 @@ export const setUpSelect = (Cypress, subject, valueOrTextOrIndex, userOptions: P
     },
   })
 
-  options._log?.snapshot('before', { next: 'after' })
+  if (snapshotBefore) {
+    options._log?.snapshot('before', { next: 'after' })
+  }
 
   return { options, consoleProps }
 }

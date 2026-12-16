@@ -214,6 +214,8 @@ export class BidiAutomation {
         if (result.type === 'exception') {
           throw new Error(result.exceptionDetails.text)
         }
+
+        return result.result.type === 'string' ? result.result.value : undefined
       },
     })
 

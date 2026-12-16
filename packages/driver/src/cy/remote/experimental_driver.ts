@@ -19,6 +19,8 @@ import actions from './commands/actions'
 import { createRemoteSnapshots } from './snapshots'
 import evaluate from './commands/evaluate'
 import prompt from './commands/prompt'
+import { wrapCustomQuery } from './custom_queries'
+import { markAutRead } from './aut_reads'
 
 const returnedFalse = (result) => result === false
 
@@ -71,10 +73,19 @@ export const createExperimentalDriver = (Cypress: ICypress, cy: $Cy, state: Stat
     resetTimers: () => callAut({ method: 'timers', args: ['reset'] }),
     pauseTimers: (shouldPause) => callAut({ method: 'timers', args: ['pause', Boolean(shouldPause)] }),
 
+    wrapCustomQuery,
+
     beforeJquery (selector, context) {
       // without a context jQuery searches the runner's document, since the AUT's is cross-origin
       if (context == null && typeof selector === 'string' && !selector.trim().startsWith('<') && !isRunnerAbleToCommunicateWithAut()) {
-        $errUtils.throwErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
+        const err = $errUtils.cypressErrByPath('experimental_driver.unsupported_jquery', { args: { selector } })
+
+        // starts the stack at this frame, without the frames that built the error
+        if (Error.captureStackTrace) {
+          Error.captureStackTrace(err)
+        }
+
+        throw markAutRead(err)
       }
     },
 

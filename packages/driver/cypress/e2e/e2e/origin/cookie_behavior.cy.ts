@@ -466,6 +466,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, but does not send cookie if withCredentials is false', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request`, (req) => {
                   expect(req['headers']['cookie']).to.equal(undefined)
@@ -506,6 +507,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 })
               })
 
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, and sends cookie if withCredentials is true', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -624,6 +626,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if credentials is "include", and sends cookie if credentials is "include"', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -1129,6 +1132,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, but does not send cookie if withCredentials is false', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request`, (req) => {
                   expect(req['headers']['cookie']).to.equal(undefined)
@@ -1162,6 +1166,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 cy.wait('@cookieCheck')
               })
 
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, and sends cookie if withCredentials is true', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -1253,6 +1258,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if credentials is "include", and sends cookie if credentials is "include"', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
