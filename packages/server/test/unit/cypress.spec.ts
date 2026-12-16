@@ -45,7 +45,8 @@ describe('lib/cypress', () => {
     vi.spyOn(GracefulExit, 'addStep').mockReturnValue('electron-step')
     vi.spyOn(GracefulExit, 'exitGracefully').mockResolvedValue(undefined)
 
-    // Capture the process 'exit' handler instead of registering it, so it can run without exiting the test process
+    // A real 'exit' listener would outlive the test on the worker's process, and emitting 'exit' to run it would run
+    // every other listener too, so capture runElectron's handler and call it directly
     processExitHandlers = []
     const originalOnce = process.once.bind(process)
 

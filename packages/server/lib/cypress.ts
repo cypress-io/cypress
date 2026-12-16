@@ -117,7 +117,6 @@ export = {
 
       debug('electron open arguments %o', args)
 
-      // const mainEntryFile = require.main.filename
       const serverMain = getCwd()
 
       const child: ChildProcess = await cypressElectron.open(serverMain, args)
