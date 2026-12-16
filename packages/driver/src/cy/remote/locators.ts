@@ -1,5 +1,6 @@
 import $ from 'jquery'
 import $errUtils from '../../cypress/error_utils'
+import { markAutRead } from './aut_reads'
 import type { QueryStep } from '../../remote/protocol'
 import type { DocumentLocator, ElementLocator, Locator, LocatorKind, RemoteSubject, WindowLocator } from './locator_types'
 
@@ -48,10 +49,10 @@ const describeUse = (name: string, isMethod: boolean) => {
 }
 
 const misuse = (locator: Locator, name: string, group: string, isMethod: boolean) => {
-  return $errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
+  return markAutRead($errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
     args: { what: describeUse(name, isMethod), name, group, kind: locator.__cypressLocator },
     errProps: { retry: false },
-  })
+  }))
 }
 
 // Shared by every locator. Its members aren't enumerable, so JSON, deep equality and the

@@ -51,6 +51,7 @@ Where the commands that work behave differently from the legacy driver:
 - **Commands yield locators, not elements.** A command whose subject would be DOM elements yields an element locator, `cy.document()` yields a document locator and `cy.window()` a window locator. A locator only describes how to find its target in the AUT: the query steps the agent runs there, and a description for the command log. It holds nothing read from the AUT, so it has no `length`, text or attributes. To use one, pass it to `cy.wrap()` and chain commands off it, such as `cy.wrap($el).click()` or `cy.wrap($el).its('textContent')`. The differences:
   - `.then()`, `.each()` and `.within()` callbacks get a locator. `.each()` gets one per element, which finds that element by its index.
   - Custom commands get a locator as their subject, whatever their `prevSubject`, and so do `Cypress.Commands.overwrite()` callbacks. `prevSubject: 'element'` accepts an element locator. An overwrite can pass the locator straight to `originalFn`, since built-in commands take locators.
+  - Custom queries, added with `Cypress.Commands.addQuery()` or overwritten with `Cypress.Commands.overwriteQuery()`, get a locator as their subject and can't read the AUT themselves yet, so they're built from built-in queries. One that reads the AUT fails at once with an error. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
   - Each command runs the locator's steps again, so a locator finds whatever matches when the command runs, not the element that matched when it was yielded. A `cy.contains('Save')` locator stops matching once the text changes, and an `.each()` locator finds a different element if the list reorders.
   - Calling a jQuery method on a locator (`$el.text()`) fails with an error that names the alternative for that kind of method, as does indexing one (`$el[0]`). On a document or window locator, so does reading a common property or calling a common method (`doc.title`, `doc.querySelector()`, `win.location`, `win.scrollTo()`). Any other property, `length` included, reads as `undefined`, since Cypress and the libraries it uses probe values for properties such as `then`, `nodeType` and `length`. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
   - Asserting on a locator with `expect()`, comparing locators with `eq`, `equal` or `deep.equal`, and passing a callback to `.should()` or `.and()` when the subject is a locator also fail with an error. Assert with a string (`.should('have.text', 'Save')`), or read the value first: `.its('textContent').should((text) => …)`.
@@ -190,6 +191,33 @@ Cypress.Commands.add('shouldHaveText', { prevSubject: 'element' }, (subject, tex
 
 Cypress.Commands.overwrite('click', (originalFn, subject, ...args) => {
   return cy.wrap(subject).should('not.have.attr', 'aria-disabled', 'true').then(() => originalFn(subject, ...args))
+})
+```
+
+Custom queries: build them from built-in queries. A query added with `Cypress.Commands.addQuery()` or overwritten with `Cypress.Commands.overwriteQuery()` gets a locator as its subject too, and the AUT's window in `cy.state('window')` is cross-origin, so a query can't read the AUT itself yet. One that tries, by calling a jQuery method on its subject (`innerFn(subject).filter(':visible')`), treating the subject as a DOM element, or reading `cy.state('window').document`, fails at once with an error rather than retrying until it times out. Some checks can't be caught: `$el.length` reads as `undefined`, so `if ($el.length > 1)` passes silently. This rules out plugins whose queries search the DOM themselves, such as `@testing-library/cypress`. A query that calls built-in queries through `cy.now()`, or an overwrite that yields what `originalFn` returns, works with both drivers:
+
+```js
+// before
+Cypress.Commands.addQuery('getButton', (label) => {
+  return () => Cypress.$(cy.state('window').document).find(`button:contains("${label}")`)
+})
+
+Cypress.Commands.overwriteQuery('get', function (originalFn, ...args) {
+  const innerFn = originalFn.apply(this, args)
+
+  return (subject) => innerFn(subject).filter(':visible')
+})
+// after
+Cypress.Commands.addQuery('getButton', (label) => {
+  const getButtons = cy.now('get', 'button')
+  const containing = cy.now('contains', label)
+
+  return (subject) => containing(getButtons(subject))
+})
+
+// an overwrite can change the arguments it passes on, and chain .filter(':visible') off cy.get() in the test instead
+Cypress.Commands.overwriteQuery('get', function (originalFn, selector, options = {}) {
+  return originalFn.call(this, selector, { includeShadowDom: true, ...options })
 })
 ```
 
