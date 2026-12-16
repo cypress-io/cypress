@@ -255,19 +255,15 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#text').clear()
       cy.get('#text').should('have.value', '')
     },
-    'type after clear': () => {
-      cy.get('#text').type('abc')
-      cy.get('#text').clear()
-      cy.get('#text').type('xyz')
-      cy.get('#text').should('have.value', 'xyz')
-    },
+    // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that type and clear each yield a remote subject the next action accepts
+    'type after clear': () => cy.get('#text').type('abc').clear().type('xyz').should('have.value', 'xyz'),
     'type {enter} fires change': () => {
       cy.get('#outside').type('abc{enter}')
       expectStatus('changed:abc')
     },
     'type fires change when the input blurs': () => {
-      cy.get('#outside').type('abc')
-      cy.get('#outside').blur()
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that blur accepts the remote subject type yields
+      cy.get('#outside').type('abc').blur()
       expectStatus('changed:abc')
     },
     'type {enter} submits the form': () => {

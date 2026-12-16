@@ -15,16 +15,16 @@ describe('experimental driver: iframes in the AUT', () => {
 
   it('types and clicks in a same-origin iframe', () => {
     cy.get('#same').frame().find('#origin').should('have.text', 'http://localhost:3500')
-    cy.get('#same').frame().find('#card').type('4242 4242')
-    cy.get('#same').frame().find('#card').should('have.value', '4242 4242')
+    // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that type yields a subject that still points into the frame
+    cy.get('#same').frame().find('#card').type('4242 4242').should('have.value', '4242 4242')
     cy.get('#same').frame().find('#pay').click()
     cy.get('#same').frame().find('#result').should('have.text', 'paid with 4242 4242')
   })
 
   it('types and clicks in a cross-origin iframe without cy.origin', () => {
     cy.get('#cross').frame().find('#origin').should('have.text', 'http://www.foobar.com:3500')
-    cy.get('#cross').frame().find('#card').type('5555 4444')
-    cy.get('#cross').frame().find('#card').should('have.value', '5555 4444')
+    // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that type yields a subject that still points into the cross-origin frame
+    cy.get('#cross').frame().find('#card').type('5555 4444').should('have.value', '5555 4444')
     cy.get('#cross').frame().contains('button', 'Pay').click()
     cy.get('#cross').frame().find('#result').should('have.text', 'paid with 5555 4444')
   })

@@ -213,18 +213,14 @@ const probes = (go: Go) => {
 
     it('.focus / .blur', () => {
       go()
-      cy.get('#focus-me').focus()
-      cy.get('#focus-me').should('be.focused')
-      cy.get('#focus-me').blur()
-      cy.get('#focus-me').should('not.be.focused')
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that blur accepts the remote subject focus yields
+      cy.get('#focus-me').focus().should('be.focused').blur().should('not.be.focused')
     })
 
     it('.check / .uncheck', () => {
       go()
-      cy.get('#agree').check()
-      cy.get('#agree').should('be.checked')
-      cy.get('#agree').uncheck()
-      cy.get('#agree').should('not.be.checked')
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that uncheck accepts the remote subject check yields
+      cy.get('#agree').check().should('be.checked').uncheck().should('not.be.checked')
     })
 
     it('.select', () => {
