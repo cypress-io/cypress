@@ -25,7 +25,7 @@ describe('lib/controllers/spec', () => {
     onError = vi.fn()
 
     handle = (filePath, config = {}) => {
-      return spec.handle(filePath, {} as any, res, config as any, (() => {}), onError)
+      return spec.handle(filePath, {} as any, res, config as any, () => {}, onError)
     }
   })
 

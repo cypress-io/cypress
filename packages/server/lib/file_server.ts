@@ -63,7 +63,7 @@ const onRequest = function (req: http.IncomingMessage, res: http.ServerResponse,
 const MAX_LISTEN_ATTEMPTS = 3
 
 export const create = (fileServerFolder: string, { maxAttempts = MAX_LISTEN_ATTEMPTS } = {}): Promise<FileServer> => {
-  return new Promise(((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const token = randomId(64)
 
     const srv = allowDestroy(http.createServer(httpUtils.lenientOptions, (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -120,5 +120,5 @@ export const create = (fileServerFolder: string, { maxAttempts = MAX_LISTEN_ATTE
     }
 
     return listen()
-  }))
+  })
 }

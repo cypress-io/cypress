@@ -77,7 +77,7 @@ describe('DocumentNodeBuilder', () => {
   })
 
   it('queryNode: should create a node query + fragment', () => {
-    const selections = ((CLOUD_PROJECT_QUERY.definitions[0] as OperationDefinitionNode).selectionSet.selections as ReadonlyArray<FieldNode>)
+    const selections = (CLOUD_PROJECT_QUERY.definitions[0] as OperationDefinitionNode).selectionSet.selections as ReadonlyArray<FieldNode>
 
     const docNodeBuilder = new DocumentNodeBuilder({
       isNode: true,

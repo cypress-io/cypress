@@ -200,7 +200,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
   })
 
   chai.Assertion.overwriteProperty('empty', (_super) => {
-    return (function (...args) {
+    return function (...args) {
       if ($dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
         return assert(
           this,
@@ -215,11 +215,11 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
       }
 
       return _super.apply(this, args)
-    })
+    }
   })
 
   chai.Assertion.overwriteMethod('match', (_super) => {
-    return (function (...args) {
+    return function (...args) {
       const selector: string = args[0]
 
       if ($dom.isDom(this._obj) || (isElementSnapshot(this._obj) && typeof selector === 'string')) {
@@ -236,7 +236,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
       }
 
       return _super.apply(this, args)
-    })
+    }
   })
 
   _.each(selectors, (selectorName, selector) => {

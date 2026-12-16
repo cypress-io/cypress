@@ -149,7 +149,7 @@ const getUploadNameByOsAndArch = function (platform) {
 }
 
 const saveUrl = (filename) => {
-  return (function (url) {
+  return function (url) {
     assert(check.unemptyString(filename), `missing filename: ${filename}`)
     assert(check.url(url), `invalid url to save: ${url}`)
     const s = JSON.stringify({ url })
@@ -158,7 +158,7 @@ const saveUrl = (filename) => {
     .then(() => {
       return console.log('saved url', url, 'into file', filename)
     })
-  })
+  }
 }
 
 module.exports = {
