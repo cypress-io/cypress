@@ -17,6 +17,6 @@ export function useDurationFormat (value: number | Ref<number>) {
       return dayjs.duration(duration).format('HH:mm:ss').replace(/^0+:/, '')
     }
 
-    return `${duration }ms`
+    return `${duration}ms`
   })
 }

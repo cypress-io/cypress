@@ -76,7 +76,7 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
       const testClass = 'text-pink-400'
 
       cy.mount(<StandardModal
-        class={`${testClass } w-[400px]`}
+        class={`${testClass} w-[400px]`}
         modelValue={true}
         title={title}
       >{body}
