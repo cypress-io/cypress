@@ -22,11 +22,11 @@ vi.mock('debug', async (importOriginal) => {
       return originalDebug
     }
 
-    return ((message) => {
+    return (message) => {
       debugMessages.push(message)
 
       originalDebug(message)
-    })
+    }
   }
 
   debug.formatters = {}

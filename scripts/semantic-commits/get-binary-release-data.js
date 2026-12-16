@@ -118,7 +118,7 @@ const getReleaseData = async (latestReleaseInfo) => {
   const prsInRelease = []
   const commits = []
 
-  await Bluebird.each(semanticCommits, (async (semanticResult) => {
+  await Bluebird.each(semanticCommits, async (semanticResult) => {
     if (!semanticResult) return
 
     const { type: semanticType, references } = semanticResult
@@ -182,7 +182,7 @@ const getReleaseData = async (latestReleaseInfo) => {
       // since we found our pull request, we don't need to check the rest of the references
       break
     }
-  }))
+  })
 
   console.log('Next release version is', nextVersion)
 

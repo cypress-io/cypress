@@ -199,7 +199,7 @@ const toAttemptProps = (runnable: InternalRunnable): RunnableAttemptPayload => {
 }
 
 const mergeRunnable = (eventName: ReporterEventName) => {
-  return (function (testProps: RunnablePayload, runnables: Record<string, InternalRunnable>) {
+  return function (testProps: RunnablePayload, runnables: Record<string, InternalRunnable>) {
     toMochaProps(testProps as Record<string, unknown>)
 
     const runnable = runnables[testProps.id!]
@@ -220,7 +220,7 @@ const mergeRunnable = (eventName: ReporterEventName) => {
     }
 
     return [_.extend(runnable, testProps) as InternalRunnable]
-  })
+  }
 }
 
 const safelyMergeRunnable = function (hookProps: RunnablePayload, runnables: Record<string, InternalRunnable>) {

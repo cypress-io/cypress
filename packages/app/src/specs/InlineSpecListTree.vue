@@ -97,7 +97,7 @@ const isCurrentSpec = (row: UseCollapsibleTreeNode<SpecTreeNode<FuzzyFoundSpec>>
 }
 
 const collapsible = computed(() => useCollapsibleTree(buildSpecTree<FuzzyFoundSpec>(props.specs), { dropRoot: true }))
-const treeSpecList = computed(() => collapsible.value.tree.filter(((item) => !item.hidden.value)))
+const treeSpecList = computed(() => collapsible.value.tree.filter((item) => !item.hidden.value))
 
 const findCurrentSpecIndex = computed(() => {
   return treeSpecList.value.findIndex((s) => isCurrentSpec(s))

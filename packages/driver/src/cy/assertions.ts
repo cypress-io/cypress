@@ -148,7 +148,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
   }
 
   const injectAssertion = (cmd) => {
-    return ((subject) => {
+    return (subject) => {
       // set assertions to itself or empty array
       if (!cmd.get('assertions')) {
         cmd.set('assertions', [])
@@ -167,7 +167,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         cy.state('ctx'),
         [subject].concat(cmd.get('args')),
       )
-    })
+    }
   }
 
   const assertFn = (passed, message, value, actual, expected, error, verifying = false) => {
