@@ -67,7 +67,6 @@ describe('CDP Clients', () => {
             return
           }
 
-          // ACK back if we have a msg.id
           if (msg.id) {
             if (messageResponse) {
               const message = await messageResponse.promise
@@ -312,7 +311,6 @@ describe('CDP Clients', () => {
 
       reconnectPromise = Promise.withResolvers()
 
-      // set up response value
       messageResponse = Promise.withResolvers()
 
       neverAck = false
@@ -374,8 +372,6 @@ describe('CDP Clients', () => {
         networkResponseSubscription,
       ]
 
-      // initialize state
-
       for (const { command, params } of enablements) {
         await criClient.send(command, params)
       }
@@ -401,10 +397,9 @@ describe('CDP Clients', () => {
       }
 
       onMessage.mockClear()
-      // disconnect the websocket, causing enqueued commands to be enqueued
+      // disconnect the websocket while the commands are in flight, so they are enqueued for retry
       await Promise.all([clientDisconnected(), closeWsServer()])
 
-      // re-enable responses from underlying CDP
       neverAck = false
 
       // CriClient should now retry to connect, and succeed on the third try. Wait for reconnect.

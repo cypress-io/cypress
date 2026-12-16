@@ -10,9 +10,7 @@ const anyLineWithCaret = (str) => {
 }
 
 const clean = (str) => {
-  // remove blank lines and slice off any line
-  // starting with a caret because thats junk
-  // from npm logs
+  // Drops blank lines and the `> script` lines npm echoes before running a script.
   return _
   .chain(str)
   .split('\n')
@@ -47,12 +45,8 @@ describe('CLI Interface', { timeout: 20_000 }, () => {
     expect(json.productName, stdout).toBe('Cypress')
   })
 
-  // this tests that our exit codes are correct.
-  // there was a bug at one point where we incorrectly
-  // spawned child electron processes and did not bubble
-  // up their exit codes to the calling process. this
-  // caused false-positives in CI because tests were failing
-  // but the exit code was always zero
+  // The spawned Electron process's exit code has to reach the caller, or a run
+  // with failing tests exits 0 and CI reports it as passing.
   describe('exit codes', () => {
     describe('from start script command', () => {
       it('exits with code 22', async () => {
