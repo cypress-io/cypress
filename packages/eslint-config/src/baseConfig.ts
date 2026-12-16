@@ -236,6 +236,14 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   },
 
   {
+    // Sync fs only matters where it blocks the event loop of a Cypress run; in tests it doesn't
+    files: testFiles,
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
+
+  {
     // rules that are gold standard, but have many violations. The ones set to
     // `off` here should be re-enabled once their violations are fixed; that
     // work is tracked in https://github.com/cypress-io/cypress/issues/35250
