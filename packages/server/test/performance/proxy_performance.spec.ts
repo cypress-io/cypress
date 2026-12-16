@@ -17,6 +17,7 @@ import { CA } from '@packages/https-proxy'
 import { setupFullConfigWithDefaults } from '@packages/config'
 import { getCtx, setCtx, clearCtx, makeDataContext } from '../../lib/makeDataContext'
 import { ServerBase } from '../../lib/server-base'
+import type { Cfg } from '../../lib/project-base'
 import { SocketE2E } from '../../lib/socket-e2e'
 import chrome from '../../lib/browsers/chrome'
 import type { Browser } from '../../lib/browsers/types'
@@ -251,7 +252,7 @@ const startLatencyOrigin = (cert: string, key: string) => {
 
   server.on('request', (req, res) => {
     if (req.url.startsWith('/files/')) {
-      return setTimeout(() => {
+      setTimeout(() => {
         if (res.writableEnded || res.destroyed || (res.stream && res.stream.destroyed)) {
           return
         }
@@ -265,6 +266,8 @@ const startLatencyOrigin = (cert: string, key: string) => {
         res.setHeader('cache-control', 'max-age=600')
         res.end(imageBody)
       }, HTTP2_LATENCY_ORIGIN_DELAY_MS)
+
+      return
     }
 
     res.setHeader('content-type', 'text/html')
@@ -547,16 +550,18 @@ const runBrowserTest = async (urlUnderTest: string, testCase: TestCase, { onHar,
   const storeHar = Promise.method((name, har) => {
     const artifacts = process.env.CIRCLE_ARTIFACTS
 
-    if (artifacts) {
-      return fse.ensureDir(artifacts)
-      .then(() => {
-        const pathToFile = path.join(artifacts, sanitizeFilename(`${name}.har`))
-
-        debug('saving har to path:', pathToFile)
-
-        return fse.writeJson(pathToFile, har)
-      })
+    if (!artifacts) {
+      return
     }
+
+    return fse.ensureDir(artifacts)
+    .then(() => {
+      const pathToFile = path.join(artifacts, sanitizeFilename(`${name}.har`))
+
+      debug('saving har to path:', pathToFile)
+
+      return fse.writeJson(pathToFile, har)
+    })
   })
 
   const runHar = () => {
@@ -689,7 +694,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
   })
 
   beforeAll(function () {
-    setCtx(makeDataContext({}))
+    setCtx(makeDataContext({ mode: 'open', modeOptions: {} }))
 
     return Promise.try(() => {
       const getFilesByGlob = (...args: Parameters<ReturnType<typeof getCtx>['file']['getFilesByGlob']>) => getCtx().file.getFilesByGlob(...args)
@@ -723,11 +728,15 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
             config: {
               supportFile: false,
             },
-          }, getFilesByGlob).then((config) => {
-            config.port = ports.cyProxy
+          }, getFilesByGlob).then((fullConfig) => {
+            fullConfig.port = ports.cyProxy
 
             // turn off morgan
-            config.morgan = false
+            fullConfig.morgan = false
+
+            // Safe because ProjectBase.initializeConfig builds the Cfg it hands
+            // ServerBase the same way: the full config plus the testing type
+            const config = { ...fullConfig, testingType: 'e2e' } as Cfg
 
             cyServer = new ServerBase(config)
 
@@ -760,11 +769,14 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
               },
             }, getFilesByGlob)
           })
-          .then((config) => {
+          .then((fullConfig) => {
             // the browser never connects to this server — interception
             // happens over the CDP connection — but open() has to bind a port
-            config.port = 0
-            config.morgan = false
+            fullConfig.port = 0
+            fullConfig.morgan = false
+
+            // Safe because of the same ProjectBase.initializeConfig shape as above
+            const config = { ...fullConfig, testingType: 'e2e' } as Cfg
 
             proxyDisabledServer = new ServerBase(config)
 
