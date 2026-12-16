@@ -67,7 +67,6 @@ describe('CDP Clients', () => {
             return
           }
 
-          // ACK back if we have a msg.id
           if (msg.id) {
             if (messageResponse) {
               const message = await messageResponse.promise
@@ -134,11 +133,11 @@ describe('CDP Clients', () => {
     const sessionId = 'abc123'
     const method = `Network.responseReceived`
     const sessionDeferred = Promise.withResolvers<void>()
-    const sessionCb = vi.fn(sessionDeferred.resolve)
+    const sessionCb = vi.fn(() => sessionDeferred.resolve())
     const eventDeferred = Promise.withResolvers<void>()
-    const eventCb = vi.fn(eventDeferred.resolve)
+    const eventCb = vi.fn(() => eventDeferred.resolve())
     const globalDeferred = Promise.withResolvers<void>()
-    const globalCb = vi.fn(globalDeferred.resolve)
+    const globalCb = vi.fn(() => globalDeferred.resolve())
     const params = { foo: 'bar' }
 
     criClient = await CriClient.create({
@@ -272,8 +271,8 @@ describe('CDP Clients', () => {
         command: 'DOM.getDocument',
         params: { depth: -1 },
       }
-      let reconnectPromise = Promise.withResolvers()
-      let commandSent = Promise.withResolvers()
+      let reconnectPromise = Promise.withResolvers<void>()
+      let commandSent = Promise.withResolvers<void>()
       const reconnectOnThirdTry = mockOnThirdCall(async () => {
         wsSrv = await startWsServer((ws) => {
         })
@@ -312,7 +311,6 @@ describe('CDP Clients', () => {
 
       reconnectPromise = Promise.withResolvers()
 
-      // set up response value
       messageResponse = Promise.withResolvers()
 
       neverAck = false
@@ -327,8 +325,8 @@ describe('CDP Clients', () => {
     })
 
     it('reattaches subscriptions, reenables enablements, and sends pending commands on reconnect', async () => {
-      const reconnectPromise = Promise.withResolvers()
-      let commandSent = Promise.withResolvers()
+      const reconnectPromise = Promise.withResolvers<void>()
+      let commandSent = Promise.withResolvers<void>()
       let wsClient
       const reconnectOnThirdTry = mockOnThirdCall(async () => {
         wsSrv = await startWsServer((ws) => {
@@ -374,8 +372,6 @@ describe('CDP Clients', () => {
         networkResponseSubscription,
       ]
 
-      // initialize state
-
       for (const { command, params } of enablements) {
         await criClient.send(command, params)
       }
@@ -401,10 +397,9 @@ describe('CDP Clients', () => {
       }
 
       onMessage.mockClear()
-      // disconnect the websocket, causing enqueued commands to be enqueued
+      // disconnect the websocket while the commands are in flight, so they are enqueued for retry
       await Promise.all([clientDisconnected(), closeWsServer()])
 
-      // re-enable responses from underlying CDP
       neverAck = false
 
       // CriClient should now retry to connect, and succeed on the third try. Wait for reconnect.
