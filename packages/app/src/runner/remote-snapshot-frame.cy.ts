@@ -94,4 +94,81 @@ describe('RemoteSnapshotFrame', () => {
       expect(frame.isLoading).to.eq(false)
     })
   })
+
+  it('settles once the snapshot last asked for is drawn, not the one it replaced', () => {
+    const client = createRemoteSnapshotClient('__cypress')
+    const deliveries: Array<(snapshot: RemoteSnapshotDocument) => void> = []
+
+    cy.stub(client, 'get').callsFake(() => {
+      return new Promise<RemoteSnapshotDocument>((resolve) => {
+        deliveries.push(resolve)
+      })
+    })
+
+    const frame = new RemoteSnapshotFrame((html, attrs) => Cypress.$<HTMLIFrameElement>(html, attrs), 'snapshot', client, cy.stub())
+
+    Cypress.$(document.body).append(frame.$iframe)
+
+    let settled = false
+
+    void frame.show({ remote: { id: Promise.resolve('0b6e2d9a-4c1f-4e7b-8a3d-6f9c2e1b5a7d'), subjectOutsideAutDocument: false } }, {})
+    void frame.show({ remote: { id: Promise.resolve('7d3a9f1c-5e2b-4c8d-9a6e-3b1f7c4d2e8a'), subjectOutsideAutDocument: false } }, {})
+    void frame.settled(5000).then(() => {
+      settled = true
+    })
+
+    cy.wrap(deliveries).should('have.length', 2)
+    cy.then(() => {
+      deliveries[0](page('<p>Draft</p>'))
+
+      // the replaced render finishes in microtasks, all of which run before this
+      return new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    cy.then(() => {
+      expect(settled, 'while the newer snapshot is still loading').to.eq(false)
+
+      deliveries[1](page('<p>Published</p>'))
+    })
+
+    cy.wrap(() => settled).invoke('call').should('eq', true)
+    cy.then(() => {
+      expect(frame.$iframe[0].contentDocument?.body.textContent).to.eq('Published')
+      expect(frame.$iframe.css('visibility')).to.eq('visible')
+    })
+  })
+
+  it('settles with why the snapshot last asked for can\'t be shown', () => {
+    const client = createRemoteSnapshotClient('__cypress')
+
+    cy.stub(client, 'get').rejects(new Error('it is no longer stored'))
+
+    const frame = new RemoteSnapshotFrame((html, attrs) => Cypress.$<HTMLIFrameElement>(html, attrs), 'snapshot', client, cy.stub())
+
+    Cypress.$(document.body).append(frame.$iframe)
+
+    void frame.show({ remote: { id: Promise.resolve('5c2e8f1a-9d4b-4a7e-8c3f-2b6d1e9a4c7f'), subjectOutsideAutDocument: false } }, {})
+
+    cy.wrap(frame.settled(5000)).should('eq', 'it is no longer stored')
+  })
+
+  it('settles with a timeout for a snapshot that doesn\'t load in time', () => {
+    const client = createRemoteSnapshotClient('__cypress')
+
+    cy.stub(client, 'get').returns(new Promise(() => {}))
+    cy.clock()
+
+    const frame = new RemoteSnapshotFrame((html, attrs) => Cypress.$<HTMLIFrameElement>(html, attrs), 'snapshot', client, cy.stub())
+
+    Cypress.$(document.body).append(frame.$iframe)
+
+    cy.then(() => {
+      void frame.show({ remote: { id: Promise.resolve('9e4a2c7b-1f5d-4b8e-a3c6-7d2f9b1e5a8c'), subjectOutsideAutDocument: false } }, {})
+
+      const settled = frame.settled(5000)
+
+      cy.tick(5000)
+      cy.wrap(settled).should('eq', 'it didn\'t load within 5 seconds')
+    })
+  })
 })

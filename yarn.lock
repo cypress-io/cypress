@@ -2554,10 +2554,17 @@
     tailwindcss "^3.4.3"
     tailwindcss-hocus "^0.0.7"
 
-"@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.37.0", "@cypress-design/icon-registry@^1.5.1":
+"@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.5.1":
   version "1.37.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-1.37.0.tgz#372a1d226093c798e83ecffa72ed368dc5807bfd"
   integrity sha512-UbRQsv86VN7DU7O0MBQmae2p4n+0R5PEAp+GrMvVpHEPXFFDQEO888NtJxYr8WCHsuT/CxIey4m2oxnx3YiyyQ==
+  dependencies:
+    "@cypress-design/color-constants" "^1.1.0"
+
+"@cypress-design/icon-registry@^3.9.0":
+  version "3.9.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-3.9.0.tgz#9bba760ae4e8cc63b14e3490f0b59cca7a2350f6"
+  integrity sha512-cEEE/tPSnTCgL4/e9H80o/DPSF2GLPpH8m0Fg3bj7yOTTbZskpLp8aGJ4XQEKWoZ8ao0MToHWgUWcfEpFYl6cg==
   dependencies:
     "@cypress-design/color-constants" "^1.1.0"
 
@@ -2568,12 +2575,12 @@
   dependencies:
     clsx "^2.1.1"
 
-"@cypress-design/react-icon@^1.37.0":
-  version "1.37.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-1.37.0.tgz#427fa90bd6c8788f977e63c44d92b289c849b6dc"
-  integrity sha512-PzmNNZE2+JkdYhvrO4HQaveZiHH+AO5lD7e44Vw3adSRcHqNoXfF3fGOe/5RW7YZii6M4VHvSvQRiJCELEpOGQ==
+"@cypress-design/react-icon@^3.9.0":
+  version "3.9.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-3.9.0.tgz#13eaf295245f87cdcc155607eaa625ec65ae068e"
+  integrity sha512-UBPlkZ3yuglCFcUl6y//tUEbNNfOUGjm0TxxSjUr3343VHEKWmo81jv7698cveSyuJDKFzScqIrzm53UzVAZnA==
   dependencies:
-    "@cypress-design/icon-registry" "^1.37.0"
+    "@cypress-design/icon-registry" "^3.9.0"
     clsx "^2.1.1"
 
 "@cypress-design/vue-button@^1.13.0":
@@ -9265,7 +9272,7 @@
   dependencies:
     "@types/node" "*"
 
-"@types/qs@*":
+"@types/qs@*", "@types/qs@6.9.6":
   version "6.9.6"
   resolved "https://registry.yarnpkg.com/@types/qs/-/qs-6.9.6.tgz#df9c3c8b31a247ec315e6996566be3171df4b3b1"
   integrity sha512-0/HnwIfW4ki2D8L8c9GVcG5I72s9jP5GSLVF0VIXDW00kmIpA6O33G7a8n59Tmh7Nz0WUC3rSb7PTY/sdW2JzA==
@@ -14676,7 +14683,7 @@ default-browser-id@^5.0.0:
   resolved "https://registry.yarnpkg.com/default-browser-id/-/default-browser-id-5.0.0.tgz#a1d98bf960c15082d8a3fa69e83150ccccc3af26"
   integrity sha512-A6p/pu/6fyBcA1TRz/GqWYPViplrftcW2gZC9q79ngNCKAeR/X3gcEdXQHl4KNXV+3wgIJ1CPkJQ3IHM6lcsyA==
 
-default-browser@^5.2.1, default-browser@^5.5.1:
+default-browser@^5.5.1:
   version "5.5.1"
   resolved "https://registry.yarnpkg.com/default-browser/-/default-browser-5.5.1.tgz#1790affc52680fbb11e17cab2752d69aa2a37d2c"
   integrity sha512-m1pAzaJgZ/gssEqlOhJkPJp8Xly7QyW6xcrkUa2KKcDeDSEMP7X8xipU3snUcfisTQx0w1AGae+9UtJSfVnXGw==
@@ -15480,15 +15487,15 @@ end-of-stream@^1.0.0, end-of-stream@^1.1.0, end-of-stream@^1.4.1:
   dependencies:
     once "^1.4.0"
 
-engine.io-client@6.6.6, engine.io-client@~6.6.1:
-  version "6.6.6"
-  resolved "https://registry.yarnpkg.com/engine.io-client/-/engine.io-client-6.6.6.tgz#8a8f1e451b1f6d4acf413305445e42133d1cbe9a"
-  integrity sha512-iY6QdftLQ9pyiPoX082bpf/u1UewnOaJrtJIF9T0++QB34lZrj0uP+Q/bj8AlUsAxqhnkTV2BS8SBZSxOmoV5Q==
+engine.io-client@6.6.9, engine.io-client@~6.6.1:
+  version "6.6.9"
+  resolved "https://registry.yarnpkg.com/engine.io-client/-/engine.io-client-6.6.9.tgz#867e14cd9a6b4b36e531d8bc133983118b335040"
+  integrity sha512-SW56tqPLLcpG30Jgq0wWmVrV7RPNmREu7H4u0OAxU8XBcuZW8QAZdILWX/tJlX1QrfzhbSU5Zdk5QQEuwuTqOQ==
   dependencies:
     "@socket.io/component-emitter" "~3.1.0"
     debug "~4.4.1"
     engine.io-parser "~5.2.1"
-    ws "~8.21.0"
+    ws "^8.23.0"
     xmlhttprequest-ssl "~2.1.1"
 
 engine.io-parser@5.2.3, engine.io-parser@~5.2.1:
@@ -24475,17 +24482,7 @@ onigasm@2.2.5, onigasm@^2.2.5:
   dependencies:
     lru-cache "^5.1.1"
 
-open@^10.0.3:
-  version "10.1.0"
-  resolved "https://registry.yarnpkg.com/open/-/open-10.1.0.tgz#a7795e6e5d519abe4286d9937bb24b51122598e1"
-  integrity sha512-mnkeQ1qP5Ue2wd+aivTD3NHd/lZ96Lu0jgf0pwktLPtx6cTZiH7tyeGRRHs0zX0rbrahXPnXlUnbeXyaBBuIaw==
-  dependencies:
-    default-browser "^5.2.1"
-    define-lazy-prop "^3.0.0"
-    is-inside-container "^1.0.0"
-    is-wsl "^3.1.0"
-
-open@^11.0.0:
+open@^10.0.3, open@^11.0.0, open@^11.0.4:
   version "11.0.4"
   resolved "https://registry.yarnpkg.com/open/-/open-11.0.4.tgz#10d20dfdb558c71e5149b2d789ad6995caf697ca"
   integrity sha512-++Zlftm0kVLPmzC06t6epuWmcRMDbI4z5P3NNX979WA/k23+NtSOynEGzsVfZwguKw2mi5umVgnBlJQMwRz4Pg==
@@ -25920,6 +25917,11 @@ prettier@2.8.8, prettier@^2.0.1, prettier@^2.8.8:
   version "2.8.8"
   resolved "https://registry.yarnpkg.com/prettier/-/prettier-2.8.8.tgz#e8c5d7e98a4305ffe3de2e1fc4aca1a71c28b1da"
   integrity sha512-tdN8qQGvNjw4CHbY+XXk0JgCXn9QiF21a55rBe5LJAU+kDyC4WQn4+awm2Xfk2lQMk5fKup9XgzTZtGkjBdP9Q==
+
+prettier@3.10.1:
+  version "3.10.1"
+  resolved "https://registry.yarnpkg.com/prettier/-/prettier-3.10.1.tgz#00b1c1872f9650ec22093d5bdafdca0fe6760f77"
+  integrity sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==
 
 pretty-bytes@^5.6.0:
   version "5.6.0"
@@ -28637,12 +28639,12 @@ snapdragon@^0.8.1:
     use "^3.1.0"
 
 socket.io-adapter@~2.5.2:
-  version "2.5.8"
-  resolved "https://registry.yarnpkg.com/socket.io-adapter/-/socket.io-adapter-2.5.8.tgz#c9fcabf602dbd5b09258ca98e5ec6a7ae4360698"
-  integrity sha512-6Oy52pbg+kvdCVvjcN+FnY7BvxZ7cIHNScbvztT/It5d0vbwoJoVZmF2gjJmnV0/4WlXRfG15zc45ySk9Ah8bw==
+  version "2.5.9"
+  resolved "https://registry.yarnpkg.com/socket.io-adapter/-/socket.io-adapter-2.5.9.tgz#a5225bfb706a5c96fd9a0bfbe0e4224a8145bfa8"
+  integrity sha512-SEuWaysGaqPiGApa6nvwVI5u/7k0U6em6XF4A4RbR8GY1kZUbNDAzw6v9HK/cZ0UQFcdayjLjBYxKjaB1/yPQw==
   dependencies:
     debug "~4.4.1"
-    ws "~8.21.0"
+    ws "^8.23.0"
 
 socket.io-client@4.8.3:
   version "4.8.3"
@@ -32418,10 +32420,10 @@ write-pkg@4.0.0:
     type-fest "^0.4.1"
     write-json-file "^3.2.0"
 
-ws@5.2.4:
-  version "5.2.4"
-  resolved "https://registry.yarnpkg.com/ws/-/ws-5.2.4.tgz#c7bea9f1cfb5f410de50e70e82662e562113f9a7"
-  integrity sha512-fFCejsuC8f9kOSu9FYaOw8CdO68O3h5v0lg4p74o8JqWpwTf9tniOD+nOB78aWoVSS6WptVUmDrp/KPsMVBWFQ==
+ws@5.2.8:
+  version "5.2.8"
+  resolved "https://registry.yarnpkg.com/ws/-/ws-5.2.8.tgz#73983790af3b5a028b1325ef8313dab071146025"
+  integrity sha512-1uiA1nkfmkDNNEvLlBWhjbjVykN+sgSdYGzxkx/3FZAuoh9HP3SoCLD+nndVScRuaSOsNhtoZTnthunngKkhRQ==
   dependencies:
     async-limiter "~1.0.0"
 
@@ -32439,11 +32441,6 @@ ws@^8.17.1, ws@^8.18.0, ws@^8.18.3, ws@^8.20.0, ws@^8.21.0, ws@^8.21.3, ws@^8.22
   version "8.23.2"
   resolved "https://registry.yarnpkg.com/ws/-/ws-8.23.2.tgz#89f3d8190079bc1ee97e093d4c8954feb5df523b"
   integrity sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==
-
-ws@~8.21.0:
-  version "8.21.3"
-  resolved "https://registry.yarnpkg.com/ws/-/ws-8.21.3.tgz#660b4faddb6a3e575c86e078126919961f4de4fc"
-  integrity sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==
 
 wsl-utils@^1.0.0:
   version "1.0.1"

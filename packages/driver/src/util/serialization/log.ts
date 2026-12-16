@@ -120,7 +120,7 @@ const preprocessObjectLikeForSerialization = (props, attemptToSerializeFunctions
     const objWithPossiblySerializableProps = _.pickBy(props, (value) => {
       const isSerializable = isSerializableInCurrentBrowser(value)
 
-      if (!isSerializable && $dom.isDom(value) || _.isFunction(value) || _.isObject(value)) {
+      if ((!isSerializable && $dom.isDom(value)) || _.isFunction(value) || _.isObject(value)) {
         return true
       }
 

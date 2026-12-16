@@ -31,6 +31,7 @@ describe('src/cy/commands/misc', () => {
         return null
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately', function (done) {
         cy.on('log:added', (attrs, log) => {
           if (log.get('name') === 'log') {
@@ -269,9 +270,9 @@ describe('src/cy/commands/misc', () => {
         })
 
         const timeoutPromise = new Promise((resolve) => {
-          setTimeout((() => {
+          setTimeout(() => {
             resolve(null)
-          }), 200)
+          }, 200)
         })
 
         cy.wrap(timeoutPromise)
@@ -288,9 +289,9 @@ describe('src/cy/commands/misc', () => {
         })
 
         const timeoutPromise = new Promise((resolve) => {
-          setTimeout((() => {
+          setTimeout(() => {
             resolve(null)
-          }), 200)
+          }, 200)
         })
 
         cy.wrap(timeoutPromise, { timeout: 100 })

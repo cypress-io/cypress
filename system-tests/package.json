@@ -101,7 +101,7 @@
     "supertest": "4.0.2",
     "systeminformation": "^5.33.16",
     "tree-kill": "1.2.2",
-    "ws": "5.2.4"
+    "ws": "5.2.8"
   },
   "nx": {
     "targets": {

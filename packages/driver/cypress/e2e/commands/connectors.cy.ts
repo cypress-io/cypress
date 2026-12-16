@@ -1215,7 +1215,7 @@ describe('src/cy/commands/connectors', () => {
         cy.wrap({ '0': 'whoa' }).its(0).should('eq', 'whoa')
 
         // eslint-disable-next-line no-sparse-arrays
-        cy.wrap([/*empty*/, 'spooky']).its(0).should('not.exist')
+        cy.wrap([/* empty */, 'spooky']).its(0).should('not.exist')
       })
 
       it('reduces into dot separated values', () => {
@@ -1448,6 +1448,7 @@ describe('src/cy/commands/connectors', () => {
           })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('logs immediately before resolving', (done) => {
           cy.on('log:added', (attrs, log) => {
             if (log.get('name') === 'its') {
@@ -1732,7 +1733,7 @@ describe('src/cy/commands/connectors', () => {
           cy.wrap(obj).its('foo.bar.baz.fizz')
         });
 
-        [null/*, undefined*/].forEach((val) => {
+        [null/* , undefined */].forEach((val) => {
           it(`throws on traversed '${val}' subject`, (done) => {
             cy.on('fail', (err) => {
               expect(err.message).to.include(`Timed out retrying after 100ms: \`cy.its()\` errored because the property: \`a.b\` returned a \`${val}\` value.`)

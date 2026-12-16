@@ -8,6 +8,8 @@ import type { IncomingMessage } from 'http'
 
 vi.mock('../../lib/ca')
 
+type OnError = (err: Error, socket: Socket, head: Buffer, port: string) => void
+
 describe('lib/server', () => {
   let port: number
   let ca: CA
@@ -52,66 +54,64 @@ describe('lib/server', () => {
       socket.destroy = vi.fn()
       const head: Buffer = Buffer.from('')
 
-      return new Promise<void>(async (resolve) => {
-        const onError = function (err: Error, socket2: Socket, head2: Buffer, port: string) {
-          expect(err.message).toEqual('connect ECONNREFUSED 127.0.0.1:8444')
-
-          expect(socket).toEqual(socket2)
-          expect(head).toEqual(head2)
-          expect(port).toEqual('8444')
-
-          expect(socket.destroy).toHaveBeenCalledOnce()
-
-          resolve()
-        }
-
-        const srv = await setup({ onError })
-
-        srv._makeConnection(socket, head, '8444', 'localhost')
+      let onError!: OnError
+      const onErrorArgs = new Promise<Parameters<OnError>>((resolve) => {
+        onError = (...args) => resolve(args)
       })
+
+      const srv = await setup({ onError })
+
+      srv._makeConnection(socket, head, '8444', 'localhost')
+
+      const [err, socket2, head2, port] = await onErrorArgs
+
+      expect(err.message).toEqual('connect ECONNREFUSED 127.0.0.1:8444')
+
+      expect(socket).toEqual(socket2)
+      expect(head).toEqual(head2)
+      expect(port).toEqual('8444')
+
+      expect(socket.destroy).toHaveBeenCalledOnce()
     })
 
     // https://github.com/cypress-io/cypress/issues/3250
-    it('does not crash when an erroneous URL is provided, just destroys socket', function () {
+    it('does not crash when an erroneous URL is provided, just destroys socket', async function () {
       const socket = new EE() as Socket
 
       socket.destroy = vi.fn()
       const head: Buffer = Buffer.from('')
 
-      return new Promise<void>(async (resolve) => {
-        const onError = function (err: Error, socket2: Socket, head2: Buffer, port: string) {
-          expect(err.message).toEqual('getaddrinfo ENOTFOUND %7Balgolia_application_id%7D-dsn.algolia.net')
-
-          expect(socket).toEqual(socket2)
-          expect(head).toEqual(head2)
-          expect(port).toEqual('443')
-
-          expect(socket.destroy).toHaveBeenCalledOnce()
-
-          resolve()
-        }
-
-        const srv = await setup({ onError })
-
-        srv._makeConnection(socket, head, '443', '%7Balgolia_application_id%7D-dsn.algolia.net')
+      let onError!: OnError
+      const onErrorArgs = new Promise<Parameters<OnError>>((resolve) => {
+        onError = (...args) => resolve(args)
       })
+
+      const srv = await setup({ onError })
+
+      srv._makeConnection(socket, head, '443', '%7Balgolia_application_id%7D-dsn.algolia.net')
+
+      const [err, socket2, head2, port] = await onErrorArgs
+
+      expect(err.message).toEqual('getaddrinfo ENOTFOUND %7Balgolia_application_id%7D-dsn.algolia.net')
+
+      expect(socket).toEqual(socket2)
+      expect(head).toEqual(head2)
+      expect(port).toEqual('443')
+
+      expect(socket.destroy).toHaveBeenCalledOnce()
     })
 
     // https://github.com/cypress-io/cypress/issues/9220
-    it('does not crash when a blank URL is parsed and instead only destroys the socket', function () {
+    it('does not crash when a blank URL is parsed and instead only destroys the socket', async function () {
       const socket = new EE() as Socket
 
       socket.destroy = vi.fn()
       const head: Buffer = Buffer.from('')
 
-      return new Promise<void>(async (resolve) => {
-        const srv = await setup()
+      const srv = await setup()
 
-        srv.connect({ url: '%20:443' } as IncomingMessage, socket, head)
-        expect(socket.destroy).toHaveBeenCalledOnce()
-
-        resolve()
-      })
+      srv.connect({ url: '%20:443' } as IncomingMessage, socket, head)
+      expect(socket.destroy).toHaveBeenCalledOnce()
     })
   })
 })

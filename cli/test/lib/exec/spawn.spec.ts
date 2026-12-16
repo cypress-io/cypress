@@ -670,6 +670,14 @@ describe('lib/exec/spawn', function () {
       })
     })
 
+    it('rejects, without spawning, when the binary path cannot be resolved for the platform', async () => {
+      vi.mocked(os.platform).mockReturnValue('aix')
+      vi.stubEnv('ELECTRON_RUN_AS_NODE', '1')
+
+      await expect(start('--foo')).rejects.toThrow('Platform: "aix" is not supported.')
+      expect(cp.spawn).not.toHaveBeenCalled()
+    })
+
     it('rejects with error from spawn', async () => {
       const msg = 'the error message'
 

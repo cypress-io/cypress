@@ -26,7 +26,7 @@ if (process.env.CYPRESS_INTERNAL_VITE_DEV) {
   process.env.CYPRESS_INTERNAL_VITE_LAUNCHPAD_PORT ??= '3001'
 }
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                      Local Development Workflow
  *  * `yarn dev` is your primary command for getting work done
  *------------------------------------------------------------------------**/
@@ -108,7 +108,7 @@ gulp.task(
 
 gulp.task('open', startCypressWatch)
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                            Static Builds
  *  Tasks that aren't watched. Usually composed together with other tasks.
  *------------------------------------------------------------------------**/
@@ -129,7 +129,7 @@ gulp.task('watchForE2E', gulp.series(
   ),
 ))
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                         Launchpad Testing
  * This task builds and hosts the launchpad as if it was a static website.
  * In production, this app would be served over the file:// protocol via
@@ -214,7 +214,7 @@ gulp.task('cyOpenAppE2E', gulp.series(
   cyOpenApp,
 ))
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                             Utilities
  *
  * makePackage: Scaffolds a new package in the packages/ directory
@@ -222,7 +222,7 @@ gulp.task('cyOpenAppE2E', gulp.series(
 
 gulp.task(makePackage)
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                             Internal / Test / Debug
  *
  * Tasks that are typically composed into other workflows, but are exposed

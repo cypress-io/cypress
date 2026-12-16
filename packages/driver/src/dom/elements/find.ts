@@ -36,7 +36,7 @@ export const getAllParents = (el: HTMLElement, untilSelectorOrEl?: string | HTML
   const collectParents = (parents, node) => {
     const parent = getParentNode(node)
 
-    if (!parent || untilSelectorOrEl && $(parent).is(untilSelectorOrEl)) {
+    if (!parent || (untilSelectorOrEl && $(parent).is(untilSelectorOrEl))) {
       return parents
     }
 
@@ -253,7 +253,7 @@ export const getElements = ($el) => {
 // Example:
 // button:cy-contains("Login")
 $.expr.pseudos['cy-contains'] = $.expr.createPseudo((text) => {
-  text = JSON.parse(`"${ text }"`)
+  text = JSON.parse(`"${text}"`)
 
   return function (elem) {
     const testText = normalizeWhitespaces(elem)
@@ -265,7 +265,7 @@ $.expr.pseudos['cy-contains'] = $.expr.createPseudo((text) => {
 // Example:
 // .login-button:cy-contains-insensitive("login")
 $.expr.pseudos['cy-contains-insensitive'] = $.expr.createPseudo((text) => {
-  text = JSON.parse(`"${ text }"`)
+  text = JSON.parse(`"${text}"`)
 
   return function (elem) {
     let testText = normalizeWhitespaces(elem)

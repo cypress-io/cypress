@@ -1537,9 +1537,9 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
                 if (isOk && details.isHtml) {
                   const originsMatchByPolicy = this._documentDomainInjection.urlsMatch(primaryRemoteState.origin, newUrl || '')
 
-                  const urlDoesNotMatchPolicyBasedOnDomain = options.hasAlreadyVisitedUrl
-                    && !originsMatchByPolicy
-                    || options.isFromSpecBridge
+                  const urlDoesNotMatchPolicyBasedOnDomain = (options.hasAlreadyVisitedUrl
+                    && !originsMatchByPolicy)
+                  || options.isFromSpecBridge
 
                   debug('urlDoesNotMatchPolicy?: %o', {
                     urlDoesNotMatchPolicyBasedOnDomain,

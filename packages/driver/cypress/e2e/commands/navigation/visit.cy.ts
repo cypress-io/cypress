@@ -210,6 +210,7 @@ describe('src/cy/commands/navigation', () => {
 
     // https://github.com/cypress-io/cypress/issues/14445
     // FIXME: fix flaky test (webkit): https://github.com/cypress-io/cypress/issues/24600
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('should eventually fail on assertion despite redirects', { browser: '!webkit' }, (done) => {
       let hasDoneBeenCalled = false
 
@@ -420,6 +421,7 @@ describe('src/cy/commands/navigation', () => {
         .withArgs([], 'pending').returns(4)
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits preserve:run:state with title + fn', (done) => {
         const obj = {
           currentId: 'r2',
@@ -455,6 +457,7 @@ describe('src/cy/commands/navigation', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('replaces window.location when origins don\'t match', (done) => {
         const fn = function (str, win) {
           const isEqual = win === top?.window

@@ -28,9 +28,11 @@ A change to the driver, the runner's injection scripts, the proxy, or browser au
 - **An AUT on another origin gets the cookies it would have as top**, as inside `cy.origin` with the legacy driver. The proxy keeps its cookies in its own jar and attaches them to the AUT's requests. The AUT script backs `document.cookie` with a copy of that jar, sends `document.cookie` writes to it, and reports each `fetch` / XHR's credentials mode before the request goes out. Legacy does this from the cross-origin bootstrap over `postMessage` to the runner; the experimental driver's script uses internal routes on the page's own origin (`/__cypress/remote/*`), since nothing in the page can reach the runner. The differences:
   - `document.cookie` doesn't include HttpOnly cookies. The legacy cross-origin bootstrap includes them.
   - Only the AUT's own document is covered. An iframe inside a cross-site AUT gets the browser's third-party cookie rules.
-  - `cy.document().its('cookie')` reads the browser's `document.cookie`, not the page's (see `.its()` and `.invoke()` under Commands).
+  - `cy.document().its('cookie')` and `.invoke()` of `cookie` fail with an error that names `cy.getCookie()`, `cy.getCookies()`, `cy.setCookie()` and `cy.clearCookie()`. They would read the browser's `document.cookie`, which can differ from the page's either way (see `.its()` and `.invoke()` under Commands).
   - Each `fetch` / XHR waits for one round trip to Cypress before it is sent, as legacy's does. A synchronous XHR doesn't, so it gets the default credentials, as in legacy.
   - With `experimentalCspAllowList`, a `connect-src` that excludes the page's own origin blocks the internal routes, so the page's cookies fall back to the browser's third-party rules.
+
+- **`cy.session`, test isolation and the storage commands use the AUT's origin, not the runner's.** The runner's own origin is never cleared, saved or restored. `'currentOrigin'` means the origin of the last http(s) page the AUT loaded, or `baseUrl`'s before the AUT loads one. Test isolation always clears that origin and `baseUrl`'s, along with the origins the proxy saw render HTML. Legacy reads and writes its current origin's storage directly. The experimental driver goes through the same hidden iframe it uses for every other origin, so each origin it can't reach adds up to 2 seconds and logs a warning.
 
 ## Commands
 
@@ -39,7 +41,7 @@ A change to the driver, the runner's injection scripts, the proxy, or browser au
 | | Commands |
 | --- | --- |
 | **Work** | `cy.get` (including `includeShadowDom`), `.find`, `.eq`, `.contains` (including `includeShadowDom`), every other traversal (`.first`, `.last`, `.filter`, `.not`, `.children`, `.parent`, `.parents`, `.parentsUntil`, `.closest`, `.siblings`, `.next`, `.nextAll`, `.nextUntil`, `.prev`, `.prevAll`, `.prevUntil`), `.shadow`, `.frame`, `cy.tab`, `cy.root`, `cy.focused`, `cy.document`, `cy.getByRole`, aliases (`.as` / `cy.get('@alias')`), `.should`, `.then`, `.each`, `.within`, `.its`, `.invoke`, `.click`, `.dblclick`, `.rightclick`, `.type`, `.clear`, `.check`, `.uncheck`, `.select`, `.selectFile`, `.focus`, `.blur`, `.submit`, `.trigger`, `.scrollIntoView`, `.scrollTo` (an element or the window), `cy.visit`, `cy.reload`, `cy.go`, `cy.url`, `cy.location`, `cy.hash`, `cy.title`, `cy.viewport`, `cy.session`, `cy.screenshot` and `.screenshot`, every cookie command, every storage command, `cy.press`, `cy.evaluate` |
-| **Not available** | `cy.origin` fails with an error: the experimental driver runs commands against a cross-origin AUT directly, so tests drop it and run its commands in place. |
+| **Not available** | `cy.origin` fails with an error: the experimental driver runs commands against a cross-origin AUT directly, so tests drop it and run its commands in place. `cy.prompt` fails with an error as soon as it's called, without waiting for its Cloud code to download: that code reads the AUT the way the legacy driver does, which a cross-origin AUT doesn't allow. Support is planned for a later release; until then, run `cy.prompt` tests with `experimentalDriver` off. |
 | **Limited** | `cy.window` yields a window locator, for `cy.stub` / `cy.spy` (see below). `.should` and `.and` can't take a callback when the subject is a locator. |
 
 Unchanged by the experimental driver, and so not probed: commands that never touch the AUT (`cy.request`, `cy.intercept`, `cy.wait`, `cy.task`, `cy.exec`, `cy.fixture`, `cy.readFile`, `cy.writeFile`, `cy.log`, `cy.wrap`, `.spread`, `cy.debug`, `cy.pause`), and limits WebKit already has with the legacy driver (`cy.press` and `cy.origin` aren't supported there).
@@ -56,7 +58,7 @@ Where the commands that work behave differently from the legacy driver:
   - Locators are plain, frozen objects that survive JSON, so `.as()` aliases and `cy.task` round trips keep them. Their steps aren't a public format.
 - **`cy.document()`'s locator** chains `.its()` and `.invoke()`, which read the document itself (`cy.document().its('title')`), and `.find()`, which searches it.
 - **`cy.getByRole()`** matches in the AUT, and its `name` can't be a function.
-- **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches, so `cy.document().its('cookie')` reads the browser's cookies. They act on what the locator finds rather than a jQuery object. When it finds one element they act on that element, so `cy.get('#foo').invoke('getBoundingClientRect')` calls its method. When it finds several they act on an array of them, so `cy.get('li').its('length')` counts them, `cy.get('li').its('0.textContent')` reads the first, and `.its(1)` yields a locator for the second. Count the elements a query found with `.should('have.length', n)` rather than `.its('length')`, which reads a single element's own `length`, such as a `<select>`'s option count. jQuery's methods (`.invoke('text')`) aren't available. With `{ multiple: true }` (types in `cypress/types/experimental-driver`), an array has the path applied to each element and yields an array of the results, as in `.its('textContent', { multiple: true })` or `.invoke({ multiple: true }, 'getAttribute', 'id')`; on anything else it fails. Without it, an error reading an array says how to reach its elements. `.its()` on a window locator yields another window locator for that property path instead of reading the app (`cy.window().its('appStore')`), and `.invoke()` fails with an error. `.invoke()` can't take a function argument. Only elements and values that can be serialized come back:
+- **`.its()` and `.invoke()` run in the AUT**, in the agent's isolated world. They see the DOM but not the page's own JavaScript properties or the AUT script's patches. So `cy.document().its('cookie')`, or any `.its()` or `.invoke()` path that starts at the document's `cookie`, fails right away with an error that names the cookie commands, since the native getter it would read can hide cookies the page sees, such as `SameSite=Lax` ones when the AUT is cross-site, or show ones it doesn't. They act on what the locator finds rather than a jQuery object. When it finds one element they act on that element, so `cy.get('#foo').invoke('getBoundingClientRect')` calls its method. When it finds several they act on an array of them, so `cy.get('li').its('length')` counts them, `cy.get('li').its('0.textContent')` reads the first, and `.its(1)` yields a locator for the second. Count the elements a query found with `.should('have.length', n)` rather than `.its('length')`, which reads a single element's own `length`, such as a `<select>`'s option count. jQuery's methods (`.invoke('text')`) aren't available, and calling one fails with an error that suggests the element's own property or method, such as `.its('value')` for `val`, and `cy.evaluate()` for a method of that name the app defines, as a component might define `show`. A path that breaks on a property an element lacks, such as a misspelled name or one the app sets (`.its('__vue_app__')`) or a custom element's class property, fails with an error that names `cy.evaluate()`, since the isolated world can't see it; `.its()` retries it as it does any missing property. With `{ multiple: true }` (types in `cypress/types/experimental-driver`), an array has the path applied to each element and yields an array of the results, as in `.its('textContent', { multiple: true })` or `.invoke({ multiple: true }, 'getAttribute', 'id')`; on anything else it fails. Without it, an error reading an array says how to reach its elements. `.its()` on a window locator yields another window locator for that property path instead of reading the app (`cy.window().its('appStore')`), and `.invoke()` fails with an error. `.invoke()` can't take a function argument, and fails right away with an error that suggests chaining a query or using `cy.evaluate()`. Only elements and values that can be serialized come back:
   - An element or a non-empty list of elements (a jQuery object, `NodeList`, `HTMLCollection` or array of elements) yields an element locator whose steps rerun the path or call in the AUT, so it chains like any other element subject: `cy.get('input').its('form').submit()`, `cy.get('li').invoke('closest', 'ul').find('li')`. Like any locator, it finds its elements again on each use, so an `.invoke()` of a method with side effects (`.invoke('insertRow')`) calls the method again each time the locator is used. An `.invoke()` that returns the subject's own elements (`.invoke('closest', 'li')`) yields the subject. With `{ multiple: true }`, each element's result is a locator of its own.
   - Any other value comes back as a JSON copy, not the live object. An object with a `toJSON()`, such as a `DOMRect`, `Date` or `URL`, comes back as what that returns. Other objects keep their enumerable properties, including those a DOM object such as a `ValidityState`, `DOMTokenList` or `CSSStyleDeclaration` defines as getters on its prototype, but not its methods. An empty `NodeList` or `HTMLCollection`, or one holding other nodes such as text, comes back as an array, so `cy.get('table').its('rows').should('be.empty')` passes on an empty table. A node or window that isn't returned as an element keeps only its own properties. Functions become placeholders that keep their name, and an element inside another value, or one that a promise resolves to, becomes a description such as `<li#two>`.
   - An `.invoke()` whose method returns a promise yields what it resolves to, and fails if it rejects.
@@ -69,8 +71,7 @@ Where the commands that work behave differently from the legacy driver:
 - **`cy.clearLocalStorage()`** yields a window locator for `window.localStorage`, as `cy.window().its('localStorage')` does, rather than the AUT's `Storage` object.
 - **`cy.screenshot()`** has the agent scroll the AUT, add blackouts and pause animations, and the AUT script pause the AUT's timers. Its `onBeforeScreenshot` / `onAfterScreenshot` callbacks get an empty jQuery object instead of the element or the AUT's document element.
 - **`cy.$$(selector)` and `Cypress.$(selector)` fail with an error.** Without a context, jQuery searches the runner's document, not the cross-origin AUT's. Building elements from HTML (`Cypress.$('<div>')`) and wrapping elements still work.
-- **The `match` assertion** (`.should('match', selector)`) on an element locator takes a tag, `#id` and `.class` compound (`li.item#two`), a list of them, or the pseudo-classes `:visible`, `:hidden`, `:checked`, `:selected`, `:disabled`, `:enabled`, `:focus` and `:empty`, which it answers from what the agent reads from each element. Any other selector fails with an error.
-- **`have.css` and `have.descendants`** read the AUT when an attempt finds the agent hasn't read that style or selector yet, so the first such assertion on a subject takes one extra retry. `have.data` reads the `data-*` attributes the agent reports, as legacy's jQuery does.
+- **`have.css`, `have.descendants`, `have.prop` and `match`** read the AUT when an attempt finds the agent hasn't read that style, selector or property yet, so the first such assertion on a subject takes one extra retry. `match` answers a tag, `#id` and `.class` compound (`li.item#two`) and the pseudo-classes `:visible`, `:hidden`, `:checked`, `:selected`, `:disabled`, `:enabled`, `:focus` and `:empty` without that retry. `have.prop` reads the property in the agent's isolated world, as `.its()` does, so it sees DOM properties but not ones the page's own script sets on the element, and a property that holds an element comes back as a description such as `<form#login>`, which an assertion can check exists but not compare with an element. `have.data` reads the `data-*` attributes the agent reports, as legacy's jQuery does.
 - **`.frame()`** enters the first element that matches, and each iframe level adds a round trip to every retry.
 - **DOM snapshots are captured in the AUT and kept on the server.** The agent sends a page's markup with its first snapshot, and with each later one only the elements whose attributes or children changed since, found with a `MutationObserver`, reading its same-origin iframes in place; cross-origin iframes are reached through the frame hop, and the server stores it gzipped on disk; the command log holds only an id. Iframes the test never acted in get a small snapshot-only script instead of the whole agent. The runner fetches a snapshot when it's shown, and its markup apart from it, which it keeps for the snapshots that share it, and draws it in a frame sandboxed without scripts, over the live AUT, which keeps its size, scroll position and focus underneath. The differences from legacy:
   - Cross-origin iframes are captured rather than shown blank. An iframe that hasn't loaded, or that the hop can't reach, shows why it's missing.
@@ -84,6 +85,8 @@ Where the commands that work behave differently from the legacy driver:
   - A page whose markup the browser's parser would rearrange, such as rows a script added straight to a `<table>`, which the parser puts in a `<tbody>`, is copied with `importNode` instead, for every snapshot after that until the page navigates, even once the markup would parse the same again. The copy is reused until a `MutationObserver` reports a change, and serialized once the page is idle after the command. The agent keeps a document's last copy, and up to 200,000 copied elements not yet serialized across its captures; past that it serializes the oldest before the command goes on.
   - A `<link>` stylesheet is stored as its rules, with relative URLs in them resolved against the stylesheet, and shown as a `<style>`, so rules added with `insertRule` appear.
   - Clicking a link in a snapshot doesn't follow it.
+  - `cypress tap`'s `dom`, `aria` and `inspect` read a pinned snapshot from the frame it's drawn in, so they show it as drawn: a canvas reads as an `<img>`, a `<link>` stylesheet as a `<style>`, and a password field has no `value` attribute.
+  - `cypress tap pin` answers once the snapshot is drawn. It fails with `SNAPSHOT_UNAVAILABLE`, and releases the pin, when the snapshot can't be fetched or doesn't load within 10 seconds.
   - An iframe's `sandbox` attribute is left out of its snapshot, since a frame sandboxed without `allow-same-origin` couldn't be drawn. Its scripts still don't run.
   - A `<meta http-equiv="refresh">` is left out, so a snapshot doesn't navigate away.
   - A capture holds the next command's automation while the agent reads what changed, or copies the page; serializing a copy, encoding canvases and storing the snapshot happen while the test goes on. A page the app navigates away from before its copy is serialized loses that snapshot, which shows as no longer stored. `cy.visit()`, `cy.reload()`, `cy.go()` and test isolation's reset of the page between tests wait longer, until the snapshot and its canvas images are stored, since leaving the page loses canvases not yet collected. Each wait gives up after 5 seconds, for a page that never answers, such as one blocked by an `alert()`. A command that goes ahead then can show in the snapshot. The server reads the page for one capture at a time, and starts the next after the same 5 seconds.
@@ -140,13 +143,18 @@ cy.get('canvas').eq(0).invoke('toDataURL')
 cy.get('li').should('have.length', 3)
 ```
 
-The document: read it with `.its()` or `.invoke()` off `cy.document()`, and query it with `cy.get()`.
+The document: read it with `.its()` or `.invoke()` off `cy.document()`, and query it with `cy.get()`. Read and change cookies with `cy.getCookie()`, `cy.getCookies()`, `cy.setCookie()` and `cy.clearCookie()`, not `document.cookie`.
 
 ```js
 // before
 cy.document().then((doc) => expect(doc.title).to.eq('Checkout'))
 // after
 cy.document().its('title').should('eq', 'Checkout')
+
+// before
+cy.document().its('cookie').should('include', 'session=b3f1c9a2e7d4')
+// after
+cy.getCookie('session').its('value').should('eq', 'b3f1c9a2e7d4')
 ```
 
 The window: use the command that reads or changes what the callback reached for, such as `cy.location()`, `cy.document()` or `cy.window().scrollTo()`, and stub or spy on its methods. Its own values can't be read from the test.
@@ -195,6 +203,46 @@ Cypress.Commands.add('pressEscape', { prevSubject: 'document' }, (doc) => {
 Cypress.Commands.add('stubOpen', { prevSubject: 'window' }, (win) => {
   cy.stub(win, 'open').as('open')
 })
+```
+
+### Migrating code that reads what the app sets
+
+`.its()` and `.invoke()` read elements in the agent's isolated world, so they can't reach the app's own objects, and they can't take a function. Each of these fails with an error that names the replacement. Use `cy.evaluate()`, which runs in the page's main world, or chain a query.
+
+A function argument to `.invoke()`: chain the query, or run the code with `cy.evaluate()`.
+
+```js
+// before
+cy.get('li').invoke('filter', (i, el) => el.textContent.includes('Ada')).should('have.length', 1)
+// after
+cy.get('li').filter(':contains("Ada")').should('have.length', 1)
+cy.get('li').evaluate((items) => items.filter((item) => item.textContent.includes('Ada')).length).should('eq', 1)
+```
+
+A property the app sets on an element, such as a framework instance, an expando or a custom element's class property: read it with `cy.evaluate()`, which gets the array of elements the query found. Built-in properties such as `value`, `checked` and `dataset` still work with `.its()`.
+
+```js
+// before
+cy.get('#app').its('0.__vue_app__.config.globalProperties.$store.state.user')
+cy.get('my-date-picker').its('0.selectedDate').should('eq', '2026-03-14')
+cy.get('.grid').invoke('prop', 'gridApi')
+// after
+cy.get('#app').evaluate(([app]) => app.__vue_app__.config.globalProperties.$store.state.user)
+cy.get('my-date-picker').evaluate(([picker]) => picker.selectedDate).should('eq', '2026-03-14')
+cy.get('.grid').evaluate(([grid]) => grid.gridApi.getDisplayedRowCount())
+```
+
+An object from the app's window: `win.store` reads as `undefined` off the window locator, so there's nothing to wrap. Reach it with `cy.window().its()` and work with it in `cy.evaluate()`, or start from `cy.evaluate()`.
+
+```js
+// before
+cy.window().then((win) => cy.wrap(win.store).invoke('dispatch', { type: 'login', user: 'jane.doe@example.com' }))
+cy.window().then((win) => cy.wrap(win.store).its('state.cart.items').should('have.length', 2))
+cy.window().then((win) => cy.wrap(win.api.fetchProfile()))
+// after
+cy.window().its('store').evaluate((store) => store.dispatch({ type: 'login', user: 'jane.doe@example.com' }))
+cy.evaluate(() => window.store.state.cart.items.length).should('eq', 2)
+cy.evaluate(() => window.api.fetchProfile())
 ```
 
 ## Tabs

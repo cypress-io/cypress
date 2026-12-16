@@ -118,7 +118,7 @@ describe('transformRequires', () => {
         'foo': {
           'package.json': '{"main":"src/main.js", "name": "foo", "files": ["lib"]}',
           'src': { 'main.js': 'console.log()' },
-          'lib': { 'foo.js': /*js*/`require("@packages/bar/src/main")${''}` },
+          'lib': { 'foo.js': /* js */`require("@packages/bar/src/main")${''}` },
         },
         'bar': {
           'package.json': '{"main":"src/main.js", "name": "foo", "files": ["lib"]}',
@@ -166,7 +166,7 @@ describe('transformRequires', () => {
         'foo': {
           'package.json': '{"main":"src/main.js", "name": "foo", "files": ["lib"]}',
           'src': { 'main.js': 'console.log()' },
-          'lib': { 'foo.js': /*js*/`require("@packages/bar/src/main")${''}` },
+          'lib': { 'foo.js': /* js */`require("@packages/bar/src/main")${''}` },
         },
         'bar': {
           'package.json': '{"main":"src/main.js", "name": "foo", "files": ["lib"]}',

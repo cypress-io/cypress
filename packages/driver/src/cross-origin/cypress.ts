@@ -46,7 +46,7 @@ const createCypress = () => {
         try {
           // the AUT would be the frame with a matching origin, but not the same exact href.
           if (window.location.origin === frame.location.origin
-              && window.location.href !== frame.location.href) {
+            && window.location.href !== frame.location.href) {
             return frame
           }
         } catch (error) {

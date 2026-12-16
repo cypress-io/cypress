@@ -82,9 +82,16 @@ export interface RemoteElementProps {
   // the ID Test Replay gave the element, while it's recording
   protocolElementId?: string
   // only what a retrying assertion asked for in RemoteReads
-  styles?: Record<string, string>
-  descendants?: Record<string, boolean>
+  styles?: ReadEntries<string>
+  descendants?: ReadEntries<boolean>
+  // tagged as in stub_values, so an undefined property survives JSON
+  props?: ReadEntries<unknown>
+  matches?: ReadEntries<boolean>
 }
+
+// What the agent read for each name or selector, as pairs rather than an object, since Playwright's
+// serializer drops an object key named `__proto__`, which would leave that read missing on every retry
+export type ReadEntries<T> = [string, T][]
 
 export interface AgentError {
   name: string
@@ -94,10 +101,13 @@ export interface AgentError {
   timedOut?: boolean
 }
 
-// computed styles and descendant selectors a snapshot can't answer without reading the AUT
+// computed styles, descendant selectors, properties and selectors to match that a snapshot can't answer
+// without reading the AUT
 export interface RemoteReads {
   styles: string[]
   descendants: string[]
+  props: string[]
+  matches: string[]
 }
 
 export interface ResolveArgs {
@@ -255,6 +265,10 @@ export interface EvaluatedPath {
   has: boolean
   // for invoke, the friendly type of a path that isn't a function
   notFunction?: string
+  // for a path that doesn't exist, the name it breaks at when what lacks that name is an element
+  missingOnElement?: string
+  // whether a leading `0` on a single element that has no `0` of its own was passed over to reach that name
+  passedOverIndex?: boolean
 }
 
 export interface EvaluateResult {

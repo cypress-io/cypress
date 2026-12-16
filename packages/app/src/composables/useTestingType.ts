@@ -35,7 +35,7 @@ export function useTestingType () {
     }
 
     return (viewedTestingType.value === 'e2e' && isE2EConfigured.value === false) ||
-    (viewedTestingType.value === 'component' && isCTConfigured.value === false)
+      (viewedTestingType.value === 'component' && isCTConfigured.value === false)
   })
 
   // Initialize 'viewed' testing type when query first resolves
@@ -51,7 +51,7 @@ export function useTestingType () {
 
   async function viewTestingType (testingType: 'e2e' | 'component') {
     const switchingBackToActiveMode = testingType === activeTestingType.value
-    const targetModeIsConfigured = testingType === 'e2e' && isE2EConfigured.value || testingType === 'component' && isCTConfigured.value
+    const targetModeIsConfigured = (testingType === 'e2e' && isE2EConfigured.value) || (testingType === 'component' && isCTConfigured.value)
 
     if (!switchingBackToActiveMode && targetModeIsConfigured) {
       await activateTestingType(testingType)

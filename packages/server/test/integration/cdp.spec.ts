@@ -174,83 +174,76 @@ describe('CDP Clients', () => {
   describe('reconnect after disconnect', () => {
     it('retries to connect', async () => {
       const stub = vi.fn()
+      const reconnected = Promise.withResolvers<CriClient>()
 
-      return new Promise(async (resolve, reject) => {
-        const onAsynchronousError = reject
-        const onReconnect = resolve
-
-        criClient = await CriClient.create({
-          target: `ws://127.0.0.1:${wsServerPort}`,
-          onAsynchronousError,
-          onReconnect,
-          onReconnectAttempt: stub,
-        })
-
-        await Promise.all([
-          clientDisconnected(),
-          closeWsServer(),
-        ])
-
-        wsSrv = await startWsServer()
+      criClient = await CriClient.create({
+        target: `ws://127.0.0.1:${wsServerPort}`,
+        onAsynchronousError: reconnected.reject,
+        onReconnect: reconnected.resolve,
+        onReconnectAttempt: stub,
       })
-      .then((client) => {
-        expect(client).toBe(criClient)
 
-        expect(stub).toHaveBeenCalledWith(1)
-        expect(stub.mock.calls.length).toBeGreaterThanOrEqual(1)
-      })
+      await Promise.all([
+        clientDisconnected(),
+        closeWsServer(),
+      ])
+
+      wsSrv = await startWsServer()
+
+      const client = await reconnected.promise
+
+      expect(client).toBe(criClient)
+
+      expect(stub).toHaveBeenCalledWith(1)
+      expect(stub.mock.calls.length).toBeGreaterThanOrEqual(1)
     })
 
-    it('retries up to 20 times and then throws an error', () => {
+    it('retries up to 20 times and then throws an error', async () => {
       const stub = vi.fn()
+      const gaveUp = Promise.withResolvers<unknown>()
 
-      return new Promise(async (resolve, reject) => {
-        const onAsynchronousError = resolve
-        const onReconnect = reject
-
-        criClient = await CriClient.create({
-          target: `ws://127.0.0.1:${wsServerPort}`,
-          onAsynchronousError,
-          onReconnect,
-          onReconnectAttempt: stub,
-        })
-
-        await Promise.all([
-          clientDisconnected(),
-          closeWsServer(),
-        ])
+      criClient = await CriClient.create({
+        target: `ws://127.0.0.1:${wsServerPort}`,
+        onAsynchronousError: gaveUp.resolve,
+        onReconnect: gaveUp.reject,
+        onReconnectAttempt: stub,
       })
-      .then((err) => {
-        expect(err).toHaveProperty('type', 'CDP_COULD_NOT_RECONNECT')
-        expect(err).toHaveProperty('isFatalApiErr', true)
 
-        expect(stub).toHaveBeenCalledWith(20)
-        expect(stub).toHaveBeenCalledTimes(20)
-      })
+      await Promise.all([
+        clientDisconnected(),
+        closeWsServer(),
+      ])
+
+      const err = await gaveUp.promise
+
+      expect(err).toHaveProperty('type', 'CDP_COULD_NOT_RECONNECT')
+      expect(err).toHaveProperty('isFatalApiErr', true)
+
+      expect(stub).toHaveBeenCalledWith(20)
+      expect(stub).toHaveBeenCalledTimes(20)
     })
 
     it('stops trying to reconnect if .close() is called, and does not trigger an async error', async () => {
       const stub = vi.fn()
-      const onCriConnectionClosed = vi.fn()
-      const haltedReconnection = new Promise<void>(async (resolve, reject) => {
-        onCriConnectionClosed.mockImplementation(resolve)
-        criClient = await CriClient.create({
-          target: `ws://127.0.0.1:${wsServerPort}`,
-          onAsynchronousError: reject,
-          onReconnect: reject,
-          onReconnectAttempt: stub,
-          onCriConnectionClosed,
-        })
+      const haltedReconnection = Promise.withResolvers<void>()
+      const onCriConnectionClosed = vi.fn(haltedReconnection.resolve)
 
-        await Promise.all([
-          clientDisconnected(),
-          closeWsServer(),
-        ])
-
-        criClient.close()
+      criClient = await CriClient.create({
+        target: `ws://127.0.0.1:${wsServerPort}`,
+        onAsynchronousError: haltedReconnection.reject,
+        onReconnect: haltedReconnection.reject,
+        onReconnectAttempt: stub,
+        onCriConnectionClosed,
       })
 
-      await haltedReconnection
+      await Promise.all([
+        clientDisconnected(),
+        closeWsServer(),
+      ])
+
+      criClient.close()
+
+      await haltedReconnection.promise
       // Macrotask queue needs to flush for the event to trigger
       await (new Promise((resolve) => setImmediate(resolve)))
       expect(onCriConnectionClosed).toHaveBeenCalled()
@@ -450,34 +443,32 @@ describe('CDP Clients', () => {
       }
     })
 
-    it('stops reconnecting after close is called', () => {
-      return new Promise<Mock>(async (resolve, reject) => {
-        const onAsynchronousError = reject
-        const onReconnect = reject
+    it('stops reconnecting after close is called', async () => {
+      const closed = Promise.withResolvers<void>()
 
-        const stub = mockOnThirdCall(async () => {
-          criClient.close()
-          .finally(() => {
-            resolve(stub)
-          })
+      const stub = mockOnThirdCall(async () => {
+        criClient.close()
+        .finally(() => {
+          closed.resolve()
         })
-
-        criClient = await CriClient.create({
-          target: `ws://127.0.0.1:${wsServerPort}`,
-          onAsynchronousError,
-          onReconnect,
-          onReconnectAttempt: stub,
-        })
-
-        await Promise.all([
-          clientDisconnected(),
-          closeWsServer(),
-        ])
       })
-      .then((stub) => {
-        expect(criClient.closed).toBe(true)
-        expect(stub).toHaveBeenCalledTimes(3)
+
+      criClient = await CriClient.create({
+        target: `ws://127.0.0.1:${wsServerPort}`,
+        onAsynchronousError: closed.reject,
+        onReconnect: closed.reject,
+        onReconnectAttempt: stub,
       })
+
+      await Promise.all([
+        clientDisconnected(),
+        closeWsServer(),
+      ])
+
+      await closed.promise
+
+      expect(criClient.closed).toBe(true)
+      expect(stub).toHaveBeenCalledTimes(3)
     })
   })
 })

@@ -220,6 +220,10 @@ export class AutIframe {
 
   isSnapshotLoading = () => Boolean(this.remoteSnapshotFrame?.isLoading)
 
+  snapshotSettled = async (timeoutMs: number): Promise<string | undefined> => {
+    return this.remoteSnapshotFrame?.settled(timeoutMs)
+  }
+
   restoreDom = (snapshot, snapshotProps?) => {
     if (this.remoteSnapshotFrame?.restore(snapshot, snapshotProps)) {
       return

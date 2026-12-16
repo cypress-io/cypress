@@ -73,8 +73,10 @@ describe('Debug page states', () => {
     })
 
     it('renders with CI information', () => {
-      cy.mount(<DebugTimedout
-        ci={{ id: '123', url: 'https://circleci.com/', formattedProvider: 'CircleCI', ciBuildNumberFormatted: '12345' }} totalSkippedSpecs={4} totalSpecs={50} />)
+      cy.mount(
+        <DebugTimedout
+          ci={{ id: '123', url: 'https://circleci.com/', formattedProvider: 'CircleCI', ciBuildNumberFormatted: '12345' }} totalSkippedSpecs={4} totalSpecs={50} />,
+      )
 
       cy.findByTestId('collapsible').should('be.visible')
       cy.get('h2').contains('Incomplete')

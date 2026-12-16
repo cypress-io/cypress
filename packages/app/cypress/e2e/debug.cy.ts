@@ -254,7 +254,7 @@ describe('App - Debug Page', () => {
       if (obj.operationName === 'RelevantRunSpecsDataSource_Specs' && obj.result.data) {
         obj.result.data.pollingIntervals = {
           __typename: 'CloudPollingIntervals',
-          runByNumber: 1.5, //Increase polling interval for debugging test
+          runByNumber: 1.5, // Increase polling interval for debugging test
         }
 
         if (run.totalInstanceCount === run.completedInstanceCount) {
