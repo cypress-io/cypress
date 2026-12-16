@@ -60,6 +60,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         cy.getByRole('checkbox').should('have.id', 'check')
       })
     },
+    'getByRole off .shadow()': () => cy.get('#host').shadow().getByRole('button', { name: 'In shadow' }).should('have.id', 'in-shadow'),
     getByText: () => cy.getByText('Role button').should('have.id', 'role-button'),
     'getByText with a RegExp': () => cy.getByText(/^submit$/i).should('have.id', 'submit-button'),
     'getByText with a global RegExp on adjacent elements': () => cy.getByText(/^(One|Two|Three)$/g).should('have.length', 3),
@@ -67,6 +68,7 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
     'getByText with a number': () => cy.getByText(1).should('have.id', 'page'),
     'getByText with exact: false': () => cy.getByText('role BUTTON', { exact: false }).should('have.id', 'role-button'),
     'getByText with includeShadowDom': () => cy.getByText('In shadow', { includeShadowDom: true }).should('have.id', 'in-shadow'),
+    'getByText off .shadow()': () => cy.get('#host').shadow().getByText('In shadow').should('have.id', 'in-shadow'),
     'getByText within': () => {
       cy.get('#form').within(() => {
         cy.getByText('Submit').should('have.id', 'submit-button')

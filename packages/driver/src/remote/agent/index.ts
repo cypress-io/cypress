@@ -103,9 +103,11 @@ const keyboard = new Keyboard(state)
 const getMouse = () => createMouse(state, keyboard, focused, shim)
 
 // Where a query searches: a document scope becomes its <body>, as in the
-// legacy driver, so nothing in <head> such as the <title> can match
+// legacy driver, so nothing in <head> such as the <title> can match. A shadow
+// root is a document fragment, which $dom.isDocument() also accepts, so this
+// checks for a document itself.
 const searchScope = ($current: JQuery<any> | null): JQuery<any> => {
-  return $current ? $current.map((i, el) => ($dom.isDocument(el) ? el.body : el)) : $(document.body)
+  return $current ? $current.map((i, el) => (el.nodeType === Node.DOCUMENT_NODE ? el.body : el)) : $(document.body)
 }
 
 // The elements a query searches, plus every shadow root inside them when it includes shadow DOM
