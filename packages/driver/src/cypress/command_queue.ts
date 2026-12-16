@@ -90,7 +90,8 @@ function retryQuery (command: $Command, ret: any, cy: $Cy) {
   const options = {
     timeout: command.get('timeout'),
     error: null,
-    _log: command.get('_log'),
+    // the log a remote subject's resolved elements are recorded on, for its snapshot to highlight
+    _log: command.get('_log') ?? command.getLastLog(),
   }
 
   const onRetry = () => {
@@ -515,6 +516,7 @@ export class CommandQueue extends Queue<$Command> {
       Cypress.action('cy:command:start', command)
 
       return Cypress.action('cy:command:start:async', command)
+      .then(() => this.cy.driver.beforeCommand?.())
       .then(() => this.runCommand(command)!)
       .then(() => {
         // each successful command invocation should

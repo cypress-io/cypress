@@ -109,8 +109,8 @@ const getElementPositioning = ($el: JQuery<HTMLElement> | HTMLElement): ElementP
   // things like the red hitbox - since the hitbox layer is placed on the
   // autWindow instead of the window the element is actually within
   const getRectFromAutIframe = (rect) => {
-    let x = 0 //rect.left
-    let y = 0 //rect.top
+    let x = 0 // rect.left
+    let y = 0 // rect.top
     let curWindow = win
     let frame
 

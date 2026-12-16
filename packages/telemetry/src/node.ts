@@ -15,7 +15,7 @@ export { OTLPTraceExporterIpc, OTLPTraceExporterCloud, Span }
 
 export { getSpanNames } from './span-names'
 
-let telemetryInstance: TelemetryNoop | TelemetryClass = new TelemetryNoop
+let telemetryInstance: TelemetryNoop | TelemetryClass = new TelemetryNoop()
 
 /**
  * Check if the env is enabled

@@ -89,7 +89,7 @@ describe('<DebugRunNavigation />', () => {
 
     cy.get('[data-cy="debug-toggle"]').click()
 
-    cy.tick(2 * 1000) //allow toggle to animate
+    cy.tick(2 * 1000) // allow toggle to animate
 
     cy.findByTestId('run-5').as('run5').should('be.visible').within(() => {
       cy.contains('00m 02s')
@@ -106,12 +106,12 @@ describe('<DebugRunNavigation />', () => {
       }
     })
 
-    //should show the totalDuration after it stops running
+    // should show the totalDuration after it stops running
     cy.get('@run5').contains('00m 06s')
 
     cy.tick(10 * 1000)
 
-    //should continue to show the totalDuration after it stops running
+    // should continue to show the totalDuration after it stops running
     cy.get('@run5').contains('00m 06s')
   })
 
@@ -168,14 +168,14 @@ describe('<DebugRunNavigation />', () => {
     })
 
     it('renders correctly in several sizes', () => {
-      //pausing time to prevent Percy flake
+      // pausing time to prevent Percy flake
       cy.clock(new Date())
       cy.get('[data-cy="debug-toggle"]').click()
-      cy.tick(2 * 1000) //allow toggle to animate
+      cy.tick(2 * 1000) // allow toggle to animate
 
       cy.contains('We found more than 100 runs.').should('not.exist')
 
-      cy.viewport(616, 850) //currently the narrowest the parent component will go
+      cy.viewport(616, 850) // currently the narrowest the parent component will go
       cy.percySnapshot('narrowest')
       cy.viewport(650, 850)
       cy.percySnapshot('narrow')

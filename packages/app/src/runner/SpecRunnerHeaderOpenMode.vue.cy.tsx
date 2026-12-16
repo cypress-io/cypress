@@ -317,7 +317,8 @@ describe('SpecRunnerHeaderOpenMode', { viewportHeight: 500 }, () => {
       cy.getByRole('list').within(() =>
         ['Chrome', 'Electron', 'Firefox'].forEach((browser) => cy.findAllByText(browser)))
 
-      cy.get('[data-cy="select-browser"] button[aria-controls]').focus().type('{enter}')
+      cy.get('[data-cy="select-browser"] button[aria-controls]').focus()
+      cy.get('[data-cy="select-browser"] button[aria-controls]').type('{enter}')
       cy.contains('Firefox').should('be.hidden')
       cy.percySnapshot()
     })

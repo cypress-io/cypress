@@ -18,12 +18,15 @@ describe('<FileMatchInput />', () => {
       <FileMatchInput aria-label="search for file" modelValue={inputText.value} {...methods} />
     </div>))
     .get('input[type=search]').should('have.value', initialText)
-    .clear().type(newText)
-    .get('@onUpdateTextSpy').should('have.been.calledWith', newText)
+    .clear()
+
+    cy.get('input[type=search]').type(newText)
+    cy.get('@onUpdateTextSpy').should('have.been.calledWith', newText)
     .invoke('getCalls').should('have.length.at.least', newText.length)
     .get('input[type=search]').should('have.value', newText)
     .clear()
-    .get('@onUpdateTextSpy').should('have.been.calledWith', '')
+
+    cy.get('@onUpdateTextSpy').should('have.been.calledWith', '')
     .get('input[type=search]').should('have.attr', 'autocomplete', 'off')
   })
 })

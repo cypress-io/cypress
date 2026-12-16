@@ -182,7 +182,7 @@ function setRootKeysSplicers (
   debug('keys to instert %o', keysToInsert)
 
   if (keysToInsert.length) {
-    const valuesInserted = `\n${lineStartSpacer}${ keysToInsert.map((key) => `${key}: ${toLiteral(obj[key])},`).join(`\n${lineStartSpacer}`)}`
+    const valuesInserted = `\n${lineStartSpacer}${keysToInsert.map((key) => `${key}: ${toLiteral(obj[key])},`).join(`\n${lineStartSpacer}`)}`
 
     splicers.push({
       start: objectLiteralStartIndex,
@@ -305,6 +305,6 @@ interface Splicer {
 }
 
 function matchKey (prop: namedTypes.ObjectProperty, key: string): boolean {
-  return prop.key.type === 'Identifier' && prop.key.name === key
-    || prop.key.type === 'StringLiteral' && prop.key.value === key
+  return (prop.key.type === 'Identifier' && prop.key.name === key)
+    || (prop.key.type === 'StringLiteral' && prop.key.value === key)
 }

@@ -15,7 +15,8 @@ import * as chaiInspect from './chai/inspect'
 import { escapeMarkdown, formatMessageTemplate, removeOrKeepSingleQuotesBetweenStars } from './chai/message_format'
 import type { StateFunc } from '../cypress/state'
 import type { $Cy } from '../cypress/cy'
-import { isRemoteElement } from './remote/remote_element'
+import { isElementSnapshot } from './remote/element_snapshot'
+import { isLocator } from './remote/locators'
 
 const doubleslashRe = /\\\\/g
 const escapedDoubleslashRe = /__double_slash__/g
@@ -62,7 +63,7 @@ chai.use((chai, u) => {
           if (!negated) {
             // add reason hidden unless we expect the element to be hidden. A remote
             // element's reason comes from the agent, since the element is in the AUT.
-            const reason = isRemoteElement(obj) ? obj.elements[0]?.hiddenReason : $dom.getReasonIsHidden(obj)
+            const reason = isElementSnapshot(obj) ? obj.elements[0]?.hiddenReason : $dom.getReasonIsHidden(obj)
 
             if (reason) {
               err.message += `\n\n${reason}`
@@ -213,7 +214,7 @@ chai.use((chai, u) => {
       if ($dom.isDom(obj)) {
         // replace object with our formatted one
         assert._obj = $dom.stringify(obj, 'short')
-      } else if (isRemoteElement(obj)) {
+      } else if (isElementSnapshot(obj)) {
         assert._obj = obj.node
       }
 
@@ -228,9 +229,9 @@ chai.use((chai, u) => {
     }
 
     chai.Assertion.overwriteMethod('match', (_super) => {
-      return (function (regExp) {
-        if (_.isRegExp(regExp) || $dom.isDom(this._obj) || isRemoteElement(this._obj)) {
-          return _super.apply(this, arguments)
+      return (function (regExp, ...rest) {
+        if (_.isRegExp(regExp) || $dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
+          return _super.call(this, regExp, ...rest)
         }
 
         const err = $errUtils.cypressErrByPath('chai.match_invalid_argument', { args: { regExp } })
@@ -240,13 +241,19 @@ chai.use((chai, u) => {
       })
     })
 
+    // Whether `value` holds `text` as whole words, as the legacy driver's `[value~='text']` selector
+    // matches it: `Sign up` holds `up` and `Sign up` but not `Sig`
+    const hasWord = (value: string | undefined, text: string) => {
+      return value !== undefined && ` ${value.replace(/[\x20\t\r\n\f]+/g, ' ')} `.includes(` ${text} `)
+    }
+
     const containFn1 = (_super) => {
-      return (function (text) {
+      return (function (text, ...rest) {
         let obj = this._obj
 
-        if (isRemoteElement(obj)) {
+        if (isElementSnapshot(obj)) {
           return this.assert(
-            obj.elements.some((el) => el.text.includes(text) || (el.tagName === 'input' && el.attributes.type === 'submit' && String(el.value).includes(text))),
+            obj.elements.some((el) => el.text.includes(text) || (el.attributes.type === 'submit' && hasWord(el.attributes.value, text))),
             'expected #{this} to contain #{exp}',
             'expected #{this} not to contain #{exp}',
             text,
@@ -254,7 +261,7 @@ chai.use((chai, u) => {
         }
 
         if (!($dom.isElement(obj))) {
-          return _super.apply(this, arguments)
+          return _super.call(this, text, ...rest)
         }
 
         const escText = escapeQuotes(
@@ -279,8 +286,8 @@ chai.use((chai, u) => {
     }
 
     const makeMethodChainable = (_super) => {
-      return (function () {
-        return _super.apply(this, arguments)
+      return (function (...args) {
+        return _super.apply(this, args)
       })
     }
 
@@ -289,12 +296,12 @@ chai.use((chai, u) => {
 
     chai.Assertion.overwriteChainableMethod('length',
       (_super) => {
-        return (function (length) {
+        return (function (length, ...rest) {
           let obj = this._obj
-          const isRemote = isRemoteElement(obj)
+          const isRemote = isElementSnapshot(obj)
 
           if (!($dom.isJquery(obj) || $dom.isElement(obj) || isRemote)) {
-            return _super.apply(this, arguments)
+            return _super.call(this, length, ...rest)
           }
 
           length = $utils.normalizeNumber(length)
@@ -359,10 +366,10 @@ chai.use((chai, u) => {
     // chai registers `exist` and its `exists` alias as separate properties, so
     // overwrite both to keep Cypress's DOM-aware existence behavior consistent.
     const existAssertion = (_super) => {
-      return (function () {
+      return (function (...args) {
         const obj = this._obj
 
-        if (isRemoteElement(obj)) {
+        if (isElementSnapshot(obj)) {
           const exists = obj.length > 0
 
           if (!exists) {
@@ -394,7 +401,7 @@ chai.use((chai, u) => {
 
         if (!($dom.isJquery(obj) || $dom.isElement(obj))) {
           try {
-            return _super.apply(this, arguments)
+            return _super.apply(this, args)
           } catch (e: any) {
             e.type = 'existence'
             throw e
@@ -466,12 +473,30 @@ chai.use((chai, u) => {
     state('currentAssertionUserInvocationStack', userInvocationStack)
   }
 
+  // A locator only describes how to find something in the AUT. Cypress's own assertions run
+  // against what its steps found, so one reaching chai here came from the test.
+  const throwIfLocatorAsserted = (value) => {
+    if (isLocator(value)) {
+      $errUtils.throwErrByPath('experimental_driver.locator_assertion', {
+        args: { kind: value.__cypressLocator },
+        errProps: { retry: false },
+      })
+    }
+  }
+
   const createPatchedAssert = (specWindow, state: StateFunc, assertFn) => {
     return (function (...args) {
       let err
-      const passed = chaiUtils.test(this, args as Chai.AssertionArgs)
       const value = chaiUtils.flag(this, 'object')
       const expected = args[3]
+
+      throwIfLocatorAsserted(value)
+
+      if (isLocator(expected)) {
+        $errUtils.throwErrByPath('experimental_driver.locator_comparison', { errProps: { retry: false } })
+      }
+
+      const passed = chaiUtils.test(this, args as Chai.AssertionArgs)
 
       const customArgs = replaceArgMessages(args, this._obj)
 
@@ -511,6 +536,8 @@ chai.use((chai, u) => {
     return (val, message) => {
       captureUserInvocationStack(specWindow, state, overrideExpect)
 
+      throwIfLocatorAsserted(val)
+
       // make the assertion
       return new chai.Assertion(val, message)
     }
@@ -527,11 +554,11 @@ chai.use((chai, u) => {
     const fns = _.functions(chai.assert)
 
     _.each(fns, (name) => {
-      fn[name] = function () {
+      fn[name] = function (...args) {
         state('assertUsed', true)
         captureUserInvocationStack(specWindow, state, overrideAssert)
 
-        return chai.assert[name].apply(this, arguments)
+        return chai.assert[name].apply(this, args)
       }
     })
 

@@ -68,7 +68,7 @@
     "color-string": "1.5.5",
     "command-exists": "1.2.9",
     "common-tags": "1.8.0",
-    "compression": "1.8.0",
+    "compression": "1.8.2",
     "content-type": "1.0.4",
     "cookie-parser": "1.4.5",
     "cross-fetch": "^4.1.0",
@@ -187,7 +187,7 @@
     "tsconfig-paths": "3.10.1",
     "vitest": "^3.2.4",
     "webpack": "^5.88.2",
-    "ws": "5.2.4",
+    "ws": "5.2.8",
     "xvfb-maybe": "0.2.1",
     "zod": "^3.23.8"
   },

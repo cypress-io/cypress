@@ -484,7 +484,7 @@ export const create = (state: StateFunc, keyboard: Keyboard, focused: IFocused, 
         return mouseDownPhase
       }
 
-      //# retrieve the first focusable $el in our parent chain
+      // retrieve the first focusable $el in our parent chain
       const $elToFocus = $elements.getFirstFocusableEl($(el))
 
       debug('elToFocus:', $elToFocus[0])

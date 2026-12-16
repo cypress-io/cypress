@@ -382,14 +382,15 @@ describe('App/Cloud Integration - Latest runs and Average duration', { viewportW
         cy.get('button[data-cy="row-directory-depth-1"]').first()
         .should('have.attr', 'aria-expanded', 'true')
         .click()
+
+        cy.get('button[data-cy="row-directory-depth-1"]').first()
         .should('have.attr', 'aria-expanded', 'false')
 
         // Trigger cloud specs list change by scrolling
+        cy.findByTestId('spec-list-container').scrollTo('bottom', { duration: 500 })
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- pausing at the bottom is the scroll gesture under test; the assertion that follows checks nothing changed
-        cy.findByTestId('spec-list-container')
-        .scrollTo('bottom', { duration: 500 })
-        .wait(100)
-        .scrollTo('top', { duration: 500 })
+        cy.wait(100)
+        cy.findByTestId('spec-list-container').scrollTo('top', { duration: 500 })
 
         // Directory should still be collapsed
         cy.get('button[data-cy="row-directory-depth-1"]').first()
@@ -401,6 +402,8 @@ describe('App/Cloud Integration - Latest runs and Average duration', { viewportW
         cy.get('button[data-cy="row-directory-depth-0"]').first()
         .should('have.attr', 'aria-expanded', 'true')
         .click()
+
+        cy.get('button[data-cy="row-directory-depth-0"]').first()
         .should('have.attr', 'aria-expanded', 'false')
         .then((dir) => {
           // Perform a search/filter operation

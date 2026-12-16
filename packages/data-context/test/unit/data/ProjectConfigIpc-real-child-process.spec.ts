@@ -121,7 +121,7 @@ describe('ProjectConfigIpc', () => {
     }, 30_000)
 
     it('EPIPE error test', async () => {
-      const err: NodeJS.ErrnoException = new Error
+      const err: NodeJS.ErrnoException = new Error()
 
       err.code = 'EPIPE'
 

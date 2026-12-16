@@ -104,7 +104,9 @@ describe('suites', () => {
       it('expands/collapses on enter', () => {
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type('{enter}')
+        .focus()
+
+        cy.focused().type('{enter}')
 
         cy.get('@suiteWrapper')
         .should('not.have.class', 'is-open')
@@ -113,7 +115,9 @@ describe('suites', () => {
 
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type('{enter}')
+        .focus()
+
+        cy.focused().type('{enter}')
 
         cy.get('@suiteWrapper')
         .should('have.class', 'is-open')
@@ -124,7 +128,9 @@ describe('suites', () => {
       it('expands/collapses on space', () => {
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type(' ')
+        .focus()
+
+        cy.focused().type(' ')
 
         cy.get('@suiteWrapper')
         .should('not.have.class', 'is-open')
@@ -133,7 +139,9 @@ describe('suites', () => {
 
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type(' ')
+        .focus()
+
+        cy.focused().type(' ')
 
         cy.get('@suiteWrapper')
         .should('have.class', 'is-open')

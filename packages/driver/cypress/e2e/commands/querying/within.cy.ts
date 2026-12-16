@@ -274,6 +274,7 @@ describe('src/cy/commands/querying/within', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const div = cy.$$('div:first')
 

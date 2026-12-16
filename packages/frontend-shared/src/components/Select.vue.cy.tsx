@@ -13,7 +13,11 @@ const checkIconSelector = '[data-testid=icon-check]'
 
 // Helpers
 const openSelect = () => cy.get(inputSelector).click()
-const selectFirstOption = () => cy.get(optionsSelector).first().click().get(optionsSelector).first()
+const selectFirstOption = () => {
+  cy.get(optionsSelector).first().click()
+
+  return cy.get(optionsSelector).first()
+}
 
 // Fixtures
 const defaultOptions = [

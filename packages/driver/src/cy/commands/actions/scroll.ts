@@ -70,7 +70,8 @@ export const setUpScrollIntoView = (subject, userOptions: Partial<Cypress.Scroll
 }
 
 export const setUpScrollTo = (Cypress, subject, xOrPosition, yOrOptions, userOptions: Partial<Cypress.ScrollToOptions>) => {
-  let x; let y
+  let x
+  let y
 
   // check for undefined or null values
   if (xOrPosition === undefined || xOrPosition === null) {

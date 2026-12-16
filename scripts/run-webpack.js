@@ -9,7 +9,7 @@ function buildCommand () {
   const file = process.argv.slice(2)
   const program = `node "${webpackCli}"`
 
-  return file.length ? `${program } "${file.join('" "')}"` : program
+  return file.length ? `${program} "${file.join('" "')}"` : program
 }
 
 const program = buildCommand()

@@ -84,6 +84,7 @@ describe('fail handlers', { testTimeout: 500 }, () => {
 })
 
 describe('a test waiting on done() with no command running', { testTimeout: 500 }, () => {
+  // eslint-disable-next-line mocha/handle-done-callback -- done is never called on purpose: the system test asserts on how Cypress reports it
   it('fails at the limit', (done) => {})
 })
 

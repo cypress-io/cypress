@@ -418,7 +418,7 @@ export class Reporter {
         if (!retriesConfig?.experimentalStrategy) {
           fmt =
             Array(indents).join('  ') +
-            mochaColor('checkmark', `  ${ mochaSymbols.ok}`) +
+            mochaColor('checkmark', `  ${mochaSymbols.ok}`) +
             mochaColor('pass', ' %s') +
             mochaColor(durationColor, ' (%dms)')
 
@@ -434,7 +434,7 @@ export class Reporter {
 
             fmt =
               Array(indents).join('  ') +
-              mochaColor(lastTestStatus.overallStatusColor, `  ${ lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
+              mochaColor(lastTestStatus.overallStatusColor, `  ${lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
 
             // or Log: `✓(Attempt 3 of 3) test title` when the overall outerStatus of a test has passed
             // eslint-disable-next-line no-console
@@ -445,7 +445,7 @@ export class Reporter {
 
           const finalMessaging =
             Array(indents).join('  ') +
-            mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${ finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
+            mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
             mochaColor(finalTestStatus.overallStatusColor, ' %s') +
             mochaColor(durationColor, ' (%dms)')
 
@@ -478,7 +478,7 @@ export class Reporter {
 
           const fmt =
             Array(indents).join('  ') +
-            mochaColor(lastTestStatus.overallStatusColor, `  ${ lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
+            mochaColor(lastTestStatus.overallStatusColor, `  ${lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
 
           // Log: `✖(Attempt 3 of 3) test title (300ms)` when a test fails and none of the retries have passed
           // eslint-disable-next-line no-console
@@ -489,7 +489,7 @@ export class Reporter {
 
         const finalMessaging =
           Array(indents).join('  ') +
-          mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${ finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
+          mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
           mochaColor(finalTestStatus.overallStatusColor, ' %s') +
           mochaColor(durationColor, ' (%dms)')
 

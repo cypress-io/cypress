@@ -7,13 +7,19 @@
     title="This project is now connected to Cypress Cloud!"
   >
     <p class="flex px-[16px] pt-[16px] leading-[24px] md:items-center">
-      <i-cy-arrow-outline-right_x16 class="h-[16px] mr-[8px] w-[16px] inline align-middle icon-dark-jade-500 mt-[4px] md:mt-0" />
+      <IconArrowRight
+        stroke-color="jade-500"
+        class="shrink-0 mr-[8px] inline align-middle mt-[4px] md:mt-0"
+      />
       <span>
         We automatically added the <span class="font-normal text-jade-600">projectId</span> to your <span class="font-normal text-jade-600">{{ configFilePath }}</span> file.
       </span>
     </p>
     <p class="flex px-[16px] pt-[16px] pb-[16px] leading-[24px] md:items-center">
-      <i-cy-arrow-outline-right_x16 class="h-[16px] mr-[8px] w-[16px] inline align-middle icon-dark-jade-500 mt-[4px] md:mt-0" />
+      <IconArrowRight
+        stroke-color="jade-500"
+        class="shrink-0 mr-[8px] inline align-middle mt-[4px] md:mt-0"
+      />
       <span>
         Please ensure that your <span class="font-normal text-jade-600">{{ configFilePath }}</span> file is checked into source control.
       </span>
@@ -26,6 +32,7 @@ import { computed, ref } from 'vue'
 import { whenever } from '@vueuse/core'
 import { gql } from '@urql/vue'
 import Alert from '@cy/components/Alert.vue'
+import { IconArrowRight } from '@cypress-design/vue-icon'
 import type { RunsConnectSuccessAlertFragment } from '../generated/graphql'
 
 gql`

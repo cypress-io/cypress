@@ -292,7 +292,7 @@ const browsers = {
       // On windows the crash produces 2147483651 as an exit code. We should add to the list of crashes we handle as we see them.
       // In the future we may consider delegating to the browsers to determine if an exit is a crash since it might be different
       // depending on what browser has crashed.
-      const browserDidCrash = code === null && ['SIGTRAP', 'SIGABRT'].includes(signal) || code === 2147483651 && signal === null
+      const browserDidCrash = (code === null && ['SIGTRAP', 'SIGABRT'].includes(signal)) || (code === 2147483651 && signal === null)
 
       // Must happen before we tear down instance state below, so that the
       // post-spec teardown that follows a crash fails fast instead of hanging.

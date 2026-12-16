@@ -392,6 +392,6 @@ export const elOrAncestorIsFixedOrSticky = function ($el) {
 }
 
 export const canSetSelectionRangeElement = (el): el is HTMLElementCanSetSelectionRange => {
-  //TODO: If IE, all inputs can set selection range
+  // TODO: If IE, all inputs can set selection range
   return isTextarea(el) || (isInput(el) && canSetSelectionRangeElementRe.test(getNativeProp(el, 'type')))
 }

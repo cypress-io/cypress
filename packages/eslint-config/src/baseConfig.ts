@@ -100,14 +100,9 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       // enabling them, even with customized options, may result in large diffs.
       '@stylistic/indent': 'off', // ['warn', 2, { MemberExpression: 0 }],
       '@stylistic/operator-linebreak': 'off',
-      '@stylistic/max-statements-per-line': 'off',
       '@stylistic/quote-props': 'off',
-      '@stylistic/spaced-comment': 'off',
       '@stylistic/no-extra-parens': 'off',
-      '@stylistic/new-parens': 'off',
       '@stylistic/indent-binary-ops': 'off',
-      '@stylistic/template-curly-spacing': 'off',
-      '@stylistic/no-mixed-operators': 'off',
       '@stylistic/jsx-tag-spacing': 'off',
       '@stylistic/jsx-function-call-newline': 'off',
       '@stylistic/jsx-wrap-multilines': 'off',
@@ -152,6 +147,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       'no-console': 'error',
       'prefer-spread': 'error',
+      'prefer-rest-params': 'error',
       'no-prototype-builtins': 'error',
       // A `let` that a closure reads before its later assignment has to stay
       // declared up front: as a `const` at the assignment, an early call throws
@@ -244,7 +240,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     // `off` here should be re-enabled once their violations are fixed; that
     // work is tracked in https://github.com/cypress-io/cypress/issues/35250
     rules: {
-      'prefer-rest-params': 'off',
       'no-async-promise-executor': 'off',
 
       '@typescript-eslint/no-require-imports': 'off',

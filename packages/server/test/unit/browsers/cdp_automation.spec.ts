@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from 'util'
+import fs from 'fs'
+import path from 'path'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { ProtocolManagerShape } from '@packages/types'
@@ -263,6 +265,21 @@ describe('lib/browsers/cdp_automation', () => {
         const screencastFrameHandler = callsWith(onFn, 'Page.screencastFrame')[0][1]
 
         await expect(screencastFrameHandler(frameMeta)).rejects.toBe(err)
+      })
+    })
+
+    describe('.writeCurrentVideoFrame', () => {
+      it('writes a JPEG screenshot of the page as a video frame', async () => {
+        const writeVideoFrame = vi.fn(() => true)
+        // Captured from Chromium with Page.captureScreenshot
+        const screenshot = await fs.promises.readFile(path.join(__dirname, '../../support/fixtures/video/screenshot-80x60.jpg'))
+
+        sendDebuggerCommand.withArgs('Page.captureScreenshot').resolves({ data: screenshot.toString('base64') })
+
+        await cdpAutomation.writeCurrentVideoFrame(writeVideoFrame)
+
+        expectCalledWith(sendDebuggerCommand, 'Page.captureScreenshot', { format: 'jpeg' })
+        expect(writeVideoFrame).toHaveBeenLastCalledWith(screenshot)
       })
     })
 

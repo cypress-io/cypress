@@ -1,6 +1,18 @@
 import _ from 'lodash'
 import $ from 'jquery'
-import type { QueryStep, RemoteElementProps, RemoteReads } from '../../remote/protocol'
+import type { ReadEntries, RemoteElementProps, RemoteReads } from '../../remote/protocol'
+import type { RemoteSubject } from './locator_types'
+import { fromPageValue } from './stub_values'
+
+// Only the record's own keys, so a name every object inherits, such as `constructor`, isn't answered by Object.prototype
+const hasOwn = (obj: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(obj, key)
+
+// what the agent read for a key, or undefined when it hasn't read it yet
+const findRead = <T>(entries: ReadEntries<T> | undefined, key: string) => {
+  const entry = entries?.find(([readKey]) => readKey === key)
+
+  return entry && { value: entry[1] }
+}
 
 const SUPPORTED_PSEUDOS = {
   ':visible': (el: RemoteElementProps) => el.visible,
@@ -38,6 +50,31 @@ const PROPS = {
   tagName: (el: RemoteElementProps) => el.tagName.toUpperCase(),
 }
 
+export const createRemoteReads = (): RemoteReads => ({ styles: [], descendants: [], props: [], matches: [] })
+
+export const countRemoteReads = (reads: RemoteReads) => _.sumBy(Object.values(reads), 'length')
+
+type Matcher = (el: RemoteElementProps) => boolean
+
+// The snapshot's own answer for each comma-separated part, or undefined when any part needs the AUT
+const snapshotMatchers = (selector: string) => {
+  const matchers = selector.split(',').map((part) => {
+    const trimmed = part.trim()
+
+    if (hasOwn(SUPPORTED_PSEUDOS, trimmed)) {
+      return SUPPORTED_PSEUDOS[trimmed]
+    }
+
+    if (trimmed && SIMPLE_SELECTOR.test(trimmed)) {
+      return (el: RemoteElementProps) => matchesSimpleSelector(el, trimmed)
+    }
+
+    return undefined
+  })
+
+  return matchers.every((matcher): matcher is Matcher => matcher !== undefined) ? matchers : undefined
+}
+
 const unsupported = (what: string) => {
   const err = new Error(`\`${what}\` is not supported on a subject from the experimental driver, since the element is in the AUT. Use \`.invoke()\` or \`.its()\` to run it there.`)
 
@@ -47,25 +84,13 @@ const unsupported = (what: string) => {
   return err
 }
 
-// The subject a remote query yields: the query steps that find its elements in
-// the AUT. Queries build it synchronously; the agent runs the steps when
-// assertions or actions need the elements.
-export class RemoteLocator {
-  constructor (readonly steps: QueryStep[], readonly selector: string) {}
-
-  extend (step: QueryStep, selector: string) {
-    return new RemoteLocator([...this.steps, step], selector)
-  }
-}
-
-// A locator together with a snapshot of what its steps found. It answers the
-// subset of the jQuery API that the DOM assertions read.
-export class RemoteElement extends RemoteLocator {
+// What a locator's steps found in the AUT on one attempt. Assertions and the command log read it
+// through the subset of the jQuery API the DOM assertions use; it's never yielded to a test.
+export class ElementSnapshot {
   readonly length: number
 
   // reads, when given, collects what the snapshot lacked, for a retrying assertion's next attempt to read
-  constructor (locator: RemoteLocator, readonly elements: RemoteElementProps[], readonly reads?: RemoteReads) {
-    super(locator.steps, locator.selector)
+  constructor (readonly locator: RemoteSubject, readonly elements: RemoteElementProps[], readonly reads?: RemoteReads) {
     this.length = elements.length
 
     // the elements are in the AUT, so indexing fails loudly instead of yielding undefined
@@ -78,19 +103,8 @@ export class RemoteElement extends RemoteLocator {
     })
   }
 
-  eq (index: number) {
-    const resolvedIndex = index < 0 ? this.length + index : index
-    const element = this.elements[resolvedIndex]
-
-    return new RemoteElement(this.extend({ type: 'traversal', method: 'eq', args: [index] }, this.selector), element ? [element] : [], this.reads)
-  }
-
-  first () {
-    return this.eq(0)
-  }
-
-  last () {
-    return this.eq(-1)
+  get selector () {
+    return this.locator.selector
   }
 
   get node () {
@@ -122,29 +136,51 @@ export class RemoteElement extends RemoteLocator {
   }
 
   prop (name: string) {
-    if (!PROPS[name]) {
-      throw unsupported(`.prop('${name}')`)
+    const el = this.elements[0]
+
+    if (hasOwn(PROPS, name)) {
+      return el ? PROPS[name](el) : undefined
     }
 
-    return this.elements[0] ? PROPS[name](this.elements[0]) : undefined
+    if (!el) {
+      return undefined
+    }
+
+    const read = findRead(el.props, name)
+
+    if (!read) {
+      throw this.unread('props', name, `.prop('${name}')`)
+    }
+
+    return fromPageValue(read.value)
   }
 
   is (selector: string) {
-    const matchers = selector.split(',').map((part) => {
-      const trimmed = part.trim()
+    if (typeof selector !== 'string') {
+      throw unsupported('.is()')
+    }
 
-      if (SUPPORTED_PSEUDOS[trimmed]) {
-        return SUPPORTED_PSEUDOS[trimmed]
-      }
+    const matchers = snapshotMatchers(selector)
 
-      if (trimmed && SIMPLE_SELECTOR.test(trimmed)) {
-        return (el: RemoteElementProps) => matchesSimpleSelector(el, trimmed)
-      }
+    if (matchers) {
+      return this.elements.some((el) => matchers.some((matches) => matches(el)))
+    }
 
-      throw unsupported(`.is('${selector}')`)
-    })
+    // an invalid selector fails here at once instead of in the AUT on every retry until the timeout
+    try {
+      $(document.createElement('div')).is(selector)
+    } catch (err) {
+      err.retry = false
+      throw err
+    }
 
-    return this.elements.some((el) => matchers.some((matches) => matches(el)))
+    const reads = this.elements.map((el) => findRead(el.matches, selector))
+
+    if (reads.some((read) => !read)) {
+      throw this.unread('matches', selector, `.is('${selector}')`)
+    }
+
+    return reads.some((read) => read?.value)
   }
 
   css (name: string) {
@@ -158,11 +194,13 @@ export class RemoteElement extends RemoteLocator {
       return undefined
     }
 
-    if (!el.styles || !(name in el.styles)) {
+    const read = findRead(el.styles, name)
+
+    if (!read) {
       throw this.unread('styles', name, `.css('${name}')`)
     }
 
-    return el.styles[name]
+    return read.value
   }
 
   // jQuery reads data from data-* attributes, which the snapshot has, so a detached element answers it
@@ -189,11 +227,14 @@ export class RemoteElement extends RemoteLocator {
       throw unsupported('.has()')
     }
 
-    if (this.elements.some((el) => !el.descendants || !(selector in el.descendants))) {
+    const reads = this.elements.map((el) => findRead(el.descendants, selector))
+
+    if (reads.some((read) => !read)) {
       throw this.unread('descendants', selector, `.has('${selector}')`)
     }
 
-    return new RemoteElement(this.extend({ type: 'traversal', method: 'has', args: [selector] }, this.selector), this.elements.filter((el) => el.descendants![selector]), this.reads)
+    // the have.descendants assertion only counts what jQuery's .has() would keep
+    return { length: reads.filter((read) => read?.value).length }
   }
 
   private unread (kind: keyof RemoteReads, value: string, what: string) {
@@ -209,20 +250,18 @@ export class RemoteElement extends RemoteLocator {
   }
 }
 
-// Any other jQuery method a test calls on a snapshot fails with a clear error. Only methods are
+// Any other jQuery method an assertion calls on a snapshot fails with a clear error. Only methods are
 // stubbed, so `jquery` stays undefined and the snapshot is never mistaken for a jQuery object.
 Object.keys($.fn).forEach((name) => {
-  if (typeof $.fn[name] !== 'function' || name in RemoteElement.prototype) {
+  if (typeof $.fn[name] !== 'function' || name in ElementSnapshot.prototype) {
     return
   }
 
-  Object.defineProperty(RemoteElement.prototype, name, {
+  Object.defineProperty(ElementSnapshot.prototype, name, {
     value () {
       throw unsupported(`.${name}()`)
     },
   })
 })
 
-export const isRemoteSubject = (subject: unknown): subject is RemoteLocator => subject instanceof RemoteLocator
-
-export const isRemoteElement = (subject: unknown): subject is RemoteElement => subject instanceof RemoteElement
+export const isElementSnapshot = (value: unknown): value is ElementSnapshot => value instanceof ElementSnapshot
