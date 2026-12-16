@@ -219,6 +219,11 @@ describe('src/cy/commands/querying/get_by_text', () => {
         message: '`cy.getByText()` does not accept the `selector` option. Instead of `selector`, use `.filter()` with that selector. It accepts: `exact`, `timeout`, `log`, `includeShadowDom`.',
       },
       {
+        title: 'points to chaining for the container option',
+        args: ['Total', { container: document.body }],
+        message: 'Instead of `container`, use chaining off that element, as in `cy.get(selector).getByText(text)`, or `.within()`.',
+      },
+      {
         title: 'points to .not() for the ignore option',
         args: ['Total', { ignore: 'p' }],
         message: 'Instead of `ignore`, use `.not()` with that selector.',

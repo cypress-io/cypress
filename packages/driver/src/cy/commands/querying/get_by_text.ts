@@ -17,6 +17,7 @@ export const GET_BY_TEXT: GetByQuery<GetByTextOptions> = {
     exact: 'boolean',
   },
   unsupportedOptionHints: {
+    container: 'chaining off that element, as in `cy.get(selector).getByText(text)`, or `.within()`',
     selector: '`.filter()` with that selector',
     ignore: '`.not()` with that selector',
     normalizer: 'a regular expression as the text, such as `/^order placed$/i`',
