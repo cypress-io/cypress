@@ -243,7 +243,9 @@ describe('experimental driver: the AUT window', () => {
       Cypress.state('isProtocolEnabled', true)
       visitAnsweringElementIdRequests()
 
-      cy.get('#dbl').click().then(() => {
+      cy.get('#dbl').click()
+
+      cy.then(() => {
         expect(lastLog(logs, 'click').get('protocolElementIds')).to.deep.eq(['id-dbl'])
       })
     })
@@ -251,7 +253,9 @@ describe('experimental driver: the AUT window', () => {
     it('doesn\'t ask for IDs when Test Replay isn\'t recording', () => {
       visitAnsweringElementIdRequests()
 
-      cy.get('#dbl').click().then(() => {
+      cy.get('#dbl').click()
+
+      cy.then(() => {
         expect(lastLog(logs, 'get').get('protocolElementIds')).to.be.empty
         expect(lastLog(logs, 'click').get('protocolElementIds')).to.be.empty
       })

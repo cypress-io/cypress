@@ -500,6 +500,7 @@ describe('driver/src/cypress/cy', () => {
     })
 
     it('updates state(\'current\') with modified args', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- the check reads the overwritten submit as the previous command
       cy.get('form').eq(0).submit().then(() => {
         expect(cy.state('current').get('prev').get('args')[0].foo).to.equal('foo')
       })

@@ -213,22 +213,30 @@ const probes = (go: Go) => {
 
     it('.focus / .blur', () => {
       go()
-      cy.get('#focus-me').focus().should('be.focused').blur().should('not.be.focused')
+      cy.get('#focus-me').focus()
+      cy.get('#focus-me').should('be.focused')
+      cy.get('#focus-me').blur()
+      cy.get('#focus-me').should('not.be.focused')
     })
 
     it('.check / .uncheck', () => {
       go()
-      cy.get('#agree').check().should('be.checked').uncheck().should('not.be.checked')
+      cy.get('#agree').check()
+      cy.get('#agree').should('be.checked')
+      cy.get('#agree').uncheck()
+      cy.get('#agree').should('not.be.checked')
     })
 
     it('.select', () => {
       go()
-      cy.get('#fruit').select('banana').should('have.value', 'banana')
+      cy.get('#fruit').select('banana')
+      cy.get('#fruit').should('have.value', 'banana')
     })
 
     it('.clear', () => {
       go()
-      cy.get('#focus-me').clear().should('have.value', '')
+      cy.get('#focus-me').clear()
+      cy.get('#focus-me').should('have.value', '')
     })
 
     it('.dblclick / .rightclick / .trigger', () => {
@@ -243,7 +251,8 @@ const probes = (go: Go) => {
 
     it('.scrollIntoView / cy.scrollTo', () => {
       go()
-      cy.get('#far').scrollIntoView().should('be.visible')
+      cy.get('#far').scrollIntoView()
+      cy.get('#far').should('be.visible')
       cy.scrollTo('bottom')
       cy.get('#bottom').should('be.visible')
     })
@@ -252,7 +261,8 @@ const probes = (go: Go) => {
       go()
       cy.window().scrollTo(0, 500)
       cy.document().its('documentElement.scrollTop').should('eq', 500)
-      cy.window().focus().blur()
+      cy.window().focus()
+      cy.window().blur()
       cy.window().trigger('resize')
       cy.get('#page-event-result').should('have.text', 'window:resize')
       cy.document().trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Enter' })

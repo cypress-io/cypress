@@ -246,18 +246,28 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#role-button').rightclick()
       expectStatus('rightclicked')
     },
-    type: () => cy.get('#text').type('abc').should('have.value', 'abc'),
+    type: () => {
+      cy.get('#text').type('abc')
+      cy.get('#text').should('have.value', 'abc')
+    },
     clear: () => {
       cy.get('#text').type('abc')
-      cy.get('#text').clear().should('have.value', '')
+      cy.get('#text').clear()
+      cy.get('#text').should('have.value', '')
     },
-    'type after clear': () => cy.get('#text').type('abc').clear().type('xyz').should('have.value', 'xyz'),
+    'type after clear': () => {
+      cy.get('#text').type('abc')
+      cy.get('#text').clear()
+      cy.get('#text').type('xyz')
+      cy.get('#text').should('have.value', 'xyz')
+    },
     'type {enter} fires change': () => {
       cy.get('#outside').type('abc{enter}')
       expectStatus('changed:abc')
     },
     'type fires change when the input blurs': () => {
-      cy.get('#outside').type('abc').blur()
+      cy.get('#outside').type('abc')
+      cy.get('#outside').blur()
       expectStatus('changed:abc')
     },
     'type {enter} submits the form': () => {
