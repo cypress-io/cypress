@@ -19,7 +19,7 @@ import type { NetStubbingState } from '@packages/net-stubbing'
 import { DriverInterceptRegistrationAdapter, netStubbingState } from '@packages/net-stubbing'
 import { get as fixtureGet } from './fixture'
 import { agent, clientCertificates, httpUtils, concatStream } from '@packages/network'
-import { DocumentDomainInjection, getPath, getSupportedAcceptEncoding, parseUrlIntoHostProtocolDomainTldPort, removeDefaultPort } from '@packages/network-tools'
+import { DocumentDomainInjection, getPath, getRemoteRunnerOrigin, getSupportedAcceptEncoding, parseUrlIntoHostProtocolDomainTldPort, removeDefaultPort } from '@packages/network-tools'
 import type { NetworkProxy, BrowserPreRequest } from '@packages/proxy'
 import type { SocketCt } from './socket-ct'
 import * as errors from './errors'
@@ -323,12 +323,25 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     }
 
     this._remoteStates = new RemoteStates(remoteStatePorts, this._documentDomainInjection)
-    this.socketAllowed = new SocketAllowed(this._remoteStates, () => {
+    const getServerPort = () => {
       // address() is null once the server closes
       const address = this._server?.address()
 
       return address && typeof address === 'object' ? address.port : undefined
-    })
+    }
+
+    this.socketAllowed = new SocketAllowed(this._remoteStates, getServerPort, () => this._remoteRunnerOrigin())
+  }
+
+  // Component testing keeps the runner on the dev server's origin, as config's rootUrl does
+  private _remoteRunnerOrigin () {
+    const config = this._openConfig
+
+    if (!this._experimentalDriver || this.testingType !== 'e2e' || !config?.baseUrl || config.port == null) {
+      return undefined
+    }
+
+    return getRemoteRunnerOrigin(config.baseUrl, config.port)
   }
 
   ensureProp = ensureProp
@@ -516,6 +529,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       config,
       remoteStates: this._remoteStates,
       socketAllowed: this.socketAllowed,
+      getRemoteRunnerOrigin: () => this._remoteRunnerOrigin(),
       nodeProxy: this.nodeProxy,
       // Lazy: the CDP Fetch runtime swaps NetworkProxy at each launch, so the
       // routes must read whichever instance is current rather than capture one.
@@ -526,6 +540,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       testingType,
       reportAutError: async (uncaught) => this._automation?.push('remote:uncaught:exception', uncaught),
       reportBeforeLoad: async (url) => this._automation?.push('remote:window:before:load', { url }),
+      reportPageHookErrors: async (errors) => this._automation?.push('remote:page:hook:errors', { errors }),
       // the browsers the experimental driver supports handle cookies in automation middleware, so nothing goes to an automation client
       browserCookies: {
         getCookies: async (filter) => {
@@ -1522,9 +1537,9 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
                 if (isOk && details.isHtml) {
                   const originsMatchByPolicy = this._documentDomainInjection.urlsMatch(primaryRemoteState.origin, newUrl || '')
 
-                  const urlDoesNotMatchPolicyBasedOnDomain = options.hasAlreadyVisitedUrl
-                    && !originsMatchByPolicy
-                    || options.isFromSpecBridge
+                  const urlDoesNotMatchPolicyBasedOnDomain = (options.hasAlreadyVisitedUrl
+                    && !originsMatchByPolicy)
+                  || options.isFromSpecBridge
 
                   debug('urlDoesNotMatchPolicy?: %o', {
                     urlDoesNotMatchPolicyBasedOnDomain,

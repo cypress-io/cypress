@@ -65,7 +65,8 @@ describe('SelectorPlayground', () => {
     expect(selectorPlaygroundStore.method).to.eq('get')
 
     cy.get('[aria-label="Selector methods"]').click()
-    cy.getByRole('menuitem', { name: 'cy.contains' }).click().then(() => {
+    cy.getByRole('menuitem', { name: 'cy.contains' }).click()
+    cy.then(() => {
       expect(selectorPlaygroundStore.method).to.eq('contains')
       expect(autIframe.toggleSelectorHighlight).to.have.been.called
     })
@@ -98,7 +99,8 @@ describe('SelectorPlayground', () => {
 
   it('focuses playground selector', () => {
     mountSelectorPlayground()
-    cy.get('[data-cy="playground-selector"]').as('copy').clear().type('.foo-bar')
+    cy.get('[data-cy="playground-selector"]').as('copy').clear()
+    cy.get('@copy').type('.foo-bar')
 
     cy.get('@copy').click()
     cy.get('@copy').should('be.focused')
@@ -137,9 +139,10 @@ describe('SelectorPlayground', () => {
     fakeJQueryElements.get = () => fakeJQueryElements
 
     cy.spy(logger, 'logFormatted')
-    cy.stub(autIframe, 'getElements').callsFake((() => fakeJQueryElements))
+    cy.stub(autIframe, 'getElements').callsFake(() => fakeJQueryElements)
 
-    cy.get('[data-cy="playground-selector"]').clear().type('.foo-bar')
+    cy.get('[data-cy="playground-selector"]').clear()
+    cy.get('[data-cy="playground-selector"]').type('.foo-bar')
 
     cy.get('[data-cy="playground-print"]').trigger('mouseenter')
     cy.get('[data-cy="selector-playground-tooltip"]').should('be.visible').contains('Print to console')
@@ -162,10 +165,12 @@ describe('SelectorPlayground', () => {
   it('prints nothing to console when no selected elements found', () => {
     mountSelectorPlayground()
     cy.spy(logger, 'logFormatted')
-    cy.get('[data-cy="playground-selector"]').clear().type('.foo-bar')
+    cy.get('[data-cy="playground-selector"]').clear()
+    cy.get('[data-cy="playground-selector"]').type('.foo-bar')
 
     cy.get('[data-cy="playground-print"]').as('print')
-    cy.get('@print').click().then(() => {
+    cy.get('@print').click()
+    cy.then(() => {
       expect(logger.logFormatted).to.have.been.calledWith({
         name: `cy.get('.foo-bar')`,
         type: 'command',
@@ -222,7 +227,8 @@ describe('SelectorPlayground', () => {
 
     cy.spy(autIframe, 'toggleSelectorHighlight')
 
-    cy.get('[data-cy="playground-selector"]').clear().type('.test-selector')
+    cy.get('[data-cy="playground-selector"]').clear()
+    cy.get('[data-cy="playground-selector"]').type('.test-selector')
 
     cy.then(() => {
       expect(selectorPlaygroundStore.getSelector).to.eq('.test-selector')

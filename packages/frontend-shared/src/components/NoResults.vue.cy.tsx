@@ -13,7 +13,8 @@ describe('<NoResults />', () => {
     cy.contains('No results matched your search:').should('be.visible')
     cy.contains('button', 'Clear search').should('be.visible')
     .click()
-    .get('@clearSpy')
+
+    cy.get('@clearSpy')
     .should('have.been.calledOnce')
   })
 

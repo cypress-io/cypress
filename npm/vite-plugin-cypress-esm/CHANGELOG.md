@@ -1,9 +1,9 @@
-# [@[secure]/vite-plugin-[secure]-esm-v2.0.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/vite-plugin-[secure]-esm-v2.0.0...@[secure]/vite-plugin-[secure]-esm-v2.0.1) (2026-11-17)
+# [@cypress/vite-plugin-cypress-esm-v2.0.1](https://github.com/cypress-io/cypress/compare/@cypress/vite-plugin-cypress-esm-v2.0.0...@cypress/vite-plugin-cypress-esm-v2.0.1) (2026-11-17)
 
 
 ### chore
 
-* upgrade to ESLint 10 ([#35373](https://github.com/[secure]-io/[secure]/issues/35373)) ([9b05013](https://github.com/[secure]-io/[secure]/commit/9b05013f2831ec70563b8864710640622a741992))
+* upgrade to ESLint 10 ([#35373](https://github.com/cypress-io/cypress/issues/35373)) ([9b05013](https://github.com/cypress-io/cypress/commit/9b05013f2831ec70563b8864710640622a741992))
 
 
 ### BREAKING CHANGES
@@ -44,17 +44,17 @@ jsonc pin note, whose ESLint 9.38 requirement is now met.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
 
-# [@[secure]/vite-plugin-[secure]-esm-v2.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/vite-plugin-[secure]-esm-v1.1.2...@[secure]/vite-plugin-[secure]-esm-v2.0.0) (2026-08-26)
+# [@cypress/vite-plugin-cypress-esm-v2.0.0](https://github.com/cypress-io/cypress/compare/@cypress/vite-plugin-cypress-esm-v1.1.2...@cypress/vite-plugin-cypress-esm-v2.0.0) (2026-08-26)
 
 
 ### breaking
 
-* release version 2.0.0 of @[secure]/vite-plugin-[secure]-esm ([cdff502](https://github.com/[secure]-io/[secure]/commit/cdff5029e4f580d9b994053cb8117879039d608a))
+* release version 2.0.0 of @cypress/vite-plugin-cypress-esm ([cdff502](https://github.com/cypress-io/cypress/commit/cdff5029e4f580d9b994053cb8117879039d608a))
 
 
 ### BREAKING CHANGES
 
-* Make @[secure]/vite-plugin-[secure]-esm an ESM only module
+* Make @cypress/vite-plugin-cypress-esm an ESM only module
 
 # [@cypress/vite-plugin-cypress-esm-v1.1.2](https://github.com/cypress-io/cypress/compare/@cypress/vite-plugin-cypress-esm-v1.1.1...@cypress/vite-plugin-cypress-esm-v1.1.2) (2024-12-03)
 

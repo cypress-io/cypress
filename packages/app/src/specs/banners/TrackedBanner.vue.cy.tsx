@@ -95,7 +95,7 @@ describe('<TrackedBanner />', () => {
       })
 
       it('should record event', () => {
-        eventData.cohort = 'COH2' //Change reactive variable to confirm the record event is not recorded a second time
+        eventData.cohort = 'COH2' // Change reactive variable to confirm the record event is not recorded a second time
         cy.get('@recordEvent').should(
           'have.been.calledOnceWith',
           Cypress.sinon.match({ campaign: 'CAM', messageId: Cypress.sinon.match.string, medium: 'MED', cohort: 'COH' }),

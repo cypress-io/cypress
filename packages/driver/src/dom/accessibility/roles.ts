@@ -177,7 +177,7 @@ export const getRoleSelector = (role: string) => {
 
 const isSubtreeInaccessible = (element: Element, cache = new AccessibilityCache()): boolean => {
   return cache.memoSubtreeInaccessible(element, () => {
-    return 'hidden' in element && element.hidden === true
+    return ('hidden' in element && element.hidden === true)
       || element.getAttribute('aria-hidden') === 'true'
       || cache.getComputedStyle(element).display === 'none'
   })

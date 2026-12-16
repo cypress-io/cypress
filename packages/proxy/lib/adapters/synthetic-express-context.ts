@@ -1,6 +1,7 @@
 import { IncomingMessage } from 'http'
 import { Socket } from 'net'
 import { Readable, Writable } from 'stream'
+import qs from 'qs'
 import type { CookieOptions } from 'express'
 import type { HttpHeaders, HttpRequest, HttpResponse } from '@packages/network-interception'
 import type {
@@ -65,9 +66,13 @@ function parseCookieHeader (header?: string | string[]): Record<string, string> 
   }, {})
 }
 
-function parseUrlQuery (url: string): Record<string, string> {
+/**
+ * `?filter=a&filter=b&page[size]=10` becomes `{ filter: ['a', 'b'], page: { size: '10' } }`,
+ * which is what Express's default query parser gives the MITM path.
+ */
+function parseUrlQuery (url: string): qs.ParsedQs {
   try {
-    return Object.fromEntries(new URL(url, 'http://127.0.0.1').searchParams)
+    return qs.parse(new URL(url, 'http://127.0.0.1').search, { ignoreQueryPrefix: true, plainObjects: true })
   } catch {
     return {}
   }

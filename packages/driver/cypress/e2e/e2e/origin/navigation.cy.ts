@@ -395,6 +395,22 @@ describe('errors', { browser: '!webkit' }, () => {
     .should('equal', 'Welcome BJohnson')
   })
 
+  // https://github.com/cypress-io/cypress/issues/35666
+  it('fails with the page load timeout when the last command in cy.origin starts a page that never loads', { pageLoadTimeout: 1000 }, (done) => {
+    cy.on('fail', (err) => {
+      expect(err.message).to.include('Timed out after waiting `1000ms` for your remote page to load.')
+      done()
+    })
+
+    cy.visit('/fixtures/auth/index.html')
+    cy.get('[data-cy="login-idp"]').click()
+    cy.origin('http://www.idp.com:3500', () => {
+      cy.window().then((win) => {
+        win.location.href = 'http://localhost:3500/slow-load?ms=5000'
+      })
+    })
+  })
+
   // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23481
   it('fails in cy.origin when a command is run after we return to localhost', { defaultCommandTimeout: 50, retries: 15 }, (done) => {
     cy.on('fail', (err) => {

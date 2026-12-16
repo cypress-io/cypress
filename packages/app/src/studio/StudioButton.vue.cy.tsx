@@ -41,7 +41,7 @@ describe('StudioButton', () => {
 
     expect(studioStore.isOpen).to.be.true
 
-    //clicking on the studio button again should close the studio panel
+    // clicking on the studio button again should close the studio panel
     cy.get('[data-cy="studio-button"]').click()
     cy.get('@studioCancelSpy').should('have.been.called')
   })

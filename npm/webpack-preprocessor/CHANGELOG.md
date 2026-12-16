@@ -1,22 +1,22 @@
-# [@[secure]/webpack-preprocessor-v8.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-preprocessor-v7.1.2...@[secure]/webpack-preprocessor-v8.0.0) (2026-08-26)
+# [@cypress/webpack-preprocessor-v8.0.0](https://github.com/cypress-io/cypress/compare/@cypress/webpack-preprocessor-v7.1.2...@cypress/webpack-preprocessor-v8.0.0) (2026-08-26)
 
 
 ### breaking
 
-* release version 8.0.0 of @[secure]/webpack-preprocessor ([1ef1dbb](https://github.com/[secure]-io/[secure]/commit/1ef1dbba308f751f7ebc0c7e8b67ced5d0b0eafa))
-* remove built-in CoffeeScript support ([#33654](https://github.com/[secure]-io/[secure]/issues/33654)) ([0b7017d](https://github.com/[secure]-io/[secure]/commit/0b7017d15ed1647b82a092fd69fba56dba42db08))
+* release version 8.0.0 of @cypress/webpack-preprocessor ([1ef1dbb](https://github.com/cypress-io/cypress/commit/1ef1dbba308f751f7ebc0c7e8b67ced5d0b0eafa))
+* remove built-in CoffeeScript support ([#33654](https://github.com/cypress-io/cypress/issues/33654)) ([0b7017d](https://github.com/cypress-io/cypress/commit/0b7017d15ed1647b82a092fd69fba56dba42db08))
 
 
 ### BREAKING CHANGES
 
-* updates the build target of @[secure]/webpack-preprocessor from es5 to es2022
+* updates the build target of @cypress/webpack-preprocessor from es5 to es2022
 * - **Cypress (semver: major, e.g. 16.0.0):** `cy.fixture()` no longer treats `.coffee` as executable CoffeeScript; those files are handled like other non-specialized extensions (e.g. raw UTF-8) unless you use encoding options.
-- **Cypress (semver: major):** The default `@[secure]/webpack-batteries-included-preprocessor` no longer registers `coffee-loader` or ships `coffeescript`. `.coffee` specs/support files will not compile unless users add their own webpack config via `@[secure]/webpack-preprocessor`.
-- **`@[secure]/webpack-batteries-included-preprocessor` (semver: minor → treat as breaking for consumers, e.g. 4.2.0):** Removed `coffee-loader` and `coffeescript` dependencies and the `/\.coffee$/` rule from default webpack options.
+- **Cypress (semver: major):** The default `@cypress/webpack-batteries-included-preprocessor` no longer registers `coffee-loader` or ships `coffeescript`. `.coffee` specs/support files will not compile unless users add their own webpack config via `@cypress/webpack-preprocessor`.
+- **`@cypress/webpack-batteries-included-preprocessor` (semver: minor → treat as breaking for consumers, e.g. 4.2.0):** Removed `coffee-loader` and `coffeescript` dependencies and the `/\.coffee$/` rule from default webpack options.
 
 Migration:
 - Use JavaScript or TypeScript for specs, support files, and object fixtures (`.json` / `.js`).
-- For CoffeeScript specs, use `@[secure]/webpack-preprocessor` with a custom webpack config that includes `coffee-loader` and `coffeescript`.
+- For CoffeeScript specs, use `@cypress/webpack-preprocessor` with a custom webpack config that includes `coffee-loader` and `coffeescript`.
 
 Also:
 - Rename system-tests fixture `coffee-react-interop` → `react-webpack-interop` and update `es_modules_spec` / `typescript_spec_support_spec`.

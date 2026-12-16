@@ -182,7 +182,7 @@ watchEffect(() => {
 const autIframe = props.getAutIframe()
 
 const displayScale = computed(() => {
-  return autStore.scale < 1 ? `${Math.round(autStore.scale * 100) }%` : 0
+  return autStore.scale < 1 ? `${Math.round(autStore.scale * 100)}%` : 0
 })
 
 const autUrl = computed(() => {

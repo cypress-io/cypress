@@ -514,9 +514,9 @@ export function closeProtocolConnection (): Promise<void> {
 }
 
 async function recordVideo (videoApi: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoApi.useFfmpegVideoController({ webmInput: true })
+  const video = await createVideoController(videoApi)
 
-  videoApi.onProjectCaptureVideoFrames(writeVideoFrame)
+  video.startCapturingFrames()
 }
 
 // Creates the ffmpeg video controller for a spec without yet subscribing to frames. Splitting this
@@ -525,11 +525,38 @@ async function recordVideo (videoApi: RunModeVideoApi) {
 // navigation (so trailing frames from the previous spec don't bleed into this spec's video).
 // @see https://github.com/cypress-io/cypress/issues/18415
 async function createVideoController (videoApi: RunModeVideoApi) {
-  const controller = await videoApi.useFfmpegVideoController({ webmInput: true })
+  let receivedChunk = false
+  let pendingFlush: { chunksLeft: number, resolve: () => void } | undefined
+
+  const controller = await videoApi.useFfmpegVideoController({
+    webmInput: true,
+    // The driver's MediaRecorder sends what it has recorded every 200ms. The first chunk written
+    // after the flush starts may have been cut before the run ended, so wait for the one after it,
+    // which was recorded entirely after the flush started. If no chunk ever arrived, the recorder
+    // never started.
+    flushFrames: async () => {
+      if (!receivedChunk) return
+
+      await new Promise<void>((resolve) => {
+        pendingFlush = { chunksLeft: 2, resolve }
+      })
+    },
+  })
+
+  const onChunk = (data: Buffer) => {
+    receivedChunk = true
+
+    if (!controller.writeVideoFrame(data) || !pendingFlush) return
+
+    if (--pendingFlush.chunksLeft === 0) {
+      pendingFlush.resolve()
+      pendingFlush = undefined
+    }
+  }
 
   return {
     controller,
-    startCapturingFrames: () => videoApi.onProjectCaptureVideoFrames(controller.writeVideoFrame),
+    startCapturingFrames: () => videoApi.onProjectCaptureVideoFrames(onChunk),
   }
 }
 

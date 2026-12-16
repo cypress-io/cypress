@@ -1,4 +1,5 @@
 import { createHash } from 'crypto'
+import { runInNewContext } from 'vm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { encodeEventParts } from '@packages/socket'
 import * as files from '../../../lib/files'
@@ -57,6 +58,27 @@ describe('lib/privileged-commands/privileged-commands-manager', () => {
   })
 
   describe('#getPrivilegedChannel', () => {
+    it('returns a script that invokes the channel function when run', async () => {
+      const channel = await privilegedCommandsManager.getPrivilegedChannel({
+        browserFamily: 'chromium',
+        isSpecBridge: false,
+        namespace: '__cypress',
+        scripts: [{ relativeUrl: '/__cypress/tests?p=cypress/e2e/spec.cy.js' }],
+        url: specFrameUrl,
+        documentDomainContext: false,
+      })
+      const on = vi.fn()
+
+      runInNewContext(`globalThis.window = globalThis;\n${channel}`, {
+        Cypress: { on },
+        TextEncoder,
+        fetch: vi.fn(),
+        location: { origin: specFrameOrigin },
+      })
+
+      expect(on).toHaveBeenCalledExactlyOnceWith('command:invocation', expect.any(Function))
+    })
+
     it('escapes quotes in the url', async () => {
       const channelOptions = await getChannelOptions({
         url: `http://foo'bar.example.com:2020/__cypress/iframes/spec.cy.js`,

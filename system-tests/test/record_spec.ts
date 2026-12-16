@@ -298,7 +298,8 @@ describe('e2e record', () => {
     const routes = createRoutes({
       postRun: {
         res (req, res) {
-          let ciBuildId; let group;
+          let ciBuildId
+          let group;
 
           ({ group, tags, ciBuildId } = req.body)
 

@@ -58,7 +58,7 @@ export default function (Commands, Cypress, cy) {
 
       if (!alreadyAliasedLog && log) {
         log.set({
-          alias: `@${alias}${options.type === 'static' ? ` (${ options.type })` : ''}`,
+          alias: `@${alias}${options.type === 'static' ? ` (${options.type})` : ''}`,
           aliasType: $dom.isElement(subject) ? 'dom' : 'primitive',
         })
       }

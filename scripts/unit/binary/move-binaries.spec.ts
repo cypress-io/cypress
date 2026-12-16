@@ -81,6 +81,7 @@ describe('move-binaries', () => {
 
     beforeEach(() => {
       vi.spyOn(uploadUtils, 'purgeDesktopAppAllPlatforms').mockResolvedValue(undefined)
+      vi.spyOn(s3helpers, 'findUserMetadata').mockResolvedValue(null)
     })
 
     it('is a function', () => {
@@ -165,6 +166,90 @@ describe('move-binaries', () => {
         expect(uploadUtils.purgeDesktopAppAllPlatforms).toHaveBeenCalledWith(version, 'cypress.zip')
 
         expect(result).toMatchSnapshot('collected builds and copied desktop')
+      })
+    })
+
+    it('records the commit on each copy', async () => {
+      const sha = '455046b928c861d4457b2ec5426a51de1fda74fd'
+      const build = `beta/binary/3.3.0/darwin-x64/circle-develop-${sha}-102457/`
+
+      vi.spyOn(uploadUtils, 'getValidPlatformArchs').mockReturnValue(['darwin-x64'])
+      vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({})
+      vi.spyOn(s3helpers, 'makeS3').mockReturnValue({})
+      vi.spyOn(s3helpers, 'listS3Objects').mockResolvedValue([build])
+      vi.spyOn(s3helpers, 'verifyZipFileExists').mockResolvedValue(undefined)
+      vi.spyOn(moveBinaries.prompts, 'shouldCopy').mockResolvedValue(undefined)
+      const copyS3 = vi.spyOn(s3helpers, 'copyS3').mockResolvedValue(undefined)
+
+      await move([null, null, '--sha', sha, '--version', '3.3.0'])
+
+      expect(copyS3).toHaveBeenCalledWith(`${build}cypress.zip`, 'desktop/3.3.0/darwin-x64/cypress.zip', 'cdn.cypress.io', 'application/zip', 'public-read', {}, { commit: sha })
+    })
+
+    it('fails without copying when copying is declined', async () => {
+      const sha = '455046b928c861d4457b2ec5426a51de1fda74fd'
+
+      vi.spyOn(uploadUtils, 'getValidPlatformArchs').mockReturnValue(['darwin-x64'])
+      vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({})
+      vi.spyOn(s3helpers, 'makeS3').mockReturnValue({})
+      vi.spyOn(s3helpers, 'listS3Objects').mockResolvedValue([`beta/binary/3.3.0/darwin-x64/circle-develop-${sha}-102457/`])
+      vi.spyOn(s3helpers, 'verifyZipFileExists').mockResolvedValue(undefined)
+      vi.spyOn(moveBinaries.prompts, 'shouldCopy').mockRejectedValue(new Error('Copying canceled'))
+      const copyS3 = vi.spyOn(s3helpers, 'copyS3').mockResolvedValue(undefined)
+
+      await expect(move([null, null, '--sha', sha, '--version', '3.3.0'])).rejects.toThrow('Copying has been canceled')
+      expect(copyS3).not.toHaveBeenCalled()
+    })
+
+    describe('when the version already has binaries', () => {
+      const sha = '455046b928c861d4457b2ec5426a51de1fda74fd'
+      const otherSha = 'ec36bf013224942f6198bf831d62af64b9b16cf5'
+      let copyS3
+
+      beforeEach(() => {
+        vi.spyOn(uploadUtils, 'getValidPlatformArchs').mockReturnValue(['darwin-x64', 'linux-x64'])
+        vi.spyOn(uploadUtils, 'getS3Credentials').mockReturnValue({})
+        vi.spyOn(s3helpers, 'makeS3').mockReturnValue({})
+        vi.spyOn(s3helpers, 'listS3Objects').mockImplementation(async (prefix) => [`${prefix}/circle-develop-${sha}-102457/`])
+        vi.spyOn(s3helpers, 'verifyZipFileExists').mockResolvedValue(undefined)
+        vi.spyOn(moveBinaries.prompts, 'shouldCopy').mockResolvedValue(undefined)
+        copyS3 = vi.spyOn(s3helpers, 'copyS3').mockResolvedValue(undefined)
+      })
+
+      const existingOnLinux = (metadata) => {
+        vi.spyOn(s3helpers, 'findUserMetadata').mockImplementation(async (bucket, key) => (key === 'desktop/3.3.0/linux-x64/cypress.zip' ? metadata : null))
+      }
+
+      it('copies nothing when one is from another commit', async () => {
+        existingOnLinux({ commit: otherSha })
+
+        await expect(move([null, null, '--sha', sha, '--version', '3.3.0'])).rejects.toThrow(`desktop/3.3.0/linux-x64/cypress.zip is from commit ${otherSha}`)
+        expect(copyS3).not.toHaveBeenCalled()
+        expect(uploadUtils.purgeDesktopAppAllPlatforms).not.toHaveBeenCalled()
+      })
+
+      it('copies nothing when one has no recorded commit', async () => {
+        existingOnLinux({ checksum: 'a3f1c9e2', size: '209402916' })
+
+        await expect(move([null, null, '--sha', sha, '--version', '3.3.0'])).rejects.toThrow('desktop/3.3.0/linux-x64/cypress.zip is from an unknown commit')
+        expect(copyS3).not.toHaveBeenCalled()
+      })
+
+      it('copies again when they are from the same commit', async () => {
+        existingOnLinux({ commit: sha })
+
+        await move([null, null, '--sha', sha, '--version', '3.3.0'])
+
+        expect(copyS3).toHaveBeenCalledTimes(2)
+      })
+
+      it('overwrites another commit\'s binaries with --replace', async () => {
+        existingOnLinux({ commit: otherSha })
+
+        await move([null, null, '--sha', sha, '--version', '3.3.0', '--replace'])
+
+        expect(copyS3).toHaveBeenCalledTimes(2)
+        expect(copyS3).toHaveBeenCalledWith(`beta/binary/3.3.0/linux-x64/circle-develop-${sha}-102457/cypress.zip`, 'desktop/3.3.0/linux-x64/cypress.zip', 'cdn.cypress.io', 'application/zip', 'public-read', {}, expect.objectContaining({ commit: sha }))
       })
     })
   })

@@ -14,7 +14,7 @@ import { exec } from 'child_process'
 
 const pathToCli = path.resolve(monorepoPaths.root, 'cli', 'bin', 'cypress')
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                            Cypress CLI
  * Starts Cypress, like a user would.
  *  * openCypress - Normal `cypress open` command
@@ -49,7 +49,7 @@ export async function runCypressProd () {
   return spawnCypressWithMode('run', 'prod', ENV_VARS.PROD)
 }
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                         Start and Watch Utils
  *  * spawnCypressWithMode - Formerly known as: `node ./scripts/cypress.js run`
  *  * watchCypress - Watch the dev server and graphql files
@@ -102,7 +102,7 @@ async function spawnCypressWithMode (
   })
 }
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                            Dev Commands
  *  * startCypressWatch - Normal `cypress open` command in dev mode. Exits
  *    when Cypress exits; restart it to pick up server-side changes.

@@ -9,9 +9,9 @@ const anyUrlInCssRe = /url\((['"])([^'"]*)\1\)/g
 const screenStylesheetRe = /screen|all/
 
 const reduceText = (arr, fn) => {
-  return _.reduce(arr, ((memo, item) => {
+  return _.reduce(arr, (memo, item) => {
     return memo + fn(item)
-  }), '')
+  }, '')
 }
 
 const isScreenStylesheet = (stylesheet) => {

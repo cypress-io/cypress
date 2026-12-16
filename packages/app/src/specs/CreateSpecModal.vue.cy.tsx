@@ -17,7 +17,8 @@ function testEmptySpecModal (fullDefaultSpecFileName: string, specName: string) 
     it('is dismissed when you click outside', () => {
       cy.get(modalSelector)
       .click(0, 0)
-      .get(modalSelector)
+
+      cy.get(modalSelector)
       .should('not.exist')
     })
 
@@ -25,7 +26,8 @@ function testEmptySpecModal (fullDefaultSpecFileName: string, specName: string) 
       cy.get(modalSelector)
       .get(modalCloseSelector)
       .click()
-      .get(modalSelector)
+
+      cy.get(modalSelector)
       .should('not.exist')
     })
   })
@@ -36,29 +38,28 @@ function testEmptySpecModal (fullDefaultSpecFileName: string, specName: string) 
     })
 
     it('enter should call create spec function', () => {
-      //submit default path
+      // submit default path
       cy.get('input')
       .type('{enter}')
 
-      //should switch to success state
+      // should switch to success state
       cy.contains('h2', 'Great! The spec was successfully added')
       .should('be.visible')
     })
 
     it('enter should not call create spec function if spec file path is invalid', () => {
       cy.stubMutationResolver(EmptyGenerator_MatchSpecFileDocument, (defineResult, variables) => {
-        //mocking one pattern use case
+        // mocking one pattern use case
         return defineResult({ matchesSpecPattern: variables.specFile !== '' })
       })
 
       cy.get('button[type="submit"').as('submit').should('not.be.disabled')
 
-      //try to submit an empty path which is invalid
-      cy.get('input')
-      .clear()
-      .type('{enter}')
+      // try to submit an empty path which is invalid
+      cy.get('input').clear()
+      cy.get('input').type('{enter}')
 
-      //should stay on current state
+      // should stay on current state
       cy.contains('h2', 'Enter the path for your new spec')
       .should('be.visible')
 
@@ -275,7 +276,8 @@ describe('playground', () => {
       />
     </>)).get(triggerButtonSelector)
     .click()
-    .get(modalSelector)
+
+    cy.get(modalSelector)
     .should('be.visible')
     .get(modalCloseSelector)
   })

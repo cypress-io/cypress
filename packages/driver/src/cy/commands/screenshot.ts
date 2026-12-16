@@ -11,8 +11,9 @@ import $utils from '../../cypress/utils'
 import type { Log } from '../../cypress/log'
 import type { StateFunc } from '../../cypress/state'
 import type { ScreenshotElementPosition } from '../../remote/protocol'
-import { isRemoteSubject } from '../remote'
-import type { RemoteLocator } from '../remote/remote_element'
+import { isRemoteSubject, resolveRemoteSubject } from '../remote'
+import { isDocumentLocator, isWindowLocator } from '../remote/locators'
+import type { RemoteSubject } from '../remote/locators'
 import type { Driver } from '../driver/types'
 
 interface InternalScreenshotOptions extends Partial<Cypress.Loggable & Cypress.Timeoutable & Cypress.ScreenshotOptions> {
@@ -27,7 +28,7 @@ type Scroll = {
 
 type TakeScreenshotOptions = {
   name?: string
-  subject?: JQuery<HTMLElement> | RemoteLocator
+  subject?: JQuery<HTMLElement> | RemoteSubject
   simple?: boolean
   testFailure?: boolean
   runnable: (Mocha.Test | Mocha.Hook) & {
@@ -591,7 +592,9 @@ export default function (Commands, Cypress, cy, state, config) {
         timeout: config('responseTimeout'),
       })
 
-      const isWin = $dom.isWindow(subject)
+      const isWin = $dom.isWindow(subject) || isWindowLocator(subject)
+      // like a window or document, a window or document locator captures the page, not an element
+      const target = isWindowLocator(subject) || isDocumentLocator(subject) ? undefined : subject
 
       let screenshotConfig: any = _.pick(options, 'capture', 'scale', 'disableTimersAndAnimations', 'overwrite', 'blackout', 'waitForCommandSynchronization', 'padding', 'clip', 'onBeforeScreenshot', 'onAfterScreenshot')
 
@@ -620,25 +623,37 @@ export default function (Commands, Cypress, cy, state, config) {
         },
       })
 
-      if (!isWin && subject && subject.length > 1) {
-        $errUtils.throwErrByPath('screenshot.multiple_elements', {
-          log: options._log,
-          args: { numElements: subject.length },
-        })
+      const ensureOneElement = (numElements: number) => {
+        if (numElements > 1) {
+          $errUtils.throwErrByPath('screenshot.multiple_elements', {
+            log: options._log,
+            args: { numElements },
+          })
+        }
       }
 
-      if ($dom.isElement(subject) || isRemoteSubject(subject)) {
+      if (!isWin && target && !isRemoteSubject(target)) {
+        ensureOneElement(target.length)
+      }
+
+      if ($dom.isElement(target) || isRemoteSubject(target)) {
         screenshotConfig.capture = 'viewport'
       }
 
-      state('screenshotTaken', true)
+      // a locator's elements are in the AUT, so they're counted there
+      const ensureOneRemoteElement = isRemoteSubject(target) ? resolveRemoteSubject(Cypress, target).then(({ length }) => ensureOneElement(length)) : Promise.resolve()
 
-      return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
-        name,
-        subject,
-        runnable,
-        log: options._log,
-        timeout: options.timeout,
+      return ensureOneRemoteElement
+      .then(() => {
+        state('screenshotTaken', true)
+
+        return takeScreenshot(Cypress, cy.driver, state, screenshotConfig, {
+          name,
+          subject: target,
+          runnable,
+          log: options._log,
+          timeout: options.timeout,
+        })
       })
       .then((props) => {
         const { duration, path, size } = props

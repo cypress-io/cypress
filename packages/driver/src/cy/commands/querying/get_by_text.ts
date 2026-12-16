@@ -5,7 +5,7 @@ import $utils from '../../../cypress/utils'
 import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import { describeMatcher, isValidMatcher, matches } from '../../../dom/accessibility'
 import type { Matcher } from '../../../dom/accessibility'
-import { explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
+import { describeScope, explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
 import type { GetByQuery, GetByRoot, Search } from './get_by'
 
 // The public option types, so the runtime validation can't drift from them.
@@ -101,7 +101,7 @@ export default (Commands, Cypress, cy) => {
     this.set('onFail', (err) => {
       explainMiss(err, GET_BY_TEXT, {
         description: describeQuery(text, options),
-        search: lastSearch,
+        scope: describeScope(lastSearch?.$scope),
         hint: () => getNotFoundHint(lastSearch?.roots ?? [], text, options),
       })
     })

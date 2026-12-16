@@ -693,7 +693,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.one('mouseover', function (e) {
           expect(e.clientX).to.equal(108)
 
           // NOTE: in firefox, the element's top value can vary depending on how the AUT is scaled.
@@ -701,9 +701,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal((height / 2) + Math.floor(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.one('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover')
       })
@@ -712,7 +710,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(108)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -720,15 +718,15 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal((height / 2) + Math.floor(e.target.getBoundingClientRect().top))
 
           done()
-        }
+        })
 
-        $button.on('mouseover', onMouseover)
         cy.get('button:first').trigger('mouseover', 'center')
       })
 
       it('can trigger event on topLeft', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
-        const onMouseover = function (e) {
+
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(8)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -736,9 +734,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(0 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'topLeft')
       })
@@ -746,7 +742,7 @@ describe('src/cy/commands/actions/trigger', () => {
       it('can trigger event on topRight', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(207)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -754,9 +750,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(0 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'topRight')
       })
@@ -765,7 +759,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(8)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -773,9 +767,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(height + (Math.floor(e.target.getBoundingClientRect().top) - 1))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'bottomLeft')
       })
@@ -784,7 +776,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(207)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -792,9 +784,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(height + (Math.floor(e.target.getBoundingClientRect().top) - 1))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'bottomRight')
       })
@@ -803,7 +793,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(207)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -811,9 +801,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(height + (Math.floor(e.target.getBoundingClientRect().top) - 1))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'bottomRight', { bubbles: false })
       })
@@ -823,14 +811,12 @@ describe('src/cy/commands/actions/trigger', () => {
       it('can specify x and y', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(83)
           expect(e.clientY).to.equal(78 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 75, 78)
       })
@@ -838,14 +824,12 @@ describe('src/cy/commands/actions/trigger', () => {
       it('can pass options along with x, y', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(83)
           expect(e.clientY).to.equal(78 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 75, 78, { bubbles: false })
       })
@@ -1204,6 +1188,7 @@ describe('src/cy/commands/actions/trigger', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const button = cy.$$('button:first')
 

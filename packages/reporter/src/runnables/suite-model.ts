@@ -87,8 +87,8 @@ export default class Suite extends Runnable {
 
   get _allTestChildrenPending () {
     return !!this._testChildStates.length
-            && _.every(this._testChildStates, (state) => {
-              return state === 'pending'
-            })
+      && _.every(this._testChildStates, (state) => {
+        return state === 'pending'
+      })
   }
 }

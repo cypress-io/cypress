@@ -5,11 +5,9 @@ import { Counter } from './counter'
 describe('Counter with access', () => {
   it('works', () => {
     mount(<Counter />)
-    cy.contains('count: 0')
-    .click()
-    .contains('count: 1')
-    .click()
-    .contains('count: 2')
+    cy.contains('count: 0').click()
+    cy.contains('count: 1').click()
+    cy.contains('count: 2')
   })
 
   it('allows access via reference', () => {

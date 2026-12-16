@@ -166,7 +166,7 @@ describe('src/cy/commands/request', () => {
             this.expectOptionsToBe({
               method: 'POST',
               url: 'http://www.github.com/projects/foo',
-              //body: null,
+              // body: null,
               json: true,
             })
           })
@@ -175,7 +175,7 @@ describe('src/cy/commands/request', () => {
             this.expectOptionsToBe({
               method: 'POST',
               url: 'http://www.github.com/projects/foo',
-              //body: null,
+              // body: null,
               json: true,
             })
           })
@@ -184,7 +184,7 @@ describe('src/cy/commands/request', () => {
             this.expectOptionsToBe({
               method: 'POST',
               url: 'http://www.github.com/projects/foo',
-              //body: null,
+              // body: null,
               json: true,
             })
           })
@@ -815,6 +815,7 @@ describe('src/cy/commands/request', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         backend
         .withArgs('http:request')

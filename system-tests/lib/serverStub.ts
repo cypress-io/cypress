@@ -306,10 +306,10 @@ const sendResponse = function (req, res, responseBody) {
   return new Promise<void>((resolve) => {
     const _writeRaw = res._writeRaw
 
-    res._writeRaw = function () {
+    res._writeRaw = function (...args) {
       resolve()
 
-      return _writeRaw.apply(this, arguments)
+      return _writeRaw.apply(this, args)
     }
 
     if (_.isFunction(responseBody)) {
@@ -404,7 +404,7 @@ const assertResponseBodySchema = function (req, res, next) {
 }
 
 const onServer = (routes) => {
-  return (function (app) {
+  return function (app) {
     app.use(bodyParser.json())
     app.use((req, res, next) => {
       if (req.headers['x-cypress-encrypted']) {
@@ -438,7 +438,7 @@ const onServer = (routes) => {
         route.resSchema,
       ))
     })
-  })
+  }
 }
 
 export const enableCaptureProtocol = (stub = PROTOCOL_STUB_VALID) => {

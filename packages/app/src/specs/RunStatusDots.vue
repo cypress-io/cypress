@@ -33,8 +33,16 @@
             />
           </div>
           <div>
+            <IconStatusQueuedOutline
+              v-if="latestDot.status === 'UNCLAIMED'"
+              stroke-color="gray-300"
+              data-cy="run-status-dot-latest"
+              data-cy-run-status="UNCLAIMED"
+              class="ml-[4px]"
+            />
             <component
               :is="latestDot.icon"
+              v-else
               width="16"
               height="16"
               :class="{'animate-spin': latestDot.spin}"
@@ -81,12 +89,12 @@ import ExternalLink from '@cy/gql-components/ExternalLink.vue'
 import type { RunStatusDotsFragment } from '../generated/graphql'
 import Tooltip from '@packages/frontend-shared/src/components/Tooltip.vue'
 import { computed } from 'vue'
+import { IconStatusQueuedOutline } from '@cypress-design/vue-icon'
 import CancelledIcon from '~icons/cy/cancelled-solid_x16.svg'
 import ErroredIcon from '~icons/cy/errored-solid_x16.svg'
 import FailedIcon from '~icons/cy/failed-solid_x16.svg'
 import PassedIcon from '~icons/cy/passed-solid_x16.svg'
 import PlaceholderIcon from '~icons/cy/placeholder-solid_x16.svg'
-import QueuedIcon from '~icons/cy/queued-solid_x16.svg'
 import RunningIcon from '~icons/cy/running-outline_x16.svg'
 import SpecRunSummary from './SpecRunSummary.vue'
 import { gql } from '@urql/vue'
@@ -200,7 +208,7 @@ const latestDot = computed(() => {
     case 'RUNNING':
       return { icon: RunningIcon, spin: true, status }
     case 'UNCLAIMED':
-      return { icon: QueuedIcon, spin: false, status }
+      return { icon: IconStatusQueuedOutline, spin: false, status }
     case 'FAILED':
       return { icon: FailedIcon, spin: false, status }
     case 'ERRORED':

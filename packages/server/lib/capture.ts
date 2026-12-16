@@ -27,19 +27,17 @@ export const stdout = function () {
   // method for windows instead of process.stdout.write
   // https://github.com/cypress-io/cypress/issues/977
   if (log) {
-    process.log = function (str: string) {
+    process.log = function (str: string, ...rest) {
       logs.push(str)
 
-      // @ts-expect-error - IArguments does not match process.log's parameter tuple
-      return log.apply(this, arguments)
+      return log.call(this, str, ...rest)
     }
   }
 
-  process.stdout.write = function (str: string) {
+  process.stdout.write = function (str: string, ...rest) {
     logs.push(str)
 
-    // @ts-expect-error - IArguments does not match stdout.write's parameter tuple
-    return write.apply(this, arguments)
+    return write.call(this, str, ...rest)
   }
 
   return {

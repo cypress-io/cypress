@@ -275,6 +275,7 @@ describe('src/cy/commands/actions/rightclick', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const $button = cy.$$('button:first')
 
@@ -361,7 +362,7 @@ describe('src/cy/commands/actions/rightclick', () => {
             'Coords': midpoint,
           })
 
-          const tables = _.map(consoleProps.table, ((x) => x()))
+          const tables = _.map(consoleProps.table, (x) => x())
 
           expect(tables).to.containSubset([
             {

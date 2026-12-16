@@ -9,6 +9,9 @@ describe('<SnapshotToggle/>', () => {
     .get('body')
     .findByText('2')
     .click()
+
+    cy.get('body')
+    .findByText('2')
     .parent()
     .findByText('1')
     .click()
@@ -22,6 +25,9 @@ describe('<SnapshotToggle/>', () => {
     .get('body')
     .findByText('Request')
     .click()
+
+    cy.get('body')
+    .findByText('Request')
     .parent()
     .findByText('Response')
     .click()
@@ -37,12 +43,14 @@ describe('<SnapshotToggle/>', () => {
     cy.get('body')
     .findByText('Request')
     .click()
-    .get('@onSelect')
+
+    cy.get('@onSelect')
     .should('have.been.calledWith', { message: messages[0], idx: 0 })
     .get('body')
     .findByText('Response')
     .click()
-    .get('@onSelect')
+
+    cy.get('@onSelect')
     .should('have.been.calledWith', { message: messages[1], idx: 1 })
   })
 })

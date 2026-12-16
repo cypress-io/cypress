@@ -217,7 +217,7 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **No `.only` in tests** — `mocha/no-exclusive-tests: 'error'` (ESLint). Caught by `yarn lint` and by pre-commit ESLint (`lint-staged`). For intentional `.only` in fixtures or type samples, use `eslint-disable-next-line mocha/no-exclusive-tests` (with a short comment). In a Vitest spec, disable `vitest/no-focused-tests` instead: mocha's rules only apply where mocha runs the tests (see [`mochaConfig`](./packages/eslint-config/AGENTS.md#mochaconfig)).
 - **`.skip` requires a comment** — Must include `NOTE:`, `TODO:`, or `FIXME:` comment explaining why. In a workspace that spreads `vitestConfig`, a skip that has to stay also needs `eslint-disable-next-line vitest/no-disabled-tests` below that comment.
 - **Blank line before `return`** — Enforced via `padding-line-between-statements`.
-- **Sync FS calls** — Flagged with a warning (except `existsSync`); prefer async variants.
+- **Sync FS calls** — An error (except `existsSync`); use async variants. Tests, build scripts and the system-tests harness are exempt. Where shipped code needs a sync call, as a synchronous API like `getWindowSize()` does, add `eslint-disable-next-line no-restricted-syntax -- <reason>`.
 - **Regex performance** — Before adding or changing a regex, follow [Writing performant regular expressions](./guides/writing-performant-regular-expressions.md) and measure it with `yarn check-regex`.
 
 ### Code Comments

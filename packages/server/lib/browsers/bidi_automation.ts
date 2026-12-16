@@ -31,6 +31,7 @@ import { bidiGetFrameTitle } from '../automation/commands/get_frame_title'
 import { bidiPerformUserGesture } from '../automation/commands/user_gesture'
 import { BidiRemoteAgent, RemoteTabs } from '../automation/commands/remote_agent'
 import { RemoteVisit } from '../automation/commands/remote_visit'
+import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
 import type { AutScripts } from '../automation/commands/remote_visit'
 import { RemoteClock } from '../automation/commands/remote_clock'
 import { answerRemoteDialog } from '../automation/commands/remote_dialogs'
@@ -156,6 +157,7 @@ export class BidiAutomation {
   private remoteAgent: BidiRemoteAgent
   private remoteTabs: RemoteTabs
   private remoteVisit: RemoteVisit
+  private remotePageHooks: RemotePageHooks
   private remoteClock: RemoteClock
   private remoteStubs: RemoteStubs
   private remoteErrors: RemoteErrorReports
@@ -224,9 +226,9 @@ export class BidiAutomation {
 
         return () => webDriverClient.scriptRemovePreloadScript({ script })
       },
-      evaluateInAut: async (expression) => {
+      evaluateInAut: async (expression, { awaitPromise = false } = {}) => {
         const autContextId = await this.ensureAutContextId('Cannot run the visit callbacks: no AUT context initialized')
-        const result = await webDriverClient.scriptEvaluate({ expression, target: { context: autContextId }, awaitPromise: false })
+        const result = await webDriverClient.scriptEvaluate({ expression, target: { context: autContextId }, awaitPromise })
 
         if (result.type === 'exception') {
           throw new Error(result.exceptionDetails.text)
@@ -241,6 +243,7 @@ export class BidiAutomation {
     }
 
     this.remoteVisit = new RemoteVisit(autScripts)
+    this.remotePageHooks = new RemotePageHooks(autScripts)
     this.remoteClock = new RemoteClock(autScripts)
     this.remoteErrors = new RemoteErrorReports(autScripts.evaluateInAut)
     this.evaluateInAut = autScripts.evaluateInAut
@@ -1126,6 +1129,10 @@ export class BidiAutomation {
           return this.remoteVisit.beforeLoad(data)
         case 'remote:visit:on:load':
           return this.remoteVisit.onLoad(data)
+        case 'remote:page:hooks:before:load':
+          return this.remotePageHooks.setBeforeLoad(data.hooks)
+        case 'remote:page:hooks:on:load':
+          return this.remotePageHooks.onLoad(data.hooks)
         case 'remote:agent':
           return this.remoteTabs.call(data, async () => {
             const autContextId = await this.ensureAutContextId('Cannot run the remote agent: no AUT context initialized')
