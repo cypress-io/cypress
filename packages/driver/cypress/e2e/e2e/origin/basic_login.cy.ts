@@ -162,7 +162,7 @@ describe('Multi-step Auth', { browser: '!webkit' }, () => {
   it.skip('final auth redirects back to localhost - nested', () => {
     cy.visit('/fixtures/auth/index.html')
     cy.get('[data-cy="login-with-approval"]').click() // takes you to foobar.com.../approval
-    cy.url() //fail
+    cy.url() // fail
     cy.origin('http://www.foobar.com:3500', () => { // Parent origin is localhost
       cy.get('[data-cy="approve-orig"]').click() // takes you to idp.com
       cy.origin('http://www.idp.com:3500', () => { // Parent origin is foobar.com

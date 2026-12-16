@@ -90,7 +90,7 @@ const initialExtensionPattern = props.extensionPattern
 const localExtensionPattern = ref(props.extensionPattern)
 const filePathSearch = ref('')
 
-///*------- Styling -------*/
+// ------- Styling -------
 
 // For the FileList to be searchable without jumping to the top of the
 // FileMatcher's top when focused, we need to use some manual layout.
@@ -99,7 +99,7 @@ const filePathSearch = ref('')
 const fileMatchRef = ref(null)
 const { height: fileMatchHeight } = useElementSize(fileMatchRef)
 
-///*------- Debounce -------*/
+// ------- Debounce -------
 
 const debounce = 200
 const debouncedExtensionPattern = useDebounce(localExtensionPattern, debounce)
@@ -108,7 +108,7 @@ debouncedWatch(localExtensionPattern, (value) => {
   emits('update:extensionPattern', value)
 }, { debounce })
 
-///*------- Searching files -------*/
+// ------- Searching files -------
 
 const filteredFiles = computed(() => {
   return props.files?.filter((file) => {
@@ -116,7 +116,7 @@ const filteredFiles = computed(() => {
   })
 })
 
-///*------- Matches Indicator -------*/
+// ------- Matches Indicator -------
 
 const matches = computed(() => {
   return {
@@ -125,7 +125,7 @@ const matches = computed(() => {
   }
 })
 
-///*------- No Results Options -------*/
+// ------- No Results Options -------
 
 const noResults = computed(() => {
   return {

@@ -64,7 +64,7 @@ export async function exitAllProcesses () {
   await Promise.all(Array.from(childProcesses).map(exitAndRemoveProcess))
 }
 
-process.stdin.resume() //so the program will not close instantly
+process.stdin.resume() // so the program will not close instantly
 
 const _task = gulp.task
 

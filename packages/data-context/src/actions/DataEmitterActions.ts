@@ -232,7 +232,7 @@ export class DataEmitterActions extends DataEmitterEvents {
     let done = false
 
     function subscribed (value: any) {
-      //optional filter for stream of data
+      // optional filter for stream of data
       if (opts?.filter && !opts.filter(value)) {
         return
       }
