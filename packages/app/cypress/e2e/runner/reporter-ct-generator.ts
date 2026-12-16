@@ -87,6 +87,7 @@ export const generateCtErrorTests = (server: 'Webpack' | 'Vite', configFile: str
 
     // Vite does not provide the `require` syntax used by this test
     if (server === 'Webpack') {
+      // eslint-disable-next-line mocha/no-conditional-tests -- generated only for the Webpack suite
       it('exception failures', () => {
         const verify = loadErrorSpec({
           filePath: 'errors/exceptions.cy.js',

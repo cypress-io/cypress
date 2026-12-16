@@ -1109,6 +1109,7 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
 
         if (reason) {
           // TODO: remove each entry from UNSUPPORTED once the experimental driver supports the command
+          // eslint-disable-next-line mocha/no-conditional-tests -- every case is declared; an unsupported one is skipped with its reason in the title
           it.skip(`${name} (unsupported: ${reason})`, run)
 
           return
