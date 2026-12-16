@@ -301,8 +301,17 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              if ($dom.isTextLike($elToClick[0])) {
+              if ($dom.isTextLike($elToClick[0]) && $elements.isDisabled($elToClick)) {
                 $errUtils.throwErrByPath('type.not_actionable_textlike', {
+                  onFail,
+                  args: { node },
+                })
+              }
+
+              // The element accepts focus, so the app prevented or moved it,
+              // e.g. a `mousedown` handler calling `preventDefault()`
+              if ($dom.isFocusable($elToClick)) {
+                $errUtils.throwErrByPath('type.not_focused_after_click', {
                   onFail,
                   args: { node },
                 })

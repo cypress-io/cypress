@@ -2514,6 +2514,25 @@ export default {
         Ensure the element does not have an attribute named \`disabled\` before typing into it.`,
       docsUrl: 'https://on.cypress.io/type',
     },
+    not_focused_after_click: {
+      message: stripIndent`\
+        ${cmd('type')} failed because the element did not receive focus after Cypress clicked it.
+
+        The element typed into was:
+
+          > {{node}}
+
+        Cypress clicks an element to focus it before typing. After the click, no element on the page had focus. This usually means the application prevented or moved focus, for example:
+
+          - A \`mousedown\` handler on the element or one of its ancestors calls \`event.preventDefault()\`.
+          - A \`focus\` handler calls \`blur()\` on the element.
+
+        To type into the element anyway, either:
+
+          1. Call \`.focus()\` before \`.type()\`, or
+          2. Pass \`{ force: true }\` to \`.type()\` to skip this check.`,
+      docsUrl: 'https://on.cypress.io/type',
+    },
     not_on_typeable_element: {
       message: stripIndent`\
         ${cmd('type')} failed because it requires a valid typeable element.

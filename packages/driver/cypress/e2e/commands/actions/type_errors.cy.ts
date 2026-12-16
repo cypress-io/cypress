@@ -273,7 +273,61 @@ If you want to skip parsing special character sequences and type the text exactl
       })
     })
 
-    it('throws when type is canceled by preventingDefault mousedown')
+    // https://github.com/cypress-io/cypress/issues/5830
+    it('throws a focus error, not a disabled error, when mousedown is prevented', function (done) {
+      cy.$$('input:text:first').on('mousedown', (e) => e.preventDefault())
+
+      cy.on('fail', (err) => {
+        assertLogLength(this.logs, 2)
+        expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+        expect(err.message).to.include('calls `event.preventDefault()`')
+        expect(err.message).not.to.include('disabled')
+        expect(err.docsUrl).to.eq('https://on.cypress.io/type')
+
+        done()
+      })
+
+      cy.get('input:text:first').type('foo')
+    })
+
+    it('throws a focus error when a focus handler blurs the element', function (done) {
+      cy.$$('input:text:first').on('focus', (e) => e.currentTarget.blur())
+
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+
+        done()
+      })
+
+      cy.get('input:text:first').type('foo')
+    })
+
+    it('can type after calling .focus() when mousedown is prevented', () => {
+      cy.$$('input:text:first').on('mousedown', (e) => e.preventDefault())
+
+      cy.get('input:text:first').focus().type('foo').should('have.value', 'foo')
+    })
+
+    it('can force type when mousedown is prevented', () => {
+      cy.$$('input:text:first').on('mousedown', (e) => e.preventDefault())
+
+      cy.get('input:text:first').type('foo', { force: true }).should('have.value', 'foo')
+    })
+
+    // https://github.com/cypress-io/cypress/issues/5830
+    it('throws a disabled error when the element becomes disabled during the click', function (done) {
+      const $input = cy.$$('input:text:first')
+
+      $input.on('mousedown', () => $input.prop('disabled', true))
+
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.type()` failed because it targeted a disabled element.')
+
+        done()
+      })
+
+      cy.get('input:text:first').type('foo')
+    })
 
     it('throws when element animation exceeds timeout', (done) => {
       // force the animation calculation to think we moving at a huge distance ;-)
