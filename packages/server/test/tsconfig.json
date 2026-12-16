@@ -4,10 +4,8 @@
   "exclude": [
     "**/fixtures/**",
     "**/__snapshots__/**",
-    // These files had type errors when spec type-checking was turned on.
-    // Fix a file's errors, then remove it from this list; new files are
-    // checked from the start.
-    // TODO: link the tracking issue
+    // TODO: fix the type errors in these files, removing each one from this
+    // list once it passes. Every file not listed here is type-checked.
     "integration/cdp.spec.ts",
     "integration/cli.spec.ts",
     "integration/cypress.spec.ts",
@@ -106,7 +104,9 @@
     // `wrapper.mjs`, and check lib against types it never runs with.
     "resolvePackageJsonExports": false,
     "resolvePackageJsonImports": false,
-    // Nothing is emitted, so there are no helpers to import from `tslib`.
+    // With `preserve`, helper imports are resolved from every file, and `tslib`
+    // isn't resolvable from `@packages/data-context`. Nothing is emitted, so the
+    // helpers are never needed.
     "importHelpers": false,
     "types": ["node", "vitest/globals"]
   }
