@@ -169,8 +169,8 @@ const elHasNoEffectiveWidthOrHeight = ($el: JQuery) => {
   // short-circuit and read it only when the zero-length/transform-none
   // branch needs it.
   return (isZeroLengthAndTransformNone(width, height, transform) && !el.textContent?.trim().length) ||
-  isZeroLengthAndOverflowHidden(width, height, elHasOverflowHidden($el)) ||
-  (el.getClientRects().length <= 0)
+    isZeroLengthAndOverflowHidden(width, height, elHasOverflowHidden($el)) ||
+    (el.getClientRects().length <= 0)
 }
 
 const isZeroLengthAndTransformNone = (width, height, transform) => {
@@ -243,8 +243,8 @@ const elHasPositionAbsolute = ($el: JQuery<HTMLElement>) => {
 
 const elHasClippableOverflow = function ($el) {
   return OVERFLOW_PROPS.includes($el.css('overflow')) ||
-          OVERFLOW_PROPS.includes($el.css('overflow-y')) ||
-            OVERFLOW_PROPS.includes($el.css('overflow-x'))
+    OVERFLOW_PROPS.includes($el.css('overflow-y')) ||
+    OVERFLOW_PROPS.includes($el.css('overflow-x'))
 }
 
 const canClipContent = function ($el: JQuery<HTMLElement>, $ancestor: JQuery<HTMLElement>) {

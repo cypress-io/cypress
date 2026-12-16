@@ -77,7 +77,7 @@ arborist.loadActual().then((tree) => {
       cliPackageConfig.files.push(exportName)
     }
 
-    const output = `${JSON.stringify(cliPackageConfig, null, 2) }\n`
+    const output = `${JSON.stringify(cliPackageConfig, null, 2)}\n`
 
     console.log('Writing to CLI package.json for', exportName)
 

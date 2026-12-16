@@ -159,7 +159,7 @@ const ensureIsDescendent = ($el1, $el2, name: string, onFail) => {
     // when an element inside a shadow root is covered by its shadow host
     if (
       $dom.isWithinShadowRoot($el1.get(0)) &&
-        $el1.get(0).getRootNode() === $el2?.get(0).shadowRoot
+      $el1.get(0).getRootNode() === $el2?.get(0).shadowRoot
     ) {
       return
     }
