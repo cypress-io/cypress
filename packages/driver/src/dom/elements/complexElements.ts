@@ -126,7 +126,7 @@ export const isFocusable = (elOrJquery: HTMLElement | JQuery<HTMLElement>) => {
 
   return (
     _.some(focusableSelectors, (sel) => $el.is(sel)) ||
-     isDesignModeDocumentElement($el.get(0))
+    isDesignModeDocumentElement($el.get(0))
   )
 }
 

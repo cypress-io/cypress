@@ -345,7 +345,7 @@ describe('<DebugContainer />', () => {
 
       const getRun = (gql: DebugSpecsFragment) => {
         const run = gql.currentProject?.cloudProject?.__typename === 'CloudProject'
-        && gql.currentProject.cloudProject.runByNumber
+          && gql.currentProject.cloudProject.runByNumber
 
         if (!run) {
           throw Error('Could not find run')

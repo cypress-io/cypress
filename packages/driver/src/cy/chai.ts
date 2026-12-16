@@ -107,7 +107,7 @@ chai.use((chai, u) => {
     } catch (e: any) {
       // A getter can throw any value, not only an Error
       if ((typeof e?.stack === 'string' && e.stack.includes('cross-origin')) || // chrome
-      (typeof e?.message === 'string' && e.message.includes('cross-origin'))) { // firefox
+        (typeof e?.message === 'string' && e.message.includes('cross-origin'))) { // firefox
         return `[window]`
       }
     }

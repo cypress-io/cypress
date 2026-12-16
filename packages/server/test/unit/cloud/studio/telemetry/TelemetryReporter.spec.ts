@@ -103,9 +103,9 @@ describe('TelemetryReporter', () => {
   afterEach(() => {
     if (originalNodeEnv) {
       process.env.NODE_ENV = originalNodeEnv as
-        | 'development'
-        | 'test'
-        | 'production'
+      | 'development'
+      | 'test'
+      | 'production'
     } else {
       delete process.env.NODE_ENV
     }
