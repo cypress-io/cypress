@@ -35,7 +35,7 @@ export function useTestingType () {
     }
 
     return (viewedTestingType.value === 'e2e' && isE2EConfigured.value === false) ||
-    (viewedTestingType.value === 'component' && isCTConfigured.value === false)
+      (viewedTestingType.value === 'component' && isCTConfigured.value === false)
   })
 
   // Initialize 'viewed' testing type when query first resolves

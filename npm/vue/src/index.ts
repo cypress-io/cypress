@@ -107,16 +107,16 @@ type ComponentMountingOptions<T> = T extends DefineComponent<
   any,
   any
 >
-  ? MountingOptions<
-      Partial<ExtractDefaultPropTypes<PropsOrPropOptions>> &
-      Omit<
-          Readonly<ExtractPropTypes<PropsOrPropOptions>> & PublicProps,
-          keyof ExtractDefaultPropTypes<PropsOrPropOptions>
-        >,
-      D
-    > &
-  Record<string, any>
-  : MountingOptions<any>
+? MountingOptions<
+  Partial<ExtractDefaultPropTypes<PropsOrPropOptions>> &
+  Omit<
+    Readonly<ExtractPropTypes<PropsOrPropOptions>> & PublicProps,
+    keyof ExtractDefaultPropTypes<PropsOrPropOptions>
+  >,
+  D
+> &
+Record<string, any>
+: MountingOptions<any>
 
 // Class component (without vue-class-component) - no props
 export function mount<V extends {}> (
@@ -289,12 +289,12 @@ export function mount<
 
   ComponentPublicInstance<Props, RawBindings, D, C, M, E, VNodeProps & Props>
 > &
-  Record<string, any>
+Record<string, any>
   component: VueWrapper<
 
   ComponentPublicInstance<Props, RawBindings, D, C, M, E, VNodeProps & Props>
 > &
-  Record<string, any>['vm']
+Record<string, any>['vm']
 }>
 
 // Component declared with { props: [] }

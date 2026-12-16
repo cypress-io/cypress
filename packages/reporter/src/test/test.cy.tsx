@@ -20,13 +20,15 @@ describe('test/test.tsx', () => {
       studioActive: false,
     }
 
-    cy.mount(<div className="runnable suite">
-      <Test
-        model={model as unknown as TestModel}
-        appState={appState as unknown as AppState}
-        studioEnabled={false}
-      />
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <Test
+          model={model as unknown as TestModel}
+          appState={appState as unknown as AppState}
+          studioEnabled={false}
+        />
+      </div>,
+    )
 
     cy.percySnapshot()
 
@@ -52,13 +54,15 @@ describe('test/test.tsx', () => {
       studioActive: false,
     }
 
-    cy.mount(<div className="runnable suite">
-      <Test
-        model={model as unknown as TestModel}
-        appState={appState as unknown as AppState}
-        studioEnabled
-      />
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <Test
+          model={model as unknown as TestModel}
+          appState={appState as unknown as AppState}
+          studioEnabled
+        />
+      </div>,
+    )
 
     cy.percySnapshot()
 

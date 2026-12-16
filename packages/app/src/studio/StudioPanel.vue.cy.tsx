@@ -13,19 +13,21 @@ describe('StudioPanel', () => {
     const mockSpecDirtyDataStore = {} as unknown as SpecDirtyDataStore
     const mockAutSnapshotStore = {} as unknown as SnapshotStore
 
-    cy.mount(<StudioPanel
-      isCertError={true}
-      eventManager={mockEventManager}
-      studioStatus="IN_ERROR"
-      onStudioPanelClose={() => {}}
-      canAccessStudioAI={true}
-      userProjectStatusStore={mockUserProjectStatusStore}
-      hasRequestedProjectAccess={false}
-      requestProjectAccessMutation={mockRequestProjectAccessMutation}
-      autUrlSelector="https://example.com"
-      specDirtyDataStore={mockSpecDirtyDataStore}
-      autSnapshotStore={mockAutSnapshotStore}
-    />)
+    cy.mount(
+      <StudioPanel
+        isCertError={true}
+        eventManager={mockEventManager}
+        studioStatus="IN_ERROR"
+        onStudioPanelClose={() => {}}
+        canAccessStudioAI={true}
+        userProjectStatusStore={mockUserProjectStatusStore}
+        hasRequestedProjectAccess={false}
+        requestProjectAccessMutation={mockRequestProjectAccessMutation}
+        autUrlSelector="https://example.com"
+        specDirtyDataStore={mockSpecDirtyDataStore}
+        autSnapshotStore={mockAutSnapshotStore}
+      />,
+    )
 
     cy.findByTestId('studio-error-panel').should('be.visible')
     cy.findByTestId('studio-error-icon').should('be.visible')
