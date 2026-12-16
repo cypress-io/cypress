@@ -569,17 +569,17 @@ const normalizedUserInvocationStack = (userInvocationStack) => {
     // stacks in prod builds look like:
     //     at cypressErr (http://localhost:8888/__cypress/runner/cypress_runner.js:173123:17)
     return line.includes('cy[name]')
-    || line.includes('Chainer.prototype[key]')
-    || line.includes('cy.<computed>')
-    || line.includes('$Chainer.<computed>')
+      || line.includes('Chainer.prototype[key]')
+      || line.includes('cy.<computed>')
+      || line.includes('$Chainer.<computed>')
     // Note that these are hard coded for now, because they are happening in the prompt command
     // for some reason. Long term, we should make this more dynamic if necessary.
-    || line.includes('$Cy.prompt')
-    || line.includes('$Chainer.prompt')
-    || line.includes('CyPrompt.prototype.prompt')
+      || line.includes('$Cy.prompt')
+      || line.includes('$Chainer.prompt')
+      || line.includes('CyPrompt.prototype.prompt')
     // Remove cross origin stack lines
-    || line.includes('SpecBridgeCommunicator')
-    || (line.includes('at invokeOriginFn') && !line.includes('at eval'))
+      || line.includes('SpecBridgeCommunicator')
+      || (line.includes('at invokeOriginFn') && !line.includes('at eval'))
   }).join('\n')
 
   return normalizeStackIndentation(nonCypressStackLines)

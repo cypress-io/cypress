@@ -46,8 +46,8 @@ export const makeMountFn = (
     }
 
     const key = rerenderKey ??
-        // @ts-expect-error - `mocha` is not in the public Cypress types. Provide unique key to the wrapped component to make sure we are rerendering between tests
-        (Cypress?.mocha?.getRunner()?.test?.title as string || '') + Math.random()
+      // @ts-expect-error - `mocha` is not in the public Cypress types. Provide unique key to the wrapped component to make sure we are rerendering between tests
+      (Cypress?.mocha?.getRunner()?.test?.title as string || '') + Math.random()
     const props = {
       key,
     }

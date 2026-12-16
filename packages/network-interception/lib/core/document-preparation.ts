@@ -76,10 +76,10 @@ export function resolveWantsSecurityRemoved (facts: SecurityRemovalFacts): boole
     // if experimentalModifyObstructiveThirdPartyCode is enabled, we want to modify all framebusting code that is html or javascript that passes through the proxy
     ((facts.experimentalModifyObstructiveThirdPartyCode
       && (facts.isHTML || facts.isRenderedHTML || facts.isJavaScript)) ||
-     facts.wantsInjection === 'full' ||
-     facts.wantsInjection === 'fullCrossOrigin' ||
-     // only modify JavasScript if matching the current origin policy or if experimentalModifyObstructiveThirdPartyCode is enabled (above)
-     (facts.isJavaScript && facts.isReqMatchSuperDomainOrigin))
+      facts.wantsInjection === 'full' ||
+      facts.wantsInjection === 'fullCrossOrigin' ||
+      // only modify JavasScript if matching the current origin policy or if experimentalModifyObstructiveThirdPartyCode is enabled (above)
+      (facts.isJavaScript && facts.isReqMatchSuperDomainOrigin))
 
   debug.document('resolveWantsSecurityRemoved modifyObstructive=%s thirdParty=%s wantsInjection=%s -> %s',
     facts.modifyObstructiveCode,

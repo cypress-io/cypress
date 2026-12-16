@@ -1353,7 +1353,7 @@ export class Keyboard {
       debug({ key })
 
       shouldIgnoreEvent('input', key.events) ||
-        this.fireSimulatedEvent(el, 'input', key, options)
+      this.fireSimulatedEvent(el, 'input', key, options)
 
       return
     }

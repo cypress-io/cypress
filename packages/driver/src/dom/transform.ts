@@ -92,7 +92,7 @@ const TINY_NUMBER = 1e-5
 
 const nextPreserve3d = (i: number, list: TransformInfo[]) => {
   return i + 1 < list.length &&
-  list[i + 1].transformStyle === 'preserve-3d'
+    list[i + 1].transformStyle === 'preserve-3d'
 }
 
 const finalNormal = (startIndex: number, list: TransformInfo[]) => {

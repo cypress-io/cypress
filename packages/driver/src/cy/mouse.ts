@@ -582,8 +582,8 @@ export const create = (state: StateFunc, keyboard: Keyboard, focused: IFocused, 
         }
 
         const commonAncestor = mouseUpPhase.targetEl &&
-        mouseDownPhase.targetEl &&
-        $elements.getFirstCommonAncestor(mouseUpPhase.targetEl, mouseDownPhase.targetEl)
+          mouseDownPhase.targetEl &&
+          $elements.getFirstCommonAncestor(mouseUpPhase.targetEl, mouseDownPhase.targetEl)
 
         return { elToClick: commonAncestor }
       }

@@ -600,8 +600,8 @@ function setResolvedConfigValues (config: Config, defaults: any, resolved: any) 
 //   /tmp/foo/bar -> /private/tmp/foo/bar/index.js
 export const checkIfResolveChangedRootFolder = (resolved: string, initial: string) => {
   return path.isAbsolute(resolved) &&
-  path.isAbsolute(initial) &&
-  !resolved.startsWith(initial)
+    path.isAbsolute(initial) &&
+    !resolved.startsWith(initial)
 }
 
 export function correctSymlinkedPath (resolvedPath: string, originalPath: string): string {
