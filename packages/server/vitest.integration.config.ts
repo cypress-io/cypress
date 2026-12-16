@@ -9,12 +9,16 @@ import unitConfig from './vitest.config'
 // still in `process.env` here.
 const xDisplayEnv = _.pick(process.env, ['DISPLAY', 'XAUTHORITY'])
 
+// The video capture specs run the host's ffmpeg, which can live outside the PATH
+const ffmpegEnv = _.pick(process.env, ['FFMPEG_PATH'])
+
 export default defineConfig({
   test: {
     ...unitConfig.test,
     env: {
       ...unitConfig.test?.env,
       ...xDisplayEnv,
+      ...ffmpegEnv,
     },
     include: ['test/integration/**/*.spec.{js,ts}'],
     setupFiles: ['test/support/vitest-integration-setup.ts'],

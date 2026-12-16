@@ -101,6 +101,39 @@ export const AllCypressErrors = {
 
         ${fmt.stackTrace(arg1)}`
   },
+  VIDEO_FFMPEG_NOT_FOUND: (arg: { reason: 'notFound' | 'cannotRun' | 'noLibx264', path?: string, fromEnv?: boolean, error?: Error }) => {
+    const envVar = chalk.yellow('FFMPEG_PATH')
+    const which = arg.fromEnv
+      ? fmt.off(`the ffmpeg at ${chalk.blueBright(arg.path)} (from the ${envVar} environment variable)`)
+      : fmt.off('the ffmpeg on your PATH')
+
+    if (arg.reason === 'noLibx264') {
+      return errTemplate`\
+        Warning: Videos will not be recorded because ${which} does not include the ${fmt.highlight('libx264')} encoder.
+
+        Cypress records videos in H.264, so it needs an ffmpeg build that includes ${fmt.highlight('libx264')}. Install one and add it to your PATH, or set the ${fmt.off(envVar)} environment variable to its location.
+
+        This warning will not affect or change the exit code.`
+    }
+
+    if (arg.reason === 'cannotRun') {
+      return errTemplate`\
+        Warning: Videos will not be recorded because Cypress could not run ${which}.
+
+        Check that ffmpeg is installed and runs from a terminal, or set the ${fmt.off(envVar)} environment variable to its location.
+
+        This warning will not affect or change the exit code.
+
+        ${fmt.stackTrace(arg.error)}`
+    }
+
+    return errTemplate`\
+      Warning: Videos will not be recorded because Cypress could not find ffmpeg.
+
+      Cypress needs ffmpeg to record videos when ${fmt.highlight('video')} is enabled. Install ffmpeg and add it to your PATH, or set the ${fmt.off(envVar)} environment variable to its location.
+
+      This warning will not affect or change the exit code.`
+  },
   CANNOT_ENABLE_FEATURE_WITH_NO_TESTS: (args: { feature: 'record' | 'parallelize' }) => {
     return errTemplate`\
         Because you passed ${fmt.flag('--pass-with-no-tests')} and no tests were found, Cypress will not ${fmt.highlightSecondary(args.feature)} this run.

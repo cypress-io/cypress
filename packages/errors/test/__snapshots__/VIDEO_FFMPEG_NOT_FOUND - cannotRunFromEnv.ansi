@@ -1,0 +1,9 @@
+[31mWarning: Videos will not be recorded because Cypress could not run the ffmpeg at [94m/opt/ffmpeg/bin/ffmpeg[39m[31m (from the [33mFFMPEG_PATH[39m[31m environment variable).[39m
+[31m[39m
+[31mCheck that ffmpeg is installed and runs from a terminal, or set the [33mFFMPEG_PATH[39m[31m environment variable to its location.[39m
+[31m[39m
+[31mThis warning will not affect or change the exit code.[39m
+[35m[39m
+[35mError: fail whale[39m
+[35m    at makeErr (cypress/packages/errors/test/visualSnapshotErrors.spec.ts)[39m
+[35m    at VIDEO_FFMPEG_NOT_FOUND (cypress/packages/errors/test/visualSnapshotErrors.spec.ts)[39m

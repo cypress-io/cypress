@@ -171,6 +171,17 @@ describe('visual error templates', () => {
         default: [err],
       }
     },
+    VIDEO_FFMPEG_NOT_FOUND: () => {
+      const err = makeErr()
+
+      return {
+        default: [{ reason: 'notFound' }],
+        cannotRunFromEnv: [{ reason: 'cannotRun', path: '/opt/ffmpeg/bin/ffmpeg', fromEnv: true, error: err }],
+        cannotRunFromPath: [{ reason: 'cannotRun', path: 'ffmpeg', fromEnv: false, error: err }],
+        noLibx264: [{ reason: 'noLibx264', path: 'ffmpeg', fromEnv: false }],
+        noLibx264FromEnv: [{ reason: 'noLibx264', path: '/opt/ffmpeg/bin/ffmpeg', fromEnv: true }],
+      }
+    },
     CHROME_137_LOAD_EXTENSION_NOT_SUPPORTED: () => {
       return {
         default: [],

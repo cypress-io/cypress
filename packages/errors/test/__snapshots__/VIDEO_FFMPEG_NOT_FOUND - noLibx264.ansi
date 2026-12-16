@@ -1,0 +1,5 @@
+[31mWarning: Videos will not be recorded because the ffmpeg on your PATH does not include the [33mlibx264[39m[31m encoder.[39m
+[31m[39m
+[31mCypress records videos in H.264, so it needs an ffmpeg build that includes [33mlibx264[39m[31m. Install one and add it to your PATH, or set the [33mFFMPEG_PATH[39m[31m environment variable to its location.[39m
+[31m[39m
+[31mThis warning will not affect or change the exit code.[39m
