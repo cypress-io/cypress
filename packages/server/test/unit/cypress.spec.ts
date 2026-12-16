@@ -190,15 +190,29 @@ describe('lib/cypress', () => {
       open.mockRejectedValue(err)
     })
 
-    it.each(['run', 'smokeTest'] as const)('logs the error and exits with code 1 in %s mode', async (mode) => {
+    it.each(['run', 'smokeTest', 'interactive'] as const)('logs the error and exits with code 1 in %s mode', async (mode) => {
       await cypress.startInMode(mode, {})
 
       expect(logException).toHaveBeenCalledExactlyOnceWith(err)
       expect(GracefulExit.exitGracefully).toHaveBeenCalledExactlyOnceWith(1)
     })
+  })
 
-    it('rejects with the error in interactive mode, for the entry point to report', async () => {
-      await expect(cypress.startInMode('interactive', {})).rejects.toBe(err)
+  describe('.startInMode in interactive mode inside Electron', () => {
+    const modesPath = requireFromLib.resolve('./modes')
+
+    afterEach(() => {
+      delete requireCjs.cache[modesPath]
+    })
+
+    it('rejects with the mode\'s error for the entry point to report, without logging it as an exception', async () => {
+      const err = new Error('Interactive mode failed to open /home/jane-doe/projects/storefront')
+
+      requireCjs.cache[modesPath] = { exports: vi.fn().mockRejectedValue(err), loaded: true } as unknown as NodeModule
+      vi.mocked(cypress.isCurrentlyRunningElectron).mockReturnValue(true)
+
+      await expect(cypress.startInMode('interactive', { invokedFromCli: true })).rejects.toBe(err)
+      expect(logException).not.toHaveBeenCalled()
       expect(GracefulExit.exitGracefully).not.toHaveBeenCalled()
     })
   })

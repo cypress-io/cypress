@@ -220,7 +220,13 @@ export = {
     debug('starting in mode %s with options %o', mode, options)
 
     if (mode === 'interactive') {
-      return this.runElectron(mode, options)
+      if (this.isCurrentlyRunningElectron()) {
+        return this.runElectron(mode, options)
+      }
+
+      // The only rejection here is a failure to spawn Electron. Inside Electron, interactive-mode errors stay with the
+      // entry point, which prints them without the Cypress Cloud exception report that exitErr can send in production.
+      return this.runElectron(mode, options).catch((err) => exitErr(err, options.posixExitCodes))
     }
 
     try {
