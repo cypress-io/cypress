@@ -1,13 +1,15 @@
-import type * as sinon from 'sinon'
+interface CallLog {
+  getCalls: () => { args: any[], callId: number }[]
+}
 
 // Simulates the underlying CDP client emitting 'disconnect' by invoking every currently
 // -attached listener, mirroring a real EventEmitter rather than indexing into a specific
 // `.on()` call - so this stays correct regardless of how many listeners connect() registers
 // or in what order. on/off calls on the same reference (e.g. reconnecting re-registers the
-// same bound method) are replayed in chronological order via sinon's shared callId counter,
+// same bound method) are replayed in chronological order via the calls' shared callId counter,
 // and each `off` cancels exactly one matching prior `on` rather than every occurrence of
 // that reference.
-export const activeListeners = (onStub: sinon.SinonStub, offStub: sinon.SinonStub, event: string) => {
+export const activeListeners = (onStub: CallLog, offStub: CallLog, event: string) => {
   const events = [
     ...onStub.getCalls().map((call) => ({ type: 'on' as const, call })),
     ...offStub.getCalls().map((call) => ({ type: 'off' as const, call })),
@@ -36,6 +38,6 @@ export const activeListeners = (onStub: sinon.SinonStub, offStub: sinon.SinonStu
   return active
 }
 
-export const fireDisconnect = async (onStub: sinon.SinonStub, offStub: sinon.SinonStub) => {
+export const fireDisconnect = async (onStub: CallLog, offStub: CallLog) => {
   await Promise.all(activeListeners(onStub, offStub, 'disconnect').map((listener) => listener()))
 }
