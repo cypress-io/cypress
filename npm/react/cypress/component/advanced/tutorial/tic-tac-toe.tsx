@@ -42,9 +42,9 @@ export function Board ({ xIsNext, squares, onPlay }: BoardProps) {
   let status
 
   if (winner) {
-    status = `Winner: ${ winner}`
+    status = `Winner: ${winner}`
   } else {
-    status = `Next player: ${ xIsNext ? 'X' : 'O'}`
+    status = `Next player: ${xIsNext ? 'X' : 'O'}`
   }
 
   return (
@@ -90,7 +90,7 @@ export default function Game () {
     let description
 
     if (move > 0) {
-      description = `Go to move #${ move}`
+      description = `Go to move #${move}`
     } else {
       description = 'Go to game start'
     }
