@@ -159,12 +159,20 @@ describe('cy/commands/navigation', () => {
       expect(mockCypress.backend).toHaveBeenCalledWith('reset:server:state', { blockHosts: null })
     })
 
-    it('omits blockHosts from a cross-origin spec bridge', () => {
+    it('does not reset the server from a cross-origin spec bridge', () => {
       mockCypress.isCrossOriginSpecBridge = true
 
       resetServerState(mockCypress, mockState)
 
-      expect(mockCypress.backend).toHaveBeenCalledWith('reset:server:state', {})
+      expect(mockCypress.backend).not.toHaveBeenCalled()
+    })
+
+    it('still resets the redirection count in a cross-origin spec bridge', () => {
+      mockCypress.isCrossOriginSpecBridge = true
+
+      resetServerState(mockCypress, mockState)
+
+      expect(mockState).toHaveBeenCalledWith('redirectionCount', {})
     })
   })
 
