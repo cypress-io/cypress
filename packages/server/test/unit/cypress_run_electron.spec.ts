@@ -83,7 +83,7 @@ describe('lib/cypress runElectron, when it has to spawn Electron', () => {
       expect(GracefulExit.exitGracefully).toHaveBeenCalledWith(1)
     })
 
-    it('rejects start in interactive mode, for the unhandled rejection handler to report', async () => {
+    it('rejects start in interactive mode, for the server entry point to report', async () => {
       await expect(cypress.startInMode('interactive', {})).rejects.toBe(startError)
     })
   })
