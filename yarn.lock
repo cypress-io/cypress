@@ -2564,7 +2564,7 @@
   resolved "https://registry.yarnpkg.com/@cypress-design/details-animation/-/details-animation-1.0.1.tgz#6ff5d7d08f559f2ff7e6ab2b3cccef7c7d851786"
   integrity sha512-gFLrIQhAaNoi+4FV3O5RY/KpfYyYpXSJgIB5AfnTP/wL2/Bvbg5A3qT1wufQUDqfJm5dQxbobCvaUqJqJuw2jw==
 
-"@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.37.0", "@cypress-design/icon-registry@^1.5.1":
+"@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.5.1":
   version "1.37.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-1.37.0.tgz#372a1d226093c798e83ecffa72ed368dc5807bfd"
   integrity sha512-UbRQsv86VN7DU7O0MBQmae2p4n+0R5PEAp+GrMvVpHEPXFFDQEO888NtJxYr8WCHsuT/CxIey4m2oxnx3YiyyQ==
@@ -2596,7 +2596,7 @@
     "@cypress-design/react-icon" "^3.8.1"
     clsx "^2.1.1"
 
-"@cypress-design/react-button@^1.13.0", "@cypress-design/react-button@^1.16.1":
+"@cypress-design/react-button@^1.16.1":
   version "1.16.1"
   resolved "https://registry.yarnpkg.com/@cypress-design/react-button/-/react-button-1.16.1.tgz#d642ff625ed18b9064d5c31330f85c393a12f771"
   integrity sha512-N9JGb345pXy4qgEtLW/QdIzl31bXPnmFHJ3eMvvuWHwGodj3y3ILnAriuRi+c6GT9Owh+atDQ+RkMK8HGRCIMQ==
@@ -2609,14 +2609,6 @@
   integrity sha512-kqnCb9klWEcXPVDTETT8zzHEdeUxqW9EvrnNkUFEqIMsLeB42ZiF4tlJemjokX/QrEwMkus11aD/xQwxafODfQ==
   dependencies:
     "@cypress-design/react-icon" "^3.8.1"
-    clsx "^2.1.1"
-
-"@cypress-design/react-icon@^1.37.0":
-  version "1.37.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-1.37.0.tgz#427fa90bd6c8788f977e63c44d92b289c849b6dc"
-  integrity sha512-PzmNNZE2+JkdYhvrO4HQaveZiHH+AO5lD7e44Vw3adSRcHqNoXfF3fGOe/5RW7YZii6M4VHvSvQRiJCELEpOGQ==
-  dependencies:
-    "@cypress-design/icon-registry" "^1.37.0"
     clsx "^2.1.1"
 
 "@cypress-design/react-icon@^3.8.1", "@cypress-design/react-icon@^3.9.0":
