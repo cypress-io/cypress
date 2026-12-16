@@ -210,6 +210,7 @@ declare global {
   }
 }
 
+/* eslint-disable mocha/no-root-hooks -- support file: runs around every test in every spec */
 before(() => {
   cy.task('setCyInCyVariables', { 'e2e_launchpadPort': undefined }).then(() => {
     taskInternal('__internal__before', undefined).then(({ launchpadPort }) => {
@@ -232,6 +233,7 @@ afterEach(() => {
 after(() => {
   taskInternal('__internal__after', undefined)
 })
+/* eslint-enable mocha/no-root-hooks */
 
 function scaffoldProject (projectName: ProjectFixtureDir, options: { timeout?: number } = { timeout: SIXTY_SECONDS }) {
   return logInternal({ name: 'scaffoldProject', message: projectName }, () => {

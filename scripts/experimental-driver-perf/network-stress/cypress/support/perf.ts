@@ -120,6 +120,7 @@ if (Cypress.expose('perfOut')) {
   Cypress.on('command:end', recordEnd('passed'))
   Cypress.on('command:failed', recordEnd('failed'))
 
+  // eslint-disable-next-line mocha/no-root-hooks -- support file: runs around every test in every spec
   afterEach(() => {
     const batch = records
 

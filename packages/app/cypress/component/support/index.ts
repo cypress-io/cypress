@@ -12,6 +12,7 @@ import { tabUntil } from '@packages/frontend-shared/cypress/support/tab-until'
 
 let pinia: Pinia
 
+// eslint-disable-next-line mocha/no-root-hooks -- support file: runs around every test in every spec
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)

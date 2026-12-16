@@ -3,6 +3,7 @@ import 'cypress-real-events/support'
 import './execute-spec'
 import './reporter'
 
+/* eslint-disable mocha/no-root-hooks -- support file: runs around every test in every spec */
 beforeEach(() => {
   // this is always 0, since we only destroy the AUT when using
   // `experimentalSingleTabRunMode, which is not a valid experiment for for e2e testing.
@@ -30,6 +31,7 @@ afterEach(() => {
     }
   })
 })
+/* eslint-enable mocha/no-root-hooks */
 
 function e2eTestingTypeIsSelected () {
   cy.findByTestId('specs-testing-type-header').within(() => {

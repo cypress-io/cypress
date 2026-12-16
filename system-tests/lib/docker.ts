@@ -137,6 +137,7 @@ export const prePullImages = async (images: string[]): Promise<void> => {
 }
 
 export const beforePrePullImages = (images: string[]): void => {
+  // eslint-disable-next-line mocha/no-root-hooks -- registers its hooks in the describe that calls it
   before(async function () {
     this.timeout(SYSTEM_TEST_TIMEOUT_MS)
     await prePullImages(images)
