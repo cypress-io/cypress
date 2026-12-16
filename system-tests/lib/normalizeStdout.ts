@@ -120,7 +120,7 @@ export const replaceStackTraceLines = (str: string, browserName: 'electron' | 'f
 
   return str.replace(stackTraceRegex, (match: string, trailingWhitespace: string, offset: number) => {
     // the whitespace between direct error stack and the "From Node.js Internals:" stack,
-    // in firefox, in visit_spec erorr contexts, does not normalize properly: it needs to
+    // in firefox, in visit_spec error contexts, does not normalize properly: it needs to
     // be "\n  \n", in order to match other browsers. So, in cases of firefox, if that string
     // is found immediately following the matching stack trace, we need to normalize to "\n  \n".
     const replacementWhitespace = str.substring(offset + match.length).indexOf('From Node.js Internals') === 2 ?
