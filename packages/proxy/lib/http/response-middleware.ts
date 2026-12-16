@@ -645,7 +645,7 @@ const MaybeInjectServiceWorker: ResponseMiddleware = function () {
   this.incomingResStream.pipe(concatStream(async (body) => {
     const updatedBody = injectIntoServiceWorker(body)
 
-    const pt = new PassThrough
+    const pt = new PassThrough()
 
     pt.write(updatedBody)
     pt.end()

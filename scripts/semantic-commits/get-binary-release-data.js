@@ -145,6 +145,11 @@ const getReleaseData = async (latestReleaseInfo) => {
         debug(`Pull request #${ref.issue} found!`)
       } catch (err) {
         debug(`Error while fetching PR #${ref.issue}:`, err)
+
+        if (err.status === 401) {
+          throw new Error(`GitHub rejected GH_TOKEN while fetching PR #${ref.issue}: ${err.message}`, { cause: err })
+        }
+
         // If we have tried to fetch all other references and all of them failed,
         // print the failure of the last reference and exit
         if (idx === refs.length) {

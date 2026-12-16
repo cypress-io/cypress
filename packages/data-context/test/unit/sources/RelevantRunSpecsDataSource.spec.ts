@@ -54,7 +54,7 @@ describe('RelevantRunSpecsDataSource', () => {
     it('polls and emits changes', async () => {
       const testData = FAKE_PROJECT_ONE_RUNNING_RUN_ONE_SPEC
 
-      //clone the fixture so it is not modified for future tests
+      // clone the fixture so it is not modified for future tests
       const FAKE_PROJECT = JSON.parse(JSON.stringify(testData)) as typeof testData
 
       const runId = testData.data.cloudNodesByIds[0].id

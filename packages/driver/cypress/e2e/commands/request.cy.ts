@@ -166,7 +166,7 @@ describe('src/cy/commands/request', () => {
             this.expectOptionsToBe({
               method: 'POST',
               url: 'http://www.github.com/projects/foo',
-              //body: null,
+              // body: null,
               json: true,
             })
           })
@@ -175,7 +175,7 @@ describe('src/cy/commands/request', () => {
             this.expectOptionsToBe({
               method: 'POST',
               url: 'http://www.github.com/projects/foo',
-              //body: null,
+              // body: null,
               json: true,
             })
           })
@@ -184,7 +184,7 @@ describe('src/cy/commands/request', () => {
             this.expectOptionsToBe({
               method: 'POST',
               url: 'http://www.github.com/projects/foo',
-              //body: null,
+              // body: null,
               json: true,
             })
           })

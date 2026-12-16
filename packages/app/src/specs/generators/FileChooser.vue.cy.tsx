@@ -4,14 +4,14 @@ import { ref } from 'vue'
 import data from '../../../cypress/fixtures/FileChooser.json'
 import type { FileParts } from '@packages/data-context/src/gen/graphcache-config.gen'
 
-/*----------  Fixtures  ----------*/
+/* ----------  Fixtures  ---------- */
 const numFiles = data.length
 const allFiles = data as unknown as FileParts[]
 const extensionPattern = '*.jsx'
 const existentExtensionPattern = '*.tsx'
 const nonExistentFileName = 'non existent file'
 
-/*----------  Selectors  ----------*/
+/* ----------  Selectors  ---------- */
 // File List
 const fileRowSelector = '[data-cy=file-list-row]'
 

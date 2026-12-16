@@ -165,7 +165,8 @@ const deploy = {
     return rp.get(MANIFEST_URL).then(JSON.parse)
   },
 
-  checkManifest ({ version }) {
+  // The download server can serve the previous manifest for a while after the upload.
+  checkManifest ({ version, attempts = 12, delay = 10000 }) {
     process.stdout.write(`Checking for ${chalk.yellow(version)} in the manifest at ${chalk.cyan(MANIFEST_URL)} ... `)
 
     return this.getManifest().then((manifest) => {
@@ -173,11 +174,17 @@ const deploy = {
 
       process.stdout.write(`${versionMatches ? '✅' : '❌'}\n`)
 
-      if (!versionMatches) {
-        console.log(chalk.red(`\nFound ${manifest.version} in the manifest, but ${version} was requested.`))
+      if (versionMatches) return
 
-        process.exit(1)
+      if (attempts > 1) {
+        console.log(`Found ${manifest.version}. Checking again in ${delay / 1000} seconds.`)
+
+        return Promise.delay(delay).then(() => this.checkManifest({ version, attempts: attempts - 1, delay }))
       }
+
+      console.log(chalk.red(`\nFound ${manifest.version} in the manifest, but ${version} was requested.`))
+
+      process.exit(1)
     })
   },
 

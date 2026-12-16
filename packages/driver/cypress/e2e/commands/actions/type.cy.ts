@@ -2697,7 +2697,7 @@ describe('src/cy/commands/actions/type - #type', () => {
     // https://github.com/cypress-io/cypress/issues/3001
     describe('skip actionability if already focused', () => {
       it('inside input', () => {
-        cy.$$('body').append(Cypress.$(/*html*/`\
+        cy.$$('body').append(Cypress.$(/* html */`\
 <div style="position:relative;width:100%;height:100px;background-color:salmon;top:60px;opacity:0.5"></div> \
 <input type="text" id="foo">\
 `))
@@ -2708,7 +2708,7 @@ describe('src/cy/commands/actions/type - #type', () => {
       })
 
       it('inside textarea', () => {
-        cy.$$('body').append(Cypress.$(/*html*/`\
+        cy.$$('body').append(Cypress.$(/* html */`\
 <div style="position:relative;width:100%;height:100px;background-color:salmon;top:60px;opacity:0.5"></div> \
 <textarea id="foo"></textarea>\
 `))
@@ -2719,7 +2719,7 @@ describe('src/cy/commands/actions/type - #type', () => {
       })
 
       it('inside contenteditable', () => {
-        cy.$$('body').append(Cypress.$(/*html*/`\
+        cy.$$('body').append(Cypress.$(/* html */`\
 <div style="position:relative;width:100%;height:100px;background-color:salmon;top:60px;opacity:0.5"></div> \
 <div id="foo" contenteditable> \
 <div>foo</div><div>bar</div><div>baz</div> \
@@ -2806,7 +2806,7 @@ describe('src/cy/commands/actions/type - #type', () => {
       })
     })
 
-    //make sure caret is correct
+    // make sure caret is correct
     // type left left
     // make sure caret correct
     // text is fboo

@@ -29,7 +29,7 @@ describe('Poller', () => {
     await vi.advanceTimersByTimeAsync(interval * 1000)
     expect(callback).toHaveBeenCalledTimes(2)
 
-    //stop iterator
+    // stop iterator
     iterator.return(undefined)
 
     await vi.advanceTimersByTimeAsync(interval * 1000)
@@ -64,7 +64,7 @@ describe('Poller', () => {
     // should be called after longer interval
     expect(callback).toHaveBeenCalledTimes(4)
 
-    //stop iterator
+    // stop iterator
     iterator.return(undefined)
   })
 

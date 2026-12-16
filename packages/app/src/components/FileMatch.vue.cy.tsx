@@ -3,7 +3,7 @@ import { ref } from 'vue'
 // tslint:disable-next-line: no-implicit-dependencies - unsure how to handle these
 import { each } from 'lodash'
 
-/*----------  Selectors  ----------*/
+/* ----------  Selectors  ---------- */
 // Inputs
 const anyFilenameInputSelector = `[placeholder="Search by filename..."]`
 const filenameInputSelector = `${anyFilenameInputSelector}:first`
@@ -148,7 +148,7 @@ describe('<FileMatch />', { viewportWidth: 600, viewportHeight: 300 }, () => {
   })
 
   describe('indicator', () => {
-    /*----------  Fixtures  ----------*/
+    /* ----------  Fixtures  ---------- */
     // Matches
     const total = 10
     const matchesData: Record<string, [{ matches: { found: number, total: number }, pattern?: string, extensionPattern?: string }, string]> = {

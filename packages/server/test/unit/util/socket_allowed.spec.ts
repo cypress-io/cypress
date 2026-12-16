@@ -20,7 +20,7 @@ describe('lib/util/socket_allowed', function () {
 
   describe('#add', () => {
     it('adds localPort to allowed list and removes it when closed', () => {
-      const socket = new EventEmitter as Socket
+      const socket = new EventEmitter() as Socket
 
       // @ts-expect-error - localPort is readonly
       socket.localPort = 12345

@@ -26,8 +26,8 @@ describe('<RunCard />', { viewportHeight: 400 }, () => {
             }
 
             return (
-              //left margins mimic the app sidebar
-              //min width mimics the overall grid layout
+              // left margins mimic the app sidebar
+              // min width mimics the overall grid layout
               <div class="p-3 ml-[64px] lg:ml-[248px] min-w-[728px]">
                 <RunCard gql={gqlVal} showDebug debugEnabled />
                 <RunCard gql={gqlVal} showDebug />
