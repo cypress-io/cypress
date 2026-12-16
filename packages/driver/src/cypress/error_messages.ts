@@ -2518,19 +2518,19 @@ export default {
       message: stripIndent`\
         ${cmd('type')} failed because the element did not receive focus after Cypress clicked it.
 
-        The element typed into was:
+        The element Cypress clicked was:
 
           > {{node}}
 
-        Cypress clicks an element to focus it before typing. After the click, no element on the page had focus. This usually means the application prevented or moved focus, for example:
+        Cypress clicks an element to focus it before typing into it. This element can receive focus, so the application most likely prevented or removed focus during the click. Common causes are:
 
           - A \`mousedown\` handler on the element or one of its ancestors calls \`event.preventDefault()\`.
           - A \`focus\` handler calls \`blur()\` on the element.
 
-        To type into the element anyway, either:
+        To type into the element, either:
 
-          1. Call \`.focus()\` before \`.type()\`, or
-          2. Pass \`{ force: true }\` to \`.type()\` to skip this check.`,
+          1. Call ${cmd('focus')} on the element before ${cmd('type')}.
+          2. Pass \`{force: true}\` to ${cmd('type')}. This disables all error checking for the command, including the visibility and \`disabled\` checks.`,
       docsUrl: 'https://on.cypress.io/type',
     },
     not_on_typeable_element: {

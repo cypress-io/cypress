@@ -281,7 +281,8 @@ If you want to skip parsing special character sequences and type the text exactl
         assertLogLength(this.logs, 2)
         expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
         expect(err.message).to.include('calls `event.preventDefault()`')
-        expect(err.message).not.to.include('disabled')
+        expect(err.message).to.include('1. Call `cy.focus()` on the element before `cy.type()`.')
+        expect(err.message).not.to.include('targeted a disabled element')
         expect(err.docsUrl).to.eq('https://on.cypress.io/type')
 
         done()
