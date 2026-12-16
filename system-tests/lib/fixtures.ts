@@ -41,7 +41,7 @@ const safeRemove = (path: string) => {
     // a lock on files when they are written. This skips deleting if the lock is
     // encountered.
     if (err.code === 'EBUSY' && process.platform === 'win32') {
-      return console.error(`Remove failed for ${ path } due to EBUSY. Skipping on Windows.`)
+      return console.error(`Remove failed for ${path} due to EBUSY. Skipping on Windows.`)
     }
 
     throw err

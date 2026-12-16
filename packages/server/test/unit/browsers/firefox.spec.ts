@@ -649,18 +649,18 @@ describe('lib/browsers/firefox', () => {
 
     it('writes extension and ensure write access', async () => {
       mockfs({
-        [path.resolve(`${__dirname }../../../../../extension/app-dist/v2`)]: {
+        [path.resolve(`${__dirname}../../../../../extension/app-dist/v2`)]: {
           'background.js': mockfs.file({
             mode: 0o444,
           }),
         },
-        [`${process.env.HOME }/.config/Cypress/cy/test/browsers/firefox-stable/interactive/CypressExtension`]: {
+        [`${process.env.HOME}/.config/Cypress/cy/test/browsers/firefox-stable/interactive/CypressExtension`]: {
           'background.js': mockfs.file({
             content: 'abcn',
             mode: 0o444,
           }),
         },
-        [path.resolve(`${__dirname }/../../extension`)]: { 'abc': 'test' },
+        [path.resolve(`${__dirname}/../../extension`)]: { 'abc': 'test' },
         '/path/to/appData/firefox-stable/interactive': {
           'chrome': { 'userChrome.css': '[foo userChrome.css]' },
         },

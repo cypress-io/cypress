@@ -442,6 +442,8 @@ describe('src/cy/commands/actions/focus', () => {
         // isnt in focus
         if (cy.state('document').hasFocus()) {
           done()
+
+          return
         }
 
         // Preserved for later use.
