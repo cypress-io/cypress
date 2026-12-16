@@ -710,7 +710,7 @@ export default (Commands, Cypress, cy, state, config) => {
       if (!resp.isOkStatusCode) {
         // if we didn't even get an OK response
         // then immediately die
-        const err: NotOkResponseError = new Error as any
+        const err: NotOkResponseError = new Error() as any
 
         err.gotResponse = true
         _.extend(err, resp)
@@ -720,7 +720,7 @@ export default (Commands, Cypress, cy, state, config) => {
 
       if (!resp.isHtml) {
         // throw invalid contentType error
-        const err: InvalidContentTypeError = new Error as any
+        const err: InvalidContentTypeError = new Error() as any
 
         err.invalidContentType = true
         _.extend(err, resp)

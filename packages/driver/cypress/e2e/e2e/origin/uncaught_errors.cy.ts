@@ -427,7 +427,7 @@ describe('cy.origin - uncaught errors', { browser: '!webkit' }, () => {
           }
         }
 
-        const foobarInstance: any = new FooBar
+        const foobarInstance: any = new FooBar()
 
         foobarInstance.customProp = 'foobar'
         foobarInstance.metasyntaticList = ['bar']

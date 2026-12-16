@@ -131,7 +131,7 @@ export class WebKitAutomation {
         size: { width: 1280, height: 720 },
       },
     })
-    const contextStarted = new Date
+    const contextStarted = new Date()
     const oldPwPage = this.page
 
     this.page = await newContext.newPage()

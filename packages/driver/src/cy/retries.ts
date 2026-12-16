@@ -50,7 +50,7 @@ export const create = (Cypress: ICypress, state: StateFunc, timeout: $Cy['timeou
       _runnableTimeout: runnableTimeout,
       _interval: 16,
       _retries: 0,
-      _start: new Date,
+      _start: new Date(),
       _name: current?.get('name'),
     })
 
