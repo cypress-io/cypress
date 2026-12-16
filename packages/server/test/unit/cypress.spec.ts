@@ -100,31 +100,17 @@ describe('lib/cypress', () => {
       await expect(result).resolves.toEqual({ totalFailed: 3 })
     })
 
-    it('resolves the bare exit code in smokeTest mode', async () => {
-      const result = cypress.runElectron('smokeTest', {})
+    it.each([
+      ['the bare exit code in smokeTest mode', 'smokeTest', 0, null, 0],
+      ['1 when Electron is closed by a signal', 'run', null, 'SIGKILL', { totalFailed: 1 }],
+      ['0 when Electron closes with neither an exit code nor a signal', 'smokeTest', null, null, 0],
+    ] as const)('resolves %s', async (_outcome, mode, exitCode, signal, expected) => {
+      const result = cypress.runElectron(mode, {})
 
       await electronStarted()
-      child.close(0)
+      child.close(exitCode, signal)
 
-      await expect(result).resolves.toBe(0)
-    })
-
-    it('resolves 1 when Electron is closed by a signal', async () => {
-      const result = cypress.runElectron('run', {})
-
-      await electronStarted()
-      child.close(null, 'SIGKILL')
-
-      await expect(result).resolves.toEqual({ totalFailed: 1 })
-    })
-
-    it('resolves 0 when Electron closes with neither an exit code nor a signal', async () => {
-      const result = cypress.runElectron('smokeTest', {})
-
-      await electronStarted()
-      child.close(null)
-
-      await expect(result).resolves.toBe(0)
+      await expect(result).resolves.toEqual(expected)
     })
 
     it('rejects when Electron fails to open', async () => {
@@ -204,15 +190,8 @@ describe('lib/cypress', () => {
       open.mockRejectedValue(err)
     })
 
-    it('logs the error and exits with code 1 in run mode', async () => {
-      await cypress.startInMode('run', {})
-
-      expect(logException).toHaveBeenCalledExactlyOnceWith(err)
-      expect(GracefulExit.exitGracefully).toHaveBeenCalledExactlyOnceWith(1)
-    })
-
-    it('logs the error and exits with code 1 in smokeTest mode', async () => {
-      await cypress.startInMode('smokeTest', {})
+    it.each(['run', 'smokeTest'] as const)('logs the error and exits with code 1 in %s mode', async (mode) => {
+      await cypress.startInMode(mode, {})
 
       expect(logException).toHaveBeenCalledExactlyOnceWith(err)
       expect(GracefulExit.exitGracefully).toHaveBeenCalledExactlyOnceWith(1)
