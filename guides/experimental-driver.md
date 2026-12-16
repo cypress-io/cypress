@@ -51,6 +51,7 @@ Where the commands that work behave differently from the legacy driver:
 - **Commands yield locators, not elements.** A command whose subject would be DOM elements yields an element locator, `cy.document()` yields a document locator and `cy.window()` a window locator. A locator only describes how to find its target in the AUT: the query steps the agent runs there, and a description for the command log. It holds nothing read from the AUT, so it has no `length`, text or attributes. To use one, pass it to `cy.wrap()` and chain commands off it, such as `cy.wrap($el).click()` or `cy.wrap($el).its('textContent')`. The differences:
   - `.then()`, `.each()` and `.within()` callbacks get a locator. `.each()` gets one per element, which finds that element by its index.
   - Custom commands get a locator as their subject, whatever their `prevSubject`, and so do `Cypress.Commands.overwrite()` callbacks. `prevSubject: 'element'` accepts an element locator. An overwrite can pass the locator straight to `originalFn`, since built-in commands take locators.
+  - Custom queries, added with `Cypress.Commands.addQuery()` or overwritten with `Cypress.Commands.overwriteQuery()`, get a locator as their subject and can't read the AUT themselves yet, so they're built from built-in queries. One that reads the AUT fails at once with an error. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
   - Each command runs the locator's steps again, so a locator finds whatever matches when the command runs, not the element that matched when it was yielded. A `cy.contains('Save')` locator stops matching once the text changes, and an `.each()` locator finds a different element if the list reorders.
   - Calling a jQuery method on a locator (`$el.text()`) fails with an error that names the alternative for that kind of method, as does indexing one (`$el[0]`). On a document or window locator, so does reading a common property or calling a common method (`doc.title`, `doc.querySelector()`, `win.location`, `win.scrollTo()`). Any other property, `length` included, reads as `undefined`, since Cypress and the libraries it uses probe values for properties such as `then`, `nodeType` and `length`. See [Migrating code that reads locators](#migrating-code-that-reads-locators).
   - Asserting on a locator with `expect()`, comparing locators with `eq`, `equal` or `deep.equal`, and passing a callback to `.should()` or `.and()` when the subject is a locator also fail with an error. Assert with a string (`.should('have.text', 'Save')`), or read the value first: `.its('textContent').should((text) => …)`.
@@ -194,6 +195,33 @@ Cypress.Commands.overwrite('click', (originalFn, subject, ...args) => {
 })
 ```
 
+Custom queries: build them from built-in queries. A query added with `Cypress.Commands.addQuery()` or overwritten with `Cypress.Commands.overwriteQuery()` gets a locator as its subject too, and the AUT's window in `cy.state('window')` is cross-origin, so a query can't read the AUT itself yet. One that tries, by calling a jQuery method on its subject (`innerFn(subject).filter(':visible')`), treating the subject as a DOM element, or reading `cy.state('window').document`, fails at once with an error rather than retrying until it times out. Some checks can't be caught: `$el.length` reads as `undefined`, so `if ($el.length > 1)` passes silently. This rules out plugins whose queries search the DOM themselves, such as `@testing-library/cypress`. A query that calls built-in queries through `cy.now()`, or an overwrite that yields what `originalFn` returns, works with both drivers:
+
+```js
+// before
+Cypress.Commands.addQuery('getButton', (label) => {
+  return () => Cypress.$(cy.state('window').document).find(`button:contains("${label}")`)
+})
+
+Cypress.Commands.overwriteQuery('get', function (originalFn, ...args) {
+  const innerFn = originalFn.apply(this, args)
+
+  return (subject) => innerFn(subject).filter(':visible')
+})
+// after
+Cypress.Commands.addQuery('getButton', (label) => {
+  const getButtons = cy.now('get', 'button')
+  const containing = cy.now('contains', label)
+
+  return (subject) => containing(getButtons(subject))
+})
+
+// an overwrite can change the arguments it passes on, and chain .filter(':visible') off cy.get() in the test instead
+Cypress.Commands.overwriteQuery('get', function (originalFn, selector, options = {}) {
+  return originalFn.call(this, selector, { includeShadowDom: true, ...options })
+})
+```
+
 A `prevSubject: 'document'` or `'window'` command gets the document or window locator, and uses it through Cypress, which the legacy driver runs too:
 
 ```js
@@ -289,9 +317,14 @@ cy.evaluate(() => window.api.fetchProfile())
 - **`cy.window()` yields a window locator**, which `cy.stub` and `cy.spy` target: `cy.window().then((win) => cy.stub(win, 'open'))`. Reach an object on the window with `.its()`, which records the property path rather than reading it: `cy.window().its('console').then((console) => cy.spy(console, 'log'))`. Reading a property off the locator itself yields `undefined` or, for a common one such as `win.location`, fails with an error.
 - **A recorder in the AUT** replaces the method and reports each call to a sinon spy in the spec, so `.as()`, `cy.get('@alias').should(...)` and the command log work. Calls arrive asynchronously, so assert with `.should()` rather than a bare `expect` right after an action.
 - **Arguments and return values are JSON copies.** Functions become named placeholders (so `sinon.match.func` matches), DOM nodes become strings like `<button#id>`, and `this` isn't recorded.
-- **Behaviors** are `returns`, `resolves`, `throws`, `rejects`, `callsFake` (run in the AUT, without the test's variables) and `callThrough`, plus their `withArgs` versions. `withArgs` compares arguments as JSON, so sinon matchers aren't supported there.
-- **A stub applies to every AUT page loaded during the test**, from before the page's scripts run; legacy stubs live on one window. Before load, only objects that exist at document start (`window`, `console`, `document`) can be stubbed.
-- **Only the AUT window can be stubbed this way**, not objects reached through other commands.
+- **Behaviors** are `returns`, `resolves`, `throws`, `rejects`, `callsFake` and `callThrough`, plus their `withArgs` versions.
+- **`withArgs` compares arguments as JSON**, so a sinon matcher, such as `withArgs(sinon.match.string)`, never matches in the AUT, and the behaviors set on it don't apply: the stub falls back to its default. Assertions still take matchers, since calls are recorded in the spec: `withArgs(sinon.match.string).callCount`, its alias and `calledWith(sinon.match…)` work. JSON comparison also differs from sinon's deep equality for key order, `NaN`, `undefined` inside objects, `Date`, `Map`, `Set` and class instances.
+- **`callsFake` runs its function in the AUT, sent as source**, so it can't use the test's variables, `cy`, `expect` or the test's `this`. A fake that reads a test variable fails the test with an error that names the variable, when it throws the `ReferenceError` or an async fake rejects with it; the page then gets `undefined`, or a promise that resolves `undefined`. An async fake's other rejections reach the page as they are, so one it doesn't handle still reaches `uncaught:exception`. One read later in a callback the fake schedules reaches the app as an ordinary error. Return static data with `.returns()`, `.resolves()` or `withArgs(x).returns(y)`; read calls from the stub's `callCount` and `args` rather than recording them in a variable; pass data with `cy.visit`'s `args` option, set it on the window in `onBeforeLoad` and read it from `window` in the fake; or call the original with `.callThrough()`. A name that happens to match a page global, such as `name` or `status`, gives the page's value instead of failing, and a bundled import becomes a mangled name such as `_fixtures_user__WEBPACK_IMPORTED_MODULE_0__`.
+- **A stub applies to every AUT page loaded during the test**, from before the page's scripts run; legacy stubs live on one window.
+- **A stub created before `cy.visit` waits for objects the page creates**: `cy.window().its('analytics').then((analytics) => cy.stub(analytics, 'track'))` is installed when the page assigns `window.analytics`, and again each time it assigns a new one, at each level of a deeper path such as `app.api.save`. The legacy workaround, an `Object.defineProperty` trap on the window, isn't needed and can't be set on a window locator.
+- **A stub created after the page has loaded fails the next command** with "Cypress could not apply…" when the current page lacks the object or method on its path, as legacy fails right away for a missing object or sinon's "non-existent property". The exception is a next command that can load a page, `cy.visit`, `cy.reload` or `cy.go`: the stub then waits for that page to create the object, as one created before the first visit does. It's checked again once that command is done, so a `cy.go` or hash-only `cy.visit` that stays in the same document still fails the command after it.
+- **Assigning a stub or spy to a window locator defines it in the AUT**: `cy.window().then((win) => { win.sendEvent = cy.stub().as('sendEvent') })` defines a global `sendEvent` function in the current document and every later one, with the behaviors set on it before or after. The locator's type has no such property, so TypeScript needs a cast, such as `(win as Cypress.WindowLocator & { sendEvent?: unknown }).sendEvent = cy.stub()`. Reading `win.sendEvent` back still yields `undefined`, and assigning any other value fails, pointing to `cy.visit`'s `args` and `onBeforeLoad`.
+- **Only the AUT window can be stubbed this way.** `cy.stub` and `cy.spy` fail for an element or document locator, as in `cy.stub($el, 'click')` or `cy.document().then((doc) => cy.stub(doc, 'execCommand'))`, and for a value read from the AUT, such as one from `.its()` or `.invoke()` on an element, which is a JSON copy. `$el[0]` fails before it reaches `cy.stub`. Stub through a `cy.window()` path instead, `cy.window().its('document').then((doc) => cy.stub(doc, 'execCommand'))`, or stub the prototype that provides an element's method, `cy.window().its('HTMLElement.prototype').then((proto) => cy.stub(proto, 'focus'))`.
 - **In Chrome and WebKit the recorder reports through a global**, `window.__cypressRemoteStubCall`, that the app can see. Firefox uses a BiDi channel instead.
 
 ## `cy.clock` and `cy.tick`

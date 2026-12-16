@@ -215,10 +215,6 @@ function mockEE () {
   const ee = new EE() as any
 
   ee.kill = () => {
-    // ughh, would be nice to test logic inside the launcher
-    // that cleans up after the browser exit
-    // like calling client.close() if available to let the
-    // browser free any resources
     return ee.emit('exit')
   }
 
@@ -297,7 +293,6 @@ describe('lib/cypress', () => {
     expect(calledWith(process.exit, code)).toBe(true)
   }
 
-  // returns error object
   const expectExitWithErr = (type: string, msg1?: string, msg2?: string) => {
     expect(calledWithMatch(errors.log, { type }), 'error was logged').toBe(true)
     expect(calledWith(process.exit, 1), 'process.exit was called').toBe(true)
@@ -347,9 +342,9 @@ describe('lib/cypress', () => {
     pluginBrowser = Fixtures.projectPath('plugin-browser')
     idsPath = Fixtures.projectPath('ids')
 
+    vi.spyOn(videoCapture, 'start').mockResolvedValue({} as any)
     // force cypress to call directly into main without
     // spawning a separate process
-    vi.spyOn(videoCapture, 'start').mockResolvedValue({} as any)
     vi.spyOn(electronApp, 'isRunning').mockReturnValue(true)
     vi.spyOn(extension, 'setHostAndPath').mockResolvedValue(undefined as any)
     vi.spyOn(detect, 'detect').mockImplementation((() => Bluebird.resolve([...TYPICAL_BROWSERS])) as any)
@@ -384,11 +379,9 @@ describe('lib/cypress', () => {
 
   afterEach(async () => {
     try {
-      // make sure every project
-      // we spawn is closed down
       await openProject.close()
     } catch (e) {
-      // ...
+      // Keep tearing down the fixtures even if closing the project fails
     }
 
     Fixtures.remove()
@@ -658,7 +651,6 @@ describe('lib/cypress', () => {
     })
 
     it('exits with code 112 for cloud API failures when posix-exit-codes is enabled', () => {
-      // Mock cloud API to fail with a 504 error
       vi.spyOn(api, 'createRun').mockRejectedValue({
         statusCode: 504,
         message: 'Gateway timeout',
@@ -676,7 +668,6 @@ describe('lib/cypress', () => {
     })
 
     it('exits with code 1 for parallel cloud API failures when posix-exit-codes is enabled', () => {
-      // Mock cloud API to fail with a 500 error
       vi.spyOn(api, 'createRun').mockRejectedValue({
         statusCode: 500,
         message: 'Cloud service unavailable',
@@ -698,14 +689,12 @@ describe('lib/cypress', () => {
     it('does not add project to the global cache', () => {
       return cache.getProjectRoots()
       .then((projects) => {
-        // no projects in the cache
         expect(projects.length).toBe(0)
 
         return cypress.start([`--run-project=${todosPath}`])
       }).then(() => {
         return cache.getProjectRoots()
       }).then((projects) => {
-        // still not projects
         expect(projects.length).toBe(0)
       })
     })
@@ -829,7 +818,7 @@ describe('lib/cypress', () => {
     })
 
     it('runs tests even when user isn\'t logged in', () => {
-      return user.set({})
+      return cache.removeUser()
       .then(() => {
         return cypress.start([`--run-project=${todosPath}`])
       }).then(() => {
@@ -893,7 +882,6 @@ describe('lib/cypress', () => {
       .then(() => {
         expectExitWithErr('BROWSER_NOT_FOUND_BY_NAME')
 
-        // get all the error args
         const argsSet = vi.mocked(errors.log).mock.calls
 
         const found1 = _.find(argsSet, (args) => {
@@ -938,9 +926,7 @@ describe('lib/cypress', () => {
           '--spec=path/to/spec',
         ])
         .then(() => {
-          // includes the search spec
           expectExitWithErr('NO_SPECS_FOUND', 'We searched for specs matching this glob pattern:')
-          // includes the project path
           expectExitWithErr('NO_SPECS_FOUND', path.join(cwd, 'path/to/spec'))
         })
       })
@@ -954,9 +940,7 @@ describe('lib/cypress', () => {
           '--spec=../path/to/spec',
         ])
         .then(() => {
-          // includes the search spec
           expectExitWithErr('NO_SPECS_FOUND', 'We searched for specs matching this glob pattern:')
-          // includes the project path
           expectExitWithErr('NO_SPECS_FOUND', path.join(cwd, '../path/to/spec'))
         })
       })
@@ -970,9 +954,7 @@ describe('lib/cypress', () => {
           '--spec=../path/to/**/*',
         ])
         .then(() => {
-          // includes the search spec
           expectExitWithErr('NO_SPECS_FOUND', 'We searched for specs matching this glob pattern:')
-          // includes the project path
           expectExitWithErr('NO_SPECS_FOUND', path.join(cwd, '../path/to/**/*'))
         })
       })
@@ -983,7 +965,6 @@ describe('lib/cypress', () => {
           `--spec=/path/to/spec`,
         ])
         .then(() => {
-          // includes folder name + path to the spec
           const err = expectExitWithErr('NO_SPECS_FOUND', `/path/to/spec`)
 
           expect(stripAnsi(err.message)).not.toContain(todosPath)
@@ -1065,13 +1046,9 @@ describe('lib/cypress', () => {
       })
     })
 
-    // TODO: make sure we have integration tests around this
-    // for headed projects!
-    // also make sure we test the rest of the integration functionality
-    // for headed errors! <-- not unit tests, but integration tests!
-    // this test is skipped because its failure causes websocket integration tests to fail.
-    // this test should be revisited, as the error it's asserting on probably can never be
-    // actually thrown by Cypress.
+    // TODO: cover this error, and the other headed-mode errors, with integration tests.
+    // Skipped because its failure makes the websocket integration tests fail, and the
+    // error it asserts on probably can't be thrown by Cypress.
     // eslint-disable-next-line vitest/no-disabled-tests
     it.skip('logs error and exits when project folder has read permissions only and cannot write cypress.config.js', () => {
       // Root can write all things at all times, and `chmod 555` does not restrict writes on
@@ -1094,16 +1071,16 @@ describe('lib/cypress', () => {
       const permissionsPath = path.resolve('./permissions')
       const cypressConfig = path.join(permissionsPath, 'cypress.config.js')
 
-      return fs.mkdirAsync(permissionsPath)
+      return fs.mkdir(permissionsPath)
       .then(() => {
         return fs.outputFileAsync(cypressConfig, 'module.exports = { e2e: { supportFile: false } }')
       }).then(() => {
         // read only
-        return fs.chmodAsync(permissionsPath, '555')
+        return fs.chmod(permissionsPath, '555')
       }).then(() => {
         return cypress.start([`--run-project=${permissionsPath}`])
       }).then(() => {
-        return fs.chmodAsync(permissionsPath, '777')
+        return fs.chmod(permissionsPath, '777')
       }).then(() => {
         expectExitWithErr('ERROR_WRITING_FILE', permissionsPath)
       }).finally(() => {
@@ -1133,10 +1110,10 @@ describe('lib/cypress', () => {
       it('does not save project state', () => {
         return assertWithOpenProjectAfterReady(
           cypress.start([`--run-project=${todosPath}`, `--spec=${todosPath}/tests/test2.js`]),
-          (project) => {
+          async (project) => {
             // this should not save the project's state
-            // because its a noop in 'cypress run' mode
-            return project.saveState()
+            // because it's a noop in 'cypress run' mode
+            await project.saveState()
           },
         ).then(() => {
           expectExitWith(0)
@@ -1154,7 +1131,7 @@ describe('lib/cypress', () => {
         return assertWithOpenProjectAfterReady(
           cypress.start([`--run-project=${todosPath}`]),
           (project) => {
-            expect(project.cfg.morgan).toBe(false)
+            expect(project.cfg).toHaveProperty('morgan', false)
           },
         ).then(() => {
           expectExitWith(0)
@@ -1269,9 +1246,6 @@ describe('lib/cypress', () => {
           vi.spyOn(chromeBrowser, '_writeExtension').mockResolvedValue(undefined as any)
 
           vi.spyOn(BrowserCriClient, 'create').mockResolvedValue(browserCriClient as any)
-          // the "returns(resolves)" stub is due to curried method
-          // it accepts URL to visit and then waits for actual CRI client reference
-          // and only then navigates to that URL
           vi.spyOn(chromeBrowser, '_navigateUsingCRI').mockResolvedValue(undefined as any)
           vi.spyOn(chromeBrowser, '_handleDownloads').mockResolvedValue(undefined as any)
           vi.spyOn(chromeBrowser, '_recordVideo').mockResolvedValue(undefined as any)
@@ -1322,8 +1296,6 @@ describe('lib/cypress', () => {
         })
 
         it('electron', () => {
-          // during testing, do not try to connect to the remote interface or
-          // use the Chrome remote interface client
           const criClient = {
             on: vi.fn(),
             off: vi.fn(),
@@ -1387,10 +1359,10 @@ describe('lib/cypress', () => {
 
       it('logs error and exits when port is in use', async () => {
         vi.spyOn(ProjectBase.prototype, 'getAutomation').mockReturnValue({ use: () => {} } as any)
-        const server = Bluebird.promisifyAll(http.createServer())
+        const server = http.createServer()
 
         try {
-          await server.listenAsync(5544, '127.0.0.1')
+          await new Promise<void>((resolve) => server.listen(5544, '127.0.0.1', resolve))
           await cypress.start([`--run-project=${todosPath}`, '--port=5544'])
 
           expectExitWithErr('PORT_IN_USE_SHORT', '5544')
@@ -1530,8 +1502,7 @@ describe('lib/cypress', () => {
         },
       }
 
-      // make sure we have no user object
-      await user.set({})
+      await cache.removeUser()
 
       // Hardcoded so we don't need to create a project to source the config
       projectId = 'abc123'
@@ -2082,7 +2053,7 @@ describe('lib/cypress', () => {
 
       await ctx.actions.project.setCurrentProjectAndTestingTypeForTestSetup(todosPath)
 
-      return user.set({ name: 'brian', authToken: 'auth-token-123' })
+      return user.set({ name: 'brian', email: 'brian@example.com', authToken: 'auth-token-123' })
       .then(() => ctx.lifecycleManager.getFullInitialConfig())
       .then((json) => {
         // this should be overridden by the env argument

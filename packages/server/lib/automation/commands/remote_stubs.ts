@@ -1,5 +1,5 @@
 import Debug from 'debug'
-import type { RemoteStubCall, RemoteStubSpec } from '@packages/types'
+import type { RemoteStubCall, RemoteStubMissing, RemoteStubSpec } from '@packages/types'
 import { IS_AUT_DOCUMENT } from './remote_visit'
 
 const debug = Debug('cypress:server:automation:remote_stubs')
@@ -85,6 +85,12 @@ const SERIALIZE = serializerSource()
 // Installs each stub in the AUT's main world, or updates the behaviors of one already installed.
 // `send` reports each call to the spec. A callsFake source is embedded as code rather than evaluated,
 // so it runs under the AUT's Content-Security-Policy as any injected protocol script does.
+//
+// With `autOnly`, it's the preload script that runs before the page's own scripts. An object on a
+// stub's path that the page hasn't created yet, such as `analytics` for `analytics.track`, gets an
+// accessor in its place, and the stub is installed on whatever the page assigns to it, each time it does.
+// Without it, it runs in the current document and returns the stubs it couldn't install as JSON
+// (`[{ id, missing: 'owner' | 'method', path }]`), since the page has already created what it will.
 export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } = {}) => {
   const fakes = specs.flatMap((spec) => {
     return spec.behaviors.map((behavior, index) => {
@@ -93,8 +99,8 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
   }).join('\n')
 
   return `(send) => {
-  ${autOnly ? `if (!${IS_AUT_DOCUMENT}) return` : ''}
-  const registry = window[${REGISTRY_KEY}] || Object.defineProperty(window, ${REGISTRY_KEY}, { value: { stubs: new Map() }, configurable: true })[${REGISTRY_KEY}]
+  ${autOnly ? `if (!${IS_AUT_DOCUMENT}) return` : `if (location.protocol === 'about:') return '[]'`}
+  const registry = window[${REGISTRY_KEY}] || Object.defineProperty(window, ${REGISTRY_KEY}, { value: { specs: new Map(), stubs: new Map(), traps: [] }, configurable: true })[${REGISTRY_KEY}]
   registry.send = send
   const serialize = ${SERIALIZE}
   const fakes = {
@@ -112,64 +118,155 @@ export const installStubsSource = (specs: RemoteStubSpec[], { autOnly = false } 
     return indexed.filter(({ behavior }) => behavior.args && argsMatch(behavior.args, args)).pop()
       || indexed.filter(({ behavior }) => !behavior.args).pop()
   }
-  for (const spec of ${JSON.stringify(specs)}) {
-    const installed = registry.stubs.get(spec.id)
-    if (installed) {
-      installed.spec = spec
-      installed.fakes = fakes
-      continue
-    }
-    let owner = window
-    for (const key of spec.path.slice(0, -1)) owner = owner == null ? owner : owner[key]
-    if (owner == null) continue
-    const method = spec.path[spec.path.length - 1]
-    const entry = { spec, fakes, owner, method, original: owner[method] }
-    entry.replacement = function (...args) {
-      const { spec, fakes, original } = entry
-      const found = findBehavior(spec, args)
-      const callOriginal = () => typeof original === 'function' ? original.apply(this, args) : undefined
-      let returned
-      let error
-      try {
-        if (!found) {
-          returned = spec.type === 'spy' ? callOriginal() : undefined
-        } else {
-          const { behavior, index } = found
-          if (behavior.kind === 'returns') returned = behavior.value
-          if (behavior.kind === 'resolves') returned = Promise.resolve(behavior.value)
-          if (behavior.kind === 'throws') error = toError(behavior.error)
-          if (behavior.kind === 'rejects') returned = Promise.reject(toError(behavior.error))
-          if (behavior.kind === 'callThrough') returned = callOriginal()
-          if (behavior.kind === 'callsFake') returned = fakes[spec.id + '/' + index].apply(this, args)
+  const isObject = (value) => (typeof value === 'object' && value !== null) || typeof value === 'function'
+  const isReferenceError = (err) => !!err && err.name === 'ReferenceError'
+  const toFakeError = (err) => ({ name: err.name, message: err.message, stack: err.stack })
+  const createReplacement = (entry) => function (...args) {
+    const { spec, fakes } = registry.specs.get(entry.id)
+    const { original } = entry
+    const found = findBehavior(spec, args)
+    const callOriginal = () => typeof original === 'function' ? original.apply(this, args) : undefined
+    let returned
+    let error
+    // a fake that reads a test variable throws a ReferenceError only because it runs here, so the spec reports it
+    let fakeError
+    try {
+      if (!found) {
+        returned = spec.type === 'spy' ? callOriginal() : undefined
+      } else {
+        const { behavior, index } = found
+        if (behavior.kind === 'returns') returned = behavior.value
+        if (behavior.kind === 'resolves') returned = Promise.resolve(behavior.value)
+        if (behavior.kind === 'throws') error = toError(behavior.error)
+        if (behavior.kind === 'rejects') returned = Promise.reject(toError(behavior.error))
+        if (behavior.kind === 'callThrough') returned = callOriginal()
+        if (behavior.kind === 'callsFake') {
+          try {
+            returned = fakes[spec.id + '/' + index].apply(this, args)
+          } catch (err) {
+            if (!isReferenceError(err)) throw err
+            fakeError = toFakeError(err)
+          }
+          // An async fake rejects with it instead, so the page gets a promise that reports it and resolves
+          // undefined, as for a synchronous fake. Any other rejection passes through, so one the page ignores
+          // still reaches uncaught:exception. Only a native promise is chained, since calling another
+          // thenable's then can run its code.
+          if (returned instanceof Promise) {
+            const id = spec.id
+            returned = returned.then(undefined, (err) => {
+              if (!isReferenceError(err)) throw err
+              try {
+                registry.send(JSON.stringify({ id, fakeError: toFakeError(err) }))
+              } catch (sendErr) {}
+            })
+          }
         }
-      } catch (err) {
-        error = err
       }
-      try {
-        registry.send(JSON.stringify({ id: spec.id, args: args.map((arg) => serialize(arg)), returned: serialize(returned) }))
-      } catch (err) {}
-      if (error) throw error
-      return returned
+    } catch (err) {
+      error = err
     }
-    owner[method] = entry.replacement
-    registry.stubs.set(spec.id, entry)
+    try {
+      registry.send(JSON.stringify({ id: spec.id, args: args.map((arg) => serialize(arg)), returned: serialize(returned), ...(fakeError && { fakeError }) }))
+    } catch (err) {}
+    if (error) throw error
+    return returned
   }
+  const trap = (owner, key) => {
+    const existing = registry.traps.find((found) => found.owner === owner && found.key === key)
+    if (existing) return existing
+    const created = { owner, key, ids: new Set(), value: owner[key] }
+    try {
+      Object.defineProperty(owner, key, {
+        configurable: true,
+        enumerable: true,
+        get: () => created.value,
+        set (value) {
+          created.value = value
+          created.ids.forEach((id) => place(id, false))
+        },
+      })
+    } catch (err) {
+      return
+    }
+    registry.traps.push(created)
+    return created
+  }
+  const restore = ({ owner, method, previous, replacement }) => {
+    if (owner[method] !== replacement) return
+    if (previous.had) owner[method] = previous.value
+    else delete owner[method]
+  }
+  const isPending = (id) => !registry.stubs.has(id) && registry.traps.some((found) => found.ids.has(id))
+  // installs the stub on the object at its path, returning what's missing when it can't
+  const place = (id, report) => {
+    const { spec } = registry.specs.get(id)
+    const ownerPath = spec.path.slice(0, -1)
+    const method = spec.path[spec.path.length - 1]
+    let owner = window
+    for (let i = 0; i < ownerPath.length; i++) {
+      const next = owner[ownerPath[i]]
+      if (!isObject(next)) {
+        if (report) return { id, missing: 'owner', path: ownerPath.slice(0, i + 1).join('.') }
+        if (next == null) trap(owner, ownerPath[i])?.ids.add(id)
+        return
+      }
+      owner = next
+    }
+    let entry = registry.stubs.get(id)
+    if (entry && entry.owner === owner && owner[method] === entry.replacement) return
+    if (report && !spec.assigned && !(method in owner)) return { id, missing: 'method', path: spec.path.join('.') }
+    if (entry) restore(entry)
+    if (!entry) {
+      entry = { id, method }
+      entry.replacement = createReplacement(entry)
+      registry.stubs.set(id, entry)
+    }
+    entry.owner = owner
+    // what restoring puts back, which for an assigned stub is whatever it replaced, or no property at all
+    entry.previous = { had: method in owner, value: owner[method] }
+    // a stub assigned to the window replaces whatever was there, as the assignment would, so it has nothing to call through to
+    entry.original = spec.assigned ? undefined : owner[method]
+    owner[method] = entry.replacement
+  }
+  const problems = []
+  for (const spec of ${JSON.stringify(specs)}) {
+    registry.specs.set(spec.id, { spec, fakes })
+    if (${!autOnly} && isPending(spec.id)) continue
+    const problem = place(spec.id, ${!autOnly})
+    if (problem) problems.push(problem)
+  }
+  return JSON.stringify(problems)
 }`
 }
 
 export const RESTORE_STUBS_SOURCE = `() => {
   const registry = window[${REGISTRY_KEY}]
   if (!registry) return
-  for (const { owner, method, original, replacement } of registry.stubs.values()) {
-    if (owner[method] === replacement) owner[method] = original
+  for (const { owner, method, previous, replacement } of registry.stubs.values()) {
+    if (owner[method] !== replacement) continue
+    if (previous.had) owner[method] = previous.value
+    else delete owner[method]
   }
+  for (const { owner, key, value } of registry.traps) {
+    Object.defineProperty(owner, key, { value, writable: true, configurable: true, enumerable: true })
+  }
+  registry.specs.clear()
   registry.stubs.clear()
+  registry.traps = []
 }`
+
+interface RemoteStubProblem extends RemoteStubMissing {
+  id: string
+}
+
+const parseProblems = (result: unknown): RemoteStubProblem[] => {
+  return typeof result === 'string' ? JSON.parse(result) : []
+}
 
 export interface RemoteStubsTransport {
   // runs `source(send)` in every new AUT document, and returns a function that stops it
   addPreloadScript: (source: string) => Promise<() => Promise<unknown>>
-  // runs `source(send)` in the AUT's current document
+  // runs `source(send)` in the AUT's current document, resolving with what it returns
   callInAut: (source: string) => Promise<unknown>
 }
 
@@ -185,10 +282,12 @@ export class RemoteStubs {
 
   constructor (private transport: RemoteStubsTransport) {}
 
+  // resolves with what the current document lacks for the stub, which the preload script still waits for in later ones
   add (spec: RemoteStubSpec) {
     return this.enqueue(async () => {
       this.specs.set(spec.id, spec)
-      await this.apply(spec)
+
+      return this.apply(spec)
     })
   }
 
@@ -198,8 +297,11 @@ export class RemoteStubs {
 
       if (spec) {
         spec.behaviors = behaviors
-        await this.apply(spec)
+
+        return this.apply(spec)
       }
+
+      return undefined
     })
   }
 
@@ -211,7 +313,7 @@ export class RemoteStubs {
     })
   }
 
-  private enqueue (fn: () => Promise<void>) {
+  private enqueue<T> (fn: () => Promise<T>) {
     const next = this.queue.then(fn)
 
     this.queue = next.catch(() => {})
@@ -219,11 +321,14 @@ export class RemoteStubs {
     return next
   }
 
-  private async apply (changed: RemoteStubSpec) {
+  private async apply (changed: RemoteStubSpec): Promise<RemoteStubMissing | undefined> {
     await this.clearPreloadScript()
     this.removePreloadScript = await this.transport.addPreloadScript(installStubsSource([...this.specs.values()], { autOnly: true }))
     // there may be no document to stub yet, and the preload script covers the next one
-    await this.transport.callInAut(installStubsSource([changed])).catch((err) => debug('could not stub the current document: %s', err?.message))
+    const result = await this.transport.callInAut(installStubsSource([changed])).catch((err) => debug('could not stub the current document: %s', err?.message))
+    const problem = parseProblems(result).find(({ id }) => id === changed.id)
+
+    return problem && { missing: problem.missing, path: problem.path }
   }
 
   private async clearPreloadScript () {
