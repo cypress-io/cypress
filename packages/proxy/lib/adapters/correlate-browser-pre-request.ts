@@ -75,9 +75,9 @@ export async function correlateBrowserPreRequest (mw: RequestInterceptionMiddlew
   mw.res.once('close', onClose)
 
   mw.debug('waiting for prerequest')
-  mw.pendingRequest = mw.getPreRequest((({ browserPreRequest, noPreRequestExpected }) => {
+  mw.pendingRequest = mw.getPreRequest(({ browserPreRequest, noPreRequestExpected }) => {
     mw.req.browserPreRequest = browserPreRequest
     mw.req.noPreRequestExpected = noPreRequestExpected
     copyResourceTypeAndNext()
-  }))
+  })
 }

@@ -2554,10 +2554,17 @@
     tailwindcss "^3.4.3"
     tailwindcss-hocus "^0.0.7"
 
-"@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.37.0", "@cypress-design/icon-registry@^1.5.1":
+"@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.5.1":
   version "1.37.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-1.37.0.tgz#372a1d226093c798e83ecffa72ed368dc5807bfd"
   integrity sha512-UbRQsv86VN7DU7O0MBQmae2p4n+0R5PEAp+GrMvVpHEPXFFDQEO888NtJxYr8WCHsuT/CxIey4m2oxnx3YiyyQ==
+  dependencies:
+    "@cypress-design/color-constants" "^1.1.0"
+
+"@cypress-design/icon-registry@^3.9.0":
+  version "3.9.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-3.9.0.tgz#9bba760ae4e8cc63b14e3490f0b59cca7a2350f6"
+  integrity sha512-cEEE/tPSnTCgL4/e9H80o/DPSF2GLPpH8m0Fg3bj7yOTTbZskpLp8aGJ4XQEKWoZ8ao0MToHWgUWcfEpFYl6cg==
   dependencies:
     "@cypress-design/color-constants" "^1.1.0"
 
@@ -2568,12 +2575,12 @@
   dependencies:
     clsx "^2.1.1"
 
-"@cypress-design/react-icon@^1.37.0":
-  version "1.37.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-1.37.0.tgz#427fa90bd6c8788f977e63c44d92b289c849b6dc"
-  integrity sha512-PzmNNZE2+JkdYhvrO4HQaveZiHH+AO5lD7e44Vw3adSRcHqNoXfF3fGOe/5RW7YZii6M4VHvSvQRiJCELEpOGQ==
+"@cypress-design/react-icon@^3.9.0":
+  version "3.9.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-3.9.0.tgz#13eaf295245f87cdcc155607eaa625ec65ae068e"
+  integrity sha512-UBPlkZ3yuglCFcUl6y//tUEbNNfOUGjm0TxxSjUr3343VHEKWmo81jv7698cveSyuJDKFzScqIrzm53UzVAZnA==
   dependencies:
-    "@cypress-design/icon-registry" "^1.37.0"
+    "@cypress-design/icon-registry" "^3.9.0"
     clsx "^2.1.1"
 
 "@cypress-design/vue-button@^1.13.0":
