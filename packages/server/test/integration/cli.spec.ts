@@ -1,5 +1,6 @@
 import _ from 'lodash'
 import execa from 'execa'
+import type { ExecaReturnValue } from 'execa'
 import semver from 'semver'
 import { beforeEach, describe, expect, it } from 'vitest'
 import pkg from '../../package.json'
@@ -22,6 +23,12 @@ const clean = (str) => {
 }
 
 const env = _.omit(process.env, 'CYPRESS_DEBUG')
+
+// With `reject: false`, execa resolves to its error object when the command
+// fails, but types the result as a plain `ExecaReturnValue` either way.
+const failureMessage = (result: ExecaReturnValue): string | undefined => {
+  return 'message' in result && typeof result.message === 'string' ? result.message : undefined
+}
 
 // spawning child processes takes a while
 describe('CLI Interface', { timeout: 20_000 }, () => {
@@ -49,20 +56,20 @@ describe('CLI Interface', { timeout: 20_000 }, () => {
   describe('exit codes', () => {
     describe('from start script command', () => {
       it('exits with code 22', async () => {
-        const { exitCode, message } = await execa(`${pkg.scripts.dev} --exit-with-code=22`, { shell: true, reject: false })
+        const result = await execa(`${pkg.scripts.dev} --exit-with-code=22`, { shell: true, reject: false })
 
-        expect(exitCode, message).toBe(22)
+        expect(result.exitCode, failureMessage(result)).toBe(22)
       })
 
       it('exits with code 0', async () => {
-        const { exitCode, message } = await execa(`${pkg.scripts.dev} --exit-with-code=0`, { shell: true, reject: false })
+        const result = await execa(`${pkg.scripts.dev} --exit-with-code=0`, { shell: true, reject: false })
 
-        expect(exitCode, message).toBe(0)
+        expect(result.exitCode, failureMessage(result)).toBe(0)
       })
     })
 
     describe('through NPM script', () => {
-      let npmVersion: string | null = null
+      let npmVersion: string
 
       /**
        * In certain versions of npm, code with an exit code of 10 (Internal Runtime Javascript Failure)
@@ -87,15 +94,15 @@ describe('CLI Interface', { timeout: 20_000 }, () => {
 
       it('passes a non-zero exit code through npm', async () => {
         const expectedCode = doesNpmObscureInternalExitCode() ? 1 : 10
-        const { exitCode, message } = await execa('npm', ['run', 'dev', '--', '--exit-with-code=10'], { reject: false })
+        const result = await execa('npm', ['run', 'dev', '--', '--exit-with-code=10'], { reject: false })
 
-        expect(exitCode, message).toBe(expectedCode)
+        expect(result.exitCode, failureMessage(result)).toBe(expectedCode)
       })
 
       it('npm passes on 0 exit code', async () => {
-        const { exitCode, message } = await execa('npm', ['run', 'dev', '--', '--exit-with-code=0'], { reject: false })
+        const result = await execa('npm', ['run', 'dev', '--', '--exit-with-code=0'], { reject: false })
 
-        expect(exitCode, message).toBe(0)
+        expect(result.exitCode, failureMessage(result)).toBe(0)
       })
     })
   })
