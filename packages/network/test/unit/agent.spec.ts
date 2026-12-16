@@ -791,7 +791,7 @@ describe('lib/agent', function () {
           debugProxy.stop()
         })
 
-        it(`Client certificate${testCase.presentClientCertificate ? ' ' : ' not '}presented for https request${testCase.option ? ` with config option ${testCase.option}` : '' }`, async () => {
+        it(`Client certificate${testCase.presentClientCertificate ? ' ' : ' not '}presented for https request${testCase.option ? ` with config option ${testCase.option}` : ''}`, async () => {
           const body = await request({
             url: `https://localhost:${HTTPS_PORT}/get`,
           })

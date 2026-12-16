@@ -103,7 +103,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/quote-props': 'off',
       '@stylistic/no-extra-parens': 'off',
       '@stylistic/indent-binary-ops': 'off',
-      '@stylistic/template-curly-spacing': 'off',
       '@stylistic/jsx-tag-spacing': 'off',
       '@stylistic/jsx-wrap-multilines': 'off',
       '@stylistic/jsx-closing-tag-location': 'off',

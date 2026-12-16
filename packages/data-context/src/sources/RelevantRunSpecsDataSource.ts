@@ -183,7 +183,7 @@ export class RelevantRunSpecsDataSource {
         }
       }
 
-      ${allFragments.map((fragment) => `${print(fragment) }\n`).join('\n')}
+      ${allFragments.map((fragment) => `${print(fragment)}\n`).join('\n')}
     `
 
     return gql(document)

@@ -56,12 +56,12 @@ describe('<ExpandableFileChooser />', () => {
   describe('matches', () => {
     it('displays the total number of file matches', () => {
       cy.mount(() => (<ExpandableFileChooser extensionPattern={extensionPattern} files={allFiles} />))
-      .get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length } matches`)
+      .get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length} matches`)
     })
 
     it('handles pluralization', () => {
       cy.mount(() => (<ExpandableFileChooser extensionPattern={extensionPattern} files={[allFiles[0]]} />))
-      .get(fileMatchIndicatorSelector).should('contain.text', `${1 } match`)
+      .get(fileMatchIndicatorSelector).should('contain.text', `${1} match`)
     })
 
     it('handles no matches', () => {
@@ -87,7 +87,7 @@ describe('<ExpandableFileChooser />', () => {
 
         // Get back to an empty state where all files are shown
         cy.get(filenameInputSelector).clear()
-        cy.get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length } matches`)
+        cy.get(fileMatchIndicatorSelector).should('contain.text', `${allFiles.length} matches`)
 
         // Go to the no matches state
         cy.get(filenameInputSelector).type(nonExistentFileName, { delay: 0 })
