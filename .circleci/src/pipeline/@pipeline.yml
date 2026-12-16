@@ -808,6 +808,10 @@ commands:
         description: run the subset of tests that need the experimental driver (CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER)
         type: boolean
         default: false
+      experimental-driver-all-specs:
+        description: run the default driver suite with the experimental driver (CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER) turned on
+        type: boolean
+        default: false
       force-http1:
         description: run with forceHttp1=true (deprecated HTTP/1 MITM proxy path)
         type: boolean
@@ -880,6 +884,9 @@ commands:
             elif << parameters.experimental-driver >> ; then
               YARN_CMD="cypress:run:experimental-driver"
               GROUP="5x-driver-experimental-driver-<<parameters.browser>>"
+            elif << parameters.experimental-driver-all-specs >> ; then
+              YARN_CMD="cypress:run:experimental-driver:all-specs"
+              GROUP="5x-driver-experimental-driver-all-specs-<<parameters.browser>>"
             else
               YARN_CMD="cypress:run"
               GROUP="5x-driver-<<parameters.browser>>"
@@ -2683,6 +2690,17 @@ jobs:
           browser: chrome
           install-chrome-channel: stable
           experimental-driver: true
+          guard: << pipeline.parameters.run-driver-tests >>
+
+  driver-integration-tests-chrome-experimental-driver-all-specs:
+    <<: *defaults
+    parallelism: 5
+    resource_class: medium+.gen2
+    steps:
+      - run-driver-integration-tests:
+          browser: chrome
+          install-chrome-channel: stable
+          experimental-driver-all-specs: true
           guard: << pipeline.parameters.run-driver-tests >>
 
   driver-integration-tests-firefox-experimental-driver:

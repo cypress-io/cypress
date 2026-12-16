@@ -142,6 +142,12 @@ linux-x64:
         context: test-runner:cypress-record-key
         requires:
           - build
+    # not required by ready-to-release: tracks how much of the default suite the
+    # experimental driver passes, which is not all of it yet
+    - driver-integration-tests-chrome-experimental-driver-all-specs:
+        context: test-runner:cypress-record-key
+        requires:
+          - build
     - driver-integration-tests-firefox-experimental-driver:
         context: test-runner:cypress-record-key
         requires:
