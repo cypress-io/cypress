@@ -8,15 +8,15 @@ import { explainMiss } from '../../commands/querying/get_by'
 import type { GetByQuery } from '../../commands/querying/get_by'
 import { GET_BY_ROLE, describeQuery as describeRoleQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
 import { GET_BY_TEXT, describeQuery as describeTextQuery, setUpGetByText } from '../../commands/querying/get_by_text'
-import type { QueryMiss } from '../../../remote/protocol'
+import type { QuerySearch } from '../../../remote/protocol'
 import { extendRemoteSubject, getRemoteWithinSubject, isRemoteSubject, throwUnsupportedOption } from '..'
 
 // onFail can't wait on the AUT, so it explains the last search, which resolveRemoteSubject recorded on the command
 const explainLastSearch = (command, query: GetByQuery<any>, description: string) => {
   command.set('onFail', (err) => {
-    const miss: QueryMiss | undefined = command.get('queryMiss')
+    const search: QuerySearch | undefined = command.get('querySearch')
 
-    explainMiss(err, query, { description, scope: miss?.scope ?? '', hint: miss && (() => miss.hint) })
+    explainMiss(err, query, { description, scope: search?.scope ?? '', hint: search && (() => search.hint) })
   })
 }
 

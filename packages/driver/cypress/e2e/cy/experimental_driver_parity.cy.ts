@@ -71,6 +71,12 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
         expect(message).not.to.include('"Role button"')
       })
     })
+
+    it('names its scope when it should not exist', () => {
+      expectFailure(() => cy.get('#form').getByRole('checkbox', { timeout: 100 }).should('not.exist'), (message) => {
+        expect(message).to.include('Expected not to find an accessible native element with the role "checkbox" within the element: <form#form>, but continuously found it.')
+      })
+    })
   })
 
   describe('cy.getByText() failure', () => {
@@ -117,6 +123,12 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
     it('says what text it found when it should not exist', () => {
       expectFailure(() => cy.getByText('Role button', { timeout: 100 }).should('not.exist'), (message) => {
         expect(message).to.include('Expected not to find an element with the text "Role button", but continuously found it.')
+      })
+    })
+
+    it('names its scope when it should not exist', () => {
+      expectFailure(() => cy.get('#form').getByText('Submit', { timeout: 100 }).should('not.exist'), (message) => {
+        expect(message).to.include('Expected not to find an element with the text "Submit" within the element: <form#form>, but continuously found it.')
       })
     })
   })

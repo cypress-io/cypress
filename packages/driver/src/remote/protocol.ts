@@ -122,17 +122,18 @@ export interface ResolveArgs {
   reads?: RemoteReads
 }
 
-// Why a query's steps found nothing, for its failure to explain as the legacy driver's does
-export interface QueryMiss {
-  // where the query searched, such as ` within the element: <form#login>`, or '' for the body
+// Where a query's last search looked, and why it found nothing, for its failure to explain as the legacy driver's does
+export interface QuerySearch {
+  // such as ` within the element: <form#login>`, or '' for the body
   scope: string
-  // why nothing matched there, such as the roles present, or '' for no hint
+  // what a "never found" error adds after its first line, such as the roles that are present;
+  // '' when the query found something, or found nothing but has nothing useful to add
   hint: string
 }
 
 export interface ResolveResult {
   elements: RemoteElementProps[]
-  queryMiss?: QueryMiss
+  querySearch?: QuerySearch
 }
 
 export interface ActionOptions {

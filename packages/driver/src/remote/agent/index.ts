@@ -62,7 +62,7 @@ import type {
   RemoteReads,
   ResolveArgs,
   ResolveResult,
-  QueryMiss,
+  QuerySearch,
   SnapshotArgs,
   SnapshotCanvasesArgs,
   SnapshotSerializeArgs,
@@ -192,8 +192,9 @@ const runEvaluateStep = ($subject: JQuery<any>, isDocument: boolean, { kind, pat
   return $(typeof fn === 'function' ? toElements(fn.apply(parent, args.map(fromDriverValue))) ?? [] : [])
 }
 
-const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
-  let $current: JQuery<any> | null = null
+// $start is what the steps before these found, when the caller already ran them
+const runSteps = (steps: readonly QueryStep[], $start: JQuery<any> | null = null): JQuery<any> => {
+  let $current: JQuery<any> | null = $start
 
   for (const [index, step] of steps.entries()) {
     switch (step.type) {
@@ -331,27 +332,36 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
   }
 }
 
-// Says where the last step searched and why nothing matched there
-const explainQueryMiss = (steps: readonly QueryStep[]): QueryMiss | undefined => {
-  const step = _.last(steps)
+// Says where a query searched, and when it found nothing, why
+const explainSearch = (step: RoleStep | TextStep, $before: JQuery<any> | null, found: boolean): QuerySearch => {
+  const $scope = searchScope($before)
+  const scope = describeScope($scope)
 
-  if (step?.type !== 'role' && step?.type !== 'text') {
-    return undefined
+  if (found) {
+    return { scope, hint: '' }
   }
 
-  const $scope = searchScope(steps.length > 1 ? runSteps(steps.slice(0, -1)) : null)
   const roots = withShadowRoots($scope.toArray(), step.includeShadowDom)
   const hint = step.type === 'role'
     ? getRoleNotFoundHint(roots, step.role, roleOptions(step))
     : getTextNotFoundHint(roots, textMatcher(step), { exact: step.exact })
 
-  return { scope: describeScope($scope), hint: hint ?? '' }
+  return { scope, hint: hint ?? '' }
 }
 
 const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveResult => {
-  const elements = runSteps(steps).toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
+  const step = _.last(steps)
+  const describeAll = ($el: JQuery<any>) => $el.toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
 
-  return elements.length ? { elements } : { elements, queryMiss: explainQueryMiss(steps) }
+  if (step?.type !== 'role' && step?.type !== 'text') {
+    return { elements: describeAll(runSteps(steps)) }
+  }
+
+  // the steps before the query run once, for both its matches and where it searched
+  const $before = steps.length > 1 ? runSteps(steps.slice(0, -1)) : null
+  const elements = describeAll(runSteps([step], $before))
+
+  return { elements, querySearch: explainSearch(step, $before, elements.length > 0) }
 }
 
 // The server reads the element by reference to ask CDP which frame it owns, or
