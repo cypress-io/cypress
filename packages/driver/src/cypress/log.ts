@@ -826,8 +826,8 @@ export class Log {
     // and a command
     return (this.get('autoEnd') !== false) &&
       (this.get('ended') !== true) &&
-        (this.get('event') === false) &&
-          (this.get('instrument') === 'command')
+      (this.get('event') === false) &&
+      (this.get('instrument') === 'command')
   }
 
   finish () {

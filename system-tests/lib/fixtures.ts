@@ -71,8 +71,8 @@ export function scaffold () {
   const resolvedCyTmpDir = _path.resolve(cyTmpDir)
 
   if (resolvedProjects === resolvedCyTmpDir ||
-      resolvedCyTmpDir.startsWith(resolvedProjects + _path.sep) ||
-      resolvedProjects.startsWith(resolvedCyTmpDir + _path.sep)) {
+    resolvedCyTmpDir.startsWith(resolvedProjects + _path.sep) ||
+    resolvedProjects.startsWith(resolvedCyTmpDir + _path.sep)) {
     throw new Error(`Cannot copy directory into itself: projects=${projects}, cyTmpDir=${cyTmpDir}`)
   }
 

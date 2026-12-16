@@ -114,7 +114,7 @@ export class Scroller {
     if (!this._container) return false
 
     return element.offsetTop - this._container.scrollTop > 0
-           && this._container.scrollTop > this._aboveBottom(element)
+      && this._container.scrollTop > this._aboveBottom(element)
   }
 
   _aboveBottom (element: HTMLElement) {

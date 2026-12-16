@@ -132,7 +132,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
       // we always want to strip everything after the last '.'
       // since we support alias property 'request'
       if ((_.indexOf(str, '.') === -1) ||
-      _.keys(cy.state('aliases')).includes(str.slice(1))) {
+        _.keys(cy.state('aliases')).includes(str.slice(1))) {
         specifier = null
       } else {
         // potentially request, response
