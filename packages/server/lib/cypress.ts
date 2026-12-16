@@ -90,9 +90,6 @@ export = {
   },
 
   runElectron (mode: Mode, options: any): Promise<RunElectronResult> {
-    // wrap all of this in a promise to force the
-    // promise interface - even if it doesn't matter
-    // in dev mode due to cp.spawn
     return Promise.resolve().then(async () => {
       // if we have the electron property on versions
       // that means we're already running in electron
