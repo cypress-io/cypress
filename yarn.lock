@@ -2536,12 +2536,17 @@
   resolved "https://registry.yarnpkg.com/@cypress-design/constants-statusicon/-/constants-statusicon-1.0.1.tgz#d7398d2cdb4d9a640876f631eb2cc0d851d5f385"
   integrity sha512-jAg9vttHAVGu3dydZpUkE/mUg0I7fqp2hKNVJeTCI0bKKSnO7XAlEb+JTO8Ffwup6YIR6hTp0DOF0xRs6nAIJg==
 
-"@cypress-design/constants-tabs@^1.2.1":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@cypress-design/constants-tabs/-/constants-tabs-1.2.2.tgz#23414105e4eba00600090f68ecd9235ca3b30597"
-  integrity sha512-mbcTV3Dvpnsx/X3wCnmawLUGE7sb1Z4HTF+TeEPnlSPzyboyW6IJvAtEIYUU8j+0ahffDFXayjCd/6U2dEpwkA==
+"@cypress-design/constants-tabs@^1.2.1", "@cypress-design/constants-tabs@^1.2.4":
+  version "1.2.4"
+  resolved "https://registry.yarnpkg.com/@cypress-design/constants-tabs/-/constants-tabs-1.2.4.tgz#6eebaba08a69d23848c95c927c84cfa7f819c99b"
+  integrity sha512-tVmIL3Reve9Hp9DReaNSy2OPBSHObpfSbyZIDjXzEyxPq/hM+vcNNeVaYoD3Ne8PWg3zC8YlFjUDQFkVtqlI4g==
   dependencies:
-    "@cypress-design/icon-registry" "^1.5.1"
+    "@cypress-design/icon-registry" "^3.3.2"
+
+"@cypress-design/constants-textbox@^1.0.2":
+  version "1.0.2"
+  resolved "https://registry.yarnpkg.com/@cypress-design/constants-textbox/-/constants-textbox-1.0.2.tgz#5486a19d2889d583c152dbceca32fd1683407e8b"
+  integrity sha512-9ryY5QkN1VJnAVXj0q8jQ2wdJA9KuIf+l4PVnkhBonumgqCDRHbZfLAb6wN0zN6aCNdrVIG/LJfZfpVBruRqrw==
 
 "@cypress-design/css@1.2.0", "@cypress-design/css@^1.2.0":
   version "1.2.0"
@@ -2554,6 +2559,11 @@
     tailwindcss "^3.4.3"
     tailwindcss-hocus "^0.0.7"
 
+"@cypress-design/details-animation@^1.0.0", "@cypress-design/details-animation@^1.0.1":
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/details-animation/-/details-animation-1.0.1.tgz#6ff5d7d08f559f2ff7e6ab2b3cccef7c7d851786"
+  integrity sha512-gFLrIQhAaNoi+4FV3O5RY/KpfYyYpXSJgIB5AfnTP/wL2/Bvbg5A3qT1wufQUDqfJm5dQxbobCvaUqJqJuw2jw==
+
 "@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.37.0", "@cypress-design/icon-registry@^1.5.1":
   version "1.37.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-1.37.0.tgz#372a1d226093c798e83ecffa72ed368dc5807bfd"
@@ -2561,11 +2571,44 @@
   dependencies:
     "@cypress-design/color-constants" "^1.1.0"
 
-"@cypress-design/react-button@^1.13.0":
-  version "1.13.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/react-button/-/react-button-1.13.0.tgz#fe2fc6a6fb637665d78b9d486b7a8b349f3b4c79"
-  integrity sha512-b/x3CAJ8c093jsezeljcGghEKCG1SehlsatYKfK/LTWL85McozjSlNMw3EixMOLM+1WxU3akcO2M8pFEUM+67w==
+"@cypress-design/icon-registry@^3.3.2", "@cypress-design/icon-registry@^3.9.0":
+  version "3.9.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-3.9.0.tgz#9bba760ae4e8cc63b14e3490f0b59cca7a2350f6"
+  integrity sha512-cEEE/tPSnTCgL4/e9H80o/DPSF2GLPpH8m0Fg3bj7yOTTbZskpLp8aGJ4XQEKWoZ8ao0MToHWgUWcfEpFYl6cg==
   dependencies:
+    "@cypress-design/color-constants" "^1.1.0"
+
+"@cypress-design/react-accordion@^1.5.1":
+  version "1.5.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-accordion/-/react-accordion-1.5.1.tgz#0a0637283ea36f9d5346354f67ecd4ab82727ec7"
+  integrity sha512-7NCH8SQcAWa47PHpkE31lJIaT+RYo0vjFtFUsJE4fJ0Sb/qzj7GLQBwtb0uRW8knYyn21Meuzacwr+d3LE9hZA==
+  dependencies:
+    "@cypress-design/details-animation" "^1.0.0"
+    "@cypress-design/react-icon" "^3.8.1"
+    clsx "^2.1.1"
+
+"@cypress-design/react-alert@^1.3.1":
+  version "1.3.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-alert/-/react-alert-1.3.1.tgz#ace77f0914a0d27b774c46fcf160e7394090612e"
+  integrity sha512-5mj7pByOWtizVwLnipL4PvKg54/f58v27uXeDy0Lnnt6J/CWQnPMYFJf42S/cYteY1HSYjzol5I2DFhGuFiIWg==
+  dependencies:
+    "@cypress-design/details-animation" "^1.0.1"
+    "@cypress-design/react-icon" "^3.8.1"
+    clsx "^2.1.1"
+
+"@cypress-design/react-button@^1.13.0", "@cypress-design/react-button@^1.16.1":
+  version "1.16.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-button/-/react-button-1.16.1.tgz#d642ff625ed18b9064d5c31330f85c393a12f771"
+  integrity sha512-N9JGb345pXy4qgEtLW/QdIzl31bXPnmFHJ3eMvvuWHwGodj3y3ILnAriuRi+c6GT9Owh+atDQ+RkMK8HGRCIMQ==
+  dependencies:
+    clsx "^2.1.1"
+
+"@cypress-design/react-checkbox@^2.1.1":
+  version "2.1.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-checkbox/-/react-checkbox-2.1.1.tgz#d8cda394196ab594040c6d0f75257585632dcb5a"
+  integrity sha512-kqnCb9klWEcXPVDTETT8zzHEdeUxqW9EvrnNkUFEqIMsLeB42ZiF4tlJemjokX/QrEwMkus11aD/xQwxafODfQ==
+  dependencies:
+    "@cypress-design/react-icon" "^3.8.1"
     clsx "^2.1.1"
 
 "@cypress-design/react-icon@^1.37.0":
@@ -2574,6 +2617,85 @@
   integrity sha512-PzmNNZE2+JkdYhvrO4HQaveZiHH+AO5lD7e44Vw3adSRcHqNoXfF3fGOe/5RW7YZii6M4VHvSvQRiJCELEpOGQ==
   dependencies:
     "@cypress-design/icon-registry" "^1.37.0"
+    clsx "^2.1.1"
+
+"@cypress-design/react-icon@^3.8.1", "@cypress-design/react-icon@^3.9.0":
+  version "3.9.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-3.9.0.tgz#13eaf295245f87cdcc155607eaa625ec65ae068e"
+  integrity sha512-UBPlkZ3yuglCFcUl6y//tUEbNNfOUGjm0TxxSjUr3343VHEKWmo81jv7698cveSyuJDKFzScqIrzm53UzVAZnA==
+  dependencies:
+    "@cypress-design/icon-registry" "^3.9.0"
+    clsx "^2.1.1"
+
+"@cypress-design/react-modal@^1.7.0":
+  version "1.7.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-modal/-/react-modal-1.7.0.tgz#281775ca882ef8bbfb59932293978291a70d4955"
+  integrity sha512-S3QTotMCX232S8W9DP7+kPbqearTf8vjP4SYLMQOjf392NYyzKlt0j2Fn47z7u9RJaXfbetcoE5th7SjOTLrTQ==
+  dependencies:
+    "@cypress-design/react-icon" "^3.9.0"
+    tailwind-merge "^2.0.0"
+
+"@cypress-design/react-progressbar@^1.1.1":
+  version "1.1.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-progressbar/-/react-progressbar-1.1.1.tgz#f04a890caa66d20cc1bebd101afe6b3e0375cab1"
+  integrity sha512-41Pzhzz5gid9Oid0issjBUA08JnGBnq7ypWixUvVW2qxkKdQ3KRjPJwsdjv2HHoCgfoWAe+QoA2m0B8T4YafHA==
+  dependencies:
+    tailwind-merge "^2.0.0"
+
+"@cypress-design/react-runresults@^1.3.1":
+  version "1.3.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-runresults/-/react-runresults-1.3.1.tgz#44d3cd709822faa53aea0d4f9f2f487badf49515"
+  integrity sha512-J2icXPVkLmjm5M0ZE+sTLArU087lX15t/PEeidS/Iri1o7UUxqWzZYTNdNTBRpZnUVDqmprtwML/CPhtwv0zyg==
+  dependencies:
+    "@cypress-design/react-icon" "^3.8.1"
+    "@cypress-design/react-statusicon" "^1.2.1"
+    "@cypress-design/react-tooltip" "^2.3.1"
+    clsx "^2.1.1"
+    tailwind-merge "^2.0.0"
+
+"@cypress-design/react-spinner@^1.1.1":
+  version "1.1.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-spinner/-/react-spinner-1.1.1.tgz#8b76ca6335d17659fd9dab602da8614924b208b9"
+  integrity sha512-KgnOo2Si5yVLRmO26g7XHLTJ0ygmX0BKk3SzXFQZZVQ79WZGghW5ScgZxGicpVUFaPs4qtIqX1rPolGwuxU94g==
+
+"@cypress-design/react-statusicon@^1.2.1", "@cypress-design/react-statusicon@^1.2.2":
+  version "1.2.2"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-statusicon/-/react-statusicon-1.2.2.tgz#18155077115e7ae2c420957ffe0b180b6de223d8"
+  integrity sha512-yoPJkDwODaqd9FP1j77Wsfc+qZAH2Wiq9JWJErpkNI3XYmXMplAuYhNr2dpItptWVscWzJNcWSNxGg43SbtKMA==
+  dependencies:
+    "@cypress-design/icon-registry" "^3.9.0"
+    "@cypress-design/react-icon" "^3.9.0"
+    clsx "^2.1.1"
+
+"@cypress-design/react-tabs@^1.4.1":
+  version "1.4.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-tabs/-/react-tabs-1.4.1.tgz#775ef29d2f0820e96b451640f501c409831c031b"
+  integrity sha512-FNso5tqgEq0Y8wDR2vTX9MagfVVLgAri0OL4bA1kwS9+6krzyylnxPKDvLZ4i7dEnW+v8pHncLS7qGcD7W6pEA==
+  dependencies:
+    "@cypress-design/constants-tabs" "^1.2.4"
+    clsx "^2.1.1"
+
+"@cypress-design/react-tag@^1.3.1":
+  version "1.3.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-tag/-/react-tag-1.3.1.tgz#b9e52932605ec412c25cf017ff654d94d0af7f5c"
+  integrity sha512-B8N7ro/FibK1mu6yx2e8E4WrabS1nPe4pRkaewGkR9tPPOBSia3GshkEHdqajGbTxdVbLNqjW0C6yI3LTLiWyA==
+  dependencies:
+    clsx "^2.1.1"
+
+"@cypress-design/react-textbox@^1.2.1":
+  version "1.2.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-textbox/-/react-textbox-1.2.1.tgz#96df729bfd9f7e08b48c6e8def4531dc0fce5582"
+  integrity sha512-CJ6puN5mcLjuaEtvy9qPpLA/Yr6HAL9W7eTc23+shebZc1K1Je/ax9MSlsjFGrCY96mK6y/zYxNk7Ky+7lfpFQ==
+  dependencies:
+    "@cypress-design/constants-textbox" "^1.0.2"
+    clsx "^2.1.1"
+
+"@cypress-design/react-tooltip@^2.3.1", "@cypress-design/react-tooltip@^2.4.0":
+  version "2.4.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-tooltip/-/react-tooltip-2.4.0.tgz#e027882e44825cd7e0fe925bdf96324d6b63d578"
+  integrity sha512-vR+zKE1UlGVvDWTSpKVto4B702fKIVyW+rjRM19ANm0iqDyZKXOo2ESMrmOLRWH+nTeT77sks9yN4DzlIC1t+A==
+  dependencies:
+    "@floating-ui/react" "^0.26.17"
     clsx "^2.1.1"
 
 "@cypress-design/vue-button@^1.13.0":
@@ -3426,12 +3548,20 @@
   resolved "https://registry.yarnpkg.com/@ffmpeg-installer/win32-x64/-/win32-x64-4.1.0.tgz#17e8699b5798d4c60e36e2d6326a8ebe5e95a2c5"
   integrity sha512-Drt5u2vzDnIONf4ZEkKtFlbvwj6rI3kxw1Ck9fpudmtgaZIHD4ucsWB2lCZBXRxJgXR+2IMSti+4rtM4C4rXgg==
 
-"@floating-ui/core@^1.1.0":
-  version "1.7.3"
-  resolved "https://registry.yarnpkg.com/@floating-ui/core/-/core-1.7.3.tgz#462d722f001e23e46d86fd2bd0d21b7693ccb8b7"
-  integrity sha512-sGnvb5dmrJaKEZ+LDIpguvdX3bDlEllmv4/ClQ9awcmCZrlx5jQyyMWFM5kBI+EyNOCDDiKk8il0zeuX3Zlg/w==
+"@floating-ui/core@^1.1.0", "@floating-ui/core@^1.8.0":
+  version "1.8.0"
+  resolved "https://registry.yarnpkg.com/@floating-ui/core/-/core-1.8.0.tgz#d01c0bbea02e4a57f6fd7d5de6fc2c5c7dca40e1"
+  integrity sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==
   dependencies:
-    "@floating-ui/utils" "^0.2.10"
+    "@floating-ui/utils" "^0.2.12"
+
+"@floating-ui/dom@^1.8.0":
+  version "1.8.0"
+  resolved "https://registry.yarnpkg.com/@floating-ui/dom/-/dom-1.8.0.tgz#8a20e6facbe2456afdbeb6c8b968a72df689cf63"
+  integrity sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg==
+  dependencies:
+    "@floating-ui/core" "^1.8.0"
+    "@floating-ui/utils" "^0.2.12"
 
 "@floating-ui/dom@~1.1.1":
   version "1.1.1"
@@ -3440,10 +3570,26 @@
   dependencies:
     "@floating-ui/core" "^1.1.0"
 
-"@floating-ui/utils@^0.2.10":
-  version "0.2.10"
-  resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.10.tgz#a2a1e3812d14525f725d011a73eceb41fef5bc1c"
-  integrity sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==
+"@floating-ui/react-dom@^2.1.2":
+  version "2.1.9"
+  resolved "https://registry.yarnpkg.com/@floating-ui/react-dom/-/react-dom-2.1.9.tgz#f42a5f469ea56d6f2e2751efa1cf936243a87355"
+  integrity sha512-JDjEFGCpImxDCA7JJKviA0M9+RtmJdj0m/NVU5IMgBK+AmZouAQQ7/+2GLH0GXXY0YMw9oXPB8hKdbPYg5QLYg==
+  dependencies:
+    "@floating-ui/dom" "^1.8.0"
+
+"@floating-ui/react@^0.26.17":
+  version "0.26.28"
+  resolved "https://registry.yarnpkg.com/@floating-ui/react/-/react-0.26.28.tgz#93f44ebaeb02409312e9df9507e83aab4a8c0dc7"
+  integrity sha512-yORQuuAtVpiRjpMhdc0wJj06b9JFjrYF4qp96j++v2NBpbi6SEGF7donUJ3TMieerQ6qVkAv1tgr7L4r5roTqw==
+  dependencies:
+    "@floating-ui/react-dom" "^2.1.2"
+    "@floating-ui/utils" "^0.2.8"
+    tabbable "^6.0.0"
+
+"@floating-ui/utils@^0.2.12", "@floating-ui/utils@^0.2.8":
+  version "0.2.12"
+  resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.12.tgz#afefe785949f16ac4cdd1e695935a321572dd56a"
+  integrity sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==
 
 "@fontsource/open-sans@4.3.0":
   version "4.3.0"
@@ -29714,10 +29860,20 @@ systemjs@^6.15.1:
   resolved "https://registry.yarnpkg.com/systemjs/-/systemjs-6.15.1.tgz#74175b6810e27a79e1177d21db5f0e3057118cea"
   integrity sha512-Nk8c4lXvMB98MtbmjX7JwJRgJOL8fluecYCfCeYBznwmpOs8Bf15hLM6z4z71EDAhQVrQrI+wt1aLWSXZq+hXA==
 
+tabbable@^6.0.0:
+  version "6.5.3"
+  resolved "https://registry.yarnpkg.com/tabbable/-/tabbable-6.5.3.tgz#215502868b0b88c573815e49d5a7debf11c20b07"
+  integrity sha512-j4SIctxVKG30ZFqT+NETm1f6NS5fiE6WGCXvwvwnUTKB1GptoRzY1oHbBroG2B7aAalbCOVwXZouUXqgbwnEAQ==
+
 tagged-tag@^1.0.0:
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/tagged-tag/-/tagged-tag-1.0.0.tgz#a0b5917c2864cba54841495abfa3f6b13edcf4d6"
   integrity sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==
+
+tailwind-merge@^2.0.0:
+  version "2.6.2"
+  resolved "https://registry.yarnpkg.com/tailwind-merge/-/tailwind-merge-2.6.2.tgz#0c484e1a0006a581a9a9253c61564e59c2317270"
+  integrity sha512-o2TX9QB8K2cfaJYgMwv96uAUQK5SqpRJHD2vGDK5nyF/tk9PQTZFpwgsDsySQjlIbYdZ6ZDkk5W+bSuWSe92AA==
 
 tailwindcss-hocus@^0.0.7:
   version "0.0.7"
