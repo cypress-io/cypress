@@ -2521,10 +2521,10 @@
     tailwindcss "^3.4.3"
     tailwindcss-hocus "^0.0.7"
 
-"@cypress-design/constants-button@^1.12.0":
-  version "1.12.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/constants-button/-/constants-button-1.12.0.tgz#35a4a8230467ce723cbdd0e7f190737ce5777869"
-  integrity sha512-YhVSj/mfWTgg8y+RIrdSzbeTKMy2lg455ld5bJmOBUyeYSyyoO5Hy5FYFfeuvV+bEbAyDxu6eCZK2uArLM/Epw==
+"@cypress-design/constants-button@^1.12.0", "@cypress-design/constants-button@^1.12.1":
+  version "1.12.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/constants-button/-/constants-button-1.12.1.tgz#a4fa99f13d477eb6511124e8246c3121b36f45d8"
+  integrity sha512-pwA9AaecrlLCUrzzdZ6BtBxJm047ibWzfpmY0P8m5wJhI+W0KlsiO7RJeawqZT+TZlvbCYVB3W9M/5r8PW01Ag==
 
 "@cypress-design/constants-spinner@^1.0.0":
   version "1.0.1"
@@ -2548,7 +2548,18 @@
   resolved "https://registry.yarnpkg.com/@cypress-design/constants-textbox/-/constants-textbox-1.0.2.tgz#5486a19d2889d583c152dbceca32fd1683407e8b"
   integrity sha512-9ryY5QkN1VJnAVXj0q8jQ2wdJA9KuIf+l4PVnkhBonumgqCDRHbZfLAb6wN0zN6aCNdrVIG/LJfZfpVBruRqrw==
 
-"@cypress-design/css@1.2.0", "@cypress-design/css@^1.2.0":
+"@cypress-design/css@2.1.0":
+  version "2.1.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/css/-/css-2.1.0.tgz#56cc6fc9754ae87fdcba262e22a88c05ade3a1c3"
+  integrity sha512-qhMYpSiWzaXs6x2tkFyRJo35X1MnP+3STdQ66/YBIhWHdM7qcza6TkbH4b3jtLavdVKw3njNtXL52sUL4AZqtg==
+  dependencies:
+    "@tailwindcss/container-queries" "^0.1.1"
+    lodash "^4.17.21"
+    resolve-pkg "^2.0.0"
+    tailwindcss "^3.4.3"
+    tailwindcss-hocus "^0.0.7"
+
+"@cypress-design/css@^1.2.0":
   version "1.2.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/css/-/css-1.2.0.tgz#e70488ba87d87fa3389f1d96a74d777f2cba5dec"
   integrity sha512-7UBmEEzJ8EerqZdC0pfVL2ZEAkmnArFVHJxztK2YmZ/rVOh9ZKBl1A5vcuGgB8jtTsQ+XMyO7JbSTJn3OgH/DA==
