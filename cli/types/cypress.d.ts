@@ -1703,7 +1703,9 @@ declare namespace Cypress {
      *
      * To match text split across elements, use `cy.contains()`.
      *
-     * Chained off an element, it searches that element's descendants.
+     * Chained off an element, it searches that element's descendants, not the
+     * element itself. Otherwise it searches the `.within()` scope or the
+     * `<body>`, so text in `<head>`, such as the `<title>`, never matches.
      *
      * @see https://on.cypress.io/getbytext
      * @example

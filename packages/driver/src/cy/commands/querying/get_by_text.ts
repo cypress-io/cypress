@@ -7,17 +7,10 @@ import { describeMatcher, isValidMatcher, matches } from '../../../dom/accessibi
 import type { Matcher } from '../../../dom/accessibility'
 import { describeScope, explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
 import type { GetByQuery, GetByRoot, Search } from './get_by'
+import { TEXT_SELECTOR, matchesText } from './text_match'
+import type { GetByTextOptions } from './text_match'
 
-// The public option types, so the runtime validation can't drift from them.
-type GetByTextOptions = Partial<Pick<Cypress.GetByTextOptions, 'exact'>>
-
-// Text inside these is never shown, so it is never matched, as in Testing Library.
-const SELECTOR = '*:not(script):not(style)'
-
-// A button-like <input> shows its value rather than any text content.
-const VALUE_AS_TEXT = 'input[type=submit], input[type=button], input[type=reset]'
-
-const GET_BY_TEXT: GetByQuery<GetByTextOptions> = {
+export const GET_BY_TEXT: GetByQuery<GetByTextOptions> = {
   name: 'getByText',
   docsUrl: 'https://on.cypress.io/getbytext',
   options: {
@@ -26,23 +19,8 @@ const GET_BY_TEXT: GetByQuery<GetByTextOptions> = {
   unsupportedOptionHints: {
     selector: '`.filter()` with that selector',
     ignore: '`.not()` with that selector',
-    normalizer: 'a function as the text matcher',
+    normalizer: 'a regular expression as the text, such as `/^order placed$/i`',
   },
-}
-
-// An element's own text: its direct text nodes joined, not the text of its
-// children. `<button>Save <b>draft</b></button>` has the text "Save ", so a
-// query for "Save draft" matches neither element. This is what Testing
-// Library's ByText queries match, so migrated tests find the same elements.
-const getOwnText = (element: Element): string => {
-  if (element.matches(VALUE_AS_TEXT)) {
-    return (element as HTMLInputElement).value
-  }
-
-  return Array.from(element.childNodes)
-  .filter((node) => node.nodeType === Node.TEXT_NODE)
-  .map((node) => node.textContent ?? '')
-  .join('')
 }
 
 function validateText (text: unknown): asserts text is Matcher {
@@ -53,7 +31,7 @@ function validateText (text: unknown): asserts text is Matcher {
   }
 }
 
-const describeQuery = (text: Matcher, { exact = true }: GetByTextOptions) => {
+export const describeQuery = (text: Matcher, { exact = true }: GetByTextOptions) => {
   if (_.isFunction(text) || _.isRegExp(text)) {
     return `an element with text matching ${describeMatcher(text)}`
   }
@@ -61,17 +39,13 @@ const describeQuery = (text: Matcher, { exact = true }: GetByTextOptions) => {
   return exact ? `an element with the text ${describeMatcher(text)}` : `an element whose text contains ${describeMatcher(text)}`
 }
 
-const matchesText = (element: Element, text: Matcher, { exact = true }: GetByTextOptions) => {
-  return matches(getOwnText(element), element, text, { exact })
-}
-
 // The most common miss: the text is there, but split across child elements,
 // so no single element's own text matches. `cy.contains()` matches across them.
-const getNotFoundHint = (roots: GetByRoot[], text: Matcher, options: GetByTextOptions) => {
+export const getNotFoundHint = (roots: GetByRoot[], text: Matcher, options: GetByTextOptions) => {
   const { exact = true } = options
 
   const split = roots.some((root) => {
-    return Array.from(root.querySelectorAll(SELECTOR)).some((element) => {
+    return Array.from(root.querySelectorAll(TEXT_SELECTOR)).some((element) => {
       return element.children.length > 0 && matches(element.textContent, element, text, { exact })
     })
   })
@@ -79,7 +53,7 @@ const getNotFoundHint = (roots: GetByRoot[], text: Matcher, options: GetByTextOp
   return split ? $errUtils.errByPath('get_by.getByText.split_text_hint').message : undefined
 }
 
-function setUpGetByText (command, Cypress, cy, text: unknown, userOptions: unknown) {
+export function setUpGetByText (command, Cypress, cy, text: unknown, userOptions: unknown) {
   validateText(text)
   validateOptions(GET_BY_TEXT, userOptions)
 
@@ -111,7 +85,7 @@ export default (Commands, Cypress, cy) => {
       Cypress.ensure.commandCanCommunicateWithAUT(cy)
 
       const search = searchScope(cy, subject, withinSubject, includeShadowDom)
-      const matched = findMatches(search.roots, SELECTOR, (element) => matchesText(element, text, options))
+      const matched = findMatches(search.roots, TEXT_SELECTOR, (element) => matchesText(element, text, options))
 
       lastSearch = search
 

@@ -760,7 +760,7 @@ export default {
     getByText: {
       docsUrl: 'https://on.cypress.io/getbytext',
       invalid_text: `${cmd('getByText')} requires the text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
-      option_hint: ' To narrow the results by `{{option}}`, use {{alternative}} instead.',
+      option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
       split_text_hint: 'The text is on the page, but split across more than one element, such as a `<b>` inside a `<button>`. `cy.getByText()` matches the text of one element at a time, not counting the text of its children. To match text across elements, use `cy.contains()`.',
     },
   },

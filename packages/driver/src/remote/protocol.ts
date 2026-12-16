@@ -13,8 +13,10 @@ export type QueryStep =
   | { type: 'focused' }
   // the AUT's document, which .its() and .invoke() read directly rather than through jQuery
   | { type: 'document' }
-  // cy.getByRole's matches within the elements before it, or the body; a RegExp name crosses as its parts
-  | { type: 'role', role: string, name?: string | number | { source: string, flags: string }, hidden?: boolean, native?: boolean, includeShadowDom?: boolean }
+  // cy.getByRole's matches within the elements before it, or the body
+  | { type: 'role', role: string, name?: JsonMatcher, hidden?: boolean, native?: boolean, includeShadowDom?: boolean }
+  // cy.getByText's matches within the elements before it, or the body
+  | { type: 'text', text: JsonMatcher, exact?: boolean, includeShadowDom?: boolean }
   // enters the document of the iframe the steps before it found
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
@@ -34,7 +36,12 @@ export interface EvaluateStep {
 }
 
 // A RegExp doesn't survive JSON, so its parts are sent instead
-export type TabUrl = string | { source: string, flags: string }
+type JsonRegExp = { source: string, flags: string }
+
+export type TabUrl = string | JsonRegExp
+
+// cy.getByRole's name or cy.getByText's text
+type JsonMatcher = string | number | JsonRegExp
 
 // The steps that find one iframe, run in the frame that contains it
 export interface FrameOwner {
@@ -115,17 +122,17 @@ export interface ResolveArgs {
   reads?: RemoteReads
 }
 
-// Why steps that end in a role found nothing, which cy.getByRole's failure explains as the legacy driver's does
-export interface RoleMiss {
-  // where the role was searched, such as ` within the element: <form#login>`, or '' for the body
+// Why a query's steps found nothing, for its failure to explain as the legacy driver's does
+export interface QueryMiss {
+  // where the query searched, such as ` within the element: <form#login>`, or '' for the body
   scope: string
-  // the roles present there
+  // why nothing matched there, such as the roles present, or '' for no hint
   hint: string
 }
 
 export interface ResolveResult {
   elements: RemoteElementProps[]
-  roleMiss?: RoleMiss
+  queryMiss?: QueryMiss
 }
 
 export interface ActionOptions {

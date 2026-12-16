@@ -73,6 +73,75 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
     })
   })
 
+  describe('cy.getByText() failure', () => {
+    beforeEach(() => {
+      cy.visit(AUDIT_PAGE)
+    })
+
+    it('says what text it looked for', () => {
+      expectFailure(() => cy.getByText('Order summary', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the text "Order summary", but never did.')
+      })
+    })
+
+    it('says what text it looked for with exact: false', () => {
+      expectFailure(() => cy.getByText('Order summary', { exact: false, timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element whose text contains "Order summary", but never did.')
+      })
+    })
+
+    it('says what RegExp it looked for', () => {
+      expectFailure(() => cy.getByText(/^order summary$/i, { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with text matching /^order summary$/i, but never did.')
+      })
+    })
+
+    it('names its scope', () => {
+      expectFailure(() => cy.get('#form').getByText('Order summary', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the text "Order summary" within the element: <form#form>, but never did.')
+      })
+    })
+
+    it('points to cy.contains() when the text is split across elements', () => {
+      expectFailure(() => cy.getByText('One Two Three', { timeout: 100 }), (message) => {
+        expect(message).to.include('The text is on the page, but split across more than one element')
+      })
+    })
+
+    it('points to cy.contains() when the text is split across elements in a shadow root', () => {
+      expectFailure(() => cy.getByText('Shadow note', { includeShadowDom: true, timeout: 100 }), (message) => {
+        expect(message).to.include('The text is on the page, but split across more than one element')
+      })
+    })
+
+    it('says what text it found when it should not exist', () => {
+      expectFailure(() => cy.getByText('Role button', { timeout: 100 }).should('not.exist'), (message) => {
+        expect(message).to.include('Expected not to find an element with the text "Role button", but continuously found it.')
+      })
+    })
+  })
+
+  // the audit page's <title> is "Audit Page", text that appears nowhere in its body
+  describe('cy.document().getByText()', () => {
+    beforeEach(() => {
+      cy.visit(AUDIT_PAGE)
+    })
+
+    it('searches the body', () => {
+      cy.document().getByText('Role button').should('have.id', 'role-button')
+    })
+
+    it('does not match the <title>', () => {
+      cy.document().getByText('Audit Page').should('not.exist')
+    })
+
+    it('fails without naming a scope, as an unscoped search does', () => {
+      expectFailure(() => cy.document().getByText('Audit Page', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the text "Audit Page", but never did.')
+      })
+    })
+  })
+
   describe('.select()', () => {
     it('waits for a matching option to appear', () => {
       cy.visit(AUDIT_PAGE, {

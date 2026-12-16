@@ -115,10 +115,10 @@ export const callPage = (Cypress: AgentCypress, steps: readonly QueryStep[], pag
 // Runs a locator's steps in the AUT, for the assertions and the command log to read what they found
 export const resolveRemoteSubject = (Cypress: ICypress, locator: RemoteSubject, log?: Log, reads?: RemoteReads) => {
   return callAgent(Cypress, 'resolve', { steps: locator.steps, reads })
-  .then(({ elements, roleMiss }) => {
-    // for cy.getByRole's onFail, which runs synchronously and can't ask the AUT itself
-    if (roleMiss) {
-      Cypress.state('current')?.set('roleMiss', roleMiss)
+  .then(({ elements, queryMiss }) => {
+    // for the query's onFail, which runs synchronously and can't ask the AUT itself
+    if (queryMiss) {
+      Cypress.state('current')?.set('queryMiss', queryMiss)
     }
 
     const resolved = new ElementSnapshot(locator, elements, reads)

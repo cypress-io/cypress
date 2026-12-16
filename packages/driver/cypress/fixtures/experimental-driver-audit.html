@@ -86,7 +86,7 @@
     window.addEventListener('scroll', () => { byId('window-scroll').textContent = 'window-scrolled' })
     window.addEventListener('resize', () => status(`width:${window.innerWidth}`))
 
-    byId('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In shadow</button>'
+    byId('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In shadow</button><p>Shadow <b>note</b></p>'
 
     customElements.define('audit-slider', class extends HTMLElement {
       value = 40

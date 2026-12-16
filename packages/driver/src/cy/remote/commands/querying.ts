@@ -5,9 +5,20 @@ import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import { setUpContains, setUpGet } from '../../commands/querying/querying'
 import type { ContainsOptions, GetOptions } from '../../commands/querying/querying'
 import { explainMiss } from '../../commands/querying/get_by'
-import { GET_BY_ROLE, describeQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
-import type { RoleMiss } from '../../../remote/protocol'
+import type { GetByQuery } from '../../commands/querying/get_by'
+import { GET_BY_ROLE, describeQuery as describeRoleQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
+import { GET_BY_TEXT, describeQuery as describeTextQuery, setUpGetByText } from '../../commands/querying/get_by_text'
+import type { QueryMiss } from '../../../remote/protocol'
 import { extendRemoteSubject, getRemoteWithinSubject, isRemoteSubject, throwUnsupportedOption } from '..'
+
+// onFail can't wait on the AUT, so it explains the last search, which resolveRemoteSubject recorded on the command
+const explainLastSearch = (command, query: GetByQuery<any>, description: string) => {
+  command.set('onFail', (err) => {
+    const miss: QueryMiss | undefined = command.get('queryMiss')
+
+    explainMiss(err, query, { description, scope: miss?.scope ?? '', hint: miss && (() => miss.hint) })
+  })
+}
 
 export default (Commands, Cypress, cy) => {
   const getWithinSubject = (withinSubject, cmd: string) => getRemoteWithinSubject(() => cy.getSubjectFromChain(withinSubject), cmd)
@@ -76,12 +87,7 @@ export default (Commands, Cypress, cy) => {
   Commands.addQuery('getByRole', function getByRole (roleArg: unknown, userOptions: unknown = {}) {
     const { role, options, includeShadowDom, withinSubject } = setUpGetByRole(this, Cypress, cy, roleArg, userOptions)
 
-    // onFail can't wait on the AUT, so it explains the last search, which resolveRemoteSubject recorded on the command
-    this.set('onFail', (err) => {
-      const miss: RoleMiss | undefined = this.get('roleMiss')
-
-      explainMiss(err, GET_BY_ROLE, { description: describeQuery(role, options), scope: miss?.scope ?? '', hint: miss && (() => miss.hint) })
-    })
+    explainLastSearch(this, GET_BY_ROLE, describeRoleQuery(role, options))
 
     const { name: matcher } = options
 
@@ -94,7 +100,27 @@ export default (Commands, Cypress, cy) => {
     return (subject) => {
       const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, 'getByRole') : undefined)
 
-      return extendRemoteSubject('getByRole', scope, { type: 'role', role, name, hidden: options.hidden, native: options.native, includeShadowDom }, describeQuery(role, options))
+      return extendRemoteSubject('getByRole', scope, { type: 'role', role, name, hidden: options.hidden, native: options.native, includeShadowDom }, describeRoleQuery(role, options))
+    }
+  })
+
+  // the matching runs in the AUT, so the text has to cross as JSON
+  Commands.addQuery('getByText', function getByText (textArg: unknown, userOptions: unknown = {}) {
+    const { text: matcher, options, includeShadowDom, withinSubject } = setUpGetByText(this, Cypress, cy, textArg, userOptions)
+    const description = describeTextQuery(matcher, options)
+
+    explainLastSearch(this, GET_BY_TEXT, description)
+
+    if (typeof matcher === 'function') {
+      return $errUtils.throwErrByPath('experimental_driver.function_argument', { args: { cmd: 'getByText' } })
+    }
+
+    const text = _.isRegExp(matcher) ? { source: matcher.source, flags: matcher.flags } : matcher
+
+    return (subject) => {
+      const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, 'getByText') : undefined)
+
+      return extendRemoteSubject('getByText', scope, { type: 'text', text, exact: options.exact, includeShadowDom }, description)
     }
   })
 

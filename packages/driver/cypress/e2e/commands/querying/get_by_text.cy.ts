@@ -108,6 +108,12 @@ describe('src/cy/commands/querying/get_by_text', () => {
       cy.get('#first-total').getByText('Total').should('not.exist')
     })
 
+    // the fixture's <title> is "Text", text that appears nowhere in its body
+    it('searches the body when chained off the document', () => {
+      cy.document().getByText('Text').should('not.exist')
+      cy.document().getByText('Order summary').should('have.id', 'basic-heading')
+    })
+
     it('searches shadow roots with includeShadowDom', () => {
       cy.getByText('Shadow text').should('not.exist')
       cy.getByText('Shadow text', { includeShadowDom: true }).should('have.id', 'shadow-text')
@@ -210,17 +216,17 @@ describe('src/cy/commands/querying/get_by_text', () => {
       {
         title: 'points to .filter() for the selector option',
         args: ['Total', { selector: 'p' }],
-        message: '`cy.getByText()` does not accept the `selector` option. To narrow the results by `selector`, use `.filter()` with that selector instead. It accepts: `exact`, `timeout`, `log`, `includeShadowDom`.',
+        message: '`cy.getByText()` does not accept the `selector` option. Instead of `selector`, use `.filter()` with that selector. It accepts: `exact`, `timeout`, `log`, `includeShadowDom`.',
       },
       {
         title: 'points to .not() for the ignore option',
         args: ['Total', { ignore: 'p' }],
-        message: 'To narrow the results by `ignore`, use `.not()` with that selector instead.',
+        message: 'Instead of `ignore`, use `.not()` with that selector.',
       },
       {
-        title: 'points to a function matcher for the normalizer option',
+        title: 'points to a regular expression for the normalizer option',
         args: ['Total', { normalizer: (text) => text }],
-        message: 'To narrow the results by `normalizer`, use a function as the text matcher instead.',
+        message: 'Instead of `normalizer`, use a regular expression as the text, such as `/^order placed$/i`.',
       },
     ], ({ title, args, message }) => {
       it(title, (done) => {
