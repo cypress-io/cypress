@@ -31,7 +31,7 @@ export const specsList = ({ specs, tests, localSpecs, currentTestingType, groups
       if (!foundSpec) {
         // TODO better handle error case by showing an error message rather than just throwing
         // an error. Will be addressed in https://github.com/cypress-io/cypress/issues/25639
-        throw new Error(`Could not find spec for id ${ curr.specId}`)
+        throw new Error(`Could not find spec for id ${curr.specId}`)
       }
 
       const groupsMapping = (foundSpec.groupIds || []).reduce<{ [grpId: string]: DebugSpecListGroupsFragment }>((acc, id) => {

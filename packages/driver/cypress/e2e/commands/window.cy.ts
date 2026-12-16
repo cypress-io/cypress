@@ -681,6 +681,8 @@ describe('src/cy/commands/window', () => {
           expect(viewport).to.eql({ viewportWidth: 900, viewportHeight: 600 })
           finished = true
           done()
+
+          return
         }
 
         triggeredOnce = true
@@ -707,6 +709,8 @@ describe('src/cy/commands/window', () => {
           expect(viewport).to.eql({ viewportWidth: 800, viewportHeight: 700 })
           finished = true
           done()
+
+          return
         }
 
         triggeredOnce = true

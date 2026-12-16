@@ -108,7 +108,7 @@ describe('isAllowedFeature', () => {
       context('banners HAVE been dismissed', () => {
         (Object.keys(bannerIds) as (keyof typeof bannerIds)[])
         .forEach((status) => {
-          it(`returns false for banner ${ bannerIds[status] }`, () => {
+          it(`returns false for banner ${bannerIds[status]}`, () => {
             setUpStatus(status)
 
             // simulate banner for current status having been dismissed
@@ -127,7 +127,7 @@ describe('isAllowedFeature', () => {
 
       context('banners have been disabled for testing', () => {
         CLOUD_STATUSES.forEach((status) => {
-          it(`returns false for status ${ status }`, () => {
+          it(`returns false for status ${status}`, () => {
             setUpStatus(status)
 
             store.setBannersState({
@@ -196,7 +196,7 @@ describe('isAllowedFeature', () => {
   describe('docsCiPrompt', () => {
     context('a banner WAS NOT shown in the last day', () => {
       CLOUD_STATUSES.forEach((status) => {
-        it(`returns true with status ${ status } `, () => {
+        it(`returns true with status ${status} `, () => {
           setUpStatus(status)
           const result = isAllowedFeature('docsCiPrompt', store, store.cloudStatus)
 
@@ -207,7 +207,7 @@ describe('isAllowedFeature', () => {
 
     context('a banner WAS shown in the last day', () => {
       CLOUD_STATUSES.forEach((status) => {
-        it(`returns false with status ${ status } `, () => {
+        it(`returns false with status ${status} `, () => {
           setUpStatus(status)
           store.setLatestBannerShownTime(Date.now() - interval('23 hours'))
           const result = isAllowedFeature('docsCiPrompt', store, store.cloudStatus)
@@ -219,7 +219,7 @@ describe('isAllowedFeature', () => {
 
     context('cypress was first opened less than 4 days ago', () => {
       CLOUD_STATUSES.forEach((status) => {
-        it(`returns false for status ${ status } `, () => {
+        it(`returns false for status ${status} `, () => {
           setUpStatus(status)
           store.setCypressFirstOpened(Date.now() - interval('3 days'))
           const result = isAllowedFeature('docsCiPrompt', store, store.cloudStatus)
