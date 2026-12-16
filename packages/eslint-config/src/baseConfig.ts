@@ -101,7 +101,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/indent': 'off', // ['warn', 2, { MemberExpression: 0 }],
       '@stylistic/operator-linebreak': 'off',
       '@stylistic/quote-props': 'off',
-      '@stylistic/no-extra-parens': 'off',
       '@stylistic/indent-binary-ops': 'off',
       '@stylistic/template-curly-spacing': 'off',
       '@stylistic/jsx-tag-spacing': 'off',

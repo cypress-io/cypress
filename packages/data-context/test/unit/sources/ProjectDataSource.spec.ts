@@ -694,7 +694,7 @@ describe('startSpecWatcher', () => {
       let handleFsChange
 
       vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
-        handleFsChange = (() => funcToDebounce())
+        handleFsChange = () => funcToDebounce()
 
         return handleFsChange as _.DebouncedFunc<any>
       })
@@ -757,7 +757,7 @@ describe('startSpecWatcher', () => {
       let handleFsChange
 
       vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
-        handleFsChange = (() => funcToDebounce())
+        handleFsChange = () => funcToDebounce()
 
         return handleFsChange as _.DebouncedFunc<any>
       })
@@ -806,7 +806,7 @@ describe('startSpecWatcher', () => {
       let handleFsChange
 
       vi.spyOn(_, 'debounce').mockImplementation((funcToDebounce) => {
-        handleFsChange = (() => funcToDebounce())
+        handleFsChange = () => funcToDebounce()
 
         return handleFsChange as _.DebouncedFunc<any>
       })

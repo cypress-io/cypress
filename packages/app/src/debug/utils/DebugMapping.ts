@@ -19,7 +19,7 @@ export type CloudDebugSpec = {
 }
 
 export const specsList = ({ specs, tests, localSpecs, currentTestingType, groups }: DebugSpecsArgs): CloudDebugSpec[] => {
-  const localSpecsSet = new Set(localSpecs.map(((spec) => posixify(spec.relative))))
+  const localSpecsSet = new Set(localSpecs.map((spec) => posixify(spec.relative)))
   const groupsMap = groups.reduce<{ [id: string]: DebugSpecListGroupsFragment }>((acc, group) => ({ ...acc, [group.id]: group }), {})
 
   const mappedTests = tests.reduce<{ [id: string]: CloudDebugSpec }>((acc, curr) => {

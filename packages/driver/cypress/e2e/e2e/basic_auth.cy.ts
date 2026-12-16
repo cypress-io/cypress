@@ -18,7 +18,7 @@ const run = () => {
     expect($iframe.contents().text()).to.include('basic auth worked')
   })
   .window().then({ timeout: 60000 }, (win) => {
-    return new Cypress.Promise<Cypress.AUTWindow>(((resolve, reject) => {
+    return new Cypress.Promise<Cypress.AUTWindow>((resolve, reject) => {
       const xhr = new win.XMLHttpRequest()
 
       xhr.open('GET', '/basic_auth')
@@ -33,10 +33,10 @@ const run = () => {
       }
 
       return xhr.send()
-    }))
+    })
   })
   .then({ timeout: 60000 }, (win) => {
-    return new Cypress.Promise<Cypress.AUTWindow>(((resolve, reject) => {
+    return new Cypress.Promise<Cypress.AUTWindow>((resolve, reject) => {
       // ensure other origins do not have auth headers attached
       const xhr = new win.XMLHttpRequest()
 
@@ -52,7 +52,7 @@ const run = () => {
       }
 
       return xhr.send()
-    }))
+    })
   })
 }
 

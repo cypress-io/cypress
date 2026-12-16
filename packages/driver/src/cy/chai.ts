@@ -229,7 +229,7 @@ chai.use((chai, u) => {
     }
 
     chai.Assertion.overwriteMethod('match', (_super) => {
-      return (function (regExp, ...rest) {
+      return function (regExp, ...rest) {
         if (_.isRegExp(regExp) || $dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
           return _super.call(this, regExp, ...rest)
         }
@@ -238,7 +238,7 @@ chai.use((chai, u) => {
 
         err.retry = false
         throw err
-      })
+      }
     })
 
     // Whether `value` holds `text` as whole words, as the legacy driver's `[value~='text']` selector
@@ -248,7 +248,7 @@ chai.use((chai, u) => {
     }
 
     const containFn1 = (_super) => {
-      return (function (text, ...rest) {
+      return function (text, ...rest) {
         let obj = this._obj
 
         if (isElementSnapshot(obj)) {
@@ -282,13 +282,13 @@ chai.use((chai, u) => {
           'expected #{this} not to contain #{exp}',
           text,
         )
-      })
+      }
     }
 
     const makeMethodChainable = (_super) => {
-      return (function (...args) {
+      return function (...args) {
         return _super.apply(this, args)
-      })
+      }
     }
 
     // @ts-expect-error - `makeMethodChainable` is necessary to make the method chainable but does not match the type definition.
@@ -296,7 +296,7 @@ chai.use((chai, u) => {
 
     chai.Assertion.overwriteChainableMethod('length',
       (_super) => {
-        return (function (length, ...rest) {
+        return function (length, ...rest) {
           let obj = this._obj
           const isRemote = isElementSnapshot(obj)
 
@@ -308,7 +308,7 @@ chai.use((chai, u) => {
 
           // filter out anything not currently in our document
           // Cast to JQuery since we've already checked isJquery || isElement above
-          const $obj = (obj as JQuery<any>)
+          const $obj = obj as JQuery<any>
 
           if (!isRemote && $dom.isDetached($obj)) {
             obj = (this._obj = $obj.filter((index, el) => {
@@ -358,7 +358,7 @@ chai.use((chai, u) => {
             e2.retry = false
             throw e2
           }
-        })
+        }
       },
       // @ts-expect-error - `makeMethodChainable` is necessary to make the method chainable but does not match the type definition.
       makeMethodChainable)
@@ -366,7 +366,7 @@ chai.use((chai, u) => {
     // chai registers `exist` and its `exists` alias as separate properties, so
     // overwrite both to keep Cypress's DOM-aware existence behavior consistent.
     const existAssertion = (_super) => {
-      return (function (...args) {
+      return function (...args) {
         const obj = this._obj
 
         if (isElementSnapshot(obj)) {
@@ -409,7 +409,7 @@ chai.use((chai, u) => {
         } else {
           let isAttached
           // Cast to JQuery since we've already checked isJquery || isElement above
-          const $obj = (obj as JQuery<any>)
+          const $obj = obj as JQuery<any>
 
           // Only an empty jQuery collection (length 0) represents a non-existent
           // subject. A raw DOM element always exists and has no `length`, so nulling
@@ -450,7 +450,7 @@ chai.use((chai, u) => {
             throw e1
           }
         }
-      })
+      }
     }
 
     chai.Assertion.overwriteProperty('exist', existAssertion)
@@ -485,7 +485,7 @@ chai.use((chai, u) => {
   }
 
   const createPatchedAssert = (specWindow, state: StateFunc, assertFn) => {
-    return (function (...args) {
+    return function (...args) {
       let err
       const value = chaiUtils.flag(this, 'object')
       const expected = args[3]
@@ -526,7 +526,7 @@ chai.use((chai, u) => {
       }
 
       throw err
-    })
+    }
   }
 
   const overrideExpect = (specWindow, state: StateFunc) => {

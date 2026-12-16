@@ -414,7 +414,7 @@ describe('src/cy/commands/actions/dblclick', () => {
             'Elements': 1,
           })
 
-          const tables = _.map(consoleProps.table, ((x) => x()))
+          const tables = _.map(consoleProps.table, (x) => x())
 
           expect(tables[0]).to.containSubset({
             name: 'Mouse Events',

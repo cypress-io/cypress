@@ -167,7 +167,7 @@ const getPostMessageLocalStorage = (specWindow, origins): Promise<any[]> => {
   return new Bluebird((resolve) => {
     // when the cross-domain iframe for each domain is loaded
     // we can only communicate through postmessage
-    onPostMessage = ((event) => {
+    onPostMessage = (event) => {
       const data = event.data
 
       if (data.type !== 'localStorage') return
@@ -180,7 +180,7 @@ const getPostMessageLocalStorage = (specWindow, origins): Promise<any[]> => {
       if (successOrigins.length === origins.length) {
         resolve(results)
       }
-    })
+    }
 
     specWindow.addEventListener('message', onPostMessage)
   })
