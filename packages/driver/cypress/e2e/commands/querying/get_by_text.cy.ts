@@ -114,6 +114,13 @@ describe('src/cy/commands/querying/get_by_text', () => {
       cy.document().getByText('Order summary').should('have.id', 'basic-heading')
     })
 
+    it('searches the body inside .within() on the document', () => {
+      cy.document().within(() => {
+        cy.getByText('Text').should('not.exist')
+        cy.getByText('Order summary').should('have.id', 'basic-heading')
+      })
+    })
+
     it('searches shadow roots with includeShadowDom', () => {
       cy.getByText('Shadow text').should('not.exist')
       cy.getByText('Shadow text', { includeShadowDom: true }).should('have.id', 'shadow-text')

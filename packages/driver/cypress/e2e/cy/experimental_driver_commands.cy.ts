@@ -74,6 +74,11 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         cy.getByText('Submit').should('have.id', 'submit-button')
       })
     },
+    'getByText within the document': () => {
+      cy.document().within(() => {
+        cy.getByText('Submit').should('have.id', 'submit-button')
+      })
+    },
     'as and get(@alias)': () => {
       cy.get('#two').as('two')
       cy.get('@two').should('have.text', 'Two')
