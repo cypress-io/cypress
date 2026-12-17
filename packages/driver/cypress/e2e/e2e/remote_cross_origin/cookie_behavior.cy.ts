@@ -4,7 +4,7 @@ let requestId = 0
 
 // The AUT is cross-origin, so code reaches it as an inline handler rather than through cy.window()
 const runInAut = (code: string) => {
-  cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
+  cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
   cy.get('body').trigger('click', { force: true })
 }
 
@@ -350,6 +350,7 @@ describe('experimental driver: cookie behavior in a cross-origin AUT', () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, but does not send cookie if withCredentials is false', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request`, (req) => {
                   expect(req['headers']['cookie']).to.equal(undefined)
@@ -379,6 +380,7 @@ describe('experimental driver: cookie behavior in a cross-origin AUT', () => {
                 cy.wait('@cookieCheck')
               })
 
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, and sends cookie if withCredentials is true', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -462,6 +464,7 @@ describe('experimental driver: cookie behavior in a cross-origin AUT', () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if credentials is "include", and sends cookie if credentials is "include"', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -854,6 +857,7 @@ describe('experimental driver: cookie behavior in a cross-origin AUT', () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, but does not send cookie if withCredentials is false', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request`, (req) => {
                   expect(req['headers']['cookie']).to.equal(undefined)
@@ -880,6 +884,7 @@ describe('experimental driver: cookie behavior in a cross-origin AUT', () => {
                 cy.wait('@cookieCheck')
               })
 
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, and sends cookie if withCredentials is true', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -954,6 +959,7 @@ describe('experimental driver: cookie behavior in a cross-origin AUT', () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if credentials is "include", and sends cookie if credentials is "include"', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')

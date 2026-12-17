@@ -1,4 +1,4 @@
-import { getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
+import { containsComposed, getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
 
 describe('dom utilities', () => {
   describe('getOrCreateHelperDom', () => {
@@ -83,6 +83,28 @@ describe('dom utilities', () => {
       expect(zIndexOf('10')).to.equal(10)
       expect(zIndexOf('100')).to.equal(100)
       expect(zIndexOf('-1')).to.equal(-1)
+    })
+  })
+
+  describe('containsComposed', () => {
+    it('looks through shadow roots below the ancestor', () => {
+      const outer = document.createElement('div')
+      const host = document.createElement('div')
+      const nestedHost = document.createElement('div')
+      const inner = document.createElement('span')
+      const outside = document.createElement('div')
+
+      outer.appendChild(host)
+      host.attachShadow({ mode: 'open' }).appendChild(nestedHost)
+      nestedHost.attachShadow({ mode: 'open' }).appendChild(inner)
+      document.body.append(outer, outside)
+
+      expect(outer.contains(inner)).to.be.false
+      expect(containsComposed(outer, inner)).to.be.true
+      expect(containsComposed(outside, inner)).to.be.false
+
+      outer.remove()
+      outside.remove()
     })
   })
 })

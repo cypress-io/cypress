@@ -22,14 +22,14 @@ describe('HelloWorld', () => {
     cy.get('button')
     .should('contain', '0')
     .click()
-    .should('contain', '1')
+
+    cy.get('button').should('contain', '1')
   })
 
   it('exposes count using defineExpose', () => {
     mount(HelloWorld, { props: { msg: 'Hello Cypress' } }).as('vm')
-    cy.get('button')
-    .click()
-    .should('contain', '1')
+    cy.get('button').click()
+    cy.get('button').should('contain', '1')
 
     cy.get<{ component: any }>('@vm').then(({ component }) => {
       expect(component.count).to.eq(1)

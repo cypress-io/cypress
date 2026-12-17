@@ -752,7 +752,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
         })
       }
 
-      const onTestsReceived = (async (runnables: any, cb: any) => {
+      const onTestsReceived = async (runnables: any, cb: any) => {
         // we failed createInstance earlier, nothing to do
         if (!instanceId) {
           return cb()
@@ -850,7 +850,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
           onError(err)
           debug('postInstanceTests failed, allowing browser to hang until it is killed: Error %o', { err })
         }
-      })
+      }
 
       return runAllSpecs({
         runUrl,

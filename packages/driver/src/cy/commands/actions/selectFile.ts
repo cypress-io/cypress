@@ -6,6 +6,7 @@ import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
 import { SELECT_FILE_ACTIONS, createDataTransfer } from './select_file_dom'
 import { runPrivilegedCommand } from '../../../util/privileged_channel'
+import type { SetUpOptions } from './set_up_options'
 
 interface InternalSelectFileOptions extends Cypress.SelectFileOptions {
   _log: any
@@ -22,7 +23,7 @@ interface FilePathObject {
   path: string
 }
 
-export const setUpSelectFile = (Cypress, subject, userOptions: Partial<InternalSelectFileOptions>) => {
+export const setUpSelectFile = (Cypress, subject, userOptions: Partial<InternalSelectFileOptions>, { snapshotBefore = true }: SetUpOptions = {}) => {
   const options: Partial<InternalSelectFileOptions> = _.defaults({}, userOptions, {
     action: 'select',
     log: true,
@@ -42,7 +43,9 @@ export const setUpSelectFile = (Cypress, subject, userOptions: Partial<InternalS
     },
   })
 
-  options._log?.snapshot('before', { next: 'after' })
+  if (snapshotBefore) {
+    options._log?.snapshot('before', { next: 'after' })
+  }
 
   if (!options.action || !SELECT_FILE_ACTIONS[options.action]) {
     $errUtils.throwErrByPath('selectFile.invalid_action', {

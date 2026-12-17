@@ -229,7 +229,8 @@ describe('<LoginModal />', { viewportWidth: 1000, viewportHeight: 750 }, () => {
 
   it('emits an event to close the modal when "Continue" button is clicked', () => {
     mountSuccess()
-    cy.getByRole('button', { name: 'Continue' }).click().then(() => {
+    cy.getByRole('button', { name: 'Continue' }).click()
+    cy.then(() => {
       cy.wrap(Cypress.vueWrapper.findComponent(LoginModal).emitted('close'))
       .should('have.length', 1)
     })

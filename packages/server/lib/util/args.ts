@@ -205,7 +205,8 @@ const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<str
     .chain(str)
     .replace(nestedObjectsInCurlyBracesRe, commasToPipes)
     .replace(nestedArraysInSquareBracketsRe, commasToPipes)
-    .split(',')
+    // split only on commas that start a new key=value pair
+    .split(/,(?=[^,]*=)/)
     .map((pair: string) => {
       return pair.split(everythingAfterFirstEqualRe)
     })
@@ -270,9 +271,9 @@ const parseSpecArgv = (pattern: string): string[] => {
     if (token === ',') {
       const isBreakable =
           (!opens.length && !closes.length) ||
-          index > opens[opens.length - 1] &&
-          index > closes[closes.length - 1] &&
-          opens.length === closes.length
+          (index > opens[opens.length - 1] &&
+            index > closes[closes.length - 1] &&
+            opens.length === closes.length)
 
       if (isBreakable) {
         return {

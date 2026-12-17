@@ -27,11 +27,8 @@ The `@cypress/`-namespaced NPM packages that live inside the [`/npm`](../npm) di
     ```
 
 - Set up the following environment variables:
-  - For the `release-automations` step, you will need setup the following envs:
-    - GitHub token - Found in 1Password.
-    - The `cypress-bot` GitHub app credentials. Found in 1Password.
+  - For commenting on the released issues in step 19, you'll need the `cypress-bot` GitHub app credentials, with the private key base64-encoded. These can be found in 1Password.
     ```text
-    GITHUB_TOKEN="..."
     GITHUB_APP_CYPRESS_INSTALLATION_ID=
     GITHUB_APP_ID=
     GITHUB_PRIVATE_KEY=
@@ -47,7 +44,6 @@ The `@cypress/`-namespaced NPM packages that live inside the [`/npm`](../npm) di
   - [`cypress-realworld-app`](https://github.com/cypress-io/cypress-realworld-app)
   - [`cypress-documentation`](https://github.com/cypress-io/cypress-documentation)
   - [`cypress-docker-images`](https://github.com/cypress-io/cypress-docker-images)
-  - [cypress-io/release-automations][release-automations]
 
 
 If you don't have access to 1Password, ask a team member who has done a deploy.
@@ -75,6 +71,19 @@ Follow the same steps below. Where a step differs, it has a **Previous major** n
 
 The `@cypress/`-namespaced npm packages are only released from `develop`. A fix to one of them reaches previous-major users through a `develop` release, as long as that package's `cypress` peer range still includes the previous major.
 
+### Publishing with `yarn release`
+
+`yarn release` runs steps 1 to 19 below on your machine, with your own logins. Use it by default, and follow the numbered steps by hand when one of its tools or logins isn't available to you, or to finish a step it stopped at. It prints what it does as it goes and asks before anything it can't undo.
+
+1. Before release day, do step 3 if `cypress-example-kitchensink` has a release that `packages/example` doesn't pin yet, and wait for step 4's build of the commit to release.
+2. Check out that commit, with no uncommitted changes outside `scripts/`, and run `yarn release`, or `yarn release --branch vN` for a previous major. `--dry-run` lists the steps without running any, and `--replace` lets `move-binaries` overwrite binaries already in `desktop/X.Y.Z` from another commit.
+
+Before the first step, it checks every login and setting the remaining steps use: `gh`, `npm`, Claude Code, the AWS SSO session for the `prod` profile (or `AWS_PROFILE`), and the Cloudflare and `cypress-bot` variables from the prerequisites. It offers to run the login command for any that isn't logged in, and lists whatever is still missing before it starts.
+
+If it stops, or you answer no, run it again on the same commit to continue from that step. To do that step by hand instead, follow it below, then run `yarn release --skip` to mark it done and continue from the next one. To run a finished step again, such as one that saved the wrong result, pass `--from` with its number: it asks before running that step and every finished step after it again, and a rerun changelog step replaces its section on `release/X.Y.Z` (a section already merged to `main` is left as it is). `--from` only works until the publish step is done, since the earlier steps compare against npm. When it finishes, do steps 20 and 21.
+
+To run release scripts newer than the release commit, such as a fix made mid-release, check out the commit and then bring in the newer scripts with `git checkout <branch> -- scripts/`. Then run `node scripts/release.mts`, since the release commit's `package.json` may not have a `release` script.
+
 ### Steps to Publish a New Version
 
 In the following instructions, "X.Y.Z" is used to denote the [next version of Cypress being published](./next-version.md).
@@ -92,7 +101,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
         - [cypress-realworld-app](https://github.com/cypress-io/cypress-realworld-app) uses yarn and represents a typical consumer implementation.
     - Optionally, do more thorough tests, for example test the new version of Cypress against the Cypress Cloud repo.
 
-2. Ensure all changes to the links manifest to [`on.cypress.io`](https://github.com/cypress-io/cypress-services/tree/develop/packages/on) have been merged to `develop` and deployed.
+2. Ensure all changes to the links manifest to [`on.cypress.io`](https://github.com/cypress-io/cypress-services/tree/develop/packages/on) have been merged to `develop` and deployed. `yarn check-on-cypress-links` lists every `on.cypress.io` link in shipped code that doesn't resolve to a docs page.
 
 3. (optional) Create a Release PR -
    Bump, submit, get approvals on, and merge a new PR. This PR should:
@@ -101,7 +110,7 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
 4. Once the `develop` branch is passing in CI and you have confirmed the `cypress-bot` has commented on the commit with the pre-release versions for `darwin-x64`, `darwin-arm64`, `linux-x64`,`linux-arm64`, and `win32-x64`, publishing can proceed.
 
-    `darwin-x64`, `darwin-arm64`, `linux-arm64`, and `windows` don't build on every `develop` commit — they run from a nightly CircleCI Scheduled Pipeline instead (see [`.circleci/AGENTS.md`](../.circleci/AGENTS.md)). Merges to `develop` cut off at 8PM EST the day before a release. Wait for that night's scheduled build to land on the release sha, and confirm it's green, before starting release day. If the schedule missed the sha or failed, trigger it manually with `force-persist-artifacts=true` on that exact sha.
+    `darwin-x64`, `darwin-arm64`, `linux-arm64`, and `windows` don't build on every `develop` commit — they run from a nightly CircleCI Scheduled Pipeline instead (see [`.circleci/AGENTS.md`](../.circleci/AGENTS.md)). Merges to `develop` cut off at 8PM EST the day before a release. Wait for that night's scheduled build to land on the release sha, and confirm it's green, before starting release day. If the schedule missed the sha or failed, trigger it manually with `run-platform-workflows=true` on that exact sha.
 
     Tips for getting a green build:
      - If the `windows` workflow is failing with timeout errors, you can retry from the last failed step.
@@ -122,6 +131,8 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     ```
 
     You can pass `--dry-run` to see the commands this would run under the hood.
+
+    Each binary copied to `desktop` records the commit it was built from. If `desktop` already has binaries for this version from another commit, or from before commits were recorded, the script stops without copying anything and lists them. Binaries from the same commit are copied again, so a rerun after a partial failure works. Once you've confirmed the existing binaries should be replaced, for example because a first release attempt was abandoned before publishing to npm, pass `--replace`.
 
     **Previous major**: pass the branch the build ran on, because the pre-release npm package is stored under it:
 
@@ -165,10 +176,11 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
     - Optionally, do more thorough tests, for example test the new version of Cypress against the Cypress Cloud repo.
 
 11. Review the release-specific documentation and changelog PR in [cypress-documentation](https://github.com/cypress-io/cypress-documentation). If there is not already a release-specific PR open, create one.
-    - Draft the changelog section for this version in cypress-documentation's [`docs/app/releases/changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) from the user-facing PRs merged since the last release (their titles, descriptions, especially "How has the user experience changed?", diffs and linked issues), following [Writing the Cypress Changelog](./writing-the-cypress-changelog.md). Adjust any `docs.cypress.io` links to use host-relative paths.
+    - To draft only the section, for example when you're doing the other steps by hand, run `node scripts/draft-changelog.mts --version X.Y.Z --dry-run` on the release commit with `GH_TOKEN` set. It drafts with the `claude` CLI, signed in. Drop `--dry-run` to commit it to `release/X.Y.Z`.
+    - Otherwise, draft the changelog section for this version in cypress-documentation's [`docs/app/releases/changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) from the user-facing PRs merged since the last release (their titles, descriptions, especially "How has the user experience changed?", diffs and linked issues), following [Writing the Cypress Changelog](./writing-the-cypress-changelog.md). Adjust any `docs.cypress.io` links to use host-relative paths.
     - Add the release date in `_Released MMM DD, YYYY_` format below the version header in the `changelog.mdx` entry.
     - Merge any release-specific documentation changes into the main release PR.
-    - You can view the doc's [branch deploy preview](https://github.com/cypress-io/cypress-documentation/blob/master/CONTRIBUTING.md#pull-requests) by clicking 'Details' on the PR's `netlify-cypress-docs/deploy-preview` GitHub status check.
+    - You can view the doc's [branch deploy preview](https://github.com/cypress-io/cypress-documentation/blob/main/CONTRIBUTING.md#pull-requests) by clicking 'Details' on the PR's `netlify-cypress-docs/deploy-preview` GitHub status check.
 
     **Previous major**: the changelog is ordered by version, so the entry goes below the current major's sections, above the previous release of the same major.
 
@@ -219,21 +231,20 @@ _Note: It is advisable to notify the team that the `develop` branch is locked do
 
     **Previous major**: uncheck "Set as the latest release", or pass `--latest=false` to `gh release create`, so the current major stays the latest release.
 
-19. Add a comment to each GH issue that has been resolved with the new published version. Download the `releaseData.json` artifact from the `verify-release-readiness` CircleCI job and run the following command inside of [cypress-io/release-automations][release-automations]:
+19. Comment on each issue and pull request in the release with the new published version, remove their `stage:` labels, and lock them as resolved. Download the `releaseData.json` artifact from the `verify-release-readiness` job in the pipeline you released, which lists them, and run the following with the `cypress-bot` credentials set:
 
     ```shell
-    npm run do:comment -- --release-data <path_to_releaseData.json>
+    node scripts/post-release-comments.mts --release-data <path_to_releaseData.json> --version X.Y.Z
     ```
 
-20. Confirm there are no issues from the release with the label [stage: pending release](https://github.com/cypress-io/cypress/issues?q=label%3A%22stage%3A+pending+release%22+is%3Aclosed) left.
+    Pass `--dry-run` first to see the threads and the comment. A thread that already has the comment isn't commented on again, so the command can be rerun after a partial failure.
 
-21. Notify the team that `develop` is reopen. The release announcement to the [releases](https://cypressio.slack.com/archives/CQJB4V3QU) channel is automatically handled by the GitHub bot. If additional details are needed, they can posted as a reply to the release announcement.
+20. Notify the team that `develop` is reopened. The release announcement to the [releases](https://cypressio.slack.com/archives/CQJB4V3QU) channel is automatically handled by the GitHub bot. If additional details are needed, they can be posted as a reply to the release announcement.
 
-22. Check all `cypress-test-*` and `cypress-example-*` repositories, and if there is a branch named `x.y.z` for testing the features or fixes from the newly published version `x.y.z`, update that branch to refer to the newly published NPM version in `package.json`. Then, get the changes approved and merged into that project's main branch. For projects without a `x.y.z` branch, you can go to the Renovate dependency issue and check the box next to `Update dependency cypress to X.Y.Z`. It will automatically create a PR. Once it passes, you can merge it. Try updating at least the following projects:
+21. Check all `cypress-test-*` and `cypress-example-*` repositories, and if there is a branch named `x.y.z` for testing the features or fixes from the newly published version `x.y.z`, update that branch to refer to the newly published NPM version in `package.json`. Then, get the changes approved and merged into that project's main branch. For projects without a `x.y.z` branch, you can go to the Renovate dependency issue and check the box next to `Update dependency cypress to X.Y.Z`. It will automatically create a PR. Once it passes, you can merge it. Try updating at least the following projects:
     - [cypress-realworld-app](https://github.com/cypress-io/cypress-realworld-app/issues/41)
     - [cypress-example-recipes](https://github.com/cypress-io/cypress-example-recipes/issues/225)
 
 Take a break, you deserve it! 👉😎👉
 
-[release-automations]: https://github.com/cypress-io/release-automations
 [cypress-example-kitchensink]: https://github.com/cypress-io/cypress-example-kitchensink

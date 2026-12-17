@@ -110,7 +110,7 @@ export const pinCommand = defineCommand('pin', async (_params, { 'test-id': test
 
     // The app's own unpin is the whole release: it restores the page the pin
     // detached, whether tap pinned it or the reporter did.
-    tapManagerDataSource.unpinSnapshot()
+    await tapManagerDataSource.unpinSnapshot()
 
     return { cleared: true }
   }
@@ -160,6 +160,15 @@ export const pinCommand = defineCommand('pin', async (_params, { 'test-id': test
     tapManagerDataSource.changeSnapshotState(index)
   } else {
     tapManagerDataSource.pinSnapshot({ ...props, snapshots }, index, test, logId)
+  }
+
+  const notShown = await tapManagerDataSource.waitForSnapshotShown()
+
+  // Left pinned, the CLI's next read would get the error page or the page from before the pin
+  if (notShown !== undefined) {
+    await tapManagerDataSource.unpinSnapshot()
+
+    throw new TapError('SNAPSHOT_UNAVAILABLE', { detail: `The snapshot can't be shown: ${notShown}` })
   }
 
   const pinned = getPinnedView(runner)

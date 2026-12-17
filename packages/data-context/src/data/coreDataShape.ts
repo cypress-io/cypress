@@ -11,7 +11,7 @@ import type { EventCollectorSource, GitDataSource } from '../sources'
 import { machineId as getMachineId } from 'node-machine-id'
 
 export interface AuthenticatedUserShape {
-  id?: string //Cloud user id
+  id?: string // Cloud user id
   name?: string
   email?: string
   authToken?: string

@@ -60,7 +60,8 @@ describe('SnapshotControls', { viewportHeight: 200, viewportWidth: 500 }, () => 
     .should('be.visible')
     .get(unpinButtonSelector)
     .click({ force: true })
-    .get('body')
+
+    cy.get('body')
     .findByText('Pinned')
     .should('not.exist')
   })

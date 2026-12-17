@@ -26,7 +26,12 @@ export const toPageValue = (value: unknown): unknown => {
   return value
 }
 
-export const fromPageValue = (value: unknown): unknown => {
+// What fromPageValue revived, which are copies of the AUT's values, so stubbing a method on one can't reach the AUT
+const pageValues = new WeakSet<object>()
+
+export const isPageValue = (value: unknown) => (typeof value === 'object' || typeof value === 'function') && value !== null && pageValues.has(value)
+
+const revive = (value: unknown): unknown => {
   if (isTagged(value)) {
     if (value.__cypressRemote === 'function') {
       // a placeholder that keeps the function's name, so sinon.match.func and messages still work
@@ -45,6 +50,16 @@ export const fromPageValue = (value: unknown): unknown => {
   }
 
   return value
+}
+
+export const fromPageValue = (value: unknown): unknown => {
+  const revived = revive(value)
+
+  if ((typeof revived === 'object' || typeof revived === 'function') && revived !== null) {
+    pageValues.add(revived)
+  }
+
+  return revived
 }
 
 export const toPageError = (error: unknown) => {

@@ -35,6 +35,14 @@ describe('experimental driver: iframes in the AUT', () => {
     cy.get('#outer').frame().find('#inner').frame().find('#result').should('have.text', 'paid with 3782')
   })
 
+  it('runs cy.evaluate in the main world of the iframe the subject is in', () => {
+    cy.get('#cross').frame().evaluate(([body]: HTMLElement[]) => [window.location.origin, body.ownerDocument === document]).should('deep.equal', ['http://www.foobar.com:3500', true])
+  })
+
+  it('yields a cross-origin window that cy.evaluate returns as a value', () => {
+    cy.get('#cross').evaluate(([iframe]: HTMLIFrameElement[]) => iframe.contentWindow).should('eq', '[Window]')
+  })
+
   it('waits for an iframe that is added later', () => {
     cy.get('#add-late').click()
     cy.get('#late').frame().find('#label').should('have.text', 'late')

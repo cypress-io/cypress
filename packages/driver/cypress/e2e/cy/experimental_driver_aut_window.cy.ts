@@ -1,5 +1,3 @@
-/// <reference types="cypress/types/experimental-driver" />
-
 const AUT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-isolation.html'
 
 describe('experimental driver: the AUT window', () => {
@@ -236,8 +234,8 @@ describe('experimental driver: the AUT window', () => {
         expect(lastLog(logs, 'get').get('protocolElementIds')).to.deep.eq(['id-dbl'])
       })
 
-      cy.get('button').then(($buttons) => {
-        expect(lastLog(logs, 'get').get('protocolElementIds')).to.have.length($buttons.length)
+      cy.get('button').its('length').then((count) => {
+        expect(lastLog(logs, 'get').get('protocolElementIds')).to.have.length(count)
       })
     })
 
@@ -247,6 +245,51 @@ describe('experimental driver: the AUT window', () => {
 
       cy.get('#dbl').click().then(() => {
         expect(lastLog(logs, 'click').get('protocolElementIds')).to.deep.eq(['id-dbl'])
+      })
+    })
+
+    it('puts the IDs on an action\'s log before each of its snapshots, for Test Replay to highlight', () => {
+      const idsAtSnapshot: Record<string, unknown>[] = []
+
+      // Test Replay reads the log's IDs as it takes each snapshot. It owns cy.createSnapshot while
+      // it records, as it does in CI, so this wraps each log's own copy instead.
+      cy.on('log:added', (attrs, log) => {
+        const command = log.get('name')
+
+        if (!['click', 'type', 'check', 'select', 'trigger'].includes(command)) {
+          return
+        }
+
+        const { createSnapshot } = log
+
+        log.createSnapshot = (name, ...rest) => {
+          idsAtSnapshot.push({ command, name, ids: log.get('protocolElementIds') })
+
+          return createSnapshot(name, ...rest)
+        }
+      })
+
+      Cypress.state('isProtocolEnabled', true)
+      visitAnsweringElementIdRequests()
+
+      cy.get('#dbl').click()
+      cy.get('#focus-me').type('a')
+      cy.get('#agree').check()
+      cy.get('#fruit').select('banana')
+      cy.get('#hover').trigger('mouseover')
+      .then(() => {
+        expect(idsAtSnapshot).to.deep.eq([
+          { command: 'click', name: 'before', ids: ['id-dbl'] },
+          { command: 'click', name: 'after', ids: ['id-dbl'] },
+          { command: 'type', name: 'before', ids: ['id-focus-me'] },
+          { command: 'type', name: 'after', ids: ['id-focus-me'] },
+          { command: 'check', name: 'before', ids: ['id-agree'] },
+          { command: 'check', name: 'after', ids: ['id-agree'] },
+          { command: 'select', name: 'before', ids: ['id-fruit'] },
+          { command: 'select', name: 'after', ids: ['id-fruit'] },
+          { command: 'trigger', name: 'before', ids: ['id-hover'] },
+          { command: 'trigger', name: 'after', ids: ['id-hover'] },
+        ])
       })
     })
 

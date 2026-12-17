@@ -95,6 +95,10 @@ Dependency updates belong under **Dependency Updates**, even when the pull reque
 
 ## Formatting
 
+### Entry Shape
+
+Write each entry as one bullet holding a single paragraph. Don't nest a list or add a second paragraph under an entry: either one needs a blank line inside the entry, and a blank line inside any entry makes the whole list render with paragraph spacing between every bullet. To cover several cases, list them in the sentence instead, and keep the "Fixes" or "Addressed in" link at the end of that paragraph.
+
 ### Package Names and Versions
 
 Enclose the following in backticks (\`):

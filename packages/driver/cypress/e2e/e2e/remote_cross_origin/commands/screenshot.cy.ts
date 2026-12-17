@@ -19,7 +19,7 @@ const stubTakeScreenshot = () => cy.stub(Cypress, 'automation').callThrough().wi
 
 // The AUT is cross-origin, so code reaches it as an inline handler rather than through cy.window()
 const runInAut = (code: string) => {
-  cy.get('body').invoke('attr', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
+  cy.get('body').invoke('setAttribute', 'onclick', `document.body.removeAttribute('onclick'); ${code}`)
   cy.get('body').trigger('click', { force: true })
 }
 
@@ -56,7 +56,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
       const automationStub = stubTakeScreenshot().resolves(serverResult)
 
       cy.screenshot({ capture: 'fullPage' })
-      .then(() => {
+
+      cy.then(() => {
         expect(automationStub).to.be.calledThrice
         expect(automationStub.args[0][1].capture).to.equal('fullPage')
         expect(automationStub.args[1][1].capture).to.equal('fullPage')
@@ -68,7 +69,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
       const automationStub = stubTakeScreenshot().resolves(serverResult)
 
       cy.screenshot({ capture: 'runner' })
-      .then(() => {
+
+      cy.then(() => {
         expect(automationStub).to.be.calledOnce
         expect(automationStub.args[0][1].capture).to.equal('runner')
       })
@@ -78,7 +80,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
       const automationStub = stubTakeScreenshot().resolves(serverResult)
 
       cy.screenshot({ capture: 'viewport' })
-      .then(() => {
+
+      cy.then(() => {
         expect(automationStub).to.be.calledOnce
         expect(automationStub.args[0][1].capture).to.equal('viewport')
       })
@@ -95,7 +98,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
       const automationStub = stubTakeScreenshot().resolves(serverResult)
 
       cy.screenshot()
-      .then(() => {
+
+      cy.then(() => {
         expect(automationStub.args[0][1].titles).to.deep.equal(['experimental driver: screenshot in a cross-origin AUT', 'without setting viewport', 'supports multiple titles'])
       })
     })
@@ -103,7 +107,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
     it('supports the blackout option', () => {
       const automationStub = stubTakeScreenshot().resolves(serverResult)
 
-      cy.screenshot({ blackout: ['.short-element'] }).then(() => {
+      cy.screenshot({ blackout: ['.short-element'] })
+      cy.then(() => {
         expect(automationStub).to.be.called
       })
 
@@ -114,7 +119,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
       const automationStub = stubTakeScreenshot().resolves(serverResult)
 
       cy.get('.tall-element').screenshot()
-      .then(() => {
+
+      cy.then(() => {
         expect(automationStub.args[0][1].clip.x).to.be.greaterThan(0)
         expect(automationStub.args[0][1].clip.y).to.be.greaterThan(0)
       })
@@ -126,7 +132,8 @@ describe('experimental driver: screenshot in a cross-origin AUT', () => {
       cy.state('runnable')._currentRetry = 2
 
       cy.screenshot()
-      .then(() => {
+
+      cy.then(() => {
         expect(automationStub.args[0][1].testAttemptIndex).to.equal(2)
       })
     })

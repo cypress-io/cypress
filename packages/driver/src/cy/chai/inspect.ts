@@ -148,7 +148,8 @@ export function create (chai) {
     const visibleKeys = getEnumerableProperties(value)
     const keys = ctx.showHidden ? getProperties(value) : visibleKeys
 
-    let name; let nameSuffix
+    let name
+    let nameSuffix
 
     // Some type of object without properties can be shortcut.
     // In IE, errors have a single `stack` property, or if they are vanilla `Error`,

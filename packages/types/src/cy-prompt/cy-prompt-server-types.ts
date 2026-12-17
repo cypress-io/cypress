@@ -50,7 +50,7 @@ type AsyncRetry = <TArgs extends any[], TResult>(
 ) => (...args: TArgs) => Promise<TResult>
 
 export interface CyPromptAuthenticatedUserShape {
-  id?: string //Cloud user id
+  id?: string // Cloud user id
   name?: string
   email?: string
   authToken?: string

@@ -409,7 +409,8 @@ describe('App: Settings', () => {
         cy.startAppServer('e2e')
         cy.visitApp('settings')
         cy.contains('Device settings').click()
-        cy.contains('Desktop notifications').scrollIntoView().should('be.visible')
+        cy.contains('Desktop notifications').scrollIntoView()
+        cy.contains('Desktop notifications').should('be.visible')
       }
 
       beforeEach(() => {
@@ -430,7 +431,8 @@ describe('App: Settings', () => {
         if (isWindows) {
           cy.contains('Desktop notifications').should('not.exist')
         } else {
-          cy.contains('Desktop notifications').scrollIntoView().should('be.visible')
+          cy.contains('Desktop notifications').scrollIntoView()
+          cy.contains('Desktop notifications').should('be.visible')
         }
       })
 

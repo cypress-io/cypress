@@ -3,10 +3,10 @@ export const initVideoRecorder = async (Cypress) => {
   // TODO: this logic should be cleaned up or gotten from some video-specific config value
   if (
     Cypress.isBrowser('firefox')
-      && Cypress.config('video')
-      && !Cypress.config('isInteractive')
-      // navigator.mediaDevices will be undefined if the browser does not support display capture
-      && window.navigator.mediaDevices
+    && Cypress.config('video')
+    && !Cypress.config('isInteractive')
+    // navigator.mediaDevices will be undefined if the browser does not support display capture
+    && window.navigator.mediaDevices
   ) {
     // Firefox 93+ requires a transient user activation (a recent, real user gesture) before
     // display capture via getUserMedia({ mediaSource: 'browser' }) is allowed. Without it the

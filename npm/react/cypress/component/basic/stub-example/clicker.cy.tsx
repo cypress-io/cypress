@@ -14,10 +14,9 @@ describe('Clicker', () => {
     const onClick = cy.stub()
 
     mount(<Clicker click={onClick} />)
-    cy.get('button')
-    .click()
-    .click()
-    .then(() => {
+    cy.get('button').click()
+    cy.get('button').click()
+    cy.then(() => {
       // works in this case, but not recommended
       // because https://on.cypress.io/then does not retry
       expect(onClick).to.be.calledTwice
@@ -28,9 +27,8 @@ describe('Clicker', () => {
     const onClick = cy.stub().as('clicker')
 
     mount(<Clicker click={onClick} />)
-    cy.get('button')
-    .click()
-    .click()
+    cy.get('button').click()
+    cy.get('button').click()
 
     // good practice 💡
     // auto-retry the stub until it was called twice

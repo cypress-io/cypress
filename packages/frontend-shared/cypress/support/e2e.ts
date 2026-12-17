@@ -464,9 +464,9 @@ function visitLaunchpad (options: { showWelcome?: boolean, spinnerTimeout?: numb
 function skipWelcome () {
   // click Continue on Welcome page
   // and wait for the button to disappear
-  return cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue')
-  .click()
-  .should('not.exist')
+  cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue').click()
+
+  return cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue').should('not.exist')
 }
 
 type UnwrapPromise<R> = R extends PromiseLike<infer U> ? U : R

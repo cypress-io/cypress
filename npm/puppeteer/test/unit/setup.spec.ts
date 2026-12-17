@@ -54,7 +54,9 @@ describe('#setup', () => {
     const error = new Error('Event not registered')
 
     error.stack = '<error stack>'
-    on.mockImplementation(() => { throw error })
+    on.mockImplementation(() => {
+      throw error
+    })
 
     expect(() => setup({ on, onMessage })).toThrow('Could not set up `after:browser:launch` task. Ensure you are running Cypress >= 14.0.0. The following error was encountered:\n\n<error stack>')
   })

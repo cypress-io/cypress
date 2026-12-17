@@ -152,6 +152,7 @@ describe('src/cy/commands/waiting', () => {
 
       it('waits for responseTimeout', {
         responseTimeout: 299,
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       }, (done) => {
         cy.on('command:retry', (options) => {
           if (options.type === 'response') {
@@ -174,6 +175,7 @@ describe('src/cy/commands/waiting', () => {
         .wait('@fetch')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for responseTimeout override', (done) => {
         cy.on('command:retry', (options) => {
           if (options.type === 'response') {
@@ -197,6 +199,7 @@ describe('src/cy/commands/waiting', () => {
         .wait('@fetch', { responseTimeout: 299 })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for requestTimeout and responseTimeout override', (done) => {
         let retryCount = 0
 
@@ -1445,6 +1448,7 @@ describe('src/cy/commands/waiting', () => {
 
         it('sets default responseTimeout', {
           responseTimeout: 299,
+          // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         }, function (done) {
           cy.on('command:retry', (command) => {
             if (command.type === 'response') {
@@ -1467,6 +1471,7 @@ describe('src/cy/commands/waiting', () => {
           .wait('@fetch')
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('sets custom responseTimeout', function (done) {
           cy.on('command:retry', (command) => {
             if (command.type === 'response') {
@@ -1489,6 +1494,7 @@ describe('src/cy/commands/waiting', () => {
           .wait('@fetch', { responseTimeout: 299 })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('updates to requestTimeout and responseTimeout at the proper times', function (done) {
           let log
           let retryCount = 0

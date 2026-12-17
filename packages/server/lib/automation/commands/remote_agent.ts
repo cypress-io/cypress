@@ -1,17 +1,54 @@
 import Debug from 'debug'
 import type { Protocol } from 'devtools-protocol'
 import { RUNNER_FRAME_NAME_IDENTIFIERS } from '@packages/types'
-import type { RemoteAgentFrameOwner, RemoteAgentRequest } from '@packages/types'
-import { getRunnerRemoteAgentContents } from '@packages/resolve-dist'
+import type { RemoteAgentFrameOwner, RemoteAgentRequest, RemotePageCall } from '@packages/types'
+import { getRunnerRemoteAgentContents, getRunnerRemoteSnapshotContents } from '@packages/resolve-dist'
 import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automation'
 import type { Client as WebDriverClient } from 'webdriver'
 import type playwright from 'playwright-webkit'
 import type { ScriptEvaluateResult, ScriptRemoteValue } from 'webdriver/build/bidi/localTypes'
+import { pageCallDeclaration, pageCallFailed, pageCallInterrupted, pageCallPayload, pageCallUnsettled, pageTargetsExpression, settleWithin, toPageCallResponse } from './remote_page_call'
 
 const debug = Debug('cypress:server:automation:command:remote_agent')
 
 const WORLD_NAME = '__cypress_remote_agent'
 const AGENT_GLOBAL = '__cypressAgent'
+const SNAPSHOT_GLOBAL = '__cypressSnapshot'
+
+// A snapshot or canvas call into a frame with neither script installs only the snapshot script, so the
+// iframes a test never acts in don't pay for the whole agent. Every other call, and a snapshot that
+// finds its subject by steps, needs the agent, which installs beside the snapshot script.
+type AgentLevel = 'agent' | 'snapshot'
+
+const hasSteps = (args: unknown) => {
+  const steps = typeof args === 'object' && args !== null ? Reflect.get(args, 'steps') : undefined
+
+  return Array.isArray(steps) && steps.length > 0
+}
+
+const SNAPSHOT_METHODS = ['snapshot', 'snapshotSerialize', 'snapshotCanvases']
+
+const levelOf = (request: RemoteAgentRequest): AgentLevel => (SNAPSHOT_METHODS.includes(request.method) && !hasSteps(request.args) ? 'snapshot' : 'agent')
+
+const targetOf = (level: AgentLevel) => (level === 'agent' ? `window.${AGENT_GLOBAL}` : `(window.${AGENT_GLOBAL} ?? window.${SNAPSHOT_GLOBAL})`)
+
+const INSTALLED_LEVEL = `window.${AGENT_GLOBAL} !== undefined ? 'agent' : window.${SNAPSHOT_GLOBAL} !== undefined ? 'snapshot' : 'none'`
+
+interface AgentSources {
+  agent: () => Promise<Buffer | string>
+  snapshot: () => Promise<Buffer | string>
+}
+
+// the source for a level, read once per agent
+class SourceCache {
+  private cache: Partial<Record<AgentLevel, Promise<string>>> = {}
+
+  constructor (private sources: AgentSources) {}
+
+  get (level: AgentLevel) {
+    return this.cache[level] ??= Promise.resolve(this.sources[level]()).then(String)
+  }
+}
 
 // An agent error response, which the driver retries until the iframe exists
 const frameNotFound = (owner: RemoteAgentFrameOwner, reason: string) => {
@@ -29,21 +66,13 @@ const frameNotFound = (owner: RemoteAgentFrameOwner, reason: string) => {
 // WebKit doesn't preload: Playwright can't preload into its utility world, and
 // installing as the AUT frame navigates makes a run slower than installing on first use.
 const getAgentPreloadSource = async (getSource: () => Promise<Buffer | string>, wrap = (source: string) => source) => {
-  return toAscii(`(() => {
+  return `(() => {
   const isAut = window.parent === window.top && window !== window.top && !${JSON.stringify(RUNNER_FRAME_NAME_IDENTIFIERS)}.some((id) => window.name.startsWith(id))
 
   if (isAut && /^https?:$/.test(location.protocol)) {
     ${whenDocumentHasRoot(wrap(String(await getSource())))}
   }
-})()`)
-}
-
-// The protocols handle the agent's few thousand non-ASCII characters slowly: Chrome
-// takes about 0.2ms each to register a script, over a second per spec, and Firefox
-// and WebKit install it faster without them. A `\u` escape means the same character
-// in a string, regex, identifier or comment.
-const toAscii = (source: string) => {
-  return source.replace(/[\u0080-\uffff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+})()`
 }
 
 // jQuery's selector engine can't initialize until the document has its root
@@ -73,6 +102,14 @@ ${source}
 })()`
 }
 
+const getSteps = (args: unknown): unknown => {
+  return typeof args === 'object' && args !== null && 'steps' in args ? args.steps : []
+}
+
+const byIndex = <T>(properties: Iterable<[string, T]>) => {
+  return [...properties].filter(([name]) => /^\d+$/.test(name)).sort(([a], [b]) => Number(a) - Number(b)).map(([, value]) => value)
+}
+
 const isMissingContextError = (err: unknown) => {
   return err instanceof Error && err.message.includes('Cannot find context with specified id')
 }
@@ -82,13 +119,18 @@ const isMissingContextError = (err: unknown) => {
 // AUT's origin is and whatever the AUT does to its own globals.
 export class CdpRemoteAgent {
   private worlds: Map<string, Protocol.Runtime.ExecutionContextId> = new Map()
-  private source: Promise<string> | undefined
+  private installed: Map<Protocol.Runtime.ExecutionContextId, AgentLevel> = new Map()
+  private sources: SourceCache
+  private pageCalls = 0
 
   constructor (
     private send: SendDebuggerCommand,
     private contexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription>,
     private getSource: () => Promise<Buffer | string> = getRunnerRemoteAgentContents,
-  ) {}
+    getSnapshotSource: () => Promise<Buffer | string> = getRunnerRemoteSnapshotContents,
+  ) {
+    this.sources = new SourceCache({ agent: getSource, snapshot: getSnapshotSource })
+  }
 
   async preload () {
     await this.send('Page.addScriptToEvaluateOnNewDocument', { source: await getAgentPreloadSource(this.getSource), worldName: WORLD_NAME })
@@ -96,9 +138,10 @@ export class CdpRemoteAgent {
 
   async call (frame: Protocol.Page.Frame, request: RemoteAgentRequest): Promise<unknown> {
     let frameId = frame.id
+    const level = levelOf(request)
 
     for (const owner of request.frames ?? []) {
-      const child = await this.inWorld(frameId, (contextId) => this.getOwnedFrameId(contextId, owner))
+      const child = await this.inWorld(frameId, level, (contextId) => this.getOwnedFrameId(contextId, owner, level))
 
       if (typeof child !== 'string') {
         return child
@@ -107,28 +150,36 @@ export class CdpRemoteAgent {
       frameId = child
     }
 
-    return this.inWorld(frameId, (contextId) => this.evaluate(contextId, request))
+    const { page } = request
+
+    return this.inWorld(frameId, level, (contextId) => page ? this.callInPage(contextId, request, page) : this.evaluate(contextId, request, level))
   }
 
-  private async inWorld<T> (frameId: string, fn: (contextId: Protocol.Runtime.ExecutionContextId) => Promise<T>): Promise<T> {
+  private async inWorld<T> (frameId: string, level: AgentLevel, fn: (contextId: Protocol.Runtime.ExecutionContextId) => Promise<T>): Promise<T> {
     try {
-      return await fn(await this.getWorld(frameId))
+      return await fn(await this.getWorld(frameId, level))
     } catch (err) {
       if (!isMissingContextError(err)) {
         throw err
       }
 
       debug('agent world for frame %s went away, recreating it', frameId)
+      const gone = this.worlds.get(frameId)
+
+      if (gone !== undefined) {
+        this.installed.delete(gone)
+      }
+
       this.worlds.delete(frameId)
 
-      return fn(await this.getWorld(frameId))
+      return fn(await this.getWorld(frameId, level))
     }
   }
 
-  private async getOwnedFrameId (contextId: Protocol.Runtime.ExecutionContextId, owner: RemoteAgentFrameOwner) {
+  private async getOwnedFrameId (contextId: Protocol.Runtime.ExecutionContextId, owner: RemoteAgentFrameOwner, level: AgentLevel) {
     const { result, exceptionDetails } = await this.send('Runtime.evaluate', {
       contextId,
-      expression: `${AGENT_GLOBAL}.frameOwner(${JSON.stringify(owner.steps)})`,
+      expression: `${targetOf(level)}.frameOwner(${JSON.stringify(owner.steps)})`,
     })
 
     if (exceptionDetails) {
@@ -148,10 +199,10 @@ export class CdpRemoteAgent {
     }
   }
 
-  private async evaluate (contextId: Protocol.Runtime.ExecutionContextId, { method, context, args }: RemoteAgentRequest) {
+  private async evaluate (contextId: Protocol.Runtime.ExecutionContextId, { method, context, args }: RemoteAgentRequest, level: AgentLevel) {
     const { result, exceptionDetails } = await this.send('Runtime.evaluate', {
       contextId,
-      expression: `${AGENT_GLOBAL}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})`,
+      expression: `${targetOf(level)}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})`,
       awaitPromise: true,
       returnByValue: true,
     })
@@ -163,43 +214,109 @@ export class CdpRemoteAgent {
     return result.value
   }
 
-  private async getWorld (frameId: string) {
-    const existing = this.worlds.get(frameId)
+  // The agent's world finds the nodes, and DOM.resolveNode hands each to the main world of its frame
+  private async callInPage (contextId: Protocol.Runtime.ExecutionContextId, request: RemoteAgentRequest, page: RemotePageCall) {
+    const objectGroup = `cypress-page-call-${++this.pageCalls}`
 
+    try {
+      const { result: targets, exceptionDetails } = await this.send('Runtime.evaluate', {
+        contextId,
+        expression: pageTargetsExpression(AGENT_GLOBAL, request.context, getSteps(request.args)),
+        objectGroup,
+      })
+
+      if (exceptionDetails) {
+        return pageCallFailed(`The remote agent threw while finding the subject: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`)
+      }
+
+      if (!targets.objectId) {
+        return pageCallFailed(`The remote agent returned ${targets.type} instead of the subject's nodes.`)
+      }
+
+      const { result: properties } = await this.send('Runtime.getProperties', { objectId: targets.objectId, ownProperties: true })
+      const objectIds = byIndex(properties.flatMap(({ name, value }): [string, string][] => value?.objectId ? [[name, value.objectId]] : []))
+      const nodes = await Promise.all(objectIds.map(async (objectId) => {
+        const { node } = await this.send('DOM.describeNode', { objectId })
+        const { object } = await this.send('DOM.resolveNode', { backendNodeId: node.backendNodeId, objectGroup })
+
+        return { objectId: object.objectId }
+      }))
+
+      let settled: Awaited<ReturnType<typeof settleWithin<Protocol.Runtime.CallFunctionOnResponse>>>
+
+      try {
+        settled = await settleWithin(this.send('Runtime.callFunctionOn', {
+          objectId: nodes[0].objectId,
+          functionDeclaration: pageCallDeclaration(page),
+          arguments: [{ value: pageCallPayload(page) }, ...nodes],
+          awaitPromise: true,
+          returnByValue: true,
+        }), page.timeout)
+      } catch (err) {
+        return pageCallInterrupted(err instanceof Error ? err.message : String(err))
+      }
+
+      if (!settled.settled) {
+        return pageCallUnsettled()
+      }
+
+      const called = settled.value
+
+      if (called.exceptionDetails) {
+        return pageCallInterrupted(called.exceptionDetails.exception?.description ?? called.exceptionDetails.text)
+      }
+
+      return toPageCallResponse(called.result.value)
+    } finally {
+      await this.send('Runtime.releaseObjectGroup', { objectGroup }).catch(() => {})
+    }
+  }
+
+  private async getWorld (frameId: string, level: AgentLevel) {
     // a navigation destroys the world along with the frame's other contexts
-    if (existing !== undefined && this.contexts.has(existing)) {
-      return existing
+    this.worlds.forEach((contextId, worldFrameId) => {
+      if (!this.contexts.has(contextId)) {
+        this.worlds.delete(worldFrameId)
+        this.installed.delete(contextId)
+      }
+    })
+
+    const alive = this.worlds.get(frameId)
+
+    if (alive !== undefined && (this.installed.get(alive) === 'agent' || level === 'snapshot')) {
+      return alive
     }
 
     // the preload creates the world when the document does, but skips frames other than the AUT
     const preloaded = [...this.contexts.values()].find((context) => context.name === WORLD_NAME && context.auxData?.frameId === frameId)
-    const executionContextId = preloaded?.id ?? (await this.send('Page.createIsolatedWorld', {
+    const executionContextId = alive ?? preloaded?.id ?? (await this.send('Page.createIsolatedWorld', {
       frameId,
       worldName: WORLD_NAME,
     })).executionContextId
 
     const { result } = await this.send('Runtime.evaluate', {
       contextId: executionContextId,
-      expression: `window.${AGENT_GLOBAL} !== undefined`,
+      expression: INSTALLED_LEVEL,
       returnByValue: true,
     })
+    let installed: AgentLevel | 'none' = result.value
 
-    if (!result.value) {
-      await this.install(executionContextId)
+    if (installed === 'none' || (level === 'agent' && installed === 'snapshot')) {
+      await this.install(executionContextId, level)
+      installed = level
     }
 
-    debug('using agent world %d for frame %s (preloaded: %s)', executionContextId, frameId, !!result.value)
+    debug('using agent world %d for frame %s (found %s, has %s)', executionContextId, frameId, result.value, installed)
     this.worlds.set(frameId, executionContextId)
+    this.installed.set(executionContextId, installed)
 
     return executionContextId
   }
 
-  private async install (contextId: Protocol.Runtime.ExecutionContextId) {
-    this.source ??= Promise.resolve(this.getSource()).then((source) => toAscii(String(source)))
-
+  private async install (contextId: Protocol.Runtime.ExecutionContextId, level: AgentLevel) {
     const { exceptionDetails } = await this.send('Runtime.evaluate', {
       contextId,
-      expression: await this.source,
+      expression: await this.sources.get(level),
     })
 
     if (exceptionDetails) {
@@ -341,12 +458,15 @@ const AGENT_MISSING = '__cypress_remote_agent_missing__'
 // DOM but not its JS globals, and lives until the frame navigates, which also
 // clears the agent installed in it.
 export class BidiRemoteAgent {
-  private source: Promise<string> | undefined
+  private sources: SourceCache
 
   constructor (
     private client: WebDriverClient,
     private getSource: () => Promise<Buffer | string> = getRunnerRemoteAgentContents,
-  ) {}
+    getSnapshotSource: () => Promise<Buffer | string> = getRunnerRemoteSnapshotContents,
+  ) {
+    this.sources = new SourceCache({ agent: getSource, snapshot: getSnapshotSource })
+  }
 
   // Firefox runs a preload script in every document of every frame, so the agent stays
   // a string there and only the AUT frame, which passes the guard, parses it
@@ -358,9 +478,10 @@ export class BidiRemoteAgent {
 
   async call (autContextId: string, request: RemoteAgentRequest): Promise<unknown> {
     let contextId = autContextId
+    const level = levelOf(request)
 
     for (const owner of request.frames ?? []) {
-      const child = await this.getOwnedContextId(contextId, owner)
+      const child = await this.getOwnedContextId(contextId, owner, level)
 
       if (typeof child !== 'string') {
         return child
@@ -369,19 +490,67 @@ export class BidiRemoteAgent {
       contextId = child
     }
 
+    if (request.page) {
+      return this.callInPage(contextId, request, request.page)
+    }
+
     const { method, context, args } = request
-    const result = await this.withAgent(contextId, `running '${method}'`, `(async () => JSON.stringify(await window.${AGENT_GLOBAL}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})))()`)
+    const result = await this.withAgent(contextId, `running '${method}'`, `(async () => JSON.stringify(await ${targetOf(level)}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})))()`, level)
 
     return JSON.parse(String(result.value))
   }
 
+  // A node's sharedId refers to it from any realm in its browsing context, including the page's own
+  private async callInPage (contextId: string, request: RemoteAgentRequest, page: RemotePageCall) {
+    let targets: ScriptRemoteValue & { value?: any }
+
+    try {
+      targets = await this.withAgent(contextId, 'finding the subject', pageTargetsExpression(`window.${AGENT_GLOBAL}`, request.context, getSteps(request.args)), 'agent')
+    } catch (err) {
+      return pageCallFailed(err instanceof Error ? err.message : String(err))
+    }
+
+    const nodes: ScriptRemoteValue[] = targets.type === 'array' ? targets.value ?? [] : []
+    const sharedIds = nodes.flatMap((node) => node.type === 'node' && node.sharedId ? [{ sharedId: node.sharedId }] : [])
+
+    // a node left out would shift the rest, passing an element as the document
+    if (targets.type !== 'array' || !nodes.length || sharedIds.length !== nodes.length) {
+      return pageCallFailed('The remote agent found a subject that could not be passed to the page.')
+    }
+
+    let settled: Awaited<ReturnType<typeof settleWithin<ScriptEvaluateResult>>>
+
+    try {
+      settled = await settleWithin(this.client.scriptCallFunction({
+        functionDeclaration: pageCallDeclaration(page),
+        awaitPromise: true,
+        target: { context: contextId },
+        arguments: [{ type: 'string', value: pageCallPayload(page) }, ...sharedIds],
+      }) as Promise<ScriptEvaluateResult>, page.timeout)
+    } catch (err) {
+      return pageCallInterrupted(err instanceof Error ? err.message : String(err))
+    }
+
+    if (!settled.settled) {
+      return pageCallUnsettled()
+    }
+
+    const result = settled.value
+
+    if (result.type === 'exception') {
+      return pageCallInterrupted(result.exceptionDetails.text)
+    }
+
+    return toPageCallResponse(String(result.result.type === 'string' ? result.result.value : undefined))
+  }
+
   // BiDi has no DOM.describeNode, but serializes a WindowProxy as the id of its browsing context
-  private async getOwnedContextId (contextId: string, owner: RemoteAgentFrameOwner) {
+  private async getOwnedContextId (contextId: string, owner: RemoteAgentFrameOwner, level: AgentLevel) {
     const result = await this.withAgent(contextId, `finding \`${owner.selector}\``, `(() => {
-      const owner = window.${AGENT_GLOBAL}.frameOwner(${JSON.stringify(owner.steps)})
+      const owner = ${targetOf(level)}.frameOwner(${JSON.stringify(owner.steps)})
 
       return typeof owner === 'string' ? owner : (owner.contentWindow ?? 'its document is not loaded')
-    })()`)
+    })()`, level)
 
     if (result.type === 'window') {
       return result.value.context
@@ -391,23 +560,21 @@ export class BidiRemoteAgent {
   }
 
   // Installs the agent first when the frame has none, so the common case is one round trip
-  private async withAgent (contextId: string, action: string, expression: string): Promise<ScriptRemoteValue & { value?: any }> {
-    const guarded = `window.${AGENT_GLOBAL} === undefined ? ${JSON.stringify(AGENT_MISSING)} : ${expression}`
+  private async withAgent (contextId: string, action: string, expression: string, level: AgentLevel): Promise<ScriptRemoteValue & { value?: any }> {
+    const guarded = `${targetOf(level)} === undefined ? ${JSON.stringify(AGENT_MISSING)} : ${expression}`
     let result = await this.evaluate(contextId, action, guarded)
 
     if (result.type === 'string' && result.value === AGENT_MISSING) {
-      await this.install(contextId)
+      await this.install(contextId, level)
       result = await this.evaluate(contextId, action, expression)
     }
 
     return result
   }
 
-  private async install (contextId: string) {
-    this.source ??= Promise.resolve(this.getSource()).then((source) => toAscii(String(source)))
-
+  private async install (contextId: string, level: AgentLevel) {
     const result = await this.client.scriptEvaluate({
-      expression: await this.source,
+      expression: await this.sources.get(level),
       target: { context: contextId, sandbox: WORLD_NAME },
       awaitPromise: false,
     }) as ScriptEvaluateResult
@@ -416,7 +583,7 @@ export class BidiRemoteAgent {
       throw new Error(`The remote agent failed to load: ${result.exceptionDetails.text}`)
     }
 
-    debug('installed agent in sandbox for browsing context %s', contextId)
+    debug('installed %s in sandbox for browsing context %s', level, contextId)
   }
 
   private async evaluate (contextId: string, action: string, expression: string) {
@@ -434,11 +601,12 @@ export class BidiRemoteAgent {
   }
 }
 
-type UtilityEvaluateOptions = { world: 'utility', isFunction: false }
+type EvaluateOptions = { world: 'utility' | 'main', isFunction: boolean }
 
 interface PlaywrightServerHandle {
   _value?: unknown
   asElement (): PlaywrightServerElementHandle | null
+  internalGetProperties (): Promise<Map<string, PlaywrightServerHandle>>
   dispose (): void
 }
 
@@ -447,11 +615,14 @@ interface PlaywrightServerElementHandle extends PlaywrightServerHandle {
 }
 
 interface PlaywrightServerFrame {
-  _evaluateExpression (expression: string, options: UtilityEvaluateOptions): Promise<unknown>
-  _evaluateExpressionHandle (expression: string, options: UtilityEvaluateOptions): Promise<PlaywrightServerHandle>
+  // a handle in `arg` is adopted into the world the expression runs in
+  _evaluateExpression (expression: string, options: EvaluateOptions, arg?: unknown): Promise<unknown>
+  _evaluateExpressionHandle (expression: string, options: EvaluateOptions): Promise<PlaywrightServerHandle>
 }
 
-const UTILITY: UtilityEvaluateOptions = { world: 'utility', isFunction: false }
+const UTILITY: EvaluateOptions = { world: 'utility', isFunction: false }
+
+const MAIN_FUNCTION: EvaluateOptions = { world: 'main', isFunction: true }
 
 const isServerFrame = (frame: unknown): frame is PlaywrightServerFrame => {
   return typeof frame === 'object' && frame !== null
@@ -482,15 +653,21 @@ const toServerFrame = (frame: playwright.Frame): PlaywrightServerFrame => {
 // The WebKit counterpart of CdpRemoteAgent, run in Playwright's utility world.
 // The world is recreated on navigation, which also clears the agent installed in it.
 export class WebKitRemoteAgent {
-  private source: Promise<string> | undefined
+  private sources: SourceCache
 
-  constructor (private getSource: () => Promise<Buffer | string> = getRunnerRemoteAgentContents) {}
+  constructor (
+    getSource: () => Promise<Buffer | string> = getRunnerRemoteAgentContents,
+    getSnapshotSource: () => Promise<Buffer | string> = getRunnerRemoteSnapshotContents,
+  ) {
+    this.sources = new SourceCache({ agent: getSource, snapshot: getSnapshotSource })
+  }
 
   async call (autFrame: playwright.Frame, request: RemoteAgentRequest): Promise<unknown> {
     let frame = toServerFrame(autFrame)
+    const level = levelOf(request)
 
     for (const owner of request.frames ?? []) {
-      const child = await this.getOwnedFrame(frame, owner)
+      const child = await this.getOwnedFrame(frame, owner, level)
 
       if (!isServerFrame(child)) {
         return child
@@ -499,15 +676,52 @@ export class WebKitRemoteAgent {
       frame = child
     }
 
+    if (request.page) {
+      return this.callInPage(frame, request, request.page)
+    }
+
     const { method, context, args } = request
 
-    return this.withAgent(frame, `running '${method}'`, `window.${AGENT_GLOBAL}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})`)
+    return this.withAgent(frame, `running '${method}'`, `${targetOf(level)}.call(${JSON.stringify(method)}, ${JSON.stringify(context)}, ${JSON.stringify(args)})`, level)
   }
 
-  private async getOwnedFrame (frame: PlaywrightServerFrame, owner: RemoteAgentFrameOwner) {
-    await this.withAgent(frame, `finding \`${owner.selector}\``, 'undefined')
+  // Playwright adopts each node into the main world when it's passed to an evaluation there
+  private async callInPage (frame: PlaywrightServerFrame, request: RemoteAgentRequest, page: RemotePageCall) {
+    let targets: PlaywrightServerHandle
 
-    const handle = await frame._evaluateExpressionHandle(`window.${AGENT_GLOBAL}.frameOwner(${JSON.stringify(owner.steps)})`, UTILITY)
+    try {
+      await this.withAgent(frame, 'finding the subject', 'undefined', 'agent')
+    } catch (err) {
+      return pageCallFailed(err instanceof Error ? err.message : String(err))
+    }
+
+    try {
+      targets = await frame._evaluateExpressionHandle(pageTargetsExpression(`window.${AGENT_GLOBAL}`, request.context, getSteps(request.args)), UTILITY)
+    } catch (err) {
+      return pageCallFailed(`The remote agent threw while finding the subject: ${err instanceof Error ? err.message : String(err)}`)
+    }
+
+    try {
+      const nodes = byIndex(await targets.internalGetProperties())
+
+      try {
+        const settled = await settleWithin(frame._evaluateExpression(`(call) => (${pageCallDeclaration(page)})(call.payload, ...call.nodes)`, MAIN_FUNCTION, { payload: pageCallPayload(page), nodes }), page.timeout)
+
+        return settled.settled ? toPageCallResponse(String(settled.value)) : pageCallUnsettled()
+      } catch (err) {
+        return pageCallInterrupted(err instanceof Error ? err.message : String(err))
+      } finally {
+        nodes.forEach((node) => node.dispose())
+      }
+    } finally {
+      targets.dispose()
+    }
+  }
+
+  private async getOwnedFrame (frame: PlaywrightServerFrame, owner: RemoteAgentFrameOwner, level: AgentLevel) {
+    await this.withAgent(frame, `finding \`${owner.selector}\``, 'undefined', level)
+
+    const handle = await frame._evaluateExpressionHandle(`${targetOf(level)}.frameOwner(${JSON.stringify(owner.steps)})`, UTILITY)
 
     try {
       const element = handle.asElement()
@@ -523,23 +737,21 @@ export class WebKitRemoteAgent {
   }
 
   // Installs the agent first when the frame has none, so the common case is one round trip
-  private async withAgent (frame: PlaywrightServerFrame, action: string, expression: string): Promise<unknown> {
-    const guarded = `window.${AGENT_GLOBAL} === undefined ? ${JSON.stringify(AGENT_MISSING)} : ${expression}`
+  private async withAgent (frame: PlaywrightServerFrame, action: string, expression: string, level: AgentLevel): Promise<unknown> {
+    const guarded = `${targetOf(level)} === undefined ? ${JSON.stringify(AGENT_MISSING)} : ${expression}`
     let result = await this.evaluate(frame, action, guarded)
 
     if (result === AGENT_MISSING) {
-      await this.install(frame)
+      await this.install(frame, level)
       result = await this.evaluate(frame, action, expression)
     }
 
     return result
   }
 
-  private async install (frame: PlaywrightServerFrame) {
-    this.source ??= Promise.resolve(this.getSource()).then((source) => toAscii(String(source)))
-
-    await this.evaluate(frame, 'loading', await this.source)
-    debug('installed agent in the utility world of a WebKit frame')
+  private async install (frame: PlaywrightServerFrame, level: AgentLevel) {
+    await this.evaluate(frame, 'loading', await this.sources.get(level))
+    debug('installed %s in the utility world of a WebKit frame', level)
   }
 
   private async evaluate (frame: PlaywrightServerFrame, action: string, expression: string) {

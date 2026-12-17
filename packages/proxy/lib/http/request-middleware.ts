@@ -258,7 +258,7 @@ const StripUnsupportedAcceptEncoding: RequestMiddleware = function () {
 }
 
 function reqNeedsBasicAuthHeaders (req, { auth, origin }: Cypress.RemoteState) {
-  //if we have auth headers, this request matches our origin, protection space, and the user has not supplied auth headers
+  // if we have auth headers, this request matches our origin, protection space, and the user has not supplied auth headers
   return auth && !req.headers['authorization'] && urlMatchesOriginProtectionSpace(req.proxiedUrl, origin)
 }
 

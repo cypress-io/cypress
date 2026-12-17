@@ -13,7 +13,7 @@ import { monorepoPaths } from '../monorepoPaths'
 import type { AllSpawnableApps } from '../utils/childProcessUtils'
 import { spawned, spawnUntilMatch } from '../utils/childProcessUtils'
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                      Local Development Workflow
  * Spawn the Vite frontend dev servers in watch mode.
  * * viteApp
@@ -83,7 +83,7 @@ function spawnViteDevServer (
   })
 }
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                             Build Tasks
  * Build the Vite frontend(s) for production to be served by the Launchpad
  * and App. Generally used in CI.

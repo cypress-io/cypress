@@ -11,12 +11,14 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
     it('renders expected content in open state', () => {
       const isOpen = ref(true)
 
-      cy.mount(<StandardModal
-        class="w-[400px]"
-        modelValue={isOpen.value}
-        title={title}
-      >{body}
-      </StandardModal>)
+      cy.mount(
+        <StandardModal
+          class="w-[400px]"
+          modelValue={isOpen.value}
+          title={title}
+        >{body}
+        </StandardModal>,
+      )
 
       cy.contains('a', 'Need help')
       .should('be.visible')
@@ -59,13 +61,15 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
     })
 
     it('bare variant renders without padding in body', () => {
-      cy.mount(<StandardModal
-        class="w-[400px]"
-        modelValue={true}
-        title={title}
-        variant="bare"
-      >{body}
-      </StandardModal>)
+      cy.mount(
+        <StandardModal
+          class="w-[400px]"
+          modelValue={true}
+          title={title}
+          variant="bare"
+        >{body}
+        </StandardModal>,
+      )
 
       cy.contains(title).should('be.visible')
 
@@ -75,12 +79,14 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
     it('optional classes pass through to the modal root element', () => {
       const testClass = 'text-pink-400'
 
-      cy.mount(<StandardModal
-        class={`${testClass } w-[400px]`}
-        modelValue={true}
-        title={title}
-      >{body}
-      </StandardModal>)
+      cy.mount(
+        <StandardModal
+          class={`${testClass} w-[400px]`}
+          modelValue={true}
+          title={title}
+        >{body}
+        </StandardModal>,
+      )
 
       cy.contains(title).should('be.visible')
       .closest(`[data-cy=standard-modal].${testClass}`)
@@ -137,13 +143,15 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
         },
       }
 
-      cy.mount(<StandardModal
-        class="w-[400px]"
-        modelValue={isOpen.value}
-        title={title}
-        {...props}
-      >{body}
-      </StandardModal>)
+      cy.mount(
+        <StandardModal
+          class="w-[400px]"
+          modelValue={isOpen.value}
+          title={title}
+          {...props}
+        >{body}
+        </StandardModal>,
+      )
 
       cy.findByLabelText('Close', {
         selector: 'button',
@@ -151,20 +159,21 @@ describe('<StandardModal />', { viewportWidth: 800, viewportHeight: 400 }, () =>
     })
 
     it('closes when Close button is clicked', () => {
-      cy.get('@closeButton')
-      .click()
-      .then(() => {
+      cy.get('@closeButton').click()
+      cy.then(() => {
         cy.get('@updateSpy').should('have.been.calledOnceWith', false)
       })
     })
 
     it('closes with Space key on close button', () => {
-      cy.get('@closeButton').focus().realPress('Space')
+      cy.get('@closeButton').focus()
+      cy.realPress('Space')
       cy.get('@updateSpy').should('have.been.calledOnceWith', false)
     })
 
     it('closes with enter key on close button', () => {
-      cy.get('@closeButton').focus().realPress('Enter')
+      cy.get('@closeButton').focus()
+      cy.realPress('Enter')
       cy.get('@updateSpy').should('have.been.calledOnceWith', false)
     })
 

@@ -22,11 +22,11 @@ vi.mock('debug', async (importOriginal) => {
       return originalDebug
     }
 
-    return ((message) => {
+    return (message) => {
       debugMessages.push(message)
 
       originalDebug(message)
-    })
+    }
   }
 
   debug.formatters = {}
@@ -121,7 +121,7 @@ describe('ProjectConfigIpc', () => {
     }, 30_000)
 
     it('EPIPE error test', async () => {
-      const err: NodeJS.ErrnoException = new Error
+      const err: NodeJS.ErrnoException = new Error()
 
       err.code = 'EPIPE'
 

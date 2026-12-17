@@ -9,11 +9,12 @@ import { delay } from '../../../util/delay'
 import $actionability from '../../actionability'
 import $Keyboard from '../../../cy/keyboard'
 import { createTypeEventHandlers } from './type_events'
+import type { SetUpOptions } from './set_up_options'
 
 import debugFn from 'debug'
 const debug = debugFn('cypress:driver:command:type')
 
-export const setUpType = (Cypress, state, config, keyboard, subject: any, chars: any, userOptions: Partial<InternalTypeOptions>) => {
+export const setUpType = (Cypress, state, config, keyboard, subject: any, chars: any, userOptions: Partial<InternalTypeOptions>, { snapshotBefore = true }: SetUpOptions = {}) => {
   let updateTable
   // logged as passed until validation accepts it
   let typed = chars
@@ -103,7 +104,9 @@ export const setUpType = (Cypress, state, config, keyboard, subject: any, chars:
       },
     })
 
-    options._log?.snapshot('before', { next: 'after' })
+    if (snapshotBefore) {
+      options._log?.snapshot('before', { next: 'after' })
+    }
   }
 
   if (options.$el.length > 1) {
@@ -416,7 +419,7 @@ export default function (Commands, Cypress, cy, state, config) {
           onReady ($elToClick) {
             const activeElement = $elements.getActiveElByDocument($elToClick)
 
-            if (!options.force && activeElement === null || !$dom.isTextLike($elToClick.get(0))) {
+            if ((!options.force && activeElement === null) || !$dom.isTextLike($elToClick.get(0))) {
               throwError($el)
             }
 

@@ -643,9 +643,9 @@ export const logUploadManifest = (artifacts: IArtifact[], protocolCaptureMeta: {
   }
 
   if (screenshots.length) {
-    screenshots.forEach(((screenshot) => {
+    screenshots.forEach((screenshot) => {
       printPendingArtifactUpload(screenshot, labels)
-    }))
+    })
   } else {
     printSkippedArtifact('Screenshot')
   }

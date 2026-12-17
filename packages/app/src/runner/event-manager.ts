@@ -184,6 +184,9 @@ export class EventManager {
         case 'remote:window:before:load':
           Cypress.action('app:remote:window:before:load', data)
           break
+        case 'remote:page:hook:errors':
+          Cypress.action('app:remote:page:hook:errors', data)
+          break
         case 'remote:stub:call':
           Cypress.action('app:remote:stub:call', data)
           break
@@ -936,7 +939,7 @@ export class EventManager {
     })
 
     const hasActiveStudio = !!this.studioStore.testId ||
-                           !!this.studioStore.newTestLineNumber
+      !!this.studioStore.newTestLineNumber
 
     const studioSingleTestActive = this.studioStore.newTestLineNumber != null || !!this.studioStore.testId
 

@@ -52,23 +52,23 @@ describe('<DebugTestingProgress />', () => {
 
     cy.contains('5 of 5').should('be.visible')
 
-    cy.tick(1000) //tick 1 second
+    cy.tick(1000) // tick 1 second
 
     cy.contains('Scheduled to complete in 4m 59s').should('be.visible')
 
     cy.percySnapshot()
 
-    cy.tick(1000 * 60 * 4) //tick 4 minutes
+    cy.tick(1000 * 60 * 4) // tick 4 minutes
 
     cy.contains('Scheduled to complete in 59s').should('be.visible')
 
-    cy.tick(1000 * 61) //tick 61 seconds
+    cy.tick(1000 * 61) // tick 61 seconds
 
     cy.contains('Scheduled to complete soon').should('be.visible')
 
     cy.percySnapshot()
 
-    //should revert to previous message if scheduledToCompleteAt is nulled out
+    // should revert to previous message if scheduledToCompleteAt is nulled out
     cy.stubSubscriptionEvent(DebugTestingProgress_SpecsDocument, () => {
       return createRelevantRunSpecChangeEvent(5, 10, null)
     })

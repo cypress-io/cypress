@@ -4,6 +4,7 @@ import Pages from 'vite-plugin-pages'
 import Copy from 'rollup-plugin-copy'
 import Legacy from '@vitejs/plugin-legacy'
 import { resolve } from 'path'
+import { toAscii } from '../web-config/ascii-only'
 
 const config = makeConfig({
   optimizeDeps: {
@@ -77,6 +78,21 @@ const config = makeConfig({
       modernPolyfills: true,
       renderLegacyChunks: false,
     }),
+    // The minifier has no ASCII-only output; see @packages/web-config/ascii-only.
+    {
+      name: 'cypress:ascii-only',
+      apply: 'build',
+      generateBundle: {
+        order: 'post',
+        handler (options, bundle) {
+          for (const chunk of Object.values(bundle)) {
+            if (chunk.type === 'chunk') {
+              chunk.code = toAscii(chunk.code, 'module')
+            }
+          }
+        },
+      },
+    },
   ],
 })
 

@@ -110,9 +110,9 @@ export default class Test extends Runnable {
   get isOpen () {
     if (this._isOpen === null) {
       return Boolean(this.state === 'failed'
-      || this.isLongRunning
-      || this.isActive && (this.hasMultipleAttempts || this.isOpenWhenActive)
-      || this.store.hasSingleTest)
+        || this.isLongRunning
+        || (this.isActive && (this.hasMultipleAttempts || this.isOpenWhenActive))
+        || this.store.hasSingleTest)
     }
 
     return this._isOpen

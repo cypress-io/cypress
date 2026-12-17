@@ -60,7 +60,7 @@ const markdownTarget = ref()
 
 const message = computed(() => {
   if (props.details) {
-    return [props.message, `        ${ props.details }`].join('\n\n')
+    return [props.message, `        ${props.details}`].join('\n\n')
   }
 
   return props.message

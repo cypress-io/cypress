@@ -87,28 +87,21 @@ describe('isAllowedFeature', () => {
     context('at least one non-example spec has been written', () => {
       context('banners HAVE NOT been dismissed', () => {
         CLOUD_STATUSES.forEach((status) => {
-          if (status === 'allTasksCompleted') {
-            it('returns false when user has no actions to take', () => {
-              setUpStatus('allTasksCompleted')
-              const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
+          const hasActions = status !== 'allTasksCompleted'
 
-              expect(result).to.be.false
-            })
-          } else {
-            it(`returns true for status ${status}`, () => {
-              setUpStatus(status)
-              const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
+          it(hasActions ? `returns true for status ${status}` : 'returns false when user has no actions to take', () => {
+            setUpStatus(status)
+            const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
 
-              expect(result).to.be.true
-            })
-          }
+            expect(result).to.equal(hasActions)
+          })
         })
       })
 
       context('banners HAVE been dismissed', () => {
         (Object.keys(bannerIds) as (keyof typeof bannerIds)[])
         .forEach((status) => {
-          it(`returns false for banner ${ bannerIds[status] }`, () => {
+          it(`returns false for banner ${bannerIds[status]}`, () => {
             setUpStatus(status)
 
             // simulate banner for current status having been dismissed
@@ -127,7 +120,7 @@ describe('isAllowedFeature', () => {
 
       context('banners have been disabled for testing', () => {
         CLOUD_STATUSES.forEach((status) => {
-          it(`returns false for status ${ status }`, () => {
+          it(`returns false for status ${status}`, () => {
             setUpStatus(status)
 
             store.setBannersState({
@@ -170,25 +163,16 @@ describe('isAllowedFeature', () => {
 
     context('no non-example specs have been written', () => {
       CLOUD_STATUSES.forEach((status) => {
-        if (status === 'allTasksCompleted' || status === 'needsRecordedRun') {
-          it(`returns false for status ${status}`, () => {
-            setUpStatus(status)
-            store.setProjectFlag('hasNonExampleSpec', false)
+        const expected = status !== 'allTasksCompleted' && status !== 'needsRecordedRun'
 
-            const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
+        it(`returns ${expected} for status ${status}`, () => {
+          setUpStatus(status)
+          store.setProjectFlag('hasNonExampleSpec', false)
 
-            expect(result).to.be.false
-          })
-        } else {
-          it(`returns true for status ${status}`, () => {
-            setUpStatus(status)
-            store.setProjectFlag('hasNonExampleSpec', false)
+          const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
 
-            const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
-
-            expect(result).to.be.true
-          })
-        }
+          expect(result).to.equal(expected)
+        })
       })
     })
   })
@@ -196,7 +180,7 @@ describe('isAllowedFeature', () => {
   describe('docsCiPrompt', () => {
     context('a banner WAS NOT shown in the last day', () => {
       CLOUD_STATUSES.forEach((status) => {
-        it(`returns true with status ${ status } `, () => {
+        it(`returns true with status ${status} `, () => {
           setUpStatus(status)
           const result = isAllowedFeature('docsCiPrompt', store, store.cloudStatus)
 
@@ -207,7 +191,7 @@ describe('isAllowedFeature', () => {
 
     context('a banner WAS shown in the last day', () => {
       CLOUD_STATUSES.forEach((status) => {
-        it(`returns false with status ${ status } `, () => {
+        it(`returns false with status ${status} `, () => {
           setUpStatus(status)
           store.setLatestBannerShownTime(Date.now() - interval('23 hours'))
           const result = isAllowedFeature('docsCiPrompt', store, store.cloudStatus)
@@ -219,7 +203,7 @@ describe('isAllowedFeature', () => {
 
     context('cypress was first opened less than 4 days ago', () => {
       CLOUD_STATUSES.forEach((status) => {
-        it(`returns false for status ${ status } `, () => {
+        it(`returns false for status ${status} `, () => {
           setUpStatus(status)
           store.setCypressFirstOpened(Date.now() - interval('3 days'))
           const result = isAllowedFeature('docsCiPrompt', store, store.cloudStatus)

@@ -421,7 +421,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
 
             // make sure this test isnt the last test overall but also
             // isnt the last test in our filtered parent suite's tests array
-            if (test.final === false || (test !== _.last(allTests)) && (test !== _.last(tests))) {
+            if (test.final === false || ((test !== _.last(allTests)) && (test !== _.last(tests)))) {
               return true
             }
           }
@@ -544,6 +544,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
           Cypress.primaryOriginCommunicator.toAllSpecBridges('sync:state', { 'duringUserTestExecution': false })
           // Remove window:load and window:before:load listeners so that navigating to about:blank doesn't fire in user code.
           cy.removeAllListeners('internal:window:load')
+          cy.removeAllListeners('driver:window:load')
           cy.removeAllListeners('window:before:load')
           cy.removeAllListeners('window:load')
 
@@ -1728,7 +1729,7 @@ export default {
           // if we've been told to skip hooks at a certain nested level
           // this happens if we're handling a runnable that is going to retry due to failing in a hook
           const shouldSkipRunnable = test._skipHooksWithLevelGreaterThan != null
-          && (isBeforeEachHook || isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan)
+            && (isBeforeEachHook || (isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan))
 
           if (shouldSkipRunnable) {
             return _next.call(this)
@@ -2149,7 +2150,10 @@ export default {
         return _testFilter
       },
 
-      cleanupQueue (numTestsKeptInMemory) {
+      // returns the snapshots of the logs it cleans up
+      cleanupQueue (numTestsKeptInMemory): unknown[] {
+        const released: unknown[] = []
+
         const cleanup = (queue) => {
           if (queue.length > numTestsKeptInMemory) {
             const test = queue.shift()
@@ -2158,6 +2162,8 @@ export default {
 
             _.each(RUNNABLE_LOGS, (logs) => {
               return _.each(test[logs], (attrs) => {
+                released.push(...(attrs.snapshots ?? []))
+
                 // we know our attrs have been cleaned
                 // now, so lets store that
                 attrs._hasBeenCleanedUp = true
@@ -2170,7 +2176,9 @@ export default {
           }
         }
 
-        return cleanup(_testsQueue)
+        cleanup(_testsQueue)
+
+        return released
       },
 
       addLog (attrs, isInteractive) {
