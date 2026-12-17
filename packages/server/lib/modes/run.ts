@@ -42,6 +42,7 @@ type TakeScreenshotProps = any
 type RunEachSpec = any
 type BeforeSpecRun = any
 type AfterSpecRun = any
+type AfterAllSpecsRun = () => Promise<void>
 type Project = NonNullable<ReturnType<typeof openProject['getProject']>>
 
 let currentSetScreenshotMetadata: SetScreenshotMetadata
@@ -862,10 +863,10 @@ function screenshotMetadata (data: any, resp: any) {
   }
 }
 
-async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
+async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, afterAllSpecsRun?: AfterAllSpecsRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
   if (globalThis.CY_TEST_MOCK?.runSpecs) return globalThis.CY_TEST_MOCK.runSpecs
 
-  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager } = options
+  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, afterAllSpecsRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager } = options
 
   const isHeadless = !headed
 
@@ -971,13 +972,20 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
   await runEvents.execute('before:run', beforeRunDetails)
   beforeRunSpan?.end()
 
-  const runs = await iterateThroughSpecs({
-    specs,
-    config,
-    runEachSpec,
-    afterSpecRun,
-    beforeSpecRun,
-  })
+  let runs: Awaited<ReturnType<typeof iterateThroughSpecs>>
+
+  try {
+    runs = await iterateThroughSpecs({
+      specs,
+      config,
+      runEachSpec,
+      afterSpecRun,
+      beforeSpecRun,
+    })
+  } finally {
+    // record mode uploads a spec's artifacts while later specs run
+    await afterAllSpecsRun?.()
+  }
 
   const results: CypressRunResult = {
     status: 'finished',
@@ -1255,11 +1263,12 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
-  async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
+  async function runAllSpecs ({ beforeSpecRun, afterSpecRun, afterAllSpecsRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, afterAllSpecsRun?: AfterAllSpecsRun, runUrl?: string, parallel?: boolean }) {
     const results = await runSpecs({
       autoCancelAfterFailures,
       beforeSpecRun,
       afterSpecRun,
+      afterAllSpecsRun,
       projectRoot,
       socketId,
       parallel,

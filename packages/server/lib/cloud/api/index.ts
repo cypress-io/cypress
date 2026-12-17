@@ -1,5 +1,6 @@
 import _ from 'lodash'
 import os from 'os'
+import { AsyncResource } from 'async_hooks'
 import debugModule from 'debug'
 import request from '@cypress/request-promise'
 import humanInterval from 'human-interval'
@@ -218,7 +219,10 @@ const retryWithBackoff = (fn, options: { displayRetryErrors?: boolean } = { disp
       // Unroll the error thrown from within the transform
       throw err.cause
     })
-    .catch(isRetriableError, (err) => {
+    // Bluebird runs its callbacks from one shared queue, so without the binds a
+    // retry warning can print in the async context of unrelated work, such as
+    // another spec's capture instead of the background upload that retried.
+    .catch(isRetriableError, AsyncResource.bind((err) => {
       const delays = retryDelays()
 
       if (retryIndex >= delays.length) {
@@ -241,12 +245,12 @@ const retryWithBackoff = (fn, options: { displayRetryErrors?: boolean } = { disp
 
       return Bluebird
       .delay(delayMs)
-      .then(() => {
+      .then(AsyncResource.bind(() => {
         debug(`retry #${retryIndex} after ${delayMs}ms`)
 
         return attempt(retryIndex)
-      })
-    })
+      }))
+    }))
   }
 
   return attempt(0)

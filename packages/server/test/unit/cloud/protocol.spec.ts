@@ -2,24 +2,27 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import path from 'path'
 import os from 'os'
 import type { Mock } from 'vitest'
-import type { AppCaptureProtocolInterface, ProtocolManagerShape } from '@packages/types'
+import type { AppCaptureProtocolInterface } from '@packages/types'
 import { EventEmitter } from 'stream'
 import esbuild from 'esbuild'
 import fs from 'fs-extra'
 import _ from 'lodash'
 import { ProtocolManager, DB_SIZE_LIMIT, DEFAULT_STREAM_SAMPLING_INTERVAL } from '../../../lib/cloud/protocol'
 
-const { mockDb, mockDatabase, mockPutProtocolArtifact } = vi.hoisted(() => {
+const { mockDb, mockDatabase, mockPutProtocolArtifact, mockFetch } = vi.hoisted(() => {
   const mockDb = vi.fn()
 
   return {
     mockDb,
     mockDatabase: vi.fn(() => mockDb),
     mockPutProtocolArtifact: vi.fn(),
+    mockFetch: vi.fn(),
   }
 })
 
 vi.mock('better-sqlite3', () => ({ default: mockDatabase }))
+
+vi.mock('cross-fetch', () => ({ default: mockFetch }))
 
 vi.mock('../../../lib/cloud/api/put_protocol_artifact', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../lib/cloud/api/put_protocol_artifact')>()
@@ -45,7 +48,7 @@ const { outputFiles: [{ contents: stubProtocolRaw }] } = esbuild.buildSync({
 const stubProtocol = new TextDecoder('utf-8').decode(stubProtocolRaw)
 
 describe('lib/cloud/protocol', () => {
-  let protocolManager: ProtocolManagerShape
+  let protocolManager: ProtocolManager
   let protocol: AppCaptureProtocolInterface
 
   beforeEach(async () => {
@@ -74,6 +77,7 @@ describe('lib/cloud/protocol', () => {
     vi.unstubAllEnvs()
     mockDatabase.mockClear()
     mockPutProtocolArtifact.mockReset()
+    mockFetch.mockReset()
   })
 
   describe('.prepareProtocol', () => {
@@ -535,7 +539,7 @@ describe('lib/cloud/protocol', () => {
     })
   })
 
-  describe('.uploadCaptureArtifact()', () => {
+  describe('.snapshotSpec().uploadCaptureArtifact()', () => {
     let filePath: string
     let fileSize: number
     let uploadUrl: string
@@ -597,13 +601,13 @@ describe('lib/cloud/protocol', () => {
           })
 
           it('uses 5000ms as the default stream monitoring sample rate', async () => {
-            await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+            await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
 
             expect(mockPutProtocolArtifact).toHaveBeenCalledWith(filePath, DB_SIZE_LIMIT, uploadUrl, defaultInterval)
           })
 
           it('unlinks the db & returns fileSize, afterSpec durations, success=true, and the db metadata', async () => {
-            const res = await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+            const res = await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
 
             expect(res).not.toBeUndefined()
             expect(res).toMatchObject({
@@ -643,7 +647,7 @@ describe('lib/cloud/protocol', () => {
 
           it('uses the sampling rate defined by protocol', async () => {
             stubPutProtocolArtifact([filePath, DB_SIZE_LIMIT, uploadUrl, appCaptureProtocolInterval], () => Promise.resolve())
-            await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+            await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
             expect(mockPutProtocolArtifact).toHaveBeenCalledWith(filePath, DB_SIZE_LIMIT, uploadUrl, appCaptureProtocolInterval)
           })
 
@@ -661,7 +665,7 @@ describe('lib/cloud/protocol', () => {
 
             it('uses the override value from the env var', async () => {
               stubPutProtocolArtifact([filePath, DB_SIZE_LIMIT, uploadUrl, userDefinedInterval], () => Promise.resolve())
-              await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+              await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
               expect(mockPutProtocolArtifact).toHaveBeenCalledWith(filePath, DB_SIZE_LIMIT, uploadUrl, userDefinedInterval)
             })
           })
@@ -677,7 +681,7 @@ describe('lib/cloud/protocol', () => {
 
             it('uses the value from app capture protocol', async () => {
               stubPutProtocolArtifact([filePath, DB_SIZE_LIMIT, uploadUrl, appCaptureProtocolInterval], () => Promise.resolve())
-              await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+              await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
               expect(mockPutProtocolArtifact).toHaveBeenCalledWith(filePath, DB_SIZE_LIMIT, uploadUrl, appCaptureProtocolInterval)
             })
           })
@@ -706,7 +710,7 @@ describe('lib/cloud/protocol', () => {
             let threw = false
 
             try {
-              await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+              await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
             } catch (e) {
               threw = true
               expect(e).toBe(err)
@@ -729,7 +733,7 @@ describe('lib/cloud/protocol', () => {
             let threw = false
 
             try {
-              await protocolManager.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+              await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
             } catch (e) {
               threw = true
             }
@@ -741,11 +745,122 @@ describe('lib/cloud/protocol', () => {
     })
   })
 
-  describe('.captureError', () => {
-    beforeEach(() => {
-      vi.spyOn(protocolManager as any, 'dispatchErrors').mockResolvedValue(undefined)
+  describe('.snapshotSpec() while the next spec runs', () => {
+    const specN = { instanceId: 'b7a1f3e2-5c4d-4e8f-9a6b-2d1c0e9f8a71', absolute: '/home/jordan/app/cypress/e2e/login.cy.ts', relative: 'cypress/e2e/login.cy.ts', specFileExtension: '.cy.ts', fileExtension: '.ts', specType: 'integration' as const, baseName: 'login.cy.ts', name: 'login.cy.ts', fileName: 'login' }
+    const specNext = { instanceId: 'c4e9d2a8-7f1b-4c3e-8d5a-6b0f2e1a9c37', absolute: '/home/jordan/app/cypress/e2e/checkout.cy.ts', relative: 'cypress/e2e/checkout.cy.ts', specFileExtension: '.cy.ts', fileExtension: '.ts', specType: 'integration' as const, baseName: 'checkout.cy.ts', name: 'checkout.cy.ts', fileName: 'checkout' }
+    const archiveN = path.join(os.tmpdir(), 'cypress', 'protocol', `${specN.instanceId}.tar`)
+    const uploadUrl = 'https://cloud.example.com/test-replay/upload?x-amz-signature=4f1c2b9e'
+
+    beforeEach(async () => {
+      vi.spyOn(fs, 'unlink').mockResolvedValue(undefined)
+      vi.spyOn(protocol, 'getDbMetadata').mockReturnValue({ offset: 512, size: 20480 })
+      vi.spyOn(protocol, 'afterSpec').mockResolvedValue({ durations: { closeDb: 11 } })
+
+      protocolManager.beforeSpec(specN)
+      await protocolManager.afterSpec()
     })
 
+    it('uploads spec N\'s archive with spec N\'s metadata when the upload is still running after spec N+1 starts', async () => {
+      let finishUpload: () => void = () => {}
+
+      mockPutProtocolArtifact.mockImplementation(() => new Promise<void>((resolve) => finishUpload = resolve))
+
+      const snapshot = protocolManager.snapshotSpec()
+      const upload = snapshot.uploadCaptureArtifact({ uploadUrl, filePath: snapshot.getArchivePath(), fileSize: 20480 })
+
+      vi.mocked(protocol.getDbMetadata).mockReturnValue({ offset: 0, size: 4096 })
+      protocolManager.beforeSpec(specNext)
+      protocolManager.addFatalError('afterTest', new Error('spec N+1 lost its CDP connection'))
+
+      finishUpload()
+
+      const result = await upload
+
+      expect(mockPutProtocolArtifact).toHaveBeenCalledWith(archiveN, DB_SIZE_LIMIT, uploadUrl, DEFAULT_STREAM_SAMPLING_INTERVAL)
+      expect(result).toMatchObject({
+        success: true,
+        specAccess: { offset: 512, size: 20480 },
+        afterSpecDurations: { closeDb: 11 },
+      })
+
+      expect(fs.unlink).toHaveBeenCalledWith(archiveN)
+      expect(snapshot.hasErrors()).toBe(false)
+      expect(protocolManager.getArchivePath()).toBe(path.join(os.tmpdir(), 'cypress', 'protocol', `${specNext.instanceId}.tar`))
+    })
+
+    it('keeps a failed upload\'s error with spec N, not with spec N+1', async () => {
+      const uploadError = new Error('read ECONNRESET')
+
+      mockPutProtocolArtifact.mockRejectedValue(uploadError)
+
+      const snapshot = protocolManager.snapshotSpec()
+
+      protocolManager.beforeSpec(specNext)
+
+      await expect(snapshot.uploadCaptureArtifact({ uploadUrl, filePath: snapshot.getArchivePath(), fileSize: 20480 })).rejects.toBe(uploadError)
+
+      expect(snapshot.getFatalError()).toMatchObject({ captureMethod: 'uploadCaptureArtifact', isUploadError: true, error: uploadError })
+      expect(protocolManager.hasErrors()).toBe(false)
+    })
+
+    it('reports spec N\'s fatal protocol error after spec N+1 resets the manager\'s errors', () => {
+      const captureError = new Error('Target closed')
+
+      protocolManager.addFatalError('afterSpec', captureError)
+
+      const snapshot = protocolManager.snapshotSpec()
+
+      protocolManager.beforeSpec(specNext)
+
+      expect(protocolManager.hasFatalError()).toBe(false)
+      expect(snapshot.hasFatalError()).toBe(true)
+      expect(snapshot.getFatalError()?.error).toBe(captureError)
+    })
+
+    it('fails the upload with the error getDbMetadata threw when the snapshot was taken', async () => {
+      const metadataError = new Error('database connection is not open')
+
+      vi.mocked(protocol.getDbMetadata).mockImplementation(() => {
+        throw metadataError
+      })
+
+      mockPutProtocolArtifact.mockResolvedValue(undefined)
+
+      const snapshot = protocolManager.snapshotSpec()
+
+      await expect(snapshot.uploadCaptureArtifact({ uploadUrl, filePath: snapshot.getArchivePath(), fileSize: 20480 })).rejects.toBe(metadataError)
+      expect(snapshot.getFatalError()).toMatchObject({ captureMethod: 'uploadCaptureArtifact', error: metadataError })
+    })
+
+    it('reports spec N\'s non-fatal errors under spec N\'s instance id', async () => {
+      vi.spyOn(protocol, 'commandLogAdded').mockImplementation(() => {
+        throw new Error('Cannot read properties of undefined (reading \'snapshot\')')
+      })
+
+      protocolManager.commandLogAdded({ id: 'log-18' })
+
+      const snapshot = protocolManager.snapshotSpec()
+
+      protocolManager.beforeSpec(specNext)
+
+      await snapshot.reportNonFatalErrors({ osName: 'linux', projectSlug: 'nu7bh6', specName: specN.name, mode: 'record' })
+
+      expect(mockFetch).toHaveBeenCalledOnce()
+
+      const body = JSON.parse(mockFetch.mock.calls[0][1].body)
+
+      expect(body).toMatchObject({
+        runId: '1',
+        instanceId: specN.instanceId,
+        errors: [{ captureMethod: 'commandLogAdded', message: 'Cannot read properties of undefined (reading \'snapshot\')' }],
+        context: { specName: specN.name },
+      })
+
+      expect(snapshot.hasErrors()).toBe(false)
+    })
+  })
+
+  describe('.captureError', () => {
     describe('when mode is `record`', () => {
       beforeEach(() => {
         protocolManager['options']['mode'] = 'record'
@@ -758,7 +873,7 @@ describe('lib/cloud/protocol', () => {
 
         expect(protocolManager['_errors']).toHaveLength(1)
         expect(protocolManager['_errors'][0]).toMatchObject(err)
-        expect(protocolManager['dispatchErrors']).not.toHaveBeenCalled()
+        expect(mockFetch).not.toHaveBeenCalled()
       })
     })
 
@@ -768,17 +883,26 @@ describe('lib/cloud/protocol', () => {
       })
 
       it('should immediately dispatch errors to the cloud', () => {
-        const err = { captureMethod: 'cdpClient.on', error: new Error(), args: { test: 'test1' } }
+        const err = { captureMethod: 'cdpClient.on', error: new Error('Session closed'), args: { test: 'test1' } }
 
         protocolManager['captureError'](err)
 
         expect(protocolManager['_errors']).toHaveLength(0)
-        expect(protocolManager['dispatchErrors']).toHaveBeenCalled()
-        expect(protocolManager['dispatchErrors'].mock.calls[0][0]).toStrictEqual([err])
-        expect(protocolManager['dispatchErrors'].mock.calls[0][1]).toStrictEqual({
+        expect(mockFetch).toHaveBeenCalledOnce()
+
+        const body = JSON.parse(mockFetch.mock.calls[0][1].body)
+
+        expect(body.errors).toStrictEqual([{
+          name: 'Error',
+          message: 'Session closed',
+          stack: err.error.stack,
+          captureMethod: 'cdpClient.on',
+          args: JSON.stringify({ test: 'test1' }),
+        }])
+
+        expect(body.context).toStrictEqual({
           osName: os.platform(),
           projectSlug: protocolManager['options']['projectId'],
-          specName: protocolManager['_specName'],
           mode: 'studio',
         })
       })

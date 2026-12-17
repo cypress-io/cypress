@@ -6,6 +6,7 @@ const {
   createRoutes,
   setupStubbedServer,
   enableCaptureProtocol,
+  getLastSpecInstanceId,
 } = require('../lib/serverStub')
 const { PROTOCOL_STUB_SERVICE_WORKER } = require('../lib/protocol-stubs/protocolStubResponse')
 
@@ -48,7 +49,7 @@ describe('capture-protocol', () => {
           port: 2121,
           browser,
         }).then(() => {
-          const protocolEvents = fs.readFileSync(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'), 'utf8')
+          const protocolEvents = fs.readFileSync(getFilePath(`${getLastSpecInstanceId()}.db`), 'utf8')
 
           const parsedProtocolEvents = JSON.parse(protocolEvents)
 
@@ -86,7 +87,7 @@ describe('capture-protocol', () => {
           port: 2121,
           browser,
         }).then(() => {
-          const protocolEvents = fs.readFileSync(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'), 'utf8')
+          const protocolEvents = fs.readFileSync(getFilePath(`${getLastSpecInstanceId()}.db`), 'utf8')
 
           const parsedProtocolEvents = JSON.parse(protocolEvents)
 

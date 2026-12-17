@@ -75,13 +75,14 @@ type DeepPartial<T> = {
 }
 const sendUploadUrls = function (req, res) {
   const { body } = req
+  const instanceQuery = `?instanceId=${req.params.id}`
 
   let num = 0
 
   const json = {} as any
 
   if (body.video) {
-    json.videoUploadUrl = 'http://localhost:1234/videos/video.mp4'
+    json.videoUploadUrl = `http://localhost:1234/videos/video.mp4${instanceQuery}`
   }
 
   const screenshotUploadUrls = _.map(body.screenshots, (s) => {
@@ -89,7 +90,7 @@ const sendUploadUrls = function (req, res) {
 
     return {
       screenshotId: s.screenshotId,
-      uploadUrl: `http://localhost:1234/screenshots/${num}.png`,
+      uploadUrl: `http://localhost:1234/screenshots/${num}.png${instanceQuery}`,
     }
   })
 
@@ -106,13 +107,27 @@ const sendUploadUrls = function (req, res) {
   return res.json(json)
 }
 const mockServerState = {
-  requests: [],
+  requests: [] as { url: string, body: any, instanceId?: string }[],
   setSpecs (req) {
     mockServerState.specs = [...req.body.specs]
     mockServerState.allSpecs = [...req.body.specs]
   },
   allSpecs: [],
   specs: [],
+  // every instance handed out by postRunInstance, in order; the last has no spec
+  instances: [] as { spec: string | null, instanceId: string }[],
+}
+
+// Like Cloud, gives each claimed instance its own id, so that specs whose
+// uploads overlap do not share a Test Replay archive path. The first keeps
+// the id of the schema example that single-spec tests assert on.
+const nextInstanceId = () => {
+  const { instanceId } = postRunInstanceResponse
+  const index = mockServerState.instances.length
+  const lastGroup = instanceId.slice(instanceId.lastIndexOf('-') + 1)
+  const nextGroup = (BigInt(`0x${lastGroup}`) + BigInt(index)).toString(16).padStart(lastGroup.length, '0')
+
+  return `${instanceId.slice(0, instanceId.lastIndexOf('-') + 1)}${nextGroup}`
 }
 
 export const encryptBody = async (req, res, body) => {
@@ -175,9 +190,16 @@ export const routeHandlers: Record<string, RouteHandler> = {
     reqSchema: ['createInstance', 5],
     resSchema: ['createInstance', 5],
     res: (req, res) => {
+      const spec = mockServerState.specs.shift() || null
+      const instanceId = nextInstanceId()
+
+      mockServerState.instances.push({ spec, instanceId })
+      res.locals.instanceId = instanceId
+
       const response = {
         ...postRunInstanceResponse,
-        spec: mockServerState.specs.shift() || null,
+        instanceId,
+        spec,
         claimedInstances: mockServerState.allSpecs.length - mockServerState.specs.length,
         totalInstances: mockServerState.allSpecs.length,
       }
@@ -277,6 +299,7 @@ beforeEach(() => {
   mockServerState.requests.length = 0
   mockServerState.specs.length = 0
   mockServerState.allSpecs.length = 0
+  mockServerState.instances.length = 0
 })
 
 export const getRequestUrls = () => {
@@ -285,6 +308,36 @@ export const getRequestUrls = () => {
 
 export const getRequests = () => {
   return mockServerState.requests.filter((r) => r.url !== 'POST /preflight')
+}
+
+/**
+ * The requests made for each instance, in the order they were answered:
+ * its claim, the requests under `/instances/:id`, and its uploads.
+ */
+export const getRequestUrlsByInstance = () => {
+  return _.mapValues(_.groupBy(getRequests().filter((r) => r.instanceId), 'instanceId'), (requests) => _.map(requests, 'url'))
+}
+
+export const getInstanceIdForSpec = (spec: string) => {
+  const instance = mockServerState.instances.find((i) => i.spec === spec)
+
+  if (!instance) {
+    throw new Error(`no instance was claimed for ${spec}`)
+  }
+
+  return instance.instanceId
+}
+
+// The protocol stubs keep their events across specs and write them to the
+// current spec's DB file, so the last spec's file holds the whole run.
+export const getLastSpecInstanceId = () => {
+  const instance = _.findLast(mockServerState.instances, (i) => i.spec !== null)
+
+  if (!instance) {
+    throw new Error('no instance was claimed for a spec')
+  }
+
+  return instance.instanceId
 }
 
 const getResponse = function (responseSchema) {
@@ -347,11 +400,14 @@ const ensureSchema = function (onRequestBody, expectedRequestSchema: BodySchema 
 
       await sendResponse(req, res, responseBody)
 
-      const key = [req.method, req.url].join(' ')
+      // an upload URL names its instance in `instanceId`, which the key leaves
+      // out so that it reads as the upload path, e.g. `PUT /videos/video.mp4`
+      const key = [req.method, req.query.instanceId ? req.path : req.url].join(' ')
 
       mockServerState.requests.push({
         url: key,
         body,
+        instanceId: res.locals.instanceId ?? (req.path.startsWith('/instances/') ? req.params.id : req.query.instanceId),
       })
     } catch (err) {
       console.log('Schema Error:', err.message)
