@@ -354,7 +354,10 @@ const castCypressOptions = (opts: any): any => {
   }
 
   if (_.has(opts, 'workers')) {
-    castOpts.workers = coerceAnyStringToInt(opts.workers)
+    // not parseInt, which turns `2.5` into 2 workers; the server rejects any value that isn't a whole number
+    const workers = Number(opts.workers)
+
+    castOpts.workers = Number.isNaN(workers) ? opts.workers : workers
   }
 
   return castOpts
