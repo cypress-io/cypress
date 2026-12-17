@@ -301,18 +301,25 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              // `:disabled` also matches an input disabled by a `<fieldset disabled>`,
-              // which the element's own `disabled` property doesn't reflect
-              if ($dom.isTextLike($elToClick[0]) && $elToClick.is(':disabled')) {
-                $errUtils.throwErrByPath('type.not_actionable_textlike', {
+              if ($dom.isDetached($elToClick)) {
+                $errUtils.throwErrByPath('subject.detached_during_actionability', {
                   onFail,
-                  args: { node },
+                  args: { name: 'type', subjectChain },
                 })
               }
 
-              // The element accepts focus, so the app prevented or moved it,
-              // e.g. a `mousedown` handler calling `preventDefault()`
-              if ($dom.isFocusable($elToClick)) {
+              if ($dom.isTextLike($elToClick[0])) {
+                // `:disabled` also matches an input disabled by a `<fieldset disabled>`,
+                // which the element's own `disabled` property doesn't reflect
+                if ($elToClick.is(':disabled')) {
+                  $errUtils.throwErrByPath('type.not_actionable_textlike', {
+                    onFail,
+                    args: { node },
+                  })
+                }
+
+                // An enabled text-like element accepts focus, so the app prevented
+                // or removed it, e.g. a `mousedown` handler calling `preventDefault()`
                 $errUtils.throwErrByPath('type.not_focused_after_click', {
                   onFail,
                   args: { node },

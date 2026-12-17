@@ -327,6 +327,44 @@ If you want to skip parsing special character sequences and type the text exactl
       cy.get('#input-in-disabled-fieldset').type('foo')
     })
 
+    it('throws a detached error when the click re-renders the element', function (done) {
+      const $input = cy.$$('input:text:first')
+
+      $input.on('mousedown', () => $input.replaceWith($input.clone()))
+
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.type()` failed because the page updated while this command was executing.')
+
+        done()
+      })
+
+      cy.get('input:text:first').type('foo')
+    })
+
+    it('throws a typeable element error for contenteditable="false"', function (done) {
+      $('<div id="not-editable" contenteditable="false">Jane Doe</div>').prependTo(cy.$$('body'))
+
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
+
+        done()
+      })
+
+      cy.get('#not-editable').type('foo')
+    })
+
+    it('throws a typeable element error for a button disabled by its fieldset', function (done) {
+      $('<fieldset disabled><button id="button-in-disabled-fieldset">Save</button></fieldset>').prependTo(cy.$$('body'))
+
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
+
+        done()
+      })
+
+      cy.get('#button-in-disabled-fieldset').type('foo')
+    })
+
     // https://github.com/cypress-io/cypress/issues/5830
     it('throws a disabled error when the element becomes disabled during the click', function (done) {
       const $input = cy.$$('input:text:first')
