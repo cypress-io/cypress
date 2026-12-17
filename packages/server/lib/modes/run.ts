@@ -8,7 +8,7 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
-import { bundleFromCoordinator, cloudWorkerFromEnv, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
+import { bundleFromCoordinator, cloudWorkerFromEnv, connectToCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
 import preprocessor from '../plugins/preprocessor'
 import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
 import { randomUUID } from 'crypto'
@@ -1316,18 +1316,20 @@ async function ready (options: ReadyOptions) {
     })
   }
 
-  if (isWorker) {
-    preprocessor.setBundleSource(bundleFromCoordinator())
+  const coordinatorChannel = isWorker ? connectToCoordinator() : undefined
+
+  if (coordinatorChannel) {
+    preprocessor.setBundleSource(bundleFromCoordinator(coordinatorChannel))
 
     if (process.env[SHARED_DEV_SERVER_PORT_ENV]) {
-      routeSpecUpdates(devServerSpecsToCoordinator())
+      routeSpecUpdates(devServerSpecsToCoordinator(coordinatorChannel))
     }
   }
 
   async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
     const cloudHooks = { beforeSpecRun, afterSpecRun }
     const coordinatorHooks = coordinator?.hooks(cloudHooks)
-    const hooks = isWorker ? workerHooks(cloudHooks) : coordinatorHooks ?? cloudHooks
+    const hooks = coordinatorChannel ? workerHooks(cloudHooks, coordinatorChannel) : coordinatorHooks ?? cloudHooks
 
     const results = await runSpecs({
       autoCancelAfterFailures,
@@ -1368,8 +1370,8 @@ async function ready (options: ReadyOptions) {
       throw err
     })
 
-    if (isWorker) {
-      await reportWorkerFinished()
+    if (coordinatorChannel) {
+      await reportWorkerFinished(coordinatorChannel)
     }
 
     if (!options.quiet && !isWorker) {

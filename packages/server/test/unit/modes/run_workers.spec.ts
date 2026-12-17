@@ -1,22 +1,83 @@
 import { EventEmitter } from 'events'
-import { spawn } from 'child_process'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockInstance } from 'vitest'
-import { BlockPrinter, holdStdout, SpecOutputBuffer } from '../../../lib/modes/run-workers/output'
+import type { ChildProcess } from 'child_process'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BlockPrinter, holdStdout, processStdout, SpecOutputBuffer } from '../../../lib/modes/run-workers/output'
+import type { CoordinatorStdout } from '../../../lib/modes/run-workers/output'
 import { SPEC_END_DELIMITER } from '../../../lib/modes/run-workers/protocol'
+import type { CoordinatorMessage, WorkerMessage } from '../../../lib/modes/run-workers/protocol'
 import { parseShard, resolveWorkerCount, shardSpecs } from '../../../lib/modes/run-workers/sharding'
 import { runTimes } from '../../../lib/modes/run-workers/run-times'
 import { SpecQueue } from '../../../lib/modes/run-workers/spec-queue'
-import { cloudWorkerFromEnv, workerArgv, workerEnv, workerSpawnArgs } from '../../../lib/modes/run-workers/worker-launch'
-import { startCoordinator, workerExitNotice } from '../../../lib/modes/run-workers/coordinator'
-import { bundleFromCoordinator, devServerSpecsToCoordinator, reportWorkerFinished, workerHooks } from '../../../lib/modes/run-workers/worker'
+import { cloudWorkerFromEnv, workerArgv, workerEnv, workerProcessFromChild, workerSpawnArgs } from '../../../lib/modes/run-workers/worker-launch'
+import type { WorkerExit, WorkerProcess } from '../../../lib/modes/run-workers/worker-launch'
+import { startCoordinator } from '../../../lib/modes/run-workers/coordinator'
+import type { CoordinatorDeps } from '../../../lib/modes/run-workers/coordinator'
+import { workerExitNotice } from '../../../lib/modes/run-workers/coordinator/worker-pool'
+import { connectToCoordinator } from '../../../lib/modes/run-workers/worker/channel'
+import { bundleFromCoordinator, devServerSpecsToCoordinator, reportWorkerFinished, workerHooks } from '../../../lib/modes/run-workers/worker/clients'
 import type { RunResult } from '../../../lib/modes/results'
-
-vi.mock('child_process', async (importOriginal) => ({ ...await importOriginal<typeof import('child_process')>(), spawn: vi.fn() }))
 
 const spec = (relative: string) => ({ relative, absolute: `/project/${relative}`, name: relative }) as any
 
 const resultFor = (relative: string, failures = 0) => ({ spec: spec(relative), stats: { failures } }) as unknown as RunResult
+
+const HOST_ID = '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61'
+
+const nextTick = () => new Promise((resolve) => setImmediate(resolve))
+
+/** A spawned worker the test drives: it emits messages and output, and exits when told to. */
+const fakeWorker = () => {
+  const events = new EventEmitter()
+  let exit!: (exit: WorkerExit) => void
+  const worker = {
+    send: vi.fn<(message: CoordinatorMessage) => void>(),
+    onMessage: (listener: (message: WorkerMessage) => void) => events.on('message', listener),
+    onOutput: (listener: (chunk: string) => void) => events.on('output', listener),
+    exited: new Promise<WorkerExit>((resolve) => exit = resolve),
+    disconnect: vi.fn(),
+  } satisfies WorkerProcess
+
+  return Object.assign(worker, {
+    emit: (message: WorkerMessage) => events.emit('message', message),
+    write: (chunk: string) => events.emit('output', chunk),
+    exit: (result: WorkerExit) => exit(result),
+  })
+}
+
+const fakeStdout = (overrides: Partial<CoordinatorStdout> = {}): CoordinatorStdout => ({ print: vi.fn(), hold: () => () => '', writeLive: vi.fn(), ...overrides })
+
+const fakeDeps = (overrides: Partial<CoordinatorDeps> = {}) => {
+  const workers: ReturnType<typeof fakeWorker>[] = []
+  const deps = {
+    launchWorker: vi.fn<CoordinatorDeps['launchWorker']>(() => {
+      const worker = fakeWorker()
+
+      workers.push(worker)
+
+      return worker
+    }),
+    stdout: fakeStdout(),
+    onProcessExit: vi.fn<CoordinatorDeps['onProcessExit']>(() => () => {}),
+    ...overrides,
+  }
+
+  return { deps, workers }
+}
+
+/** The worker side of an IPC channel: what the worker sends, and a way to deliver the coordinator's replies. */
+const fakeChannel = () => {
+  const sent: WorkerMessage[] = []
+  const channel = Object.assign(new EventEmitter(), {
+    send: vi.fn((message: WorkerMessage, _handle?: unknown, _options?: unknown, callback?: () => void) => {
+      sent.push(message)
+      callback?.()
+
+      return true
+    }),
+  })
+
+  return { sent, channel, reply: (message: CoordinatorMessage) => channel.emit('message', message) }
+}
 
 describe('lib/modes/run-workers', () => {
   describe('SpecQueue', () => {
@@ -63,6 +124,15 @@ describe('lib/modes/run-workers', () => {
       expect(queue.abandon(1, new Error('exit'))).toBeUndefined()
       expect(queue.runsInSpecOrder()).toHaveLength(1)
     })
+
+    it('remembers which workers reported finishing the run', () => {
+      const queue = new SpecQueue([spec('a.cy.ts')])
+
+      queue.finish(2)
+
+      expect(queue.hasFinished(2)).toBe(true)
+      expect(queue.hasFinished(1)).toBe(false)
+    })
   })
 
   describe('workerExitNotice', () => {
@@ -86,27 +156,6 @@ describe('lib/modes/run-workers', () => {
     it('says nothing when a worker finishes, including with failed tests as its exit code', () => {
       expect(workerExitNotice(1, { code: 0, signal: null, finished: true })).toBeUndefined()
       expect(workerExitNotice(1, { code: 3, signal: null, finished: true })).toBeUndefined()
-    })
-  })
-
-  describe('reportWorkerFinished', () => {
-    it('resolves once the message is sent, so the worker can exit right after', async () => {
-      let sendCallback: (() => void) | undefined
-      const send = vi.fn((message, handle, options, callback) => {
-        sendCallback = callback
-
-        return true
-      })
-      let resolved = false
-      const reported = reportWorkerFinished({ send } as any).then(() => resolved = true)
-
-      expect(send).toHaveBeenCalledWith({ type: 'finished' }, undefined, undefined, expect.any(Function))
-      await Promise.resolve()
-      expect(resolved).toBe(false)
-
-      sendCallback!()
-      await reported
-      expect(resolved).toBe(true)
     })
   })
 
@@ -183,6 +232,65 @@ describe('lib/modes/run-workers', () => {
 
     it('is undefined for a worker that is not recording', () => {
       expect(cloudWorkerFromEnv({ CYPRESS_WORKER_INDEX: '2' })).toBeUndefined()
+    })
+  })
+
+  describe('workerProcessFromChild', () => {
+    const fakeChild = (props: { connected: boolean, pid?: number }) => {
+      return Object.assign(new EventEmitter(), {
+        ...props,
+        send: vi.fn(),
+        disconnect: vi.fn(),
+        kill: vi.fn(),
+        stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }),
+      })
+    }
+
+    // Safe because workerProcessFromChild only uses the members fakeChild has
+    const asChild = (child: ReturnType<typeof fakeChild>) => child as unknown as ChildProcess
+
+    it('does not send to a worker whose IPC channel has closed', () => {
+      const child = fakeChild({ connected: true, pid: 4120 })
+      const worker = workerProcessFromChild(asChild(child), 1)
+
+      child.connected = false
+      worker.send({ type: 'reply', id: 0, result: '/tmp/cypress/bundles/a.cy.ts.js' })
+
+      expect(child.send).not.toHaveBeenCalled()
+    })
+
+    it('disconnects instead of killing, so the worker tears down its browser', () => {
+      const child = fakeChild({ connected: true, pid: 4120 })
+
+      workerProcessFromChild(asChild(child), 1).disconnect()
+
+      expect(child.disconnect).toHaveBeenCalledOnce()
+      expect(child.kill).not.toHaveBeenCalled()
+    })
+
+    it('exits with the start error of a process that never started', async () => {
+      const child = fakeChild({ connected: false })
+      const worker = workerProcessFromChild(asChild(child), 1)
+      const error = Object.assign(new Error('spawn EAGAIN'), { code: 'EAGAIN' })
+
+      child.emit('error', error)
+
+      await expect(worker.exited).resolves.toEqual({ code: null, signal: null, startError: error })
+    })
+
+    it('stays running after an error from a process that started', async () => {
+      const child = fakeChild({ connected: true, pid: 4120 })
+      const worker = workerProcessFromChild(asChild(child), 1)
+      const exited = vi.fn()
+
+      void worker.exited.then(exited)
+      child.emit('error', new Error('channel closed'))
+      await nextTick()
+      expect(exited).not.toHaveBeenCalled()
+
+      child.emit('exit', 0, null)
+      await nextTick()
+      expect(exited).toHaveBeenCalledWith({ code: 0, signal: null })
     })
   })
 
@@ -321,184 +429,202 @@ describe('lib/modes/run-workers', () => {
     })
   })
 
-  describe('coordinator hooks when recording', () => {
+  describe('processStdout', () => {
     afterEach(() => {
       vi.restoreAllMocks()
     })
 
-    it('takes specs from Cloud and writes held spec output where record mode captures it before Cloud uploads', async () => {
+    it('writes held output through whatever handles stdout at that moment, so record mode\'s capture sees it', () => {
+      const stdout = processStdout()
+      const capture = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+
+      stdout.writeLive('Running: a.cy.ts\n')
+
+      expect(capture).toHaveBeenCalledWith('Running: a.cy.ts\n')
+    })
+  })
+
+  describe('coordinator hooks', () => {
+    it('takes specs from Cloud when recording, and releases held spec output before Cloud uploads', async () => {
       const order: string[] = []
       const cloudClaims = [{ spec: 'a.cy.ts', claimedInstances: 1, totalInstances: 1, estimated: 100, instanceId: 'cloud-1' }, { spec: null, claimedInstances: 1, totalInstances: 1, estimated: null, instanceId: null }]
-      let capture: MockInstance<typeof process.stdout.write> | undefined
       const cloud = {
-        // record mode starts capturing the spec's stdout in its beforeSpecRun
-        beforeSpecRun: vi.fn(async () => {
-          capture = vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
-            order.push(`captured ${chunk}`)
-
-            return true
-          })
-
-          return cloudClaims.shift()!
-        }),
+        beforeSpecRun: vi.fn(async () => cloudClaims.shift()!),
         afterSpecRun: vi.fn(async () => {
           order.push('cloud upload')
-          capture?.mockRestore()
         }),
       }
-      const coordinator = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, record: { hostId: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61' }, bundle: vi.fn(), write: () => {} })
-      const hooks = coordinator.hooks(cloud)
+      const stdout = fakeStdout({
+        hold: () => {
+          order.push('hold')
+
+          return () => 'spec output'
+        },
+        writeLive: (s) => order.push(`write ${s}`),
+      })
+      const { deps } = fakeDeps({ stdout })
+      const hooks = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, record: { hostId: HOST_ID }, bundle: vi.fn() }, deps).hooks(cloud)
 
       expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts', instanceId: 'cloud-1' })
-
-      process.stdout.write('spec output')
-
-      expect(order).toEqual([])
+      expect(order).toEqual(['hold'])
 
       await hooks.afterSpecRun(spec('a.cy.ts'), resultFor('a.cy.ts'), {})
 
-      expect(order).toEqual(['captured spec output', 'cloud upload'])
+      expect(order).toEqual(['hold', 'write spec output', 'cloud upload'])
       expect(cloud.afterSpecRun).toHaveBeenCalledWith(spec('a.cy.ts'), resultFor('a.cy.ts'), {})
 
       expect(await hooks.beforeSpecRun()).toMatchObject({ spec: null })
-      capture?.mockRestore()
-
       expect((await hooks.collectRuns([])).map((run) => run.spec.relative)).toEqual(['a.cy.ts'])
+    })
+
+    it('prints the output held for its own spec when that spec throws before afterSpecRun', async () => {
+      const stdout = fakeStdout({ hold: () => () => 'Running: a.cy.ts\n' })
+      const hooks = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, bundle: vi.fn() }, fakeDeps({ stdout }).deps).hooks()
+
+      expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts' })
+      expect(stdout.writeLive).not.toHaveBeenCalled()
+
+      hooks.releaseOutput()
+
+      expect(stdout.writeLive).toHaveBeenCalledWith('Running: a.cy.ts\n')
     })
   })
 
   describe('spawned workers', () => {
-    let processOnce: MockInstance<typeof process.once>
-
-    beforeEach(() => {
-      // the coordinator kills its workers on the test process's own exit otherwise
-      processOnce = vi.spyOn(process, 'once').mockReturnValue(process)
-    })
-
-    afterEach(() => {
-      processOnce.mockRestore()
-      vi.mocked(spawn).mockReset()
-    })
+    const twoSpecs = [spec('a.cy.ts'), spec('b.cy.ts')]
 
     it('tells spawned workers the run started only once startRun is called', async () => {
-      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+      const { deps, workers } = fakeDeps()
+      const coordinator = startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, deps)
+      const [worker] = workers
 
-      vi.mocked(spawn).mockReturnValue(child as any)
+      worker.emit({ type: 'request', id: 0, name: 'awaitRunStart', params: {} })
+      await nextTick()
 
-      const coordinator = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: () => {} })
-
-      child.emit('message', { type: 'awaitRunStart' })
-      await new Promise((resolve) => setImmediate(resolve))
-
-      expect(child.send).not.toHaveBeenCalled()
+      expect(worker.send).not.toHaveBeenCalled()
 
       coordinator.startRun()
-      await new Promise((resolve) => setImmediate(resolve))
+      await nextTick()
 
-      expect(child.send).toHaveBeenCalledWith({ type: 'runStarted' })
+      expect(worker.send).toHaveBeenCalledWith({ type: 'reply', id: 0, result: undefined })
     })
 
     it('gives recorded workers the same host id and the number of workers it started', () => {
-      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
-
-      vi.mocked(spawn).mockReturnValue(child as any)
+      const { deps } = fakeDeps()
 
       // three workers asked for, but two specs only start two
-      const coordinator = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 3, record: { hostId: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61' }, bundle: vi.fn(), write: () => {} })
+      const coordinator = startCoordinator({ specs: twoSpecs, workers: 3, record: { hostId: HOST_ID }, bundle: vi.fn() }, deps)
 
-      expect(coordinator.cloudWorker).toEqual({ count: 2, index: 0, hostId: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61' })
-      expect(vi.mocked(spawn).mock.calls[0][2]!.env).toMatchObject({
-        CYPRESS_WORKER_INDEX: '1',
-        CYPRESS_INTERNAL_WORKER_COUNT: '2',
-        CYPRESS_INTERNAL_WORKER_HOST_ID: '8c1f4b2e-6d3a-4f7e-9b25-0e4a7d9c3f61',
-      })
+      expect(coordinator.cloudWorker).toEqual({ count: 2, index: 0, hostId: HOST_ID })
+      expect(deps.launchWorker).toHaveBeenCalledOnce()
+      expect(deps.launchWorker).toHaveBeenCalledWith(1, { runAsNode: false, devServerPort: undefined, cloudWorkers: { count: 2, hostId: HOST_ID } })
     })
 
     it('has no Cloud details when not recording', () => {
-      vi.mocked(spawn).mockReturnValue(Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) }) as any)
-
-      expect(startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: () => {} }).cloudWorker).toBeUndefined()
+      expect(startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, fakeDeps().deps).cloudWorker).toBeUndefined()
     })
 
-    it('disconnects spawned workers on exit so they tear down instead of being killed', () => {
-      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), disconnect: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+    it('disconnects spawned workers when the coordinator exits', () => {
+      const onProcessExit = vi.fn<CoordinatorDeps['onProcessExit']>(() => () => {})
+      const { deps, workers } = fakeDeps({ onProcessExit })
 
-      vi.mocked(spawn).mockReturnValue(child as any)
-      startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: () => {} })
+      startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, deps)
+      const [worker] = workers
 
-      const onExit = processOnce.mock.calls.find(([event]) => event === 'exit')![1] as () => void
+      const [onExit] = onProcessExit.mock.calls[0]
 
       onExit()
 
-      expect(child.disconnect).toHaveBeenCalledOnce()
-      expect(child.kill).not.toHaveBeenCalled()
+      expect(worker.disconnect).toHaveBeenCalledOnce()
+    })
+
+    it('stops listening for the process exit once every worker has exited', async () => {
+      const stopListening = vi.fn()
+      const { deps, workers } = fakeDeps({ onProcessExit: vi.fn(() => stopListening) })
+      const hooks = startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, deps).hooks()
+      const [worker] = workers
+
+      worker.emit({ type: 'finished' })
+      worker.exit({ code: 0, signal: null })
+      await hooks.collectRuns([])
+
+      expect(stopListening).toHaveBeenCalledOnce()
     })
 
     it('reports a worker that could not start and still collects the run', async () => {
-      const child = Object.assign(new EventEmitter(), { connected: false, exitCode: null, pid: undefined, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
-      const printed: string[] = []
+      const stdout = fakeStdout()
+      const { deps, workers } = fakeDeps({ stdout })
+      const hooks = startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, deps).hooks()
+      const [worker] = workers
 
-      vi.mocked(spawn).mockReturnValue(child as any)
-
-      const hooks = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: (s) => printed.push(s) }).hooks()
-
-      child.emit('error', Object.assign(new Error('spawn EAGAIN'), { code: 'EAGAIN' }))
+      worker.exit({ code: null, signal: null, startError: new Error('spawn EAGAIN') })
 
       await expect(hooks.collectRuns([])).resolves.toEqual([])
-      expect(printed.join('')).toContain('Worker 1 could not start (spawn EAGAIN); the other workers ran its share of the specs.')
+      expect(stdout.print).toHaveBeenCalledWith(expect.stringContaining('Worker 1 could not start (spawn EAGAIN); the other workers ran its share of the specs.'))
     })
 
-    it('does not reply to a worker whose IPC channel closed while its bundle was building', async () => {
-      const child = Object.assign(new EventEmitter(), { connected: true, exitCode: null, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
-      let finishBundle!: (outputPath: string) => void
-      const bundle = vi.fn(() => new Promise<string>((resolve) => finishBundle = resolve))
+    it('marks the spec a worker was running as failed when it exits mid-spec', async () => {
+      const { deps, workers } = fakeDeps()
+      const hooks = startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, deps).hooks()
+      const [worker] = workers
 
-      vi.mocked(spawn).mockReturnValue(child as any)
-      startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle, write: () => {} })
+      worker.emit({ type: 'request', id: 0, name: 'claim', params: {} })
+      await nextTick()
+      worker.exit({ code: null, signal: 'SIGKILL' })
 
-      child.emit('message', { type: 'bundle', id: 1, filePath: '/projects/storefront/cypress/e2e/a.cy.ts' })
-      child.connected = false
-      child.emit('message', { type: 'claim' })
-      finishBundle('/tmp/cypress/bundles/a.cy.ts.js')
-      await new Promise((resolve) => setImmediate(resolve))
-
-      expect(child.send).not.toHaveBeenCalled()
+      expect(await hooks.collectRuns([])).toEqual([expect.objectContaining({ spec: spec('a.cy.ts'), stats: expect.objectContaining({ failures: 1 }) })])
     })
 
-    it('prints the output held for its own spec when that spec throws before afterSpecRun', async () => {
-      const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
-      const hooks = startCoordinator({ specs: [spec('a.cy.ts')], workers: 1, bundle: vi.fn(), write: () => {} }).hooks()
+    it('prints a worker\'s spec output as one block', () => {
+      const stdout = fakeStdout()
+      const { deps, workers } = fakeDeps({ stdout })
 
-      try {
-        expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts' })
+      startCoordinator({ specs: twoSpecs, workers: 2, bundle: vi.fn() }, deps)
+      const [worker] = workers
 
-        process.stdout.write('Running: a.cy.ts\n')
-        expect(write).not.toHaveBeenCalled()
+      worker.write('Running: b.cy.ts\n')
+      worker.write(`  ✓ passes\n${SPEC_END_DELIMITER}`)
 
-        hooks.releaseOutput()
-
-        expect(write).toHaveBeenCalledWith('Running: a.cy.ts\n')
-        expect(process.stdout.write).toBe(write)
-      } finally {
-        write.mockRestore()
-      }
+      expect(stdout.print).toHaveBeenCalledWith('Running: b.cy.ts\n  ✓ passes\n')
     })
 
-    it('has a spawned worker claim its first spec only after the coordinator starts the run', async () => {
-      const sent: any[] = []
-      const channel = Object.assign(new EventEmitter(), { send: (message: any) => sent.push(message) > 0 })
-      const claim = workerHooks({}, channel as any).beforeSpecRun()
+    it('replies to a failed bundle with an error that keeps the fields the spec controller reports', async () => {
+      const bundle = vi.fn(async () => {
+        throw Object.assign(new Error('Module not found'), { originalStack: 'at a.cy.ts:1', filePath: '/project/cypress/e2e/a.cy.ts' })
+      })
+      const { deps, workers } = fakeDeps()
 
-      expect(sent).toEqual([{ type: 'awaitRunStart' }])
+      startCoordinator({ specs: twoSpecs, workers: 2, bundle }, deps)
+      const [worker] = workers
 
-      channel.emit('message', { type: 'runStarted' })
-      await new Promise((resolve) => setImmediate(resolve))
+      worker.emit({ type: 'request', id: 4, name: 'bundle', params: { filePath: '/project/cypress/e2e/a.cy.ts' } })
+      await nextTick()
 
-      expect(sent).toEqual([{ type: 'awaitRunStart' }, { type: 'claim' }])
+      expect(worker.send).toHaveBeenCalledWith({ type: 'reply', id: 4, error: expect.objectContaining({ message: 'Module not found', originalStack: 'at a.cy.ts:1', filePath: '/project/cypress/e2e/a.cy.ts' }) })
+    })
 
-      channel.emit('message', { type: 'claimed', claim: { spec: 'a.cy.ts' } })
+    it('answers a worker\'s requests over the same protocol the worker\'s channel speaks', async () => {
+      const { deps, workers } = fakeDeps()
+      const coordinator = startCoordinator({ specs: twoSpecs, workers: 2, bundle: async (filePath) => `/tmp/cypress/bundles/${filePath.split('/').pop()}.js` }, deps)
+      const [worker] = workers
+      const { channel, sent } = fakeChannel()
+      const coordinatorChannel = connectToCoordinator(channel)
 
-      expect(await claim).toEqual({ spec: 'a.cy.ts' })
+      // carry each message across, as the IPC channel would
+      channel.send.mockImplementation((message: WorkerMessage) => {
+        sent.push(message)
+        worker.emit(message)
+
+        return true
+      })
+
+      worker.send.mockImplementation((reply) => channel.emit('message', reply))
+      coordinator.startRun()
+
+      const hooks = workerHooks({}, coordinatorChannel)
+
+      expect(await hooks.beforeSpecRun()).toMatchObject({ spec: 'a.cy.ts', instanceId: '1' })
+      expect(await bundleFromCoordinator(coordinatorChannel)('/project/cypress/e2e/a.cy.ts')).toBe('/tmp/cypress/bundles/a.cy.ts.js')
     })
   })
 
@@ -521,48 +647,11 @@ describe('lib/modes/run-workers', () => {
     })
   })
 
-  describe('bundleFromCoordinator', () => {
-    let sent: any[]
-    let channel: EventEmitter & { send: (message: any) => boolean }
-
-    beforeEach(() => {
-      sent = []
-      channel = Object.assign(new EventEmitter(), { send: (message: any) => sent.push(message) > 0 })
-    })
-
-    it('resolves each request with the output path the coordinator replies with', async () => {
-      const bundle = bundleFromCoordinator(channel as any)
-      const spec = bundle('/project/cypress/e2e/a.cy.ts')
-      const support = bundle('/project/cypress/support/e2e.ts')
-
-      expect(sent).toEqual([
-        { type: 'bundle', id: 0, filePath: '/project/cypress/e2e/a.cy.ts' },
-        { type: 'bundle', id: 1, filePath: '/project/cypress/support/e2e.ts' },
-      ])
-
-      channel.emit('message', { type: 'claimed', claim: {} })
-      channel.emit('message', { type: 'bundled', id: 1, outputPath: '/bundles/support.js' })
-      channel.emit('message', { type: 'bundled', id: 0, outputPath: '/bundles/a.js' })
-
-      expect(await spec).toBe('/bundles/a.js')
-      expect(await support).toBe('/bundles/support.js')
-    })
-
-    it('rejects with an error that keeps the fields the spec controller reports', async () => {
-      const bundle = bundleFromCoordinator(channel as any)
-      const result = bundle('/project/cypress/e2e/a.cy.ts')
-
-      channel.emit('message', { type: 'bundleError', id: 0, error: { message: 'Module not found', originalStack: 'at a.cy.ts:1', filePath: '/project/cypress/e2e/a.cy.ts' } })
-
-      await expect(result).rejects.toMatchObject({ message: 'Module not found', originalStack: 'at a.cy.ts:1', filePath: '/project/cypress/e2e/a.cy.ts' })
-    })
-  })
-
   describe('compileDevServerSpecs', () => {
     it('compiles every spec in the run once, whichever spec a worker asks for', async () => {
       const updateSpecs = vi.fn(async () => true)
       const specs = [spec('a.cy.tsx'), spec('b.cy.tsx'), spec('c.cy.tsx')]
-      const coordinator = startCoordinator({ specs, workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs }, write: () => {} })
+      const coordinator = startCoordinator({ specs, workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs } }, fakeDeps().deps)
 
       await coordinator.compileDevServerSpecs()
       await coordinator.compileDevServerSpecs()
@@ -573,7 +662,7 @@ describe('lib/modes/run-workers', () => {
 
     it('sends the specs again when the plugins child never confirmed the last update', async () => {
       const updateSpecs = vi.fn(async () => false).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-      const coordinator = startCoordinator({ specs: [spec('a.cy.tsx')], workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs }, write: () => {} })
+      const coordinator = startCoordinator({ specs: [spec('a.cy.tsx')], workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs } }, fakeDeps().deps)
 
       await coordinator.compileDevServerSpecs()
       await coordinator.compileDevServerSpecs()
@@ -583,35 +672,95 @@ describe('lib/modes/run-workers', () => {
     })
   })
 
-  describe('devServerSpecsToCoordinator', () => {
-    let sent: any[]
-    let channel: EventEmitter & { send: (message: any) => boolean }
+  describe('worker side', () => {
+    it('has a spawned worker claim its first spec only after the coordinator starts the run', async () => {
+      const { channel, sent, reply } = fakeChannel()
+      const claim = workerHooks({}, connectToCoordinator(channel)).beforeSpecRun()
 
-    beforeEach(() => {
-      sent = []
-      channel = Object.assign(new EventEmitter(), { send: (message: any) => sent.push(message) > 0 })
+      expect(sent).toEqual([{ type: 'request', id: 0, name: 'awaitRunStart', params: {} }])
+
+      reply({ type: 'reply', id: 0, result: undefined })
+      await nextTick()
+
+      expect(sent).toEqual([{ type: 'request', id: 0, name: 'awaitRunStart', params: {} }, { type: 'request', id: 1, name: 'claim', params: {} }])
+
+      reply({ type: 'reply', id: 1, result: { spec: 'a.cy.ts' } })
+
+      expect(await claim).toEqual({ spec: 'a.cy.ts' })
+    })
+
+    it('reports finishing and resolves once the message is sent, so the worker can exit right after', async () => {
+      let sendCallback: (() => void) | undefined
+      const send = vi.fn((message, handle, options, callback) => {
+        sendCallback = callback
+
+        return true
+      })
+      let resolved = false
+      const reported = reportWorkerFinished(connectToCoordinator({ send, on: vi.fn() } as any)).then(() => resolved = true)
+
+      expect(send).toHaveBeenCalledWith({ type: 'finished' }, undefined, undefined, expect.any(Function))
+      await Promise.resolve()
+      expect(resolved).toBe(false)
+
+      sendCallback!()
+      await reported
+      expect(resolved).toBe(true)
+    })
+
+    it('resolves each bundle request with the output path the coordinator replies with', async () => {
+      const { channel, sent, reply } = fakeChannel()
+      const bundle = bundleFromCoordinator(connectToCoordinator(channel))
+      const specBundle = bundle('/project/cypress/e2e/a.cy.ts')
+      const supportBundle = bundle('/project/cypress/support/e2e.ts')
+
+      expect(sent).toEqual([
+        { type: 'request', id: 0, name: 'bundle', params: { filePath: '/project/cypress/e2e/a.cy.ts' } },
+        { type: 'request', id: 1, name: 'bundle', params: { filePath: '/project/cypress/support/e2e.ts' } },
+      ])
+
+      reply({ type: 'reply', id: 1, result: '/bundles/support.js' })
+      reply({ type: 'reply', id: 0, result: '/bundles/a.js' })
+
+      expect(await specBundle).toBe('/bundles/a.js')
+      expect(await supportBundle).toBe('/bundles/support.js')
+    })
+
+    it('rejects a failed bundle with an error that keeps the fields the spec controller reports', async () => {
+      const { channel, reply } = fakeChannel()
+      const result = bundleFromCoordinator(connectToCoordinator(channel))('/project/cypress/e2e/a.cy.ts')
+
+      reply({ type: 'reply', id: 0, error: { message: 'Module not found', originalStack: 'at a.cy.ts:1', filePath: '/project/cypress/e2e/a.cy.ts' } })
+
+      await expect(result).rejects.toMatchObject({ message: 'Module not found', originalStack: 'at a.cy.ts:1', filePath: '/project/cypress/e2e/a.cy.ts' })
     })
 
     it('sends just-in-time compile requests and resolves when the coordinator\'s dev server has compiled', async () => {
-      const updateSpecs = devServerSpecsToCoordinator(channel as any)
+      const { channel, sent, reply } = fakeChannel()
       let updated = false
-      const request = updateSpecs([spec('a.cy.tsx')], { neededForJustInTimeCompile: true }).then(() => updated = true)
+      const request = devServerSpecsToCoordinator(connectToCoordinator(channel))([spec('a.cy.tsx')], { neededForJustInTimeCompile: true }).then(() => updated = true)
 
-      expect(sent).toEqual([{ type: 'devServerSpecs', id: 0 }])
+      expect(sent).toEqual([{ type: 'request', id: 0, name: 'devServerSpecs', params: {} }])
 
-      channel.emit('message', { type: 'bundled', id: 0, outputPath: '/bundles/a.js' })
-      await Promise.resolve()
+      reply({ type: 'reply', id: 1, result: undefined })
+      await nextTick()
       expect(updated).toBe(false)
 
-      channel.emit('message', { type: 'devServerSpecsUpdated', id: 0 })
+      reply({ type: 'reply', id: 0, result: undefined })
       await request
       expect(updated).toBe(true)
     })
 
     it('leaves the full spec list to the coordinator, whose dev server already has it', async () => {
-      await devServerSpecsToCoordinator(channel as any)([spec('a.cy.tsx'), spec('b.cy.tsx')])
+      const { channel, sent } = fakeChannel()
+
+      await devServerSpecsToCoordinator(connectToCoordinator(channel))([spec('a.cy.tsx'), spec('b.cy.tsx')])
 
       expect(sent).toEqual([])
+    })
+
+    it('refuses to start without an IPC channel to a coordinator', () => {
+      expect(() => connectToCoordinator({ send: undefined, on: vi.fn() } as any)).toThrow('A Cypress worker must be started by a coordinator with an IPC channel.')
     })
   })
 })

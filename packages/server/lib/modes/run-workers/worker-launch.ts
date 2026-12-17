@@ -1,4 +1,11 @@
+import { spawn } from 'child_process'
+import type { ChildProcess } from 'child_process'
+import path from 'path'
+import Debug from 'debug'
 import { WORKER_COUNT_ENV, WORKER_HOST_ID_ENV, WORKER_INDEX_ENV } from '../../util/worker_index'
+import type { CoordinatorMessage, WorkerMessage } from './protocol'
+
+const debug = Debug('cypress:server:workers')
 
 export const SHARED_DEV_SERVER_PORT_ENV = 'CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT'
 
@@ -82,4 +89,74 @@ export const workerSpawnArgs = (argv: string[], workerIndex: number, { entryScri
   const args = workerArgv(argv, workerIndex)
 
   return entryScript ? [entryScript, ...args] : args
+}
+
+export interface WorkerExit {
+  code: number | null
+  signal: NodeJS.Signals | null
+  /** Set when the process never started. */
+  startError?: Error
+}
+
+/** A spawned worker as the coordinator sees it. */
+export interface WorkerProcess {
+  /** Drops the message once the worker's IPC channel has closed. */
+  send: (message: CoordinatorMessage) => void
+  onMessage: (listener: (message: WorkerMessage) => void) => void
+  onOutput: (listener: (chunk: string) => void) => void
+  exited: Promise<WorkerExit>
+  /** A worker tears down on disconnect; on Windows, kill() would end it at once and leave its browser running. */
+  disconnect: () => void
+}
+
+export interface LaunchSettings {
+  /** Starts the worker as plain Node, which drops Electron's own processes, when the test browser isn't Electron. */
+  runAsNode: boolean
+  devServerPort?: number
+  cloudWorkers?: Omit<CloudWorkerDetails, 'index'>
+}
+
+export function workerProcessFromChild (child: ChildProcess, index: number): WorkerProcess {
+  child.stdout!.setEncoding('utf8')
+
+  const exited = new Promise<WorkerExit>((resolve) => {
+    child.once('exit', (code, signal) => resolve({ code, signal }))
+    // without a listener, 'error' throws in the coordinator; a process that never started may not emit 'exit' at all
+    child.on('error', (err) => {
+      debug('worker %d error %o', index, err)
+
+      if (child.pid === undefined) resolve({ code: null, signal: null, startError: err })
+    })
+  })
+
+  return {
+    // Sending to a worker that has exited emits an unhandled 'error' that would crash the coordinator and every other worker's run
+    send: (message) => {
+      if (child.connected) child.send(message)
+    },
+    onMessage: (listener) => child.on('message', listener),
+    onOutput: (listener) => child.stdout!.on('data', listener),
+    exited,
+    disconnect: () => {
+      if (child.connected) child.disconnect()
+    },
+  }
+}
+
+/** Starts worker `index` by re-running this process's own command. */
+export function spawnWorker (index: number, { runAsNode, devServerPort, cloudWorkers }: LaunchSettings): WorkerProcess {
+  // the server's own entry; require.main is Electron's init module in some launches
+  const entryScript = runAsNode ? path.join(__dirname, '..', '..', '..', 'index.js') : undefined
+  const args = workerSpawnArgs(process.argv.slice(1), index, { entryScript })
+
+  debug('spawning worker %d: %s %o', index, process.execPath, args)
+
+  const child = spawn(process.execPath, args, {
+    stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
+    // keeps Dates and other non-JSON values in per-spec results intact
+    serialization: 'advanced',
+    env: workerEnv(process.env, index, Boolean(process.stdout.isTTY), runAsNode, devServerPort, cloudWorkers),
+  })
+
+  return workerProcessFromChild(child, index)
 }

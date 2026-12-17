@@ -82,3 +82,21 @@ export class BlockPrinter {
     blocks.forEach((block) => this.write(block))
   }
 }
+
+/** The coordinator's view of its own stdout. */
+export interface CoordinatorStdout {
+  /** Prints worker blocks and notices. */
+  print: (s: string) => void
+  /** Holds everything written to stdout until the returned function is called, which returns what was held. */
+  hold: () => () => string
+  /** Writes through whatever handles stdout at that moment, such as record mode's capture of a spec's output. */
+  writeLive: (s: string) => void
+}
+
+export const processStdout = (): CoordinatorStdout => {
+  return {
+    print: process.stdout.write.bind(process.stdout),
+    hold: holdStdout,
+    writeLive: (s) => process.stdout.write(s),
+  }
+}

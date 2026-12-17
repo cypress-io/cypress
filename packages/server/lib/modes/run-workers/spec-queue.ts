@@ -8,6 +8,7 @@ export class SpecQueue {
   private claimedCount = 0
   private inFlight = new Map<number, string>()
   private results = new Map<string, RunResult>()
+  private finished = new Set<number>()
 
   constructor (private specs: SpecWithRelativeRoot[]) {
     this.pending = specs.map((spec) => spec.relative)
@@ -56,6 +57,15 @@ export class SpecQueue {
     }
 
     return relative
+  }
+
+  /** Records that a worker ran its share of the run, so a non-zero exit code from failed tests isn't taken for a crash. */
+  finish (workerIndex: number) {
+    this.finished.add(workerIndex)
+  }
+
+  hasFinished (workerIndex: number) {
+    return this.finished.has(workerIndex)
   }
 
   runsInSpecOrder (): RunResult[] {

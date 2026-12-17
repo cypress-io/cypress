@@ -8,4 +8,6 @@ export type { CloudWorkerDetails } from './worker-launch'
 
 export { startCoordinator } from './coordinator'
 
-export { bundleFromCoordinator, devServerSpecsToCoordinator, reportWorkerFinished, workerHooks } from './worker'
+export { connectToCoordinator } from './worker/channel'
+
+export { bundleFromCoordinator, devServerSpecsToCoordinator, reportWorkerFinished, workerHooks } from './worker/clients'
