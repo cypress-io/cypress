@@ -119,6 +119,25 @@ export const defineWindowStub = (name: string, alias: string) => {
   return stub
 }
 
+// For checking that an action didn't wait for an element's animation, e.g. with `waitForAnimations: false`
+// or a large `animationDistanceThreshold`, under the experimental driver. Its agent's retries reach the
+// spec as command:retry events only as fast as it reports them, so counting them depends on load.
+// Instead, the element records its width when `event` fires, partway through a long animation.
+export const expectActedWhileAnimating = (selector: string, event: string, act: () => void) => {
+  cy.get(selector).evaluate({ args: { event } }, ([el]: HTMLElement[], { event }: { event: string }) => {
+    el.addEventListener(event, () => {
+      el.dataset.widthWhenActed = String(el.getBoundingClientRect().width)
+    }, { once: true })
+
+    el.animate([{ width: getComputedStyle(el).width }, { width: '30em' }], { duration: 3000, fill: 'forwards' })
+
+    return parseFloat(getComputedStyle(document.documentElement).fontSize) * 30
+  }).then((animatedWidth) => {
+    act()
+    cy.get(selector).evaluate(([el]: HTMLElement[]) => Number(el.dataset.widthWhenActed)).should('be.lessThan', animatedWidth)
+  })
+}
+
 // The AUT calls the stub for `button:click` as `window.__cyListener_button_click`, since the
 // experimental driver defines a stub assigned to the window locator as a global of that name
 const remoteListenerName = (elName: string, evtName: string) => `__cyListener_${elName}_${evtName}`
