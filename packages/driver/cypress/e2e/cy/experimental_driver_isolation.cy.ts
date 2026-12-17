@@ -257,8 +257,8 @@ const probes = (go: Go) => {
       go()
       cy.window().scrollTo(0, 500)
       cy.document().its('documentElement.scrollTop').should('eq', 500)
-      cy.window().focus()
-      cy.window().blur()
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that blur accepts the window subject focus yields
+      cy.window().focus().blur()
       cy.window().trigger('resize')
       cy.get('#page-event-result').should('have.text', 'window:resize')
       cy.document().trigger('keydown', { eventConstructor: 'KeyboardEvent', key: 'Enter' })

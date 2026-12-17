@@ -77,8 +77,8 @@ describe('cross-origin AUT', () => {
     cy.get('#increment').click()
     cy.get('#count').should('have.text', '1')
 
-    cy.get('#name').type('cross origin')
-    cy.get('#name').should('have.value', 'cross origin')
+    // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that type yields a subject that still points into the cross-origin AUT
+    cy.get('#name').type('cross origin').should('have.value', 'cross origin')
     cy.contains('li', 'Two').should('have.class', 'two')
   })
 
