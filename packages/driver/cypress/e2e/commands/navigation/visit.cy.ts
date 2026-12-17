@@ -8,9 +8,7 @@ type FooWindow = Cypress.AUTWindow & { foo?: string }
 describe('src/cy/commands/navigation', () => {
   context('#visit', () => {
     it('refuses onPage, which only the experimental driver offers', () => {
-      // @ts-expect-error onPage's types load only with the experimental driver's
       expect(() => cy.onPage('window:load', () => {}), 'cy.onPage').to.throw('`cy.onPage` is only available with the experimental driver')
-      // @ts-expect-error onPage's types load only with the experimental driver's
       expect(() => Cypress.onPage('window:before:load', () => {}), 'Cypress.onPage').to.throw('`Cypress.onPage` is only available with the experimental driver')
     })
 
