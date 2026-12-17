@@ -24,20 +24,20 @@ export function workerHooks (
 
       const claim = await cloud.beforeSpecRun()
 
-      if (claim.spec) void coordinator.notify({ type: 'started', spec: claim.spec })
+      if (claim.spec) coordinator.notify({ type: 'started', spec: claim.spec })
 
       return claim
     },
     async afterSpecRun (spec, results, config) {
       await cloud.afterSpecRun?.(spec, results, config)
       writeRaw(SPEC_END_DELIMITER)
-      void coordinator.notify({ type: 'specResult', results })
+      coordinator.notify({ type: 'specResult', results })
     },
   }
 }
 
 /** Tells the coordinator this worker ran its share of the run, so a non-zero exit code from failed tests isn't taken for a crash. */
-export const reportWorkerFinished = (coordinator: CoordinatorChannel) => coordinator.notify({ type: 'finished' })
+export const reportWorkerFinished = (coordinator: CoordinatorChannel) => coordinator.notifyBeforeExit({ type: 'finished' })
 
 /** A bundle source for a spawned worker: the coordinator bundles each file, so the worker's plugins child never does. */
 export const bundleFromCoordinator = (coordinator: CoordinatorChannel) => {

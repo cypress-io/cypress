@@ -4,8 +4,9 @@ import { deserializeError } from '../protocol'
 /** A spawned worker's one connection to its coordinator. Every client in the worker shares it, so request ids never collide. */
 export interface CoordinatorChannel {
   request: <K extends RequestName>(name: K, params: RequestParams<K>) => Promise<RequestResult<K>>
+  notify: (notice: WorkerNotice) => void
   /** Resolves once the message is sent, so it isn't lost when the worker exits right after. */
-  notify: (notice: WorkerNotice) => Promise<void>
+  notifyBeforeExit: (notice: WorkerNotice) => Promise<void>
 }
 
 /** The worker's end of the IPC channel its coordinator opened: `process` in a spawned worker. */
@@ -14,7 +15,21 @@ export interface IpcEndpoint {
   on(event: 'message', listener: (message: CoordinatorMessage) => void): unknown
 }
 
-export function connectToCoordinator (channel: IpcEndpoint = process): CoordinatorChannel {
+const channels = new WeakMap<IpcEndpoint, CoordinatorChannel>()
+
+/** Returns the channel for `endpoint`, creating it on first use. Two channels on one endpoint would both see every reply and resolve each other's request ids. */
+export function connectToCoordinator (endpoint: IpcEndpoint = process): CoordinatorChannel {
+  let channel = channels.get(endpoint)
+
+  if (!channel) {
+    channel = createChannel(endpoint)
+    channels.set(endpoint, channel)
+  }
+
+  return channel
+}
+
+function createChannel (channel: IpcEndpoint): CoordinatorChannel {
   if (typeof channel.send !== 'function') {
     throw new Error('A Cypress worker must be started by a coordinator with an IPC channel.')
   }
@@ -50,6 +65,9 @@ export function connectToCoordinator (channel: IpcEndpoint = process): Coordinat
       })
     },
     notify (notice) {
+      send(notice)
+    },
+    notifyBeforeExit (notice) {
       return new Promise((resolve) => {
         send(notice, undefined, undefined, () => resolve())
       })

@@ -2,11 +2,11 @@ import * as errors from '../../errors'
 import type { SpecWithRelativeRoot } from '@packages/types'
 
 export function resolveWorkerCount (requested: unknown): number {
-  if (!(Number.isInteger(requested) && (requested as number) >= 1)) {
-    errors.throwErr('INVALID_WORKERS', requested)
+  if (typeof requested === 'number' && Number.isInteger(requested) && requested >= 1) {
+    return requested
   }
 
-  return requested as number
+  return errors.throwErr('INVALID_WORKERS', requested)
 }
 
 export interface Shard {

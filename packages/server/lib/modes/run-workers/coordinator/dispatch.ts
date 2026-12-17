@@ -54,8 +54,14 @@ export function handleMessages (worker: WorkerProcess, workerIndex: number, hand
       return
     }
 
-    // Safe for the same reason, keyed by `message.type`
-    const handler = handlers.notices[message.type] as (notice: WorkerNotice, workerIndex: number) => void
+    // Safe because the handler is looked up by `message.type`, which TypeScript can't carry through the index either
+    const handler = handlers.notices[message.type] as ((notice: WorkerNotice, workerIndex: number) => void) | undefined
+
+    if (!handler) {
+      debug('ignoring unknown message from worker %d: %o', workerIndex, message)
+
+      return
+    }
 
     handler(message, workerIndex)
   })

@@ -77,7 +77,7 @@ export const crashedSpecResult = (spec: SpecWithRelativeRoot, error: Error): Run
   const { error: message, stats } = defaultStats(error)
 
   return {
-    error: message,
+    error: message ?? null,
     hooks: [],
     reporter: '',
     reporterStats: {},
@@ -87,5 +87,5 @@ export const crashedSpecResult = (spec: SpecWithRelativeRoot, error: Error): Run
     stats: { ...stats, duration: 0 },
     tests: [],
     video: null,
-  } as RunResult
+  }
 }

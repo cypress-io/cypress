@@ -1,5 +1,5 @@
 import { spawn } from 'child_process'
-import type { ChildProcess } from 'child_process'
+import type { ChildProcess, StdioOptions } from 'child_process'
 import path from 'path'
 import Debug from 'debug'
 import { WORKER_COUNT_ENV, WORKER_HOST_ID_ENV, WORKER_INDEX_ENV } from '../../util/worker_index'
@@ -130,7 +130,7 @@ export function workerProcessFromChild (child: ChildProcess, index: number): Wor
   })
 
   return {
-    // Sending to a worker that has exited emits an unhandled 'error' that would crash the coordinator and every other worker's run
+    // a worker whose channel has closed can't receive anything; child.send would only report that as an 'error'
     send: (message) => {
       if (child.connected) child.send(message)
     },
@@ -143,20 +143,32 @@ export function workerProcessFromChild (child: ChildProcess, index: number): Wor
   }
 }
 
-/** Starts worker `index` by re-running this process's own command. */
-export function spawnWorker (index: number, { runAsNode, devServerPort, cloudWorkers }: LaunchSettings): WorkerProcess {
+/** The command that re-runs this process's own command as worker `index`. */
+export function workerSpawnCommand (
+  index: number,
+  { runAsNode, devServerPort, cloudWorkers }: LaunchSettings,
+  host: { argv: string[], execPath: string, env: NodeJS.ProcessEnv, isTTY: boolean } = { argv: process.argv, execPath: process.execPath, env: process.env, isTTY: Boolean(process.stdout.isTTY) },
+) {
   // the server's own entry; require.main is Electron's init module in some launches
   const entryScript = runAsNode ? path.join(__dirname, '..', '..', '..', 'index.js') : undefined
-  const args = workerSpawnArgs(process.argv.slice(1), index, { entryScript })
 
-  debug('spawning worker %d: %s %o', index, process.execPath, args)
+  return {
+    command: host.execPath,
+    args: workerSpawnArgs(host.argv.slice(1), index, { entryScript }),
+    options: {
+      stdio: ['ignore', 'pipe', 'inherit', 'ipc'] satisfies StdioOptions,
+      // keeps Dates and other non-JSON values in per-spec results intact
+      serialization: 'advanced' as const,
+      env: workerEnv(host.env, index, host.isTTY, runAsNode, devServerPort, cloudWorkers),
+    },
+  }
+}
 
-  const child = spawn(process.execPath, args, {
-    stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
-    // keeps Dates and other non-JSON values in per-spec results intact
-    serialization: 'advanced',
-    env: workerEnv(process.env, index, Boolean(process.stdout.isTTY), runAsNode, devServerPort, cloudWorkers),
-  })
+/** Starts worker `index` by re-running this process's own command. */
+export function spawnWorker (index: number, settings: LaunchSettings): WorkerProcess {
+  const { command, args, options } = workerSpawnCommand(index, settings)
 
-  return workerProcessFromChild(child, index)
+  debug('spawning worker %d: %s %o', index, command, args)
+
+  return workerProcessFromChild(spawn(command, args, options), index)
 }
