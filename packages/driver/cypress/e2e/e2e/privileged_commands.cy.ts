@@ -274,6 +274,7 @@ describe('privileged commands', () => {
             // in this manner
             if (command !== 'origin') {
               // cy.origin() doesn't currently have webkit support
+              // eslint-disable-next-line mocha/no-conditional-tests -- generated for every command but cy.origin(), see above
               it('fails in cross-origin html script', { browser: '!webkit' }, (done) => {
                 cy.on('fail', (err) => {
                   expect(err.message).to.include(errorForCommand(command))
@@ -286,6 +287,7 @@ describe('privileged commands', () => {
               })
 
               // cy.origin() doesn't currently have webkit support
+              // eslint-disable-next-line mocha/no-conditional-tests -- generated for every command but cy.origin(), see above
               it('fails in cross-origin separate script', { browser: '!webkit' }, (done) => {
                 cy.on('fail', (err) => {
                   expect(err.message).to.include(errorForCommand(command))

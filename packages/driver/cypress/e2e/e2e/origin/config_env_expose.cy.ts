@@ -23,6 +23,7 @@
     })
 
     if (fnName === 'config') {
+      // eslint-disable-next-line mocha/no-conditional-tests -- read-only values exist only for Cypress.config(), not Cypress.expose()
       it(`throws if mutating read-only config values with Cypress.config()`, (done) => {
         window.top!.__cySkipValidateConfig = false
         cy.on('fail', (err) => {

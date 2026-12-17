@@ -6,9 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "integration/cdp.spec.ts",
-    "integration/cli.spec.ts",
-    "integration/cypress.spec.ts",
     "integration/http_requests.spec.ts",
     "integration/run.spec.ts",
     "integration/server.spec.ts",
