@@ -74,7 +74,8 @@ describe('experimental driver: cookie login in a cross-origin AUT', () => {
     cy.get('[data-cy="username"]').type(username)
 
     if (cookieKey) {
-      cy.get('[data-cy="cookieKey"]').clear().type(cookieKey)
+      cy.get('[data-cy="cookieKey"]').clear()
+      cy.get('[data-cy="cookieKey"]').type(cookieKey)
     }
 
     if (cookieProps) {

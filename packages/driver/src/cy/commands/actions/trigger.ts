@@ -5,8 +5,9 @@ import $dom from '../../../dom'
 import $errUtils from '../../../cypress/error_utils'
 import $actionability from '../../actionability'
 import { addEventCoords, dispatch } from './dispatch_event'
+import type { SetUpOptions } from './set_up_options'
 
-export const setUpTrigger = (Cypress, config, subject, eventName, positionOrX, y, userOptions) => {
+export const setUpTrigger = (Cypress, config, subject, eventName, positionOrX, y, userOptions, { snapshotBefore = true }: SetUpOptions = {}) => {
   let position
   let x
 
@@ -46,7 +47,9 @@ export const setUpTrigger = (Cypress, config, subject, eventName, positionOrX, y
     },
   })
 
-  options._log?.snapshot('before', { next: 'after' })
+  if (snapshotBefore) {
+    options._log?.snapshot('before', { next: 'after' })
+  }
 
   if (!eventName || !_.isString(eventName)) {
     $errUtils.throwErrByPath('trigger.invalid_argument', {

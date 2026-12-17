@@ -33,6 +33,7 @@ export default [
   },
   {
     files: [
+      'cypress/e2e/e2e/**',
       'cypress/e2e/cy/**',
       'cypress/e2e/a11y/**',
       'cypress/e2e/dom/**',

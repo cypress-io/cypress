@@ -7,7 +7,8 @@ describe('experimental driver: aliasing in a cross-origin AUT', () => {
   context('.as()', () => {
     it('supports dom elements', () => {
       cy.get(':checkbox[name="colors"][value="blue"]').as('checkbox')
-      cy.get('@checkbox').click().should('be.checked')
+      cy.get('@checkbox').click()
+      cy.get('@checkbox').should('be.checked')
     })
   })
 })

@@ -250,6 +250,51 @@ describe('experimental driver: the AUT window', () => {
       })
     })
 
+    it('puts the IDs on an action\'s log before each of its snapshots, for Test Replay to highlight', () => {
+      const idsAtSnapshot: Record<string, unknown>[] = []
+
+      // Test Replay reads the log's IDs as it takes each snapshot. It owns cy.createSnapshot while
+      // it records, as it does in CI, so this wraps each log's own copy instead.
+      cy.on('log:added', (attrs, log) => {
+        const command = log.get('name')
+
+        if (!['click', 'type', 'check', 'select', 'trigger'].includes(command)) {
+          return
+        }
+
+        const { createSnapshot } = log
+
+        log.createSnapshot = (name, ...rest) => {
+          idsAtSnapshot.push({ command, name, ids: log.get('protocolElementIds') })
+
+          return createSnapshot(name, ...rest)
+        }
+      })
+
+      Cypress.state('isProtocolEnabled', true)
+      visitAnsweringElementIdRequests()
+
+      cy.get('#dbl').click()
+      cy.get('#focus-me').type('a')
+      cy.get('#agree').check()
+      cy.get('#fruit').select('banana')
+      cy.get('#hover').trigger('mouseover')
+      cy.then(() => {
+        expect(idsAtSnapshot).to.deep.eq([
+          { command: 'click', name: 'before', ids: ['id-dbl'] },
+          { command: 'click', name: 'after', ids: ['id-dbl'] },
+          { command: 'type', name: 'before', ids: ['id-focus-me'] },
+          { command: 'type', name: 'after', ids: ['id-focus-me'] },
+          { command: 'check', name: 'before', ids: ['id-agree'] },
+          { command: 'check', name: 'after', ids: ['id-agree'] },
+          { command: 'select', name: 'before', ids: ['id-fruit'] },
+          { command: 'select', name: 'after', ids: ['id-fruit'] },
+          { command: 'trigger', name: 'before', ids: ['id-hover'] },
+          { command: 'trigger', name: 'after', ids: ['id-hover'] },
+        ])
+      })
+    })
+
     it('doesn\'t ask for IDs when Test Replay isn\'t recording', () => {
       visitAnsweringElementIdRequests()
 

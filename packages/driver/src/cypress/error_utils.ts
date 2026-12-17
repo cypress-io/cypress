@@ -391,7 +391,7 @@ const cypressErr = (err): CypressError => {
 const cypressErrByPath = (errPath, options: any = {}) => {
   const errObj = errByPath(errPath, options.args)
 
-  return cypressErr(errObj)
+  return _.extend(cypressErr(errObj), options.errProps)
 }
 
 const replaceErrMsgTokens = (errMessage, args) => {
