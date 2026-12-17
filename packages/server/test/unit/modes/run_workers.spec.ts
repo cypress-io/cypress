@@ -2,27 +2,14 @@ import { EventEmitter } from 'events'
 import { spawn } from 'child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
-import {
-  BlockPrinter,
-  bundleFromCoordinator,
-  cloudWorkerFromEnv,
-  devServerSpecsToCoordinator,
-  holdStdout,
-  reportWorkerFinished,
-  startCoordinator,
-  parseShard,
-  shardSpecs,
-  resolveWorkerCount,
-  runTimes,
-  SPEC_END_DELIMITER,
-  SpecOutputBuffer,
-  SpecQueue,
-  workerArgv,
-  workerEnv,
-  workerExitNotice,
-  workerHooks,
-  workerSpawnArgs,
-} from '../../../lib/modes/run-workers'
+import { BlockPrinter, holdStdout, SpecOutputBuffer } from '../../../lib/modes/run-workers/output'
+import { SPEC_END_DELIMITER } from '../../../lib/modes/run-workers/protocol'
+import { parseShard, resolveWorkerCount, shardSpecs } from '../../../lib/modes/run-workers/sharding'
+import { runTimes } from '../../../lib/modes/run-workers/run-times'
+import { SpecQueue } from '../../../lib/modes/run-workers/spec-queue'
+import { cloudWorkerFromEnv, workerArgv, workerEnv, workerSpawnArgs } from '../../../lib/modes/run-workers/worker-launch'
+import { startCoordinator, workerExitNotice } from '../../../lib/modes/run-workers/coordinator'
+import { bundleFromCoordinator, devServerSpecsToCoordinator, reportWorkerFinished, workerHooks } from '../../../lib/modes/run-workers/worker'
 import type { RunResult } from '../../../lib/modes/results'
 
 vi.mock('child_process', async (importOriginal) => ({ ...await importOriginal<typeof import('child_process')>(), spawn: vi.fn() }))
