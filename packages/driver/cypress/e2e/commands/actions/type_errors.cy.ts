@@ -315,6 +315,18 @@ If you want to skip parsing special character sequences and type the text exactl
       cy.get('input:text:first').type('foo', { force: true }).should('have.value', 'foo')
     })
 
+    it('throws a disabled error for an input disabled by its fieldset', function (done) {
+      $('<fieldset disabled><input id="input-in-disabled-fieldset" /></fieldset>').prependTo(cy.$$('body'))
+
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.type()` failed because it targeted a disabled element.')
+
+        done()
+      })
+
+      cy.get('#input-in-disabled-fieldset').type('foo')
+    })
+
     // https://github.com/cypress-io/cypress/issues/5830
     it('throws a disabled error when the element becomes disabled during the click', function (done) {
       const $input = cy.$$('input:text:first')

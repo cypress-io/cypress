@@ -301,7 +301,9 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              if ($dom.isTextLike($elToClick[0]) && $elements.isDisabled($elToClick)) {
+              // `:disabled` also matches an input disabled by a `<fieldset disabled>`,
+              // which the element's own `disabled` property doesn't reflect
+              if ($dom.isTextLike($elToClick[0]) && $elToClick.is(':disabled')) {
                 $errUtils.throwErrByPath('type.not_actionable_textlike', {
                   onFail,
                   args: { node },
