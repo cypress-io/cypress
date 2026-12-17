@@ -11,7 +11,7 @@ export interface SpecsChangedOptions {
   neededForJustInTimeCompile?: boolean
 }
 
-type UpdateSpecs = (specs: SpecWithRelativeRoot[], options?: SpecsChangedOptions) => void | Promise<void>
+type UpdateSpecs = (specs: SpecWithRelativeRoot[], options?: SpecsChangedOptions) => void | Promise<boolean | void>
 
 interface SpecsChangedData {
   id: number
@@ -20,7 +20,7 @@ interface SpecsChangedData {
 }
 
 // resolves each spec update once the plugins child has handed it to the dev server
-const delivered = new Map<number, () => void>()
+const delivered = new Map<number, (confirmed: boolean) => void>()
 let nextSpecsChangedId = 0
 
 // a plugins child that exits before replying leaves the run to the config process exit handling
@@ -36,7 +36,7 @@ plugins.registerHandler((ipc: PluginIpcHandler) => {
   pluginsChildren.add(ipc)
 
   ipc.on('dev-server:specs:delivered', ({ id }: { id: number }) => {
-    delivered.get(id)?.()
+    delivered.get(id)?.(true)
   })
 
   ipc.on('dev-server:compile:success', ({ specFile }: CompileSuccessData = {}) => {
@@ -47,19 +47,20 @@ plugins.registerHandler((ipc: PluginIpcHandler) => {
 /**
  * Tells this process's own dev server, in its plugins child, which specs to compile. Resolves once
  * the dev server has the new list, so a spec loaded afterwards waits for the build that includes it.
+ * Resolves with false when no plugins child confirmed the update in time.
  */
-export const emitSpecsChanged: UpdateSpecs = (specs, options) => {
+export const emitSpecsChanged = (specs: SpecWithRelativeRoot[], options?: SpecsChangedOptions): Promise<boolean> => {
   const id = nextSpecsChangedId++
 
-  return new Promise<void>((resolve) => {
-    const done = () => {
+  return new Promise<boolean>((resolve) => {
+    const done = (confirmed: boolean) => {
       clearTimeout(timer)
       delivered.delete(id)
-      resolve()
+      resolve(confirmed)
     }
     const timer = setTimeout(() => {
       debugFn('the plugins child did not confirm spec update %d', id)
-      done()
+      done(false)
     }, DELIVERY_TIMEOUT_MS).unref()
 
     delivered.set(id, done)
@@ -75,7 +76,7 @@ export const emitSpecsChanged: UpdateSpecs = (specs, options) => {
       }
     }
 
-    if (!sent) done()
+    if (!sent) done(false)
   })
 }
 
@@ -107,7 +108,7 @@ const API: DevServerAPI = {
 
   close () {
     debugFn('close dev-server')
-    delivered.forEach((done) => done())
+    delivered.forEach((done) => done(false))
     pluginsChildren.clear()
     baseEmitter.removeAllListeners()
   },

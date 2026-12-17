@@ -1,6 +1,7 @@
 import { EventEmitter } from 'events'
 import { spawn } from 'child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MockInstance } from 'vitest'
 import {
   BlockPrinter,
   bundleFromCoordinator,
@@ -87,6 +88,10 @@ describe('lib/modes/run-workers', () => {
       expect(workerExitNotice(2, { code: null, signal: 'SIGKILL', abandoned: 'a.cy.ts', finished: false })).not.toContain('Cloud')
     })
 
+    it('reports a worker whose process could not start', () => {
+      expect(workerExitNotice(3, { code: null, signal: null, finished: false, startError: new Error('spawn EAGAIN') })).toContain('Worker 3 could not start (spawn EAGAIN); the other workers ran its share of the specs.')
+    })
+
     it('reports a worker that exited early between specs, such as one whose dev server could not start', () => {
       expect(workerExitNotice(1, { code: 1, signal: null, finished: false })).toContain('Worker 1 exited early (code 1); the other workers ran its share of the specs.')
     })
@@ -147,7 +152,7 @@ describe('lib/modes/run-workers', () => {
 
   describe('workerEnv', () => {
     it('gives each worker its index and leaves the fixed debugging port to the coordinator', () => {
-      const env = workerEnv({ PATH: '/bin', ELECTRON_RUN_AS_NODE: '1', CYPRESS_REMOTE_DEBUGGING_PORT: '9222', FORCE_COLOR: '0' }, 2, true)
+      const env = workerEnv({ PATH: '/bin', ELECTRON_RUN_AS_NODE: '1', CYPRESS_REMOTE_DEBUGGING_PORT: '9222' }, 2, true)
 
       expect(env).toEqual({
         PATH: '/bin',
@@ -167,6 +172,10 @@ describe('lib/modes/run-workers', () => {
 
     it('keeps the inherited FORCE_COLOR when stdout is not a terminal', () => {
       expect(workerEnv({ FORCE_COLOR: '0' }, 1, false).FORCE_COLOR).toBe('0')
+    })
+
+    it('keeps a FORCE_COLOR the user set, even when stdout is a terminal', () => {
+      expect(workerEnv({ FORCE_COLOR: '0' }, 1, true).FORCE_COLOR).toBe('0')
     })
 
     it('tells a recorded worker how many workers its host runs and which host that is', () => {
@@ -333,7 +342,7 @@ describe('lib/modes/run-workers', () => {
     it('takes specs from Cloud and writes held spec output where record mode captures it before Cloud uploads', async () => {
       const order: string[] = []
       const cloudClaims = [{ spec: 'a.cy.ts', claimedInstances: 1, totalInstances: 1, estimated: 100, instanceId: 'cloud-1' }, { spec: null, claimedInstances: 1, totalInstances: 1, estimated: null, instanceId: null }]
-      let capture: ReturnType<typeof vi.spyOn> | undefined
+      let capture: MockInstance<typeof process.stdout.write> | undefined
       const cloud = {
         // record mode starts capturing the spec's stdout in its beforeSpecRun
         beforeSpecRun: vi.fn(async () => {
@@ -372,7 +381,7 @@ describe('lib/modes/run-workers', () => {
   })
 
   describe('spawned workers', () => {
-    let processOnce: ReturnType<typeof vi.spyOn>
+    let processOnce: MockInstance<typeof process.once>
 
     beforeEach(() => {
       // the coordinator kills its workers on the test process's own exit otherwise
@@ -436,6 +445,20 @@ describe('lib/modes/run-workers', () => {
 
       expect(child.disconnect).toHaveBeenCalledOnce()
       expect(child.kill).not.toHaveBeenCalled()
+    })
+
+    it('reports a worker that could not start and still collects the run', async () => {
+      const child = Object.assign(new EventEmitter(), { connected: false, exitCode: null, pid: undefined, send: vi.fn(), kill: vi.fn(), stdout: Object.assign(new EventEmitter(), { setEncoding: vi.fn() }) })
+      const printed: string[] = []
+
+      vi.mocked(spawn).mockReturnValue(child as any)
+
+      const hooks = startCoordinator({ specs: [spec('a.cy.ts'), spec('b.cy.ts')], workers: 2, bundle: vi.fn(), write: (s) => printed.push(s) }).hooks()
+
+      child.emit('error', Object.assign(new Error('spawn EAGAIN'), { code: 'EAGAIN' }))
+
+      await expect(hooks.collectRuns([])).resolves.toEqual([])
+      expect(printed.join('')).toContain('Worker 1 could not start (spawn EAGAIN); the other workers ran its share of the specs.')
     })
 
     it('does not reply to a worker whose IPC channel closed while its bundle was building', async () => {
@@ -550,7 +573,7 @@ describe('lib/modes/run-workers', () => {
 
   describe('compileDevServerSpecs', () => {
     it('compiles every spec in the run once, whichever spec a worker asks for', async () => {
-      const updateSpecs = vi.fn()
+      const updateSpecs = vi.fn(async () => true)
       const specs = [spec('a.cy.tsx'), spec('b.cy.tsx'), spec('c.cy.tsx')]
       const coordinator = startCoordinator({ specs, workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs }, write: () => {} })
 
@@ -559,6 +582,17 @@ describe('lib/modes/run-workers', () => {
 
       expect(updateSpecs).toHaveBeenCalledOnce()
       expect(updateSpecs).toHaveBeenCalledWith(specs, { neededForJustInTimeCompile: true })
+    })
+
+    it('sends the specs again when the plugins child never confirmed the last update', async () => {
+      const updateSpecs = vi.fn(async () => false).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      const coordinator = startCoordinator({ specs: [spec('a.cy.tsx')], workers: 1, bundle: vi.fn(), devServer: { port: 8080, updateSpecs }, write: () => {} })
+
+      await coordinator.compileDevServerSpecs()
+      await coordinator.compileDevServerSpecs()
+      await coordinator.compileDevServerSpecs()
+
+      expect(updateSpecs).toHaveBeenCalledTimes(2)
     })
   })
 

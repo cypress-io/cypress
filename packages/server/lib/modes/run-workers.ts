@@ -161,9 +161,9 @@ export const crashedSpecResult = (spec: SpecWithRelativeRoot, error: Error): Run
 }
 
 /**
- * When the run started and ended, from its earliest start and latest end, skipping crashed specs that
- * never started. Its duration is that span when specs ran side by side on several workers, and otherwise
- * the sum of the spec durations.
+ * When the run started and ended, from its specs' earliest start and latest end. A crashed spec counts
+ * as starting and ending when it crashed. Its duration is that span when specs ran side by side on
+ * several workers, and otherwise the sum of the spec durations.
  */
 export function runTimes (runs: any[], { concurrent }: { concurrent: boolean }) {
   const time = (date) => new Date(date).getTime()
@@ -181,7 +181,7 @@ export const SHARED_DEV_SERVER_PORT_ENV = 'CYPRESS_INTERNAL_SHARED_DEV_SERVER_PO
 export const workerEnv = (base: NodeJS.ProcessEnv, workerIndex: number, colors: boolean, runAsNode = false, devServerPort?: number, cloudWorkers?: Omit<CloudWorkerDetails, 'index'>): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = {
     ...base,
-    FORCE_COLOR: colors ? '1' : base.FORCE_COLOR,
+    FORCE_COLOR: colors && base.FORCE_COLOR == null ? '1' : base.FORCE_COLOR,
     [WORKER_INDEX_ENV]: String(workerIndex),
   }
 
@@ -362,7 +362,7 @@ export interface Coordinator {
     /** Prints the output held for the coordinator's current spec, for when that spec throws and `afterSpecRun` never runs. */
     releaseOutput: () => void
   }
-  /** Resolves once the shared component testing dev server has compiled every spec in the run. */
+  /** Resolves once the shared component testing dev server has every spec in the run, so a spec loaded afterwards waits for the build that includes it. */
   compileDevServerSpecs: () => void | Promise<void>
   /** Lets spawned workers start running specs, which they hold off on until `before:run` has finished. */
   startRun: () => void
@@ -374,7 +374,11 @@ export interface Coordinator {
  * What to print when a spawned worker exits; a worker that fails to start would otherwise go unnoticed, its specs run by the others.
  * A worker's exit code is its failed test count, so only a worker that never reported finishing exited early.
  */
-export const workerExitNotice = (index: number, { code, signal, abandoned, finished, recorded = false }: { code: number | null, signal: NodeJS.Signals | null, abandoned?: string, finished: boolean, recorded?: boolean }) => {
+export const workerExitNotice = (index: number, { code, signal, abandoned, finished, recorded = false, startError }: { code: number | null, signal: NodeJS.Signals | null, abandoned?: string, finished: boolean, recorded?: boolean, startError?: Error }) => {
+  if (startError) {
+    return `${os.EOL}Worker ${index} could not start (${startError.message}); the other workers ran its share of the specs.${os.EOL}`
+  }
+
   if (abandoned) {
     const cloud = recorded ? ` Cypress Cloud never got its results, so the recorded run stays open until Cloud times it out.` : ''
 
@@ -396,7 +400,7 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   /** Bundles a spec or the support file for a worker and resolves with the output path. */
   bundle: (filePath: string) => PromiseLike<string>
   /** The coordinator's component testing dev server, which every worker uses instead of starting its own. */
-  devServer?: { port: number, updateSpecs: (specs: SpecWithRelativeRoot[], options?: SpecsChangedOptions) => void | Promise<void> }
+  devServer?: { port: number, updateSpecs: (specs: SpecWithRelativeRoot[], options?: SpecsChangedOptions) => Promise<boolean> }
   /** Starts workers as plain Node, which drops Electron's own processes, when the test browser isn't Electron. */
   runAsNode?: boolean
   write?: (s: string) => void
@@ -409,7 +413,10 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
   const compileDevServerSpecs = () => {
     if (!devServer) return
 
-    return devServerCompile ??= Promise.resolve(devServer.updateSpecs(specs, { neededForJustInTimeCompile: true }))
+    return devServerCompile ??= devServer.updateSpecs(specs, { neededForJustInTimeCompile: true }).then((confirmed) => {
+      // an update the plugins child never confirmed may not have reached the dev server, so the next request sends it again
+      if (!confirmed) devServerCompile = undefined
+    })
   }
   const spawnCount = Math.min(workers, specs.length) - 1
   const exits: Promise<void>[] = []
@@ -504,16 +511,29 @@ export function startCoordinator ({ specs, workers, record, bundle, devServer, r
     })
 
     exits.push(new Promise((resolve) => {
-      child.once('exit', (code, signal) => {
+      let exited = false
+
+      const onWorkerExit = (code: number | null, signal: NodeJS.Signals | null, startError?: Error) => {
+        if (exited) return
+
+        exited = true
         output.flush()
-        debug('worker %d exited %o', index, { code, signal })
+        debug('worker %d exited %o', index, { code, signal, startError })
 
         const abandoned = queue.abandon(index, new Error(`The Cypress worker process running this spec exited unexpectedly (${signal ?? `code ${code}`}).`))
-        const notice = workerExitNotice(index, { code, signal, abandoned, finished, recorded: record != null })
+        const notice = workerExitNotice(index, { code, signal, abandoned, finished, recorded: record != null, startError })
 
         if (notice) printBlock(notice)
 
         resolve()
+      }
+
+      child.once('exit', (code, signal) => onWorkerExit(code, signal))
+      // without a listener, 'error' throws in the coordinator; a process that never started may not emit 'exit' at all
+      child.on('error', (err) => {
+        debug('worker %d error %o', index, err)
+
+        if (child.pid === undefined) onWorkerExit(null, null, err)
       })
     }))
   }
