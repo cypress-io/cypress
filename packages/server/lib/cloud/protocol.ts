@@ -1,4 +1,3 @@
-import base64url from 'base64url'
 import Database from 'better-sqlite3'
 import fetch from 'cross-fetch'
 import crypto from 'crypto'
@@ -68,7 +67,7 @@ export class ProtocolManager implements ProtocolManagerShape {
   }
 
   async prepareProtocol (script: string, options: ProtocolManagerOptions) {
-    this._captureHash = base64url.fromBase64(crypto.createHash('SHA256').update(script).digest('base64'))
+    this._captureHash = crypto.createHash('SHA256').update(script).digest('base64url')
 
     debug('preparing protocol via script')
 

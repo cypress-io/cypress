@@ -4,12 +4,14 @@ describe('<TestingTypeSwitcher />', () => {
   beforeEach(() => {
     const stub = cy.stub().as('selectTestingType')
 
-    cy.mount(<TestingTypeSwitcher
-      viewedTestingType="e2e"
-      isCtConfigured
-      isE2eConfigured={false}
-      onSelectTestingType={stub}
-    />)
+    cy.mount(
+      <TestingTypeSwitcher
+        viewedTestingType="e2e"
+        isCtConfigured
+        isE2eConfigured={false}
+        onSelectTestingType={stub}
+      />,
+    )
   })
 
   it('renders', () => {
@@ -29,12 +31,14 @@ describe('<TestingTypeSwitcher />', () => {
   it('selects current testing type when it is e2e', () => {
     const stub = cy.stub().as('selectTestingType')
 
-    cy.mount(<TestingTypeSwitcher
-      viewedTestingType="e2e"
-      isCtConfigured
-      isE2eConfigured={true}
-      onSelectTestingType={stub}
-    />)
+    cy.mount(
+      <TestingTypeSwitcher
+        viewedTestingType="e2e"
+        isCtConfigured
+        isE2eConfigured={true}
+        onSelectTestingType={stub}
+      />,
+    )
 
     cy.findByTestId('testing-type-switch').contains('button', 'E2E').should('have.attr', 'aria-selected', 'true')
     cy.findByTestId('testing-type-switch').contains('button', 'Component').should('have.attr', 'aria-selected', 'false')
@@ -43,12 +47,14 @@ describe('<TestingTypeSwitcher />', () => {
   it('selects current testing type when it is component', () => {
     const stub = cy.stub().as('selectTestingType')
 
-    cy.mount(<TestingTypeSwitcher
-      viewedTestingType="component"
-      isCtConfigured
-      isE2eConfigured={false}
-      onSelectTestingType={stub}
-    />)
+    cy.mount(
+      <TestingTypeSwitcher
+        viewedTestingType="component"
+        isCtConfigured
+        isE2eConfigured={false}
+        onSelectTestingType={stub}
+      />,
+    )
 
     cy.findByTestId('testing-type-switch').contains('button', 'E2E').should('have.attr', 'aria-selected', 'false')
     cy.findByTestId('testing-type-switch').contains('button', 'Component').should('have.attr', 'aria-selected', 'true')

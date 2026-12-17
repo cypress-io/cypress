@@ -8,7 +8,7 @@ const plugin: CodegenPlugin<any> = {
     const typeMap: string[] = []
 
     for (const [typeName, type] of Object.entries(typesMap)) {
-      if (!typeName.startsWith('__') && isObjectType(type) || isInterfaceType(type)) {
+      if ((!typeName.startsWith('__') && isObjectType(type)) || isInterfaceType(type)) {
         typeMap.push(`  ${typeName}: ${typeName},`)
       }
     }

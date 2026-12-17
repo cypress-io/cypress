@@ -51,7 +51,8 @@ const toScrollIntoViewOptions = (scrollBehavior) => {
 }
 
 const getPositionFromArguments = function (positionOrX, y, options) {
-  let position; let x
+  let position
+  let x
 
   if (_.isObject(positionOrX)) {
     options = positionOrX
@@ -159,7 +160,7 @@ const ensureIsDescendent = ($el1, $el2, name: string, onFail) => {
     // when an element inside a shadow root is covered by its shadow host
     if (
       $dom.isWithinShadowRoot($el1.get(0)) &&
-        $el1.get(0).getRootNode() === $el2?.get(0).shadowRoot
+      $el1.get(0).getRootNode() === $el2?.get(0).shadowRoot
     ) {
       return
     }
@@ -411,7 +412,7 @@ const ensureNotAnimating = function (cy, $el, coordsHistory, animationDistanceTh
   // if we dont have at least 2 points, we throw this error to force a
   // retry, which will get us another point.
   // this error is purposefully generic because if the actionability
-  //check times out, this error is the one displayed to the user and
+  // check times out, this error is the one displayed to the user and
   // saying something like "coordsHistory must be at least 2 sets
   // of coords" is not very useful.
   // that would only happen if the actionability check times out, which

@@ -1,10 +1,11 @@
-import * as t from '@babel/types'
+import type * as t from '@babel/types'
 import traverse from '@babel/traverse'
 import fs from 'fs-extra'
 import dedent from 'dedent'
 import path from 'path'
 import debugLib from 'debug'
 import { parse, print } from 'recast'
+import * as typescriptParser from 'recast/parsers/typescript'
 
 import { addToCypressConfigPlugin } from './addToCypressConfigPlugin'
 import type { ASTComponentDefinitionConfig } from './astConfigHelpers'
@@ -44,7 +45,7 @@ const debug = debugLib('cypress:config:addToCypressConfig')
 export async function addToCypressConfig (filePath: string, code: string, toAdd: t.ObjectProperty) {
   try {
     const ast = parse(code, {
-      parser: require('recast/parsers/typescript'),
+      parser: typescriptParser,
     })
 
     traverse(ast, addToCypressConfigPlugin(toAdd).visitor)
@@ -53,32 +54,6 @@ export async function addToCypressConfig (filePath: string, code: string, toAdd:
   } catch (e: any) {
     debug(`Error adding properties to %s: %s`, filePath, e.stack)
     throw new Error(`Unable to automerge with the config file`, { cause: e })
-  }
-}
-
-interface AddProjectIdToCypressConfigOptions {
-  filePath: string
-  projectId: string
-}
-
-export async function addProjectIdToCypressConfig (options: AddProjectIdToCypressConfigOptions) {
-  try {
-    const result = await fs.readFile(options.filePath, 'utf8')
-    const toPrint = await addToCypressConfig(options.filePath, result, t.objectProperty(
-      t.identifier('projectId'),
-      t.identifier(options.projectId),
-    ))
-
-    await fs.writeFile(options.filePath, maybeFormatWithPrettier(toPrint, options.filePath))
-
-    return {
-      result: 'MERGED',
-    }
-  } catch (e) {
-    return {
-      result: 'NEEDS_MERGE',
-      error: e,
-    }
   }
 }
 
@@ -116,7 +91,7 @@ export async function addTestingTypeToCypressConfig (options: AddTestingTypeToCy
     // gracefully by adding some default code to use as the AST here, based on the extension
     if (!result || result.trim() === '') {
       resultStatus = 'ADDED'
-      result = getEmptyCodeBlock({ outputType: pathExt as OutputExtension, isProjectUsingESModules: options.isProjectUsingESModules, projectRoot: options.projectRoot })
+      result = getEmptyCodeBlock({ useEsm: emptyConfigUsesEsm(pathExt, options.isProjectUsingESModules), projectRoot: options.projectRoot })
     }
 
     const toPrint = await addToCypressConfig(options.filePath, result, toAdd)
@@ -152,13 +127,27 @@ export function defineConfigAvailable (projectRoot: string) {
   }
 }
 
-type OutputExtension = '.ts' | '.mjs' | '.js'
+// `.mjs` and `.mts` get `import`/`export default`, and `.cjs` and `.cts` get
+// `require`/`module.exports`, whatever the package.json `type`, because Node.js
+// always loads those extensions that way. A `.ts` config also gets ESM syntax,
+// which TypeScript compiles to either module system.
+function emptyConfigUsesEsm (extension: string, isProjectUsingESModules: boolean) {
+  if (extension === '.mjs' || extension === '.mts') {
+    return true
+  }
+
+  if (extension === '.cjs' || extension === '.cts') {
+    return false
+  }
+
+  return extension === '.ts' || isProjectUsingESModules
+}
 
 // Necessary to handle the edge case of them deleting the contents of their Cypress
 // config file, just before we merge in the testing type
-function getEmptyCodeBlock ({ outputType, isProjectUsingESModules, projectRoot }: { outputType: OutputExtension, isProjectUsingESModules: boolean, projectRoot: string }) {
+function getEmptyCodeBlock ({ useEsm, projectRoot }: { useEsm: boolean, projectRoot: string }) {
   if (defineConfigAvailable(projectRoot)) {
-    if (outputType === '.ts' || outputType === '.mjs' || isProjectUsingESModules) {
+    if (useEsm) {
       return dedent`
         import { defineConfig } from 'cypress'
 
@@ -173,7 +162,7 @@ function getEmptyCodeBlock ({ outputType, isProjectUsingESModules, projectRoot }
     `
   }
 
-  if (outputType === '.ts' || outputType === '.mjs' || isProjectUsingESModules) {
+  if (useEsm) {
     return dedent`
       export default {}
     `

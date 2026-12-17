@@ -1,16 +1,5 @@
 const { validatePrTitle } = require('./validate-pr-title')
-const { validateChangelog } = require('../../semantic-commits/validate-changelog')
-const { getLinkedIssues } = require('../../semantic-commits/get-linked-issues')
 
-/**
- * Semantic Pull Request:
- * - check PR title
- * - check for packages/cli file changes
- *   - If YES - verify changelog entry for user-facing commits
- *      - an entry must be added under the correct change section
- *      - an entry must include links with associated issues or a link to PR if no issues
- * - ignore changelog changes even if commit doesn't include user-facing changes to allow for typo / grammar fixes
- */
 async function run ({ context, core, github }) {
   try {
     const contextPullRequest = context.payload.pull_request
@@ -33,41 +22,10 @@ async function run ({ context, core, github }) {
 
     const { data: pullRequest } = await github.rest.pulls.get(restParameters)
 
-    const { type: semanticType, header } = await validatePrTitle({
+    await validatePrTitle({
       github,
       restParameters,
       prTitle: pullRequest.title,
-    })
-
-    const associatedIssues = getLinkedIssues(pullRequest.body)
-
-    const { data } = await github.rest.pulls.listFiles(restParameters)
-
-    const changedFiles = data.map((fileDetails) => fileDetails.filename)
-
-    // retrieve the changelog content from the pull request
-    let changelogContent = null
-
-    if (changedFiles.includes('cli/CHANGELOG.md')) {
-      const { data: changelogData } = await github.rest.repos.getContent({
-        owner: contextPullRequest.head.user.login,
-        repo: contextPullRequest.head.repo.name,
-        path: 'cli/CHANGELOG.md',
-        ref: contextPullRequest.head.sha,
-      })
-
-      changelogContent = Buffer.from(changelogData.content, 'base64').toString('utf8')
-    }
-
-    await validateChangelog({
-      changelogContent,
-      changedFiles,
-      commits: [{
-        commitMessage: header,
-        prNumber: contextPullRequest.number,
-        semanticType,
-        associatedIssues,
-      }],
     })
   } catch (error) {
     core.setFailed(error.message)

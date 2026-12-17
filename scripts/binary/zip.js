@@ -2,7 +2,7 @@ const Promise = require('bluebird')
 const os = require('os')
 const execa = require('execa')
 const path = require('path')
-const la = require('lazy-ass')
+const assert = require('assert')
 const fs = require('fs')
 const { filesize } = require('filesize')
 
@@ -135,8 +135,8 @@ const renameFolder = function (src) {
 // resolves with zipped filename
 const linuxZip = function (src, dest) {
   // in Linux switch to the folder containing source folder
-  la(path.isAbsolute(src), 'source path should be absolute', src)
-  la(path.isAbsolute(dest), 'destination path should be absolute', dest)
+  assert(path.isAbsolute(src), `source path should be absolute: ${src}`)
+  assert(path.isAbsolute(dest), `destination path should be absolute: ${dest}`)
 
   // on Linux, make sure the folder name is "Cypress" first
   return renameFolder(src)

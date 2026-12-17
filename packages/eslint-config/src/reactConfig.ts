@@ -1,4 +1,5 @@
 import type { Linter } from 'eslint'
+import vue from 'eslint-plugin-vue'
 
 const isObject = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null
@@ -7,7 +8,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => {
 /**
  * React rules, from `@eslint-react/eslint-plugin`'s `recommended-typescript`.
  * Add the block it returns after `baseConfig`, scoped to the workspace's React
- * files. Vue packages write components in Vue JSX, which React rules misread,
+ * files. Vue JSX is still written in `.tsx` files, and React rules misread it,
  * so the rules are opt-in rather than part of `baseConfig`.
  */
 export const reactConfig = (files: string[]): Linter.Config => {
@@ -52,6 +53,35 @@ export const reactConfig = (files: string[]): Linter.Config => {
       // APIs rather than a misuse of them
       '@eslint-react/no-children-only': 'off',
       '@eslint-react/no-clone-element': 'off',
+    },
+  }
+}
+
+/**
+ * `vueJsxIds` in `packages/frontend-shared/vite.config.mjs` compiles these
+ * names as Vue JSX rather than React, and each Vue package's `tsconfig.json`
+ * and `tsconfig.react.json` type-check them as Vue, so change them together.
+ */
+const vueJsxFiles = ['**/*.vue.tsx', '**/*.vue.cy.tsx', '**/*.vue.spec.tsx']
+
+/**
+ * `reactConfig` for the Vue packages, app, launchpad and frontend-shared, which
+ * hold React and Vue JSX side by side: React rules for every `.tsx` file except
+ * the Vue JSX ones.
+ */
+export const frontendReactConfig = (): Linter.Config => {
+  const react = reactConfig(['**/*.tsx'])
+
+  return {
+    ...react,
+    name: '@packages/eslint-config/frontend-react',
+    ignores: vueJsxFiles,
+    rules: {
+      // eslint-plugin-vue's preset applies its script rules to every file, not
+      // only `.vue`, so without this React components would be checked for
+      // Vue's component options, render functions and refs
+      ...Object.fromEntries(Object.keys(vue.rules).map((ruleId) => [`vue/${ruleId}`, 'off'] as const)),
+      ...react.rules,
     },
   }
 }

@@ -119,7 +119,7 @@ function _getFakeClientResponse (opts: {
   }
   body: string
 }) {
-  const clientResponse = new IncomingMessage(new Socket)
+  const clientResponse = new IncomingMessage(new Socket())
 
   // be nice and infer this content-type for the user
   if (!caseInsensitiveGet(opts.headers || {}, 'content-type') && isHtml(opts.body)) {

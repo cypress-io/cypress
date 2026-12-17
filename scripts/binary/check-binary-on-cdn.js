@@ -109,7 +109,7 @@ const checkIfBinaryExistsOnCdn = async (args = process.argv) => {
 
 module.exports = { checkIfBinaryExistsOnCdn }
 
-if (!module.parent) {
+if (require.main === module) {
   checkIfBinaryExistsOnCdn().catch((err) => {
     console.error(err)
     process.exit(1)

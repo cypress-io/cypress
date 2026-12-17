@@ -1,4 +1,4 @@
-const la = require('lazy-ass')
+const assert = require('assert')
 const fs = require('fs-extra')
 const _ = require('lodash')
 const glob = require('glob')
@@ -136,7 +136,7 @@ const testStaticAssets = async (buildResourcePath) => {
 }
 
 const testPackageStaticAssets = async (options = {}) => {
-  la(options.assetGlob, 'missing resourcePath')
+  assert(options.assetGlob, 'missing resourcePath')
   const opts = _.defaults(options, {
     assetGlob: '',
     goodStrings: [],
@@ -153,7 +153,7 @@ const testPackageStaticAssets = async (options = {}) => {
     opts.goodStrings.forEach((str) => {
       const [passed, count, atLeast] = includesString(fileStr, str)
 
-      la(passed, stripIndent`
+      assert(passed, stripIndent`
       Error in ${path}: expected to find at least ${atLeast} strings of ${chalk.bold(str)}
       contained: ${count}
     `)
@@ -162,27 +162,27 @@ const testPackageStaticAssets = async (options = {}) => {
     opts.badStrings.forEach((str) => {
       const [passed, count, atLeast] = includesString(fileStr, str)
 
-      la(!passed, stripIndent`
+      assert(!passed, stripIndent`
         Error in ${path}: expected ${chalk.bold('not')} to find more than ${atLeast - 1} strings of ${chalk.bold(str)}
         contained: ${count}
       `)
     })
 
     opts.testAssetStrings.forEach(([testFn, errorMsg]) => {
-      la(testFn(fileStr), `Error in ${path}: ${errorMsg}`)
+      assert(testFn(fileStr), `Error in ${path}: ${errorMsg}`)
     })
 
     const lineCount = (fileStr.match(/\n/g) || '').length + 1
 
     if (opts.minLineCount) {
-      la(lineCount > opts.minLineCount, stripIndent`
+      assert(lineCount > opts.minLineCount, stripIndent`
       Error in ${chalk.red(path)}: Detected this file was minified, having fewer than ${opts.minLineCount} lines of code.
       Minified code takes longer to inspect in browser Devtools, so we should leave it un-minified.
       `)
     }
 
     if (opts.maxLineCount) {
-      la(lineCount <= opts.maxLineCount, stripIndent`
+      assert(lineCount <= opts.maxLineCount, stripIndent`
       Error in ${chalk.red(path)}: Detected this file was not minified, having more than ${opts.maxLineCount} lines of code.
       Check that build.minify is set in makeConfig in packages/frontend-shared/vite.config.mjs.
       `)
@@ -191,7 +191,7 @@ const testPackageStaticAssets = async (options = {}) => {
     return path
   })
 
-  la(!!foundAssets.length, stripIndent`
+  assert(!!foundAssets.length, stripIndent`
   expected assets to be found in ${chalk.green(opts.assetGlob)}
   `)
 }

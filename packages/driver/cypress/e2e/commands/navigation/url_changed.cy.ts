@@ -342,6 +342,7 @@ describe('src/cy/commands/navigation', () => {
     })
 
     describe('history.pushState', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits url:changed event', (done) => {
         let times = 1
 
@@ -354,6 +355,8 @@ describe('src/cy/commands/navigation', () => {
             expect(url).to.eq('http://localhost:3500/fixtures/pushState.html')
             Cypress.removeListener('url:changed', listener)
             done()
+
+            return
           }
 
           times++
@@ -399,6 +402,7 @@ describe('src/cy/commands/navigation', () => {
     })
 
     describe('history.replaceState', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits url:changed event', (done) => {
         let times = 1
 
@@ -411,6 +415,8 @@ describe('src/cy/commands/navigation', () => {
             expect(url).to.eq('http://localhost:3500/fixtures/replaceState.html')
             Cypress.removeListener('url:changed', listener)
             done()
+
+            return
           }
 
           times++
@@ -453,6 +459,36 @@ describe('src/cy/commands/navigation', () => {
           })
         })
       })
+    })
+  })
+
+  describe('a url:changed listener that throws on the blank page between tests', () => {
+    const throwOnBlank = (url) => {
+      if (url === '') {
+        throw new Error('listener threw on the blank page')
+      }
+    }
+
+    it('registers the listener', () => {
+      Cypress.on('url:changed', throwOnBlank)
+
+      cy.visit('/fixtures/generic.html')
+    })
+
+    it('still runs the next test', () => {
+      Cypress.removeListener('url:changed', throwOnBlank)
+    })
+
+    it('fails the test when the listener throws during cy.session()', (done) => {
+      Cypress.on('url:changed', throwOnBlank)
+
+      cy.on('fail', (err) => {
+        Cypress.removeListener('url:changed', throwOnBlank)
+        expect(err.message).to.contain('listener threw on the blank page')
+        done()
+      })
+
+      cy.session('url-changed-listener-throws', () => {})
     })
   })
 })

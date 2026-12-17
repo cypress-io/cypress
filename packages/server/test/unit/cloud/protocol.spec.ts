@@ -76,6 +76,16 @@ describe('lib/cloud/protocol', () => {
     mockPutProtocolArtifact.mockReset()
   })
 
+  describe('.prepareProtocol', () => {
+    // The SHA-256 is `mjl9xRolwjdsF69oLsnGXMOA0UZ8EAU/6hU+TqMZMgE=` in standard
+    // base64, so the expected hash covers dropped padding and the `-` and `_` alphabet
+    it('records the capture hash as the unpadded base64url SHA-256 of the script', async () => {
+      await protocolManager.prepareProtocol('module.exports = { AppCaptureProtocol: class AppCaptureProtocol {} }\n', protocolManager['options'])
+
+      expect(protocolManager['_captureHash']).toBe('mjl9xRolwjdsF69oLsnGXMOA0UZ8EAU_6hU-TqMZMgE')
+    })
+  })
+
   it('should be able to connect to the browser', async () => {
     const mockCdpClient = new TestClient()
 

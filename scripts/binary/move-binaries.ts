@@ -2,12 +2,12 @@ import _ from 'lodash'
 
 import { s3helpers } from './s3-api'
 const debug = require('debug')('cypress:binary')
-import la from 'lazy-ass'
+import assert from 'assert'
 import is from 'check-more-types'
 
 import minimist from 'minimist'
 import pluralize from 'pluralize'
-import confirm from 'inquirer-confirm'
+import { createInterface } from 'node:readline/promises'
 import uploadUtils from './util/upload'
 import { getUploadDirForPlatform } from './upload-build-artifact'
 import { zipName, getFullUploadPath } from './upload'
@@ -40,6 +40,10 @@ interface CommitAndBuild {
 interface Desktop {
   s3zipPath: string
   platformArch: platformArch
+}
+
+interface LastBuild extends Desktop {
+  destinationPath: string
 }
 
 /**
@@ -89,10 +93,17 @@ export const findBuildByCommit = (commit: commit, s3paths: string[]) => {
  */
 export const prompts = {
   async shouldCopy () {
-    await confirm({
-      question: 'Would you like to proceed? This will overwrite existing files',
-      default: false,
-    })
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+
+    try {
+      const answer = await rl.question('Would you like to proceed? This will overwrite existing files (y/N) ')
+
+      if (!['y', 'yes'].includes(answer.trim().toLowerCase())) {
+        throw new Error('Copying was not confirmed')
+      }
+    } finally {
+      rl.close()
+    }
   },
 }
 
@@ -114,6 +125,7 @@ export const moveBinaries = async (args = []) => {
 
   const options = minimist(args.slice(2), {
     string: supportedOptions,
+    boolean: ['replace'],
     alias: {
       commit: ['sha'],
       version: ['v'],
@@ -122,8 +134,8 @@ export const moveBinaries = async (args = []) => {
 
   debug('moveBinaries with options %o', options)
 
-  la(is.commitId(options.commit), 'missing or invalid commit SHA', options)
-  la(is.semver(options.version), 'missing version to collect', options)
+  assert(is.commitId(options.commit), `missing or invalid commit SHA: ${options.commit}`)
+  assert(is.semver(options.version), `missing version to collect: ${options.version}`)
 
   const releaseOptions: ReleaseInformation = {
     commit: options.commit,
@@ -139,7 +151,8 @@ export const moveBinaries = async (args = []) => {
   const s3 = s3helpers.makeS3(credentials)
 
   // found s3 paths with last build for same commit for all platforms
-  const lastBuilds: Desktop[] = []
+  const lastBuilds: LastBuild[] = []
+  const conflicts: string[] = []
 
   let platforms: platformArch[] = uploadUtils.getValidPlatformArchs() as platformArch[]
 
@@ -147,15 +160,14 @@ export const moveBinaries = async (args = []) => {
     const onlyPlatform = options.platformArch
 
     console.log('only moving single platform %s', onlyPlatform)
-    la(uploadUtils.isValidPlatformArch(onlyPlatform), 'invalid platform-arch', onlyPlatform)
+    assert(uploadUtils.isValidPlatformArch(onlyPlatform), `invalid platform-arch: ${onlyPlatform}`)
     platforms = platforms.filter((p) => p === onlyPlatform)
   }
 
-  la(platforms.length, 'no platforms to move', platforms)
+  assert(platforms.length, 'no platforms to move')
 
   for (const platformArch of platforms) {
-    la(uploadUtils.isValidPlatformArch(platformArch),
-      'invalid platform arch', platformArch)
+    assert(uploadUtils.isValidPlatformArch(platformArch), `invalid platform arch: ${platformArch}`)
 
     const uploadDir = getUploadDirForPlatform({
       version: releaseOptions.version,
@@ -186,10 +198,27 @@ export const moveBinaries = async (args = []) => {
 
     await s3helpers.verifyZipFileExists(s3zipPath, aws.bucket, s3)
 
+    const destinationPath = getFullUploadPath({
+      folder: aws.folder,
+      version: releaseOptions.version,
+      platformArch,
+      name: zipName,
+    })
+    const existing = await s3helpers.findUserMetadata(aws.bucket, destinationPath, s3)
+
+    if (existing && existing.commit !== releaseOptions.commit) {
+      conflicts.push(`${destinationPath} is from ${existing.commit ? `commit ${existing.commit}` : 'an unknown commit'}`)
+    }
+
     lastBuilds.push({
       platformArch,
       s3zipPath,
+      destinationPath,
     })
+  }
+
+  if (conflicts.length && !options.replace) {
+    throw new Error(`${releaseOptions.version} already has binaries from another build, so nothing was copied:\n${conflicts.join('\n')}\nPass --replace to overwrite them with commit ${releaseOptions.commit}.`)
   }
 
   console.log('Copying %s for commit %s',
@@ -200,9 +229,8 @@ export const moveBinaries = async (args = []) => {
   try {
     await prompts.shouldCopy()
   } catch (e) {
-    console.log('Copying has been canceled')
-
-    return
+    // Fails the command, so scripts that run it stop instead of continuing without the binaries.
+    throw new Error('Copying has been canceled', { cause: e })
   }
 
   console.log('Copying ...')
@@ -211,18 +239,12 @@ export const moveBinaries = async (args = []) => {
   const testRunners: Desktop[] = []
 
   for (const lastBuild of lastBuilds) {
-    const options = {
-      folder: aws.folder,
-      version: releaseOptions.version,
-      platformArch: lastBuild.platformArch,
-      name: zipName,
-    }
-    const destinationPath = getFullUploadPath(options)
+    const { destinationPath } = lastBuild
 
     console.log('copying test runner %s to %s', lastBuild.platformArch, destinationPath)
 
     await s3helpers.copyS3(lastBuild.s3zipPath, destinationPath, aws.bucket,
-      'application/zip', 'public-read', s3)
+      'application/zip', 'public-read', s3, { commit: releaseOptions.commit })
 
     testRunners.push({
       platformArch: lastBuild.platformArch,
@@ -233,5 +255,5 @@ export const moveBinaries = async (args = []) => {
   await uploadUtils.purgeDesktopAppAllPlatforms(releaseOptions.version, zipName)
 
   // return all available information
-  return { lastBuilds, testRunners }
+  return { lastBuilds: lastBuilds.map(({ platformArch, s3zipPath }) => ({ platformArch, s3zipPath })), testRunners }
 }

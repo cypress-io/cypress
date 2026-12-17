@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderReporterHuman, renderReporterSpecHuman } from '../../../lib/tap/render/reporter'
 import type { TapReporterSpecView, TapReporterView } from '@packages/cypress-sessions'
@@ -10,7 +10,7 @@ process.env.TZ = 'UTC'
 
 // chalk's color level depends on where the suite runs, so strip any escape
 // codes before snapshotting — the assertions target the layout, not the colors.
-const renderPlain = (input: TapReporterView): string => stripAnsi(renderReporterHuman(input))
+const renderPlain = (input: TapReporterView): string => stripVTControlCharacters(renderReporterHuman(input))
 
 // Modeled on a real `reporter` result for the kitchensink network_requests
 // spec: three intercepts (one stubbed), before-each visit, event xhr rows,
@@ -171,7 +171,7 @@ describe('lib/tap/render/reporter', () => {
 })
 
 describe('lib/tap/render/reporter spec overview', () => {
-  const renderSpecPlain = (input: TapReporterSpecView): string => stripAnsi(renderReporterSpecHuman(input))
+  const renderSpecPlain = (input: TapReporterSpecView): string => stripVTControlCharacters(renderReporterSpecHuman(input))
 
   const emptyStats = { passed: 0, failed: 0, pending: 0, skipped: 0 }
 

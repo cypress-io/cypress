@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import path from 'path'
-import base64url from 'base64url'
 
 type ExecCallback = (err: Error | null, result?: { stdout: string, stderr: string }) => void
 type ExecMock = (cmd: string, optionsOrCallback?: { maxBuffer?: number } | ExecCallback, callback?: ExecCallback) => void
@@ -59,10 +58,10 @@ const maxBufferError = (cmd: string) => {
 describe.skipIf(process.platform === 'win32')('lib/cloud/environment exec errors', () => {
   beforeEach(() => {
     vi.stubEnv('CYPRESS_API_URL', undefined)
-    vi.stubEnv('CYPRESS_ENV_DEPENDENCIES', base64url.encode(JSON.stringify({
+    vi.stubEnv('CYPRESS_ENV_DEPENDENCIES', Buffer.from(JSON.stringify({
       maybeCheckProcessTreeIfPresent: ['foo'],
       neverCheckProcessTreeIfPresent: ['bar'],
-    })))
+    })).toString('base64url'))
   })
 
   afterEach(() => {

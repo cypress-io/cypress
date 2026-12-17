@@ -1,29 +1,36 @@
-# [@[secure]/react-v10.0.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/react-v10.0.0...@[secure]/react-v10.0.1) (2026-09-28)
+# [@cypress/react-v10.0.2](https://github.com/cypress-io/cypress/compare/@cypress/react-v10.0.1...@cypress/react-v10.0.2) (2026-12-08)
 
-# [@[secure]/react-v10.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/react-v9.0.2...@[secure]/react-v10.0.0) (2026-08-26)
+
+### Dependency Updates
+
+* update axios to 1.22.0 ([#35714](https://github.com/cypress-io/cypress/issues/35714)) ([3f13bbe](https://github.com/cypress-io/cypress/commit/3f13bbecbbff3d8df1fc1e77c27e2028f9118e6c))
+
+# [@cypress/react-v10.0.1](https://github.com/cypress-io/cypress/compare/@cypress/react-v10.0.0...@cypress/react-v10.0.1) (2026-09-28)
+
+# [@cypress/react-v10.0.0](https://github.com/cypress-io/cypress/compare/@cypress/react-v9.0.2...@cypress/react-v10.0.0) (2026-08-26)
 
 
 ### breaking
 
-* release version 10.0.0 of @[secure]/react ([5b8d317](https://github.com/[secure]-io/[secure]/commit/5b8d3171cff89f868611fb202e993a0692abc377))
-* remove `Cypress.env()` API, `env` testConfig override, and `allowCypressEnv` config option ([#33963](https://github.com/[secure]-io/[secure]/issues/33963)) ([e4fd8ad](https://github.com/[secure]-io/[secure]/commit/e4fd8ade91d832e80b3d18b612ca006ea7ba8fc5)), closes [project-base#getConfig](https://github.com/project-base/issues/getConfig)
+* release version 10.0.0 of @cypress/react ([5b8d317](https://github.com/cypress-io/cypress/commit/5b8d3171cff89f868611fb202e993a0692abc377))
+* remove `Cypress.env()` API, `env` testConfig override, and `allowCypressEnv` config option ([#33963](https://github.com/cypress-io/cypress/issues/33963)) ([e4fd8ad](https://github.com/cypress-io/cypress/commit/e4fd8ade91d832e80b3d18b612ca006ea7ba8fc5)), closes [project-base#getConfig](https://github.com/project-base/issues/getConfig)
 
 
 ### BREAKING CHANGES
 
 * Cypress.env() has been removed. Use Cypress.expose() for
-values that need to be accessible in the [secure], or cy.env() to read
+values that need to be accessible in the browser, or cy.env() to read
 server-side environment variables.
 
 env is no longer a valid key in per-test or suite config overrides. Test
-config overrides execute only in the [secure], so env values could never be
+config overrides execute only in the browser, so env values could never be
 applied via the server. Use expose: { KEY: value } as the direct replacement.
 
 allowCypressEnv has been removed from config. If the option is still present
-in a project's [secure].config, Cypress will warn the user to remove it.
+in a project's cypress.config, Cypress will warn the user to remove it.
 
-Also bumps @percy/[secure] to 3.1.8 for Cypress.expose() compatibility, removes
-env: {} from the [secure]-tests.ts type test, restores correct formatting and
+Also bumps @percy/cypress to 3.1.8 for Cypress.expose() compatibility, removes
+env: {} from the cypress-tests.ts type test, restores correct formatting and
 trailing newline state in pristine scaffold snapshot files, and adds a root
 .eslintignore to prevent lint-staged from reformatting those snapshot files.
 
@@ -31,9 +38,9 @@ Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>
 
 * fix: compute isInteractive server-side for simulate-open-mode
 
-HtmlDataSource strips cfg.env before serializing config to the [secure],
+HtmlDataSource strips cfg.env before serializing config to the browser,
 so the driver cannot read INTERNAL_SIMULATE_OPEN_MODE from env. Compute
-* update build target of @[secure]/react from es6 to es2022
+* update build target of @cypress/react from es6 to es2022
 
 # [@cypress/react-v9.0.2](https://github.com/cypress-io/cypress/compare/@cypress/react-v9.0.1...@cypress/react-v9.0.2) (2026-04-13)
 

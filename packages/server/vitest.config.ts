@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
+    globalSetup: ['@packages/vitest-setup/sanitize-env'],
     name: '@packages/server',
     environment: 'node',
     globals: true,
@@ -17,7 +18,6 @@ export default defineConfig({
     },
     poolOptions: {
       forks: {
-        // Match the mocha runner's header limit (test/scripts/run.js)
         execArgv: ['--max-http-header-size=1048576'],
       },
     },

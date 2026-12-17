@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import { renderSessionsHuman } from '../../../lib/tap/render/sessions'
 import type { TapSessionSummary } from '../../../lib/tap/commands/sessions'
 
-const render = (sessions: TapSessionSummary[]): string => stripAnsi(renderSessionsHuman(sessions))
+const render = (sessions: TapSessionSummary[]): string => stripVTControlCharacters(renderSessionsHuman(sessions))
 
 describe('lib/tap/render/sessions', () => {
   it('renders a padded table; missing testing type and detached browser show a dash', () => {

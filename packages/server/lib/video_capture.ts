@@ -5,9 +5,10 @@ import ffmpeg from 'fluent-ffmpeg'
 import stream from 'stream'
 import Bluebird from 'bluebird'
 import { path as ffmpegPath } from '@ffmpeg-installer/ffmpeg'
-import BlackHoleStream from 'black-hole-stream'
 import { fs } from './util/fs'
 import type { ProcessOptions, WriteVideoFrame } from '@packages/types'
+import sizeOf from 'image-size'
+import { FINAL_FRAME_HOLD_FILTER } from './video_filters'
 
 const debug = Debug('cypress:server:video')
 const debugVerbose = Debug('cypress-verbose:server:video')
@@ -62,39 +63,6 @@ export function generateFfmpegChaptersConfig (tests) {
   return `;FFMETADATA1\n${configString}`
 }
 
-export function getMsFromDuration (duration) {
-  return utils.timemarkToSeconds(duration) * 1000
-}
-
-type CodecData = {
-  format: string
-  audio: string
-  audio_details: string
-  video: string
-  video_details: string
-  duration: string
-}
-
-export function getCodecData (src): Bluebird<CodecData> {
-  return new Bluebird<CodecData>((resolve, reject) => {
-    return ffmpeg()
-    .on('stderr', (stderr) => {
-      return debug('get codecData stderr log %o', { message: stderr })
-    }).on('codecData', resolve)
-    .input(src)
-    .format('null')
-    .output(new BlackHoleStream())
-    .run()
-  }).tap((data) => {
-    return debug('codecData %o', {
-      src,
-      data,
-    })
-  }).tapCatch((err) => {
-    return debug('getting codecData failed', { err })
-  })
-}
-
 export type StartOptions = {
   // Path to write video to.
   videoName: string
@@ -112,6 +80,7 @@ export function start (options: StartOptions) {
   let skippedFramesCount = 0
   let writtenFramesCount = 0
   let startedVideoCapture: Date
+  let firstFrame: Buffer | undefined
 
   _.defaults(options, {
     onError () {},
@@ -148,13 +117,13 @@ export function start (options: StartOptions) {
 
   const lengths = {}
 
-  const writeVideoFrame: WriteVideoFrame = function (data) {
+  const writeVideoFrame: WriteVideoFrame = function (data, frameOptions) {
     // make sure we haven't ended
     // our stream yet because paint
     // events can linger beyond
     // finishing the actual video
     if (doneCapturing) {
-      return
+      return false
     }
 
     // when `data` is empty, it is sent as an empty Buffer (`<Buffer >`)
@@ -165,7 +134,7 @@ export function start (options: StartOptions) {
     if (_.isEmpty(data)) {
       debugFrames('empty chunk received %o', data)
 
-      return
+      return false
     }
 
     if (options.webmInput) {
@@ -174,36 +143,52 @@ export function start (options: StartOptions) {
         // which would crash ffmpeg
         debugFrames('duplicate length frame received:', data.length)
 
-        return
+        return false
       }
 
       lengths[data.length] = true
+    }
+
+    if (frameOptions?.final && firstFrame && !options.webmInput) {
+      const { width, height } = sizeOf(data)
+      const expected = sizeOf(firstFrame)
+
+      if (width !== expected.width || height !== expected.height) {
+        debug('not writing final video frame: it is %dx%d but the video is %dx%d', width, height, expected.width, expected.height)
+
+        return false
+      }
     }
 
     writtenFramesCount++
 
     // the video's timeline begins at the first frame, so chapter timestamps must be measured from it
     if (writtenFramesCount === 1) {
-      startedVideoCapture = new Date
+      startedVideoCapture = new Date()
     }
 
     debugFrames('writing video frame')
 
-    if (wantsWrite) {
-      wantsWrite = pt.write(data)
-      if (!wantsWrite) {
+    if (wantsWrite || frameOptions?.final) {
+      firstFrame ??= data
+
+      if (!pt.write(data) && wantsWrite) {
         // ffmpeg stream isn't accepting data, so drop frames until the stream is ready to accept data
+        wantsWrite = false
         pt.once('drain', () => {
           debugFrames('video stream drained')
 
           wantsWrite = true
         })
       }
-    } else {
-      skippedFramesCount += 1
 
-      return debugFrames('skipping video frame %o', { skipped: skippedFramesCount })
+      return true
     }
+
+    skippedFramesCount += 1
+    debugFrames('skipping video frame %o', { skipped: skippedFramesCount })
+
+    return false
   }
 
   const startCapturing = () => {
@@ -217,7 +202,7 @@ export function start (options: StartOptions) {
       .on('start', (command) => {
         debug('capture started %o', { command })
 
-        startedVideoCapture = new Date
+        startedVideoCapture = new Date()
 
         return resolve({ cmd })
       }).on('codecData', (data) => {
@@ -244,9 +229,11 @@ export function start (options: StartOptions) {
         return ended.resolve()
       })
 
-      // this is to prevent the error "invalid data input" error
-      // when input frames have an odd resolution
-      .videoFilters(`crop='floor(in_w/2)*2:floor(in_h/2)*2'`)
+      .videoFilters([
+        // ffmpeg fails with "invalid data input" when a frame has an odd width or height
+        `crop='floor(in_w/2)*2:floor(in_h/2)*2'`,
+        FINAL_FRAME_HOLD_FILTER,
+      ])
 
       if (options.webmInput) {
         cmd

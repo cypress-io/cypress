@@ -219,7 +219,7 @@ export class ProjectBase extends EE {
       cfg.port = port
 
       // and set all the urls again
-      _.extend(cfg, config.setUrls(cfg))
+      _.extend(cfg, config.setUrls(cfg, this.testingType))
     }
 
     // The network path is per-launch and per-browser, so it is unknown here and
@@ -746,7 +746,7 @@ export class ProjectBase extends EE {
     return this._cfg
   }
 
-  // returns project config (user settings + defaults + cypress.config.{js,ts,mjs,cjs})
+  // returns project config (user settings + defaults + cypress.config.{js,ts,mjs,cjs,mts,cts})
   // with additional object "state" which are transient things like
   // window width and height, DevTools open or not, etc.
   getConfig (): Cfg {
@@ -762,8 +762,8 @@ export class ProjectBase extends EE {
 
     const hideRunnerUi = (
       (this.options?.args?.runnerUi === false ||
-      (isDefaultProtocolEnabled && this._cfg.isTextTerminal && !this.options?.args?.runnerUi)) &&
-      !simulateOpenMode
+        (isDefaultProtocolEnabled && this._cfg.isTextTerminal && !this.options?.args?.runnerUi)) &&
+        !simulateOpenMode
     )
 
     // hide the command log if explicitly requested or if we are hiding the runner

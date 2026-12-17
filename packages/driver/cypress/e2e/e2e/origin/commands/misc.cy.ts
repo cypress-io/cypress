@@ -8,7 +8,8 @@ context('cy.origin misc', { browser: '!webkit' }, () => {
 
   it('.focused()', () => {
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#button').click().focused().should('have.id', 'button')
+      cy.get('#button').click()
+      cy.focused().should('have.id', 'button')
     })
   })
 
@@ -72,7 +73,8 @@ context('cy.origin misc', { browser: '!webkit' }, () => {
 
     it('.focused()', () => {
       cy.origin('http://www.foobar.com:3500', () => {
-        cy.get('#button').click().focused()
+        cy.get('#button').click()
+        cy.focused()
       })
 
       cy.shouldWithTimeout(() => {

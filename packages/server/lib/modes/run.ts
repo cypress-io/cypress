@@ -21,7 +21,7 @@ import trash from '../util/trash'
 import { id as randomId } from '../util/random'
 import * as system from '../util/system'
 import { run as runChromePolicyCheck } from '../util/chrome_policy_check'
-import type { SpecWithRelativeRoot, SpecFile, TestingType, OpenProjectLaunchOpts, FoundBrowser, BrowserVideoController, VideoRecording, ProcessOptions, ProtocolManagerShape, AutomationCommands } from '@packages/types'
+import type { SpecWithRelativeRoot, SpecFile, TestingType, OpenProjectLaunchOpts, FoundBrowser, BrowserVideoController, FfmpegVideoControllerOptions, VideoRecording, ProcessOptions, ProtocolManagerShape, AutomationCommands } from '@packages/types'
 import type { Cfg, ProjectBase } from '../project-base'
 import type { Browser } from '../browsers/types'
 import type { Data } from '../util/fs'
@@ -48,7 +48,10 @@ let currentSetScreenshotMetadata: SetScreenshotMetadata
 let isRunCancelled = false
 
 const debug = Debug('cypress:server:run')
-const DELAY_TO_LET_VIDEO_FINISH_MS = 1000
+
+// A flush can stall, such as when Firefox's recorder stops sending chunks partway through a run.
+// Capture then ends with the frames that did arrive, so a stall costs each spec a second at most.
+export const VIDEO_FLUSH_TIMEOUT_MS = 1000
 
 // WebKit records video through Playwright, which ties each recording to a single page and only
 // finalizes the file when that page closes (https://github.com/cypress-io/cypress/issues/23815).
@@ -239,7 +242,7 @@ async function trashAssets (config: Cfg) {
   }
 }
 
-async function startVideoRecording (options: { previous?: VideoRecording, project: Project, spec: SpecWithRelativeRoot, videosFolder: string, overwrite: boolean }): Promise<VideoRecording> {
+export async function startVideoRecording (options: { previous?: VideoRecording, project: Project, spec: SpecWithRelativeRoot, videosFolder: string, overwrite: boolean }): Promise<VideoRecording> {
   if (!options.videosFolder) throw new Error('Missing videoFolder for recording')
 
   async function videoPath (ext: string, suffix: string = '') {
@@ -295,7 +298,7 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
   }
 
   let ffmpegController: BrowserVideoController
-  let _ffmpegOpts: Pick<videoCapture.StartOptions, 'webmInput'>
+  let _ffmpegOpts: FfmpegVideoControllerOptions | undefined
 
   const videoRecording: VideoRecording = {
     api: {
@@ -304,7 +307,7 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
       compressedVideoName,
       async useFfmpegVideoController (ffmpegOpts) {
         _ffmpegOpts = ffmpegOpts || _ffmpegOpts
-        ffmpegController = await videoCapture.start({ ...videoRecording.api, ..._ffmpegOpts })
+        ffmpegController = await videoCapture.start({ ...videoRecording.api, webmInput: _ffmpegOpts?.webmInput })
 
         // This wrapper enables re-binding writeVideoFrame to a new video stream when running in single-tab mode.
         const controllerWrap: BrowserVideoController = {
@@ -312,7 +315,14 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
           writeVideoFrame: function writeVideoFrameWrap (data) {
             if (!ffmpegController) throw new Error('missing ffmpegController in writeVideoFrameWrap')
 
-            ffmpegController.writeVideoFrame(data)
+            return ffmpegController.writeVideoFrame(data)
+          },
+          async flushFrames () {
+            // A flush that outlives its timeout must not write into the next spec's video, which
+            // single-tab mode records through this same wrapper
+            const flushingController = ffmpegController
+
+            await _ffmpegOpts?.flushFrames?.((data) => flushingController.writeVideoFrame(data, { final: true }))
           },
           get startedVideoCapture () {
             return ffmpegController.startedVideoCapture
@@ -629,6 +639,23 @@ function waitForSocketConnection (project: Project, id: string) {
   })
 }
 
+// https://github.com/cypress-io/cypress/issues/2370
+// The browser may not have sent a frame of the run's final state yet, so ask it for one before capture ends
+export async function flushVideoFrames (videoController: BrowserVideoController) {
+  if (!videoController.flushFrames) return
+
+  const span = telemetry.startSpan({ name: 'video:capture:flushFrames' })
+
+  try {
+    await Bluebird.resolve(videoController.flushFrames()).timeout(VIDEO_FLUSH_TIMEOUT_MS)
+    debug('flushed final video frames')
+  } catch (err) {
+    debug('flushing final video frames failed, ending capture with the frames received so far: %o', err)
+  }
+
+  span?.end()
+}
+
 async function waitForTestsToFinishRunning (options: { project: Project, browser: Browser, screenshots: ScreenshotMetadata[], videoCompression: number | boolean, exit: boolean, spec: SpecWithRelativeRoot, estimated: number, quiet: boolean, config: Cfg, shouldKeepTabOpen: boolean, isLastSpec: boolean, testingType: TestingType, videoRecording?: VideoRecording, protocolManager?: ProtocolManagerShape }) {
   if (globalThis.CY_TEST_MOCK?.waitForTestsToFinishRunning) return Promise.resolve(globalThis.CY_TEST_MOCK.waitForTestsToFinishRunning)
 
@@ -650,20 +677,12 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
   // Cypress Cloud told us to skip this spec
   const skippedSpec = results.skippedSpec
 
-  // https://github.com/cypress-io/cypress/issues/2370
-  // delay 1 second if we're recording a video to give
-  // the browser padding to render the final frames
-  // to avoid chopping off the end of the video
   const videoController = videoRecording?.controller
 
   debug('received videoController %o', { videoController })
 
   if (videoController && !skippedSpec) {
-    const span = telemetry.startSpan({ name: 'video:capture:delayToLetFinish' })
-
-    debug('delaying to extend video %o', { DELAY_TO_LET_VIDEO_FINISH_MS })
-    await Bluebird.delay(DELAY_TO_LET_VIDEO_FINISH_MS)
-    span?.end()
+    await flushVideoFrames(videoController)
   }
 
   if (screenshots) {

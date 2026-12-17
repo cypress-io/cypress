@@ -17,6 +17,10 @@ const debug = Debug('cypress:cli:tap')
 // double-buffer frames (`AUT Snapshot - N`) and the spec bridge (`Your Spec`).
 const AUT_FRAME_NAME_PREFIX = 'Your project:'
 
+// The experimental driver draws a snapshot in this frame over the AUT, which
+// keeps the live page underneath, rather than writing it into the AUT frame.
+const REMOTE_SNAPSHOT_FRAME_NAME_PREFIX = 'AUT Snapshot - remote:'
+
 // Three readers reject a malformed selector (the match counter, the DOM reader, and
 // the single-node lookup), and the app-side `resolve-selector` reports the same
 // condition over the wire — they must all say it the same way.
@@ -34,13 +38,13 @@ interface FrameNode {
   childFrames?: FrameNode[]
 }
 
-const findAutFrame = (node: FrameNode): { id: string, url: string } | undefined => {
-  if ((node.frame.name ?? '').startsWith(AUT_FRAME_NAME_PREFIX)) {
+const findFrame = (node: FrameNode, namePrefix: string): { id: string, url: string } | undefined => {
+  if ((node.frame.name ?? '').startsWith(namePrefix)) {
     return { id: node.frame.id, url: node.frame.url ?? '' }
   }
 
   for (const child of node.childFrames ?? []) {
-    const found = findAutFrame(child)
+    const found = findFrame(child, namePrefix)
 
     if (found) {
       return found
@@ -50,11 +54,33 @@ const findAutFrame = (node: FrameNode): { id: string, url: string } | undefined 
   return undefined
 }
 
+// The app hides the snapshot frame with `visibility` whenever it isn't showing one
+const isFrameVisible = async (client: CRI.Client, sessionId: string, frameId: string): Promise<boolean> => {
+  const { backendNodeId } = await client.DOM.getFrameOwner({ frameId }, sessionId)
+  const { object } = await client.DOM.resolveNode({ backendNodeId }, sessionId)
+
+  if (!object.objectId) {
+    return false
+  }
+
+  try {
+    const { result } = await client.Runtime.callFunctionOn({
+      objectId: object.objectId,
+      functionDeclaration: 'function () { return getComputedStyle(this).visibility === \'visible\' }',
+      returnByValue: true,
+    }, sessionId)
+
+    return result.value === true
+  } finally {
+    await client.Runtime.releaseObject({ objectId: object.objectId }, sessionId).catch(() => {})
+  }
+}
+
 /**
- * Locates the app-under-test frame within the runner page. Verified empirically:
- * the AUT is a same-process child frame of the runner-page target, so one
- * attached connection reaches it — no separate target attach. A pinned snapshot is
- * always same-super-domain, so it is reliably this child frame too.
+ * Locates the frame showing the app under test: the experimental driver's
+ * snapshot frame while it shows a snapshot, otherwise the AUT frame. Verified
+ * empirically: both are same-process child frames of the runner-page target, so
+ * one attached connection reaches them — no separate target attach.
  */
 export const resolveAutFrame = async (client: CRI.Client, sessionId: string): Promise<AutFrame> => {
   await client.Page.enable({}, sessionId)
@@ -62,10 +88,25 @@ export const resolveAutFrame = async (client: CRI.Client, sessionId: string): Pr
   // getFrameTree takes no params, so its typed signature is (sessionId?); CRI
   // routes the string arg to sessionId by type, not position.
   const { frameTree } = await client.Page.getFrameTree(sessionId)
-  const found = findAutFrame(frameTree as FrameNode)
+  const found = findFrame(frameTree as FrameNode, AUT_FRAME_NAME_PREFIX)
 
   if (!found) {
     throw new TapError('NO_AUT')
+  }
+
+  const snapshot = findFrame(frameTree as FrameNode, REMOTE_SNAPSHOT_FRAME_NAME_PREFIX)
+
+  const showsSnapshot = snapshot && await isFrameVisible(client, sessionId, snapshot.id).catch((err) => {
+    // the frame can be removed or navigated after the frame tree was read
+    debug('could not check the snapshot frame %o: %s', snapshot, err)
+
+    return false
+  })
+
+  if (snapshot && showsSnapshot) {
+    debug('resolved snapshot frame %o', snapshot)
+
+    return { frameId: snapshot.id }
   }
 
   debug('resolved AUT frame %o', found)

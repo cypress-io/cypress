@@ -1,4 +1,5 @@
 import fs from 'fs-extra'
+import { readdir } from 'fs/promises'
 import zlib from 'zlib'
 import auth from 'basic-auth'
 import bodyParser from 'body-parser'
@@ -11,8 +12,10 @@ import http from 'http'
 import methodOverride from 'method-override'
 import multer from 'multer'
 import path from 'path'
+import type { Server } from 'net'
 import Promise from 'bluebird'
 import { authCreds } from '../fixtures/auth_creds'
+import { DEFAULT_BASE_PORT, getPorts, shiftPorts } from './ports'
 
 // required rather than imported: @packages/https-proxy leaves its test directory out
 // of type checking, so importing this helper would pull its latent type errors into
@@ -27,10 +30,9 @@ type QueryRequest = express.Request<Record<string, string>, any, any, Record<str
 
 const PATH_TO_SERVER_PKG = path.dirname(require.resolve('@packages/server'))
 
-const httpPorts = [3500, 3501]
-const httpsPorts = [3502, 3503]
+const STATIC_ROOT = path.join(__dirname, '..')
 
-const createApp = (port) => {
+const createApp = (port: number, basePort: number, shiftedFixtures: Map<string, string>) => {
   const app = express()
 
   app.set('port', port)
@@ -422,7 +424,7 @@ const createApp = (port) => {
   })
 
   app.get('/aut-commands', async (req, res) => {
-    const script = (await fs.readFile(path.join(__dirname, '..', 'fixtures', 'aut-commands.js'))).toString()
+    const script = shiftPorts((await fs.readFile(path.join(__dirname, '..', 'fixtures', 'aut-commands.js'))).toString(), basePort)
 
     res.send(`
       <html>
@@ -502,32 +504,74 @@ const createApp = (port) => {
     res.send(buffer)
   })
 
-  app.use(express.static(path.join(__dirname, '..')))
+  shiftedFixtures.forEach((shifted, urlPath) => {
+    app.get(urlPath, (req, res) => {
+      res.type(path.extname(urlPath)).send(shifted)
+    })
+  })
+
+  app.use(express.static(STATIC_ROOT))
 
   app.use(errorhandler())
 
   return app
 }
 
-httpPorts.forEach((port) => {
-  const app = createApp(port)
-  const server = http.createServer(app)
-
-  return server.listen(app.get('port'), () => {
-    // eslint-disable-next-line no-console
-    return console.log('Express server listening on port', app.get('port'))
+const listen = (server: Server, port: number) => {
+  return new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, () => {
+      server.off('error', reject)
+      resolve()
+    })
   })
-})
+}
 
-// Have two HTTPS ports in order to test same-site cookie behavior in `cookie_behavior.cy.ts`
-// Cookies can be same site if the port is different, and we need a way to test this E2E
-// style to make sure we implement cookie handling correctly
-httpsPorts.forEach((port) => {
-  const httpsApp = createApp(port)
-  const httpsServer = createHttpsServer(httpsApp)
+// Keyed by URL path, holding only the served .html and .js files that mention a default port
+const loadShiftedFixtures = async (basePort: number) => {
+  const shiftedFixtures = new Map<string, string>()
 
-  return httpsServer.listen(port, () => {
+  if (basePort === DEFAULT_BASE_PORT) {
+    return shiftedFixtures
+  }
+
+  const files = await readdir(STATIC_ROOT, { recursive: true })
+
+  for (const file of files.filter((file) => /\.(?:html|js)$/.test(file))) {
+    const text = await fs.readFile(path.join(STATIC_ROOT, file), 'utf8')
+    const shifted = shiftPorts(text, basePort)
+
+    if (shifted !== text) {
+      shiftedFixtures.set(`/${file.split(path.sep).join('/')}`, shifted)
+    }
+  }
+
+  return shiftedFixtures
+}
+
+export const startServers = async (basePort: number) => {
+  const { http: httpPorts, https: httpsPorts } = getPorts(basePort)
+  const shiftedFixtures = await loadShiftedFixtures(basePort)
+  const servers = [
+    ...httpPorts.map((port) => ({ port, label: '', server: http.createServer(createApp(port, basePort, shiftedFixtures)) })),
+    // Have two HTTPS ports in order to test same-site cookie behavior in `cookie_behavior.cy.ts`
+    // Cookies can be same site if the port is different, and we need a way to test this E2E
+    // style to make sure we implement cookie handling correctly
+    ...httpsPorts.map((port) => ({ port, label: '(HTTPS)', server: createHttpsServer(createApp(port, basePort, shiftedFixtures)) })),
+  ]
+
+  try {
+    for (const { server, port } of servers) {
+      await listen(server, port)
+    }
+  } catch (err) {
+    servers.forEach(({ server }) => server.listening && server.close())
+
+    throw err
+  }
+
+  servers.forEach(({ port, label }) => {
     // eslint-disable-next-line no-console
-    return console.log('Express server listening on port', port, '(HTTPS)')
+    console.log('Express server listening on port', port, label)
   })
-})
+}

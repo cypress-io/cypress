@@ -8,6 +8,7 @@ import events from '../lib/events'
 import Collapsible from '../collapsible/collapsible'
 import Tag from '../lib/tag'
 import FlashOnClick from '../lib/flash-on-click'
+import { BanIcon } from '../lib/font-awesome-icons'
 
 interface SessionPanelProps {
   model: Record<string, SessionsModel>
@@ -63,7 +64,7 @@ const Sessions: React.FC<SessionPanelProps> = ({ model }) => {
               className="clear-sessions"
               onClick={() => events.emit('clear:all:sessions')}
             >
-              <span><i className="fas fa-ban" /> Clear All Sessions</span>
+              <span><BanIcon /> Clear All Sessions</span>
             </div>
           }
           contentClass='instrument-content session-content'

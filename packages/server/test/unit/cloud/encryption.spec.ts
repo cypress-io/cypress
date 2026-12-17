@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import * as jose from 'jose'
 import crypto from 'crypto'
 import * as encryption from '../../../lib/cloud/encryption'
@@ -23,6 +23,38 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
 })
 
 describe('encryption', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // Cypress Cloud decodes every field of the JWE. The header and iv are pinned
+  // to known values, and the iv is `Tg+yPHoN/yu1fneX` in standard base64, so it
+  // also covers the `-` and `_` alphabet. Passing a secret key leaves the iv as
+  // the only randomBytes call. The ciphertext and tag depend on zlib's output,
+  // so each is compared with its own bytes re-encoded by hand.
+  it('encodes each JWE field as unpadded base64url', async () => {
+    vi.spyOn(crypto, 'randomBytes').mockImplementationOnce(() => Buffer.from('4e0fb23c7a0dff2bb57e7797', 'hex'))
+
+    const { jwe } = await encryption.encryptRequest({
+      encrypt: true,
+      body: TEST_BODY,
+    }, {
+      publicKey,
+      secretKey: crypto.createSecretKey(Buffer.from('0c70d4ded32be0ec4fba9ed6916ee7a76b994fd5aea0bf46216e1a207c6c0ba5', 'hex')),
+    })
+
+    expect(jwe.protected).toBe('eyJhbGciOiJSU0EtT0FFUCIsImVuYyI6IkEyNTZHQ00iLCJ6aXAiOiJERUYifQ')
+    expect(jwe.iv).toBe('Tg-yPHoN_yu1fneX')
+
+    const toUnpaddedBase64url = (bytes: Buffer) => bytes.toString('base64').replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_')
+
+    expect(jwe.ciphertext).toBe(toUnpaddedBase64url(Buffer.from(jwe.ciphertext, 'base64url')))
+    expect(jwe.tag).toBe(toUnpaddedBase64url(Buffer.from(jwe.tag, 'base64url')))
+    // RSA-OAEP padding is random, so the wrapped key changes on every call.
+    // 256 bytes encode to 342 characters once the `==` padding is dropped.
+    expect(jwe.recipients[0].encrypted_key).toMatch(/^[\w-]{342}$/)
+  })
+
   it('encrypts payloads with encryptRequest', async () => {
     const { jwe, secretKey } = await encryption.encryptRequest({
       encrypt: true,

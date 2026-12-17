@@ -10,12 +10,12 @@ export const bothUrlsMatchAndOneHasHash = (current, remote, eitherShouldHaveHash
   const urlHasHash = eitherShouldHaveHash ? (remoteHasHash || currentHasHash) : remoteHasHash
 
   return urlHasHash &&
-  // both must have the same origin
-  current.origin === remote.origin &&
+    // both must have the same origin
+    current.origin === remote.origin &&
     // both must have the same pathname
     current.pathname === remote.pathname &&
-      // both must have the same query params
-      current.search === remote.search
+    // both must have the same query params
+    current.search === remote.search
 }
 
 export const historyNavigationTriggeredHashChange = (state): boolean => {

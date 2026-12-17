@@ -5,6 +5,7 @@ import zlib from 'zlib'
 import http from 'http'
 import { Socket } from 'net'
 import ResponseMiddleware from '../../../lib/http/response-middleware'
+import { createSyntheticExpressContext } from '../../../lib/adapters/synthetic-express-context'
 import { debugVerbose } from '../../../lib/http'
 import EventEmitter from 'events'
 import { testMiddleware } from './helpers'
@@ -13,7 +14,7 @@ import { Readable } from 'stream'
 import * as rewriter from '../../../lib/http/util/rewriter'
 import { nonceDirectives, problematicCspDirectives, unsupportedCSPDirectives } from '../../../lib/http/util/csp-header'
 import * as serviceWorkerInjector from '../../../lib/http/util/service-worker-injector'
-import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload'
+import { DISABLE_NAVIGATION_PRELOAD_EXPRESSION } from '../../../lib/http/util/disable-navigation-preload.injected'
 import { CookieJar } from '@packages/server/lib/automation/cookie/jar'
 
 async function flushPromises () {
@@ -102,6 +103,24 @@ describe('http/response-middleware', function () {
       await testMiddleware([ClearCyInitialCookie], ctx)
 
       expect(cookie).toHaveBeenCalledWith('__cypress.unload', '', { domain: 'localhost', expires: new Date(0) })
+    })
+
+    it('expires the __cypress.initial cookie on a fully injected AUT frame document whose request lacked it', async function () {
+      const { ctx, cookie } = prepareContext({ wantsInjection: 'full', isInitial: false })
+
+      Object.assign(ctx.req, { isAUTFrame: true })
+
+      await testMiddleware([ClearCyInitialCookie], ctx)
+
+      expect(cookie).toHaveBeenCalledWith('__cypress.initial', '', { domain: 'localhost', expires: new Date(0) })
+    })
+
+    it('does not modify the __cypress.initial cookie for a partially injected document whose request lacked it', async function () {
+      const { ctx, cookie } = prepareContext({ wantsInjection: 'partial', isInitial: false })
+
+      await testMiddleware([ClearCyInitialCookie], ctx)
+
+      expect(cookie).not.toHaveBeenCalledWith('__cypress.initial', expect.anything(), expect.anything())
     })
 
     it('does not modify the __cypress.unload cookie when nothing is being injected', async function () {
@@ -398,25 +417,49 @@ describe('http/response-middleware', function () {
     })
 
     const badHeaders = {
-      'bad-header ': 'value', //(contains trailling space)
-      'Content Type': 'value', //(contains a space)
-      'User-Agent:': 'value', //(contains a colon)
-      'Accept-Encoding;': 'value', //(contains a semicolon)
-      '@Origin': 'value', //(contains an at symbol)
-      'Authorization?': 'value', //(contains a question mark)
-      'X-My-Header/Version': 'value', //(contains a slash)
-      'Referer[1]': 'value', //(contains square brackets)
-      'If-None-Match{1}': 'value', //(contains curly braces)
-      'X-Forwarded-For<1>': 'value', //(contains angle brackets)
+      'bad-header ': 'value', // (contains trailling space)
+      'Content Type': 'value', // (contains a space)
+      'User-Agent:': 'value', // (contains a colon)
+      'Accept-Encoding;': 'value', // (contains a semicolon)
+      '@Origin': 'value', // (contains an at symbol)
+      'Authorization?': 'value', // (contains a question mark)
+      'X-My-Header/Version': 'value', // (contains a slash)
+      'Referer[1]': 'value', // (contains square brackets)
+      'If-None-Match{1}': 'value', // (contains curly braces)
+      'X-Forwarded-For<1>': 'value', // (contains angle brackets)
     }
+
+    const contentDispositionWithEmoji = `attachment; filename="report-📊-raw-current.txt"; filename*=UTF-8''report-📊-raw-current.txt`
 
     it('removes invalid headers and leaves valid headers', async function () {
       prepareContext({ ...badHeaders, 'good-header': 'value' })
+      Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
 
       await testMiddleware([OmitProblematicHeaders], ctx)
       expect(ctx.res.set).toHaveBeenCalledOnce()
       expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ ...badHeaders }))
       expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
+    })
+
+    it('removes header values with characters Node cannot send', async function () {
+      prepareContext({ 'x-control': 'a\x01b', 'good-header': 'value' })
+      Object.setPrototypeOf(ctx.res, http.ServerResponse.prototype)
+
+      await testMiddleware([OmitProblematicHeaders], ctx)
+      expect(ctx.res.set).toHaveBeenCalledWith(expect.not.objectContaining({ 'x-control': expect.anything() }))
+      expect(ctx.res.set).toHaveBeenCalledWith(expect.objectContaining({ 'good-header': 'value' }))
+    })
+
+    it('keeps every header the browser accepted on the CDP Fetch synthetic response', async function () {
+      prepareContext({ ...badHeaders, 'content-disposition': contentDispositionWithEmoji, 'x-control': 'a\x01b' })
+      ctx.res = createSyntheticExpressContext({ url: 'http://localhost:3500/object-id' }).res
+
+      await testMiddleware([OmitProblematicHeaders], ctx)
+      expect(ctx.res.getHeader('content-disposition')).toEqual(contentDispositionWithEmoji)
+      expect(ctx.res.getHeader('x-control')).toEqual('a\x01b')
+      Object.entries(badHeaders).forEach(([name, value]) => {
+        expect(ctx.res.getHeader(name)).toEqual(value)
+      })
     })
 
     const validCspHeaderNames = [
@@ -719,6 +762,56 @@ describe('http/response-middleware', function () {
       expect(ctx.res.wantsInjection).toEqual('fullCrossOrigin')
     })
 
+    it('doesn\'t inject anything into the AUT with experimentalDriver', async function () {
+      prepareContext({
+        config: { experimentalDriver: true },
+        req: {
+          isAUTFrame: true,
+          cookies: {
+            '__cypress.initial': 'true',
+          },
+          headers: {},
+        },
+        incomingRes: {
+          headers: {
+            'content-type': 'text/html',
+          },
+        },
+      })
+
+      await testMiddleware([SetInjectionLevel], ctx)
+      expect(ctx.res.wantsInjection).toBe(false)
+    })
+
+    it('doesn\'t inject anything into frames inside the AUT with experimentalDriver', async function () {
+      prepareContext({
+        config: { experimentalDriver: true },
+        renderedHTMLOrigins: {},
+        getRenderedHTMLOrigins () {
+          return this.renderedHTMLOrigins
+        },
+        req: {
+          proxiedUrl: 'http://127.0.0.1:3501/iframe',
+          isAUTFrame: false,
+          cookies: {},
+          headers: {
+            'accept': [
+              'text/html',
+              'application/xhtml+xml',
+            ],
+          },
+        },
+        incomingRes: {
+          headers: {
+            'content-type': 'text/html',
+          },
+        },
+      })
+
+      await testMiddleware([SetInjectionLevel], ctx)
+      expect(ctx.res.wantsInjection).toBe(false)
+    })
+
     it('performs full injection on initial AUT html origin', async function () {
       prepareContext({
         req: {
@@ -747,7 +840,7 @@ describe('http/response-middleware', function () {
         },
         req: {
           proxiedUrl: 'http://127.0.0.1:3501/',
-          isAUTFrame: true,
+          isAUTFrame: false,
           cookies: {},
           headers: {
             'accept': [
@@ -767,7 +860,7 @@ describe('http/response-middleware', function () {
       expect(ctx.res.wantsInjection).toEqual('partial')
     })
 
-    it('injects partial when request is for top-level origin', async function () {
+    it('injects full for an AUT frame document without the initial cookie', async function () {
       prepareContext({
         renderedHTMLOrigins: {},
         getRenderedHTMLOrigins () {
@@ -792,7 +885,7 @@ describe('http/response-middleware', function () {
       })
 
       await testMiddleware([SetInjectionLevel], ctx)
-      expect(ctx.res.wantsInjection).toEqual('partial')
+      expect(ctx.res.wantsInjection).toEqual('full')
     })
 
     it('does not set Origin-Agent-Cluster header to false when injection is not expected', async function () {
@@ -2217,6 +2310,27 @@ describe('http/response-middleware', function () {
       responseEndedWithEmptyBodyStub = vi.fn()
     })
 
+    it('records the AUT url for a cached document the AUT frame commits', async function () {
+      const setAUTUrl = vi.fn()
+
+      prepareContext({ setAUTUrl, req: { isAUTFrame: true, proxiedUrl: 'http://www.foobar.com/page' }, incomingRes: { statusCode: 304 } })
+      await testMiddleware([MaybeEndWithEmptyBody], ctx)
+
+      expect(setAUTUrl).toHaveBeenCalledExactlyOnceWith('http://www.foobar.com/page')
+    })
+
+    it('does not record the AUT url for a response the AUT frame does not commit', async function () {
+      const setAUTUrl = vi.fn()
+
+      prepareContext({ setAUTUrl, req: { isAUTFrame: true, proxiedUrl: 'http://www.foobar.com/page' }, incomingRes: { statusCode: 204 } })
+      await testMiddleware([MaybeEndWithEmptyBody], ctx)
+
+      prepareContext({ setAUTUrl, req: { isAUTFrame: false, proxiedUrl: 'http://www.foobar.com/image' }, incomingRes: { statusCode: 304 } })
+      await testMiddleware([MaybeEndWithEmptyBody], ctx)
+
+      expect(setAUTUrl).not.toHaveBeenCalled()
+    })
+
     it('calls responseEndedWithEmptyBody on protocolManager if protocolManager present and request is correlated and response must have empty body and response is cached', async function () {
       prepareContext({
         protocolManager: {
@@ -2509,6 +2623,7 @@ describe('http/response-middleware', function () {
         incomingRes: props.incomingRes,
         protocolManager: props.protocolManager,
         req: props.req,
+        setAUTUrl: props.setAUTUrl,
         incomingResHadEmptyBody: props.incomingResHadEmptyBody,
         netStubbingState: props.netStubbingState,
         res: props.res || {

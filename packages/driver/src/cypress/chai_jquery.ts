@@ -3,6 +3,7 @@ import $dom from '../dom'
 import $elements from '../dom/elements'
 import type { Callbacks as AssertCallbacks, Methods, PartialAssertionArgs } from './assertions/assert'
 import { assert, assertDom, accessors, selectors, wrap } from './assertions/assert'
+import { isElementSnapshot } from '../cy/remote/element_snapshot'
 
 const maybeCastNumberToString = (num: number | string) => {
   // if this is a finite number (no Infinity or NaN)
@@ -153,7 +154,9 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
 
     // some elements return a number for the .value property
     // in this case, we don't want to cast the expected value to a string
-    if ($el[0] && !$elements.isValueNumberTypeElement($el[0])) {
+    const firstTagName = isElementSnapshot($el) ? $el.elements[0]?.tagName : $el[0] && $elements.getTagName($el[0])
+
+    if (firstTagName && !$elements.isValueNumberTypeTagName(firstTagName)) {
       value = maybeCastNumberToString(value)
     }
 
@@ -197,8 +200,8 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
   })
 
   chai.Assertion.overwriteProperty('empty', (_super) => {
-    return (function (...args) {
-      if ($dom.isDom(this._obj)) {
+    return function (...args) {
+      if ($dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
         return assert(
           this,
           chaiUtils,
@@ -212,14 +215,14 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
       }
 
       return _super.apply(this, args)
-    })
+    }
   })
 
   chai.Assertion.overwriteMethod('match', (_super) => {
-    return (function (...args) {
+    return function (...args) {
       const selector: string = args[0]
 
-      if ($dom.isDom(this._obj)) {
+      if ($dom.isDom(this._obj) || (isElementSnapshot(this._obj) && typeof selector === 'string')) {
         return assert(
           this,
           chaiUtils,
@@ -233,7 +236,7 @@ const $chaiJquery = (chai: Chai.ChaiStatic, chaiUtils: Chai.ChaiUtils, callbacks
       }
 
       return _super.apply(this, args)
-    })
+    }
   })
 
   _.each(selectors, (selectorName, selector) => {

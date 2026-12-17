@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import _ from 'lodash'
 import EE from 'events'
-import la from 'lazy-ass'
 import { Automation } from '../../../lib/automation'
 import { BrowserCriClient } from '../../../lib/browsers/browser-cri-client'
 import * as electronApp from '../../../lib/util/electron-app'
@@ -15,6 +14,10 @@ import electron from '../../../lib/browsers/electron'
 import * as savedState from '../../../lib/saved_state'
 import type { BrowserLaunchOpts } from '@packages/types'
 import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
+
+vi.mock('../../../lib/automation/commands/remote_aut_script', async (importOriginal) => {
+  return { ...await importOriginal<typeof import('../../../lib/automation/commands/remote_aut_script')>(), getRemoteAutScript: vi.fn(async () => 'remote AUT script') }
+})
 
 vi.mock('electron', async () => {
   const { default: electronStub } = await import('../../support/helpers/electron_stub')
@@ -175,7 +178,7 @@ describe('lib/browsers/electron', () => {
 
       return savedState.create()
       .then((savedStateInstance) => {
-        la(_.isFunction(savedStateInstance.get), 'state is missing .get to stub', savedStateInstance)
+        expect(savedStateInstance.get).toBeTypeOf('function')
 
         return vi.spyOn(savedStateInstance, 'get').mockResolvedValue(state)
       })
@@ -331,6 +334,22 @@ describe('lib/browsers/electron', () => {
       .then(() => {
         expectNotCalledWith(plugins.execute, 'after:browser:launch')
       })
+    })
+  })
+
+  describe('._getAutomation', () => {
+    it('adds the remote AUT script to every frame with experimentalDriver', async () => {
+      // @ts-expect-error - partial launch options
+      await electron._getAutomation({}, { onError: () => {}, experimentalDriver: true, remoteAutScript: { primaryOrigin: 'http://localhost:3500', namespace: '__cypress' } }, {})
+
+      expectCalledWith(pageCriClient.send, 'Page.addScriptToEvaluateOnNewDocument', { source: 'remote AUT script' })
+    })
+
+    it('adds no script without it', async () => {
+      // @ts-expect-error - partial launch options
+      await electron._getAutomation({}, { onError: () => {} }, {})
+
+      expectNotCalledWith(pageCriClient.send, 'Page.addScriptToEvaluateOnNewDocument', { source: 'remote AUT script' })
     })
   })
 
@@ -712,7 +731,7 @@ describe('lib/browsers/electron', () => {
 
       await electron._launch(win, url, automation, options, mockVideoApi, undefined, { attachCDPClient: vi.fn() })
 
-      expect(mockVideoApi.useFfmpegVideoController).toHaveBeenCalled()
+      expectCalledWith(mockVideoApi.useFfmpegVideoController, { flushFrames: expect.any(Function) })
       expectCalledWith(pageCriClient.on, 'Page.screencastFrame', expect.any(Function))
       expectCalledWith(pageCriClient.send, 'Page.startScreencast', screencastOpts())
     })

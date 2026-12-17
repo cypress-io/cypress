@@ -1,6 +1,6 @@
 import _ from 'lodash'
 import os from 'os'
-import md5 from 'md5'
+import { createHash } from 'node:crypto'
 import path from 'path'
 import debugModule from 'debug'
 import Promise from 'bluebird'
@@ -17,6 +17,7 @@ const debugVerbose = debugModule('cypress-verbose:server:util:file')
 
 const DEBOUNCE_LIMIT = 1000
 const LOCK_TIMEOUT = 2000
+const UNPAIRED_SURROGATE = /\p{Cs}/u
 
 function getUid () {
   try {
@@ -57,6 +58,11 @@ export class File {
       throw new Error('Must specify path to file when creating new FileUtil()')
     }
 
+    // update() encodes every unpaired surrogate as U+FFFD, so files whose paths differ only in those characters would share one lock file.
+    if (UNPAIRED_SURROGATE.test(options.path)) {
+      throw new Error(`Expected file path to be well-formed UTF-16, found an unpaired surrogate in ${JSON.stringify(options.path)}`)
+    }
+
     this.path = options.path
     this.initialize()
 
@@ -73,7 +79,7 @@ export class File {
     // If multiple users write to a specific directory is os.tmpdir, permission errors can arise.
     // Instead, we make a user specific directory with os.tmpdir.
     this._lockFileDir = path.join(os.tmpdir(), `cypress-${getUid()}`)
-    this._lockFilePath = path.join(this._lockFileDir, `${md5(this.path)}.lock`)
+    this._lockFilePath = path.join(this._lockFileDir, `${createHash('md5').update(this.path).digest('hex')}.lock`)
 
     this._queue = new pQueue({ concurrency: 1 })
 

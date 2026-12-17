@@ -200,7 +200,6 @@ import type { SelectCloudProjectModalFragment } from '../../generated/graphql'
 import { isEqual, sortBy } from 'lodash'
 import { useOnline } from '@vueuse/core'
 import WarningIcon from '~icons/cy/warning_x16.svg'
-import { clearPendingError } from '@packages/frontend-shared/src/graphql/urqlClient'
 import { getUtmSource } from '@packages/frontend-shared/src/utils/getUtmSource'
 
 const online = useOnline()
@@ -391,8 +390,6 @@ async function createOrConnectProject () {
         extension: extensionStr,
         message: err.message,
       }
-
-      clearPendingError()
     } else {
       graphqlError.value = undefined
     }

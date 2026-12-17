@@ -4,9 +4,8 @@ import fs from 'fs-extra'
 import humanInterval from 'human-interval'
 import systemTests from '../lib/system-tests'
 import { globAsync as glob } from '@packages/server/lib/util/glob'
-import * as videoCapture from '@packages/server/lib/video_capture'
 import Fixtures from '../lib/fixtures'
-import { getChapters } from '../lib/video'
+import { getChapters, getCodecData, getMsFromDuration } from '../lib/video'
 
 import {
   createRoutes,
@@ -17,7 +16,6 @@ import {
 
 const NUM_TESTS = 40
 const MS_PER_TEST = 500
-const EXPECTED_DURATION_MS = NUM_TESTS * MS_PER_TEST
 
 // ffmpeg command that extracts the final frame as a jpg
 function outputFinalFrameAsJpg (inputFile, outputFile) {
@@ -82,22 +80,21 @@ describe('e2e video compression', () => {
           throw new Error(`Expected video to have seekable ending frame, but it did not. The video may be corrupted.`)
         })
 
-        const { duration } = await videoCapture.getCodecData(files[0])
-        const durationMs = videoCapture.getMsFromDuration(duration)
+        const { duration } = await getCodecData(files[0])
+        const durationMs = getMsFromDuration(duration)
 
         expect(durationMs).to.be.ok
-        // TODO(origin): this was taking longer and failing in webkit
-        expect(durationMs).to.be.closeTo(EXPECTED_DURATION_MS, humanInterval('20 seconds'))
 
         const chapters = await getChapters(files[0])
 
-        // Only the first of the 40 chapters is checked: its end time depends on
-        // how long the test took, so assert only that it is a finite number.
-        expect(chapters).to.have.length.above(0)
+        expect(chapters).to.have.length(NUM_TESTS)
         expect(chapters[0].timeBase).to.eq('1/1000')
         expect(chapters[0].start).to.eq(0)
         expect(chapters[0].title).to.eq('num: 1 makes some long tests')
-        expect(Number.isFinite(chapters[0].end)).to.be.true
+
+        // The video and chapter 1 also span the runner's load before the first test, which can
+        // stall on a busy machine, so compare against where the last test ends, not a fixed duration.
+        expect(durationMs).to.be.closeTo(chapters[NUM_TESTS - 1].end, humanInterval('5 seconds'))
 
         expect(stdout).to.match(/Compression progress:\s+\d{1,3}%/)
       },

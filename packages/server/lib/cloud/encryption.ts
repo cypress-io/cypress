@@ -2,7 +2,6 @@ import type { BinaryLike } from 'crypto'
 import crypto from 'crypto'
 import { TextEncoder, promisify } from 'util'
 import type { DecryptOptions, GeneralJWE } from 'jose'
-import base64Url from 'base64url'
 import type { CypressRequestOptions } from './api'
 import { deflateRaw as deflateRawCb, inflateRaw as inflateRawCb } from 'zlib'
 
@@ -78,7 +77,7 @@ export async function encryptRequest (params: Pick<CypressRequestOptions, 'body'
   secretKey?: crypto.KeyObject
 } = {}): Promise<EncryptRequestData> {
   const { publicKey = getPublicKey(), secretKey = crypto.createSecretKey(crypto.randomBytes(32)) } = options
-  const header = base64Url(JSON.stringify({ alg: 'RSA-OAEP', enc: 'A256GCM', zip: 'DEF' }))
+  const header = Buffer.from(JSON.stringify({ alg: 'RSA-OAEP', enc: 'A256GCM', zip: 'DEF' })).toString('base64url')
   const deflated = await deflateRaw(JSON.stringify(params.body))
   const iv = crypto.randomBytes(12)
   const cipher = crypto.createCipheriv('aes-256-gcm', secretKey, iv, { authTagLength: 16 })
@@ -97,14 +96,14 @@ export async function encryptRequest (params: Pick<CypressRequestOptions, 'body'
   return {
     secretKey,
     jwe: {
-      iv: base64Url(iv),
-      ciphertext: base64Url(encrypted),
+      iv: iv.toString('base64url'),
+      ciphertext: encrypted.toString('base64url'),
       recipients: [
         {
-          encrypted_key: base64Url(crypto.publicEncrypt(publicKey, secretKey.export())),
+          encrypted_key: crypto.publicEncrypt(publicKey, secretKey.export()).toString('base64url'),
         },
       ],
-      tag: base64Url(cipher.getAuthTag()),
+      tag: cipher.getAuthTag().toString('base64url'),
       protected: header,
     },
   }

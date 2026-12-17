@@ -3,8 +3,11 @@ import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 
 export const frontendOverrides = [
   {
-    // Not `.ts`: modules like the urql client import browser-safe values from data-context
-    files: ['**/*.vue'],
+    // Not `.ts`: modules like the urql client import browser-safe values from
+    // data-context. Not specs or Cypress support files: they mount components
+    // with its test stubs
+    files: ['**/*.vue', '**/*.tsx'],
+    ignores: ['**/*.cy.tsx', '**/*.spec.tsx', '**/cypress/**'],
     rules: {
       // A later block that sets this rule replaces these options instead of
       // merging with them, so add new patterns here rather than in a consumer
@@ -13,7 +16,7 @@ export const frontendOverrides = [
           {
             group: ['@packages/data-context', '@packages/data-context/*'],
             allowTypeImports: true,
-            message: 'data-context is server-side; a Vue component may only borrow its types.',
+            message: 'data-context is server-side; a component may only borrow its types.',
           },
         ],
       }],

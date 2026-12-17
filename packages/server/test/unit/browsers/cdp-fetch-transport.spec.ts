@@ -23,6 +23,7 @@ function createPausedRequest (options: {
   responseStatusCode?: number
   responseStatusText?: string
   responseErrorReason?: Protocol.Network.ErrorReason
+  requestHeaders?: Protocol.Network.Headers
 }): Protocol.Fetch.RequestPausedEvent {
   return {
     requestId: options.requestId,
@@ -32,7 +33,7 @@ function createPausedRequest (options: {
     request: {
       url: options.url ?? 'https://example.test/',
       method: 'GET',
-      headers: {},
+      headers: options.requestHeaders ?? {},
     },
     responseStatusCode: options.responseStatusCode,
     responseStatusText: options.responseStatusText,
@@ -64,6 +65,21 @@ const expectCalledOnceWith = (mock: Mock, ...expected: unknown[]) => {
 
 type SendRule = { args: unknown[], respond: () => unknown }
 
+// Every client a test creates, so afterEach can check what each was sent.
+const createdClients: Array<{ send: Mock }> = []
+
+// Chrome rejects a Fetch.continueResponse that overrides the status without
+// the headers, or the headers without the status ("Cannot override only
+// status or headers, both should be provided"). The fake client answers every
+// command, so this finds the ones Chrome would have refused.
+function continueResponsesChromeRejects (send: Mock) {
+  return callsMatching(send, ['Fetch.continueResponse']).filter(([, params]) => {
+    const { responseCode, responseHeaders, binaryResponseHeaders } = params
+
+    return (responseCode !== undefined) !== (responseHeaders !== undefined || binaryResponseHeaders !== undefined)
+  })
+}
+
 function createClient () {
   const rules: SendRule[] = []
 
@@ -91,6 +107,8 @@ function createClient () {
   // give it a decodable default so tests that don't care about body content
   // don't have to stub it themselves
   sendWithArgs('Fetch.getResponseBody').resolves({ body: '', base64Encoded: false })
+
+  createdClients.push({ send })
 
   return {
     send,
@@ -125,7 +143,7 @@ function createTransport (client: ReturnType<typeof createClient>, options: {
   isFromExtraTarget?: boolean
   addPendingUrlWithoutPreRequest?: (url: string) => void
   onRequestCanceled?: (requestId: string) => void
-  shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean }) => boolean
+  shouldStreamBody?: (event: Protocol.Fetch.RequestPausedEvent, context: { hasMatchingRoute: boolean, isSyncRequest: boolean }) => boolean
   shouldCaptureBody?: () => boolean
   readBodyInChunks?: (event: Protocol.Fetch.RequestPausedEvent) => boolean
   bodyCapture?: CdpBodyCapture
@@ -238,6 +256,10 @@ function captureRawResponseIntercept () {
 describe('CdpFetchTransport', () => {
   afterEach(() => {
     vi.useRealTimers()
+
+    for (const { send } of createdClients.splice(0)) {
+      expect(continueResponsesChromeRejects(send), 'Fetch.continueResponse calls Chrome rejects').toEqual([])
+    }
   })
 
   describe('toNetworkError', () => {
@@ -817,7 +839,7 @@ describe('CdpFetchTransport', () => {
       })
     })
 
-    describe('continuing a response whose headers only changed order', () => {
+    describe('deciding whether a continued response overrides its headers', () => {
       const decodePausedResponse = (codec: ReturnType<typeof createCdpFetchCodec>, responseHeaders: Protocol.Fetch.HeaderEntry[]) => {
         const request: CdpFetchTransportRequest = {
           id: 'network-1',
@@ -855,6 +877,47 @@ describe('CdpFetchTransport', () => {
 
         expect(encoded.fulfilled).toBe(false)
         expect(encoded.responseHeaders).toBeUndefined()
+      })
+
+      // the pipeline drops Connection from every response it passes on
+      it('omits the headers when the middleware view lacks only the Connection header', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec, [
+          { name: 'Content-Type', value: 'text/javascript' },
+          { name: 'Content-Length', value: '6' },
+          { name: 'Connection', value: 'keep-alive' },
+          { name: 'Keep-Alive', value: 'timeout=5' },
+        ])
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: 'origin',
+          headers: { 'content-type': 'text/javascript', 'keep-alive': 'timeout=5' },
+        })
+
+        expect(encoded.fulfilled).toBe(false)
+        expect(encoded.responseHeaders).toBeUndefined()
+      })
+
+      it('keeps the origin Connection header when other headers changed', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedResponse(codec, [
+          { name: 'Content-Type', value: 'text/javascript' },
+          { name: 'Connection', value: 'keep-alive' },
+        ])
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: 'origin',
+          headers: { 'content-type': 'text/javascript', 'x-request-id': '7f3c2a91-5d4e-4b8a-9c61-2e0f8d3b6a45' },
+        })
+
+        expect(encoded.fulfilled).toBe(false)
+        expect(encoded.responseHeaders).toStrictEqual([
+          { name: 'content-type', value: 'text/javascript' },
+          { name: 'x-request-id', value: '7f3c2a91-5d4e-4b8a-9c61-2e0f8d3b6a45' },
+          { name: 'Connection', value: 'keep-alive' },
+        ])
       })
 
       // the later of two lines for the same cookie is the one stored, so the
@@ -1038,6 +1101,154 @@ describe('CdpFetchTransport', () => {
 
         expect(encoded.fulfilled).toBe(false)
         expect(encoded.responseHeaders).toStrictEqual(toHeaderEntries(headers))
+      })
+    })
+
+    // Chrome decides whether a document may load in a frame from the headers the
+    // origin sent, even when continueResponse overrides them, so removing a
+    // frame-blocking header has to be fulfilled.
+    // https://github.com/cypress-io/cypress/issues/35666
+    describe('encoding a document whose frame-blocking headers middleware changed', () => {
+      const decodePausedDocument = (codec: ReturnType<typeof createCdpFetchCodec>, options: {
+        responseHeaders: Protocol.Fetch.HeaderEntry[]
+        originalBody?: Buffer
+        documentPause?: boolean
+        bodySkipped?: boolean
+        responseCode?: number
+        redirectPause?: boolean
+      }) => {
+        const request: CdpFetchTransportRequest = {
+          id: 'network-1',
+          url: 'https://app.example.test/login?error',
+          method: 'GET',
+          headers: {},
+          initialPriority: 'VeryHigh',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+        }
+
+        codec.decodeRequest(request)
+
+        return codec.decodeResponse({
+          ...request,
+          requestId: 'fetch-request',
+          responseCode: options.responseCode ?? 403,
+          responseStatusText: '',
+          responseHeaders: options.responseHeaders,
+          ...(options.documentPause ?? true ? { documentPause: true } : {}),
+          ...(options.redirectPause ? { redirectPause: true } : {}),
+          originalBodyDigest: digestBody(options.originalBody ?? Buffer.alloc(0)),
+          ...(options.bodySkipped ? { bodySkipped: true } : {}),
+        })
+      }
+
+      it('fulfills an empty document whose X-Frame-Options middleware removed', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseHeaders: [
+            { name: 'X-Frame-Options', value: 'DENY' },
+            { name: 'Date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' },
+          ],
+        })
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: undefined,
+          headers: { date: 'Wed, 09 Dec 2026 16:29:02 GMT' },
+        })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseCode).toBe(403)
+        expect(encoded.responseHeaders).toStrictEqual([{ name: 'date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' }])
+        expect(encoded.body).toBeUndefined()
+      })
+
+      it('fulfills a document with its origin body when middleware stripped frame-ancestors from its CSP', () => {
+        const codec = createCdpFetchCodec()
+        const originalBody = Buffer.from('{"error":"invalid_state"}')
+        const response = decodePausedDocument(codec, {
+          originalBody,
+          responseHeaders: [
+            { name: 'Content-Type', value: 'application/json' },
+            { name: 'Content-Security-Policy', value: 'default-src \'self\'; frame-ancestors \'none\'' },
+          ],
+        })
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: originalBody,
+          headers: { 'content-type': 'application/json', 'content-security-policy': 'default-src \'self\'' },
+        })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.body).toBe(originalBody.toString('base64'))
+      })
+
+      it('fulfills a 304 that a handler changed to a 200 when middleware removed X-Frame-Options', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseCode: 304,
+          responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }],
+        })
+
+        const encoded = codec.encodeResponse({ ...response, statusCode: 200, body: undefined, headers: {} })
+
+        expect(encoded.fulfilled).toBe(true)
+        expect(encoded.responseCode).toBe(200)
+      })
+
+      it('continues a document whose frame-blocking headers middleware left alone', () => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          responseHeaders: [{ name: 'Date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' }],
+        })
+
+        const encoded = codec.encodeResponse({
+          ...response,
+          body: undefined,
+          headers: { 'date': 'Wed, 09 Dec 2026 16:29:02 GMT', 'x-custom': 'yes' },
+        })
+
+        expect(encoded.fulfilled).toBe(false)
+      })
+
+      it.each([
+        {
+          pause: 'a response that is not a document',
+          options: { documentPause: false },
+          body: Buffer.alloc(0),
+        },
+        {
+          pause: 'a document whose body was never read',
+          options: { bodySkipped: true },
+          body: Buffer.alloc(0),
+        },
+        {
+          pause: 'a document whose non-empty origin body middleware did not hand back',
+          options: { originalBody: Buffer.from('<p>denied</p>') },
+          body: undefined,
+        },
+        // Chrome fills a 304 from its cache, which a fulfilled response would
+        // replace with an empty body.
+        {
+          pause: 'a 304 for a cached document',
+          options: { responseCode: 304 },
+          body: undefined,
+        },
+        {
+          pause: 'a document redirect',
+          options: { responseCode: 302, redirectPause: true },
+          body: '',
+        },
+      ])('continues $pause even when middleware removed X-Frame-Options', ({ options, body }) => {
+        const codec = createCdpFetchCodec()
+        const response = decodePausedDocument(codec, {
+          ...options,
+          responseHeaders: [{ name: 'X-Frame-Options', value: 'DENY' }],
+        })
+
+        const encoded = codec.encodeResponse({ ...response, body, headers: {} })
+
+        expect(encoded.fulfilled).toBe(false)
       })
     })
 
@@ -1368,7 +1579,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'sw-fetch-request',
-        responseCode: 200,
       }, 'sw-session')
     })
   })
@@ -1636,7 +1846,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
     })
 
@@ -2096,7 +2305,7 @@ describe('CdpFetchTransport', () => {
     // Middleware never touched these headers, so continueResponse omits the
     // field entirely rather than resending a lowercased, re-folded copy of
     // the same wire-encoding headers CDP already has on the paused request.
-    it('omits responseHeaders on pass-through continueResponse when middleware left them unchanged', async () => {
+    it('overrides neither status nor headers on pass-through continueResponse when middleware left the response unchanged', async () => {
       const client = createClient()
       const { transport } = createTransport(client)
       const request = createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1' })
@@ -2116,7 +2325,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
 
       expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
@@ -2319,7 +2527,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'shared.0',
-        responseCode: 200,
       })
     })
 
@@ -2363,7 +2570,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'download-pause-id',
-        responseCode: 200,
       })
     })
 
@@ -2423,12 +2629,10 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'first-request-pause-id',
-        responseCode: 200,
       })
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'second-request-pause-id',
-        responseCode: 201,
       })
     })
 
@@ -2538,7 +2742,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
     })
 
@@ -2597,8 +2800,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'shared.0',
-        responseCode: 0,
-        responsePhrase: 'unknown',
       })
     })
 
@@ -2650,7 +2851,6 @@ describe('CdpFetchTransport', () => {
       // Middleware left the response untouched, so continueResponse omits responseHeaders.
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       }, 'session-1')
     })
 
@@ -3120,7 +3320,6 @@ describe('CdpFetchTransport', () => {
       // Nothing changed the headers, so continueResponse omits the field.
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
     })
 
@@ -3389,11 +3588,21 @@ describe('CdpFetchTransport', () => {
 
     it('continues the response pause when continueResponse fails after handle', async () => {
       const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
 
-      client.sendWithArgs('Fetch.continueResponse', { requestId: 'fetch-request', responseCode: 200 }).rejects(new Error('continueResponse failed'))
-      const { transport } = createTransport(client)
+      httpIntercept.use(async (req, next) => {
+        return { ...await next(req), statusCode: 500 }
+      })
+
+      const responseHeaders = [{ name: 'content-type', value: 'text/plain' }]
+
+      client.sendWithArgs('Fetch.continueResponse', { requestId: 'fetch-request', responseCode: 500, responseHeaders }).rejects(new Error('continueResponse failed'))
+      const { transport } = createTransport(client, { httpIntercept })
       const request = createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1' })
       const response = createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1', responseStatusCode: 200 })
+
+      response.responseHeaders = responseHeaders
+
       const onRequestPaused = await startTransport(transport, client)
 
       const handled = onRequestPaused(request)
@@ -3404,7 +3613,8 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
+        responseCode: 500,
+        responseHeaders,
       })
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
@@ -3667,8 +3877,55 @@ describe('CdpFetchTransport', () => {
       // omits the field and CDP keeps the browser's original location header.
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 302,
       })
+    })
+
+    // https://github.com/cypress-io/cypress/issues/35666
+    it('fulfills an empty document when middleware removes its X-Frame-Options', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept })
+      const onRequestPaused = await startTransport(transport, client)
+
+      httpIntercept.use(async (req, next) => {
+        const response = await next(req)
+
+        return { ...response, body: undefined, headers: { date: 'Wed, 09 Dec 2026 16:29:02 GMT' } }
+      })
+
+      const handled = onRequestPaused(createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        url: 'https://app.example.test/login?error',
+      }))
+
+      await tick()
+
+      const response = createPausedRequest({
+        requestId: 'fetch-request',
+        networkId: 'network-1',
+        url: 'https://app.example.test/login?error',
+        responseStatusCode: 403,
+      })
+
+      response.responseHeaders = [
+        { name: 'X-Frame-Options', value: 'DENY' },
+        { name: 'Content-Length', value: '0' },
+        { name: 'Date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' },
+      ]
+
+      await onRequestPaused(response)
+
+      await handled
+
+      expectCalledWith(client.send, 'Fetch.fulfillRequest', {
+        requestId: 'fetch-request',
+        responseCode: 403,
+        responsePhrase: 'Forbidden',
+        responseHeaders: [{ name: 'date', value: 'Wed, 09 Dec 2026 16:29:02 GMT' }],
+      })
+
+      expectNotCalledWith(client.send, 'Fetch.continueResponse')
     })
 
     it('fetches the response body while the pause is still valid, even when nothing reads it', async () => {
@@ -3748,7 +4005,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
 
       expectCalledWith(middlewareSawResponse, {
@@ -3837,8 +4093,42 @@ describe('CdpFetchTransport', () => {
         networkId: 'network-1',
       })
 
-      expectCalledWith(shouldStreamBody, anyArg, { hasMatchingRoute: true })
+      expectCalledWith(shouldStreamBody, anyArg, { hasMatchingRoute: true, isSyncRequest: false })
     })
+
+    // request middleware strips the header before the request continues, so
+    // only the request-stage pause carries it
+    for (const [name, requestHeaders, isSyncRequest] of [
+      ['a synchronous XHR', { 'X-Cypress-Is-Sync-Request': 'true' }, true],
+      ['an asynchronous XHR', {}, false],
+    ] as const) {
+      it(`reports ${name} to shouldStreamBody from the request-stage headers`, async () => {
+        const client = createClient()
+        const shouldStreamBody = vi.fn(() => true)
+        const { transport } = createTransport(client, { shouldStreamBody })
+        const onRequestPaused = await startTransport(transport, client)
+
+        const handled = onRequestPaused(createPausedRequest({
+          requestId: 'fetch-request',
+          networkId: 'network-1',
+          resourceType: 'XHR',
+          requestHeaders,
+        }))
+
+        await tick()
+
+        await onRequestPaused(createPausedRequest({
+          requestId: 'fetch-request',
+          networkId: 'network-1',
+          resourceType: 'XHR',
+          responseStatusCode: 200,
+        }))
+
+        await handled
+
+        expectCalledWith(shouldStreamBody, anyArg, { hasMatchingRoute: false, isSyncRequest })
+      })
+    }
 
     describe('body capture arming', () => {
       it('arms the capture pump for a stream-classified response when shouldCaptureBody opts in', async () => {
@@ -3949,7 +4239,6 @@ describe('CdpFetchTransport', () => {
 
         expectCalledWith(client.send, 'Fetch.continueResponse', {
           requestId: 'fetch-request',
-          responseCode: 200,
         })
       })
 
@@ -4140,7 +4429,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
     })
 
@@ -4534,7 +4822,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
 
       expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
@@ -4730,20 +5017,60 @@ describe('CdpFetchTransport', () => {
 
       await tick()
 
-      await onRequestPaused(createPausedRequest({
+      const responsePause = createPausedRequest({
         requestId: 'fetch-request',
         networkId: 'network-1',
         responseStatusCode: 200,
-      }))
+      })
+
+      responsePause.responseHeaders = [
+        { name: 'Content-Type', value: 'text/plain' },
+        { name: 'ETag', value: 'W/"6-2c26b46b68ffc68ff99b453c1d304134"' },
+      ]
+
+      await onRequestPaused(responsePause)
 
       await handled
 
+      // the pause's own headers go with the new status (see continueResponsesChromeRejects)
+      expect(callsMatching(client.send, ['Fetch.continueResponse'])).toHaveLength(1)
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
         responseCode: 418,
+        responseHeaders: responsePause.responseHeaders,
       })
 
       expectNotCalledWith(client.send, 'Fetch.fulfillRequest')
+    })
+
+    it('continues with the unknown phrase and the pause headers when middleware sets a status Chrome has no phrase for', async () => {
+      const client = createClient()
+      const httpIntercept = new HttpIntercept(createCdpFetchCodec())
+      const { transport } = createTransport(client, { httpIntercept })
+
+      httpIntercept.use(async (req, next) => {
+        return { ...await next(req), statusCode: 599 }
+      })
+
+      const onRequestPaused = await startTransport(transport, client)
+      const handled = onRequestPaused(createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1' }))
+
+      await tick()
+
+      const responsePause = createPausedRequest({ requestId: 'fetch-request', networkId: 'network-1', responseStatusCode: 200 })
+
+      responsePause.responseHeaders = [{ name: 'Content-Type', value: 'application/json' }]
+
+      await onRequestPaused(responsePause)
+      await handled
+
+      expect(callsMatching(client.send, ['Fetch.continueResponse'])).toHaveLength(1)
+      expectCalledWith(client.send, 'Fetch.continueResponse', {
+        requestId: 'fetch-request',
+        responseCode: 599,
+        responsePhrase: 'unknown',
+        responseHeaders: responsePause.responseHeaders,
+      })
     })
 
     it('omits responseHeaders on continueResponse when middleware headers match the pause headers', async () => {
@@ -4770,7 +5097,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
     })
 
@@ -4839,7 +5165,6 @@ describe('CdpFetchTransport', () => {
 
       expectCalledWith(client.send, 'Fetch.continueResponse', {
         requestId: 'fetch-request',
-        responseCode: 200,
       })
     })
 

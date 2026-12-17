@@ -8,6 +8,7 @@ import $dom from '../dom'
 import $jquery from '../dom/jquery'
 import { $Location } from './location'
 import $errUtils from './error_utils'
+import { describeLocator, isLocator } from '../cy/remote/locators'
 
 const customProtocolRegex = /^[^:/]+:\/{1,3}/
 // Find 'namespace' values (like `_N_E` for Next apps) without adjusting relative paths (like `../`)
@@ -76,26 +77,26 @@ export default {
   },
 
   monkeypatchBefore (origFn, fn) {
-    return function () {
-      const newArgs = fn.apply(this, arguments)
+    return function (...args) {
+      const newArgs = fn.apply(this, args)
 
       if (newArgs !== undefined) {
         return origFn.apply(this, newArgs)
       }
 
-      return origFn.apply(this, arguments)
+      return origFn.apply(this, args)
     }
   },
 
   monkeypatchBeforeAsync (origFn, fn) {
-    return async function () {
-      const newArgs = await fn.apply(this, arguments)
+    return async function (...args) {
+      const newArgs = await fn.apply(this, args)
 
       if (newArgs !== undefined) {
         return origFn.apply(this, newArgs)
       }
 
-      return origFn.apply(this, arguments)
+      return origFn.apply(this, args)
     }
   },
 
@@ -231,6 +232,10 @@ export default {
 
     if (_.isRegExp(value)) {
       return value.toString()
+    }
+
+    if (isLocator(value)) {
+      return describeLocator(value)
     }
 
     if (_.isObject(value)) {

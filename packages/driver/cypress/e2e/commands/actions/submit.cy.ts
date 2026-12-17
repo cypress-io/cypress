@@ -1,5 +1,5 @@
-import { assertLogLength } from '../../../support/utils'
-const { _, $, Promise } = Cypress
+import { assertLogLength, spyOnDriverSetTimeout } from '../../../support/utils'
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/submit', () => {
   beforeEach(function () {
@@ -151,12 +151,14 @@ describe('src/cy/commands/actions/submit', () => {
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$('form:first').on('submit', (e) => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get('form:first').submit().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'submit')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 

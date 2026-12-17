@@ -1,7 +1,7 @@
 import fs from 'fs-extra'
 import _path from 'path'
 import chokidar from 'chokidar'
-import tempDir from 'temp-dir'
+import os from 'os'
 import type { ProjectFixtureDir } from './fixtureDirs'
 
 export const root = _path.join(__dirname, '..')
@@ -16,7 +16,11 @@ export const projects = _path.join(root, 'projects')
 
 export const projectFixtures = _path.join(root, 'project-fixtures')
 
-export const cyTmpDir = _path.join(tempDir, 'cy-projects')
+// Resolve symlinks so paths built from this match the real paths that tools report:
+// on macOS, `/var/folders/...` becomes `/private/var/folders/...`
+export const tmpDir = fs.realpathSync(os.tmpdir())
+
+export const cyTmpDir = _path.join(tmpDir, 'cy-projects')
 
 const projectFixtureDirs = fs.readdirSync(projectFixtures, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name)
 
@@ -37,7 +41,7 @@ const safeRemove = (path: string) => {
     // a lock on files when they are written. This skips deleting if the lock is
     // encountered.
     if (err.code === 'EBUSY' && process.platform === 'win32') {
-      return console.error(`Remove failed for ${ path } due to EBUSY. Skipping on Windows.`)
+      return console.error(`Remove failed for ${path} due to EBUSY. Skipping on Windows.`)
     }
 
     throw err
@@ -67,8 +71,8 @@ export function scaffold () {
   const resolvedCyTmpDir = _path.resolve(cyTmpDir)
 
   if (resolvedProjects === resolvedCyTmpDir ||
-      resolvedCyTmpDir.startsWith(resolvedProjects + _path.sep) ||
-      resolvedProjects.startsWith(resolvedCyTmpDir + _path.sep)) {
+    resolvedCyTmpDir.startsWith(resolvedProjects + _path.sep) ||
+    resolvedProjects.startsWith(resolvedCyTmpDir + _path.sep)) {
     throw new Error(`Cannot copy directory into itself: projects=${projects}, cyTmpDir=${cyTmpDir}`)
   }
 
@@ -158,7 +162,7 @@ export function project (name: ProjectFixtureDir) {
   return projectPath(name)
 }
 
-export function projectPath (name: ProjectFixtureDir) {
+export function projectPath (name: string) {
   return _path.join(cyTmpDir, name)
 }
 

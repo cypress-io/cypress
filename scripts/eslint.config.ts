@@ -1,4 +1,4 @@
-import { baseConfig, chaiFriendlyConfig, jsonConfig, mochaConfig, nodeConfig, regexpConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
 import globals from 'globals'
 
 export default [
@@ -6,9 +6,7 @@ export default [
   ...regexpConfig,
   ...jsonConfig,
   ...nodeConfig,
-  chaiFriendlyConfig(['unit/**']),
-  // The root `test-scripts` script runs these on mocha
-  ...mochaConfig.map((block) => ({ ...block, files: ['unit/**'] })),
+  ...vitestConfig.map((block) => ({ ...block, files: ['unit/**/*.spec.{js,ts}'] })),
   {
     languageOptions: {
       parserOptions: {
@@ -19,6 +17,8 @@ export default [
     rules: {
       // build, release and CI scripts report progress straight to the terminal
       'no-console': 'off',
+      // they run once from the command line, where sync fs is simpler and blocks nothing else
+      'no-restricted-syntax': 'off',
     },
   },
 ]

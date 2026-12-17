@@ -1,4 +1,4 @@
-import md5 from 'md5'
+import { createHash } from 'node:crypto'
 import { fs } from 'memfs'
 import path from 'path'
 import webpack from 'webpack'
@@ -13,7 +13,8 @@ export const processCallback = ({ file, fn, projectRoot }: CrossOriginCallbackAr
   const typescriptPath = resolve.typescript(projectRoot)
   const webpackOptions = getFullWebpackOptions(file, typescriptPath)
 
-  const inputFileName = md5(source)
+  // This runs on the user's Node, which refuses MD5 in FIPS mode.
+  const inputFileName = createHash('sha256').update(source).digest('hex')
   const inputDir = path.dirname(file)
   const inputPath = path.join(inputDir, inputFileName)
   const outputDir = '/'

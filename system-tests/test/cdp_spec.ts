@@ -1,18 +1,10 @@
-import mockedEnv from 'mocked-env'
 import systemTests from '../lib/system-tests'
 
 describe('e2e cdp', function () {
   systemTests.setup()
-  let restoreEnv: () => void
 
   beforeEach(() => {
-    restoreEnv = mockedEnv({
-      CYPRESS_REMOTE_DEBUGGING_PORT: '7777',
-    })
-  })
-
-  afterEach(() => {
-    restoreEnv()
+    process.env.CYPRESS_REMOTE_DEBUGGING_PORT = '7777'
   })
 
   // https://github.com/cypress-io/cypress/issues/5685

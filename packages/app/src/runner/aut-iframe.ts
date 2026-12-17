@@ -6,9 +6,28 @@ import _ from 'lodash'
 import type { DebouncedFunc } from 'lodash'
 import { useStudioStore } from '../store/studio-store'
 import { getElementDimensions, setOffset } from './dimensions'
-import { getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
+import { containsComposed, getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
 import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
+import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
+import { RemoteSnapshotFrame } from './remote-snapshot-frame'
+import { createRemoteSnapshotClient } from './remote-snapshot-client'
+import { findHighlighted } from './remote-snapshot'
+
+// Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
+// Firefox lets an unsandboxed popup navigate the runner through `opener.top`
+const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
+  'allow-downloads',
+  'allow-forms',
+  'allow-modals',
+  'allow-orientation-lock',
+  'allow-pointer-lock',
+  'allow-popups',
+  'allow-presentation',
+  'allow-same-origin',
+  'allow-scripts',
+  'allow-storage-access-by-user-activation',
+].join(' ')
 
 // JQuery bundled w/ Cypress
 type $CypressJQuery = any
@@ -21,6 +40,7 @@ export class AutIframe {
   $iframe?: JQuery<HTMLIFrameElement>
   // the iframes used to display snapshots of the AUT (currently used to display the studio snapshots)
   $snapshotIframes?: JQuery<HTMLIFrameElement>[]
+  remoteSnapshotFrame?: RemoteSnapshotFrame
 
   _highlightedEl?: Element
   private _currentHighlightingId: number = 0
@@ -33,7 +53,7 @@ export class AutIframe {
     this.debouncedToggleSelectorPlayground = _.debounce(this.toggleSelectorPlayground, 300)
   }
 
-  create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[] } {
+  create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[], remoteSnapshotIframe?: JQuery<HTMLIFrameElement> } {
     const $iframe = this.$('<iframe>', {
       id: `${AUT_FRAME_NAME_IDENTIFIER} '${this.projectName}'`,
       // seeds window.name so the injected bridge can identify the AUT frame from
@@ -43,6 +63,20 @@ export class AutIframe {
       title: `${AUT_FRAME_NAME_IDENTIFIER} '${this.projectName}'`,
       class: 'aut-iframe',
     })
+
+    // Chromium lets a same-site, cross-origin frame navigate top without user activation
+    const config = getRunnerConfigFromWindow()
+
+    if ('experimentalDriver' in config && config.experimentalDriver === true) {
+      $iframe.attr('sandbox', EXPERIMENTAL_DRIVER_AUT_SANDBOX)
+
+      this.remoteSnapshotFrame = new RemoteSnapshotFrame(
+        this.$,
+        `${AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER} - remote: '${this.projectName}'`,
+        createRemoteSnapshotClient(config.namespace),
+        (doc, { coords, highlightAttr }) => this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined }),
+      )
+    }
 
     this.$iframe = $iframe
 
@@ -67,6 +101,7 @@ export class AutIframe {
     return {
       autIframe: $iframe,
       autSnapshotIframes: this.$snapshotIframes,
+      remoteSnapshotIframe: this.remoteSnapshotFrame?.$iframe,
     }
   }
 
@@ -79,6 +114,8 @@ export class AutIframe {
     this.$snapshotIframes.forEach((iframe) => {
       iframe.remove()
     })
+
+    this.remoteSnapshotFrame?.destroy()
   }
 
   _showInitialBlankPage () {
@@ -181,7 +218,17 @@ export class AutIframe {
     })
   }
 
-  restoreDom = (snapshot) => {
+  isSnapshotLoading = () => Boolean(this.remoteSnapshotFrame?.isLoading)
+
+  snapshotSettled = async (timeoutMs: number): Promise<string | undefined> => {
+    return this.remoteSnapshotFrame?.settled(timeoutMs)
+  }
+
+  restoreDom = (snapshot, snapshotProps?) => {
+    if (this.remoteSnapshotFrame?.restore(snapshot, snapshotProps)) {
+      return
+    }
+
     if (!this.doesAUTMatchTopSuperDomainOrigin()) {
       if (!this.$iframe?.attr('src')) {
         logger.logError('Cannot restore the snapshot: the AUT is cross origin and has no src attribute to remove.')
@@ -337,7 +384,7 @@ export class AutIframe {
     const highlightingId = this._currentHighlightingId
 
     if (body) {
-      $el = body.get().find(`[${highlightAttr}]`)
+      $el = this.$(body.get().toArray().flatMap((root) => findHighlighted(root, highlightAttr)))
     } else {
       body = { get: () => this._body() }
     }
@@ -368,7 +415,7 @@ export class AutIframe {
       const $_el = this.$(element)
 
       // bail if our el no longer exists in the parent body
-      if (!this.$.contains(body, element)) {
+      if (!containsComposed(body, element)) {
         return
       }
 

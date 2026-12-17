@@ -165,7 +165,7 @@ describe('sessions instrument panel', { viewportWidth: 400 }, () => {
       cy.spy(events, 'emit')
 
       cy.contains('Clear All Sessions').click()
-      .then(() => {
+      cy.then(() => {
         expect(events.emit).to.be.calledWith('clear:all:sessions')
       })
     })

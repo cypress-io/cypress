@@ -16,6 +16,10 @@ import * as protocol from '../../../lib/browsers/protocol'
 import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 import { clearCtx, getCtx, makeDataContext, setCtx } from '../../../lib/makeDataContext'
 
+vi.mock('../../../lib/automation/commands/remote_aut_script', async (importOriginal) => {
+  return { ...await importOriginal<typeof import('../../../lib/automation/commands/remote_aut_script')>(), getRemoteAutScript: vi.fn(async () => 'remote AUT script') }
+})
+
 // Building the real schemas in this worker loads a second `graphql` realm, which
 // `graphql` rejects. The plugin lifecycle these specs drive never queries either schema.
 vi.mock('@packages/data-context/graphql/schema', () => {
@@ -226,6 +230,63 @@ describe('lib/browsers/chrome', () => {
       expectCalledWith(pageCriClient.send, 'ServiceWorker.enable')
 
       expectCalledOnceWith(utils.initializeCDP as any, pageCriClient, automation, false)
+    })
+
+    it('adds the remote AUT script to every frame with experimentalDriver', async () => {
+      await chrome.open({ isHeadless: true } as any, 'http://', { ...mitmOpts, experimentalDriver: true, remoteAutScript: { primaryOrigin: 'http://localhost:3500', namespace: '__cypress' } } as any, automation)
+
+      expectCalledWith(pageCriClient.send, 'Page.addScriptToEvaluateOnNewDocument', { source: 'remote AUT script' })
+    })
+
+    describe('persisted web storage', () => {
+      let rm: MockInstance
+
+      const removedPaths = () => rm.mock.calls.map(([p]) => p)
+
+      beforeEach(() => {
+        rm = vi.spyOn(fs.promises, 'rm').mockResolvedValue(undefined)
+      })
+
+      it('deletes the site data the profile kept from earlier sessions before the before:browser:launch hook runs', async () => {
+        const executeBeforeBrowserLaunch = utils.executeBeforeBrowserLaunch
+
+        vi.spyOn(utils, 'executeBeforeBrowserLaunch').mockImplementation((...args) => {
+          expect(removedPaths()).toHaveLength(14)
+
+          return executeBeforeBrowserLaunch(...args)
+        })
+
+        await chrome.open({ isHeadless: true } as any, 'http://', mitmOpts as any, automation)
+
+        expect(utils.executeBeforeBrowserLaunch).toHaveBeenCalledOnce()
+
+        expect(removedPaths()).toEqual(expect.arrayContaining([
+          '/profile/dir/Default/Cookies',
+          '/profile/dir/Default/Network/Cookies',
+          '/profile/dir/Default/IndexedDB',
+          '/profile/dir/Default/InterestGroups',
+          '/profile/dir/Default/Local Storage',
+          '/profile/dir/Default/Session Storage',
+          '/profile/dir/Default/SharedStorage',
+          '/profile/dir/Default/WebStorage',
+        ]))
+
+        expect(rm).toHaveBeenCalledWith('/profile/dir/Default/Cookies', { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+        expect(launchSpy).toHaveBeenCalledOnce()
+      })
+
+      it('still launches when a file in the profile cannot be deleted', async () => {
+        rm.mockImplementation(async (p) => {
+          if (p === '/profile/dir/Default/Cookies') {
+            throw Object.assign(new Error(`EBUSY: resource busy or locked, unlink '${p}'`), { code: 'EBUSY' })
+          }
+        })
+
+        await chrome.open({ isHeadless: true } as any, 'http://', mitmOpts as any, automation)
+
+        expect(removedPaths()).toHaveLength(14)
+        expect(launchSpy).toHaveBeenCalledOnce()
+      })
     })
 
     it('leaves Fetch to the network runtime on the browser (CDP) network path', async () => {
@@ -848,7 +909,9 @@ describe('lib/browsers/chrome', () => {
 
   describe('#_setAutomation', () => {
     const bringsPageToFront = async (isTextTerminal: boolean, isHeadless: boolean) => {
-      const create = vi.spyOn(CdpAutomation, 'create').mockResolvedValue({} as CdpAutomation)
+      // Safe because `_setAutomation` only calls `useRemoteTabs` on what `create` returns, and with no
+      // `remoteAutScript` in the options, nothing else
+      const create = vi.spyOn(CdpAutomation, 'create').mockResolvedValue({ useRemoteTabs: vi.fn() } as unknown as CdpAutomation)
       const client = { send: vi.fn(), on: vi.fn(), off: vi.fn() }
 
       // Safe because `_setAutomation` only passes these through to the stubbed `create`, and reads
@@ -1701,6 +1764,22 @@ describe('lib/browsers/chrome', () => {
       })
     })
 
+    describe('focus without user activation', () => {
+      it('lets script focus elements in sandboxed frames with the experimental driver', () => {
+        const args = chrome._getArgs({} as any, { experimentalDriver: true, useBrowserNetworkInterception: true } as any, undefined as any)
+        const disableFeatures = args.filter((arg) => arg.startsWith('--disable-features='))
+
+        expect(disableFeatures).toHaveLength(1)
+        expect(disableFeatures[0].slice('--disable-features='.length).split(',')).toEqual(expect.arrayContaining(['BlockingFocusWithoutUserActivation', 'WebFontsCacheAwareTimeoutAdaption']))
+      })
+
+      it('keeps Chrome\'s default without the experimental driver', () => {
+        const args = chrome._getArgs({} as any, { useBrowserNetworkInterception: true } as any, undefined as any)
+
+        expect(args.find((arg) => arg.startsWith('--disable-features='))).not.toContain('BlockingFocusWithoutUserActivation')
+      })
+    })
+
     describe('HTTPS upgrades', () => {
       it('disables HttpsUpgrades on the browser (CDP) network path', () => {
         const args = chrome._getArgs({} as any, { useBrowserNetworkInterception: true } as any, undefined as any)
@@ -2047,6 +2126,14 @@ describe('lib/browsers/chrome', () => {
       expect(defaultPrefs).toHaveProperty('default')
       expect(defaultPrefs).toHaveProperty('defaultSecure')
       expect(defaultPrefs).toHaveProperty('localState')
+    })
+
+    it('disables HTTPS-First balanced mode', () => {
+      expect(chrome._getDefaultChromePreferences().default).toHaveProperty('https_first_balanced_mode_enabled', false)
+    })
+
+    it('disables password leak detection', () => {
+      expect(chrome._getDefaultChromePreferences().default).toHaveProperty(['profile', 'password_manager_leak_detection'], false)
     })
   })
 

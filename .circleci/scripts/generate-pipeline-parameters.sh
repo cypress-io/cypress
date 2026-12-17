@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generates a JSON object of CircleCI pipeline parameters based on changed files.
 # Used in launch-primary-workflow to enable path-based job filtering on PR
-# branches and on genuine webhook pushes to develop and vN maintenance branches.
+# branches and on genuine VCS pushes to develop and vN maintenance branches.
 #
 # Output: JSON written to stdout, consumed by continuation/continue pipeline_parameters.
 #
@@ -9,8 +9,8 @@
 # that matches nothing is an error rather than a silent skip.
 #
 # release/* branches, the run-all-jobs manual trigger, and any develop or vN
-# run that isn't a webhook push (scheduled pipelines, API triggers, or an
-# unset/unknown trigger source) skip path inspection entirely and run
+# run that isn't a VCS push (scheduled pipelines, API triggers, or an
+# unset/unknown trigger type) skip path inspection entirely and run
 # everything.
 #
 # The corresponding pipeline parameters in @pipeline.yml default to true, so a
@@ -51,15 +51,22 @@ docs_only=false
 # collides with that inherited value and CircleCI rejects the continuation with
 # "Conflicting pipeline parameters."
 
+# pipeline.trigger.type names the GitHub integration for a push; `webhook` means a
+# custom webhook only.
+vcs_push=false
+case "${TRIGGER_TYPE:-}" in
+  github_oauth|github_app) vcs_push=true ;;
+esac
+
 # Restricted contexts check the pusher's GitHub team membership, which bots
 # (Renovate, cypress-bot, Cursor Agent) can't have. CircleCI leaves
 # CIRCLE_USERNAME empty for a pusher with no CircleCI account. Fork PRs
 # (pull/N) are excluded because approve-contributor-pr already gates them.
 bot_approval_required=false
-if [[ "${TRIGGER_SOURCE:-}" == "webhook" ]] && [[ ! "${CIRCLE_BRANCH:-}" =~ ^pull/[0-9]+ ]] && [[ -z "${CIRCLE_USERNAME:-}" ]]; then
+if [[ "$vcs_push" == true ]] && [[ ! "${CIRCLE_BRANCH:-}" =~ ^pull/[0-9]+ ]] && [[ -z "${CIRCLE_USERNAME:-}" ]]; then
   bot_approval_required=true
 fi
-echo "Pushed by '${CIRCLE_USERNAME:-<unset>}' (trigger source '${TRIGGER_SOURCE:-<unset>}') — bot-approval-required=$bot_approval_required" >&2
+echo "Pushed by '${CIRCLE_USERNAME:-<unset>}' (trigger type '${TRIGGER_TYPE:-<unset>}') — bot-approval-required=$bot_approval_required" >&2
 
 emit_json() {
   cat <<EOF
@@ -100,14 +107,14 @@ if [[ "$BRANCH" =~ ^release/ ]]; then
   exit 0
 fi
 
-# ----- develop / vN trigger-source exemption ----------------------------------
+# ----- develop / vN trigger-type exemption ----------------------------------
 # The nightly platform cron runs *on* the develop branch (CIRCLE_BRANCH=develop),
 # and a vN maintenance branch's scheduled build runs on that branch, so a branch
 # check alone can't tell either apart from a real push - they must stay
 # unfiltered, or path-filtering would silently gut the full sweep down to the
-# last merge's diff. Scoping filtering to genuine webhook pushes also
+# last merge's diff. Scoping filtering to genuine VCS pushes also
 # covers manual "Trigger Pipeline" reruns and run-platform-workflows=true
-# triggers for free, since those report a non-webhook trigger source too -
+# triggers for free, since those report the `api` trigger type -
 # no separate check is needed for them.
 #
 # filtering_branch_push is threaded through the rest of the script instead of
@@ -116,8 +123,8 @@ fi
 # push than for a PR.
 filtering_branch_push=false
 if [[ "$BRANCH" == "develop" ]] || [[ "$BRANCH" =~ ^v[0-9]+$ ]]; then
-  if [[ "${TRIGGER_SOURCE:-}" != "webhook" ]]; then
-    echo "Branch '$BRANCH' trigger source '${TRIGGER_SOURCE:-<unset>}' is not a webhook push — running all tests" >&2
+  if [[ "$vcs_push" != true ]]; then
+    echo "Branch '$BRANCH' trigger type '${TRIGGER_TYPE:-<unset>}' is not a VCS push — running all tests" >&2
     emit_all_true
     exit 0
   fi
@@ -231,7 +238,7 @@ while IFS= read -r file; do
   case "$file" in
     .circleci/*|yarn.lock|package.json|packages/types/*|packages/config/*|\
     packages/errors/*|packages/socket/*|packages/network/*|packages/ts/*|scripts/*|\
-    patches/*|packages/root/*|vitest.config.ts|gulpfile.js)
+    patches/*|packages/root/*|packages/vitest-setup/*|vitest.config.ts|gulpfile.js)
       echo "Global trigger matched: '$file' — running all tests" >&2
       emit_all_true
       exit 0
@@ -240,6 +247,9 @@ while IFS= read -r file; do
 done <<< "$CHANGED"
 
 # ----- targeted path mapping --------------------------------------------------
+# The unit-tests job runs the root `yarn test`, so every workspace in that
+# script's --scope list must set unit_tests=true here.
+# scripts/unit/generate-pipeline-parameters.spec.ts fails when one doesn't.
 while IFS= read -r file; do
   case "$file" in
     # Documentation, assets, and repo-metadata — must be first so that e.g.
@@ -256,6 +266,7 @@ while IFS= read -r file; do
     packages/driver/*)
       driver_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/server/*)
       server_tests=true
@@ -265,20 +276,24 @@ while IFS= read -r file; do
     packages/proxy/*)
       server_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/net-stubbing/*)
       server_tests=true
       driver_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/network-interception/*)
       server_tests=true
       driver_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/https-proxy/*)
       server_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/app/*)
       app_ui_tests=true
@@ -322,6 +337,7 @@ while IFS= read -r file; do
       driver_tests=true
       app_ui_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/web-config/*)
       driver_tests=true
@@ -331,19 +347,23 @@ while IFS= read -r file; do
     packages/electron/*)
       driver_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/extension/*)
       # Extension is a browser WebExtension; driver tests only need to run in Firefox.
       # TODO: introduce a run-firefox-driver-tests parameter to avoid running all browser variants.
       driver_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/launcher/*)
       system_tests=true
+      unit_tests=true
       ;;
     packages/scaffold-config/*)
       launchpad_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/resolve-dist/*)
       app_ui_tests=true
@@ -354,23 +374,27 @@ while IFS= read -r file; do
       server_tests=true
       app_ui_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/network-tools/*)
       driver_tests=true
       server_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/stderr-filtering/*)
       server_tests=true
       app_ui_tests=true
       launchpad_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     packages/icons/*)
       driver_tests=true
       server_tests=true
       app_ui_tests=true
       system_tests=true
+      unit_tests=true
       ;;
     cli/*)
       cli_tests=true

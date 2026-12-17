@@ -59,6 +59,25 @@ describe('lib/cloud/routes', () => {
     })
   })
 
+  describe('makeRoutes', () => {
+    const runId = '0d4f2c8e-5b7a-4e1f-9a3c-6b2d8e4f1a7c'
+
+    it('replaces the path of the base URL', async () => {
+      const built = (await routes()).makeRoutes('https://cypress-cloud.example.com/cloud-api')
+
+      expect(built.api()).toBe('https://cypress-cloud.example.com/cloud-api')
+      expect(built.instances(runId)).toBe(`https://cypress-cloud.example.com/runs/${runId}/instances`)
+    })
+
+    it('adds query objects to the route', async () => {
+      const built = (await routes()).makeRoutes('https://api.cypress.io/')
+
+      expect(built.instances(runId, { attempt: 2 })).toBe(`https://api.cypress.io/runs/${runId}/instances?attempt=2`)
+      expect(built.runs({ platform: 'linux' }, { platform: 'darwin', arch: 'arm64' })).toBe('https://api.cypress.io/runs?platform=darwin&arch=arm64')
+      expect(built.runs({ ciBuildId: null })).toBe('https://api.cypress.io/runs?ciBuildId=')
+    })
+  })
+
   describe('api url', () => {
     let oldCypressInternalEnv
 

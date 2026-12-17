@@ -42,22 +42,6 @@ if (process.env.UPDATE_SNAPSHOTS) {
   throw new Error('You\'re using UPDATE_SNAPSHOTS=1\n\nThe correct environment variable is SNAPSHOT_UPDATE=1')
 }
 
-let hasOnly = false
-
-// hack for older version of mocha so that
-// snap-shot-it can find suite._onlyTests
-for (const fn of [it, describe, context]) {
-  const backup = fn.only
-
-  Object.assign(fn, {
-    only (...args) {
-      hasOnly = true
-
-      return Reflect.apply(backup, this, args)
-    },
-  })
-}
-
 const originalEnv = process.env
 const env = _.clone(process.env)
 
@@ -99,12 +83,6 @@ mockery.registerSubstitute(
 
 // stub out electron's original-fs module which is available when running in electron
 mockery.registerMock('original-fs', {})
-
-before(function () {
-  if (hasOnly) {
-    this.test.parent['_onlyTests'] = [true]
-  }
-})
 
 beforeEach(async function () {
   this.originalEnv = originalEnv

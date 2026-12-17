@@ -54,6 +54,7 @@ describe('<CreateSpecCard />', { viewportWidth: 400, viewportHeight: 400 }, () =
     </div>))
     .get(specCardSelector)
     .click()
-    .get('@onClickSpy').should('have.been.calledOnce')
+
+    cy.get('@onClickSpy').should('have.been.calledOnce')
   })
 })

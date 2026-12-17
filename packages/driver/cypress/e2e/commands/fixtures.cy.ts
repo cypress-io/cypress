@@ -1,4 +1,4 @@
-import { stripAnsi } from '@packages/errors'
+import stripAnsi from 'strip-ansi'
 
 import { assertLogLength } from '../../support/utils'
 

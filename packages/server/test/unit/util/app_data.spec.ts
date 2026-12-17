@@ -38,6 +38,24 @@ describe('lib/util/app_data', () => {
       expect(hash).toBe(expected)
     })
 
+    // These hashes name per-project app data directories that already exist on users' machines, so they must stay the same.
+    it.each([
+      ['accented Latin letters', '/Users/zoë.lindqvist/Projects/café-ordering', 'café-ordering-013a15938b9c45fab8a4b7c5c376b1f0'],
+      // macOS HFS+ returns paths in this form, so hashing must not normalize them.
+      ['decomposed (NFD) accented Latin letters', '/Users/zoe\u0308.lindqvist/Projects/cafe\u0301-ordering', 'cafe\u0301-ordering-56057b1fda9f09a4363c204789a3e469'],
+      ['Japanese', '/home/tanaka.yui/プロジェクト/在庫管理', '在庫管理-7d5befebab8b0f1148350421192347af'],
+      ['an emoji outside the BMP', '/Users/priya.raman/Code/🚀-launch-site', '🚀-launch-site-ec5232ca0f404263d0a233d29fe94930'],
+    ])('hashes the UTF-8 bytes of a path with %s', (_label, root, expected) => {
+      expect(AppData.toHashName(root)).toBe(expected)
+    })
+
+    it.each([
+      ['high', String.fromCharCode(0xd800)],
+      ['low', String.fromCharCode(0xdc00)],
+    ])('rejects a project path with an unpaired %s surrogate', (_half, surrogate) => {
+      expect(() => AppData.toHashName(`/Users/zoë.lindqvist/Projects/café-ordering-${surrogate}`)).toThrow('found an unpaired surrogate')
+    })
+
     it('does not handle empty project path', () => {
       const tryWithoutPath = () => {
         return AppData.toHashName()

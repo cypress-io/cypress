@@ -17,7 +17,7 @@ import { catchError, concatMap, first, map, switchMap, tap } from 'rxjs/operator
 import type { CypressBuilderOptions } from './cypressBuilderOptions'
 
 type CypressOptions = Partial<CypressCommandLine.CypressRunOptions> &
-Partial<CypressCommandLine.CypressOpenOptions>
+  Partial<CypressCommandLine.CypressOpenOptions>
 
 type CypressStartDevServerProps = {
   devServerTarget: string
@@ -35,7 +35,7 @@ function runCypress (
     options.env.tsConfig = join(context.workspaceRoot, options.tsConfig)
   }
 
-  const projectName = context.target && context.target.project || ''
+  const projectName = (context.target && context.target.project) || ''
   const workspace = context.getProjectMetadata(projectName)
 
   return from(workspace).pipe(

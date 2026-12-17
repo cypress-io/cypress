@@ -76,7 +76,8 @@ describe('cloud debug test filtering', () => {
 
     cy.reporter().find('.runnable-title').contains('t1')
 
-    cy.reporter().find('.debug-dismiss').click().waitForSpecToFinish()
+    cy.reporter().find('.debug-dismiss').click()
+    cy.waitForSpecToFinish()
 
     // .only is ignored as it is not in set of filtered tests
     cy.withCtx((ctx) => {
@@ -90,7 +91,8 @@ describe('cloud debug test filtering', () => {
 
     cy.reporter().find('.runnable-title').contains('t3')
 
-    cy.reporter().find('.debug-dismiss').click().waitForSpecToFinish()
+    cy.reporter().find('.debug-dismiss').click()
+    cy.waitForSpecToFinish()
 
     // .skip is respected
     cy.withCtx((ctx) => {
@@ -104,7 +106,8 @@ describe('cloud debug test filtering', () => {
     cy.reporter().find('.runnable-title').first().contains('t2')
     cy.reporter().find('.runnable-title').last().contains('t3')
 
-    cy.reporter().find('.debug-dismiss').contains('2 / 4 tests').click().waitForSpecToFinish()
+    cy.reporter().find('.debug-dismiss').contains('2 / 4 tests').click()
+    cy.waitForSpecToFinish()
 
     // suite only is respected
     cy.withCtx((ctx) => {

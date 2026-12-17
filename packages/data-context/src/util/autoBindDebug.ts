@@ -26,10 +26,10 @@ export function autoBindDebug<T extends object> (obj: T): T {
     if (v.writable && typeof v.value === 'function') {
       const original = v.value
 
-      instance[k] = function (this: unknown) {
-        debug(`calling %s with args %o`, k, arguments)
+      instance[k] = function (this: unknown, ...args: unknown[]) {
+        debug(`calling %s with args %o`, k, args)
 
-        return original.apply(this, arguments)
+        return original.apply(this, args)
       }
     }
   }

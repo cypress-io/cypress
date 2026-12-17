@@ -61,7 +61,8 @@ describe('InlineSpecList', () => {
 
       // Don't want the search to be too fuzzy
       // sr => src, co => components, se => spec
-      cy.get('input').clear().type('srcose')
+      cy.get('input').clear()
+      cy.get('input').type('srcose')
       cy.get('li').should('have.length', 0)
     })
 
@@ -83,7 +84,8 @@ describe('InlineSpecList', () => {
 
     it('should handle spec refresh', () => {
       const scrollVirtualList = (lastItem: string) => {
-        cy.findAllByTestId('spec-row-item').last().dblclick().then(($el) => {
+        cy.findAllByTestId('spec-row-item').last().dblclick()
+        cy.findAllByTestId('spec-row-item').last().then(($el) => {
           if (!$el.text().includes(lastItem)) {
             scrollVirtualList(lastItem)
           }
@@ -142,7 +144,7 @@ describe('InlineSpecList', () => {
         cy.then(() => {
         // Checking that specs list refreshes when spec is deleted
           if (_gqlValue.currentProject?.specs) {
-            _gqlValue.currentProject.specs = _gqlValue.currentProject.specs.filter(((spec) => spec.relative !== newSpec.relative))
+            _gqlValue.currentProject.specs = _gqlValue.currentProject.specs.filter((spec) => spec.relative !== newSpec.relative)
           }
         })
 
@@ -239,15 +241,13 @@ describe('InlineSpecList', () => {
       })
 
       cy.findAllByTestId('spec-file-item').should('have.length', 4)
-      cy.findAllByTestId('run-all-specs-button').eq(0)
-      .click()
-      .type(' ')
+      cy.findAllByTestId('run-all-specs-button').eq(0).click()
+      cy.findAllByTestId('run-all-specs-button').eq(0).type(' ')
 
       // make sure typing didn't change displayed items
       cy.findAllByTestId('spec-file-item').should('have.length', 4)
-      cy.findAllByTestId('run-all-specs-button').eq(1)
-      .focus()
-      .type('{enter}')
+      cy.findAllByTestId('run-all-specs-button').eq(1).focus()
+      cy.findAllByTestId('run-all-specs-button').eq(1).type('{enter}')
 
       // make sure typing didn't change displayed items
       cy.findAllByTestId('spec-file-item').should('have.length', 4)

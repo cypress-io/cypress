@@ -520,6 +520,21 @@ describe('driver/src/cypress/error_utils', () => {
       expect(result.message).to.include('> original message')
     })
 
+    it('strips ANSI escape codes from the original message', () => {
+      // Node's assert.strictEqual('Jane Doe', 'Jane Smith') message with FORCE_COLOR=1
+      err.message = 'Expected values to be strictly equal:\n\u001b[32mactual\u001b[39m \u001b[31mexpected\u001b[39m\n\n\u001b[39m\'\u001b[39m\u001b[39mJ\u001b[39m\u001b[39ma\u001b[39m\u001b[39mn\u001b[39m\u001b[39me\u001b[39m\u001b[39m \u001b[39m\u001b[32mD\u001b[39m\u001b[32mo\u001b[39m\u001b[32me\u001b[39m\u001b[31mS\u001b[39m\u001b[31mm\u001b[39m\u001b[31mi\u001b[39m\u001b[31mt\u001b[39m\u001b[31mh\u001b[39m\u001b[39m\'\u001b[39m\n'
+
+      const result = $errUtils.createUncaughtException({
+        frameType: 'app',
+        handlerType: 'error',
+        state,
+        err,
+      })
+
+      expect(result.message).not.to.include('\u001b')
+      expect(result.message).to.include('> Expected values to be strictly equal:\nactual expected\n\n\'Jane DoeSmith\'')
+    })
+
     it('replaces original name and message in stack', () => {
       const result = $errUtils.createUncaughtException({
         frameType: 'spec',

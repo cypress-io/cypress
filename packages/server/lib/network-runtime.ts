@@ -130,7 +130,7 @@ export function createProxyRuntime (deps: CreateProxyRuntimeDeps): ProxyNetworkR
     getRenderedHTMLOrigins: () => ({}),
     // Explicit, like the createServeInternalRoutesMiddleware call just below
     // (which keeps its own isBrowserNetworkMode name): the MITM path never
-    // uses CDP Fetch, so it never needs disable-navigation-preload.ts's seam
+    // uses CDP Fetch, so it never needs disable-navigation-preload.injected.ts's seam
     // (#34652). Left undefined here would still behave the same downstream
     // (falsy), but a general discriminator field should say what a path is,
     // not leave it unset.
@@ -227,11 +227,13 @@ export function createCdpFetchRuntime (deps: CreateCdpFetchRuntimeDeps): CdpFetc
   // route for a *later* request (which can wedge on an endless body), and
   // handler-mutated requests would never re-match what the browser actually
   // sent.
-  const shouldStreamBody = (event: Protocol.Fetch.RequestPausedEvent, { hasMatchingRoute }: { hasMatchingRoute: boolean }): boolean => {
+  const shouldStreamBody = (event: Protocol.Fetch.RequestPausedEvent, { hasMatchingRoute, isSyncRequest }: { hasMatchingRoute: boolean, isSyncRequest: boolean }): boolean => {
     return shouldStreamResponseBody(event, {
       modifyObstructiveCode: deps.config.modifyObstructiveCode,
       experimentalModifyObstructiveThirdPartyCode: deps.config.experimentalModifyObstructiveThirdPartyCode,
       hasMatchingRoute: () => hasMatchingRoute,
+      isSyncRequest,
+      isCapturingBody: shouldCaptureBody(),
     })
   }
 

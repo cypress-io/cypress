@@ -3,8 +3,8 @@ const path = require('path')
 const del = require('del')
 const glob = require('glob')
 const esbuild = require('esbuild')
-const tempDir = require('temp-dir')
-const workingDir = path.join(tempDir, 'binary-cleanup-workdir')
+const os = require('os')
+const workingDir = path.join(fs.realpathSync(os.tmpdir()), 'binary-cleanup-workdir')
 
 fs.ensureDirSync(workingDir)
 
@@ -141,6 +141,8 @@ const getDependencyPathsToKeep = async (buildAppDir, additionalEntryPoints = [])
         'uglify-js',
         'esbuild',
         'enhanced-resolve/lib/createInnerCallback',
+        // the server redirects reporters' `require('mocha')` to mocha-7.2.0, which is kept above
+        'mocha',
       ],
     })
 

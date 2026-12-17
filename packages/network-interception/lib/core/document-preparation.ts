@@ -38,7 +38,11 @@ export function resolveInjectionLevel (facts: InjectionLevelFacts): InjectionLev
 }
 
 function resolveInjectionLevelInner (facts: InjectionLevelFacts): InjectionLevel | false {
-  if (facts.hasFileServerError && !facts.isInitial) {
+  // The `__cypress.initial` cookie is written in the AUT's `beforeunload`, which a browser
+  // can run after a back/forward navigation's request has already gone out
+  const isAUTDocument = facts.isInitial || facts.isAUTFrame
+
+  if (facts.hasFileServerError && !isAUTDocument) {
     return 'partial'
   }
 
@@ -53,7 +57,7 @@ function resolveInjectionLevelInner (facts: InjectionLevelFacts): InjectionLevel
     return false
   }
 
-  if (facts.isInitial && isHTMLLike) {
+  if (isAUTDocument && isHTMLLike) {
     return 'full'
   }
 
@@ -72,10 +76,10 @@ export function resolveWantsSecurityRemoved (facts: SecurityRemovalFacts): boole
     // if experimentalModifyObstructiveThirdPartyCode is enabled, we want to modify all framebusting code that is html or javascript that passes through the proxy
     ((facts.experimentalModifyObstructiveThirdPartyCode
       && (facts.isHTML || facts.isRenderedHTML || facts.isJavaScript)) ||
-     facts.wantsInjection === 'full' ||
-     facts.wantsInjection === 'fullCrossOrigin' ||
-     // only modify JavasScript if matching the current origin policy or if experimentalModifyObstructiveThirdPartyCode is enabled (above)
-     (facts.isJavaScript && facts.isReqMatchSuperDomainOrigin))
+      facts.wantsInjection === 'full' ||
+      facts.wantsInjection === 'fullCrossOrigin' ||
+      // only modify JavasScript if matching the current origin policy or if experimentalModifyObstructiveThirdPartyCode is enabled (above)
+      (facts.isJavaScript && facts.isReqMatchSuperDomainOrigin))
 
   debug.document('resolveWantsSecurityRemoved modifyObstructive=%s thirdParty=%s wantsInjection=%s -> %s',
     facts.modifyObstructiveCode,

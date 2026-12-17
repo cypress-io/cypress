@@ -9,7 +9,6 @@ import type { RecordSchemaVersions } from './validations/cloudValidations'
 import { getExample, assertSchema } from './validations/cloudValidations'
 
 import * as jose from 'jose'
-import base64Url from 'base64url'
 
 import systemTests from './system-tests'
 
@@ -307,10 +306,10 @@ const sendResponse = function (req, res, responseBody) {
   return new Promise<void>((resolve) => {
     const _writeRaw = res._writeRaw
 
-    res._writeRaw = function () {
+    res._writeRaw = function (...args) {
       resolve()
 
-      return _writeRaw.apply(this, arguments)
+      return _writeRaw.apply(this, args)
     }
 
     if (_.isFunction(responseBody)) {
@@ -322,13 +321,16 @@ const sendResponse = function (req, res, responseBody) {
   })
 }
 
-const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBody, expectedResponseSchema) {
-  let reqName; let reqVersion
+type BodySchema = NonNullable<RouteHandler['reqSchema']>
 
-  if (expectedRequestSchema) {
-    [reqName, reqVersion] = expectedRequestSchema
-  }
+const assertBodySchema = (schema: BodySchema, type: 'req' | 'res', body: unknown) => {
+  const [name, version] = schema
 
+  // @ts-expect-error - TS can't tie the version to its schema name once both come out of a union of tuples
+  assertSchema(name, version, type)(body)
+}
+
+const ensureSchema = function (onRequestBody, expectedRequestSchema: BodySchema | undefined, responseBody, expectedResponseSchema: BodySchema | undefined) {
   return async function (req, res) {
     const { body } = req
 
@@ -338,8 +340,7 @@ const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBod
 
     try {
       if (expectedRequestSchema) {
-        // @ts-expect-error - the schema name and version come from an untyped tuple, which cannot satisfy the generated schema keys
-        assertSchema(reqName, reqVersion, 'req')(body)
+        assertBodySchema(expectedRequestSchema, 'req', body)
       }
 
       res.expectedResponseSchema = expectedResponseSchema
@@ -383,10 +384,8 @@ const assertResponseBodySchema = function (req, res, next) {
     if (res.expectedResponseSchema && _.inRange(res.statusCode, 200, 299)) {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
 
-      const [resName, resVersion] = res.expectedResponseSchema
-
       try {
-        assertSchema(resName, resVersion, 'res')(body)
+        assertBodySchema(res.expectedResponseSchema, 'res', body)
       } catch (err) {
         console.log('Schema Error:', err.message)
 
@@ -405,7 +404,7 @@ const assertResponseBodySchema = function (req, res, next) {
 }
 
 const onServer = (routes) => {
-  return (function (app) {
+  return function (app) {
     app.use(bodyParser.json())
     app.use((req, res, next) => {
       if (req.headers['x-cypress-encrypted']) {
@@ -415,7 +414,7 @@ const onServer = (routes) => {
           return crypto.createSecretKey(
             crypto.privateDecrypt(
               TEST_PRIVATE,
-              Buffer.from(base64Url.toBase64(jwe.recipients[0].encrypted_key), 'base64'),
+              Buffer.from(jwe.recipients[0].encrypted_key, 'base64url'),
             ),
           )
         }
@@ -439,7 +438,7 @@ const onServer = (routes) => {
         route.resSchema,
       ))
     })
-  })
+  }
 }
 
 export const enableCaptureProtocol = (stub = PROTOCOL_STUB_VALID) => {

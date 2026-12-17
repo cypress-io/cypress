@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import debugLib from 'debug'
 import { format } from 'util'
 import { autoBindDebug } from '../../../src/util/autoBindDebug'
@@ -35,13 +35,13 @@ describe('autoBindDebug', () => {
     logged = []
     debugLib.disable()
     // debug leaves `%s` for its default log function, which formats with util.format
-    jest.spyOn(debugLib, 'log').mockImplementation((...args: unknown[]) => {
+    vi.spyOn(debugLib, 'log').mockImplementation((...args: unknown[]) => {
       logged.push(format(...args))
     })
   })
 
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('returns the object untouched when tracing is off', () => {
@@ -66,6 +66,26 @@ describe('autoBindDebug', () => {
       expect(counter.add(3)).toBe(5)
       expect(counter.count).toBe(5)
       expect(logged.some((line) => line.includes('calling add with args'))).toBe(true)
+    })
+
+    it('passes every argument and `this` to the original method, and logs the arguments', () => {
+      class Greeter {
+        salutation = 'Hello'
+
+        constructor () {
+          return autoBindDebug(this)
+        }
+
+        greet (name: string, punctuation: string) {
+          return `${this.salutation}, ${name}${punctuation}`
+        }
+      }
+
+      const greeter = new Greeter()
+
+      expect(greeter.greet('Ada Lovelace', '!')).toBe('Hello, Ada Lovelace!')
+
+      expect(logged).toContainEqual(expect.stringMatching(/calling greet with args .*'Ada Lovelace'.*'!'/))
     })
 
     it('logs and applies property writes', () => {

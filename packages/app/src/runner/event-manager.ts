@@ -181,6 +181,24 @@ export class EventManager {
         case 'beforeunload:dialog:accepted':
           Cypress.action('app:beforeunload:dialog:accepted', data)
           break
+        case 'remote:uncaught:exception':
+          Cypress.action('app:remote:uncaught:exception', data)
+          break
+        case 'remote:window:before:load':
+          Cypress.action('app:remote:window:before:load', data)
+          break
+        case 'remote:page:hook:errors':
+          Cypress.action('app:remote:page:hook:errors', data)
+          break
+        case 'remote:stub:call':
+          Cypress.action('app:remote:stub:call', data)
+          break
+        case 'remote:dialog':
+          Cypress.action('app:remote:dialog', data)
+          break
+        case 'remote:navigation':
+          Cypress.action('app:remote:navigation', data)
+          break
         default:
           break
       }
@@ -924,7 +942,7 @@ export class EventManager {
     })
 
     const hasActiveStudio = !!this.studioStore.testId ||
-                           !!this.studioStore.newTestLineNumber
+      !!this.studioStore.newTestLineNumber
 
     const studioSingleTestActive = this.studioStore.newTestLineNumber != null || !!this.studioStore.testId
 

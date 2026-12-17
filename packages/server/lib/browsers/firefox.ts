@@ -260,7 +260,7 @@ const defaultPreferences = {
   'browser.EULA.override': true,
   'browser.EULA.3.accepted': true,
   'browser.link.open_external': 2,
-  'browser.link.open_newwindow': 2,
+  'browser.link.open_newwindow': 3,
   'browser.offline': false,
   'browser.reader.detectedFirstArticle': true,
   'browser.selfsupport.url': '',
@@ -303,6 +303,8 @@ const defaultPreferences = {
   'media.navigator.permission.disabled': true,
 
   'dom.min_background_timeout_value': 4,
+  // the floor Firefox applies instead, since budget throttling is off below
+  'dom.min_background_timeout_value_without_budget_throttling': 4,
   'dom.timeout.enable_budget_timer_throttling': false,
 
   // allow getUserMedia APIs on insecure domains
@@ -512,9 +514,9 @@ export function closeProtocolConnection (): Promise<void> {
 }
 
 async function recordVideo (videoApi: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoApi.useFfmpegVideoController({ webmInput: true })
+  const video = await createVideoController(videoApi)
 
-  videoApi.onProjectCaptureVideoFrames(writeVideoFrame)
+  video.startCapturingFrames()
 }
 
 // Creates the ffmpeg video controller for a spec without yet subscribing to frames. Splitting this
@@ -523,11 +525,38 @@ async function recordVideo (videoApi: RunModeVideoApi) {
 // navigation (so trailing frames from the previous spec don't bleed into this spec's video).
 // @see https://github.com/cypress-io/cypress/issues/18415
 async function createVideoController (videoApi: RunModeVideoApi) {
-  const controller = await videoApi.useFfmpegVideoController({ webmInput: true })
+  let receivedChunk = false
+  let pendingFlush: { chunksLeft: number, resolve: () => void } | undefined
+
+  const controller = await videoApi.useFfmpegVideoController({
+    webmInput: true,
+    // The driver's MediaRecorder sends what it has recorded every 200ms. The first chunk written
+    // after the flush starts may have been cut before the run ended, so wait for the one after it,
+    // which was recorded entirely after the flush started. If no chunk ever arrived, the recorder
+    // never started.
+    flushFrames: async () => {
+      if (!receivedChunk) return
+
+      await new Promise<void>((resolve) => {
+        pendingFlush = { chunksLeft: 2, resolve }
+      })
+    },
+  })
+
+  const onChunk = (data: Buffer) => {
+    receivedChunk = true
+
+    if (!controller.writeVideoFrame(data) || !pendingFlush) return
+
+    if (--pendingFlush.chunksLeft === 0) {
+      pendingFlush.resolve()
+      pendingFlush = undefined
+    }
+  }
 
   return {
     controller,
-    startCapturingFrames: () => videoApi.onProjectCaptureVideoFrames(controller.writeVideoFrame),
+    startCapturingFrames: () => videoApi.onProjectCaptureVideoFrames(onChunk),
   }
 }
 
@@ -676,7 +705,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
     ...launchOptions.env,
   }
 
-  debug('launching geckodriver with browser envs %o', BROWSER_ENVS)
+  debug('launching geckodriver with browser env names %o', Object.keys(BROWSER_ENVS))
 
   debug('launch in firefox', { url, args: launchOptions.args })
 
@@ -739,6 +768,8 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
           browserName: 'firefox',
           acceptInsecureCerts: true,
           webSocketUrl: true,
+          // the experimental driver answers the AUT's dialogs over BiDi, so Firefox must not dismiss them first
+          ...(options.experimentalDriver ? { unhandledPromptBehavior: 'ignore' } : {}),
           // @see https://developer.mozilla.org/en-US/docs/Web/WebDriver/Capabilities/firefoxOptions
           'moz:firefoxOptions': {
             profile: base64EncodedProfile,
@@ -754,7 +785,10 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
       },
     }
 
-    debugVerbose(`creating session with capabilities %s`, JSON.stringify(newSessionCapabilities.capabilities))
+    debugVerbose(`creating session with capabilities %s`, JSON.stringify(newSessionCapabilities.capabilities, (key, value) => {
+      // geckodriver's spawn env holds the whole process.env
+      return key === 'env' ? undefined : value
+    }))
 
     const WD = WebDriver.getWebDriverPackage()
 
@@ -841,7 +875,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
     }))
 
     debug('setting up firefox utils')
-    browserBidiClient = await firefoxUtil.setup({ automation, url, webdriverClient })
+    browserBidiClient = await firefoxUtil.setup({ automation, url, webdriverClient, remoteAutScript: options.remoteAutScript })
   } catch (err: unknown) {
     // delete the session so it doesn't leak into the next launch
     if (launchedSession) {
@@ -856,8 +890,5 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
 }
 
 export async function closeExtraTargets () {
-  // we're currently holding off on implementing Firefox support in order
-  // to release Chromium support as soon as possible and may add Firefox
-  // support in the future
-  debug('Closing extra targets is not currently supported in Firefox')
+  await browserBidiClient?.closeExtraTabs()
 }

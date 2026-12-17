@@ -1,11 +1,18 @@
-import { baseConfig, frontendOverrides, graphqlConfig, jsonConfig, regexpConfig } from '@packages/eslint-config'
+import { baseConfig, frontendOverrides, frontendReactConfig, graphqlConfig, jsonConfig, regexpConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
   ...regexpConfig,
   ...jsonConfig,
   ...frontendOverrides,
+  frontendReactConfig(),
   ...graphqlConfig(),
+  {
+    files: ['**/*.cy.{js,jsx,ts,tsx}', 'cypress/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
   {
     languageOptions: {
       parserOptions: {

@@ -139,7 +139,7 @@ The version of `electron` that is bundled with Cypress should be kept as up-to-d
 
 Upgrading `electron` involves more than just bumping this package's `package.json`. Here are additional tasks to check off when upgrading Electron:
 
-- [ ] **Write accurate changelog items.** The "User-facing changelog" for an Electron upgrade should mention the new Node.js and Chromium versions bundled. If this is a patch version of `electron`, a changelog entry might not be needed.
+- [ ] **Describe the user-facing change in the PR.** The release changelog is drafted from the PR description's "How has the user experience changed?" section, so for an Electron upgrade it should mention the new Node.js and Chromium versions bundled. If this is a patch version of `electron`, a changelog entry might not be needed.
     - For example:
         - Upgraded `electron` from `21.0.0` to `25.8.4`.
         - Upgraded bundled Node.js version from `16.16.0` to `18.15.0`.

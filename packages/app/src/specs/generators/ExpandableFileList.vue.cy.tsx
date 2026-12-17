@@ -63,7 +63,8 @@ describe('<ExpandableFileList />', { viewportHeight: 500, viewportWidth: 400 }, 
       cy.mount(() => (<div>
         <button data-testid="add-file"
           onClick={() => {
-            files.value.push(allFiles[idx]); idx++
+            files.value.push(allFiles[idx])
+            idx++
           }}>
           Add File
         </button>
@@ -77,7 +78,8 @@ describe('<ExpandableFileList />', { viewportHeight: 500, viewportWidth: 400 }, 
 
       cy.get('[data-testid=add-file]')
       .click()
-      .get(noResultsSelector).should('not.exist')
+
+      cy.get(noResultsSelector).should('not.exist')
     })
   })
 })

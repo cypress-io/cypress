@@ -1,6 +1,5 @@
 import { exec } from 'child_process'
 import { promisify } from 'util'
-import base64Url from 'base64url'
 import fs from 'fs-extra'
 import resolvePackagePath from 'resolve-package-path'
 
@@ -141,7 +140,7 @@ const getEnvInformationForProjectRoot = async (projectRoot: string, pid: string)
   let checkProcessTree
 
   if (envDependencies) {
-    const envDependenciesInformation = JSON.parse(base64Url.decode(envDependencies)) as DependencyInformation
+    const envDependenciesInformation = JSON.parse(Buffer.from(envDependencies, 'base64url').toString('utf8')) as DependencyInformation
 
     const packageToJsonMapping: Record<string, string> = {}
 

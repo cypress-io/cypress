@@ -3,7 +3,8 @@ import assert from 'assert'
 import arch from 'arch'
 import os from 'os'
 import ospath from 'ospath'
-import hasha from 'hasha'
+import { createHash } from 'node:crypto'
+import { pipeline } from 'node:stream/promises'
 import tty from 'tty'
 import path from 'path'
 import { isCI as isCi } from 'ci-info'
@@ -34,7 +35,9 @@ const issuesUrl = 'https://github.com/cypress-io/cypress/issues'
 const getFileChecksum = (filename: string): any => {
   assert.ok(_.isString(filename) && !_.isEmpty(filename), 'expected filename')
 
-  return hasha.fromFile(filename, { algorithm: 'sha512' })
+  const hash = createHash('sha512')
+
+  return pipeline(fs.createReadStream(filename), hash).then(() => hash.digest('hex'))
 }
 
 const getFileSize = async (filename: string): Promise<any> => {

@@ -55,7 +55,7 @@ export function useRelevantRun (location: 'SIDEBAR' | 'DEBUG' | 'RUNS' | 'SPECS'
     return !userProjectStatusStore.project.isProjectConnected
   })
 
-  //Switch the subscription query depending on where it was registered from
+  // Switch the subscription query depending on where it was registered from
   let query = Debug_RelevantRuns_SubscriptionDocument
 
   if (location === 'SIDEBAR') {

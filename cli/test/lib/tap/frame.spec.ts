@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import stripAnsi from 'strip-ansi'
+import { stripVTControlCharacters } from 'util'
 
 import logger from '../../../lib/logger'
 import { resolveSession } from '../../../lib/cypress-sessions'
@@ -35,11 +35,31 @@ const frameTree = (autUrl = 'http://localhost:5555/index.html') => {
   }
 }
 
-const makePageClient = (tree: ReturnType<typeof frameTree>) => {
+// The experimental driver's snapshot frame, which the app hides with `visibility`
+// whenever it isn't showing a snapshot.
+const withRemoteSnapshotFrame = (tree: ReturnType<typeof frameTree>) => {
+  return {
+    ...tree,
+    childFrames: [
+      ...tree.childFrames,
+      { frame: { id: 'remote-snap', name: 'AUT Snapshot - remote: \'Test Project\'', url: 'http://localhost:5555/__/' } },
+    ],
+  }
+}
+
+const makePageClient = (tree: ReturnType<typeof frameTree>, { snapshotVisible = false } = {}) => {
   return {
     Page: {
       enable: vi.fn().mockResolvedValue(undefined),
       getFrameTree: vi.fn().mockResolvedValue({ frameTree: tree }),
+    },
+    DOM: {
+      getFrameOwner: vi.fn().mockResolvedValue({ backendNodeId: 42 }),
+      resolveNode: vi.fn().mockResolvedValue({ object: { objectId: 'owner-iframe' } }),
+    },
+    Runtime: {
+      callFunctionOn: vi.fn().mockResolvedValue({ result: { value: snapshotVisible } }),
+      releaseObject: vi.fn().mockResolvedValue(undefined),
     },
   }
 }
@@ -53,6 +73,42 @@ describe('lib/tap/aut/frame resolveAutFrame', () => {
     expect(frame).to.deep.eq({ frameId: 'aut-frame-id' })
     // getFrameTree takes no params — CRI routes the session id by type.
     expect(client.Page.getFrameTree).toHaveBeenCalledWith(SESSION_ID)
+  })
+
+  it('resolves the experimental driver\'s snapshot frame while it shows a snapshot', async () => {
+    const client = makePageClient(withRemoteSnapshotFrame(frameTree()), { snapshotVisible: true })
+
+    const frame = await resolveAutFrame(client as any, SESSION_ID)
+
+    expect(frame).to.deep.eq({ frameId: 'remote-snap' })
+    expect(client.DOM.getFrameOwner).toHaveBeenCalledWith({ frameId: 'remote-snap' }, SESSION_ID)
+    expect(client.Runtime.releaseObject).toHaveBeenCalledWith({ objectId: 'owner-iframe' }, SESSION_ID)
+  })
+
+  it('resolves the AUT frame while the experimental driver\'s snapshot frame is hidden', async () => {
+    const client = makePageClient(withRemoteSnapshotFrame(frameTree()), { snapshotVisible: false })
+
+    const frame = await resolveAutFrame(client as any, SESSION_ID)
+
+    expect(frame).to.deep.eq({ frameId: 'aut-frame-id' })
+  })
+
+  it('resolves the AUT frame when the snapshot frame goes away while it is checked', async () => {
+    const client = makePageClient(withRemoteSnapshotFrame(frameTree()), { snapshotVisible: true })
+
+    client.DOM.getFrameOwner.mockRejectedValue(new Error('Frame with the given id was not found.'))
+
+    const frame = await resolveAutFrame(client as any, SESSION_ID)
+
+    expect(frame).to.deep.eq({ frameId: 'aut-frame-id' })
+  })
+
+  it('does not look for a shown snapshot frame under the legacy driver, which has none', async () => {
+    const client = makePageClient(frameTree())
+
+    await resolveAutFrame(client as any, SESSION_ID)
+
+    expect(client.DOM.getFrameOwner).not.toHaveBeenCalled()
   })
 
   it('throws NO_AUT_FRAME when no frame matches (no spec loaded yet)', async () => {
@@ -176,7 +232,7 @@ describe('lib/tap/aut/frame withResolvedAutFrame', () => {
   it('renders the ambiguity for a human on stdout too, exiting 1 all the same', async () => {
     expect(await read(ambiguous, {} as TapCliOptions)).to.eq(1)
 
-    expect(stripAnsi(stdout())).toContain('matched 2 elements but must be unique')
+    expect(stripVTControlCharacters(stdout())).toContain('matched 2 elements but must be unique')
     expect(stderr()).to.eq('')
   })
 })

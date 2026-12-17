@@ -50,18 +50,16 @@ describe('Message', () => {
       const spy = cy.spy(Message.methods as { handleClick: () => void }, 'handleClick')
 
       createCmp({ message: 'Cat' })
-      cy.get('.message')
-      .click()
-      .then(() => {
+      cy.get('.message').click()
+      cy.then(() => {
         expect(spy).to.be.calledOnce
       })
     })
 
     it('triggers a message-clicked event clicked', () => {
       createCmp({ message: 'Cat' }).then(() => {
-        cy.get('.message')
-        .click()
-        .then(() => {
+        cy.get('.message').click()
+        cy.then(() => {
           expect(Cypress.vueWrapper.emitted()).to.have.property('message-clicked')
         })
       })

@@ -1,5 +1,5 @@
 /* eslint-disable cypress/no-unnecessary-waiting -- these specs test cy.wait itself, including waiting a fixed time */
-import { assertLogLength } from '../../support/utils'
+import { assertLogLength, spyOnDriverSetTimeout } from '../../support/utils'
 const { _, Promise } = Cypress
 let reqQueue: XMLHttpRequest[] = []
 
@@ -23,11 +23,11 @@ beforeEach(() => {
 describe('src/cy/commands/waiting', () => {
   context('#wait', () => {
     describe('number argument', () => {
-      it('passes delay onto Promise', () => {
-        const delay = cy.spy(Promise, 'delay')
+      it('passes the delay to setTimeout', () => {
+        const setTimeout = spyOnDriverSetTimeout()
 
         cy.wait(50).then(() => {
-          expect(delay).to.be.calledWith(50, 'wait')
+          expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
         })
       })
 
@@ -152,6 +152,7 @@ describe('src/cy/commands/waiting', () => {
 
       it('waits for responseTimeout', {
         responseTimeout: 299,
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       }, (done) => {
         cy.on('command:retry', (options) => {
           if (options.type === 'response') {
@@ -174,6 +175,7 @@ describe('src/cy/commands/waiting', () => {
         .wait('@fetch')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for responseTimeout override', (done) => {
         cy.on('command:retry', (options) => {
           if (options.type === 'response') {
@@ -197,6 +199,7 @@ describe('src/cy/commands/waiting', () => {
         .wait('@fetch', { responseTimeout: 299 })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for requestTimeout and responseTimeout override', (done) => {
         let retryCount = 0
 
@@ -1445,6 +1448,7 @@ describe('src/cy/commands/waiting', () => {
 
         it('sets default responseTimeout', {
           responseTimeout: 299,
+          // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         }, function (done) {
           cy.on('command:retry', (command) => {
             if (command.type === 'response') {
@@ -1467,6 +1471,7 @@ describe('src/cy/commands/waiting', () => {
           .wait('@fetch')
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('sets custom responseTimeout', function (done) {
           cy.on('command:retry', (command) => {
             if (command.type === 'response') {
@@ -1489,6 +1494,7 @@ describe('src/cy/commands/waiting', () => {
           .wait('@fetch', { responseTimeout: 299 })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('updates to requestTimeout and responseTimeout at the proper times', function (done) {
           let log
           let retryCount = 0
