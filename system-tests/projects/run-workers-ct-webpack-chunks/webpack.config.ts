@@ -20,6 +20,8 @@ class RecordChunks {
 
 export default {
   plugins: [new RecordChunks()],
+  // splits out the small shared modules too, so their chunks are named after the specs that import them
+  optimization: { splitChunks: { minSize: 0 } },
   resolve: {
     extensions: ['.js', '.ts', '.jsx', '.tsx'],
     alias: {
@@ -30,12 +32,12 @@ export default {
   module: {
     rules: [
       {
-        test: /\.(js|jsx)$/,
+        test: /\.(js|jsx|ts|tsx)$/,
         exclude: /node_modules/,
         use: {
           loader: 'babel-loader',
           options: {
-            presets: ['@babel/preset-env', '@babel/preset-react'],
+            presets: ['@babel/preset-env', '@babel/preset-react', '@babel/preset-typescript'],
           },
         },
       },
