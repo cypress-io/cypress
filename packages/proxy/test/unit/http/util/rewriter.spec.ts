@@ -170,6 +170,54 @@ describe('http/util/rewriter', () => {
       expect(result).toContain('<head id="real"> <script')
     })
 
+    it('still finds the bootstrap script when its own content contains <!--', async () => {
+      const html = '<html><head><script data-cy-bootstrap>// <!-- x</script><script>var y</script></head><body><div id="after"></div></body></html>'
+
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).toMatch(/^<html><head><script data-cy-bootstrap>(?!\/\/ <!--)[\s\S]*document\.domain[\s\S]*<\/script><script>var y<\/script><\/head><body><div id="after"><\/div><\/body><\/html>$/)
+    })
+
+    it('does not treat <!-- inside a script as a comment', async () => {
+      const html = '<html><script>var s = "<!--"</script><body></body></html>'
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result.startsWith('<html><script>var s = "<!--"</script><head> <script')).toBe(true)
+    })
+
+    it('does not treat <!-- inside a title as a comment', async () => {
+      const html = '<html><title>a <!-- b</title><body></body></html>'
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result.startsWith('<html><title>a <!-- b</title><head> <script')).toBe(true)
+    })
+
+    it('masks a comment that follows a script', async () => {
+      const html = '<html><script>var s = 1</script><!-- <body> --><body id="real"></body></html>'
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result).toContain('<!-- <body> --><head> <script')
+      expect(result).toContain('</head> <body id="real">')
+    })
+
     // Rescanning to the end of the document for each comment blows the timeout
     it('masks a page with many empty comments in one pass', { timeout: 2000 }, async () => {
       const html = `<html><head></head><body>${'<div><!----></div>'.repeat(20000)}</body></html>`

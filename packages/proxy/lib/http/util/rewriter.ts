@@ -27,6 +27,20 @@ const bootstrapScriptRe = /(<script[^>]+\bdata-cy-bootstrap\b[^>]*>)[\s\S]*?(<\/
 // one search for whichever close comes first, so a page full of comments
 // isn't rescanned to the end for a `--!>` that is rarely there
 const commentCloseRe = /--!?>/g
+const tagNameRe = /[a-z]+(?=[\s/>])/iy
+// browsers read the content of these elements as text up to the matching end
+// tag, so a `<!--` inside them (such as in a script string) is not a comment
+const rawTextCloseRes = new Map<string, RegExp>([
+  ['iframe', /<\/iframe[\s/>]/gi],
+  ['noembed', /<\/noembed[\s/>]/gi],
+  ['noframes', /<\/noframes[\s/>]/gi],
+  ['noscript', /<\/noscript[\s/>]/gi],
+  ['script', /<\/script[\s/>]/gi],
+  ['style', /<\/style[\s/>]/gi],
+  ['textarea', /<\/textarea[\s/>]/gi],
+  ['title', /<\/title[\s/>]/gi],
+  ['xmp', /<\/xmp[\s/>]/gi],
+])
 
 function getHtmlToInject (opts: InjectionOpts & SecurityOpts) {
   const {
@@ -67,13 +81,15 @@ function getHtmlToInject (opts: InjectionOpts & SecurityOpts) {
 // regexes can't match tags inside comments, while every index stays aligned
 // with the original html. a small scanner tracks tag and quoted-attribute
 // state so `<!--` inside an attribute value is not mistaken for a comment,
-// comments may close with `-->`, `--!>` or abruptly (`<!-->`, `<!--->`), and
-// an unterminated comment blanks the rest of the document
+// comments may close with `-->`, `--!>` or abruptly (`<!-->`, `<!--->`), an
+// unterminated comment blanks the rest of the document, and the content of
+// raw-text elements like <script> is left as is
 const maskHtmlComments = (html: string) => {
   const masked: string[] = []
   let i = 0
   let inTag = false
   let quote = ''
+  let rawTextCloseRe: RegExp | undefined
 
   while (i < html.length) {
     const ch = html[i]
@@ -91,6 +107,16 @@ const maskHtmlComments = (html: string) => {
 
       masked.push(ch)
       i++
+
+      if (!inTag && rawTextCloseRe) {
+        rawTextCloseRe.lastIndex = i
+        const close = rawTextCloseRe.exec(html)
+        const end = close ? close.index : html.length
+
+        masked.push(html.slice(i, end))
+        i = end
+        rawTextCloseRe = undefined
+      }
 
       continue
     }
@@ -117,6 +143,8 @@ const maskHtmlComments = (html: string) => {
 
     if (ch === '<' && /[a-z!/?]/i.test(html[i + 1] || '')) {
       inTag = true
+      tagNameRe.lastIndex = i + 1
+      rawTextCloseRe = rawTextCloseRes.get(tagNameRe.exec(html)?.[0].toLowerCase() ?? '')
     }
 
     masked.push(ch)
