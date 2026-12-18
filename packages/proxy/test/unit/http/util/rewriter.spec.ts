@@ -157,6 +157,33 @@ describe('http/util/rewriter', () => {
       expect(result).toContain('<head id="real"> <script')
     })
 
+    it('ends a comment at the first --> even when a later comment closes with --!>', async () => {
+      const html = '<html><!-- a --><head id="real"></head><!-- b --!><body></body></html>'
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result).toContain('<head id="real"> <script')
+    })
+
+    // Rescanning to the end of the document for each comment blows the timeout
+    it('masks a page with many empty comments in one pass', { timeout: 2000 }, async () => {
+      const html = `<html><head></head><body>${'<div><!----></div>'.repeat(20000)}</body></html>`
+      const opts = {
+        domainName: 'localhost',
+        wantsInjection: 'full',
+        shouldInjectDocumentDomain: true,
+      } as any
+
+      const result = await rewriter.html(html, opts)
+
+      expect(result.startsWith('<html><head> <script')).toBe(true)
+    })
+
     it('does not treat a commented-out <html> as the injection point', async () => {
       const html = '<!-- <html> -->\n<html id="real"><body></body></html>'
       const opts = {

@@ -24,6 +24,9 @@ const headRe = /<head(?!er).*?>/i
 const bodyRe = /<body.*?>/i
 const htmlRe = /<html.*?>/i
 const bootstrapScriptRe = /(<script[^>]+\bdata-cy-bootstrap\b[^>]*>)[\s\S]*?(<\/script>)/i
+// one search for whichever close comes first, so a page full of comments
+// isn't rescanned to the end for a `--!>` that is rarely there
+const commentCloseRe = /--!?>/g
 
 function getHtmlToInject (opts: InjectionOpts & SecurityOpts) {
   const {
@@ -100,16 +103,10 @@ const maskHtmlComments = (html: string) => {
       } else if (html.startsWith('->', i + 4)) {
         end = i + 6
       } else {
-        const normalClose = html.indexOf('-->', i + 4)
-        const bangClose = html.indexOf('--!>', i + 4)
+        commentCloseRe.lastIndex = i + 4
+        const close = commentCloseRe.exec(html)
 
-        if (normalClose !== -1 && (bangClose === -1 || normalClose < bangClose)) {
-          end = normalClose + 3
-        } else if (bangClose !== -1) {
-          end = bangClose + 4
-        } else {
-          end = html.length
-        }
+        end = close ? close.index + close[0].length : html.length
       }
 
       masked.push(' '.repeat(end - i))
