@@ -1440,8 +1440,6 @@ describe('lib/browsers/cdp_automation', () => {
           frameTree: { frame: { id: 'top' }, childFrames: [{ frame: { id: 'aut', name: 'Your project: Fixture Project' } }] },
         })
 
-        sendDebuggerCommand.withArgs('Page.createIsolatedWorld').resolves({ executionContextId: 456 })
-        sendDebuggerCommand.withArgs('Runtime.evaluate').resolves({ result: { type: 'undefined' } })
         sendDebuggerCommand.withArgs('Page.handleJavaScriptDialog').resolves()
       })
 
@@ -1466,7 +1464,8 @@ describe('lib/browsers/cdp_automation', () => {
       })
 
       it('leaves a beforeunload dialog from the top frame for the user', async () => {
-        await onRequest('activate:aut:frame', {})
+        // @ts-expect-error - _getAutFrame is private, and looks up the frame tree
+        await cdpAutomation._getAutFrame()
 
         onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, frameId: 'top', type: 'beforeunload' })
 

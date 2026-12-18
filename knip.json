@@ -915,6 +915,9 @@
     "packages/driver/src/cy/commands/querying/get_by_role.ts": [
       "exports"
     ],
+    "packages/driver/src/cy/commands/querying/get_by_text.ts": [
+      "exports"
+    ],
     "packages/driver/src/cy/commands/querying/querying.ts": [
       "exports"
     ],

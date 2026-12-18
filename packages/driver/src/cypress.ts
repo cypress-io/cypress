@@ -41,7 +41,8 @@ import type { StateFunc } from './cypress/state'
 
 import * as $Events from './cypress/events'
 import $Keyboard from './cy/keyboard'
-import { deferActivationOfLoadedAut, logBeforeUnloadDialogAccepted } from './cy/user-activation'
+import { deferActivationOfLoadedAut } from './cy/user-activation'
+import { logBeforeUnloadDialogAccepted } from './cy/beforeunload_dialog'
 import { PrimaryOriginCommunicator, SpecBridgeCommunicator } from './cross-origin/communicator'
 import { setupAutEventHandlers } from './cypress/aut_event_handlers'
 

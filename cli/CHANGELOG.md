@@ -1,16 +1,3 @@
-<!-- See ../guides/writing-the-cypress-changelog.md for details on writing the changelog. -->
-## 16.5.0
-
-**Features:**
-
-- Cypress now gives the application under test the [user activation](https://developer.mozilla.org/en-US/docs/Web/Security/User_activation) that a real user's interactions give a page. After each page load, APIs that need the page to have been interacted with, such as `navigator.vibrate()`, work, and `beforeunload` handlers can ask to confirm leaving. For a few seconds after a page starts to load, APIs that need a fresh interaction, such as `requestFullscreen()`, also work from code that runs as it loads. In Chrome, Edge and Electron, event handlers run by [`.click()`](https://on.cypress.io/click), [`.dblclick()`](https://on.cypress.io/dblclick), [`.rightclick()`](https://on.cypress.io/rightclick), [`.type()`](https://on.cypress.io/type) and the commands built on them, such as [`.check()`](https://on.cypress.io/check), [`.select()`](https://on.cypress.io/select) and [`.selectFile()`](https://on.cypress.io/selectfile), can call APIs such as `requestFullscreen()`, `requestPictureInPicture()`, `showPicker()`, `requestPointerLock()` and `document.execCommand('copy')`, and in Chrome also `navigator.clipboard.writeText()`. No input event reaches your application. Cypress accepts any `beforeunload` confirmation dialog this lets your application open, and shows it in the Command Log. User activation is not supported in WebKit. Addresses [#1213](https://github.com/cypress-io/cypress/issues/1213), [#2851](https://github.com/cypress-io/cypress/issues/2851), [#8618](https://github.com/cypress-io/cypress/issues/8618) and [#34993](https://github.com/cypress-io/cypress/issues/34993).
-- The new [`userActivation`](https://on.cypress.io/configuration#Actionability) configuration option turns off the user activation Cypress gives the application under test, so you can test what a page does before anyone interacts with it. Set it to `false` in your config or for the outermost suite of a spec. Chromium-based browsers keep a page's activation when it navigates to another page on the same origin, so turning the option off for a later test in the spec has no effect there. Addresses [#34993](https://github.com/cypress-io/cypress/issues/34993).
-
-**Bugfixes:**
-
-- Fixed an issue where `cypress run` and `cypress open` could hang in Chrome and other Chromium-based browsers after a test interacted with a page that has a `beforeunload` handler, such as with [`cy.press()`](https://on.cypress.io/press) or a plugin that dispatches real input events. The page's "Leave site?" dialog waited for an answer when Cypress reloaded the page or navigated away from it, including between tests and at the end of the run. Fixes [#28553](https://github.com/cypress-io/cypress/issues/28553).
-
-## 16.4.0
 # Cypress Changelog
 
 The Cypress changelog is published at [on.cypress.io/changelog](https://on.cypress.io/changelog), from [`changelog.mdx`](https://github.com/cypress-io/cypress-documentation/blob/main/docs/app/releases/changelog.mdx) in the cypress-documentation repository. Pull requests to this repository do not add entries here. Each release's changelog is drafted at release time from the pull requests it contains; see [Writing the Cypress Changelog](../guides/writing-the-cypress-changelog.md).
