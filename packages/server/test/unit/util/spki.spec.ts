@@ -34,14 +34,14 @@ HwkiKPCEXNrdp11z9JK1iztUh/3p
 -----END CERTIFICATE-----
 `
 
-function thrownBy (fn: () => unknown): any {
+async function rejectionOf (promise: Promise<unknown>): Promise<any> {
   try {
-    fn()
+    await promise
   } catch (err) {
     return err
   }
 
-  throw new Error('expected function to throw')
+  throw new Error('expected promise to reject')
 }
 
 const LEAF_FINGERPRINT = 'FATqPodQyOdF/d9ZiS7za/C4uyu1X3a+xiWhG3DF0RY='
@@ -73,46 +73,58 @@ describe('lib/util/spki', () => {
       fs.removeSync(projectRoot)
     })
 
-    it('resolves a filePath entry to the same fingerprint as an inline pem', () => {
+    it('resolves a filePath entry to the same fingerprint as an inline pem', async () => {
       fs.writeFileSync(path.join(projectRoot, 'leaf.pem'), LEAF_PEM)
 
-      const fromFile = resolveTrustedCertificateFingerprints([{ filePath: 'leaf.pem' }], projectRoot)
-      const fromPem = resolveTrustedCertificateFingerprints([{ pem: LEAF_PEM }], projectRoot)
+      const fromFile = await resolveTrustedCertificateFingerprints([{ filePath: 'leaf.pem' }], projectRoot)
+      const fromPem = await resolveTrustedCertificateFingerprints([{ pem: LEAF_PEM }], projectRoot)
 
       expect(fromFile).toStrictEqual([LEAF_FINGERPRINT])
       expect(fromFile).toStrictEqual(fromPem)
     })
 
-    it('resolves an absolute filePath', () => {
+    it('resolves an absolute filePath', async () => {
       const absolute = path.join(projectRoot, 'leaf.pem')
 
       fs.writeFileSync(absolute, LEAF_PEM)
 
-      expect(resolveTrustedCertificateFingerprints([{ filePath: absolute }], os.tmpdir())).toStrictEqual([LEAF_FINGERPRINT])
+      expect(await resolveTrustedCertificateFingerprints([{ filePath: absolute }], os.tmpdir())).toStrictEqual([LEAF_FINGERPRINT])
     })
 
-    it('passes through an spki entry untouched', () => {
-      const result = resolveTrustedCertificateFingerprints([{ spki: LEAF_FINGERPRINT }], projectRoot)
+    it('passes through an spki entry untouched', async () => {
+      const result = await resolveTrustedCertificateFingerprints([{ spki: LEAF_FINGERPRINT }], projectRoot)
 
       expect(result).toStrictEqual([LEAF_FINGERPRINT])
     })
 
-    it('fingerprints every certificate in a pem bundle', () => {
+    it('fingerprints every certificate in a pem bundle', async () => {
       const bundle = LEAF_PEM + SECOND_PEM
 
       fs.writeFileSync(path.join(projectRoot, 'bundle.pem'), bundle)
 
-      const fromFile = resolveTrustedCertificateFingerprints([{ filePath: 'bundle.pem' }], projectRoot)
-      const fromPem = resolveTrustedCertificateFingerprints([{ pem: bundle }], projectRoot)
+      const fromFile = await resolveTrustedCertificateFingerprints([{ filePath: 'bundle.pem' }], projectRoot)
+      const fromPem = await resolveTrustedCertificateFingerprints([{ pem: bundle }], projectRoot)
 
       expect(fromFile).toStrictEqual([LEAF_FINGERPRINT, SECOND_FINGERPRINT])
       expect(fromFile).toStrictEqual(fromPem)
     })
 
-    it('dedupes identical fingerprints from different input shapes', () => {
+    it('keeps the order of the entries when reading several files', async () => {
+      fs.writeFileSync(path.join(projectRoot, 'second.pem'), SECOND_PEM)
       fs.writeFileSync(path.join(projectRoot, 'leaf.pem'), LEAF_PEM)
 
-      const result = resolveTrustedCertificateFingerprints([
+      const result = await resolveTrustedCertificateFingerprints([
+        { filePath: 'second.pem' },
+        { filePath: 'leaf.pem' },
+      ], projectRoot)
+
+      expect(result).toStrictEqual([SECOND_FINGERPRINT, LEAF_FINGERPRINT])
+    })
+
+    it('dedupes identical fingerprints from different input shapes', async () => {
+      fs.writeFileSync(path.join(projectRoot, 'leaf.pem'), LEAF_PEM)
+
+      const result = await resolveTrustedCertificateFingerprints([
         { filePath: 'leaf.pem' },
         { pem: LEAF_PEM },
         { spki: LEAF_FINGERPRINT },
@@ -121,19 +133,19 @@ describe('lib/util/spki', () => {
       expect(result).toStrictEqual([LEAF_FINGERPRINT])
     })
 
-    it('returns an empty array for no entries', () => {
-      expect(resolveTrustedCertificateFingerprints([], projectRoot)).toStrictEqual([])
+    it('returns an empty array for no entries', async () => {
+      expect(await resolveTrustedCertificateFingerprints([], projectRoot)).toStrictEqual([])
     })
 
-    it('throws a Cypress error naming the path when a filePath cannot be read', () => {
-      const err = thrownBy(() => resolveTrustedCertificateFingerprints([{ filePath: 'missing.pem' }], projectRoot))
+    it('rejects with a Cypress error naming the path when a filePath cannot be read', async () => {
+      const err = await rejectionOf(resolveTrustedCertificateFingerprints([{ filePath: 'missing.pem' }], projectRoot))
 
       expect(err.message).toMatch(/missing\.pem/)
       expect(err).toHaveProperty('isCypressErr', true)
     })
 
-    it('throws a Cypress error naming the entry when a pem is malformed', () => {
-      const err = thrownBy(() => resolveTrustedCertificateFingerprints([{ pem: 'garbage' }], projectRoot))
+    it('rejects with a Cypress error naming the entry when a pem is malformed', async () => {
+      const err = await rejectionOf(resolveTrustedCertificateFingerprints([{ pem: 'garbage' }], projectRoot))
 
       expect(err.message).toMatch(/trustedCertificates\[0\]\.pem/)
       expect(err).toHaveProperty('isCypressErr', true)
