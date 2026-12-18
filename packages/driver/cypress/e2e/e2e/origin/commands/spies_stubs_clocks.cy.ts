@@ -1,4 +1,5 @@
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
 /**
  * Spec-bridge agent log names are `spy-1`, `spy-2`, … depending on order since the last sandbox reset.
@@ -19,7 +20,8 @@ function findAgentInstrumentAndEventLogs (
   return [agentLog, eventLog]
 }
 
-context('cy.origin spies, stubs, and clock', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/spies_stubs_clocks.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin spies, stubs, and clock', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()

@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../support/driver'
 
 // makes logs coming from secondary origin work with `assertLogLength`
 const reifyLogs = (logs) => {
@@ -11,7 +12,8 @@ const reifyLogs = (logs) => {
   })
 }
 
-describe('navigation events', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/navigation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('navigation events', { browser: '!webkit' }, () => {
   let logs: any = []
 
   beforeEach(() => {
@@ -185,7 +187,8 @@ describe('navigation events', { browser: '!webkit' }, () => {
 })
 
 // skipped in WebKit: session support is needed for visiting about:blank between tests
-describe('event timing', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/navigation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('event timing', { browser: '!webkit' }, () => {
   it('does not timeout when receiving a delaying:html event after cy.origin has started, but before the spec bridge is ready', () => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()
@@ -206,7 +209,8 @@ describe('event timing', { browser: '!webkit' }, () => {
 })
 
 // skipped in WebKit: session support is needed for visiting about:blank between tests
-describe('delayed navigation', { browser: '!webkit', defaultCommandTimeout: 4000 }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/navigation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('delayed navigation', { browser: '!webkit', defaultCommandTimeout: 4000 }, () => {
   it('localhost -> localhost', () => {
     cy.visit('/fixtures/auth/delayedNavigate.html')
     cy.get('[data-cy="to-localhost"]').click()
@@ -245,7 +249,8 @@ describe('delayed navigation', { browser: '!webkit', defaultCommandTimeout: 4000
 })
 
 // skipped in WebKit: session support is needed for visiting about:blank between tests
-describe('errors', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/navigation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('errors', { browser: '!webkit' }, () => {
   it('never calls cy.origin', { defaultCommandTimeout: 50 }, (done) => {
     cy.on('fail', (err) => {
       expect(err.message).to.include(`Timed out retrying after 50ms:`)
@@ -538,7 +543,8 @@ describe('errors', { browser: '!webkit' }, () => {
 
 // https://github.com/cypress-io/cypress/issues/35475
 // Each test sets up state for the next, so run them together.
-describe('spec bridge page load started outside of cy.origin', { browser: '!webkit', pageLoadTimeout: 5000, retries: 0 }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/navigation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('spec bridge page load started outside of cy.origin', { browser: '!webkit', pageLoadTimeout: 5000, retries: 0 }, () => {
   it('creates the spec bridge', () => {
     cy.origin('http://www.foobar.com:3500', () => {})
   })

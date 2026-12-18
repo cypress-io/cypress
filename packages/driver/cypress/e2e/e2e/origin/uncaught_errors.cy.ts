@@ -1,4 +1,7 @@
-describe('cy.origin - uncaught errors', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/uncaught_errors.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin - uncaught errors', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="errors-link"]').click()

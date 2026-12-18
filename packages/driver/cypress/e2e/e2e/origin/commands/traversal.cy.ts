@@ -1,6 +1,8 @@
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
-context('cy.origin traversal', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/traversal.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin traversal', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="dom-link"]').click()

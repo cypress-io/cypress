@@ -1,4 +1,7 @@
-describe('cy.origin', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/events.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin', { browser: '!webkit' }, () => {
   it('window:before:load event', () => {
     cy.visit('/fixtures/primary-origin.html')
     cy.on('window:before:load', (win: { testPrimaryOriginBeforeLoad: boolean }) => {

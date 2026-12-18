@@ -1,6 +1,8 @@
 import dayjs from 'dayjs'
+import { describeLegacyDriverOnly } from '../../../support/driver'
 
-describe('cy.origin - cookie login', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/cookie_login.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin - cookie login', { browser: '!webkit' }, () => {
   const { _ } = Cypress
   // ensures unique username so there's no risk of false positives from
   // test pollution

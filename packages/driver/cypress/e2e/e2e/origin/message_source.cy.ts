@@ -1,4 +1,7 @@
-describe('cross-origin messages from other frames', () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/message_source.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cross-origin messages from other frames', () => {
   const postFromFrame = (event: string, args: unknown[]) => {
     cy.visit('/fixtures/primary-origin.html')
 

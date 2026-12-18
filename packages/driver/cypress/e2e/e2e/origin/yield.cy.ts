@@ -1,6 +1,8 @@
 import { assertLogLength } from '../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../support/driver'
 
-describe('cy.origin yields', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/yield.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin yields', { browser: '!webkit' }, () => {
   let logs: any = []
 
   beforeEach(() => {

@@ -1,4 +1,7 @@
-describe('cy.origin', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/origin.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin', { browser: '!webkit' }, () => {
   it('successfully visits after creating 30 spec bridges', () => {
     // Make ~30 spec bridges
     for (let index = 0; index < 30; index++) {

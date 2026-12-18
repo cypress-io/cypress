@@ -1,5 +1,6 @@
 /* eslint-disable cypress/no-unnecessary-waiting -- these specs test cy.wait itself, including waiting a fixed time */
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
 declare global {
   interface Window {
@@ -14,7 +15,8 @@ const xhrGet = (url) => {
   xhr.send()
 }
 
-context('cy.origin waiting', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/waiting.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin waiting', { browser: '!webkit' }, () => {
   before(() => {
     cy.origin('http://www.foobar.com:3500', () => {
       window.xhrGet = (url) => {

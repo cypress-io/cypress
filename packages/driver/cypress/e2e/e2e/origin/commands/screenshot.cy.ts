@@ -1,4 +1,7 @@
-context('cy.origin screenshot', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/screenshot.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin screenshot', { browser: '!webkit' }, () => {
   const { devicePixelRatio } = window
 
   context('set viewport', () => {

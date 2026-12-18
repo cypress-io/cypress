@@ -1,4 +1,7 @@
-describe('cy.origin', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/validation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('')
   })
@@ -350,7 +353,8 @@ describe('cy.origin', { browser: '!webkit' }, () => {
   })
 })
 
-describe('cy.origin - external hosts', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/validation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin - external hosts', { browser: '!webkit' }, () => {
   describe('successes', () => {
     it('succeeds on a complete origin from https using https', () => {
       cy.visit('https://www.foobar.com:3502/fixtures/primary-origin.html')

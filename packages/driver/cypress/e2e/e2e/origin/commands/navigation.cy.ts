@@ -1,7 +1,9 @@
 import { authCreds } from '../../../../fixtures/auth_creds'
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
-context('cy.origin navigation', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/navigation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin navigation', { browser: '!webkit' }, () => {
   it('.go()', () => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()

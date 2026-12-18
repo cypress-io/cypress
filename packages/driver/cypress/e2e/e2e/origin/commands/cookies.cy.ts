@@ -1,6 +1,8 @@
 import { findCrossOriginLogs, assertLogLength } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
-describe('cy.origin cookies', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/cookies.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin cookies', { browser: '!webkit' }, () => {
   context('client side', () => {
     beforeEach(() => {
       cy.visit('/fixtures/primary-origin.html')

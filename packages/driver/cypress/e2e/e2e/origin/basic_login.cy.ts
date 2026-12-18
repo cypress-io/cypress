@@ -1,4 +1,7 @@
-describe('basic login', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/basic_login.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('basic login', { browser: '!webkit' }, () => {
   // Scenario, Token based auth. Visit site, redirect to IDP hosted on secondary origin, login and redirect back to site.
   describe('visit primary first', () => {
     it('logs in with idp redirect', () => {
@@ -157,7 +160,8 @@ describe('basic login', { browser: '!webkit' }, () => {
   })
 })
 
-describe('Multi-step Auth', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/basic_login.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('Multi-step Auth', { browser: '!webkit' }, () => {
   // TODO: cy.origin does not work in cy.origin yet.
   it.skip('final auth redirects back to localhost - nested', () => {
     cy.visit('/fixtures/auth/index.html')

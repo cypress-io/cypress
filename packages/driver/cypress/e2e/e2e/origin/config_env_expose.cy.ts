@@ -1,5 +1,8 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 ['config', 'expose'].forEach((fnName) => {
-  describe(`cy.origin- Cypress.${fnName}()`, { browser: '!webkit' }, () => {
+  // cy.origin is legacy-only; e2e/remote_cross_origin/env.cy.ts covers this under the experimental driver
+  describeLegacyDriverOnly(`cy.origin- Cypress.${fnName}()`, { browser: '!webkit' }, () => {
     const USED_KEYS = {
       foo: 'cy-origin-foo',
       bar: 'cy-origin-bar',
