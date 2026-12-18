@@ -23,7 +23,7 @@ const doctypeRe = /<!doctype.*?>/i
 const headRe = /<head(?!er).*?>/i
 const bodyRe = /<body.*?>/i
 const htmlRe = /<html.*?>/i
-const bootstrapScriptRe = /(<script[^>]+\bdata-cy-bootstrap\b[^>]*>)([\s\S]*?)(<\/script>)/i
+const bootstrapScriptRe = /(<script[^>]+\bdata-cy-bootstrap\b[^>]*>)[\s\S]*?(<\/script>)/i
 
 function getHtmlToInject (opts: InjectionOpts & SecurityOpts) {
   const {
@@ -118,7 +118,7 @@ const maskHtmlComments = (html: string) => {
       continue
     }
 
-    if (ch === '<' && /[a-zA-Z!/?]/.test(html[i + 1] || '')) {
+    if (ch === '<' && /[a-z!/?]/i.test(html[i + 1] || '')) {
       inTag = true
     }
 
@@ -172,7 +172,7 @@ export async function html (html: string, opts: SecurityOpts & InjectionOpts) {
     const start = bootstrapMatch.index || 0
     const end = start + bootstrapMatch[0].length
 
-    return `${html.slice(0, start)}${openTag}${contentToInject}${bootstrapMatch[3]}${html.slice(end)}`
+    return `${html.slice(0, start)}${openTag}${contentToInject}${bootstrapMatch[2]}${html.slice(end)}`
   }
 
   // TODO: move this into regex-rewriting
