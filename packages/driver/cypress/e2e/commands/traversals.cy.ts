@@ -492,12 +492,12 @@ describe('src/cy/commands/traversals', () => {
         })
       },
       experimental: () => {
-        cy.get('button').evaluate((buttons: HTMLElement[]) => {
-          setTimeout(() => buttons[buttons.length - 1].remove(), 200)
-          setTimeout(() => buttons[buttons.length - 2].remove(), 400)
+        cy.get('button').evaluate((buttons: HTMLElement[]) => buttons.length - 2).then((length) => {
+          cy.get('button').evaluate((buttons: HTMLElement[]) => {
+            setTimeout(() => buttons[buttons.length - 1].remove(), 200)
+            setTimeout(() => buttons[buttons.length - 2].remove(), 400)
+          })
 
-          return buttons.length - 2
-        }).then((length) => {
           // should resolving after removing 2 buttons
           cy.root().find('button').should('have.length', length)
         })

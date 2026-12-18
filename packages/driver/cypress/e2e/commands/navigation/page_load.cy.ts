@@ -387,7 +387,8 @@ describe('src/cy/commands/navigation', () => {
                 location.href = '/timeout?ms=400'
               }, 50)
             })
-            .then(() => {
+
+            cy.then(() => {
               start = Date.now()
             })
 

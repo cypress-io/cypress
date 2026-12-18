@@ -60,14 +60,12 @@ describe('src/cy/commands/location', () => {
             })
           },
           experimental: () => {
-            cy.evaluate(() => {
-              const name = window.name
-
-              window.name = 'application-window-123'
-
-              return name
-            }).then((name) => {
+            cy.evaluate(() => window.name).then((name) => {
               seededName = name
+            })
+
+            cy.evaluate(() => {
+              window.name = 'application-window-123'
             })
           },
         })

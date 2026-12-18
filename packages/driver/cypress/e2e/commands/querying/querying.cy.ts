@@ -471,12 +471,12 @@ describe('src/cy/commands/querying', () => {
             // add 500ms to the delta
             cy.timeout(500, true)
 
-            cy.get('button').evaluate((buttons: HTMLElement[]) => {
-              setTimeout(() => buttons[buttons.length - 1].remove(), 100)
-              setTimeout(() => buttons[buttons.length - 2].remove(), 200)
+            cy.get('button').evaluate((buttons: HTMLElement[]) => buttons.length - 2).then((length) => {
+              cy.get('button').evaluate((buttons: HTMLElement[]) => {
+                setTimeout(() => buttons[buttons.length - 1].remove(), 100)
+                setTimeout(() => buttons[buttons.length - 2].remove(), 200)
+              })
 
-              return buttons.length - 2
-            }).then((length) => {
               cy.get('button').should('have.length', length)
             })
           },
@@ -509,11 +509,11 @@ describe('src/cy/commands/querying', () => {
             // add 500ms to the delta
             cy.timeout(500, true)
 
-            cy.get('button').evaluate((buttons: HTMLElement[]) => {
-              setTimeout(() => document.body.append(document.createElement('button')), 100)
+            cy.get('button').evaluate((buttons: HTMLElement[]) => buttons.length + 1).then((length) => {
+              cy.get('button').evaluate((buttons: HTMLElement[]) => {
+                setTimeout(() => document.body.append(document.createElement('button')), 100)
+              })
 
-              return buttons.length + 1
-            }).then((length) => {
               cy
               .get('button').as('btns')
               .get('@btns').should('have.length', length)
@@ -548,12 +548,12 @@ describe('src/cy/commands/querying', () => {
             // add 500ms to the delta
             cy.timeout(500, true)
 
-            cy.get('button').evaluate((buttons: HTMLElement[]) => {
-              setTimeout(() => buttons[buttons.length - 1].remove(), 100)
-              setTimeout(() => buttons[buttons.length - 2].remove(), 200)
+            cy.get('button').evaluate((buttons: HTMLElement[]) => buttons.length - 2).then((length) => {
+              cy.get('button').evaluate((buttons: HTMLElement[]) => {
+                setTimeout(() => buttons[buttons.length - 1].remove(), 100)
+                setTimeout(() => buttons[buttons.length - 2].remove(), 200)
+              })
 
-              return buttons.length - 2
-            }).then((length) => {
               cy
               .get('button').as('btns')
               .get('@btns').should('have.length', length)
@@ -678,12 +678,12 @@ describe('src/cy/commands/querying', () => {
             // add 500ms to the delta
             cy.timeout(500, true)
 
-            cy.get('button').evaluate((buttons: HTMLElement[]) => {
-              setTimeout(() => buttons[buttons.length - 1].remove(), 100)
-              setTimeout(() => buttons[buttons.length - 2].remove(), 200)
+            cy.get('button').evaluate((buttons: HTMLElement[]) => buttons.length - 2).then((length) => {
+              cy.get('button').evaluate((buttons: HTMLElement[]) => {
+                setTimeout(() => buttons[buttons.length - 1].remove(), 100)
+                setTimeout(() => buttons[buttons.length - 2].remove(), 200)
+              })
 
-              return buttons.length - 2
-            }).then((length) => {
               cy.get('button').should('have.length', length).then(function () {
                 expect(this.lastLog.get('numElements')).to.eq(length)
               })
@@ -1019,13 +1019,12 @@ describe('src/cy/commands/querying', () => {
             })
           },
           experimental: () => {
-            cy
-            .get('input').as('inputs').evaluate((inputs: HTMLElement[]) => {
+            cy.get('input').as('inputs').evaluate((inputs: HTMLElement[]) => inputs.length).then((length) => {
               // remove the last input
-              inputs[inputs.length - 1].remove()
+              cy.get('@inputs').evaluate((inputs: HTMLElement[]) => {
+                inputs[inputs.length - 1].remove()
+              })
 
-              return inputs.length
-            }).then((length) => {
               // we should have re-queried for these inputs
               // which should have reduced their length by 1
               cy.get('@inputs').should('have.length', length - 1)
