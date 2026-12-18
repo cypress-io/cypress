@@ -44,9 +44,9 @@ export const Cypress = (
   let specsPathsSet = getSpecsPathsSet(specs)
   const loaderPromise = fs.promises.readFile(INIT_FILEPATH, 'utf8')
 
-  // A failed read is rethrown where transformIndexHtml awaits this. Without a
-  // handler here, it would also be reported as an unhandled rejection before
-  // Vite serves the first index.html.
+  // A failed read is rethrown where configureServer awaits this. Without a
+  // handler here, it would also be reported as an unhandled rejection while
+  // Vite is still resolving its config.
   loaderPromise.catch(() => {})
 
   devServerEvents.on('dev-server:specs:changed', ({ specs, options }: { specs: Spec[], options?: { neededForJustInTimeCompile: boolean } }) => {
@@ -106,6 +106,11 @@ export const Cypress = (
       return newHtml
     },
     configureServer: async (server: ViteDevServer) => {
+      // Fail dev server startup if the loader can't be read. Left to
+      // transformIndexHtml, the error would reject the middleware below, which
+      // never sends a response, so the spec iframe would hang.
+      await loaderPromise
+
       server.middlewares.use(`${base}index.html`, async (req, res) => {
         const transformedIndexHtml = await server.transformIndexHtml(base, '')
 

@@ -5,7 +5,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { IndexHtmlTransformContext, MinimalPluginContextWithoutEnvironment, Plugin, PluginOption } from 'vite-8'
+import type { IndexHtmlTransformContext, MinimalPluginContextWithoutEnvironment, Plugin, PluginOption, ViteDevServer } from 'vite-8'
 import type { ViteDevServerConfig } from '../../src/devServer.js'
 import type { Vite } from '../../src/getVite.js'
 import { Cypress } from '../../src/plugins/index.js'
@@ -46,6 +46,15 @@ async function transformIndexHtml (option: PluginOption, html: string): Promise<
   }
 
   return result
+}
+
+async function configureServer (option: PluginOption, server: ViteDevServer): Promise<void> {
+  if (!isPlugin(option) || typeof option.configureServer !== 'function') {
+    throw new Error('expected a plugin with a configureServer function')
+  }
+
+  // Safe because the hook doesn't read its plugin context
+  await option.configureServer.call({} as MinimalPluginContextWithoutEnvironment, server)
 }
 
 describe('cypress plugin', () => {
@@ -109,6 +118,23 @@ describe('cypress plugin', () => {
 
       expect(loaderReads()).toHaveLength(1)
     })
+  })
+
+  describe('configureServer', () => {
+    let use: ReturnType<typeof vi.fn>
+    let server: ViteDevServer
+
+    beforeEach(() => {
+      use = vi.fn()
+      // Safe because the hook touches only server.middlewares while it runs
+      server = { middlewares: { use } } as unknown as ViteDevServer
+    })
+
+    it('serves index.html once the client loader is read', async () => {
+      await configureServer(Cypress(options, vite), server)
+
+      expect(use).toHaveBeenCalledWith('/index.html', expect.any(Function))
+    })
 
     it('rejects with the read error when the client loader cannot be read', async () => {
       const missingFilePath = path.join(projectRoot, 'client/initCypressTests.js')
@@ -127,10 +153,11 @@ describe('cypress plugin', () => {
       try {
         const plugin = Cypress(options, vite)
 
-        // Vite serves index.html some time after it creates the plugin
+        // Vite runs configureServer some time after it creates the plugin
         await new Promise((resolve) => setImmediate(resolve))
 
-        await expect(transformIndexHtml(plugin, '')).rejects.toThrow(`ENOENT: no such file or directory, open '${missingFilePath}'`)
+        await expect(configureServer(plugin, server)).rejects.toThrow(`ENOENT: no such file or directory, open '${missingFilePath}'`)
+        expect(use).not.toHaveBeenCalled()
         expect(onUnhandledRejection).not.toHaveBeenCalled()
       } finally {
         fs.promises.readFile = originalReadFile
