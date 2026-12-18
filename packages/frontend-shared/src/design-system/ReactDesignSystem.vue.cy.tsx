@@ -14,6 +14,7 @@ describe('@cypress-design React components', () => {
       <div class="text-gray-800">
         <IconActionAddCircleLarge data-cy="vue-icon" fillColor="indigo-500" strokeColor="white" />
         <div data-cy="reference-bg" class="bg-indigo-500" />
+        <div data-cy="reference-disabled-bg" class="bg-gray-50" />
         <ReactDesignSystemSampleIsland />
       </div>
     ))
@@ -51,6 +52,30 @@ describe('@cypress-design React components', () => {
         expect(computedStyle($button, 'color')).not.to.eq(computedStyle($reference, 'color'))
       })
       .and('contain.text', 'Run 3 specs')
+    })
+  })
+
+  // Tabs and Textbox take their classes from the @cypress-design/constants-* packages
+  it('styles the React tabs with Tailwind', () => {
+    cy.get('[data-cy="react-tabs"]')
+    .should('have.class', 'p-[4px]')
+    .and(($tabs) => {
+      expect(computedStyle($tabs, 'padding-top')).to.eq('4px')
+    })
+    .and('contain.text', 'Runs')
+  })
+
+  it('styles the disabled React textbox with Tailwind', () => {
+    cy.get('[data-cy="reference-disabled-bg"]').then(($reference) => {
+      const disabledBackground = computedStyle($reference, 'background-color')
+
+      cy.get('[data-cy="react-textbox-disabled"]').closest('label').should(($wrapper) => {
+        expect(computedStyle($wrapper, 'background-color')).to.eq(disabledBackground)
+      })
+
+      cy.get('[data-cy="react-textbox"]').closest('label').should(($wrapper) => {
+        expect(computedStyle($wrapper, 'background-color')).not.to.eq(disabledBackground)
+      })
     })
   })
 })

@@ -7,6 +7,7 @@ module.exports = {
     files: [
       '../../node_modules/@cypress-design/vue-*/dist/*.js',
       '../../node_modules/@cypress-design/react-*/dist/*.js',
+      '../../node_modules/@cypress-design/constants-*/dist/*.js',
       './src/**/*.{vue,js,ts,jsx,tsx,scss,css}',
     ],
     extract: ['vue', 'js', 'tsx'].reduce((acc, ext) => {
