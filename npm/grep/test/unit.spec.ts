@@ -1,3 +1,6 @@
+import fs from 'fs'
+import os from 'os'
+import path from 'path'
 import { expect, describe, it, vi } from 'vitest'
 import {
   parseGrep,
@@ -564,6 +567,84 @@ describe('utils', () => {
 
         expect(warnCalls).not.toContain(noMatchMessage)
         vi.restoreAllMocks()
+      })
+    })
+
+    describe('grepFilterSpecs with tags inherited from suites', () => {
+      const filterSpecs = (specPattern: string, grepTags: string) => {
+        vi.spyOn(console, 'log').mockImplementation(() => {})
+
+        const result = plugin({
+          specPattern,
+          excludeSpecPattern: [],
+          expose: { grepFilterSpecs: true, grepTags },
+        })
+
+        vi.restoreAllMocks()
+
+        return result.specPattern
+      }
+
+      it('keeps a spec whose matching tag is only on the parent suite', () => {
+        const specPattern = 'cypress/e2e/nested-describe.cy.ts'
+
+        expect(filterSpecs(specPattern, '@smoke')).toEqual([path.resolve(specPattern)])
+      })
+
+      it('keeps a spec when AND tags are split between a suite and a test', () => {
+        const specPattern = 'cypress/e2e/inherits-tag.cy.ts'
+
+        expect(filterSpecs(specPattern, '@sanity+@screen-b')).toEqual([path.resolve(specPattern)])
+      })
+
+      it('keeps a spec when AND tags are split between nested suites', () => {
+        const specPattern = 'cypress/e2e/nested-describe.cy.ts'
+
+        expect(filterSpecs(specPattern, '@smoke+@fast')).toEqual([path.resolve(specPattern)])
+      })
+
+      it('filters out specs whose tests do not match the AND tags', () => {
+        const specPattern = 'cypress/e2e/{inherits-tag,nested-describe}.cy.ts'
+
+        expect(filterSpecs(specPattern, '@sanity+@fast')).toEqual(specPattern)
+      })
+
+      it('excludes a test whose inherited tag is negated', () => {
+        const specPattern = 'cypress/e2e/inherits-tag.cy.ts'
+
+        expect(filterSpecs(specPattern, '@screen-b+-@sanity')).toEqual(specPattern)
+      })
+
+      describe('with specs written for the case', () => {
+        const writeSpec = (source: string) => {
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cypress-grep-'))
+          const specFile = path.join(dir, 'checkout.cy.ts')
+
+          fs.writeFileSync(specFile, source)
+
+          return specFile
+        }
+
+        it('keeps a spec when only one of two same-titled tests matches', () => {
+          const specFile = writeSpec(`
+            describe('Checkout', () => {
+              it('applies the discount', { tags: '@pricing' }, () => {})
+              it('applies the discount', { tags: '@regression' }, () => {})
+            })
+          `)
+
+          expect(filterSpecs(specFile, '@pricing')).toEqual([specFile])
+        })
+
+        it('does not count requiredTags as tags, as the run-time filter does not', () => {
+          const specFile = writeSpec(`
+            describe('Checkout', () => {
+              it('places the order', { requiredTags: '@payments' }, () => {})
+            })
+          `)
+
+          expect(filterSpecs(specFile, '-@payments')).toEqual([specFile])
+        })
       })
     })
 
