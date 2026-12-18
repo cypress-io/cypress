@@ -1,5 +1,8 @@
 import { isWebKit } from '../../../support/utils'
+import { itLegacyDriverOnly } from '../../../support/driver'
 
+// NOTE: the tests that use cy.origin() run under the experimental driver, without it, in
+// e2e/remote_cross_origin/commands/cookies_no_stub.cy.ts
 describe('src/cy/commands/cookies - no stub', () => {
   const setCookies = () => {
     cy.log('set cookies')
@@ -46,7 +49,7 @@ describe('src/cy/commands/cookies - no stub', () => {
   })
 
   context('#getCookies', () => {
-    it('returns cookies from only the bare domain matching the AUT by default when AUT is an apex domain', () => {
+    itLegacyDriverOnly('returns cookies from only the bare domain matching the AUT by default when AUT is an apex domain', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
 
@@ -75,7 +78,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('returns cookies from the subdomain and bare domain matching the AUT by default when AUT is a subdomain', () => {
+    itLegacyDriverOnly('returns cookies from the subdomain and bare domain matching the AUT by default when AUT is a subdomain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       setCookies()
       cy.getCookies().should((cookies) => {
@@ -111,7 +114,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('returns cookies for the specified domain', () => {
+    itLegacyDriverOnly('returns cookies for the specified domain', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
 
@@ -162,7 +165,7 @@ describe('src/cy/commands/cookies - no stub', () => {
   })
 
   context('#getAllCookies', () => {
-    it('returns cookies from all domains', () => {
+    itLegacyDriverOnly('returns cookies from all domains', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
 
@@ -218,7 +221,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       cy.setCookie('key', 'foobar.com value', { domain: 'foobar.com', log: false })
     }
 
-    it('returns the cookie from the domain matching the AUT by default when AUT is an apex domain', () => {
+    itLegacyDriverOnly('returns the cookie from the domain matching the AUT by default when AUT is an apex domain', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
 
@@ -240,7 +243,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('can return the cookie from the subdomain matching the AUT by default when AUT is a subdomain', () => {
+    itLegacyDriverOnly('can return the cookie from the subdomain matching the AUT by default when AUT is a subdomain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       cy.setCookie('key', 'www.barbaz.com value', { domain: 'www.barbaz.com', log: false })
 
@@ -263,7 +266,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('can return the cookie from the bare domain matching the AUT by default when AUT is a subdomain', () => {
+    itLegacyDriverOnly('can return the cookie from the bare domain matching the AUT by default when AUT is a subdomain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       cy.setCookie('key', 'barbaz.com value', { domain: 'barbaz.com', log: false })
 
@@ -286,7 +289,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('returns the cookie from the specified domain', () => {
+    itLegacyDriverOnly('returns the cookie from the specified domain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       setCookies()
 
@@ -310,7 +313,7 @@ describe('src/cy/commands/cookies - no stub', () => {
   })
 
   context('#setCookie', () => {
-    it('sets the cookie on the domain matching the AUT by default', () => {
+    itLegacyDriverOnly('sets the cookie on the domain matching the AUT by default', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       cy.setCookie('key', 'value')
 
@@ -331,7 +334,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('sets the cookie on the specified domain', () => {
+    itLegacyDriverOnly('sets the cookie on the specified domain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       cy.setCookie('foo', 'bar', { domain: 'www.foobar.com' })
 
@@ -358,7 +361,7 @@ describe('src/cy/commands/cookies - no stub', () => {
   })
 
   context('#clearCookies', () => {
-    it('clears cookies from only the bare domain matching the AUT by default when AUT is an apex domain', () => {
+    itLegacyDriverOnly('clears cookies from only the bare domain matching the AUT by default when AUT is an apex domain', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
       cy.clearCookies()
@@ -390,7 +393,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('clears cookies from the subdomain and bare domain matching the AUT by default when AUT is a subdomain', () => {
+    itLegacyDriverOnly('clears cookies from the subdomain and bare domain matching the AUT by default when AUT is a subdomain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       setCookies()
       cy.clearCookies()
@@ -424,7 +427,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('clears the cookies on the specified domain', () => {
+    itLegacyDriverOnly('clears the cookies on the specified domain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       setCookies()
       cy.clearCookies({ domain: 'www.foobar.com' })
@@ -458,7 +461,7 @@ describe('src/cy/commands/cookies - no stub', () => {
   })
 
   context('#clearAllCookies', () => {
-    it('clears cookies from all domains', () => {
+    itLegacyDriverOnly('clears cookies from all domains', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
       cy.clearAllCookies()
@@ -496,7 +499,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       cy.setCookie('key', 'foobar.com value', { domain: 'foobar.com', log: false })
     }
 
-    it('clears the cookie from the domain matching the AUT by default when AUT is an apex domain', () => {
+    itLegacyDriverOnly('clears the cookie from the domain matching the AUT by default when AUT is an apex domain', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
 
@@ -524,7 +527,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('can clear the cookie from the subdomain matching the AUT by default when AUT is a subdomain', () => {
+    itLegacyDriverOnly('can clear the cookie from the subdomain matching the AUT by default when AUT is a subdomain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       cy.setCookie('key', 'www.barbaz.com value', { domain: 'www.barbaz.com', log: false })
 
@@ -545,7 +548,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('can clear the cookie from the bare domain matching the AUT by default when AUT is a subdomain', () => {
+    itLegacyDriverOnly('can clear the cookie from the bare domain matching the AUT by default when AUT is a subdomain', () => {
       cy.visit('http://www.barbaz.com:3500/fixtures/generic.html')
       cy.setCookie('key', 'barbaz.com value', { domain: 'barbaz.com', log: false })
 
@@ -566,7 +569,7 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
 
-    it('clears the cookie on the specified domain', () => {
+    itLegacyDriverOnly('clears the cookie on the specified domain', () => {
       cy.visit('http://barbaz.com:3500/fixtures/generic.html')
       setCookies()
 

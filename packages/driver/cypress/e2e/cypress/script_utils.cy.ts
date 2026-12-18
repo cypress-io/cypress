@@ -2,6 +2,7 @@ import Promise from 'bluebird'
 import $scriptUtils from '@packages/driver/src/cypress/script_utils'
 import $networkUtils from '@packages/driver/src/cypress/network_utils'
 import $sourceMapUtils from '@packages/driver/src/cypress/source_map_utils'
+import { isExperimentalDriver } from '../../support/driver'
 
 type RunScriptsOptions = Parameters<typeof $scriptUtils.runScripts>[0]
 
@@ -113,6 +114,9 @@ describe('src/cypress/script_utils', () => {
     })
 
     it('evals each script', () => {
+      // a script's URL is on the runner's origin, which the experimental driver serves apart from baseUrl's
+      const runnerOrigin = isExperimentalDriver() ? window.top!.location.origin : 'http://localhost:3500'
+
       return runScripts({
         browser: { family: 'chromium' },
         scripts,
@@ -121,8 +125,8 @@ describe('src/cypress/script_utils', () => {
       })
       .then(() => {
         expect(scriptWindow.eval).to.be.calledTwice
-        expect(scriptWindow.eval).to.be.calledWith('the script contents\n//# sourceURL=http://localhost:3500cypress/integration/script1.js')
-        expect(scriptWindow.eval).to.be.calledWith('the script contents\n//# sourceURL=http://localhost:3500cypress/integration/script2.js')
+        expect(scriptWindow.eval).to.be.calledWith(`the script contents\n//# sourceURL=${runnerOrigin}cypress/integration/script1.js`)
+        expect(scriptWindow.eval).to.be.calledWith(`the script contents\n//# sourceURL=${runnerOrigin}cypress/integration/script2.js`)
       })
     })
   })

@@ -1,3 +1,5 @@
+import { byDriver } from '../../../support/driver'
+
 const baseUrl = Cypress.config('baseUrl')
 
 before(async () => {
@@ -103,53 +105,105 @@ describe('cy.session', { retries: 0 }, () => {
       })
 
       it('clears the browser cookie after each run', () => {
-        cy.window()
-        .then((win) => {
-          // Check that the only cookie present is the Cypress initial cookie
-          expect(win.document.cookie).to.satisfy((cookie) => {
-            return !cookie || cookie === '__cypress.initial=true'
-          })
+        byDriver({
+          legacy: () => {
+            cy.window()
+            .then((win) => {
+              // Check that the only cookie present is the Cypress initial cookie
+              expect(win.document.cookie).to.satisfy((cookie) => {
+                return !cookie || cookie === '__cypress.initial=true'
+              })
 
-          win.document.cookie = 'key=value; SameSite=Strict; Secure; Path=/fixtures'
-        })
-        .then(async () => {
-          cy.spy(Cypress, 'action').log(false)
+              win.document.cookie = 'key=value; SameSite=Strict; Secure; Path=/fixtures'
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
 
-          await Cypress.action('runner:test:before:after:run:async', {}, Cypress.state('runnable'), {
-            nextTestHasTestIsolationOn: true,
-          })
-        })
+              await Cypress.action('runner:test:before:after:run:async', {}, Cypress.state('runnable'), {
+                nextTestHasTestIsolationOn: true,
+              })
+            })
 
-        cy.window().then((win) => {
-          // Check that the only cookie present is the Cypress initial cookie
-          expect(win.document.cookie).to.satisfy((cookie) => {
-            return !cookie || cookie === '__cypress.initial=true'
-          })
+            cy.window().then((win) => {
+              // Check that the only cookie present is the Cypress initial cookie
+              expect(win.document.cookie).to.satisfy((cookie) => {
+                return !cookie || cookie === '__cypress.initial=true'
+              })
+            })
+          },
+          // the page's own cookies, as the legacy body reads them
+          experimental: () => {
+            cy.evaluate(() => document.cookie).should((cookie) => {
+              // Check that the only cookie present is the Cypress initial cookie
+              expect(cookie).to.satisfy((cookie) => {
+                return !cookie || cookie === '__cypress.initial=true'
+              })
+            })
+
+            cy.evaluate(() => {
+              document.cookie = 'key=value; SameSite=Strict; Secure; Path=/fixtures'
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
+
+              await Cypress.action('runner:test:before:after:run:async', {}, Cypress.state('runnable'), {
+                nextTestHasTestIsolationOn: true,
+              })
+            })
+
+            cy.evaluate(() => document.cookie).should((cookie) => {
+              expect(cookie).to.satisfy((cookie) => {
+                return !cookie || cookie === '__cypress.initial=true'
+              })
+            })
+          },
         })
       })
 
       it('does not clear the browser cookie after each run if the next test has test isolation off', () => {
-        cy.window()
-        .then((win) => {
-          // Check that the only cookie present is the Cypress initial cookie
-          expect(win.document.cookie).to.satisfy((cookie) => {
-            return !cookie || cookie === '__cypress.initial=true'
-          })
+        byDriver({
+          legacy: () => {
+            cy.window()
+            .then((win) => {
+              // Check that the only cookie present is the Cypress initial cookie
+              expect(win.document.cookie).to.satisfy((cookie) => {
+                return !cookie || cookie === '__cypress.initial=true'
+              })
 
-          win.document.cookie = 'key=value'
-          expect(win.document.cookie).to.include('key=value')
-        })
-        .then(async () => {
-          cy.spy(Cypress, 'action').log(false)
+              win.document.cookie = 'key=value'
+              expect(win.document.cookie).to.include('key=value')
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
 
-          await Cypress.action('runner:test:before:after:run:async', {}, Cypress.state('runnable'), {
-            nextTestHasTestIsolationOn: false,
-          })
-        })
+              await Cypress.action('runner:test:before:after:run:async', {}, Cypress.state('runnable'), {
+                nextTestHasTestIsolationOn: false,
+              })
+            })
 
-        cy.window()
-        .then((win) => {
-          expect(win.document.cookie).to.include('key=value')
+            cy.window()
+            .then((win) => {
+              expect(win.document.cookie).to.include('key=value')
+            })
+          },
+          experimental: () => {
+            cy.getCookies().should((cookies) => {
+              // Check that the only cookie present is the Cypress initial cookie
+              expect(cookies.filter(({ name }) => name !== '__cypress.initial')).to.be.empty
+            })
+
+            cy.setCookie('key', 'value')
+            cy.getCookie('key').should('have.property', 'value', 'value')
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
+
+              await Cypress.action('runner:test:before:after:run:async', {}, Cypress.state('runnable'), {
+                nextTestHasTestIsolationOn: false,
+              })
+            })
+
+            cy.getCookie('key').should('have.property', 'value', 'value')
+          },
         })
       })
     })
@@ -202,22 +256,44 @@ describe('cy.session', { retries: 0 }, () => {
       })
 
       it('clears the browser context before each run', () => {
-        cy.window()
-        .then((win) => {
-          win.localStorage.setItem('animal', 'bear')
-          win.sessionStorage.setItem('food', 'burgers')
-        })
-        .then(async () => {
-          cy.spy(Cypress, 'action').log(false)
+        byDriver({
+          legacy: () => {
+            cy.window()
+            .then((win) => {
+              win.localStorage.setItem('animal', 'bear')
+              win.sessionStorage.setItem('food', 'burgers')
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
 
-          await Cypress.action('runner:test:before:run:async', {
-            id: 'r1',
-            currentRetry: 0,
-          }, Cypress.state('runnable'))
-        })
+              await Cypress.action('runner:test:before:run:async', {
+                id: 'r1',
+                currentRetry: 0,
+              }, Cypress.state('runnable'))
+            })
 
-        cy.window().its('localStorage').should('have.length', 0)
-        cy.window().its('sessionStorage').should('have.length', 0)
+            cy.window().its('localStorage').should('have.length', 0)
+            cy.window().its('sessionStorage').should('have.length', 0)
+          },
+          // the AUT's storage is its page's origin's, so it loads a page to have some
+          experimental: () => {
+            cy.visit('/fixtures/form.html')
+            cy.evaluate(() => {
+              window.localStorage.setItem('animal', 'bear')
+              window.sessionStorage.setItem('food', 'burgers')
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
+
+              await Cypress.action('runner:test:before:run:async', {
+                id: 'r1',
+                currentRetry: 0,
+              }, Cypress.state('runnable'))
+            })
+
+            cy.evaluate(() => [window.localStorage.length, window.sessionStorage.length]).should('deep.eq', [0, 0])
+          },
+        })
       })
     })
 
@@ -235,8 +311,17 @@ describe('cy.session', { retries: 0 }, () => {
 
         cy.visit('/fixtures/auth/index.html')
         cy.contains('You are not logged in')
-        cy.window().then((win) => {
-          win.sessionStorage.setItem('cypressAuthToken', JSON.stringify({ body: { username: 'tester' } }))
+        byDriver({
+          legacy: () => {
+            cy.window().then((win) => {
+              win.sessionStorage.setItem('cypressAuthToken', JSON.stringify({ body: { username: 'tester' } }))
+            })
+          },
+          experimental: () => {
+            cy.evaluate(() => {
+              window.sessionStorage.setItem('cypressAuthToken', JSON.stringify({ body: { username: 'tester' } }))
+            })
+          },
         })
       }
 
@@ -281,10 +366,22 @@ describe('cy.session', { retries: 0 }, () => {
           }
         })
 
-        cy.on('internal:window:load', (args) => {
-          if (args.window.location.href === 'about:blank') {
-            clearPageCount++
-          }
+        byDriver({
+          legacy: () => {
+            cy.on('internal:window:load', (args) => {
+              if (args.window.location.href === 'about:blank') {
+                clearPageCount++
+              }
+            })
+          },
+          // the AUT's window is cross-origin to the test, so read the URL the load reports
+          experimental: () => {
+            cy.on('internal:window:load', (args) => {
+              if ('url' in args && args.url === 'about:blank') {
+                clearPageCount++
+              }
+            })
+          },
         })
       }
 
@@ -1026,28 +1123,56 @@ describe('cy.session', { retries: 0 }, () => {
       })
 
       it('does not clear the browser context before each run', () => {
-        cy.window()
-        .then((win) => {
-          win.document.cookie = 'key=value; SameSite=Strict; Secure; Path=/fixtures'
-          win.localStorage.setItem('animal', 'bear')
-          win.sessionStorage.setItem('food', 'burgers')
-        })
-        .then(async () => {
-          cy.spy(Cypress, 'action').log(false)
+        byDriver({
+          legacy: () => {
+            cy.window()
+            .then((win) => {
+              win.document.cookie = 'key=value; SameSite=Strict; Secure; Path=/fixtures'
+              win.localStorage.setItem('animal', 'bear')
+              win.sessionStorage.setItem('food', 'burgers')
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
 
-          await Cypress.action('runner:test:before:run:async', {
-            id: 'r1',
-            currentRetry: 0,
-          }, Cypress.state('runnable'))
+              await Cypress.action('runner:test:before:run:async', {
+                id: 'r1',
+                currentRetry: 0,
+              }, Cypress.state('runnable'))
 
-          expect(Cypress.action).not.to.be.calledWith('cy:url:changed')
-          expect(Cypress.action).not.to.be.calledWith('cy:visit:blank')
-        })
+              expect(Cypress.action).not.to.be.calledWith('cy:url:changed')
+              expect(Cypress.action).not.to.be.calledWith('cy:visit:blank')
+            })
 
-        cy.window().then((win) => {
-          expect(win.document.cookie).to.contain('key=value')
-          expect(win.localStorage).to.have.length(1).and.to.deep.contain({ animal: 'bear' })
-          expect(win.sessionStorage).to.have.length(1).and.to.deep.contain({ food: 'burgers' })
+            cy.window().then((win) => {
+              expect(win.document.cookie).to.contain('key=value')
+              expect(win.localStorage).to.have.length(1).and.to.deep.contain({ animal: 'bear' })
+              expect(win.sessionStorage).to.have.length(1).and.to.deep.contain({ food: 'burgers' })
+            })
+          },
+          // the AUT's storage is its page's origin's, so it loads a page to have some
+          experimental: () => {
+            cy.visit('/fixtures/form.html')
+            cy.setCookie('key', 'value', { sameSite: 'strict', secure: true, path: '/fixtures' })
+            cy.evaluate(() => {
+              window.localStorage.setItem('animal', 'bear')
+              window.sessionStorage.setItem('food', 'burgers')
+            })
+            .then(async () => {
+              cy.spy(Cypress, 'action').log(false)
+
+              await Cypress.action('runner:test:before:run:async', {
+                id: 'r1',
+                currentRetry: 0,
+              }, Cypress.state('runnable'))
+
+              expect(Cypress.action).not.to.be.calledWith('cy:url:changed')
+              expect(Cypress.action).not.to.be.calledWith('cy:visit:blank')
+            })
+
+            cy.getCookie('key').should('have.property', 'value', 'value')
+            cy.evaluate(() => [{ ...window.localStorage }, { ...window.sessionStorage }])
+            .should('deep.eq', [{ animal: 'bear' }, { food: 'burgers' }])
+          },
         })
       })
     })
@@ -1081,10 +1206,18 @@ describe('cy.session', { retries: 0 }, () => {
         // both create & restore session clears page after running
         cy.contains('Default blank page').should('not.exist')
 
-        cy.window()
-        .its('sessionStorage')
-        .its('cypressAuthToken', { timeout: 5000 })
-        .should('contain', '"username":"tester"')
+        byDriver({
+          legacy: () => {
+            cy.window()
+            .its('sessionStorage')
+            .its('cypressAuthToken', { timeout: 5000 })
+            .should('contain', '"username":"tester"')
+          },
+          experimental: () => {
+            cy.evaluate({ timeout: 5000 }, () => window.sessionStorage.cypressAuthToken)
+            .should('contain', '"username":"tester"')
+          },
+        })
       }
 
       before(() => {
@@ -1123,10 +1256,22 @@ describe('cy.session', { retries: 0 }, () => {
           }
         })
 
-        cy.on('internal:window:load', (args) => {
-          if (args.window.location.href === 'about:blank') {
-            clearPageCount++
-          }
+        byDriver({
+          legacy: () => {
+            cy.on('internal:window:load', (args) => {
+              if (args.window.location.href === 'about:blank') {
+                clearPageCount++
+              }
+            })
+          },
+          // the AUT's window is cross-origin to the test, so read the URL the load reports
+          experimental: () => {
+            cy.on('internal:window:load', (args) => {
+              if ('url' in args && args.url === 'about:blank') {
+                clearPageCount++
+              }
+            })
+          },
         })
       }
 
@@ -1827,14 +1972,34 @@ describe('cy.session', { retries: 0 }, () => {
         done()
       })
 
-      cy.session('duplicate-session', () => {
-        // function content
-        window.localStorage.one = 'value'
-      })
+      byDriver({
+        legacy: () => {
+          cy.session('duplicate-session', () => {
+            // function content
+            window.localStorage.one = 'value'
+          })
 
-      cy.session('duplicate-session', () => {
-        // different function content
-        window.localStorage.two = 'value'
+          cy.session('duplicate-session', () => {
+            // different function content
+            window.localStorage.two = 'value'
+          })
+        },
+        // the session saves the AUT's storage, which is apart from the spec's
+        experimental: () => {
+          cy.session('duplicate-session', () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              window.localStorage.one = 'value'
+            })
+          })
+
+          cy.session('duplicate-session', () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              window.localStorage.two = 'value'
+            })
+          })
+        },
       })
     })
 

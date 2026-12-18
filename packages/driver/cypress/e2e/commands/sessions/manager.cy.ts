@@ -1,3 +1,4 @@
+import { byDriver } from '../../../support/driver'
 const SessionsManager = require('../../../../src/cy/commands/sessions/manager').default
 const $Cypress = require('../../../../src/cypress').default
 
@@ -251,27 +252,55 @@ describe('src/cy/commands/sessions/manager.ts', () => {
       })
 
       it('does not log message when setting up tests', () => {
-        // Unable to cleanly mock localStorage or sessionStorage on Firefox,
-        // so add dummy values and ensure they are cleared as expected.
-        // https://bugzilla.mozilla.org/show_bug.cgi?id=1141698
-        window.localStorage.foo = 'bar'
-        window.sessionStorage.jazzy = 'music'
+        byDriver({
+          legacy: () => {
+            // Unable to cleanly mock localStorage or sessionStorage on Firefox,
+            // so add dummy values and ensure they are cleared as expected.
+            // https://bugzilla.mozilla.org/show_bug.cgi?id=1141698
+            window.localStorage.foo = 'bar'
+            window.sessionStorage.jazzy = 'music'
 
-        expect(window.localStorage).of.have.lengthOf(1)
-        expect(window.sessionStorage).of.have.lengthOf(1)
+            expect(window.localStorage).of.have.lengthOf(1)
+            expect(window.sessionStorage).of.have.lengthOf(1)
 
-        CypressInstance.log = cy.stub()
-        const sessionsManager = new SessionsManager(Cypress, {
-          state: () => false,
-        })
+            CypressInstance.log = cy.stub()
+            const sessionsManager = new SessionsManager(Cypress, {
+              state: () => false,
+            })
 
-        const clearCookiesSpy = cy.stub(sessionsManager.sessions, 'clearCookies')
+            const clearCookiesSpy = cy.stub(sessionsManager.sessions, 'clearCookies')
 
-        cy.wrap(sessionsManager.sessions.clearCurrentSessionData()).then(() => {
-          expect(clearCookiesSpy).to.be.calledOnce
-          expect(window.localStorage).of.have.lengthOf(0)
-          expect(window.sessionStorage).of.have.lengthOf(0)
-          expect(CypressInstance.log).not.to.be.called
+            cy.wrap(sessionsManager.sessions.clearCurrentSessionData()).then(() => {
+              expect(clearCookiesSpy).to.be.calledOnce
+              expect(window.localStorage).of.have.lengthOf(0)
+              expect(window.sessionStorage).of.have.lengthOf(0)
+              expect(CypressInstance.log).not.to.be.called
+            })
+          },
+          // the current origin is the AUT's, apart from the spec's
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              window.localStorage.foo = 'bar'
+              window.sessionStorage.jazzy = 'music'
+
+              return [window.localStorage.length, window.sessionStorage.length]
+            }).should('deep.eq', [1, 1])
+
+            CypressInstance.log = cy.stub()
+            const sessionsManager = new SessionsManager(Cypress, {
+              state: () => false,
+            })
+
+            const clearCookiesSpy = cy.stub(sessionsManager.sessions, 'clearCookies')
+
+            cy.then(() => sessionsManager.sessions.clearCurrentSessionData()).then(() => {
+              expect(clearCookiesSpy).to.be.calledOnce
+              expect(CypressInstance.log).not.to.be.called
+            })
+
+            cy.evaluate(() => [window.localStorage.length, window.sessionStorage.length]).should('deep.eq', [0, 0])
+          },
         })
       })
     })

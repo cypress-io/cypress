@@ -1,5 +1,10 @@
 import { getAllHtmlOrigins, mapOrigins } from '../../../../src/cy/commands/sessions/origins'
+import { isExperimentalDriver } from '../../../support/driver'
 const $Cypress = require('../../../../src/cypress').default
+
+// A Cypress instance without a cy stands for the AUT's current origin with the spec's own. The
+// legacy driver serves the spec on baseUrl's origin; the experimental driver serves it apart.
+const withSpecOrigin = (origins: string[]) => isExperimentalDriver() ? [...origins, window.location.origin] : origins
 
 describe('src/cy/commands/sessions/origins', () => {
   let CypressInstance
@@ -24,7 +29,7 @@ describe('src/cy/commands/sessions/origins', () => {
       .resolves(storedOrigins)
 
       cy.wrap(mapOrigins(CypressInstance, '*')).then((origins) => {
-        expect(origins).to.deep.equal([baseUrl, 'https://example.com', 'http://foobar.com'])
+        expect(origins).to.deep.equal(withSpecOrigin([baseUrl, 'https://example.com', 'http://foobar.com']))
       })
     })
 
@@ -32,7 +37,7 @@ describe('src/cy/commands/sessions/origins', () => {
       cy.stub(CypressInstance, 'backend').callThrough().withArgs('get:rendered:html:origins')
 
       cy.wrap(mapOrigins(CypressInstance, 'currentOrigin')).then((origins) => {
-        expect(origins).to.deep.equal([baseUrl])
+        expect(origins).to.deep.equal(isExperimentalDriver() ? [window.location.origin] : [baseUrl])
         expect(CypressInstance.backend).not.to.be.calledWith('get:rendered:html:origins')
       })
     })
@@ -60,7 +65,7 @@ describe('src/cy/commands/sessions/origins', () => {
       .resolves(storedOrigins)
 
       cy.wrap(mapOrigins(CypressInstance, ['*', 'https://other.com'])).then((origins) => {
-        expect(origins).to.deep.equal([baseUrl, 'https://example.com', 'http://foobar.com', 'https://other.com'])
+        expect(origins).to.deep.equal(withSpecOrigin([baseUrl, 'https://example.com', 'http://foobar.com', 'https://other.com']))
       })
     })
   })
@@ -79,7 +84,7 @@ describe('src/cy/commands/sessions/origins', () => {
       .resolves(storedOrigins)
 
       cy.wrap(getAllHtmlOrigins(CypressInstance)).then((origins) => {
-        expect(origins).to.deep.equal([baseUrl, 'https://example.com', 'http://foobar.com'])
+        expect(origins).to.deep.equal(withSpecOrigin([baseUrl, 'https://example.com', 'http://foobar.com']))
       })
     })
   })

@@ -1,4 +1,5 @@
 import { stripIndent } from 'common-tags'
+import { byDriver } from '../../support/driver'
 const { $ } = Cypress
 
 describe('driver/src/cypress/cy', () => {
@@ -166,26 +167,57 @@ describe('driver/src/cypress/cy', () => {
         cy.get('[contenteditable]').first()
       })
 
-      // @ts-expect-error - custom command names are not in the Chainable types
-      Cypress.Commands.add('login', { prevSubject: true }, (subject: JQuery, email: string) => {
-        cy.wrap(subject.find('input:first')).type(email)
+      byDriver({
+        legacy: () => {
+          // @ts-expect-error - custom command names are not in the Chainable types
+          Cypress.Commands.add('login', { prevSubject: true }, (subject: JQuery, email: string) => {
+            cy.wrap(subject.find('input:first')).type(email)
+          })
+        },
+        // a custom command's subject is a locator, which it searches with a command
+        experimental: () => {
+          // @ts-expect-error - custom command names are not in the Chainable types
+          Cypress.Commands.add('login', { prevSubject: true }, (subject: JQuery, email: string) => {
+            cy.wrap(subject).find('input:first').type(email)
+          })
+        },
       })
     })
 
     it('works with custom commands', () => {
-      const input = cy.$$('input:first')
+      byDriver({
+        legacy: () => {
+          const input = cy.$$('input:first')
 
-      cy.get('input:first').parent()
-      .command('login', 'brian@foo.com').then(($input) => {
-        expect($input.get(0)).to.eq(input.get(0))
+          cy.get('input:first').parent()
+          .command('login', 'brian@foo.com').then(($input) => {
+            expect($input.get(0)).to.eq(input.get(0))
+          })
+        },
+        experimental: () => {
+          cy.get('input:first').parent()
+          .command('login', 'brian@foo.com')
+          // .evaluate() chained straight off a custom command run by cy.command() doesn't get its subject
+          .then((input) => cy.wrap(input).evaluate(([input]) => input === document.querySelector('input')))
+          .should('be.true')
+        },
       })
     })
 
     it('works with namespaced commands', () => {
-      const ce = cy.$$('[contenteditable]').first()
+      byDriver({
+        legacy: () => {
+          const ce = cy.$$('[contenteditable]').first()
 
-      cy.command('dashboard.selectRenderer').then(($ce) => {
-        expect($ce.get(0)).to.eq(ce.get(0))
+          cy.command('dashboard.selectRenderer').then(($ce) => {
+            expect($ce.get(0)).to.eq(ce.get(0))
+          })
+        },
+        experimental: () => {
+          cy.command('dashboard.selectRenderer')
+          .then((ce) => cy.wrap(ce).evaluate(([ce]) => ce === document.querySelector('[contenteditable]')))
+          .should('be.true')
+        },
       })
     })
 
@@ -194,9 +226,20 @@ describe('driver/src/cypress/cy', () => {
       beforeEach(() => {
         // @ts-expect-error - custom command names are not in the Chainable types
         Cypress.Commands.add('getInput', () => cy.get('input'))
-        // @ts-expect-error - custom command names are not in the Chainable types
-        Cypress.Commands.add('findInput', { prevSubject: 'element' }, (subject: JQuery) => {
-          subject.find('input')
+        byDriver({
+          legacy: () => {
+            // @ts-expect-error - custom command names are not in the Chainable types
+            Cypress.Commands.add('findInput', { prevSubject: 'element' }, (subject: JQuery) => {
+              subject.find('input')
+            })
+          },
+          // a custom command's subject is a locator, which it searches with a command
+          experimental: () => {
+            // @ts-expect-error - custom command names are not in the Chainable types
+            Cypress.Commands.add('findInput', { prevSubject: 'element' }, (subject: JQuery) => {
+              cy.wrap(subject).find('input')
+            })
+          },
         })
       })
 
@@ -567,7 +610,17 @@ describe('driver/src/cypress/cy', () => {
     it('custom commands that return query chainers retry', () => {
       // @ts-expect-error - custom command names are not in the Chainable types
       Cypress.Commands.add('getButton', () => cy.get('button'))
-      cy.on('command:retry', () => cy.$$('button').first().remove())
+      byDriver({
+        legacy: () => {
+          cy.on('command:retry', () => cy.$$('button').first().remove())
+        },
+        // the page removes its own button shortly after, while the custom query retries
+        experimental: () => {
+          cy.get('button', { timeout: 1000 }).should('have.length', 24).first().evaluate({ timeout: 1000 }, ([button]) => {
+            setTimeout(() => button.remove(), 10)
+          })
+        },
+      })
 
       // @ts-expect-error - custom command names are not in the Chainable types
       cy.getButton().should('have.length', 23)

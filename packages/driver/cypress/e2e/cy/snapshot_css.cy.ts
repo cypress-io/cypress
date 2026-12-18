@@ -1,4 +1,5 @@
 import { create } from '../../../src/cy/snapshots_css'
+import { describeLegacyDriverOnly } from '../../support/driver'
 
 const { $ } = Cypress
 
@@ -16,7 +17,9 @@ const addStyles = (styles: string, to: string) => {
   })
 }
 
-describe('driver/src/cy/snapshots_css', () => {
+// NOTE: snapshots_css is the legacy driver's stylesheet cache for snapshots. The experimental driver
+// captures stylesheets as their rules in the AUT, which e2e/remote_cross_origin/snapshots.cy.ts covers.
+describeLegacyDriverOnly('driver/src/cy/snapshots_css', () => {
   let snapshotCss: ReturnType<typeof create>
 
   beforeEach(() => {
