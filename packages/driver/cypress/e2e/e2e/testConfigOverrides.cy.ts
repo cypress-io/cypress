@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 // Cypress resolves user-defined config values alongside its own, but `Cypress.Config`
 // enumerates only the options Cypress owns. Read the user-defined ones back through here.
 const userConfig = () => Cypress.config() as Record<string, any>
@@ -343,17 +345,31 @@ describe('viewport', () => {
   // https://github.com/cypress-io/cypress/issues/7631
   it('can set viewport in testConfigOverrides', { viewportWidth: 200, viewportHeight: 100 }, () => {
     cy.visit('/fixtures/generic.html')
-    cy.window().then((win) => {
-      expect(win.innerWidth).eq(200)
-      expect(win.innerHeight).eq(100)
+    byDriver({
+      legacy: () => {
+        cy.window().then((win) => {
+          expect(win.innerWidth).eq(200)
+          expect(win.innerHeight).eq(100)
+        })
+      },
+      experimental: () => {
+        cy.evaluate(() => [window.innerWidth, window.innerHeight]).should('deep.eq', [200, 100])
+      },
     })
   })
 
   it('viewport does not leak between tests', () => {
     cy.visit('/fixtures/generic.html')
-    cy.window().then((win) => {
-      expect(win.innerWidth).eq(1000)
-      expect(win.innerHeight).eq(660)
+    byDriver({
+      legacy: () => {
+        cy.window().then((win) => {
+          expect(win.innerWidth).eq(1000)
+          expect(win.innerHeight).eq(660)
+        })
+      },
+      experimental: () => {
+        cy.evaluate(() => [window.innerWidth, window.innerHeight]).should('deep.eq', [1000, 660])
+      },
     })
   })
 })

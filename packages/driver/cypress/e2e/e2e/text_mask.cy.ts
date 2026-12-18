@@ -1,4 +1,20 @@
+import { attachListeners } from '../../support/utils'
+import { byDriver } from '../../support/driver'
+
 let changed = 0
+
+const expectOneChange = () => {
+  byDriver({
+    legacy: () => {
+      cy.then(() => {
+        expect(changed).to.eql(1)
+      })
+    },
+    experimental: () => {
+      cy.get('@input:change').should('have.callCount', 1)
+    },
+  })
+}
 
 // TODO(webkit): fix+unskip for webkit release
 describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, () => {
@@ -9,10 +25,17 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
     changed = 0
 
     // count the number of change events
-    return cy.get('input').then(($els) => {
-      return $els.change(($el) => {
-        return changed++
-      })
+    byDriver<unknown>({
+      legacy: () => {
+        return cy.get('input').then(($els) => {
+          return $els.change(($el) => {
+            return changed++
+          })
+        })
+      },
+      experimental: () => {
+        attachListeners(['change'])({ input: 'input' })
+      },
     })
   })
 
@@ -22,9 +45,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#phone').should('have.value', '(770) 123-4567')
       cy.get('#phone').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('backspace works properly', () => {
@@ -33,9 +54,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#phone').should('have.value', '(770) 123-____')
       cy.get('#phone').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can accept bad key and arrowkeys in phone', () => {
@@ -44,9 +63,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#phone').should('have.value', '(770) 123-4567')
       cy.get('#phone').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can type into date', () => {
@@ -54,9 +71,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#date').should('have.value', '10/28/2011')
       cy.get('#date').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can type into dollar', () => {
@@ -64,9 +79,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#dollar').should('have.value', '50,000 $')
       cy.get('#dollar').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can type decimal into dollar', () => {
@@ -75,9 +88,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#dollar').should('have.value', '50.12 $')
       cy.get('#dollar').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can accept bad key and arrowkeys in dollar', () => {
@@ -85,9 +96,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#dollar').type('50q{leftarrow}5{leftarrow}{rightarrow}00{rightarrow}{rightarrow}{backspace}{backspace}1{enter}')
       cy.get('#dollar').should('have.value', '55,001 $')
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can type into credit card', () => {
@@ -96,9 +105,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#card').should('have.value', '1212 3434 5656 7878')
       cy.get('#card').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
 
     it('can backspace in card', () => {
@@ -110,9 +117,7 @@ describe('src/cy/commands/actions/type text_mask_spec', { browser: '!webkit' }, 
       cy.get('#card').should('have.value', '5555 5555 5555 555_')
       cy.get('#card').blur()
 
-      cy.then(() => {
-        expect(changed).to.eql(1)
-      })
+      expectOneChange()
     })
   })
 })

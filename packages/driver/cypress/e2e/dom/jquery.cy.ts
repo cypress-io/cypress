@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 describe('src/dom/jquery', () => {
   context('.isJquery', () => {
     it('does not get confused when window contains jquery function', () => {
@@ -14,10 +16,20 @@ describe('src/dom/jquery', () => {
     it('does not return undefined', () => {
       cy.visit('fixtures/dom.html')
 
-      cy.get('#dom').then(($el) => {
-        expect(Cypress.dom.isJquery($el[0])).to.eql(false)
-        // @ts-expect-error - deliberately calls isJquery() without an argument
-        expect(Cypress.dom.isJquery()).to.eql(false)
+      byDriver({
+        legacy: () => {
+          cy.get('#dom').then(($el) => {
+            expect(Cypress.dom.isJquery($el[0])).to.eql(false)
+            // @ts-expect-error - deliberately calls isJquery() without an argument
+            expect(Cypress.dom.isJquery()).to.eql(false)
+          })
+        },
+        experimental: () => {
+          // the helper is a function of its argument alone, so this passes an element of the spec's own document
+          expect(Cypress.dom.isJquery(document.body)).to.eql(false)
+          // @ts-expect-error - deliberately calls isJquery() without an argument
+          expect(Cypress.dom.isJquery()).to.eql(false)
+        },
       })
     })
   })
@@ -40,9 +52,19 @@ describe('src/dom/jquery', () => {
       cy.visit('fixtures/dom.html')
 
       // Override window.$ with a string value after page load
-      cy.window().then((win) => {
-        // @ts-expect-error - Intentionally overriding jQuery with non-function to test conflict handling
-        win.$ = 'foo'
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            // @ts-expect-error - Intentionally overriding jQuery with non-function to test conflict handling
+            win.$ = 'foo'
+          })
+        },
+        experimental: () => {
+          // only a stub can be assigned to the window locator, so the page sets the value itself
+          cy.evaluate(() => {
+            Reflect.set(window, '$', 'foo')
+          })
+        },
       })
 
       // This should not throw "remoteJQuery is not a function" error
@@ -55,9 +77,19 @@ describe('src/dom/jquery', () => {
       cy.visit('fixtures/dom.html')
 
       // Override window.$ with an object value after page load
-      cy.window().then((win) => {
-        // @ts-expect-error - Intentionally overriding jQuery with non-function to test conflict handling
-        win.$ = { notAFunction: true }
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            // @ts-expect-error - Intentionally overriding jQuery with non-function to test conflict handling
+            win.$ = { notAFunction: true }
+          })
+        },
+        experimental: () => {
+          // only a stub can be assigned to the window locator, so the page sets the value itself
+          cy.evaluate(() => {
+            Reflect.set(window, '$', { notAFunction: true })
+          })
+        },
       })
 
       // This should not throw "remoteJQuery is not a function" error
@@ -90,13 +122,26 @@ describe('src/dom/jquery', () => {
       cy.visit('fixtures/jquery-conflict-test.html')
 
       // Test that assertions work properly
-      cy.get('h1')
-      .should('contain', 'Hello world')
-      .should('be.visible')
-      .should('have.text', 'Hello world')
-      .then(($el) => {
-        expect($el).to.exist
-        expect($el.text()).to.equal('Hello world')
+      byDriver({
+        legacy: () => {
+          cy.get('h1')
+          .should('contain', 'Hello world')
+          .should('be.visible')
+          .should('have.text', 'Hello world')
+          .then(($el) => {
+            expect($el).to.exist
+            expect($el.text()).to.equal('Hello world')
+          })
+        },
+        experimental: () => {
+          cy.get('h1')
+          .should('contain', 'Hello world')
+          .should('be.visible')
+          .should('have.text', 'Hello world')
+          .should('exist')
+          .its('textContent')
+          .should('equal', 'Hello world')
+        },
       })
     })
 
@@ -104,9 +149,19 @@ describe('src/dom/jquery', () => {
       cy.visit('fixtures/jquery-conflict-test.html')
 
       // Test should() with function callback
-      cy.get('h1').should(($el) => {
-        expect($el).to.exist
-        expect($el.text()).to.equal('Hello world')
+      byDriver({
+        legacy: () => {
+          cy.get('h1').should(($el) => {
+            expect($el).to.exist
+            expect($el.text()).to.equal('Hello world')
+          })
+        },
+        experimental: () => {
+          // `.should()` can't take a callback for an element subject, so it gets the text read from it
+          cy.get('h1').should('exist').its('textContent').should((text) => {
+            expect(text).to.equal('Hello world')
+          })
+        },
       })
     })
   })
@@ -138,36 +193,78 @@ describe('jQuery API behavior', () => {
     }
 
     it('reports content-box width/height across the box model', () => {
-      cy.document().then((doc) => {
-        const $el = appendBox(doc, 'content-box')
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+            const $el = appendBox(doc, 'content-box')
 
-        expect($el.width(), 'width').to.eq(100)
-        expect($el.height(), 'height').to.eq(50)
-        expect($el.innerWidth(), 'innerWidth').to.eq(120)
-        expect($el.innerHeight(), 'innerHeight').to.eq(70)
-        expect($el.outerWidth(), 'outerWidth').to.eq(124)
-        expect($el.outerHeight(), 'outerHeight').to.eq(74)
-        expect($el.outerWidth(true), 'outerWidth(true)').to.eq(134)
-        expect($el.outerHeight(true), 'outerHeight(true)').to.eq(84)
+            expect($el.width(), 'width').to.eq(100)
+            expect($el.height(), 'height').to.eq(50)
+            expect($el.innerWidth(), 'innerWidth').to.eq(120)
+            expect($el.innerHeight(), 'innerHeight').to.eq(70)
+            expect($el.outerWidth(), 'outerWidth').to.eq(124)
+            expect($el.outerHeight(), 'outerHeight').to.eq(74)
+            expect($el.outerWidth(true), 'outerWidth(true)').to.eq(134)
+            expect($el.outerHeight(true), 'outerHeight(true)').to.eq(84)
 
-        $el.remove()
+            $el.remove()
+          })
+        },
+        experimental: () => {
+          // `Cypress.$()` measures an element of the spec's own document the same way
+          cy.then(() => {
+            const $el = appendBox(document, 'content-box')
+
+            expect($el.width(), 'width').to.eq(100)
+            expect($el.height(), 'height').to.eq(50)
+            expect($el.innerWidth(), 'innerWidth').to.eq(120)
+            expect($el.innerHeight(), 'innerHeight').to.eq(70)
+            expect($el.outerWidth(), 'outerWidth').to.eq(124)
+            expect($el.outerHeight(), 'outerHeight').to.eq(74)
+            expect($el.outerWidth(true), 'outerWidth(true)').to.eq(134)
+            expect($el.outerHeight(true), 'outerHeight(true)').to.eq(84)
+
+            $el.remove()
+          })
+        },
       })
     })
 
     it('reports border-box width/height across the box model', () => {
-      cy.document().then((doc) => {
-        const $el = appendBox(doc, 'border-box')
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+            const $el = appendBox(doc, 'border-box')
 
-        expect($el.width(), 'width').to.eq(76)
-        expect($el.height(), 'height').to.eq(26)
-        expect($el.innerWidth(), 'innerWidth').to.eq(96)
-        expect($el.innerHeight(), 'innerHeight').to.eq(46)
-        expect($el.outerWidth(), 'outerWidth').to.eq(100)
-        expect($el.outerHeight(), 'outerHeight').to.eq(50)
-        expect($el.outerWidth(true), 'outerWidth(true)').to.eq(110)
-        expect($el.outerHeight(true), 'outerHeight(true)').to.eq(60)
+            expect($el.width(), 'width').to.eq(76)
+            expect($el.height(), 'height').to.eq(26)
+            expect($el.innerWidth(), 'innerWidth').to.eq(96)
+            expect($el.innerHeight(), 'innerHeight').to.eq(46)
+            expect($el.outerWidth(), 'outerWidth').to.eq(100)
+            expect($el.outerHeight(), 'outerHeight').to.eq(50)
+            expect($el.outerWidth(true), 'outerWidth(true)').to.eq(110)
+            expect($el.outerHeight(true), 'outerHeight(true)').to.eq(60)
 
-        $el.remove()
+            $el.remove()
+          })
+        },
+        experimental: () => {
+          // `Cypress.$()` measures an element of the spec's own document the same way
+          cy.then(() => {
+            const $el = appendBox(document, 'border-box')
+
+            expect($el.width(), 'width').to.eq(76)
+            expect($el.height(), 'height').to.eq(26)
+            expect($el.innerWidth(), 'innerWidth').to.eq(96)
+            expect($el.innerHeight(), 'innerHeight').to.eq(46)
+            expect($el.outerWidth(), 'outerWidth').to.eq(100)
+            expect($el.outerHeight(), 'outerHeight').to.eq(50)
+            expect($el.outerWidth(true), 'outerWidth(true)').to.eq(110)
+            expect($el.outerHeight(true), 'outerHeight(true)').to.eq(60)
+
+            $el.remove()
+          })
+        },
       })
     })
   })
@@ -194,8 +291,17 @@ describe('jQuery API behavior', () => {
   // contain special characters such as an apostrophe (issue #8626).
   context('attribute selectors', () => {
     it('resolves [attr~="value"] with double and single quotes', () => {
-      cy.document().then((doc) => {
-        Cypress.$('<div data-cy-attr="alpha beta" id="attr-target">x</div>').appendTo(doc.body)
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+            Cypress.$('<div data-cy-attr="alpha beta" id="attr-target">x</div>').appendTo(doc.body)
+          })
+        },
+        experimental: () => {
+          cy.get('body').evaluate(([body]) => {
+            body.insertAdjacentHTML('beforeend', '<div data-cy-attr="alpha beta" id="attr-target">x</div>')
+          })
+        },
       })
 
       cy.get('[data-cy-attr~="beta"]').should('have.attr', 'id', 'attr-target')
@@ -203,8 +309,17 @@ describe('jQuery API behavior', () => {
     })
 
     it('resolves attribute selectors whose value contains an apostrophe', () => {
-      cy.document().then((doc) => {
-        Cypress.$(`<div data-cy-attr="o'brien" id="apostrophe-target">y</div>`).appendTo(doc.body)
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+            Cypress.$(`<div data-cy-attr="o'brien" id="apostrophe-target">y</div>`).appendTo(doc.body)
+          })
+        },
+        experimental: () => {
+          cy.get('body').evaluate(([body]) => {
+            body.insertAdjacentHTML('beforeend', `<div data-cy-attr="o'brien" id="apostrophe-target">y</div>`)
+          })
+        },
       })
 
       cy.get(`[data-cy-attr="o'brien"]`).should('have.attr', 'id', 'apostrophe-target')

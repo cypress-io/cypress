@@ -1,3 +1,5 @@
+import { byDriver } from '../../../support/driver'
+
 describe('src/cy/commands/querying/get_by_role', () => {
   const { _ } = Cypress
 
@@ -7,25 +9,53 @@ describe('src/cy/commands/querying/get_by_role', () => {
 
   const ids = ($el: JQuery) => $el.toArray().map((el) => el.id)
 
+  // the experimental driver's counterparts, which run in the AUT
+  const idsIn = (els: Element[]) => els.map((el) => el.id)
+
+  const textsIn = (els: Element[]) => els.map((el) => el.textContent)
+
   context('roles', () => {
     it('finds elements by the role implied by their tag', () => {
-      cy.get('#implicit').getByRole('button').then(($el) => {
-        expect(ids($el)).to.deep.eq(['implicit-button', 'submit-input'])
+      byDriver({
+        legacy: () => {
+          cy.get('#implicit').getByRole('button').then(($el) => {
+            expect(ids($el)).to.deep.eq(['implicit-button', 'submit-input'])
+          })
+        },
+        experimental: () => {
+          cy.get('#implicit').getByRole('button').evaluate(idsIn).should('deep.eq', ['implicit-button', 'submit-input'])
+        },
       })
     })
 
     it('finds elements whose role depends on their attributes', () => {
-      cy.get('#implicit').within(() => {
-        cy.getByRole('textbox').then(($el) => {
-          expect(ids($el)).to.deep.eq(['text-input', 'untyped-input'])
-        })
+      byDriver({
+        legacy: () => {
+          cy.get('#implicit').within(() => {
+            cy.getByRole('textbox').then(($el) => {
+              expect(ids($el)).to.deep.eq(['text-input', 'untyped-input'])
+            })
 
-        cy.getByRole('searchbox').should('have.id', 'search-input')
-        cy.getByRole('checkbox').should('have.id', 'checkbox-input')
-        cy.getByRole('combobox').should('have.id', 'single-select')
-        cy.getByRole('listbox').should('have.id', 'multi-select')
-        cy.getByRole('img').should('have.id', 'logo')
-        cy.getByRole('presentation').should('have.id', 'decorative')
+            cy.getByRole('searchbox').should('have.id', 'search-input')
+            cy.getByRole('checkbox').should('have.id', 'checkbox-input')
+            cy.getByRole('combobox').should('have.id', 'single-select')
+            cy.getByRole('listbox').should('have.id', 'multi-select')
+            cy.getByRole('img').should('have.id', 'logo')
+            cy.getByRole('presentation').should('have.id', 'decorative')
+          })
+        },
+        experimental: () => {
+          cy.get('#implicit').within(() => {
+            cy.getByRole('textbox').evaluate(idsIn).should('deep.eq', ['text-input', 'untyped-input'])
+
+            cy.getByRole('searchbox').should('have.id', 'search-input')
+            cy.getByRole('checkbox').should('have.id', 'checkbox-input')
+            cy.getByRole('combobox').should('have.id', 'single-select')
+            cy.getByRole('listbox').should('have.id', 'multi-select')
+            cy.getByRole('img').should('have.id', 'logo')
+            cy.getByRole('presentation').should('have.id', 'decorative')
+          })
+        },
       })
     })
 
@@ -59,17 +89,33 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('yields every match, in document order', () => {
-      cy.getByRole('heading', { native: false }).then(($el) => {
-        expect($el.toArray().map((el) => el.textContent)).to.deep.eq([
-          'Account settings',
-          'Implicit roles',
-          'Explicit roles',
-          'Div heading',
-          'Accessible names',
-          'Visibility',
-          'Shadow DOM',
-          'Dynamic content',
-        ])
+      byDriver({
+        legacy: () => {
+          cy.getByRole('heading', { native: false }).then(($el) => {
+            expect($el.toArray().map((el) => el.textContent)).to.deep.eq([
+              'Account settings',
+              'Implicit roles',
+              'Explicit roles',
+              'Div heading',
+              'Accessible names',
+              'Visibility',
+              'Shadow DOM',
+              'Dynamic content',
+            ])
+          })
+        },
+        experimental: () => {
+          cy.getByRole('heading', { native: false }).evaluate(textsIn).should('deep.eq', [
+            'Account settings',
+            'Implicit roles',
+            'Explicit roles',
+            'Div heading',
+            'Accessible names',
+            'Visibility',
+            'Shadow DOM',
+            'Dynamic content',
+          ])
+        },
       })
     })
 
@@ -111,23 +157,59 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('matches a name with a function that receives the name and the element', () => {
-      const matcher = cy.stub().callsFake((name: string, element: Element) => name.startsWith('Close') && element.tagName === 'BUTTON')
+      byDriver({
+        legacy: () => {
+          const matcher = cy.stub().callsFake((name: string, element: Element) => name.startsWith('Close') && element.tagName === 'BUTTON')
 
-      cy.getByRole('button', { name: matcher }).should('have.id', 'name-aria-label').then(() => {
-        expect(matcher).to.be.calledWith('Close dialog')
+          cy.getByRole('button', { name: matcher }).should('have.id', 'name-aria-label').then(() => {
+            expect(matcher).to.be.calledWith('Close dialog')
+          })
+        },
+        experimental: () => {
+          // the experimental driver matches in the AUT, which a function can't be sent to. If nothing
+          // rejects it, the last command throws, which fails the fail handler's assertion.
+          const matcher = cy.stub()
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.getByRole()` only takes arguments that can be sent to the AUT as JSON')
+            expect(matcher).not.to.be.called
+          })
+
+          cy.getByRole('button', { name: matcher }).then(() => {
+            throw new Error('`cy.getByRole()` took a function name')
+          })
+        },
       })
     })
 
     it('matches a number as a string', () => {
-      cy.get('#names').invoke('append', '<button id="numeric">42</button>')
-      cy.getByRole('button', { name: 42 }).should('have.id', 'numeric')
+      byDriver({
+        legacy: () => {
+          cy.get('#names').invoke('append', '<button id="numeric">42</button>')
+          cy.getByRole('button', { name: 42 }).should('have.id', 'numeric')
+        },
+        experimental: () => {
+          cy.get('#names').evaluate(([names]: HTMLElement[]) => {
+            names.insertAdjacentHTML('beforeend', '<button id="numeric">42</button>')
+          })
+
+          cy.getByRole('button', { name: 42 }).should('have.id', 'numeric')
+        },
+      })
     })
   })
 
   context('hidden elements', () => {
     it('skips elements hidden from the accessibility tree', () => {
-      cy.get('#visibility').getByRole('button').then(($el) => {
-        expect(ids($el)).to.deep.eq(['visually-hidden-button', 'zero-opacity-button'])
+      byDriver({
+        legacy: () => {
+          cy.get('#visibility').getByRole('button').then(($el) => {
+            expect(ids($el)).to.deep.eq(['visually-hidden-button', 'zero-opacity-button'])
+          })
+        },
+        experimental: () => {
+          cy.get('#visibility').getByRole('button').evaluate(idsIn).should('deep.eq', ['visually-hidden-button', 'zero-opacity-button'])
+        },
       })
     })
 
@@ -136,16 +218,31 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('includes elements hidden from the accessibility tree when hidden is true', () => {
-      cy.get('#visibility').getByRole('button', { hidden: true }).then(($el) => {
-        expect(ids($el)).to.deep.eq([
-          'aria-hidden-button',
-          'aria-hidden-parent-button',
-          'hidden-attr-button',
-          'display-none-button',
-          'visibility-hidden-button',
-          'visually-hidden-button',
-          'zero-opacity-button',
-        ])
+      byDriver({
+        legacy: () => {
+          cy.get('#visibility').getByRole('button', { hidden: true }).then(($el) => {
+            expect(ids($el)).to.deep.eq([
+              'aria-hidden-button',
+              'aria-hidden-parent-button',
+              'hidden-attr-button',
+              'display-none-button',
+              'visibility-hidden-button',
+              'visually-hidden-button',
+              'zero-opacity-button',
+            ])
+          })
+        },
+        experimental: () => {
+          cy.get('#visibility').getByRole('button', { hidden: true }).evaluate(idsIn).should('deep.eq', [
+            'aria-hidden-button',
+            'aria-hidden-parent-button',
+            'hidden-attr-button',
+            'display-none-button',
+            'visibility-hidden-button',
+            'visually-hidden-button',
+            'zero-opacity-button',
+          ])
+        },
       })
     })
 
@@ -170,8 +267,15 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('finds elements whose tag gives them the role', () => {
-      cy.get('#implicit').getByRole('button').then(($el) => {
-        expect(ids($el)).to.deep.eq(['implicit-button', 'submit-input'])
+      byDriver({
+        legacy: () => {
+          cy.get('#implicit').getByRole('button').then(($el) => {
+            expect(ids($el)).to.deep.eq(['implicit-button', 'submit-input'])
+          })
+        },
+        experimental: () => {
+          cy.get('#implicit').getByRole('button').evaluate(idsIn).should('deep.eq', ['implicit-button', 'submit-input'])
+        },
       })
     })
 
@@ -197,8 +301,15 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('yields shadow matches in document order, at their host', () => {
-      cy.get('main').getByRole('button', { name: /^(Shadow button|Add alert)$/, includeShadowDom: true }).then(($el) => {
-        expect(ids($el)).to.deep.eq(['shadow-button', 'add-alert'])
+      byDriver({
+        legacy: () => {
+          cy.get('main').getByRole('button', { name: /^(Shadow button|Add alert)$/, includeShadowDom: true }).then(($el) => {
+            expect(ids($el)).to.deep.eq(['shadow-button', 'add-alert'])
+          })
+        },
+        experimental: () => {
+          cy.get('main').getByRole('button', { name: /^(Shadow button|Add alert)$/, includeShadowDom: true }).evaluate(idsIn).should('deep.eq', ['shadow-button', 'add-alert'])
+        },
       })
     })
 
@@ -216,27 +327,54 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('searches a bare shadow root yielded by cy.wrap()', () => {
-      cy.get('#shadow-host').then(($host) => {
-        cy.wrap($host[0].shadowRoot).getByRole('button').should('have.id', 'shadow-button')
+      byDriver({
+        legacy: () => {
+          cy.get('#shadow-host').then(($host) => {
+            cy.wrap($host[0].shadowRoot).getByRole('button').should('have.id', 'shadow-button')
+          })
+        },
+        experimental: () => {
+          // NOTE: the test only gets a locator from the experimental driver, never the AUT's shadow root itself,
+          // so there's no bare shadow root to wrap. 'searches from a shadow root yielded by .shadow()' covers
+          // searching one.
+        },
       })
     })
   })
 
   context('scope', () => {
     it('searches inside .within()', () => {
-      cy.get('#explicit').within(() => {
-        cy.getByRole('heading', { native: false }).then(($el) => {
-          expect($el.toArray().map((el) => el.textContent)).to.deep.eq(['Explicit roles', 'Div heading'])
-        })
+      byDriver({
+        legacy: () => {
+          cy.get('#explicit').within(() => {
+            cy.getByRole('heading', { native: false }).then(($el) => {
+              expect($el.toArray().map((el) => el.textContent)).to.deep.eq(['Explicit roles', 'Div heading'])
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('#explicit').within(() => {
+            cy.getByRole('heading', { native: false }).evaluate(textsIn).should('deep.eq', ['Explicit roles', 'Div heading'])
+          })
+        },
       })
     })
 
     // https://github.com/testing-library/cypress-testing-library/issues/201
     it('searches a chained subject rather than the .within() scope', () => {
-      cy.get('main').within(() => {
-        cy.get('#implicit').getByRole('button').then(($el) => {
-          expect(ids($el)).to.deep.eq(['implicit-button', 'submit-input'])
-        })
+      byDriver({
+        legacy: () => {
+          cy.get('main').within(() => {
+            cy.get('#implicit').getByRole('button').then(($el) => {
+              expect(ids($el)).to.deep.eq(['implicit-button', 'submit-input'])
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('main').within(() => {
+            cy.get('#implicit').getByRole('button').evaluate(idsIn).should('deep.eq', ['implicit-button', 'submit-input'])
+          })
+        },
       })
     })
 
@@ -245,10 +383,20 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('searches a bare element yielded by cy.wrap()', () => {
-      cy.get('#implicit').then(($el) => {
-        cy.wrap($el[0]).getByRole('button').then(($buttons) => {
-          expect(ids($buttons)).to.deep.eq(['implicit-button', 'submit-input'])
-        })
+      byDriver({
+        legacy: () => {
+          cy.get('#implicit').then(($el) => {
+            cy.wrap($el[0]).getByRole('button').then(($buttons) => {
+              expect(ids($buttons)).to.deep.eq(['implicit-button', 'submit-input'])
+            })
+          })
+        },
+        experimental: () => {
+          // the test only gets a locator for the element, so it wraps that
+          cy.get('#implicit').then(($el) => {
+            cy.wrap($el).getByRole('button').evaluate(idsIn).should('deep.eq', ['implicit-button', 'submit-input'])
+          })
+        },
       })
     })
 
@@ -277,44 +425,104 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('retries until the name changes', () => {
-      cy.get('#implicit-button').then(($button) => {
-        setTimeout(() => {
-          $button.text('Renamed button')
-        }, 200)
-      })
+      byDriver({
+        legacy: () => {
+          cy.get('#implicit-button').then(($button) => {
+            setTimeout(() => {
+              $button.text('Renamed button')
+            }, 200)
+          })
 
-      cy.getByRole('button', { name: 'Renamed button' }).should('have.id', 'implicit-button')
+          cy.getByRole('button', { name: 'Renamed button' }).should('have.id', 'implicit-button')
+        },
+        experimental: () => {
+          cy.get('#implicit-button').evaluate(([button]: HTMLElement[]) => {
+            setTimeout(() => {
+              button.textContent = 'Renamed button'
+            }, 200)
+          })
+
+          cy.getByRole('button', { name: 'Renamed button' }).should('have.id', 'implicit-button')
+        },
+      })
     })
 
     // A `status` never takes its name from its content, only from `aria-label`
     // or `aria-labelledby`.
     it('does not name a status from its content', () => {
-      cy.getByRole('status', { name: 'Saving', native: false }).should('not.exist')
-      cy.get('#status').invoke('attr', 'aria-label', 'Saving')
-      cy.getByRole('status', { name: 'Saving', native: false }).should('have.id', 'status')
+      byDriver({
+        legacy: () => {
+          cy.getByRole('status', { name: 'Saving', native: false }).should('not.exist')
+          cy.get('#status').invoke('attr', 'aria-label', 'Saving')
+          cy.getByRole('status', { name: 'Saving', native: false }).should('have.id', 'status')
+        },
+        experimental: () => {
+          cy.getByRole('status', { name: 'Saving', native: false }).should('not.exist')
+          cy.get('#status').invoke('setAttribute', 'aria-label', 'Saving')
+          cy.getByRole('status', { name: 'Saving', native: false }).should('have.id', 'status')
+        },
+      })
     })
 
     it('retries until an element stops being hidden', () => {
-      cy.get('#aria-hidden-button').then(($button) => {
-        setTimeout(() => {
-          $button.removeAttr('aria-hidden')
-        }, 200)
-      })
+      byDriver({
+        legacy: () => {
+          cy.get('#aria-hidden-button').then(($button) => {
+            setTimeout(() => {
+              $button.removeAttr('aria-hidden')
+            }, 200)
+          })
 
-      cy.getByRole('button', { name: 'Aria hidden' }).should('have.id', 'aria-hidden-button')
+          cy.getByRole('button', { name: 'Aria hidden' }).should('have.id', 'aria-hidden-button')
+        },
+        experimental: () => {
+          cy.get('#aria-hidden-button').evaluate(([button]: HTMLElement[]) => {
+            setTimeout(() => {
+              button.removeAttribute('aria-hidden')
+            }, 200)
+          })
+
+          cy.getByRole('button', { name: 'Aria hidden' }).should('have.id', 'aria-hidden-button')
+        },
+      })
     })
 
     it('gives a cell in a grid the gridcell role', () => {
-      cy.get('#dynamic-container').invoke('append', '<table role="grid"><tr><td id="grid-cell">Cell</td></tr></table>')
-      cy.getByRole('gridcell', { name: 'Cell' }).should('have.id', 'grid-cell')
-      cy.getByRole('cell', { name: 'Cell' }).should('not.exist')
+      byDriver({
+        legacy: () => {
+          cy.get('#dynamic-container').invoke('append', '<table role="grid"><tr><td id="grid-cell">Cell</td></tr></table>')
+          cy.getByRole('gridcell', { name: 'Cell' }).should('have.id', 'grid-cell')
+          cy.getByRole('cell', { name: 'Cell' }).should('not.exist')
+        },
+        experimental: () => {
+          cy.get('#dynamic-container').evaluate(([container]: HTMLElement[]) => {
+            container.insertAdjacentHTML('beforeend', '<table role="grid"><tr><td id="grid-cell">Cell</td></tr></table>')
+          })
+
+          cy.getByRole('gridcell', { name: 'Cell' }).should('have.id', 'grid-cell')
+          cy.getByRole('cell', { name: 'Cell' }).should('not.exist')
+        },
+      })
     })
 
     it('re-queries the page when a later command needs a fresh subject', () => {
-      cy.getByRole('status', { native: false }).as('status')
-      cy.get('#status').invoke('attr', 'role', 'log')
-      cy.get('#dynamic-container').invoke('append', '<div id="new-status" role="status">New</div>')
-      cy.get('@status').should('have.id', 'new-status')
+      byDriver({
+        legacy: () => {
+          cy.getByRole('status', { native: false }).as('status')
+          cy.get('#status').invoke('attr', 'role', 'log')
+          cy.get('#dynamic-container').invoke('append', '<div id="new-status" role="status">New</div>')
+          cy.get('@status').should('have.id', 'new-status')
+        },
+        experimental: () => {
+          cy.getByRole('status', { native: false }).as('status')
+          cy.get('#status').invoke('setAttribute', 'role', 'log')
+          cy.get('#dynamic-container').evaluate(([container]: HTMLElement[]) => {
+            container.insertAdjacentHTML('beforeend', '<div id="new-status" role="status">New</div>')
+          })
+
+          cy.get('@status').should('have.id', 'new-status')
+        },
+      })
     })
   })
 
@@ -331,12 +539,25 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('logs the role and options', function () {
-      cy.getByRole('button', { name: 'Help' }).then(function ($el) {
-        const { lastLog } = this
+      byDriver({
+        legacy: () => {
+          cy.getByRole('button', { name: 'Help' }).then(function ($el) {
+            const { lastLog } = this
 
-        expect(lastLog.get('message')).to.eq('button, {name: Help}')
-        expect(lastLog.get('type')).to.eq('parent')
-        expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+            expect(lastLog.get('message')).to.eq('button, {name: Help}')
+            expect(lastLog.get('type')).to.eq('parent')
+            expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+          })
+        },
+        experimental: () => {
+          cy.getByRole('button', { name: 'Help' }).then(function ($el) {
+            const { lastLog } = this
+
+            expect(lastLog.get('message')).to.eq('button, {name: Help}')
+            expect(lastLog.get('type')).to.eq('parent')
+            expect(_.isEqual(lastLog.remoteSubject, $el)).to.be.true
+          })
+        },
       })
     })
 
@@ -359,17 +580,35 @@ describe('src/cy/commands/querying/get_by_role', () => {
     })
 
     it('includes the query in the console props', function () {
-      cy.get('#explicit').getByRole('button', { name: 'Div button', native: false }).then(function ($el) {
-        const consoleProps = this.lastLog.invoke('consoleProps')
+      byDriver({
+        legacy: () => {
+          cy.get('#explicit').getByRole('button', { name: 'Div button', native: false }).then(function ($el) {
+            const consoleProps = this.lastLog.invoke('consoleProps')
 
-        expect(consoleProps.name).to.eq('getByRole')
-        expect(consoleProps.props).to.deep.eq({
-          Role: 'button',
-          Options: { name: 'Div button', native: false },
-          'Applied To': cy.$$('#explicit').get(0),
-          Yielded: $el.get(0),
-          Elements: 1,
-        })
+            expect(consoleProps.name).to.eq('getByRole')
+            expect(consoleProps.props).to.deep.eq({
+              Role: 'button',
+              Options: { name: 'Div button', native: false },
+              'Applied To': cy.$$('#explicit').get(0),
+              Yielded: $el.get(0),
+              Elements: 1,
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('#explicit').getByRole('button', { name: 'Div button', native: false }).then(function () {
+            const consoleProps = this.lastLog.invoke('consoleProps')
+
+            expect(consoleProps.name).to.eq('getByRole')
+            expect(consoleProps.props).to.deep.eq({
+              Role: 'button',
+              Options: { name: 'Div button', native: false },
+              'Applied To': '<section#explicit>',
+              Yielded: '<div#div-button>',
+              Elements: 1,
+            })
+          })
+        },
       })
     })
   })

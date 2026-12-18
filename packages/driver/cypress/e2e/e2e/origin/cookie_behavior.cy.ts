@@ -1,4 +1,5 @@
 import { makeRequestForCookieBehaviorTests as makeRequest } from '../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../support/driver'
 
 declare global {
   interface Window {
@@ -11,7 +12,8 @@ declare global {
   }
 }
 
-describe('Cookie Behavior', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/cookie_behavior.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('Cookie Behavior', { browser: '!webkit' }, () => {
   const serverConfig = {
     http: {
       sameOriginPort: 3500,

@@ -1,4 +1,7 @@
-it('visits foobar.com and types foobar inside an input', { browser: '!webkit' }, () => {
+import { itLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/spec_bridge.cy.ts covers this under the experimental driver
+itLegacyDriverOnly('visits foobar.com and types foobar inside an input', { browser: '!webkit' }, () => {
   cy.visit('/fixtures/primary-origin.html')
   cy.get('[data-cy="cross-origin-secondary-link"]').click()
 
@@ -17,7 +20,8 @@ it('visits foobar.com and types foobar inside an input', { browser: '!webkit' },
   })
 })
 
-it('keeps the verification error when cy.origin() is not verified', { browser: '!webkit', defaultCommandTimeout: 200 }, function (done) {
+// cy.origin is legacy-only; e2e/remote_cross_origin/spec_bridge.cy.ts covers this under the experimental driver
+itLegacyDriverOnly('keeps the verification error when cy.origin() is not verified', { browser: '!webkit', defaultCommandTimeout: 200 }, function (done) {
   this.timeout(2000)
 
   const notVerified = Object.assign(new Error('not verified'), { isNonSpec: true })

@@ -1,7 +1,10 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 // @see https://github.com/cypress-io/cypress/issues/22953
 // We modify the user agent to strip cypress and electron out of the user agent string to appear more chrome-like
 // this only happens in electron and when the experimentalModifyObstructiveThirdPartyCode flag is set to true
-describe('user agent override', {
+// cy.origin is legacy-only; e2e/remote_cross_origin/user_agent_override.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('user agent override', {
   browser: 'electron',
 }, () => {
   it('persists modified user agent after cy.visit', () => {

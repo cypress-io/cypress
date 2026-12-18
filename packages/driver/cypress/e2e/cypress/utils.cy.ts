@@ -1,5 +1,6 @@
 import LimitedMap from '@packages/driver/src/util/limited_map'
 import type $UtilsModule from '@packages/driver/src/cypress/utils'
+import { byDriver } from '../../support/driver'
 
 const { encodeBase64Unicode } = Cypress.utils
 
@@ -246,10 +247,22 @@ describe('driver/src/cypress/utils', () => {
 
     context('Elements', () => {
       it('stringifyElement', () => {
-        cy.visit('/fixtures/dom.html').then(function () {
-          const o = Cypress.$('#dom')
+        byDriver({
+          legacy: () => {
+            cy.visit('/fixtures/dom.html').then(function () {
+              const o = Cypress.$('#dom')
 
-          expect(this.str(o)).to.eq('<div#dom>')
+              expect(this.str(o)).to.eq('<div#dom>')
+            })
+          },
+          // Cypress.$() can't query the cross-origin AUT, but builds the element from HTML
+          experimental: () => {
+            cy.then(function () {
+              const o = Cypress.$('<div id="dom"></div>')
+
+              expect(this.str(o)).to.eq('<div#dom>')
+            })
+          },
         })
       })
     })

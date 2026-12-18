@@ -1,3 +1,5 @@
+import { byDriver } from './driver'
+
 const { $, _, Promise } = Cypress
 
 // the reporter renders inside a same-origin iframe in the runner UI, so
@@ -105,11 +107,89 @@ export const findCrossOriginLogs = (consolePropCommand, logMap, matchingOrigin) 
   return logAttrs.length === 1 ? logAttrs[0] : logAttrs
 }
 
-export const attachListeners = (listenerArr) => {
-  return (els) => {
+// Defines `window[name]` in the AUT as a stub aliased `alias`, for code added with `.evaluate()`
+// to call, since that code runs in the AUT and can't close over the stub
+export const defineWindowStub = (name: string, alias: string) => {
+  const stub = cy.stub().as(alias)
+
+  cy.window({ log: false }).then((win) => {
+    Reflect.set(win, name, stub)
+  })
+
+  return stub
+}
+
+// For checking that an action didn't wait for an element's animation, e.g. with `waitForAnimations: false`
+// or a large `animationDistanceThreshold`, under the experimental driver. Its agent's retries reach the
+// spec as command:retry events only as fast as it reports them, so counting them depends on load.
+// Instead, the element records its width when `event` fires, partway through a long animation.
+export const expectActedWhileAnimating = (selector: string, event: string, act: () => void) => {
+  cy.get(selector).evaluate({ args: { event } }, ([el]: HTMLElement[], { event }: { event: string }) => {
+    el.addEventListener(event, () => {
+      el.dataset.widthWhenActed = String(el.getBoundingClientRect().width)
+    }, { once: true })
+
+    el.animate([{ width: getComputedStyle(el).width }, { width: '30em' }], { duration: 3000, fill: 'forwards' })
+  })
+
+  act()
+
+  cy.get(selector).evaluate(([el]: HTMLElement[]) => {
+    const animatedWidth = parseFloat(getComputedStyle(document.documentElement).fontSize) * 30
+
+    return Number(el.dataset.widthWhenActed) < animatedWidth
+  }).should('be.true')
+}
+
+// The AUT calls the stub for `button:click` as `window.__cyListener_button_click`, since the
+// experimental driver defines a stub assigned to the window locator as a global of that name
+const remoteListenerName = (elName: string, evtName: string) => `__cyListener_${elName}_${evtName}`
+
+const attachRemoteListeners = (listenerArr: string[], selector: string, elName: string) => {
+  listenerArr.forEach((evtName) => {
+    defineWindowStub(remoteListenerName(elName, evtName), `${elName}:${evtName}`)
+  })
+
+  cy.get(selector, { log: false }).evaluate({ args: { names: listenerArr.map((evtName): [string, string] => [evtName, remoteListenerName(elName, evtName)]) }, log: false }, (targets: HTMLElement[], { names }: { names: [string, string][] }) => {
+    targets.forEach((target) => {
+      names.forEach(([evtName, globalName]) => {
+        target.addEventListener(evtName, (event) => {
+          // an Event doesn't survive JSON, so the stub gets its primitive fields, such as `type`, `key` and `clientX`
+          const fields: Record<string, unknown> = {}
+
+          for (const key in event) {
+            const value = event[key]
+
+            if (value === null || ['string', 'number', 'boolean'].includes(typeof value)) {
+              fields[key] = value
+            }
+          }
+
+          window[globalName](fields)
+        })
+      })
+    })
+  })
+}
+
+// Attaches a stub aliased `<name>:<event>` for each event to each element. An element is given as
+// a jQuery object, which only the legacy driver can reach, or as a selector, which works with both.
+export const attachListeners = (listenerArr: string[]) => {
+  return (els: Record<string, JQuery | string>) => {
     _.each(els, (el, elName) => {
-      return listenerArr.forEach((evtName) => {
-        el.on(evtName, cy.stub().as(`${elName}:${evtName}`))
+      if (typeof el !== 'string') {
+        return listenerArr.forEach((evtName) => {
+          el.on(evtName, cy.stub().as(`${elName}:${evtName}`))
+        })
+      }
+
+      byDriver({
+        legacy: () => {
+          listenerArr.forEach((evtName) => {
+            cy.$$(el).on(evtName, cy.stub().as(`${elName}:${evtName}`))
+          })
+        },
+        experimental: () => attachRemoteListeners(listenerArr, el, elName),
       })
     })
   }

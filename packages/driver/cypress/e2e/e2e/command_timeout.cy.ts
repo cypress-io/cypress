@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 declare global {
   namespace Cypress {
     interface Chainable {
@@ -41,11 +43,17 @@ describe('runnable timer during commands', () => {
 
   it('does not time out the test while the page it navigated to loads', { defaultCommandTimeout: 500 }, () => {
     cy.visit('/fixtures/generic.html')
-    cy.window().then((win) => {
-      win.location.href = 'http://localhost:3500/timeout?ms=1500'
+    byDriver({
+      legacy: () => {
+        cy.window().then((win) => {
+          win.location.href = 'http://localhost:3500/timeout?ms=1500'
+        })
+      },
+      experimental: () => {
+        cy.evaluate(() => {
+          window.location.href = 'http://localhost:3500/timeout?ms=1500'
+        })
+      },
     })
   })
 })
-
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}

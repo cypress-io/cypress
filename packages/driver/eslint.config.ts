@@ -32,6 +32,18 @@ export default [
     },
   },
   {
+    // cypress/support/driver.ts wraps describe and it to run a suite or test under one driver only
+    files: ['cypress/**'],
+    settings: {
+      'mocha/additionalCustomNames': [
+        { name: 'describeLegacyDriverOnly', type: 'suite', interface: 'require' },
+        { name: 'describeExperimentalDriverOnly', type: 'suite', interface: 'require' },
+        { name: 'itLegacyDriverOnly', type: 'testCase', interface: 'require' },
+        { name: 'itExperimentalDriverOnly', type: 'testCase', interface: 'require' },
+      ],
+    },
+  },
+  {
     files: [
       'cypress/e2e/e2e/**',
       'cypress/e2e/cy/**',

@@ -1,4 +1,7 @@
-describe('cy.origin logging', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/logging.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin logging', { browser: '!webkit' }, () => {
   const { _ } = Cypress
 
   it('groups callback commands on a passing test', () => {

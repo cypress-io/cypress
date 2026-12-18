@@ -3,9 +3,54 @@ import {
   attachKeyListeners,
   shouldBeCalledOnce,
   shouldNotBeCalled,
+  attachListeners,
+  defineWindowStub,
 } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 const { _, $ } = Cypress
+
+// Changes the elements a selector finds in the AUT, leaving the command log as the legacy bodies' jQuery does
+const changeEls = <E extends HTMLElement>(selector: string, fn: (els: E[]) => void) => {
+  cy.get(selector, { log: false }).evaluate({ log: false }, fn)
+}
+
+// Prepends an input with `id` to the body, covered by a span, as the legacy bodies do with jQuery
+const prependCoveredInput = (id: string, spanStyle: Record<string, string> = {}) => {
+  cy.get('body', { log: false }).evaluate({ args: { id, spanStyle }, log: false }, ([body]: HTMLElement[], { id, spanStyle }) => {
+    const input = document.createElement('input')
+
+    input.id = id
+    body.prepend(input)
+
+    const rect = input.getBoundingClientRect()
+    const span = document.createElement('span')
+
+    span.textContent = 'span on input'
+    Object.assign(span.style, { position: 'absolute', left: `${rect.left + window.scrollX}px`, top: `${rect.top + window.scrollY}px`, padding: '5px', display: 'inline-block', backgroundColor: 'yellow' }, spanStyle)
+    body.prepend(span)
+  })
+}
+
+// Replaces the page with `#target` in a container that scrolls, `offset` px down from its top, so
+// where an action scrolls it shows the `block` alignment it asked for. An action's `scrollIntoView`
+// runs in the agent's isolated world, where a spy in the page can't see it.
+const buildScroller = (targetHtml: string, offset: number) => {
+  cy.get('body', { log: false }).evaluate({ args: { targetHtml, offset }, log: false }, ([body]: HTMLElement[], { targetHtml, offset }) => {
+    body.innerHTML = `<div id="scroller" style="height: 200px; overflow-y: scroll"><div style="height: ${offset}px"></div>${targetHtml}<div style="height: 1000px"></div></div>`
+  })
+}
+
+// How far the target sits from the top and bottom edges of the container's scrollport
+const readTargetEdges = () => {
+  return cy.get('#scroller').evaluate(([scroller]: HTMLElement[]) => {
+    const port = scroller.getBoundingClientRect()
+    const target = scroller.querySelector('#target')!.getBoundingClientRect()
+    const portTop = port.top + scroller.clientTop
+
+    return { top: target.top - portTop, bottom: portTop + scroller.clientHeight - target.bottom, scrollTop: scroller.scrollTop }
+  })
+}
 
 describe('src/cy/commands/actions/type - #clear', () => {
   beforeEach(() => {
@@ -13,113 +58,219 @@ describe('src/cy/commands/actions/type - #clear', () => {
   })
 
   it('does not change the subject', () => {
-    const textarea = cy.$$('textarea')
+    byDriver({
+      legacy: () => {
+        const textarea = cy.$$('textarea')
 
-    cy.get('textarea').clear().then(($textarea) => {
-      expect($textarea[0]).to.eq(textarea[0])
+        cy.get('textarea').clear().then(($textarea) => {
+          expect($textarea[0]).to.eq(textarea[0])
+        })
+      },
+      experimental: () => {
+        cy.get('textarea').clear().should('match', 'textarea')
+      },
     })
   })
 
   it('removes the current value', () => {
-    const textarea = cy.$$('#comments')
+    byDriver({
+      legacy: () => {
+        const textarea = cy.$$('#comments')
 
-    textarea.val('foo bar')
+        textarea.val('foo bar')
 
-    // make sure it really has that value first
-    expect(textarea).to.have.value('foo bar')
+        // make sure it really has that value first
+        expect(textarea).to.have.value('foo bar')
 
-    cy.get('#comments').clear().then(($textarea) => {
-      expect($textarea).to.have.value('')
+        cy.get('#comments').clear().then(($textarea) => {
+          expect($textarea).to.have.value('')
+        })
+      },
+      experimental: () => {
+        changeEls('#comments', ([textarea]: HTMLTextAreaElement[]) => {
+          textarea.value = 'foo bar'
+        })
+
+        // make sure it really has that value first
+        cy.get('#comments').should('have.value', 'foo bar')
+
+        cy.get('#comments').clear().should('have.value', '')
+      },
     })
   })
 
   it('waits until element is no longer disabled', () => {
-    const clicked = cy.stub()
-    const textarea = cy.$$('#comments').val('foo bar').prop('disabled', true)
+    byDriver({
+      legacy: () => {
+        const clicked = cy.stub()
+        const textarea = cy.$$('#comments').val('foo bar').prop('disabled', true)
 
-    const retried = cy.stub()
+        const retried = cy.stub()
 
-    textarea.on('click', clicked)
+        textarea.on('click', clicked)
 
-    cy.on('command:retry', _.after(3, () => {
-      textarea.prop('disabled', false)
-      retried()
-    }))
+        cy.on('command:retry', _.after(3, () => {
+          textarea.prop('disabled', false)
+          retried()
+        }))
 
-    cy.get('#comments').clear().then(() => {
-      expect(clicked).to.be.calledOnce
+        cy.get('#comments').clear().then(() => {
+          expect(clicked).to.be.calledOnce
 
-      expect(retried).to.be.called
+          expect(retried).to.be.called
+        })
+      },
+      experimental: () => {
+        const retried = cy.stub()
+
+        cy.on('command:retry', retried)
+
+        attachListeners(['click'])({ textarea: '#comments' })
+        changeEls('#comments', ([textarea]: HTMLTextAreaElement[]) => {
+          textarea.value = 'foo bar'
+          textarea.disabled = true
+          // the test can't change the AUT from a command:retry listener, so the AUT re-enables it while the command retries
+          setTimeout(() => {
+            textarea.disabled = false
+          }, 300)
+        })
+
+        cy.get('#comments').clear()
+        cy.get('@textarea:click').should('be.calledOnce').then(() => {
+          expect(retried).to.be.called
+        })
+      },
     })
   })
 
   it('requeries if the DOM rerenders during actionability', () => {
-    const clicked = cy.stub()
-    const retried = cy.stub()
+    byDriver({
+      legacy: () => {
+        const clicked = cy.stub()
+        const retried = cy.stub()
 
-    const textarea = cy.$$('#comments').val('foo bar').prop('disabled', true)
+        const textarea = cy.$$('#comments').val('foo bar').prop('disabled', true)
 
-    cy.on('command:retry', _.after(3, () => {
-      if (!retried.callCount) {
-        textarea.replaceWith(textarea[0].outerHTML)
-        cy.$$('#comments').prop('disabled', false).on('click', clicked)
-        retried()
-      }
-    }))
+        cy.on('command:retry', _.after(3, () => {
+          if (!retried.callCount) {
+            textarea.replaceWith(textarea[0].outerHTML)
+            cy.$$('#comments').prop('disabled', false).on('click', clicked)
+            retried()
+          }
+        }))
 
-    cy.get('#comments').clear().then(() => {
-      expect(clicked).to.be.calledOnce
-      expect(retried).to.be.called
+        cy.get('#comments').clear().then(() => {
+          expect(clicked).to.be.calledOnce
+          expect(retried).to.be.called
+        })
+      },
+      experimental: () => {
+        const retried = cy.stub()
+
+        cy.on('command:retry', retried)
+
+        defineWindowStub('onCommentsClick', 'comments:click')
+        changeEls('#comments', ([textarea]: HTMLTextAreaElement[]) => {
+          textarea.value = 'foo bar'
+          textarea.disabled = true
+          setTimeout(() => {
+            const replaced = textarea.cloneNode(true) as HTMLTextAreaElement
+
+            textarea.replaceWith(replaced)
+
+            replaced.disabled = false
+            replaced.addEventListener('click', () => window['onCommentsClick']())
+          }, 300)
+        })
+
+        cy.get('#comments').clear()
+        cy.get('@comments:click').should('be.calledOnce').then(() => {
+          expect(retried).to.be.called
+        })
+      },
     })
   })
 
   it('can force clear even when being covered by another element', () => {
-    const $input = $('<input />')
-    .attr('id', 'input-covered-in-span')
-    .prependTo(cy.$$('body'))
+    byDriver({
+      legacy: () => {
+        const $input = $('<input />')
+        .attr('id', 'input-covered-in-span')
+        .prependTo(cy.$$('body'))
 
-    const left = $input.offset()?.left || 0
-    const top = $input.offset()?.top || 0
+        const left = $input.offset()?.left || 0
+        const top = $input.offset()?.top || 0
 
-    $('<span>span on input</span>')
-    .css('position', 'absolute')
-    .css('left', left)
-    .css('top', top)
-    .css('padding', '5px')
-    .css('display', 'inline-block')
-    .css('backgroundColor', 'yellow')
-    .prependTo(cy.$$('body'))
+        $('<span>span on input</span>')
+        .css('position', 'absolute')
+        .css('left', left)
+        .css('top', top)
+        .css('padding', '5px')
+        .css('display', 'inline-block')
+        .css('backgroundColor', 'yellow')
+        .prependTo(cy.$$('body'))
 
-    const clicked = cy.stub()
+        const clicked = cy.stub()
 
-    $input.on('click', clicked)
+        $input.on('click', clicked)
 
-    cy.get('#input-covered-in-span').clear({ force: true }).then(() => {
-      expect(clicked).to.be.called
+        cy.get('#input-covered-in-span').clear({ force: true }).then(() => {
+          expect(clicked).to.be.called
+        })
+      },
+      experimental: () => {
+        prependCoveredInput('input-covered-in-span')
+        attachListeners(['click'])({ input: '#input-covered-in-span' })
+
+        cy.get('#input-covered-in-span').clear({ force: true })
+        cy.get('@input:click').should('be.called')
+      },
     })
   })
 
   it('can specify scrollBehavior in options', () => {
-    cy.get('input:first').then((el) => {
-      cy.spy(el[0], 'scrollIntoView')
-    })
+    byDriver({
+      legacy: () => {
+        cy.get('input:first').then((el) => {
+          cy.spy(el[0], 'scrollIntoView')
+        })
 
-    cy.get('input:first').clear({ scrollBehavior: 'bottom' })
+        cy.get('input:first').clear({ scrollBehavior: 'bottom' })
 
-    cy.get('input:first').then((el) => {
-      expect(el[0].scrollIntoView).calledWith({ block: 'end' })
+        cy.get('input:first').then((el) => {
+          expect(el[0].scrollIntoView).calledWith({ block: 'end' })
+        })
+      },
+      experimental: () => {
+        buildScroller('<input id="target">', 600)
+
+        cy.get('#target').clear({ scrollBehavior: 'bottom' })
+
+        readTargetEdges().its('bottom').should('be.closeTo', 0, 1)
+      },
     })
   })
 
   it('does not scroll when scrollBehavior is false in options', () => {
-    cy.get('input:first').then((el) => {
-      cy.spy(el[0], 'scrollIntoView')
-    })
+    byDriver({
+      legacy: () => {
+        cy.get('input:first').then((el) => {
+          cy.spy(el[0], 'scrollIntoView')
+        })
 
-    cy.get('input:first').clear({ scrollBehavior: false })
+        cy.get('input:first').clear({ scrollBehavior: false })
 
-    cy.get('input:first').then((el) => {
-      expect(el[0].scrollIntoView).not.to.be.called
+        cy.get('input:first').then((el) => {
+          expect(el[0].scrollIntoView).not.to.be.called
+        })
+      },
+      experimental: () => {
+        buildScroller('<input id="target">', 50)
+
+        cy.get('#target').clear({ scrollBehavior: false })
+
+        readTargetEdges().its('scrollTop').should('eq', 0)
+      },
     })
   })
 
@@ -132,59 +283,114 @@ describe('src/cy/commands/actions/type - #clear', () => {
 
   // https://github.com/cypress-io/cypress/issues/5835
   it('can force clear when hidden in input', () => {
-    const input = cy.$$('input:first')
-    .val('foo')
-    .hide()
+    byDriver({
+      legacy: () => {
+        const input = cy.$$('input:first')
+        .val('foo')
+        .hide()
 
-    attachKeyListeners({ input })
-    cy.get('input:first')
-    .focus()
-    .clear({ force: true })
-    .should('have.value', '')
+        attachKeyListeners({ input })
+        cy.get('input:first')
+        .focus()
+        .clear({ force: true })
+        .should('have.value', '')
 
-    cy.getAll('input', 'keydown input keyup').each(shouldBeCalledOnce)
-    cy.getAll('input', 'textInput keypress').each(shouldNotBeCalled)
+        cy.getAll('input', 'keydown input keyup').each(shouldBeCalledOnce)
+        cy.getAll('input', 'textInput keypress').each(shouldNotBeCalled)
+      },
+      experimental: () => {
+        changeEls('input:first', ([input]: HTMLInputElement[]) => {
+          input.value = 'foo'
+          input.style.display = 'none'
+        })
+
+        attachKeyListeners({ input: 'input:first' })
+        cy.get('input:first')
+        .focus()
+        .clear({ force: true })
+        .should('have.value', '')
+
+        cy.getAll('input', 'keydown input keyup').each(shouldBeCalledOnce)
+        cy.getAll('input', 'textInput keypress').each(shouldNotBeCalled)
+      },
+    })
   })
 
   it('can force clear when hidden in textarea', () => {
-    const textarea = cy.$$('textarea:first')
-    .val('foo')
-    .hide()
+    byDriver({
+      legacy: () => {
+        const textarea = cy.$$('textarea:first')
+        .val('foo')
+        .hide()
 
-    attachKeyListeners({ textarea })
-    cy.get('textarea:first')
-    .focus()
-    .clear({ force: true })
-    .should('have.value', '')
+        attachKeyListeners({ textarea })
+        cy.get('textarea:first')
+        .focus()
+        .clear({ force: true })
+        .should('have.value', '')
 
-    cy.getAll('textarea', 'keydown input keyup').each(shouldBeCalledOnce)
-    cy.getAll('textarea', 'textInput keypress').each(shouldNotBeCalled)
+        cy.getAll('textarea', 'keydown input keyup').each(shouldBeCalledOnce)
+        cy.getAll('textarea', 'textInput keypress').each(shouldNotBeCalled)
+      },
+      experimental: () => {
+        changeEls('textarea:first', ([textarea]: HTMLTextAreaElement[]) => {
+          textarea.value = 'foo'
+          textarea.style.display = 'none'
+        })
+
+        attachKeyListeners({ textarea: 'textarea:first' })
+        cy.get('textarea:first')
+        .focus()
+        .clear({ force: true })
+        .should('have.value', '')
+
+        cy.getAll('textarea', 'keydown input keyup').each(shouldBeCalledOnce)
+        cy.getAll('textarea', 'textInput keypress').each(shouldNotBeCalled)
+      },
+    })
   })
 
   it('passes timeout and interval down to click', (done) => {
-    const input = $('<input />').attr('id', 'input-covered-in-span').prependTo(cy.$$('body'))
+    byDriver({
+      legacy: () => {
+        const input = $('<input />').attr('id', 'input-covered-in-span').prependTo(cy.$$('body'))
 
-    const left = input.offset()?.left || 0
-    const top = input.offset()?.top || 0
+        const left = input.offset()?.left || 0
+        const top = input.offset()?.top || 0
 
-    $('<span>span on input</span>')
-    .css('position', 'absolute')
-    .css('left', left)
-    .css('top', top)
-    .css('padding', 5)
-    .css('display', 'inline-block')
-    .css('backgroundColor', 'yellow')
-    .prependTo(cy.$$('body'))
+        $('<span>span on input</span>')
+        .css('position', 'absolute')
+        .css('left', left)
+        .css('top', top)
+        .css('padding', 5)
+        .css('display', 'inline-block')
+        .css('backgroundColor', 'yellow')
+        .prependTo(cy.$$('body'))
 
-    cy.on('command:retry', (options) => {
-      expect(options.timeout).to.eq(1000)
-      expect(options.interval).to.eq(60)
+        cy.on('command:retry', (options) => {
+          expect(options.timeout).to.eq(1000)
+          expect(options.interval).to.eq(60)
 
-      done()
+          done()
+        })
+
+        // @ts-expect-error: TODO: Internal types for clear should accept interval
+        cy.get('#input-covered-in-span').clear({ timeout: 1000, interval: 60 })
+      },
+      experimental: () => {
+        prependCoveredInput('input-covered-in-span')
+
+        cy.on('command:retry', (options) => {
+          expect(options.timeout).to.eq(1000)
+          expect(options.interval).to.eq(60)
+
+          done()
+        })
+
+        // @ts-expect-error: TODO: Internal types for clear should accept interval
+        cy.get('#input-covered-in-span').clear({ timeout: 1000, interval: 60 })
+      },
     })
-
-    // @ts-expect-error: TODO: Internal types for clear should accept interval
-    cy.get('#input-covered-in-span').clear({ timeout: 1000, interval: 60 })
   })
 
   context('works on input type', () => {
@@ -206,8 +412,15 @@ describe('src/cy/commands/actions/type - #clear', () => {
 
     inputTypes.forEach((type) => {
       it(type, () => {
-        cy.get(`#${type}-with-value`).clear().then(($input) => {
-          expect($input.val()).to.equal('')
+        byDriver({
+          legacy: () => {
+            cy.get(`#${type}-with-value`).clear().then(($input) => {
+              expect($input.val()).to.equal('')
+            })
+          },
+          experimental: () => {
+            cy.get(`#${type}-with-value`).clear().should('have.value', '')
+          },
         })
       })
     })
@@ -223,30 +436,69 @@ describe('src/cy/commands/actions/type - #clear', () => {
     })
 
     it('eventually passes the assertion', () => {
-      cy.$$('input:first').keyup(function () {
-        _.delay(() => {
-          $(this).addClass('cleared')
-        }, 100)
-      })
+      byDriver({
+        legacy: () => {
+          cy.$$('input:first').keyup(function () {
+            _.delay(() => {
+              $(this).addClass('cleared')
+            }, 100)
+          })
 
-      cy.get('input:first').clear().should('have.class', 'cleared').then(function () {
-        const { lastLog } = this
+          cy.get('input:first').clear().should('have.class', 'cleared').then(function () {
+            const { lastLog } = this
 
-        expect(lastLog.get('name')).to.eq('assert')
-        expect(lastLog.get('state')).to.eq('passed')
+            expect(lastLog.get('name')).to.eq('assert')
+            expect(lastLog.get('state')).to.eq('passed')
 
-        expect(lastLog.get('ended')).to.be.true
+            expect(lastLog.get('ended')).to.be.true
+          })
+        },
+        experimental: () => {
+          changeEls('input:first', ([input]) => {
+            input.addEventListener('keyup', () => {
+              setTimeout(() => {
+                input.classList.add('cleared')
+              }, 100)
+            })
+          })
+
+          cy.get('input:first').clear().should('have.class', 'cleared').then(function () {
+            const { lastLog } = this
+
+            expect(lastLog.get('name')).to.eq('assert')
+            expect(lastLog.get('state')).to.eq('passed')
+
+            expect(lastLog.get('ended')).to.be.true
+          })
+        },
       })
     })
 
     it('eventually passes the assertion on multiple inputs', () => {
-      cy.$$('input').keyup(function () {
-        _.delay(() => {
-          $(this).addClass('cleared')
-        }, 100)
-      })
+      byDriver({
+        legacy: () => {
+          cy.$$('input').keyup(function () {
+            _.delay(() => {
+              $(this).addClass('cleared')
+            }, 100)
+          })
 
-      cy.get('input').invoke('slice', 0, 2).clear().should('have.class', 'cleared')
+          cy.get('input').invoke('slice', 0, 2).clear().should('have.class', 'cleared')
+        },
+        experimental: () => {
+          changeEls('input', (inputs) => {
+            inputs.forEach((input) => {
+              input.addEventListener('keyup', () => {
+                setTimeout(() => {
+                  input.classList.add('cleared')
+                }, 100)
+              })
+            })
+          })
+
+          cy.get('input').invoke('slice', 0, 2).clear().should('have.class', 'cleared')
+        },
+      })
     })
   })
 
@@ -272,22 +524,48 @@ describe('src/cy/commands/actions/type - #clear', () => {
     })
 
     it('throws when subject is not in the document', (done) => {
-      const cleared = cy.stub()
+      byDriver({
+        legacy: () => {
+          const cleared = cy.stub()
 
-      const input = cy.$$('input:first').val('123').keydown((e) => {
-        cleared()
+          const input = cy.$$('input:first').val('123').keydown((e) => {
+            cleared()
 
-        input.remove()
+            input.remove()
+          })
+
+          cy.on('fail', (err) => {
+            expect(cleared).to.be.calledOnce
+            expect(err.message).to.include('`cy.clear()` failed because the page updated')
+
+            done()
+          })
+
+          cy.get('input:first').clear().clear()
+        },
+        experimental: () => {
+          const cleared = defineWindowStub('onInputKeydown', 'input:keydown')
+
+          // a locator finds its elements again for each command, so after the input is removed,
+          // `input:first` would find the next input, and `#input` finds nothing
+          changeEls('#input', ([input]: HTMLInputElement[]) => {
+            input.value = '123'
+            input.addEventListener('keydown', () => {
+              window['onInputKeydown']()
+              input.remove()
+            })
+          })
+
+          cy.on('fail', (err) => {
+            expect(cleared).to.be.calledOnce
+            expect(err.message).to.include('`cy.clear()` failed because it requires a DOM element')
+
+            done()
+          })
+
+          cy.get('#input').clear().clear()
+        },
       })
-
-      cy.on('fail', (err) => {
-        expect(cleared).to.be.calledOnce
-        expect(err.message).to.include('`cy.clear()` failed because the page updated')
-
-        done()
-      })
-
-      cy.get('input:first').clear().clear()
     })
 
     it('throws if any subject isnt a textarea or text-like', function (done) {
@@ -360,29 +638,65 @@ describe('src/cy/commands/actions/type - #clear', () => {
     })
 
     it('throws when the subject isnt visible', (done) => {
-      cy.$$('input:text:first').show().hide()
+      byDriver({
+        legacy: () => {
+          cy.$$('input:text:first').show().hide()
 
-      cy.on('fail', (err) => {
-        expect(err.message).to.include('`cy.clear()` failed because this element is not visible')
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.clear()` failed because this element is not visible')
 
-        done()
+            done()
+          })
+
+          cy.get('input:text:first').clear()
+        },
+        experimental: () => {
+          changeEls('input:text:first', ([input]) => {
+            input.style.display = 'none'
+          })
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.clear()` failed because this element is not visible')
+
+            done()
+          })
+
+          cy.get('input:text:first').clear()
+        },
       })
-
-      cy.get('input:text:first').clear()
     })
 
     it('throws when subject is disabled', function (done) {
-      cy.$$('input:text:first').prop('disabled', true)
+      byDriver({
+        legacy: () => {
+          cy.$$('input:text:first').prop('disabled', true)
 
-      cy.on('fail', (err) => {
-        // get + type logs
-        expect(this.logs.length).eq(2)
-        expect(err.message).to.include('`cy.clear()` failed because this element is `disabled`:\n')
+          cy.on('fail', (err) => {
+            // get + type logs
+            expect(this.logs.length).eq(2)
+            expect(err.message).to.include('`cy.clear()` failed because this element is `disabled`:\n')
 
-        done()
+            done()
+          })
+
+          cy.get('input:text:first').clear()
+        },
+        experimental: () => {
+          changeEls('input:text:first', ([input]: HTMLInputElement[]) => {
+            input.disabled = true
+          })
+
+          cy.on('fail', (err) => {
+            // get + type logs
+            expect(this.logs.length).eq(2)
+            expect(err.message).to.include('`cy.clear()` failed because this element is `disabled`:\n')
+
+            done()
+          })
+
+          cy.get('input:text:first').clear()
+        },
       })
-
-      cy.get('input:text:first').clear()
     })
 
     it('logs once when not dom subject', function (done) {
@@ -399,32 +713,49 @@ describe('src/cy/commands/actions/type - #clear', () => {
     })
 
     it('throws when input cannot be cleared', function (done) {
-      const $input = $('<input />')
-      .attr('id', 'input-covered-in-span')
-      .prependTo(cy.$$('body'))
+      byDriver({
+        legacy: () => {
+          const $input = $('<input />')
+          .attr('id', 'input-covered-in-span')
+          .prependTo(cy.$$('body'))
 
-      const left = $input.offset()?.left || 0
-      const top = $input.offset()?.top || 0
+          const left = $input.offset()?.left || 0
+          const top = $input.offset()?.top || 0
 
-      $('<span>span on input</span>')
-      .css('position', 'absolute')
-      .css('left', left)
-      .css('top', top)
-      .css('padding', '5px')
-      .css('display', 'inline-block')
-      .css('backgroundColor', 'yellow')
-      .css('width', '120px')
-      .prependTo(cy.$$('body'))
+          $('<span>span on input</span>')
+          .css('position', 'absolute')
+          .css('left', left)
+          .css('top', top)
+          .css('padding', '5px')
+          .css('display', 'inline-block')
+          .css('backgroundColor', 'yellow')
+          .css('width', '120px')
+          .prependTo(cy.$$('body'))
 
-      cy.on('fail', (err) => {
-        assertLogLength(this.logs, 2)
-        expect(err.message).to.include('`cy.clear()` failed because this element')
-        expect(err.message).to.include('is being covered by another element')
+          cy.on('fail', (err) => {
+            assertLogLength(this.logs, 2)
+            expect(err.message).to.include('`cy.clear()` failed because this element')
+            expect(err.message).to.include('is being covered by another element')
 
-        done()
+            done()
+          })
+
+          cy.get('#input-covered-in-span').clear()
+        },
+        experimental: () => {
+          prependCoveredInput('input-covered-in-span', { width: '120px' })
+
+          cy.on('fail', (err) => {
+            assertLogLength(this.logs, 2)
+            expect(err.message).to.include('`cy.clear()` failed because this element')
+            expect(err.message).to.include('is being covered by another element')
+
+            done()
+          })
+
+          cy.get('#input-covered-in-span').clear()
+        },
       })
-
-      cy.get('#input-covered-in-span').clear()
     })
 
     it('eventually fails the assertion', function (done) {
@@ -502,21 +833,42 @@ describe('src/cy/commands/actions/type - #clear', () => {
     })
 
     it('logs immediately before resolving', () => {
-      const $input = cy.$$('input:first')
+      byDriver({
+        legacy: () => {
+          const $input = cy.$$('input:first')
 
-      let expected = false
+          let expected = false
 
-      cy.on('log:added', (attrs, log) => {
-        if (log.get('name') === 'clear') {
-          expect(log.get('state')).to.eq('pending')
-          expect(log.get('$el').get(0)).to.eq($input.get(0))
+          cy.on('log:added', (attrs, log) => {
+            if (log.get('name') === 'clear') {
+              expect(log.get('state')).to.eq('pending')
+              expect(log.get('$el').get(0)).to.eq($input.get(0))
 
-          expected = true
-        }
-      })
+              expected = true
+            }
+          })
 
-      cy.get('input:first').clear().then(() => {
-        expect(expected).to.be.true
+          cy.get('input:first').clear().then(() => {
+            expect(expected).to.be.true
+          })
+        },
+        experimental: () => {
+          let expected = false
+
+          // the log keeps the subject's locator as `remoteSubject` rather than an element in $el
+          cy.on('log:added', (attrs, log) => {
+            if (log.get('name') === 'clear') {
+              expect(log.get('state')).to.eq('pending')
+              expect(log.remoteSubject?.selector).to.eq('input:first')
+
+              expected = true
+            }
+          })
+
+          cy.get('input:first').clear().then(() => {
+            expect(expected).to.be.true
+          })
+        },
       })
     })
 

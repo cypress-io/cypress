@@ -1,3 +1,30 @@
+import { byDriver } from '../../support/driver'
+
+const expectErrorText = (text: string) => {
+  byDriver({
+    legacy: () => {
+      cy.get('.error-one').invoke('text').should('equal', text)
+      cy.get('.error-two').invoke('text').should('equal', text)
+    },
+    experimental: () => {
+      cy.get('.error-one').should('have.text', text)
+      cy.get('.error-two').should('have.text', text)
+    },
+  })
+}
+
+// The experimental driver learns of a rejection from the browser, which doesn't hand over the promise
+const expectRejectedPromise = (promise: Promise<any> | undefined) => {
+  byDriver({
+    legacy: () => {
+      expect(promise).to.be.a('promise')
+    },
+    experimental: () => {
+      expect(promise).to.be.undefined
+    },
+  })
+}
+
 describe('uncaught errors', () => {
   it('runnable does not have timer visit failure', function (done) {
     const r = cy.state('runnable')
@@ -90,8 +117,7 @@ describe('uncaught errors', () => {
     cy.visit('/fixtures/errors.html')
     cy.get('.trigger-async-error').click()
 
-    cy.get('.error-one').invoke('text').should('equal', 'async error')
-    cy.get('.error-two').invoke('text').should('equal', 'async error')
+    expectErrorText('async error')
   })
 
   it('unhandled rejection triggers uncaught:exception and has promise as third argument', (done) => {
@@ -100,7 +126,7 @@ describe('uncaught errors', () => {
       expect(err.stack).to.include('one')
       expect(err.stack).to.include('two')
       expect(err.stack).to.include('three')
-      expect(promise).to.be.a('promise')
+      expectRejectedPromise(promise)
 
       done()
 
@@ -122,7 +148,7 @@ describe('uncaught errors', () => {
       expect(err.message).to.include('The following error originated from your application code, not from Cypress.')
       expect(err.message).to.include('It was caused by an unhandled promise rejection.')
       expect(err.message).not.to.include('Cannot read property')
-      expect(promise).to.be.a('promise')
+      expectRejectedPromise(promise)
 
       done()
 
@@ -140,8 +166,7 @@ describe('uncaught errors', () => {
 
     cy.visit('/fixtures/errors.html')
     cy.get('.trigger-sync-error').click()
-    cy.get('.error-one').invoke('text').should('equal', 'sync error')
-    cy.get('.error-two').invoke('text').should('equal', 'sync error')
+    expectErrorText('sync error')
   })
 
   it('original error is not mutated for "unhandledrejection"', () => {
@@ -149,8 +174,7 @@ describe('uncaught errors', () => {
 
     cy.visit('/fixtures/errors.html')
     cy.get('.trigger-unhandled-rejection').click()
-    cy.get('.error-one').invoke('text').should('equal', 'promise rejection')
-    cy.get('.error-two').invoke('text').should('equal', 'promise rejection')
+    expectErrorText('promise rejection')
   })
 
   // we used to define window.onerror ourselves for catching uncaught errors,
@@ -185,13 +209,27 @@ describe('uncaught errors', () => {
       return false
     })
 
-    cy
-    .visit('/fixtures/jquery.html')
-    .window().then((win) => {
-      return win.$('button:first').on('click', () => {
-        throw 'string error'
-      })
-    }).get('button:first').click()
+    byDriver({
+      legacy: () => {
+        cy
+        .visit('/fixtures/jquery.html')
+        .window().then((win) => {
+          return win.$('button:first').on('click', () => {
+            throw 'string error'
+          })
+        }).get('button:first').click()
+      },
+      experimental: () => {
+        cy.visit('/fixtures/jquery.html')
+        cy.get('button:first').evaluate(([button]: HTMLButtonElement[]) => {
+          button.addEventListener('click', () => {
+            throw 'string error'
+          })
+        })
+
+        cy.get('button:first').click()
+      },
+    })
   })
 
   it('does not fail if thrown custom error with readonly name', (done) => {
@@ -249,10 +287,26 @@ describe('uncaught errors', () => {
       const message = 'Fake Error:ResizeObserver loop completed with undelivered notifications.'
       const occurrenceCount = 25
 
-      cy.window().then((win) => {
-        for (let i = 0; i < occurrenceCount; i++) {
-          dispatchError(win, message)
-        }
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            for (let i = 0; i < occurrenceCount; i++) {
+              dispatchError(win, message)
+            }
+          })
+        },
+        experimental: () => {
+          // Chrome reports the AUT's errors to Cypress as exceptions the page throws, which a
+          // dispatched ErrorEvent isn't, so the page throws each one instead. It throws them from
+          // an inline script, since the page's own error listeners get a null `error` for one
+          // thrown by code cy.evaluate() runs.
+          cy.evaluate({ args: { message, occurrenceCount } }, ({ message, occurrenceCount }) => {
+            const script = document.createElement('script')
+
+            script.textContent = `for (let i = 0; i < ${occurrenceCount}; i++) setTimeout(() => { throw new Error(${JSON.stringify(message)}) })`
+            document.body.appendChild(script)
+          })
+        },
       })
 
       cy.wrap(null).should(() => {

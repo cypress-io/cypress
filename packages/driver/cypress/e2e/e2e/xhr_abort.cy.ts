@@ -1,19 +1,39 @@
+import { byDriver } from '../../support/driver'
+
 // https://github.com/cypress-io/cypress/issues/761
 // https://github.com/cypress-io/cypress/issues/2968
 describe('aborting XHRs started in a previous test', () => {
   context('aborted when complete', () => {
     it('test 1 dispatches xhr, but completes in test 2', () => {
-      cy.window().then((win) => {
-        const xhr = new win.XMLHttpRequest()
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            const xhr = new win.XMLHttpRequest()
 
-        xhr.open('GET', '/timeout?ms=1000')
-        xhr.onload = () => {
-          // we are in test 2 at this point
-          // and should not throw
-          xhr.abort()
-        }
+            xhr.open('GET', '/timeout?ms=1000')
+            xhr.onload = () => {
+              // we are in test 2 at this point
+              // and should not throw
+              xhr.abort()
+            }
 
-        xhr.send()
+            xhr.send()
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            const xhr = new XMLHttpRequest()
+
+            xhr.open('GET', '/timeout?ms=1000')
+            xhr.onload = () => {
+              // we are in test 2 at this point
+              // and should not throw
+              xhr.abort()
+            }
+
+            xhr.send()
+          })
+        },
       })
     })
 
@@ -30,21 +50,41 @@ describe('aborting XHRs started in a previous test', () => {
     // so it shows up as "pending" forever because we reset
     // the proxied XHR's as references when the next test starts
     it('test 1 dispatches xhr, but completes in test 2', () => {
-      cy.window().then((win) => {
-        xhr = new win.XMLHttpRequest()
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            xhr = new win.XMLHttpRequest()
 
-        xhr.open('GET', '/timeout?ms=1000')
-        xhr.send()
+            xhr.open('GET', '/timeout?ms=1000')
+            xhr.send()
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            const xhr = new XMLHttpRequest()
+
+            xhr.open('GET', '/timeout?ms=1000')
+            xhr.send()
+          })
+        },
       })
     })
 
     it('test 2 aborts the incomplete XHR which is currently in flight', () => {
-      // we are in test 2 at this point
-      // and should not throw when we
-      // abort the incomplete xhr
-      expect(xhr.aborted).not.to.be.true
+      byDriver({
+        legacy: () => {
+          // we are in test 2 at this point
+          // and should not throw when we
+          // abort the incomplete xhr
+          expect(xhr.aborted).not.to.be.true
 
-      xhr.abort()
+          xhr.abort()
+        },
+        experimental: () => {
+          // NOTE: the XHR test 1 sent is an object in the AUT, which the test can't hold
+          // a reference to, so there's nothing to abort from here
+        },
+      })
     })
   })
 })

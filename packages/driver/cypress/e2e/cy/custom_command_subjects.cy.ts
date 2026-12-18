@@ -2,10 +2,7 @@
 // object and the experimental driver an element locator, so the patterns the experimental driver
 // guide documents for reading the subject are checked against both.
 
-// set for the whole run by CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER, so this spec runs in both the default and experimental-driver runs
-const experimentalDriver = Cypress.config('experimentalDriver' as keyof Cypress.Config) === true
-const itWithExperimentalDriver = experimentalDriver ? it : it.skip
-const itWithLegacyDriver = experimentalDriver ? it.skip : it
+import { isExperimentalDriver, itExperimentalDriverOnly, itLegacyDriverOnly } from '../../support/driver'
 
 // what a command got as its subject, read without asserting on a locator, which the experimental driver refuses
 const kindOf = (value: unknown): string => {
@@ -20,7 +17,7 @@ const kindOf = (value: unknown): string => {
   return Reflect.get(Object(value), '__cypressLocator') ?? typeof value
 }
 
-const ELEMENT_SUBJECT = experimentalDriver ? 'element' : 'jquery'
+const ELEMENT_SUBJECT = isExperimentalDriver() ? 'element' : 'jquery'
 
 declare global {
   namespace Cypress {
@@ -98,17 +95,17 @@ describe('custom command subjects', () => {
       cy.get('#greeting').shouldHaveText('Welcome')
     })
 
-    itWithLegacyDriver('a prevSubject: element command reads its subject as jQuery', () => {
+    itLegacyDriverOnly('a prevSubject: element command reads its subject as jQuery', () => {
       cy.get('#greeting').readText('Welcome')
     })
 
-    itWithExperimentalDriver('a prevSubject: element command that reads its subject as jQuery fails with an error that names the alternative', (done) => {
+    itExperimentalDriverOnly('a prevSubject: element command that reads its subject as jQuery fails with an error that names the alternative', (done) => {
       expectFailure(done, '`.text()` can\'t be used on an element locator', 'With the experimental driver enabled', 'cy.wrap($el).its(\'textContent\')')
 
       cy.get('#greeting').readText('Welcome')
     })
 
-    itWithExperimentalDriver('a command\'s subject throws when read or indexed like jQuery', () => {
+    itExperimentalDriverOnly('a command\'s subject throws when read or indexed like jQuery', () => {
       cy.get('#greeting').expectInertSubject()
     })
   })
@@ -149,13 +146,13 @@ describe('custom command subjects', () => {
         })
       })
 
-      itWithLegacyDriver('an overwrite reads its subject as jQuery', (done) => {
+      itLegacyDriverOnly('an overwrite reads its subject as jQuery', (done) => {
         expectFailure(done, 'Clicked a disabled control')
 
         cy.get('#archive').click()
       })
 
-      itWithExperimentalDriver('an overwrite that reads its subject as jQuery fails with an error that names the alternative', (done) => {
+      itExperimentalDriverOnly('an overwrite that reads its subject as jQuery fails with an error that names the alternative', (done) => {
         expectFailure(done, '`.attr()` can\'t be used on an element locator', 'With the experimental driver enabled', 'cy.wrap($el).should(\'have.attr\'')
 
         cy.get('#archive').click()

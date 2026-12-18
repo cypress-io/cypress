@@ -2,10 +2,7 @@
 // experimental driver gives them a locator as their subject and can't read the AUT for them, so
 // one that reads the AUT itself fails at once, while one built from built-in queries still works.
 
-// NOTE: set for the whole run by CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER, so this spec runs in both the default and experimental-driver runs, and skips the tests for the other driver
-const experimentalDriver = Cypress.config('experimentalDriver' as keyof Cypress.Config) === true
-const itWithExperimentalDriver = experimentalDriver ? it : it.skip
-const itWithLegacyDriver = experimentalDriver ? it.skip : it
+import { itExperimentalDriverOnly, itLegacyDriverOnly } from '../../support/driver'
 
 // long enough that a failure retried until the timeout can't pass for one that failed at once
 const COMMAND_TIMEOUT = 10000
@@ -99,29 +96,29 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
     cy.get('#greeting').should('have.text', 'Welcome')
   })
 
-  itWithLegacyDriver('an overwrite reads what originalFn found as jQuery', () => {
+  itLegacyDriverOnly('an overwrite reads what originalFn found as jQuery', () => {
     filterGetToVisible = true
 
     cy.get('button').should('have.length', 2)
   })
 
-  itWithLegacyDriver('a query reads the AUT\'s document', () => {
+  itLegacyDriverOnly('a query reads the AUT\'s document', () => {
     cy.getByTextFromDocument('Welcome').should('have.id', 'greeting')
   })
 
-  itWithLegacyDriver('a query reads its subject\'s DOM element', () => {
+  itLegacyDriverOnly('a query reads its subject\'s DOM element', () => {
     cy.get('body').findBySelector('#greeting').should('have.text', 'Welcome')
   })
 
-  itWithLegacyDriver('a query searches the AUT with Cypress.$()', () => {
+  itLegacyDriverOnly('a query searches the AUT with Cypress.$()', () => {
     cy.getWithJquery('#greeting').should('have.text', 'Welcome')
   })
 
-  itWithLegacyDriver('a query calls a method of its window subject', () => {
+  itLegacyDriverOnly('a query calls a method of its window subject', () => {
     cy.window().selectedText().should('eq', '')
   })
 
-  itWithExperimentalDriver('an overwrite that reads what originalFn found as jQuery fails at once', (done) => {
+  itExperimentalDriverOnly('an overwrite that reads what originalFn found as jQuery fails at once', (done) => {
     expectImmediateFailure(done,
       'The `Cypress.Commands.overwriteQuery()` of `cy.get()` read the AUT directly',
       '`.filter()` can\'t be used on an element locator.',
@@ -132,13 +129,13 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
     cy.get('button')
   })
 
-  itWithExperimentalDriver('a query that reads the AUT\'s document fails at once', (done) => {
+  itExperimentalDriverOnly('a query that reads the AUT\'s document fails at once', (done) => {
     expectImmediateFailure(done, 'The custom query `cy.getByTextFromDocument()` read the AUT directly')
 
     cy.getByTextFromDocument('Welcome')
   })
 
-  itWithExperimentalDriver('a query that reads its subject\'s DOM element fails at once', (done) => {
+  itExperimentalDriverOnly('a query that reads its subject\'s DOM element fails at once', (done) => {
     expectImmediateFailure(done,
       'The custom query `cy.findBySelector()` threw a `TypeError` while its subject was a locator, so it may have read the AUT directly',
       'TypeError')
@@ -146,7 +143,7 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
     cy.get('body').findBySelector('#greeting')
   })
 
-  itWithExperimentalDriver('a query that searches the AUT with Cypress.$() fails at once', (done) => {
+  itExperimentalDriverOnly('a query that searches the AUT with Cypress.$() fails at once', (done) => {
     expectImmediateFailure(done,
       'The custom query `cy.getWithJquery()` read the AUT directly',
       '`Cypress.$(\'#greeting\')` can\'t query the AUT')
@@ -154,7 +151,7 @@ describe('custom queries', { defaultCommandTimeout: COMMAND_TIMEOUT }, () => {
     cy.getWithJquery('#greeting')
   })
 
-  itWithExperimentalDriver('a query that calls a method of its window subject fails at once', (done) => {
+  itExperimentalDriverOnly('a query that calls a method of its window subject fails at once', (done) => {
     expectImmediateFailure(done,
       'The custom query `cy.selectedText()` threw a `TypeError` while its subject was a locator, so it may have read the AUT directly',
       'TypeError')

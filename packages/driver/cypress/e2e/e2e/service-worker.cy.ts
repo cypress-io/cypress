@@ -1,5 +1,4 @@
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}
+import { byDriver } from '../../support/driver'
 
 // The scripts below are stringified and run inside the service worker, so `self` is typed
 // as its global scope. The webworker lib conflicts with the dom lib program-wide, so the
@@ -97,14 +96,28 @@ describe('service workers', { defaultCommandTimeout: 1000, pageLoadTimeout: 1000
   const unregisterServiceWorker = () => {
     const timeout = 10_000
 
-    type Registrations = readonly ServiceWorkerRegistration[]
+    byDriver({
+      legacy: () => {
+        type Registrations = readonly ServiceWorkerRegistration[]
 
-    // `cy.wrap` cannot infer what a promise resolves to, so it is stated here
-    cy.wrap<Promise<Registrations>, Registrations>(navigator.serviceWorker.getRegistrations(), { timeout }).then((registrations) => {
-      cy.wrap(
-        Promise.all(registrations.map((registration) => registration.unregister())),
-        { timeout },
-      )
+        // `cy.wrap` cannot infer what a promise resolves to, so it is stated here
+        cy.wrap<Promise<Registrations>, Registrations>(navigator.serviceWorker.getRegistrations(), { timeout }).then((registrations) => {
+          cy.wrap(
+            Promise.all(registrations.map((registration) => registration.unregister())),
+            { timeout },
+          )
+        })
+      },
+      experimental: () => {
+        // The runner is cross-origin to the AUT, so the test's own navigator.serviceWorker doesn't
+        // see the AUT's registrations. Unregister them from a page on the AUT's origin instead.
+        cy.visit('fixtures/empty.html')
+        cy.evaluate({ timeout }, () => {
+          return navigator.serviceWorker.getRegistrations().then((registrations) => {
+            return Promise.all(registrations.map((registration) => registration.unregister())).then(() => undefined)
+          })
+        })
+      },
     })
   }
 
@@ -643,10 +656,18 @@ describe('service workers', { defaultCommandTimeout: 1000, pageLoadTimeout: 1000
         { 'Content-Type': 'text/javascript' })
     })
 
-    cy.visit('fixtures/service-worker.html').then(async (win) => {
-      const response = await win.fetch('/1mb')
+    byDriver({
+      legacy: () => {
+        cy.visit('fixtures/service-worker.html').then(async (win) => {
+          const response = await win.fetch('/1mb')
 
-      expect(response.ok).to.be.true
+          expect(response.ok).to.be.true
+        })
+      },
+      experimental: () => {
+        cy.visit('fixtures/service-worker.html')
+        cy.evaluate(() => fetch('/1mb').then((response) => response.ok)).should('be.true')
+      },
     })
 
     cy.get('#output', {
@@ -687,14 +708,26 @@ describe('service workers', { defaultCommandTimeout: 1000, pageLoadTimeout: 1000
     // installing the worker and checking it for updates each fetch the script
     // over the network, which Firefox can take longer than the default 1s to
     // settle
-    cy.window().then({ timeout: 10000 }, (win) => {
-      return win.navigator.serviceWorker.register('/fixtures/service-worker-update-check.js')
-      .then(() => win.navigator.serviceWorker.ready)
+    byDriver({
+      legacy: () => {
+        cy.window().then({ timeout: 10000 }, (win) => {
+          return win.navigator.serviceWorker.register('/fixtures/service-worker-update-check.js')
+          .then(() => win.navigator.serviceWorker.ready)
+        })
+        .then({ timeout: 10000 }, (registration) => {
+          return registration.update().then(() => registration.installing)
+        })
+        .should('be.null')
+      },
+      experimental: () => {
+        cy.evaluate({ timeout: 10000 }, () => {
+          return navigator.serviceWorker.register('/fixtures/service-worker-update-check.js')
+          .then(() => navigator.serviceWorker.ready)
+          .then((registration) => registration.update().then(() => registration.installing))
+        })
+        .should('be.null')
+      },
     })
-    .then({ timeout: 10000 }, (registration) => {
-      return registration.update().then(() => registration.installing)
-    })
-    .should('be.null')
   })
 
   it('supports async fetch handler', () => {

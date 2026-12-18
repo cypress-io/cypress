@@ -1,3 +1,5 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 interface ExistingCookie {
   name: string
   value: string
@@ -178,7 +180,8 @@ const cases: WriteCase[] = [
 
 // Compares what a document.cookie write does in the primary origin, where the
 // browser handles it, with what the same write does inside cy.origin().
-describe('document.cookie writes in cy.origin() match the browser', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/document_cookie_parity.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('document.cookie writes in cy.origin() match the browser', { browser: '!webkit' }, () => {
   cases.forEach(({ write, title, https, existing, pushState, page, notFirefox, firefoxFrom }) => {
     it(`${title || write} (${https ? 'https' : 'http'})`, { browser: notFirefox ? '!firefox' : undefined }, function () {
       if (firefoxFrom && Cypress.isBrowser('firefox') && Number(Cypress.browser.majorVersion) < firefoxFrom) return this.skip()

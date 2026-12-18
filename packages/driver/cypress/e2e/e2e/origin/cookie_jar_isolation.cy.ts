@@ -1,6 +1,9 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 // These tests run in order: the second checks that a cookie the first left in
 // the server's cookie jar, but not in the browser, is cleared between tests.
-describe('server cookie jar between isolated tests', { browser: '!webkit', testIsolation: true, retries: 0 }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/cookie_jar_isolation.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('server cookie jar between isolated tests', { browser: '!webkit', testIsolation: true, retries: 0 }, () => {
   const originUrl = 'https://www.foobar.com:3502'
 
   it('leaves a cookie in the jar after the app deletes it from the browser', () => {

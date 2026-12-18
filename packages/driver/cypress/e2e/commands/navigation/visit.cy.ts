@@ -1,5 +1,4 @@
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}
+import { byDriver } from '../../../support/driver'
 
 const { _, Promise } = Cypress
 
@@ -8,17 +7,45 @@ type FooWindow = Cypress.AUTWindow & { foo?: string }
 describe('src/cy/commands/navigation', () => {
   context('#visit', () => {
     it('refuses onPage, which only the experimental driver offers', () => {
-      // @ts-expect-error onPage's types load only with the experimental driver's
-      expect(() => cy.onPage('window:load', () => {}), 'cy.onPage').to.throw('`cy.onPage` is only available with the experimental driver')
-      // @ts-expect-error onPage's types load only with the experimental driver's
-      expect(() => Cypress.onPage('window:before:load', () => {}), 'Cypress.onPage').to.throw('`Cypress.onPage` is only available with the experimental driver')
+      byDriver({
+        legacy: () => {
+          expect(() => cy.onPage('window:load', () => {}), 'cy.onPage').to.throw('`cy.onPage` is only available with the experimental driver')
+          expect(() => Cypress.onPage('window:before:load', () => {}), 'Cypress.onPage').to.throw('`Cypress.onPage` is only available with the experimental driver')
+        },
+        experimental: () => {
+          let removeSpecHandler: (() => void) | undefined
+
+          expect(() => {
+            cy.onPage('window:load', (win) => {
+              win.document.body.dataset.cyOnPage = 'ran'
+            })
+          }, 'cy.onPage').not.to.throw()
+
+          expect(() => {
+            removeSpecHandler = Cypress.onPage('window:before:load', (win) => {
+              Reflect.set(win, 'cypressOnPage', 'ran')
+            })
+          }, 'Cypress.onPage').not.to.throw()
+
+          cy.visit('/fixtures/generic.html')
+          cy.get('body').should('have.attr', 'data-cy-on-page', 'ran')
+          cy.evaluate(() => Reflect.get(window, 'cypressOnPage')).should('eq', 'ran')
+
+          // a Cypress.onPage handler lasts the spec
+          cy.then(() => removeSpecHandler?.())
+        },
+      })
     })
 
     // TODO: fix this
     it('sets timeout to Cypress.config(pageLoadTimeout)', {
       pageLoadTimeout: 4567,
     }, () => {
-      const timeout = cy.spy(Promise.prototype, 'timeout')
+      const timeout = byDriver({
+        legacy: () => cy.spy(Promise.prototype, 'timeout'),
+        // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
+        experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+      })
 
       cy.visit('/fixtures/jquery.html').then(() => {
         expect(timeout).to.be.calledWith(4567)
@@ -72,8 +99,17 @@ describe('src/cy/commands/navigation', () => {
     })
 
     it('resolves the subject to the remote iframe window', () => {
-      cy.visit('/fixtures/jquery.html').then((win) => {
-        expect(win).to.eq(cy.state('$autIframe').prop('contentWindow'))
+      byDriver({
+        legacy: () => {
+          cy.visit('/fixtures/jquery.html').then((win) => {
+            expect(win).to.eq(cy.state('$autIframe').prop('contentWindow'))
+          })
+        },
+        experimental: () => {
+          cy.visit('/fixtures/jquery.html').then((win) => {
+            expect(win === cy.state('$autIframe').prop('contentWindow'), 'yields the AUT window').to.be.true
+          })
+        },
       })
     })
 
@@ -86,34 +122,64 @@ describe('src/cy/commands/navigation', () => {
     })
 
     it('invokes onLoad callback', function (done) {
-      // eslint-disable-next-line @typescript-eslint/no-this-alias -- compared against the callback's own `this`
-      const ctx = this
+      byDriver({
+        legacy: () => {
+          // eslint-disable-next-line @typescript-eslint/no-this-alias -- compared against the callback's own `this`
+          const ctx = this
 
-      cy.visit('/fixtures/jquery.html', {
-        onLoad (contentWindow) {
-          const thisValue = this === ctx
+          cy.visit('/fixtures/jquery.html', {
+            onLoad (contentWindow) {
+              const thisValue = this === ctx
 
-          expect(thisValue).be.true
-          expect(!!contentWindow.Cypress).to.be.true
+              expect(thisValue).be.true
+              expect(!!contentWindow.Cypress).to.be.true
 
-          done()
+              done()
+            },
+          })
+        },
+        experimental: () => {
+          // onLoad runs in the AUT's own window, which has no Cypress, so it records what it got there
+          cy.visit('/fixtures/jquery.html', {
+            onLoad (contentWindow) {
+              Reflect.set(contentWindow, 'onLoadGot', { autWindow: contentWindow === window, hasCypress: 'Cypress' in contentWindow })
+            },
+          })
+
+          cy.evaluate(() => Reflect.get(window, 'onLoadGot')).should('deep.eq', { autWindow: true, hasCypress: false })
+          cy.then(() => done())
         },
       })
     })
 
     it('invokes onBeforeLoad callback with cy context', function (done) {
-      // eslint-disable-next-line @typescript-eslint/no-this-alias -- compared against the callback's own `this`
-      const ctx = this
+      byDriver({
+        legacy: () => {
+          // eslint-disable-next-line @typescript-eslint/no-this-alias -- compared against the callback's own `this`
+          const ctx = this
 
-      cy.visit('/fixtures/jquery.html', {
-        onBeforeLoad (contentWindow) {
-          const thisValue = this === ctx
+          cy.visit('/fixtures/jquery.html', {
+            onBeforeLoad (contentWindow) {
+              const thisValue = this === ctx
 
-          expect(thisValue).be.true
+              expect(thisValue).be.true
 
-          expect(!!contentWindow.Cypress).to.be.true
+              expect(!!contentWindow.Cypress).to.be.true
 
-          done()
+              done()
+            },
+          })
+        },
+        experimental: () => {
+          // onBeforeLoad runs in the AUT's own window, which has no Cypress, so it records what it got there
+          cy.visit('/fixtures/jquery.html', {
+            onBeforeLoad (contentWindow) {
+              Reflect.set(contentWindow, 'onBeforeLoadGot', { autWindow: contentWindow === window, hasCypress: 'Cypress' in contentWindow })
+            },
+          })
+
+          cy.evaluate(() => Reflect.get(window, 'onBeforeLoadGot')).should('deep.eq', { autWindow: true, hasCypress: false })
+          cy.then(() => done())
         },
       })
     })
@@ -212,56 +278,116 @@ describe('src/cy/commands/navigation', () => {
     // FIXME: fix flaky test (webkit): https://github.com/cypress-io/cypress/issues/24600
     // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('should eventually fail on assertion despite redirects', { browser: '!webkit' }, (done) => {
-      let hasDoneBeenCalled = false
+      byDriver({
+        legacy: () => {
+          let hasDoneBeenCalled = false
 
-      cy.on('fail', (err) => {
-        expect(err.message).to.contain('The application redirected to')
-        if (!hasDoneBeenCalled) {
-          hasDoneBeenCalled = true
-          done()
-        }
+          cy.on('fail', (err) => {
+            expect(err.message).to.contain('The application redirected to')
+            if (!hasDoneBeenCalled) {
+              hasDoneBeenCalled = true
+              done()
+            }
+          })
+
+          // One time, set the amount of times we want the page to perform it's redirect loop.
+          cy.once('window:before:load', (win) => {
+            win.sessionStorage.setItem('redirectCount', '21')
+          })
+
+          cy.visit('fixtures/redirection-loop-a.html')
+        },
+        experimental: () => {
+          let hasDoneBeenCalled = false
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.contain('The application redirected to')
+            if (!hasDoneBeenCalled) {
+              hasDoneBeenCalled = true
+              done()
+            }
+          })
+
+          // One time, set the amount of times we want the page to perform it's redirect loop.
+          cy.onPage('window:before:load', (win) => {
+            if (win.sessionStorage.getItem('redirectCount') === null) {
+              win.sessionStorage.setItem('redirectCount', '21')
+            }
+          })
+
+          cy.visit('fixtures/redirection-loop-a.html')
+        },
       })
-
-      // One time, set the amount of times we want the page to perform it's redirect loop.
-      cy.once('window:before:load', (win) => {
-        win.sessionStorage.setItem('redirectCount', '21')
-      })
-
-      cy.visit('fixtures/redirection-loop-a.html')
     })
 
     describe('when only hashes are changing when testIsolation=true', () => {
       it('short circuits the visit if the page will not refresh', () => {
-        let count = 0
-        const urls: string[] = []
+        byDriver({
+          legacy: () => {
+            let count = 0
+            const urls: string[] = []
 
-        cy.on('window:load', () => {
-          urls.push(cy.state('window').location.href)
+            cy.on('window:load', () => {
+              urls.push(cy.state('window').location.href)
 
-          count += 1
-        })
+              count += 1
+            })
 
-        cy
-        .visit('/fixtures/generic.html?foo#bar') // yes (1)
-        .visit('/fixtures/generic.html?foo#foo') // no (1)
-        .visit('/fixtures/generic.html?bar#bar') // yes (2)
-        .visit('/fixtures/dimensions.html?bar#bar') // yes (3)
-        .visit('/fixtures/dimensions.html?baz#bar') // yes (4)
-        .visit('/fixtures/dimensions.html#bar') // yes (5)
-        .visit('/fixtures/dimensions.html') // yes (6)
-        .visit('/fixtures/dimensions.html#baz') // no (6)
-        .visit('/fixtures/dimensions.html#') // no (6)
-        .then(() => {
-          expect(count).to.eq(6)
+            cy
+            .visit('/fixtures/generic.html?foo#bar') // yes (1)
+            .visit('/fixtures/generic.html?foo#foo') // no (1)
+            .visit('/fixtures/generic.html?bar#bar') // yes (2)
+            .visit('/fixtures/dimensions.html?bar#bar') // yes (3)
+            .visit('/fixtures/dimensions.html?baz#bar') // yes (4)
+            .visit('/fixtures/dimensions.html#bar') // yes (5)
+            .visit('/fixtures/dimensions.html') // yes (6)
+            .visit('/fixtures/dimensions.html#baz') // no (6)
+            .visit('/fixtures/dimensions.html#') // no (6)
+            .then(() => {
+              expect(count).to.eq(6)
 
-          expect(urls).to.deep.eq([
-            'http://localhost:3500/fixtures/generic.html?foo#bar',
-            'http://localhost:3500/fixtures/generic.html?bar#bar',
-            'http://localhost:3500/fixtures/dimensions.html?bar#bar',
-            'http://localhost:3500/fixtures/dimensions.html?baz#bar',
-            'http://localhost:3500/fixtures/dimensions.html#bar',
-            'http://localhost:3500/fixtures/dimensions.html',
-          ])
+              expect(urls).to.deep.eq([
+                'http://localhost:3500/fixtures/generic.html?foo#bar',
+                'http://localhost:3500/fixtures/generic.html?bar#bar',
+                'http://localhost:3500/fixtures/dimensions.html?bar#bar',
+                'http://localhost:3500/fixtures/dimensions.html?baz#bar',
+                'http://localhost:3500/fixtures/dimensions.html#bar',
+                'http://localhost:3500/fixtures/dimensions.html',
+              ])
+            })
+          },
+          experimental: () => {
+            // each page load records its URL in sessionStorage, which every page here shares
+            cy.onPage('window:load', (win) => {
+              const urls = JSON.parse(win.sessionStorage.getItem('loadedUrls') ?? '[]')
+
+              win.sessionStorage.setItem('loadedUrls', JSON.stringify([...urls, win.location.href]))
+            })
+
+            cy
+            .visit('/fixtures/generic.html?foo#bar') // yes (1)
+            .visit('/fixtures/generic.html?foo#foo') // no (1)
+            .visit('/fixtures/generic.html?bar#bar') // yes (2)
+            .visit('/fixtures/dimensions.html?bar#bar') // yes (3)
+            .visit('/fixtures/dimensions.html?baz#bar') // yes (4)
+            .visit('/fixtures/dimensions.html#bar') // yes (5)
+            .visit('/fixtures/dimensions.html') // yes (6)
+            .visit('/fixtures/dimensions.html#baz') // no (6)
+            .visit('/fixtures/dimensions.html#') // no (6)
+
+            cy.evaluate(() => JSON.parse(sessionStorage.getItem('loadedUrls') ?? '[]')).then((urls) => {
+              expect(urls).to.have.length(6)
+
+              expect(urls).to.deep.eq([
+                'http://localhost:3500/fixtures/generic.html?foo#bar',
+                'http://localhost:3500/fixtures/generic.html?bar#bar',
+                'http://localhost:3500/fixtures/dimensions.html?bar#bar',
+                'http://localhost:3500/fixtures/dimensions.html?baz#bar',
+                'http://localhost:3500/fixtures/dimensions.html#bar',
+                'http://localhost:3500/fixtures/dimensions.html',
+              ])
+            })
+          },
         })
       })
     })
@@ -306,41 +432,81 @@ describe('src/cy/commands/navigation', () => {
       })
 
       it('intercepts XHR onload and preserves window.event on about:blank', () => {
-        const win = cy.state('window')
-        const x = new win.XMLHttpRequest()
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
+            const x = new win.XMLHttpRequest()
 
-        function onloadFn (e) {
-          if (x.onload === onloadFn) {
-            throw new Error('onload not intercepted')
-          }
+            function onloadFn (e) {
+              if (x.onload === onloadFn) {
+                throw new Error('onload not intercepted')
+              }
 
-          if (win.event !== e) {
-            throw new Error('Wrong win.event')
-          }
-        }
+              if (win.event !== e) {
+                throw new Error('Wrong win.event')
+              }
+            }
 
-        x.onload = onloadFn
+            x.onload = onloadFn
 
-        x.open('GET', '/fixtures/nested/3975_a.html')
-        x.send()
+            x.open('GET', '/fixtures/nested/3975_a.html')
+            x.send()
+          },
+          experimental: () => {
+            // NOTE: the experimental driver doesn't wrap the AUT's callbacks, so only window.event is checked
+            cy.evaluate(() => {
+              return new Promise((resolve) => {
+                const x = new XMLHttpRequest()
+
+                x.onload = (e) => {
+                  resolve(window.event === e)
+                }
+
+                x.open('GET', '/fixtures/nested/3975_a.html')
+                x.send()
+              })
+            }).should('be.true')
+          },
+        })
       })
     })
 
     // https://github.com/cypress-io/cypress/issues/1311
     // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23201
     it('window immediately resolves and doesn\'t reload when visiting the same URL with hashes', { retries: 15 }, () => {
-      const onLoad = cy.stub()
+      byDriver({
+        legacy: () => {
+          const onLoad = cy.stub()
 
-      cy
-      .visit('http://localhost:3500/fixtures/generic.html#foo').then((win: FooWindow) => {
-        win.foo = 'bar'
-      })
-      .visit('http://localhost:3500/fixtures/generic.html#foo', {
-        onLoad,
-      })
-      .then((win: FooWindow) => {
-        expect(win.foo).to.equal('bar')
-        expect(onLoad).not.to.have.been.called
+          cy
+          .visit('http://localhost:3500/fixtures/generic.html#foo').then((win: FooWindow) => {
+            win.foo = 'bar'
+          })
+          .visit('http://localhost:3500/fixtures/generic.html#foo', {
+            onLoad,
+          })
+          .then((win: FooWindow) => {
+            expect(win.foo).to.equal('bar')
+            expect(onLoad).not.to.have.been.called
+          })
+        },
+        experimental: () => {
+          cy.visit('http://localhost:3500/fixtures/generic.html#foo')
+          cy.evaluate(() => {
+            Reflect.set(window, 'foo', 'bar')
+          })
+
+          cy.visit('http://localhost:3500/fixtures/generic.html#foo', {
+            onLoad (win) {
+              Reflect.set(win, 'onLoadRan', true)
+            },
+          })
+
+          cy.evaluate(() => ({ foo: Reflect.get(window, 'foo'), onLoadRan: Reflect.get(window, 'onLoadRan') })).then((page) => {
+            expect(page.foo).to.equal('bar')
+            expect(page.onLoadRan, 'onLoad ran').to.be.undefined
+          })
+        },
       })
     })
 
@@ -421,93 +587,153 @@ describe('src/cy/commands/navigation', () => {
         .withArgs([], 'pending').returns(4)
       })
 
-      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits preserve:run:state with title + fn', (done) => {
-        const obj = {
-          currentId: 'r2',
-          tests: [],
-          emissions: [],
-          startTime: '12345',
-          numLogs: 1,
-          passed: 2,
-          failed: 3,
-          pending: 4,
-        }
+        byDriver({
+          legacy: () => {
+            const obj = {
+              currentId: 'r2',
+              tests: [],
+              emissions: [],
+              startTime: '12345',
+              numLogs: 1,
+              passed: 2,
+              failed: 3,
+              pending: 4,
+            }
 
-        const fn = function (eventName, state) {
-          _.each(obj, (value, key) => {
-            expect(state[key]).to.deep.eq(value)
-          })
+            const fn = function (eventName, state) {
+              _.each(obj, (value, key) => {
+                expect(state[key]).to.deep.eq(value)
+              })
 
-          done()
-        }
+              done()
+            }
 
-        cy.stub(Cypress, 'backend').log(false)
-        .withArgs('resolve:url')
-        .resolves({
-          isOkStatusCode: true,
-          isHtml: true,
-          url: 'http://localhost:4200',
-        })
-        .withArgs('preserve:run:state')
-        .callsFake(fn)
+            cy.stub(Cypress, 'backend').log(false)
+            .withArgs('resolve:url')
+            .resolves({
+              isOkStatusCode: true,
+              isHtml: true,
+              url: 'http://localhost:4200',
+            })
+            .withArgs('preserve:run:state')
+            .callsFake(fn)
 
-        cy.visit('http://localhost:4200').then(() => {
-          expect(mockGetTestsState).to.be.calledWith('r2')
+            cy.visit('http://localhost:4200').then(() => {
+              expect(mockGetTestsState).to.be.calledWith('r2')
+            })
+          },
+          experimental: () => {
+            // the experimental driver never moves the runner to the AUT's origin, so it has no run state to preserve
+            const backend = cy.stub(Cypress, 'backend').log(false)
+            .callThrough()
+            .withArgs('resolve:url')
+            .resolves({
+              isOkStatusCode: true,
+              isHtml: true,
+              url: 'http://localhost:4200',
+            })
+
+            cy.visit('http://localhost:4200').then(() => {
+              expect(backend).not.to.be.calledWith('preserve:run:state')
+              expect(mockGetTestsState).not.to.be.called
+              done()
+            })
+          },
         })
       })
 
-      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('replaces window.location when origins don\'t match', (done) => {
-        const fn = function (str, win) {
-          const isEqual = win === top?.window
+        byDriver({
+          legacy: () => {
+            const fn = function (str, win) {
+              const isEqual = win === top?.window
 
-          expect(isEqual).to.be.true
-          expect(str).to.eq('http://localhost:4200/foo?bar=baz#/tests/integration/foo_spec.js')
+              expect(isEqual).to.be.true
+              expect(str).to.eq('http://localhost:4200/foo?bar=baz#/tests/integration/foo_spec.js')
 
-          done()
-        }
+              done()
+            }
 
-        const fakeUrl = Cypress.Location.create('http://localhost:3500/foo?bar=baz#/tests/integration/foo_spec.js')
+            const fakeUrl = Cypress.Location.create('http://localhost:3500/foo?bar=baz#/tests/integration/foo_spec.js')
 
-        cy.stub(Cypress.utils, 'locExisting').returns(fakeUrl)
-        cy.stub(Cypress.utils, 'locHref')
-        .callThrough()
-        .withArgs('http://localhost:4200/foo?bar=baz#/tests/integration/foo_spec.js')
-        .callsFake(fn)
+            cy.stub(Cypress.utils, 'locExisting').returns(fakeUrl)
+            cy.stub(Cypress.utils, 'locHref')
+            .callThrough()
+            .withArgs('http://localhost:4200/foo?bar=baz#/tests/integration/foo_spec.js')
+            .callsFake(fn)
 
-        cy.stub(Cypress, 'backend').log(false)
-        .withArgs('resolve:url')
-        .resolves({
-          isOkStatusCode: true,
-          isHtml: true,
-          url: 'http://localhost:4200',
-        })
-        .withArgs('preserve:run:state')
-        .resolves()
+            cy.stub(Cypress, 'backend').log(false)
+            .withArgs('resolve:url')
+            .resolves({
+              isOkStatusCode: true,
+              isHtml: true,
+              url: 'http://localhost:4200',
+            })
+            .withArgs('preserve:run:state')
+            .resolves()
 
-        cy.visit('http://localhost:4200').then(() => {
-          expect(mockGetTestsState).to.be.calledWith('r2')
+            cy.visit('http://localhost:4200').then(() => {
+              expect(mockGetTestsState).to.be.calledWith('r2')
+            })
+          },
+          experimental: () => {
+            // the experimental driver never moves the runner to the AUT's origin, so it has no run state to preserve
+            const backend = cy.stub(Cypress, 'backend').log(false)
+            .callThrough()
+            .withArgs('resolve:url')
+            .resolves({
+              isOkStatusCode: true,
+              isHtml: true,
+              url: 'http://localhost:4200',
+            })
+
+            const locHref = cy.spy(Cypress.utils, 'locHref')
+
+            cy.visit('http://localhost:4200').then(() => {
+              expect(backend).not.to.be.calledWith('preserve:run:state')
+              expect(mockGetTestsState).not.to.be.called
+              expect(locHref).not.to.be.called
+              done()
+            })
+          },
         })
       })
     })
 
     describe('location getter overrides', () => {
       beforeEach(function () {
-        cy
-        .visit('/fixtures/jquery.html?foo=bar#dashboard?baz=quux')
-        .window().as('win').then((win) => {
-          // ensure href always returns the full path
-          // so our tests guarantee that in fact we are
-          // overriding the location getters
-          expect(win.location.href).to.include('/fixtures/jquery.html?foo=bar#dashboard?baz=quux')
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/jquery.html?foo=bar#dashboard?baz=quux')
+            .window().as('win').then((win) => {
+              // ensure href always returns the full path
+              // so our tests guarantee that in fact we are
+              // overriding the location getters
+              expect(win.location.href).to.include('/fixtures/jquery.html?foo=bar#dashboard?baz=quux')
+            })
+
+            this.cyWin = cy.state('window')
+
+            this.eq = (attr, str) => {
+              expect(this.cyWin.location[attr]).to.eq(str)
+            }
+          },
+          experimental: () => {
+            cy.visit('/fixtures/jquery.html?foo=bar#dashboard?baz=quux')
+            // ensure href always returns the full path
+            // so our tests guarantee that in fact we are
+            // overriding the location getters
+            cy.evaluate(() => location.href).should('include', '/fixtures/jquery.html?foo=bar#dashboard?baz=quux')
+
+            this.eq = (attr: string, str: string) => {
+              cy.evaluate({ args: { attr } }, ({ attr }: { attr: string }) => location[attr]).then((value) => {
+                expect(value).to.eq(str)
+              })
+            }
+          },
         })
-
-        this.cyWin = cy.state('window')
-
-        this.eq = (attr, str) => {
-          expect(this.cyWin.location[attr]).to.eq(str)
-        }
       })
 
       it('hash', function () {

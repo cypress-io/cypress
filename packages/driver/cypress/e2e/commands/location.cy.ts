@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 
 const { _ } = Cypress
 
@@ -15,11 +16,23 @@ describe('src/cy/commands/location', () => {
     })
 
     it('eventually resolves', () => {
-      _.delay(() => {
-        const win = cy.state('window')
+      byDriver({
+        legacy: () => {
+          _.delay(() => {
+            const win = cy.state('window')
 
-        win.location.href = '/foo/bar/baz.html'
-      }, 100)
+            win.location.href = '/foo/bar/baz.html'
+          }, 100)
+        },
+        // the AUT is cross-origin to the test, so the page changes its own location
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.location.href = '/foo/bar/baz.html'
+            }, 100)
+          })
+        },
+      })
 
       cy.url().should('match', /baz/).and('eq', 'http://localhost:3500/foo/bar/baz.html')
     })
@@ -39,16 +52,38 @@ describe('src/cy/commands/location', () => {
       let seededName
 
       beforeEach(() => {
-        cy.window().then((win) => {
-          seededName = win.name
-          win.name = 'application-window-123'
+        byDriver({
+          legacy: () => {
+            cy.window().then((win) => {
+              seededName = win.name
+              win.name = 'application-window-123'
+            })
+          },
+          experimental: () => {
+            cy.evaluate(() => window.name).then((name) => {
+              seededName = name
+            })
+
+            cy.evaluate(() => {
+              window.name = 'application-window-123'
+            })
+          },
         })
       })
 
       // the name outlives the test, so put back the one the runner seeded
       afterEach(() => {
-        cy.window().then((win) => {
-          win.name = seededName
+        byDriver({
+          legacy: () => {
+            cy.window().then((win) => {
+              win.name = seededName
+            })
+          },
+          experimental: () => {
+            cy.evaluate({ args: { name: seededName } }, ({ name }) => {
+              window.name = name
+            })
+          },
         })
       })
 
@@ -234,11 +269,22 @@ describe('src/cy/commands/location', () => {
     })
 
     it('eventually resolves', () => {
-      _.delay(() => {
-        const win = cy.state('window')
+      byDriver({
+        legacy: () => {
+          _.delay(() => {
+            const win = cy.state('window')
 
-        win.location.hash = 'users/1'
-      }, 100)
+            win.location.hash = 'users/1'
+          }, 100)
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.location.hash = 'users/1'
+            }, 100)
+          })
+        },
+      })
 
       cy.hash().should('match', /users/).and('eq', '#users/1')
     })
@@ -255,11 +301,23 @@ describe('src/cy/commands/location', () => {
       })
 
       it('eventually passes the assertion', () => {
-        cy.on('command:retry', _.after(2, () => {
-          const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(2, () => {
+              const win = cy.state('window')
 
-          win.location.hash = 'users/1'
-        }))
+              win.location.hash = 'users/1'
+            }))
+          },
+          // the page changes its own hash while cy.hash() retries
+          experimental: () => {
+            cy.evaluate(() => {
+              setTimeout(() => {
+                window.location.hash = 'users/1'
+              }, 300)
+            })
+          },
+        })
 
         cy.hash().should('match', /users/).then(function () {
           const { lastLog } = this
@@ -426,11 +484,22 @@ describe('src/cy/commands/location', () => {
     })
 
     it('eventually resolves', () => {
-      _.delay(() => {
-        const win = cy.state('window')
+      byDriver({
+        legacy: () => {
+          _.delay(() => {
+            const win = cy.state('window')
 
-        win.location.pathname = 'users/1'
-      }, 100)
+            win.location.pathname = 'users/1'
+          }, 100)
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.location.pathname = 'users/1'
+            }, 100)
+          })
+        },
+      })
 
       cy.location().should('have.property', 'pathname').and('match', /users/)
     })
@@ -463,11 +532,23 @@ describe('src/cy/commands/location', () => {
       })
 
       it('eventually passes the assertion', () => {
-        cy.on('command:retry', _.after(2, _.once(() => {
-          const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(2, _.once(() => {
+              const win = cy.state('window')
 
-          win.location.pathname = 'users/1'
-        })))
+              win.location.pathname = 'users/1'
+            })))
+          },
+          // the page changes its own path while cy.location() retries
+          experimental: () => {
+            cy.evaluate(() => {
+              setTimeout(() => {
+                window.location.pathname = 'users/1'
+              }, 300)
+            })
+          },
+        })
 
         cy.location('pathname').should('match', /users/).then(function () {
           const { lastLog } = this

@@ -1,4 +1,5 @@
 import { encode } from '@packages/socket/browser/utils'
+import { byDriver } from '../../support/driver'
 
 const namespace = '/__socket/default'
 const bindingName = `cypressSendToServer-${namespace}`
@@ -35,10 +36,27 @@ describe('automation binding', { browser: '!firefox' }, () => {
     const sessionId = `aut-${Date.now()}`
 
     savePacket(sessionId).then((packet) => {
-      cy.window().then((win) => {
-        expect(getBinding(win)).to.be.a('function')
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            expect(getBinding(win)).to.be.a('function')
 
-        getBinding(win)!(packet)
+            getBinding(win)!(packet)
+          })
+        },
+        experimental: () => {
+          cy.evaluate({ args: { bindingName, packet } }, ({ bindingName, packet }) => {
+            const binding = Reflect.get(window, bindingName)
+
+            if (typeof binding !== 'function') {
+              return typeof binding
+            }
+
+            binding(packet)
+
+            return 'function'
+          }).should('eq', 'function')
+        },
       })
     })
 
@@ -48,22 +66,47 @@ describe('automation binding', { browser: '!firefox' }, () => {
   it('ignores calls from a cross-origin iframe', () => {
     const sessionId = `cross-origin-${Date.now()}`
 
-    savePacket(sessionId).then((packet) => {
-      return cy.document().then((doc) => {
-        const iframe = doc.createElement('iframe')
-        const params = new URLSearchParams({ bindingName, packet })
+    byDriver({
+      legacy: () => {
+        savePacket(sessionId).then((packet) => {
+          return cy.document().then((doc) => {
+            const iframe = doc.createElement('iframe')
+            const params = new URLSearchParams({ bindingName, packet })
 
-        iframe.src = `http://www.foobar.com:3500/fixtures/automation-binding-caller.html?${params}`
+            iframe.src = `http://www.foobar.com:3500/fixtures/automation-binding-caller.html?${params}`
 
-        return new Promise<{ hasBinding: boolean }>((resolve) => {
-          doc.defaultView!.addEventListener('message', (event) => {
-            if (event.source === iframe.contentWindow) resolve(event.data)
+            return new Promise<{ hasBinding: boolean }>((resolve) => {
+              doc.defaultView!.addEventListener('message', (event) => {
+                if (event.source === iframe.contentWindow) resolve(event.data)
+              })
+
+              doc.body.appendChild(iframe)
+            })
           })
+        }).its('hasBinding').should('be.true')
+      },
+      experimental: () => {
+        savePacket(sessionId).then((packet) => {
+          const src = `http://www.foobar.com:3500/fixtures/automation-binding-caller.html?${new URLSearchParams({ bindingName, packet })}`
 
-          doc.body.appendChild(iframe)
+          // Records the iframe's answer on the window, since chaining a read off an
+          // .evaluate() that adds an iframe would add it again
+          cy.evaluate({ args: { src } }, ({ src }) => {
+            const iframe = document.createElement('iframe')
+
+            iframe.src = src
+
+            window.addEventListener('message', (event) => {
+              if (event.source === iframe.contentWindow) Reflect.set(window, 'bindingCallerResult', event.data)
+            })
+
+            document.body.appendChild(iframe)
+          })
         })
-      })
-    }).its('hasBinding').should('be.true')
+
+        cy.evaluate(() => Reflect.get(window, 'bindingCallerResult')).should('deep.include', { hasBinding: true })
+      },
+    })
 
     expectSessionSaved(sessionId, false)
   })

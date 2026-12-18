@@ -1,4 +1,7 @@
-describe('Cypress cookies on the application\'s origin', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/cypress_cookies.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('Cypress cookies on the application\'s origin', { browser: '!webkit' }, () => {
   const originUrl = 'https://www.foobar.com:3502'
 
   const fetchWithCookies = (cookies: string[]) => {

@@ -1,6 +1,8 @@
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
-context('cy.origin aliasing', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/aliasing.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin aliasing', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
   })

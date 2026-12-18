@@ -1,4 +1,5 @@
 import { $Location as Location } from '../../../src/cypress/location'
+import { isExperimentalDriver } from '../../support/driver'
 
 const { _ } = Cypress
 
@@ -417,6 +418,10 @@ describe('src/cypress/location', () => {
   })
 
   context('.fullyQualifyUrl', () => {
+    // A url without a host is resolved against the spec's origin. The legacy driver serves the spec
+    // on baseUrl's origin; the experimental driver serves it apart.
+    const specOrigin = isExperimentalDriver() ? window.location.origin : 'http://localhost:3500'
+
     beforeEach(function () {
       this.normalize = (url) => {
         return Location.normalize(url)
@@ -452,13 +457,13 @@ describe('src/cypress/location', () => {
 
       url = Location.fullyQualifyUrl(url)
 
-      expect(url).to.eq('http://localhost:3500/index.html')
+      expect(url).to.eq(`${specOrigin}/index.html`)
     })
 
     it('does not insert trailing slash without a host', () => {
       const url = Location.fullyQualifyUrl('index.html')
 
-      expect(url).to.eq('http://localhost:3500/index.html')
+      expect(url).to.eq(`${specOrigin}/index.html`)
     })
 
     it('handles no host + query params', function () {
@@ -466,7 +471,7 @@ describe('src/cypress/location', () => {
 
       url = Location.fullyQualifyUrl(url)
 
-      expect(url).to.eq('http://localhost:3500/timeout?ms=1000')
+      expect(url).to.eq(`${specOrigin}/timeout?ms=1000`)
     })
 
     it('does not strip off path', function () {
@@ -474,7 +479,7 @@ describe('src/cypress/location', () => {
 
       url = Location.fullyQualifyUrl(url)
 
-      expect(url).to.eq('http://localhost:3500/fixtures/sinon.html')
+      expect(url).to.eq(`${specOrigin}/fixtures/sinon.html`)
     })
 
     // https://github.com/cypress-io/cypress/issues/5090

@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 
 const { _ } = Cypress
 
@@ -8,26 +9,44 @@ describe('src/cy/commands/commands', () => {
   })
 
   it('can invoke commands by name', () => {
-    const body = cy.$$('body')
+    byDriver({
+      legacy: () => {
+        const body = cy.$$('body')
 
-    cy
-    .get('body').then(($body) => {
-      expect($body.get(0)).to.eq(body.get(0))
-    })
-    .command('get', 'body').then(($body) => {
-      expect($body.get(0)).to.eq(body.get(0))
+        cy
+        .get('body').then(($body) => {
+          expect($body.get(0)).to.eq(body.get(0))
+        })
+        .command('get', 'body').then(($body) => {
+          expect($body.get(0)).to.eq(body.get(0))
+        })
+      },
+      experimental: () => {
+        cy
+        .get('body').evaluate(([body]) => body === document.body).should('be.true')
+        .command('get', 'body').evaluate(([body]) => body === document.body).should('be.true')
+      },
     })
   })
 
   it('can invoke child commands by name', () => {
-    const div = cy.$$('body>div:first')
+    byDriver({
+      legacy: () => {
+        const div = cy.$$('body>div:first')
 
-    cy
-    .get('body').find('div:first').then(($div) => {
-      expect($div.get(0)).to.eq(div.get(0))
-    })
-    .get('body').command('find', 'div:first').then(($div) => {
-      expect($div.get(0)).to.eq(div.get(0))
+        cy
+        .get('body').find('div:first').then(($div) => {
+          expect($div.get(0)).to.eq(div.get(0))
+        })
+        .get('body').command('find', 'div:first').then(($div) => {
+          expect($div.get(0)).to.eq(div.get(0))
+        })
+      },
+      experimental: () => {
+        cy
+        .get('body').find('div:first').evaluate(([div]) => div === document.querySelector('body > div')).should('be.true')
+        .get('body').command('find', 'div:first').evaluate(([div]) => div === document.querySelector('body > div')).should('be.true')
+      },
     })
   })
 
@@ -48,23 +67,50 @@ describe('src/cy/commands/commands', () => {
         .first()
       })
 
-      // @ts-expect-error - custom command names are not in the Chainable types
-      Cypress.Commands.add('login', { prevSubject: true }, (subject: JQuery, email: string, log = true) => {
-        cy
-        .wrap(subject.find('input:first'), { log })
-        .type(email, { log })
+      byDriver({
+        legacy: () => {
+          // @ts-expect-error - custom command names are not in the Chainable types
+          Cypress.Commands.add('login', { prevSubject: true }, (subject: JQuery, email: string, log = true) => {
+            cy
+            .wrap(subject.find('input:first'), { log })
+            .type(email, { log })
+          })
+        },
+        // a custom command's subject is a locator, which it searches with a command
+        experimental: () => {
+          // @ts-expect-error - custom command names are not in the Chainable types
+          Cypress.Commands.add('login', { prevSubject: true }, (subject: JQuery, email: string, log = true) => {
+            cy
+            .wrap(subject, { log })
+            .find('input:first', { log })
+            .type(email, { log })
+          })
+        },
       })
     })
 
     it('works with custom commands', () => {
-      const input = cy.$$('input:first')
+      byDriver({
+        legacy: () => {
+          const input = cy.$$('input:first')
 
-      cy
-      .get('input:first')
-      .parent()
-      .command('login', 'brian@foo.com')
-      .then(($input) => {
-        expect($input.get(0)).to.eq(input.get(0))
+          cy
+          .get('input:first')
+          .parent()
+          .command('login', 'brian@foo.com')
+          .then(($input) => {
+            expect($input.get(0)).to.eq(input.get(0))
+          })
+        },
+        experimental: () => {
+          cy
+          .get('input:first')
+          .parent()
+          .command('login', 'brian@foo.com')
+          // .evaluate() chained straight off a custom command run by cy.command() doesn't get its subject
+          .then((input) => cy.wrap(input).evaluate(([input]) => input === document.querySelector('input')))
+          .should('be.true')
+        },
       })
     })
 
@@ -78,34 +124,70 @@ describe('src/cy/commands/commands', () => {
       cy.on('_log:added', addLogs)
       cy.on('log:added', addLogs)
 
-      const input = cy.$$('input:first')
+      byDriver({
+        legacy: () => {
+          const input = cy.$$('input:first')
 
-      cy
-      .get('input:first')
-      .parent()
-      .command('login', 'brian@foo.com', false)
-      .then(($input) => {
-        cy.removeListener('_log:added', addLogs)
-        cy.removeListener('log:added', addLogs)
+          cy
+          .get('input:first')
+          .parent()
+          .command('login', 'brian@foo.com', false)
+          .then(($input) => {
+            cy.removeListener('_log:added', addLogs)
+            cy.removeListener('log:added', addLogs)
 
-        expect($input.get(0)).to.eq(input.get(0))
+            expect($input.get(0)).to.eq(input.get(0))
 
-        assertLogLength(logs, 4)
-        expect(logs[0].get('name')).to.eq('get')
-        expect(logs[1].get('name')).to.eq('parent')
-        expect(logs[2].get('name')).to.eq('wrap')
-        expect(logs[2].get('hidden')).to.be.true
-        expect(logs[3].get('name')).to.eq('type')
-        expect(logs[3].get('hidden')).to.be.true
+            assertLogLength(logs, 4)
+            expect(logs[0].get('name')).to.eq('get')
+            expect(logs[1].get('name')).to.eq('parent')
+            expect(logs[2].get('name')).to.eq('wrap')
+            expect(logs[2].get('hidden')).to.be.true
+            expect(logs[3].get('name')).to.eq('type')
+            expect(logs[3].get('hidden')).to.be.true
+          })
+        },
+        experimental: () => {
+          cy
+          .get('input:first')
+          .parent()
+          .command('login', 'brian@foo.com', false)
+          .then(() => {
+            cy.removeListener('_log:added', addLogs)
+            cy.removeListener('log:added', addLogs)
+
+            // the experimental login command finds the input with a hidden .find()
+            assertLogLength(logs, 5)
+            expect(logs[0].get('name')).to.eq('get')
+            expect(logs[1].get('name')).to.eq('parent')
+            expect(logs[2].get('name')).to.eq('wrap')
+            expect(logs[2].get('hidden')).to.be.true
+            expect(logs[3].get('name')).to.eq('find')
+            expect(logs[3].get('hidden')).to.be.true
+            expect(logs[4].get('name')).to.eq('type')
+            expect(logs[4].get('hidden')).to.be.true
+          })
+          .evaluate(([input]) => input === document.querySelector('input')).should('be.true')
+        },
       })
     })
 
     it('works with namespaced commands', () => {
-      const ce = cy.$$('[contenteditable]').first()
+      byDriver({
+        legacy: () => {
+          const ce = cy.$$('[contenteditable]').first()
 
-      cy
-      .command('dashboard.selectWindows').then(($ce) => {
-        expect($ce.get(0)).to.eq(ce.get(0))
+          cy
+          .command('dashboard.selectWindows').then(($ce) => {
+            expect($ce.get(0)).to.eq(ce.get(0))
+          })
+        },
+        experimental: () => {
+          cy
+          .command('dashboard.selectWindows')
+          .then((ce) => cy.wrap(ce).evaluate(([ce]) => ce === document.querySelector('[contenteditable]')))
+          .should('be.true')
+        },
       })
     })
 

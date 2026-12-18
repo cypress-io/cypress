@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 type FooWindow = Cypress.AUTWindow & { foo?: string }
 
@@ -31,17 +32,37 @@ describe('src/cy/commands/navigation', () => {
     })
 
     it('returns the window object', () => {
-      cy
-      .window().then((oldWin: FooWindow) => {
-        oldWin.foo = 'bar'
-        expect(oldWin.foo).to.eq('bar')
+      byDriver({
+        legacy: () => {
+          cy
+          .window().then((oldWin: FooWindow) => {
+            oldWin.foo = 'bar'
+            expect(oldWin.foo).to.eq('bar')
 
-        cy.reload().then((win: FooWindow) => {
-          expect(win).not.to.be.undefined
-          expect(win.foo).to.be.undefined
+            cy.reload().then((win: FooWindow) => {
+              expect(win).not.to.be.undefined
+              expect(win.foo).to.be.undefined
 
-          expect(win).to.eq(cy.state('window'))
-        })
+              expect(win).to.eq(cy.state('window'))
+            })
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            Reflect.set(window, 'foo', 'bar')
+
+            return Reflect.get(window, 'foo')
+          }).should('eq', 'bar')
+
+          cy.reload().then((win) => {
+            expect(win).not.to.be.undefined
+            expect(win === cy.state('window'), 'yields the AUT window').to.be.true
+          })
+
+          cy.evaluate(() => Reflect.get(window, 'foo')).then((foo) => {
+            expect(foo).to.be.undefined
+          })
+        },
       })
     })
 
@@ -53,16 +74,38 @@ describe('src/cy/commands/navigation', () => {
     // https://html.spec.whatwg.org/multipage/webstorage.html#the-localstorage-attribute
     // https://html.spec.whatwg.org/multipage/webstorage.html#the-sessionstorage-attribute
     it('preserves localStorage and sessionStorage across the reload', () => {
-      cy.window().then((win) => {
-        win.localStorage.setItem('reload-local', 'persisted')
-        win.sessionStorage.setItem('reload-session', 'persisted')
-      })
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            win.localStorage.setItem('reload-local', 'persisted')
+            win.sessionStorage.setItem('reload-session', 'persisted')
+          })
 
-      cy.reload()
+          cy.reload()
 
-      cy.window().then((win) => {
-        expect(win.localStorage.getItem('reload-local'), 'localStorage').to.eq('persisted')
-        expect(win.sessionStorage.getItem('reload-session'), 'sessionStorage').to.eq('persisted')
+          cy.window().then((win) => {
+            expect(win.localStorage.getItem('reload-local'), 'localStorage').to.eq('persisted')
+            expect(win.sessionStorage.getItem('reload-session'), 'sessionStorage').to.eq('persisted')
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            localStorage.setItem('reload-local', 'persisted')
+            sessionStorage.setItem('reload-session', 'persisted')
+          })
+
+          cy.reload()
+
+          cy.evaluate(() => {
+            return {
+              local: localStorage.getItem('reload-local'),
+              session: sessionStorage.getItem('reload-session'),
+            }
+          }).then(({ local, session }) => {
+            expect(local, 'localStorage').to.eq('persisted')
+            expect(session, 'sessionStorage').to.eq('persisted')
+          })
+        },
       })
     })
 
@@ -81,7 +124,11 @@ describe('src/cy/commands/navigation', () => {
     it('sets timeout to Cypress.config(pageLoadTimeout)', {
       pageLoadTimeout: 4567,
     }, () => {
-      const timeout = cy.spy(Promise.prototype, 'timeout')
+      const timeout = byDriver({
+        legacy: () => cy.spy(Promise.prototype, 'timeout'),
+        // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
+        experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+      })
 
       cy.reload().then(() => {
         expect(timeout).to.be.calledWith(4567, 'reload')
@@ -89,30 +136,58 @@ describe('src/cy/commands/navigation', () => {
     })
 
     it('fires stability:changed and window events events', () => {
-      const stub1 = cy.stub()
-      const stub2 = cy.stub()
-      const stub3 = cy.stub()
+      byDriver({
+        legacy: () => {
+          const stub1 = cy.stub()
+          const stub2 = cy.stub()
+          const stub3 = cy.stub()
 
-      cy.on('stability:changed', stub1)
-      cy.on('window:before:unload', stub2)
-      cy.on('window:unload', stub3)
+          cy.on('stability:changed', stub1)
+          cy.on('window:before:unload', stub2)
+          cy.on('window:unload', stub3)
 
-      cy.reload().then(() => {
-        expect(stub1.getCall(0)).to.be.calledWith(false, 'beforeunload')
-        expect(stub1.getCall(1)).to.be.calledWith(true, 'load')
-        expect(stub2).to.be.calledOnce
-        expect(stub3).to.be.calledOnce
+          cy.reload().then(() => {
+            expect(stub1.getCall(0)).to.be.calledWith(false, 'beforeunload')
+            expect(stub1.getCall(1)).to.be.calledWith(true, 'load')
+            expect(stub2).to.be.calledOnce
+            expect(stub3).to.be.calledOnce
+          })
+        },
+        experimental: () => {
+          const stub1 = cy.stub()
+          const stub2 = cy.stub()
+          const stub3 = cy.stub()
+
+          cy.on('stability:changed', stub1)
+          cy.on('window:before:unload', stub2)
+          cy.on('window:unload', stub3)
+
+          cy.reload().then(() => {
+            expect(stub1.getCall(0)).to.be.calledWith(false, 'beforeunload')
+            expect(stub1.getCall(1)).to.be.calledWith(true, 'load')
+            // the experimental driver learns of navigations from the browser, not from listeners in the AUT
+            expect(stub2).not.to.be.called
+            expect(stub3).not.to.be.called
+          })
+        },
       })
     })
 
     it('removes listeners', () => {
-      const win = cy.state('window')
+      byDriver({
+        legacy: () => {
+          const win = cy.state('window')
 
-      const rel = cy.stub(win, 'removeEventListener')
+          const rel = cy.stub(win, 'removeEventListener')
 
-      cy.reload().then(() => {
-        expect(rel).to.be.calledWith('beforeunload')
-        expect(rel).to.be.calledWith('unload')
+          cy.reload().then(() => {
+            expect(rel).to.be.calledWith('beforeunload')
+            expect(rel).to.be.calledWith('unload')
+          })
+        },
+        experimental: () => {
+          // NOTE: the experimental driver adds no unload listeners to the AUT's window, so there are none to remove
+        },
       })
     })
 
@@ -182,42 +257,76 @@ describe('src/cy/commands/navigation', () => {
       })
 
       it('fully refreshes page', () => {
-        cy
-        .window().then((win: FooWindow) => {
-          win.foo = 'foo'
-        })
-        .reload()
-        .window().then((win: FooWindow) => {
-          expect(win.foo).to.be.undefined
+        byDriver({
+          legacy: () => {
+            cy
+            .window().then((win: FooWindow) => {
+              win.foo = 'foo'
+            })
+            .reload()
+            .window().then((win: FooWindow) => {
+              expect(win.foo).to.be.undefined
+            })
+          },
+          experimental: () => {
+            cy.evaluate(() => {
+              Reflect.set(window, 'foo', 'foo')
+            })
+
+            cy.reload()
+            cy.evaluate(() => Reflect.get(window, 'foo')).then((foo) => {
+              expect(foo).to.be.undefined
+            })
+          },
         })
       })
 
       it('throws when reload times out', (done) => {
-        cy.timeout(1000)
-        cy.spy(Cypress.utils, 'locReload')
+        byDriver({
+          legacy: () => {
+            cy.timeout(1000)
+            cy.spy(Cypress.utils, 'locReload')
 
-        cy
-        .visit('/timeout?ms=100').then(() => {
-          let expected = false
+            cy
+            .visit('/timeout?ms=100').then(() => {
+              let expected = false
 
-          // wait until the window finishes loading first
-          // else we can potentially move onto the next test
-          // while we're still unstable, which will result in
-          // properties on the window being inaccessible
-          // since we only visit once at the beginning of these tests
-          cy.on('window:load', () => {
-            expect(expected).to.be.true
+              // wait until the window finishes loading first
+              // else we can potentially move onto the next test
+              // while we're still unstable, which will result in
+              // properties on the window being inaccessible
+              // since we only visit once at the beginning of these tests
+              cy.on('window:load', () => {
+                expect(expected).to.be.true
 
-            done()
-          })
+                done()
+              })
 
-          cy.on('fail', (err) => {
-            expected = true
+              cy.on('fail', (err) => {
+                expected = true
 
-            expect(err.message).to.include('Your page did not fire its `load` event within `1ms`.')
-          })
+                expect(err.message).to.include('Your page did not fire its `load` event within `1ms`.')
+              })
+            })
+            .reload({ timeout: 1 })
+          },
+          experimental: () => {
+            cy.timeout(1000)
+            cy.spy(Cypress.utils, 'locReload')
+
+            cy
+            .visit('/timeout?ms=100').then(() => {
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('Your page did not fire its `load` event within `1ms`.')
+
+                // the experimental driver tells the spec of no page load after the failure,
+                // and test isolation leaves the page before the next test
+                done()
+              })
+            })
+            .reload({ timeout: 1 })
+          },
         })
-        .reload({ timeout: 1 })
       })
     })
 
@@ -279,28 +388,44 @@ describe('src/cy/commands/navigation', () => {
       })
 
       it('logs before + after', () => {
-        let beforeunload = false
+        byDriver({
+          legacy: () => {
+            let beforeunload = false
 
-        cy
-        .window().then(function () {
-          cy.on('window:before:unload', () => {
-            const { lastLog } = this
+            cy
+            .window().then(function () {
+              cy.on('window:before:unload', () => {
+                const { lastLog } = this
 
-            beforeunload = true
-            expect(lastLog.get('snapshots').length).to.eq(1)
-            expect(lastLog.get('snapshots')[0].name).to.eq('before')
-            expect(lastLog.get('snapshots')[0].body).to.be.an('object')
+                beforeunload = true
+                expect(lastLog.get('snapshots').length).to.eq(1)
+                expect(lastLog.get('snapshots')[0].name).to.eq('before')
+                expect(lastLog.get('snapshots')[0].body).to.be.an('object')
 
-            return undefined
-          })
-        }).reload().then(function () {
-          const { lastLog } = this
+                return undefined
+              })
+            }).reload().then(function () {
+              const { lastLog } = this
 
-          expect(beforeunload).to.be.true
-          expect(lastLog.get('snapshots').length).to.eq(2)
-          expect(lastLog.get('snapshots')[1].name).to.eq('after')
+              expect(beforeunload).to.be.true
+              expect(lastLog.get('snapshots').length).to.eq(2)
+              expect(lastLog.get('snapshots')[1].name).to.eq('after')
 
-          expect(lastLog.get('snapshots')[1].body).to.be.an('object')
+              expect(lastLog.get('snapshots')[1].body).to.be.an('object')
+            })
+          },
+          experimental: () => {
+            // window:before:unload doesn't fire with the experimental driver, so the snapshots are checked once cy.reload() resolves
+            cy.reload().then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('snapshots').length).to.eq(2)
+              expect(lastLog.get('snapshots')[0].name).to.eq('before')
+              expect(lastLog.get('snapshots')[0]).to.be.an('object')
+              expect(lastLog.get('snapshots')[1].name).to.eq('after')
+              expect(lastLog.get('snapshots')[1]).to.be.an('object')
+            })
+          },
         })
       })
     })

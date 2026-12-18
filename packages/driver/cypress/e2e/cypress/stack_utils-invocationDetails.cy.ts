@@ -9,7 +9,7 @@ function myIt (name: string, optionsOrFn: any, fn?: () => void) {
   }
 }
 
-// Note: the tests in this spec assert against their own invocation details. So if any of the line numbers change in this file, the assertions will need to be updated.
+// Note: the tests in this spec assert against their own invocation details, at URLs on the spec's origin, which the experimental driver serves apart from baseUrl's. So if any of the line numbers change in this file, the assertions will need to be updated.
 it('has correct invocation details for a test at root level', () => {
   const details = Cypress.state('test').invocationDetails as InvocationDetails
   const isChromium = Cypress.isBrowser({ family: 'chromium' })
@@ -19,7 +19,7 @@ it('has correct invocation details for a test at root level', () => {
     return file.endsWith('cypress/packages/driver/cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
   })
 
-  expect(details.fileUrl).to.equal('http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
+  expect(details.fileUrl).to.equal(`${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts`)
   expect(details.originalFile).to.equal('webpack://@packages/driver/./cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
   expect(details.relativeFile).to.equal('cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
   expect(details.line).to.equal(13) // the line number should be the line number of the invocation of this test
@@ -28,8 +28,8 @@ it('has correct invocation details for a test at root level', () => {
     expect(details.column).to.equal(0)
     expect(details.function).to.equal('eval')
     expect(details.stack).to.equal(`Error
-    at eval (http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:16:1)
-    at eval (http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:155:12)
+    at eval (${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:16:1)
+    at eval (${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:155:12)
     at eval (<anonymous>)
     at eval (cypress:///../driver/src/cypress/script_utils.ts:38:23)
     at tryCatcher (cypress:///../../node_modules/bluebird/js/release/util.js:17:23)`)
@@ -40,7 +40,7 @@ it('has correct invocation details for a test at root level', () => {
     // the firefox traces are really long, so just validate the first line
     const firstLine = details.stack.split('\n')[0]
 
-    expect(firstLine).to.equal('@http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:16:3')
+    expect(firstLine).to.equal(`@${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:16:3`)
   }
 })
 
@@ -53,7 +53,7 @@ myIt('has correct invocation details for myIt test at root level', function () {
     return file.endsWith('cypress/packages/driver/cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
   })
 
-  expect(details.fileUrl).to.equal('http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
+  expect(details.fileUrl).to.equal(`${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts`)
   expect(details.originalFile).to.equal('webpack://@packages/driver/./cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
   expect(details.relativeFile).to.equal('cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
   expect(details.line).to.equal(47) // the line number should be the line number of the invocation of this test
@@ -62,8 +62,8 @@ myIt('has correct invocation details for myIt test at root level', function () {
     expect(details.function).to.equal('eval')
     expect(details.column).to.equal(0)
     expect(details.stack).to.equal(`Error
-    at eval (http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:50:1)
-    at eval (http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:155:12)
+    at eval (${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:50:1)
+    at eval (${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:155:12)
     at eval (<anonymous>)
     at eval (cypress:///../driver/src/cypress/script_utils.ts:38:23)`)
   } else if (isFirefox) {
@@ -73,7 +73,7 @@ myIt('has correct invocation details for myIt test at root level', function () {
     // the firefox traces are really long, so just validate the first line
     const firstLine = details.stack.split('\n')[0]
 
-    expect(firstLine).to.equal('@http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:50:5')
+    expect(firstLine).to.equal(`@${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:50:5`)
   }
 })
 
@@ -89,7 +89,7 @@ describe('outer describe block', () => {
         return file.endsWith('cypress/packages/driver/cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
       })
 
-      expect(details.fileUrl).to.equal('http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
+      expect(details.fileUrl).to.equal(`${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts`)
       expect(details.originalFile).to.equal('webpack://@packages/driver/./cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
       expect(details.relativeFile).to.equal('cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
       expect(details.line).to.equal(82) // the line number should be the line number of the invocation of this test
@@ -98,7 +98,7 @@ describe('outer describe block', () => {
         expect(details.function).to.equal('Suite.eval')
         expect(details.column).to.equal(4)
         expect(details.stack).to.equal(`Error
-    at Suite.eval (http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:85:5)
+    at Suite.eval (${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:85:5)
     at Object.create (cypress:///../driver/node_modules/mocha/lib/interfaces/common.js:141:19)
     at context.describe.context.context (cypress:///../driver/node_modules/mocha/lib/interfaces/bdd.js:42:27)
     at createRunnable (cypress:///../driver/src/cypress/mocha.ts:127:31)
@@ -110,7 +110,7 @@ describe('outer describe block', () => {
         // the firefox traces are really long, so just validate the first line
         const firstLine = details.stack.split('\n')[0]
 
-        expect(firstLine).to.equal('@http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:85:7')
+        expect(firstLine).to.equal(`@${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:85:7`)
       }
     })
 
@@ -123,7 +123,7 @@ describe('outer describe block', () => {
         return file.endsWith('cypress/packages/driver/cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
       })
 
-      expect(details.fileUrl).to.equal('http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
+      expect(details.fileUrl).to.equal(`${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts`)
       expect(details.originalFile).to.equal('webpack://@packages/driver/./cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
       expect(details.relativeFile).to.equal('cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts')
       expect(details.line).to.equal(117) // the line number should be the line number of the invocation of this test
@@ -132,7 +132,7 @@ describe('outer describe block', () => {
         expect(details.function).to.equal('Suite.eval')
         expect(details.column).to.equal(4)
         expect(details.stack).to.equal(`Error
-    at Suite.eval (http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:120:5)
+    at Suite.eval (${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:120:5)
     at Object.create (cypress:///../driver/node_modules/mocha/lib/interfaces/common.js:141:19)
     at context.describe.context.context (cypress:///../driver/node_modules/mocha/lib/interfaces/bdd.js:42:27)
     at createRunnable (cypress:///../driver/src/cypress/mocha.ts:127:31)`)
@@ -142,7 +142,7 @@ describe('outer describe block', () => {
         // the firefox traces are really long, so just validate the first line
         const firstLine = details.stack.split('\n')[0]
 
-        expect(firstLine).to.equal('@http://localhost:3500/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:120:9')
+        expect(firstLine).to.equal(`@${window.location.origin}/__cypress/tests?p=cypress/e2e/cypress/stack_utils-invocationDetails.cy.ts:120:9`)
       }
     })
   })

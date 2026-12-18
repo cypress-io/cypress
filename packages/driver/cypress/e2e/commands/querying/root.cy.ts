@@ -1,4 +1,5 @@
-// @ts-expect-error TODO: fix this reference
+import { byDriver } from '../../../support/driver'
+
 const { _ } = Cypress
 
 describe('src/cy/commands/querying', () => {
@@ -8,31 +9,62 @@ describe('src/cy/commands/querying', () => {
 
   context('#root', () => {
     it('returns html', () => {
-      const html = cy.$$('html')
+      byDriver({
+        legacy: () => {
+          const html = cy.$$('html')
 
-      cy.root().then(($html) => {
-        expect($html.get(0)).to.eq(html.get(0))
+          cy.root().then(($html) => {
+            expect($html.get(0)).to.eq(html.get(0))
+          })
+        },
+        experimental: () => {
+          cy.root().should('match', 'html')
+        },
       })
     })
 
     it('returns withinSubject if exists', () => {
-      const form = cy.$$('form')
+      byDriver({
+        legacy: () => {
+          const form = cy.$$('form')
 
-      cy.get('form').first().within(() => {
-        cy
-        .get('input')
-        .root().then(($root) => {
-          expect($root.get(0)).to.eq(form.get(0))
-        })
+          cy.get('form').first().within(() => {
+            cy
+            .get('input')
+            .root().then(($root) => {
+              expect($root.get(0)).to.eq(form.get(0))
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('form').first().within(() => {
+            cy
+            .get('input')
+            .root().should('have.id', 'by-id')
+          })
+        },
       })
     })
 
     it('eventually resolves', () => {
-      _.delay(() => {
-        cy.$$('html').addClass('foo').addClass('bar')
-      }, 100)
+      byDriver({
+        legacy: () => {
+          _.delay(() => {
+            cy.$$('html').addClass('foo').addClass('bar')
+          }, 100)
 
-      cy.root().should('have.class', 'foo').and('have.class', 'bar')
+          cy.root().should('have.class', 'foo').and('have.class', 'bar')
+        },
+        experimental: () => {
+          cy.get('html').evaluate(([html]: HTMLElement[]) => {
+            setTimeout(() => {
+              html.classList.add('foo', 'bar')
+            }, 100)
+          })
+
+          cy.root().should('have.class', 'foo').and('have.class', 'bar')
+        },
+      })
     })
 
     // https://github.com/cypress-io/cypress/issues/19985
@@ -109,36 +141,79 @@ describe('src/cy/commands/querying', () => {
       })
 
       it('sets $el to document', () => {
-        const html = cy.$$('html')
+        byDriver({
+          legacy: () => {
+            const html = cy.$$('html')
 
-        cy.root().then(function () {
-          expect(this.lastLog.get('$el').get(0)).to.eq(html.get(0))
+            cy.root().then(function () {
+              expect(this.lastLog.get('$el').get(0)).to.eq(html.get(0))
+            })
+          },
+          experimental: () => {
+            cy.root().then(function ($root) {
+              expect(_.isEqual(this.lastLog.remoteSubject, $root)).to.be.true
+            })
+
+            cy.root().should('match', 'html')
+          },
         })
       })
 
       it('sets $el to withinSubject', () => {
-        const form = cy.$$('form')
+        byDriver({
+          legacy: () => {
+            const form = cy.$$('form')
 
-        cy.get('form').first().within(() => {
-          cy
-          .get('input')
-          .root().then(function ($root) {
-            expect(this.lastLog.get('$el').get(0)).to.eq(form.get(0))
-          })
+            cy.get('form').first().within(() => {
+              cy
+              .get('input')
+              .root().then(function ($root) {
+                expect(this.lastLog.get('$el').get(0)).to.eq(form.get(0))
+              })
+            })
+          },
+          experimental: () => {
+            cy.get('form').first().within(() => {
+              cy
+              .get('input')
+              .root().then(function ($root) {
+                expect(_.isEqual(this.lastLog.remoteSubject, $root)).to.be.true
+              })
+
+              cy.root().should('have.id', 'by-id')
+            })
+          },
         })
       })
 
       it('consoleProps', () => {
-        cy.root().then(function ($root) {
-          const consoleProps = this.lastLog.invoke('consoleProps')
+        byDriver({
+          legacy: () => {
+            cy.root().then(function ($root) {
+              const consoleProps = this.lastLog.invoke('consoleProps')
 
-          expect(consoleProps).to.deep.eq({
-            name: 'root',
-            type: 'command',
-            props: {
-              Yielded: $root.get(0),
-            },
-          })
+              expect(consoleProps).to.deep.eq({
+                name: 'root',
+                type: 'command',
+                props: {
+                  Yielded: $root.get(0),
+                },
+              })
+            })
+          },
+          experimental: () => {
+            cy.root().then(function () {
+              const consoleProps = this.lastLog.invoke('consoleProps')
+
+              expect(consoleProps).to.deep.eq({
+                name: 'root',
+                type: 'command',
+                props: {
+                  Yielded: '<html>',
+                },
+              })
+            })
+          },
         })
       })
     })

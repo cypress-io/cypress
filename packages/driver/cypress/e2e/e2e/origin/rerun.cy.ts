@@ -1,4 +1,7 @@
-describe('cy.origin - rerun', { browser: '!webkit' }, () => {
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
+// cy.origin is legacy-only; e2e/remote_cross_origin/rerun.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin - rerun', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()

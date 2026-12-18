@@ -1,6 +1,8 @@
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../../support/driver'
 
-context('cy.origin viewport', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/viewport.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin viewport', { browser: '!webkit' }, () => {
   it('syncs the viewport from the primary to secondary', () => {
     // change the viewport in the primary first
     cy.viewport(320, 480)

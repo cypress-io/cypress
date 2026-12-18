@@ -1,6 +1,8 @@
 import { findCrossOriginLogs } from '../../../../support/utils'
+import { describeLegacyDriverOnly, itLegacyDriverOnly } from '../../../../support/driver'
 
-context('cy.origin misc', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/commands/misc.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin misc', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="dom-link"]').click()
@@ -185,7 +187,8 @@ context('cy.origin misc', { browser: '!webkit' }, () => {
   })
 })
 
-it('verifies number of cy commands', () => {
+// Makes sure each command gets cy.origin tests, and cy.origin is legacy-only
+itLegacyDriverOnly('verifies number of cy commands', () => {
   // remove custom commands we added for our own testing
   const customCommands = ['getAll', 'shouldWithTimeout', 'originLoadUtils', 'runSupportFileCustomPrivilegedCommands']
   // @ts-expect-error - `commandFns` and `queryFns` are internal to cy

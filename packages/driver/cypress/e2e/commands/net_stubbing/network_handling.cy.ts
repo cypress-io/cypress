@@ -1,4 +1,5 @@
-import { uniqueRoute } from './helpers'
+import { uniqueRoute, xhrFromAut } from './helpers'
+import { byDriver } from '../../../support/driver'
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -13,53 +14,108 @@ describe('network stubbing', { retries: 15 }, function () {
   context('events', function () {
     // @see https://github.com/cypress-io/cypress/issues/9170
     it('gracefully handles request received without a known route', function () {
-      cy.intercept('/valid.json', (req) => {
-        req.reply({ bad: 'should not be received' })
-      })
-      .then(() => {
-        const routeIds = _.keys(state('routes'))
+      byDriver({
+        legacy: () => {
+          cy.intercept('/valid.json', (req) => {
+            req.reply({ bad: 'should not be received' })
+          })
+          .then(() => {
+            const routeIds = _.keys(state('routes'))
 
-        // delete the driver-side route - the server-side route will still exist and cause an event
-        // to be emitted to the driver
-        delete state('routes')[routeIds[0]]
-        expect(state('routes')).to.deep.eq({})
+            // delete the driver-side route - the server-side route will still exist and cause an event
+            // to be emitted to the driver
+            delete state('routes')[routeIds[0]]
+            expect(state('routes')).to.deep.eq({})
 
-        return $.get('/fixtures/valid.json')
-      })
-      .then((body) => {
-        expect(body).to.include({ foo: 1 })
+            return $.get('/fixtures/valid.json')
+          })
+          .then((body) => {
+            expect(body).to.include({ foo: 1 })
+          })
+        },
+        experimental: () => {
+          cy.intercept('/valid.json', (req) => {
+            req.reply({ bad: 'should not be received' })
+          })
+          .then(() => {
+            const routeIds = _.keys(state('routes'))
+
+            // delete the driver-side route - the server-side route will still exist and cause an event
+            // to be emitted to the driver
+            delete state('routes')[routeIds[0]]
+            expect(state('routes')).to.deep.eq({})
+          })
+
+          xhrFromAut({ url: '/fixtures/valid.json' }).then(({ body }) => {
+            expect(JSON.parse(body)).to.include({ foo: 1 })
+          })
+        },
       })
     })
 
     it('gracefully handles response received without a known route', function () {
-      cy.intercept('/valid.json', (req) => {
-        state('routes', {})
+      byDriver({
+        legacy: () => {
+          cy.intercept('/valid.json', (req) => {
+            state('routes', {})
 
-        req.reply((res) => {
-          res.send({ bad: 'should not be received' })
-        })
-      })
-      .then(() => {
-        return $.get('/fixtures/valid.json')
-      })
-      .then((body) => {
-        expect(body).to.include({ foo: 1 })
+            req.reply((res) => {
+              res.send({ bad: 'should not be received' })
+            })
+          })
+          .then(() => {
+            return $.get('/fixtures/valid.json')
+          })
+          .then((body) => {
+            expect(body).to.include({ foo: 1 })
+          })
+        },
+        experimental: () => {
+          cy.intercept('/valid.json', (req) => {
+            state('routes', {})
+
+            req.reply((res) => {
+              res.send({ bad: 'should not be received' })
+            })
+          })
+
+          xhrFromAut({ url: '/fixtures/valid.json' }).then(({ body }) => {
+            expect(JSON.parse(body)).to.include({ foo: 1 })
+          })
+        },
       })
     })
 
     it('gracefully handles response completed without a known route', function () {
-      cy.intercept('/fixtures/valid.json*', (req) => {
-        req.reply((res) => {
-          state('routes', {})
+      byDriver({
+        legacy: () => {
+          cy.intercept('/fixtures/valid.json*', (req) => {
+            req.reply((res) => {
+              state('routes', {})
 
-          res.send({ bar: 2 })
-        })
-      })
-      .then(() => {
-        return $.get('/fixtures/valid.json')
-      })
-      .then((body) => {
-        expect(body).to.include({ bar: 2 })
+              res.send({ bar: 2 })
+            })
+          })
+          .then(() => {
+            return $.get('/fixtures/valid.json')
+          })
+          .then((body) => {
+            expect(body).to.include({ bar: 2 })
+          })
+        },
+        experimental: () => {
+          cy.intercept('/fixtures/valid.json*', (req) => {
+            req.reply((res) => {
+              state('routes', {})
+
+              res.send({ bar: 2 })
+            })
+          })
+
+          xhrFromAut({ url: '/fixtures/valid.json' }).then(({ body }) => {
+            expect(JSON.parse(body)).to.include({ bar: 2 })
+          })
+        },
       })
     })
   })
@@ -67,25 +123,44 @@ describe('network stubbing', { retries: 15 }, function () {
   context('network handling', function () {
     // @see https://github.com/cypress-io/cypress/issues/8497
     it('can load transfer-encoding: chunked redirects', function () {
-      cy.intercept('*')
-      const originOne = 'http://foobar.com:3500'
-      const originTwo = Cypress.config('injectDocumentDomain') ? 'http://localhost:3501' : 'http://foobar.com:3501'
+      byDriver({
+        legacy: () => {
+          cy.intercept('*')
+          const originOne = 'http://foobar.com:3500'
+          const originTwo = Cypress.config('injectDocumentDomain') ? 'http://localhost:3501' : 'http://foobar.com:3501'
 
-      const url4 = `${originTwo}/fixtures/generic.html`
-      const url3 = `${originTwo}/redirect?href=${encodeURIComponent(url4)}`
-      const url2 = `${originOne}/redirect?chunked=1&href=${encodeURIComponent(url3)}`
-      const url1 = `${originOne}/redirect?chunked=1&href=${encodeURIComponent(url2)}`
+          const url4 = `${originTwo}/fixtures/generic.html`
+          const url3 = `${originTwo}/redirect?href=${encodeURIComponent(url4)}`
+          const url2 = `${originOne}/redirect?chunked=1&href=${encodeURIComponent(url3)}`
+          const url1 = `${originOne}/redirect?chunked=1&href=${encodeURIComponent(url2)}`
 
-      cy.visit(`${originOne}/fixtures/empty.html`)
+          cy.visit(`${originOne}/fixtures/empty.html`)
 
-      cy.visit(url1).as('redirect')
-      if (Cypress.config('injectDocumentDomain')) {
-        cy.location('href').should('eq', url4)
-      } else {
-        cy.origin('http://foobar.com:3501', { args: [url4] }, ([url4]) => {
+          cy.visit(url1).as('redirect')
+          if (Cypress.config('injectDocumentDomain')) {
+            cy.location('href').should('eq', url4)
+          } else {
+            cy.origin('http://foobar.com:3501', { args: [url4] }, ([url4]) => {
+              cy.location('href').should('eq', url4)
+            })
+          }
+        },
+        experimental: () => {
+          cy.intercept('*')
+          const originOne = 'http://foobar.com:3500'
+          const originTwo = Cypress.config('injectDocumentDomain') ? 'http://localhost:3501' : 'http://foobar.com:3501'
+
+          const url4 = `${originTwo}/fixtures/generic.html`
+          const url3 = `${originTwo}/redirect?href=${encodeURIComponent(url4)}`
+          const url2 = `${originOne}/redirect?chunked=1&href=${encodeURIComponent(url3)}`
+          const url1 = `${originOne}/redirect?chunked=1&href=${encodeURIComponent(url2)}`
+
+          cy.visit(`${originOne}/fixtures/empty.html`)
+
+          cy.visit(url1).as('redirect')
           cy.location('href').should('eq', url4)
-        })
-      }
+        },
+      })
     })
 
     context('can intercept against any domain', function () {

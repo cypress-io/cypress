@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 context('cy.server', () => {
   it('throws error on use of cy.server', (done) => {
     cy.on('fail', (err) => {
@@ -73,9 +75,19 @@ context('cy.exec', () => {
       done()
     })
 
-    cy.origin('http://www.foobar.com:3500', () => {
-      // @ts-expect-error - cy.exec() was removed
-      cy.exec('ls')
+    byDriver({
+      legacy: () => {
+        cy.origin('http://www.foobar.com:3500', () => {
+          // @ts-expect-error - cy.exec() was removed
+          cy.exec('ls')
+        })
+      },
+      // the experimental driver has no cy.origin(), and runs the commands against the cross-origin AUT in place
+      experimental: () => {
+        cy.visit('http://www.foobar.com:3500/fixtures/generic.html')
+        // @ts-expect-error - cy.exec() was removed
+        cy.exec('ls')
+      },
     })
   })
 })
@@ -218,9 +230,19 @@ context('Cypress.env', () => {
       done()
     })
 
-    cy.origin('http://www.foobar.com:3500', () => {
-      // @ts-expect-error - Cypress.env() was removed
-      Cypress.env('FOO')
+    byDriver({
+      legacy: () => {
+        cy.origin('http://www.foobar.com:3500', () => {
+          // @ts-expect-error - Cypress.env() was removed
+          Cypress.env('FOO')
+        })
+      },
+      experimental: () => {
+        cy.visit('http://www.foobar.com:3500/fixtures/generic.html').then(() => {
+          // @ts-expect-error - Cypress.env() was removed
+          Cypress.env('FOO')
+        })
+      },
     })
   })
 })

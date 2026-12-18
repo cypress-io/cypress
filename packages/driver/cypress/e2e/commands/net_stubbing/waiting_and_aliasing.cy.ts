@@ -1,4 +1,11 @@
-import { testFail, uniqueRoute, usesBrowserNetworkPath } from './helpers'
+import { sendXhrFromAut, testFail, uniqueRoute, usesBrowserNetworkPath } from './helpers'
+import { byDriver } from '../../../support/driver'
+
+// what the AUT's window holds in tests that reach it with cy.window().evaluate()
+type RequestWindow = Window & {
+  $: JQueryStatic
+  firstRequest?: XMLHttpRequest
+}
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -191,73 +198,141 @@ describe('network stubbing', { retries: 15 }, function () {
     })
 
     it('can alias a route without stubbing it', function () {
-      cy.intercept(/fixtures\/app/).as('getFoo').then(function () {
-        $.get('/fixtures/app.json')
-      }).wait('@getFoo').then(function (res) {
-        const log = cy.queue.logs({
-          displayName: 'xhr',
-        })[0]
+      byDriver({
+        legacy: () => {
+          cy.intercept(/fixtures\/app/).as('getFoo').then(function () {
+            $.get('/fixtures/app.json')
+          }).wait('@getFoo').then(function (res) {
+            const log = cy.queue.logs({
+              displayName: 'xhr',
+            })[0]
 
-        expect(log.get('alias')).to.eq('getFoo')
+            expect(log.get('alias')).to.eq('getFoo')
 
-        expect(res.response!.body).to.deep.eq({
-          some: 'json',
-          foo: {
-            bar: 'baz',
-          },
-        })
+            expect(res.response!.body).to.deep.eq({
+              some: 'json',
+              foo: {
+                bar: 'baz',
+              },
+            })
+          })
+        },
+        experimental: () => {
+          cy.intercept(/fixtures\/app/).as('getFoo')
+          sendXhrFromAut({ url: '/fixtures/app.json' })
+          cy.wait('@getFoo').then(function (res) {
+            const log = cy.queue.logs({
+              displayName: 'xhr',
+            })[0]
+
+            expect(log.get('alias')).to.eq('getFoo')
+
+            expect(res.response!.body).to.deep.eq({
+              some: 'json',
+              foo: {
+                bar: 'baz',
+              },
+            })
+          })
+        },
       })
     })
 
     // @see https://github.com/cypress-io/cypress/issues/8999
     it('can spy on a 204 no body response', function () {
-      cy.intercept('/status-code*').as('status')
-      .then(() => {
-        $.get('/status-code?code=204')
+      byDriver({
+        legacy: () => {
+          cy.intercept('/status-code*').as('status')
+          .then(() => {
+            $.get('/status-code?code=204')
+          })
+          .wait('@status').its('response.statusCode').should('eq', 204)
+        },
+        experimental: () => {
+          cy.intercept('/status-code*').as('status')
+          sendXhrFromAut({ url: '/status-code?code=204' })
+          cy.wait('@status').its('response.statusCode').should('eq', 204)
+        },
       })
-      .wait('@status').its('response.statusCode').should('eq', 204)
     })
 
     // @see https://github.com/cypress-io/cypress/issues/8934
     // TODO(webkit): fix+unskip. currently fails in WK because cache is disabled
     it('can spy on a 304 not modified image response', { browser: '!webkit' }, function () {
-      const url = `/fixtures/media/cypress.png?i=${Date.now()}`
+      byDriver({
+        legacy: () => {
+          const url = `/fixtures/media/cypress.png?i=${Date.now()}`
 
-      cy.intercept(url).as('image')
-      .then(() => {
-        $.get({ url, cache: true })
+          cy.intercept(url).as('image')
+          .then(() => {
+            $.get({ url, cache: true })
+          })
+          .then(() => {
+            if (Cypress.isBrowser('firefox')) {
+              // strangely, Firefox requires some time to be waited before the first image response will be cached
+              // eslint-disable-next-line cypress/no-unnecessary-waiting -- the Firefox caching delay described above
+              cy.wait(1000)
+            }
+          })
+          .then(() => {
+            $.get({ url, cache: true })
+          })
+          .wait('@image').its('response.statusCode').should('eq', 200)
+          // NOTE: accepted MITM → CDP drift (#34611): the browser resolves the
+          // revalidation against its own cache before the Fetch pause, so the second
+          // response is reported as a 200 instead of the origin's 304.
+          .wait('@image').its('response.statusCode').should('eq', usesBrowserNetworkPath ? 200 : 304)
+        },
+        experimental: () => {
+          const url = `/fixtures/media/cypress.png?i=${Date.now()}`
+
+          cy.intercept(url).as('image')
+          sendXhrFromAut({ url })
+
+          if (Cypress.isBrowser('firefox')) {
+            // strangely, Firefox requires some time to be waited before the first image response will be cached
+            // eslint-disable-next-line cypress/no-unnecessary-waiting -- the Firefox caching delay described above
+            cy.wait(1000)
+          }
+
+          sendXhrFromAut({ url })
+          cy.wait('@image').its('response.statusCode').should('eq', 200)
+          // NOTE: accepted MITM → CDP drift (#34611): the browser resolves the
+          // revalidation against its own cache before the Fetch pause, so the second
+          // response is reported as a 200 instead of the origin's 304.
+          cy.wait('@image').its('response.statusCode').should('eq', usesBrowserNetworkPath ? 200 : 304)
+        },
       })
-      .then(() => {
-        if (Cypress.isBrowser('firefox')) {
-          // strangely, Firefox requires some time to be waited before the first image response will be cached
-          // eslint-disable-next-line cypress/no-unnecessary-waiting -- the Firefox caching delay described above
-          cy.wait(1000)
-        }
-      })
-      .then(() => {
-        $.get({ url, cache: true })
-      })
-      .wait('@image').its('response.statusCode').should('eq', 200)
-      // NOTE: accepted MITM → CDP drift (#34611): the browser resolves the
-      // revalidation against its own cache before the Fetch pause, so the second
-      // response is reported as a 200 instead of the origin's 304.
-      .wait('@image').its('response.statusCode').should('eq', usesBrowserNetworkPath ? 200 : 304)
     })
 
     // https://github.com/cypress-io/cypress/issues/14522
     it('different aliases are used for the same url', () => {
-      cy.intercept('/status-code*').as('status')
-      .then(() => {
-        $.get('/status-code?code=204')
-      })
-      .wait('@status').its('response.statusCode').should('eq', 204)
+      byDriver({
+        legacy: () => {
+          cy.intercept('/status-code*').as('status')
+          .then(() => {
+            $.get('/status-code?code=204')
+          })
+          .wait('@status').its('response.statusCode').should('eq', 204)
 
-      cy.intercept('/status-code*').as('status2')
-      .then(() => {
-        $.get('/status-code?code=301')
+          cy.intercept('/status-code*').as('status2')
+          .then(() => {
+            $.get('/status-code?code=301')
+          })
+          .wait('@status').its('response.statusCode').should('eq', 301)
+          .wait('@status2').its('response.statusCode').should('eq', 301)
+        },
+        experimental: () => {
+          cy.intercept('/status-code*').as('status')
+          sendXhrFromAut({ url: '/status-code?code=204' })
+          cy.wait('@status').its('response.statusCode').should('eq', 204)
+
+          cy.intercept('/status-code*').as('status2')
+          sendXhrFromAut({ url: '/status-code?code=301' })
+          cy.wait('@status').its('response.statusCode').should('eq', 301)
+          .wait('@status2').its('response.statusCode').should('eq', 301)
+        },
       })
-      .wait('@status').its('response.statusCode').should('eq', 301)
-      .wait('@status2').its('response.statusCode').should('eq', 301)
     })
 
     context('abort and cancel', () => {
@@ -274,58 +349,114 @@ describe('network stubbing', { retries: 15 }, function () {
       })
 
       it('yields the re-sent request when an observed request is aborted', () => {
-        cy.visit('http://localhost:3500/fixtures/generic.html')
+        byDriver({
+          legacy: () => {
+            cy.visit('http://localhost:3500/fixtures/generic.html')
 
-        cy.intercept('GET', /users/, {
-          body: { name: 'Jane Doe' },
-          delay: 500,
-        }).as('getUser')
+            cy.intercept('GET', /users/, {
+              body: { name: 'Jane Doe' },
+              delay: 500,
+            }).as('getUser')
 
-        cy.window().then((win) => {
-          const first = new win.XMLHttpRequest()
+            cy.window().then((win) => {
+              const first = new win.XMLHttpRequest()
 
-          first.open('GET', '/users/1')
-          first.send()
+              first.open('GET', '/users/1')
+              first.send()
 
-          cy.wait('@getUser.request').then(() => {
-            first.abort()
+              cy.wait('@getUser.request').then(() => {
+                first.abort()
 
-            const resent = new win.XMLHttpRequest()
+                const resent = new win.XMLHttpRequest()
 
-            resent.open('GET', '/users/1')
-            resent.send()
-          })
+                resent.open('GET', '/users/1')
+                resent.send()
+              })
+            })
+
+            cy.wait('@getUser').then(({ state, response }) => {
+              expect(state).to.eq('Complete')
+              expect(response?.body).to.deep.eq({ name: 'Jane Doe' })
+            })
+
+            cy.get('@getUser.all').its('0.state').should('eq', 'Errored')
+          },
+          experimental: () => {
+            cy.visit('http://localhost:3500/fixtures/generic.html')
+
+            cy.intercept('GET', /users/, {
+              body: { name: 'Jane Doe' },
+              delay: 500,
+            }).as('getUser')
+
+            cy.window().evaluate((win: RequestWindow) => {
+              win.firstRequest = new win.XMLHttpRequest()
+              win.firstRequest.open('GET', '/users/1')
+              win.firstRequest.send()
+            })
+
+            cy.wait('@getUser.request')
+            cy.window().evaluate((win: RequestWindow) => {
+              win.firstRequest!.abort()
+
+              const resent = new win.XMLHttpRequest()
+
+              resent.open('GET', '/users/1')
+              resent.send()
+            })
+
+            cy.wait('@getUser').then(({ state, response }) => {
+              expect(state).to.eq('Complete')
+              expect(response?.body).to.deep.eq({ name: 'Jane Doe' })
+            })
+
+            cy.get('@getUser.all').its('0.state').should('eq', 'Errored')
+          },
         })
-
-        cy.wait('@getUser').then(({ state, response }) => {
-          expect(state).to.eq('Complete')
-          expect(response?.body).to.deep.eq({ name: 'Jane Doe' })
-        })
-
-        cy.get('@getUser.all').its('0.state').should('eq', 'Errored')
       })
 
       it('stops waiting when an xhr request is canceled', () => {
-        cy.visit('http://localhost:3500/fixtures/generic.html')
+        byDriver({
+          legacy: () => {
+            cy.visit('http://localhost:3500/fixtures/generic.html')
 
-        cy.intercept('POST', /users/, {
-          body: { name: 'b' },
-          delay: 2000,
-        }).as('createUser')
+            cy.intercept('POST', /users/, {
+              body: { name: 'b' },
+              delay: 2000,
+            }).as('createUser')
 
-        cy.window()
-        .then((win) => {
-          const xhr = new win.XMLHttpRequest()
+            cy.window()
+            .then((win) => {
+              const xhr = new win.XMLHttpRequest()
 
-          xhr.open('POST', '/users/')
-          xhr.send()
+              xhr.open('POST', '/users/')
+              xhr.send()
 
-          // Firefox/Safari can cancel too quickly on reload unless the request is observed first.
-          cy.wait('@createUser.request').then((interception) => {
-            win.location.reload()
+              // Firefox/Safari can cancel too quickly on reload unless the request is observed first.
+              cy.wait('@createUser.request').then((interception) => {
+                win.location.reload()
 
-            cy.wrap(interception).its('state').should('eq', 'Errored')
-          })
+                cy.wrap(interception).its('state').should('eq', 'Errored')
+              })
+            })
+          },
+          experimental: () => {
+            cy.visit('http://localhost:3500/fixtures/generic.html')
+
+            cy.intercept('POST', /users/, {
+              body: { name: 'b' },
+              delay: 2000,
+            }).as('createUser')
+
+            sendXhrFromAut({ method: 'POST', url: '/users/' })
+
+            // Firefox/Safari can cancel too quickly on reload unless the request is observed first.
+            cy.wait('@createUser.request').then((interception) => {
+              cy.reload()
+
+              cy.wrap(interception).its('state').should('eq', 'Errored')
+            })
+          },
         })
       })
 
@@ -362,39 +493,74 @@ describe('network stubbing', { retries: 15 }, function () {
       })
 
       it('should resolve a handler based intercept when navigation cancels the request', () => {
-        const alias = '🧪'
+        byDriver({
+          legacy: () => {
+            const alias = '🧪'
 
-        cy.visit('http://localhost:3500/fixtures/generic.html')
+            cy.visit('http://localhost:3500/fixtures/generic.html')
 
-        cy.intercept('POST', /users/, (req) => {
-          req.alias = alias
-          req.reply({
-            body: { name: 'b' },
-            delay: 2000,
-          })
-        })
+            cy.intercept('POST', /users/, (req) => {
+              req.alias = alias
+              req.reply({
+                body: { name: 'b' },
+                delay: 2000,
+              })
+            })
 
-        cy.window().then((win) => {
-          const xhr = new win.XMLHttpRequest()
+            cy.window().then((win) => {
+              const xhr = new win.XMLHttpRequest()
 
-          xhr.open('POST', '/users/')
-          xhr.send()
-        })
+              xhr.open('POST', '/users/')
+              xhr.send()
+            })
 
-        cy.visit('http://localhost:3500/fixtures/generic.html?navigation=1')
-        cy.wait(`@${alias}`).then(({ error, state }) => {
-          const interceptionError = error as Error & { code?: string }
+            cy.visit('http://localhost:3500/fixtures/generic.html?navigation=1')
+            cy.wait(`@${alias}`).then(({ error, state }) => {
+              const interceptionError = error as Error & { code?: string }
 
-          expect(state).to.eq('Errored')
-          expect({
-            name: interceptionError.name,
-            code: interceptionError.code,
-            message: interceptionError.message,
-          }).to.deep.equal({
-            name: 'BrowserConnectionClosedError',
-            code: 'ERR_BROWSER_CONNECTION_CLOSED',
-            message: 'The browser closed the connection before the response completed.',
-          })
+              expect(state).to.eq('Errored')
+              expect({
+                name: interceptionError.name,
+                code: interceptionError.code,
+                message: interceptionError.message,
+              }).to.deep.equal({
+                name: 'BrowserConnectionClosedError',
+                code: 'ERR_BROWSER_CONNECTION_CLOSED',
+                message: 'The browser closed the connection before the response completed.',
+              })
+            })
+          },
+          experimental: () => {
+            const alias = '🧪'
+
+            cy.visit('http://localhost:3500/fixtures/generic.html')
+
+            cy.intercept('POST', /users/, (req) => {
+              req.alias = alias
+              req.reply({
+                body: { name: 'b' },
+                delay: 2000,
+              })
+            })
+
+            sendXhrFromAut({ method: 'POST', url: '/users/' })
+
+            cy.visit('http://localhost:3500/fixtures/generic.html?navigation=1')
+            cy.wait(`@${alias}`).then(({ error, state }) => {
+              const interceptionError = error as Error & { code?: string }
+
+              expect(state).to.eq('Errored')
+              expect({
+                name: interceptionError.name,
+                code: interceptionError.code,
+                message: interceptionError.message,
+              }).to.deep.equal({
+                name: 'BrowserConnectionClosedError',
+                code: 'ERR_BROWSER_CONNECTION_CLOSED',
+                message: 'The browser closed the connection before the response completed.',
+              })
+            })
+          },
         })
       })
     })
@@ -669,8 +835,20 @@ describe('network stubbing', { retries: 15 }, function () {
       }
 
       it('when not stubbed', function (done) {
-        cy.intercept('/xml*').as('foo')
-        .then(testResponse('<foo>bar</foo>', done))
+        byDriver({
+          legacy: () => {
+            cy.intercept('/xml*').as('foo')
+            .then(testResponse('<foo>bar</foo>', done))
+          },
+          experimental: () => {
+            cy.intercept('/xml*').as('foo')
+            sendXhrFromAut({ url: '/xml' })
+            cy.wait('@foo').then((request) => {
+              expect(request.response!.body).to.eq('<foo>bar</foo>')
+              done()
+            })
+          },
+        })
       })
 
       it('when stubbed with StaticResponse', function (done) {
@@ -742,47 +920,92 @@ describe('network stubbing', { retries: 15 }, function () {
       // before any test in this context overwrites cy.intercept.
       // https://github.com/cypress-io/cypress/issues/3890
       it('stores intercept as an alias for a request made from the AUT window', () => {
-        // sanity test before overwriting cy.intercept in the next test
-        cy.visit('/fixtures/jquery.html').then((win) => {
-          $(win.document.head).find('script').remove()
-        })
+        byDriver({
+          legacy: () => {
+            // sanity test before overwriting cy.intercept in the next test
+            cy.visit('/fixtures/jquery.html').then((win) => {
+              $(win.document.head).find('script').remove()
+            })
 
-        cy
-        .intercept(/foo/, { body: 'my value' }).as('getFoo')
-        .window().then((win) => {
-          win.$.get('foo')
+            cy
+            .intercept(/foo/, { body: 'my value' }).as('getFoo')
+            .window().then((win) => {
+              win.$.get('foo')
 
-          return null
+              return null
+            })
+            .wait('@getFoo').its('response.body').should('equal', 'my value')
+          },
+          experimental: () => {
+            // sanity test before overwriting cy.intercept in the next test
+            cy.visit('/fixtures/jquery.html')
+            cy.get('head script').evaluate((scripts) => scripts.forEach((script) => script.remove()))
+
+            cy.intercept(/foo/, { body: 'my value' }).as('getFoo')
+            cy.window().evaluate((win: RequestWindow) => {
+              win.$.get('foo')
+            })
+
+            cy.wait('@getFoo').its('response.body').should('equal', 'my value')
+          },
         })
-        .wait('@getFoo').its('response.body').should('equal', 'my value')
       })
 
       it('stores intercept as an alias for a request made from the AUT window after overwrite', () => {
-        let routeCalled
+        byDriver({
+          legacy: () => {
+            let routeCalled
 
-        cy.visit('/fixtures/jquery.html').then((win) => {
-          $(win.document.head).find('script').remove()
-        })
+            cy.visit('/fixtures/jquery.html').then((win) => {
+              $(win.document.head).find('script').remove()
+            })
 
-        Cypress.Commands.overwrite('intercept', (route, ...args) => {
-          routeCalled = true
+            Cypress.Commands.overwrite('intercept', (route, ...args) => {
+              routeCalled = true
 
-          return cy.log(`cy.intercept ${args.join(' ')}`)
-          .then(() => {
-            return route(...args)
-          })
-        })
+              return cy.log(`cy.intercept ${args.join(' ')}`)
+              .then(() => {
+                return route(...args)
+              })
+            })
 
-        cy
-        .intercept(/foo/, { body: 'my value' }).as('getFoo')
-        .window().then((win) => {
-          win.$.get('foo')
+            cy
+            .intercept(/foo/, { body: 'my value' }).as('getFoo')
+            .window().then((win) => {
+              win.$.get('foo')
 
-          return null
-        })
-        .wait('@getFoo').its('response.body').should('equal', 'my value')
-        .then(() => {
-          expect(routeCalled, 'route overwrite was called').to.be.true
+              return null
+            })
+            .wait('@getFoo').its('response.body').should('equal', 'my value')
+            .then(() => {
+              expect(routeCalled, 'route overwrite was called').to.be.true
+            })
+          },
+          experimental: () => {
+            let routeCalled
+
+            cy.visit('/fixtures/jquery.html')
+            cy.get('head script').evaluate((scripts) => scripts.forEach((script) => script.remove()))
+
+            Cypress.Commands.overwrite('intercept', (route, ...args) => {
+              routeCalled = true
+
+              return cy.log(`cy.intercept ${args.join(' ')}`)
+              .then(() => {
+                return route(...args)
+              })
+            })
+
+            cy.intercept(/foo/, { body: 'my value' }).as('getFoo')
+            cy.window().evaluate((win: RequestWindow) => {
+              win.$.get('foo')
+            })
+
+            cy.wait('@getFoo').its('response.body').should('equal', 'my value')
+            .then(() => {
+              expect(routeCalled, 'route overwrite was called').to.be.true
+            })
+          },
         })
       })
 
@@ -869,19 +1092,33 @@ describe('network stubbing', { retries: 15 }, function () {
 
       // https://github.com/cypress-io/cypress/issues/14444
       it('can use dot in request alias', () => {
-        cy.intercept('/users', (req) => {
-          req.alias = 'get.url'
-          req.reply('foo')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/users', (req) => {
+              req.alias = 'get.url'
+              req.reply('foo')
+            })
+
+            cy.window().then((win) => {
+              const xhr = new win.XMLHttpRequest()
+
+              xhr.open('GET', '/users')
+              xhr.send()
+            })
+
+            cy.wait('@get.url')
+          },
+          experimental: () => {
+            cy.intercept('/users', (req) => {
+              req.alias = 'get.url'
+              req.reply('foo')
+            })
+
+            sendXhrFromAut({ url: '/users' })
+
+            cy.wait('@get.url')
+          },
         })
-
-        cy.window().then((win) => {
-          const xhr = new win.XMLHttpRequest()
-
-          xhr.open('GET', '/users')
-          xhr.send()
-        })
-
-        cy.wait('@get.url')
       })
     })
   })

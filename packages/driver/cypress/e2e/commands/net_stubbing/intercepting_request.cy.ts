@@ -1,4 +1,8 @@
-import { testFail, uniqueRoute, usesBrowserNetworkPath } from './helpers'
+import { sendXhrFromAut, testFail, uniqueRoute, usesBrowserNetworkPath, xhrFromAut } from './helpers'
+import { byDriver } from '../../../support/driver'
+
+// what `$.post` sends its data as
+const FORM_CONTENT_TYPE = { 'content-type': 'application/x-www-form-urlencoded; charset=UTF-8' }
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -12,29 +16,59 @@ describe('network stubbing', { retries: 15 }, function () {
 
   context('intercepting request', function () {
     it('receives the original request in handler', function (done) {
-      cy.intercept('/def456*', function (req) {
-        req.reply({
-          statusCode: 404,
-        })
+      byDriver({
+        legacy: () => {
+          cy.intercept('/def456*', function (req) {
+            req.reply({
+              statusCode: 404,
+            })
 
-        expect(req).to.include({
-          method: 'GET',
-        })
+            expect(req).to.include({
+              method: 'GET',
+            })
 
-        // NOTE: accepted MITM → CDP drift (#34562): proxy-off there is no browser→proxy
-        // hop to report, and the protocol negotiated with the origin is not knowable
-        // while the request is paused, so httpVersion is honestly absent.
-        if (usesBrowserNetworkPath) {
-          expect(req.httpVersion).to.be.undefined
-        } else {
-          expect(req.httpVersion).to.eq('1.1')
-        }
+            // NOTE: accepted MITM → CDP drift (#34562): proxy-off there is no browser→proxy
+            // hop to report, and the protocol negotiated with the origin is not knowable
+            // while the request is paused, so httpVersion is honestly absent.
+            if (usesBrowserNetworkPath) {
+              expect(req.httpVersion).to.be.undefined
+            } else {
+              expect(req.httpVersion).to.eq('1.1')
+            }
 
-        expect(req.url).to.match(/^http:\/\/localhost:3500\/def456/)
+            expect(req.url).to.match(/^http:\/\/localhost:3500\/def456/)
 
-        done()
-      }).then(function () {
-        $.get('/def456')
+            done()
+          }).then(function () {
+            $.get('/def456')
+          })
+        },
+        experimental: () => {
+          cy.intercept('/def456*', function (req) {
+            req.reply({
+              statusCode: 404,
+            })
+
+            expect(req).to.include({
+              method: 'GET',
+            })
+
+            // NOTE: accepted MITM → CDP drift (#34562): proxy-off there is no browser→proxy
+            // hop to report, and the protocol negotiated with the origin is not knowable
+            // while the request is paused, so httpVersion is honestly absent.
+            if (usesBrowserNetworkPath) {
+              expect(req.httpVersion).to.be.undefined
+            } else {
+              expect(req.httpVersion).to.eq('1.1')
+            }
+
+            expect(req.url).to.match(/^http:\/\/localhost:3500\/def456/)
+
+            done()
+          })
+
+          sendXhrFromAut({ url: '/def456' })
+        },
       })
     })
 
@@ -49,27 +83,56 @@ describe('network stubbing', { retries: 15 }, function () {
     })
 
     it('receives a binary request body in handler as bytes', function () {
-      const bytes = new Uint8Array(4096)
+      byDriver({
+        legacy: () => {
+          const bytes = new Uint8Array(4096)
 
-      for (let i = 0; i < bytes.length; i++) {
-        bytes[i] = (i * 7 + 0x80) & 0xff
-      }
+          for (let i = 0; i < bytes.length; i++) {
+            bytes[i] = (i * 7 + 0x80) & 0xff
+          }
 
-      let seen
+          let seen
 
-      cy.intercept('POST', '/upload', (req) => {
-        seen = req.body
-      }).as('upload')
+          cy.intercept('POST', '/upload', (req) => {
+            seen = req.body
+          }).as('upload')
 
-      cy.window().then((win) => {
-        return win.fetch('/upload', { method: 'POST', body: new Blob([bytes]) })
-      })
+          cy.window().then((win) => {
+            return win.fetch('/upload', { method: 'POST', body: new Blob([bytes]) })
+          })
 
-      cy.wait('@upload')
+          cy.wait('@upload')
 
-      cy.then(() => {
-        expect(seen).to.be.an('ArrayBuffer')
-        expect(new Uint8Array(seen)).to.deep.eq(bytes)
+          cy.then(() => {
+            expect(seen).to.be.an('ArrayBuffer')
+            expect(new Uint8Array(seen)).to.deep.eq(bytes)
+          })
+        },
+        experimental: () => {
+          const bytes = new Uint8Array(4096)
+
+          for (let i = 0; i < bytes.length; i++) {
+            bytes[i] = (i * 7 + 0x80) & 0xff
+          }
+
+          let seen
+
+          cy.intercept('POST', '/upload', (req) => {
+            seen = req.body
+          }).as('upload')
+
+          // a Blob can't be sent to the AUT, so it's built there from the bytes
+          cy.evaluate({ args: Array.from(bytes) }, async (bytes: number[]) => {
+            await fetch('/upload', { method: 'POST', body: new Blob([new Uint8Array(bytes)]) })
+          })
+
+          cy.wait('@upload')
+
+          cy.then(() => {
+            expect(seen).to.be.an('ArrayBuffer')
+            expect(new Uint8Array(seen)).to.deep.eq(bytes)
+          })
+        },
       })
     })
 
@@ -163,84 +226,181 @@ describe('network stubbing', { retries: 15 }, function () {
     })
 
     it('can delete a request header', function () {
-      cy.intercept('/dump-headers*', function (req) {
-        expect(req.headers).to.include({ 'foo': 'bar' })
-        delete req.headers['foo']
-      }).as('get')
-      .then(() => {
-        return $.get({
-          url: '/dump-headers',
-          headers: {
-            'foo': 'bar',
-          },
-        })
+      byDriver({
+        legacy: () => {
+          cy.intercept('/dump-headers*', function (req) {
+            expect(req.headers).to.include({ 'foo': 'bar' })
+            delete req.headers['foo']
+          }).as('get')
+          .then(() => {
+            return $.get({
+              url: '/dump-headers',
+              headers: {
+                'foo': 'bar',
+              },
+            })
+          })
+          .should('not.include', 'foo')
+          .wait('@get')
+        },
+        experimental: () => {
+          cy.intercept('/dump-headers*', function (req) {
+            expect(req.headers).to.include({ 'foo': 'bar' })
+            delete req.headers['foo']
+          }).as('get')
+
+          xhrFromAut({
+            url: '/dump-headers',
+            headers: {
+              'foo': 'bar',
+            },
+          })
+          .its('body')
+          .should('not.include', 'foo')
+
+          cy.wait('@get')
+        },
       })
-      .should('not.include', 'foo')
-      .wait('@get')
     })
 
     // https://github.com/cypress-io/cypress/issues/25767
     it('can set a request header to an empty string', function () {
-      cy.intercept('/dump-headers*', function (req) {
-        req.headers['foo'] = ''
-      }).as('get')
-      .then(() => {
-        return $.get('/dump-headers')
+      byDriver({
+        legacy: () => {
+          cy.intercept('/dump-headers*', function (req) {
+            req.headers['foo'] = ''
+          }).as('get')
+          .then(() => {
+            return $.get('/dump-headers')
+          })
+          // the server received the header with an empty value rather than it being dropped
+          .should('include', '"foo":""')
+          .wait('@get')
+          .its('request.headers')
+          .should('have.property', 'foo', '')
+        },
+        experimental: () => {
+          cy.intercept('/dump-headers*', function (req) {
+            req.headers['foo'] = ''
+          }).as('get')
+
+          xhrFromAut({ url: '/dump-headers' })
+          .its('body')
+          // the server received the header with an empty value rather than it being dropped
+          .should('include', '"foo":""')
+
+          cy.wait('@get')
+          .its('request.headers')
+          .should('have.property', 'foo', '')
+        },
       })
-      // the server received the header with an empty value rather than it being dropped
-      .should('include', '"foo":""')
-      .wait('@get')
-      .its('request.headers')
-      .should('have.property', 'foo', '')
     })
 
     it('can modify the request method', function (done) {
-      cy.intercept('/dump-method', function (req) {
-        expect(req.method).to.eq('POST')
+      byDriver({
+        legacy: () => {
+          cy.intercept('/dump-method', function (req) {
+            expect(req.method).to.eq('POST')
 
-        req.method = 'PATCH'
-      }).then(function () {
-        $.post('/dump-method').done((responseText) => {
-          expect(responseText).to.contain('request method: PATCH')
+            req.method = 'PATCH'
+          }).then(function () {
+            $.post('/dump-method').done((responseText) => {
+              expect(responseText).to.contain('request method: PATCH')
 
-          done()
-        })
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          cy.intercept('/dump-method', function (req) {
+            expect(req.method).to.eq('POST')
+
+            req.method = 'PATCH'
+          })
+
+          xhrFromAut({ method: 'POST', url: '/dump-method', headers: FORM_CONTENT_TYPE }).then(({ body }) => {
+            expect(body).to.contain('request method: PATCH')
+
+            done()
+          })
+        },
       })
     })
 
     it('can modify the request body', function (done) {
-      const body = '{"foo":"bar"}'
+      byDriver({
+        legacy: () => {
+          const body = '{"foo":"bar"}'
 
-      cy.intercept('/post-only', function (req) {
-        expect(req.body).to.eq('quuz')
-        req.headers['content-type'] = 'application/json'
+          cy.intercept('/post-only', function (req) {
+            expect(req.body).to.eq('quuz')
+            req.headers['content-type'] = 'application/json'
 
-        req.body = body
-      }).then(function () {
-        $.post('/post-only', 'quuz').done((responseText) => {
-          expect(responseText).to.contain(body)
+            req.body = body
+          }).then(function () {
+            $.post('/post-only', 'quuz').done((responseText) => {
+              expect(responseText).to.contain(body)
 
-          done()
-        })
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          const body = '{"foo":"bar"}'
+
+          cy.intercept('/post-only', function (req) {
+            expect(req.body).to.eq('quuz')
+            req.headers['content-type'] = 'application/json'
+
+            req.body = body
+          })
+
+          xhrFromAut({ method: 'POST', url: '/post-only', body: 'quuz', headers: FORM_CONTENT_TYPE }).then((response) => {
+            expect(response.body).to.contain(body)
+
+            done()
+          })
+        },
       })
     })
 
     // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23422
     it('can add a body to a request that does not have one', { retries: 15 }, function (done) {
-      const body = '{"foo":"bar"}'
+      byDriver({
+        legacy: () => {
+          const body = '{"foo":"bar"}'
 
-      cy.intercept('/post-only*', function (req) {
-        expect(req.body).to.eq('')
-        expect(req.method).to.eq('GET')
-        req.method = 'POST'
-        req.headers['content-type'] = 'application/json'
+          cy.intercept('/post-only*', function (req) {
+            expect(req.body).to.eq('')
+            expect(req.method).to.eq('GET')
+            req.method = 'POST'
+            req.headers['content-type'] = 'application/json'
 
-        req.body = body
-      }).then(function () {
-        $.get('/post-only').then((responseText) => {
-          expect(responseText).to.contain(body)
-          done()
-        })
+            req.body = body
+          }).then(function () {
+            $.get('/post-only').then((responseText) => {
+              expect(responseText).to.contain(body)
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          const body = '{"foo":"bar"}'
+
+          cy.intercept('/post-only*', function (req) {
+            expect(req.body).to.eq('')
+            expect(req.method).to.eq('GET')
+            req.method = 'POST'
+            req.headers['content-type'] = 'application/json'
+
+            req.body = body
+          })
+
+          xhrFromAut({ url: '/post-only' }).then((response) => {
+            expect(response.body).to.contain(body)
+            done()
+          })
+        },
       })
     })
 
@@ -340,220 +500,406 @@ describe('network stubbing', { retries: 15 }, function () {
       // In the code below, cy.window() is used instead of $.get.
       // It's because XHR is not sent on Firefox and it's flaky on Chrome.
       it('parse query correctly', () => {
-        cy.intercept({ url: '/users*' }, (req) => {
-          // Assert that query attributes are available in `intercept` callback
-          expect(req.query.someKey).to.deep.equal('someValue')
-          expect(req.query).to.deep.equal({ someKey: 'someValue' })
-        }).as('getUrl')
+        byDriver({
+          legacy: () => {
+            cy.intercept({ url: '/users*' }, (req) => {
+              // Assert that query attributes are available in `intercept` callback
+              expect(req.query.someKey).to.deep.equal('someValue')
+              expect(req.query).to.deep.equal({ someKey: 'someValue' })
+            }).as('getUrl')
 
-        cy.window().then((win) => {
-          const xhr = new win.XMLHttpRequest()
+            cy.window().then((win) => {
+              const xhr = new win.XMLHttpRequest()
 
-          xhr.open('GET', '/users?someKey=someValue')
-          xhr.send()
-        })
+              xhr.open('GET', '/users?someKey=someValue')
+              xhr.send()
+            })
 
-        cy.wait('@getUrl')
-        .then((interception) => {
-          // Assert that query attributes are maintained once interception is yielded
-          expect(interception.request.query.someKey).to.deep.equal('someValue')
-          expect(interception.request.query).to.deep.equal({ someKey: 'someValue' })
+            cy.wait('@getUrl')
+            .then((interception) => {
+              // Assert that query attributes are maintained once interception is yielded
+              expect(interception.request.query.someKey).to.deep.equal('someValue')
+              expect(interception.request.query).to.deep.equal({ someKey: 'someValue' })
+            })
+          },
+          experimental: () => {
+            cy.intercept({ url: '/users*' }, (req) => {
+              // Assert that query attributes are available in `intercept` callback
+              expect(req.query.someKey).to.deep.equal('someValue')
+              expect(req.query).to.deep.equal({ someKey: 'someValue' })
+            }).as('getUrl')
+
+            sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+            cy.wait('@getUrl')
+            .then((interception) => {
+              // Assert that query attributes are maintained once interception is yielded
+              expect(interception.request.query.someKey).to.deep.equal('someValue')
+              expect(interception.request.query).to.deep.equal({ someKey: 'someValue' })
+            })
+          },
         })
       })
 
       context('reconcile changes', () => {
         it('by assigning a new query parameter obj', () => {
-          cy.intercept({ url: '/users*' }, (req) => {
-            req.query = {
-              a: 'b',
-            }
+          byDriver({
+            legacy: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                req.query = {
+                  a: 'b',
+                }
 
-            expect(req.url).to.eq('http://localhost:3500/users?a=b')
-          }).as('getUrl')
+                expect(req.url).to.eq('http://localhost:3500/users?a=b')
+              }).as('getUrl')
 
-          cy.window().then((win) => {
-            const xhr = new win.XMLHttpRequest()
+              cy.window().then((win) => {
+                const xhr = new win.XMLHttpRequest()
 
-            xhr.open('GET', '/users?someKey=someValue')
-            xhr.send()
+                xhr.open('GET', '/users?someKey=someValue')
+                xhr.send()
+              })
+
+              cy.wait('@getUrl')
+            },
+            experimental: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                req.query = {
+                  a: 'b',
+                }
+
+                expect(req.url).to.eq('http://localhost:3500/users?a=b')
+              }).as('getUrl')
+
+              sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+              cy.wait('@getUrl')
+            },
           })
-
-          cy.wait('@getUrl')
         })
 
         it('by setting new properties', () => {
-          cy.intercept({ url: '/users*' }, (req) => {
-            expect(req.query.a).to.eq('b')
-            req.query.c = 'd'
+          byDriver({
+            legacy: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                expect(req.query.a).to.eq('b')
+                req.query.c = 'd'
 
-            expect(req.url).to.eq('http://localhost:3500/users?a=b&c=d')
-          }).as('getUrl')
+                expect(req.url).to.eq('http://localhost:3500/users?a=b&c=d')
+              }).as('getUrl')
 
-          cy.window().then((win) => {
-            const xhr = new win.XMLHttpRequest()
+              cy.window().then((win) => {
+                const xhr = new win.XMLHttpRequest()
 
-            xhr.open('GET', '/users?a=b')
-            xhr.send()
+                xhr.open('GET', '/users?a=b')
+                xhr.send()
+              })
+
+              cy.wait('@getUrl')
+            },
+            experimental: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                expect(req.query.a).to.eq('b')
+                req.query.c = 'd'
+
+                expect(req.url).to.eq('http://localhost:3500/users?a=b&c=d')
+              }).as('getUrl')
+
+              sendXhrFromAut({ url: '/users?a=b' })
+
+              cy.wait('@getUrl')
+            },
           })
-
-          cy.wait('@getUrl')
         })
 
         // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23407
         it('by doing both', { retries: 15 }, () => {
-          cy.intercept({ url: '/users*' }, (req) => {
-            req.query = {
-              a: 'b',
-            }
+          byDriver({
+            legacy: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                req.query = {
+                  a: 'b',
+                }
 
-            expect(req.query.a).to.eq('b')
-            req.query.c = 'd'
+                expect(req.query.a).to.eq('b')
+                req.query.c = 'd'
 
-            expect(req.url).to.eq('http://localhost:3500/users?a=b&c=d')
-          }).as('getUrl')
+                expect(req.url).to.eq('http://localhost:3500/users?a=b&c=d')
+              }).as('getUrl')
 
-          cy.window().then((win) => {
-            const xhr = new win.XMLHttpRequest()
+              cy.window().then((win) => {
+                const xhr = new win.XMLHttpRequest()
 
-            xhr.open('GET', '/users?someKey=someValue')
-            xhr.send()
+                xhr.open('GET', '/users?someKey=someValue')
+                xhr.send()
+              })
+
+              cy.wait('@getUrl')
+            },
+            experimental: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                req.query = {
+                  a: 'b',
+                }
+
+                expect(req.query.a).to.eq('b')
+                req.query.c = 'd'
+
+                expect(req.url).to.eq('http://localhost:3500/users?a=b&c=d')
+              }).as('getUrl')
+
+              sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+              cy.wait('@getUrl')
+            },
           })
-
-          cy.wait('@getUrl')
         })
 
         // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23414
         it('by deleting query member', { retries: 15 }, () => {
-          cy.intercept({ url: '/users*' }, (req) => {
-            req.query = {
-              a: 'b',
-              c: 'd',
-            }
+          byDriver({
+            legacy: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                req.query = {
+                  a: 'b',
+                  c: 'd',
+                }
 
-            delete req.query.c
+                delete req.query.c
 
-            expect(req.url).to.eq('http://localhost:3500/users?a=b')
-          }).as('getUrl')
+                expect(req.url).to.eq('http://localhost:3500/users?a=b')
+              }).as('getUrl')
 
-          cy.window().then((win) => {
-            const xhr = new win.XMLHttpRequest()
+              cy.window().then((win) => {
+                const xhr = new win.XMLHttpRequest()
 
-            xhr.open('GET', '/users?someKey=someValue')
-            xhr.send()
+                xhr.open('GET', '/users?someKey=someValue')
+                xhr.send()
+              })
+
+              cy.wait('@getUrl')
+            },
+            experimental: () => {
+              cy.intercept({ url: '/users*' }, (req) => {
+                req.query = {
+                  a: 'b',
+                  c: 'd',
+                }
+
+                delete req.query.c
+
+                expect(req.url).to.eq('http://localhost:3500/users?a=b')
+              }).as('getUrl')
+
+              sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+              cy.wait('@getUrl')
+            },
           })
-
-          cy.wait('@getUrl')
         })
 
         context('by setting new url', () => {
           // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23415
           it('absolute path', { retries: 15 }, () => {
-            cy.intercept({ url: '/users*' }, (req) => {
-              req.url = 'http://localhost:3500/users?a=b'
+            byDriver({
+              legacy: () => {
+                cy.intercept({ url: '/users*' }, (req) => {
+                  req.url = 'http://localhost:3500/users?a=b'
 
-              expect(req.query).to.deep.eq({ a: 'b' })
-            }).as('getUrl')
+                  expect(req.query).to.deep.eq({ a: 'b' })
+                }).as('getUrl')
 
-            cy.window().then((win) => {
-              const xhr = new win.XMLHttpRequest()
+                cy.window().then((win) => {
+                  const xhr = new win.XMLHttpRequest()
 
-              xhr.open('GET', '/users?someKey=someValue')
-              xhr.send()
+                  xhr.open('GET', '/users?someKey=someValue')
+                  xhr.send()
+                })
+
+                cy.wait('@getUrl')
+              },
+              experimental: () => {
+                cy.intercept({ url: '/users*' }, (req) => {
+                  req.url = 'http://localhost:3500/users?a=b'
+
+                  expect(req.query).to.deep.eq({ a: 'b' })
+                }).as('getUrl')
+
+                sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+                cy.wait('@getUrl')
+              },
             })
-
-            cy.wait('@getUrl')
           })
 
           // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23433
           it('relative path', { retries: 15 }, () => {
-            cy.intercept({ url: '/users*' }, (req) => {
-              req.url = '/users?a=b'
+            byDriver({
+              legacy: () => {
+                cy.intercept({ url: '/users*' }, (req) => {
+                  req.url = '/users?a=b'
 
-              expect(req.query).to.deep.eq({ a: 'b' })
-              expect(req.url).to.eq('http://localhost:3500/users?a=b')
-            }).as('getUrl')
+                  expect(req.query).to.deep.eq({ a: 'b' })
+                  expect(req.url).to.eq('http://localhost:3500/users?a=b')
+                }).as('getUrl')
 
-            cy.window().then((win) => {
-              const xhr = new win.XMLHttpRequest()
+                cy.window().then((win) => {
+                  const xhr = new win.XMLHttpRequest()
 
-              xhr.open('GET', '/users?someKey=someValue')
-              xhr.send()
+                  xhr.open('GET', '/users?someKey=someValue')
+                  xhr.send()
+                })
+
+                cy.wait('@getUrl')
+              },
+              experimental: () => {
+                cy.intercept({ url: '/users*' }, (req) => {
+                  req.url = '/users?a=b'
+
+                  expect(req.query).to.deep.eq({ a: 'b' })
+                  expect(req.url).to.eq('http://localhost:3500/users?a=b')
+                }).as('getUrl')
+
+                sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+                cy.wait('@getUrl')
+              },
             })
-
-            cy.wait('@getUrl')
           })
 
           // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23434
           it('empty string', { retries: 15 }, () => {
-            cy.intercept({ url: '/users*' }, (req) => {
-              req.url = ''
+            byDriver({
+              legacy: () => {
+                cy.intercept({ url: '/users*' }, (req) => {
+                  req.url = ''
 
-              expect(req.query).to.deep.eq({})
-            }).as('getUrl')
+                  expect(req.query).to.deep.eq({})
+                }).as('getUrl')
 
-            cy.window().then((win) => {
-              const xhr = new win.XMLHttpRequest()
+                cy.window().then((win) => {
+                  const xhr = new win.XMLHttpRequest()
 
-              xhr.open('GET', '/users?someKey=someValue')
-              xhr.send()
+                  xhr.open('GET', '/users?someKey=someValue')
+                  xhr.send()
+                })
+
+                cy.wait('@getUrl')
+              },
+              experimental: () => {
+                cy.intercept({ url: '/users*' }, (req) => {
+                  req.url = ''
+
+                  expect(req.query).to.deep.eq({})
+                }).as('getUrl')
+
+                sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+                cy.wait('@getUrl')
+              },
             })
-
-            cy.wait('@getUrl')
           })
         })
 
         context('throwing errors correctly', () => {
           // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23423
           it('defineproperty', { retries: 15 }, (done) => {
-            cy.on('fail', (err) => {
-              expect(err.message).to.eq('`defineProperty()` is not allowed.')
+            byDriver({
+              legacy: () => {
+                cy.on('fail', (err) => {
+                  expect(err.message).to.eq('`defineProperty()` is not allowed.')
 
-              done()
+                  done()
+                })
+
+                cy.intercept({ url: '/users*' }, (req) => {
+                  Object.defineProperty(req.query, 'key', {
+                    enumerable: false,
+                    configurable: false,
+                    writable: false,
+                    value: 'static',
+                  })
+
+                  expect(req.query).to.deep.eq({})
+                }).as('getUrl')
+
+                cy.window().then((win) => {
+                  const xhr = new win.XMLHttpRequest()
+
+                  xhr.open('GET', '/users?someKey=someValue')
+                  xhr.send()
+                })
+
+                cy.wait('@getUrl')
+              },
+              experimental: () => {
+                cy.on('fail', (err) => {
+                  expect(err.message).to.eq('`defineProperty()` is not allowed.')
+
+                  done()
+                })
+
+                cy.intercept({ url: '/users*' }, (req) => {
+                  Object.defineProperty(req.query, 'key', {
+                    enumerable: false,
+                    configurable: false,
+                    writable: false,
+                    value: 'static',
+                  })
+
+                  expect(req.query).to.deep.eq({})
+                }).as('getUrl')
+
+                sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+                cy.wait('@getUrl')
+              },
             })
-
-            cy.intercept({ url: '/users*' }, (req) => {
-              Object.defineProperty(req.query, 'key', {
-                enumerable: false,
-                configurable: false,
-                writable: false,
-                value: 'static',
-              })
-
-              expect(req.query).to.deep.eq({})
-            }).as('getUrl')
-
-            cy.window().then((win) => {
-              const xhr = new win.XMLHttpRequest()
-
-              xhr.open('GET', '/users?someKey=someValue')
-              xhr.send()
-            })
-
-            cy.wait('@getUrl')
           })
 
           // TODO: fix flaky test https://github.com/cypress-io/cypress/issues/23147
           it('setPrototypeOf', { retries: 15 }, (done) => {
-            cy.on('fail', (err) => {
-              expect(err.message).to.eq('`setPrototypeOf()` is not allowed.')
+            byDriver({
+              legacy: () => {
+                cy.on('fail', (err) => {
+                  expect(err.message).to.eq('`setPrototypeOf()` is not allowed.')
 
-              done()
+                  done()
+                })
+
+                cy.intercept({ url: '/users*' }, (req) => {
+                  Object.setPrototypeOf(req.query, null)
+
+                  expect(req.query).to.deep.eq({})
+                }).as('getUrl')
+
+                cy.window().then((win) => {
+                  const xhr = new win.XMLHttpRequest()
+
+                  xhr.open('GET', '/users?someKey=someValue')
+                  xhr.send()
+                })
+
+                cy.wait('@getUrl')
+              },
+              experimental: () => {
+                cy.on('fail', (err) => {
+                  expect(err.message).to.eq('`setPrototypeOf()` is not allowed.')
+
+                  done()
+                })
+
+                cy.intercept({ url: '/users*' }, (req) => {
+                  Object.setPrototypeOf(req.query, null)
+
+                  expect(req.query).to.deep.eq({})
+                }).as('getUrl')
+
+                sendXhrFromAut({ url: '/users?someKey=someValue' })
+
+                cy.wait('@getUrl')
+              },
             })
-
-            cy.intercept({ url: '/users*' }, (req) => {
-              Object.setPrototypeOf(req.query, null)
-
-              expect(req.query).to.deep.eq({})
-            }).as('getUrl')
-
-            cy.window().then((win) => {
-              const xhr = new win.XMLHttpRequest()
-
-              xhr.open('GET', '/users?someKey=someValue')
-              xhr.send()
-            })
-
-            cy.wait('@getUrl')
           })
         })
       })
@@ -641,47 +987,95 @@ describe('network stubbing', { retries: 15 }, function () {
         ['application/vnd.api+json', '{}'],
       ].forEach(([contentType, expectedBody]) => {
         it(`automatically parses ${contentType} request bodies`, function () {
-          const p = Promise.defer()
+          byDriver({
+            legacy: () => {
+              const p = Promise.defer()
 
-          cy.intercept({ method: 'POST', url: '/post-only' }, (req) => {
-            expect(req.headers['content-type']).to.eq(contentType)
-            expect(req.body).to.deep.eq({ foo: 'bar' })
+              cy.intercept({ method: 'POST', url: '/post-only' }, (req) => {
+                expect(req.headers['content-type']).to.eq(contentType)
+                expect(req.body).to.deep.eq({ foo: 'bar' })
 
-            p.resolve()
-          }).as('post')
-          .then(() => {
-            return $.ajax({
-              url: '/post-only',
-              method: 'POST',
-              contentType,
-              data: JSON.stringify({ foo: 'bar' }),
-            })
-          }).then((responseText) => {
-            expect(responseText).to.include(`request body:<br>${expectedBody}`)
+                p.resolve()
+              }).as('post')
+              .then(() => {
+                return $.ajax({
+                  url: '/post-only',
+                  method: 'POST',
+                  contentType,
+                  data: JSON.stringify({ foo: 'bar' }),
+                })
+              }).then((responseText) => {
+                expect(responseText).to.include(`request body:<br>${expectedBody}`)
 
-            return p
+                return p
+              })
+              .wait('@post').its('request.body').should('deep.eq', { foo: 'bar' })
+            },
+            experimental: () => {
+              const p = Promise.defer()
+
+              cy.intercept({ method: 'POST', url: '/post-only' }, (req) => {
+                expect(req.headers['content-type']).to.eq(contentType)
+                expect(req.body).to.deep.eq({ foo: 'bar' })
+
+                p.resolve()
+              }).as('post')
+
+              xhrFromAut({
+                url: '/post-only',
+                method: 'POST',
+                headers: { 'content-type': contentType },
+                body: JSON.stringify({ foo: 'bar' }),
+              }).then(({ body }) => {
+                expect(body).to.include(`request body:<br>${expectedBody}`)
+
+                return p
+              })
+              .wait('@post').its('request.body').should('deep.eq', { foo: 'bar' })
+            },
           })
-          .wait('@post').its('request.body').should('deep.eq', { foo: 'bar' })
         })
       })
 
       it('doesn\'t automatically parse JSON request bodies if content-type is wrong', function () {
-        const p = Promise.defer()
+        byDriver({
+          legacy: () => {
+            const p = Promise.defer()
 
-        cy.intercept({ method: 'POST', url: '/post-only' }, (req) => {
-          expect(req.body).to.deep.eq(JSON.stringify({ foo: 'bar' }))
+            cy.intercept({ method: 'POST', url: '/post-only' }, (req) => {
+              expect(req.body).to.deep.eq(JSON.stringify({ foo: 'bar' }))
 
-          p.resolve()
-        }).as('post')
-        .then(() => {
-          return $.ajax({
-            url: '/post-only',
-            method: 'POST',
-            contentType: 'text/html',
-            data: JSON.stringify({ foo: 'bar' }),
-          })
-        }).wrap(p)
-        .wait('@post').its('request.body').should('eq', JSON.stringify({ foo: 'bar' }))
+              p.resolve()
+            }).as('post')
+            .then(() => {
+              return $.ajax({
+                url: '/post-only',
+                method: 'POST',
+                contentType: 'text/html',
+                data: JSON.stringify({ foo: 'bar' }),
+              })
+            }).wrap(p)
+            .wait('@post').its('request.body').should('eq', JSON.stringify({ foo: 'bar' }))
+          },
+          experimental: () => {
+            const p = Promise.defer()
+
+            cy.intercept({ method: 'POST', url: '/post-only' }, (req) => {
+              expect(req.body).to.deep.eq(JSON.stringify({ foo: 'bar' }))
+
+              p.resolve()
+            }).as('post')
+
+            xhrFromAut({
+              url: '/post-only',
+              method: 'POST',
+              headers: { 'content-type': 'text/html' },
+              body: JSON.stringify({ foo: 'bar' }),
+            })
+            .wrap(p)
+            .wait('@post').its('request.body').should('eq', JSON.stringify({ foo: 'bar' }))
+          },
+        })
       })
 
       it('sets body to string if JSON is malformed', function () {

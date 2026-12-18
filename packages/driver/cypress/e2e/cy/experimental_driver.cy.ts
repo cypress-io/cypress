@@ -1,7 +1,4 @@
-// set for the whole run by CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER, so this spec runs in both the default and experimental-driver runs
-const experimentalDriver = Cypress.config('experimentalDriver' as keyof Cypress.Config) === true
-const itWithExperimentalDriver = experimentalDriver ? it : it.skip
-const itWithLegacyDriver = experimentalDriver ? it.skip : it
+import { itExperimentalDriverOnly, itLegacyDriverOnly } from '../../support/driver'
 
 describe('driver basics', () => {
   beforeEach(() => {
@@ -71,7 +68,7 @@ describe('cross-origin AUT', () => {
     cy.get('#cross-origin-link').click()
   })
 
-  itWithExperimentalDriver('runs queries, actions and assertions without cy.origin', () => {
+  itExperimentalDriverOnly('runs queries, actions and assertions without cy.origin', () => {
     cy.url().should('eq', 'http://www.foobar.com:3500/fixtures/experimental-driver.html')
 
     cy.get('#increment').click()
@@ -82,7 +79,7 @@ describe('cross-origin AUT', () => {
     cy.contains('li', 'Two').should('have.class', 'two')
   })
 
-  itWithLegacyDriver('needs cy.origin with the legacy driver', (done) => {
+  itLegacyDriverOnly('needs cy.origin with the legacy driver', (done) => {
     cy.on('fail', (err) => {
       expect(err.message).to.include('but the application is at origin `http://www.foobar.com:3500`')
 
@@ -98,11 +95,11 @@ describe('legacy driver: iframes in the AUT', () => {
     cy.visit('http://localhost:3500/fixtures/experimental-driver-frames.html')
   })
 
-  itWithLegacyDriver('reaches a same-origin iframe only through its contentDocument', () => {
+  itLegacyDriverOnly('reaches a same-origin iframe only through its contentDocument', () => {
     cy.get('#same').its('0.contentDocument.body').find('#label').should('have.text', 'same-origin')
   })
 
-  itWithLegacyDriver('cannot reach a cross-origin iframe', (done) => {
+  itLegacyDriverOnly('cannot reach a cross-origin iframe', (done) => {
     cy.on('fail', (err) => {
       expect(err.message).to.include('contentDocument')
       done()
@@ -113,7 +110,7 @@ describe('legacy driver: iframes in the AUT', () => {
 })
 
 describe('legacy driver: experimental driver queries', () => {
-  itWithLegacyDriver('does not register .tab() or .frame()', () => {
+  itLegacyDriverOnly('does not register .tab() or .frame()', () => {
     expect('tab' in cy, 'cy.tab').to.be.false
     expect('frame' in cy, 'cy.frame').to.be.false
     expect('frame' in cy.wrap(null), '.frame() on a chain').to.be.false

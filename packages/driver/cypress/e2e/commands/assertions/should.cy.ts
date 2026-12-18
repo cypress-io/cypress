@@ -1,6 +1,29 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver, isExperimentalDriver } from '../../../support/driver'
 
 const { $, _ } = Cypress
+
+const appendToAut = (html: string) => {
+  cy.get('body').evaluate({ args: html }, ([body]: HTMLElement[], html: string) => {
+    body.insertAdjacentHTML('beforeend', html)
+  })
+}
+
+// Has the page add a class or set the id of the element `selector` finds once `delay` ms have passed,
+// in place of a change made from a `command:retry` listener, which can't reach the AUT
+const changeLater = (selector: string, delay: number, change: { addClass?: string, id?: string }) => {
+  cy.get(selector, { log: false }).evaluate({ args: { delay, change }, log: false }, ([el]: HTMLElement[], { delay, change }: { delay: number, change: { addClass?: string, id?: string } }) => {
+    setTimeout(() => {
+      if (change.addClass) {
+        el.classList.add(change.addClass)
+      }
+
+      if (change.id) {
+        el.id = change.id
+      }
+    }, delay)
+  })
+}
 
 interface CapturedCommand {
   name: string | null
@@ -80,24 +103,43 @@ describe('src/cy/commands/assertions', () => {
     })
 
     it('works with jquery chai', () => {
-      const div = $('<div class=\'foo\' num=\'777\'>asdf</div>')
+      byDriver({
+        legacy: () => {
+          const div = $('<div class=\'foo\' num=\'777\'>asdf</div>')
 
-      cy.$$('body').append(div)
+          cy.$$('body').append(div)
 
-      cy
-      .get('div.foo')
-      .should('have.class', 'foo')
-      .and('match', div)
-      .and('match', div[0])
-      .and('not.match', 'span')
-      .and('have.attr', 'num', 777)
-      .then(($div) => {
-        expect($div).to.match(div)
-        expect($div).to.match([div[0]])
-        expect($div).to.match((index, element) => element.classList.contains('foo'))
-        expect($div).not.to.match((index, element) => element.id === 'missing')
+          cy
+          .get('div.foo')
+          .should('have.class', 'foo')
+          .and('match', div)
+          .and('match', div[0])
+          .and('not.match', 'span')
+          .and('have.attr', 'num', 777)
+          .then(($div) => {
+            expect($div).to.match(div)
+            expect($div).to.match([div[0]])
+            expect($div).to.match((index, element) => element.classList.contains('foo'))
+            expect($div).not.to.match((index, element) => element.id === 'missing')
 
-        $div.remove()
+            $div.remove()
+          })
+        },
+        experimental: () => {
+          appendToAut('<div class=\'foo\' num=\'777\'>asdf</div>')
+
+          // NOTE: `match` can't take an element, an array of them or a predicate here, since the element is
+          // in the AUT, so this matches selectors
+          cy
+          .get('div.foo')
+          .should('have.class', 'foo')
+          .and('match', 'div.foo')
+          .and('match', '[num="777"]')
+          .and('not.match', 'span')
+          .and('have.attr', 'num', 777)
+
+          cy.get('div.foo').evaluate(([div]) => div.remove())
+        },
       })
     })
 
@@ -109,27 +151,47 @@ describe('src/cy/commands/assertions', () => {
     })
 
     it('skips over utility commands', () => {
-      cy.on('command:retry', _.after(2, () => {
-        cy.$$('div:first').addClass('foo')
-      }))
+      byDriver({
+        legacy: () => {
+          cy.on('command:retry', _.after(2, () => {
+            cy.$$('div:first').addClass('foo')
+          }))
 
-      cy.on('command:retry', _.after(4, () => {
-        cy.$$('div:first').attr('id', 'bar')
-      }))
+          cy.on('command:retry', _.after(4, () => {
+            cy.$$('div:first').attr('id', 'bar')
+          }))
 
-      cy.get('div:first').should('have.class', 'foo').debug().and('have.id', 'bar')
+          cy.get('div:first').should('have.class', 'foo').debug().and('have.id', 'bar')
+        },
+        experimental: () => {
+          changeLater('div:first', 200, { addClass: 'foo' })
+          changeLater('div:first', 400, { id: 'bar' })
+
+          cy.get('div:first').should('have.class', 'foo').debug().and('have.id', 'bar')
+        },
+      })
     })
 
     it('skips over aliasing', () => {
-      cy.on('command:retry', _.after(2, () => {
-        cy.$$('div:first').addClass('foo')
-      }))
+      byDriver({
+        legacy: () => {
+          cy.on('command:retry', _.after(2, () => {
+            cy.$$('div:first').addClass('foo')
+          }))
 
-      cy.on('command:retry', _.after(4, () => {
-        cy.$$('div:first').attr('id', 'bar')
-      }))
+          cy.on('command:retry', _.after(4, () => {
+            cy.$$('div:first').attr('id', 'bar')
+          }))
 
-      cy.get('div:first').as('div').should('have.class', 'foo').debug().and('have.id', 'bar')
+          cy.get('div:first').as('div').should('have.class', 'foo').debug().and('have.id', 'bar')
+        },
+        experimental: () => {
+          changeLater('div:first', 200, { addClass: 'foo' })
+          changeLater('div:first', 400, { id: 'bar' })
+
+          cy.get('div:first').as('div').should('have.class', 'foo').debug().and('have.id', 'bar')
+        },
+      })
     })
 
     it('can change the subject', () => {
@@ -139,7 +201,14 @@ describe('src/cy/commands/assertions', () => {
     })
 
     it('changes the subject with chai-jquery', () => {
-      cy.$$('input:first').attr('id', 'input')
+      byDriver({
+        legacy: () => {
+          cy.$$('input:first').attr('id', 'input')
+        },
+        experimental: () => {
+          cy.get('input:first').invoke('setAttribute', 'id', 'input')
+        },
+      })
 
       cy.get('input:first').should('have.attr', 'id').should('eq', 'input')
     })
@@ -211,27 +280,48 @@ describe('src/cy/commands/assertions', () => {
 
     describe('function argument', () => {
       it('waits until function is true', () => {
-        const button = cy.$$('button:first')
+        byDriver({
+          legacy: () => {
+            const button = cy.$$('button:first')
 
-        cy.on('command:retry', _.after(2, () => {
-          button.addClass('ready')
-        }))
+            cy.on('command:retry', _.after(2, () => {
+              button.addClass('ready')
+            }))
 
-        cy.get('button:first').should(($button) => {
-          expect($button).to.have.class('ready')
-        })
-        .then(() => {
-          expect(testCommands()).to.eql([
-            { name: 'visit', snapshots: 1, retries: 0 },
-            // cy.get() has 2 snapshots, 1 for itself, and 1
-            // for the .should(...) assertion.
+            cy.get('button:first').should(($button) => {
+              expect($button).to.have.class('ready')
+            })
+            .then(() => {
+              expect(testCommands()).to.eql([
+                { name: 'visit', snapshots: 1, retries: 0 },
+                // cy.get() has 2 snapshots, 1 for itself, and 1
+                // for the .should(...) assertion.
 
-            // TODO: Investigate whether or not the 2 commands are
-            // snapshotted at the same time. If there's no tick between
-            // them, we could reuse the snapshots
-            { name: 'get', snapshots: 2, retries: 2 },
-            { name: 'then', snapshots: 0, retries: 0 },
-          ])
+                // TODO: Investigate whether or not the 2 commands are
+                // snapshotted at the same time. If there's no tick between
+                // them, we could reuse the snapshots
+                { name: 'get', snapshots: 2, retries: 2 },
+                { name: 'then', snapshots: 0, retries: 0 },
+              ])
+            })
+          },
+          experimental: () => {
+            changeLater('button:first', 200, { addClass: 'ready' })
+
+            // `.should()` can't take a callback for an element subject, so the same check is an assertion string
+            cy.get('button:first').should('have.class', 'ready')
+            .then(() => {
+              expect(testCommands()).to.containSubset([
+                { name: 'visit', snapshots: 1, retries: 0 },
+                { name: 'get', snapshots: 0, retries: 0 },
+                { name: 'evaluate', snapshots: 0 },
+                // cy.get() has 2 snapshots, 1 for itself, and 1
+                // for the .should(...) assertion.
+                { name: 'get', snapshots: 2, retries: (r) => r > 0 },
+                { name: 'then', snapshots: 0, retries: 0 },
+              ])
+            })
+          },
         })
       })
 
@@ -251,54 +341,97 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('logs two assertions', () => {
-        _.delay(() => {
-          cy.$$('body').addClass('foo')
-        }, Math.random() * 300)
+        byDriver({
+          legacy: () => {
+            _.delay(() => {
+              cy.$$('body').addClass('foo')
+            }, Math.random() * 300)
 
-        _.delay(() => {
-          cy.$$('body').prop('id', 'bar')
-        }, Math.random() * 300)
+            _.delay(() => {
+              cy.$$('body').prop('id', 'bar')
+            }, Math.random() * 300)
 
-        cy
-        .get('body').should(($body) => {
-          expect($body).to.have.class('foo')
+            cy
+            .get('body').should(($body) => {
+              expect($body).to.have.class('foo')
 
-          expect($body).to.have.id('bar')
-        }).then(function () {
-          cy.$$('body').removeClass('foo').removeAttr('id')
+              expect($body).to.have.id('bar')
+            }).then(function () {
+              cy.$$('body').removeClass('foo').removeAttr('id')
 
-          assertLogLength(this.logs, 3)
+              assertLogLength(this.logs, 3)
 
-          // the messages should have been updated to reflect
-          // the current state of the <body> element
-          expect(this.logs[1].get('message')).to.eq('expected **<body#bar.foo>** to have class **foo**')
+              // the messages should have been updated to reflect
+              // the current state of the <body> element
+              expect(this.logs[1].get('message')).to.eq('expected **<body#bar.foo>** to have class **foo**')
 
-          expect(this.logs[2].get('message')).to.eq('expected **<body#bar.foo>** to have id **bar**')
+              expect(this.logs[2].get('message')).to.eq('expected **<body#bar.foo>** to have id **bar**')
+            })
+          },
+          experimental: () => {
+            changeLater('body', Math.random() * 300, { addClass: 'foo' })
+            changeLater('body', Math.random() * 300, { id: 'bar' })
+
+            // `.should()` can't take a callback for an element subject, so the same checks are assertion strings
+            cy
+            .get('body').should('have.class', 'foo').and('have.id', 'bar').then(function () {
+              assertLogLength(this.logs, 3)
+
+              // the messages should have been updated to reflect
+              // the current state of the <body> element
+              expect(this.logs[1].get('message')).to.eq('expected **<body#bar.foo>** to have class **foo**')
+
+              expect(this.logs[2].get('message')).to.eq('expected **<body#bar.foo>** to have id **bar**')
+            })
+          },
         })
       })
 
       it('logs assertions as children even if subject is different', () => {
-        _.delay(() => {
-          cy.$$('body').addClass('foo')
-        }, Math.random() * 300)
+        byDriver({
+          legacy: () => {
+            _.delay(() => {
+              cy.$$('body').addClass('foo')
+            }, Math.random() * 300)
 
-        _.delay(() => {
-          cy.$$('body').prop('id', 'bar')
-        }, Math.random() * 300)
+            _.delay(() => {
+              cy.$$('body').prop('id', 'bar')
+            }, Math.random() * 300)
 
-        cy
-        .get('body').should(($body) => {
-          expect($body.attr('class')).to.match(/foo/)
+            cy
+            .get('body').should(($body) => {
+              expect($body.attr('class')).to.match(/foo/)
 
-          expect($body.attr('id')).to.include('bar')
-        }).then(function () {
-          cy.$$('body').removeClass('foo').removeAttr('id')
+              expect($body.attr('id')).to.include('bar')
+            }).then(function () {
+              cy.$$('body').removeClass('foo').removeAttr('id')
 
-          const types = _.map(this.logs, (l) => l.get('type'))
+              const types = _.map(this.logs, (l) => l.get('type'))
 
-          expect(types).to.deep.eq(['parent', 'child', 'child'])
+              expect(types).to.deep.eq(['parent', 'child', 'child'])
 
-          assertLogLength(this.logs, 4)
+              assertLogLength(this.logs, 4)
+            })
+          },
+          experimental: () => {
+            changeLater('body', Math.random() * 300, { addClass: 'foo' })
+            changeLater('body', Math.random() * 300, { id: 'bar' })
+
+            // `.should()` can't take a callback for an element subject, so the callback gets values read from it
+            cy
+            .get('body').evaluate(([body]) => ({ className: body.className, id: body.id })).should(({ className, id }) => {
+              expect(className).to.match(/foo/)
+
+              expect(id).to.include('bar')
+            }).then(function () {
+              const types = _.map(this.logs.filter((l) => l.get('name') !== 'evaluate'), (l) => l.get('type'))
+
+              expect(types).to.deep.eq(['parent', 'child', 'child'])
+
+              // one more log than the legacy body for `.evaluate()`
+              assertLogLength(this.logs, 5)
+            })
+          },
         })
       })
 
@@ -333,30 +466,54 @@ describe('src/cy/commands/assertions', () => {
           done()
         })
 
-        cy.window().should((win) => {
-          // @ts-expect-error - any command triggers the error, so the message type doesn't matter here
-          cy.log(win)
+        byDriver({
+          legacy: () => {
+            cy.window().should((win) => {
+              // @ts-expect-error - any command triggers the error, so the message type doesn't matter here
+              cy.log(win)
+            })
+          },
+          experimental: () => {
+            // `.should()` can't take a callback for the window locator, so this uses a value subject
+            cy.wrap({}).should(() => {
+              cy.log('subject')
+            })
+          },
         })
       })
 
       context('remote jQuery instances', () => {
         beforeEach(function () {
-          this.remoteWindow = cy.state('window')
+          byDriver({
+            legacy: () => {
+              this.remoteWindow = cy.state('window')
+            },
+            experimental: () => {
+              // NOTE: the AUT is cross-origin, so its window, and the jQuery on it, can't be read
+            },
+          })
         })
 
         it('yields the remote jQuery instance', function () {
-          let fn
+          byDriver({
+            legacy: () => {
+              let fn
 
-          this.remoteWindow.$.fn.__foobar = (fn = function () {})
+              this.remoteWindow.$.fn.__foobar = (fn = function () {})
 
-          cy
-          .get('input:first').should(function ($input: JQuery & { __foobar?: unknown }) {
-            const isInstanceOf = Cypress.utils.isInstanceOf($input, this.remoteWindow.$)
-            const hasProp = $input.__foobar === fn
+              cy
+              .get('input:first').should(function ($input: JQuery & { __foobar?: unknown }) {
+                const isInstanceOf = Cypress.utils.isInstanceOf($input, this.remoteWindow.$)
+                const hasProp = $input.__foobar === fn
 
-            expect(isInstanceOf).to.be.true
+                expect(isInstanceOf).to.be.true
 
-            expect(hasProp).to.to.true
+                expect(hasProp).to.to.true
+              })
+            },
+            experimental: () => {
+              // NOTE: commands yield a locator rather than a jQuery object, so there's no remote jQuery instance
+            },
           })
         })
       })
@@ -364,13 +521,24 @@ describe('src/cy/commands/assertions', () => {
 
     describe('not.exist', () => {
       it('resolves eventually not exist', () => {
-        const button = cy.$$('button:first')
+        byDriver({
+          legacy: () => {
+            const button = cy.$$('button:first')
 
-        cy.on('command:retry', _.after(3, _.once(() => {
-          button.remove()
-        })))
+            cy.on('command:retry', _.after(3, _.once(() => {
+              button.remove()
+            })))
 
-        cy.get('button:first').click().should('not.exist')
+            cy.get('button:first').click().should('not.exist')
+          },
+          experimental: () => {
+            cy.get('button:first', { log: false }).evaluate({ log: false }, ([button]) => {
+              button.addEventListener('click', () => setTimeout(() => button.remove(), 200), { once: true })
+            })
+
+            cy.get('button:first').click().should('not.exist')
+          },
+        })
 
         cy.then(function () {
           assertLogLength(this.logs, 3)
@@ -413,9 +581,18 @@ describe('src/cy/commands/assertions', () => {
 
     describe('have.length', () => {
       it('allows valid string numbers', () => {
-        const { length } = cy.$$('button')
+        byDriver({
+          legacy: () => {
+            const { length } = cy.$$('button')
 
-        cy.get('button').should('have.length', `${length}`)
+            cy.get('button').should('have.length', `${length}`)
+          },
+          experimental: () => {
+            cy.get('button').evaluate((buttons) => buttons.length).then((length) => {
+              cy.get('button').should('have.length', `${length}`)
+            })
+          },
+        })
       })
 
       it('throws when should(\'have.length\') isnt a number', (done) => {
@@ -495,9 +672,16 @@ describe('src/cy/commands/assertions', () => {
 
     describe('have.class', () => {
       it('snapshots and ends the assertion after retrying', () => {
-        cy.on('command:retry', _.after(3, () => {
-          cy.$$('#foo').addClass('active')
-        }))
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(3, () => {
+              cy.$$('#foo').addClass('active')
+            }))
+          },
+          experimental: () => {
+            changeLater('#foo', 200, { addClass: 'active' })
+          },
+        })
 
         cy.contains('foo').should('have.class', 'active').then(function () {
           const { lastLog } = this
@@ -512,13 +696,20 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('retries assertion until true', () => {
-        const button = cy.$$('button:first')
+        byDriver({
+          legacy: () => {
+            const button = cy.$$('button:first')
 
-        const retry = _.after(3, () => {
-          button.addClass('new-class')
+            const retry = _.after(3, () => {
+              button.addClass('new-class')
+            })
+
+            cy.on('command:retry', retry)
+          },
+          experimental: () => {
+            changeLater('button:first', 200, { addClass: 'new-class' })
+          },
         })
-
-        cy.on('command:retry', retry)
 
         cy.get('button:first').should('have.class', 'new-class')
       })
@@ -691,18 +882,33 @@ describe('src/cy/commands/assertions', () => {
       it('throws when the subject eventually isnt in the DOM', function (done) {
         cy.timeout(200)
 
-        const button = cy.$$('button:first')
+        byDriver({
+          legacy: () => {
+            const button = cy.$$('button:first')
 
-        cy.on('command:retry', _.after(2, _.once(() => {
-          button.addClass('foo').remove()
-        })))
+            cy.on('command:retry', _.after(2, _.once(() => {
+              button.addClass('foo').remove()
+            })))
+          },
+          experimental: () => {
+            cy.get('button:first', { log: false }).evaluate({ log: false }, ([button]) => {
+              button.addEventListener('click', () => {
+                setTimeout(() => {
+                  button.classList.add('foo')
+                  button.remove()
+                }, 50)
+              }, { once: true })
+            })
+          },
+        })
 
         cy.on('fail', (err) => {
           const names = _.invokeMap(this.logs, 'get', 'name')
 
           // should is present here due to the retry
           expect(names).to.deep.eq(['get', 'click', 'assert'])
-          expect(err.message).to.include('`cy.should()` failed because the page updated')
+          // a locator finds the elements again for each attempt, so the removed button is one it can't find
+          expect(err.message).to.include(isExperimentalDriver() ? 'Expected to find element: `button:first`, but never found it.' : '`cy.should()` failed because the page updated')
 
           done()
         })
@@ -866,37 +1072,74 @@ describe('src/cy/commands/assertions', () => {
     }
 
     beforeEach(() => {
-      cy.$$('body').append(`
-        <div id="4567" num="777" data-num="222" data-yes="true" data-no="false" data-nil="null">123</div>
-        <input id="typed-input" value="12345">
-        <progress id="typed-progress" value="0.72"></progress>
-        <meter id="typed-meter" min="0" max="100" value="50"></meter>
-        <ul><li id="typed-li" value="3">li</li></ul>
-        <span class="typed-span">a</span><span class="typed-span">b</span>
-      `)
+      byDriver({
+        legacy: () => {
+          cy.$$('body').append(`
+            <div id="4567" num="777" data-num="222" data-yes="true" data-no="false" data-nil="null">123</div>
+            <input id="typed-input" value="12345">
+            <progress id="typed-progress" value="0.72"></progress>
+            <meter id="typed-meter" min="0" max="100" value="50"></meter>
+            <ul><li id="typed-li" value="3">li</li></ul>
+            <span class="typed-span">a</span><span class="typed-span">b</span>
+          `)
+        },
+        experimental: () => {
+          appendToAut(`
+            <div id="4567" num="777" data-num="222" data-yes="true" data-no="false" data-nil="null">123</div>
+            <input id="typed-input" value="12345">
+            <progress id="typed-progress" value="0.72"></progress>
+            <meter id="typed-meter" min="0" max="100" value="50"></meter>
+            <ul><li id="typed-li" value="3">li</li></ul>
+            <span class="typed-span">a</span><span class="typed-span">b</span>
+          `)
+        },
+      })
     })
 
     // https://github.com/cypress-io/cypress/issues/7314
     describe('number values', () => {
       it('attr accepts a number', () => {
-        expect(cy.$$('[id="4567"]')).to.have.attr('num', 777)
-        expect(cy.$$('[id="4567"]')).not.to.have.attr('num', 778)
+        byDriver({
+          legacy: () => {
+            expect(cy.$$('[id="4567"]')).to.have.attr('num', 777)
+            expect(cy.$$('[id="4567"]')).not.to.have.attr('num', 778)
+          },
+          experimental: () => {
+            // the `.should()` forms below cover the same checks on the AUT's element
+          },
+        })
+
         cy.get('[id="4567"]').should('have.attr', 'num', 777).and('not.have.attr', 'num', 778)
       })
 
       it('id accepts a number', () => {
-        expect(cy.$$('[id="4567"]')).to.have.id(4567)
-        expect(cy.$$('[id="4567"]')).not.to.have.id(4568)
+        byDriver({
+          legacy: () => {
+            expect(cy.$$('[id="4567"]')).to.have.id(4567)
+            expect(cy.$$('[id="4567"]')).not.to.have.id(4568)
+          },
+          experimental: () => {
+            // the `.should()` forms below cover the same checks on the AUT's element
+          },
+        })
+
         cy.get('[id="4567"]').should('have.id', 4567).and('not.have.id', 4568)
       })
 
       it('text accepts a number in every form', () => {
-        const $el = cy.$$('[id="4567"]')
+        byDriver({
+          legacy: () => {
+            const $el = cy.$$('[id="4567"]')
 
-        expect($el).to.have.text(123)
-        expect($el).to.contain.text(23)
-        expect($el).to.include.text(12)
-        expect($el).not.to.contain.text(9)
+            expect($el).to.have.text(123)
+            expect($el).to.contain.text(23)
+            expect($el).to.include.text(12)
+            expect($el).not.to.contain.text(9)
+          },
+          experimental: () => {
+            // the `.should()` forms below cover the same checks on the AUT's element
+          },
+        })
 
         cy.get('[id="4567"]')
         .should('have.text', 123)
@@ -908,12 +1151,19 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('value accepts a number in every form on a text input', () => {
-        const $input = cy.$$('#typed-input')
+        byDriver({
+          legacy: () => {
+            const $input = cy.$$('#typed-input')
 
-        expect($input).to.have.value(12345)
-        expect($input).to.contain.value(234)
-        expect($input).to.include.value(45)
-        expect($input).not.to.contain.value(9)
+            expect($input).to.have.value(12345)
+            expect($input).to.contain.value(234)
+            expect($input).to.include.value(45)
+            expect($input).not.to.contain.value(9)
+          },
+          experimental: () => {
+            // the `.should()` forms below cover the same checks on the AUT's element
+          },
+        })
 
         cy.get('#typed-input')
         .should('have.value', 12345)
@@ -929,19 +1179,35 @@ describe('src/cy/commands/assertions', () => {
         cy.get('#typed-meter').should('have.value', 50)
         cy.get('#typed-li').should('have.value', 3)
 
-        expect(expectToFail(() => expect(cy.$$('#typed-progress')).to.contain.value(0.72))).to.include('to contain value 0.72')
-        expect(expectToFail(() => expect(cy.$$('#typed-li')).to.include.value(3))).to.include('to contain value 3')
+        byDriver({
+          legacy: () => {
+            expect(expectToFail(() => expect(cy.$$('#typed-progress')).to.contain.value(0.72))).to.include('to contain value 0.72')
+            expect(expectToFail(() => expect(cy.$$('#typed-li')).to.include.value(3))).to.include('to contain value 3')
+          },
+          experimental: () => {
+            cy.get('#typed-progress').should('not.contain.value', 0.72)
+            cy.get('#typed-li').should('not.include.value', 3)
+          },
+        })
       })
     })
 
     it('data accepts a number, boolean, or null', () => {
-      const $el = cy.$$('[id="4567"]')
+      byDriver({
+        legacy: () => {
+          const $el = cy.$$('[id="4567"]')
 
-      expect($el).to.have.data('num', 222)
-      expect($el).to.have.data('yes', true)
-      expect($el).to.have.data('no', false)
-      expect($el).to.have.data('nil', null)
-      expect($el).not.to.have.data('num', '222')
+          expect($el).to.have.data('num', 222)
+          expect($el).to.have.data('yes', true)
+          expect($el).to.have.data('no', false)
+          expect($el).to.have.data('nil', null)
+          expect($el).not.to.have.data('num', '222')
+        },
+        experimental: () => {
+          cy.get('[id="4567"]').should('have.data', 'no', false)
+          cy.get('[id="4567"]').should('not.have.data', 'num', '222')
+        },
+      })
 
       // `have.data` yields the data value, so each assertion needs its own query
       cy.get('[id="4567"]').should('have.data', 'num', 222)
@@ -951,31 +1217,39 @@ describe('src/cy/commands/assertions', () => {
     })
 
     it('match accepts elements, array-likes, jQuery objects, and predicates', () => {
-      const $spans = cy.$$('.typed-span')
-      const autDocument = $spans[0].ownerDocument
-      const thisValues: Element[] = []
+      byDriver({
+        legacy: () => {
+          const $spans = cy.$$('.typed-span')
+          const autDocument = $spans[0].ownerDocument
+          const thisValues: Element[] = []
 
-      expect($spans).to.match($spans[0])
-      expect($spans).to.match($spans)
-      expect($spans).to.match(autDocument.querySelectorAll('.typed-span'))
-      expect($spans).to.match(Object.freeze([$spans[0]]))
-      expect($spans).not.to.match(Cypress.$(autDocument))
-      expect($spans).to.match(function (this: Element, index, element) {
-        thisValues.push(this)
+          expect($spans).to.match($spans[0])
+          expect($spans).to.match($spans)
+          expect($spans).to.match(autDocument.querySelectorAll('.typed-span'))
+          expect($spans).to.match(Object.freeze([$spans[0]]))
+          expect($spans).not.to.match(Cypress.$(autDocument))
+          expect($spans).to.match(function (this: Element, index, element) {
+            thisValues.push(this)
 
-        return this === element
+            return this === element
+          })
+
+          expect(thisValues).to.deep.equal($spans.toArray())
+
+          cy.get('.typed-span')
+          .should('match', autDocument.querySelectorAll('.typed-span'))
+          .and('match', $spans[1])
+          .and('not.match', (index, element) => element.id === 'missing')
+        },
+        experimental: () => {
+          // NOTE: the AUT's elements can't be passed to `match`, and a predicate can't run against them,
+          // since they're in the AUT
+        },
       })
-
-      expect(thisValues).to.deep.equal($spans.toArray())
-
-      cy.get('.typed-span')
-      .should('match', autDocument.querySelectorAll('.typed-span'))
-      .and('match', $spans[1])
-      .and('not.match', (index, element) => element.id === 'missing')
     })
 
     it('match on a non-DOM subject accepts only a regular expression', () => {
-      const message = expectToFail(() => expect('foo').to.match(cy.$$('body')[0]))
+      const message = expectToFail(() => expect('foo').to.match(isExperimentalDriver() ? $('<div></div>')[0] : cy.$$('body')[0]))
 
       expect(message).to.include('`match` requires its argument be a `RegExp`')
       expect('foo').to.match(/fo/)

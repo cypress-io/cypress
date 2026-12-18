@@ -1,6 +1,8 @@
 import type { LoDashStatic } from 'lodash'
+import { describeLegacyDriverOnly } from '../../../support/driver'
 
-describe('cy.origin dependencies', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/dependencies.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin dependencies', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()

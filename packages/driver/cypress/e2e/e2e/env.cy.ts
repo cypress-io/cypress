@@ -1,3 +1,5 @@
+import { itLegacyDriverOnly } from '../../support/driver'
+
 describe('cy.env()', () => {
   it('should return the value of a single environment variable', () => {
     cy.env(['CY_ENV_FOO']).then(({ CY_ENV_FOO }) => {
@@ -83,7 +85,8 @@ describe('cy.env()', () => {
     cy.env(123)
   })
 
-  it('works within cy.origin()', () => {
+  // NOTE: e2e/remote_cross_origin/env.cy.ts covers cy.env() in a cross-origin AUT under the experimental driver
+  itLegacyDriverOnly('works within cy.origin()', () => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('[data-cy="cookie-login-alias"]').click()
 

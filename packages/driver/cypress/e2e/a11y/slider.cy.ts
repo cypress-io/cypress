@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 describe('a11y - slider', () => {
   beforeEach(() => {
     cy.visit('/fixtures/a11y/slider.html')
@@ -5,9 +7,22 @@ describe('a11y - slider', () => {
 
   context('slider - handles activation', () => {
     it('semantic', () => {
-      cy.get('#test-a11y-semantic-slider').as('range').focus()
-      cy.get('@range').invoke('val', 1).trigger('change')
-      cy.get('@range').should('have.value', '1')
+      byDriver({
+        legacy: () => {
+          cy.get('#test-a11y-semantic-slider').as('range').focus()
+          cy.get('@range').invoke('val', 1).trigger('change')
+          cy.get('@range').should('have.value', '1')
+        },
+        experimental: () => {
+          cy.get('#test-a11y-semantic-slider').as('range').focus()
+          cy.get('@range').evaluate(([range]: HTMLInputElement[]) => {
+            range.value = '1'
+          })
+
+          cy.get('@range').trigger('change')
+          cy.get('@range').should('have.value', '1')
+        },
+      })
     })
 
     it('styled div', () => {

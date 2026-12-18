@@ -186,6 +186,13 @@ jobs:
       filters: *runDriverTests
       requires:
         - ready-to-test
+  # not required by all-jobs-passed: tracks how much of the default suite the
+  # experimental driver passes, which is not all of it yet
+  - driver-integration-tests-chrome-experimental-driver-all-specs:
+      context: test-runner:cypress-record-key
+      filters: *runDriverTests
+      requires:
+        - ready-to-test
   - driver-integration-tests-firefox-experimental-driver:
       context: test-runner:cypress-record-key
       filters: *runDriverTests

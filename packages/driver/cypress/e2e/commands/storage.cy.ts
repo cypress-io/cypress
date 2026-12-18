@@ -1,4 +1,10 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver, isExperimentalDriver } from '../../support/driver'
+
+// the original fixture builds its iframes with the AUT's Cypress.$, which the experimental driver doesn't give the AUT
+const visitStorageFixture = () => {
+  cy.visit(isExperimentalDriver() ? '/fixtures/set-storage-on-multiple-origins-without-cypress.html' : '/fixtures/set-storage-on-multiple-origins.html')
+}
 
 describe('src/cy/commands/storage', () => {
   let logs
@@ -13,7 +19,7 @@ describe('src/cy/commands/storage', () => {
 
   context('#getAllLocalStorage', () => {
     beforeEach(() => {
-      cy.visit('/fixtures/set-storage-on-multiple-origins.html')
+      visitStorageFixture()
     })
 
     it('gets local storage from all origins', () => {
@@ -38,10 +44,21 @@ describe('src/cy/commands/storage', () => {
     })
 
     it('retries until an assertion on asynchronously-set storage passes', () => {
-      cy.window().then((win) => {
-        setTimeout(() => {
-          win.localStorage.setItem('asyncKey', 'asyncValue')
-        }, 250)
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            setTimeout(() => {
+              win.localStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.localStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
       })
 
       cy.getAllLocalStorage().should((storage) => {
@@ -51,10 +68,21 @@ describe('src/cy/commands/storage', () => {
 
     // chained through .its() to exercise the background re-read that feeds retries
     it('retries through a chained query until asynchronously-set storage passes', () => {
-      cy.window().then((win) => {
-        setTimeout(() => {
-          win.localStorage.setItem('asyncKey', 'asyncValue')
-        }, 250)
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            setTimeout(() => {
+              win.localStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.localStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
       })
 
       // 'http://localhost:3500' has no `.`, so .its() treats it as a single key
@@ -150,7 +178,7 @@ describe('src/cy/commands/storage', () => {
 
   context('#clearAllLocalStorage', () => {
     beforeEach(() => {
-      cy.visit('/fixtures/set-storage-on-multiple-origins.html')
+      visitStorageFixture()
     })
 
     it('clears local storage for all origins', () => {
@@ -204,7 +232,7 @@ describe('src/cy/commands/storage', () => {
 
   context('#getAllSessionStorage', () => {
     beforeEach(() => {
-      cy.visit('/fixtures/set-storage-on-multiple-origins.html')
+      visitStorageFixture()
     })
 
     it('gets session storage from all origins', () => {
@@ -229,10 +257,21 @@ describe('src/cy/commands/storage', () => {
     })
 
     it('retries until an assertion on asynchronously-set storage passes', () => {
-      cy.window().then((win) => {
-        setTimeout(() => {
-          win.sessionStorage.setItem('asyncKey', 'asyncValue')
-        }, 250)
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            setTimeout(() => {
+              win.sessionStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.sessionStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
       })
 
       cy.getAllSessionStorage().should((storage) => {
@@ -242,10 +281,21 @@ describe('src/cy/commands/storage', () => {
 
     // chained through .its() to exercise the background re-read that feeds retries
     it('retries through a chained query until asynchronously-set storage passes', () => {
-      cy.window().then((win) => {
-        setTimeout(() => {
-          win.sessionStorage.setItem('asyncKey', 'asyncValue')
-        }, 250)
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            setTimeout(() => {
+              win.sessionStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.sessionStorage.setItem('asyncKey', 'asyncValue')
+            }, 250)
+          })
+        },
       })
 
       // 'http://localhost:3500' has no `.`, so .its() treats it as a single key
@@ -267,11 +317,23 @@ describe('src/cy/commands/storage', () => {
     // a trailing background read from the first command can overlap the second;
     // each command must still yield only its own storage type
     it('does not cross-contaminate back-to-back local and session storage reads', () => {
-      cy.window().then((win) => {
-        setTimeout(() => {
-          win.localStorage.setItem('asyncLocal', 'localValue')
-          win.sessionStorage.setItem('asyncSession', 'sessionValue')
-        }, 250)
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            setTimeout(() => {
+              win.localStorage.setItem('asyncLocal', 'localValue')
+              win.sessionStorage.setItem('asyncSession', 'sessionValue')
+            }, 250)
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              window.localStorage.setItem('asyncLocal', 'localValue')
+              window.sessionStorage.setItem('asyncSession', 'sessionValue')
+            }, 250)
+          })
+        },
       })
 
       cy.getAllLocalStorage().should((storage) => {
@@ -362,7 +424,7 @@ describe('src/cy/commands/storage', () => {
 
   context('#clearAllSessionStorage', () => {
     beforeEach(() => {
-      cy.visit('/fixtures/set-storage-on-multiple-origins.html')
+      visitStorageFixture()
     })
 
     it('clears session storage for all origins', () => {
@@ -416,39 +478,78 @@ describe('src/cy/commands/storage', () => {
 
   context('#clearLocalStorage', () => {
     it('passes keys onto Cypress.LocalStorage.clear', () => {
-      const clear = cy.spy(Cypress.LocalStorage, 'clear')
+      byDriver({
+        legacy: () => {
+          const clear = cy.spy(Cypress.LocalStorage, 'clear')
 
-      cy.clearLocalStorage('foo').then(() => {
-        expect(clear).to.be.calledWith('foo')
+          cy.clearLocalStorage('foo').then(() => {
+            expect(clear).to.be.calledWith('foo')
+          })
+        },
+        // the agent clears the AUT's storage itself, so the keys show in what it leaves
+        experimental: () => {
+          cy.visit('/fixtures/generic.html')
+          cy.evaluate(() => {
+            window.localStorage.setItem('foo', 'value1')
+            window.localStorage.setItem('bar', 'value2')
+          })
+
+          cy.clearLocalStorage('foo')
+          cy.evaluate(() => [window.localStorage.getItem('foo'), window.localStorage.getItem('bar')])
+          .should('deep.eq', [null, 'value2'])
+        },
       })
     })
 
     it('sets the storages', () => {
-      const {
-        localStorage,
-      } = window
-      const remoteStorage = cy.state('window').localStorage
+      byDriver({
+        legacy: () => {
+          const {
+            localStorage,
+          } = window
+          const remoteStorage = cy.state('window').localStorage
 
-      const setStorages = cy.spy<InternalCypress.LocalStorage>(Cypress.LocalStorage as InternalCypress.LocalStorage, 'setStorages')
+          const setStorages = cy.spy<InternalCypress.LocalStorage>(Cypress.LocalStorage as InternalCypress.LocalStorage, 'setStorages')
 
-      cy.clearLocalStorage().then(() => {
-        expect(setStorages).to.be.calledWith(localStorage, remoteStorage)
+          cy.clearLocalStorage().then(() => {
+            expect(setStorages).to.be.calledWith(localStorage, remoteStorage)
+          })
+        },
+        experimental: () => {
+          // NOTE: the agent clears the AUT's storage in the AUT, so Cypress.LocalStorage never holds its storages
+        },
       })
     })
 
     it('unsets the storages', () => {
-      const unsetStorages = cy.spy<InternalCypress.LocalStorage>(Cypress.LocalStorage as InternalCypress.LocalStorage, 'unsetStorages')
+      byDriver({
+        legacy: () => {
+          const unsetStorages = cy.spy<InternalCypress.LocalStorage>(Cypress.LocalStorage as InternalCypress.LocalStorage, 'unsetStorages')
 
-      cy.clearLocalStorage().then(() => {
-        expect(unsetStorages).to.be.called
+          cy.clearLocalStorage().then(() => {
+            expect(unsetStorages).to.be.called
+          })
+        },
+        experimental: () => {
+          // NOTE: the agent clears the AUT's storage in the AUT, so Cypress.LocalStorage never holds its storages
+        },
       })
     })
 
     it('sets subject to remote localStorage', () => {
-      const ls = cy.state('window').localStorage
+      byDriver({
+        legacy: () => {
+          const ls = cy.state('window').localStorage
 
-      cy.clearLocalStorage().then((remote) => {
-        expect(remote).to.eq(ls)
+          cy.clearLocalStorage().then((remote) => {
+            expect(remote).to.eq(ls)
+          })
+        },
+        // yields a window locator for the AUT's localStorage
+        experimental: () => {
+          cy.visit('/fixtures/generic.html')
+          cy.clearLocalStorage().evaluate((remote) => remote === window.localStorage).should('be.true')
+        },
       })
     })
 

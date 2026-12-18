@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import { byDriver } from '../../support/driver'
 
 // `const` keeps each options literal at its narrow type, so values like
 // `capture: 'viewport'` still satisfy the command's union rather than widening
@@ -326,7 +327,15 @@ describe('command log', () => {
     })
 
     testOptions('its', { log: false }, 1, (options) => {
-      cy.get('#a').its('length', options)
+      byDriver({
+        legacy: () => {
+          cy.get('#a').its('length', options)
+        },
+        // .its() reads the element itself, which has no `length`
+        experimental: () => {
+          cy.get('#a').its('id', options)
+        },
+      })
     })
 
     testOptions('then', { timeout: 4000 }, 1, (options) => {

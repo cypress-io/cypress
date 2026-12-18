@@ -1,6 +1,55 @@
 import { runImportedPrivilegedCommands } from '../../support/utils'
+import { byDriver, itLegacyDriverOnly } from '../../support/driver'
 
 const isWebkit = Cypress.isBrowser({ family: 'webkit' })
+
+// NOTE: the experimental driver has no cy.origin(). It runs privileged commands against a cross-origin
+// AUT directly, which e2e/remote_cross_origin/commands covers.
+const runOrigin = (run: () => void) => {
+  byDriver({
+    legacy: run,
+    experimental: () => {},
+  })
+}
+
+// The support file's commands end with cy.origin(), so under the experimental driver they're
+// expected to get that far and fail on it
+const expectSupportCommandsToReachOrigin = () => {
+  byDriver({
+    legacy: () => {},
+    experimental: () => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('`cy.origin()` is not available when the experimental driver is enabled.')
+      })
+    },
+  })
+}
+
+// The AUT has no window.Cypress with the experimental driver, so the fixture's script fails as it reads
+// `window.Cypress.cy`, before it can run a command
+const expectAutScriptToFindNoCypress = (url: string, command: string) => {
+  const errors: string[] = []
+  let ranCommand = false
+
+  cy.on('log:added', (attrs) => {
+    if (attrs.name === command) {
+      ranCommand = true
+    }
+  })
+
+  cy.on('uncaught:exception', (err) => {
+    errors.push(err.message)
+
+    return false
+  })
+
+  cy.visit(url)
+  cy.evaluate(() => typeof Reflect.get(window, 'Cypress')).should('eq', 'undefined')
+  cy.wrap(errors).should('have.length', 1).its(0).should('match', /reading 'cy'|window\.Cypress is undefined/)
+  cy.then(() => {
+    expect(ranCommand, `expected cy.${command}() not to run, but it did`).to.be.false
+  })
+}
 
 function runSpecFunctionCommands () {
   cy.readFile('cypress/fixtures/app.json')
@@ -8,7 +57,7 @@ function runSpecFunctionCommands () {
   cy.task('return:arg', 'arg')
   cy.get('#basic').selectFile('cypress/fixtures/valid.json')
   if (!isWebkit) {
-    cy.origin('http://foobar.com:3500', () => {})
+    runOrigin(() => cy.origin('http://foobar.com:3500', () => {}))
   }
 
   cy.env(['MY_ENV_VAR']).then(({ MY_ENV_VAR }) => {
@@ -33,7 +82,7 @@ describe('privileged commands', () => {
       cy.task('return:arg', 'arg')
       cy.get('#basic').selectFile('cypress/fixtures/valid.json')
       if (!isWebkit) {
-        cy.origin('http://foobar.com:3500', () => {})
+        runOrigin(() => cy.origin('http://foobar.com:3500', () => {}))
       }
     })
 
@@ -43,7 +92,7 @@ describe('privileged commands', () => {
       cy.task('return:arg', 'arg')
       cy.get('#basic').selectFile('cypress/fixtures/valid.json')
       if (!isWebkit) {
-        cy.origin('http://foobar.com:3500', () => {})
+        runOrigin(() => cy.origin('http://foobar.com:3500', () => {}))
       }
     })
 
@@ -97,7 +146,7 @@ describe('privileged commands', () => {
       cy.get('#basic').selectFile('cypress/fixtures/valid.json', { log: true }, { should: 'be ignored' })
       if (!isWebkit) {
         // @ts-expect-error - deliberately passes an extra argument
-        cy.origin('http://foobar.com:3500', {}, () => {}, { should: 'be ignored' })
+        runOrigin(() => cy.origin('http://foobar.com:3500', {}, () => {}, { should: 'be ignored' }))
       }
     })
 
@@ -173,7 +222,7 @@ describe('privileged commands', () => {
         cy.task('return:arg', 'arg')
         cy.get('#basic').selectFile('cypress/fixtures/valid.json')
         if (!isWebkit) {
-          cy.origin('http://foobar.com:3500', () => {})
+          runOrigin(() => cy.origin('http://foobar.com:3500', () => {}))
         }
       })
     })
@@ -183,10 +232,12 @@ describe('privileged commands', () => {
     })
 
     it('passes in imported function', () => {
+      expectSupportCommandsToReachOrigin()
       runImportedPrivilegedCommands()
     })
 
     it('passes in support file global function', () => {
+      expectSupportCommandsToReachOrigin()
       window.runGlobalPrivilegedCommands()
     })
 
@@ -195,11 +246,12 @@ describe('privileged commands', () => {
     })
 
     it('passes in support file custom command', () => {
+      expectSupportCommandsToReachOrigin()
       cy.runSupportFileCustomPrivilegedCommands()
     })
 
     // cy.origin() doesn't currently have webkit support
-    it('passes in .origin() callback', { browser: '!webkit' }, () => {
+    itLegacyDriverOnly('passes in .origin() callback', { browser: '!webkit' }, () => {
       cy.origin('http://foobar.com:3500', () => {
         cy.readFile('cypress/fixtures/app.json')
         cy.writeFile('cypress/_test-output/written.json', 'contents')
@@ -231,40 +283,65 @@ describe('privileged commands', () => {
         describe(`strategy: ${strategy}`, () => {
           describe(`command: ${command}`, () => {
             it('fails in html script', (done) => {
-              cy.on('fail', (err) => {
-                expect(err.message).to.include(errorForCommand(command))
-                done()
-              })
+              byDriver({
+                legacy: () => {
+                  cy.on('fail', (err) => {
+                    expect(err.message).to.include(errorForCommand(command))
+                    done()
+                  })
 
-              cy.visit(`/aut-commands?strategy=${strategy}&command=${command}`)
+                  cy.visit(`/aut-commands?strategy=${strategy}&command=${command}`)
+                },
+                experimental: () => {
+                  expectAutScriptToFindNoCypress(`/aut-commands?strategy=${strategy}&command=${command}`, command)
+                  cy.then(() => done())
+                },
+              })
             })
 
             it('fails in separate script', (done) => {
-              cy.on('fail', (err) => {
-                expect(err.message).to.include(errorForCommand(command))
-                done()
-              })
+              byDriver({
+                legacy: () => {
+                  cy.on('fail', (err) => {
+                    expect(err.message).to.include(errorForCommand(command))
+                    done()
+                  })
 
-              cy.visit(`/fixtures/aut-commands.html?strategy=${strategy}&command=${command}`)
+                  cy.visit(`/fixtures/aut-commands.html?strategy=${strategy}&command=${command}`)
+                },
+                experimental: () => {
+                  expectAutScriptToFindNoCypress(`/fixtures/aut-commands.html?strategy=${strategy}&command=${command}`, command)
+                  cy.then(() => done())
+                },
+              })
             })
 
             it('does not run command in separate script appended to spec frame', () => {
-              let ranCommand = false
+              byDriver({
+                legacy: () => {
+                  let ranCommand = false
 
-              cy.on('log:added', (attrs) => {
-                if (attrs.name === command) {
-                  ranCommand = true
-                }
-              })
+                  cy.on('log:added', (attrs) => {
+                    if (attrs.name === command) {
+                      ranCommand = true
+                    }
+                  })
 
-              // this attempts to run the command by appending a <script> to the
-              // spec frame, but the Content-Security-Policy we set will prevent
-              // that script from running
-              cy.visit(`/aut-commands?appendToSpecFrame=true&strategy=${strategy}&command=${command}`)
-              // wait 500ms then ensure the command did not run
-              // eslint-disable-next-line cypress/no-unnecessary-waiting -- asserts the command never runs, so give it time to run first
-              cy.wait(500).then(() => {
-                expect(ranCommand, `expected cy.${command}() not to run, but it did`).to.be.false
+                  // this attempts to run the command by appending a <script> to the
+                  // spec frame, but the Content-Security-Policy we set will prevent
+                  // that script from running
+                  cy.visit(`/aut-commands?appendToSpecFrame=true&strategy=${strategy}&command=${command}`)
+                  // wait 500ms then ensure the command did not run
+                  // eslint-disable-next-line cypress/no-unnecessary-waiting -- asserts the command never runs, so give it time to run first
+                  cy.wait(500).then(() => {
+                    expect(ranCommand, `expected cy.${command}() not to run, but it did`).to.be.false
+                  })
+                },
+                experimental: () => {
+                  // the script fails before it can append anything to the spec frame, which is
+                  // cross-origin to the AUT anyway
+                  expectAutScriptToFindNoCypress(`/aut-commands?appendToSpecFrame=true&strategy=${strategy}&command=${command}`, command)
+                },
               })
             })
 
@@ -276,26 +353,42 @@ describe('privileged commands', () => {
               // cy.origin() doesn't currently have webkit support
               // eslint-disable-next-line mocha/no-conditional-tests -- generated for every command but cy.origin(), see above
               it('fails in cross-origin html script', { browser: '!webkit' }, (done) => {
-                cy.on('fail', (err) => {
-                  expect(err.message).to.include(errorForCommand(command))
-                  done()
-                })
+                byDriver({
+                  legacy: () => {
+                    cy.on('fail', (err) => {
+                      expect(err.message).to.include(errorForCommand(command))
+                      done()
+                    })
 
-                cy.origin('http://foobar.com:3500', { args: { strategy, command } }, ({ strategy, command }) => {
-                  cy.visit(`/aut-commands?strategy=${strategy}&command=${command}`)
+                    cy.origin('http://foobar.com:3500', { args: { strategy, command } }, ({ strategy, command }) => {
+                      cy.visit(`/aut-commands?strategy=${strategy}&command=${command}`)
+                    })
+                  },
+                  experimental: () => {
+                    expectAutScriptToFindNoCypress(`http://foobar.com:3500/aut-commands?strategy=${strategy}&command=${command}`, command)
+                    cy.then(() => done())
+                  },
                 })
               })
 
               // cy.origin() doesn't currently have webkit support
               // eslint-disable-next-line mocha/no-conditional-tests -- generated for every command but cy.origin(), see above
               it('fails in cross-origin separate script', { browser: '!webkit' }, (done) => {
-                cy.on('fail', (err) => {
-                  expect(err.message).to.include(errorForCommand(command))
-                  done()
-                })
+                byDriver({
+                  legacy: () => {
+                    cy.on('fail', (err) => {
+                      expect(err.message).to.include(errorForCommand(command))
+                      done()
+                    })
 
-                cy.origin('http://foobar.com:3500', { args: { strategy, command } }, ({ strategy, command }) => {
-                  cy.visit(`/fixtures/aut-commands.html?strategy=${strategy}&command=${command}`)
+                    cy.origin('http://foobar.com:3500', { args: { strategy, command } }, ({ strategy, command }) => {
+                      cy.visit(`/fixtures/aut-commands.html?strategy=${strategy}&command=${command}`)
+                    })
+                  },
+                  experimental: () => {
+                    expectAutScriptToFindNoCypress(`http://foobar.com:3500/fixtures/aut-commands.html?strategy=${strategy}&command=${command}`, command)
+                    cy.then(() => done())
+                  },
                 })
               })
             }

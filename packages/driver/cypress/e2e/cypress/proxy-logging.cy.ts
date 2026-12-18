@@ -1,9 +1,15 @@
 import { expect } from 'chai'
+import { byDriver, isExperimentalDriver } from '../../support/driver'
+import { defineWindowStub } from '../../support/utils'
 
 // The default network path intercepts in the browser through CDP, which only
 // Chromium-family browsers support; Firefox, Electron, and WebKit stay on the
 // HTTP/1 proxy either way.
 const usesBrowserNetworkPath = !Cypress.config('forceHttp1') && Cypress.isBrowser([{ name: '!electron', family: 'chromium' }])
+
+// The spec's own requests go to its origin. The legacy driver serves the spec on baseUrl's origin;
+// the experimental driver serves it apart, from the runner's.
+const specOrigin = isExperimentalDriver() ? window.location.origin : 'http://localhost:3500'
 
 describe('Proxy Logging', () => {
   const { _ } = Cypress
@@ -56,84 +62,183 @@ describe('Proxy Logging', () => {
       browser: '!webkit',
       // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     }, (done) => {
-      // tslint:disable:no-floating-promises
-      fetch('/some-url')
+      byDriver({
+        legacy: () => {
+          // tslint:disable:no-floating-promises
+          fetch('/some-url')
 
-      // trigger: Cypress.Log() called
-      cy.once('log:added', (log) => {
-        expect(log.snapshots).to.be.undefined
-        expect(log.displayName).to.eq('fetch')
-        expect(log.renderProps).to.include({
-          indicator: 'pending',
-          message: 'GET /some-url',
-        })
-
-        expect(log.consoleProps.props).to.include({
-          Method: 'GET',
-          'Resource Type': 'fetch',
-          'Request went to origin?': 'yes',
-          'URL': 'http://localhost:3500/some-url',
-        })
-
-        // case depends on browser
-        const refererKey = _.keys(log.consoleProps.props['Request Headers']).find((k) => k.toLowerCase() === 'referer') || 'referer'
-
-        expect(log.consoleProps.props['Request Headers']).to.include({
-          [refererKey]: window.location.href,
-        })
-
-        expect(log.consoleProps.props).to.not.have.property('Response Headers')
-        expect(log.consoleProps.props).to.not.have.property('Matched `cy.intercept()`')
-
-        // trigger: .snapshot('request')
-        cy.on('log:changed', (log) => {
-          try {
-            expect(log.snapshots.map((v) => v.name)).to.deep.eq(['request', 'response'])
-            expect(log.consoleProps.props['Response Headers']).to.include({
-              'x-powered-by': 'Express',
-            })
-
-            expect(log.consoleProps.props).to.not.have.property('Matched `cy.intercept()`')
+          // trigger: Cypress.Log() called
+          cy.once('log:added', (log) => {
+            expect(log.snapshots).to.be.undefined
+            expect(log.displayName).to.eq('fetch')
             expect(log.renderProps).to.include({
-              indicator: 'bad',
-              message: 'GET 404 /some-url',
+              indicator: 'pending',
+              message: 'GET /some-url',
             })
 
-            expect(Object.keys(log.consoleProps.props)).to.deep.eq(
-              ['Resource Type', 'Method', 'URL', 'Request went to origin?', 'Request Headers', 'Response Status Code', 'Response Headers'],
-            )
-          } catch (err) {
-            // don't throw, eventually the log update will come in
-            // eslint-disable-next-line no-console
-            console.error('assertion error', err)
+            expect(log.consoleProps.props).to.include({
+              Method: 'GET',
+              'Resource Type': 'fetch',
+              'Request went to origin?': 'yes',
+              'URL': 'http://localhost:3500/some-url',
+            })
 
-            return
-          }
+            // case depends on browser
+            const refererKey = _.keys(log.consoleProps.props['Request Headers']).find((k) => k.toLowerCase() === 'referer') || 'referer'
 
-          done()
-        })
+            expect(log.consoleProps.props['Request Headers']).to.include({
+              [refererKey]: window.location.href,
+            })
+
+            expect(log.consoleProps.props).to.not.have.property('Response Headers')
+            expect(log.consoleProps.props).to.not.have.property('Matched `cy.intercept()`')
+
+            // trigger: .snapshot('request')
+            cy.on('log:changed', (log) => {
+              try {
+                expect(log.snapshots.map((v) => v.name)).to.deep.eq(['request', 'response'])
+                expect(log.consoleProps.props['Response Headers']).to.include({
+                  'x-powered-by': 'Express',
+                })
+
+                expect(log.consoleProps.props).to.not.have.property('Matched `cy.intercept()`')
+                expect(log.renderProps).to.include({
+                  indicator: 'bad',
+                  message: 'GET 404 /some-url',
+                })
+
+                expect(Object.keys(log.consoleProps.props)).to.deep.eq(
+                  ['Resource Type', 'Method', 'URL', 'Request went to origin?', 'Request Headers', 'Response Status Code', 'Response Headers'],
+                )
+              } catch (err) {
+                // don't throw, eventually the log update will come in
+                // eslint-disable-next-line no-console
+                console.error('assertion error', err)
+
+                return
+              }
+
+              done()
+            })
+          })
+        },
+        // the app's own request, which goes to baseUrl's origin; the spec's goes to the runner's
+        experimental: () => {
+          let logged = false
+
+          cy.visit('/fixtures/generic.html').then(() => {
+            cy.on('log:added', (log) => {
+              if (logged || log.displayName !== 'fetch') return
+
+              logged = true
+
+              expect(log.snapshots).to.be.undefined
+              expect(log.renderProps).to.include({
+                indicator: 'pending',
+                message: 'GET /some-url',
+              })
+
+              expect(log.consoleProps.props).to.include({
+                Method: 'GET',
+                'Resource Type': 'fetch',
+                'Request went to origin?': 'yes',
+                'URL': 'http://localhost:3500/some-url',
+              })
+
+              // case depends on browser
+              const refererKey = _.keys(log.consoleProps.props['Request Headers']).find((k) => k.toLowerCase() === 'referer') || 'referer'
+
+              expect(log.consoleProps.props['Request Headers']).to.include({
+                [refererKey]: 'http://localhost:3500/fixtures/generic.html',
+              })
+
+              expect(log.consoleProps.props).to.not.have.property('Response Headers')
+              expect(log.consoleProps.props).to.not.have.property('Matched `cy.intercept()`')
+
+              cy.on('log:changed', (log) => {
+                if (log.displayName !== 'fetch') return
+
+                try {
+                  expect(log.snapshots.map((v) => v.name)).to.deep.eq(['request', 'response'])
+                  expect(log.consoleProps.props['Response Headers']).to.include({
+                    'x-powered-by': 'Express',
+                  })
+
+                  expect(log.consoleProps.props).to.not.have.property('Matched `cy.intercept()`')
+                  expect(log.renderProps).to.include({
+                    indicator: 'bad',
+                    message: 'GET 404 /some-url',
+                  })
+
+                  expect(Object.keys(log.consoleProps.props)).to.deep.eq(
+                    ['Resource Type', 'Method', 'URL', 'Request went to origin?', 'Request Headers', 'Response Status Code', 'Response Headers'],
+                  )
+                } catch (err) {
+                  // don't throw, eventually the log update will come in
+                  // eslint-disable-next-line no-console
+                  console.error('assertion error', err)
+
+                  return
+                }
+
+                done()
+              })
+            })
+          })
+
+          cy.evaluate(() => {
+            void fetch('/some-url')
+          })
+        },
       })
     })
 
-    // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
     it('does not log an unintercepted non-xhr/fetch request', (done) => {
-      const img = new Image()
-      const logs: any[] = []
-      let imgLoaded = false
+      byDriver({
+        legacy: () => {
+          const img = new Image()
+          const logs: any[] = []
+          let imgLoaded = false
 
-      cy.on('log:added', (log) => {
-        if (imgLoaded) return
+          cy.on('log:added', (log) => {
+            if (imgLoaded) return
 
-        logs.push(log)
+            logs.push(log)
+          })
+
+          img.onload = () => {
+            imgLoaded = true
+            expect(logs).to.have.length(0)
+            done()
+          }
+
+          img.src = `/fixtures/media/cypress.png?${Date.now()}`
+        },
+        // the fixture is served on baseUrl's origin, so the AUT requests it
+        experimental: () => {
+          const logs: any[] = []
+
+          cy.visit('/fixtures/generic.html')
+          defineWindowStub('onImageLoad', 'imageLoaded')
+          cy.then(() => {
+            cy.on('log:added', (log) => {
+              if (log.name === 'request') logs.push(log)
+            })
+          })
+
+          cy.evaluate({ args: { src: `/fixtures/media/cypress.png?${Date.now()}` } }, ({ src }) => {
+            const img = new Image()
+
+            img.onload = () => window['onImageLoad']()
+            img.src = src
+          })
+
+          cy.get('@imageLoaded').should('be.called').then(() => {
+            expect(logs).to.have.length(0)
+            done()
+          })
+        },
       })
-
-      img.onload = () => {
-        imgLoaded = true
-        expect(logs).to.have.length(0)
-        done()
-      }
-
-      img.src = `/fixtures/media/cypress.png?${Date.now()}`
     })
 
     it('does not inherit the message of the currently running command', () => {
@@ -189,11 +294,25 @@ describe('Proxy Logging', () => {
           if (log.displayName === 'image') imageLogs.push(log)
         })
 
-        cy.intercept('/fixtures/**/*.png*')
-        .then(() => {
-          const img = new Image()
+        byDriver({
+          legacy: () => {
+            cy.intercept('/fixtures/**/*.png*')
+            .then(() => {
+              const img = new Image()
 
-          img.src = src
+              img.src = src
+            })
+          },
+          // the fixture is served on baseUrl's origin, so the AUT requests it
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            cy.intercept('/fixtures/**/*.png*')
+            cy.evaluate({ args: { src } }, ({ src }) => {
+              const img = new Image()
+
+              img.src = src
+            })
+          },
         })
 
         cy.wrap(imageLogs).should((logs) => {
@@ -252,7 +371,7 @@ describe('Proxy Logging', () => {
               Alias: 'alias',
               Request: {
                 method: 'GET',
-                url: 'http://localhost:3500/some-url',
+                url: `${specOrigin}/some-url`,
                 body: '',
                 // NOTE: accepted MITM → CDP drift (#34562): proxy-off there is no
                 // browser→proxy hop to report, and the protocol negotiated with the
@@ -267,7 +386,7 @@ describe('Proxy Logging', () => {
               Response: {
                 body: 'stubbed response',
                 statusCode: 200,
-                url: 'http://localhost:3500/some-url',
+                url: `${specOrigin}/some-url`,
                 headers: interceptProps.Response.headers,
               },
               RouteMatcher: {

@@ -1,6 +1,31 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 const { Promise } = Cypress
+
+// Runs `history[method]()` in the AUT, and waits for the driver to report a navigation that `until` accepts
+const navigateHistory = (method: 'back' | 'forward', until: (event: string) => boolean = () => true) => {
+  let navigated: Promise<void> | undefined
+
+  cy.then(() => {
+    navigated = new Promise<void>((resolve) => {
+      const listener = (event: string) => {
+        if (until(event)) {
+          cy.removeListener('navigation:changed', listener)
+          resolve()
+        }
+      }
+
+      cy.on('navigation:changed', listener)
+    })
+  })
+
+  cy.evaluate({ args: { method } }, ({ method }: { method: 'back' | 'forward' }) => {
+    history[method]()
+  })
+
+  cy.then(() => navigated)
+}
 
 describe('src/cy/commands/navigation', () => {
   // TODO(webkit): fix+unskip for webkit release
@@ -137,206 +162,371 @@ describe('src/cy/commands/navigation', () => {
       })
 
       it('emits url:changed event as navigation events occur', () => {
-        const emit = cy.spy(Cypress, 'emit').log(false).withArgs('url:changed')
+        byDriver({
+          legacy: () => {
+            const emit = cy.spy(Cypress, 'emit').log(false).withArgs('url:changed')
 
-        cy
-        .visit('/fixtures/generic.html')
-        .get('#hashchange').click()
-        .window().then((win) => {
-          return new Promise((resolve) => {
-            cy.once('navigation:changed', resolve)
+            cy
+            .visit('/fixtures/generic.html')
+            .get('#hashchange').click()
+            .window().then((win) => {
+              return new Promise((resolve) => {
+                cy.once('navigation:changed', resolve)
 
-            win.history.back()
-          }).then(() => {
-            return new Promise((resolve) => {
-              cy.once('navigation:changed', resolve)
+                win.history.back()
+              }).then(() => {
+                return new Promise((resolve) => {
+                  cy.once('navigation:changed', resolve)
 
-              win.history.forward()
+                  win.history.forward()
+                })
+              }).then(() => {
+                expect(emit.callCount).to.eq(4)
+
+                expect(emit.getCall(0)).to.be.calledWith(
+                  'url:changed',
+                  'http://localhost:3500/fixtures/generic.html',
+                )
+
+                expect(emit.getCall(1)).to.be.calledWith(
+                  'url:changed',
+                  'http://localhost:3500/fixtures/generic.html#hashchange',
+                )
+
+                expect(emit.getCall(2)).to.be.calledWith(
+                  'url:changed',
+                  'http://localhost:3500/fixtures/generic.html',
+                )
+
+                expect(emit.getCall(3)).to.be.calledWith(
+                  'url:changed',
+                  'http://localhost:3500/fixtures/generic.html#hashchange',
+                )
+              })
             })
-          }).then(() => {
-            expect(emit.callCount).to.eq(4)
+          },
+          experimental: () => {
+            const emit = cy.spy(Cypress, 'emit').log(false).withArgs('url:changed')
 
-            expect(emit.getCall(0)).to.be.calledWith(
-              'url:changed',
-              'http://localhost:3500/fixtures/generic.html',
-            )
+            cy
+            .visit('/fixtures/generic.html')
+            .get('#hashchange').click()
 
-            expect(emit.getCall(1)).to.be.calledWith(
-              'url:changed',
-              'http://localhost:3500/fixtures/generic.html#hashchange',
-            )
+            navigateHistory('back')
+            navigateHistory('forward')
 
-            expect(emit.getCall(2)).to.be.calledWith(
-              'url:changed',
-              'http://localhost:3500/fixtures/generic.html',
-            )
+            cy.then(() => {
+              expect(emit.callCount).to.eq(4)
 
-            expect(emit.getCall(3)).to.be.calledWith(
-              'url:changed',
-              'http://localhost:3500/fixtures/generic.html#hashchange',
-            )
-          })
+              expect(emit.getCall(0)).to.be.calledWith(
+                'url:changed',
+                'http://localhost:3500/fixtures/generic.html',
+              )
+
+              expect(emit.getCall(1)).to.be.calledWith(
+                'url:changed',
+                'http://localhost:3500/fixtures/generic.html#hashchange',
+              )
+
+              expect(emit.getCall(2)).to.be.calledWith(
+                'url:changed',
+                'http://localhost:3500/fixtures/generic.html',
+              )
+
+              expect(emit.getCall(3)).to.be.calledWith(
+                'url:changed',
+                'http://localhost:3500/fixtures/generic.html#hashchange',
+              )
+            })
+          },
         })
       })
 
       describe('filters page load events when going back with window navigation when testIsolation=true', () => {
         // https://github.com/cypress-io/cypress/issues/19230
         it('when going back with window navigation', () => {
-          const emit = cy.spy(Cypress, 'emit').log(false).withArgs('navigation:changed')
+          byDriver({
+            legacy: () => {
+              const emit = cy.spy(Cypress, 'emit').log(false).withArgs('navigation:changed')
 
-          cy
-          .visit('/fixtures/generic.html')
-          .get('#hashchange').click()
-          .window().then((win) => {
-            return new Promise((resolve) => {
-              cy.once('navigation:changed', resolve)
+              cy
+              .visit('/fixtures/generic.html')
+              .get('#hashchange').click()
+              .window().then((win) => {
+                return new Promise((resolve) => {
+                  cy.once('navigation:changed', resolve)
 
-              win.history.back()
-            }).then(() => {
-              return new Promise((resolve) => {
-                cy.once('navigation:changed', resolve)
+                  win.history.back()
+                }).then(() => {
+                  return new Promise((resolve) => {
+                    cy.once('navigation:changed', resolve)
 
-                win.history.forward()
-              })
-            })
-          })
-
-          cy.get('#dimensions').click()
-          .window().then((win) => {
-            return new Promise((resolve) => {
-              cy.on('navigation:changed', (event) => {
-                if (event.includes('(load)')) {
-                  resolve()
-                }
+                    win.history.forward()
+                  })
+                })
               })
 
-              win.history.back()
-            })
-            .then(() => {
-              return new Promise((resolve) => {
-                cy.on('navigation:changed', resolve)
-                win.history.back()
+              cy.get('#dimensions').click()
+              .window().then((win) => {
+                return new Promise((resolve) => {
+                  cy.on('navigation:changed', (event) => {
+                    if (event.includes('(load)')) {
+                      resolve()
+                    }
+                  })
+
+                  win.history.back()
+                })
+                .then(() => {
+                  return new Promise((resolve) => {
+                    cy.on('navigation:changed', resolve)
+                    win.history.back()
+                  })
+                })
+                .then(() => {
+                  expect(emit.getCall(0)).to.be.calledWith(
+                    'navigation:changed',
+                    'page navigation event (before:load)',
+                  )
+
+                  expect(emit.getCall(1)).to.be.calledWith(
+                    'navigation:changed',
+                    'page navigation event (load)',
+                  )
+
+                  expect(emit.getCall(2)).to.be.calledWith(
+                    'navigation:changed',
+                    'hashchange',
+                  )
+
+                  expect(emit.getCall(3)).to.be.calledWithMatch(
+                    'navigation:changed',
+                    'hashchange',
+                  )
+
+                  expect(emit.getCall(4)).to.be.calledWithMatch(
+                    'navigation:changed',
+                    'hashchange',
+                  )
+
+                  expect(emit.getCall(5)).to.be.calledWithMatch(
+                    'navigation:changed',
+                    'page navigation event (before:load)',
+                  )
+
+                  expect(emit.getCall(6)).to.be.calledWith(
+                    'navigation:changed',
+                    'page navigation event (load)',
+                  )
+
+                  expect(emit.getCall(7)).to.be.calledWith(
+                    'navigation:changed',
+                    'page navigation event (before:load)',
+                  )
+
+                  expect(emit.getCall(8)).to.be.calledWith(
+                    'navigation:changed',
+                    'page navigation event (load)',
+                  )
+
+                  expect(emit.getCall(9)).to.be.calledWith(
+                    'navigation:changed',
+                    'hashchange',
+                  )
+
+                  expect(emit.callCount).to.eq(10)
+                })
               })
-            })
-            .then(() => {
-              expect(emit.getCall(0)).to.be.calledWith(
-                'navigation:changed',
-                'page navigation event (before:load)',
-              )
+            },
+            experimental: () => {
+              const emit = cy.spy(Cypress, 'emit').log(false).withArgs('navigation:changed')
 
-              expect(emit.getCall(1)).to.be.calledWith(
-                'navigation:changed',
-                'page navigation event (load)',
-              )
+              cy
+              .visit('/fixtures/generic.html')
+              .get('#hashchange').click()
 
-              expect(emit.getCall(2)).to.be.calledWith(
-                'navigation:changed',
-                'hashchange',
-              )
+              navigateHistory('back')
+              navigateHistory('forward')
 
-              expect(emit.getCall(3)).to.be.calledWithMatch(
-                'navigation:changed',
-                'hashchange',
-              )
+              cy.get('#dimensions').click()
 
-              expect(emit.getCall(4)).to.be.calledWithMatch(
-                'navigation:changed',
-                'hashchange',
-              )
+              navigateHistory('back', (event) => event.includes('(load)'))
+              navigateHistory('back')
 
-              expect(emit.getCall(5)).to.be.calledWithMatch(
-                'navigation:changed',
-                'page navigation event (before:load)',
-              )
+              cy.then(() => {
+                expect(emit.getCall(0)).to.be.calledWith(
+                  'navigation:changed',
+                  'page navigation event (before:load)',
+                )
 
-              expect(emit.getCall(6)).to.be.calledWith(
-                'navigation:changed',
-                'page navigation event (load)',
-              )
+                expect(emit.getCall(1)).to.be.calledWith(
+                  'navigation:changed',
+                  'page navigation event (load)',
+                )
 
-              expect(emit.getCall(7)).to.be.calledWith(
-                'navigation:changed',
-                'page navigation event (before:load)',
-              )
+                expect(emit.getCall(2)).to.be.calledWith(
+                  'navigation:changed',
+                  'hashchange',
+                )
 
-              expect(emit.getCall(8)).to.be.calledWith(
-                'navigation:changed',
-                'page navigation event (load)',
-              )
+                expect(emit.getCall(3)).to.be.calledWithMatch(
+                  'navigation:changed',
+                  'hashchange',
+                )
 
-              expect(emit.getCall(9)).to.be.calledWith(
-                'navigation:changed',
-                'hashchange',
-              )
+                expect(emit.getCall(4)).to.be.calledWithMatch(
+                  'navigation:changed',
+                  'hashchange',
+                )
 
-              expect(emit.callCount).to.eq(10)
-            })
+                expect(emit.getCall(5)).to.be.calledWithMatch(
+                  'navigation:changed',
+                  'page navigation event (before:load)',
+                )
+
+                expect(emit.getCall(6)).to.be.calledWith(
+                  'navigation:changed',
+                  'page navigation event (load)',
+                )
+
+                expect(emit.getCall(7)).to.be.calledWith(
+                  'navigation:changed',
+                  'page navigation event (before:load)',
+                )
+
+                expect(emit.getCall(8)).to.be.calledWith(
+                  'navigation:changed',
+                  'page navigation event (load)',
+                )
+
+                expect(emit.getCall(9)).to.be.calledWith(
+                  'navigation:changed',
+                  'hashchange',
+                )
+
+                expect(emit.callCount).to.eq(10)
+              })
+            },
           })
         })
       })
 
       it('logs url changed event', () => {
-        cy
-        .visit('/fixtures/generic.html')
-        .window().then((win) => {
-          let ohc = null
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .window().then((win) => {
+              let ohc = null
 
-          win.onhashchange = (event) => {
-            ohc = event
-          }
+              win.onhashchange = (event) => {
+                ohc = event
+              }
 
-          cy
-          .get('#hashchange').click()
-          .then(function () {
-            const { lastLog } = this
+              cy
+              .get('#hashchange').click()
+              .then(function () {
+                const { lastLog } = this
 
-            expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/generic.html#hashchange')
-            expect(lastLog.get('type')).to.eq('parent')
-            expect(lastLog.get('event')).to.be.true
+                expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/generic.html#hashchange')
+                expect(lastLog.get('type')).to.eq('parent')
+                expect(lastLog.get('event')).to.be.true
 
-            expect(lastLog.invoke('consoleProps')).to.deep.eq({
-              name: 'new url',
-              type: 'event',
-              props: {
-                'New Url': 'http://localhost:3500/fixtures/generic.html#hashchange',
-                'Url Updated By': 'hashchange',
-                'Args': ohc,
-              },
+                expect(lastLog.invoke('consoleProps')).to.deep.eq({
+                  name: 'new url',
+                  type: 'event',
+                  props: {
+                    'New Url': 'http://localhost:3500/fixtures/generic.html#hashchange',
+                    'Url Updated By': 'hashchange',
+                    'Args': ohc,
+                  },
+                })
+              })
             })
-          })
+          },
+          experimental: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .get('#hashchange').click()
+            .then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/generic.html#hashchange')
+              expect(lastLog.get('type')).to.eq('parent')
+              expect(lastLog.get('event')).to.be.true
+
+              // the browser reports the navigation to the experimental driver without the HashChangeEvent
+              expect(lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'new url',
+                type: 'event',
+                props: {
+                  'New Url': 'http://localhost:3500/fixtures/generic.html#hashchange',
+                  'Url Updated By': 'hashchange',
+                },
+              })
+            })
+          },
         })
       })
 
       it('logs url:changed event as navigation events occur', () => {
-        cy
-        .visit('/fixtures/generic.html')
-        .get('#hashchange').click()
-        .window().then((win) => {
-          return new Promise((resolve) => {
-            cy.once('navigation:changed', resolve)
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .get('#hashchange').click()
+            .window().then((win) => {
+              return new Promise((resolve) => {
+                cy.once('navigation:changed', resolve)
 
-            win.history.back()
-          }).then(() => {
-            return new Promise((resolve) => {
-              cy.once('navigation:changed', resolve)
+                win.history.back()
+              }).then(() => {
+                return new Promise((resolve) => {
+                  cy.once('navigation:changed', resolve)
 
-              win.history.forward()
+                  win.history.forward()
+                })
+              })
+            }).then(function () {
+              assertLogLength(this.logs, 3)
+
+              expect(this.logs[0].get('message')).to.eq(
+                'http://localhost:3500/fixtures/generic.html#hashchange',
+              )
+
+              expect(this.logs[1].get('message')).to.eq(
+                'http://localhost:3500/fixtures/generic.html',
+              )
+
+              expect(this.logs[2].get('message')).to.eq(
+                'http://localhost:3500/fixtures/generic.html#hashchange',
+              )
             })
-          })
-        }).then(function () {
-          assertLogLength(this.logs, 3)
+          },
+          experimental: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .get('#hashchange').click()
 
-          expect(this.logs[0].get('message')).to.eq(
-            'http://localhost:3500/fixtures/generic.html#hashchange',
-          )
+            navigateHistory('back')
+            navigateHistory('forward')
 
-          expect(this.logs[1].get('message')).to.eq(
-            'http://localhost:3500/fixtures/generic.html',
-          )
+            cy.then(function () {
+              assertLogLength(this.logs, 3)
 
-          expect(this.logs[2].get('message')).to.eq(
-            'http://localhost:3500/fixtures/generic.html#hashchange',
-          )
+              expect(this.logs[0].get('message')).to.eq(
+                'http://localhost:3500/fixtures/generic.html#hashchange',
+              )
+
+              expect(this.logs[1].get('message')).to.eq(
+                'http://localhost:3500/fixtures/generic.html',
+              )
+
+              expect(this.logs[2].get('message')).to.eq(
+                'http://localhost:3500/fixtures/generic.html#hashchange',
+              )
+            })
+          },
         })
       })
     })
@@ -364,39 +554,81 @@ describe('src/cy/commands/navigation', () => {
 
         Cypress.on('url:changed', listener)
 
-        cy
-        .visit('/fixtures/generic.html')
-        .window().then((win) => {
-          // @ts-expect-error - the DOM types require a string for the unused title, but browsers accept null
-          win.history.pushState({ foo: 'bar' }, null, 'pushState.html')
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .window().then((win) => {
+              // @ts-expect-error - the DOM types require a string for the unused title, but browsers accept null
+              win.history.pushState({ foo: 'bar' }, null, 'pushState.html')
+            })
+          },
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              history.pushState({ foo: 'bar' }, '', 'pushState.html')
+            })
+          },
         })
       })
 
       it('logs url changed event', () => {
-        cy
-        .visit('/fixtures/generic.html')
-        .window().then(function (win) {
-          // @ts-expect-error - null title
-          win.history.pushState({ foo: 'bar' }, null, 'pushState.html')
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .window().then(function (win) {
+              // @ts-expect-error - null title
+              win.history.pushState({ foo: 'bar' }, null, 'pushState.html')
 
-          const { lastLog } = this
+              const { lastLog } = this
 
-          expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/pushState.html')
-          expect(lastLog.get('type')).to.eq('parent')
-          expect(lastLog.get('event')).to.be.true
-          expect(lastLog.invoke('consoleProps')).to.deep.eq({
-            name: 'new url',
-            type: 'event',
-            props: {
-              'New Url': 'http://localhost:3500/fixtures/pushState.html',
-              'Url Updated By': 'pushState',
-              'Args': [
-                { foo: 'bar' },
-                null,
-                'pushState.html',
-              ],
-            },
-          })
+              expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/pushState.html')
+              expect(lastLog.get('type')).to.eq('parent')
+              expect(lastLog.get('event')).to.be.true
+              expect(lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'new url',
+                type: 'event',
+                props: {
+                  'New Url': 'http://localhost:3500/fixtures/pushState.html',
+                  'Url Updated By': 'pushState',
+                  'Args': [
+                    { foo: 'bar' },
+                    null,
+                    'pushState.html',
+                  ],
+                },
+              })
+            })
+          },
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              history.pushState({ foo: 'bar' }, '', 'pushState.html')
+            })
+
+            // the browser reports the URL change after the call returns
+            cy.then(function () {
+              cy.wrap(this.logs, { log: false }).should('have.length', 1)
+            })
+
+            cy.then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/pushState.html')
+              expect(lastLog.get('type')).to.eq('parent')
+              expect(lastLog.get('event')).to.be.true
+              // the browser reports the navigation to the experimental driver as `history`, without pushState's arguments
+              expect(lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'new url',
+                type: 'event',
+                props: {
+                  'New Url': 'http://localhost:3500/fixtures/pushState.html',
+                  'Url Updated By': 'history',
+                },
+              })
+            })
+          },
         })
       })
     })
@@ -424,39 +656,81 @@ describe('src/cy/commands/navigation', () => {
 
         Cypress.on('url:changed', listener)
 
-        cy
-        .visit('/fixtures/generic.html')
-        .window().then((win) => {
-          // @ts-expect-error - null title
-          win.history.replaceState({ foo: 'bar' }, null, 'replaceState.html')
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .window().then((win) => {
+              // @ts-expect-error - null title
+              win.history.replaceState({ foo: 'bar' }, null, 'replaceState.html')
+            })
+          },
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              history.replaceState({ foo: 'bar' }, '', 'replaceState.html')
+            })
+          },
         })
       })
 
       it('logs url changed event', () => {
-        cy
-        .visit('/fixtures/generic.html')
-        .window().then(function (win) {
-          // @ts-expect-error - null title
-          win.history.replaceState({ foo: 'bar' }, null, 'replaceState.html')
+        byDriver({
+          legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .window().then(function (win) {
+              // @ts-expect-error - null title
+              win.history.replaceState({ foo: 'bar' }, null, 'replaceState.html')
 
-          const { lastLog } = this
+              const { lastLog } = this
 
-          expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/replaceState.html')
-          expect(lastLog.get('type')).to.eq('parent')
-          expect(lastLog.get('event')).to.be.true
-          expect(lastLog.invoke('consoleProps')).to.deep.eq({
-            name: 'new url',
-            type: 'event',
-            props: {
-              'New Url': 'http://localhost:3500/fixtures/replaceState.html',
-              'Url Updated By': 'replaceState',
-              'Args': [
-                { foo: 'bar' },
-                null,
-                'replaceState.html',
-              ],
-            },
-          })
+              expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/replaceState.html')
+              expect(lastLog.get('type')).to.eq('parent')
+              expect(lastLog.get('event')).to.be.true
+              expect(lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'new url',
+                type: 'event',
+                props: {
+                  'New Url': 'http://localhost:3500/fixtures/replaceState.html',
+                  'Url Updated By': 'replaceState',
+                  'Args': [
+                    { foo: 'bar' },
+                    null,
+                    'replaceState.html',
+                  ],
+                },
+              })
+            })
+          },
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            cy.evaluate(() => {
+              history.replaceState({ foo: 'bar' }, '', 'replaceState.html')
+            })
+
+            // the browser reports the URL change after the call returns
+            cy.then(function () {
+              cy.wrap(this.logs, { log: false }).should('have.length', 1)
+            })
+
+            cy.then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/replaceState.html')
+              expect(lastLog.get('type')).to.eq('parent')
+              expect(lastLog.get('event')).to.be.true
+              // the browser reports the navigation to the experimental driver as `history`, without pushState's arguments
+              expect(lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'new url',
+                type: 'event',
+                props: {
+                  'New Url': 'http://localhost:3500/fixtures/replaceState.html',
+                  'Url Updated By': 'history',
+                },
+              })
+            })
+          },
         })
       })
     })

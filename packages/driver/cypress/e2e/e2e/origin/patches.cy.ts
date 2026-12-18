@@ -1,3 +1,5 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 // Stubbing increases the time taken to make a backend request call, so we increase the default command timeout to avoid flake.
 
 /** Restore before re-stubbing on the primary `Cypress` (spec-bridge callbacks must inline the same pattern — `cy.origin` cannot see file-level helpers). */
@@ -9,7 +11,8 @@ function restoreBackendRequestHandlerStubIfNeeded () {
   }
 }
 
-describe('src/cross-origin/patches', { browser: '!webkit', defaultCommandTimeout: 10000 }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/patches.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('src/cross-origin/patches', { browser: '!webkit', defaultCommandTimeout: 10000 }, () => {
   context('submit', () => {
     beforeEach(() => {
       cy.visit('/fixtures/primary-origin.html')

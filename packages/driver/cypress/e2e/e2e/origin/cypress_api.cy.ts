@@ -1,6 +1,9 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 const { assertLogLength } = require('../../../support/utils')
 
-describe('cy.origin Cypress API', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/cypress_api.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin Cypress API', { browser: '!webkit' }, () => {
   beforeEach(() => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()

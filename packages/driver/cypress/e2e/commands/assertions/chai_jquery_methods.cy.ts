@@ -1,4 +1,6 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
+
 const { $ } = Cypress
 
 describe('src/cy/commands/assertions', () => {
@@ -41,9 +43,17 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('#data-number').then(($el) => {
-          expect($el).to.have.data('number', 222)
-          expect($el).not.to.have.data('number', '222')
+        byDriver({
+          legacy: () => {
+            cy.get('#data-number').then(($el) => {
+              expect($el).to.have.data('number', 222)
+              expect($el).not.to.have.data('number', '222')
+            })
+          },
+          experimental: () => {
+            cy.get('#data-number').should('have.data', 'number', 222)
+            cy.get('#data-number').should('not.have.data', 'number', '222')
+          },
         })
       })
     })
@@ -77,10 +87,19 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('.999').then(($el) => {
-          // @ts-expect-error - class is typed as a string; a number only works because jQuery's hasClass coerces it
-          expect($el).to.have.class(999)
-          expect($el).to.have.class('999')
+        byDriver({
+          legacy: () => {
+            cy.get('.999').then(($el) => {
+              // @ts-expect-error - class is typed as a string; a number only works because jQuery's hasClass coerces it
+              expect($el).to.have.class(999)
+              expect($el).to.have.class('999')
+            })
+          },
+          experimental: () => {
+            cy.get('.999')
+            .should('have.class', 999)
+            .and('have.class', '999')
+          },
         })
       })
     })
@@ -141,9 +160,18 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('#456').then(($el) => {
-          expect($el).to.have.id(456)
-          expect($el).to.have.id('456')
+        byDriver({
+          legacy: () => {
+            cy.get('#456').then(($el) => {
+              expect($el).to.have.id(456)
+              expect($el).to.have.id('456')
+            })
+          },
+          experimental: () => {
+            cy.get('#456')
+            .should('have.id', 456)
+            .and('have.id', '456')
+          },
         })
       })
     })
@@ -270,8 +298,15 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('#number').then(($el) => {
-          expect($el).to.have.text(123)
+        byDriver({
+          legacy: () => {
+            cy.get('#number').then(($el) => {
+              expect($el).to.have.text(123)
+            })
+          },
+          experimental: () => {
+            cy.get('#number').should('have.text', 123)
+          },
         })
       })
 
@@ -343,28 +378,67 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('#value-number').then(($el) => {
-          expect($el).to.have.value(123)
-          expect($el).to.have.value('123')
+        byDriver({
+          legacy: () => {
+            cy.get('#value-number').then(($el) => {
+              expect($el).to.have.value(123)
+              expect($el).to.have.value('123')
+            })
+          },
+          experimental: () => {
+            cy.get('#value-number')
+            .should('have.value', 123)
+            .and('have.value', '123')
+          },
         })
       })
 
       // https://github.com/cypress-io/cypress/issues/7603
       describe('when the type of value attr must be number', () => {
         it('<progress>', () => {
-          cy.$$('<progress id="progress" value="0.72">72%</progress>').appendTo(cy.$$('body'))
+          byDriver({
+            legacy: () => {
+              cy.$$('<progress id="progress" value="0.72">72%</progress>').appendTo(cy.$$('body'))
+            },
+            experimental: () => {
+              cy.get('body').evaluate(([body]) => {
+                body.insertAdjacentHTML('beforeend', '<progress id="progress" value="0.72">72%</progress>')
+              })
+            },
+          })
+
           cy.get('#progress').should('have.value', 0.72)
           cy.get('#progress').should('not.have.value', '0.72')
         })
 
         it('<meter>', () => {
-          cy.$$('<meter id="meter" min="0" max="100" low="33" high="66" optimum="80" value="50">at 50/100</meter>').appendTo(cy.$$('body'))
+          byDriver({
+            legacy: () => {
+              cy.$$('<meter id="meter" min="0" max="100" low="33" high="66" optimum="80" value="50">at 50/100</meter>').appendTo(cy.$$('body'))
+            },
+            experimental: () => {
+              cy.get('body').evaluate(([body]) => {
+                body.insertAdjacentHTML('beforeend', '<meter id="meter" min="0" max="100" low="33" high="66" optimum="80" value="50">at 50/100</meter>')
+              })
+            },
+          })
+
           cy.get('#meter').should('have.value', 50)
           cy.get('#meter').should('not.have.value', '50')
         })
 
         it('<li>', () => {
-          cy.$$('<li id="li" value="3">Cypress</li>').appendTo(cy.$$('body'))
+          byDriver({
+            legacy: () => {
+              cy.$$('<li id="li" value="3">Cypress</li>').appendTo(cy.$$('body'))
+            },
+            experimental: () => {
+              cy.get('body').evaluate(([body]) => {
+                body.insertAdjacentHTML('beforeend', '<li id="li" value="3">Cypress</li>')
+              })
+            },
+          })
+
           cy.get('#li').should('have.value', 3)
           cy.get('#li').should('not.have.value', '3')
         })
@@ -375,24 +449,51 @@ describe('src/cy/commands/assertions', () => {
         expect(this.$input).to.not.contain.value('oof')
         // make sure "includes" is an alias of "include"
         expect(this.$input).to.includes.value('oo')
-        cy.get('input')
-        .invoke('val', 'foobar')
-        .should('contain.value', 'bar')
-        .should('contain.value', 'foo')
-        .should('include.value', 'foo')
+        byDriver({
+          legacy: () => {
+            cy.get('input')
+            .invoke('val', 'foobar')
+            .should('contain.value', 'bar')
+            .should('contain.value', 'foo')
+            .should('include.value', 'foo')
 
-        cy.wrap(null).then(() => {
-          cy.$$('<input value="foo1">').prependTo(cy.$$('body'))
+            cy.wrap(null).then(() => {
+              cy.$$('<input value="foo1">').prependTo(cy.$$('body'))
 
-          cy.$$('<input value="foo2">').prependTo(cy.$$('body'))
+              cy.$$('<input value="foo2">').prependTo(cy.$$('body'))
+            })
+
+            cy.get('input').should(($els) => {
+              expect($els).to.have.value('foo2')
+              expect($els).to.contain.value('foo')
+
+              expect($els).to.include.value('foo')
+            }).should('contain.value', 'oo2')
+          },
+          experimental: () => {
+            cy.get('input').evaluate((inputs: HTMLInputElement[]) => {
+              inputs.forEach((input) => {
+                input.value = 'foobar'
+              })
+            })
+
+            cy.get('input')
+            .should('contain.value', 'bar')
+            .should('contain.value', 'foo')
+            .should('include.value', 'foo')
+
+            cy.get('body').evaluate(([body]) => {
+              body.insertAdjacentHTML('afterbegin', '<input value="foo1">')
+              body.insertAdjacentHTML('afterbegin', '<input value="foo2">')
+            })
+
+            cy.get('input')
+            .should('have.value', 'foo2')
+            .and('contain.value', 'foo')
+            .and('include.value', 'foo')
+            .should('contain.value', 'oo2')
+          },
         })
-
-        cy.get('input').should(($els) => {
-          expect($els).to.have.value('foo2')
-          expect($els).to.contain.value('foo')
-
-          expect($els).to.include.value('foo')
-        }).should('contain.value', 'oo2')
       })
 
       // https://github.com/cypress-io/cypress/issues/14359

@@ -1,9 +1,21 @@
+import { byDriver, describeLegacyDriverOnly } from '../../support/driver'
+
 const { $ } = Cypress
 
 // the custom-elements fixture defines these on `window` so the tests can stub them
-type CustomElementsWindow = Window & {
+type CustomElementsWindow = Cypress.AUTWindow & {
   customElementConstructor: () => void
   customElementAttributeChanged: () => void
+}
+
+// The experimental driver keeps a snapshot on the server and gives the log a `remote` handle with its id
+const expectRemoteSnapshot = (snapshot: unknown) => {
+  expect(snapshot).to.have.property('remote').that.is.an('object')
+
+  const remote: unknown = Reflect.get(Object(snapshot), 'remote')
+
+  // the id arrives once the server has read the page
+  cy.wrap(Reflect.get(Object(remote), 'id')).should('be.a', 'string')
 }
 
 describe('driver/src/cy/snapshots', () => {
@@ -19,17 +31,27 @@ describe('driver/src/cy/snapshots', () => {
     })
 
     it('does not err on snapshot', () => {
-      const { htmlAttrs } = cy.createSnapshot()!
+      byDriver({
+        legacy: () => {
+          const { htmlAttrs } = cy.createSnapshot()!
 
-      const doc = cy.state('document')!
+          const doc = cy.state('document')!
 
-      doc.write('')
+          doc.write('')
 
-      expect(htmlAttrs).to.eql({})
+          expect(htmlAttrs).to.eql({})
+        },
+        experimental: () => {
+          expectRemoteSnapshot(cy.createSnapshot())
+        },
+      })
     })
   })
 
-  context('snapshot el', () => {
+  // NOTE: these check how the legacy driver clones the AUT's DOM into a snapshot. The experimental driver
+  // captures snapshots in the AUT and stores them on the server instead, which
+  // e2e/remote_cross_origin/snapshots.cy.ts covers.
+  describeLegacyDriverOnly('snapshot el', () => {
     beforeEach(() => {
       cy
       .visit('/fixtures/generic.html')
@@ -183,23 +205,49 @@ describe('driver/src/cy/snapshots', () => {
 
     // https://github.com/cypress-io/cypress/issues/7187
     it('does not trigger constructor', () => {
-      const constructor = cy.stub(cy.state('window') as CustomElementsWindow, 'customElementConstructor')
+      byDriver({
+        legacy: () => {
+          const constructor = cy.stub(cy.state('window') as CustomElementsWindow, 'customElementConstructor')
 
-      cy.createSnapshot()
+          cy.createSnapshot()
 
-      expect(constructor).not.to.be.called
+          expect(constructor).not.to.be.called
+        },
+        experimental: () => {
+          // Safe because the custom-elements fixture defines it on the window
+          cy.window().then((win) => cy.stub(win as CustomElementsWindow, 'customElementConstructor').as('constructor'))
+          // the stub is installed in the page before the next command
+          cy.get('cy-custom-element').should('exist').then(() => {
+            expectRemoteSnapshot(cy.createSnapshot())
+          })
+
+          cy.get('cy-custom-element').should('exist')
+          cy.get('@constructor').should('not.be.called')
+        },
+      })
     })
 
     // https://github.com/cypress-io/cypress/issues/7187
     it('does not trigger attributeChangedCallback', () => {
-      const attributeChanged = cy.stub(cy.state('window') as CustomElementsWindow, 'customElementAttributeChanged')
+      byDriver({
+        legacy: () => {
+          const attributeChanged = cy.stub(cy.state('window') as CustomElementsWindow, 'customElementAttributeChanged')
 
-      cy.createSnapshot()
+          cy.createSnapshot()
 
-      expect(attributeChanged).not.to.be.called
+          expect(attributeChanged).not.to.be.called
+        },
+        experimental: () => {
+          // Safe because the custom-elements fixture defines it on the window
+          cy.window().then((win) => cy.stub(win as CustomElementsWindow, 'customElementAttributeChanged').as('attributeChanged'))
+          cy.get('cy-custom-element').should('exist').then(() => {
+            expectRemoteSnapshot(cy.createSnapshot())
+          })
+
+          cy.get('cy-custom-element').should('exist')
+          cy.get('@attributeChanged').should('not.be.called')
+        },
+      })
     })
   })
 })
-
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}

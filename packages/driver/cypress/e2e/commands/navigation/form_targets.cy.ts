@@ -1,13 +1,27 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 // base-target-dynamic.html defines window.injectBase to add a <base> after load
 const injectBase = (target: string) => {
-  cy.window().then((win) => {
-    if (!('injectBase' in win) || typeof win.injectBase !== 'function') {
-      throw new Error('expected window.injectBase to be defined by base-target-dynamic.html')
-    }
+  byDriver({
+    legacy: () => {
+      cy.window().then((win) => {
+        if (!('injectBase' in win) || typeof win.injectBase !== 'function') {
+          throw new Error('expected window.injectBase to be defined by base-target-dynamic.html')
+        }
 
-    win.injectBase(target)
+        win.injectBase(target)
+      })
+    },
+    experimental: () => {
+      cy.evaluate({ args: { target } }, ({ target }: { target: string }) => {
+        if (!('injectBase' in window) || typeof window.injectBase !== 'function') {
+          throw new Error('expected window.injectBase to be defined by base-target-dynamic.html')
+        }
+
+        window.injectBase(target)
+      })
+    },
   })
 }
 
@@ -28,33 +42,53 @@ describe('src/cy/commands/navigation', () => {
 
     // FIXME: fix flaky test (webkit): https://github.com/cypress-io/cypress/issues/24600
     it('logs \'form sub\'', { browser: '!webkit' }, () => {
-      let event: Event | undefined
+      byDriver({
+        legacy: () => {
+          let event: Event | undefined
 
-      cy
-      .visit('/fixtures/form.html')
-      .then(() => {
-        const $form = cy.$$('#click-me').on('submit', (e) => {
-          event = e.originalEvent
-        })
+          cy
+          .visit('/fixtures/form.html')
+          .then(() => {
+            const $form = cy.$$('#click-me').on('submit', (e) => {
+              event = e.originalEvent
+            })
 
-        cy
-        .get('#click-me').find('input[type=submit]').click()
-        .then(function () {
-          assertLogLength(this.logs, 1)
+            cy
+            .get('#click-me').find('input[type=submit]').click()
+            .then(function () {
+              assertLogLength(this.logs, 1)
 
-          expect(this.logs[0].get('message')).to.eq(
-            '--submitting form--',
-          )
+              expect(this.logs[0].get('message')).to.eq(
+                '--submitting form--',
+              )
 
-          expect(this.logs[0].invoke('consoleProps')).to.deep.eq({
-            name: 'form sub',
-            type: 'event',
-            props: {
-              'Originated From': $form.get(0),
-              'Args': event,
-            },
+              expect(this.logs[0].invoke('consoleProps')).to.deep.eq({
+                name: 'form sub',
+                type: 'event',
+                props: {
+                  'Originated From': $form.get(0),
+                  'Args': event,
+                },
+              })
+            })
           })
-        })
+        },
+        experimental: () => {
+          cy.visit('/fixtures/form.html')
+          cy.get('#click-me').find('input[type=submit]').click()
+          .then(function () {
+            assertLogLength(this.logs, 1)
+
+            expect(this.logs[0].get('message')).to.eq(
+              '--submitting form--',
+            )
+
+            const consoleProps = this.logs[0].invoke('consoleProps')
+
+            expect(consoleProps).to.include({ name: 'form sub', type: 'event' })
+            expect(consoleProps.props).to.have.all.keys('Originated From', 'Args')
+          })
+        },
       })
     })
   })
@@ -129,12 +163,25 @@ describe('src/cy/commands/navigation', () => {
 
       describe('nested frame', () => {
         it('does not strip form _parent', () => {
-          cy.get('iframe').then(($iframe) => {
-            const $el = $iframe.contents().find('button.inline_parent')
+          byDriver({
+            legacy: () => {
+              cy.get('iframe').then(($iframe) => {
+                const $el = $iframe.contents().find('button.inline_parent')
 
-            expect($el.closest('form')).to.have.attr('target', '_parent')
+                expect($el.closest('form')).to.have.attr('target', '_parent')
 
-            $el.trigger('click')
+                $el.trigger('click')
+              })
+            },
+            experimental: () => {
+              cy.get('iframe').evaluate(([iframe]: HTMLIFrameElement[]) => {
+                return iframe.contentDocument!.querySelector('button.inline_parent')!.closest('form')!.getAttribute('target')
+              }).should('eq', '_parent')
+
+              cy.get('iframe').evaluate(([iframe]: HTMLIFrameElement[]) => {
+                iframe.contentDocument!.querySelector<HTMLButtonElement>('button.inline_parent')!.click()
+              })
+            },
           })
 
           cy.url().should('include', 'empty.html')
@@ -161,14 +208,23 @@ describe('src/cy/commands/navigation', () => {
         */
 
         it('does not strip link_parent', () => {
-          cy.get('iframe').then(($iframe) => {
-            const link = $iframe.contents().find('a.inline_parent')[0]
+          byDriver({
+            legacy: () => {
+              cy.get('iframe').then(($iframe) => {
+                const link = $iframe.contents().find('a.inline_parent')[0]
 
-            if (!('click' in link)) {
-              throw new Error('expected a.inline_parent to be an element')
-            }
+                if (!('click' in link)) {
+                  throw new Error('expected a.inline_parent to be an element')
+                }
 
-            link.click()
+                link.click()
+              })
+            },
+            experimental: () => {
+              cy.get('iframe').evaluate(([iframe]: HTMLIFrameElement[]) => {
+                iframe.contentDocument!.querySelector<HTMLAnchorElement>('a.inline_parent')!.click()
+              })
+            },
           })
 
           cy.url().should('include', 'empty.html')

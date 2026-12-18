@@ -1,7 +1,12 @@
+import { byDriver } from '../../../support/driver'
+
 const { _ } = Cypress
 
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}
+const appendToAut = (html: string) => {
+  cy.get('body').evaluate({ args: html }, ([body]: HTMLElement[], html: string) => {
+    body.insertAdjacentHTML('beforeend', html)
+  })
+}
 
 describe('src/cy/commands/assertions', () => {
   beforeEach(function () {
@@ -10,12 +15,26 @@ describe('src/cy/commands/assertions', () => {
 
   context('chai overrides', () => {
     beforeEach(function () {
-      this.$body = cy.$$('body')
+      byDriver({
+        legacy: () => {
+          this.$body = cy.$$('body')
+        },
+        experimental: () => {
+          // NOTE: the tests append to the AUT's body through `appendToAut()` instead
+        },
+      })
     })
 
     describe('#contain', () => {
       it('can find input type submit by value', function () {
-        cy.$$('<input type=\'submit\' value=\'click me\' />').appendTo(this.$body)
+        byDriver({
+          legacy: () => {
+            cy.$$('<input type=\'submit\' value=\'click me\' />').appendTo(this.$body)
+          },
+          experimental: () => {
+            appendToAut('<input type=\'submit\' value=\'click me\' />')
+          },
+        })
 
         cy.get('input[type=submit]').should('contain', 'click me')
       })
@@ -49,15 +68,29 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/3549
       it('is true when DOM el and not jQuery el contains text', () => {
-        cy.get('div').then(($el) => {
-          cy.wrap($el[1]).should('contain', 'Nested Find')
+        byDriver({
+          legacy: () => {
+            cy.get('div').then(($el) => {
+              cy.wrap($el[1]).should('contain', 'Nested Find')
+            })
+          },
+          experimental: () => {
+            cy.get('div').eq(1).should('contain', 'Nested Find')
+          },
         })
       })
 
       it('escapes quotes', () => {
         const $span = '<span id="escape-quotes">shouldn\'t and can"t</span>'
 
-        cy.$$($span).appendTo(cy.$$('body'))
+        byDriver({
+          legacy: () => {
+            cy.$$($span).appendTo(cy.$$('body'))
+          },
+          experimental: () => {
+            appendToAut($span)
+          },
+        })
 
         cy.get('#escape-quotes').should('contain', 'shouldn\'t')
       })
@@ -66,7 +99,14 @@ describe('src/cy/commands/assertions', () => {
       it('escapes backslashes', () => {
         const $span = '<span id="escape-backslashes">"&lt;OE_D]dQ\\</span>'
 
-        cy.$$($span).appendTo(cy.$$('body'))
+        byDriver({
+          legacy: () => {
+            cy.$$($span).appendTo(cy.$$('body'))
+          },
+          experimental: () => {
+            appendToAut($span)
+          },
+        })
 
         cy.get('#escape-backslashes').should('contain', '"<OE_D]dQ\\')
       })
@@ -123,15 +163,31 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/25491
       it('allows chaining another assertion after exist on a raw DOM element', () => {
-        cy.document().then((doc) => {
-          cy.wrap(doc.body).should('exist').and('exist')
+        byDriver({
+          legacy: () => {
+            cy.document().then((doc) => {
+              cy.wrap(doc.body).should('exist').and('exist')
+            })
+          },
+          experimental: () => {
+            // the subject is a locator, so there's no raw DOM element to wrap
+            cy.get('body').should('exist').and('exist')
+          },
         })
       })
 
       // https://github.com/cypress-io/cypress/issues/25491
       it('allows chaining after the exists alias on a raw DOM element', () => {
-        cy.document().then((doc) => {
-          cy.wrap(doc.body).should('exists').and('exists')
+        byDriver({
+          legacy: () => {
+            cy.document().then((doc) => {
+              cy.wrap(doc.body).should('exists').and('exists')
+            })
+          },
+          experimental: () => {
+            // the subject is a locator, so there's no raw DOM element to wrap
+            cy.get('body').should('exists').and('exists')
+          },
         })
       })
 
@@ -154,8 +210,17 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('fails the exists alias for a detached jQuery subject', () => {
-        cy.wrap(cy.$$('<div></div>').appendTo('body')).should('exists')
-        cy.wrap(cy.$$('.non-existent')).should('not.exists')
+        byDriver({
+          legacy: () => {
+            cy.wrap(cy.$$('<div></div>').appendTo('body')).should('exists')
+            cy.wrap(cy.$$('.non-existent')).should('not.exists')
+          },
+          experimental: () => {
+            appendToAut('<div data-cy="appended"></div>')
+            cy.get('[data-cy=appended]').should('exists')
+            cy.get('.non-existent').should('not.exists')
+          },
+        })
       })
 
       it('calls super and marks the failure as existence when not DOM element', () => {
@@ -183,10 +248,26 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('jquery wrapping els and selectors, not changing subject', () => {
-        cy.wrap(cy.$$('<div></div>').appendTo('body')).should('not.be.visible')
-        cy.wrap(cy.$$('<div></div>')).should('not.exist')
-        cy.wrap(cy.$$('<div></div>').appendTo('body')).should('exist')
-        cy.wrap(cy.$$('.non-existent')).should('not.exist')
+        byDriver({
+          legacy: () => {
+            cy.wrap(cy.$$('<div></div>').appendTo('body')).should('not.be.visible')
+            cy.wrap(cy.$$('<div></div>')).should('not.exist')
+            cy.wrap(cy.$$('<div></div>').appendTo('body')).should('exist')
+            cy.wrap(cy.$$('.non-existent')).should('not.exist')
+          },
+          experimental: () => {
+            appendToAut('<div data-cy="appended"></div>')
+            cy.get('[data-cy=appended]').should('not.be.visible')
+
+            // a locator finds elements in the document, so a detached element is one removed from it
+            appendToAut('<div data-cy="detached"></div>')
+            cy.get('[data-cy=detached]').evaluate(([div]) => div.remove())
+            cy.get('[data-cy=detached]').should('not.exist')
+
+            cy.get('[data-cy=appended]').should('exist')
+            cy.get('.non-existent').should('not.exist')
+          },
+        })
       })
 
       // https://github.com/cypress-io/cypress/issues/205
@@ -334,18 +415,33 @@ describe('src/cy/commands/assertions', () => {
       })
 
       it('rejects any element not in the document', function () {
-        cy.$$('<button />').appendTo(this.$body)
-        cy.$$('<button />').appendTo(this.$body)
+        byDriver({
+          legacy: () => {
+            cy.$$('<button />').appendTo(this.$body)
+            cy.$$('<button />').appendTo(this.$body)
 
-        const buttons = cy.$$('button')
+            const buttons = cy.$$('button')
 
-        const { length } = buttons
+            const { length } = buttons
 
-        cy.on('command:retry', _.after(2, () => {
-          cy.$$('button:last').remove()
-        }))
+            cy.on('command:retry', _.after(2, () => {
+              cy.$$('button:last').remove()
+            }))
 
-        cy.wrap(buttons).should('have.length', length - 1)
+            cy.wrap(buttons).should('have.length', length - 1)
+          },
+          experimental: () => {
+            appendToAut('<button></button><button></button>')
+
+            cy.get('button').evaluate((buttons) => buttons.length).then((length) => {
+              cy.get('button:last').evaluate(([button]) => {
+                setTimeout(() => button.remove(), 500)
+              })
+
+              cy.get('button').should('have.length', length - 1)
+            })
+          },
+        })
       })
 
       // https://github.com/cypress-io/cypress/issues/14484
@@ -356,8 +452,18 @@ describe('src/cy/commands/assertions', () => {
           done()
         })
 
-        cy.get('div', { timeout: 100 }).should(($divs) => {
-          expect($divs, 'Filter should have 1 items').to.have.length(1)
+        byDriver({
+          legacy: () => {
+            cy.get('div', { timeout: 100 }).should(($divs) => {
+              expect($divs, 'Filter should have 1 items').to.have.length(1)
+            })
+          },
+          experimental: () => {
+            // `.should()` can't take a callback for an element subject, so this asserts on the elements' tags
+            cy.get('div', { timeout: 100 }).evaluate((divs) => divs.map((div) => div.tagName)).should((tags) => {
+              expect(tags, 'Filter should have 1 items').to.have.length(1)
+            })
+          },
         })
       })
     })

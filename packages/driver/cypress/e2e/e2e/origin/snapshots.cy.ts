@@ -1,7 +1,9 @@
 // import to bind shouldWithTimeout into global cy commands
 import '../../../support/utils'
+import { describeLegacyDriverOnly } from '../../../support/driver'
 
-describe('cy.origin - snapshots', { browser: '!webkit' }, () => {
+// cy.origin is legacy-only; e2e/remote_cross_origin/snapshots.cy.ts covers this under the experimental driver
+describeLegacyDriverOnly('cy.origin - snapshots', { browser: '!webkit' }, () => {
   it('does not create snapshots after the document has unloaded and the AUT has navigated cross-origin', () => {
     cy.visit('/fixtures/generic.html')
     cy.visit('http://www.foobar.com:3500/fixtures/generic.html')
