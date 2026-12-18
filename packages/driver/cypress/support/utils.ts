@@ -130,12 +130,15 @@ export const expectActedWhileAnimating = (selector: string, event: string, act: 
     }, { once: true })
 
     el.animate([{ width: getComputedStyle(el).width }, { width: '30em' }], { duration: 3000, fill: 'forwards' })
-
-    return parseFloat(getComputedStyle(document.documentElement).fontSize) * 30
-  }).then((animatedWidth) => {
-    act()
-    cy.get(selector).evaluate(([el]: HTMLElement[]) => Number(el.dataset.widthWhenActed)).should('be.lessThan', animatedWidth)
   })
+
+  act()
+
+  cy.get(selector).evaluate(([el]: HTMLElement[]) => {
+    const animatedWidth = parseFloat(getComputedStyle(document.documentElement).fontSize) * 30
+
+    return Number(el.dataset.widthWhenActed) < animatedWidth
+  }).should('be.true')
 }
 
 // The AUT calls the stub for `button:click` as `window.__cyListener_button_click`, since the
