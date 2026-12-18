@@ -1,4 +1,6 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
+
 const { _ } = Cypress
 
 describe('src/cy/commands/aliasing', () => {
@@ -8,10 +10,17 @@ describe('src/cy/commands/aliasing', () => {
 
   context('#as', () => {
     it('does not change the subject', () => {
-      const body = cy.$$('body')
+      byDriver({
+        legacy: () => {
+          const body = cy.$$('body')
 
-      cy.get('body').as('b').then(($body) => {
-        expect($body.get(0)).to.eq(body.get(0))
+          cy.get('body').as('b').then(($body) => {
+            expect($body.get(0)).to.eq(body.get(0))
+          })
+        },
+        experimental: () => {
+          cy.get('body').as('b').should('match', 'body')
+        },
       })
     })
 
@@ -37,10 +46,19 @@ describe('src/cy/commands/aliasing', () => {
     })
 
     it('stores subject of chained aliases', () => {
-      const li = cy.$$('#list li').eq(0)
+      byDriver({
+        legacy: () => {
+          const li = cy.$$('#list li').eq(0)
 
-      cy.get('#list li').eq(0).as('firstLi').then(($li) => {
-        expect($li[0]).to.eq(li[0])
+          cy.get('#list li').eq(0).as('firstLi').then(($li) => {
+            expect($li[0]).to.eq(li[0])
+          })
+        },
+        experimental: () => {
+          cy.get('#list li').eq(0).as('firstLi')
+          .evaluate(([li]: HTMLElement[]) => li === document.querySelector('#list li'))
+          .should('be.true')
+        },
       })
     })
 
@@ -90,19 +108,38 @@ describe('src/cy/commands/aliasing', () => {
     })
 
     it('recognizes dot and non dot with same alias names', () => {
-      cy.get('body').as('body').then(() => {
-        expect(cy.state('aliases')['body']).to.exist
+      byDriver({
+        legacy: () => {
+          cy.get('body').as('body').then(() => {
+            expect(cy.state('aliases')['body']).to.exist
 
-        cy.get('@body').should('exist')
-      })
+            cy.get('@body').should('exist')
+          })
 
-      cy.contains('foo').as('body.foo').then(() => {
-        expect(cy.state('aliases')['body.foo']).to.exist
-        cy.get('@body.foo').should('exist')
+          cy.contains('foo').as('body.foo').then(() => {
+            expect(cy.state('aliases')['body.foo']).to.exist
+            cy.get('@body.foo').should('exist')
 
-        cy.get('@body.foo').then((bodyFoo) => {
-          cy.get('@body').should('not.equal', bodyFoo)
-        })
+            cy.get('@body.foo').then((bodyFoo) => {
+              cy.get('@body').should('not.equal', bodyFoo)
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('body').as('body').then(() => {
+            expect(cy.state('aliases')['body']).to.exist
+
+            cy.get('@body').should('exist')
+          })
+
+          cy.contains('foo').as('body.foo').then(() => {
+            expect(cy.state('aliases')['body.foo']).to.exist
+            cy.get('@body.foo').should('exist')
+
+            cy.get('@body').should('match', 'body')
+            cy.get('@body.foo').should('not.match', 'body')
+          })
+        },
       })
     })
 
@@ -467,51 +504,110 @@ describe('src/cy/commands/aliasing', () => {
 
   context('#replaying subjects', () => {
     it('returns if subject is still in the document', () => {
-      cy.get('#list').as('list').then((firstList) => {
-        cy.get('@list').then((secondList) => {
-          expect(firstList).to.eql(secondList)
-        })
+      byDriver({
+        legacy: () => {
+          cy.get('#list').as('list').then((firstList) => {
+            cy.get('@list').then((secondList) => {
+              expect(firstList).to.eql(secondList)
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('#list').as('list')
+
+          cy.get('@list')
+          .evaluate(([list]: HTMLElement[]) => list === document.getElementById('list'))
+          .should('be.true')
+        },
       })
     })
 
     it('requeries when reading alias', () => {
-      cy
-      .get('#list li')
-      .as('items').then((firstItems) => {
-        cy.$$('#list').append('<li class="foobar">123456789</li>')
+      byDriver({
+        legacy: () => {
+          cy
+          .get('#list li')
+          .as('items').then((firstItems) => {
+            cy.$$('#list').append('<li class="foobar">123456789</li>')
 
-        cy.get('@items').then((secondItems) => {
-          expect(firstItems).to.have.length(3)
-          expect(secondItems).to.have.length(4)
-        })
+            cy.get('@items').then((secondItems) => {
+              expect(firstItems).to.have.length(3)
+              expect(secondItems).to.have.length(4)
+            })
+          })
+        },
+        experimental: () => {
+          cy
+          .get('#list li')
+          .as('items').should('have.length', 3)
+
+          cy.get('#list').evaluate(([list]: HTMLElement[]) => {
+            list.insertAdjacentHTML('beforeend', '<li class="foobar">123456789</li>')
+          })
+
+          cy.get('@items').should('have.length', 4)
+        },
       })
     })
 
     it('requeries when subject is not in the DOM', () => {
-      cy
-      .get('#list li')
-      .as('items').then((firstItems) => {
-        firstItems.remove()
-        setTimeout(() => {
-          cy.$$('#list').append('<li class="foobar">123456789</li>')
-        }, 50)
+      byDriver({
+        legacy: () => {
+          cy
+          .get('#list li')
+          .as('items').then((firstItems) => {
+            firstItems.remove()
+            setTimeout(() => {
+              cy.$$('#list').append('<li class="foobar">123456789</li>')
+            }, 50)
 
-        cy.get('@items').then((secondItems) => {
-          expect(secondItems).to.have.length(1)
-        })
+            cy.get('@items').then((secondItems) => {
+              expect(secondItems).to.have.length(1)
+            })
+          })
+        },
+        experimental: () => {
+          cy
+          .get('#list li')
+          .as('items').evaluate((items: HTMLElement[]) => {
+            const list = document.getElementById('list')!
+
+            items.forEach((item) => item.remove())
+            setTimeout(() => {
+              list.insertAdjacentHTML('beforeend', '<li class="foobar">123456789</li>')
+            }, 50)
+          })
+
+          cy.get('@items').should('have.length', 1)
+        },
       })
     })
 
     it('only retries up to last command', () => {
-      cy
-      .get('#list li')
-      .then((items) => items.length)
-      .as('itemCount')
-      .then(() => cy.$$('#list li').remove())
+      byDriver({
+        legacy: () => {
+          cy
+          .get('#list li')
+          .then((items) => items.length)
+          .as('itemCount')
+          .then(() => cy.$$('#list li').remove())
 
-      // Even though the list items have been removed from the DOM, 'then' can't be retried
-      // so we just have the primitive value "3" as our subject.
-      cy.get('@itemCount').should('eq', 3)
+          // Even though the list items have been removed from the DOM, 'then' can't be retried
+          // so we just have the primitive value "3" as our subject.
+          cy.get('@itemCount').should('eq', 3)
+        },
+        experimental: () => {
+          cy
+          .get('#list li')
+          .evaluate((items: HTMLElement[]) => items.length)
+          .then((count) => count)
+          .as('itemCount')
+
+          cy.get('#list li').evaluate((items: HTMLElement[]) => items.forEach((item) => item.remove()))
+
+          cy.get('@itemCount').should('eq', 3)
+        },
+      })
     })
   })
 

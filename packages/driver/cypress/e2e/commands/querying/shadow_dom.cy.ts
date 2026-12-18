@@ -1,4 +1,5 @@
-// @ts-expect-error TODO: fix this reference
+import { byDriver } from '../../../support/driver'
+
 const { _ } = Cypress
 
 describe('src/cy/commands/querying - shadow dom', () => {
@@ -133,31 +134,61 @@ describe('src/cy/commands/querying - shadow dom', () => {
     })
 
     it('returns the shadow root of an individual element', () => {
-      cy.get('#shadow-element-1').shadow()
-      .then(($roots) => {
-        expect($roots.length).to.eq(1)
+      byDriver({
+        legacy: () => {
+          cy.get('#shadow-element-1').shadow()
+          .then(($roots) => {
+            expect($roots.length).to.eq(1)
+          })
+        },
+        experimental: () => {
+          cy.get('#shadow-element-1').shadow().should('have.length', 1)
+        },
       })
     })
 
     it('returns a set of shadow roots for a set of elements', () => {
-      const $shadowElements = cy.$$('#shadow-element-1, #shadow-element-2')
+      byDriver({
+        legacy: () => {
+          const $shadowElements = cy.$$('#shadow-element-1, #shadow-element-2')
 
-      cy.get('#shadow-element-1, #shadow-element-2').shadow()
-      .then(($roots) => {
-        expect($roots.length).to.eq(2)
-        expect($roots.get(0)).to.eq($shadowElements.get(0).shadowRoot)
-        expect($roots.get(1)).to.eq($shadowElements.get(1).shadowRoot)
+          cy.get('#shadow-element-1, #shadow-element-2').shadow()
+          .then(($roots) => {
+            expect($roots.length).to.eq(2)
+            expect($roots.get(0)).to.eq($shadowElements.get(0).shadowRoot)
+            expect($roots.get(1)).to.eq($shadowElements.get(1).shadowRoot)
+          })
+        },
+        experimental: () => {
+          cy.get('#shadow-element-1, #shadow-element-2').shadow()
+          .should('have.length', 2)
+          .evaluate((roots: ShadowRoot[]) => roots.map((root) => root.host.shadowRoot === root && root.host.id))
+          .should('deep.eq', ['shadow-element-1', 'shadow-element-2'])
+        },
       })
     })
 
     it('retries until it can find a root', () => {
-      cy.on('command:retry', _.after(2, () => {
-        cy.$$('#non-shadow-element')[0].attachShadow({ mode: 'open' })
-      }))
+      byDriver({
+        legacy: () => {
+          cy.on('command:retry', _.after(2, () => {
+            cy.$$('#non-shadow-element')[0].attachShadow({ mode: 'open' })
+          }))
 
-      cy.get('#non-shadow-element').shadow()
-      .then(($roots) => {
-        expect($roots.length).to.equal(1)
+          cy.get('#non-shadow-element').shadow()
+          .then(($roots) => {
+            expect($roots.length).to.equal(1)
+          })
+        },
+        experimental: () => {
+          cy.get('#non-shadow-element').evaluate(([el]: HTMLElement[]) => {
+            setTimeout(() => {
+              el.attachShadow({ mode: 'open' })
+            }, 300)
+          })
+
+          cy.get('#non-shadow-element').shadow().should('have.length', 1)
+        },
       })
     })
 
@@ -207,26 +238,56 @@ describe('src/cy/commands/querying - shadow dom', () => {
       })
 
       it('has the $el', () => {
-        cy.get('#shadow-element-1').shadow()
-        .then(function ($el) {
-          const { lastLog } = this
+        byDriver({
+          legacy: () => {
+            cy.get('#shadow-element-1').shadow()
+            .then(function ($el) {
+              const { lastLog } = this
 
-          expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+              expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+            })
+          },
+          experimental: () => {
+            cy.get('#shadow-element-1').shadow()
+            .then(function ($el) {
+              const { lastLog } = this
+
+              expect(_.isEqual(lastLog.remoteSubject, $el)).to.be.true
+            })
+          },
         })
       })
 
       it('#consoleProps', () => {
-        cy.get('#shadow-element-1').shadow()
-        .then(function ($el) {
-          expect(this.lastLog.invoke('consoleProps')).to.deep.eq({
-            name: 'shadow',
-            type: 'command',
-            props: {
-              'Applied To': cy.$$('#shadow-element-1')[0],
-              Yielded: Cypress.dom.getElements($el),
-              Elements: $el.length,
-            },
-          })
+        byDriver({
+          legacy: () => {
+            cy.get('#shadow-element-1').shadow()
+            .then(function ($el) {
+              expect(this.lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'shadow',
+                type: 'command',
+                props: {
+                  'Applied To': cy.$$('#shadow-element-1')[0],
+                  Yielded: Cypress.dom.getElements($el),
+                  Elements: $el.length,
+                },
+              })
+            })
+          },
+          experimental: () => {
+            cy.get('#shadow-element-1').shadow()
+            .then(function () {
+              expect(this.lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'shadow',
+                type: 'command',
+                props: {
+                  'Applied To': '<cy-test-element#shadow-element-1>',
+                  Yielded: '#document-fragment',
+                  Elements: 1,
+                },
+              })
+            })
+          },
         })
       })
 

@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 
 const { _, Promise, $ } = Cypress
 
@@ -18,11 +19,25 @@ describe('src/cy/commands/connectors', () => {
       })
 
       it('spreads a jQuery wrapper into individual arguments', () => {
-        cy.noop($('div')).spread((first, second) => {
-          expect(first.tagName).to.eq('DIV')
-          expect(first.innerText).to.eq('div')
-          expect(second.tagName).to.eq('DIV')
-          expect(second.innerText).to.contain('Nested Find')
+        byDriver({
+          legacy: () => {
+            cy.noop($('div')).spread((first, second) => {
+              expect(first.tagName).to.eq('DIV')
+              expect(first.innerText).to.eq('div')
+              expect(second.tagName).to.eq('DIV')
+              expect(second.innerText).to.contain('Nested Find')
+            })
+          },
+          experimental: () => {
+            cy.get('div').evaluate((divs: HTMLElement[]) => {
+              return divs.map((div) => ({ tagName: div.tagName, innerText: div.innerText }))
+            }).spread((first, second) => {
+              expect(first.tagName).to.eq('DIV')
+              expect(first.innerText).to.eq('div')
+              expect(second.tagName).to.eq('DIV')
+              expect(second.innerText).to.contain('Nested Find')
+            })
+          },
         })
       })
 
@@ -88,10 +103,18 @@ describe('src/cy/commands/connectors', () => {
 
     context('#then', () => {
       it('converts raw DOM elements', () => {
-        const div = cy.$$('div:first').get(0)
+        byDriver({
+          legacy: () => {
+            const div = cy.$$('div:first').get(0)
 
-        cy.wrap(div).then(($div) => {
-          expect($div.get(0)).to.eq(div)
+            cy.wrap(div).then(($div) => {
+              expect($div.get(0)).to.eq(div)
+            })
+          },
+          experimental: () => {
+            // NOTE: the test only gets locators from the experimental driver, never the AUT's elements
+            // themselves, so there's no raw DOM element to wrap.
+          },
         })
       })
 
@@ -324,28 +347,44 @@ describe('src/cy/commands/connectors', () => {
         })
 
         it('calls the callback function with the remote jQuery subject', function () {
-          this.remoteWindow.$.fn.foo = () => {}
+          byDriver({
+            legacy: () => {
+              this.remoteWindow.$.fn.foo = () => {}
 
-          cy
-          .get('div:first').then(function ($div) {
-            expect($div).to.be.instanceof(this.remoteWindow.$)
+              cy
+              .get('div:first').then(function ($div) {
+                expect($div).to.be.instanceof(this.remoteWindow.$)
 
-            return $div
-          })
-          .then(function ($div) {
-            expect($div).to.be.instanceof(this.remoteWindow.$)
+                return $div
+              })
+              .then(function ($div) {
+                expect($div).to.be.instanceof(this.remoteWindow.$)
+              })
+            },
+            experimental: () => {
+              // NOTE: the AUT's jQuery is cross-origin to the test, and .then() gets a locator from the
+              // experimental driver rather than the AUT's jQuery object, so there's no remote jQuery to check.
+            },
           })
         })
 
         it('does not store the remote jquery object as the subject', () => {
-          cy
-          .get('div:first').then(function ($div) {
-            expect($div).to.be.instanceof(this.remoteWindow.$)
+          byDriver({
+            legacy: () => {
+              cy
+              .get('div:first').then(function ($div) {
+                expect($div).to.be.instanceof(this.remoteWindow.$)
 
-            return $div
-          })
-          .then(function () {
-            expect(cy.subject()).not.to.be.instanceof(this.remoteWindow.$)
+                return $div
+              })
+              .then(function () {
+                expect(cy.subject()).not.to.be.instanceof(this.remoteWindow.$)
+              })
+            },
+            experimental: () => {
+              // NOTE: the AUT's jQuery is cross-origin to the test, and .then() gets a locator from the
+              // experimental driver rather than the AUT's jQuery object, so there's no remote jQuery to check.
+            },
           })
         })
       })
@@ -360,7 +399,14 @@ describe('src/cy/commands/connectors', () => {
         defaultCommandTimeout: 200,
       }, () => {
         beforeEach(function () {
-          delete this.remoteWindow.$.fn.foo
+          byDriver({
+            legacy: () => {
+              delete this.remoteWindow.$.fn.foo
+            },
+            // the experimental tests use an attribute the page sets, not a jQuery method, since
+            // .invoke() calls the element's own methods there
+            experimental: () => {},
+          })
 
           this.logs = []
 
@@ -374,41 +420,81 @@ describe('src/cy/commands/connectors', () => {
         })
 
         it('eventually passes the assertion', function () {
-          cy.on('command:retry', _.after(2, () => {
-            this.remoteWindow.$.fn.foo = () => {
-              return 'foo'
-            }
-          }))
+          byDriver({
+            legacy: () => {
+              cy.on('command:retry', _.after(2, () => {
+                this.remoteWindow.$.fn.foo = () => {
+                  return 'foo'
+                }
+              }))
 
-          cy.get('div:first').invoke('foo').should('eq', 'foo').then(function () {
-            const { lastLog } = this
+              cy.get('div:first').invoke('foo').should('eq', 'foo').then(function () {
+                const { lastLog } = this
 
-            expect(lastLog.get('name')).to.eq('assert')
-            expect(lastLog.get('state')).to.eq('passed')
-            expect(lastLog.get('ended')).to.be.true
+                expect(lastLog.get('name')).to.eq('assert')
+                expect(lastLog.get('state')).to.eq('passed')
+                expect(lastLog.get('ended')).to.be.true
+              })
+            },
+            experimental: () => {
+              cy.get('div:first', { log: false }).evaluate({ log: false }, ([div]: HTMLElement[]) => {
+                setTimeout(() => div.setAttribute('data-foo', 'foo'), 50)
+              })
+
+              cy.get('div:first').invoke('getAttribute', 'data-foo').should('eq', 'foo').then(function () {
+                const { lastLog } = this
+
+                expect(lastLog.get('name')).to.eq('assert')
+                expect(lastLog.get('state')).to.eq('passed')
+                expect(lastLog.get('ended')).to.be.true
+              })
+            },
           })
         })
 
         it('eventually fails the assertion', function (done) {
-          cy.on('command:retry', _.after(2, () => {
-            this.remoteWindow.$.fn.foo = () => {
-              return 'foo'
-            }
-          }))
+          byDriver({
+            legacy: () => {
+              cy.on('command:retry', _.after(2, () => {
+                this.remoteWindow.$.fn.foo = () => {
+                  return 'foo'
+                }
+              }))
 
-          cy.on('fail', (err) => {
-            const { lastLog } = this
+              cy.on('fail', (err) => {
+                const { lastLog } = this
 
-            expect(err.message).to.include(lastLog.get('error').message)
-            expect(err.message).not.to.include('undefined')
-            expect(lastLog.get('name')).to.eq('assert')
-            expect(lastLog.get('state')).to.eq('failed')
-            expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
+                expect(err.message).to.include(lastLog.get('error').message)
+                expect(err.message).not.to.include('undefined')
+                expect(lastLog.get('name')).to.eq('assert')
+                expect(lastLog.get('state')).to.eq('failed')
+                expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
 
-            done()
+                done()
+              })
+
+              cy.get('div:first').invoke('foo').should('eq', 'bar')
+            },
+            experimental: () => {
+              cy.get('div:first', { log: false }).evaluate({ log: false }, ([div]: HTMLElement[]) => {
+                setTimeout(() => div.setAttribute('data-foo', 'foo'), 50)
+              })
+
+              cy.on('fail', (err) => {
+                const { lastLog } = this
+
+                expect(err.message).to.include(lastLog.get('error').message)
+                expect(err.message).not.to.include('undefined')
+                expect(lastLog.get('name')).to.eq('assert')
+                expect(lastLog.get('state')).to.eq('failed')
+                expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
+
+                done()
+              })
+
+              cy.get('div:first').invoke('getAttribute', 'data-foo').should('eq', 'bar')
+            },
           })
-
-          cy.get('div:first').invoke('foo').should('eq', 'bar')
         })
 
         it('can still fail on invoke', function (done) {
@@ -427,38 +513,71 @@ describe('src/cy/commands/connectors', () => {
         })
 
         it('does not log an additional log on failure', function (done) {
-          this.remoteWindow.$.fn.foo = () => {
-            return 'foo'
-          }
+          byDriver({
+            legacy: () => {
+              this.remoteWindow.$.fn.foo = () => {
+                return 'foo'
+              }
 
-          cy.on('fail', () => {
-            assertLogLength(this.logs, 3)
+              cy.on('fail', () => {
+                assertLogLength(this.logs, 3)
 
-            done()
+                done()
+              })
+
+              cy.get('div:first').invoke('foo').should('eq', 'bar')
+            },
+            experimental: () => {
+              cy.get('div:first', { log: false }).evaluate({ log: false }, ([div]: HTMLElement[]) => {
+                div.setAttribute('data-foo', 'foo')
+              })
+
+              cy.on('fail', () => {
+                assertLogLength(this.logs, 3)
+
+                done()
+              })
+
+              cy.get('div:first').invoke('getAttribute', 'data-foo').should('eq', 'bar')
+            },
           })
-
-          cy.get('div:first').invoke('foo').should('eq', 'bar')
         })
       })
 
       describe('remote DOM subjects', () => {
         it('is invoked on the remote DOM subject', function () {
-          this.remoteWindow.$.fn.foo = () => {
-            return 'foo'
-          }
+          byDriver({
+            legacy: () => {
+              this.remoteWindow.$.fn.foo = () => {
+                return 'foo'
+              }
 
-          cy.get('div:first').invoke('foo').then((str) => {
-            expect(str).to.eq('foo')
+              cy.get('div:first').invoke('foo').then((str) => {
+                expect(str).to.eq('foo')
+              })
+            },
+            experimental: () => {
+              cy.get('div:first').invoke('matches', 'div').then((matches) => {
+                expect(matches).to.be.true
+              })
+            },
           })
         })
 
         it('re-wraps the remote element if its returned', () => {
-          const parent = cy.$$('div:first').parent()
+          byDriver({
+            legacy: () => {
+              const parent = cy.$$('div:first').parent()
 
-          expect(parent).to.exist
+              expect(parent).to.exist
 
-          cy.get('div:first').invoke('parent').then(function ($parent) {
-            expect($parent).to.be.instanceof(this.remoteWindow.$)
+              cy.get('div:first').invoke('parent').then(function ($parent) {
+                expect($parent).to.be.instanceof(this.remoteWindow.$)
+              })
+            },
+            experimental: () => {
+              cy.get('div:first').invoke('closest', 'body').should('match', 'body')
+            },
           })
         })
       })
@@ -543,58 +662,134 @@ describe('src/cy/commands/connectors', () => {
         // https://github.com/cypress-io/cypress/issues/3871
         describe('dot-separated property paths on the remote window', () => {
           it('invokes a top-level function', () => {
-            cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
-              win.val = 40
-              win.get = function () {
-                return this.val
-              }
+            byDriver({
+              legacy: () => {
+                cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
+                  win.val = 40
+                  win.get = function () {
+                    return this.val
+                  }
 
-              cy.window().invoke('get').should('eq', 40)
+                  cy.window().invoke('get').should('eq', 40)
+                })
+              },
+              experimental: () => {
+                cy.evaluate(() => {
+                  Object.assign(window, {
+                    val: 40,
+                    get () {
+                      return this.val
+                    },
+                  })
+                })
+
+                cy.window().evaluate((win: Window & { get: () => number }) => win.get()).should('eq', 40)
+              },
             })
           })
 
           it('invokes a function nested 1 level deep', () => {
-            cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
-              win.obj = {
-                val: 41,
-                get () {
-                  return this.val
-                },
-              }
+            byDriver({
+              legacy: () => {
+                cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
+                  win.obj = {
+                    val: 41,
+                    get () {
+                      return this.val
+                    },
+                  }
 
-              cy.window().invoke('obj.get').should('eq', 41)
+                  cy.window().invoke('obj.get').should('eq', 41)
+                })
+              },
+              experimental: () => {
+                cy.evaluate(() => {
+                  Object.assign(window, {
+                    obj: {
+                      val: 41,
+                      get () {
+                        return this.val
+                      },
+                    },
+                  })
+                })
+
+                cy.window().its('obj').evaluate((obj: { get: () => number }) => obj.get()).should('eq', 41)
+              },
             })
           })
 
           it('invokes a function nested 2 levels deep', () => {
-            cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
-              win.obj = {
-                innerObj: {
-                  val: 42,
-                  get () {
-                    return this.val
-                  },
-                },
-              }
+            byDriver({
+              legacy: () => {
+                cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
+                  win.obj = {
+                    innerObj: {
+                      val: 42,
+                      get () {
+                        return this.val
+                      },
+                    },
+                  }
 
-              cy.window().invoke('obj.innerObj.get').should('eq', 42)
+                  cy.window().invoke('obj.innerObj.get').should('eq', 42)
+                })
+              },
+              experimental: () => {
+                cy.evaluate(() => {
+                  Object.assign(window, {
+                    obj: {
+                      innerObj: {
+                        val: 42,
+                        get () {
+                          return this.val
+                        },
+                      },
+                    },
+                  })
+                })
+
+                cy.window().its('obj.innerObj').evaluate((innerObj: { get: () => number }) => innerObj.get()).should('eq', 42)
+              },
             })
           })
 
           it('invokes a function nested 3 levels deep', () => {
-            cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
-              win.obj = {
-                innerObj: {
-                  innerInnerObj: {
-                    val: 43,
-                    get () {
-                      return this.val
+            byDriver({
+              legacy: () => {
+                cy.window().then((win: Cypress.AUTWindow & Record<string, any>) => {
+                  win.obj = {
+                    innerObj: {
+                      innerInnerObj: {
+                        val: 43,
+                        get () {
+                          return this.val
+                        },
+                      },
                     },
-                  },
-                },
-              }
+                  }
 
-              cy.window().invoke('obj.innerObj.innerInnerObj.get').should('eq', 43)
+                  cy.window().invoke('obj.innerObj.innerInnerObj.get').should('eq', 43)
+                })
+              },
+              experimental: () => {
+                cy.evaluate(() => {
+                  Object.assign(window, {
+                    obj: {
+                      innerObj: {
+                        innerInnerObj: {
+                          val: 43,
+                          get () {
+                            return this.val
+                          },
+                        },
+                      },
+                    },
+                  })
+                })
+
+                cy.window().its('obj.innerObj.innerInnerObj').evaluate((innerInnerObj: { get: () => number }) => innerInnerObj.get()).should('eq', 43)
+              },
             })
           })
         })
@@ -971,10 +1166,21 @@ describe('src/cy/commands/connectors', () => {
         })
 
         it('logs $el if subject is element', () => {
-          cy.get('div:first').invoke('hide').then(function ($el) {
-            const { lastLog } = this
+          byDriver({
+            legacy: () => {
+              cy.get('div:first').invoke('hide').then(function ($el) {
+                const { lastLog } = this
 
-            expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+                expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+              })
+            },
+            experimental: () => {
+              cy.get('div:first').invoke('closest', 'div').then(function ($el) {
+                const { lastLog } = this
+
+                expect(_.isEqual(lastLog.remoteSubject, $el)).to.be.true
+              })
+            },
           })
         })
 
@@ -1047,19 +1253,39 @@ describe('src/cy/commands/connectors', () => {
         })
 
         it('#consoleProps as a function on DOM element', () => {
-          cy.get('div:first').invoke('hide').then(function ($btn) {
-            const consoleProps = this.lastLog.invoke('consoleProps')
+          byDriver({
+            legacy: () => {
+              cy.get('div:first').invoke('hide').then(function ($btn) {
+                const consoleProps = this.lastLog.invoke('consoleProps')
 
-            expect(consoleProps).to.deep.eq({
-              name: 'invoke',
-              type: 'command',
-              props: {
-                Function: '.hide()',
-                Subject: $btn,
-                'With Arguments': [],
-                Yielded: $btn,
-              },
-            })
+                expect(consoleProps).to.deep.eq({
+                  name: 'invoke',
+                  type: 'command',
+                  props: {
+                    Function: '.hide()',
+                    Subject: $btn,
+                    'With Arguments': [],
+                    Yielded: $btn,
+                  },
+                })
+              })
+            },
+            experimental: () => {
+              cy.get('div:first').invoke('closest', 'div').then(function () {
+                const consoleProps = this.lastLog.invoke('consoleProps')
+
+                expect(consoleProps).to.deep.eq({
+                  name: 'invoke',
+                  type: 'command',
+                  props: {
+                    Function: '.closest(div)',
+                    Subject: '<div>',
+                    'With Arguments': ['div'],
+                    Yielded: '<div>',
+                  },
+                })
+              })
+            },
           })
         })
       })
@@ -1287,10 +1513,19 @@ describe('src/cy/commands/connectors', () => {
       })
 
       it('returns property on remote subject', function () {
-        this.remoteWindow.$.fn.baz = 123
+        byDriver({
+          legacy: () => {
+            this.remoteWindow.$.fn.baz = 123
 
-        cy.get('div:first').its('baz').then((num) => {
-          expect(num).to.eq(123)
+            cy.get('div:first').its('baz').then((num) => {
+              expect(num).to.eq(123)
+            })
+          },
+          experimental: () => {
+            cy.get('div:first').its('textContent').then((text) => {
+              expect(text).to.eq('div')
+            })
+          },
         })
       })
 
@@ -1905,21 +2140,43 @@ describe('src/cy/commands/connectors', () => {
       })
 
       it('passes the existing subject downstream without side effects', () => {
-        let count = 0
+        byDriver({
+          legacy: () => {
+            let count = 0
 
-        const $lis = cy.$$('#list li')
+            const $lis = cy.$$('#list li')
 
-        expect($lis).to.have.length(3)
+            expect($lis).to.have.length(3)
 
-        cy.get('#list li').each(($li, i, arr) => {
-          expect(i).to.eq(count)
-          count += 1
-          expect(arr.length).to.eq(3)
+            cy.get('#list li').each(($li, i, arr) => {
+              expect(i).to.eq(count)
+              count += 1
+              expect(arr.length).to.eq(3)
 
-          cy.wrap($li).should('have.class', 'item')
-        }).then(($lis) => {
-          expect(count).to.eq(3)
-          expect($lis).to.have.length(3)
+              cy.wrap($li).should('have.class', 'item')
+            }).then(($lis) => {
+              expect(count).to.eq(3)
+              expect($lis).to.have.length(3)
+            })
+          },
+          experimental: () => {
+            let count = 0
+
+            cy.get('#list li').should('have.length', 3)
+
+            cy.get('#list li').each(($li, i, arr) => {
+              expect(i).to.eq(count)
+              count += 1
+              cy.wrap(arr).should('have.length', 3)
+
+              cy.wrap($li).should('have.class', 'item')
+            }).then(($lis) => {
+              cy.wrap($lis).should('have.length', 3)
+              cy.then(() => {
+                expect(count).to.eq(3)
+              })
+            })
+          },
         })
       })
 
@@ -1975,19 +2232,39 @@ describe('src/cy/commands/connectors', () => {
       })
 
       it('works when the "each" is nested', () => {
-        let count = 0
+        byDriver({
+          legacy: () => {
+            let count = 0
 
-        cy.get('#list li').each(($li, i, arr) => {
-          cy.wrap($li).parent().siblings('#asdf').find('li').each(($li2, i2, arr2) => {
-            return count += 1
-          }).then(($lis) => {
-            expect($lis.first()).to.have.text('asdf 1')
-            expect($lis).to.have.length(3)
-          })
-        }).then(($lis) => {
-          expect($lis).to.have.length(3)
-          expect($lis.first()).to.have.text('li 0')
-          expect(count).to.eq(9)
+            cy.get('#list li').each(($li, i, arr) => {
+              cy.wrap($li).parent().siblings('#asdf').find('li').each(($li2, i2, arr2) => {
+                return count += 1
+              }).then(($lis) => {
+                expect($lis.first()).to.have.text('asdf 1')
+                expect($lis).to.have.length(3)
+              })
+            }).then(($lis) => {
+              expect($lis).to.have.length(3)
+              expect($lis.first()).to.have.text('li 0')
+              expect(count).to.eq(9)
+            })
+          },
+          experimental: () => {
+            let count = 0
+
+            cy.get('#list li').each(($li, i, arr) => {
+              cy.wrap($li).parent().siblings('#asdf').find('li').each(($li2, i2, arr2) => {
+                return count += 1
+              }).then(($lis) => {
+                cy.wrap($lis).should('have.length', 3).first().should('have.text', 'asdf 1')
+              })
+            }).then(($lis) => {
+              cy.wrap($lis).should('have.length', 3).first().should('have.text', 'li 0')
+              cy.then(() => {
+                expect(count).to.eq(9)
+              })
+            })
+          },
         })
       })
 
