@@ -98,11 +98,11 @@ const calledBefore = (first: MockInstance, second: MockInstance) => {
   return firstOrder[0] < secondOrder[secondOrder.length - 1]
 }
 
-const createTestDataContext = () => {
+const createTestDataContext = (mode: 'run' | 'open' = 'run') => {
   return new DataContext({
     schema: graphqlSchema,
     schemaCloud,
-    mode: 'run',
+    mode,
     modeOptions: {},
     appApi: {} as AppApiShape,
     localSettingsApi: {
@@ -677,6 +677,83 @@ describe('lib/browsers/index', () => {
           expect(setBrowserStatus.mock.calls[i][0]).toBe(status)
         })
       })
+    })
+
+    it('resets status to closed and returns null when browserLauncher.open throws in open mode', async () => {
+      const url: TestUrl = 'http://localhost:3000'
+      const openCtx = createTestDataContext('open')
+      const expectedError = new Error('browser failed to open')
+
+      vi.spyOn(electron, 'open').mockRejectedValue(expectedError)
+      vi.spyOn(electron, 'clearInstanceState').mockImplementation(() => {})
+      const setBrowserStatus = vi.spyOn(openCtx.actions.app, 'setBrowserStatus')
+
+      vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
+
+      const result = await browsers.open(
+        { name: 'electron', family: 'chromium' } as any,
+        { url } as any,
+        null,
+        openCtx,
+      )
+
+      expect(result).toBe(null)
+      expect(setBrowserStatus.mock.calls[0][0]).toBe('opening')
+      expect(setBrowserStatus.mock.calls[1][0]).toBe('closed')
+    })
+
+    it('rethrows the error when browserLauncher.open throws in run mode', async () => {
+      const url: TestUrl = 'http://localhost:3000'
+      const expectedError = new Error('browser failed to open in run mode')
+
+      vi.spyOn(electron, 'open').mockRejectedValue(expectedError)
+      vi.spyOn(electron, 'clearInstanceState').mockImplementation(() => {})
+      vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
+
+      await expect(browsers.open(
+        { name: 'electron', family: 'chromium' } as any,
+        { url } as any,
+        null,
+        ctx,
+      )).rejects.toBe(expectedError)
+
+      expect(ctx.coreData.app.browserStatus).toBe('closed')
+    })
+
+    it('resets status to closed when onError is called in open mode (e.g. Chrome window closed without process exit)', async () => {
+      const url: TestUrl = 'http://localhost:3000'
+      const openCtx = createTestDataContext('open')
+      const browserInstance = new EventEmitter() as BrowserInstance
+
+      browserInstance.kill = () => {
+        browserInstance.emit('exit')
+      }
+
+      let capturedOnError: ((err: Error) => void) | undefined
+
+      vi.spyOn(electron, 'open').mockImplementation((_browser, _url, opts) => {
+        capturedOnError = opts.onError
+
+        return Promise.resolve(browserInstance)
+      })
+
+      vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
+
+      const onBrowserClose = vi.fn()
+      const onError = vi.fn()
+
+      await browsers.open(
+        { name: 'electron', family: 'chromium' } as any,
+        { url, onBrowserClose, onError } as any,
+        null,
+        openCtx,
+      )
+
+      capturedOnError?.(new Error('BROWSER_PROCESS_CLOSED_UNEXPECTEDLY'))
+
+      expect(openCtx.coreData.app.browserStatus).toBe('closed')
+      expect(onBrowserClose).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledTimes(1)
     })
   })
 
