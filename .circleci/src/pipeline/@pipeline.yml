@@ -883,16 +883,17 @@ commands:
             if << parameters.inject-document-domain >> ; then
               YARN_CMD="cypress:run:inject-document-domain"
               GROUP="5x-driver-inject-document-domain-<<parameters.browser>>"
+            # Tests that hit gaps in the experimental driver fail for now. Each experimental job records to
+            # a Cloud run of its own, so those failures don't trip auto-cancel on the run the other driver
+            # groups share, and auto-cancel is off so the job reports every failure. A run takes one
+            # auto-cancel setting, so turning it off needs a run of its own.
             elif << parameters.experimental-driver >> ; then
               YARN_CMD="cypress:run:experimental-driver"
               GROUP="5x-driver-experimental-driver-<<parameters.browser>>"
+              RECORD_ARGS=(--ci-build-id "${CIRCLE_WORKFLOW_ID}-experimental-driver" --auto-cancel-after-failures false)
             elif << parameters.experimental-driver-all-specs >> ; then
               YARN_CMD="cypress:run:experimental-driver:all-specs"
               GROUP="5x-driver-experimental-driver-all-specs-<<parameters.browser>>"
-              # most of the suite fails under the experimental driver for now. Its own Cloud run keeps
-              # those failures from tripping auto-cancel on the run the other driver groups share, and
-              # auto-cancel is off so the job reports every failure. A run takes one auto-cancel
-              # setting, so turning it off needs a run of its own.
               RECORD_ARGS=(--ci-build-id "${CIRCLE_WORKFLOW_ID}-experimental-driver-all-specs" --auto-cancel-after-failures false)
             else
               YARN_CMD="cypress:run"
