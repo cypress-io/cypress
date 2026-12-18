@@ -12,7 +12,7 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
 
     cy.origin('http://www.foobar.com:3500', () => {
       cy.get('#input').type('foo')
-      .should('have.value', 'foo')
+      cy.get('#input').should('have.value', 'foo')
     })
   })
 
@@ -21,7 +21,7 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
 
     cy.origin('http://www.foobar.com:3500', () => {
       cy.get('#input').focus()
-      .should('be.focused')
+      cy.get('#input').should('be.focused')
     })
   })
 
@@ -29,8 +29,9 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#input').type('foo').blur()
-      .should('not.be.focused')
+      cy.get('#input').type('foo')
+      cy.get('#input').blur()
+      cy.get('#input').should('not.be.focused')
     })
   })
 
@@ -38,9 +39,10 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#input')
-      .type('foo').should('have.value', 'foo')
-      .clear().should('have.value', '')
+      cy.get('#input').type('foo')
+      cy.get('#input').should('have.value', 'foo')
+      cy.get('#input').clear()
+      cy.get('#input').should('have.value', '')
     })
   })
 
@@ -106,8 +108,8 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get(':checkbox[name="colors"][value="blue"]')
-      .check().should('be.checked')
+      cy.get(':checkbox[name="colors"][value="blue"]').check()
+      cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
     })
   })
 
@@ -115,9 +117,10 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get(':checkbox[name="colors"][value="blue"]')
-      .check().should('be.checked')
-      .uncheck().should('not.be.checked')
+      cy.get(':checkbox[name="colors"][value="blue"]').check()
+      cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
+      cy.get(':checkbox[name="colors"][value="blue"]').uncheck()
+      cy.get(':checkbox[name="colors"][value="blue"]').should('not.be.checked')
     })
   })
 
@@ -125,8 +128,8 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('select[name="foods"]')
-      .select('Japanese').should('have.value', 'Japanese')
+      cy.get('select[name="foods"]').select('Japanese')
+      cy.get('select[name="foods"]').should('have.value', 'Japanese')
     })
   })
 
@@ -134,8 +137,7 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="scrolling-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#scroll-into-view-vertical h5')
-      .then(($el) => {
+      cy.get('#scroll-into-view-vertical h5').then(($el) => {
         // Before scrolling, the heading is below the scroll container's
         // visible area. The modern visibility algorithm no longer reports
         // scroll-clipped elements as hidden, so assert the geometry directly.
@@ -143,7 +145,9 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
 
         expect($el[0].getBoundingClientRect().top).to.be.greaterThan(container.getBoundingClientRect().bottom)
       })
-      .scrollIntoView().should('be.visible')
+
+      cy.get('#scroll-into-view-vertical h5').scrollIntoView()
+      cy.get('#scroll-into-view-vertical h5').should('be.visible')
     })
   })
 
@@ -183,9 +187,8 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     cy.origin('http://www.foobar.com:3500', () => {
       cy.wrap(Cypress.Buffer.from('foo')).as('foo')
 
-      cy.get('#basic')
-      .selectFile({ contents: '@foo', fileName: 'foo.txt' })
-      .should(($input) => {
+      cy.get('#basic').selectFile({ contents: '@foo', fileName: 'foo.txt' })
+      cy.get('#basic').should(($input) => {
         const input = $input[0] as HTMLInputElement
         const file = input!.files![0]
 
@@ -663,7 +666,8 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.origin('http://www.foobar.com:3500', () => {
         // FIXME: snapshot shows the primary domain (before type). Should be secondary
-        cy.get('#input').type('foo').blur()
+        cy.get('#input').type('foo')
+        cy.get('#input').blur()
       })
 
       cy.shouldWithTimeout(() => {
@@ -688,7 +692,8 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.origin('http://www.foobar.com:3500', () => {
         // FIXME: snapshot shows the primary domain. Should be secondary
-        cy.get('#input').type('foo').clear()
+        cy.get('#input').type('foo')
+        cy.get('#input').clear()
       })
 
       cy.shouldWithTimeout(() => {
@@ -759,8 +764,8 @@ describeLegacyDriverOnly('cy.origin actions', { browser: '!webkit' }, () => {
     it('.uncheck()', () => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.origin('http://www.foobar.com:3500', () => {
-        cy.get(':checkbox[name="colors"][value="blue"]')
-        .check().uncheck()
+        cy.get(':checkbox[name="colors"][value="blue"]').check()
+        cy.get(':checkbox[name="colors"][value="blue"]').uncheck()
       })
 
       cy.shouldWithTimeout(() => {

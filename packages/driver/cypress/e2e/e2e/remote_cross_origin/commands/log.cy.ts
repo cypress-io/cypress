@@ -43,7 +43,9 @@ context('experimental driver: log in a cross-origin AUT', { browser: '!webkit' }
       this.hiddenLog = log
     })
 
-    cy.get('#select-maps').select('train', { log: false }).then(() => {
+    cy.get('#select-maps').select('train', { log: false })
+
+    cy.then(() => {
       const getLog = findLog({ name: 'get', message: '#select-maps' })
 
       expect(getLog, 'get log').to.exist
@@ -60,7 +62,9 @@ context('experimental driver: log in a cross-origin AUT', { browser: '!webkit' }
       this.hiddenLog = log
     })
 
-    cy.get('#select-maps').select('train', { log: false }).then(() => {
+    cy.get('#select-maps').select('train', { log: false })
+
+    cy.then(() => {
       const getLog = findLog({ name: 'get', message: '#select-maps' })
 
       expect(getLog, 'get log').to.exist

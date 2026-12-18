@@ -63,7 +63,8 @@ describe('visibility', () => {
           cy.get('#opacity')
           .should('be.visible')
           .click()
-          .should('not.be.visible')
+
+          cy.get('#opacity').should('not.be.visible')
         })
       })
     })

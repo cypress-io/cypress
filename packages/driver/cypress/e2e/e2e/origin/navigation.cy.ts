@@ -63,7 +63,7 @@ describeLegacyDriverOnly('navigation events', { browser: '!webkit' }, () => {
         }
 
         cy.get('a[data-cy="cross-origin-page"]').click()
-        .window().then((win) => {
+        cy.window().then((win) => {
           return new Promise<void>((resolve) => {
             onLoad(resolve)
 

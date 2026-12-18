@@ -44,7 +44,9 @@ const expectActionHiddenReason = (selector: string, reason: string) => {
     expect(err.message).to.include(reason)
   })
 
-  cy.get(selector).click({ timeout: 100, multiple: true }).then(() => {
+  cy.get(selector).click({ timeout: 100, multiple: true })
+
+  cy.then(() => {
     throw new Error(`expected ${selector} to be hidden`)
   })
 }

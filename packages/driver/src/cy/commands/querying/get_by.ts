@@ -113,10 +113,14 @@ export const logQuery = (command, Cypress, matcher: unknown, options: object, { 
 // Otherwise it searches the `.within()` scope, or the whole body. With
 // `includeShadowDom`, every shadow root inside the scope is searched too.
 // `cy.wrap()` can yield a bare element or shadow root rather than a jQuery
-// collection, so the subject is wrapped either way.
+// collection, and `cy.document().within()` a bare document, so the scope is
+// wrapped either way. A document scope becomes its <body>, so nothing in
+// <head> such as the <title> can match.
 export const searchScope = (cy, subject, withinSubject, includeShadowDom: boolean): Search => {
   const isScope = subject && ($dom.isElement(subject) || $elements.isShadowRoot(subject) || $elements.isShadowRoot(subject[0]))
-  const $scope: JQuery<GetByRoot> = isScope ? cy.$$(subject) : cy.getSubjectFromChain(withinSubject || [cy.$$('body')])
+  const $scope: JQuery<GetByRoot> = isScope
+    ? cy.$$(subject)
+    : cy.$$(cy.getSubjectFromChain(withinSubject || [cy.$$('body')])).map((i, el) => (el.nodeType === Node.DOCUMENT_NODE ? el.body : el))
   const scopeRoots: GetByRoot[] = $scope.toArray()
 
   const roots = includeShadowDom

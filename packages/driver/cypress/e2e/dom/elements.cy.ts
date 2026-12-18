@@ -15,7 +15,8 @@ const expectNotFocusable = (selector: string) => {
     expect(err.message).to.include('can only be called on a valid focusable element')
   })
 
-  cy.get(selector).focus().then(() => {
+  cy.get(selector).focus()
+  cy.get(selector).then(() => {
     throw new Error(`expected ${selector} not to be focusable`)
   })
 }
@@ -319,12 +320,14 @@ describe('src/dom/elements', () => {
     it('returns active element by looking it up on document', () => {
       byDriver({
         legacy: () => {
-          cy.get('input:first').focus().then(($el) => {
+          cy.get('input:first').focus()
+          cy.get('input:first').then(($el) => {
             expect(getActiveElByDocument($el)).to.equal($el[0])
           })
         },
         experimental: () => {
-          cy.get('input:first').focus().should('have.focus')
+          cy.get('input:first').focus()
+          cy.get('input:first').should('have.focus')
         },
       })
     })
@@ -352,14 +355,22 @@ describe('src/dom/elements', () => {
           legacy: () => {
             cy
             .get('#shadow-element-1')
-            .find('input', { includeShadowDom: true }).focus().then(($el) => {
+            .find('input', { includeShadowDom: true }).focus()
+
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).then(($el) => {
               expect(getActiveElByDocument($el)).to.equal($el[0])
             })
           },
           experimental: () => {
             cy
             .get('#shadow-element-1')
-            .find('input', { includeShadowDom: true }).focus().should('have.focus')
+            .find('input', { includeShadowDom: true }).focus()
+
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).should('have.focus')
           },
         })
       })
@@ -374,12 +385,14 @@ describe('src/dom/elements', () => {
     it('returns true if the element is the active element', () => {
       byDriver({
         legacy: () => {
-          cy.get('input:first').focus().then(($el) => {
+          cy.get('input:first').focus()
+          cy.get('input:first').then(($el) => {
             expect(isFocused($el[0])).to.be.true
           })
         },
         experimental: () => {
-          cy.get('input:first').focus().should('have.focus')
+          cy.get('input:first').focus()
+          cy.get('input:first').should('have.focus')
         },
       })
     })
@@ -387,13 +400,15 @@ describe('src/dom/elements', () => {
     it('returns true if the active element is the body and it is contenteditable', () => {
       byDriver({
         legacy: () => {
-          cy.get('body').focus().then(($body) => {
+          cy.get('body').focus()
+          cy.get('body').then(($body) => {
             $body[0].setAttribute('contenteditable', 'true')
             expect(isFocused($body[0])).to.be.true
           })
         },
         experimental: () => {
-          cy.get('body').focus().invoke('setAttribute', 'contenteditable', 'true')
+          cy.get('body').focus()
+          cy.get('body').invoke('setAttribute', 'contenteditable', 'true')
           cy.get('body').should('have.focus')
         },
       })
@@ -415,13 +430,15 @@ describe('src/dom/elements', () => {
     it('returns false if there is no active element', () => {
       byDriver({
         legacy: () => {
-          cy.get('input:first').focus().then(($el) => {
+          cy.get('input:first').focus()
+          cy.get('input:first').then(($el) => {
             $el.blur()
             expect(isFocused($el[0])).to.be.false
           })
         },
         experimental: () => {
-          cy.get('input:first').focus().blur()
+          cy.get('input:first').focus()
+          cy.get('input:first').blur()
           cy.get('input:first').should('not.have.focus')
         },
       })
@@ -430,12 +447,14 @@ describe('src/dom/elements', () => {
     it('returns false if the active element is the body', () => {
       byDriver({
         legacy: () => {
-          cy.get('body').focus().then(($body) => {
+          cy.get('body').focus()
+          cy.get('body').then(($body) => {
             expect(isFocused($body[0])).to.be.false
           })
         },
         experimental: () => {
-          cy.get('body').focus().should('not.have.focus')
+          cy.get('body').focus()
+          cy.get('body').should('not.have.focus')
         },
       })
     })
@@ -443,7 +462,8 @@ describe('src/dom/elements', () => {
     it('returns false if determining the active element errors', () => {
       byDriver({
         legacy: () => {
-          cy.get('input:first').focus().then(($el) => {
+          cy.get('input:first').focus()
+          cy.get('input:first').then(($el) => {
             Object.defineProperty($el[0].ownerDocument, 'activeElement', {
               get () {
                 throw new Error('unexpected error')
@@ -463,14 +483,16 @@ describe('src/dom/elements', () => {
     it('returns true for a focused element passed as a DOM element or a jQuery object', () => {
       byDriver({
         legacy: () => {
-          cy.get('input:first').focus().then(($el) => {
+          cy.get('input:first').focus()
+          cy.get('input:first').then(($el) => {
             expect(Cypress.dom.isFocused($el[0])).to.be.true
             expect(Cypress.dom.isFocused($el)).to.be.true
           })
         },
         experimental: () => {
           // a locator stands for the element in either form
-          cy.get('input:first').focus().should('have.focus')
+          cy.get('input:first').focus()
+          cy.get('input:first').should('have.focus')
         },
       })
     })
@@ -501,7 +523,11 @@ describe('src/dom/elements', () => {
           legacy: () => {
             cy
             .get('#shadow-element-1')
-            .find('input', { includeShadowDom: true }).focus().then(($el) => {
+            .find('input', { includeShadowDom: true }).focus()
+
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).then(($el) => {
               expect(isFocused($el[0])).to.be.true
               expect(Cypress.dom.isFocused($el)).to.be.true
             })
@@ -509,7 +535,11 @@ describe('src/dom/elements', () => {
           experimental: () => {
             cy
             .get('#shadow-element-1')
-            .find('input', { includeShadowDom: true }).focus().should('have.focus')
+            .find('input', { includeShadowDom: true }).focus()
+
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).should('have.focus')
           },
         })
       })
@@ -531,7 +561,8 @@ describe('src/dom/elements', () => {
         },
         experimental: () => {
           // the agent checks an element is focusable before `.focus()` focuses it
-          cy.get('input:first').focus().should('have.focus')
+          cy.get('input:first').focus()
+          cy.get('input:first').should('have.focus')
         },
       })
     })
@@ -904,12 +935,14 @@ describe('src/dom/elements', () => {
 
       byDriver({
         legacy: () => {
-          cy.get('test-element').shadow().find('input').focus().then(($input) => {
+          cy.get('test-element').shadow().find('input').focus()
+          cy.get('test-element').shadow().find('input').then(($input) => {
             expect(isFocusedOrInFocused($input[0])).to.be.true
           })
         },
         experimental: () => {
-          cy.get('test-element').shadow().find('input').focus().should('have.focus')
+          cy.get('test-element').shadow().find('input').focus()
+          cy.get('test-element').shadow().find('input').should('have.focus')
         },
       })
     })

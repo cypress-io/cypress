@@ -2561,10 +2561,10 @@
   dependencies:
     "@cypress-design/color-constants" "^1.1.0"
 
-"@cypress-design/icon-registry@^3.9.0":
-  version "3.9.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-3.9.0.tgz#9bba760ae4e8cc63b14e3490f0b59cca7a2350f6"
-  integrity sha512-cEEE/tPSnTCgL4/e9H80o/DPSF2GLPpH8m0Fg3bj7yOTTbZskpLp8aGJ4XQEKWoZ8ao0MToHWgUWcfEpFYl6cg==
+"@cypress-design/icon-registry@^3.10.0":
+  version "3.10.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-3.10.0.tgz#59373151878130d7616ea74732f0e6305aed40cf"
+  integrity sha512-61UmyVwKu+HVzuFGos/1mWfH6hn9fgmiozXwLT9CAnsEN2T82qseC3s3nmPo9dEumxg5+SrPYdDaGYCKqMmjoA==
   dependencies:
     "@cypress-design/color-constants" "^1.1.0"
 
@@ -2575,12 +2575,12 @@
   dependencies:
     clsx "^2.1.1"
 
-"@cypress-design/react-icon@^3.9.0":
-  version "3.9.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-3.9.0.tgz#13eaf295245f87cdcc155607eaa625ec65ae068e"
-  integrity sha512-UBPlkZ3yuglCFcUl6y//tUEbNNfOUGjm0TxxSjUr3343VHEKWmo81jv7698cveSyuJDKFzScqIrzm53UzVAZnA==
+"@cypress-design/react-icon@^3.10.0":
+  version "3.10.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/react-icon/-/react-icon-3.10.0.tgz#109f55330cc95b36c93edfc12ad4c7c6424e8b89"
+  integrity sha512-OPxjsvXyMIWcsqXIr2H/FDnTUplvjUCUUvdRg7FGrw6QtHGgzpGOzenoPYMlSc/AoTeGcSsCJKQ0fsJi2NVciw==
   dependencies:
-    "@cypress-design/icon-registry" "^3.9.0"
+    "@cypress-design/icon-registry" "^3.10.0"
     clsx "^2.1.1"
 
 "@cypress-design/vue-button@^1.13.0":

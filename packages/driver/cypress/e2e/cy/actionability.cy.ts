@@ -377,7 +377,9 @@ describe('src/cy/actionability', () => {
 
           $('<div></div>').css({ height: '800px' }).appendTo($body)
 
-          cy.get('#below-fold').click({ scrollBehavior: { inline: 'nearest' } }).then(() => {
+          cy.get('#below-fold').click({ scrollBehavior: { inline: 'nearest' } })
+
+          cy.then(() => {
             expect($target[0].getBoundingClientRect().top, 'target top').to.be.closeTo(0, 5)
           })
         },
@@ -447,7 +449,8 @@ describe('src/cy/actionability', () => {
 
           // the default leaves the inline axis at `nearest`, which parks the target
           // under the right-sticky element where the click cannot reach it
-          cy.get('#target').click({ scrollBehavior: 'start' }).then(() => {
+          cy.get('#target').click({ scrollBehavior: 'start' })
+          cy.then(() => {
             expect(clicked).to.be.calledOnce
           })
         },
@@ -526,7 +529,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const $container = buildCarousel()
 
-            cy.get('#slide-btn-0').click().then(() => {
+            cy.get('#slide-btn-0').click()
+
+            cy.then(() => {
               expect($container[0].scrollLeft, 'container scrollLeft').to.eq(0)
             })
           },
@@ -550,7 +555,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const $container = buildCarousel()
 
-            cy.get('#slide-btn-0').click({ scrollBehavior: { inline: 'start' } }).then(() => {
+            cy.get('#slide-btn-0').click({ scrollBehavior: { inline: 'start' } })
+
+            cy.then(() => {
               expect($container[0].scrollLeft, 'container scrollLeft').to.be.greaterThan(0)
             })
           },
@@ -599,7 +606,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'start' } }).then(() => {
+            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'start' } })
+
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().left, 'target left').to.be.closeTo(scrollPort($container).left, 5)
             })
           },
@@ -622,7 +631,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'end' } }).then(() => {
+            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'end' } })
+
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().right, 'target right').to.be.closeTo(scrollPort($container).right, 5)
             })
           },
@@ -645,7 +656,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'center' } }).then(() => {
+            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'center' } })
+
+            cy.then(() => {
               const rect = $target[0].getBoundingClientRect()
               const { left, right } = scrollPort($container)
 
@@ -673,7 +686,8 @@ describe('src/cy/actionability', () => {
 
             // the target is off screen to the right, so the minimum scroll brings its
             // right edge to the container's right edge
-            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'nearest' } }).then(() => {
+            cy.get('#scroller-target').click({ scrollBehavior: { inline: 'nearest' } })
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().right, 'target right').to.be.closeTo(scrollPort($container).right, 5)
             })
           },
@@ -721,7 +735,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#v-scroller-target').click().then(() => {
+            cy.get('#v-scroller-target').click()
+
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().top, 'target top').to.be.closeTo(scrollPort($container).top, 5)
             })
           },
@@ -744,7 +760,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'start' } }).then(() => {
+            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'start' } })
+
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().top, 'target top').to.be.closeTo(scrollPort($container).top, 5)
             })
           },
@@ -767,7 +785,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'end' } }).then(() => {
+            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'end' } })
+
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().bottom, 'target bottom').to.be.closeTo(scrollPort($container).bottom, 5)
             })
           },
@@ -790,7 +810,9 @@ describe('src/cy/actionability', () => {
           legacy: () => {
             const { $container, $target } = buildScroller()
 
-            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'center' } }).then(() => {
+            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'center' } })
+
+            cy.then(() => {
               const rect = $target[0].getBoundingClientRect()
               const { top, bottom } = scrollPort($container)
 
@@ -818,7 +840,8 @@ describe('src/cy/actionability', () => {
 
             // the target is below the fold, so the minimum scroll brings its bottom
             // edge to the container's bottom edge
-            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'nearest' } }).then(() => {
+            cy.get('#v-scroller-target').click({ scrollBehavior: { block: 'nearest' } })
+            cy.then(() => {
               expect($target[0].getBoundingClientRect().bottom, 'target bottom').to.be.closeTo(scrollPort($container).bottom, 5)
             })
           },

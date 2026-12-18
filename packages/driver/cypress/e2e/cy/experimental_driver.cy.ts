@@ -26,11 +26,13 @@ describe('driver basics', () => {
     cy.get('#increment').click()
     cy.get('#count').should('have.text', '2')
 
-    cy.get('#agree').click().should('be.checked')
+    cy.get('#agree').click()
+    cy.get('#agree').should('be.checked')
   })
 
   it('types', () => {
-    cy.get('#name').type('hello').should('have.value', 'hello')
+    cy.get('#name').type('hello')
+    cy.get('#name').should('have.value', 'hello')
     cy.get('#typed').should('have.text', 'hello')
   })
 
@@ -72,7 +74,8 @@ describe('cross-origin AUT', () => {
     cy.get('#increment').click()
     cy.get('#count').should('have.text', '1')
 
-    cy.get('#name').type('cross origin').should('have.value', 'cross origin')
+    cy.get('#name').type('cross origin')
+    cy.get('#name').should('have.value', 'cross origin')
     cy.contains('li', 'Two').should('have.class', 'two')
   })
 

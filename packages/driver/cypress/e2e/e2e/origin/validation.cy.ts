@@ -374,25 +374,27 @@ describeLegacyDriverOnly('cy.origin - external hosts', { browser: '!webkit' }, (
      * If this is true, it should error based on superdomain. If it is false,
      * it should error based on origin.
      */
-    if (Cypress.config('injectDocumentDomain')) {
-      it('When injecting document.domain, it fails on the same superdomain as top', (done) => {
-      // Intercept google to keep our tests independent from google.
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('When `injectDocumentDomain` is configured to true')
-          expect(err.message).to.include('`cy.origin()` requires the first argument to be a different superdomain than top.')
-          expect(err.message).to.include('www.google.com')
-          expect(err.message).to.include('accounts.google.com')
-          done()
-        })
+    it('When injecting document.domain, it fails on the same superdomain as top', function (done) {
+      if (!Cypress.config('injectDocumentDomain')) {
+        this.skip()
+      }
 
-        cy.intercept('https://www.google.com', {
-          body: '<html><head><title></title></head><body><p></body></html>',
-        })
-
-        cy.visit('https://www.google.com')
-        cy.origin('accounts.google.com', () => undefined)
+    // Intercept google to keep our tests independent from google.
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('When `injectDocumentDomain` is configured to true')
+        expect(err.message).to.include('`cy.origin()` requires the first argument to be a different superdomain than top.')
+        expect(err.message).to.include('www.google.com')
+        expect(err.message).to.include('accounts.google.com')
+        done()
       })
-    }
+
+      cy.intercept('https://www.google.com', {
+        body: '<html><head><title></title></head><body><p></body></html>',
+      })
+
+      cy.visit('https://www.google.com')
+      cy.origin('accounts.google.com', () => undefined)
+    })
 
     it('errors if the url param is same origin as top', (done) => {
       cy.on('fail', (err) => {

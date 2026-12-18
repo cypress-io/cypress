@@ -257,9 +257,9 @@ it('blur the activeElement when clicking the body', () => {
           })
         })
 
-        cy
-        .get('body').click()
-        .then(() => {
+        cy.get('body').click()
+
+        cy.then(() => {
           expect(doc.activeElement).to.eq($body.get(0))
         })
 
@@ -336,7 +336,8 @@ it('receives the blur event when the activeElement is programmatically changed',
       .get('ul[role="listbox"]')
       .contains('Twenty')
       .click()
-      .then(() => {
+
+      cy.then(() => {
         expect(blurred).to.be.true
       })
     },
@@ -946,7 +947,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         $el.appendTo(cy.$$('body'))
 
         cy.wrap($el[0]).focus()
-        .should('have.focus')
+        cy.wrap($el[0]).should('have.focus')
 
         if (isFirefoxBelow152) {
           cy.get('@selectionchange').should('be.called')
@@ -960,7 +961,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
       experimental: () => {
         appendToBody('<a data-added href="#">foo</a>')
         cy.get('a[data-added]').focus()
-        .should('have.focus')
+        cy.get('a[data-added]').should('have.focus')
 
         if (isFirefoxBelow152) {
           cy.get('@selectionchange').should('be.called')
@@ -982,7 +983,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         $el.appendTo(cy.$$('body'))
         $el[0].focus()
         cy.wrap($el[0]).focus()
-        .should('have.focus')
+        cy.wrap($el[0]).should('have.focus')
 
         if (isFirefoxBelow152) {
           cy.get('@selectionchange').should('be.called')
@@ -1000,7 +1001,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         })
 
         cy.get('select[data-added]').focus()
-        .should('have.focus')
+        cy.get('select[data-added]').should('have.focus')
 
         if (isFirefoxBelow152) {
           cy.get('@selectionchange').should('be.called')
@@ -1022,7 +1023,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         $el.appendTo(cy.$$('body'))
         $el[0].focus()
         cy.wrap($el[0]).focus()
-        .should('have.focus')
+        cy.wrap($el[0]).should('have.focus')
 
         if (isFirefoxBelow152) {
           cy.get('@selectionchange').should('be.called')
@@ -1040,7 +1041,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         })
 
         cy.get('button[data-added]').focus()
-        .should('have.focus')
+        cy.get('button[data-added]').should('have.focus')
 
         if (isFirefoxBelow152) {
           cy.get('@selectionchange').should('be.called')
@@ -1062,7 +1063,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         $el.appendTo(cy.$$('body'))
         $el[0].focus()
         cy.wrap($el[0]).focus()
-        .should('have.focus')
+        cy.wrap($el[0]).should('have.focus')
 
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- asserts selectionchange is not fired, so let pending events dispatch first
         cy.wait(0).get('@selectionchange').should('not.be.called')
@@ -1074,7 +1075,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         })
 
         cy.get('iframe[data-added]').focus()
-        .should('have.focus')
+        cy.get('iframe[data-added]').should('have.focus')
 
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- asserts selectionchange is not fired, so let pending events dispatch first
         cy.wait(0).get('@selectionchange').should('not.be.called')
@@ -1125,7 +1126,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         $el.appendTo(cy.$$('body'))
         $el[0].focus()
         cy.wrap($el[0]).focus()
-        .should('have.focus')
+        cy.wrap($el[0]).should('have.focus')
 
         cy.get('@selectionchange').should('be.called')
       },
@@ -1136,7 +1137,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
         })
 
         cy.get('textarea[data-added]').focus()
-        .should('have.focus')
+        cy.get('textarea[data-added]').should('have.focus')
 
         cy.get('@selectionchange').should('be.called')
       },
@@ -1172,10 +1173,10 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
 
         cy.$$('<div>second inner contenteditable</div>').appendTo(outer)
 
-        // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the focus events dispatch before the next step
         cy.get('input:first').focus()
-        .wait(0)
-        .get('@selectionchange').then((stub) => stub.resetHistory())
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the focus events dispatch before the next step
+        cy.wait(0)
+        cy.get('@selectionchange').then((stub) => stub.resetHistory())
 
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the focus events dispatch before the next step
         cy.wrap(inner).should(($el) => $el.focus)
@@ -1188,10 +1189,10 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
       experimental: () => {
         appendToBody('<div contenteditable>contenteditable<div data-added>first inner contenteditable</div><div>second inner contenteditable</div></div>')
 
-        // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the focus events dispatch before the next step
         cy.get('input:first').focus()
-        .wait(0)
-        .get('@selectionchange').then((stub) => stub.resetHistory())
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the focus events dispatch before the next step
+        cy.wait(0)
+        cy.get('@selectionchange').then((stub) => stub.resetHistory())
 
         // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the focus events dispatch before the next step
         cy.get('div[data-added]').should('exist')
@@ -1225,7 +1226,8 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
          </g>
       </svg>`).appendTo(cy.$$('body'))
 
-        cy.wrap($svg).focus().should('have.focus')
+        cy.wrap($svg).focus()
+        cy.wrap($svg).should('have.focus')
       },
       experimental: () => {
         appendToBody(`<svg data-added tabindex="1" width="900px" height="500px" viewBox="0 0 95 50" style="border: solid red 1px;" xmlns="http://www.w3.org/2000/svg">
@@ -1237,7 +1239,8 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
           </g>
         </svg>`)
 
-        cy.get('svg[data-added]').focus().should('have.focus')
+        cy.get('svg[data-added]').focus()
+        cy.get('svg[data-added]').should('have.focus')
       },
     })
   })
@@ -1268,7 +1271,8 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
 
           // do the actual test now
           .focus()
-          .should('have.focus')
+
+          cy.get('area').should('have.focus')
         })
       },
       experimental: () => {
@@ -1290,7 +1294,7 @@ describe('intercept blur methods correctly', { browser: '!webkit' }, () => {
 
         // do the actual test now
         cy.get('area').focus()
-        .should('have.focus')
+        cy.get('area').should('have.focus')
       },
     })
   })

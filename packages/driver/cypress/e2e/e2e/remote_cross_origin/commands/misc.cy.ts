@@ -5,7 +5,8 @@ describe('experimental driver: misc commands in a cross-origin AUT', () => {
   })
 
   it('.focused()', () => {
-    cy.get('#button').click().focused().should('have.id', 'button')
+    cy.get('#button').click()
+    cy.focused().should('have.id', 'button')
   })
 
   it('.wrap()', () => {

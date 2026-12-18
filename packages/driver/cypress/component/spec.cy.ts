@@ -32,7 +32,8 @@ describe('component testing', () => {
     })
 
     document.querySelector('[data-cy-root]')?.appendChild($el)
-    cy.get('button').click().then(() => {
+    cy.get('button').click()
+    cy.then(() => {
       expect(uncaughtExceptionStub).to.have.been.calledOnceWithExactly(null)
       expect(Cypress.log).to.be.calledWithMatch(sinon.match({ 'message': `Error: An error!`, name: 'uncaught exception' }))
     })
@@ -49,7 +50,8 @@ describe('component testing', () => {
     }))
 
     document.querySelector('[data-cy-root]')?.appendChild($el)
-    cy.get('button').click().then(() => {
+    cy.get('button').click()
+    cy.then(() => {
       expect(uncaughtExceptionStub).to.have.been.calledOnceWithExactly(null)
       expect(Cypress.log).to.be.calledWithMatch(sinon.match({ 'message': `Error: "Promise rejected with a string!"`, name: 'uncaught exception' }))
     })

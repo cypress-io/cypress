@@ -19,55 +19,53 @@ describe('src/cy/commands/prompt', () => {
   // TODO: (cy.prompt) We will look into supporting other browsers
   // as this is rolled out. We will add error messages for other browsers
   // and add tests if necessary
-  if (!Cypress.isBrowser('webkit') && !Cypress.isBrowser('firefox')) {
-    it('executes the prompt command - contributor PR', (done) => {
-      cy.env(['CI', 'RECORD_KEY']).then(({ CI, RECORD_KEY }) => {
-        const contributorPr = CI && !RECORD_KEY && Cypress.config('isTextTerminal')
+  it('executes the prompt command - contributor PR', { browser: ['!webkit', '!firefox'] }, (done) => {
+    cy.env(['CI', 'RECORD_KEY']).then(({ CI, RECORD_KEY }) => {
+      const contributorPr = CI && !RECORD_KEY && Cypress.config('isTextTerminal')
 
-        if (!contributorPr) {
-          done()
+      if (!contributorPr) {
+        done()
 
-          return
-        }
+        return
+      }
 
-        cy.on('fail', (err) => {
-          expect(err.message).to.include(isExperimentalDriver() ? UNSUPPORTED_MESSAGE : 'Record key not provided')
+      cy.on('fail', (err) => {
+        expect(err.message).to.include(isExperimentalDriver() ? UNSUPPORTED_MESSAGE : 'Record key not provided')
 
-          done()
-        })
-
-        cy.visit('http://www.foobar.com:3500/fixtures/prompt.html')
-        cy.prompt(['Click the "click me" button'])
+        done()
       })
+
+      cy.visit('http://www.foobar.com:3500/fixtures/prompt.html')
+      cy.prompt(['Click the "click me" button'])
     })
+  })
 
-    it('executes the prompt command', () => {
-      byDriver({
-        legacy: () => {
-          cy.env(['CI', 'RECORD_KEY']).then(({ CI, RECORD_KEY }) => {
-            const contributorPr = CI && !RECORD_KEY && Cypress.config('isTextTerminal')
+  it('executes the prompt command', { browser: ['!webkit', '!firefox'] }, () => {
+    byDriver({
+      legacy: () => {
+        cy.env(['CI', 'RECORD_KEY']).then(({ CI, RECORD_KEY }) => {
+          const contributorPr = CI && !RECORD_KEY && Cypress.config('isTextTerminal')
 
-            if (contributorPr) {
-              return
-            }
-
-            cy.visit('http://www.foobar.com:3500/fixtures/prompt.html')
-            cy.prompt(['Click the "click me" button'])
-            cy.get('#log').should('contain', 'clicked')
-          })
-        },
-        experimental: () => {
-          expectPromptUnsupported()
+          if (contributorPr) {
+            return
+          }
 
           cy.visit('http://www.foobar.com:3500/fixtures/prompt.html')
           cy.prompt(['Click the "click me" button'])
-          cy.then(() => {
-            throw new Error('expected `cy.prompt` to fail')
-          })
-        },
-      })
+          cy.get('#log').should('contain', 'clicked')
+        })
+      },
+      experimental: () => {
+        expectPromptUnsupported()
+
+        cy.visit('http://www.foobar.com:3500/fixtures/prompt.html')
+        cy.prompt(['Click the "click me" button'])
+        cy.then(() => {
+          throw new Error('expected `cy.prompt` to fail')
+        })
+      },
     })
-  }
+  })
 
   it('fails when testingType is component', (done) => {
     cy.on('fail', (err) => {

@@ -19,22 +19,22 @@ describe('react v19.1.1', { browser: '!webkit' }, () => {
     })
 
     it('input', () => {
-      cy
-      .get('#react-container input[type=text]').type('foo').blur()
+      cy.get('#react-container input[type=text]').type('foo')
+      cy.get('#react-container input[type=text]').blur()
 
       expectOnChangeEvents(3)
     })
 
     it('email', () => {
-      cy
-      .get('#react-container input[type=email]').type('foo').blur()
+      cy.get('#react-container input[type=email]').type('foo')
+      cy.get('#react-container input[type=email]').blur()
 
       expectOnChangeEvents(3)
     })
 
     it('number', () => {
-      cy
-      .get('#react-container input[type=number]').type('123').blur()
+      cy.get('#react-container input[type=number]').type('123')
+      cy.get('#react-container input[type=number]').blur()
 
       expectOnChangeEvents(3)
     })

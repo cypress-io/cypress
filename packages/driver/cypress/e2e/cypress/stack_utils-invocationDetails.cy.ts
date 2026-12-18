@@ -3,9 +3,9 @@ import type { InvocationDetails } from '../../../src/cypress/stack_utils'
 // Create a custom it function that will add additional stack frames that need to be trimmed correctly
 function myIt (name: string, optionsOrFn: any, fn?: () => void) {
   if (fn) {
-    it(name, optionsOrFn, fn)
+    it(name, optionsOrFn, fn) // eslint-disable-line mocha/no-conditional-tests -- keeps the caller's argument count, which Cypress reads to find test config
   } else {
-    it(name, optionsOrFn)
+    it(name, optionsOrFn) // eslint-disable-line mocha/no-conditional-tests -- keeps the caller's argument count, which Cypress reads to find test config
   }
 }
 

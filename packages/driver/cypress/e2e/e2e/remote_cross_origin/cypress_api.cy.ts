@@ -40,7 +40,8 @@ describe('experimental driver: Cypress API in a cross-origin AUT', { browser: '!
         keystrokeDelay: 60,
       })
 
-      cy.get('[data-cy="text-input"]').type('foo').should('have.value', 'foo')
+      cy.get('[data-cy="text-input"]').type('foo')
+      cy.get('[data-cy="text-input"]').should('have.value', 'foo')
     })
   })
 

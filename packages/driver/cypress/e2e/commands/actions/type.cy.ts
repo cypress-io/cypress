@@ -6091,460 +6091,450 @@ describe('src/cy/commands/actions/type - #type', () => {
       cy.visit('fixtures/dom.html')
     })
 
-    context('input[type=date]', () => {
-      if (Cypress.isBrowser(['!webkit'])) {
-        it('{upArrow} increases day by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#date-without-value').then(($input) => $input.val('2000-01-01'))
-              cy.get('#date-without-value').type('{upArrow}')
-              cy.get('#date-without-value').should('have.value', '2000-01-02')
-            },
-            experimental: () => {
-              setProp('#date-without-value', 'value', '2000-01-01')
-              cy.get('#date-without-value').type('{upArrow}')
-              cy.get('#date-without-value').should('have.value', '2000-01-02')
-            },
-          })
+    context('input[type=date]', { browser: '!webkit' }, () => {
+      it('{upArrow} increases day by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#date-without-value').then(($input) => $input.val('2000-01-01'))
+            cy.get('#date-without-value').type('{upArrow}')
+            cy.get('#date-without-value').should('have.value', '2000-01-02')
+          },
+          experimental: () => {
+            setProp('#date-without-value', 'value', '2000-01-01')
+            cy.get('#date-without-value').type('{upArrow}')
+            cy.get('#date-without-value').should('have.value', '2000-01-02')
+          },
+        })
+      })
+
+      it('{downArrow} decreases day by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#date-without-value').then(($input) => $input.val('2000-01-01'))
+            cy.get('#date-without-value').type('{downArrow}')
+            cy.get('#date-without-value').should('have.value', '1999-12-31')
+          },
+          experimental: () => {
+            setProp('#date-without-value', 'value', '2000-01-01')
+            cy.get('#date-without-value').type('{downArrow}')
+            cy.get('#date-without-value').should('have.value', '1999-12-31')
+          },
+        })
+      })
+
+      it('consecutive {upArrow} increases day once per arrow', () => {
+        cy.get('#date-without-value').type('1999-12-30').type('{upArrow}{upArrow}')
+        cy.get('#date-without-value').should('have.value', '2000-01-01')
+      })
+
+      it('consecutive {downArrow} decreases day once per arrow', () => {
+        cy.get('#date-without-value').type('2000-01-01').type('{downArrow}{downArrow}')
+        cy.get('#date-without-value').should('have.value', '1999-12-30')
+      })
+
+      it('mixed {upArrow} and {downArrow} step the day in order', () => {
+        cy.get('#date-without-value').type('2000-01-01').type('{upArrow}{downArrow}{upArrow}')
+        cy.get('#date-without-value').should('have.value', '2000-01-02')
+      })
+
+      it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('requires a valid date')
+          expect(err.message).to.include('{ArrowUp}{ArrowLeft}')
+
+          done()
         })
 
-        it('{downArrow} decreases day by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#date-without-value').then(($input) => $input.val('2000-01-01'))
-              cy.get('#date-without-value').type('{downArrow}')
-              cy.get('#date-without-value').should('have.value', '1999-12-31')
-            },
-            experimental: () => {
-              setProp('#date-without-value', 'value', '2000-01-01')
-              cy.get('#date-without-value').type('{downArrow}')
-              cy.get('#date-without-value').should('have.value', '1999-12-31')
-            },
-          })
+        cy.get('#date-without-value').type('{upArrow}{leftArrow}')
+      })
+
+      it('{upArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#date-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{upArrow}')
+
+            cy.get('@spyInput').should('have.been.calledOnce')
+            cy.get('@spyChange').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#date-with-value', '{upArrow}')
+          },
         })
+      })
 
-        it('consecutive {upArrow} increases day once per arrow', () => {
-          cy.get('#date-without-value').type('1999-12-30').type('{upArrow}{upArrow}')
-          cy.get('#date-without-value').should('have.value', '2000-01-01')
+      it('{downArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#date-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{downArrow}')
+
+            cy.get('@spyChange').should('have.been.calledOnce')
+            cy.get('@spyInput').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#date-with-value', '{downArrow}')
+          },
         })
-
-        it('consecutive {downArrow} decreases day once per arrow', () => {
-          cy.get('#date-without-value').type('2000-01-01').type('{downArrow}{downArrow}')
-          cy.get('#date-without-value').should('have.value', '1999-12-30')
-        })
-
-        it('mixed {upArrow} and {downArrow} step the day in order', () => {
-          cy.get('#date-without-value').type('2000-01-01').type('{upArrow}{downArrow}{upArrow}')
-          cy.get('#date-without-value').should('have.value', '2000-01-02')
-        })
-
-        it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('requires a valid date')
-            expect(err.message).to.include('{ArrowUp}{ArrowLeft}')
-
-            done()
-          })
-
-          cy.get('#date-without-value').type('{upArrow}{leftArrow}')
-        })
-
-        it('{upArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#date-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{upArrow}')
-
-              cy.get('@spyInput').should('have.been.calledOnce')
-              cy.get('@spyChange').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#date-with-value', '{upArrow}')
-            },
-          })
-        })
-
-        it('{downArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#date-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{downArrow}')
-
-              cy.get('@spyChange').should('have.been.calledOnce')
-              cy.get('@spyInput').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#date-with-value', '{downArrow}')
-            },
-          })
-        })
-      }
+      })
     })
 
-    context('input[type=month]', () => {
+    context('input[type=month]', { browser: ['!webkit', '!firefox'] }, () => {
       // month inputs are not supported in Safari and Firefox: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/month#browser_compatibility
-      if (Cypress.isBrowser(['!webkit', '!firefox'])) {
-        it('{upArrow} increases month by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#month-without-value').then(($input) => $input.val('2000-01'))
-              cy.get('#month-without-value').type('{upArrow}')
-              cy.get('#month-without-value').should('have.value', '2000-02')
-            },
-            experimental: () => {
-              setProp('#month-without-value', 'value', '2000-01')
-              cy.get('#month-without-value').type('{upArrow}')
-              cy.get('#month-without-value').should('have.value', '2000-02')
-            },
-          })
+      it('{upArrow} increases month by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#month-without-value').then(($input) => $input.val('2000-01'))
+            cy.get('#month-without-value').type('{upArrow}')
+            cy.get('#month-without-value').should('have.value', '2000-02')
+          },
+          experimental: () => {
+            setProp('#month-without-value', 'value', '2000-01')
+            cy.get('#month-without-value').type('{upArrow}')
+            cy.get('#month-without-value').should('have.value', '2000-02')
+          },
+        })
+      })
+
+      it('{downArrow} decreases month by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#month-without-value').then(($input) => $input.val('2000-01'))
+            cy.get('#month-without-value').type('{downArrow}')
+            cy.get('#month-without-value').should('have.value', '1999-12')
+          },
+          experimental: () => {
+            setProp('#month-without-value', 'value', '2000-01')
+            cy.get('#month-without-value').type('{downArrow}')
+            cy.get('#month-without-value').should('have.value', '1999-12')
+          },
+        })
+      })
+
+      it('consecutive {upArrow} and {downArrow} step the month once per arrow', () => {
+        cy.get('#month-without-value').type('1999-11').type('{upArrow}{upArrow}')
+        cy.get('#month-without-value').should('have.value', '2000-01')
+        cy.get('#month-without-value').type('{downArrow}{downArrow}{upArrow}')
+        cy.get('#month-without-value').should('have.value', '1999-12')
+      })
+
+      it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('requires a valid month')
+
+          done()
         })
 
-        it('{downArrow} decreases month by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#month-without-value').then(($input) => $input.val('2000-01'))
-              cy.get('#month-without-value').type('{downArrow}')
-              cy.get('#month-without-value').should('have.value', '1999-12')
-            },
-            experimental: () => {
-              setProp('#month-without-value', 'value', '2000-01')
-              cy.get('#month-without-value').type('{downArrow}')
-              cy.get('#month-without-value').should('have.value', '1999-12')
-            },
-          })
+        cy.get('#month-without-value').type('{upArrow}{leftArrow}')
+      })
+
+      it('{upArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#month-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{upArrow}')
+
+            cy.get('@spyInput').should('have.been.calledOnce')
+            cy.get('@spyChange').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#month-with-value', '{upArrow}')
+          },
         })
+      })
 
-        it('consecutive {upArrow} and {downArrow} step the month once per arrow', () => {
-          cy.get('#month-without-value').type('1999-11').type('{upArrow}{upArrow}')
-          cy.get('#month-without-value').should('have.value', '2000-01')
-          cy.get('#month-without-value').type('{downArrow}{downArrow}{upArrow}')
-          cy.get('#month-without-value').should('have.value', '1999-12')
+      it('{downArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#month-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{downArrow}')
+
+            cy.get('@spyChange').should('have.been.calledOnce')
+            cy.get('@spyInput').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#month-with-value', '{downArrow}')
+          },
         })
-
-        it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('requires a valid month')
-
-            done()
-          })
-
-          cy.get('#month-without-value').type('{upArrow}{leftArrow}')
-        })
-
-        it('{upArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#month-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{upArrow}')
-
-              cy.get('@spyInput').should('have.been.calledOnce')
-              cy.get('@spyChange').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#month-with-value', '{upArrow}')
-            },
-          })
-        })
-
-        it('{downArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#month-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{downArrow}')
-
-              cy.get('@spyChange').should('have.been.calledOnce')
-              cy.get('@spyInput').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#month-with-value', '{downArrow}')
-            },
-          })
-        })
-      }
+      })
     })
 
-    context('input[type=week]', () => {
+    context('input[type=week]', { browser: ['!webkit', '!firefox'] }, () => {
       // week inputs are not supported in Safari and Firefox: https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/week#browser_compatibility
-      if (Cypress.isBrowser(['!webkit', '!firefox'])) {
-        it('{upArrow} increases week by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#week-without-value').then(($input) => $input.val('2017-W05'))
-              cy.get('#week-without-value').type('{upArrow}')
-              cy.get('#week-without-value').should('have.value', '2017-W06')
-            },
-            experimental: () => {
-              setProp('#week-without-value', 'value', '2017-W05')
-              cy.get('#week-without-value').type('{upArrow}')
-              cy.get('#week-without-value').should('have.value', '2017-W06')
-            },
-          })
+      it('{upArrow} increases week by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#week-without-value').then(($input) => $input.val('2017-W05'))
+            cy.get('#week-without-value').type('{upArrow}')
+            cy.get('#week-without-value').should('have.value', '2017-W06')
+          },
+          experimental: () => {
+            setProp('#week-without-value', 'value', '2017-W05')
+            cy.get('#week-without-value').type('{upArrow}')
+            cy.get('#week-without-value').should('have.value', '2017-W06')
+          },
+        })
+      })
+
+      it('{downArrow} decreases week by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#week-without-value').then(($input) => $input.val('2017-W05'))
+            cy.get('#week-without-value').type('{downArrow}')
+            cy.get('#week-without-value').should('have.value', '2017-W04')
+          },
+          experimental: () => {
+            setProp('#week-without-value', 'value', '2017-W05')
+            cy.get('#week-without-value').type('{downArrow}')
+            cy.get('#week-without-value').should('have.value', '2017-W04')
+          },
+        })
+      })
+
+      it('consecutive {upArrow} and {downArrow} step the week once per arrow', () => {
+        cy.get('#week-without-value').type('2017-W05').type('{upArrow}{upArrow}')
+        cy.get('#week-without-value').should('have.value', '2017-W07')
+        cy.get('#week-without-value').type('{downArrow}{downArrow}{upArrow}')
+        cy.get('#week-without-value').should('have.value', '2017-W06')
+      })
+
+      it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('requires a valid week')
+
+          done()
         })
 
-        it('{downArrow} decreases week by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#week-without-value').then(($input) => $input.val('2017-W05'))
-              cy.get('#week-without-value').type('{downArrow}')
-              cy.get('#week-without-value').should('have.value', '2017-W04')
-            },
-            experimental: () => {
-              setProp('#week-without-value', 'value', '2017-W05')
-              cy.get('#week-without-value').type('{downArrow}')
-              cy.get('#week-without-value').should('have.value', '2017-W04')
-            },
-          })
+        cy.get('#week-without-value').type('{upArrow}{leftArrow}')
+      })
+
+      it('{upArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#week-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{upArrow}')
+
+            cy.get('@spyInput').should('have.been.calledOnce')
+            cy.get('@spyChange').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#week-with-value', '{upArrow}')
+          },
         })
+      })
 
-        it('consecutive {upArrow} and {downArrow} step the week once per arrow', () => {
-          cy.get('#week-without-value').type('2017-W05').type('{upArrow}{upArrow}')
-          cy.get('#week-without-value').should('have.value', '2017-W07')
-          cy.get('#week-without-value').type('{downArrow}{downArrow}{upArrow}')
-          cy.get('#week-without-value').should('have.value', '2017-W06')
+      it('{downArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#number-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{downArrow}')
+
+            cy.get('@spyChange').should('have.been.calledOnce')
+            cy.get('@spyInput').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#number-with-value', '{downArrow}')
+          },
         })
-
-        it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('requires a valid week')
-
-            done()
-          })
-
-          cy.get('#week-without-value').type('{upArrow}{leftArrow}')
-        })
-
-        it('{upArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#week-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{upArrow}')
-
-              cy.get('@spyInput').should('have.been.calledOnce')
-              cy.get('@spyChange').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#week-with-value', '{upArrow}')
-            },
-          })
-        })
-
-        it('{downArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#number-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{downArrow}')
-
-              cy.get('@spyChange').should('have.been.calledOnce')
-              cy.get('@spyInput').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#number-with-value', '{downArrow}')
-            },
-          })
-        })
-      }
+      })
     })
 
-    context('input[type=time]', () => {
+    context('input[type=time]', { browser: '!webkit' }, () => {
       // In Playwright Webkit implementation, these are shown as plain text input
-      if (!isWebKit) {
-        it('{upArrow} increases minute by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#time-without-value').then(($input) => $input.val('01:23'))
-              cy.get('#time-without-value').type('{upArrow}')
-              cy.get('#time-without-value').should('have.value', '01:24')
-            },
-            experimental: () => {
-              setProp('#time-without-value', 'value', '01:23')
-              cy.get('#time-without-value').type('{upArrow}')
-              cy.get('#time-without-value').should('have.value', '01:24')
-            },
-          })
+      it('{upArrow} increases minute by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#time-without-value').then(($input) => $input.val('01:23'))
+            cy.get('#time-without-value').type('{upArrow}')
+            cy.get('#time-without-value').should('have.value', '01:24')
+          },
+          experimental: () => {
+            setProp('#time-without-value', 'value', '01:23')
+            cy.get('#time-without-value').type('{upArrow}')
+            cy.get('#time-without-value').should('have.value', '01:24')
+          },
+        })
+      })
+
+      it('{downArrow} decreases minute by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#time-without-value').then(($input) => $input.val('01:23'))
+            cy.get('#time-without-value').type('{downArrow}')
+            cy.get('#time-without-value').should('have.value', '01:22')
+          },
+          experimental: () => {
+            setProp('#time-without-value', 'value', '01:23')
+            cy.get('#time-without-value').type('{downArrow}')
+            cy.get('#time-without-value').should('have.value', '01:22')
+          },
+        })
+      })
+
+      it('consecutive {upArrow} and {downArrow} step the minute once per arrow', () => {
+        cy.get('#time-without-value').type('01:59').type('{upArrow}{upArrow}')
+        cy.get('#time-without-value').should('have.value', '02:01')
+        cy.get('#time-without-value').type('{downArrow}{downArrow}{upArrow}')
+        cy.get('#time-without-value').should('have.value', '02:00')
+      })
+
+      it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('requires a valid time')
+
+          done()
         })
 
-        it('{downArrow} decreases minute by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#time-without-value').then(($input) => $input.val('01:23'))
-              cy.get('#time-without-value').type('{downArrow}')
-              cy.get('#time-without-value').should('have.value', '01:22')
-            },
-            experimental: () => {
-              setProp('#time-without-value', 'value', '01:23')
-              cy.get('#time-without-value').type('{downArrow}')
-              cy.get('#time-without-value').should('have.value', '01:22')
-            },
-          })
+        cy.get('#time-without-value').type('{upArrow}{leftArrow}')
+      })
+
+      it('{upArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#time-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{upArrow}')
+
+            cy.get('@spyInput').should('have.been.calledOnce')
+            cy.get('@spyChange').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#time-with-value', '{upArrow}')
+          },
         })
+      })
 
-        it('consecutive {upArrow} and {downArrow} step the minute once per arrow', () => {
-          cy.get('#time-without-value').type('01:59').type('{upArrow}{upArrow}')
-          cy.get('#time-without-value').should('have.value', '02:01')
-          cy.get('#time-without-value').type('{downArrow}{downArrow}{upArrow}')
-          cy.get('#time-without-value').should('have.value', '02:00')
+      it('{downArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#time-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{downArrow}')
+
+            cy.get('@spyChange').should('have.been.calledOnce')
+            cy.get('@spyInput').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#time-with-value', '{downArrow}')
+          },
         })
-
-        it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('requires a valid time')
-
-            done()
-          })
-
-          cy.get('#time-without-value').type('{upArrow}{leftArrow}')
-        })
-
-        it('{upArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#time-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{upArrow}')
-
-              cy.get('@spyInput').should('have.been.calledOnce')
-              cy.get('@spyChange').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#time-with-value', '{upArrow}')
-            },
-          })
-        })
-
-        it('{downArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#time-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{downArrow}')
-
-              cy.get('@spyChange').should('have.been.calledOnce')
-              cy.get('@spyInput').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#time-with-value', '{downArrow}')
-            },
-          })
-        })
-      }
+      })
     })
 
-    context('input[type=datetime-local]', () => {
+    context('input[type=datetime-local]', { browser: '!webkit' }, () => {
       // In Playwright Webkit implementation, these are shown as plain text input
-      if (!isWebKit) {
-        it('{upArrow} increases time value', () => {
-          cy.get('#datetime-local-without-value').type('{upArrow}')
+      it('{upArrow} increases time value', () => {
+        cy.get('#datetime-local-without-value').type('{upArrow}')
+      })
+
+      it('{downArrow} decreases time value', () => {
+        cy.get('#datetime-local-without-value').type('{downArrow}')
+      })
+
+      it('consecutive {upArrow} and {downArrow} step the value once per arrow', () => {
+        cy.get('#datetime-local-without-value').type('2000-01-01T01:30').type('{upArrow}{upArrow}')
+        cy.get('#datetime-local-without-value').should('have.value', '2000-01-01T01:32')
+        cy.get('#datetime-local-without-value').type('{downArrow}{downArrow}{upArrow}')
+        cy.get('#datetime-local-without-value').should('have.value', '2000-01-01T01:31')
+      })
+
+      it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('requires a valid datetime')
+
+          done()
         })
 
-        it('{downArrow} decreases time value', () => {
-          cy.get('#datetime-local-without-value').type('{downArrow}')
+        cy.get('#datetime-local-without-value').type('{upArrow}{leftArrow}')
+      })
+
+      it('{upArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#datetime-local-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{upArrow}')
+
+            cy.get('@spyInput').should('have.been.calledOnce')
+            cy.get('@spyChange').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#datetime-local-with-value', '{upArrow}')
+          },
         })
+      })
 
-        it('consecutive {upArrow} and {downArrow} step the value once per arrow', () => {
-          cy.get('#datetime-local-without-value').type('2000-01-01T01:30').type('{upArrow}{upArrow}')
-          cy.get('#datetime-local-without-value').should('have.value', '2000-01-01T01:32')
-          cy.get('#datetime-local-without-value').type('{downArrow}{downArrow}{upArrow}')
-          cy.get('#datetime-local-without-value').should('have.value', '2000-01-01T01:31')
+      it('{downArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#datetime-local-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
+
+              return $input
+            })
+            .type('{downArrow}')
+
+            cy.get('@spyChange').should('have.been.calledOnce')
+            cy.get('@spyInput').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#datetime-local-with-value', '{downArrow}')
+          },
         })
-
-        it('throws when {upArrow} is followed by a key that is not an arrow', (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('requires a valid datetime')
-
-            done()
-          })
-
-          cy.get('#datetime-local-without-value').type('{upArrow}{leftArrow}')
-        })
-
-        it('{upArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#datetime-local-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{upArrow}')
-
-              cy.get('@spyInput').should('have.been.calledOnce')
-              cy.get('@spyChange').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#datetime-local-with-value', '{upArrow}')
-            },
-          })
-        })
-
-        it('{downArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#datetime-local-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
-
-                return $input
-              })
-              .type('{downArrow}')
-
-              cy.get('@spyChange').should('have.been.calledOnce')
-              cy.get('@spyInput').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#datetime-local-with-value', '{downArrow}')
-            },
-          })
-        })
-      }
+      })
     })
 
     context('input[type=number]', () => {
@@ -6621,80 +6611,78 @@ describe('src/cy/commands/actions/type - #type', () => {
       })
     })
 
-    context('input[type=range]', () => {
-      if (!isWebKit) {
-        it('{upArrow} increases value by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#range-without-value').then(($input) => $input.val(1))
-              cy.get('#range-without-value').type('{upArrow}')
-              cy.get('#range-without-value').should('have.value', 2)
-            },
-            experimental: () => {
-              setProp('#range-without-value', 'value', '1')
-              cy.get('#range-without-value').type('{upArrow}')
-              cy.get('#range-without-value').should('have.value', 2)
-            },
-          })
+    context('input[type=range]', { browser: '!webkit' }, () => {
+      it('{upArrow} increases value by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#range-without-value').then(($input) => $input.val(1))
+            cy.get('#range-without-value').type('{upArrow}')
+            cy.get('#range-without-value').should('have.value', 2)
+          },
+          experimental: () => {
+            setProp('#range-without-value', 'value', '1')
+            cy.get('#range-without-value').type('{upArrow}')
+            cy.get('#range-without-value').should('have.value', 2)
+          },
         })
+      })
 
-        it('{downArrow} decreases value by 1', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#range-without-value').then(($input) => $input.val(1))
-              cy.get('#range-without-value').type('{downArrow}')
-              cy.get('#range-without-value').should('have.value', 0)
-            },
-            experimental: () => {
-              setProp('#range-without-value', 'value', '1')
-              cy.get('#range-without-value').type('{downArrow}')
-              cy.get('#range-without-value').should('have.value', 0)
-            },
-          })
+      it('{downArrow} decreases value by 1', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#range-without-value').then(($input) => $input.val(1))
+            cy.get('#range-without-value').type('{downArrow}')
+            cy.get('#range-without-value').should('have.value', 0)
+          },
+          experimental: () => {
+            setProp('#range-without-value', 'value', '1')
+            cy.get('#range-without-value').type('{downArrow}')
+            cy.get('#range-without-value').should('have.value', 0)
+          },
         })
+      })
 
-        it('{upArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#range-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
+      it('{upArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#range-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
 
-                return $input
-              })
-              .type('{upArrow}')
+              return $input
+            })
+            .type('{upArrow}')
 
-              cy.get('@spyInput').should('have.been.calledOnce')
-              cy.get('@spyChange').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#range-with-value', '{upArrow}')
-            },
-          })
+            cy.get('@spyInput').should('have.been.calledOnce')
+            cy.get('@spyChange').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#range-with-value', '{upArrow}')
+          },
         })
+      })
 
-        it('{downArrow} triggers events on input', () => {
-          byDriver({
-            legacy: () => {
-              cy.get('#range-with-value')
-              .then(($input) => {
-                $input.on('change', cy.spy().as('spyChange'))
-                $input.on('input', cy.spy().as('spyInput'))
+      it('{downArrow} triggers events on input', () => {
+        byDriver({
+          legacy: () => {
+            cy.get('#range-with-value')
+            .then(($input) => {
+              $input.on('change', cy.spy().as('spyChange'))
+              $input.on('input', cy.spy().as('spyInput'))
 
-                return $input
-              })
-              .type('{downArrow}')
+              return $input
+            })
+            .type('{downArrow}')
 
-              cy.get('@spyChange').should('have.been.calledOnce')
-              cy.get('@spyInput').should('have.been.calledOnce')
-            },
-            experimental: () => {
-              expectArrowEvents('#range-with-value', '{downArrow}')
-            },
-          })
+            cy.get('@spyChange').should('have.been.calledOnce')
+            cy.get('@spyInput').should('have.been.calledOnce')
+          },
+          experimental: () => {
+            expectArrowEvents('#range-with-value', '{downArrow}')
+          },
         })
-      }
+      })
     })
   })
 })

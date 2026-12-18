@@ -543,7 +543,8 @@ describe('driver/src/cypress/cy', () => {
     })
 
     it('updates state(\'current\') with modified args', () => {
-      cy.get('form').eq(0).submit().then(() => {
+      cy.get('form').eq(0).submit()
+      cy.then(() => {
         expect(cy.state('current').get('prev').get('args')[0].foo).to.equal('foo')
       })
     })

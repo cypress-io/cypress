@@ -87,21 +87,14 @@ describe('isAllowedFeature', () => {
     context('at least one non-example spec has been written', () => {
       context('banners HAVE NOT been dismissed', () => {
         CLOUD_STATUSES.forEach((status) => {
-          if (status === 'allTasksCompleted') {
-            it('returns false when user has no actions to take', () => {
-              setUpStatus('allTasksCompleted')
-              const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
+          const hasActions = status !== 'allTasksCompleted'
 
-              expect(result).to.be.false
-            })
-          } else {
-            it(`returns true for status ${status}`, () => {
-              setUpStatus(status)
-              const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
+          it(hasActions ? `returns true for status ${status}` : 'returns false when user has no actions to take', () => {
+            setUpStatus(status)
+            const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
 
-              expect(result).to.be.true
-            })
-          }
+            expect(result).to.equal(hasActions)
+          })
         })
       })
 
@@ -170,25 +163,16 @@ describe('isAllowedFeature', () => {
 
     context('no non-example specs have been written', () => {
       CLOUD_STATUSES.forEach((status) => {
-        if (status === 'allTasksCompleted' || status === 'needsRecordedRun') {
-          it(`returns false for status ${status}`, () => {
-            setUpStatus(status)
-            store.setProjectFlag('hasNonExampleSpec', false)
+        const expected = status !== 'allTasksCompleted' && status !== 'needsRecordedRun'
 
-            const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
+        it(`returns ${expected} for status ${status}`, () => {
+          setUpStatus(status)
+          store.setProjectFlag('hasNonExampleSpec', false)
 
-            expect(result).to.be.false
-          })
-        } else {
-          it(`returns true for status ${status}`, () => {
-            setUpStatus(status)
-            store.setProjectFlag('hasNonExampleSpec', false)
+          const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
 
-            const result = isAllowedFeature('specsListBanner', store, store.cloudStatus)
-
-            expect(result).to.be.true
-          })
-        }
+          expect(result).to.equal(expected)
+        })
       })
     })
   })
