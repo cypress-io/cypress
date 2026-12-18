@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 const { _, Promise } = Cypress
 
@@ -9,9 +10,22 @@ describe('src/cy/commands/navigation', () => {
       cy.visit('/fixtures/generic.html')
       cy.visit('/fixtures/jquery.html')
 
-      cy.go('back').then((win) => {
-        expect(win).to.eq(cy.state('window'))
-        expect(win.location.pathname).to.eq('/fixtures/generic.html')
+      byDriver({
+        legacy: () => {
+            cy.go('back').then((win) => {
+              expect(win).to.eq(cy.state('window'))
+              expect(win.location.pathname).to.eq('/fixtures/generic.html')
+            })
+        },
+        experimental: () => {
+          cy.go('back').then((win) => {
+            expect(win === cy.state('window'), 'yields the AUT window').to.be.true
+          })
+
+          cy.location('pathname').then((pathname) => {
+            expect(pathname).to.eq('/fixtures/generic.html')
+          })
+        },
       })
     })
 
@@ -20,28 +34,67 @@ describe('src/cy/commands/navigation', () => {
       cy.visit('/fixtures/jquery.html')
       cy.go('back')
 
-      cy.go('forward').then((win) => {
-        expect(win).to.eq(cy.state('window'))
-        expect(win.location.pathname).to.eq('/fixtures/jquery.html')
+      byDriver({
+        legacy: () => {
+            cy.go('forward').then((win) => {
+              expect(win).to.eq(cy.state('window'))
+              expect(win.location.pathname).to.eq('/fixtures/jquery.html')
+            })
+        },
+        experimental: () => {
+          cy.go('forward').then((win) => {
+            expect(win === cy.state('window'), 'yields the AUT window').to.be.true
+          })
+
+          cy.location('pathname').then((pathname) => {
+            expect(pathname).to.eq('/fixtures/jquery.html')
+          })
+        },
       })
     })
 
     it('does not resolve until the page it navigates to has loaded', () => {
-      let loadedAt
+      byDriver({
+        legacy: () => {
+            let loadedAt
 
-      cy.visit('/slow-load?ms=1000')
-      cy.visit('/fixtures/generic.html')
-      cy.then(() => {
-        cy.on('window:load', () => {
-          loadedAt = Date.now()
-        })
-      })
+            cy.visit('/slow-load?ms=1000')
+            cy.visit('/fixtures/generic.html')
+            cy.then(() => {
+              cy.on('window:load', () => {
+                loadedAt = Date.now()
+              })
+            })
 
-      cy.go('back').then((win) => {
-        expect(loadedAt, 'window:load fired before cy.go() resolved').to.be.a('number')
-        expect(win.location.pathname).to.eq('/slow-load')
-        expect(win.document.readyState).to.eq('complete')
-        expect(win.document.querySelector('img')?.complete).to.be.true
+            cy.go('back').then((win) => {
+              expect(loadedAt, 'window:load fired before cy.go() resolved').to.be.a('number')
+              expect(win.location.pathname).to.eq('/slow-load')
+              expect(win.document.readyState).to.eq('complete')
+              expect(win.document.querySelector('img')?.complete).to.be.true
+            })
+        },
+        experimental: () => {
+          cy.visit('/slow-load?ms=1000')
+          cy.visit('/fixtures/generic.html')
+          cy.onPage('window:load', (win) => {
+            Reflect.set(win, 'loadedAt', Date.now())
+          })
+
+          cy.go('back')
+          cy.evaluate(() => {
+            return {
+              loadedAt: Reflect.get(window, 'loadedAt'),
+              pathname: location.pathname,
+              readyState: document.readyState,
+              imageComplete: document.querySelector('img')?.complete,
+            }
+          }).then((page) => {
+            expect(page.loadedAt, 'window:load fired before cy.go() resolved').to.be.a('number')
+            expect(page.pathname).to.eq('/slow-load')
+            expect(page.readyState).to.eq('complete')
+            expect(page.imageComplete).to.be.true
+          })
+        },
       })
     })
 
@@ -60,31 +113,61 @@ describe('src/cy/commands/navigation', () => {
         })
       })
 
-      cy.go('back').then((win) => {
-        expect(win.location.pathname).to.eq('/fixtures/generic.html')
-        expect(win.document.readyState).to.eq('complete')
+      byDriver({
+        legacy: () => {
+            cy.go('back').then((win) => {
+              expect(win.location.pathname).to.eq('/fixtures/generic.html')
+              expect(win.document.readyState).to.eq('complete')
+            })
+        },
+        experimental: () => {
+          cy.go('back')
+          cy.evaluate(() => ({ pathname: location.pathname, readyState: document.readyState })).then((page) => {
+            expect(page.pathname).to.eq('/fixtures/generic.html')
+            expect(page.readyState).to.eq('complete')
+          })
+        },
       })
     })
 
     it('fails when the page it navigates to does not load within pageLoadTimeout', { pageLoadTimeout: 500 }, (done) => {
-      cy.visit('/slow-load?ms=2000', { timeout: 5000 })
-      cy.visit('/fixtures/generic.html')
-      .then(() => {
-        let failed = false
+      byDriver({
+        legacy: () => {
+            cy.visit('/slow-load?ms=2000', { timeout: 5000 })
+            cy.visit('/fixtures/generic.html')
+            .then(() => {
+              let failed = false
 
-        // the page keeps loading after the failure, so wait for it
-        // before finishing to keep it from leaking into the next test
-        cy.on('window:load', () => {
-          done(failed ? undefined : new Error('the page loaded before cy.go() failed'))
-        })
+              // the page keeps loading after the failure, so wait for it
+              // before finishing to keep it from leaking into the next test
+              cy.on('window:load', () => {
+                done(failed ? undefined : new Error('the page loaded before cy.go() failed'))
+              })
 
-        cy.on('fail', (err) => {
-          failed = true
+              cy.on('fail', (err) => {
+                failed = true
 
-          expect(err.message).to.include('Your page did not fire its `load` event within `500ms`.')
-        })
+                expect(err.message).to.include('Your page did not fire its `load` event within `500ms`.')
+              })
 
-        cy.go('back')
+              cy.go('back')
+            })
+        },
+        experimental: () => {
+          cy.visit('/slow-load?ms=2000', { timeout: 5000 })
+          cy.visit('/fixtures/generic.html')
+          .then(() => {
+            cy.on('fail', (err) => {
+              expect(err.message).to.include('Your page did not fire its `load` event within `500ms`.')
+
+              // the experimental driver tells the spec of no page load after the failure,
+              // and test isolation leaves the page before the next test
+              done()
+            })
+
+            cy.go('back')
+          })
+        },
       })
     })
 
@@ -99,23 +182,57 @@ describe('src/cy/commands/navigation', () => {
 
     _.each(sameDocumentNavigations, (navigate, name) => {
       it(`resolves without waiting for a page load when going back over ${name}`, () => {
-        const onLoad = cy.stub()
+        byDriver({
+          legacy: () => {
+            const onLoad = cy.stub()
 
-        cy.visit('/fixtures/generic.html')
-        // a navigation started before the `load` event finishes replaces the
-        // current history entry instead of adding one, so let it finish first
-        cy.window().then((win) => new Promise((resolve) => win.setTimeout(resolve)))
-        cy.window().then((originalWin) => {
-          navigate(originalWin)
-          cy.on('window:load', onLoad)
+            cy.visit('/fixtures/generic.html')
+            // a navigation started before the `load` event finishes replaces the
+            // current history entry instead of adding one, so let it finish first
+            cy.window().then((win) => new Promise((resolve) => win.setTimeout(resolve)))
+            cy.window().then((originalWin) => {
+              navigate(originalWin)
+              cy.on('window:load', onLoad)
 
-          // no page load comes, so if cy.go() waited for one this would fail
-          // after 1s instead of after pageLoadTimeout
-          cy.go('back', { timeout: 1000 }).then((win) => {
-            expect(win).to.eq(originalWin)
-            expect(win.location.href).to.eq('http://localhost:3500/fixtures/generic.html')
-            expect(onLoad).not.to.be.called
-          })
+              // no page load comes, so if cy.go() waited for one this would fail
+              // after 1s instead of after pageLoadTimeout
+              cy.go('back', { timeout: 1000 }).then((win) => {
+                expect(win).to.eq(originalWin)
+                expect(win.location.href).to.eq('http://localhost:3500/fixtures/generic.html')
+                expect(onLoad).not.to.be.called
+              })
+            })
+          },
+          experimental: () => {
+            cy.visit('/fixtures/generic.html')
+            // a navigation started before the `load` event finishes replaces the
+            // current history entry instead of adding one, so let it finish first
+            cy.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
+            // marks this document, to tell it apart from one a page load brings
+            cy.evaluate(() => {
+              Reflect.set(window, 'originalDocument', true)
+            })
+
+            cy.window().evaluate(navigate)
+            cy.onPage('window:load', (win) => {
+              Reflect.set(win, 'loaded', true)
+            })
+
+            // no page load comes, so if cy.go() waited for one this would fail
+            // after 1s instead of after pageLoadTimeout
+            cy.go('back', { timeout: 1000 })
+            cy.evaluate(() => {
+              return {
+                originalDocument: Reflect.get(window, 'originalDocument'),
+                loaded: Reflect.get(window, 'loaded'),
+                href: location.href,
+              }
+            }).then((page) => {
+              expect(page.originalDocument, 'same document').to.be.true
+              expect(page.href).to.eq('http://localhost:3500/fixtures/generic.html')
+              expect(page.loaded, 'window:load handler ran').to.be.undefined
+            })
+          },
         })
       })
     })
@@ -126,7 +243,11 @@ describe('src/cy/commands/navigation', () => {
       pageLoadTimeout: 4567,
     }, () => {
       cy.visit('/fixtures/generic.html')
-      const timeout = cy.spy(Promise.prototype, 'timeout')
+      const timeout = byDriver({
+        legacy: () => cy.spy(Promise.prototype, 'timeout'),
+        // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
+        experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+      })
 
       cy
       .visit('/fixtures/jquery.html')
@@ -227,22 +348,39 @@ describe('src/cy/commands/navigation', () => {
       .go('back').then(() => {
         expect(stub1.getCall(0)).to.be.calledWith(false, 'beforeunload')
         expect(stub1.getCall(1)).to.be.calledWith(true, 'load')
-        expect(stub2).to.be.calledOnce
-        expect(stub3).to.be.calledOnce
+
+        byDriver({
+          legacy: () => {
+            expect(stub2).to.be.calledOnce
+            expect(stub3).to.be.calledOnce
+          },
+          experimental: () => {
+            // the experimental driver learns of navigations from the browser, not from listeners in the AUT
+            expect(stub2).not.to.be.called
+            expect(stub3).not.to.be.called
+          },
+        })
       })
     })
 
     it('removes listeners from window', () => {
-      cy
-      .visit('/fixtures/generic.html')
-      .visit('/fixtures/jquery.html')
-      .then((win) => {
-        const rel = cy.stub(win, 'removeEventListener')
+      byDriver({
+        legacy: () => {
+            cy
+            .visit('/fixtures/generic.html')
+            .visit('/fixtures/jquery.html')
+            .then((win) => {
+              const rel = cy.stub(win, 'removeEventListener')
 
-        cy.go('back').then(() => {
-          expect(rel).to.be.calledWith('beforeunload')
-          expect(rel).to.be.calledWith('unload')
-        })
+              cy.go('back').then(() => {
+                expect(rel).to.be.calledWith('beforeunload')
+                expect(rel).to.be.calledWith('unload')
+              })
+            })
+        },
+        experimental: () => {
+          // NOTE: the experimental driver adds no unload listeners to the AUT's window, so there are none to remove
+        },
       })
     })
 
@@ -300,56 +438,101 @@ describe('src/cy/commands/navigation', () => {
       })
 
       it('throws when go times out', (done) => {
-        cy.timeout(1000)
+        byDriver({
+          legacy: () => {
+            cy.timeout(1000)
 
-        cy
-        .visit('/timeout?ms=100')
-        .visit('/fixtures/jquery.html')
-        .then(() => {
-          let expected = false
+            cy
+            .visit('/timeout?ms=100')
+            .visit('/fixtures/jquery.html')
+            .then(() => {
+              let expected = false
 
-          // wait until the window finishes loading first
-          // else we can potentially move onto the next test
-          // while we're still unstable, which will result in
-          // properties on the window being inaccessible
-          // since we only visit once at the beginning of these tests
-          cy.on('window:load', () => {
-            expect(expected).to.be.true
+              // wait until the window finishes loading first
+              // else we can potentially move onto the next test
+              // while we're still unstable, which will result in
+              // properties on the window being inaccessible
+              // since we only visit once at the beginning of these tests
+              cy.on('window:load', () => {
+                expect(expected).to.be.true
 
-            done()
+                done()
+              })
+
+              cy.on('fail', (err) => {
+                expected = true
+
+                expect(err.message).to.include('Your page did not fire its `load` event within `1ms`.')
+              })
+
+              cy.go('back', { timeout: 1 })
+            })
+          },
+          experimental: () => {
+          cy.timeout(1000)
+
+          cy
+          .visit('/timeout?ms=100')
+          .visit('/fixtures/jquery.html')
+          .then(() => {
+            cy.on('fail', (err) => {
+              expect(err.message).to.include('Your page did not fire its `load` event within `1ms`.')
+
+              // the experimental driver tells the spec of no page load after the failure,
+              // and test isolation leaves the page before the next test
+              done()
+            })
+
+            cy.go('back', { timeout: 1 })
           })
-
-          cy.on('fail', (err) => {
-            expected = true
-
-            expect(err.message).to.include('Your page did not fire its `load` event within `1ms`.')
-          })
-
-          cy.go('back', { timeout: 1 })
+          },
         })
       })
 
       it('only logs once on error', function (done) {
-        cy.timeout(1000)
+        byDriver({
+          legacy: () => {
+            cy.timeout(1000)
 
-        cy
-        .visit('/fixtures/generic.html')
-        .visit('/fixtures/jquery.html')
-        .then(() => {
-          let failed = false
+            cy
+            .visit('/fixtures/generic.html')
+            .visit('/fixtures/jquery.html')
+            .then(() => {
+              let failed = false
 
-          cy.on('window:load', () => {
-            done(failed ? undefined : new Error('the page loaded before cy.go() failed'))
+              cy.on('window:load', () => {
+                done(failed ? undefined : new Error('the page loaded before cy.go() failed'))
+              })
+
+              cy.once('fail', (err) => {
+                failed = true
+
+                assertLogLength(this.logs, 1)
+                expect(this.logs[0].get('error')).to.eq(err)
+              })
+
+              cy.go('back', { timeout: 1 })
+            })
+          },
+          experimental: () => {
+          cy.timeout(1000)
+
+          cy
+          .visit('/fixtures/generic.html')
+          .visit('/fixtures/jquery.html')
+          .then(() => {
+            cy.once('fail', (err) => {
+              assertLogLength(this.logs, 1)
+              expect(this.logs[0].get('error')).to.eq(err)
+
+              // the experimental driver tells the spec of no page load after the failure,
+              // and test isolation leaves the page before the next test
+              done()
+            })
+
+            cy.go('back', { timeout: 1 })
           })
-
-          cy.once('fail', (err) => {
-            failed = true
-
-            assertLogLength(this.logs, 1)
-            expect(this.logs[0].get('error')).to.eq(err)
-          })
-
-          cy.go('back', { timeout: 1 })
+          },
         })
       })
     })
@@ -427,30 +610,48 @@ describe('src/cy/commands/navigation', () => {
       })
 
       it('logs before + after', () => {
-        let beforeunload = false
+        byDriver({
+          legacy: () => {
+            let beforeunload = false
 
-        cy
-        .visit('/fixtures/jquery.html')
-        .window().then(function (win) {
-          cy.on('window:before:unload', () => {
-            const { lastLog } = this
+            cy
+            .visit('/fixtures/jquery.html')
+            .window().then(function (win) {
+              cy.on('window:before:unload', () => {
+                const { lastLog } = this
 
-            beforeunload = true
-            expect(lastLog.get('snapshots').length).to.eq(1)
-            expect(lastLog.get('snapshots')[0].name).to.eq('before')
-            expect(lastLog.get('snapshots')[0].body).to.be.an('object')
+                beforeunload = true
+                expect(lastLog.get('snapshots').length).to.eq(1)
+                expect(lastLog.get('snapshots')[0].name).to.eq('before')
+                expect(lastLog.get('snapshots')[0].body).to.be.an('object')
 
-            return undefined
-          })
+                return undefined
+              })
 
-          cy.go('back').then(function () {
-            const { lastLog } = this
+              cy.go('back').then(function () {
+                const { lastLog } = this
 
-            expect(beforeunload).to.be.true
-            expect(lastLog.get('snapshots').length).to.eq(2)
-            expect(lastLog.get('snapshots')[1].name).to.eq('after')
-            expect(lastLog.get('snapshots')[1].body).to.be.an('object')
-          })
+                expect(beforeunload).to.be.true
+                expect(lastLog.get('snapshots').length).to.eq(2)
+                expect(lastLog.get('snapshots')[1].name).to.eq('after')
+                expect(lastLog.get('snapshots')[1].body).to.be.an('object')
+              })
+            })
+          },
+          experimental: () => {
+            // window:before:unload doesn't fire with the experimental driver, so the snapshots are checked once cy.go() resolves
+            cy
+            .visit('/fixtures/jquery.html')
+            .go('back').then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('snapshots').length).to.eq(2)
+              expect(lastLog.get('snapshots')[0].name).to.eq('before')
+              expect(lastLog.get('snapshots')[0]).to.be.an('object')
+              expect(lastLog.get('snapshots')[1].name).to.eq('after')
+              expect(lastLog.get('snapshots')[1]).to.be.an('object')
+            })
+          },
         })
       })
     })

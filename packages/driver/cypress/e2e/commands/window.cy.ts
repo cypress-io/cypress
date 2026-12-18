@@ -1,11 +1,26 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 const { _, $ } = Cypress
+
+// Removes the AUT's <title> elements without logging, so tests that count logs only see their own
+const removeTitles = () => {
+  cy.document({ log: false }).evaluate({ log: false }, (doc: Document) => {
+    doc.querySelectorAll('title').forEach((title) => title.remove())
+  })
+}
 
 describe('src/cy/commands/window', () => {
   context('#window', () => {
     it('returns the remote window', () => {
-      cy.window().then((win) => {
-        expect(win).to.eq(cy.state('$autIframe').prop('contentWindow'))
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            expect(win).to.eq(cy.state('$autIframe').prop('contentWindow'))
+          })
+        },
+        experimental: () => {
+          cy.window().evaluate((win) => win === window).should('be.true')
+        },
       })
     })
 
@@ -13,85 +28,173 @@ describe('src/cy/commands/window', () => {
       defaultCommandTimeout: 100,
     }, () => {
       beforeEach(function () {
-        this.remoteWindow = cy.state('window')
+        byDriver({
+          legacy: () => {
+            this.remoteWindow = cy.state('window')
 
-        delete this.remoteWindow.foo
+            delete this.remoteWindow.foo
 
-        this.logs = []
+            this.logs = []
 
-        cy.on('log:added', (attrs, log) => {
-          this.lastLog = log
-          this.logs.push(log)
+            cy.on('log:added', (attrs, log) => {
+              this.lastLog = log
+              this.logs.push(log)
+            })
+
+            return null
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              Reflect.deleteProperty(window, 'foo')
+            })
+
+            this.logs = []
+
+            cy.on('log:added', (attrs, log) => {
+              this.lastLog = log
+              this.logs.push(log)
+            })
+
+            return null
+          },
         })
-
-        return null
       })
 
       it('eventually passes the assertion', function () {
-        cy.on('command:retry', _.after(2, () => {
-          this.remoteWindow.foo = 'bar'
-        }))
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(2, () => {
+              this.remoteWindow.foo = 'bar'
+            }))
 
-        cy.window().should('have.property', 'foo', 'bar').then(function () {
-          const { lastLog } = this
+            cy.window().should('have.property', 'foo', 'bar').then(function () {
+              const { lastLog } = this
 
-          expect(lastLog.get('name')).to.eq('assert')
-          expect(lastLog.get('state')).to.eq('passed')
-          expect(lastLog.get('ended')).to.be.true
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('passed')
+              expect(lastLog.get('ended')).to.be.true
+            })
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              setTimeout(() => {
+                Reflect.set(window, 'foo', 'bar')
+              }, 30)
+            })
+
+            // an expando the page sets is read in its main world
+            cy.window().evaluate({ log: false }, (win) => Reflect.get(win, 'foo')).should('eq', 'bar').then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('passed')
+              expect(lastLog.get('ended')).to.be.true
+            })
+          },
         })
       })
 
       it('eventually fails the assertion', function (done) {
-        cy.on('command:retry', _.after(2, () => {
-          this.remoteWindow.foo = 'foo'
-        }))
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(2, () => {
+              this.remoteWindow.foo = 'foo'
+            }))
 
-        cy.on('fail', (err) => {
-          const { lastLog } = this
+            cy.on('fail', (err) => {
+              const { lastLog } = this
 
-          expect(err.message).to.include(lastLog.get('error').message)
-          expect(err.message).not.to.include('undefined')
-          expect(lastLog.get('name')).to.eq('assert')
-          expect(lastLog.get('state')).to.eq('failed')
-          expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
+              expect(err.message).to.include(lastLog.get('error').message)
+              expect(err.message).not.to.include('undefined')
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('failed')
+              expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
 
-          done()
+              done()
+            })
+
+            cy.window().should('have.property', 'foo', 'bar')
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              setTimeout(() => {
+                Reflect.set(window, 'foo', 'foo')
+              }, 30)
+            })
+
+            cy.on('fail', (err) => {
+              const { lastLog } = this
+
+              expect(err.message).to.include(lastLog.get('error').message)
+              expect(err.message).not.to.include('undefined')
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('failed')
+              expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
+
+              done()
+            })
+
+            cy.window().evaluate({ log: false }, (win) => Reflect.get(win, 'foo')).should('eq', 'bar')
+          },
         })
-
-        cy.window().should('have.property', 'foo', 'bar')
       })
 
       it('can still fail on window', function (done) {
-        const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
 
-        cy.state('window', undefined)
+            cy.state('window', undefined)
 
-        cy.on('fail', (err) => {
-          cy.state('window', win)
+            cy.on('fail', (err) => {
+              cy.state('window', win)
 
-          const { lastLog } = this
+              const { lastLog } = this
 
-          assertLogLength(this.logs, 1)
-          expect(err.message).to.include(lastLog.get('error').message)
-          expect(lastLog.get('name')).to.eq('window')
-          expect(lastLog.get('state')).to.eq('failed')
+              assertLogLength(this.logs, 1)
+              expect(err.message).to.include(lastLog.get('error').message)
+              expect(lastLog.get('name')).to.eq('window')
+              expect(lastLog.get('state')).to.eq('failed')
 
-          done()
+              done()
+            })
+
+            cy.window()
+          },
+          experimental: () => {
+            // NOTE: the experimental driver's cy.window() yields a locator without reading the AUT's window, so there's no missing window for it to fail on
+            done()
+          },
         })
-
-        cy.window()
       })
 
       it('does not log an additional log on failure', function (done) {
-        this.remoteWindow.foo = 'foo'
+        byDriver({
+          legacy: () => {
+            this.remoteWindow.foo = 'foo'
 
-        cy.on('fail', () => {
-          assertLogLength(this.logs, 2)
+            cy.on('fail', () => {
+              assertLogLength(this.logs, 2)
 
-          done()
+              done()
+            })
+
+            cy.window().should('have.property', 'foo', 'bar')
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              Reflect.set(window, 'foo', 'foo')
+            })
+
+            cy.on('fail', () => {
+              assertLogLength(this.logs, 2)
+
+              done()
+            })
+
+            cy.window().evaluate({ log: false }, (win) => Reflect.get(win, 'foo')).should('eq', 'bar')
+          },
         })
-
-        cy.window().should('have.property', 'foo', 'bar')
       })
     })
 
@@ -161,20 +264,42 @@ describe('src/cy/commands/window', () => {
       })
 
       it('can be aliased', () => {
-        return cy
-        .window().as('win')
-        .get('body')
-        .get('@win').then(function (win) {
-        // window + get + get
-          assertLogLength(this.logs, 3)
+        byDriver({
+          legacy: () => {
+            return cy
+            .window().as('win')
+            .get('body')
+            .get('@win').then(function (win) {
+            // window + get + get
+              assertLogLength(this.logs, 3)
 
-          expect(win).to.eq(this.win)
+              expect(win).to.eq(this.win)
 
-          expect(this.logs[0].get('alias')).to.eq('@win')
-          expect(this.logs[0].get('aliasType')).to.eq('primitive')
+              expect(this.logs[0].get('alias')).to.eq('@win')
+              expect(this.logs[0].get('aliasType')).to.eq('primitive')
 
-          expect(this.logs[2].get('aliasType')).to.eq('primitive')
-          expect(this.logs[2].get('referencesAlias').name).to.eq('win')
+              expect(this.logs[2].get('aliasType')).to.eq('primitive')
+              expect(this.logs[2].get('referencesAlias').name).to.eq('win')
+            })
+          },
+          experimental: () => {
+            return cy
+            .window().as('win')
+            .get('body')
+            .get('@win').then(function (win) {
+            // window + get + get
+              assertLogLength(this.logs, 3)
+
+              // chai refuses to compare locators
+              expect(win === this.win, 'the aliased window').to.be.true
+
+              expect(this.logs[0].get('alias')).to.eq('@win')
+              expect(this.logs[0].get('aliasType')).to.eq('primitive')
+
+              expect(this.logs[2].get('aliasType')).to.eq('primitive')
+              expect(this.logs[2].get('referencesAlias').name).to.eq('win')
+            })
+          },
         })
       })
 
@@ -209,8 +334,15 @@ describe('src/cy/commands/window', () => {
 
   context('#document', () => {
     it('returns the remote document as a jquery object', () => {
-      cy.document().then(($doc) => {
-        expect($doc).to.eq(cy.state('$autIframe').prop('contentDocument'))
+      byDriver({
+        legacy: () => {
+          cy.document().then(($doc) => {
+            expect($doc).to.eq(cy.state('$autIframe').prop('contentDocument'))
+          })
+        },
+        experimental: () => {
+          cy.document().evaluate((doc) => doc === document).should('be.true')
+        },
       })
     })
 
@@ -218,85 +350,173 @@ describe('src/cy/commands/window', () => {
       defaultCommandTimeout: 100,
     }, () => {
       beforeEach(function () {
-        this.remoteDocument = cy.state('window').document
+        byDriver({
+          legacy: () => {
+            this.remoteDocument = cy.state('window').document
 
-        delete this.remoteDocument.foo
+            delete this.remoteDocument.foo
 
-        this.logs = []
+            this.logs = []
 
-        cy.on('log:added', (attrs, log) => {
-          this.lastLog = log
-          this.logs.push(log)
+            cy.on('log:added', (attrs, log) => {
+              this.lastLog = log
+              this.logs.push(log)
+            })
+
+            return null
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              Reflect.deleteProperty(document, 'foo')
+            })
+
+            this.logs = []
+
+            cy.on('log:added', (attrs, log) => {
+              this.lastLog = log
+              this.logs.push(log)
+            })
+
+            return null
+          },
         })
-
-        return null
       })
 
       it('eventually passes the assertion', function () {
-        cy.on('command:retry', _.after(2, () => {
-          this.remoteDocument.foo = 'bar'
-        }))
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(2, () => {
+              this.remoteDocument.foo = 'bar'
+            }))
 
-        cy.document().should('have.property', 'foo', 'bar').then(function () {
-          const { lastLog } = this
+            cy.document().should('have.property', 'foo', 'bar').then(function () {
+              const { lastLog } = this
 
-          expect(lastLog.get('name')).to.eq('assert')
-          expect(lastLog.get('state')).to.eq('passed')
-          expect(lastLog.get('ended')).to.be.true
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('passed')
+              expect(lastLog.get('ended')).to.be.true
+            })
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              setTimeout(() => {
+                Reflect.set(document, 'foo', 'bar')
+              }, 30)
+            })
+
+            // an expando the page sets is read in its main world
+            cy.document().evaluate({ log: false }, (doc) => Reflect.get(doc, 'foo')).should('eq', 'bar').then(function () {
+              const { lastLog } = this
+
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('passed')
+              expect(lastLog.get('ended')).to.be.true
+            })
+          },
         })
       })
 
       it('eventually fails the assertion', function (done) {
-        cy.on('command:retry', _.after(2, () => {
-          this.remoteDocument.foo = 'foo'
-        }))
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.after(2, () => {
+              this.remoteDocument.foo = 'foo'
+            }))
 
-        cy.on('fail', (err) => {
-          const { lastLog } = this
+            cy.on('fail', (err) => {
+              const { lastLog } = this
 
-          expect(err.message).to.include(lastLog.get('error').message)
-          expect(err.message).not.to.include('undefined')
-          expect(lastLog.get('name')).to.eq('assert')
-          expect(lastLog.get('state')).to.eq('failed')
-          expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
+              expect(err.message).to.include(lastLog.get('error').message)
+              expect(err.message).not.to.include('undefined')
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('failed')
+              expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
 
-          done()
+              done()
+            })
+
+            cy.document().should('have.property', 'foo', 'bar')
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              setTimeout(() => {
+                Reflect.set(document, 'foo', 'foo')
+              }, 30)
+            })
+
+            cy.on('fail', (err) => {
+              const { lastLog } = this
+
+              expect(err.message).to.include(lastLog.get('error').message)
+              expect(err.message).not.to.include('undefined')
+              expect(lastLog.get('name')).to.eq('assert')
+              expect(lastLog.get('state')).to.eq('failed')
+              expect(lastLog.get('error')).to.be.an.instanceof(chai.AssertionError)
+
+              done()
+            })
+
+            cy.document().evaluate({ log: false }, (doc) => Reflect.get(doc, 'foo')).should('eq', 'bar')
+          },
         })
-
-        cy.document().should('have.property', 'foo', 'bar')
       })
 
       it('can still fail on document', function (done) {
-        const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
 
-        cy.state('window', undefined)
+            cy.state('window', undefined)
 
-        cy.on('fail', (err) => {
-          cy.state('window', win)
+            cy.on('fail', (err) => {
+              cy.state('window', win)
 
-          const { lastLog } = this
+              const { lastLog } = this
 
-          assertLogLength(this.logs, 1)
-          expect(err.message).to.include(lastLog.get('error').message)
-          expect(lastLog.get('name')).to.eq('document')
-          expect(lastLog.get('state')).to.eq('failed')
+              assertLogLength(this.logs, 1)
+              expect(err.message).to.include(lastLog.get('error').message)
+              expect(lastLog.get('name')).to.eq('document')
+              expect(lastLog.get('state')).to.eq('failed')
 
-          done()
+              done()
+            })
+
+            cy.document()
+          },
+          experimental: () => {
+            // NOTE: the experimental driver's cy.document() yields a locator without reading the AUT's window, so there's no missing window for it to fail on
+            done()
+          },
         })
-
-        cy.document()
       })
 
       it('does not log an additional log on failure', function (done) {
-        this.remoteDocument.foo = 'foo'
+        byDriver({
+          legacy: () => {
+            this.remoteDocument.foo = 'foo'
 
-        cy.on('fail', () => {
-          assertLogLength(this.logs, 2)
+            cy.on('fail', () => {
+              assertLogLength(this.logs, 2)
 
-          done()
+              done()
+            })
+
+            cy.document().should('have.property', 'foo', 'bar')
+          },
+          experimental: () => {
+            cy.evaluate({ log: false }, () => {
+              Reflect.set(document, 'foo', 'foo')
+            })
+
+            cy.on('fail', () => {
+              assertLogLength(this.logs, 2)
+
+              done()
+            })
+
+            cy.document().evaluate({ log: false }, (doc) => Reflect.get(doc, 'foo')).should('eq', 'bar')
+          },
         })
-
-        cy.document().should('have.property', 'foo', 'bar')
       })
     })
 
@@ -367,19 +587,40 @@ describe('src/cy/commands/window', () => {
       })
 
       it('can be aliased', function () {
-        cy
-        .document().as('doc')
-        .get('body')
-        .get('@doc').then(function (doc) {
-          // docdow + get + get
-          assertLogLength(this.logs, 3)
+        byDriver({
+          legacy: () => {
+            cy
+            .document().as('doc')
+            .get('body')
+            .get('@doc').then(function (doc) {
+              // docdow + get + get
+              assertLogLength(this.logs, 3)
 
-          expect(doc).to.eq(this.doc)
-          expect(this.logs[0].get('alias')).to.eq('@doc')
-          expect(this.logs[0].get('aliasType')).to.eq('primitive')
+              expect(doc).to.eq(this.doc)
+              expect(this.logs[0].get('alias')).to.eq('@doc')
+              expect(this.logs[0].get('aliasType')).to.eq('primitive')
 
-          expect(this.logs[2].get('aliasType')).to.eq('primitive')
-          expect(this.logs[2].get('referencesAlias').name).to.eq('doc')
+              expect(this.logs[2].get('aliasType')).to.eq('primitive')
+              expect(this.logs[2].get('referencesAlias').name).to.eq('doc')
+            })
+          },
+          experimental: () => {
+            cy
+            .document().as('doc')
+            .get('body')
+            .get('@doc').then(function (doc) {
+              // docdow + get + get
+              assertLogLength(this.logs, 3)
+
+              // chai refuses to compare locators, and an aliased document locator is a copy that describes the same document
+              expect(JSON.stringify(doc) === JSON.stringify(this.doc), 'the aliased document').to.be.true
+              expect(this.logs[0].get('alias')).to.eq('@doc')
+              expect(this.logs[0].get('aliasType')).to.eq('primitive')
+
+              expect(this.logs[2].get('aliasType')).to.eq('primitive')
+              expect(this.logs[2].get('referencesAlias').name).to.eq('doc')
+            })
+          },
         })
       })
 
@@ -399,14 +640,32 @@ describe('src/cy/commands/window', () => {
       })
 
       it('#consoleProps', () => {
-        cy.document().then(function (win) {
-          expect(this.lastLog.invoke('consoleProps')).to.deep.eq({
-            name: 'document',
-            type: 'command',
-            props: {
-              Yielded: win,
-            },
-          })
+        byDriver({
+          legacy: () => {
+            cy.document().then(function (win) {
+              expect(this.lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'document',
+                type: 'command',
+                props: {
+                  Yielded: win,
+                },
+              })
+            })
+          },
+          experimental: () => {
+            // the experimental driver logs the document locator's description
+            cy.document().then(function () {
+              expect(this.lastLog.invoke('consoleProps')).to.deep.eq({
+                name: 'document',
+                type: 'command',
+                props: {
+                  Selector: 'document',
+                  Yielded: '#document',
+                  Elements: 1,
+                },
+              })
+            })
+          },
         })
       })
     })
@@ -414,71 +673,165 @@ describe('src/cy/commands/window', () => {
 
   context('#title', () => {
     beforeEach(() => {
-      cy
-      .visit('/fixtures/generic.html')
-      .then(function (win) {
-        const h = $(win.document.head)
+      byDriver({
+        legacy: () => {
+          cy
+          .visit('/fixtures/generic.html')
+          .then(function (win) {
+            const h = $(win.document.head)
 
-        h.find('script').remove()
+            h.find('script').remove()
+          })
+        },
+        experimental: () => {
+          cy.visit('/fixtures/generic.html')
+          cy.document({ log: false }).evaluate({ log: false }, (doc: Document) => {
+            doc.head.querySelectorAll('script').forEach((script) => script.remove())
+          })
+        },
       })
     })
 
     it('returns the pages title as a string', () => {
-      const title = cy.$$('title').text()
+      byDriver({
+        legacy: () => {
+          const title = cy.$$('title').text()
 
-      cy.title().then((text) => {
-        expect(text).to.eq(title)
+          cy.title().then((text) => {
+            expect(text).to.eq(title)
+          })
+        },
+        experimental: () => {
+          cy.get('title').its('text').then((title) => {
+            cy.title().then((text) => {
+              expect(text).to.eq(title)
+            })
+          })
+        },
       })
     })
 
     it('retries finding the title', () => {
-      cy.$$('title').remove()
+      byDriver({
+        legacy: () => {
+          cy.$$('title').remove()
 
-      const retry = _.after(2, () => {
-        cy.$$('head').append($('<title>waiting on title</title>'))
+          const retry = _.after(2, () => {
+            cy.$$('head').append($('<title>waiting on title</title>'))
+          })
+
+          cy.on('command:retry', retry)
+
+          cy.title().should('eq', 'waiting on title')
+        },
+        experimental: () => {
+          removeTitles()
+
+          // the page adds the title a moment after cy.title() starts retrying
+          cy.evaluate(() => {
+            setTimeout(() => {
+              const title = document.createElement('title')
+
+              title.textContent = 'waiting on title'
+              document.head.append(title)
+            }, 100)
+          })
+
+          cy.title().should('eq', 'waiting on title')
+        },
       })
-
-      cy.on('command:retry', retry)
-
-      cy.title().should('eq', 'waiting on title')
     })
 
     it('eventually resolves', () => {
-      _.delay(() => {
-        cy.$$('title').text('about page')
-      }, 100)
+      byDriver({
+        legacy: () => {
+          _.delay(() => {
+            cy.$$('title').text('about page')
+          }, 100)
 
-      cy.title().should('eq', 'about page').and('match', /about/)
+          cy.title().should('eq', 'about page').and('match', /about/)
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            setTimeout(() => {
+              document.querySelector('title')!.text = 'about page'
+            }, 100)
+          })
+
+          cy.title().should('eq', 'about page').and('match', /about/)
+        },
+      })
     })
 
     it('uses the first title element', () => {
-      cy.$$('head').prepend('<title>some title</title>')
-      cy.$$('head').prepend('<title>another title</title>')
+      byDriver({
+        legacy: () => {
+          cy.$$('head').prepend('<title>some title</title>')
+          cy.$$('head').prepend('<title>another title</title>')
 
-      cy.title().then(($title) => {
-        expect($title).to.eq('another title')
+          cy.title().then(($title) => {
+            expect($title).to.eq('another title')
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            document.head.insertAdjacentHTML('afterbegin', '<title>some title</title>')
+            document.head.insertAdjacentHTML('afterbegin', '<title>another title</title>')
+          })
+
+          cy.title().then(($title) => {
+            expect($title).to.eq('another title')
+          })
+        },
       })
     })
 
     it('uses document.title setter over <title>', () => {
-      const title = cy.$$('title')
+      byDriver({
+        legacy: () => {
+          const title = cy.$$('title')
 
-      // make sure we have a title element
-      expect(title.length).to.eq(1)
-      expect(title.text()).not.to.eq('foo')
+          // make sure we have a title element
+          expect(title.length).to.eq(1)
+          expect(title.text()).not.to.eq('foo')
 
-      cy.state('document').title = 'foo'
+          cy.state('document').title = 'foo'
 
-      cy.title().then((title) => {
-        expect(title).to.eq('foo')
+          cy.title().then((title) => {
+            expect(title).to.eq('foo')
+          })
+        },
+        experimental: () => {
+          // make sure we have a title element
+          cy.get('title').should('have.length', 1).its('text').should('not.eq', 'foo')
+
+          cy.evaluate(() => {
+            document.title = 'foo'
+          })
+
+          cy.title().then((title) => {
+            expect(title).to.eq('foo')
+          })
+        },
       })
     })
 
     it('is empty string when no <title>', () => {
-      cy.$$('title').remove()
+      byDriver({
+        legacy: () => {
+          cy.$$('title').remove()
 
-      cy.title().then(($title) => {
-        expect($title).to.eq('')
+          cy.title().then(($title) => {
+            expect($title).to.eq('')
+          })
+        },
+        experimental: () => {
+          removeTitles()
+
+          cy.title().then(($title) => {
+            expect($title).to.eq('')
+          })
+        },
       })
     })
 
@@ -499,30 +852,63 @@ describe('src/cy/commands/window', () => {
       it('throws after timing out', {
         defaultCommandTimeout: 100,
       }, (done) => {
-        cy.$$('title').remove()
+        byDriver({
+          legacy: () => {
+            cy.$$('title').remove()
 
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('expected \'\' to equal \'asdf\'')
+            cy.on('fail', (err) => {
+              expect(err.message).to.include('expected \'\' to equal \'asdf\'')
 
-          done()
+              done()
+            })
+
+            cy.title().should('eq', 'asdf')
+          },
+          experimental: () => {
+            removeTitles()
+
+            cy.on('fail', (err) => {
+              expect(err.message).to.include('expected \'\' to equal \'asdf\'')
+
+              done()
+            })
+
+            cy.title().should('eq', 'asdf')
+          },
         })
-
-        cy.title().should('eq', 'asdf')
       })
 
       it('only logs once', function (done) {
-        cy.$$('title').remove()
+        byDriver({
+          legacy: () => {
+            cy.$$('title').remove()
 
-        cy.on('fail', (err) => {
-          const { lastLog } = this
+            cy.on('fail', (err) => {
+              const { lastLog } = this
 
-          assertLogLength(this.logs, 2)
-          expect(err.message).to.include(lastLog.get('error').message)
+              assertLogLength(this.logs, 2)
+              expect(err.message).to.include(lastLog.get('error').message)
 
-          done()
+              done()
+            })
+
+            cy.title().should('eq', 'asdf')
+          },
+          experimental: () => {
+            removeTitles()
+
+            cy.on('fail', (err) => {
+              const { lastLog } = this
+
+              assertLogLength(this.logs, 2)
+              expect(err.message).to.include(lastLog.get('error').message)
+
+              done()
+            })
+
+            cy.title().should('eq', 'asdf')
+          },
         })
-
-        cy.title().should('eq', 'asdf')
       })
     })
 

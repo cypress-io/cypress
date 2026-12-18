@@ -1,16 +1,41 @@
 /* eslint-disable cypress/no-unnecessary-waiting -- these specs test cy.wait itself, including waiting a fixed time */
 import { assertLogLength, spyOnDriverSetTimeout } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 const { _, Promise } = Cypress
 let reqQueue: XMLHttpRequest[] = []
 
+// Under the experimental driver the AUT is cross-origin, so its requests are sent from inside it with cy.evaluate().
+// Test isolation leaves the page before the next test, which aborts any still outstanding.
 const xhrGet = function (win: Cypress.AUTWindow, url: string) {
-  const xhr = new win.XMLHttpRequest()
+  return byDriver({
+    legacy: () => {
+      const xhr = new win.XMLHttpRequest()
 
-  xhr.open('GET', url)
+      xhr.open('GET', url)
 
-  reqQueue.push(xhr)
+      reqQueue.push(xhr)
 
-  return xhr.send()
+      return xhr.send()
+    },
+    experimental: () => {
+      xhrGetLater(0, url)
+    },
+  })
+}
+
+// Has the AUT send a GET for each url `delay`ms from now, while the commands after this one run. It
+// stands in for requests the legacy specs send from a command:retry handler, where no command can be added.
+const xhrGetLater = (delay: number, ...urls: string[]) => {
+  cy.evaluate({ log: false, args: { delay, urls } }, ({ delay, urls }: { delay: number, urls: string[] }) => {
+    setTimeout(() => {
+      urls.forEach((url) => {
+        const xhr = new XMLHttpRequest()
+
+        xhr.open('GET', url)
+        xhr.send()
+      })
+    }, delay)
+  })
 }
 
 // keep track of outstanding requests and abort them so
@@ -74,22 +99,39 @@ describe('src/cy/commands/waiting', () => {
       })
 
       it('waits for the route alias to have a request', () => {
-        cy.on('command:retry', _.once(() => {
-          const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            cy.on('command:retry', _.once(() => {
+              const win = cy.state('window')
 
-          xhrGet(win, '/users')
+              xhrGet(win, '/users')
 
-          return null
-        }))
+              return null
+            }))
 
-        cy
-        .intercept(/users/, {
-          body: {},
-          delay: 1000,
-        }).as('getUsers')
-        .wait('@getUsers.request').then((xhr) => {
-          expect(xhr.request.url).to.include('/users')
-          expect(xhr.response).to.be.undefined
+            cy
+            .intercept(/users/, {
+              body: {},
+              delay: 1000,
+            }).as('getUsers')
+            .wait('@getUsers.request').then((xhr) => {
+              expect(xhr.request.url).to.include('/users')
+              expect(xhr.response).to.be.undefined
+            })
+          },
+          experimental: () => {
+            xhrGetLater(100, '/users')
+
+            cy
+            .intercept(/users/, {
+              body: {},
+              delay: 1000,
+            }).as('getUsers')
+            .wait('@getUsers.request').then((xhr) => {
+              expect(xhr.request.url).to.include('/users')
+              expect(xhr.response).to.be.undefined
+            })
+          },
         })
       })
 
@@ -106,18 +148,33 @@ describe('src/cy/commands/waiting', () => {
       })
 
       it('resets the timeout after waiting', () => {
-        const prevTimeout = cy.timeout()
+        byDriver({
+          legacy: () => {
+            const prevTimeout = cy.timeout()
 
-        const retry = _.after(3, _.once(() => {
-          cy.state('window').$.get('/foo')
-        }))
+            const retry = _.after(3, _.once(() => {
+              cy.state('window').$.get('/foo')
+            }))
 
-        cy.on('command:retry', retry)
+            cy.on('command:retry', retry)
 
-        cy
-        .intercept('GET', /.*/, {}).as('fetch')
-        .wait('@fetch').then(() => {
-          expect(cy.timeout()).to.eq(prevTimeout)
+            cy
+            .intercept('GET', /.*/, {}).as('fetch')
+            .wait('@fetch').then(() => {
+              expect(cy.timeout()).to.eq(prevTimeout)
+            })
+          },
+          experimental: () => {
+            const prevTimeout = cy.timeout()
+
+            xhrGetLater(100, '/foo')
+
+            cy
+            .intercept('GET', /.*/, {}).as('fetch')
+            .wait('@fetch').then(() => {
+              expect(cy.timeout()).to.eq(prevTimeout)
+            })
+          },
         })
       })
 
@@ -201,48 +258,105 @@ describe('src/cy/commands/waiting', () => {
 
       // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for requestTimeout and responseTimeout override', (done) => {
-        let retryCount = 0
+        byDriver({
+          legacy: () => {
+            let retryCount = 0
 
-        cy.on('command:retry', (options) => {
-          retryCount++
-          if (retryCount === 1) {
-            expect(options.type).to.eq('request')
-            expect(options.timeout).to.eq(1000)
+            cy.on('command:retry', (options) => {
+              retryCount++
+              if (retryCount === 1) {
+                expect(options.type).to.eq('request')
+                expect(options.timeout).to.eq(1000)
 
-            // trigger request to move onto response timeout verification
-            const win = cy.state('window')
+                // trigger request to move onto response timeout verification
+                const win = cy.state('window')
 
-            xhrGet(win, '/foo')
-          }
+                xhrGet(win, '/foo')
+              }
 
-          if (options.type === 'response') {
-            expect(options.type).to.eq('response')
-            expect(options.timeout).to.eq(1001)
+              if (options.type === 'response') {
+                expect(options.type).to.eq('response')
+                expect(options.timeout).to.eq(1001)
 
-            done()
-          }
+                done()
+              }
+            })
+
+            cy
+            .intercept('GET', '*', {
+              body: {},
+              delay: 100,
+            }).as('fetch')
+            .wait('@fetch', { requestTimeout: 1000, responseTimeout: 1001 })
+          },
+          experimental: () => {
+            let retryCount = 0
+
+            xhrGetLater(300, '/foo')
+
+            // counts only cy.wait()'s retries, not the ones before it
+            cy.then(() => {
+              cy.on('command:retry', (options) => {
+                retryCount++
+                if (retryCount === 1) {
+                  expect(options.type).to.eq('request')
+                  expect(options.timeout).to.eq(1000)
+                }
+
+                if (options.type === 'response') {
+                  expect(options.type).to.eq('response')
+                  expect(options.timeout).to.eq(1001)
+
+                  done()
+                }
+              })
+            })
+
+            cy
+            .intercept('GET', '*', {
+              body: {},
+              delay: 100,
+            }).as('fetch')
+            .wait('@fetch', { requestTimeout: 1000, responseTimeout: 1001 })
+          },
         })
-
-        cy
-        .intercept('GET', '*', {
-          body: {},
-          delay: 100,
-        }).as('fetch')
-        .wait('@fetch', { requestTimeout: 1000, responseTimeout: 1001 })
       })
 
       // https://github.com/cypress-io/cypress/issues/369
       it('does not mutate 2nd route methods when using shorthand route', () => {
-        cy
-        .intercept('POST', /foo/, {}).as('getFoo')
-        .intercept(/bar/, {}).as('getBar')
-        .window().then((win) => {
-          win.$.post('/foo')
-          xhrGet(win, '/bar')
+        byDriver({
+          legacy: () => {
+            cy
+            .intercept('POST', /foo/, {}).as('getFoo')
+            .intercept(/bar/, {}).as('getBar')
+            .window().then((win) => {
+              win.$.post('/foo')
+              xhrGet(win, '/bar')
 
-          return null
+              return null
+            })
+            .wait('@getBar')
+          },
+          experimental: () => {
+            cy
+            .intercept('POST', /foo/, {}).as('getFoo')
+            .intercept(/bar/, {}).as('getBar')
+
+            cy.evaluate(() => {
+              const post = new XMLHttpRequest()
+
+              post.open('POST', '/foo')
+              post.send()
+
+              const get = new XMLHttpRequest()
+
+              get.open('GET', '/bar')
+              get.send()
+            })
+
+            cy.wait('@getBar')
+          },
         })
-        .wait('@getBar')
       })
 
       describe('errors', {
@@ -394,47 +508,83 @@ describe('src/cy/commands/waiting', () => {
         it('throws when bar cannot resolve', {
           requestTimeout: 100,
         }, (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `100ms` for the 1st request to the route: `bar`. No request ever occurred.')
+          byDriver({
+            legacy: () => {
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `100ms` for the 1st request to the route: `bar`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              cy.on('command:retry', _.once(() => {
+                const win = cy.state('window')
+
+                xhrGet(win, '/foo')
+
+                return null
+              }))
+
+              cy
+              .intercept(/foo/, { foo: 'foo' }).as('foo')
+              .intercept(/bar/, { bar: 'bar' }).as('bar')
+              .wait(['@foo', '@bar'])
+            },
+            experimental: () => {
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `100ms` for the 1st request to the route: `bar`. No request ever occurred.')
+
+                done()
+              })
+
+              xhrGetLater(30, '/foo')
+
+              cy
+              .intercept(/foo/, { foo: 'foo' }).as('foo')
+              .intercept(/bar/, { bar: 'bar' }).as('bar')
+              .wait(['@foo', '@bar'])
+            },
           })
-
-          cy.on('command:retry', _.once(() => {
-            const win = cy.state('window')
-
-            xhrGet(win, '/foo')
-
-            return null
-          }))
-
-          cy
-          .intercept(/foo/, { foo: 'foo' }).as('foo')
-          .intercept(/bar/, { bar: 'bar' }).as('bar')
-          .wait(['@foo', '@bar'])
         })
 
         it('throws when foo cannot resolve', {
           requestTimeout: 100,
         }, (done) => {
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `100ms` for the 1st request to the route: `foo`. No request ever occurred.')
+          byDriver({
+            legacy: () => {
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `100ms` for the 1st request to the route: `foo`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              cy.on('command:retry', _.once(() => {
+                const win = cy.state('window')
+
+                xhrGet(win, '/bar')
+
+                return null
+              }))
+
+              cy
+              .intercept(/foo/, { foo: 'foo' }).as('foo')
+              .intercept(/bar/, { bar: 'bar' }).as('bar')
+              .wait(['@foo', '@bar'])
+            },
+            experimental: () => {
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `100ms` for the 1st request to the route: `foo`. No request ever occurred.')
+
+                done()
+              })
+
+              xhrGetLater(30, '/bar')
+
+              cy
+              .intercept(/foo/, { foo: 'foo' }).as('foo')
+              .intercept(/bar/, { bar: 'bar' }).as('bar')
+              .wait(['@foo', '@bar'])
+            },
           })
-
-          cy.on('command:retry', _.once(() => {
-            const win = cy.state('window')
-
-            xhrGet(win, '/bar')
-
-            return null
-          }))
-
-          cy
-          .intercept(/foo/, { foo: 'foo' }).as('foo')
-          .intercept(/bar/, { bar: 'bar' }).as('bar')
-          .wait(['@foo', '@bar'])
         })
 
         it('does not throw another timeout error when 2nd alias is missing @', {
@@ -535,82 +685,143 @@ describe('src/cy/commands/waiting', () => {
         it('throws waiting for the 3rd response', {
           requestTimeout: 200,
         }, (done) => {
-          const resp = { foo: 'foo' }
-          let response = 0
+          byDriver({
+            legacy: () => {
+              const resp = { foo: 'foo' }
+              let response = 0
 
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 3rd request to the route: `get.users`. No request ever occurred.')
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 3rd request to the route: `get.users`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              cy.on('command:retry', () => {
+                response += 1
+
+                // dont send the 3rd response
+                if (response === 3) {
+                  return cy.removeAllListeners('command:retry')
+                }
+
+                const win = cy.state('window')
+
+                return xhrGet(win, `/users?num=${response}`)
+              })
+
+              cy.intercept(/users/, resp).as('get.users')
+              cy.wait(['@get.users', '@get.users', '@get.users'])
+            },
+            experimental: () => {
+              const resp = { foo: 'foo' }
+
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 3rd request to the route: `get.users`. No request ever occurred.')
+
+                done()
+              })
+
+              // dont send the 3rd response
+              xhrGetLater(100, '/users?num=1', '/users?num=2')
+
+              cy.intercept(/users/, resp).as('get.users')
+              cy.wait(['@get.users', '@get.users', '@get.users'])
+            },
           })
-
-          cy.on('command:retry', () => {
-            response += 1
-
-            // dont send the 3rd response
-            if (response === 3) {
-              return cy.removeAllListeners('command:retry')
-            }
-
-            const win = cy.state('window')
-
-            return xhrGet(win, `/users?num=${response}`)
-          })
-
-          cy.intercept(/users/, resp).as('get.users')
-          cy.wait(['@get.users', '@get.users', '@get.users'])
         })
 
         it('throws waiting for the 2nd response', {
           requestTimeout: 200,
         }, (done) => {
-          const resp = { foo: 'foo' }
-          let response = 0
+          byDriver({
+            legacy: () => {
+              const resp = { foo: 'foo' }
+              let response = 0
 
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              // dont send the 2nd response
+              cy.on('command:retry', _.once(() => {
+                response += 1
+                const win = cy.state('window')
+
+                return xhrGet(win, `/users?num=${response}`)
+              }))
+
+              cy
+              .intercept(/users/, resp).as('getUsers')
+              .wait('@getUsers')
+              .wait('@getUsers')
+            },
+            experimental: () => {
+              const resp = { foo: 'foo' }
+
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
+
+                done()
+              })
+
+              // dont send the 2nd response
+              xhrGetLater(30, '/users?num=1')
+
+              cy
+              .intercept(/users/, resp).as('getUsers')
+              .wait('@getUsers')
+              .wait('@getUsers')
+            },
           })
-
-          // dont send the 2nd response
-          cy.on('command:retry', _.once(() => {
-            response += 1
-            const win = cy.state('window')
-
-            return xhrGet(win, `/users?num=${response}`)
-          }))
-
-          cy
-          .intercept(/users/, resp).as('getUsers')
-          .wait('@getUsers')
-          .wait('@getUsers')
         })
 
         it('throws waiting for the 2nd request', {
           requestTimeout: 200,
         }, (done) => {
-          const resp = { foo: 'foo' }
-          let request = 0
+          byDriver({
+            legacy: () => {
+              const resp = { foo: 'foo' }
+              let request = 0
 
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              // dont send the 2nd request
+              cy.on('command:retry', _.once(() => {
+                request += 1
+                const win = cy.state('window')
+
+                return xhrGet(win, `/users?num=${request}`)
+              }))
+
+              cy
+              .intercept(/users/, resp).as('getUsers')
+              .wait('@getUsers.request')
+              .wait('@getUsers.request')
+            },
+            experimental: () => {
+              const resp = { foo: 'foo' }
+
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
+
+                done()
+              })
+
+              // dont send the 2nd request
+              xhrGetLater(30, '/users?num=1')
+
+              cy
+              .intercept(/users/, resp).as('getUsers')
+              .wait('@getUsers.request')
+              .wait('@getUsers.request')
+            },
           })
-
-          // dont send the 2nd request
-          cy.on('command:retry', _.once(() => {
-            request += 1
-            const win = cy.state('window')
-
-            return xhrGet(win, `/users?num=${request}`)
-          }))
-
-          cy
-          .intercept(/users/, resp).as('getUsers')
-          .wait('@getUsers.request')
-          .wait('@getUsers.request')
         })
 
         it('throws when waiting for response to route', {
@@ -676,58 +887,100 @@ describe('src/cy/commands/waiting', () => {
         it('throws when waiting on the 2nd request', {
           requestTimeout: 200,
         }, (done) => {
-          cy.on('command:retry', _.once(() => {
-            const win = cy.state('window')
+          byDriver({
+            legacy: () => {
+              cy.on('command:retry', _.once(() => {
+                const win = cy.state('window')
 
-            xhrGet(win, '/users')
+                xhrGet(win, '/users')
 
-            return null
-          }))
+                return null
+              }))
 
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              cy
+              .intercept(/users/, {
+                body: {},
+                delay: 200,
+              }).as('getUsers')
+              .wait('@getUsers.request').then((xhr) => {
+                expect(xhr.request.url).to.include('/users')
+                expect(xhr.response).to.be.undefined
+              })
+              .wait('@getUsers')
+            },
+            experimental: () => {
+              xhrGetLater(30, '/users')
+
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `200ms` for the 2nd request to the route: `getUsers`. No request ever occurred.')
+
+                done()
+              })
+
+              cy
+              .intercept(/users/, {
+                body: {},
+                delay: 200,
+              }).as('getUsers')
+              .wait('@getUsers.request').then((xhr) => {
+                expect(xhr.request.url).to.include('/users')
+                expect(xhr.response).to.be.undefined
+              })
+              .wait('@getUsers')
+            },
           })
-
-          cy
-          .intercept(/users/, {
-            body: {},
-            delay: 200,
-          }).as('getUsers')
-          .wait('@getUsers.request').then((xhr) => {
-            expect(xhr.request.url).to.include('/users')
-            expect(xhr.response).to.be.undefined
-          })
-          .wait('@getUsers')
         })
 
         it('throws when waiting on the 3rd request on array of aliases', {
           requestTimeout: 500,
           responseTimeout: 10000,
         }, (done) => {
-          cy.on('command:retry', _.once(() => {
-            const win = cy.state('window')
+          byDriver({
+            legacy: () => {
+              cy.on('command:retry', _.once(() => {
+                const win = cy.state('window')
 
-            _.defer(() => {
-              xhrGet(win, '/timeout?ms=2001')
-            })
+                _.defer(() => {
+                  xhrGet(win, '/timeout?ms=2001')
+                })
 
-            _.defer(() => {
-              xhrGet(win, '/timeout?ms=2002')
-            })
-          }))
+                _.defer(() => {
+                  xhrGet(win, '/timeout?ms=2002')
+                })
+              }))
 
-          cy.on('fail', (err) => {
-            expect(err.message).to.include('`cy.wait()` timed out waiting `500ms` for the 1st request to the route: `get.three`. No request ever occurred.')
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `500ms` for the 1st request to the route: `get.three`. No request ever occurred.')
 
-            done()
+                done()
+              })
+
+              cy.intercept('/timeout?ms=2001').as('getOne')
+              cy.intercept('/timeout?ms=2002').as('getTwo')
+              cy.intercept(/three/, {}).as('get.three')
+              cy.wait(['@getOne', '@getTwo', '@get.three'])
+            },
+            experimental: () => {
+              xhrGetLater(30, '/timeout?ms=2001', '/timeout?ms=2002')
+
+              cy.on('fail', (err) => {
+                expect(err.message).to.include('`cy.wait()` timed out waiting `500ms` for the 1st request to the route: `get.three`. No request ever occurred.')
+
+                done()
+              })
+
+              cy.intercept('/timeout?ms=2001').as('getOne')
+              cy.intercept('/timeout?ms=2002').as('getTwo')
+              cy.intercept(/three/, {}).as('get.three')
+              cy.wait(['@getOne', '@getTwo', '@get.three'])
+            },
           })
-
-          cy.intercept('/timeout?ms=2001').as('getOne')
-          cy.intercept('/timeout?ms=2002').as('getTwo')
-          cy.intercept(/three/, {}).as('get.three')
-          cy.wait(['@getOne', '@getTwo', '@get.three'])
         })
 
         it('throws when waiting on the 3rd response on array of aliases', {
@@ -889,32 +1142,59 @@ describe('src/cy/commands/waiting', () => {
       })
 
       it('waits for a 3rd request before resolving', () => {
-        const resp = { foo: 'foo' }
-        let response = 0
+        byDriver({
+          legacy: () => {
+            const resp = { foo: 'foo' }
+            let response = 0
 
-        const win = cy.state('window')
+            const win = cy.state('window')
 
-        cy.on('command:retry', (options) => {
-          if (options._retries === 1) {
-            response += 1
+            cy.on('command:retry', (options) => {
+              if (options._retries === 1) {
+                response += 1
 
-            return xhrGet(win, `/users?num=${response}`)
-          }
-        })
+                return xhrGet(win, `/users?num=${response}`)
+              }
+            })
 
-        cy
-        .intercept(/users/, resp).as('getUsers')
-        .wait('@getUsers').then((xhr) => {
-          expect(xhr.request.url).to.include('/users?num=1')
-          expect(xhr.response?.body).to.deep.eq(resp)
-        })
-        .wait('@getUsers').then((xhr) => {
-          expect(xhr.request.url).to.include('/users?num=2')
-          expect(xhr.response?.body).to.deep.eq(resp)
-        })
-        .wait('@getUsers').then((xhr) => {
-          expect(xhr.request.url).to.include('/users?num=3')
-          expect(xhr.response?.body).to.deep.eq(resp)
+            cy
+            .intercept(/users/, resp).as('getUsers')
+            .wait('@getUsers').then((xhr) => {
+              expect(xhr.request.url).to.include('/users?num=1')
+              expect(xhr.response?.body).to.deep.eq(resp)
+            })
+            .wait('@getUsers').then((xhr) => {
+              expect(xhr.request.url).to.include('/users?num=2')
+              expect(xhr.response?.body).to.deep.eq(resp)
+            })
+            .wait('@getUsers').then((xhr) => {
+              expect(xhr.request.url).to.include('/users?num=3')
+              expect(xhr.response?.body).to.deep.eq(resp)
+            })
+          },
+          experimental: () => {
+            const resp = { foo: 'foo' }
+
+            // each cy.wait() finds the next request
+            xhrGetLater(100, '/users?num=1')
+            xhrGetLater(300, '/users?num=2')
+            xhrGetLater(500, '/users?num=3')
+
+            cy
+            .intercept(/users/, resp).as('getUsers')
+            .wait('@getUsers').then((xhr) => {
+              expect(xhr.request.url).to.include('/users?num=1')
+              expect(xhr.response?.body).to.deep.eq(resp)
+            })
+            .wait('@getUsers').then((xhr) => {
+              expect(xhr.request.url).to.include('/users?num=2')
+              expect(xhr.response?.body).to.deep.eq(resp)
+            })
+            .wait('@getUsers').then((xhr) => {
+              expect(xhr.request.url).to.include('/users?num=3')
+              expect(xhr.response?.body).to.deep.eq(resp)
+            })
+          },
         })
       })
 
@@ -969,11 +1249,19 @@ describe('src/cy/commands/waiting', () => {
 
       afterEach(() => {
         const resp = { foo: 'foo' }
-        const win = cy.state('window')
 
-        cy.on('command:retry', _.once(() => {
-          xhrGet(win, '/users?afterEach=1')
-        }))
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
+
+            cy.on('command:retry', _.once(() => {
+              xhrGet(win, '/users?afterEach=1')
+            }))
+          },
+          experimental: () => {
+            xhrGetLater(100, '/users?afterEach=1')
+          },
+        })
 
         cy
         .intercept(/users/, resp).as('getUsersAfterEach')
@@ -1496,34 +1784,68 @@ describe('src/cy/commands/waiting', () => {
 
         // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('updates to requestTimeout and responseTimeout at the proper times', function (done) {
-          let log
-          let retryCount = 0
+          byDriver({
+            legacy: () => {
+              let log
+              let retryCount = 0
 
-          cy.on('command:retry', (command) => {
-            log = log || this.lastWaitLog
-            retryCount++
-            if (retryCount === 1) {
-              expect(log.get('timeout')).to.eq(1000)
+              cy.on('command:retry', (command) => {
+                log = log || this.lastWaitLog
+                retryCount++
+                if (retryCount === 1) {
+                  expect(log.get('timeout')).to.eq(1000)
 
-              // trigger request to move onto response timeout verification
-              const win = cy.state('window')
+                  // trigger request to move onto response timeout verification
+                  const win = cy.state('window')
 
-              xhrGet(win, '/foo')
-            }
+                  xhrGet(win, '/foo')
+                }
 
-            if (command.type === 'response') {
-              expect(log.get('timeout')).to.eq(1001)
+                if (command.type === 'response') {
+                  expect(log.get('timeout')).to.eq(1001)
 
-              done()
-            }
+                  done()
+                }
+              })
+
+              cy
+              .intercept('GET', '*', {
+                body: {},
+                delay: 100,
+              }).as('fetch')
+              .wait('@fetch', { requestTimeout: 1000, responseTimeout: 1001 })
+            },
+            experimental: () => {
+              let log
+              let retryCount = 0
+
+              xhrGetLater(300, '/foo')
+
+              // counts only cy.wait()'s retries, not the ones before it
+              cy.then(() => {
+                cy.on('command:retry', (command) => {
+                  log = log || this.lastWaitLog
+                  retryCount++
+                  if (retryCount === 1) {
+                    expect(log.get('timeout')).to.eq(1000)
+                  }
+
+                  if (command.type === 'response') {
+                    expect(log.get('timeout')).to.eq(1001)
+
+                    done()
+                  }
+                })
+              })
+
+              cy
+              .intercept('GET', '*', {
+                body: {},
+                delay: 100,
+              }).as('fetch')
+              .wait('@fetch', { requestTimeout: 1000, responseTimeout: 1001 })
+            },
           })
-
-          cy
-          .intercept('GET', '*', {
-            body: {},
-            delay: 100,
-          }).as('fetch')
-          .wait('@fetch', { requestTimeout: 1000, responseTimeout: 1001 })
         })
       })
     })
