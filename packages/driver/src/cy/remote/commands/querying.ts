@@ -6,6 +6,7 @@ import { setUpContains, setUpGet } from '../../commands/querying/querying'
 import type { ContainsOptions, GetOptions } from '../../commands/querying/querying'
 import { explainMiss } from '../../commands/querying/get_by'
 import type { GetByQuery } from '../../commands/querying/get_by'
+import { GET_BY_LABEL_TEXT, describeQuery as describeLabelQuery, setUpGetByLabelText } from '../../commands/querying/get_by_label_text'
 import { GET_BY_ROLE, describeQuery as describeRoleQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
 import { GET_BY_TEXT, describeQuery as describeTextQuery, setUpGetByText } from '../../commands/querying/get_by_text'
 import type { QuerySearch } from '../../../remote/protocol'
@@ -121,6 +122,26 @@ export default (Commands, Cypress, cy) => {
       const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, 'getByText') : undefined)
 
       return extendRemoteSubject('getByText', scope, { type: 'text', text, exact: options.exact, includeShadowDom }, description)
+    }
+  })
+
+  // the matching runs in the AUT, so the label text has to cross as JSON
+  Commands.addQuery('getByLabelText', function getByLabelText (textArg: unknown, userOptions: unknown = {}) {
+    const { text: matcher, options, includeShadowDom, withinSubject } = setUpGetByLabelText(this, Cypress, cy, textArg, userOptions)
+    const description = describeLabelQuery(matcher, options)
+
+    explainLastSearch(this, GET_BY_LABEL_TEXT, description)
+
+    if (typeof matcher === 'function') {
+      return $errUtils.throwErrByPath('experimental_driver.function_argument', { args: { cmd: 'getByLabelText' } })
+    }
+
+    const text = _.isRegExp(matcher) ? { source: matcher.source, flags: matcher.flags } : matcher
+
+    return (subject) => {
+      const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, 'getByLabelText') : undefined)
+
+      return extendRemoteSubject('getByLabelText', scope, { type: 'label', text, exact: options.exact, includeShadowDom }, description)
     }
   })
 

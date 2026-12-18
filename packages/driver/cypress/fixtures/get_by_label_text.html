@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Label text</title>
+</head>
+<body>
+  <main>
+    <section id="associations">
+      <label for="email">Email</label>
+      <input id="email" type="email">
+
+      <span id="billing">Billing</span>
+      <span id="card-name">Name on card</span>
+      <input id="billing-name" aria-labelledby="billing card-name">
+
+      <label>Remember me <input id="remember" type="checkbox"></label>
+
+      <label><span>Username</span> <input id="username"></label>
+
+      <button id="close" aria-label="Close dialog">×</button>
+    </section>
+
+    <section id="text">
+      <label for="company">
+        Company
+        name
+      </label>
+      <input id="company">
+
+      <label>Country <select id="country"><option>United States</option></select></label>
+
+      <label for="room">101</label>
+      <input id="room">
+
+      <label for="secret">Secret answer</label>
+      <input id="secret" style="display: none">
+    </section>
+
+    <section id="several-labels">
+      <label for="phone">Phone</label>
+      <label for="phone">(mobile)</label>
+      <input id="phone">
+
+      <label for="start">Start</label>
+      <label for="start">date</label>
+      <label for="start">(required)</label>
+      <input id="start" type="date">
+    </section>
+
+    <section id="controls">
+      <label>Bio <input id="bio-summary"> <textarea id="bio"></textarea></label>
+
+      <label for="nickname">Nickname <input id="nickname-hint"></label>
+      <input id="nickname">
+    </section>
+
+    <section id="labelledby">
+      <h3 id="search-heading">Search products</h3>
+      <label for="search">Find</label>
+      <input id="search" aria-labelledby="search-heading">
+
+      <label for="coupon">Coupon code</label>
+      <input id="coupon" aria-labelledby="missing-coupon-label">
+
+      <h3 id="shipping-heading">Shipping address</h3>
+      <form id="shipping-form">
+        <input id="street" aria-labelledby="shipping-heading">
+      </form>
+
+      <span id="gift&nbsp;card">Gift card number</span>
+      <input id="gift-card" aria-labelledby="gift&nbsp;card">
+
+      <span id="delivery-heading">Delivery</span>
+      <span id="delivery-hint">instructions</span>
+      <input id="delivery-notes" aria-labelledby="delivery-heading&#9;&#10;delivery-hint">
+
+      <select id="destination">
+        <option value="ca">Canada</option>
+        <option value="us" selected>United States</option>
+      </select>
+      <button id="ship" aria-labelledby="destination">Ship</button>
+
+      <select id="stops" multiple>
+        <option value="ca" selected>Canada</option>
+        <option value="mx">Mexico</option>
+        <option value="us" selected>United States</option>
+      </select>
+      <button id="route" aria-labelledby="stops">Plan route</button>
+
+      <select id="currency">
+        <option value="eur" label="Euro">EUR</option>
+        <option value="jpy" label="Japanese yen" selected>JPY</option>
+      </select>
+      <button id="convert" aria-labelledby="currency">Convert</button>
+    </section>
+
+    <section id="adjacent">
+      <button id="remove-first" aria-label="Remove item">×</button>
+      <button id="remove-second" aria-label="Remove item">×</button>
+    </section>
+
+    <section id="unlabelled">
+      <!-- a <section> can't be labelled, so these labels label nothing -->
+      <label for="photos">Photos</label>
+      <section id="photos"></section>
+
+      <label>Delivery notes</label>
+    </section>
+
+    <section id="shadow">
+      <div id="shadow-host"></div>
+    </section>
+
+    <section id="dynamic">
+      <button id="add-field" onclick="setTimeout(() => document.getElementById('dynamic-container').insertAdjacentHTML('beforeend', '<label for=&quot;promo&quot;>Promo code</label><input id=&quot;promo&quot;>'), 100)">Add field</button>
+      <div id="dynamic-container"></div>
+    </section>
+  </main>
+
+  <script>
+    const shadowRoot = document.getElementById('shadow-host').attachShadow({ mode: 'open' })
+
+    shadowRoot.innerHTML = `
+      <label for="shadow-email">Shadow email</label>
+      <input id="shadow-email">
+      <span id="shadow-phone-label">Shadow phone</span>
+      <input id="shadow-phone" aria-labelledby="shadow-phone-label">
+    `
+  </script>
+</body>
+</html>

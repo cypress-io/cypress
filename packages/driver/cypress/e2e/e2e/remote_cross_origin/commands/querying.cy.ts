@@ -20,6 +20,10 @@ describe('experimental driver: querying a cross-origin AUT', () => {
     cy.getByText('get ajax').should('have.id', 'get-json')
   })
 
+  it('.getByLabelText()', () => {
+    cy.getByLabelText('Full name').should('have.id', 'name')
+  })
+
   it('.within()', () => {
     cy.get('#by-id').within(() => {
       cy.get('#input').should('exist')

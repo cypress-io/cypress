@@ -128,6 +128,10 @@ describe('command log', () => {
         cy.getByText('button', options)
       })
 
+      testOptions('getByLabelText', { timeout: 1132, exact: false }, 0, (options) => {
+        cy.getByLabelText('Full name', options).should('not.exist')
+      })
+
       testOptions('getCookie', { timeout: 1800 }, 0, (options) => {
         cy.getCookie('auth_key', options)
       })
