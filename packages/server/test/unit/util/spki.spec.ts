@@ -44,6 +44,9 @@ async function rejectionOf (promise: Promise<unknown>): Promise<any> {
   throw new Error('expected promise to reject')
 }
 
+// LEAF_PEM with its body cut short, as a partial copy-and-paste leaves it
+const TRUNCATED_PEM = `${LEAF_PEM.split('\n').slice(0, 4).join('\n')}\n-----END CERTIFICATE-----\n`
+
 const LEAF_FINGERPRINT = 'FATqPodQyOdF/d9ZiS7za/C4uyu1X3a+xiWhG3DF0RY='
 const SECOND_FINGERPRINT = 'uH9YgbDZndcCZqx0feO5DCRNOmmMJdOOElQVeoBVdPI='
 
@@ -142,6 +145,31 @@ describe('lib/util/spki', () => {
 
       expect(err.message).toMatch(/missing\.pem/)
       expect(err).toHaveProperty('isCypressErr', true)
+      expect(err).toHaveProperty('type', 'TRUSTED_CERTIFICATES_LOAD_ERROR')
+      expect(err.message).toContain(`ENOENT: no such file or directory, open '${path.join(projectRoot, 'missing.pem')}'`)
+    })
+
+    it('rejects with a Cypress error naming the path when a file holds no certificate', async () => {
+      // An SPKI fingerprint saved to a file and listed as a filePath, instead of as an spki entry
+      fs.writeFileSync(path.join(projectRoot, 'leaf.spki'), `${LEAF_FINGERPRINT}\n`)
+
+      const err = await rejectionOf(resolveTrustedCertificateFingerprints([{ filePath: 'leaf.spki' }], projectRoot))
+
+      expect(err.message).toMatch(/leaf\.spki/)
+      expect(err).toHaveProperty('type', 'TRUSTED_CERTIFICATES_LOAD_ERROR')
+    })
+
+    it('rejects naming the failing entry by its position when the entries before it are valid', async () => {
+      fs.writeFileSync(path.join(projectRoot, 'leaf.pem'), LEAF_PEM)
+
+      const err = await rejectionOf(resolveTrustedCertificateFingerprints([
+        { spki: SECOND_FINGERPRINT },
+        { filePath: 'leaf.pem' },
+        { pem: TRUNCATED_PEM },
+      ], projectRoot))
+
+      expect(err.message).toMatch(/trustedCertificates\[2\]\.pem/)
+      expect(err).toHaveProperty('type', 'TRUSTED_CERTIFICATES_LOAD_ERROR')
     })
 
     it('rejects with a Cypress error naming the entry when a pem is malformed', async () => {
