@@ -1,9 +1,49 @@
+import { byDriver } from '../../support/driver'
+
+// what the tests set on the AUT's window to see when its timers fire
+type ClockWindow = Window & {
+  fired?: number
+  intervalFired?: boolean
+}
+
+// Under the experimental driver the clock runs in the AUT, which the spec can't reach, so these read
+// and schedule the AUT's timers there
+const readAut = (key: keyof ClockWindow) => {
+  return cy.window().evaluate({ args: key }, (win: ClockWindow, key: keyof ClockWindow) => win[key])
+}
+
+const autNow = () => cy.evaluate(() => new Date().getTime())
+
+// a 0ms timer that only fires on a tick shows the clock replaced the AUT's setTimeout
+const expectTimerFaked = (clock: Cypress.Clock) => {
+  cy.window().evaluate((win: ClockWindow) => {
+    win.fired = 0
+
+    win.setTimeout(() => {
+      win.fired!++
+    })
+  })
+
+  // eslint-disable-next-line cypress/no-unnecessary-waiting -- gives a real 0ms timer time to fire
+  cy.wait(100)
+  readAut('fired').should('eq', 0)
+  // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+  cy.then(() => clock.tick())
+  readAut('fired').should('eq', 1)
+}
+
 describe('src/cy/commands/clock', () => {
   beforeEach(function () {
-    this.window = cy.state('window')
+    byDriver({
+      legacy: () => {
+        this.window = cy.state('window')
 
-    this.setTimeoutSpy = cy.spy(this.window, 'setTimeout')
-    this.setIntervalSpy = cy.spy(this.window, 'setInterval')
+        this.setTimeoutSpy = cy.spy(this.window, 'setTimeout')
+        this.setIntervalSpy = cy.spy(this.window, 'setInterval')
+      },
+      // NOTE: the AUT's window is cross-origin to the spec, so the tests watch its timers with cy.evaluate()
+      experimental: () => {},
+    })
   })
 
   describe('#clock', () => {
@@ -21,185 +61,406 @@ describe('src/cy/commands/clock', () => {
     })
 
     it('proxies @sinonjs/fake-timers clock, replacing window time methods', function (done) {
-      expect(this.setTimeoutSpy).not.to.be.called
+      byDriver({
+        legacy: () => {
+          expect(this.setTimeoutSpy).not.to.be.called
 
-      cy.clock().then(function (clock) {
-        // @sinonjs/fake-timers calls setTimeout once as part of its setup
-        // but it shouldn't be called again by the @window.setTimeout()
-        expect(this.setTimeoutSpy).to.be.calledOnce
-        this.window.setTimeout(() => {
-          expect(this.setTimeoutSpy).to.be.calledOnce
+          cy.clock().then(function (clock) {
+            // @sinonjs/fake-timers calls setTimeout once as part of its setup
+            // but it shouldn't be called again by the @window.setTimeout()
+            expect(this.setTimeoutSpy).to.be.calledOnce
+            this.window.setTimeout(() => {
+              expect(this.setTimeoutSpy).to.be.calledOnce
 
-          done()
-        })
+              done()
+            })
 
-        // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-        clock.tick()
+            // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+            clock.tick()
+          })
+        },
+        experimental: () => {
+          cy.clock().then((clock) => {
+            expectTimerFaked(clock)
+            cy.then(() => done())
+          })
+        },
       })
     })
 
     it('takes number now arg', () => {
-      const now = 1111111111111
+      byDriver({
+        legacy: () => {
+          const now = 1111111111111
 
-      cy.clock(now).then(function (clock) {
-        expect(new this.window.Date().getTime()).to.equal(now)
-        clock.tick(4321)
-        expect(new this.window.Date().getTime()).to.equal(now + 4321)
+          cy.clock(now).then(function (clock) {
+            expect(new this.window.Date().getTime()).to.equal(now)
+            clock.tick(4321)
+            expect(new this.window.Date().getTime()).to.equal(now + 4321)
+          })
+        },
+        experimental: () => {
+          const now = 1111111111111
+
+          cy.clock(now).then((clock) => {
+            autNow().should('eq', now)
+            cy.then(() => clock.tick(4321))
+            autNow().should('eq', now + 4321)
+          })
+        },
       })
     })
 
     it('expands an empty methods array to the default set', function () {
-      cy.clock(0, []).then(function (clock) {
-        // @ts-expect-error - `details()` is internal to the driver clock
-        const { methods } = clock.details()
+      byDriver({
+        legacy: () => {
+          cy.clock(0, []).then(function (clock) {
+            // @ts-expect-error - `details()` is internal to the driver clock
+            const { methods } = clock.details()
 
-        expect(methods).to.include('setTimeout')
-        expect(methods).to.include('Date')
-        expect(methods).not.to.include('queueMicrotask')
+            expect(methods).to.include('setTimeout')
+            expect(methods).to.include('Date')
+            expect(methods).not.to.include('queueMicrotask')
 
-        expect(new this.window.Date().getTime()).to.equal(0)
+            expect(new this.window.Date().getTime()).to.equal(0)
+          })
+        },
+        experimental: () => {
+          cy.clock(0, []).then(function (clock) {
+            // @ts-expect-error - `details()` is internal to the driver clock
+            const { methods } = clock.details()
+
+            expect(methods).to.include('setTimeout')
+            expect(methods).to.include('Date')
+            expect(methods).not.to.include('queueMicrotask')
+          })
+
+          autNow().should('eq', 0)
+        },
       })
     })
 
     // WebKit does not implement requestIdleCallback
     it('fakes cancelIdleCallback alongside requestIdleCallback by default', { browser: '!webkit' }, function () {
-      cy.clock().then(function (clock) {
-        const callback = cy.stub()
+      byDriver({
+        legacy: () => {
+          cy.clock().then(function (clock) {
+            const callback = cy.stub()
 
-        // @ts-expect-error - `details()` is internal to the driver clock
-        expect(clock.details().methods).to.include('requestIdleCallback')
-        // @ts-expect-error - `details()` is internal to the driver clock
-        expect(clock.details().methods).to.include('cancelIdleCallback')
+            // @ts-expect-error - `details()` is internal to the driver clock
+            expect(clock.details().methods).to.include('requestIdleCallback')
+            // @ts-expect-error - `details()` is internal to the driver clock
+            expect(clock.details().methods).to.include('cancelIdleCallback')
 
-        const id = this.window.requestIdleCallback(callback)
+            const id = this.window.requestIdleCallback(callback)
 
-        this.window.cancelIdleCallback(id)
-        clock.tick(1000)
+            this.window.cancelIdleCallback(id)
+            clock.tick(1000)
 
-        expect(callback).not.to.be.called
+            expect(callback).not.to.be.called
+          })
+        },
+        experimental: () => {
+          cy.clock().then(function (clock) {
+            // @ts-expect-error - `details()` is internal to the driver clock
+            expect(clock.details().methods).to.include('requestIdleCallback')
+            // @ts-expect-error - `details()` is internal to the driver clock
+            expect(clock.details().methods).to.include('cancelIdleCallback')
+
+            cy.window().evaluate((win: ClockWindow) => {
+              win.fired = 0
+
+              const id = win.requestIdleCallback(() => {
+                win.fired!++
+              })
+
+              win.cancelIdleCallback(id)
+            })
+
+            cy.then(() => clock.tick(1000))
+            readAut('fired').should('eq', 0)
+          })
+        },
       })
     })
 
     it('cancels an idle callback that was scheduled with a timeout', { browser: '!webkit' }, function () {
-      cy.clock().then(function (clock) {
-        const callback = cy.stub()
+      byDriver({
+        legacy: () => {
+          cy.clock().then(function (clock) {
+            const callback = cy.stub()
 
-        const id = this.window.requestIdleCallback(callback, { timeout: 500 })
+            const id = this.window.requestIdleCallback(callback, { timeout: 500 })
 
-        this.window.cancelIdleCallback(id)
-        clock.tick(1000)
+            this.window.cancelIdleCallback(id)
+            clock.tick(1000)
 
-        expect(callback).not.to.be.called
+            expect(callback).not.to.be.called
+          })
+        },
+        experimental: () => {
+          cy.clock().then(function (clock) {
+            cy.window().evaluate((win: ClockWindow) => {
+              win.fired = 0
+
+              const id = win.requestIdleCallback(() => {
+                win.fired!++
+              }, { timeout: 500 })
+
+              win.cancelIdleCallback(id)
+            })
+
+            cy.then(() => clock.tick(1000))
+            readAut('fired').should('eq', 0)
+          })
+        },
       })
     })
 
     it('takes Date now arg', () => {
-      // April 15, 2017
-      const now = new Date(2017, 3, 15)
-      const nowTimestamp = now.getTime()
+      byDriver({
+        legacy: () => {
+          // April 15, 2017
+          const now = new Date(2017, 3, 15)
+          const nowTimestamp = now.getTime()
 
-      cy.clock(now).then(function (clock) {
-        expect(new this.window.Date().getTime()).to.equal(nowTimestamp)
-        clock.tick(4321)
-        expect(new this.window.Date().getTime()).to.equal(nowTimestamp + 4321)
+          cy.clock(now).then(function (clock) {
+            expect(new this.window.Date().getTime()).to.equal(nowTimestamp)
+            clock.tick(4321)
+            expect(new this.window.Date().getTime()).to.equal(nowTimestamp + 4321)
+          })
+        },
+        experimental: () => {
+          // April 15, 2017
+          const now = new Date(2017, 3, 15)
+          const nowTimestamp = now.getTime()
+
+          cy.clock(now).then((clock) => {
+            autNow().should('eq', nowTimestamp)
+            cy.then(() => clock.tick(4321))
+            autNow().should('eq', nowTimestamp + 4321)
+          })
+        },
       })
     })
 
     context('setSystemTime', () => {
       it('takes number now arg', () => {
-        const now = 1111111111111
+        byDriver({
+          legacy: () => {
+            const now = 1111111111111
 
-        cy.clock().then(function (clock) {
-          expect(new this.window.Date().getTime()).to.equal(0)
-          clock.setSystemTime(now)
-          expect(new this.window.Date().getTime()).to.equal(now)
+            cy.clock().then(function (clock) {
+              expect(new this.window.Date().getTime()).to.equal(0)
+              clock.setSystemTime(now)
+              expect(new this.window.Date().getTime()).to.equal(now)
+            })
+          },
+          experimental: () => {
+            const now = 1111111111111
+
+            cy.clock().then((clock) => {
+              autNow().should('eq', 0)
+              cy.then(() => clock.setSystemTime(now))
+              autNow().should('eq', now)
+            })
+          },
         })
       })
 
       it('takes Date now arg', () => {
-        // April 15, 2017
-        const now = new Date(2017, 3, 15)
-        const nowTimestamp = now.getTime()
+        byDriver({
+          legacy: () => {
+            // April 15, 2017
+            const now = new Date(2017, 3, 15)
+            const nowTimestamp = now.getTime()
 
-        cy.clock().then(function (clock) {
-          expect(new this.window.Date().getTime()).to.equal(0)
-          clock.setSystemTime(now)
-          expect(new this.window.Date().getTime()).to.equal(nowTimestamp)
+            cy.clock().then(function (clock) {
+              expect(new this.window.Date().getTime()).to.equal(0)
+              clock.setSystemTime(now)
+              expect(new this.window.Date().getTime()).to.equal(nowTimestamp)
+            })
+          },
+          experimental: () => {
+            // April 15, 2017
+            const now = new Date(2017, 3, 15)
+            const nowTimestamp = now.getTime()
+
+            cy.clock().then((clock) => {
+              autNow().should('eq', 0)
+              cy.then(() => clock.setSystemTime(now))
+              autNow().should('eq', nowTimestamp)
+            })
+          },
         })
       })
 
       it('defaults to 0 ms with no argument', () => {
-        const now = 1111111111111
+        byDriver({
+          legacy: () => {
+            const now = 1111111111111
 
-        cy.clock(now).then(function (clock) {
-          expect(new this.window.Date().getTime()).to.equal(now)
-          clock.setSystemTime()
-          expect(new this.window.Date().getTime()).to.equal(0)
+            cy.clock(now).then(function (clock) {
+              expect(new this.window.Date().getTime()).to.equal(now)
+              clock.setSystemTime()
+              expect(new this.window.Date().getTime()).to.equal(0)
+            })
+          },
+          experimental: () => {
+            const now = 1111111111111
+
+            cy.clock(now).then((clock) => {
+              autNow().should('eq', now)
+              cy.then(() => clock.setSystemTime())
+              autNow().should('eq', 0)
+            })
+          },
         })
       })
 
       it('combines correctly with tick', () => {
-        const now = 1111111111111
+        byDriver({
+          legacy: () => {
+            const now = 1111111111111
 
-        cy.clock().then(function (clock) {
-          expect(new this.window.Date().getTime()).to.equal(0)
-          clock.tick(4321)
-          expect(new this.window.Date().getTime()).to.equal(4321)
-          clock.setSystemTime(now)
-          expect(new this.window.Date().getTime()).to.equal(now)
-          clock.tick(4321)
-          expect(new this.window.Date().getTime()).to.equal(now + 4321)
+            cy.clock().then(function (clock) {
+              expect(new this.window.Date().getTime()).to.equal(0)
+              clock.tick(4321)
+              expect(new this.window.Date().getTime()).to.equal(4321)
+              clock.setSystemTime(now)
+              expect(new this.window.Date().getTime()).to.equal(now)
+              clock.tick(4321)
+              expect(new this.window.Date().getTime()).to.equal(now + 4321)
+            })
+          },
+          experimental: () => {
+            const now = 1111111111111
+
+            cy.clock().then((clock) => {
+              autNow().should('eq', 0)
+              cy.then(() => clock.tick(4321))
+              autNow().should('eq', 4321)
+              cy.then(() => clock.setSystemTime(now))
+              autNow().should('eq', now)
+              cy.then(() => clock.tick(4321))
+              autNow().should('eq', now + 4321)
+            })
+          },
         })
       })
 
       it('doesn\'t call timers on setSystemTime, but does on tick', function () {
-        cy.clock().then(function (clock) {
-          let callCount = 0
+        byDriver({
+          legacy: () => {
+            cy.clock().then(function (clock) {
+              let callCount = 0
 
-          this.window.setTimeout(() => {
-            callCount++
-          })
+              this.window.setTimeout(() => {
+                callCount++
+              })
 
-          clock.setSystemTime(1111111)
-          expect(callCount).to.equal(0)
-          // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-          clock.tick()
-          expect(callCount).to.equal(1)
+              clock.setSystemTime(1111111)
+              expect(callCount).to.equal(0)
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              clock.tick()
+              expect(callCount).to.equal(1)
+            })
+          },
+          experimental: () => {
+            cy.clock().then(function (clock) {
+              cy.window().evaluate((win: ClockWindow) => {
+                win.fired = 0
+
+                win.setTimeout(() => {
+                  win.fired!++
+                })
+              })
+
+              cy.then(() => clock.setSystemTime(1111111))
+              readAut('fired').should('eq', 0)
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              cy.then(() => clock.tick())
+              readAut('fired').should('eq', 1)
+            })
+          },
         })
       })
 
       it('doesn\'t shift the time left for timers to trigger', function () {
-        cy.clock(0).then(function (clock) {
-          let callCount = 0
+        byDriver({
+          legacy: () => {
+            cy.clock(0).then(function (clock) {
+              let callCount = 0
 
-          this.window.setTimeout(() => {
-            callCount++
-          }, 100)
+              this.window.setTimeout(() => {
+                callCount++
+              }, 100)
 
-          clock.setSystemTime(1111111)
-          clock.tick(99)
-          expect(callCount).to.equal(0)
-          clock.tick(1)
-          expect(callCount).to.equal(1)
+              clock.setSystemTime(1111111)
+              clock.tick(99)
+              expect(callCount).to.equal(0)
+              clock.tick(1)
+              expect(callCount).to.equal(1)
+            })
+          },
+          experimental: () => {
+            cy.clock(0).then(function (clock) {
+              cy.window().evaluate((win: ClockWindow) => {
+                win.fired = 0
+
+                win.setTimeout(() => {
+                  win.fired!++
+                }, 100)
+              })
+
+              cy.then(() => {
+                clock.setSystemTime(1111111)
+                clock.tick(99)
+              })
+
+              readAut('fired').should('eq', 0)
+              cy.then(() => clock.tick(1))
+              readAut('fired').should('eq', 1)
+            })
+          },
         })
       })
     })
 
     it('restores window time methods when calling restore', (done) => {
-      cy.clock().then(function (clock) {
-        this.window.setTimeout(() => {
-          expect(this.setTimeoutSpy).to.be.calledOnce
-          clock.restore()
-          expect(this.window.setTimeout).to.equal(this.setTimeoutSpy)
-          this.window.setTimeout(() => {
-            expect(this.setTimeoutSpy).to.be.calledTwice
+      byDriver({
+        legacy: () => {
+          cy.clock().then(function (clock) {
+            this.window.setTimeout(() => {
+              expect(this.setTimeoutSpy).to.be.calledOnce
+              clock.restore()
+              expect(this.window.setTimeout).to.equal(this.setTimeoutSpy)
+              this.window.setTimeout(() => {
+                expect(this.setTimeoutSpy).to.be.calledTwice
 
-            done()
+                done()
+              })
+            })
+
+            // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+            clock.tick()
           })
-        })
+        },
+        experimental: () => {
+          cy.clock().then((clock) => {
+            expectTimerFaked(clock)
+            cy.then(() => clock.restore())
+            // the AUT's own setTimeout fires without a tick
+            cy.window().evaluate((win: ClockWindow) => {
+              win.setTimeout(() => {
+                win.fired!++
+              })
+            })
 
-        // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-        clock.tick()
+            readAut('fired').should('eq', 2)
+            cy.then(() => done())
+          })
+        },
       })
     })
 
@@ -233,24 +494,46 @@ describe('src/cy/commands/clock', () => {
     })
 
     it('new Date() is an instance of Date', () => {
-      cy.clock()
+      byDriver({
+        legacy: () => {
+          cy.clock()
 
-      cy.window().then((win) => {
-        expect(new win.Date()).to.be.an.instanceof(win.Date)
-        expect(new win.Date() instanceof win.Date).to.be.true
+          cy.window().then((win) => {
+            expect(new win.Date()).to.be.an.instanceof(win.Date)
+            expect(new win.Date() instanceof win.Date).to.be.true
+          })
+        },
+        experimental: () => {
+          cy.clock()
+
+          cy.evaluate(() => new Date() instanceof Date).should('be.true')
+        },
       })
     })
 
     // this test was written to catch a bug in lolex (dep, now @sinonjs/fake-timers) 3 and was fixed by lolex 4 upgrade,
     it(`doesn't override window.performance members`, () => {
-      cy.visit('/fixtures/empty.html')
-      cy.clock()
-      .then((clock) => {
-        cy.window().then((win) => {
-          expect(win.performance.getEntries()).to.deep.eq([])
-          clock.restore()
-          expect(win.performance.getEntries().length).to.be.at.least(1)
-        })
+      byDriver({
+        legacy: () => {
+          cy.visit('/fixtures/empty.html')
+          cy.clock()
+          .then((clock) => {
+            cy.window().then((win) => {
+              expect(win.performance.getEntries()).to.deep.eq([])
+              clock.restore()
+              expect(win.performance.getEntries().length).to.be.at.least(1)
+            })
+          })
+        },
+        experimental: () => {
+          cy.visit('/fixtures/empty.html')
+          cy.clock()
+          .then((clock) => {
+            cy.evaluate(() => performance.getEntries()).should('deep.eq', [])
+            cy.then(() => clock.restore())
+            cy.evaluate(() => performance.getEntries().length).should('be.at.least', 1)
+          })
+        },
       })
     })
 
@@ -302,32 +585,70 @@ describe('src/cy/commands/clock', () => {
 
     context('arg for which functions to replace', () => {
       it('replaces specified functions', (done) => {
-        cy.clock(null, ['setTimeout']).then(function (clock) {
-          this.window.setTimeout(() => {
-            expect(this.setTimeoutSpy).to.be.calledOnce
+        byDriver({
+          legacy: () => {
+            cy.clock(null, ['setTimeout']).then(function (clock) {
+              this.window.setTimeout(() => {
+                expect(this.setTimeoutSpy).to.be.calledOnce
 
-            done()
-          })
+                done()
+              })
 
-          // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-          clock.tick()
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              clock.tick()
+            })
+          },
+          experimental: () => {
+            cy.clock(null, ['setTimeout']).then(function (clock) {
+              expectTimerFaked(clock)
+              cy.then(() => done())
+            })
+          },
         })
       })
 
       it('does not replace other functions', function (done) {
-        cy.clock(null, ['setTimeout']).then((clock) => {
-          const interval = this.window.setInterval(() => {
-            this.window.clearInterval(interval)
-            expect(this.setIntervalSpy).to.be.called
-            this.window.setTimeout(() => {
-              expect(this.setTimeoutSpy).to.be.calledOnce
+        byDriver({
+          legacy: () => {
+            cy.clock(null, ['setTimeout']).then((clock) => {
+              const interval = this.window.setInterval(() => {
+                this.window.clearInterval(interval)
+                expect(this.setIntervalSpy).to.be.called
+                this.window.setTimeout(() => {
+                  expect(this.setTimeoutSpy).to.be.calledOnce
 
-              done()
+                  done()
+                })
+
+                // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+                clock.tick()
+              }, 5)
             })
+          },
+          experimental: () => {
+            cy.clock(null, ['setTimeout']).then((clock) => {
+              cy.window().evaluate((win: ClockWindow) => {
+                win.fired = 0
+                win.intervalFired = false
 
-            // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-            clock.tick()
-          }, 5)
+                const interval = win.setInterval(() => {
+                  win.clearInterval(interval)
+                  win.intervalFired = true
+                  win.setTimeout(() => {
+                    win.fired!++
+                  })
+                }, 5)
+              })
+
+              // the real setInterval fires on its own, and the faked setTimeout waits for a tick
+              readAut('intervalFired').should('be.true')
+              readAut('fired').should('eq', 0)
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              cy.then(() => clock.tick())
+              readAut('fired').should('eq', 1)
+              cy.then(() => done())
+            })
+          },
         })
       })
     })
@@ -365,37 +686,77 @@ describe('src/cy/commands/clock', () => {
 
     context('window changes', () => {
       it('binds to default window before visit', () => {
-        cy.clock(null, ['setTimeout']).then((clock) => {
-          const onSetTimeout = cy.spy()
+        byDriver({
+          legacy: () => {
+            cy.clock(null, ['setTimeout']).then((clock) => {
+              const onSetTimeout = cy.spy()
 
-          cy.state('window').setTimeout(onSetTimeout)
-          // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-          clock.tick()
+              cy.state('window').setTimeout(onSetTimeout)
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              clock.tick()
 
-          expect(onSetTimeout).to.be.called
+              expect(onSetTimeout).to.be.called
+            })
+          },
+          experimental: () => {
+            cy.clock(null, ['setTimeout']).then((clock) => {
+              cy.window().evaluate((win: ClockWindow) => {
+                win.fired = 0
+
+                win.setTimeout(() => {
+                  win.fired!++
+                })
+              })
+
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              cy.then(() => clock.tick())
+              readAut('fired').should('eq', 1)
+            })
+          },
         })
       })
 
       it('re-binds to new window when window changes', () => {
-        const newWindow = {
-          setTimeout (..._args: unknown[]) {},
-          clearTimeout () {},
-          Date: function Date () {},
-          XMLHttpRequest: {
-            prototype: {},
+        byDriver({
+          legacy: () => {
+            const newWindow = {
+              setTimeout (..._args: unknown[]) {},
+              clearTimeout () {},
+              Date: function Date () {},
+              XMLHttpRequest: {
+                prototype: {},
+              },
+              Function,
+            }
+
+            cy.clock(null, ['setTimeout']).then((clock) => {
+              Cypress.emit('driver:window:before:load', newWindow)
+              const onSetTimeout = cy.spy()
+
+              newWindow.setTimeout(onSetTimeout)
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              clock.tick()
+
+              expect(onSetTimeout).to.be.called
+            })
           },
-          Function,
-        }
+          experimental: () => {
+            cy.clock(null, ['setTimeout']).then((clock) => {
+              // the AUT gets a new window by loading a page, rather than from a driver event
+              cy.visit('/fixtures/generic.html')
+              cy.window().evaluate((win: ClockWindow) => {
+                win.fired = 0
 
-        cy.clock(null, ['setTimeout']).then((clock) => {
-          Cypress.emit('driver:window:before:load', newWindow)
-          const onSetTimeout = cy.spy()
+                win.setTimeout(() => {
+                  win.fired!++
+                })
+              })
 
-          newWindow.setTimeout(onSetTimeout)
-          // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-          clock.tick()
-
-          expect(onSetTimeout).to.be.called
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              cy.then(() => clock.tick())
+              readAut('fired').should('eq', 1)
+            })
+          },
         })
       })
 
@@ -407,12 +768,24 @@ describe('src/cy/commands/clock', () => {
       // https://github.com/cypress-io/cypress/issues/2850
       describe('called before cy.visit() in consecutive tests', () => {
         it('works the first time', () => {
-          cy.clock()
-          cy.visit('/fixtures/generic.html')
-          cy.window().then((win) => {
-            // override the setTimeout function now
-            // @ts-expect-error - replacing setTimeout with a no-op on purpose
-            win.setTimeout = () => {}
+          byDriver({
+            legacy: () => {
+              cy.clock()
+              cy.visit('/fixtures/generic.html')
+              cy.window().then((win) => {
+                // override the setTimeout function now
+                // @ts-expect-error - replacing setTimeout with a no-op on purpose
+                win.setTimeout = () => {}
+              })
+            },
+            experimental: () => {
+              cy.clock()
+              cy.visit('/fixtures/generic.html')
+              cy.window().evaluate((win: ClockWindow) => {
+                // override the setTimeout function now
+                Reflect.set(win, 'setTimeout', () => {})
+              })
+            },
           })
         })
 
@@ -422,20 +795,40 @@ describe('src/cy/commands/clock', () => {
         })
 
         it('works the third time', () => {
-          cy.clock().then((clock) => {
-            cy.visit('/fixtures/generic.html')
-            cy.window().then((win) => {
-              // override the setTimeout function now
-              // @ts-expect-error - replacing setTimeout with a no-op on purpose
-              win.setTimeout = () => { }
+          byDriver({
+            legacy: () => {
+              cy.clock().then((clock) => {
+                cy.visit('/fixtures/generic.html')
+                cy.window().then((win) => {
+                  // override the setTimeout function now
+                  // @ts-expect-error - replacing setTimeout with a no-op on purpose
+                  win.setTimeout = () => { }
 
-              // manually restore the clock
-              clock.restore()
-            })
+                  // manually restore the clock
+                  clock.restore()
+                })
 
-            cy.clock().then((clock2) => {
-              clock2.restore()
-            })
+                cy.clock().then((clock2) => {
+                  clock2.restore()
+                })
+              })
+            },
+            experimental: () => {
+              cy.clock().then((clock) => {
+                cy.visit('/fixtures/generic.html')
+                cy.window().evaluate((win: ClockWindow) => {
+                  // override the setTimeout function now
+                  Reflect.set(win, 'setTimeout', () => { })
+                })
+
+                // manually restore the clock
+                cy.then(() => clock.restore())
+
+                cy.clock().then((clock2) => {
+                  clock2.restore()
+                })
+              })
+            },
           })
         })
 
@@ -499,29 +892,63 @@ describe('src/cy/commands/clock', () => {
       })
 
       it('can send hidden log when protocol is enabled', function () {
-        cy.state('isProtocolEnabled', true)
-        cy.on('_log:added', (attrs, log) => {
-          this.hiddenLogs.push(log)
-        })
+        byDriver({
+          legacy: () => {
+            cy.state('isProtocolEnabled', true)
+            cy.on('_log:added', (attrs, log) => {
+              this.hiddenLogs.push(log)
+            })
 
-        cy.clock({ log: false }).then((clock) => {
-          // @ts-expect-error - relies on the undocumented 0ms default for `ms`
-          clock.tick()
-          clock.restore()
-          expect(this.logs.length).to.equal(0)
-          expect(this.hiddenLogs.length).to.equal(3)
+            cy.clock({ log: false }).then((clock) => {
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              clock.tick()
+              clock.restore()
+              expect(this.logs.length).to.equal(0)
+              expect(this.hiddenLogs.length).to.equal(3)
 
-          expect(this.hiddenLogs[0].get('name'), 'log name').to.eq('clock')
-          expect(this.hiddenLogs[0].get('hidden'), 'log hidden').to.be.true
-          expect(this.hiddenLogs[0].get('snapshots').length, 'log snapshot length').to.eq(1)
+              expect(this.hiddenLogs[0].get('name'), 'log name').to.eq('clock')
+              expect(this.hiddenLogs[0].get('hidden'), 'log hidden').to.be.true
+              expect(this.hiddenLogs[0].get('snapshots').length, 'log snapshot length').to.eq(1)
 
-          expect(this.hiddenLogs[1].get('name'), 'log name').to.eq('tick')
-          expect(this.hiddenLogs[1].get('hidden'), 'log hidden').to.be.true
-          expect(this.hiddenLogs[1].get('snapshots').length, 'log snapshot length').to.eq(2)
+              expect(this.hiddenLogs[1].get('name'), 'log name').to.eq('tick')
+              expect(this.hiddenLogs[1].get('hidden'), 'log hidden').to.be.true
+              expect(this.hiddenLogs[1].get('snapshots').length, 'log snapshot length').to.eq(2)
 
-          expect(this.hiddenLogs[2].get('name'), 'log name').to.eq('restore')
-          expect(this.hiddenLogs[2].get('hidden'), 'log hidden').to.be.true
-          expect(this.hiddenLogs[2].get('snapshots').length, 'log snapshot length').to.eq(1)
+              expect(this.hiddenLogs[2].get('name'), 'log name').to.eq('restore')
+              expect(this.hiddenLogs[2].get('hidden'), 'log hidden').to.be.true
+              expect(this.hiddenLogs[2].get('snapshots').length, 'log snapshot length').to.eq(1)
+            })
+          },
+          experimental: () => {
+            cy.state('isProtocolEnabled', true)
+            cy.on('_log:added', (attrs, log) => {
+              this.hiddenLogs.push(log)
+            })
+
+            cy.clock({ log: false }).then((clock) => {
+              // @ts-expect-error - relies on the undocumented 0ms default for `ms`
+              clock.tick()
+              clock.restore()
+            })
+
+            // the tick's after snapshot is taken once the AUT has run the tick, which the next command waits for
+            cy.then(() => {
+              expect(this.logs.length).to.equal(0)
+              expect(this.hiddenLogs.length).to.equal(3)
+
+              expect(this.hiddenLogs[0].get('name'), 'log name').to.eq('clock')
+              expect(this.hiddenLogs[0].get('hidden'), 'log hidden').to.be.true
+              expect(this.hiddenLogs[0].get('snapshots').length, 'log snapshot length').to.eq(1)
+
+              expect(this.hiddenLogs[1].get('name'), 'log name').to.eq('tick')
+              expect(this.hiddenLogs[1].get('hidden'), 'log hidden').to.be.true
+              expect(this.hiddenLogs[1].get('snapshots').length, 'log snapshot length').to.eq(2)
+
+              expect(this.hiddenLogs[2].get('name'), 'log name').to.eq('restore')
+              expect(this.hiddenLogs[2].get('hidden'), 'log hidden').to.be.true
+              expect(this.hiddenLogs[2].get('snapshots').length, 'log snapshot length').to.eq(1)
+            })
+          },
         })
       })
 
@@ -589,13 +1016,32 @@ describe('src/cy/commands/clock', () => {
     })
 
     it('moves time ahead and triggers callbacks', function (done) {
-      cy
-      .clock()
-      .then(() => {
-        return this.window.setTimeout(() => {
-          done()
-        }, 1000)
-      }).tick(1000)
+      byDriver({
+        legacy: () => {
+          cy
+          .clock()
+          .then(() => {
+            return this.window.setTimeout(() => {
+              done()
+            }, 1000)
+          }).tick(1000)
+        },
+        experimental: () => {
+          cy.clock()
+          cy.window().evaluate((win: ClockWindow) => {
+            win.fired = 0
+
+            win.setTimeout(() => {
+              win.fired!++
+            }, 1000)
+          })
+
+          cy.tick(1000)
+          readAut('fired').should('eq', 1)
+          // done() from the AUT's timer would end the test while the tick is still being applied
+          cy.then(() => done())
+        },
+      })
     })
 
     it('returns the clock object', () => {

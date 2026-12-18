@@ -1,4 +1,21 @@
-import { testFail, uniqueRoute, usesBrowserNetworkPath } from './helpers'
+import { sendFetchFromAut, sendXhrFromAut, testFail, uniqueRoute, usesBrowserNetworkPath, xhrFromAut } from './helpers'
+import { byDriver } from '../../../support/driver'
+
+// A 1MB body is too large to return from cy.evaluate(), so the AUT compares it and stores whether it
+// matched. The request is sent by an .evaluate() with nothing chained after it, which would run it again.
+const get1mbFromAut = () => {
+  cy.evaluate(() => {
+    Reflect.set(window, '__cypressSpecIs1mb', new Promise<boolean>((resolve) => {
+      const xhr = new XMLHttpRequest()
+
+      xhr.open('GET', '/1mb')
+      xhr.onloadend = () => resolve(xhr.responseText === 'X'.repeat(1024 * 1024))
+      xhr.send()
+    }))
+  })
+
+  return cy.evaluate((): Promise<boolean> => Reflect.get(window, '__cypressSpecIs1mb'))
+}
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -12,61 +29,131 @@ describe('network stubbing', { retries: 15 }, function () {
 
   context('intercepting response', function () {
     it('receives the original response in handler', function (done) {
-      cy.intercept('/json-content-type*', function (req) {
-        req.reply(function (res) {
-          expect(res.body).to.deep.eq({})
+      byDriver({
+        legacy: () => {
+          cy.intercept('/json-content-type*', function (req) {
+            req.reply(function (res) {
+              expect(res.body).to.deep.eq({})
 
-          done()
-        })
+              done()
+            })
 
-        expect(req.url).to.match(/^http:\/\/localhost:3500\/json-content-type/)
-      }).then(function () {
-        $.get('/json-content-type')
+            expect(req.url).to.match(/^http:\/\/localhost:3500\/json-content-type/)
+          }).then(function () {
+            $.get('/json-content-type')
+          })
+        },
+        experimental: () => {
+          cy.intercept('/json-content-type*', function (req) {
+            req.reply(function (res) {
+              expect(res.body).to.deep.eq({})
+
+              done()
+            })
+
+            expect(req.url).to.match(/^http:\/\/localhost:3500\/json-content-type/)
+          })
+
+          sendXhrFromAut({ url: '/json-content-type' })
+        },
       })
     })
 
     // A custom phrase can only have come off the wire, so this fails if the
     // phrase is reconstructed from the status code instead of read.
     it('receives the origin reason phrase as res.statusMessage', function (done) {
-      cy.intercept('/status-code*', function (req) {
-        req.reply(function (res) {
-          expect(res.statusMessage).to.eq('Totally Fine')
+      byDriver({
+        legacy: () => {
+          cy.intercept('/status-code*', function (req) {
+            req.reply(function (res) {
+              expect(res.statusMessage).to.eq('Totally Fine')
 
-          done()
-        })
-      }).then(function () {
-        $.get('/status-code?code=200&message=Totally%20Fine')
+              done()
+            })
+          }).then(function () {
+            $.get('/status-code?code=200&message=Totally%20Fine')
+          })
+        },
+        experimental: () => {
+          cy.intercept('/status-code*', function (req) {
+            req.reply(function (res) {
+              expect(res.statusMessage).to.eq('Totally Fine')
+
+              done()
+            })
+          })
+
+          sendXhrFromAut({ url: '/status-code?code=200&message=Totally%20Fine' })
+        },
       })
     })
 
     it('intercepts redirects as expected', function () {
-      const href = `/fixtures/generic.html?t=${Date.now()}`
-      const url = `/redirect?href=${encodeURIComponent(href)}`
+      byDriver({
+        legacy: () => {
+          const href = `/fixtures/generic.html?t=${Date.now()}`
+          const url = `/redirect?href=${encodeURIComponent(href)}`
 
-      cy.intercept('/redirect?href=*', (req) => {
-        req.reply((res) => {
-          expect(res.statusCode).to.eq(301)
-          expect(res.headers.location).to.eq(href)
-          res.send()
-        })
+          cy.intercept('/redirect?href=*', (req) => {
+            req.reply((res) => {
+              expect(res.statusCode).to.eq(301)
+              expect(res.headers.location).to.eq(href)
+              res.send()
+            })
+          })
+          .as('redirect')
+          .intercept('/fixtures/generic.html?t=*').as('dest')
+          .then(() => fetch(url))
+          .wait('@redirect')
+          .wait('@dest')
+        },
+        experimental: () => {
+          const href = `/fixtures/generic.html?t=${Date.now()}`
+          const url = `/redirect?href=${encodeURIComponent(href)}`
+
+          cy.intercept('/redirect?href=*', (req) => {
+            req.reply((res) => {
+              expect(res.statusCode).to.eq(301)
+              expect(res.headers.location).to.eq(href)
+              res.send()
+            })
+          })
+          .as('redirect')
+          .intercept('/fixtures/generic.html?t=*').as('dest')
+
+          sendFetchFromAut(url)
+          cy.wait('@redirect')
+          .wait('@dest')
+        },
       })
-      .as('redirect')
-      .intercept('/fixtures/generic.html?t=*').as('dest')
-      .then(() => fetch(url))
-      .wait('@redirect')
-      .wait('@dest')
     })
 
     it('can simply wait on redirects without intercepting', function () {
-      const href = `/fixtures/generic.html?t=${Date.now()}`
-      const url = `/redirect?href=${encodeURIComponent(href)}`
+      byDriver({
+        legacy: () => {
+          const href = `/fixtures/generic.html?t=${Date.now()}`
+          const url = `/redirect?href=${encodeURIComponent(href)}`
 
-      cy.intercept('/redirect*')
-      .as('redirect')
-      .intercept('/fixtures/generic.html*').as('dest')
-      .then(() => fetch(url))
-      .wait('@redirect')
-      .wait('@dest')
+          cy.intercept('/redirect*')
+          .as('redirect')
+          .intercept('/fixtures/generic.html*').as('dest')
+          .then(() => fetch(url))
+          .wait('@redirect')
+          .wait('@dest')
+        },
+        experimental: () => {
+          const href = `/fixtures/generic.html?t=${Date.now()}`
+          const url = `/redirect?href=${encodeURIComponent(href)}`
+
+          cy.intercept('/redirect*')
+          .as('redirect')
+          .intercept('/fixtures/generic.html*').as('dest')
+
+          sendFetchFromAut(url)
+          cy.wait('@redirect')
+          .wait('@dest')
+        },
+      })
     })
 
     // @see https://github.com/cypress-io/cypress/issues/7967
@@ -90,137 +177,290 @@ describe('network stubbing', { retries: 15 }, function () {
       // TODO(webkit): fix+unskip. currently fails in WK because cache is disabled
       browser: { family: 'chromium' },
     }, function () {
-      cy.visit('/fixtures/empty.html')
+      byDriver({
+        legacy: () => {
+          cy.visit('/fixtures/empty.html')
 
-      // use a queryparam to bust cache from previous runs of this test
-      const url = `/fixtures/generic.html?t=${Date.now()}`
-      let hits = 0
+          // use a queryparam to bust cache from previous runs of this test
+          const url = `/fixtures/generic.html?t=${Date.now()}`
+          let hits = 0
 
-      cy.intercept('/fixtures/generic.html*', (req) => {
-        req.reply((res) => {
-          // the second time the request is sent, headers should have been passed
-          // that result in Express serving a 304
-          // Cypress is not expected to understand cache mechanisms at this point -
-          // if the user wants to break caching, they can DIY by editing headers
-          // NOTE: accepted MITM → CDP drift (#34611): the browser's HTTP cache sits
-          // between the origin and the Fetch pause, so revalidation is resolved before
-          // we see it and the second hit is reported as another 200 rather than a 304.
-          const expectedStatusCode = (usesBrowserNetworkPath ? [200, 200] : [200, 304])[hits]
+          cy.intercept('/fixtures/generic.html*', (req) => {
+            req.reply((res) => {
+              // the second time the request is sent, headers should have been passed
+              // that result in Express serving a 304
+              // Cypress is not expected to understand cache mechanisms at this point -
+              // if the user wants to break caching, they can DIY by editing headers
+              // NOTE: accepted MITM → CDP drift (#34611): the browser's HTTP cache sits
+              // between the origin and the Fetch pause, so revalidation is resolved before
+              // we see it and the second hit is reported as another 200 rather than a 304.
+              const expectedStatusCode = (usesBrowserNetworkPath ? [200, 200] : [200, 304])[hits]
 
-          expect(expectedStatusCode).to.exist
-          expect(res.statusCode).to.eq(expectedStatusCode)
+              expect(expectedStatusCode).to.exist
+              expect(res.statusCode).to.eq(expectedStatusCode)
 
-          hits++
-          res.send()
-        })
-      })
-      .as('foo')
-      .then(() => _.times(2, () => fetch(url)))
-      .wait('@foo')
-      .wait('@foo')
-      .then(() => {
-        expect(hits).to.eq(2)
+              hits++
+              res.send()
+            })
+          })
+          .as('foo')
+          .then(() => _.times(2, () => fetch(url)))
+          .wait('@foo')
+          .wait('@foo')
+          .then(() => {
+            expect(hits).to.eq(2)
+          })
+        },
+        experimental: () => {
+          cy.visit('/fixtures/empty.html')
+
+          // use a queryparam to bust cache from previous runs of this test
+          const url = `/fixtures/generic.html?t=${Date.now()}`
+          let hits = 0
+
+          cy.intercept('/fixtures/generic.html*', (req) => {
+            req.reply((res) => {
+              // the second time the request is sent, headers should have been passed
+              // that result in Express serving a 304
+              // Cypress is not expected to understand cache mechanisms at this point -
+              // if the user wants to break caching, they can DIY by editing headers
+              // NOTE: accepted MITM → CDP drift (#34611): the browser's HTTP cache sits
+              // between the origin and the Fetch pause, so revalidation is resolved before
+              // we see it and the second hit is reported as another 200 rather than a 304.
+              const expectedStatusCode = (usesBrowserNetworkPath ? [200, 200] : [200, 304])[hits]
+
+              expect(expectedStatusCode).to.exist
+              expect(res.statusCode).to.eq(expectedStatusCode)
+
+              hits++
+              res.send()
+            })
+          })
+          .as('foo')
+
+          sendFetchFromAut(url)
+          sendFetchFromAut(url)
+          cy.wait('@foo')
+          .wait('@foo')
+          .then(() => {
+            expect(hits).to.eq(2)
+          })
+        },
       })
     })
 
     it('can intercept a large proxy response', function (done) {
-      cy.intercept('/1mb', (req) => {
-        req.reply((res) => {
-          res.send()
-        })
-      }).then(() => {
-        $.get('/1mb').done((responseText) => {
-          // NOTE: the log from this when it fails is so long that it causes the browser to lock up :[
-          expect(responseText).to.eq('X'.repeat(1024 * 1024))
+      byDriver({
+        legacy: () => {
+          cy.intercept('/1mb', (req) => {
+            req.reply((res) => {
+              res.send()
+            })
+          }).then(() => {
+            $.get('/1mb').done((responseText) => {
+              // NOTE: the log from this when it fails is so long that it causes the browser to lock up :[
+              expect(responseText).to.eq('X'.repeat(1024 * 1024))
 
-          done()
-        })
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          cy.intercept('/1mb', (req) => {
+            req.reply((res) => {
+              res.send()
+            })
+          })
+
+          get1mbFromAut().then((isExpectedBody) => {
+            expect(isExpectedBody, 'the 1mb body').to.be.true
+
+            done()
+          })
+        },
       })
     })
 
     it('can delay a proxy response using res.setDelay', function (done) {
-      const delay = 1000
+      byDriver({
+        legacy: () => {
+          const delay = 1000
 
-      cy.intercept('/timeout*', (req) => {
-        req.reply((res) => {
-          this.start = Date.now()
+          cy.intercept('/timeout*', (req) => {
+            req.reply((res) => {
+              this.start = Date.now()
 
-          res.setDelay(delay).send('delay worked')
-        })
-      }).then(() => {
-        $.get('/timeout')
-        .done((responseText) => {
-          expect(Date.now() - this.start).to.be.closeTo(delay + 100, 100)
-          expect(responseText).to.include('delay worked')
+              res.setDelay(delay).send('delay worked')
+            })
+          }).then(() => {
+            $.get('/timeout')
+            .done((responseText) => {
+              expect(Date.now() - this.start).to.be.closeTo(delay + 100, 100)
+              expect(responseText).to.include('delay worked')
 
-          done()
-        })
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          const delay = 1000
+
+          cy.intercept('/timeout*', (req) => {
+            req.reply((res) => {
+              this.start = Date.now()
+
+              res.setDelay(delay).send('delay worked')
+            })
+          })
+
+          xhrFromAut({ url: '/timeout' }).then(({ body }) => {
+            expect(Date.now() - this.start).to.be.closeTo(delay + 100, 100)
+            expect(body).to.include('delay worked')
+
+            done()
+          })
+        },
       })
     })
 
     it('can \'delay\' a proxy response using Promise.delay', function (done) {
-      const delay = 1000
+      byDriver({
+        legacy: () => {
+          const delay = 1000
 
-      cy.intercept('/timeout*', (req) => {
-        req.reply((res) => {
-          this.start = Date.now()
+          cy.intercept('/timeout*', (req) => {
+            req.reply((res) => {
+              this.start = Date.now()
 
-          return Promise.delay(delay)
-          .then(() => {
-            res.headers['content-type'] = 'text/plain'
-            res.send('Promise.delay worked')
+              return Promise.delay(delay)
+              .then(() => {
+                res.headers['content-type'] = 'text/plain'
+                res.send('Promise.delay worked')
+              })
+            })
+          }).then(() => {
+            $.get('/timeout').then((responseText) => {
+              expect(Date.now() - this.start).to.be.closeTo(delay + 100, 100)
+              expect(responseText).to.eq('Promise.delay worked')
+
+              done()
+            })
           })
-        })
-      }).then(() => {
-        $.get('/timeout').then((responseText) => {
-          expect(Date.now() - this.start).to.be.closeTo(delay + 100, 100)
-          expect(responseText).to.eq('Promise.delay worked')
+        },
+        experimental: () => {
+          const delay = 1000
 
-          done()
-        })
+          cy.intercept('/timeout*', (req) => {
+            req.reply((res) => {
+              this.start = Date.now()
+
+              return Promise.delay(delay)
+              .then(() => {
+                res.headers['content-type'] = 'text/plain'
+                res.send('Promise.delay worked')
+              })
+            })
+          })
+
+          xhrFromAut({ url: '/timeout' }).then(({ body }) => {
+            expect(Date.now() - this.start).to.be.closeTo(delay + 100, 100)
+            expect(body).to.eq('Promise.delay worked')
+
+            done()
+          })
+        },
       })
     })
 
     it('can throttle a proxy response using res.setThrottle', function (done) {
-      cy.intercept('/1mb*', (req) => {
-        // don't let gzip make response smaller and throw off the timing
-        delete req.headers['accept-encoding']
+      byDriver({
+        legacy: () => {
+          cy.intercept('/1mb*', (req) => {
+            // don't let gzip make response smaller and throw off the timing
+            delete req.headers['accept-encoding']
 
-        req.reply((res) => {
-          this.start = Date.now()
+            req.reply((res) => {
+              this.start = Date.now()
 
-          res.setThrottle(1024).send()
-        })
-      }).then(() => {
-        $.get('/1mb').done((responseText) => {
-          // 1MB @ 1MB/s = ~1 second
-          expect(Date.now() - this.start).to.be.closeTo(1000, 250)
-          expect(responseText).to.eq('X'.repeat(1024 * 1024))
+              res.setThrottle(1024).send()
+            })
+          }).then(() => {
+            $.get('/1mb').done((responseText) => {
+              // 1MB @ 1MB/s = ~1 second
+              expect(Date.now() - this.start).to.be.closeTo(1000, 250)
+              expect(responseText).to.eq('X'.repeat(1024 * 1024))
 
-          done()
-        })
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          cy.intercept('/1mb*', (req) => {
+            // don't let gzip make response smaller and throw off the timing
+            delete req.headers['accept-encoding']
+
+            req.reply((res) => {
+              this.start = Date.now()
+
+              res.setThrottle(1024).send()
+            })
+          })
+
+          get1mbFromAut().then((isExpectedBody) => {
+            // 1MB @ 1MB/s = ~1 second
+            expect(Date.now() - this.start).to.be.closeTo(1000, 250)
+            expect(isExpectedBody, 'the 1mb body').to.be.true
+
+            done()
+          })
+        },
       })
     })
 
     it('can throttle a static response using res.setThrottle', function (done) {
-      const payload = 'A'.repeat(10 * 1024)
-      const kbps = 10
-      const expectedSeconds = payload.length / (1024 * kbps)
+      byDriver({
+        legacy: () => {
+          const payload = 'A'.repeat(10 * 1024)
+          const kbps = 10
+          const expectedSeconds = payload.length / (1024 * kbps)
 
-      cy.intercept('/timeout*', (req) => {
-        req.reply((res) => {
-          this.start = Date.now()
+          cy.intercept('/timeout*', (req) => {
+            req.reply((res) => {
+              this.start = Date.now()
 
-          res.headers['content-type'] = 'text/plain'
-          res.setThrottle(kbps).send(payload)
-        })
-      }).then(() => {
-        $.get('/timeout').done((responseText) => {
-          expect(Date.now() - this.start).to.be.closeTo(expectedSeconds * 1000, 250)
-          expect(responseText).to.eq(payload)
+              res.headers['content-type'] = 'text/plain'
+              res.setThrottle(kbps).send(payload)
+            })
+          }).then(() => {
+            $.get('/timeout').done((responseText) => {
+              expect(Date.now() - this.start).to.be.closeTo(expectedSeconds * 1000, 250)
+              expect(responseText).to.eq(payload)
 
-          done()
-        })
+              done()
+            })
+          })
+        },
+        experimental: () => {
+          const payload = 'A'.repeat(10 * 1024)
+          const kbps = 10
+          const expectedSeconds = payload.length / (1024 * kbps)
+
+          cy.intercept('/timeout*', (req) => {
+            req.reply((res) => {
+              this.start = Date.now()
+
+              res.headers['content-type'] = 'text/plain'
+              res.setThrottle(kbps).send(payload)
+            })
+          })
+
+          xhrFromAut({ url: '/timeout' }).then(({ body }) => {
+            expect(Date.now() - this.start).to.be.closeTo(expectedSeconds * 1000, 250)
+            expect(body).to.eq(payload)
+
+            done()
+          })
+        },
       })
     })
 
@@ -273,29 +513,50 @@ describe('network stubbing', { retries: 15 }, function () {
     })
 
     it('can delete a response header', function () {
-      cy
-      .then(() => {
-        const xhr = $.get('/json-content-type')
+      byDriver({
+        legacy: () => {
+          cy
+          .then(() => {
+            const xhr = $.get('/json-content-type')
 
-        return xhr.then(() => {
-          return xhr.getAllResponseHeaders()
-        })
-      })
-      .should('include', 'content-type: application/json')
-      .intercept('/json-content-type*', function (req) {
-        req.reply((res) => {
-          delete res.headers['content-type']
-        })
-      }).as('get')
-      .then(() => {
-        const xhr = $.get('/json-content-type')
+            return xhr.then(() => {
+              return xhr.getAllResponseHeaders()
+            })
+          })
+          .should('include', 'content-type: application/json')
+          .intercept('/json-content-type*', function (req) {
+            req.reply((res) => {
+              delete res.headers['content-type']
+            })
+          }).as('get')
+          .then(() => {
+            const xhr = $.get('/json-content-type')
 
-        return xhr.then(() => {
-          return xhr.getAllResponseHeaders()
-        })
+            return xhr.then(() => {
+              return xhr.getAllResponseHeaders()
+            })
+          })
+          .should('not.include', 'content-type')
+          .wait('@get')
+        },
+        experimental: () => {
+          xhrFromAut({ url: '/json-content-type' })
+          .its('headers.content-type')
+          .should('include', 'application/json')
+
+          cy.intercept('/json-content-type*', function (req) {
+            req.reply((res) => {
+              delete res.headers['content-type']
+            })
+          }).as('get')
+
+          xhrFromAut({ url: '/json-content-type' })
+          .its('headers')
+          .should('not.have.property', 'content-type')
+
+          cy.wait('@get')
+        },
       })
-      .should('not.include', 'content-type')
-      .wait('@get')
     })
 
     // https://github.com/cypress-io/cypress/issues/17084
@@ -329,43 +590,86 @@ describe('network stubbing', { retries: 15 }, function () {
         'application/vnd.api+json',
       ].forEach((contentType) => {
         it(`automatically parses ${contentType} response bodies`, function () {
-          const p = Promise.defer()
+          byDriver({
+            legacy: () => {
+              const p = Promise.defer()
 
-          cy.intercept(`/json-content-type*`, (req) => {
-            req.reply((res) => {
-              expect(res.headers['content-type']).to.eq(contentType)
-              expect(res.body).to.deep.eq({})
-              p.resolve()
-            })
-          }).as('get')
-          .then(() => {
-            return $.get(`/json-content-type?contentType=${encodeURIComponent(contentType)}`)
-          }).then((responseJson) => {
-            expect(responseJson).to.deep.eq({})
+              cy.intercept(`/json-content-type*`, (req) => {
+                req.reply((res) => {
+                  expect(res.headers['content-type']).to.eq(contentType)
+                  expect(res.body).to.deep.eq({})
+                  p.resolve()
+                })
+              }).as('get')
+              .then(() => {
+                return $.get(`/json-content-type?contentType=${encodeURIComponent(contentType)}`)
+              }).then((responseJson) => {
+                expect(responseJson).to.deep.eq({})
 
-            return p
+                return p
+              })
+              .wait('@get').its('response.body').should('deep.eq', {})
+            },
+            experimental: () => {
+              const p = Promise.defer()
+
+              cy.intercept(`/json-content-type*`, (req) => {
+                req.reply((res) => {
+                  expect(res.headers['content-type']).to.eq(contentType)
+                  expect(res.body).to.deep.eq({})
+                  p.resolve()
+                })
+              }).as('get')
+
+              xhrFromAut({ url: `/json-content-type?contentType=${encodeURIComponent(contentType)}` }).then(({ body }) => {
+                expect(JSON.parse(body)).to.deep.eq({})
+
+                return p
+              })
+              .wait('@get').its('response.body').should('deep.eq', {})
+            },
           })
-          .wait('@get').its('response.body').should('deep.eq', {})
         })
       })
 
       it('doesn\'t automatically parse JSON response bodies if content-type is wrong', function () {
-        const p = Promise.defer()
+        byDriver({
+          legacy: () => {
+            const p = Promise.defer()
 
-        cy.intercept('/fixtures/json.txt*', (req) => {
-          req.reply((res) => {
-            expect(res.body).to.eq('{ "foo": "bar" }')
-            p.resolve()
-          })
-        }).as('get')
-        .then(() => {
-          return $.get('/fixtures/json.txt')
-        }).then((responseText) => {
-          expect(responseText).to.deep.eq('{ "foo": "bar" }')
+            cy.intercept('/fixtures/json.txt*', (req) => {
+              req.reply((res) => {
+                expect(res.body).to.eq('{ "foo": "bar" }')
+                p.resolve()
+              })
+            }).as('get')
+            .then(() => {
+              return $.get('/fixtures/json.txt')
+            }).then((responseText) => {
+              expect(responseText).to.deep.eq('{ "foo": "bar" }')
 
-          return p
+              return p
+            })
+            .wait('@get').its('response.body').should('deep.eq', '{ "foo": "bar" }')
+          },
+          experimental: () => {
+            const p = Promise.defer()
+
+            cy.intercept('/fixtures/json.txt*', (req) => {
+              req.reply((res) => {
+                expect(res.body).to.eq('{ "foo": "bar" }')
+                p.resolve()
+              })
+            }).as('get')
+
+            xhrFromAut({ url: '/fixtures/json.txt' }).then(({ body }) => {
+              expect(body).to.deep.eq('{ "foo": "bar" }')
+
+              return p
+            })
+            .wait('@get').its('response.body').should('deep.eq', '{ "foo": "bar" }')
+          },
         })
-        .wait('@get').its('response.body').should('deep.eq', '{ "foo": "bar" }')
       })
 
       // @see https://github.com/cypress-io/cypress/issues/16722
@@ -391,138 +695,274 @@ describe('network stubbing', { retries: 15 }, function () {
       })
 
       it('sets body to string if JSON is malformed', function () {
-        const p = Promise.defer()
+        byDriver({
+          legacy: () => {
+            const p = Promise.defer()
 
-        cy.intercept('/fixtures/invalid.json*', (req) => {
-          req.reply((res) => {
-            expect(res.headers['content-type']).to.match(/^application\/json/)
-            expect(res.body).to.eq('{ foo:::: }')
-            p.resolve()
-          })
-        }).as('get')
-        .then(() => {
-          return $.get('/fixtures/invalid.json').catch(() => p)
+            cy.intercept('/fixtures/invalid.json*', (req) => {
+              req.reply((res) => {
+                expect(res.headers['content-type']).to.match(/^application\/json/)
+                expect(res.body).to.eq('{ foo:::: }')
+                p.resolve()
+              })
+            }).as('get')
+            .then(() => {
+              return $.get('/fixtures/invalid.json').catch(() => p)
+            })
+            .wait('@get').its('response.body').should('deep.eq', '{ foo:::: }')
+          },
+          experimental: () => {
+            const p = Promise.defer()
+
+            cy.intercept('/fixtures/invalid.json*', (req) => {
+              req.reply((res) => {
+                expect(res.headers['content-type']).to.match(/^application\/json/)
+                expect(res.body).to.eq('{ foo:::: }')
+                p.resolve()
+              })
+            }).as('get')
+
+            xhrFromAut({ url: '/fixtures/invalid.json' }).then(() => p)
+            .wait('@get').its('response.body').should('deep.eq', '{ foo:::: }')
+          },
         })
-        .wait('@get').its('response.body').should('deep.eq', '{ foo:::: }')
       })
     })
 
     context('with StaticResponse', function () {
       it('res.send(body)', function () {
-        cy.intercept('/custom-headers*', function (req) {
-          req.reply((res) => {
-            res.headers['content-type'] = 'text/plain'
-            res.send('baz')
-          })
-        })
-        .then(() => {
-          return $.get('/custom-headers')
-          .then((_a, _b, xhr) => {
-            expect(xhr.status).to.eq(200)
-            expect(xhr.responseText).to.eq('baz')
-            expect(xhr.getAllResponseHeaders())
-            .to.include('x-foo: bar')
-          })
+        byDriver({
+          legacy: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.headers['content-type'] = 'text/plain'
+                res.send('baz')
+              })
+            })
+            .then(() => {
+              return $.get('/custom-headers')
+              .then((_a, _b, xhr) => {
+                expect(xhr.status).to.eq(200)
+                expect(xhr.responseText).to.eq('baz')
+                expect(xhr.getAllResponseHeaders())
+                .to.include('x-foo: bar')
+              })
+            })
+          },
+          experimental: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.headers['content-type'] = 'text/plain'
+                res.send('baz')
+              })
+            })
+
+            xhrFromAut({ url: '/custom-headers' }).then(({ status, body, headers }) => {
+              expect(status).to.eq(200)
+              expect(body).to.eq('baz')
+              expect(headers).to.include({ 'x-foo': 'bar' })
+            })
+          },
         })
       })
 
       it('res.send(json)', function () {
-        cy.intercept('/custom-headers*', function (req) {
-          req.reply((res) => {
-            res.send({ baz: 'quux' })
-          })
-        })
-        .then(() => {
-          return $.getJSON('/custom-headers')
-          .then((data, _b, xhr) => {
-            expect(xhr.status).to.eq(200)
-            expect(xhr.getAllResponseHeaders())
-            .to.include('x-foo: bar')
-            .and.include('content-type: application/json')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send({ baz: 'quux' })
+              })
+            })
+            .then(() => {
+              return $.getJSON('/custom-headers')
+              .then((data, _b, xhr) => {
+                expect(xhr.status).to.eq(200)
+                expect(xhr.getAllResponseHeaders())
+                .to.include('x-foo: bar')
+                .and.include('content-type: application/json')
 
-            expect(data).to.deep.eq({ baz: 'quux' })
-          })
+                expect(data).to.deep.eq({ baz: 'quux' })
+              })
+            })
+          },
+          experimental: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send({ baz: 'quux' })
+              })
+            })
+
+            xhrFromAut({ url: '/custom-headers' }).then(({ status, body, headers }) => {
+              expect(status).to.eq(200)
+              expect(headers).to.include({ 'x-foo': 'bar' })
+              expect(headers['content-type']).to.include('application/json')
+
+              expect(JSON.parse(body)).to.deep.eq({ baz: 'quux' })
+            })
+          },
         })
       })
 
       it('res.send(status)', function (done) {
-        cy.intercept('/custom-headers*', function (req) {
-          req.reply((res) => {
-            res.send(777)
-          })
-        })
-        .then(() => {
-          $.getJSON('/custom-headers')
-          .fail((xhr) => {
-            expect(xhr.status).to.eq(777)
-            expect(xhr.getAllResponseHeaders())
-            .to.include('x-foo: bar')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send(777)
+              })
+            })
+            .then(() => {
+              $.getJSON('/custom-headers')
+              .fail((xhr) => {
+                expect(xhr.status).to.eq(777)
+                expect(xhr.getAllResponseHeaders())
+                .to.include('x-foo: bar')
 
-            expect(xhr.responseText).to.include('hello there')
+                expect(xhr.responseText).to.include('hello there')
 
-            done()
-          })
+                done()
+              })
+            })
+          },
+          experimental: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send(777)
+              })
+            })
+
+            xhrFromAut({ url: '/custom-headers' }).then(({ status, body, headers }) => {
+              expect(status).to.eq(777)
+              expect(headers).to.include({ 'x-foo': 'bar' })
+
+              expect(body).to.include('hello there')
+
+              done()
+            })
+          },
         })
       })
 
       it('res.send(status, body)', function (done) {
-        cy.intercept('/custom-headers*', function (req) {
-          req.reply((res) => {
-            res.headers['content-type'] = 'text/plain'
-            res.send(777, 'bar')
-          })
-        })
-        .then(() => {
-          $.get('/custom-headers')
-          .fail((xhr) => {
-            expect(xhr.status).to.eq(777)
-            expect(xhr.responseText).to.eq('bar')
-            expect(xhr.getAllResponseHeaders())
-            .to.include('x-foo: bar')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.headers['content-type'] = 'text/plain'
+                res.send(777, 'bar')
+              })
+            })
+            .then(() => {
+              $.get('/custom-headers')
+              .fail((xhr) => {
+                expect(xhr.status).to.eq(777)
+                expect(xhr.responseText).to.eq('bar')
+                expect(xhr.getAllResponseHeaders())
+                .to.include('x-foo: bar')
 
-            done()
-          })
+                done()
+              })
+            })
+          },
+          experimental: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.headers['content-type'] = 'text/plain'
+                res.send(777, 'bar')
+              })
+            })
+
+            xhrFromAut({ url: '/custom-headers' }).then(({ status, body, headers }) => {
+              expect(status).to.eq(777)
+              expect(body).to.eq('bar')
+              expect(headers).to.include({ 'x-foo': 'bar' })
+
+              done()
+            })
+          },
         })
       })
 
       it('res.send(status, json)', function (done) {
-        cy.intercept('/custom-headers*', function (req) {
-          req.reply((res) => {
-            res.send(777, { bar: 'baz' })
-          })
-        })
-        .then(() => {
-          $.getJSON('/custom-headers')
-          .fail((xhr) => {
-            expect(xhr.status).to.eq(777)
-            expect(xhr.responseJSON).to.deep.eq({ bar: 'baz' })
-            expect(xhr.getAllResponseHeaders())
-            .to.include('x-foo: bar')
-            .and.include('content-type: application/json')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send(777, { bar: 'baz' })
+              })
+            })
+            .then(() => {
+              $.getJSON('/custom-headers')
+              .fail((xhr) => {
+                expect(xhr.status).to.eq(777)
+                expect(xhr.responseJSON).to.deep.eq({ bar: 'baz' })
+                expect(xhr.getAllResponseHeaders())
+                .to.include('x-foo: bar')
+                .and.include('content-type: application/json')
 
-            done()
-          })
+                done()
+              })
+            })
+          },
+          experimental: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send(777, { bar: 'baz' })
+              })
+            })
+
+            xhrFromAut({ url: '/custom-headers' }).then(({ status, body, headers }) => {
+              expect(status).to.eq(777)
+              expect(JSON.parse(body)).to.deep.eq({ bar: 'baz' })
+              expect(headers).to.include({ 'x-foo': 'bar' })
+              expect(headers['content-type']).to.include('application/json')
+
+              done()
+            })
+          },
         })
       })
 
       it('res.send(status, json, headers)', function (done) {
-        cy.intercept('/custom-headers*', function (req) {
-          req.reply((res) => {
-            res.send(777, { bar: 'baz' }, { 'x-quux': 'quuz' })
-          })
-        })
-        .then(() => {
-          $.getJSON('/custom-headers')
-          .fail((xhr) => {
-            expect(xhr.status).to.eq(777)
-            expect(xhr.responseJSON).to.deep.eq({ bar: 'baz' })
-            expect(xhr.getAllResponseHeaders())
-            .to.include('x-foo: bar') // headers should be merged
-            .and.include('x-quux: quuz')
-            .and.include('content-type: application/json')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send(777, { bar: 'baz' }, { 'x-quux': 'quuz' })
+              })
+            })
+            .then(() => {
+              $.getJSON('/custom-headers')
+              .fail((xhr) => {
+                expect(xhr.status).to.eq(777)
+                expect(xhr.responseJSON).to.deep.eq({ bar: 'baz' })
+                expect(xhr.getAllResponseHeaders())
+                .to.include('x-foo: bar') // headers should be merged
+                .and.include('x-quux: quuz')
+                .and.include('content-type: application/json')
 
-            done()
-          })
+                done()
+              })
+            })
+          },
+          experimental: () => {
+            cy.intercept('/custom-headers*', function (req) {
+              req.reply((res) => {
+                res.send(777, { bar: 'baz' }, { 'x-quux': 'quuz' })
+              })
+            })
+
+            xhrFromAut({ url: '/custom-headers' }).then(({ status, body, headers }) => {
+              expect(status).to.eq(777)
+              expect(JSON.parse(body)).to.deep.eq({ bar: 'baz' })
+              // headers should be merged
+              expect(headers).to.include({ 'x-foo': 'bar', 'x-quux': 'quuz' })
+              expect(headers['content-type']).to.include('application/json')
+
+              done()
+            })
+          },
         })
       })
 
@@ -597,29 +1037,67 @@ describe('network stubbing', { retries: 15 }, function () {
 
     context('response handler chaining', function () {
       it('passes response through in reverse order', function () {
-        cy.intercept('/dump-method', function (req) {
-          req.reply((res) => {
-            expect(res.body).to.contain('new body')
-          })
-        }).intercept('/dump-method', function (req) {
-          req.reply((res) => {
-            expect(res.body).to.contain('GET')
-            res.body = 'new body'
-          })
-        }).visit('/dump-method')
-        .contains('new body')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                expect(res.body).to.contain('new body')
+              })
+            }).intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                expect(res.body).to.contain('GET')
+                res.body = 'new body'
+              })
+            }).visit('/dump-method')
+            .contains('new body')
+          },
+          experimental: () => {
+            cy.intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                expect(res.body).to.contain('new body')
+              })
+            }).intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                expect(res.body).to.contain('GET')
+                res.body = 'new body'
+              })
+            })
+
+            // cy.visit() yields a window locator, which cy.contains() can't search
+            cy.visit('/dump-method')
+            cy.contains('new body')
+          },
+        })
       })
 
       it('stops passing response through once res.send called', function () {
-        cy.intercept('/dump-method', function (req) {
-          req.reply((res) => {
-            throw new Error('this should not have been reached')
-          })
-        }).intercept('/dump-method', function (req) {
-          req.reply((res) => {
-            res.send()
-          })
-        }).visit('/dump-method').contains('GET')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                throw new Error('this should not have been reached')
+              })
+            }).intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                res.send()
+              })
+            }).visit('/dump-method').contains('GET')
+          },
+          experimental: () => {
+            cy.intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                throw new Error('this should not have been reached')
+              })
+            }).intercept('/dump-method', function (req) {
+              req.reply((res) => {
+                res.send()
+              })
+            })
+
+            cy.visit('/dump-method')
+            cy.contains('GET')
+          },
+        })
       })
     })
 
@@ -744,20 +1222,41 @@ describe('network stubbing', { retries: 15 }, function () {
       it('can timeout when retrieving upstream response', {
         responseTimeout: 25,
       }, function (done) {
-        cy.once('fail', (err) => {
-          expect(err.message).to.match(/^A callback was provided to intercept the upstream response, but the request timed out after the `responseTimeout` of `25ms`\./)
-          .and.match(/ESOCKETTIMEDOUT|ETIMEDOUT/)
+        byDriver({
+          legacy: () => {
+            cy.once('fail', (err) => {
+              expect(err.message).to.match(/^A callback was provided to intercept the upstream response, but the request timed out after the `responseTimeout` of `25ms`\./)
+              .and.match(/ESOCKETTIMEDOUT|ETIMEDOUT/)
 
-          done()
-        })
+              done()
+            })
 
-        // TODO: added `times: 1` because this test is very flaky. we should investigate the root cause
-        // (it seems like we are getting multiple requests and that is triggering the issue)
-        // https://github.com/orgs/cypress-io/projects/10/views/22?pane=issue&itemId=32520743
-        cy.intercept('/timeout*', { times: 1 }, (req) => {
-          req.reply(_.noop)
-        }).then(() => {
-          $.get('/timeout?ms=50')
+            // TODO: added `times: 1` because this test is very flaky. we should investigate the root cause
+            // (it seems like we are getting multiple requests and that is triggering the issue)
+            // https://github.com/orgs/cypress-io/projects/10/views/22?pane=issue&itemId=32520743
+            cy.intercept('/timeout*', { times: 1 }, (req) => {
+              req.reply(_.noop)
+            }).then(() => {
+              $.get('/timeout?ms=50')
+            })
+          },
+          experimental: () => {
+            cy.once('fail', (err) => {
+              expect(err.message).to.match(/^A callback was provided to intercept the upstream response, but the request timed out after the `responseTimeout` of `25ms`\./)
+              .and.match(/ESOCKETTIMEDOUT|ETIMEDOUT/)
+
+              done()
+            })
+
+            // TODO: added `times: 1` because this test is very flaky. we should investigate the root cause
+            // (it seems like we are getting multiple requests and that is triggering the issue)
+            // https://github.com/orgs/cypress-io/projects/10/views/22?pane=issue&itemId=32520743
+            cy.intercept('/timeout*', { times: 1 }, (req) => {
+              req.reply(_.noop)
+            })
+
+            sendXhrFromAut({ url: '/timeout?ms=50' })
+          },
         })
       })
     })

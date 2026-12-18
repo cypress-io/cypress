@@ -1,6 +1,7 @@
 import { getDisplayUrlMatcher } from '../../../../src/cy/net-stubbing/route-matcher-log'
 import type { RouteMatcherOptions } from '@packages/network-interception'
-import { testFail, uniqueRoute } from './helpers'
+import { sendXhrFromAut, testFail, uniqueRoute, xhrFromAut } from './helpers'
+import { byDriver } from '../../../support/driver'
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -263,50 +264,98 @@ describe('network stubbing', { retries: 15 }, function () {
 
     // https://github.com/cypress-io/cypress/issues/8729
     it('resolve ambiguity between overloaded definitions', () => {
-      cy.intercept('POST', '/post-only').as('create')
+      byDriver({
+        legacy: () => {
+          cy.intercept('POST', '/post-only').as('create')
 
-      cy.window().then((win) => {
-        win.eval(
-          `fetch("/post-only", {
-            method: 'POST', // *GET, POST, PUT, DELETE, etc.
-          });`,
-        )
+          cy.window().then((win) => {
+            win.eval(
+              `fetch("/post-only", {
+                method: 'POST', // *GET, POST, PUT, DELETE, etc.
+              });`,
+            )
+          })
+
+          cy.wait('@create')
+        },
+        experimental: () => {
+          cy.intercept('POST', '/post-only').as('create')
+
+          cy.evaluate(async () => {
+            await fetch('/post-only', {
+              method: 'POST', // *GET, POST, PUT, DELETE, etc.
+            })
+          })
+
+          cy.wait('@create')
+        },
       })
-
-      cy.wait('@create')
     })
 
     // https://github.com/cypress-io/cypress/issues/9313
     it('lower-cased method works', () => {
-      cy.intercept({
-        method: 'post',
-        url: '/post-only',
-      }).as('create')
+      byDriver({
+        legacy: () => {
+          cy.intercept({
+            method: 'post',
+            url: '/post-only',
+          }).as('create')
 
-      cy.window().then((win) => {
-        win.eval(
-          `fetch("/post-only", {
-            method: 'post', // *GET, POST, PUT, DELETE, etc.
-          });`,
-        )
+          cy.window().then((win) => {
+            win.eval(
+              `fetch("/post-only", {
+                method: 'post', // *GET, POST, PUT, DELETE, etc.
+              });`,
+            )
+          })
+
+          cy.wait('@create')
+        },
+        experimental: () => {
+          cy.intercept({
+            method: 'post',
+            url: '/post-only',
+          }).as('create')
+
+          cy.evaluate(async () => {
+            await fetch('/post-only', {
+              method: 'post', // *GET, POST, PUT, DELETE, etc.
+            })
+          })
+
+          cy.wait('@create')
+        },
       })
-
-      cy.wait('@create')
     })
 
     // @see https://github.com/cypress-io/cypress/issues/28282
     it('QUERY method shorthand is treated as a method, not a url', () => {
-      cy.intercept('QUERY', '/query-only', { statusCode: 200, body: 'ok' }).as('query')
+      byDriver({
+        legacy: () => {
+          cy.intercept('QUERY', '/query-only', { statusCode: 200, body: 'ok' }).as('query')
 
-      cy.window().then((win) => {
-        win.eval(
-          `fetch("/query-only", {
-            method: 'QUERY',
-          });`,
-        )
+          cy.window().then((win) => {
+            win.eval(
+              `fetch("/query-only", {
+                method: 'QUERY',
+              });`,
+            )
+          })
+
+          cy.wait('@query').its('request.method').should('eq', 'QUERY')
+        },
+        experimental: () => {
+          cy.intercept('QUERY', '/query-only', { statusCode: 200, body: 'ok' }).as('query')
+
+          cy.evaluate(async () => {
+            await fetch('/query-only', {
+              method: 'QUERY',
+            })
+          })
+
+          cy.wait('@query').its('request.method').should('eq', 'QUERY')
+        },
       })
-
-      cy.wait('@query').its('request.method').should('eq', 'QUERY')
     })
 
     // @see https://github.com/cypress-io/cypress/issues/16117
@@ -390,10 +439,19 @@ describe('network stubbing', { retries: 15 }, function () {
         req.reply({ body: 'async' })
       }).as('async')
 
-      cy.origin('http://www.foobar.com:3500', () => {
-        cy.visit('http://www.foobar.com:3500/')
-        cy.get('#sync_response').should('contain', '{"foo":1,"bar":{"baz":"cypress"}}')
-        cy.get('#async_response').should('contain', 'async')
+      byDriver({
+        legacy: () => {
+          cy.origin('http://www.foobar.com:3500', () => {
+            cy.visit('http://www.foobar.com:3500/')
+            cy.get('#sync_response').should('contain', '{"foo":1,"bar":{"baz":"cypress"}}')
+            cy.get('#async_response').should('contain', 'async')
+          })
+        },
+        experimental: () => {
+          cy.visit('http://www.foobar.com:3500/')
+          cy.get('#sync_response').should('contain', '{"foo":1,"bar":{"baz":"cypress"}}')
+          cy.get('#async_response').should('contain', 'async')
+        },
       })
 
       cy.wait('@async')
@@ -457,52 +515,106 @@ describe('network stubbing', { retries: 15 }, function () {
 
     context('overrides', function () {
       it('chains middleware with string matcher as expected', function () {
-        const e: string[] = []
+        byDriver({
+          legacy: () => {
+            const e: string[] = []
 
-        cy
-        .intercept('/dump-headers*', { middleware: true }, (req) => {
-          e.push('mware req handler')
-          req.on('before:response', (res) => {
-            e.push('mware before:response')
-          })
+            cy
+            .intercept('/dump-headers*', { middleware: true }, (req) => {
+              e.push('mware req handler')
+              req.on('before:response', (res) => {
+                e.push('mware before:response')
+              })
 
-          req.on('response', (res) => {
-            e.push('mware response')
-          })
+              req.on('response', (res) => {
+                e.push('mware response')
+              })
 
-          req.on('after:response', (res) => {
-            e.push('mware after:response')
-          })
+              req.on('after:response', (res) => {
+                e.push('mware after:response')
+              })
+            })
+            .intercept('/dump-headers*', (req) => {
+              e.push('normal req handler')
+              req.reply(() => {
+                e.push('normal res handler')
+              })
+            })
+            .then(() => {
+              return $.get('/dump-headers')
+            })
+            .wrap(e).should('have.all.members', [
+              'mware req handler',
+              'normal req handler',
+              'mware before:response',
+              'normal res handler',
+              'mware response',
+              'mware after:response',
+            ])
+          },
+          experimental: () => {
+            const e: string[] = []
+
+            cy
+            .intercept('/dump-headers*', { middleware: true }, (req) => {
+              e.push('mware req handler')
+              req.on('before:response', (res) => {
+                e.push('mware before:response')
+              })
+
+              req.on('response', (res) => {
+                e.push('mware response')
+              })
+
+              req.on('after:response', (res) => {
+                e.push('mware after:response')
+              })
+            })
+            .intercept('/dump-headers*', (req) => {
+              e.push('normal req handler')
+              req.reply(() => {
+                e.push('normal res handler')
+              })
+            })
+
+            xhrFromAut({ url: '/dump-headers' })
+            cy.wrap(e).should('have.all.members', [
+              'mware req handler',
+              'normal req handler',
+              'mware before:response',
+              'normal res handler',
+              'mware response',
+              'mware after:response',
+            ])
+          },
         })
-        .intercept('/dump-headers*', (req) => {
-          e.push('normal req handler')
-          req.reply(() => {
-            e.push('normal res handler')
-          })
-        })
-        .then(() => {
-          return $.get('/dump-headers')
-        })
-        .wrap(e).should('have.all.members', [
-          'mware req handler',
-          'normal req handler',
-          'mware before:response',
-          'normal res handler',
-          'mware response',
-          'mware after:response',
-        ])
       })
 
       it('chains request handlers from bottom-up', function (done) {
-        cy.intercept('/dump-headers*', (req) => {
-          req.reply((res) => {
-            expect(res.body).to.include('"x-foo":"bar"')
-            done()
-          })
-        })
-        .intercept('/dump-headers*', (req) => req.headers['x-foo'] = 'bar')
-        .then(() => {
-          $.get('/dump-headers')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/dump-headers*', (req) => {
+              req.reply((res) => {
+                expect(res.body).to.include('"x-foo":"bar"')
+                done()
+              })
+            })
+            .intercept('/dump-headers*', (req) => req.headers['x-foo'] = 'bar')
+            .then(() => {
+              $.get('/dump-headers')
+            })
+          },
+          experimental: () => {
+            cy.intercept('/dump-headers*', (req) => {
+              req.reply((res) => {
+                expect(res.body).to.include('"x-foo":"bar"')
+                done()
+              })
+            })
+            .intercept('/dump-headers*', (req) => req.headers['x-foo'] = 'bar')
+
+            sendXhrFromAut({ url: '/dump-headers' })
+          },
         })
       })
 
@@ -571,53 +683,125 @@ describe('network stubbing', { retries: 15 }, function () {
 
       context('request handler chaining', function () {
         it('passes request through in reverse order', function () {
-          cy.intercept('/dump-method', function (req) {
-            expect(req.method).to.eq('PATCH')
+          byDriver({
+            legacy: () => {
+              cy.intercept('/dump-method', function (req) {
+                expect(req.method).to.eq('PATCH')
 
-            req.reply()
-          }).intercept('/dump-method', function (req) {
-            expect(req.method).to.eq('POST')
-            req.method = 'PATCH'
-          }).intercept('/dump-method', function (req) {
-            expect(req.method).to.eq('GET')
-            req.method = 'POST'
-          }).visit('/dump-method').contains('PATCH')
+                req.reply()
+              }).intercept('/dump-method', function (req) {
+                expect(req.method).to.eq('POST')
+                req.method = 'PATCH'
+              }).intercept('/dump-method', function (req) {
+                expect(req.method).to.eq('GET')
+                req.method = 'POST'
+              }).visit('/dump-method').contains('PATCH')
+            },
+            experimental: () => {
+              cy.intercept('/dump-method', function (req) {
+                expect(req.method).to.eq('PATCH')
+
+                req.reply()
+              }).intercept('/dump-method', function (req) {
+                expect(req.method).to.eq('POST')
+                req.method = 'PATCH'
+              }).intercept('/dump-method', function (req) {
+                expect(req.method).to.eq('GET')
+                req.method = 'POST'
+              })
+
+              // cy.visit() yields a window locator, which cy.contains() can't search
+              cy.visit('/dump-method')
+              cy.contains('PATCH')
+            },
+          })
         })
 
         it('stops passing request through once req.reply called', function () {
-          cy.intercept('/dump-method', function (req) {
-            throw new Error('this should not have been reached')
-          }).intercept('/dump-method', function (req) {
-            req.reply()
-          }).visit('/dump-method').contains('GET')
+          byDriver({
+            legacy: () => {
+              cy.intercept('/dump-method', function (req) {
+                throw new Error('this should not have been reached')
+              }).intercept('/dump-method', function (req) {
+                req.reply()
+              }).visit('/dump-method').contains('GET')
+            },
+            experimental: () => {
+              cy.intercept('/dump-method', function (req) {
+                throw new Error('this should not have been reached')
+              }).intercept('/dump-method', function (req) {
+                req.reply()
+              })
+
+              cy.visit('/dump-method')
+              cy.contains('GET')
+            },
+          })
         })
       })
 
       context('response handler chaining', function () {
         it('passes response through in reverse order', function () {
-          cy.intercept('/dump-method', function (req) {
-            req.on('before:response', (res) => {
-              expect(res.body).to.contain('new body')
-            })
-          }).intercept('/dump-method', function (req) {
-            req.on('before:response', (res) => {
-              expect(res.body).to.contain('GET')
-              res.body = 'new body'
-            })
-          }).visit('/dump-method')
-          .contains('new body')
+          byDriver({
+            legacy: () => {
+              cy.intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  expect(res.body).to.contain('new body')
+                })
+              }).intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  expect(res.body).to.contain('GET')
+                  res.body = 'new body'
+                })
+              }).visit('/dump-method')
+              .contains('new body')
+            },
+            experimental: () => {
+              cy.intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  expect(res.body).to.contain('new body')
+                })
+              }).intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  expect(res.body).to.contain('GET')
+                  res.body = 'new body'
+                })
+              })
+
+              cy.visit('/dump-method')
+              cy.contains('new body')
+            },
+          })
         })
 
         it('stops passing response through once res.send called', function () {
-          cy.intercept('/dump-method', function (req) {
-            req.on('before:response', (res) => {
-              throw new Error('this should not have been reached')
-            })
-          }).intercept('/dump-method', function (req) {
-            req.on('before:response', (res) => {
-              res.send()
-            })
-          }).visit('/dump-method').contains('GET')
+          byDriver({
+            legacy: () => {
+              cy.intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  throw new Error('this should not have been reached')
+                })
+              }).intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  res.send()
+                })
+              }).visit('/dump-method').contains('GET')
+            },
+            experimental: () => {
+              cy.intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  throw new Error('this should not have been reached')
+                })
+              }).intercept('/dump-method', function (req) {
+                req.on('before:response', (res) => {
+                  res.send()
+                })
+              })
+
+              cy.visit('/dump-method')
+              cy.contains('GET')
+            },
+          })
         })
       })
 

@@ -1,4 +1,5 @@
-import { testFail, uniqueRoute, usesBrowserNetworkPath } from './helpers'
+import { sendXhrFromAut, testFail, uniqueRoute, usesBrowserNetworkPath, xhrFromAut } from './helpers'
+import { byDriver } from '../../../support/driver'
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -264,15 +265,35 @@ describe('network stubbing', { retries: 15 }, function () {
         })
 
         it('can match a cy.visit() document request by resourceType', () => {
-          cy.intercept({ resourceType: 'document' }, (req) => {
-            expect(req.resourceType).to.eq('document')
-            req.reply({ fixture: 'content-in-body.html' })
+          byDriver({
+            legacy: () => {
+              cy.intercept({ resourceType: 'document' }, (req) => {
+                expect(req.resourceType).to.eq('document')
+                req.reply({ fixture: 'content-in-body.html' })
+              })
+              .as('documentsOnly')
+              .visit('/stubbed-html.html') // should match
+              .contains('Script and Style in the body')
+              .then(() => fetch('/')) // should not match
+              .get('@documentsOnly.all').should('have.length', 1)
+            },
+            experimental: () => {
+              cy.intercept({ resourceType: 'document' }, (req) => {
+                expect(req.resourceType).to.eq('document')
+                req.reply({ fixture: 'content-in-body.html' })
+              })
+              .as('documentsOnly')
+
+              // cy.visit() yields a window locator, which cy.contains() can't search
+              cy.visit('/stubbed-html.html') // should match
+              cy.contains('Script and Style in the body')
+              cy.evaluate(async () => {
+                await fetch('/') // should not match
+              })
+
+              cy.get('@documentsOnly.all').should('have.length', 1)
+            },
           })
-          .as('documentsOnly')
-          .visit('/stubbed-html.html') // should match
-          .contains('Script and Style in the body')
-          .then(() => fetch('/')) // should not match
-          .get('@documentsOnly.all').should('have.length', 1)
         })
       })
     })
@@ -384,25 +405,59 @@ describe('network stubbing', { retries: 15 }, function () {
 
     context('request handler chaining', function () {
       it('passes request through in reverse order', function () {
-        cy.intercept('/dump-method', function (req) {
-          expect(req.method).to.eq('PATCH')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/dump-method', function (req) {
+              expect(req.method).to.eq('PATCH')
 
-          req.reply()
-        }).intercept('/dump-method', function (req) {
-          expect(req.method).to.eq('POST')
-          req.method = 'PATCH'
-        }).intercept('/dump-method', function (req) {
-          expect(req.method).to.eq('GET')
-          req.method = 'POST'
-        }).visit('/dump-method').contains('PATCH')
+              req.reply()
+            }).intercept('/dump-method', function (req) {
+              expect(req.method).to.eq('POST')
+              req.method = 'PATCH'
+            }).intercept('/dump-method', function (req) {
+              expect(req.method).to.eq('GET')
+              req.method = 'POST'
+            }).visit('/dump-method').contains('PATCH')
+          },
+          experimental: () => {
+            cy.intercept('/dump-method', function (req) {
+              expect(req.method).to.eq('PATCH')
+
+              req.reply()
+            }).intercept('/dump-method', function (req) {
+              expect(req.method).to.eq('POST')
+              req.method = 'PATCH'
+            }).intercept('/dump-method', function (req) {
+              expect(req.method).to.eq('GET')
+              req.method = 'POST'
+            })
+
+            cy.visit('/dump-method')
+            cy.contains('PATCH')
+          },
+        })
       })
 
       it('stops passing request through once req.reply called', function () {
-        cy.intercept('/dump-method', function (req) {
-          throw new Error('this should not have been reached')
-        }).intercept('/dump-method', function (req) {
-          req.reply()
-        }).visit('/dump-method').contains('GET')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/dump-method', function (req) {
+              throw new Error('this should not have been reached')
+            }).intercept('/dump-method', function (req) {
+              req.reply()
+            }).visit('/dump-method').contains('GET')
+          },
+          experimental: () => {
+            cy.intercept('/dump-method', function (req) {
+              throw new Error('this should not have been reached')
+            }).intercept('/dump-method', function (req) {
+              req.reply()
+            })
+
+            cy.visit('/dump-method')
+            cy.contains('GET')
+          },
+        })
       })
     })
 
@@ -577,40 +632,84 @@ describe('network stubbing', { retries: 15 }, function () {
       })
 
       it('when body contains ascii', function () {
-        cy.intercept('/post-only', function (req) {
-          expect(req.headers['content-length']).to.eq('18')
-        }).intercept('/post-only', function (req) {
-          req.body = 'this is only ascii'
-        })
-        .then(() => {
-          $.post('/post-only', 'bar')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/post-only', function (req) {
+              expect(req.headers['content-length']).to.eq('18')
+            }).intercept('/post-only', function (req) {
+              req.body = 'this is only ascii'
+            })
+            .then(() => {
+              $.post('/post-only', 'bar')
+            })
+          },
+          experimental: () => {
+            cy.intercept('/post-only', function (req) {
+              expect(req.headers['content-length']).to.eq('18')
+            }).intercept('/post-only', function (req) {
+              req.body = 'this is only ascii'
+            })
+
+            sendXhrFromAut({ method: 'POST', url: '/post-only', body: 'bar' })
+          },
         })
       })
 
       it('when body contains unicode', function () {
-        cy.intercept('/post-only', function (req) {
-          expect(req.headers['content-length']).to.eq('8')
-        }).intercept('/post-only', function (req) {
-          req.body = '🙃🤔'
-        })
-        .then(() => {
-          $.post('/post-only', 'baz')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/post-only', function (req) {
+              expect(req.headers['content-length']).to.eq('8')
+            }).intercept('/post-only', function (req) {
+              req.body = '🙃🤔'
+            })
+            .then(() => {
+              $.post('/post-only', 'baz')
+            })
+          },
+          experimental: () => {
+            cy.intercept('/post-only', function (req) {
+              expect(req.headers['content-length']).to.eq('8')
+            }).intercept('/post-only', function (req) {
+              req.body = '🙃🤔'
+            })
+
+            sendXhrFromAut({ method: 'POST', url: '/post-only', body: 'baz' })
+          },
         })
       })
 
       // @see https://github.com/cypress-io/cypress/issues/24407
       it('does not calculate content-length on spied request if one does not exist on the initial request (if merging)', { retries: 0 }, function (done) {
-        cy.intercept('/verify-content-length-is-absent*', function (req) {
-          // modify the intercepted request to trigger a request merge in net_stubbing
-          req.headers['foo'] = 'bar'
-          // send the modified request and skip any other
-          // matching request handlers
-          req.continue()
-        }).then(async () => {
-          const isContentLengthHeaderAbsent = await $.get('/verify-content-length-is-absent')
+        byDriver({
+          legacy: () => {
+            cy.intercept('/verify-content-length-is-absent*', function (req) {
+              // modify the intercepted request to trigger a request merge in net_stubbing
+              req.headers['foo'] = 'bar'
+              // send the modified request and skip any other
+              // matching request handlers
+              req.continue()
+            }).then(async () => {
+              const isContentLengthHeaderAbsent = await $.get('/verify-content-length-is-absent')
 
-          expect(isContentLengthHeaderAbsent).to.be.true
-          done()
+              expect(isContentLengthHeaderAbsent).to.be.true
+              done()
+            })
+          },
+          experimental: () => {
+            cy.intercept('/verify-content-length-is-absent*', function (req) {
+              // modify the intercepted request to trigger a request merge in net_stubbing
+              req.headers['foo'] = 'bar'
+              // send the modified request and skip any other
+              // matching request handlers
+              req.continue()
+            })
+
+            xhrFromAut({ url: '/verify-content-length-is-absent' }).then(({ body }) => {
+              expect(JSON.parse(body)).to.be.true
+              done()
+            })
+          },
         })
       })
     })

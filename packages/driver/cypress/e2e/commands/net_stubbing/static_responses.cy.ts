@@ -1,4 +1,5 @@
-import { uniqueRoute } from './helpers'
+import { uniqueRoute, xhrFromAut } from './helpers'
+import { byDriver } from '../../../support/driver'
 
 // TODO: fix flaky tests https://github.com/cypress-io/cypress/issues/23434
 describe('network stubbing', { retries: 15 }, function () {
@@ -25,9 +26,21 @@ describe('network stubbing', { retries: 15 }, function () {
     })
 
     it('can stub a cy.visit with static body', function () {
-      const url = uniqueRoute('/foo')
+      byDriver({
+        legacy: () => {
+          const url = uniqueRoute('/foo')
 
-      cy.intercept(url, '<html>hello cruel world</html>').visit(url).document().should('contain.text', 'hello cruel world')
+          cy.intercept(url, '<html>hello cruel world</html>').visit(url).document().should('contain.text', 'hello cruel world')
+        },
+        experimental: () => {
+          const url = uniqueRoute('/foo')
+
+          cy.intercept(url, '<html>hello cruel world</html>')
+          cy.visit(url)
+          // a document locator can't be asserted on, so read its text in the AUT
+          cy.document().its('documentElement.textContent').should('contain', 'hello cruel world')
+        },
+      })
     })
 
     it('can stub a response with an empty StaticResponse', function (done) {
@@ -127,19 +140,40 @@ describe('network stubbing', { retries: 15 }, function () {
 
     // @see https://github.com/cypress-io/cypress/issues/15841
     it('prevents requests from reaching destination server', function () {
-      cy.visit('/fixtures/empty.html')
+      byDriver({
+        legacy: () => {
+          cy.visit('/fixtures/empty.html')
 
-      const v = String(Date.now())
+          const v = String(Date.now())
 
-      // this test creates server-side state via /set-var to test if requests are being sent or not
-      cy.then(async () => {
-        await $.get(`/set-var?v=${v}`)
-        expect(await $.get('/get-var')).to.eq(v)
-      })
-      .intercept('/set-var*', { statusCode: 200, body: 'else' })
-      .then(async () => {
-        await $.get(`/set-var?v=something`)
-        expect(await $.get('/get-var')).to.eq(v)
+          // this test creates server-side state via /set-var to test if requests are being sent or not
+          cy.then(async () => {
+            await $.get(`/set-var?v=${v}`)
+            expect(await $.get('/get-var')).to.eq(v)
+          })
+          .intercept('/set-var*', { statusCode: 200, body: 'else' })
+          .then(async () => {
+            await $.get(`/set-var?v=something`)
+            expect(await $.get('/get-var')).to.eq(v)
+          })
+        },
+        experimental: () => {
+          cy.visit('/fixtures/empty.html')
+
+          const v = String(Date.now())
+
+          // this test creates server-side state via /set-var to test if requests are being sent or not
+          xhrFromAut({ url: `/set-var?v=${v}` })
+          xhrFromAut({ url: '/get-var' }).then(({ body }) => {
+            expect(body).to.eq(v)
+          })
+
+          cy.intercept('/set-var*', { statusCode: 200, body: 'else' })
+          xhrFromAut({ url: '/set-var?v=something' })
+          xhrFromAut({ url: '/get-var' }).then(({ body }) => {
+            expect(body).to.eq(v)
+          })
+        },
       })
     })
 
@@ -272,30 +306,65 @@ describe('network stubbing', { retries: 15 }, function () {
 
       // @see https://github.com/cypress-io/cypress/issues/8623
       it('works with images', function () {
-        cy.visit('/fixtures/img-embed.html')
-        .contains('div', 'error loading image')
-        .intercept('non-existing-image.png', { fixture: 'media/cypress.png' })
-        .reload()
-        .contains('div', 'it loaded')
+        byDriver({
+          legacy: () => {
+            cy.visit('/fixtures/img-embed.html')
+            .contains('div', 'error loading image')
+            .intercept('non-existing-image.png', { fixture: 'media/cypress.png' })
+            .reload()
+            .contains('div', 'it loaded')
+          },
+          experimental: () => {
+            // cy.visit() and cy.reload() yield a window locator, which cy.contains() can't search
+            cy.visit('/fixtures/img-embed.html')
+            cy.contains('div', 'error loading image')
+            cy.intercept('non-existing-image.png', { fixture: 'media/cypress.png' })
+            cy.reload()
+            cy.contains('div', 'it loaded')
+          },
+        })
       })
 
       // @see https://github.com/cypress-io/cypress/issues/15898
       // @see https://github.com/cypress-io/cypress/issues/16223
       it('works when uploading a binary file', function () {
-        cy.fixture('media/cypress.png').as('image')
-        cy.intercept('POST', '/upload').as('upload')
+        byDriver({
+          legacy: () => {
+            cy.fixture('media/cypress.png').as('image')
+            cy.intercept('POST', '/upload').as('upload')
 
-        cy.window().then((win) => {
-          const blob = Cypress.Blob.base64StringToBlob(this.image, 'image/png')
-          const xhr = new win.XMLHttpRequest()
-          const formData = new win.FormData()
+            cy.window().then((win) => {
+              const blob = Cypress.Blob.base64StringToBlob(this.image, 'image/png')
+              const xhr = new win.XMLHttpRequest()
+              const formData = new win.FormData()
 
-          formData.append('file', blob)
-          xhr.open('POST', '/upload', true)
-          xhr.send(formData)
+              formData.append('file', blob)
+              xhr.open('POST', '/upload', true)
+              xhr.send(formData)
+            })
+
+            cy.wait('@upload')
+          },
+          experimental: () => {
+            cy.fixture('media/cypress.png').as('image')
+            cy.intercept('POST', '/upload').as('upload')
+
+            cy.then(() => {
+              // a Blob can't be sent to the AUT, so it's built there from the fixture's base64
+              cy.evaluate({ args: this.image }, (image: string) => {
+                const bytes = Uint8Array.from(atob(image), (char) => char.charCodeAt(0))
+                const xhr = new XMLHttpRequest()
+                const formData = new FormData()
+
+                formData.append('file', new Blob([bytes], { type: 'image/png' }))
+                xhr.open('POST', '/upload', true)
+                xhr.send(formData)
+              })
+            })
+
+            cy.wait('@upload')
+          },
         })
-
-        cy.wait('@upload')
       })
 
       it('can stub a response with an ArrayBuffer', function () {
