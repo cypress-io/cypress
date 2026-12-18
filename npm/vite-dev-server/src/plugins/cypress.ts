@@ -42,9 +42,7 @@ export const Cypress = (
   const indexHtmlFile = options.cypressConfig.indexHtmlFile
 
   let specsPathsSet = getSpecsPathsSet(specs)
-  // TODO: use async fs methods here
-  // eslint-disable-next-line no-restricted-syntax
-  const loader = fs.readFileSync(INIT_FILEPATH, 'utf8')
+  const loaderPromise = fs.promises.readFile(INIT_FILEPATH, 'utf8')
 
   devServerEvents.on('dev-server:specs:changed', ({ specs, options }: { specs: Spec[], options?: { neededForJustInTimeCompile: boolean } }) => {
     if (options?.neededForJustInTimeCompile) {
@@ -91,6 +89,7 @@ export const Cypress = (
 
       // find </body> last index
       const endOfBody = indexHtmlContent.lastIndexOf('</body>')
+      const loader = await loaderPromise
 
       // insert the script in the end of the body
       const newHtml = `
