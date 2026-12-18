@@ -2589,7 +2589,7 @@
   dependencies:
     "@cypress-design/color-constants" "^1.1.0"
 
-"@cypress-design/react-accordion@^1.5.1":
+"@cypress-design/react-accordion@^1.6.0":
   version "1.6.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/react-accordion/-/react-accordion-1.6.0.tgz#c8519e12c5c11890ea24051fe437568bd3ed182e"
   integrity sha512-fED3wKJPGYqx7SIuc5ShRWwU60pAq/DTHqHeKkkKJ08hA+2ijzKvunDuYCccOu3bGOAqITWB0oLFD1+AOeVPJA==
@@ -2630,7 +2630,7 @@
     "@cypress-design/icon-registry" "^3.10.0"
     clsx "^2.1.1"
 
-"@cypress-design/react-modal@^1.7.0":
+"@cypress-design/react-modal@^1.7.1":
   version "1.7.1"
   resolved "https://registry.yarnpkg.com/@cypress-design/react-modal/-/react-modal-1.7.1.tgz#6ae23d2be8f2cfb3124539805fa75ad43b804c2a"
   integrity sha512-osqCB+gXVpcUHjfsn0TAZ6o0/eWDJzlrw1FKQiN6jWAYejPs1Ufukze9+nnRAQXCTk+cB/ft9i0OR1ACAmettg==
@@ -2693,7 +2693,7 @@
     "@cypress-design/constants-textbox" "^1.0.2"
     clsx "^2.1.1"
 
-"@cypress-design/react-tooltip@^2.3.1", "@cypress-design/react-tooltip@^2.4.0":
+"@cypress-design/react-tooltip@^2.3.1", "@cypress-design/react-tooltip@^2.5.0":
   version "2.5.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/react-tooltip/-/react-tooltip-2.5.0.tgz#633da41ca316f3dff5752e1bf4b4c46dd0f5aee9"
   integrity sha512-EDaTg2AKN2+fbQo51WvQKwA5mJfE6zFjY3EaOpEcCeMxXZ1FrgkRiOyB2sNS8aWXZ5WsDyipTPuwH05nhKKjEg==
