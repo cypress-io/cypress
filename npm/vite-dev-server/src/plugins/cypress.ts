@@ -44,6 +44,11 @@ export const Cypress = (
   let specsPathsSet = getSpecsPathsSet(specs)
   const loaderPromise = fs.promises.readFile(INIT_FILEPATH, 'utf8')
 
+  // A failed read is rethrown where transformIndexHtml awaits this. Without a
+  // handler here, it would also be reported as an unhandled rejection before
+  // Vite serves the first index.html.
+  loaderPromise.catch(() => {})
+
   devServerEvents.on('dev-server:specs:changed', ({ specs, options }: { specs: Spec[], options?: { neededForJustInTimeCompile: boolean } }) => {
     if (options?.neededForJustInTimeCompile) {
       // if an option is needed for just in time compile, no-op as this isn't supported in vite
