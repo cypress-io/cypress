@@ -1,3 +1,5 @@
+import { byDriver, isExperimentalDriver } from '../../support/driver'
+
 describe('testTimeout', () => {
   const collectLogs = () => {
     const logs: Cypress.Log[] = []
@@ -122,37 +124,78 @@ describe('testTimeout', () => {
       Cypress.removeListener('log:added', onLogAdded)
     })
 
+    // The experimental driver has no cy.origin(), so it runs the callback's commands in place
+    // against the cross-origin AUT
     const runSlowOriginCallback = (waitMs: number) => {
       cy.visit('/fixtures/primary-origin.html')
       cy.get('a[data-cy="cross-origin-secondary-link"]').click()
 
-      cy.origin('http://www.foobar.com:3500', { args: { waitMs, lateMessage } }, ({ waitMs, lateMessage }) => {
-        cy.wait(waitMs)
-        cy.log(lateMessage)
+      byDriver({
+        legacy: () => {
+          cy.origin('http://www.foobar.com:3500', { args: { waitMs, lateMessage } }, ({ waitMs, lateMessage }) => {
+            cy.wait(waitMs)
+            cy.log(lateMessage)
+          })
+        },
+        experimental: () => {
+          cy.wait(waitMs)
+          cy.log(lateMessage)
+        },
       })
     }
 
     it('stops the clock while cy.pause() holds the cy.origin() callback', { testTimeout: 4000 }, () => {
       let resumed = false
 
-      // Resumes after the limit, the way the reporter's Resume button does
-      Cypress.primaryOriginCommunicator.once('paused', ({ origin }) => {
-        setTimeout(() => {
-          resumed = true
-          Cypress.primaryOriginCommunicator.toSpecBridge(origin, 'resume:all')
-          Cypress.emit('resume:all')
-        }, 5000)
-      })
+      byDriver({
+        legacy: () => {
+          // Resumes after the limit, the way the reporter's Resume button does
+          Cypress.primaryOriginCommunicator.once('paused', ({ origin }) => {
+            setTimeout(() => {
+              resumed = true
+              Cypress.primaryOriginCommunicator.toSpecBridge(origin, 'resume:all')
+              Cypress.emit('resume:all')
+            }, 5000)
+          })
 
-      cy.visit('/fixtures/primary-origin.html')
-      cy.get('a[data-cy="cross-origin-secondary-link"]').click()
+          cy.visit('/fixtures/primary-origin.html')
+          cy.get('a[data-cy="cross-origin-secondary-link"]').click()
 
-      cy.origin('http://www.foobar.com:3500', () => {
-        // cy.pause() does nothing in `cypress run` unless the run is interactive
-        // @ts-expect-error - isInteractive is read-only to users, but the driver tests need it
-        Cypress.config('isInteractive', true)
+          cy.origin('http://www.foobar.com:3500', () => {
+            // cy.pause() does nothing in `cypress run` unless the run is interactive
+            // @ts-expect-error - isInteractive is read-only to users, but the driver tests need it
+            Cypress.config('isInteractive', true)
 
-        cy.pause()
+            cy.pause()
+          })
+        },
+        experimental: () => {
+          const isInteractive = Cypress.config('isInteractive')
+
+          // Resumes after the limit, the way the reporter's Resume button does
+          Cypress.once('paused', () => {
+            setTimeout(() => {
+              resumed = true
+              Cypress.emit('resume:all')
+            }, 5000)
+          })
+
+          cy.visit('/fixtures/primary-origin.html')
+          cy.get('a[data-cy="cross-origin-secondary-link"]').click()
+
+          cy.then(() => {
+            // cy.pause() does nothing in `cypress run` unless the run is interactive
+            // @ts-expect-error - isInteractive is read-only to users, but the driver tests need it
+            Cypress.config('isInteractive', true)
+          })
+
+          cy.pause()
+
+          cy.then(() => {
+            // @ts-expect-error - isInteractive is read-only to users, but the driver tests need it
+            Cypress.config('isInteractive', isInteractive)
+          })
+        },
       })
 
       cy.then(() => {
@@ -164,7 +207,7 @@ describe('testTimeout', () => {
       const logs = collectLogs()
 
       cy.on('fail', (err) => {
-        const originLog = logs.find((log) => log.get('name') === 'origin')
+        const originLog = logs.find((log) => log.get('name') === (isExperimentalDriver() ? 'wait' : 'origin'))
 
         expect(err.message).to.include('ran longer than `testTimeout` (`2000ms`)')
         expect(originLog?.get('state')).to.eq('failed')
@@ -227,13 +270,27 @@ describe('testTimeout', () => {
 
   describe('with defaultCommandTimeout', () => {
     const appendLater = (id: string, ms: number) => {
-      cy.document().then((doc) => {
-        setTimeout(() => {
-          const el = doc.createElement('div')
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+            setTimeout(() => {
+              const el = doc.createElement('div')
 
-          el.id = id
-          doc.body.append(el)
-        }, ms)
+              el.id = id
+              doc.body.append(el)
+            }, ms)
+          })
+        },
+        experimental: () => {
+          cy.evaluate({ args: { id, ms } }, ({ id, ms }) => {
+            setTimeout(() => {
+              const el = document.createElement('div')
+
+              el.id = id
+              document.body.append(el)
+            }, ms)
+          })
+        },
       })
     }
 

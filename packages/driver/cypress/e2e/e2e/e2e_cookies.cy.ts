@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 const cleanse = (cookies: Cypress.Cookie[]) => {
   return Cypress._.cloneDeepWith(cookies, (v, key) => {
     return key === 'expiry' ? 100 : undefined
@@ -15,26 +17,59 @@ describe('e2e cookies spec', () => {
   context('document.cookie writes in the primary origin', () => {
     const sessionToken = 'eyJhbGciOiJIUzI1NiJ9.c2Vzc2lvbi1tYXJpYS1nYXJjaWE'
 
+    const fetchFromPage = (url: string) => {
+      cy.evaluate({ args: { url } }, ({ url }) => fetch(url).then(() => undefined))
+    }
+
+    const writeCookieAndReload = (cookie: string) => {
+      cy.evaluate({ args: { cookie } }, ({ cookie }) => {
+        document.cookie = cookie
+        location.reload()
+      })
+    }
+
     beforeEach(() => {
       cy.visit('/dump-headers')
-      cy.window().then((win) => win.fetch(`/set-cookie?cookie=${encodeURIComponent(`session_token=${sessionToken}; Path=/`)}`))
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => win.fetch(`/set-cookie?cookie=${encodeURIComponent(`session_token=${sessionToken}; Path=/`)}`))
+        },
+        experimental: () => {
+          fetchFromPage(`/set-cookie?cookie=${encodeURIComponent(`session_token=${sessionToken}; Path=/`)}`)
+        },
+      })
+
       cy.reload()
       cy.contains(`session_token=${sessionToken}`)
     })
 
     it('does not send a cookie the page deleted on the next navigation', () => {
-      cy.window().then((win) => {
-        win.document.cookie = 'session_token=; Max-Age=0; Path=/'
-        win.location.reload()
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            win.document.cookie = 'session_token=; Max-Age=0; Path=/'
+            win.location.reload()
+          })
+        },
+        experimental: () => {
+          writeCookieAndReload('session_token=; Max-Age=0; Path=/')
+        },
       })
 
       cy.contains('request headers').should('not.contain', 'session_token')
     })
 
     it('sends the value the page last wrote on the next navigation', () => {
-      cy.window().then((win) => {
-        win.document.cookie = 'session_token=rotated-9f2c41d7; Path=/'
-        win.location.reload()
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            win.document.cookie = 'session_token=rotated-9f2c41d7; Path=/'
+            win.location.reload()
+          })
+        },
+        experimental: () => {
+          writeCookieAndReload('session_token=rotated-9f2c41d7; Path=/')
+        },
       })
 
       cy.contains('session_token=rotated-9f2c41d7')
@@ -48,10 +83,30 @@ describe('e2e cookies spec', () => {
         win.location.href = `/redirect?code=302&href=${encodeURIComponent(hop)}`
       }
 
+      const redirectUrl = `/redirect?code=302&href=${encodeURIComponent(`http://www.foobar.com:3500/redirect?code=302&href=${encodeURIComponent('http://localhost:3500/dump-headers?redirected=true')}`)}`
+
+      const redirectFromPage = (cookie?: string) => {
+        cy.evaluate({ args: { cookie, redirectUrl } }, ({ cookie, redirectUrl }) => {
+          if (cookie) {
+            document.cookie = cookie
+          }
+
+          location.href = redirectUrl
+        })
+      }
+
       ;['Lax', 'Strict'].forEach((sameSite) => {
         it(`sends a SameSite=${sameSite} cookie`, () => {
-          cy.window().then((win) => win.fetch(`/set-cookie?cookie=${encodeURIComponent(`csrf_state=b7e1f03a; Path=/; SameSite=${sameSite}`)}`))
-          cy.window().then(redirectThroughAnotherOrigin)
+          byDriver({
+            legacy: () => {
+              cy.window().then((win) => win.fetch(`/set-cookie?cookie=${encodeURIComponent(`csrf_state=b7e1f03a; Path=/; SameSite=${sameSite}`)}`))
+              cy.window().then(redirectThroughAnotherOrigin)
+            },
+            experimental: () => {
+              fetchFromPage(`/set-cookie?cookie=${encodeURIComponent(`csrf_state=b7e1f03a; Path=/; SameSite=${sameSite}`)}`)
+              redirectFromPage()
+            },
+          })
 
           cy.location('search').should('eq', '?redirected=true')
           cy.contains('csrf_state=b7e1f03a')
@@ -61,9 +116,16 @@ describe('e2e cookies spec', () => {
       // Firefox withholds SameSite cookies from this navigation, so the server-side jar,
       // which never saw the deletion, still supplies them
       it('does not send a cookie the page deleted before the redirect', { browser: { family: 'chromium' } }, () => {
-        cy.window().then((win) => {
-          win.document.cookie = 'session_token=; Max-Age=0; Path=/'
-          redirectThroughAnotherOrigin(win)
+        byDriver({
+          legacy: () => {
+            cy.window().then((win) => {
+              win.document.cookie = 'session_token=; Max-Age=0; Path=/'
+              redirectThroughAnotherOrigin(win)
+            })
+          },
+          experimental: () => {
+            redirectFromPage('session_token=; Max-Age=0; Path=/')
+          },
         })
 
         cy.location('search').should('eq', '?redirected=true')
@@ -71,12 +133,22 @@ describe('e2e cookies spec', () => {
       })
 
       it('does not send a cookie the page deleted on a later navigation', () => {
-        cy.window().then(redirectThroughAnotherOrigin)
-        cy.location('search').should('eq', '?redirected=true')
+        byDriver({
+          legacy: () => {
+            cy.window().then(redirectThroughAnotherOrigin)
+            cy.location('search').should('eq', '?redirected=true')
 
-        cy.window().then((win) => {
-          win.document.cookie = 'session_token=; Max-Age=0; Path=/'
-          win.location.reload()
+            cy.window().then((win) => {
+              win.document.cookie = 'session_token=; Max-Age=0; Path=/'
+              win.location.reload()
+            })
+          },
+          experimental: () => {
+            redirectFromPage()
+            cy.location('search').should('eq', '?redirected=true')
+
+            writeCookieAndReload('session_token=; Max-Age=0; Path=/')
+          },
         })
 
         cy.contains('request headers').should('not.contain', 'session_token')

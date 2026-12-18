@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 describe('csp-headers', () => {
   it('content-security-policy headers are always stripped', () => {
     const route = '/fixtures/empty.html'
@@ -13,17 +15,33 @@ describe('csp-headers', () => {
     // Next verify that inline scripts are allowed, because if they aren't, the CSP header is not getting stripped
     const inlineId = `__${Math.random()}`
 
-    cy.window().then((win) => {
-      expect(() => {
-        return win.eval(`
-              var script = document.createElement('script');
-              script.textContent = "window['${inlineId}'] = '${inlineId}'";
-              document.head.appendChild(script);
-          `)
-      }).not.to.throw() // CSP should be stripped, so this should not throw
+    byDriver({
+      legacy: () => {
+        cy.window().then((win) => {
+          expect(() => {
+            return win.eval(`
+                  var script = document.createElement('script');
+                  script.textContent = "window['${inlineId}'] = '${inlineId}'";
+                  document.head.appendChild(script);
+              `)
+          }).not.to.throw() // CSP should be stripped, so this should not throw
 
-      // Inline script should have created the var
-      expect(win[`${inlineId}`]).to.equal(`${inlineId}`, 'CSP Headers are being stripped')
+          // Inline script should have created the var
+          expect(win[`${inlineId}`]).to.equal(`${inlineId}`, 'CSP Headers are being stripped')
+        })
+      },
+      experimental: () => {
+        // cy.evaluate() isn't subject to the page's CSP, so it only adds the inline script,
+        // which the CSP would block if it weren't stripped
+        cy.evaluate({ args: { inlineId } }, ({ inlineId }) => {
+          const script = document.createElement('script')
+
+          script.textContent = `window['${inlineId}'] = '${inlineId}'`
+          document.head.appendChild(script)
+
+          return Reflect.get(window, inlineId)
+        }).should('equal', inlineId, 'CSP Headers are being stripped')
+      },
     })
   })
 })

@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 after(() => {
   // ensure that we're stable in the after hooks
   expect(cy.state('isStable')).to.be.true
@@ -25,9 +27,19 @@ it('runs an after block without timing out when the page load times out', { page
     return false
   })
 
-  cy.on('window:before:load', (win) => {
-    // Stop the page from loading so that the page load times out
-    win.stop()
+  byDriver({
+    legacy: () => {
+      cy.on('window:before:load', (win) => {
+        // Stop the page from loading so that the page load times out
+        win.stop()
+      })
+    },
+    experimental: () => {
+      cy.onPage('window:before:load', (win) => {
+        // Stop the page from loading so that the page load times out
+        win.stop()
+      })
+    },
   })
 
   cy.visit('/fixtures/generic.html')

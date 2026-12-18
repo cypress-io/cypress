@@ -1,3 +1,5 @@
+import { byDriver } from '../../support/driver'
+
 /**
  * E2E tests for accept/content encoding (br, gzip, layered, invalid) through the proxy.
  * Each test requests the HTML page, which includes the script and stylesheet; we assert
@@ -14,8 +16,28 @@ const expectedText = (encodingType: string, assetType: string) => `encoding-${en
 function assertEncodingPage (encodingType: string) {
   cy.get('#encoding-test').should('contain.text', expectedText(encodingType, 'html'))
   cy.get('#encoding-js').should('have.text', expectedText(encodingType, 'js'))
-  cy.get('#encoding-test').then(($el) => {
-    expect(getComputedStyle($el[0]).fontSize).to.eq('42px')
+  byDriver({
+    legacy: () => {
+      cy.get('#encoding-test').then(($el) => {
+        expect(getComputedStyle($el[0]).fontSize).to.eq('42px')
+      })
+    },
+    experimental: () => {
+      cy.get('#encoding-test').should('have.css', 'font-size', '42px')
+    },
+  })
+}
+
+function expectCssNotApplied () {
+  byDriver({
+    legacy: () => {
+      cy.get('#encoding-test').then(($el) => {
+        expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
+      })
+    },
+    experimental: () => {
+      cy.get('#encoding-test').should('not.have.css', 'font-size', '42px')
+    },
   })
 }
 
@@ -134,9 +156,7 @@ describe('encoding', () => {
 
       cy.get('#encoding-test').should('contain.text', expectedText('invalid-br', 'html'))
       cy.get('#encoding-js').should('have.text', '')
-      cy.get('#encoding-test').then(($el) => {
-        expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
-      })
+      expectCssNotApplied()
     })
   })
 
@@ -146,9 +166,7 @@ describe('encoding', () => {
 
       cy.get('#encoding-test').should('contain.text', expectedText('invalid-gzip', 'html'))
       cy.get('#encoding-js').should('have.text', '')
-      cy.get('#encoding-test').then(($el) => {
-        expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
-      })
+      expectCssNotApplied()
     })
   })
 
@@ -169,11 +187,23 @@ describe('encoding', () => {
       assertEncodingPage('gzip')
 
       // Try to request brotli js, will should fail due to insecure host
-      cy.window().then((win) => {
-        const script = win.document.createElement('script')
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            const script = win.document.createElement('script')
 
-        script.src = 'http://www.foobar.com:3500/encoding/br/js'
-        win.document.body.appendChild(script)
+            script.src = 'http://www.foobar.com:3500/encoding/br/js'
+            win.document.body.appendChild(script)
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            const script = document.createElement('script')
+
+            script.src = 'http://www.foobar.com:3500/encoding/br/js'
+            document.body.appendChild(script)
+          })
+        },
       })
 
       // The request will be successful but since the content-encoding is br,
@@ -241,9 +271,16 @@ describe('encoding', () => {
 
         cy.get('#encoding-test').should('contain.text', expectedText('br', 'html'))
         cy.get('#encoding-js').should('have.text', '')
-        cy.get('#encoding-test').then(($el) => {
-          expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
-          done()
+        byDriver({
+          legacy: () => {
+            cy.get('#encoding-test').then(($el) => {
+              expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
+              done()
+            })
+          },
+          experimental: () => {
+            cy.get('#encoding-test').should('not.have.css', 'font-size', '42px').then(() => done())
+          },
         })
 
         return
@@ -278,9 +315,16 @@ describe('encoding', () => {
 
         cy.get('#encoding-test').should('contain.text', expectedText('br', 'html'))
         cy.get('#encoding-js').should('have.text', '')
-        cy.get('#encoding-test').then(($el) => {
-          expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
-          done()
+        byDriver({
+          legacy: () => {
+            cy.get('#encoding-test').then(($el) => {
+              expect(getComputedStyle($el[0]).fontSize).not.to.eq('42px')
+              done()
+            })
+          },
+          experimental: () => {
+            cy.get('#encoding-test').should('not.have.css', 'font-size', '42px').then(() => done())
+          },
         })
 
         return

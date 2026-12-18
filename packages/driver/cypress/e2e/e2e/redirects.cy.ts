@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 
 describe('redirection', () => {
   beforeEach(function () {
@@ -13,17 +14,35 @@ describe('redirection', () => {
 
   context('meta', () => {
     it('binds to the new page after a timeout', () => {
-      cy
-      .visit('/fixtures/meta-redirect-timeout.html')
-      .contains('timeout')
-      .then(function () {
-        // visit, contains, page load, new url
-        assertLogLength(this.logs, 4)
+      byDriver({
+        legacy: () => {
+          cy
+          .visit('/fixtures/meta-redirect-timeout.html')
+          .contains('timeout')
+          .then(function () {
+            // visit, contains, page load, new url
+            assertLogLength(this.logs, 4)
 
-        expect(this.logs[0].get('name')).to.eq('visit')
-        expect(this.logs[1].get('name')).to.eq('contains')
-        expect(this.logs[2].get('name')).to.eq('page load')
-        expect(this.logs[3].get('name')).to.eq('new url')
+            expect(this.logs[0].get('name')).to.eq('visit')
+            expect(this.logs[1].get('name')).to.eq('contains')
+            expect(this.logs[2].get('name')).to.eq('page load')
+            expect(this.logs[3].get('name')).to.eq('new url')
+          })
+        },
+        experimental: () => {
+          // cy.visit() yields a window locator, which cy.contains() doesn't chain off
+          cy.visit('/fixtures/meta-redirect-timeout.html')
+          cy.contains('timeout')
+          .then(function () {
+            // visit, contains, page load, new url
+            assertLogLength(this.logs, 4)
+
+            expect(this.logs[0].get('name')).to.eq('visit')
+            expect(this.logs[1].get('name')).to.eq('contains')
+            expect(this.logs[2].get('name')).to.eq('page load')
+            expect(this.logs[3].get('name')).to.eq('new url')
+          })
+        },
       })
     })
 
