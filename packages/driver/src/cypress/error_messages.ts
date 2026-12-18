@@ -767,6 +767,13 @@ export default {
       option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
       split_text_hint: 'The text is on the page, but split across more than one element, such as a `<b>` inside a `<button>`. `cy.getByText()` matches the text of one element at a time, not counting the text of its children. To match text across elements, use `cy.contains()`.',
     },
+    getByLabelText: {
+      docsUrl: 'https://on.cypress.io/getbylabeltext',
+      invalid_text: `${cmd('getByLabelText')} requires the label text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
+      option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
+      non_labelable_hint: 'A label with this text was found, but its `for` attribute points at a `<{{tag}}>`, which a label can\'t label. Only form controls such as `<input>`, `<select>` and `<textarea>` can have a label. To label a `<{{tag}}>`, give it an `aria-label` or `aria-labelledby` attribute instead.',
+      no_control_hint: 'A label with this text was found, but it isn\'t tied to a form control. Give the label a `for` attribute with the control\'s `id`, put the control inside the label, or point the control\'s `aria-labelledby` at the label\'s `id`.',
+    },
   },
 
   getCookie: {
