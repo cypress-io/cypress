@@ -29,6 +29,7 @@ import { bidiReloadFrame } from '../automation/commands/reload_frame'
 import { bidiNavigateHistory } from '../automation/commands/navigate_history'
 import { bidiGetFrameTitle } from '../automation/commands/get_frame_title'
 import { bidiPerformUserGesture } from '../automation/commands/user_gesture'
+import { bidiActivateContext } from '../automation/commands/user_activation'
 import { BidiRemoteAgent, RemoteTabs } from '../automation/commands/remote_agent'
 import { RemoteVisit } from '../automation/commands/remote_visit'
 import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
@@ -1133,6 +1134,14 @@ export class BidiAutomation {
           }
 
           return
+        case 'activate:aut:frame':
+        {
+          const autContextId = await this.ensureAutContextId('Cannot activate AUT frame: no AUT context initialized')
+
+          await bidiActivateContext(this.webDriverClient, autContextId)
+
+          return
+        }
         case 'get:aut:url':
         {
           const autContextId = await this.ensureAutContextId('Cannot get AUT url: no AUT context initialized')

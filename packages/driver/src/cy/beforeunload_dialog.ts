@@ -17,7 +17,7 @@ export const logBeforeUnloadDialogAccepted = (Cypress: ICypress, cy: $Cy | null,
     snapshot: false,
     consoleProps () {
       return {
-        Note: 'The application has a `beforeunload` handler that asks the user to confirm leaving the page. Cypress accepted the dialog so the navigation could continue.',
+        Note: 'The application has a `beforeunload` handler that asks the user to confirm leaving the page. Cypress accepted the dialog so the navigation could continue. Set `userActivation: false` to test the page before anyone interacts with it, when browsers do not show this dialog.',
         ...(data.url ? { URL: data.url } : {}),
         ...(data.message ? { Message: data.message } : {}),
       }

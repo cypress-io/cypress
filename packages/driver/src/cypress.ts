@@ -41,6 +41,7 @@ import type { StateFunc } from './cypress/state'
 
 import * as $Events from './cypress/events'
 import $Keyboard from './cy/keyboard'
+import { deferActivationOfLoadedAut } from './cy/user-activation'
 import { logBeforeUnloadDialogAccepted } from './cy/beforeunload_dialog'
 import { PrimaryOriginCommunicator, SpecBridgeCommunicator } from './cross-origin/communicator'
 import { setupAutEventHandlers } from './cypress/aut_event_handlers'
@@ -483,6 +484,13 @@ class $Cypress {
       })
       .then(() => {
         this.cy.initialize(this.$autIframe)
+
+        // A component testing spec runs in the AUT document, which has usually
+        // finished loading by now, so its load event has already passed.
+        if (this.testingType === 'component') {
+          deferActivationOfLoadedAut(this, this.$autIframe.prop('contentWindow'))
+        }
+
         this.onSpecReady()
       })
     }

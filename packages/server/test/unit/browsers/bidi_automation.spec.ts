@@ -2632,6 +2632,48 @@ describe('lib/browsers/bidi_automation', () => {
         })
       })
 
+      describe('activate:aut:frame', () => {
+        it('evaluates a no-op with user activation in a sandbox of the AUT context, without dispatching input', async () => {
+          mockWebdriverClient.scriptEvaluate = vi.fn().mockResolvedValue({ type: 'success', realm: 'realm-1', result: { type: 'undefined' } })
+          mockWebdriverClient.inputPerformActions = vi.fn()
+
+          // @ts-expect-error - autContextId is private
+          bidiAutomationInstance.autContextId = '123'
+
+          const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('activate:aut:frame', {})
+
+          expect(returnValue).toBeUndefined()
+          expectCalledWith(mockWebdriverClient.scriptEvaluate, {
+            expression: 'void 0',
+            target: { context: '123', sandbox: '__cypress_user_activation__' },
+            awaitPromise: false,
+            userActivation: true,
+          })
+
+          expect(mockWebdriverClient.inputPerformActions).not.toHaveBeenCalled()
+        })
+
+        it('rejects if the evaluation throws', async () => {
+          mockWebdriverClient.scriptEvaluate = vi.fn().mockResolvedValue({ type: 'exception', realm: 'realm-1', exceptionDetails: { text: 'Error: no such frame' } })
+
+          // @ts-expect-error - autContextId is private
+          bidiAutomationInstance.autContextId = '123'
+
+          await expect(bidiAutomationInstance.automationMiddleware.onRequest('activate:aut:frame', {})).rejects.toThrow('Unable to activate the AUT frame: Error: no such frame')
+        })
+
+        it('fails gracefully if no AUT context is initialized', async () => {
+          // @ts-expect-error - autContextResolveTimeoutMs is private
+          bidiAutomationInstance.autContextResolveTimeoutMs = 0
+          mockWebdriverClient.browsingContextGetTree = vi.fn().mockResolvedValue({ contexts: [] })
+
+          // @ts-expect-error - autContextId is private
+          bidiAutomationInstance.autContextId = undefined
+
+          await expect(bidiAutomationInstance.automationMiddleware.onRequest('activate:aut:frame', {})).rejects.toThrow('Cannot activate AUT frame: no AUT context initialized')
+        })
+      })
+
       describe('get:aut:url', () => {
         it('gets the application url', async () => {
           mockWebdriverClient.browsingContextGetTree = vi.fn().mockResolvedValue({
