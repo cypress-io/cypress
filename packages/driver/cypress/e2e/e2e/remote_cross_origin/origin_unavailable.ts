@@ -1,0 +1,1 @@
+export const ORIGIN_UNAVAILABLE = '`cy.origin()` is not available when the experimental driver is enabled. The experimental driver runs commands against a cross-origin AUT directly, so run them without `cy.origin()`.'
