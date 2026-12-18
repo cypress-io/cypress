@@ -98,7 +98,7 @@ const isType = (subject, type, name: string, cy: $Cy) => {
 
     if (types.length > 1) {
       // append a nice error message telling the user this
-      const msg = err.message.replace(/(failed because it requires .*)\./, `${wordJoin(['$1', ...types.slice(1)]) }.`)
+      const msg = err.message.replace(/(failed because it requires .*)\./, `${wordJoin(['$1', ...types.slice(1)])}.`)
       const errProps = $errUtils.modifyErrMsg(err, '', () => msg)
 
       $errUtils.mergeErrProps(err, errProps)

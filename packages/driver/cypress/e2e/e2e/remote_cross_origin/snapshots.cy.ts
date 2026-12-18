@@ -447,7 +447,8 @@ describe('experimental driver: command log snapshots', () => {
       expect(stateOfId(doc, 'bio')?.value).to.eq('Ada Lovelace')
     })
 
-    cy.get('#nickname').clear().type('Countess')
+    cy.get('#nickname').clear()
+    cy.get('#nickname').type('Countess')
     cy.get('#profile').invoke('reset')
 
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {

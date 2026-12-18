@@ -135,11 +135,13 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       callInAut: async (source) => {
         await addStubBinding()
 
-        const { exceptionDetails } = await evaluateInFrameContext(`(${source})(window.${REMOTE_STUB_BINDING})`, sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame())
+        const { result, exceptionDetails } = await evaluateInFrameContext(`(${source})(window.${REMOTE_STUB_BINDING})`, sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame())
 
         if (exceptionDetails) {
           throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
         }
+
+        return result.value
       },
     })
 

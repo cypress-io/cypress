@@ -7,29 +7,31 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.get('#input').type('foo')
-    .should('have.value', 'foo')
+    cy.get('#input').should('have.value', 'foo')
   })
 
   it('.focus()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.get('#input').focus()
-    .should('be.focused')
+    cy.get('#input').should('be.focused')
   })
 
   it('.blur()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#input').type('foo').blur()
-    .should('not.be.focused')
+    cy.get('#input').type('foo')
+    cy.get('#input').blur()
+    cy.get('#input').should('not.be.focused')
   })
 
   it('.clear()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#input')
-    .type('foo').should('have.value', 'foo')
-    .clear().should('have.value', '')
+    cy.get('#input').type('foo')
+    cy.get('#input').should('have.value', 'foo')
+    cy.get('#input').clear()
+    cy.get('#input').should('have.value', '')
   })
 
   // inline handlers stand in for listeners, since the spec can't attach any to the AUT's elements
@@ -68,30 +70,32 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.check()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get(':checkbox[name="colors"][value="blue"]')
-    .check().should('be.checked')
+    cy.get(':checkbox[name="colors"][value="blue"]').check()
+    cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
   })
 
   it('.uncheck()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get(':checkbox[name="colors"][value="blue"]')
-    .check().should('be.checked')
-    .uncheck().should('not.be.checked')
+    cy.get(':checkbox[name="colors"][value="blue"]').check()
+    cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
+    cy.get(':checkbox[name="colors"][value="blue"]').uncheck()
+    cy.get(':checkbox[name="colors"][value="blue"]').should('not.be.checked')
   })
 
   it('.select()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('select[name="foods"]')
-    .select('Japanese').should('have.value', 'Japanese')
+    cy.get('select[name="foods"]').select('Japanese')
+    cy.get('select[name="foods"]').should('have.value', 'Japanese')
   })
 
   it('.scrollIntoView()', () => {
     cy.get('a[data-cy="scrolling-link"]').click()
 
     cy.get('#scroll-into-view-vertical').its('scrollTop').should('eq', 0)
-    cy.get('#scroll-into-view-vertical h5').scrollIntoView().should('be.visible')
+    cy.get('#scroll-into-view-vertical h5').scrollIntoView()
+    cy.get('#scroll-into-view-vertical h5').should('be.visible')
     cy.get('#scroll-into-view-vertical').its('scrollTop').should('be.greaterThan', 0)
   })
 

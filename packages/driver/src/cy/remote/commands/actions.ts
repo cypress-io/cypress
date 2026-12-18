@@ -37,6 +37,9 @@ const ensureRemoteSubject: (subject: unknown, name: string) => asserts subject i
 
 const scrollOptions = (options) => _.pick(options, 'axis', 'duration', 'easing')
 
+// the remote action takes the "before" snapshot once it has resolved the subject
+const LEAVE_SNAPSHOT = { snapshotBefore: false }
+
 export default (Commands, Cypress, cy, state, config) => {
   const { keyboard } = cy.devices
   const collectFiles = createCollectFiles(Cypress, cy)
@@ -75,7 +78,7 @@ export default (Commands, Cypress, cy, state, config) => {
     select (subject, valueOrTextOrIndex, userOptions = {}) {
       ensureRemoteSubject(subject, 'select')
 
-      const { options } = setUpSelect(Cypress, subject, valueOrTextOrIndex, userOptions)
+      const { options } = setUpSelect(Cypress, subject, valueOrTextOrIndex, userOptions, LEAVE_SNAPSHOT)
 
       return remoteSelect(Cypress, cy, subject, normalizeValues(valueOrTextOrIndex), options)
     },
@@ -97,7 +100,7 @@ export default (Commands, Cypress, cy, state, config) => {
     async selectFile (subject, files, userOptions) {
       ensureRemoteSubject(subject, 'selectFile')
 
-      const options = setUpSelectFile(Cypress, subject, userOptions)
+      const options = setUpSelectFile(Cypress, subject, userOptions, LEAVE_SNAPSHOT)
       const filesArray = await collectFiles(files, options)
 
       // the agent builds the files in the AUT, so their contents cross as base64
@@ -113,7 +116,7 @@ export default (Commands, Cypress, cy, state, config) => {
     type (subject, chars, userOptions = {}) {
       ensureRemoteSubject(subject, 'type')
 
-      const { options, chars: typed } = setUpType(Cypress, state, config, keyboard, subject, chars, userOptions)
+      const { options, chars: typed } = setUpType(Cypress, state, config, keyboard, subject, chars, userOptions, LEAVE_SNAPSHOT)
 
       return remoteType(Cypress, cy, subject, typed, options)
     },
@@ -157,7 +160,7 @@ export default (Commands, Cypress, cy, state, config) => {
 
       ensureRemoteSubject(subject, 'trigger')
 
-      const { options, event } = setUpTrigger(Cypress, config, subject, eventName, positionOrX, y, userOptions)
+      const { options, event } = setUpTrigger(Cypress, config, subject, eventName, positionOrX, y, userOptions, LEAVE_SNAPSHOT)
 
       return remoteTrigger(Cypress, cy, subject, eventName, event.options, options)
     },

@@ -1539,7 +1539,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
 
                   const urlDoesNotMatchPolicyBasedOnDomain = (options.hasAlreadyVisitedUrl
                     && !originsMatchByPolicy)
-                    || options.isFromSpecBridge
+                  || options.isFromSpecBridge
 
                   debug('urlDoesNotMatchPolicy?: %o', {
                     urlDoesNotMatchPolicyBasedOnDomain,

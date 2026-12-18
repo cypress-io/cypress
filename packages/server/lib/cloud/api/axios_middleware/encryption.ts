@@ -73,7 +73,7 @@ const maybeDecryptErrorResponse = async (err: AxiosError<any> | Error & { error?
 
 const maybeVerifyResponseSignature = (res: AxiosResponse) => {
   if (res.config.encrypt === 'signed' && !res.headers['x-cypress-signature']) {
-    throw new Error(`Expected signed response for ${res.config.url }`)
+    throw new Error(`Expected signed response for ${res.config.url}`)
   }
 
   if (res.headers['x-cypress-signature']) {

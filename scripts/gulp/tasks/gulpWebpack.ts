@@ -54,9 +54,9 @@ export async function runWebpack (cfg: RunWebpackCfg) {
     .forEach((line) => {
       if (
         line.includes('webpack compiled') ||
-          line.includes('WARNING in') ||
-          line.includes('ERROR in') ||
-          line.includes('Live Reload listening')
+        line.includes('WARNING in') ||
+        line.includes('ERROR in') ||
+        line.includes('Live Reload listening')
       ) {
         dfd.resolve({})
       }

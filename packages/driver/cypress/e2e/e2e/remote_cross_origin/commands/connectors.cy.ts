@@ -40,10 +40,12 @@ describe('experimental driver: connectors in a cross-origin AUT', () => {
     })
 
     it('asserts on what .each() yields', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- the assertion is on what .each() yields
       cy.get('#by-name>[name="colors"]').each(() => {}).should('have.length', 3)
     })
 
     it('asserts on what .within() yields', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- the assertion is on what .within() yields
       cy.get('#by-id').within(() => {}).should('have.id', 'by-id')
     })
 

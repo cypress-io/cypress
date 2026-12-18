@@ -101,9 +101,9 @@ export interface CyPromptOptions {
     stack: string,
     projectRoot?: string,
   ) =>
-  | CyPromptStackLineDetail
-  | Promise<CyPromptStackLineDetail | undefined>
-  | undefined
+    | CyPromptStackLineDetail
+    | Promise<CyPromptStackLineDetail | undefined>
+    | undefined
   onMoreInfoNeeded: (options: CyPromptMoreInfoNeededOptions) => void
 }
 

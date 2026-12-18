@@ -211,9 +211,9 @@ describe('lib/modes/run', () => {
             // return nothing as this promise should never resolve
             ctx.coreData.didBrowserPreviouslyHaveUnexpectedExit = true
 
-            return new Promise(((resolve) => {
+            return new Promise((resolve) => {
               // never resolves as we are mocking the browser unexpectedly closing
-            }))
+            })
           }
 
           // assume we are second launch attempt or later. We should have detected that the browser

@@ -64,6 +64,8 @@ export default {
       return addingBuiltIns && driverCommandNames.has(name)
     }
 
+    const wrapCustomQuery = (name: string, fn, overwritten: boolean) => cy.driver.wrapCustomQuery?.(name, fn, overwritten) ?? fn
+
     const Commands = {
       addAllSync (obj) {
         // perf loop
@@ -195,7 +197,7 @@ export default {
         }
 
         queries[name] = fn
-        cy.addQuery({ name, fn })
+        cy.addQuery({ name, fn: addingBuiltIns ? fn : wrapCustomQuery(name, fn, false) })
       },
 
       overwriteQuery (name: string, fn: (...args: any[]) => QueryFunction) {
@@ -215,7 +217,7 @@ export default {
           return fn.apply(this, args)
         }
 
-        cy.addQuery({ name, fn: queries[name] })
+        cy.addQuery({ name, fn: wrapCustomQuery(name, queries[name], true) })
       },
     }
 

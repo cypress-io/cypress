@@ -73,6 +73,8 @@ export default [
     rules: {
       // the harness reports progress and run results straight to the terminal
       'no-console': 'off',
+      // the harness, its specs and scripts are test tooling, where sync fs costs users nothing
+      'no-restricted-syntax': 'off',
     },
   },
   {

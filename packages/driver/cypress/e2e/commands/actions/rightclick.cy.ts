@@ -362,7 +362,7 @@ describe('src/cy/commands/actions/rightclick', () => {
             'Coords': midpoint,
           })
 
-          const tables = _.map(consoleProps.table, ((x) => x()))
+          const tables = _.map(consoleProps.table, (x) => x())
 
           expect(tables).to.containSubset([
             {

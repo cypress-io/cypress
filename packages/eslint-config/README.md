@@ -39,7 +39,7 @@ This package provides a unified ESLint configuration that combines multiple popu
 ### Code Quality Rules
 - **Console**: `no-console` is an error
 - **Restricted Properties**: Warns against problematic Node.js APIs
-- **Synchronous FS**: Warns against sync file system calls
+- **Synchronous FS**: Sync file system calls other than `existsSync` are an error, except in test files
 - **Padding**: Enforces blank lines between statements
 
 ### Temporarily Disabled Rules

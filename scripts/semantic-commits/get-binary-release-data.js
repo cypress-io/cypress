@@ -118,7 +118,7 @@ const getReleaseData = async (latestReleaseInfo) => {
   const prsInRelease = []
   const commits = []
 
-  await Bluebird.each(semanticCommits, (async (semanticResult) => {
+  await Bluebird.each(semanticCommits, async (semanticResult) => {
     if (!semanticResult) return
 
     const { type: semanticType, references } = semanticResult
@@ -144,7 +144,7 @@ const getReleaseData = async (latestReleaseInfo) => {
         pullRequest = await fetchPullRequest(octokit, ref.issue)
         debug(`Pull request #${ref.issue} found!`)
       } catch (err) {
-        debug(`Error while fetching PR #${ ref.issue}:`, err)
+        debug(`Error while fetching PR #${ref.issue}:`, err)
 
         if (err.status === 401) {
           throw new Error(`GitHub rejected GH_TOKEN while fetching PR #${ref.issue}: ${err.message}`, { cause: err })
@@ -154,7 +154,7 @@ const getReleaseData = async (latestReleaseInfo) => {
         // print the failure of the last reference and exit
         if (idx === refs.length) {
           debug(`all references exhausted and no PR could be found!`)
-          console.log(`Error while fetching PR #${ ref.issue}:`, err)
+          console.log(`Error while fetching PR #${ref.issue}:`, err)
           throw err
         } else {
           // otherwise, we still might be able to link a PR to the commit
@@ -182,7 +182,7 @@ const getReleaseData = async (latestReleaseInfo) => {
       // since we found our pull request, we don't need to check the rest of the references
       break
     }
-  }))
+  })
 
   console.log('Next release version is', nextVersion)
 

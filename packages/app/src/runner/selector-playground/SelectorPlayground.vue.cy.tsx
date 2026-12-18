@@ -139,7 +139,7 @@ describe('SelectorPlayground', () => {
     fakeJQueryElements.get = () => fakeJQueryElements
 
     cy.spy(logger, 'logFormatted')
-    cy.stub(autIframe, 'getElements').callsFake((() => fakeJQueryElements))
+    cy.stub(autIframe, 'getElements').callsFake(() => fakeJQueryElements)
 
     cy.get('[data-cy="playground-selector"]').clear()
     cy.get('[data-cy="playground-selector"]').type('.foo-bar')
