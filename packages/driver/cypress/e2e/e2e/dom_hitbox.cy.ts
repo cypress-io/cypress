@@ -1,6 +1,21 @@
 import { clickCommandLog } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 
-const { _ } = Cypress
+const { _, $ } = Cypress
+
+// The experimental driver shows a snapshot, and its highlight, in a frame of its own over the AUT,
+// which the spec can read since the frame is on the runner's origin
+const snapshotDocument = () => {
+  return window.top!.document.querySelector<HTMLIFrameElement>('iframe.aut-remote-snapshot-iframe')!.contentDocument!
+}
+
+// Finds elements where the pinned snapshot is shown
+const $$snapshot = (selector: string) => {
+  return byDriver({
+    legacy: () => cy.$$(selector),
+    experimental: () => $(selector, snapshotDocument()),
+  })
+}
 
 interface RectLike {
   width: number
@@ -19,7 +34,16 @@ describe('rect highlight', { browser: '!webkit' }, () => {
   })
 
   it('highlight elements are properly positioned', () => {
-    cy.$$('button:first').css({ boxSizing: 'content-box' })
+    byDriver({
+      legacy: () => {
+        cy.$$('button:first').css({ boxSizing: 'content-box' })
+      },
+      experimental: () => {
+        cy.get('button:first', { log: false }).evaluate({ log: false }, ([el]) => {
+          el.style.boxSizing = 'content-box'
+        })
+      },
+    })
 
     getAndPin('button:first')
 
@@ -33,7 +57,16 @@ describe('rect highlight', { browser: '!webkit' }, () => {
   })
 
   it('highlight inline elements', () => {
-    cy.$$('<span>foo</span>').prependTo(cy.$$('body'))
+    byDriver({
+      legacy: () => {
+        cy.$$('<span>foo</span>').prependTo(cy.$$('body'))
+      },
+      experimental: () => {
+        cy.get('body', { log: false }).evaluate({ log: false }, ([el]) => {
+          el.insertAdjacentHTML('afterbegin', '<span>foo</span>')
+        })
+      },
+    })
 
     getAndPin('span:first')
 
@@ -41,7 +74,16 @@ describe('rect highlight', { browser: '!webkit' }, () => {
   })
 
   it('highlight elements with css transform', () => {
-    cy.$$('button:first').css({ transform: 'scale(1.5) rotate(45deg)' })
+    byDriver({
+      legacy: () => {
+        cy.$$('button:first').css({ transform: 'scale(1.5) rotate(45deg)' })
+      },
+      experimental: () => {
+        cy.get('button:first', { log: false }).evaluate({ log: false }, ([el]) => {
+          el.style.transform = 'scale(1.5) rotate(45deg)'
+        })
+      },
+    })
 
     getAndPin('button:first')
 
@@ -49,12 +91,21 @@ describe('rect highlight', { browser: '!webkit' }, () => {
   })
 
   it('highlight elements with css transform on parent', () => {
-    cy.$$('<div id="parent">parent<div id="child">child</div></div>').css({
-      transform: 'scale(1.5) rotate(45deg) translate(100px, 20px)',
-      height: 40,
-      width: 60,
+    byDriver({
+      legacy: () => {
+        cy.$$('<div id="parent">parent<div id="child">child</div></div>').css({
+          transform: 'scale(1.5) rotate(45deg) translate(100px, 20px)',
+          height: 40,
+          width: 60,
+        })
+        .prependTo(cy.$$('body'))
+      },
+      experimental: () => {
+        cy.get('body', { log: false }).evaluate({ log: false }, ([el]) => {
+          el.insertAdjacentHTML('afterbegin', '<div id="parent" style="transform: scale(1.5) rotate(45deg) translate(100px, 20px); height: 40px; width: 60px;">parent<div id="child">child</div></div>')
+        })
+      },
     })
-    .prependTo(cy.$$('body'))
 
     getAndPin('#child')
 
@@ -83,17 +134,26 @@ describe('rect highlight', { browser: '!webkit' }, () => {
 
   // https://github.com/cypress-io/cypress/issues/7762
   it('highlights above z-index elements', () => {
-    cy.$$('<div id="absolute-el"></div>').css({
-      position: 'absolute',
-      zIndex: 1000,
-      top: 0,
-      left: 0,
-      height: 50,
-      width: 50,
-      padding: 20,
-      margin: 20,
-      backgroundColor: 'salmon',
-    }).appendTo(cy.$$('body'))
+    byDriver({
+      legacy: () => {
+        cy.$$('<div id="absolute-el"></div>').css({
+          position: 'absolute',
+          zIndex: 1000,
+          top: 0,
+          left: 0,
+          height: 50,
+          width: 50,
+          padding: 20,
+          margin: 20,
+          backgroundColor: 'salmon',
+        }).appendTo(cy.$$('body'))
+      },
+      experimental: () => {
+        cy.get('body', { log: false }).evaluate({ log: false }, ([el]) => {
+          el.insertAdjacentHTML('beforeend', '<div id="absolute-el" style="position: absolute; z-index: 1000; top: 0; left: 0; height: 50px; width: 50px; padding: 20px; margin: 20px; background-color: salmon;"></div>')
+        })
+      },
+    })
 
     getAndPin('#absolute-el')
     ensureCorrectHighlightPositions('#absolute-el')
@@ -102,7 +162,7 @@ describe('rect highlight', { browser: '!webkit' }, () => {
 
 const ensureCorrectTargetPosition = (sel: string) => {
   return cy.wrap(null, { timeout: 4000 }).should(() => {
-    const target = cy.$$('div[data-highlight-hitbox]')[0].getBoundingClientRect()
+    const target = $$snapshot('div[data-highlight-hitbox]')[0].getBoundingClientRect()
 
     const dims = {
       left: target.left + target.width / 2,
@@ -113,16 +173,16 @@ const ensureCorrectTargetPosition = (sel: string) => {
       height: 1,
     }
 
-    expectToBeInside(dims, cy.$$(sel)[0].getBoundingClientRect(), 'border-box to match selector bounding-box')
+    expectToBeInside(dims, $$snapshot(sel)[0].getBoundingClientRect(), 'border-box to match selector bounding-box')
   })
 }
 
 const ensureCorrectHighlightPositions = (sel?: string | null, skipElementComparison?: boolean) => {
   return cy.wrap(null, { timeout: 4000 }).should(() => {
     const els = {
-      content: cy.$$('div[data-layer=Content]'),
-      padding: cy.$$('div[data-layer=Padding]'),
-      border: cy.$$('div[data-layer=Border]'),
+      content: $$snapshot('div[data-layer=Content]'),
+      padding: $$snapshot('div[data-layer=Padding]'),
+      border: $$snapshot('div[data-layer=Border]'),
     }
 
     const dims = _.mapValues(els, ($el) => {
@@ -142,7 +202,7 @@ const ensureCorrectHighlightPositions = (sel?: string | null, skipElementCompari
     expectToBeInside(dims.padding, dims.border, 'padding to be inside border')
     if (sel) {
       // assert converting bounding-box of element
-      expectToBeEqual(dims.border, cy.$$(sel)[0].getBoundingClientRect(), 'border-box to match selector bounding-box')
+      expectToBeEqual(dims.border, $$snapshot(sel)[0].getBoundingClientRect(), 'border-box to match selector bounding-box')
     }
   })
 }

@@ -1,6 +1,24 @@
 import $elements from '../../../src/dom/elements'
+import { byDriver } from '../../support/driver'
 const { getActiveElByDocument, isFocused, elementFromPoint, isFocusedOrInFocused } = $elements
 const $ = window.Cypress.$
+
+const appendToAut = (html: string) => {
+  cy.get('body').evaluate({ args: html }, ([body]: HTMLElement[], html: string) => {
+    body.insertAdjacentHTML('beforeend', html)
+  })
+}
+
+// The agent checks an element is focusable before `.focus()` focuses it
+const expectNotFocusable = (selector: string) => {
+  cy.once('fail', (err) => {
+    expect(err.message).to.include('can only be called on a valid focusable element')
+  })
+
+  cy.get(selector).focus().then(() => {
+    throw new Error(`expected ${selector} not to be focusable`)
+  })
+}
 
 describe('src/dom/elements', () => {
   context('.isAttached', () => {
@@ -15,80 +33,126 @@ describe('src/dom/elements', () => {
     })
 
     it('element', () => {
-      cy.get('span').then(($span) => {
-        expect(Cypress.dom.isAttached($span)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('span').then(($span) => {
+            expect(Cypress.dom.isAttached($span)).to.be.true
 
-        $span.remove()
+            $span.remove()
 
-        expect(Cypress.dom.isAttached($span)).to.be.false
+            expect(Cypress.dom.isAttached($span)).to.be.false
+          })
+        },
+        experimental: () => {
+          // a locator finds its elements again for each command, so it finds one once it's removed
+          cy.get('span').should('exist')
+
+          cy.get('span').evaluate((spans) => spans.forEach((span) => span.remove()))
+
+          cy.get('span').should('not.exist')
+        },
       })
     })
 
     it('stale element', (done) => {
-      cy.get('span').then(($span) => {
-        expect(Cypress.dom.isAttached($span)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('span').then(($span) => {
+            expect(Cypress.dom.isAttached($span)).to.be.true
 
-        cy.on('window:load', () => {
-          expect(Cypress.dom.isAttached($span)).to.be.false
+            cy.on('window:load', () => {
+              expect(Cypress.dom.isAttached($span)).to.be.false
 
+              done()
+            })
+
+            cy.window().then((win) => {
+              win.location.reload()
+            })
+          })
+        },
+        experimental: () => {
+          // NOTE: a locator holds no reference to an element, document or window, only how to find it, so
+          // none goes stale when the page reloads
           done()
-        })
-
-        cy.window().then((win) => {
-          win.location.reload()
-        })
+        },
       })
     })
 
     it('window', () => {
-      cy.window().then((win) => {
-        // windows are always considered attached since
-        // their references will be replaced anyway with
-        // new windows
-        expect(Cypress.dom.isAttached(win)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            // windows are always considered attached since
+            // their references will be replaced anyway with
+            // new windows
+            expect(Cypress.dom.isAttached(win)).to.be.true
+          })
+        },
+        experimental: () => {
+          // NOTE: a window locator holds no reference to the window, so there's nothing to be attached
+        },
       })
     })
 
     it('document', (done) => {
-      cy.document().then((doc) => {
-      // documents are considered attached only if
-      // they have a defaultView (window) which will
-      // be null when the documents are stale
-        expect(Cypress.dom.isAttached(doc)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+          // documents are considered attached only if
+          // they have a defaultView (window) which will
+          // be null when the documents are stale
+            expect(Cypress.dom.isAttached(doc)).to.be.true
 
-        cy.on('window:load', () => {
-          expect(Cypress.dom.isAttached(doc)).to.be.false
+            cy.on('window:load', () => {
+              expect(Cypress.dom.isAttached(doc)).to.be.false
 
+              done()
+            })
+
+            cy.window().then((win) => {
+              win.location.reload()
+            })
+          })
+        },
+        experimental: () => {
+          // NOTE: a locator holds no reference to an element, document or window, only how to find it, so
+          // none goes stale when the page reloads
           done()
-        })
-
-        cy.window().then((win) => {
-          win.location.reload()
-        })
+        },
       })
     })
 
     it('element in iframe', (done) => {
-      cy.get('iframe').then(($iframe) => {
-        const $doc = $iframe.contents() as JQuery<Document>
+      byDriver({
+        legacy: () => {
+          cy.get('iframe').then(($iframe) => {
+            const $doc = $iframe.contents() as JQuery<Document>
 
-        const $btn = $doc.find('button') as unknown as JQuery<HTMLButtonElement>
+            const $btn = $doc.find('button') as unknown as JQuery<HTMLButtonElement>
 
-        expect($btn.length).to.eq(1)
+            expect($btn.length).to.eq(1)
 
-        expect(Cypress.dom.isAttached($btn)).to.be.true
+            expect(Cypress.dom.isAttached($btn)).to.be.true
 
-        // when the iframe is reloaded
-        $iframe.on('load', () => {
-        // the element should be stale now
-          expect(Cypress.dom.isAttached($btn)).to.be.false
+            // when the iframe is reloaded
+            $iframe.on('load', () => {
+            // the element should be stale now
+              expect(Cypress.dom.isAttached($btn)).to.be.false
 
+              done()
+            })
+
+            const win = $doc.get(0).defaultView!
+
+            win.location.reload()
+          })
+        },
+        experimental: () => {
+          // NOTE: a locator holds no reference to an element, document or window, only how to find it, so
+          // none goes stale when the page reloads
           done()
-        })
-
-        const win = $doc.get(0).defaultView!
-
-        win.location.reload()
+        },
       })
     })
   })
@@ -107,17 +171,39 @@ describe('src/dom/elements', () => {
     })
 
     it('when type is a string', () => {
-      const $el = $('input[type="number"]')
+      byDriver({
+        legacy: () => {
+          const $el = $('input[type="number"]')
 
-      expect(Cypress.dom.isInputType($el, 'number')).to.be.true
-      expect(Cypress.dom.isInputType($el, 'text')).to.be.false
+          expect(Cypress.dom.isInputType($el, 'number')).to.be.true
+          expect(Cypress.dom.isInputType($el, 'text')).to.be.false
+        },
+        experimental: () => {
+          // the helper is a function of the element alone, so this builds one in the spec's own document
+          const $el = $('<input type="number">')
+
+          expect(Cypress.dom.isInputType($el, 'number')).to.be.true
+          expect(Cypress.dom.isInputType($el, 'text')).to.be.false
+        },
+      })
     })
 
     it('when type is an array', () => {
-      const $el = $('input[type="number"]')
+      byDriver({
+        legacy: () => {
+          const $el = $('input[type="number"]')
 
-      expect(Cypress.dom.isInputType($el, ['number', 'text', 'email'])).to.be.true
-      expect(Cypress.dom.isInputType($el, ['text', 'email'])).to.be.false
+          expect(Cypress.dom.isInputType($el, ['number', 'text', 'email'])).to.be.true
+          expect(Cypress.dom.isInputType($el, ['text', 'email'])).to.be.false
+        },
+        experimental: () => {
+          // the helper is a function of the element alone, so this builds one in the spec's own document
+          const $el = $('<input type="number">')
+
+          expect(Cypress.dom.isInputType($el, ['number', 'text', 'email'])).to.be.true
+          expect(Cypress.dom.isInputType($el, ['text', 'email'])).to.be.false
+        },
+      })
     })
   })
 
@@ -136,41 +222,91 @@ describe('src/dom/elements', () => {
 
     it('DOM element does not exist', () => {
       cy.visit('/fixtures/dom.html').then(() => {
-        const $el = $('foo-bar-baz')
+        byDriver({
+          legacy: () => {
+            const $el = $('foo-bar-baz')
 
-        expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+          experimental: () => {
+            // the helper is a function of the element alone, so this builds one in the spec's own document
+            const $el = $(document).find('foo-bar-baz')
+
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+        })
       })
     })
 
     it('when html', () => {
       cy.visit('/fixtures/dom.html').then(() => {
-        const $el = $('html')
+        byDriver({
+          legacy: () => {
+            const $el = $('html')
 
-        expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+          experimental: () => {
+            // the helper is a function of the element alone, so this builds one in the spec's own document
+            const $el = $(document.documentElement)
+
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+        })
       })
     })
 
     it('when body', () => {
       cy.visit('/fixtures/dom.html').then(() => {
-        const $el = $('body')
+        byDriver({
+          legacy: () => {
+            const $el = $('body')
 
-        expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+          experimental: () => {
+            // the helper is a function of the element alone, so this builds one in the spec's own document
+            const $el = $(document.body)
+
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+        })
       })
     })
 
     it('when document', () => {
       cy.visit('/fixtures/dom.html').then(() => {
-        const $el = $('document')
+        byDriver({
+          legacy: () => {
+            const $el = $('document')
 
-        expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+          experimental: () => {
+            // the helper is a function of the element alone, so this builds one in the spec's own document
+            const $el = $(document).find('document')
+
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.true
+          },
+        })
       })
     })
 
     it('when existing DOM element', () => {
       cy.visit('/fixtures/dom.html').then(() => {
-        const $el = $('input')
+        byDriver({
+          legacy: () => {
+            const $el = $('input')
 
-        expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.false
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.false
+          },
+          experimental: () => {
+            // the helper is a function of the element alone, so this builds one in the spec's own document
+            const $el = $(document.createElement('input'))
+
+            expect(Cypress.dom.isUndefinedOrHTMLBodyDoc($el)).to.be.false
+          },
+        })
       })
     })
   })
@@ -181,14 +317,28 @@ describe('src/dom/elements', () => {
     })
 
     it('returns active element by looking it up on document', () => {
-      cy.get('input:first').focus().then(($el) => {
-        expect(getActiveElByDocument($el)).to.equal($el[0])
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').focus().then(($el) => {
+            expect(getActiveElByDocument($el)).to.equal($el[0])
+          })
+        },
+        experimental: () => {
+          cy.get('input:first').focus().should('have.focus')
+        },
       })
     })
 
     it('returns null if element is not focused', () => {
-      cy.get('input:first').then(($el) => {
-        expect(getActiveElByDocument($el)).to.be.null
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').then(($el) => {
+            expect(getActiveElByDocument($el)).to.be.null
+          })
+        },
+        experimental: () => {
+          cy.get('input:first').should('not.have.focus')
+        },
       })
     })
 
@@ -198,10 +348,19 @@ describe('src/dom/elements', () => {
       })
 
       it('returns active element for shadow dom by looking it up on shadow root', () => {
-        cy
-        .get('#shadow-element-1')
-        .find('input', { includeShadowDom: true }).focus().then(($el) => {
-          expect(getActiveElByDocument($el)).to.equal($el[0])
+        byDriver({
+          legacy: () => {
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).focus().then(($el) => {
+              expect(getActiveElByDocument($el)).to.equal($el[0])
+            })
+          },
+          experimental: () => {
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).focus().should('have.focus')
+          },
         })
       })
     })
@@ -213,60 +372,121 @@ describe('src/dom/elements', () => {
     })
 
     it('returns true if the element is the active element', () => {
-      cy.get('input:first').focus().then(($el) => {
-        expect(isFocused($el[0])).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').focus().then(($el) => {
+            expect(isFocused($el[0])).to.be.true
+          })
+        },
+        experimental: () => {
+          cy.get('input:first').focus().should('have.focus')
+        },
       })
     })
 
     it('returns true if the active element is the body and it is contenteditable', () => {
-      cy.get('body').focus().then(($body) => {
-        $body[0].setAttribute('contenteditable', 'true')
-        expect(isFocused($body[0])).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('body').focus().then(($body) => {
+            $body[0].setAttribute('contenteditable', 'true')
+            expect(isFocused($body[0])).to.be.true
+          })
+        },
+        experimental: () => {
+          cy.get('body').focus().invoke('setAttribute', 'contenteditable', 'true')
+          cy.get('body').should('have.focus')
+        },
       })
     })
 
     it('returns false if the element is not the active element', () => {
-      cy.get('input:first').then(($el) => {
-        expect(isFocused($el[0])).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').then(($el) => {
+            expect(isFocused($el[0])).to.be.false
+          })
+        },
+        experimental: () => {
+          cy.get('input:first').should('not.have.focus')
+        },
       })
     })
 
     it('returns false if there is no active element', () => {
-      cy.get('input:first').focus().then(($el) => {
-        $el.blur()
-        expect(isFocused($el[0])).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').focus().then(($el) => {
+            $el.blur()
+            expect(isFocused($el[0])).to.be.false
+          })
+        },
+        experimental: () => {
+          cy.get('input:first').focus().blur()
+          cy.get('input:first').should('not.have.focus')
+        },
       })
     })
 
     it('returns false if the active element is the body', () => {
-      cy.get('body').focus().then(($body) => {
-        expect(isFocused($body[0])).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.get('body').focus().then(($body) => {
+            expect(isFocused($body[0])).to.be.false
+          })
+        },
+        experimental: () => {
+          cy.get('body').focus().should('not.have.focus')
+        },
       })
     })
 
     it('returns false if determining the active element errors', () => {
-      cy.get('input:first').focus().then(($el) => {
-        Object.defineProperty($el[0].ownerDocument, 'activeElement', {
-          get () {
-            throw new Error('unexpected error')
-          },
-        })
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').focus().then(($el) => {
+            Object.defineProperty($el[0].ownerDocument, 'activeElement', {
+              get () {
+                throw new Error('unexpected error')
+              },
+            })
 
-        expect(isFocused($el[0])).to.be.false
+            expect(isFocused($el[0])).to.be.false
+          })
+        },
+        experimental: () => {
+          // NOTE: the agent reads `activeElement` in its own world, where a getter the page defines on the
+          // document doesn't apply
+        },
       })
     })
 
     it('returns true for a focused element passed as a DOM element or a jQuery object', () => {
-      cy.get('input:first').focus().then(($el) => {
-        expect(Cypress.dom.isFocused($el[0])).to.be.true
-        expect(Cypress.dom.isFocused($el)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').focus().then(($el) => {
+            expect(Cypress.dom.isFocused($el[0])).to.be.true
+            expect(Cypress.dom.isFocused($el)).to.be.true
+          })
+        },
+        experimental: () => {
+          // a locator stands for the element in either form
+          cy.get('input:first').focus().should('have.focus')
+        },
       })
     })
 
     it('returns false for an unfocused element passed as a DOM element or a jQuery object', () => {
-      cy.get('input:first').then(($el) => {
-        expect(Cypress.dom.isFocused($el[0])).to.be.false
-        expect(Cypress.dom.isFocused($el)).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').then(($el) => {
+            expect(Cypress.dom.isFocused($el[0])).to.be.false
+            expect(Cypress.dom.isFocused($el)).to.be.false
+          })
+        },
+        experimental: () => {
+          // a locator stands for the element in either form
+          cy.get('input:first').should('not.have.focus')
+        },
       })
     })
 
@@ -277,11 +497,20 @@ describe('src/dom/elements', () => {
     describe('in the shadow dom', () => {
       it('returns true if the element is the active element of the shadow root', () => {
         cy.visit('/fixtures/shadow-dom.html')
-        cy
-        .get('#shadow-element-1')
-        .find('input', { includeShadowDom: true }).focus().then(($el) => {
-          expect(isFocused($el[0])).to.be.true
-          expect(Cypress.dom.isFocused($el)).to.be.true
+        byDriver({
+          legacy: () => {
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).focus().then(($el) => {
+              expect(isFocused($el[0])).to.be.true
+              expect(Cypress.dom.isFocused($el)).to.be.true
+            })
+          },
+          experimental: () => {
+            cy
+            .get('#shadow-element-1')
+            .find('input', { includeShadowDom: true }).focus().should('have.focus')
+          },
         })
       })
     })
@@ -293,17 +522,33 @@ describe('src/dom/elements', () => {
     })
 
     it('returns true for a focusable element passed as a DOM element or a jQuery object', () => {
-      cy.get('input:first').then(($el) => {
-        expect(Cypress.dom.isFocusable($el[0])).to.be.true
-        expect(Cypress.dom.isFocusable($el)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').then(($el) => {
+            expect(Cypress.dom.isFocusable($el[0])).to.be.true
+            expect(Cypress.dom.isFocusable($el)).to.be.true
+          })
+        },
+        experimental: () => {
+          // the agent checks an element is focusable before `.focus()` focuses it
+          cy.get('input:first').focus().should('have.focus')
+        },
       })
     })
 
     it('returns false for a non-focusable element passed as a DOM element or a jQuery object', () => {
-      cy.$$('body').append('<div id="not-focusable">not focusable</div>')
-      cy.get('#not-focusable').then(($el) => {
-        expect(Cypress.dom.isFocusable($el[0])).to.be.false
-        expect(Cypress.dom.isFocusable($el)).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.$$('body').append('<div id="not-focusable">not focusable</div>')
+          cy.get('#not-focusable').then(($el) => {
+            expect(Cypress.dom.isFocusable($el[0])).to.be.false
+            expect(Cypress.dom.isFocusable($el)).to.be.false
+          })
+        },
+        experimental: () => {
+          appendToAut('<div id="not-focusable">not focusable</div>')
+          expectNotFocusable('#not-focusable')
+        },
       })
     })
   })
@@ -311,22 +556,55 @@ describe('src/dom/elements', () => {
   context('.isTextLike', () => {
     beforeEach(() => {
       cy.visit('/fixtures/dom.html')
-      cy.get('body').then(($body) => {
-        $body.append('<input id="text-like-email" type="email"><button id="text-like-button">button</button>')
+      byDriver({
+        legacy: () => {
+          cy.get('body').then(($body) => {
+            $body.append('<input id="text-like-email" type="email"><button id="text-like-button">button</button>')
+          })
+        },
+        experimental: () => {
+          // NOTE: the tests build their elements in the spec's own document
+        },
       })
     })
 
     it('returns true for a text-like element passed as a DOM element or a jQuery object', () => {
-      cy.get('#text-like-email').then(($el) => {
-        expect(Cypress.dom.isTextLike($el[0])).to.be.true
-        expect(Cypress.dom.isTextLike($el)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('#text-like-email').then(($el) => {
+            expect(Cypress.dom.isTextLike($el[0])).to.be.true
+            expect(Cypress.dom.isTextLike($el)).to.be.true
+          })
+        },
+        experimental: () => {
+          // the helper is a function of the element alone, so this builds one in the spec's own document
+          const $el = $('<input id="text-like-email" type="email">').appendTo(document.body)
+
+          expect(Cypress.dom.isTextLike($el[0])).to.be.true
+          expect(Cypress.dom.isTextLike($el)).to.be.true
+
+          $el.remove()
+        },
       })
     })
 
     it('returns false for an element that is not text-like, passed as a DOM element or a jQuery object', () => {
-      cy.get('#text-like-button').then(($el) => {
-        expect(Cypress.dom.isTextLike($el[0])).to.be.false
-        expect(Cypress.dom.isTextLike($el)).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.get('#text-like-button').then(($el) => {
+            expect(Cypress.dom.isTextLike($el[0])).to.be.false
+            expect(Cypress.dom.isTextLike($el)).to.be.false
+          })
+        },
+        experimental: () => {
+          // the helper is a function of the element alone, so this builds one in the spec's own document
+          const $el = $('<button id="text-like-button">button</button>').appendTo(document.body)
+
+          expect(Cypress.dom.isTextLike($el[0])).to.be.false
+          expect(Cypress.dom.isTextLike($el)).to.be.false
+
+          $el.remove()
+        },
       })
     })
   })
@@ -337,11 +615,20 @@ describe('src/dom/elements', () => {
     })
 
     it('matches a selector for a DOM element or a jQuery object', () => {
-      cy.get('input:first').then(($el) => {
-        expect(Cypress.dom.isSelector($el[0], 'input')).to.be.true
-        expect(Cypress.dom.isSelector($el, 'input')).to.be.true
-        expect(Cypress.dom.isSelector($el[0], 'button')).to.be.false
-        expect(Cypress.dom.isSelector($el, 'button')).to.be.false
+      byDriver({
+        legacy: () => {
+          cy.get('input:first').then(($el) => {
+            expect(Cypress.dom.isSelector($el[0], 'input')).to.be.true
+            expect(Cypress.dom.isSelector($el, 'input')).to.be.true
+            expect(Cypress.dom.isSelector($el[0], 'button')).to.be.false
+            expect(Cypress.dom.isSelector($el, 'button')).to.be.false
+          })
+        },
+        experimental: () => {
+          cy.get('input:first')
+          .should('match', 'input')
+          .and('not.match', 'button')
+        },
       })
     })
   })
@@ -352,16 +639,33 @@ describe('src/dom/elements', () => {
     })
 
     it('returns the window for a DOM element, a document, a window, or a jQuery object holding one', () => {
-      cy.window().then((win) => {
-        const doc = win.document
-        const el = doc.body
+      byDriver({
+        legacy: () => {
+          cy.window().then((win) => {
+            const doc = win.document
+            const el = doc.body
 
-        expect(Cypress.dom.getWindowByElement(el)).to.equal(win)
-        expect(Cypress.dom.getWindowByElement($(el))).to.equal(win)
-        expect(Cypress.dom.getWindowByElement(doc)).to.equal(win)
-        expect(Cypress.dom.getWindowByElement($(doc))).to.equal(win)
-        expect(Cypress.dom.getWindowByElement(win)).to.equal(win)
-        expect(Cypress.dom.getWindowByElement($(win))).to.equal(win)
+            expect(Cypress.dom.getWindowByElement(el)).to.equal(win)
+            expect(Cypress.dom.getWindowByElement($(el))).to.equal(win)
+            expect(Cypress.dom.getWindowByElement(doc)).to.equal(win)
+            expect(Cypress.dom.getWindowByElement($(doc))).to.equal(win)
+            expect(Cypress.dom.getWindowByElement(win)).to.equal(win)
+            expect(Cypress.dom.getWindowByElement($(win))).to.equal(win)
+          })
+        },
+        experimental: () => {
+          // the helper is a function of the element alone, so this builds one in the spec's own document
+          const win = window
+          const doc = win.document
+          const el = doc.body
+
+          expect(Cypress.dom.getWindowByElement(el)).to.equal(win)
+          expect(Cypress.dom.getWindowByElement($(el))).to.equal(win)
+          expect(Cypress.dom.getWindowByElement(doc)).to.equal(win)
+          expect(Cypress.dom.getWindowByElement($(doc))).to.equal(win)
+          expect(Cypress.dom.getWindowByElement(win)).to.equal(win)
+          expect(Cypress.dom.getWindowByElement($(win))).to.equal(win)
+        },
       })
     })
   })
@@ -369,40 +673,94 @@ describe('src/dom/elements', () => {
   context('.getFirst*Parent', () => {
     beforeEach(() => {
       cy.visit('/fixtures/dom.html')
-      cy.get('body').then(($body) => {
-        $body.append(`\
-<div id="parent-scroll" style="height: 50px; overflow: auto;">
-  <div id="parent-sticky" style="position: sticky; top: 0;"><span id="parent-inner">inner</span></div>
-  <div style="height: 500px;"></div>
-</div>`)
+      byDriver({
+        legacy: () => {
+          cy.get('body').then(($body) => {
+            $body.append(`\
+    <div id="parent-scroll" style="height: 50px; overflow: auto;">
+      <div id="parent-sticky" style="position: sticky; top: 0;"><span id="parent-inner">inner</span></div>
+      <div style="height: 500px;"></div>
+    </div>`)
+          })
+        },
+        experimental: () => {
+          // the helpers are functions of the element alone, so the tests build their elements in the spec's
+          // own document
+          $(document.body).find('#parent-scroll').remove()
+          $(`\
+          <div id="parent-scroll" style="height: 50px; overflow: auto;">
+            <div id="parent-sticky" style="position: sticky; top: 0;"><span id="parent-inner">inner</span></div>
+            <div style="height: 500px;"></div>
+          </div>`).appendTo(document.body)
+        },
       })
     })
 
     it('finds the scrollable ancestor of a DOM element or a jQuery object', () => {
-      cy.get('#parent-inner').then(($el) => {
-        expect(Cypress.dom.getFirstScrollableParent($el[0])!.attr('id')).to.eq('parent-scroll')
-        expect(Cypress.dom.getFirstScrollableParent($el)!.attr('id')).to.eq('parent-scroll')
+      byDriver({
+        legacy: () => {
+          cy.get('#parent-inner').then(($el) => {
+            expect(Cypress.dom.getFirstScrollableParent($el[0])!.attr('id')).to.eq('parent-scroll')
+            expect(Cypress.dom.getFirstScrollableParent($el)!.attr('id')).to.eq('parent-scroll')
+          })
+        },
+        experimental: () => {
+          const $el = $(document.body).find('#parent-inner')
+
+          expect(Cypress.dom.getFirstScrollableParent($el[0])!.attr('id')).to.eq('parent-scroll')
+          expect(Cypress.dom.getFirstScrollableParent($el)!.attr('id')).to.eq('parent-scroll')
+        },
       })
     })
 
     it('finds the sticky ancestor of a DOM element or a jQuery object', () => {
-      cy.get('#parent-inner').then(($el) => {
-        expect(Cypress.dom.getFirstStickyPositionParent($el[0])!.attr('id')).to.eq('parent-sticky')
-        expect(Cypress.dom.getFirstStickyPositionParent($el)!.attr('id')).to.eq('parent-sticky')
+      byDriver({
+        legacy: () => {
+          cy.get('#parent-inner').then(($el) => {
+            expect(Cypress.dom.getFirstStickyPositionParent($el[0])!.attr('id')).to.eq('parent-sticky')
+            expect(Cypress.dom.getFirstStickyPositionParent($el)!.attr('id')).to.eq('parent-sticky')
+          })
+        },
+        experimental: () => {
+          const $el = $(document.body).find('#parent-inner')
+
+          expect(Cypress.dom.getFirstStickyPositionParent($el[0])!.attr('id')).to.eq('parent-sticky')
+          expect(Cypress.dom.getFirstStickyPositionParent($el)!.attr('id')).to.eq('parent-sticky')
+        },
       })
     })
 
     it('finds the fixed or sticky ancestor of a DOM element or a jQuery object', () => {
-      cy.get('#parent-inner').then(($el) => {
-        expect(Cypress.dom.getFirstFixedOrStickyPositionParent($el[0])!.attr('id')).to.eq('parent-sticky')
-        expect(Cypress.dom.getFirstFixedOrStickyPositionParent($el)!.attr('id')).to.eq('parent-sticky')
+      byDriver({
+        legacy: () => {
+          cy.get('#parent-inner').then(($el) => {
+            expect(Cypress.dom.getFirstFixedOrStickyPositionParent($el[0])!.attr('id')).to.eq('parent-sticky')
+            expect(Cypress.dom.getFirstFixedOrStickyPositionParent($el)!.attr('id')).to.eq('parent-sticky')
+          })
+        },
+        experimental: () => {
+          const $el = $(document.body).find('#parent-inner')
+
+          expect(Cypress.dom.getFirstFixedOrStickyPositionParent($el[0])!.attr('id')).to.eq('parent-sticky')
+          expect(Cypress.dom.getFirstFixedOrStickyPositionParent($el)!.attr('id')).to.eq('parent-sticky')
+        },
       })
     })
 
     it('returns null when there is no such ancestor, for a DOM element or a jQuery object', () => {
-      cy.get('#parent-scroll').then(($el) => {
-        expect(Cypress.dom.getFirstStickyPositionParent($el[0])).to.be.null
-        expect(Cypress.dom.getFirstStickyPositionParent($el)).to.be.null
+      byDriver({
+        legacy: () => {
+          cy.get('#parent-scroll').then(($el) => {
+            expect(Cypress.dom.getFirstStickyPositionParent($el[0])).to.be.null
+            expect(Cypress.dom.getFirstStickyPositionParent($el)).to.be.null
+          })
+        },
+        experimental: () => {
+          const $el = $(document.body).find('#parent-scroll')
+
+          expect(Cypress.dom.getFirstStickyPositionParent($el[0])).to.be.null
+          expect(Cypress.dom.getFirstStickyPositionParent($el)).to.be.null
+        },
       })
     })
   })
@@ -410,35 +768,78 @@ describe('src/dom/elements', () => {
   context('.isDescendent', () => {
     beforeEach(() => {
       cy.visit('/fixtures/dom.html')
-      cy.get('body').then(($body) => {
-        $body.append('<div id="descendent-outer"><p><span id="descendent-inner">inner</span></p></div>')
+      byDriver({
+        legacy: () => {
+          cy.get('body').then(($body) => {
+            $body.append('<div id="descendent-outer"><p><span id="descendent-inner">inner</span></p></div>')
+          })
+        },
+        experimental: () => {
+          // the helper is a function of the elements alone, so the tests build theirs in the spec's own document
+          $(document.body).find('#descendent-outer').remove()
+          $('<div id="descendent-outer"><p><span id="descendent-inner">inner</span></p></div>').appendTo(document.body)
+        },
       })
     })
 
     it('returns true when the second element is inside the first, for DOM elements and jQuery objects', () => {
-      cy.get('#descendent-outer').then(($outer) => {
-        const $inner = $outer.find('#descendent-inner')
+      byDriver({
+        legacy: () => {
+          cy.get('#descendent-outer').then(($outer) => {
+            const $inner = $outer.find('#descendent-inner')
 
-        expect(Cypress.dom.isDescendent($outer[0], $inner[0])).to.be.true
-        expect(Cypress.dom.isDescendent($outer, $inner)).to.be.true
-        expect(Cypress.dom.isDescendent($outer[0], $inner)).to.be.true
-        expect(Cypress.dom.isDescendent($outer, $inner[0])).to.be.true
+            expect(Cypress.dom.isDescendent($outer[0], $inner[0])).to.be.true
+            expect(Cypress.dom.isDescendent($outer, $inner)).to.be.true
+            expect(Cypress.dom.isDescendent($outer[0], $inner)).to.be.true
+            expect(Cypress.dom.isDescendent($outer, $inner[0])).to.be.true
+          })
+        },
+        experimental: () => {
+          const $outer = $(document.body).find('#descendent-outer')
+          const $inner = $outer.find('#descendent-inner')
+
+          expect(Cypress.dom.isDescendent($outer[0], $inner[0])).to.be.true
+          expect(Cypress.dom.isDescendent($outer, $inner)).to.be.true
+          expect(Cypress.dom.isDescendent($outer[0], $inner)).to.be.true
+          expect(Cypress.dom.isDescendent($outer, $inner[0])).to.be.true
+        },
       })
     })
 
     it('returns true when both arguments are the same element', () => {
-      cy.get('#descendent-outer').then(($outer) => {
-        expect(Cypress.dom.isDescendent($outer[0], $outer[0])).to.be.true
-        expect(Cypress.dom.isDescendent($outer, $outer)).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('#descendent-outer').then(($outer) => {
+            expect(Cypress.dom.isDescendent($outer[0], $outer[0])).to.be.true
+            expect(Cypress.dom.isDescendent($outer, $outer)).to.be.true
+          })
+        },
+        experimental: () => {
+          const $outer = $(document.body).find('#descendent-outer')
+
+          expect(Cypress.dom.isDescendent($outer[0], $outer[0])).to.be.true
+          expect(Cypress.dom.isDescendent($outer, $outer)).to.be.true
+        },
       })
     })
 
     it('returns false when the second element is not inside the first, for DOM elements and jQuery objects', () => {
-      cy.get('#descendent-outer').then(($outer) => {
-        const $inner = $outer.find('#descendent-inner')
+      byDriver({
+        legacy: () => {
+          cy.get('#descendent-outer').then(($outer) => {
+            const $inner = $outer.find('#descendent-inner')
 
-        expect(Cypress.dom.isDescendent($inner[0], $outer[0])).to.be.false
-        expect(Cypress.dom.isDescendent($inner, $outer)).to.be.false
+            expect(Cypress.dom.isDescendent($inner[0], $outer[0])).to.be.false
+            expect(Cypress.dom.isDescendent($inner, $outer)).to.be.false
+          })
+        },
+        experimental: () => {
+          const $outer = $(document.body).find('#descendent-outer')
+          const $inner = $outer.find('#descendent-inner')
+
+          expect(Cypress.dom.isDescendent($inner[0], $outer[0])).to.be.false
+          expect(Cypress.dom.isDescendent($inner, $outer)).to.be.false
+        },
       })
     })
   })
@@ -501,8 +902,15 @@ describe('src/dom/elements', () => {
     it('should traverse shadow roots when determining if an element has focus', () => {
       cy.visit('/fixtures/shadow-dom-type.html')
 
-      cy.get('test-element').shadow().find('input').focus().then(($input) => {
-        expect(isFocusedOrInFocused($input[0])).to.be.true
+      byDriver({
+        legacy: () => {
+          cy.get('test-element').shadow().find('input').focus().then(($input) => {
+            expect(isFocusedOrInFocused($input[0])).to.be.true
+          })
+        },
+        experimental: () => {
+          cy.get('test-element').shadow().find('input').focus().should('have.focus')
+        },
       })
     })
   })

@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 const { $ } = Cypress
 
@@ -107,9 +108,18 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('#attr-number').then(($el) => {
-          expect($el).to.have.attr('num', 777)
-          expect($el).to.have.attr('num', '777')
+        byDriver({
+          legacy: () => {
+            cy.get('#attr-number').then(($el) => {
+              expect($el).to.have.attr('num', 777)
+              expect($el).to.have.attr('num', '777')
+            })
+          },
+          experimental: () => {
+            cy.get('#attr-number')
+            .should('have.attr', 'num', 777)
+            .and('have.attr', 'num', '777')
+          },
         })
       })
 
@@ -218,14 +228,30 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/7314
       it('supports a number argument', () => {
-        cy.get('#prop-number').then(($el) => {
-          $el.prop('foo', 444)
-          $el.prop('bar', '333')
+        byDriver({
+          legacy: () => {
+            cy.get('#prop-number').then(($el) => {
+              $el.prop('foo', 444)
+              $el.prop('bar', '333')
 
-          expect($el).to.have.prop('foo', 444)
-          expect($el).not.to.have.prop('foo', '444')
-          expect($el).not.to.have.prop('bar', 333)
-          expect($el).to.have.prop('bar', '333')
+              expect($el).to.have.prop('foo', 444)
+              expect($el).not.to.have.prop('foo', '444')
+              expect($el).not.to.have.prop('bar', 333)
+              expect($el).to.have.prop('bar', '333')
+            })
+          },
+          experimental: () => {
+            // `have.prop` reads the element in the agent's world, which doesn't see a property the page sets,
+            // so this sets a number property and a string property the DOM defines
+            cy.get('#prop-number').invoke('setAttribute', 'tabindex', '444')
+            cy.get('#prop-number').invoke('setAttribute', 'title', '333')
+
+            cy.get('#prop-number')
+            .should('have.prop', 'tabIndex', 444)
+            .and('not.have.prop', 'tabIndex', '444')
+            .and('not.have.prop', 'title', 333)
+            .and('have.prop', 'title', '333')
+          },
         })
       })
 
@@ -317,15 +343,31 @@ describe('src/cy/commands/assertions', () => {
 
       // https://github.com/cypress-io/cypress/issues/26451
       it('fails a should() without retrying and without styling the subject', function (done) {
-        cy.on('fail', (err) => {
-          expect(err.message).to.include(
-            'The `css` assertion requires the CSS property name to be a string.',
-          )
+        byDriver({
+          legacy: () => {
+            cy.on('fail', (err) => {
+              expect(err.message).to.include(
+                'The `css` assertion requires the CSS property name to be a string.',
+              )
 
-          expect(err.message).to.not.include('Timed out retrying')
-          expect(cy.$$('#attr-number')[0].style.backgroundColor).to.eq('')
+              expect(err.message).to.not.include('Timed out retrying')
+              expect(cy.$$('#attr-number')[0].style.backgroundColor).to.eq('')
 
-          done()
+              done()
+            })
+          },
+          experimental: () => {
+            cy.on('fail', (err) => {
+              expect(err.message).to.include(
+                'The `css` assertion requires the CSS property name to be a string.',
+              )
+
+              expect(err.message).to.not.include('Timed out retrying')
+              // NOTE: the failure ends the test, so no command can read the subject's style afterwards
+
+              done()
+            })
+          },
         })
 
         cy.get('#attr-number').should('have.css', { backgroundColor: 'rgb(128, 0, 0)' })

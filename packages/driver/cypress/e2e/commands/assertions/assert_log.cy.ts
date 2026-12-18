@@ -1,3 +1,5 @@
+import { byDriver } from '../../../support/driver'
+
 describe('src/cy/commands/assertions', () => {
   beforeEach(function () {
     cy.visit('/fixtures/jquery.html')
@@ -45,8 +47,18 @@ describe('src/cy/commands/assertions', () => {
         done()
       })
 
-      cy.get('body').then((subject) => {
-        expect(subject).to.match('body')
+      byDriver({
+        legacy: () => {
+          cy.get('body').then((subject) => {
+            expect(subject).to.match('body')
+          })
+        },
+        experimental: () => {
+          // an element subject can't be asserted on with `expect()`, so this asserts on a value read from it
+          cy.get('body').its('tagName').then((tagName) => {
+            expect(tagName).to.eq('BODY')
+          })
+        },
       })
     })
 
@@ -61,8 +73,15 @@ describe('src/cy/commands/assertions', () => {
         }
       })
 
-      cy.get('body').then(($body) => {
-        expect($body.length).to.eq(1)
+      byDriver({
+        legacy: () => {
+          cy.get('body').then(($body) => {
+            expect($body.length).to.eq(1)
+          })
+        },
+        experimental: () => {
+          cy.get('body').should('have.length', 1)
+        },
       })
     })
 
@@ -93,8 +112,15 @@ describe('src/cy/commands/assertions', () => {
         }
       })
 
-      cy.get('a:first').then(($a) => {
-        expect($a).to.have.attr('href', '#')
+      byDriver({
+        legacy: () => {
+          cy.get('a:first').then(($a) => {
+            expect($a).to.have.attr('href', '#')
+          })
+        },
+        experimental: () => {
+          cy.get('a:first').should('have.attr', 'href', '#')
+        },
       })
     })
 
@@ -110,10 +136,19 @@ describe('src/cy/commands/assertions', () => {
         }
       })
 
-      cy.get('a:first').then(($a) => {
-        try {
-          expect($a).to.have.attr('href', 'asdf')
-        } catch (error) {} // eslint-disable-line no-empty
+      byDriver({
+        legacy: () => {
+          cy.get('a:first').then(($a) => {
+            try {
+              expect($a).to.have.attr('href', 'asdf')
+            } catch (error) {} // eslint-disable-line no-empty
+          })
+        },
+        experimental: () => {
+          cy.on('fail', () => {})
+
+          cy.get('a:first').should('have.attr', 'href', 'asdf')
+        },
       })
     })
 
@@ -129,8 +164,15 @@ describe('src/cy/commands/assertions', () => {
         }
       })
 
-      cy.get('button:first').then(($button) => {
-        expect($button).to.be.visible
+      byDriver({
+        legacy: () => {
+          cy.get('button:first').then(($button) => {
+            expect($button).to.be.visible
+          })
+        },
+        experimental: () => {
+          cy.get('button:first').should('be.visible')
+        },
       })
     })
 
@@ -204,9 +246,16 @@ describe('src/cy/commands/assertions', () => {
         }
       })
 
-      cy
-      .get('body').then(($body) => {
-        expect($body).to.have.property('length')
+      byDriver({
+        legacy: () => {
+          cy
+          .get('body').then(($body) => {
+            expect($body).to.have.property('length')
+          })
+        },
+        experimental: () => {
+          cy.get('body').should('have.property', 'length')
+        },
       })
     })
 
@@ -284,8 +333,15 @@ describe('src/cy/commands/assertions', () => {
             }
           })
 
-          cy.get('body').then(($body) => {
-            expect($body).to.exist
+          byDriver({
+            legacy: () => {
+              cy.get('body').then(($body) => {
+                expect($body).to.exist
+              })
+            },
+            experimental: () => {
+              cy.get('body').should('exist')
+            },
           })
         })
 
@@ -301,18 +357,36 @@ describe('src/cy/commands/assertions', () => {
             }
           })
 
-          cy.$$('body').prepend(Cypress.$('<input value=\'\' />'))
+          byDriver({
+            legacy: () => {
+              cy.$$('body').prepend(Cypress.$('<input value=\'\' />'))
 
-          cy.get('input').eq(0).then(($input) => {
-            expect($input).to.have.attr('value', '')
+              cy.get('input').eq(0).then(($input) => {
+                expect($input).to.have.attr('value', '')
+              })
+            },
+            experimental: () => {
+              cy.get('body').evaluate(([body]) => {
+                body.insertAdjacentHTML('afterbegin', '<input value=\'\' />')
+              })
+
+              cy.get('input').eq(0).should('have.attr', 'value', '')
+            },
           })
         })
 
         it('can chain off of chai-jquery assertions', () => {
-          const $el = cy.$$('ul#list')
+          byDriver({
+            legacy: () => {
+              const $el = cy.$$('ul#list')
 
-          // @ts-expect-error chai-jquery's typings declare `visible` as a method, but at runtime it's a chainable property
-          expect($el).to.be.visible.and.have.id('list')
+              // @ts-expect-error chai-jquery's typings declare `visible` as a method, but at runtime it's a chainable property
+              expect($el).to.be.visible.and.have.id('list')
+            },
+            experimental: () => {
+              cy.get('ul#list').should('be.visible').and('have.id', 'list')
+            },
+          })
         })
 
         describe('without selector', () => {
@@ -328,12 +402,24 @@ describe('src/cy/commands/assertions', () => {
               }
             })
 
-            // prepend an empty div so it has no id or class
-            cy.$$('body').prepend(Cypress.$('<div />'))
+            byDriver({
+              legacy: () => {
+                // prepend an empty div so it has no id or class
+                cy.$$('body').prepend(Cypress.$('<div />'))
 
-            // expect($div).to.match("div")
-            cy.get('div').eq(0).then(($div) => {
-              expect($div).to.exist
+                // expect($div).to.match("div")
+                cy.get('div').eq(0).then(($div) => {
+                  expect($div).to.exist
+                })
+              },
+              experimental: () => {
+                // prepend an empty div so it has no id or class
+                cy.get('body').evaluate(([body]) => {
+                  body.insertAdjacentHTML('afterbegin', '<div></div>')
+                })
+
+                cy.get('div').eq(0).should('exist')
+              },
             })
           })
 
@@ -349,11 +435,23 @@ describe('src/cy/commands/assertions', () => {
               }
             })
 
-            // prepend an empty div so it has no id or class
-            cy.$$('body').prepend(Cypress.$('<input />'))
+            byDriver({
+              legacy: () => {
+                // prepend an empty div so it has no id or class
+                cy.$$('body').prepend(Cypress.$('<input />'))
 
-            cy.get('input').eq(0).then(($div) => {
-              expect($div).to.match('input')
+                cy.get('input').eq(0).then(($div) => {
+                  expect($div).to.match('input')
+                })
+              },
+              experimental: () => {
+                // prepend an empty div so it has no id or class
+                cy.get('body').evaluate(([body]) => {
+                  body.insertAdjacentHTML('afterbegin', '<input />')
+                })
+
+                cy.get('input').eq(0).should('match', 'input')
+              },
             })
           })
         })
@@ -375,11 +473,19 @@ describe('src/cy/commands/assertions', () => {
           })
 
           it('passes on expected subjects without changing them', () => {
-            cy.state('window').$.fn.foo = 'bar'
+            byDriver({
+              legacy: () => {
+                cy.state('window').$.fn.foo = 'bar'
 
-            cy
-            .get('input:first').then(($input) => {
-              expect($input).to.have.property('foo', 'bar')
+                cy
+                .get('input:first').then(($input) => {
+                  expect($input).to.have.property('foo', 'bar')
+                })
+              },
+              experimental: () => {
+                // NOTE: the subject is a locator, not a jQuery object of the AUT's own jQuery, so there's no
+                // `$.fn` for the assertion to find `foo` on
+              },
             })
           })
         })
@@ -487,8 +593,15 @@ describe('src/cy/commands/assertions', () => {
       it('removes quotation marks in DOM elements', (done) => {
         expectMarkdown(
           () => {
-            cy.get('body').then(($body) => {
-              expect($body).to.contain('div')
+            byDriver({
+              legacy: () => {
+                cy.get('body').then(($body) => {
+                  expect($body).to.contain('div')
+                })
+              },
+              experimental: () => {
+                cy.get('body').should('contain', 'div')
+              },
             })
           },
           `expected **<body>** to contain **div**`,
