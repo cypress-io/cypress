@@ -3,12 +3,43 @@ import {
   attachListeners,
   attachMouseClickListeners,
   clickCommandLog,
+  defineWindowStub,
+  shouldBeCalled,
+  shouldBeCalledOnce,
+  shouldBeCalledWithCount,
   spyOnDriverSetTimeout,
 } from '../../../support/utils'
+import { byDriver } from '../../../support/driver'
 
 const { _, $ } = Cypress
 
 const attachMouseDblclickListeners = attachListeners(['dblclick'])
+
+// Calls a stub aliased `alias` 5ms after the first `eventName` event on the elements, once for the
+// events in those 5ms, as `_.throttle(stub, 5, { leading: false })` does. One call per
+// element shows they were acted on one at a time. The throttle runs in the AUT, since calls reach a
+// stub in the test asynchronously.
+const recordThrottledEvents = (selector: string, eventName: string, alias: string) => {
+  const name = `__throttled_${alias}`
+
+  defineWindowStub(name, alias)
+  cy.get(selector).evaluate({ args: { eventName, name } }, (els: HTMLElement[], args) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    els.forEach((el) => {
+      el.addEventListener(args.eventName, () => {
+        if (timer) {
+          return
+        }
+
+        timer = setTimeout(() => {
+          timer = undefined
+          window[args.name]()
+        }, 5)
+      })
+    })
+  })
+}
 
 describe('src/cy/commands/actions/dblclick', () => {
   beforeEach(() => {
@@ -17,18 +48,35 @@ describe('src/cy/commands/actions/dblclick', () => {
 
   context('#dblclick', () => {
     it('sends a dblclick event', (done) => {
-      cy.$$('#button').on('dblclick', () => {
-        done()
-      })
+      byDriver({
+        legacy: () => {
+          cy.$$('#button').on('dblclick', () => {
+            done()
+          })
 
-      cy.get('#button').dblclick()
+          cy.get('#button').dblclick()
+        },
+        experimental: () => {
+          attachMouseDblclickListeners({ button: '#button' })
+
+          cy.get('#button').dblclick()
+          cy.get('@button:dblclick').should('be.called').then(() => done())
+        },
+      })
     })
 
     it('returns the original subject', () => {
-      const $btn = cy.$$('#button')
+      byDriver({
+        legacy: () => {
+          const $btn = cy.$$('#button')
 
-      cy.get('#button').dblclick().then(($button) => {
-        expect($button[0]).to.eq($btn[0])
+          cy.get('#button').dblclick().then(($button) => {
+            expect($button[0]).to.eq($btn[0])
+          })
+        },
+        experimental: () => {
+          cy.get('#button').dblclick().should('have.id', 'button')
+        },
       })
     })
 
@@ -41,45 +89,89 @@ describe('src/cy/commands/actions/dblclick', () => {
     })
 
     it('causes first focused element to receive blur', () => {
-      let blurred = false
+      byDriver({
+        legacy: () => {
+          let blurred = false
 
-      cy.$$('input:first').blur(() => {
-        blurred = true
-      })
+          cy.$$('input:first').blur(() => {
+            blurred = true
+          })
 
-      cy
-      .get('input:first').focus()
-      .get('input:text:last').dblclick()
-      .then(() => {
-        expect(blurred).to.be.true
+          cy
+          .get('input:first').focus()
+          .get('input:text:last').dblclick()
+          .then(() => {
+            expect(blurred).to.be.true
+          })
+        },
+        experimental: () => {
+          attachListeners(['blur'])({ input: 'input:first' })
+
+          cy
+          .get('input:first').focus()
+          .get('input:text:last').dblclick()
+
+          cy.get('@input:blur').should('be.called')
+        },
       })
     })
 
     it('inserts artificial delay of 50ms', () => {
-      const setTimeout = spyOnDriverSetTimeout()
+      byDriver({
+        legacy: () => {
+          const setTimeout = spyOnDriverSetTimeout()
 
-      cy.get('#button').click().then(() => {
-        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
+          cy.get('#button').click().then(() => {
+            expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
+          })
+        },
+        experimental: () => {
+          // NOTE: the agent performs the click in the AUT, so the driver's own setTimeout, which this
+          // test spies on, isn't part of it, and the AUT sees no delay to assert
+        },
       })
     })
 
     it('can operate on a jquery collection', () => {
-      let dblclicks = 0
+      byDriver({
+        legacy: () => {
+          let dblclicks = 0
 
-      const $buttons = cy.$$('button').slice(0, 2)
+          const $buttons = cy.$$('button').slice(0, 2)
 
-      $buttons.dblclick(() => {
-        dblclicks += 1
+          $buttons.dblclick(() => {
+            dblclicks += 1
 
-        return false
-      })
+            return false
+          })
 
-      // make sure we have more than 1 button
-      expect($buttons.length).to.be.gt(1)
+          // make sure we have more than 1 button
+          expect($buttons.length).to.be.gt(1)
 
-      // make sure each button received its dblclick event
-      cy.get('button').invoke('slice', 0, 2).dblclick().then(($buttons) => {
-        expect($buttons.length).to.eq(dblclicks)
+          // make sure each button received its dblclick event
+          cy.get('button').invoke('slice', 0, 2).dblclick().then(($buttons) => {
+            expect($buttons.length).to.eq(dblclicks)
+          })
+        },
+        experimental: () => {
+          defineWindowStub('onButtonDblclick', 'button:dblclick')
+          cy.get('button').evaluate((buttons: HTMLButtonElement[]) => {
+            buttons.slice(0, 2).forEach((button) => {
+              button.addEventListener('dblclick', (e) => {
+                window['onButtonDblclick']()
+                e.preventDefault()
+                e.stopPropagation()
+              })
+            })
+          })
+
+          // make sure we have more than 1 button
+          cy.get('button').should('have.length.gt', 1)
+
+          // make sure each button received its dblclick event
+          cy.get('button').invoke('slice', 0, 2).dblclick().should('have.length', 2)
+          cy.get('@button:dblclick').should('have.callCount', 2)
+        },
       })
     })
 
@@ -128,105 +220,197 @@ describe('src/cy/commands/actions/dblclick', () => {
     })
 
     it('serially dblclicks a collection of anchors to the top of the page', () => {
-      const throttled = cy.stub().as('clickcount')
+      byDriver({
+        legacy: () => {
+          const throttled = cy.stub().as('clickcount')
 
-      // create a throttled click function
-      // which proves we are clicking serially
-      const handleClick = cy.stub()
-      .callsFake(_.throttle(throttled, 5, { leading: false }))
-      .as('handleClick')
+          // create a throttled click function
+          // which proves we are clicking serially
+          const handleClick = cy.stub()
+          .callsFake(_.throttle(throttled, 5, { leading: false }))
+          .as('handleClick')
 
-      const $anchors = cy.$$('#sequential-clicks a')
+          const $anchors = cy.$$('#sequential-clicks a')
 
-      $anchors.on('click', handleClick)
-      cy.$$('div#dom').on('click', cy.stub().as('topClick'))
-      .on('dblclick', cy.stub().as('topDblclick'))
+          $anchors.on('click', handleClick)
+          cy.$$('div#dom').on('click', cy.stub().as('topClick'))
+          .on('dblclick', cy.stub().as('topDblclick'))
 
-      // make sure we're clicking multiple $anchors
-      expect($anchors.length).to.be.gt(1)
+          // make sure we're clicking multiple $anchors
+          expect($anchors.length).to.be.gt(1)
 
-      cy.get('#sequential-clicks a').dblclick({ multiple: true }).then(($els) => {
-        expect($els).to.have.length(throttled.callCount)
-        cy.get('@topDblclick').should('have.property', 'callCount', $els.length)
+          cy.get('#sequential-clicks a').dblclick({ multiple: true }).then(($els) => {
+            expect($els).to.have.length(throttled.callCount)
+            cy.get('@topDblclick').should('have.property', 'callCount', $els.length)
+          })
+        },
+        experimental: () => {
+          recordThrottledEvents('#sequential-clicks a', 'click', 'clickcount')
+          attachListeners(['click', 'dblclick'])({ top: 'div#dom' })
+
+          cy.get('#sequential-clicks a').its('length').then((count) => {
+            // make sure we're clicking multiple anchors
+            expect(count).to.be.gt(1)
+
+            cy.get('#sequential-clicks a').dblclick({ multiple: true }).should('have.length', count)
+            cy.get('@clickcount').should('have.callCount', count)
+            cy.get('@top:dblclick').should('have.callCount', count)
+          })
+        },
       })
     })
 
     it('serially dblclicks a collection', () => {
-      const throttled = cy.stub().as('clickcount')
+      byDriver({
+        legacy: () => {
+          const throttled = cy.stub().as('clickcount')
 
-      // create a throttled click function
-      // which proves we are clicking serially
-      const handleClick = cy.stub()
-      .callsFake(_.throttle(throttled, 5, { leading: false }))
-      .as('handleClick')
+          // create a throttled click function
+          // which proves we are clicking serially
+          const handleClick = cy.stub()
+          .callsFake(_.throttle(throttled, 5, { leading: false }))
+          .as('handleClick')
 
-      const $anchors = cy.$$('#three-buttons button')
+          const $anchors = cy.$$('#three-buttons button')
 
-      $anchors.on('dblclick', handleClick)
+          $anchors.on('dblclick', handleClick)
 
-      // make sure we're clicking multiple $anchors
-      expect($anchors.length).to.be.gt(1)
+          // make sure we're clicking multiple $anchors
+          expect($anchors.length).to.be.gt(1)
 
-      cy.get('#three-buttons button').dblclick({ multiple: true }).then(($els) => {
-        expect($els).to.have.length(throttled.callCount)
+          cy.get('#three-buttons button').dblclick({ multiple: true }).then(($els) => {
+            expect($els).to.have.length(throttled.callCount)
+          })
+        },
+        experimental: () => {
+          recordThrottledEvents('#three-buttons button', 'dblclick', 'clickcount')
+
+          cy.get('#three-buttons button').its('length').then((count) => {
+            // make sure we're clicking multiple buttons
+            expect(count).to.be.gt(1)
+
+            cy.get('#three-buttons button').dblclick({ multiple: true }).should('have.length', count)
+            cy.get('@clickcount').should('have.callCount', count)
+          })
+        },
       })
     })
 
     it('correctly sets the detail property on mouse events', () => {
-      const btn = cy.$$('button:first')
+      byDriver({
+        legacy: () => {
+          const btn = cy.$$('button:first')
 
-      attachMouseClickListeners({ btn })
-      attachMouseDblclickListeners({ btn })
-      cy.get('button:first').dblclick()
-      cy.getAll('btn', 'mousedown mouseup click').each((spy) => {
-        expect(spy.firstCall).calledWithMatch({ detail: 1 })
-      })
+          attachMouseClickListeners({ btn })
+          attachMouseDblclickListeners({ btn })
+          cy.get('button:first').dblclick()
+          cy.getAll('btn', 'mousedown mouseup click').each((spy) => {
+            expect(spy.firstCall).calledWithMatch({ detail: 1 })
+          })
 
-      cy.getAll('btn', 'mousedown mouseup click').each((spy) => {
-        expect(spy.lastCall).to.be.calledWithMatch({ detail: 2 })
-      })
+          cy.getAll('btn', 'mousedown mouseup click').each((spy) => {
+            expect(spy.lastCall).to.be.calledWithMatch({ detail: 2 })
+          })
 
-      cy.getAll('btn', 'dblclick').each((spy) => {
-        expect(spy).to.be.calledOnce
-        expect(spy.firstCall).to.be.calledWithMatch({ detail: 2 })
-      })
+          cy.getAll('btn', 'dblclick').each((spy) => {
+            expect(spy).to.be.calledOnce
+            expect(spy.firstCall).to.be.calledWithMatch({ detail: 2 })
+          })
 
-      // pointer events do not set change detail prop
-      cy.getAll('btn', 'pointerdown pointerup').each((spy) => {
-        expect(spy).to.be.calledWithMatch({ detail: 0 })
+          // pointer events do not set change detail prop
+          cy.getAll('btn', 'pointerdown pointerup').each((spy) => {
+            expect(spy).to.be.calledWithMatch({ detail: 0 })
+          })
+        },
+        experimental: () => {
+          attachMouseClickListeners({ btn: 'button:first' })
+          attachMouseDblclickListeners({ btn: 'button:first' })
+          cy.get('button:first').dblclick()
+
+          cy.getAll('btn', 'mousedown mouseup click').each(shouldBeCalledWithCount(2))
+          cy.getAll('btn', 'dblclick').each(shouldBeCalledOnce)
+          cy.getAll('btn', 'pointerdown pointerup').each(shouldBeCalled)
+
+          cy.getAll('btn', 'mousedown mouseup click').each((spy) => {
+            expect(spy.firstCall).calledWithMatch({ detail: 1 })
+          })
+
+          cy.getAll('btn', 'mousedown mouseup click').each((spy) => {
+            expect(spy.lastCall).to.be.calledWithMatch({ detail: 2 })
+          })
+
+          cy.getAll('btn', 'dblclick').each((spy) => {
+            expect(spy).to.be.calledOnce
+            expect(spy.firstCall).to.be.calledWithMatch({ detail: 2 })
+          })
+
+          // pointer events do not set change detail prop
+          cy.getAll('btn', 'pointerdown pointerup').each((spy) => {
+            expect(spy).to.be.calledWithMatch({ detail: 0 })
+          })
+        },
       })
     })
 
     it('sends modifiers', () => {
-      const btn = cy.$$('button:first')
+      byDriver({
+        legacy: () => {
+          const btn = cy.$$('button:first')
 
-      attachMouseClickListeners({ btn })
-      attachMouseDblclickListeners({ btn })
+          attachMouseClickListeners({ btn })
+          attachMouseDblclickListeners({ btn })
 
-      cy.get('input:first').type('{ctrl}{shift}', { release: false })
-      cy.get('button:first').dblclick()
+          cy.get('input:first').type('{ctrl}{shift}', { release: false })
+          cy.get('button:first').dblclick()
 
-      cy.getAll('btn', 'pointerdown mousedown pointerup mouseup click dblclick').each((stub) => {
-        expect(stub).to.be.calledWithMatch({
-          shiftKey: true,
-          ctrlKey: true,
-          metaKey: false,
-          altKey: false,
-        })
+          cy.getAll('btn', 'pointerdown mousedown pointerup mouseup click dblclick').each((stub) => {
+            expect(stub).to.be.calledWithMatch({
+              shiftKey: true,
+              ctrlKey: true,
+              metaKey: false,
+              altKey: false,
+            })
+          })
+        },
+        experimental: () => {
+          attachMouseClickListeners({ btn: 'button:first' })
+          attachMouseDblclickListeners({ btn: 'button:first' })
+
+          cy.get('input:first').type('{ctrl}{shift}', { release: false })
+          cy.get('button:first').dblclick()
+
+          cy.getAll('btn', 'pointerdown mousedown pointerup mouseup click dblclick').each(shouldBeCalled)
+          cy.getAll('btn', 'pointerdown mousedown pointerup mouseup click dblclick').each((stub) => {
+            expect(stub).to.be.calledWithMatch({
+              shiftKey: true,
+              ctrlKey: true,
+              metaKey: false,
+              altKey: false,
+            })
+          })
+        },
       })
     })
 
     it('increases the timeout delta after each dblclick', () => {
-      const count = cy.$$('#three-buttons button').length
+      byDriver({
+        legacy: () => {
+          const count = cy.$$('#three-buttons button').length
 
-      cy.spy(cy, 'timeout')
+          cy.spy(cy, 'timeout')
 
-      cy.get('#three-buttons button').dblclick().then(() => {
-        const calls = cy.timeout.getCalls()
+          cy.get('#three-buttons button').dblclick().then(() => {
+            const calls = cy.timeout.getCalls()
 
-        const num = _.filter(calls, (call) => _.isEqual(call.args, [50, true]))
+            const num = _.filter(calls, (call) => _.isEqual(call.args, [50, true]))
 
-        expect(num.length).to.eq(count)
+            expect(num.length).to.eq(count)
+          })
+        },
+        experimental: () => {
+          // NOTE: the agent retries actionability in the AUT within the command's timeout, so the driver
+          // doesn't extend its timeout per dblclick, and there's nothing in the AUT to assert
+        },
       })
     })
 
@@ -265,22 +449,50 @@ describe('src/cy/commands/actions/dblclick', () => {
       })
 
       it('throws when any member of the subject isnt visible', function (done) {
-        cy.timeout(600)
-        cy.$$('#three-buttons button').show().last().hide()
+        byDriver({
+          legacy: () => {
+            cy.timeout(600)
+            cy.$$('#three-buttons button').show().last().hide()
 
-        cy.on('fail', (err) => {
-          const { lastLog } = this
+            cy.on('fail', (err) => {
+              const { lastLog } = this
 
-          const logs = _.cloneDeep(this.logs)
+              const logs = _.cloneDeep(this.logs)
 
-          expect(logs).to.have.length(4)
-          expect(lastLog.get('error')).to.eq(err)
-          expect(err.message).to.include('`cy.dblclick()` failed because this element is not visible')
+              expect(logs).to.have.length(4)
+              expect(lastLog.get('error')).to.eq(err)
+              expect(err.message).to.include('`cy.dblclick()` failed because this element is not visible')
 
-          done()
+              done()
+            })
+
+            cy.get('#three-buttons button').dblclick()
+          },
+          experimental: () => {
+            cy.timeout(600)
+            cy.get('#three-buttons button', { log: false }).evaluate({ log: false }, (buttons: HTMLButtonElement[]) => {
+              buttons.forEach((button) => {
+                button.style.display = ''
+              })
+
+              buttons[buttons.length - 1].style.display = 'none'
+            })
+
+            cy.on('fail', (err) => {
+              const { lastLog } = this
+
+              const logs = _.cloneDeep(this.logs)
+
+              expect(logs).to.have.length(4)
+              expect(lastLog.get('error')).to.eq(err)
+              expect(err.message).to.include('`cy.dblclick()` failed because this element is not visible')
+
+              done()
+            })
+
+            cy.get('#three-buttons button').dblclick()
+          },
         })
-
-        cy.get('#three-buttons button').dblclick()
       })
     })
 
@@ -331,18 +543,35 @@ describe('src/cy/commands/actions/dblclick', () => {
 
       // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
-        const $button = cy.$$('button:first')
+        byDriver({
+          legacy: () => {
+            const $button = cy.$$('button:first')
 
-        cy.on('log:added', (attrs, log) => {
-          if (log.get('name') === 'dblclick') {
-            expect(log.get('state')).to.eq('pending')
-            expect(log.get('$el').get(0)).to.eq($button.get(0))
+            cy.on('log:added', (attrs, log) => {
+              if (log.get('name') === 'dblclick') {
+                expect(log.get('state')).to.eq('pending')
+                expect(log.get('$el').get(0)).to.eq($button.get(0))
 
-            done()
-          }
+                done()
+              }
+            })
+
+            cy.get('button:first').dblclick()
+          },
+          experimental: () => {
+            cy.on('log:added', (attrs, log) => {
+              if (log.get('name') === 'dblclick') {
+                expect(log.get('state')).to.eq('pending')
+                // the log keeps the subject's locator as `remoteSubject` rather than an element in $el
+                expect(log.remoteSubject?.selector).to.eq('button:first')
+
+                done()
+              }
+            })
+
+            cy.get('button:first').dblclick()
+          },
         })
-
-        cy.get('button:first').dblclick()
       })
 
       it('snapshots after clicking', () => {
@@ -356,26 +585,56 @@ describe('src/cy/commands/actions/dblclick', () => {
       })
 
       it('returns only the $el for the element of the subject that was dblclicked', () => {
-        const dblclicks: any[] = []
+        byDriver({
+          legacy: () => {
+            const dblclicks: any[] = []
 
-        // append two buttons
-        const $button = () => {
-          return $(`<button class='dblclicks'>dblclick</button`)
-        }
+            // append two buttons
+            const $button = () => {
+              return $(`<button class='dblclicks'>dblclick</button`)
+            }
 
-        cy.$$('body').append($button()).append($button())
+            cy.$$('body').append($button()).append($button())
 
-        cy.on('log:added', (attrs, log) => {
-          if (log.get('name') === 'dblclick') {
-            dblclicks.push(log)
-          }
-        })
+            cy.on('log:added', (attrs, log) => {
+              if (log.get('name') === 'dblclick') {
+                dblclicks.push(log)
+              }
+            })
 
-        cy.get('button.dblclicks').dblclick().then(($buttons) => {
-          expect($buttons.length).to.eq(2)
-          expect(dblclicks.length).to.eq(2)
+            cy.get('button.dblclicks').dblclick().then(($buttons) => {
+              expect($buttons.length).to.eq(2)
+              expect(dblclicks.length).to.eq(2)
 
-          expect(dblclicks[1].get('$el').get(0)).to.eq($buttons.last().get(0))
+              expect(dblclicks[1].get('$el').get(0)).to.eq($buttons.last().get(0))
+            })
+          },
+          experimental: () => {
+            const dblclicks: any[] = []
+
+            cy.get('body').evaluate(([body]: HTMLBodyElement[]) => {
+              for (let i = 0; i < 2; i++) {
+                const button = document.createElement('button')
+
+                button.className = 'dblclicks'
+                button.textContent = 'dblclick'
+                button.id = i === 1 ? 'last-dblclick' : ''
+                body.append(button)
+              }
+            })
+
+            cy.on('log:added', (attrs, log) => {
+              if (log.get('name') === 'dblclick') {
+                dblclicks.push(log)
+              }
+            })
+
+            cy.get('button.dblclicks').dblclick().should('have.length', 2).then(() => {
+              expect(dblclicks.length).to.eq(2)
+
+              cy.wrap(dblclicks[1].remoteSubject).should('have.length', 1).and('have.id', 'last-dblclick')
+            })
+          },
         })
       })
 
@@ -553,14 +812,29 @@ describe('shadow dom', () => {
   })
 
   it('composes dblclick events', (done) => {
-    const el = cy.$$('#shadow-element-3')[0].shadowRoot?.querySelector('p')
+    byDriver({
+      legacy: () => {
+        const el = cy.$$('#shadow-element-3')[0].shadowRoot?.querySelector('p')
 
-    cy.$$('#parent-of-shadow-container-0').on('dblclick', () => {
-      done()
+        cy.$$('#parent-of-shadow-container-0').on('dblclick', () => {
+          done()
+        })
+
+        cy
+        .get(`.${el?.className}`, { includeShadowDom: true })
+        .dblclick()
+      },
+      experimental: () => {
+        attachMouseDblclickListeners({ parent: '#parent-of-shadow-container-0' })
+
+        cy.get('#shadow-element-3').shadow().find('p').invoke('getAttribute', 'class').then((className) => {
+          cy
+          .get(`.${className}`, { includeShadowDom: true })
+          .dblclick()
+        })
+
+        cy.get('@parent:dblclick').should('be.called').then(() => done())
+      },
     })
-
-    cy
-    .get(`.${el?.className}`, { includeShadowDom: true })
-    .dblclick()
   })
 })
