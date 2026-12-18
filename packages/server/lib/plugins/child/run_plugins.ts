@@ -109,6 +109,9 @@ export class RunPlugins {
     registerChildEvent('_get:task:keys', () => {})
     registerChildEvent('_process:cross:origin:callback', processCrossOriginCallback)
 
+    // read before setupNodeEvents can change the config; a Cypress started from this child inherits the worker's env, so the env can't say
+    const spawnedWorker = (initialConfig.workerIndex ?? 0) > 0
+
     return Promise
     .try(() => {
       debug('Calling setupNodeEvents')
@@ -117,6 +120,9 @@ export class RunPlugins {
     })
     .tap(() => {
       if (!this.registeredEventsByName['file:preprocessor']) {
+        // a spawned --workers process gets its bundles from the coordinator, so it never needs webpack
+        if (spawnedWorker) return
+
         debug('register default preprocessor')
         registerChildEvent('file:preprocessor', this._getDefaultPreprocessor(initialConfig))
       } else {
