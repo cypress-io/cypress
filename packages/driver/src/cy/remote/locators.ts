@@ -1,5 +1,6 @@
 import $ from 'jquery'
 import $errUtils from '../../cypress/error_utils'
+import { markAutRead } from './aut_reads'
 import type { QueryStep } from '../../remote/protocol'
 import type { DocumentLocator, ElementLocator, Locator, LocatorKind, RemoteSubject, WindowLocator } from './locator_types'
 
@@ -48,10 +49,10 @@ const describeUse = (name: string, isMethod: boolean) => {
 }
 
 const misuse = (locator: Locator, name: string, group: string, isMethod: boolean) => {
-  return $errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
+  return markAutRead($errUtils.cypressErrByPath('experimental_driver.locator_misuse', {
     args: { what: describeUse(name, isMethod), name, group, kind: locator.__cypressLocator },
     errProps: { retry: false },
-  })
+  }))
 }
 
 // Shared by every locator. Its members aren't enumerable, so JSON, deep equality and the
@@ -144,12 +145,35 @@ export const extendLocator = (locator: RemoteSubject, step: QueryStep, selector:
   return createRemoteSubject([...locator.steps, step], selector)
 }
 
+type WindowAssignmentHandler = (locator: WindowLocator, prop: string, value: unknown) => void
+
+let onWindowAssignment: WindowAssignmentHandler | undefined
+
+// cy.stub and cy.spy handle `win.sendEvent = cy.stub()`, which defines `sendEvent` in the AUT
+export const setWindowAssignmentHandler = (handler: WindowAssignmentHandler) => {
+  onWindowAssignment = handler
+}
+
 export const createWindowLocator = (steps: readonly QueryStep[] = [], path: readonly string[] = []): WindowLocator => {
-  return create<WindowLocator>({
+  const locator = create<WindowLocator>({
     __cypressLocator: 'window',
     steps,
     path,
     selector: ['window', ...path].join('.'),
+  })
+
+  // Only a name the locator doesn't have is forwarded, and nothing is added to the frozen locator itself,
+  // so assigning to one of its own fields still fails as it would on any frozen object.
+  return new Proxy(locator, {
+    set (target, prop, value, receiver) {
+      if (typeof prop !== 'string' || Object.prototype.hasOwnProperty.call(target, prop) || !onWindowAssignment) {
+        return Reflect.set(target, prop, value, receiver)
+      }
+
+      onWindowAssignment(receiver, prop, value)
+
+      return true
+    },
   })
 }
 

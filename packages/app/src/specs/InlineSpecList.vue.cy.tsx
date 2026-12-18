@@ -144,7 +144,7 @@ describe('InlineSpecList', () => {
         cy.then(() => {
         // Checking that specs list refreshes when spec is deleted
           if (_gqlValue.currentProject?.specs) {
-            _gqlValue.currentProject.specs = _gqlValue.currentProject.specs.filter(((spec) => spec.relative !== newSpec.relative))
+            _gqlValue.currentProject.specs = _gqlValue.currentProject.specs.filter((spec) => spec.relative !== newSpec.relative)
           }
         })
 

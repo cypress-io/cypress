@@ -114,7 +114,7 @@ function waitForChildrenToExit (timeoutMs: number): Promise<void> {
 function releaseTerminal () {
   for (const fd of [0, 1, 2]) {
     if (tty.isatty(fd)) {
-      // eslint-disable-next-line no-restricted-syntax -- runs in an 'exit' listener, which cannot wait
+      // Runs in an 'exit' listener, which cannot wait for an async close
       fs.closeSync(fd)
     }
   }

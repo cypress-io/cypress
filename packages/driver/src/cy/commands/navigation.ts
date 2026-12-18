@@ -662,13 +662,18 @@ export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: 
 export const resetServerState = (Cypress, state) => {
   state('redirectionCount', {})
 
-  // `blockHosts` is enforced server-side from a process-global config, so only the primary
-  // origin sends it, already resolved with any test config override by the time this fires
-  const options = Cypress.isCrossOriginSpecBridge ? {} : { blockHosts: Cypress.config('blockHosts') ?? null }
+  // the primary origin resets the server before every test. spec bridges stay registered
+  // between tests and receive `test:before:run:async` without the primary waiting on them,
+  // so a second reset from a bridge can land after the test's first commands and wipe
+  // routes they registered, such as a leading `cy.intercept()`.
+  if (Cypress.isCrossOriginSpecBridge) {
+    return
+  }
 
-  // reset any state on the backend
+  // reset any state on the backend. `blockHosts` is enforced server-side from a
+  // process-global config, already resolved with any test config override by the time this fires
   // TODO: this is a bug in e2e it needs to be returned
-  return Cypress.backend('reset:server:state', options)
+  return Cypress.backend('reset:server:state', { blockHosts: Cypress.config('blockHosts') ?? null })
 }
 
 export default (Commands, Cypress, cy, state, config) => {

@@ -309,9 +309,9 @@ describe('runner/cypress retries.ui.spec', {
     }
 
     const containText = (text) => {
-      return (($el) => {
+      return ($el) => {
         expect($el[0]).property('innerText').contain(text)
-      })
+      }
     }
 
     // @ts-expect-error - window.top may be null, and it does not declare the test-only __cySkipValidateConfig flag

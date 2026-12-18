@@ -58,6 +58,7 @@ describe('experimental driver: actions', () => {
 
   describe('check and uncheck with values', () => {
     it('yields only the checkboxes it was given the values of', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what the command yields
       cy.get('.color').check(['red', 'blue'])
       .should('have.length', 2)
       .and('be.checked')
@@ -67,17 +68,20 @@ describe('experimental driver: actions', () => {
 
     it('yields the matches to the next command', () => {
       cy.get('.color').check('green')
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what the command yields
       cy.get('.color').check(['red', 'blue']).uncheck()
       cy.get('.color:checked').should('have.length', 1).and('have.value', 'green')
     })
 
     it('aliases the matches', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what the command yields
       cy.get('.color').check(['red', 'blue']).as('picked')
       cy.get('@picked').should('have.length', 2)
     })
 
     it('yields the matches when unchecking', () => {
       cy.get('.color').check()
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what the command yields
       cy.get('.color').uncheck(['green', 'yellow'])
       .should('have.length', 2)
       .and('not.be.checked')
@@ -87,10 +91,12 @@ describe('experimental driver: actions', () => {
 
     it('includes a match that was already checked', () => {
       cy.get('.color').check('red')
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what the command yields
       cy.get('.color').check(['red', 'blue']).should('have.length', 2)
     })
 
     it('matches the value property rather than the attribute', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what the command yields
       cy.get('.fruit').check('cherry')
       .should('have.length', 1)
       .and('have.id', 'banana')
@@ -99,12 +105,14 @@ describe('experimental driver: actions', () => {
 
   describe('check and uncheck on an element already in that state', () => {
     it('clears indeterminate when checking a checked checkbox', () => {
-      cy.get('#indeterminate-checked').check().should('be.checked')
+      cy.get('#indeterminate-checked').check()
+      cy.get('#indeterminate-checked').should('be.checked')
       cy.get('#indeterminate-checked').its('indeterminate').should('be.false')
     })
 
     it('clears indeterminate when unchecking an unchecked checkbox', () => {
-      cy.get('#indeterminate-unchecked').uncheck().should('not.be.checked')
+      cy.get('#indeterminate-unchecked').uncheck()
+      cy.get('#indeterminate-unchecked').should('not.be.checked')
       cy.get('#indeterminate-unchecked').its('indeterminate').should('be.false')
     })
 
@@ -115,7 +123,8 @@ describe('experimental driver: actions', () => {
     })
 
     it('passes on a hidden checkbox with force: true', () => {
-      cy.get('#hidden-checked').check({ force: true }).should('be.checked')
+      cy.get('#hidden-checked').check({ force: true })
+      cy.get('#hidden-checked').should('be.checked')
     })
 
     it('notes that no operation took place', () => {

@@ -44,7 +44,7 @@ require(`@packages/server/lib/project-base`)
 type CypressConfig = { [key: string]: any }
 
 export type BrowserName = 'electron' | 'firefox' | 'chrome' | 'chrome-for-testing' | 'webkit'
-| '!electron' | '!chrome' | '!chrome-for-testing' | '!firefox' | '!webkit'
+  | '!electron' | '!chrome' | '!chrome-for-testing' | '!firefox' | '!webkit'
 
 export type ExecResult = {
   code: number | null
@@ -900,7 +900,7 @@ const systemTests = {
         }
 
         const specDir = options.specDir
-        || (options.testingType === 'component' ? '' : 'cypress/e2e')
+          || (options.testingType === 'component' ? '' : 'cypress/e2e')
 
         return path.join(projectPath, specDir, spec)
       })

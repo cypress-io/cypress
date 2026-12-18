@@ -6,5 +6,8 @@
 # checkout on Windows would change.
 scripts/unit/binary/fixtures/** -text
 
+# Parsed line by line like the LF files they copy, so a CRLF checkout breaks them.
+scripts/unit/__fixtures__/** text eol=lf
+
 packages/errors/__snapshot-html__/** linguist-generated=true
 system-tests/lib/validations/** linguist-generated=true

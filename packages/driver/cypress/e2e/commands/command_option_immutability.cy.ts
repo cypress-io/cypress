@@ -124,6 +124,10 @@ describe('command log', () => {
         cy.getByRole('button', options)
       })
 
+      testOptions('getByText', { timeout: 1131, exact: false }, 0, (options) => {
+        cy.getByText('button', options)
+      })
+
       testOptions('getCookie', { timeout: 1800 }, 0, (options) => {
         cy.getCookie('auth_key', options)
       })

@@ -11,7 +11,8 @@ context('cy.origin aliasing', { browser: '!webkit' }, () => {
 
       cy.origin('http://www.foobar.com:3500', () => {
         cy.get(':checkbox[name="colors"][value="blue"]').as('checkbox')
-        cy.get('@checkbox').click().should('be.checked')
+        cy.get('@checkbox').click()
+        cy.get('@checkbox').should('be.checked')
       })
     })
 

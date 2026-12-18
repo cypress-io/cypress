@@ -270,9 +270,9 @@ describe('src/cy/commands/misc', () => {
         })
 
         const timeoutPromise = new Promise((resolve) => {
-          setTimeout((() => {
+          setTimeout(() => {
             resolve(null)
-          }), 200)
+          }, 200)
         })
 
         cy.wrap(timeoutPromise)
@@ -289,9 +289,9 @@ describe('src/cy/commands/misc', () => {
         })
 
         const timeoutPromise = new Promise((resolve) => {
-          setTimeout((() => {
+          setTimeout(() => {
             resolve(null)
-          }), 200)
+          }, 200)
         })
 
         cy.wrap(timeoutPromise, { timeout: 100 })

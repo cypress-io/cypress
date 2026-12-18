@@ -24,6 +24,7 @@ const fromDevTty = (): Size | undefined => {
 
   try {
     // A tty.WriteStream leaves file descriptors open after destroy(), so ask stty instead
+    // eslint-disable-next-line no-restricted-syntax -- get() backs the synchronous getWindowSize() polyfill and only runs while printing output
     fd = fs.openSync('/dev/tty', 'r')
     const [rows, columns] = execFileSync('stty', ['size'], { encoding: 'utf8', stdio: [fd, 'pipe', 'ignore'], timeout: 500 }).trim().split(/\s+/)
 
@@ -31,6 +32,7 @@ const fromDevTty = (): Size | undefined => {
   } catch {
     return
   } finally {
+    // eslint-disable-next-line no-restricted-syntax -- closes the descriptor before the synchronous get() returns
     if (fd !== undefined) fs.closeSync(fd)
   }
 }

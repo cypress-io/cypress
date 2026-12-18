@@ -34,7 +34,6 @@ export const mochaConfig: Linter.Config[] = [
       // promises. The others report real bugs, so each is re-enabled once its
       // own violations are fixed.
       'mocha/no-async-in-sync-tests': 'off',
-      'mocha/no-conditional-tests': 'off',
       'mocha/consistent-structure': 'off',
     },
   },

@@ -32,6 +32,27 @@ export default [
     },
   },
   {
+    files: [
+      'cypress/e2e/e2e/**',
+      'cypress/e2e/cy/**',
+      'cypress/e2e/a11y/**',
+      'cypress/e2e/dom/**',
+      'cypress/e2e/memory/**',
+      'cypress/e2e/cypress/**',
+      'cypress/component/**',
+    ],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'error',
+    },
+  },
+  {
+    // These specs test the action commands themselves, so many chains off an action check what it yields
+    files: ['cypress/e2e/commands/actions/**'],
+    rules: {
+      'cypress/unsafe-to-chain-command': 'off',
+    },
+  },
+  {
     // The vitest suites under test/unit/cypress match the shared `**/cypress/**`
     // spec glob, but run in Node with no command queue, so async tests are correct
     files: ['test/**'],
