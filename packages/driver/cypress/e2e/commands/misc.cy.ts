@@ -1,4 +1,5 @@
 import { assertLogLength } from '../../support/utils'
+import { byDriver, isExperimentalDriver } from '../../support/driver'
 
 const { _, $, dom } = Cypress
 
@@ -95,9 +96,15 @@ describe('src/cy/commands/misc', () => {
 
   context('#wrap', () => {
     beforeEach(function () {
-      this.remoteWindow = cy.state('window')
+      byDriver({
+        legacy: () => {
+          this.remoteWindow = cy.state('window')
 
-      delete this.remoteWindow.$.fn.foo
+          delete this.remoteWindow.$.fn.foo
+        },
+        // NOTE: the AUT's jQuery is only extended by the legacy body of the jQuery wrapping test
+        experimental: () => {},
+      })
     })
 
     it('sets the subject to the first argument', () => {
@@ -125,31 +132,50 @@ describe('src/cy/commands/misc', () => {
     })
 
     it('can wrap jquery objects and continue to chain', function () {
-      this.remoteWindow.$.fn.foo = 'foo'
+      byDriver({
+        legacy: () => {
+          this.remoteWindow.$.fn.foo = 'foo'
 
-      const append = () => {
-        setTimeout(() => {
-          $('<li class=\'appended\'>appended</li>').appendTo(cy.$$('#list'))
-        }, 50)
-      }
+          const append = () => {
+            setTimeout(() => {
+              $('<li class=\'appended\'>appended</li>').appendTo(cy.$$('#list'))
+            }, 50)
+          }
 
-      cy.on('command:retry', _.after(2, _.once(append)))
+          cy.on('command:retry', _.after(2, _.once(append)))
 
-      cy.get('#list').then(($ul) => {
-        cy
-        // ensure that assertions are based on the real subject
-        // and not the cy subject - therefore foo should be defined
-        .wrap($ul).should('have.property', 'foo')
+          cy.get('#list').then(($ul) => {
+            cy
+            // ensure that assertions are based on the real subject
+            // and not the cy subject - therefore foo should be defined
+            .wrap($ul).should('have.property', 'foo')
 
-        // then re-wrap $ul and ensure that the subject passed
-        // downstream is the cypress instance
-        .wrap($ul)
-        .find('li.appended')
-        .then(($li) => {
-          // must use explicit non cy.should
-          // else this test will always pass
-          expect($li.length).to.eq(1)
-        })
+            // then re-wrap $ul and ensure that the subject passed
+            // downstream is the cypress instance
+            .wrap($ul)
+            .find('li.appended')
+            .then(($li) => {
+              // must use explicit non cy.should
+              // else this test will always pass
+              expect($li.length).to.eq(1)
+            })
+          })
+        },
+        experimental: () => {
+          // NOTE: a locator has no jQuery prototype for the AUT's `$.fn` to extend, so only the chaining is checked
+          cy.get('#list').evaluate(([ul]: HTMLElement[]) => {
+            setTimeout(() => {
+              ul.insertAdjacentHTML('beforeend', '<li class="appended">appended</li>')
+            }, 500)
+          })
+
+          cy.get('#list').then(($ul) => {
+            cy
+            .wrap($ul)
+            .find('li.appended')
+            .should('have.length', 1)
+          })
+        },
       })
     })
 
@@ -163,16 +189,32 @@ describe('src/cy/commands/misc', () => {
     })
 
     it('can wrap an array of DOM elements and pass command validation', () => {
-      cy.get('button').then(($btn) => {
-        const btn = $btn.get(0)
+      byDriver({
+        legacy: () => {
+          cy.get('button').then(($btn) => {
+            const btn = $btn.get(0)
 
-        cy.wrap([btn]).click().then(($btn) => {
-          expect(dom.isJquery($btn)).to.be.true
-        })
+            cy.wrap([btn]).click().then(($btn) => {
+              expect(dom.isJquery($btn)).to.be.true
+            })
 
-        cy.wrap([btn, btn]).click({ multiple: true }).then(($btns) => {
-          expect(dom.isJquery($btns)).to.be.true
-        })
+            cy.wrap([btn, btn]).click({ multiple: true }).then(($btns) => {
+              expect(dom.isJquery($btns)).to.be.true
+            })
+          })
+        },
+        experimental: () => {
+          // the spec can't hold the AUT's elements, so a locator is wrapped in their place
+          cy.get('button').then(($btn) => {
+            cy.wrap($btn).click().then(($clicked) => {
+              expect($clicked === $btn).to.be.true
+            })
+
+            cy.wrap($btn).click({ multiple: true }).then(($clicked) => {
+              expect($clicked === $btn).to.be.true
+            })
+          })
+        },
       })
     })
 
@@ -186,24 +228,51 @@ describe('src/cy/commands/misc', () => {
     })
 
     it('can wrap an array of document without it being altered', () => {
-      cy.document().then((doc) => {
-        cy.wrap([doc]).then((arr) => {
-          expect(arr).to.be.an('array')
-          expect(Array.isArray(arr)).to.be.true
-          expect(arr[0]).to.eq(doc)
-        })
+      byDriver({
+        legacy: () => {
+          cy.document().then((doc) => {
+            cy.wrap([doc]).then((arr) => {
+              expect(arr).to.be.an('array')
+              expect(Array.isArray(arr)).to.be.true
+              expect(arr[0]).to.eq(doc)
+            })
+          })
+        },
+        experimental: () => {
+          cy.document().then((doc) => {
+            cy.wrap([doc]).then((arr) => {
+              expect(arr).to.be.an('array')
+              expect(Array.isArray(arr)).to.be.true
+              // chai refuses to compare locators, since equal ones can find different elements
+              expect(arr[0] === doc).to.be.true
+            })
+          })
+        },
       })
     })
 
     // https://github.com/cypress-io/cypress/issues/2927
     it('can properly handle objects with \'jquery\' functions as properties', () => {
-      // the root issue here has to do with the fact that window.jquery points
-      // to the jquery constructor, but not an actual jquery instance and
-      // we need to account for that...
-      cy.window().then((win) => {
-        win.jquery = function () {}
+      byDriver({
+        legacy: () => {
+          // the root issue here has to do with the fact that window.jquery points
+          // to the jquery constructor, but not an actual jquery instance and
+          // we need to account for that...
+          cy.window().then((win) => {
+            win.jquery = function () {}
 
-        return win
+            return win
+          })
+        },
+        experimental: () => {
+          cy.evaluate(() => {
+            Reflect.set(window, 'jquery', function () {})
+          })
+
+          cy.window().then((win) => {
+            return win
+          })
+        },
       })
     })
 
@@ -234,7 +303,7 @@ describe('src/cy/commands/misc', () => {
       it('throws when wrapping an array of windows', (done) => {
         cy.on('fail', (err) => {
           expect(err.message).to.include('`cy.scrollTo()` failed because it requires a DOM element or window.')
-          expect(err.message).to.include('[<window>]')
+          expect(err.message).to.include(isExperimentalDriver() ? '[<window locator: window>]' : '[<window>]')
 
           done()
         })
@@ -247,7 +316,7 @@ describe('src/cy/commands/misc', () => {
       it('throws when wrapping an array of documents', (done) => {
         cy.on('fail', (err) => {
           expect(err.message).to.include('`cy.screenshot()` failed because it requires a DOM element, window or document.')
-          expect(err.message).to.include('[<document>]')
+          expect(err.message).to.include(isExperimentalDriver() ? '[<document locator: document>]' : '[<document>]')
 
           done()
         })
@@ -546,18 +615,33 @@ describe('src/cy/commands/misc', () => {
       })
 
       it('stringifies DOM elements and sets $el', () => {
-        const body = $('body')
+        byDriver({
+          legacy: () => {
+            const body = $('body')
 
-        cy.wrap(body).then(function ($el) {
-          const { lastLog } = this
+            cy.wrap(body).then(function ($el) {
+              const { lastLog } = this
 
-          // internally we store the real remote jquery
-          // instance instead of the cypress one
-          expect(lastLog.get('$el')).not.to.eq($el)
+              // internally we store the real remote jquery
+              // instance instead of the cypress one
+              expect(lastLog.get('$el')).not.to.eq($el)
 
-          // but make sure they are the same DOM object
-          expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
-          expect(lastLog.get('message')).to.eq('<body>')
+              // but make sure they are the same DOM object
+              expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+              expect(lastLog.get('message')).to.eq('<body>')
+            })
+          },
+          experimental: () => {
+            cy.get('body').then(($body) => {
+              cy.wrap($body).then(function ($el) {
+                const { lastLog } = this
+
+                // the log keeps the subject's locator as `remoteSubject` rather than an element in $el
+                expect(lastLog.remoteSubject === $el).to.be.true
+                expect(lastLog.get('message')).to.eq('<element locator: body>')
+              })
+            })
+          },
         })
       })
     })

@@ -1,5 +1,6 @@
 import $ from 'jquery'
 import { assertLogLength } from '../../support/utils'
+import { byDriver } from '../../support/driver'
 
 const { _, Promise, Screenshot } = Cypress
 
@@ -9,6 +10,33 @@ const getViewportHeight = () => {
 
 describe('src/cy/commands/screenshot', () => {
   let automation: sinon.SinonStub
+
+  // The experimental driver's agent scrolls the AUT from an isolated world, where a spy on the
+  // page's `scrollTo` doesn't see the calls, so its tests record each position the window reaches.
+  // A stubbed capture returns at once, which would merge a scroll's event into the next one's, so
+  // each capture waits for the page to render.
+  const recordScrolls = () => {
+    cy.then(function () {
+      automation.withArgs('take:screenshot').callsFake(() => Promise.delay(100).return(this.serverResult))
+    })
+
+    cy.evaluate(() => {
+      const positions: number[] = []
+      let last = window.scrollY
+
+      Reflect.set(window, 'scrollPositions', positions)
+      window.addEventListener('scroll', () => {
+        if (window.scrollY !== last) {
+          last = window.scrollY
+          positions.push(last)
+        }
+      })
+    })
+  }
+
+  const expectScrolls = (positions: number[]) => {
+    cy.evaluate(() => Reflect.get(window, 'scrollPositions')).should('deep.eq', positions)
+  }
 
   beforeEach(function () {
     automation = cy.stub(Cypress, 'automation').callThrough()
@@ -430,10 +458,20 @@ describe('src/cy/commands/screenshot', () => {
     })
 
     it('can handle window w/length > 1 as a subject', () => {
-      cy.visit('/fixtures/dom.html')
+      byDriver({
+        legacy: () => {
+          cy.visit('/fixtures/dom.html')
 
-      cy.window().should('have.length.gt', 1)
-      .screenshot()
+          cy.window().should('have.length.gt', 1)
+          .screenshot()
+        },
+        experimental: () => {
+          cy.visit('/fixtures/dom.html')
+
+          cy.evaluate(() => window.length).should('be.gt', 1)
+          cy.window().screenshot()
+        },
+      })
     })
 
     // https://github.com/cypress-io/cypress/issues/2034
@@ -588,28 +626,53 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('scrolls the window to the right place for each screenshot', () => {
-        const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
 
-        win.scrollTo(0, 100)
-        const scrollTo = cy.spy(win, 'scrollTo')
+            win.scrollTo(0, 100)
+            const scrollTo = cy.spy(win, 'scrollTo')
 
-        cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
-          expect(scrollTo.getCall(0).args.join(',')).to.equal('0,0')
-          expect(scrollTo.getCall(1).args.join(',')).to.equal('0,200')
-          expect(scrollTo.getCall(2).args.join(',')).to.equal('0,400')
+            cy.screenshot({ capture: 'fullPage' })
+            .then(() => {
+              expect(scrollTo.getCall(0).args.join(',')).to.equal('0,0')
+              expect(scrollTo.getCall(1).args.join(',')).to.equal('0,200')
+              expect(scrollTo.getCall(2).args.join(',')).to.equal('0,400')
+            })
+          },
+          experimental: () => {
+            cy.window().scrollTo(0, 100)
+            recordScrolls()
+
+            cy.screenshot({ capture: 'fullPage' })
+
+            // the third capture asks for 400, but the page can only scroll to 280
+            expectScrolls([0, 200, 280, 100])
+          },
         })
       })
 
       it('scrolls the window back to the original place', () => {
-        const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
 
-        win.scrollTo(0, 100)
-        const scrollTo = cy.spy(win, 'scrollTo')
+            win.scrollTo(0, 100)
+            const scrollTo = cy.spy(win, 'scrollTo')
 
-        cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
-          expect(scrollTo.getCall(3).args.join(',')).to.equal('0,100')
+            cy.screenshot({ capture: 'fullPage' })
+            .then(() => {
+              expect(scrollTo.getCall(3).args.join(',')).to.equal('0,100')
+            })
+          },
+          experimental: () => {
+            cy.window().scrollTo(0, 100)
+            recordScrolls()
+
+            cy.screenshot({ capture: 'fullPage' })
+
+            expectScrolls([0, 200, 280, 100])
+          },
         })
       })
 
@@ -636,34 +699,70 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('yields an object with details', function () {
-        automation.withArgs('take:screenshot').resolves(this.serverResult)
-        // @ts-expect-error - `onAfterScreenshot` is internal to Screenshot
-        const onAfterScreenshotStub = cy.stub(Screenshot, 'onAfterScreenshot')
-        // @ts-expect-error - `onBeforeScreenshot` is internal to Screenshot
-        const onBeforeScreenshotStub = cy.stub(Screenshot, 'onBeforeScreenshot')
+        byDriver({
+          legacy: () => {
+            automation.withArgs('take:screenshot').resolves(this.serverResult)
+            // @ts-expect-error - `onAfterScreenshot` is internal to Screenshot
+            const onAfterScreenshotStub = cy.stub(Screenshot, 'onAfterScreenshot')
+            // @ts-expect-error - `onBeforeScreenshot` is internal to Screenshot
+            const onBeforeScreenshotStub = cy.stub(Screenshot, 'onBeforeScreenshot')
 
-        cy
-        .get('.tall-element')
-        .screenshot('name', {
-          onBeforeScreenshot ($el) {
-            expect($el).to.match('.tall-element')
+            cy
+            .get('.tall-element')
+            .screenshot('name', {
+              onBeforeScreenshot ($el) {
+                expect($el).to.match('.tall-element')
+              },
+
+              onAfterScreenshot ($el, results) {
+                expect($el).to.match('.tall-element')
+                expect(results).to.deep.eq(this.serverResult)
+                expect(results.name).to.eq('name')
+                expect(results.blackout).to.eql(this.screenshotConfig.blackout)
+                expect(results.dimensions).to.eql(this.serverResult.dimensions)
+
+                expect(onBeforeScreenshotStub).to.be.calledOnce
+                expect(onBeforeScreenshotStub.firstCall.args[0]).to.match('.tall-element')
+                expect(onAfterScreenshotStub).not.to.be.called
+              },
+            })
+            .then(() => {
+              expect(onAfterScreenshotStub).to.be.calledOnce
+              expect(onAfterScreenshotStub.firstCall.args[0]).to.match('.tall-element')
+            })
           },
+          experimental: () => {
+            automation.withArgs('take:screenshot').resolves(this.serverResult)
+            // @ts-expect-error - `onAfterScreenshot` is internal to Screenshot
+            const onAfterScreenshotStub = cy.stub(Screenshot, 'onAfterScreenshot')
+            // @ts-expect-error - `onBeforeScreenshot` is internal to Screenshot
+            const onBeforeScreenshotStub = cy.stub(Screenshot, 'onBeforeScreenshot')
 
-          onAfterScreenshot ($el, results) {
-            expect($el).to.match('.tall-element')
-            expect(results).to.deep.eq(this.serverResult)
-            expect(results.name).to.eq('name')
-            expect(results.blackout).to.eql(this.screenshotConfig.blackout)
-            expect(results.dimensions).to.eql(this.serverResult.dimensions)
+            // the element can't cross to the test, so each callback gets an empty jQuery object
+            cy
+            .get('.tall-element')
+            .screenshot('name', {
+              onBeforeScreenshot ($el) {
+                expect($el).to.have.length(0)
+              },
 
-            expect(onBeforeScreenshotStub).to.be.calledOnce
-            expect(onBeforeScreenshotStub.firstCall.args[0]).to.match('.tall-element')
-            expect(onAfterScreenshotStub).not.to.be.called
+              onAfterScreenshot ($el, results) {
+                expect($el).to.have.length(0)
+                expect(results).to.deep.eq(this.serverResult)
+                expect(results.name).to.eq('name')
+                expect(results.blackout).to.eql(this.screenshotConfig.blackout)
+                expect(results.dimensions).to.eql(this.serverResult.dimensions)
+
+                expect(onBeforeScreenshotStub).to.be.calledOnce
+                expect(onBeforeScreenshotStub.firstCall.args[0]).to.have.length(0)
+                expect(onAfterScreenshotStub).not.to.be.called
+              },
+            })
+            .then(() => {
+              expect(onAfterScreenshotStub).to.be.calledOnce
+              expect(onAfterScreenshotStub.firstCall.args[0]).to.have.length(0)
+            })
           },
-        })
-        .then(() => {
-          expect(onAfterScreenshotStub).to.be.calledOnce
-          expect(onAfterScreenshotStub.firstCall.args[0]).to.match('.tall-element')
         })
       })
 
@@ -695,106 +794,222 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('scrolls the window to the right place for each screenshot', () => {
-        const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
 
-        win.scrollTo(0, 100)
-        const scrollTo = cy.spy(win, 'scrollTo')
+            win.scrollTo(0, 100)
+            const scrollTo = cy.spy(win, 'scrollTo')
 
-        cy.get('.tall-element').screenshot()
-        .then(() => {
-          expect(scrollTo.getCall(0).args.join(',')).to.equal('0,140')
-          expect(scrollTo.getCall(1).args.join(',')).to.equal('0,340')
+            cy.get('.tall-element').screenshot()
+            .then(() => {
+              expect(scrollTo.getCall(0).args.join(',')).to.equal('0,140')
+              expect(scrollTo.getCall(1).args.join(',')).to.equal('0,340')
+            })
+          },
+          experimental: () => {
+            cy.window().scrollTo(0, 100)
+            recordScrolls()
+
+            cy.get('.tall-element').screenshot()
+
+            // the second capture asks for 340, but the page can only scroll to 280
+            expectScrolls([140, 280, 100])
+          },
         })
       })
 
       it('scrolls the window back to the original place', () => {
-        const win = cy.state('window')
+        byDriver({
+          legacy: () => {
+            const win = cy.state('window')
 
-        win.scrollTo(0, 100)
-        const scrollTo = cy.spy(win, 'scrollTo')
+            win.scrollTo(0, 100)
+            const scrollTo = cy.spy(win, 'scrollTo')
 
-        cy.get('.tall-element').screenshot()
-        .then(() => {
-          expect(scrollTo.getCall(2).args.join(',')).to.equal('0,100')
+            cy.get('.tall-element').screenshot()
+            .then(() => {
+              expect(scrollTo.getCall(2).args.join(',')).to.equal('0,100')
+            })
+          },
+          experimental: () => {
+            cy.window().scrollTo(0, 100)
+            recordScrolls()
+
+            cy.get('.tall-element').screenshot()
+
+            expectScrolls([140, 280, 100])
+          },
         })
       })
 
       it('sends the right clip values for elements that need scrolling', () => {
-        const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
+        byDriver({
+          legacy: () => {
+            const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
-        cy.get('.tall-element').screenshot()
-        .then(() => {
-          expect(scrollTo.getCall(0).args).to.eql([0, 140])
+            cy.get('.tall-element').screenshot()
+            .then(() => {
+              expect(scrollTo.getCall(0).args).to.eql([0, 140])
 
-          const take = automation.withArgs('take:screenshot')
+              const take = automation.withArgs('take:screenshot')
 
-          expect(take.args[0][1].clip).to.eql({ x: 20, y: 0, width: 560, height: 200 })
-          expect(take.args[1][1].clip).to.eql({ x: 20, y: 60, width: 560, height: 120 })
+              expect(take.args[0][1].clip).to.eql({ x: 20, y: 0, width: 560, height: 200 })
+              expect(take.args[1][1].clip).to.eql({ x: 20, y: 60, width: 560, height: 120 })
+            })
+          },
+          experimental: () => {
+            recordScrolls()
+
+            cy.get('.tall-element').screenshot()
+            .then(() => {
+              const take = automation.withArgs('take:screenshot')
+
+              expect(take.args[0][1].clip).to.eql({ x: 20, y: 0, width: 560, height: 200 })
+              expect(take.args[1][1].clip).to.eql({ x: 20, y: 60, width: 560, height: 120 })
+            })
+
+            expectScrolls([140, 280, 0])
+          },
         })
       })
 
       it('sends the right clip values for elements that don\'t need scrolling', () => {
-        const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
+        byDriver({
+          legacy: () => {
+            const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
-        cy.get('.short-element').screenshot()
-        .then(() => {
-          // even though we don't need to scroll, the implementation behaviour is to
-          // try to scroll until the element is at the top of the viewport.
-          expect(scrollTo.getCall(0).args).to.eql([0, 20])
+            cy.get('.short-element').screenshot()
+            .then(() => {
+              // even though we don't need to scroll, the implementation behaviour is to
+              // try to scroll until the element is at the top of the viewport.
+              expect(scrollTo.getCall(0).args).to.eql([0, 20])
 
-          const take = automation.withArgs('take:screenshot')
+              const take = automation.withArgs('take:screenshot')
 
-          expect(take.args[0][1].clip).to.eql({ x: 40, y: 0, width: 200, height: 100 })
+              expect(take.args[0][1].clip).to.eql({ x: 40, y: 0, width: 200, height: 100 })
+            })
+          },
+          experimental: () => {
+            recordScrolls()
+
+            cy.get('.short-element').screenshot()
+            .then(() => {
+              const take = automation.withArgs('take:screenshot')
+
+              expect(take.args[0][1].clip).to.eql({ x: 40, y: 0, width: 200, height: 100 })
+            })
+
+            // even though we don't need to scroll, the implementation behaviour is to
+            // try to scroll until the element is at the top of the viewport.
+            expectScrolls([20, 0])
+          },
         })
       })
 
       it('applies padding to clip values for elements that need scrolling', () => {
-        const padding = 10
+        byDriver({
+          legacy: () => {
+            const padding = 10
 
-        const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
+            const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
-        cy.get('.tall-element').screenshot({ padding })
-        .then(() => {
-          const viewportHeight = getViewportHeight()
+            cy.get('.tall-element').screenshot({ padding })
+            .then(() => {
+              const viewportHeight = getViewportHeight()
 
-          expect(scrollTo.getCall(0).args).to.eql([0, 140 - padding])
-          expect(scrollTo.getCall(1).args).to.eql([0, (140 + viewportHeight) - padding])
+              expect(scrollTo.getCall(0).args).to.eql([0, 140 - padding])
+              expect(scrollTo.getCall(1).args).to.eql([0, (140 + viewportHeight) - padding])
 
-          const take = automation.withArgs('take:screenshot')
+              const take = automation.withArgs('take:screenshot')
 
-          expect(take.args[0][1].clip).to.eql({
-            x: 20 - padding,
-            y: 0,
-            width: 560 + (padding * 2),
-            height: viewportHeight,
-          })
+              expect(take.args[0][1].clip).to.eql({
+                x: 20 - padding,
+                y: 0,
+                width: 560 + (padding * 2),
+                height: viewportHeight,
+              })
 
-          expect(take.args[1][1].clip).to.eql({
-            x: 20 - padding,
-            y: 60 - padding,
-            width: 560 + (padding * 2),
-            height: 120 + (padding * 2),
-          })
+              expect(take.args[1][1].clip).to.eql({
+                x: 20 - padding,
+                y: 60 - padding,
+                width: 560 + (padding * 2),
+                height: 120 + (padding * 2),
+              })
+            })
+          },
+          experimental: () => {
+            const padding = 10
+
+            recordScrolls()
+
+            cy.get('.tall-element').screenshot({ padding })
+            .then(() => {
+              const viewportHeight = cy.state('viewportHeight')
+
+              const take = automation.withArgs('take:screenshot')
+
+              expect(take.args[0][1].clip).to.eql({
+                x: 20 - padding,
+                y: 0,
+                width: 560 + (padding * 2),
+                height: viewportHeight,
+              })
+
+              expect(take.args[1][1].clip).to.eql({
+                x: 20 - padding,
+                y: 60 - padding,
+                width: 560 + (padding * 2),
+                height: 120 + (padding * 2),
+              })
+            })
+
+            // the second capture asks for 140 + the viewport height - padding, but the page can only scroll to 280
+            expectScrolls([140 - padding, 280, 0])
+          },
         })
       })
 
       it('applies padding to clip values for elements that don\'t need scrolling', () => {
-        const padding = 10
+        byDriver({
+          legacy: () => {
+            const padding = 10
 
-        const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
+            const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
-        cy.get('.short-element').screenshot({ padding })
-        .then(() => {
-          expect(scrollTo.getCall(0).args).to.eql([0, padding])
+            cy.get('.short-element').screenshot({ padding })
+            .then(() => {
+              expect(scrollTo.getCall(0).args).to.eql([0, padding])
 
-          const take = automation.withArgs('take:screenshot')
+              const take = automation.withArgs('take:screenshot')
 
-          expect(take.args[0][1].clip).to.eql({
-            x: 30,
-            y: 0,
-            width: 220,
-            height: 120,
-          })
+              expect(take.args[0][1].clip).to.eql({
+                x: 30,
+                y: 0,
+                width: 220,
+                height: 120,
+              })
+            })
+          },
+          experimental: () => {
+            const padding = 10
+
+            recordScrolls()
+
+            cy.get('.short-element').screenshot({ padding })
+            .then(() => {
+              const take = automation.withArgs('take:screenshot')
+
+              expect(take.args[0][1].clip).to.eql({
+                x: 30,
+                y: 0,
+                width: 220,
+                height: 120,
+              })
+            })
+
+            expectScrolls([padding, 0])
+          },
         })
       })
 
@@ -830,14 +1045,30 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('passes through the existing $l subject', () => {
-        cy
-        .get('.short-element').then(($el) => {
-          cy
-          .get('.short-element')
-          .screenshot()
-          .then(($el2) => {
-            expect($el2.get(0)).to.equal($el.get(0))
-          })
+        byDriver({
+          legacy: () => {
+            cy
+            .get('.short-element').then(($el) => {
+              cy
+              .get('.short-element')
+              .screenshot()
+              .then(($el2) => {
+                expect($el2.get(0)).to.equal($el.get(0))
+              })
+            })
+          },
+          experimental: () => {
+            cy
+            .get('.short-element').then(($el) => {
+              cy
+              .wrap($el)
+              .screenshot()
+              .then(($el2) => {
+                // chai refuses to compare locators, since equal ones can find different elements
+                expect($el2 === $el).to.be.true
+              })
+            })
+          },
         })
       })
 
@@ -880,7 +1111,11 @@ describe('src/cy/commands/screenshot', () => {
       it('sets timeout to Cypress.config(responseTimeout)', {
         responseTimeout: 2500,
       }, () => {
-        const timeout = cy.spy(Promise.prototype, 'timeout')
+        const timeout = byDriver({
+          legacy: () => cy.spy(Promise.prototype, 'timeout'),
+          // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
+          experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+        })
 
         cy.screenshot().then(() => {
           expect(timeout).to.be.calledWith(2500)
@@ -888,7 +1123,11 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('can override timeout', () => {
-        const timeout = cy.spy(Promise.prototype, 'timeout')
+        const timeout = byDriver({
+          legacy: () => cy.spy(Promise.prototype, 'timeout'),
+          // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
+          experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+        })
 
         cy.screenshot({ timeout: 1000 }).then(() => {
           expect(timeout).to.be.calledWith(1000)
@@ -896,7 +1135,11 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('can override timeout and pass name', () => {
-        const timeout = cy.spy(Promise.prototype, 'timeout')
+        const timeout = byDriver({
+          legacy: () => cy.spy(Promise.prototype, 'timeout'),
+          // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
+          experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+        })
 
         cy.screenshot('foo', { timeout: 1000 }).then(() => {
           expect(timeout).to.be.calledWith(1000)
