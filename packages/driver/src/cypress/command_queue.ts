@@ -51,7 +51,16 @@ const commandRunningFailed = (Cypress, err, current?: $Command) => {
 
   // ensure the last log on the command ends correctly
   if (lastLog && !lastLog.get('ended')) {
-    return lastLog.set({ consoleProps }).error(err)
+    const result = lastLog.set({ consoleProps }).error(err)
+
+    // testTimeout rejects the queue without a command's onFail handler, so
+    // earlier open logs on a retrying command (such as a query log before its
+    // assertion log) would otherwise stay pending.
+    if (err.isTestTimeout) {
+      current?.finishLogs()
+    }
+
+    return result
   }
 
   return Cypress.log({

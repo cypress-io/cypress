@@ -126,4 +126,41 @@ describe('@packages/driver/src/cypress/command_queue', () => {
       expect(runnable.resetTimeout).not.toHaveBeenCalled()
     })
   })
+
+  describe('testTimeout failure', () => {
+    it('finishes earlier open logs on the running command', async () => {
+      setup({ isStable: true })
+
+      const makeLog = () => {
+        const log = {
+          get: vi.fn((key: string) => (key === 'ended' ? false : key === 'event' ? false : undefined)),
+          set: vi.fn(() => log),
+          error: vi.fn(() => log),
+          snapshot: vi.fn(() => log),
+          finish: vi.fn(),
+        }
+
+        return log
+      }
+
+      const queryLog = makeLog()
+      const assertLog = makeLog()
+      const command = createCommand(() => new Promise(() => {}))
+
+      command.log(queryLog)
+      command.log(assertLog)
+
+      queue.add(command)
+      void queue.run()
+      await flush()
+
+      const err = Object.assign(new Error('timed out'), { isTestTimeout: true })
+
+      state('reject')(err)
+      await flush()
+
+      expect(assertLog.error).toHaveBeenCalledWith(err)
+      expect(queryLog.finish).toHaveBeenCalled()
+    })
+  })
 })

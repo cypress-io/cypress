@@ -24,6 +24,22 @@ describe('testTimeout', () => {
     cy.wait(1000)
   })
 
+  it('ends earlier open logs on a retrying query when testTimeout fires', { testTimeout: 200 }, () => {
+    const logs = collectLogs()
+
+    cy.on('fail', (err) => {
+      const getLog = logs.find((log) => log.get('name') === 'get')
+      const assertLog = logs.find((log) => log.get('name') === 'assert')
+
+      expect(err.message).to.include('ran longer than `testTimeout` (`200ms`)')
+      expect(getLog?.get('ended')).to.be.true
+      expect(assertLog?.get('state')).to.eq('failed')
+      expect(assertLog?.get('error')).to.eq(err)
+    })
+
+    cy.get('body', { timeout: 2000 }).should('contain', 'text that never appears')
+  })
+
   it('fails a command still waiting for the page to settle', { testTimeout: 200, pageLoadTimeout: 2000 }, () => {
     const logs = collectLogs()
 
