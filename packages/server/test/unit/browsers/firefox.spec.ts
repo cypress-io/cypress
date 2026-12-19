@@ -544,7 +544,6 @@ describe('lib/browsers/firefox', () => {
           'network.fetchError',
           'browsingContext.contextCreated',
           'browsingContext.contextDestroyed',
-          'browsingContext.userPromptOpened',
         ] })
 
         expect(wdInstance.sessionSubscribe).toHaveBeenCalledOnce()
