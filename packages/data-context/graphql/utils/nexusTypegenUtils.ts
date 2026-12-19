@@ -18,7 +18,7 @@ function prefixTypegen (s: string) {
   return `${chalk.cyan('nexusTypegen')}: ${s}`
 }
 
-async function windowsTouch (filename: string, time: Date) {
+export async function windowsTouch (filename: string, time: Date) {
   // `fs.utimes` is used here to prevent existing file contents from being overwritten.
   // It also updates the last modification timestamp of the file, which is consistent with what POSIX touch does.
   try {
