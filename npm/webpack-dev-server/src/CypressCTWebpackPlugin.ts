@@ -3,7 +3,7 @@ import type webpack from 'webpack'
 import type { EventEmitter } from 'events'
 import fs from 'fs-extra'
 import path from 'path'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, promisify } from 'node:util'
 
 interface CypressCTWebpackPluginOptions {
   files: Cypress.Cypress['spec'][]
@@ -113,13 +113,19 @@ export class CypressCTWebpackPlugin {
       return
     }
 
-    const inputFileSystem = this.compilation.inputFileSystem
-    // TODO: don't use a sync fs method here
-    // eslint-disable-next-line no-restricted-syntax
-    const utimesSync = (inputFileSystem as any).utimesSync ?? fs.utimesSync
+    const { inputFileSystem } = this.compilation
     const indexHtmlFilePath = path.isAbsolute(this.indexHtmlFile) ? this.indexHtmlFile : path.join(this.projectRoot, this.indexHtmlFile)
+    const now = new Date()
 
-    utimesSync(indexHtmlFilePath, new Date(), new Date())
+    // webpack's InputFileSystem type doesn't declare `utimes`, but a custom one (such as memfs) can
+    // provide Node's callback-style `utimes(path, atime, mtime, callback)`.
+    if ('utimes' in inputFileSystem && typeof inputFileSystem.utimes === 'function') {
+      await promisify(inputFileSystem.utimes).call(inputFileSystem, indexHtmlFilePath, now, now)
+
+      return
+    }
+
+    await fs.promises.utimes(indexHtmlFilePath, now, now)
   }
 
   /**
