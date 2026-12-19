@@ -2054,11 +2054,13 @@ describe('lib/cypress', () => {
       return user.set({ name: 'brian', email: 'brian@example.com', authToken: 'auth-token-123' })
       .then(() => ctx.lifecycleManager.getFullInitialConfig())
       .then((json) => {
-        // this should be overridden by the env argument
+        // CYPRESS_BASE_URL overrides this
         json.baseUrl = 'http://localhost:8080'
 
-        // "pick" out the list of properties that cannot exist on the root level so we can re-add them on the "e2e" object
-        // TODO: refactor this part of the test, this is silly and a holdover from pre-split-config
+        // The root level rejects some resolved options: drop `slowTestThreshold` and
+        // `justInTimeCompile` so they fall back to their defaults, and move the others under `e2e`.
+        // TODO: write only the options this test needs. Writing back the whole resolved config
+        // breaks whenever another option is barred from the root level.
         const { experimentalOriginDependencies, supportFile, specPattern, excludeSpecPattern, baseUrl, slowTestThreshold, testIsolation, justInTimeCompile, ...rest } = json
 
         return settings.writeForTesting(todosPath, { ...rest, e2e: { experimentalOriginDependencies, baseUrl, supportFile, specPattern, testIsolation, excludeSpecPattern } })
