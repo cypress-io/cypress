@@ -209,6 +209,9 @@ export async function loadClientCertificateConfig (config: Config) {
   const { clientCertificates } = config
 
   let index = 0
+  const loaded: UrlClientCertificates[] = []
+  // Rejects a URL listed twice while `index` still names the entry that repeats it
+  const staging = new ClientCertificateStore()
 
   try {
     clientCertificateStoreSingleton.clear()
@@ -338,9 +341,16 @@ export async function loadClientCertificateConfig (config: Config) {
           }
         }
 
-        clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates)
+        staging.addClientCertificatesForUrl(urlClientCertificates)
+        loaded.push(urlClientCertificates)
         index++
       }
+
+      // The reads above yield, so another load can run in between. Replacing the
+      // store's contents in one synchronous step keeps the last load to finish from
+      // mixing with an earlier one, and a failed load from leaving partial entries.
+      clientCertificateStoreSingleton.clear()
+      loaded.forEach((urlClientCertificates) => clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates))
 
       debug(
         `loaded client certificates for ${clientCertificateStoreSingleton.getCertCount()} URL(s)`,

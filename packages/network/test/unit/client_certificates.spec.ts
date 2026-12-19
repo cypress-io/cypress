@@ -938,5 +938,48 @@ describe('lib/client-certificates', () => {
 
       await expect(loadClientCertificateConfig(config)).rejects.toThrow('Either PEM or PFX must be supplied')
     })
+
+    it('keeps only one config in the store when two loads overlap', async () => {
+      createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+
+      const firstUrl = createUniqueUrl()
+      const secondUrl = createUniqueUrl()
+
+      await Promise.all([
+        loadClientCertificateConfig(createSinglePemConfig(firstUrl, undefined, pemFilepath, pemKeyFilepath, undefined)),
+        loadClientCertificateConfig(createSinglePemConfig(secondUrl, undefined, pemFilepath, pemKeyFilepath, undefined)),
+      ])
+
+      expect(clientCertificateStoreSingleton.getCertCount()).toEqual(1)
+    })
+
+    it('leaves no partial entries in the store when a later entry fails', async () => {
+      createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+
+      const config = createSinglePemConfig(createUniqueUrl(), undefined, pemFilepath, pemKeyFilepath, undefined)
+
+      config.clientCertificates.push({
+        url: createUniqueUrl(),
+        ca: [],
+        certs: [{ cert: 'not-a-path', key: pemKeyFilepath, passphrase: undefined }],
+      })
+
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('clientCertificates[1]')
+
+      expect(clientCertificateStoreSingleton.getCertCount()).toEqual(0)
+    })
+
+    it('names the entry that repeats a URL', async () => {
+      createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+
+      const url = createUniqueUrl()
+      const config = createSinglePemConfig(url, undefined, pemFilepath, pemKeyFilepath, undefined)
+
+      config.clientCertificates.push(createSinglePemConfig(url, undefined, pemFilepath, pemKeyFilepath, undefined).clientCertificates[0])
+
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow(
+        `Failed to load client certificates for clientCertificates[1]: ClientCertificateStore::addClientCertificatesForUrl: Url ${url} already in store`,
+      )
+    })
   })
 })

@@ -421,7 +421,8 @@ describe('lib/server-base', () => {
       expect(() => server.open(null, getOpenOptions())).toThrow('expected plain config object, got null')
     })
 
-    it('rejects without creating the server when a client certificate cannot be loaded', async () => {
+    it('rejects without building the proxy or server when a client certificate cannot be loaded', async () => {
+      const createNetworkProxy = vi.spyOn(server, 'createNetworkProxy')
       const certPath = path.join(config.projectRoot, 'certs', 'api-client.crt')
 
       config.clientCertificates = [{
@@ -433,6 +434,7 @@ describe('lib/server-base', () => {
         `Failed to load client certificates for clientCertificates[0]: ENOENT: no such file or directory, open '${certPath}'`,
       )
 
+      expect(createNetworkProxy).not.toHaveBeenCalled()
       expect(server.createServer).not.toHaveBeenCalled()
     })
 
