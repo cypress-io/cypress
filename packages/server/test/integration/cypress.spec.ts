@@ -1046,48 +1046,6 @@ describe('lib/cypress', () => {
       })
     })
 
-    // TODO: cover this error, and the other headed-mode errors, with integration tests.
-    // Skipped because its failure makes the websocket integration tests fail, and the
-    // error it asserts on probably can't be thrown by Cypress.
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('logs error and exits when project folder has read permissions only and cannot write cypress.config.js', () => {
-      // Root can write all things at all times, and `chmod 555` does not restrict writes on
-      // Windows, so this only asserts anything for a non-root POSIX user.
-      let euid
-
-      try {
-        // `process.geteuid` is absent on Windows and can fail elsewhere
-        // @see https://github.com/cypress-io/cypress/issues/17415
-        // eslint-disable-next-line no-restricted-properties
-        euid = process.geteuid?.()
-      } catch {
-        euid = undefined
-      }
-
-      if (euid === undefined || euid === 0) {
-        return
-      }
-
-      const permissionsPath = path.resolve('./permissions')
-      const cypressConfig = path.join(permissionsPath, 'cypress.config.js')
-
-      return fs.mkdir(permissionsPath)
-      .then(() => {
-        return fs.outputFileAsync(cypressConfig, 'module.exports = { e2e: { supportFile: false } }')
-      }).then(() => {
-        // read only
-        return fs.chmod(permissionsPath, '555')
-      }).then(() => {
-        return cypress.start([`--run-project=${permissionsPath}`])
-      }).then(() => {
-        return fs.chmod(permissionsPath, '777')
-      }).then(() => {
-        expectExitWithErr('ERROR_WRITING_FILE', permissionsPath)
-      }).finally(() => {
-        return fs.rmdir(permissionsPath, { recursive: true })
-      })
-    })
-
     it('logs error and exits when reporter does not exist', () => {
       return cypress.start([`--run-project=${todosPath}`, '--reporter', 'foobarbaz'])
       .then(() => {
