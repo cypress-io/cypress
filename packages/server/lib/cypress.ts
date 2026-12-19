@@ -90,9 +90,6 @@ export = {
   },
 
   runElectron (mode: Mode, options: any): Promise<RunElectronResult> {
-    // wrap all of this in a promise to force the
-    // promise interface - even if it doesn't matter
-    // in dev mode due to cp.spawn
     return Promise.resolve().then(async () => {
       // if we have the electron property on versions
       // that means we're already running in electron
@@ -117,7 +114,6 @@ export = {
 
       debug('electron open arguments %o', args)
 
-      // const mainEntryFile = require.main.filename
       const serverMain = getCwd()
 
       const child: ChildProcess = await cypressElectron.open(serverMain, args)
@@ -224,7 +220,13 @@ export = {
     debug('starting in mode %s with options %o', mode, options)
 
     if (mode === 'interactive') {
-      return this.runElectron(mode, options)
+      if (this.isCurrentlyRunningElectron()) {
+        return this.runElectron(mode, options)
+      }
+
+      // The only rejection here is a failure to spawn Electron. Inside Electron, interactive-mode errors stay with the
+      // entry point, which prints them without the Cypress Cloud exception report that exitErr can send in production.
+      return this.runElectron(mode, options).catch((err) => exitErr(err, options.posixExitCodes))
     }
 
     try {

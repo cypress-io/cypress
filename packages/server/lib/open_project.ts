@@ -133,6 +133,12 @@ export class OpenProject extends EventEmitter {
 
     this._mtlsBridge = await this._mtlsBridgeReady
 
+    // The browser (CDP) path makes origin fetches itself, so certs the user has marked
+    // trusted must be handed to the browser as SPKI fingerprints.
+    const trustedCertificateFingerprints = useBrowserNetworkInterception
+      ? await resolveTrustedCertificateFingerprints(cfg.trustedCertificates ?? [], cfg.projectRoot)
+      : undefined
+
     const options: BrowserLaunchOpts = {
       browser: browser as FoundBrowser & { isHeadless: boolean },
       url,
@@ -159,10 +165,7 @@ export class OpenProject extends EventEmitter {
       ...(useBrowserNetworkInterception ? {
         proxyServer: undefined,
         proxyBypassList: undefined,
-        // The browser (CDP) path makes origin fetches itself, so certs the user has marked
-        // trusted must be handed to the browser as SPKI fingerprints. A bad entry throws a
-        // Cypress error naming the offending `trustedCertificates` entry.
-        trustedCertificateFingerprints: resolveTrustedCertificateFingerprints(cfg.trustedCertificates ?? [], cfg.projectRoot),
+        trustedCertificateFingerprints,
         mtlsHostResolverRules: this._mtlsBridge?.hostResolverRules,
         ...translateEgressPolicyToLaunchOpts(cfg.hosts, this._mtlsBridge?.origins),
         hosts: cfg.hosts,
