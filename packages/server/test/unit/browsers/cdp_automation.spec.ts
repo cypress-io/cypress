@@ -1422,6 +1422,44 @@ describe('lib/browsers/cdp_automation', () => {
         expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
       })
 
+      describe('when the frame tree lookup at attach failed', () => {
+        let send: ReturnType<typeof createStub>
+        let on: ReturnType<typeof createStub>
+
+        beforeEach(async () => {
+          send = createStub()
+          send.withArgs('Page.getFrameTree').rejects(new Error('Target closed'))
+          send.withArgs('Page.handleJavaScriptDialog').resolves()
+
+          on = createStub()
+
+          const automationWithoutTopFrame = await CdpAutomation.create(send, on, vi.fn(), vi.fn(), automation)
+
+          // Safe because _listenForFrameTreeChanges only subscribes with the client's `on` and calls its `send`
+          automationWithoutTopFrame._listenForFrameTreeChanges({ on, send } as any)
+          on.withArgs('Page.frameNavigated').yield({ frame: { id: 'top', url: 'http://localhost:3500/__/' } })
+        })
+
+        // Firebase Auth serves its sign-in handler under the same path as Cypress's runner
+        it('knows the top frame from the runner page\'s navigation, so an AUT page under `/__/` is accepted', async () => {
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: 'aut', type: 'beforeunload' })
+
+          await flush()
+
+          expectCalledWith(send, 'Page.handleJavaScriptDialog', { accept: true })
+        })
+
+        it('tells an AUT page under `/__/` from the runner\'s by the runner page, when the dialog has no frame id', async () => {
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: undefined, type: 'beforeunload' })
+
+          await flush()
+
+          expect(send.withArgs('Page.handleJavaScriptDialog').calls).toHaveLength(1)
+          expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: 'https://app.example.com/__/auth/handler' })
+        })
+      })
+
       it('only reports a dialog the browser accepts itself', async () => {
         cdpAutomation.browserAcceptsBeforeUnloadDialogs = true
 
