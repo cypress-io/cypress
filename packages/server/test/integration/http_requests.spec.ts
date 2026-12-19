@@ -198,8 +198,8 @@ describe('Routes', () => {
             // open our https server
               httpsServer.start(8443),
 
-              // and open our cypress server. Safe because setupFullConfigWithDefaults resolves the
-              // options ServerBase reads, and ServerBase takes the testing type from open()'s options.
+              // and open our cypress server
+              // Safe because ServerBase reads the testing type from open()'s options, not from the config
               (t.server = new ServerBase(cfg as unknown as Cfg)),
 
               t.server.open(cfg, {
