@@ -95,8 +95,8 @@ export class CypressCTWebpackPlugin {
    * causing a recompilation (and pulling the new specs in as dependencies). We use the component
    * index file because we know that it will be there since the project is using Component Testing.
    *
-   * We were using `browser.js` before to cause a recompilation but we ran into an
-   * issue with MacOS Ventura that will not allow us to write to files inside of our application bundle.
+   * It touches a file in the user's project rather than one Cypress ships, because macOS Ventura
+   * won't let Cypress write to files inside its own application bundle.
    *
    * See https://github.com/cypress-io/cypress/issues/24398
    */
