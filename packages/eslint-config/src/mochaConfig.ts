@@ -31,7 +31,7 @@ export const mochaConfig: Linter.Config[] = [
       'mocha/no-top-level-tests': 'off',
       'mocha/no-pending-tests': 'off',
       // no-async-in-sync-tests reads Cypress command chains as unawaited
-      // promises
+      // promises.
       'mocha/no-async-in-sync-tests': 'off',
     },
   },
