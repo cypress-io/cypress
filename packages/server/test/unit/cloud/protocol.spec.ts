@@ -686,6 +686,43 @@ describe('lib/cloud/protocol', () => {
             })
           })
         })
+
+        describe('when the protocol\'s sampling rate throws', () => {
+          let samplingError: Error
+
+          beforeEach(() => {
+            samplingError = new TypeError('Cannot read properties of undefined (reading \'streamSampleMs\')')
+
+            protocol.uploadStallSamplingInterval = vi.fn(() => {
+              throw samplingError
+            })
+          })
+
+          afterEach(() => {
+            // @ts-expect-error - uploadStallSamplingInterval is not optional
+            protocol.uploadStallSamplingInterval = undefined
+          })
+
+          it('takes the snapshot and fails the upload with that error', async () => {
+            const snapshot = protocolManager.snapshotSpec()
+
+            await expect(snapshot.uploadCaptureArtifact({ uploadUrl, filePath, fileSize })).rejects.toBe(samplingError)
+
+            expect(mockPutProtocolArtifact).not.toHaveBeenCalled()
+            expect(snapshot.getFatalError()).toMatchObject({ captureMethod: 'uploadCaptureArtifact', isUploadError: true, error: samplingError })
+            expect(fs.unlink).toHaveBeenCalledWith(filePath)
+          })
+
+          it('uploads with the env var\'s sampling rate when the user sets one', async () => {
+            vi.stubEnv('CYPRESS_TEST_REPLAY_UPLOAD_SAMPLING_INTERVAL', '10000')
+            stubPutProtocolArtifact([filePath, DB_SIZE_LIMIT, uploadUrl, 10000], () => Promise.resolve())
+
+            const res = await protocolManager.snapshotSpec().uploadCaptureArtifact({ uploadUrl, filePath, fileSize })
+
+            expect(res).toMatchObject({ success: true })
+            expect(mockPutProtocolArtifact).toHaveBeenCalledWith(filePath, DB_SIZE_LIMIT, uploadUrl, 10000)
+          })
+        })
       })
 
       describe('when upload fails', () => {
@@ -857,6 +894,34 @@ describe('lib/cloud/protocol', () => {
       })
 
       expect(snapshot.hasErrors()).toBe(false)
+    })
+
+    it('keeps a spec\'s errors off later specs once its failed beforeSpec disables the protocol', async () => {
+      const specAfterNext = { ...specNext, instanceId: 'e1f3a9c2-0b4d-4a6e-9f8c-7d2b5e3a1c90', absolute: '/home/jordan/app/cypress/e2e/profile.cy.ts', relative: 'cypress/e2e/profile.cy.ts', baseName: 'profile.cy.ts', name: 'profile.cy.ts', fileName: 'profile' }
+      const beforeSpecError = new Error('SQLITE_CANTOPEN: unable to open database file')
+
+      protocolManager.snapshotSpec()
+
+      mockDatabase.mockImplementationOnce(() => {
+        throw beforeSpecError
+      })
+
+      protocolManager.beforeSpec(specNext)
+
+      const snapshotNext = protocolManager.snapshotSpec()
+
+      expect(protocolManager.canUpload()).toBe(false)
+      expect(snapshotNext.getFatalError()).toMatchObject({ captureMethod: 'beforeSpec', error: beforeSpecError })
+
+      protocolManager.beforeSpec(specAfterNext)
+
+      const snapshotAfterNext = protocolManager.snapshotSpec()
+
+      expect(snapshotAfterNext.hasErrors()).toBe(false)
+
+      await snapshotAfterNext.reportNonFatalErrors({ osName: 'linux', projectSlug: 'nu7bh6', specName: specAfterNext.name, mode: 'record' })
+
+      expect(mockFetch).not.toHaveBeenCalled()
     })
   })
 

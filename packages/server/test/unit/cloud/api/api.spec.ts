@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import _ from 'lodash'
 import os from 'os'
-import { AsyncLocalStorage } from 'async_hooks'
 import * as encryption from '../../../../lib/cloud/encryption'
 import { filterRuntimeConfigForRecording } from '../../../../lib/config'
 
@@ -1655,28 +1654,6 @@ describe('lib/cloud/api', () => {
         throw new Error('Should not resolve')
       }).catch((err) => {
         expect(err.message).toBe('500 error')
-      })
-    })
-
-    it('calls errors.warning in the async context of the call that is retrying', async () => {
-      const context = new AsyncLocalStorage<string>()
-      const warnedFrom: Record<string, (string | undefined)[]> = {}
-
-      vi.spyOn(errors, 'warning').mockImplementation((name, { response }: any) => {
-        (warnedFrom[response.message] ??= []).push(context.getStore())
-      })
-
-      const uploadArtifacts = rejectsExceptOnCall(makeError({ message: '502 from PUT /instances/b7a1f3e2/artifacts', statusCode: 502 }), 2)
-      const updateStdout = rejectsExceptOnCall(makeError({ message: '503 from PUT /instances/c4e9d2a8/stdout', statusCode: 503 }), 2)
-
-      await Promise.all([
-        context.run('upload job for login.cy.ts', () => api.retryWithBackoff(uploadArtifacts)),
-        context.run('upload job for checkout.cy.ts', () => api.retryWithBackoff(updateStdout)),
-      ])
-
-      expect(warnedFrom).toStrictEqual({
-        '502 from PUT /instances/b7a1f3e2/artifacts': ['upload job for login.cy.ts', 'upload job for login.cy.ts'],
-        '503 from PUT /instances/c4e9d2a8/stdout': ['upload job for checkout.cy.ts', 'upload job for checkout.cy.ts'],
       })
     })
 

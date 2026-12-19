@@ -1,10 +1,14 @@
 import Debug from 'debug'
+import Bluebird from 'bluebird'
 import * as capture from '../../capture'
 import * as errors from '../../errors'
 
 const debug = Debug('cypress:server:cloud:artifacts:background')
 
 const MAX_UPLOAD_JOBS_IN_FLIGHT = 2
+
+// Bluebird 3.7 takes `asyncHooks`, but the pinned @types/bluebird predates it
+const configureBluebird: (options: Parameters<typeof Bluebird.config>[0] & { asyncHooks?: boolean }) => void = Bluebird.config
 
 type UploadJob = {
   output: capture.OutputBuffer
@@ -20,6 +24,14 @@ type UploadJob = {
 export class BackgroundUploads {
   // started and not yet printed, oldest first
   private jobs: UploadJob[] = []
+
+  constructor () {
+    // Bluebird runs every callback from one shared queue, so without its async
+    // hooks a later spec's callback can run in a job's redirect and print into
+    // that job's output. Only promises created afterwards carry their context,
+    // so this is turned on before the first spec runs.
+    configureBluebird({ asyncHooks: true })
+  }
 
   /**
    * Starts `job` once fewer than MAX_UPLOAD_JOBS_IN_FLIGHT jobs are running,

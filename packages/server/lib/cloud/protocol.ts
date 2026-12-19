@@ -366,14 +366,28 @@ export class ProtocolManager implements ProtocolManagerShape {
     const canUpload = !!protocol && !!this._db
     let dbMetadata: DbMetadata | undefined
     let dbMetadataError: unknown
+    let uploadStallSamplingInterval: number | undefined
+    let uploadStallSamplingIntervalError: unknown
 
     if (canUpload) {
+      try {
+        uploadStallSamplingInterval = protocol.uploadStallSamplingInterval?.()
+      } catch (error) {
+        uploadStallSamplingIntervalError = error
+      }
+
       try {
         dbMetadata = protocol.getDbMetadata()
       } catch (error) {
         dbMetadataError = error
       }
     }
+
+    const errors = this._errors
+
+    // when the protocol is disabled, beforeSpec stops resetting these, so a
+    // later spec would report this spec's errors as its own
+    this._errors = []
 
     return new ProtocolSpecSnapshot({
       errorReportMeta: {
@@ -386,8 +400,9 @@ export class ProtocolManager implements ProtocolManagerShape {
       dbMetadata,
       dbMetadataError,
       afterSpecDurations: this._afterSpecDurations,
-      uploadStallSamplingInterval: protocol?.uploadStallSamplingInterval?.(),
-      errors: [...this._errors],
+      uploadStallSamplingInterval,
+      uploadStallSamplingIntervalError,
+      errors,
     })
   }
 
@@ -570,6 +585,7 @@ export class ProtocolSpecSnapshot {
     dbMetadataError?: unknown
     afterSpecDurations?: AfterSpecDurations & { afterSpecTotal: number }
     uploadStallSamplingInterval?: number
+    uploadStallSamplingIntervalError?: unknown
     errors: ProtocolError[]
   }) {
     this.errors = state.errors
@@ -622,6 +638,11 @@ export class ProtocolSpecSnapshot {
 
     try {
       const environmentSuppliedInterval = parseInt(process.env.CYPRESS_TEST_REPLAY_UPLOAD_SAMPLING_INTERVAL || '', 10)
+
+      if (Number.isNaN(environmentSuppliedInterval) && this.state.uploadStallSamplingIntervalError) {
+        throw this.state.uploadStallSamplingIntervalError
+      }
+
       const samplingInterval = !Number.isNaN(environmentSuppliedInterval) ?
         environmentSuppliedInterval :
         this.state.uploadStallSamplingInterval ?? DEFAULT_STREAM_SAMPLING_INTERVAL

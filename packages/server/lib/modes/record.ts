@@ -19,6 +19,7 @@ import * as ciProvider from '../util/ci_provider'
 import { flattenSuiteIntoRunnables } from '../util/tests_utils'
 import { getEligibleTestTitles, getFilterMessage } from '../cloud/filter_tests'
 import { prepareArtifactUploads, uploadPreparedArtifacts } from '../cloud/artifacts/upload_artifacts'
+import type { PreparedArtifactUploads } from '../cloud/artifacts/upload_artifacts'
 import { BackgroundUploads } from '../cloud/artifacts/background_uploads'
 
 import type { Cfg } from '../project-base'
@@ -733,21 +734,36 @@ const createRunAndRecordSpecs = (options: any = {}) => {
         const specInstanceId: string = instanceId
         const specCaptured = captured
 
-        const preparedUploads = await prepareArtifactUploads({
-          runId,
-          instanceId: specInstanceId,
-          video,
-          screenshots,
-          videoUploadUrl,
-          captureUploadUrl,
-          platform,
-          projectId,
-          spec,
-          protocolCaptureMeta,
-          protocolSnapshot: protocolManager?.snapshotSpec(),
-          screenshotUploadUrls,
-          quiet,
-        })
+        let preparedUploads: PreparedArtifactUploads
+
+        try {
+          preparedUploads = await prepareArtifactUploads({
+            runId,
+            instanceId: specInstanceId,
+            video,
+            screenshots,
+            videoUploadUrl,
+            captureUploadUrl,
+            platform,
+            projectId,
+            spec,
+            protocolCaptureMeta,
+            protocolSnapshot: protocolManager?.snapshotSpec(),
+            screenshotUploadUrls,
+            quiet,
+          })
+        } catch (err) {
+          // always attempt to upload stdout
+          // even if uploading failed
+          await updateInstanceStdout({
+            captured: specCaptured,
+            instanceId: specInstanceId,
+          })
+
+          telemetry.getSpan('record:afterSpecRun')?.end()
+
+          throw err
+        }
 
         await backgroundUploads.start(async (output) => {
           const uploadSpan = telemetry.startSpan({ name: 'record:uploadSpecArtifacts' })

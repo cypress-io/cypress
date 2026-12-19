@@ -612,11 +612,11 @@ describe('lib/modes/record', () => {
 
     // Mirrors the claim -> run -> afterSpecRun loop in run.ts. `duringSpec`
     // runs while the claimed spec "runs", after its header is printed.
-    const record = (options: { specCount: number, duringSpec?: (index: number) => Promise<void> }) => {
+    const record = (options: { specCount: number, duringSpec?: (index: number) => Promise<void>, snapshotSpec?: () => ProtocolSpecSnapshot | undefined }) => {
       const project = {
         setOnTestsReceived: vi.fn(),
         protocolManager: {
-          snapshotSpec: () => protocolSnapshots.shift(),
+          snapshotSpec: options.snapshotSpec ?? (() => protocolSnapshots.shift()),
         },
       }
 
@@ -796,6 +796,29 @@ describe('lib/modes/record', () => {
       expect(reportsByInstance[checkout.instanceId].protocol).toBeUndefined()
       expect(stdoutByInstance[login.instanceId]).toContain('Test Replay - Failed Capturing - Target page, context or browser has been closed')
       expect(stdoutByInstance[checkout.instanceId]).not.toContain('Target page')
+    })
+
+    it('still sends spec N\'s stdout and fails afterSpecRun when preparing its uploads throws', async () => {
+      const [login, checkout] = specFiles
+      const prepareError = new Error('SQLITE_MISUSE: database is not open')
+
+      const { done } = record({
+        specCount: 2,
+        snapshotSpec: () => {
+          throw prepareError
+        },
+      })
+
+      await expect(done).rejects.toBe(prepareError)
+
+      expect(stdoutByInstance[login.instanceId]).toContain('Running:  login.cy.ts')
+      expect(requests).toEqual([
+        `POST /runs/${runId}/instances -> ${login.instanceId}`,
+        `POST /instances/${login.instanceId}/results`,
+        `PUT /instances/${login.instanceId}/stdout`,
+      ])
+
+      expect(requests).not.toContain(`POST /runs/${runId}/instances -> ${checkout.instanceId}`)
     })
 
     it('runs at most 2 upload jobs at once, and waits for them all before after:run', async () => {
