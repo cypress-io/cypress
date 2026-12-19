@@ -40,7 +40,10 @@ export const create = (win, now, methods) => {
         if (fn && fn.hadOwnProperty && win[method]) {
           win[method].hadOwnProperty = true
         }
-      } catch (error) {} // eslint-disable-line no-empty
+      } catch (error) {
+        // win[method] throws a SecurityError once the AUT has navigated
+        // cross-origin. Skip the flag and let uninstall restore what it can.
+      }
     })
 
     return clock.uninstall()

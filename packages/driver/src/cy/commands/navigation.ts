@@ -749,11 +749,12 @@ export default (Commands, Cypress, cy, state, config) => {
     // causes it to snapshot before the user script is executed, but that's
     // not guaranteed to happen.)
     // https://github.com/cypress-io/cypress/issues/7676
-    // this shouldn't error, but we wrap it to ignore potential errors
-    // out of an abundance of caution
     try {
       cy.$$('body', contentWindow.document)
-    } catch (e) {} // eslint-disable-line no-empty
+    } catch (e) {
+      // Not expected to throw. Ignored so that this warm-up query can never
+      // fail the page load.
+    }
   })
 
   Cypress.primaryOriginCommunicator.on('visit:url', ({ url }) => {

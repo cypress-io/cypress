@@ -54,7 +54,11 @@ export const create = (state: StateFunc, config: ICypress['config'], focused: IF
 
       contentWindow.CSSStyleSheet.prototype.insertRule = _.wrap(insertRule, cssModificationSpy)
       contentWindow.CSSStyleSheet.prototype.deleteRule = _.wrap(deleteRule, cssModificationSpy)
-    } catch (error) {} // eslint-disable-line no-empty
+    } catch (error) {
+      // A cross-origin contentWindow throws a SecurityError, and a property the
+      // app made read-only throws a TypeError. Anything not wrapped by then
+      // keeps its native behavior.
+    }
   }
 
   return {
