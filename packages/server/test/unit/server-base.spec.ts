@@ -421,6 +421,21 @@ describe('lib/server-base', () => {
       expect(() => server.open(null, getOpenOptions())).toThrow('expected plain config object, got null')
     })
 
+    it('rejects without creating the server when a client certificate cannot be loaded', async () => {
+      const certPath = path.join(config.projectRoot, 'certs', 'api-client.crt')
+
+      config.clientCertificates = [{
+        url: 'https://api.example.com/*',
+        certs: [{ cert: certPath, key: path.join(config.projectRoot, 'certs', 'api-client.key') }],
+      }]
+
+      await expect(server.open(config, getOpenOptions())).rejects.toThrow(
+        `Failed to load client certificates for clientCertificates[0]: ENOENT: no such file or directory, open '${certPath}'`,
+      )
+
+      expect(server.createServer).not.toHaveBeenCalled()
+    })
+
     // The browser is unknown at open, so the MITM runtime must always be built:
     // a later Firefox/WebKit launch has nothing else to fall back to.
     it('creates networkProxy regardless of forceHttp1', async () => {
