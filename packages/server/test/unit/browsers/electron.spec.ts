@@ -1385,174 +1385,120 @@ describe('lib/browsers/electron', () => {
     })
   })
 
-  // TODO: these all need to be updated
-  // eslint-disable-next-line vitest/no-disabled-tests
-  describe.skip('._launchChild', () => {
+  describe('._launchChild', () => {
+    let parentWin: any
     let childWin: any
-    let event: any
-    let openNewWindow: (options?: any) => Promise<unknown>
-    let grandchildWin: any
 
-    const resolveCreateOnCall = (index: number, value: unknown) => {
-      const previous = vi.mocked(Windows.create).getMockImplementation()
-
-      vi.mocked(Windows.create).mockImplementation((...args) => {
-        return (vi.mocked(Windows.create).mock.calls.length - 1 === index ? Promise.resolve(value) : previous?.(...args)) as any
+    const makeWindow = () => {
+      return _.extend(new EE(), {
+        isDestroyed: vi.fn().mockReturnValue(false),
+        destroy: vi.fn(),
+        loadURL: vi.fn().mockResolvedValue(undefined),
+        webContents: new EE(),
       })
     }
 
+    const launchChild = (launchOptions = options, parent = parentWin) => {
+      return electron._launchChild('https://child.example.com', parent, options.projectRoot, state, launchOptions, automation)
+    }
+
+    const childOptions = () => vi.mocked(Windows.create).mock.lastCall![1]
+
     beforeEach(() => {
-      childWin = _.extend(new EE(), {
-        close: vi.fn(),
-        isDestroyed: vi.fn().mockReturnValue(false),
-        webContents: new EE(),
-      })
+      parentWin = _.extend(new EE(), { getPosition: () => [4, 2] })
+      childWin = makeWindow()
 
-      resolveCreateOnCall(1, childWin)
-
-      event = { preventDefault: vi.fn() }
-      win.getPosition = () => {
-        return [4, 2]
-      }
-
-      openNewWindow = (options) => {
-        // @ts-expect-error - launcher is not defined in this spec
-        return launcher.launch('electron', url, options).then(() => {
-          return win.webContents.emit('new-window', event, 'some://other.url')
-        })
-      }
+      // Safe because the spec's windows stub only the members _launch and onNewWindow use
+      vi.spyOn(Windows, 'create').mockReturnValue(childWin as any)
+      vi.spyOn(electron, '_launch')
+      vi.spyOn(menu, 'set').mockImplementation(() => undefined)
+      vi.spyOn(electron, '_clearCache').mockResolvedValue(undefined)
     })
 
-    it('prevents default', () => {
-      return openNewWindow().then(() => {
-        expect(event.preventDefault).toHaveBeenCalled()
-      })
+    it('creates the child window and loads the url in it', async () => {
+      await expect(launchChild()).resolves.toBe(childWin)
+
+      expect(Windows.create).toHaveBeenCalledOnce()
+      expectCalledWith(Windows.create, options.projectRoot)
+      expect(childOptions().minWidth).toBe(100)
+      expect(childOptions().minHeight).toBe(100)
+      expectCalledWith(electron._launch, childWin, 'https://child.example.com', automation, childOptions())
+      expectCalledWith(childWin.loadURL, 'https://child.example.com')
     })
 
-    it('creates child window', () => {
-      return openNewWindow().then(() => {
-        // @ts-expect-error - Windows.create is mocked
-        const args = Windows.create.mock.lastCall[0]
+    it('offsets it from parent by 100px', async () => {
+      await launchChild()
+
+      expect(childOptions().x).toBe(104)
+      expect(childOptions().y).toBe(102)
+    })
+
+    it('passes along web security', async () => {
+      await launchChild({ ...options, chromeWebSecurity: false })
+
+      expect(childOptions().chromeWebSecurity).toBe(false)
+    })
+
+    it('sets menu with dev tools on creation', async () => {
+      await launchChild()
+
+      expect(menu.set).toHaveBeenCalledOnce()
+      expectCalledWith(menu.set, { withInternalDevTools: true })
+    })
+
+    it('sets menu with dev tools on focus', async () => {
+      await launchChild()
+
+      vi.mocked(menu.set).mockClear()
+      childOptions().onFocus()
+
+      expect(menu.set).toHaveBeenCalledOnce()
+      expectCalledWith(menu.set, { withInternalDevTools: true })
+    })
+
+    describe('when opened through onNewWindow', () => {
+      const openChild = () => {
+        const opts = electron._defaultOptions(options.projectRoot, state, options, automation)
+
+        return opts.onNewWindow.call(parentWin, { url: 'https://child.example.com' })
+      }
+
+      it('destroys the child window when the parent window is closed', async () => {
+        await openChild()
+
+        parentWin.emit('close')
+
+        expect(childWin.destroy).toHaveBeenCalledOnce()
+      })
+
+      it('does not destroy the child window when it is already destroyed', async () => {
+        await openChild()
+
+        childWin.isDestroyed.mockReturnValue(true)
+        parentWin.emit('close')
+
+        expect(childWin.destroy).not.toHaveBeenCalled()
+      })
+
+      it('does the same things for children of the child window', async () => {
+        const grandchildWin = makeWindow()
+
+        childWin.getPosition = () => [104, 102]
+
+        await openChild()
+
+        vi.mocked(Windows.create).mockReturnValue(grandchildWin as any)
+
+        await childOptions().onNewWindow.call(childWin, { url: 'https://grandchild.example.com' })
 
         expect(Windows.create).toHaveBeenCalledTimes(2)
-        expect(args.url).toBe('some://other.url')
-        expect(args.minWidth).toBe(100)
+        expect(childOptions().x).toBe(204)
+        expect(childOptions().y).toBe(202)
+        expectCalledWith(electron._launch, grandchildWin, 'https://grandchild.example.com', automation)
 
-        expect(args.minHeight).toBe(100)
-      })
-    })
+        childWin.emit('close')
 
-    it('offsets it from parent by 100px', () => {
-      return openNewWindow().then(() => {
-        // @ts-expect-error - Windows.create is mocked
-        const args = Windows.create.mock.lastCall[0]
-
-        expect(args.x).toBe(104)
-
-        expect(args.y).toBe(102)
-      })
-    })
-
-    it('passes along web security', () => {
-      return openNewWindow({ chromeWebSecurity: false }).then(() => {
-        // @ts-expect-error - Windows.create is mocked
-        const args = Windows.create.mock.lastCall[0]
-
-        expect(args.chromeWebSecurity).toBe(false)
-      })
-    })
-
-    it('sets unique PROJECT type on each new window', () => {
-      return openNewWindow().then(() => {
-        // @ts-expect-error - Windows.create is mocked
-        const firstArgs = Windows.create.mock.lastCall[0]
-
-        expect(firstArgs.type).toMatch(/^PROJECT-CHILD-\d/)
-        win.webContents.emit('new-window', event, 'yet://another.url')
-        // @ts-expect-error - Windows.create is mocked
-        const secondArgs = Windows.create.mock.lastCall[0]
-
-        expect(secondArgs.type).toMatch(/^PROJECT-CHILD-\d/)
-
-        expect(firstArgs.type).not.toBe(secondArgs.type)
-      })
-    })
-
-    it('set newGuest on child window', () => {
-      return openNewWindow()
-      .then(() => {
-        return new Promise((resolve) => setTimeout(resolve, 1))
-      }).then(() => {
-        expect(event.newGuest).toBe(childWin)
-      })
-    })
-
-    it('sets menu with dev tools on creation', () => {
-      return openNewWindow().then(() => {
-        // once for main window, once for child
-        expect(menu.set).toHaveBeenCalledTimes(2)
-
-        expectCalledWith(menu.set, { withInternalDevTools: true })
-      })
-    })
-
-    it('sets menu with dev tools on focus', () => {
-      return openNewWindow().then(() => {
-        // @ts-expect-error - Windows.create is mocked
-        Windows.create.mock.lastCall[0].onFocus()
-        // once for main window, once for child, once for focus
-        expect(menu.set).toHaveBeenCalledTimes(3)
-
-        expectCalledWith(menu.set, { withInternalDevTools: true })
-      })
-    })
-
-    it('it closes the child window when the parent window is closed', () => {
-      return openNewWindow()
-      .then(() => {
-        return new Promise((resolve) => setTimeout(resolve, 1))
-      }).then(() => {
-        win.emit('close')
-
-        expect(childWin.close).toHaveBeenCalled()
-      })
-    })
-
-    it('does not close the child window when it is already destroyed', () => {
-      return openNewWindow()
-      .then(() => {
-        return new Promise((resolve) => setTimeout(resolve, 1))
-      }).then(() => {
-        childWin.isDestroyed.mockReturnValue(true)
-        win.emit('close')
-
-        expect(childWin.close).not.toHaveBeenCalled()
-      })
-    })
-
-    it('does the same things for children of the child window', () => {
-      grandchildWin = _.extend(new EE(), {
-        close: vi.fn(),
-        isDestroyed: vi.fn().mockReturnValue(false),
-        webContents: new EE(),
-      })
-
-      resolveCreateOnCall(2, grandchildWin)
-      childWin.getPosition = () => {
-        return [104, 102]
-      }
-
-      return openNewWindow().then(() => {
-        childWin.webContents.emit('new-window', event, 'yet://another.url')
-        // @ts-expect-error - Windows.create is mocked
-        const args = Windows.create.mock.lastCall[0]
-
-        expect(Windows.create).toHaveBeenCalledTimes(3)
-        expect(args.url).toBe('yet://another.url')
-        expect(args.type).toMatch(/^PROJECT-CHILD-\d/)
-        expect(args.x).toBe(204)
-
-        expect(args.y).toBe(202)
+        expect(grandchildWin.destroy).toHaveBeenCalledOnce()
       })
     })
   })
