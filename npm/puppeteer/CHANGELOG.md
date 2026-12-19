@@ -1,19 +1,19 @@
-# [@[secure]/puppeteer-v2.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/puppeteer-v1.0.0...@[secure]/puppeteer-v2.0.0) (2026-11-23)
+# [@cypress/puppeteer-v2.0.0](https://github.com/cypress-io/cypress/compare/@cypress/puppeteer-v1.0.0...@cypress/puppeteer-v2.0.0) (2026-11-23)
 
 
 ### breaking
 
-* **puppeteer:** upgrade puppeteer-core to v25 ([#35499](https://github.com/[secure]-io/[secure]/issues/35499)) ([5b9f1ba](https://github.com/[secure]-io/[secure]/commit/5b9f1baf830b71491b86814ef0d1b96938d2c50c))
+* **puppeteer:** upgrade puppeteer-core to v25 ([#35499](https://github.com/cypress-io/cypress/issues/35499)) ([5b9f1ba](https://github.com/cypress-io/cypress/commit/5b9f1baf830b71491b86814ef0d1b96938d2c50c))
 
 
 ### chore
 
-* upgrade to ESLint 10 ([#35373](https://github.com/[secure]-io/[secure]/issues/35373)) ([9b05013](https://github.com/[secure]-io/[secure]/commit/9b05013f2831ec70563b8864710640622a741992))
+* upgrade to ESLint 10 ([#35373](https://github.com/cypress-io/cypress/issues/35373)) ([9b05013](https://github.com/cypress-io/cypress/commit/9b05013f2831ec70563b8864710640622a741992))
 
 
 ### BREAKING CHANGES
 
-* **puppeteer:** @[secure]/puppeteer now requires Cypress 15.0.0 or later and Node.js 22.12.0 or later, and bundles puppeteer-core v25 instead of v24. Message handlers receive a Puppeteer Browser directly, so Puppeteer's v25 breaking changes can affect handler code, including the removal of [secure].isConnected() (use [secure].connected) and the clickCount click option (use count). See "Upgrading to 2.0" in the README.
+* **puppeteer:** @cypress/puppeteer now requires Cypress 15.0.0 or later and Node.js 22.12.0 or later, and bundles puppeteer-core v25 instead of v24. Message handlers receive a Puppeteer Browser directly, so Puppeteer's v25 breaking changes can affect handler code, including the removal of browser.isConnected() (use browser.connected) and the clickCount click option (use count). See "Upgrading to 2.0" in the README.
 
 Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 * is the ESLint 10 minimum; its `recommended` config is
@@ -52,17 +52,17 @@ jsonc pin note, whose ESLint 9.38 requirement is now met.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
 
-# [@[secure]/puppeteer-v1.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/puppeteer-v0.1.10...@[secure]/puppeteer-v1.0.0) (2026-11-12)
+# [@cypress/puppeteer-v1.0.0](https://github.com/cypress-io/cypress/compare/@cypress/puppeteer-v0.1.10...@cypress/puppeteer-v1.0.0) (2026-11-12)
 
 
 ### breaking
 
-* **puppeteer:** upgrade puppeteer-core to v24 and release 1.0 ([#35203](https://github.com/[secure]-io/[secure]/issues/35203)) ([dab2626](https://github.com/[secure]-io/[secure]/commit/dab2626dda6671f3ead0324f65b1cae96084acda))
+* **puppeteer:** upgrade puppeteer-core to v24 and release 1.0 ([#35203](https://github.com/cypress-io/cypress/issues/35203)) ([dab2626](https://github.com/cypress-io/cypress/commit/dab2626dda6671f3ead0324f65b1cae96084acda))
 
 
 ### BREAKING CHANGES
 
-* **puppeteer:** @[secure]/puppeteer now requires Cypress 14.0.0 or later
+* **puppeteer:** @cypress/puppeteer now requires Cypress 14.0.0 or later
 and bundles puppeteer-core v24 instead of v21. Message handlers receive
 a Puppeteer Browser directly, so Puppeteer's breaking changes from v22
 through v24 can affect handler code, including the removal of
@@ -76,19 +76,19 @@ Claude-Session: https://claude.ai/code/session_01MgZqAWLsFxezM5PLQTBjzz
 
 Co-authored-by: Claude <noreply@anthropic.com>
 
-# [@[secure]/puppeteer-v0.1.10](https://github.com/[secure]-io/[secure]/compare/@[secure]/puppeteer-v0.1.9...@[secure]/puppeteer-v0.1.10) (2026-09-30)
+# [@cypress/puppeteer-v0.1.10](https://github.com/cypress-io/cypress/compare/@cypress/puppeteer-v0.1.9...@cypress/puppeteer-v0.1.10) (2026-09-30)
 
 
 ### Bug Fixes
 
-* **puppeteer:** lowercase the [secure] type reference so types resolve on case-sensitive file systems ([#34954](https://github.com/[secure]-io/[secure]/issues/34954)) ([83ab206](https://github.com/[secure]-io/[secure]/commit/83ab20656626a93eb9079e7aee670d008f0821d3))
+* **puppeteer:** lowercase the cypress type reference so types resolve on case-sensitive file systems ([#34954](https://github.com/cypress-io/cypress/issues/34954)) ([83ab206](https://github.com/cypress-io/cypress/commit/83ab20656626a93eb9079e7aee670d008f0821d3))
 
-# [@[secure]/puppeteer-v0.1.9](https://github.com/[secure]-io/[secure]/compare/@[secure]/puppeteer-v0.1.8...@[secure]/puppeteer-v0.1.9) (2026-09-24)
+# [@cypress/puppeteer-v0.1.9](https://github.com/cypress-io/cypress/compare/@cypress/puppeteer-v0.1.8...@cypress/puppeteer-v0.1.9) (2026-09-24)
 
 
 ### Bug Fixes
 
-* **puppeteer:** always disconnect, report falsy rejections, and fix retry timeout ([#34907](https://github.com/[secure]-io/[secure]/issues/34907)) ([aecb1cb](https://github.com/[secure]-io/[secure]/commit/aecb1cb6419a2a8a5e220639daa447cdb3143cb8))
+* **puppeteer:** always disconnect, report falsy rejections, and fix retry timeout ([#34907](https://github.com/cypress-io/cypress/issues/34907)) ([aecb1cb](https://github.com/cypress-io/cypress/commit/aecb1cb6419a2a8a5e220639daa447cdb3143cb8))
 
 # [@cypress/puppeteer-v0.1.8](https://github.com/cypress-io/cypress/compare/@cypress/puppeteer-v0.1.7...@cypress/puppeteer-v0.1.8) (2025-10-03)
 

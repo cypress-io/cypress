@@ -145,7 +145,7 @@ describe('lib/cloud/api', () => {
     vi.spyOn(cache, 'getUser').mockResolvedValue({
       name: 'foo bar',
       email: 'foo@bar',
-      //authToken: 'auth-token-123'
+      // authToken: 'auth-token-123'
     })
   })
 

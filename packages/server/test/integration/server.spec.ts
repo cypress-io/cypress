@@ -1338,6 +1338,40 @@ describe('Server', () => {
       })
     })
 
+    describe('http with experimentalDriver enabled', () => {
+      const baseUrl = 'http://www.cypress.io'
+      const otherOrigin = 'http://www.google.com'
+
+      beforeEach(async () => {
+        process.env.CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER = '1'
+
+        nock(baseUrl).persist().get('/').reply(200, '<html>content</html>', { 'Content-Type': 'text/html' })
+        nock(otherOrigin).get('/').reply(200, '<html>content</html>', { 'Content-Type': 'text/html' })
+
+        await setup({
+          projectRoot: '/foo/bar/',
+          config: {
+            port: 2000,
+            supportFile: false,
+            baseUrl,
+          },
+        })
+      })
+
+      it('keeps baseUrl as the primary origin when visiting another origin first', async () => {
+        const details = await server._onResolveUrl(`${otherOrigin}/`, {}, automationRequest)
+
+        expect(details.isPrimarySuperDomainOrigin).toBe(false)
+        expect(server.remoteStates.isPrimarySuperDomainOrigin(`${baseUrl}/`)).toBe(true)
+      })
+
+      it('makes a visit to baseUrl the primary origin', async () => {
+        const details = await server._onResolveUrl(`${baseUrl}/`, {}, automationRequest)
+
+        expect(details.isPrimarySuperDomainOrigin).toBe(true)
+      })
+    })
+
     describe('http with injectDocumentDomain enabled', () => {
       const superDomain = 'cypress.io'
       const secondSuperDomain = 'google.com'

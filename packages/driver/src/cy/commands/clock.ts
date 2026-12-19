@@ -3,10 +3,13 @@ import _ from 'lodash'
 import type { Clock } from '../../cypress/clock'
 import { create as createClock } from '../../cypress/clock'
 import $errUtils from '../../cypress/error_utils'
+import type { RemoteClock } from '../remote/clock'
 
-type CyClock = Clock & {
+// what the legacy clock and the experimental driver's clock share
+type CyClock = Pick<Clock | RemoteClock, 'setSystemTime' | 'details'> & {
   tick(ms, options?: any): number
   restore(options?: any): void
+  bind(win): unknown
 }
 
 // create a global clock
@@ -19,6 +22,9 @@ export default function (Commands, Cypress, cy, state) {
     }
 
     clock = null
+
+    // the experimental driver restores the AUT's clock in the background, and the next test's page mustn't get it
+    return cy.driver?.clockRequests?.drain()
   }
 
   // reset before a run
@@ -32,7 +38,7 @@ export default function (Commands, Cypress, cy, state) {
   // its reset function
   Cypress.prependListener('test:before:after:run:async', reset)
 
-  Cypress.on('window:before:load', (contentWindow) => {
+  Cypress.on('driver:window:before:load', (contentWindow) => {
     // if a clock has been created before this event (likely before
     // a cy.visit(), then bind that clock to the new window
     if (clock) {
@@ -98,7 +104,9 @@ export default function (Commands, Cypress, cy, state) {
         })
       }
 
-      clock = createClock(state('window'), now, methods)
+      const remoteClock: RemoteClock | undefined = cy.driver.createClock?.(now, methods)
+
+      clock = remoteClock ?? createClock(state('window'), now, methods)
 
       const { tick } = clock
 
@@ -126,8 +134,19 @@ export default function (Commands, Cypress, cy, state) {
 
         const ret = tick.apply(this, [ms])
 
-        if (theLog) {
-          theLog.snapshot().end()
+        const endLog = () => {
+          if (theLog) {
+            theLog.snapshot().end()
+          }
+        }
+
+        // the experimental driver's AUT ticks after this returns, so the snapshot waits for it
+        const clockRequests = cy.driver.clockRequests
+
+        if (clockRequests) {
+          clockRequests.settled().then(endLog)
+        } else {
+          endLog()
         }
 
         return ret
@@ -153,11 +172,20 @@ export default function (Commands, Cypress, cy, state) {
         return ret
       }
 
-      log('clock', options.log)
-
       state('clock', clock)
 
       ctx.clock = clock
+
+      // the experimental driver logs once the AUT reports which methods the clock replaced
+      if (remoteClock) {
+        return remoteClock.installed.then(() => {
+          log('clock', options.log)
+
+          return clock
+        })
+      }
+
+      log('clock', options.log)
 
       return clock
     },
@@ -167,9 +195,14 @@ export default function (Commands, Cypress, cy, state) {
         $errUtils.throwErrByPath('tick.no_clock')
       }
 
-      clock!.tick(ms, options)
+      const current = clock!
 
-      return clock
+      current.tick(ms, options)
+
+      const clockRequests = cy.driver.clockRequests
+
+      // waits for the experimental driver's AUT to tick, and fails with what its timers threw
+      return clockRequests ? clockRequests.flush().then(() => current) : current
     },
   })
 }

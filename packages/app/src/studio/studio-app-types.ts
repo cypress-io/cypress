@@ -117,7 +117,7 @@ export interface StudioAppDefaultShape {
 }
 
 export type CypressInternal = Cypress.Cypress &
-CyEventEmitter & {
+  CyEventEmitter & {
   state<V = any>(key: string): V
   state<V = any>(key: string, value: any): V
   // The main AUT iframe

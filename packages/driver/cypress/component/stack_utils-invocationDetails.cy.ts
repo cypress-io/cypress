@@ -11,9 +11,9 @@ describe('component testing stack utils', () => {
   // This creates additional stack frames that need to be trimmed
   function myIt (name, fn) {
     if (fn) {
-      it(name, fn)
+      it(name, fn) // eslint-disable-line mocha/no-conditional-tests -- keeps the caller's argument count, which Cypress reads to find test config
     } else {
-      it(name)
+      it(name) // eslint-disable-line mocha/no-conditional-tests -- keeps the caller's argument count, which Cypress reads to find test config
     }
   }
 

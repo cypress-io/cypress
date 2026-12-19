@@ -484,7 +484,7 @@ export const create = (state: StateFunc, keyboard: Keyboard, focused: IFocused, 
         return mouseDownPhase
       }
 
-      //# retrieve the first focusable $el in our parent chain
+      // retrieve the first focusable $el in our parent chain
       const $elToFocus = $elements.getFirstFocusableEl($(el))
 
       debug('elToFocus:', $elToFocus[0])
@@ -582,8 +582,8 @@ export const create = (state: StateFunc, keyboard: Keyboard, focused: IFocused, 
         }
 
         const commonAncestor = mouseUpPhase.targetEl &&
-        mouseDownPhase.targetEl &&
-        $elements.getFirstCommonAncestor(mouseUpPhase.targetEl, mouseDownPhase.targetEl)
+          mouseDownPhase.targetEl &&
+          $elements.getFirstCommonAncestor(mouseUpPhase.targetEl, mouseDownPhase.targetEl)
 
         return { elToClick: commonAncestor }
       }

@@ -5,6 +5,9 @@ import $dom from '../dom'
 import $errUtils from '../cypress/error_utils'
 import type { ICypress } from '../cypress'
 import type { $Cy } from '../cypress/cy'
+import { isElementSnapshot, isLocator, isRemoteSubject, resolveRemoteSubject } from './remote'
+import { createRemoteReads } from './remote/element_snapshot'
+import type { ElementSnapshot } from './remote/element_snapshot'
 
 const butRe = /,? but\b/
 const bTagOpen = /\*\*/g
@@ -64,6 +67,11 @@ const isDomSubjectAndMatchesValue = (value, subject) => {
 }
 
 const exists = (subject, cy: $Cy) => {
+  // a locator is metadata, which exists whether or not its steps find anything
+  if (isLocator(subject)) {
+    return
+  }
+
   // prevent any additional logs since this is an implicit assertion
   cy.state('onBeforeLog', () => false)
 
@@ -140,7 +148,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
   }
 
   const injectAssertion = (cmd) => {
-    return ((subject) => {
+    return (subject) => {
       // set assertions to itself or empty array
       if (!cmd.get('assertions')) {
         cmd.set('assertions', [])
@@ -159,7 +167,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         cy.state('ctx'),
         [subject].concat(cmd.get('args')),
       )
-    })
+    }
   }
 
   const assertFn = (passed, message, value, actual, expected, error, verifying = false) => {
@@ -182,6 +190,8 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
 
     if ($dom.isElement(value)) {
       obj.$el = $dom.wrap(value)
+    } else if (isElementSnapshot(value)) {
+      obj.$el = value
     }
 
     // `verifying` represents whether we're deciding whether or not to resolve
@@ -281,6 +291,8 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
     onFail?: (err?, isDefaultAssertionErr?: boolean, cmds?: any[]) => void
     onRetry?: () => any
     subjectFn?: () => any
+    // what a locator subject's steps found on this attempt
+    _remoteSnapshot?: ElementSnapshot
   }
 
   return {
@@ -305,7 +317,11 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         // but not non-dom subjects
         switch (callbacks.ensureExistenceFor) {
           case 'dom': {
-            const $el = determineEl(options.$el, subject)
+            const $el = callbacks._remoteSnapshot ?? determineEl(options.$el, subject)
+
+            if (isElementSnapshot($el)) {
+              return elExists($el, cy)
+            }
 
             if (!$dom.isJquery($el)) {
               return
@@ -393,6 +409,24 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         }
       }
 
+      // A locator is only metadata, so every attempt asks the agent for the current elements and
+      // runs the assertions against that snapshot. The commands after them still get the locator.
+      if (isRemoteSubject(subject) && !callbacks._remoteSnapshot) {
+        const locator = subject
+
+        options._remoteReads ??= createRemoteReads()
+
+        return resolveRemoteSubject(Cypress, locator, options._log, options._remoteReads)
+        .then((resolved) => {
+          return cy.verifyUpcomingAssertions(resolved, options, {
+            ...callbacks,
+            subjectFn: undefined,
+            _remoteSnapshot: resolved,
+          })
+        }, onFailFn)
+        .then((result) => (isElementSnapshot(result) ? result.locator : result))
+      }
+
       // bail if we have no assertions and apply
       // the default assertions if applicable
       if (!cmds.length) {
@@ -438,7 +472,7 @@ export const create = (Cypress: ICypress, cy: $Cy) => {
         subjects.forEach((subject, i) => {
           const cmd = cmds[i]
 
-          cmd.set('subject', subject)
+          cmd.set('subject', isElementSnapshot(subject) ? subject.locator : subject)
           cmd.skip() // technically this passed because it already ran
         })
 

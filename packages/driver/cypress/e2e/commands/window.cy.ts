@@ -137,6 +137,7 @@ describe('src/cy/commands/window', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'window') {
@@ -342,6 +343,7 @@ describe('src/cy/commands/window', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'document') {
@@ -567,6 +569,7 @@ describe('src/cy/commands/window', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (log.get('name') === 'title') {
@@ -661,6 +664,7 @@ describe('src/cy/commands/window', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('triggers \'viewport:changed\' if width changes', (done) => {
       let finished = false
 
@@ -677,6 +681,8 @@ describe('src/cy/commands/window', () => {
           expect(viewport).to.eql({ viewportWidth: 900, viewportHeight: 600 })
           finished = true
           done()
+
+          return
         }
 
         triggeredOnce = true
@@ -686,6 +692,7 @@ describe('src/cy/commands/window', () => {
       cy.viewport(900, 600)
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('triggers \'viewport:changed\' if height changes', (done) => {
       let finished = false
 
@@ -702,6 +709,8 @@ describe('src/cy/commands/window', () => {
           expect(viewport).to.eql({ viewportWidth: 800, viewportHeight: 700 })
           finished = true
           done()
+
+          return
         }
 
         triggeredOnce = true

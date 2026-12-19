@@ -500,7 +500,8 @@ describe('driver/src/cypress/cy', () => {
     })
 
     it('updates state(\'current\') with modified args', () => {
-      cy.get('form').eq(0).submit().then(() => {
+      cy.get('form').eq(0).submit()
+      cy.then(() => {
         expect(cy.state('current').get('prev').get('args')[0].foo).to.equal('foo')
       })
     })
@@ -596,6 +597,7 @@ describe('driver/src/cypress/cy', () => {
       })
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('closes each log as the query completes', (done) => {
       let getLog
 

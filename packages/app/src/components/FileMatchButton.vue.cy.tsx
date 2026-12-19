@@ -41,6 +41,7 @@ describe('<FileMatchButton />', () => {
     </div>))
     .get(fileMatchButtonSelector)
     .click()
-    .should('be.focused')
+
+    cy.get(fileMatchButtonSelector).should('be.focused')
   })
 })

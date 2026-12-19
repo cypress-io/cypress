@@ -262,6 +262,7 @@ If you want to skip parsing special character sequences and type the text exactl
             assertLogLength(this.logs, 2)
             expect(err.message).to.eq(`\`cy.type()\` can only accept a string or number. You passed in: \`${val}\``)
             expect(err.docsUrl).to.eq('https://on.cypress.io/type')
+            expect(this.logs[1].invoke('consoleProps').props.Typed).to.deep.eq(val)
             done()
           })
 

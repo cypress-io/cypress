@@ -38,13 +38,9 @@ yarn workspace @packages/server build-prod
 
 * `yarn test-unit` executes unit tests in [`test/unit`](./test/unit) with vitest
 * `yarn test-integration` executes integration tests in [`test/integration`](./test/integration) with vitest
-* `yarn test-performance` executes performance tests in [`test/performance`](./test/performance)
+* `yarn test-performance` executes performance tests in [`test/performance`](./test/performance) with vitest
 
-You can also use the `test-watch` command to rerun a test file whenever there is a change:
-
-```bash
-yarn test-watch /test/path/to/spec.js
-```
+To rerun a spec whenever there is a change, run vitest in watch mode with the matching config, such as `yarn vitest test/unit/routes.spec.ts` or `yarn vitest --config vitest.integration.config.ts test/integration/cli.spec.ts`.
 
 ### Running individual unit tests
 

@@ -6,6 +6,7 @@ import type { core } from 'nexus'
 import _ from 'lodash'
 import type { DataContext } from '..'
 import { DocumentNodeBuilder } from '../util/DocumentNodeBuilder'
+import { debugGraphQLErrors } from '../util/debugGraphQLErrors'
 
 const debug = debugLib('cypress:data-context:sources:GraphQLDataSource')
 const RESOLVED_SOURCE = Symbol('RESOLVED_SOURCE')
@@ -153,6 +154,8 @@ export class GraphQLDataSource {
       debug(`pushFragment value %j`, result)
 
       const data = isNode ? result.data?.node : result.data
+
+      debugGraphQLErrors(params.info.operation.name?.value, result.errors)
 
       // Take the result from executing the query, and push it down to the client
       // along with a fragment representing the part of the graph we're updating

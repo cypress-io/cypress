@@ -13,9 +13,8 @@ describe('Renderless component', () => {
     // the listener is added in an effect after render, so a mousemove fired
     // before then would be missed
     cy.get('@addEventListener').should('have.been.calledWith', 'mousemove')
-    cy.document()
-    .trigger('mousemove')
-    .then(() => {
+    cy.document().trigger('mousemove')
+    cy.then(() => {
       expect(onMoved).to.have.been.calledWith(true)
     })
 

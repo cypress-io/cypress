@@ -298,7 +298,8 @@ describe('e2e record', () => {
     const routes = createRoutes({
       postRun: {
         res (req, res) {
-          let ciBuildId; let group;
+          let ciBuildId
+          let group;
 
           ({ group, tags, ciBuildId } = req.body)
 
@@ -2674,14 +2675,12 @@ describe('e2e record', () => {
             expect(artifactReport?.protocol).to.be.an('object')
             expect(artifactReport?.protocol?.url).to.be.a('string')
             expect(artifactReport?.protocol?.uploadDuration).to.be.a('number')
-            expect(artifactReport?.protocol).to.containSubset({
-              afterSpecDurations: {
-                drainCDPEvents: 1,
-                drainAUTEvents: 5,
-                resolveBodyPromises: 7,
-                closeDb: 11,
-                teardownBindings: 13,
-              },
+            expect(artifactReport?.protocol?.afterSpecDurations).to.include({
+              drainCDPEvents: 1,
+              drainAUTEvents: 5,
+              resolveBodyPromises: 7,
+              closeDb: 11,
+              teardownBindings: 13,
             })
 
             expect(artifactReport?.protocol?.afterSpecDurations?.afterSpecTotal).to.be.a('number')

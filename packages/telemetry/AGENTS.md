@@ -20,6 +20,8 @@ yarn workspace @packages/telemetry check-ts
 
 - `src/node.ts` — Node.js telemetry singleton entry point
 - `src/client.ts` — Browser telemetry singleton entry point
+- `src/attach.ts` — Browser entry that forwards to the singleton another bundle on the page initialized. Used by the driver so `cypress_runner.js` doesn't bundle the OpenTelemetry SDK, so it may only `import type` from `@opentelemetry/*` and `./telemetry/index`; `test/attach.spec.ts` fails on a value import
+- `src/browser-globals.ts` — The `window` properties both browser entries read
 - `src/telemetry/index.ts` — Core span management, initialization, and context propagation
 - `src/span-exporters/` — Exporters for different transport mechanisms:
   - `cloud-span-exporter.ts` — Sends encrypted spans via HTTP to Cypress Cloud

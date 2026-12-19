@@ -113,10 +113,14 @@ export const logQuery = (command, Cypress, matcher: unknown, options: object, { 
 // Otherwise it searches the `.within()` scope, or the whole body. With
 // `includeShadowDom`, every shadow root inside the scope is searched too.
 // `cy.wrap()` can yield a bare element or shadow root rather than a jQuery
-// collection, so the subject is wrapped either way.
+// collection, and `cy.document().within()` a bare document, so the scope is
+// wrapped either way. A document scope becomes its <body>, so nothing in
+// <head> such as the <title> can match.
 export const searchScope = (cy, subject, withinSubject, includeShadowDom: boolean): Search => {
   const isScope = subject && ($dom.isElement(subject) || $elements.isShadowRoot(subject) || $elements.isShadowRoot(subject[0]))
-  const $scope: JQuery<GetByRoot> = isScope ? cy.$$(subject) : cy.getSubjectFromChain(withinSubject || [cy.$$('body')])
+  const $scope: JQuery<GetByRoot> = isScope
+    ? cy.$$(subject)
+    : cy.$$(cy.getSubjectFromChain(withinSubject || [cy.$$('body')])).map((i, el) => (el.nodeType === Node.DOCUMENT_NODE ? el.body : el))
   const scopeRoots: GetByRoot[] = $scope.toArray()
 
   const roots = includeShadowDom
@@ -186,7 +190,7 @@ export const yieldMatches = (command, cy, log, matches: Element[], { matcherLabe
 }
 
 // A shadow root has no tag to show, so it's described by its host.
-const describeScope = ($scope: JQuery<GetByRoot> | undefined) => {
+export const describeScope = ($scope: JQuery<GetByRoot> | undefined) => {
   if (!$scope || $scope.is('body')) {
     return ''
   }
@@ -203,15 +207,15 @@ const describeScope = ($scope: JQuery<GetByRoot> | undefined) => {
 interface MissDetails {
   // A noun phrase, e.g. `an accessible element with the role "button"`.
   description: string
-  // The most recent search, if the query got far enough to run one.
-  search: Search | undefined
+  // Where the most recent search looked, from describeScope.
+  scope: string
   // Extra help for why nothing was found. Only computed when it's shown.
   hint?: () => string | undefined
 }
 
 // Rewrites an existence failure to say what the query looked for and where,
 // plus any hint about why nothing matched.
-export const explainMiss = (err, query: GetByQuery<any>, { description, search, hint }: MissDetails) => {
+export const explainMiss = (err, query: GetByQuery<any>, { description, scope, hint }: MissDetails) => {
   if (err.type !== 'existence') {
     return
   }
@@ -221,7 +225,7 @@ export const explainMiss = (err, query: GetByQuery<any>, { description, search, 
   const { message, docsUrl } = $errUtils.cypressErrByPath(err.negated ? 'get_by.found' : 'get_by.not_found', {
     args: {
       description,
-      scope: describeScope(search?.$scope),
+      scope,
       hints: hintText ? `\n\n${hintText}` : '',
       docsUrl: query.docsUrl,
     },

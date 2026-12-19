@@ -200,6 +200,12 @@ iframe.spec-iframe {
   height: 100%
 }
 
+iframe.aut-remote-snapshot-iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
 .is-screenshotting #unified-runner > .screenshot-height-container {
   height: min(100%, 100vh);
 }

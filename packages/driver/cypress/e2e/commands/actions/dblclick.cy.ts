@@ -3,9 +3,10 @@ import {
   attachListeners,
   attachMouseClickListeners,
   clickCommandLog,
+  spyOnDriverSetTimeout,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const attachMouseDblclickListeners = attachListeners(['dblclick'])
 
@@ -55,10 +56,10 @@ describe('src/cy/commands/actions/dblclick', () => {
     })
 
     it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
+      const setTimeout = spyOnDriverSetTimeout()
 
       cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
@@ -328,6 +329,7 @@ describe('src/cy/commands/actions/dblclick', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const $button = cy.$$('button:first')
 
@@ -412,7 +414,7 @@ describe('src/cy/commands/actions/dblclick', () => {
             'Elements': 1,
           })
 
-          const tables = _.map(consoleProps.table, ((x) => x()))
+          const tables = _.map(consoleProps.table, (x) => x())
 
           expect(tables[0]).to.containSubset({
             name: 'Mouse Events',

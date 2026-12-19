@@ -47,7 +47,7 @@
     "@vitejs/plugin-vue": "6.0.6",
     "@vue/compiler-sfc": "3.2.47",
     "@vue/test-utils": "2.4.6",
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "cypress": "0.0.0-development",
     "eslint": "^10.14.0",
     "jiti": "^2.4.2",

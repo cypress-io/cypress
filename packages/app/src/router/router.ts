@@ -59,7 +59,7 @@ export const createRouter = () => {
         return {
           name: from.query.name,
           params,
-          query: {}, //reset query params so they do not get passed on
+          query: {}, // reset query params so they do not get passed on
         }
       }
 

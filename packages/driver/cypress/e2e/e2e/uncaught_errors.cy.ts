@@ -7,9 +7,6 @@ describe('uncaught errors', () => {
       expect(r.timer).not.to.be.ok
 
       done()
-
-      // and still not have a timer
-      expect(r.timer).not.to.be.ok
     })
 
     // when this beforeEach hook fails

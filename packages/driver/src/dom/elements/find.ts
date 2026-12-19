@@ -5,6 +5,7 @@ import $jquery from '../jquery'
 import { getTagName } from './elementHelpers'
 import { isWithinShadowRoot, getShadowElementFromPoint } from './shadow'
 import { normalizeWhitespaces } from './utils'
+import { isElementSnapshot } from '../../cy/remote/element_snapshot'
 
 /**
  * Find Parents relative to an initial element
@@ -35,7 +36,7 @@ export const getAllParents = (el: HTMLElement, untilSelectorOrEl?: string | HTML
   const collectParents = (parents, node) => {
     const parent = getParentNode(node)
 
-    if (!parent || untilSelectorOrEl && $(parent).is(untilSelectorOrEl)) {
+    if (!parent || (untilSelectorOrEl && $(parent).is(untilSelectorOrEl))) {
       return parents
     }
 
@@ -222,6 +223,11 @@ export const getElements = ($el) => {
     return
   }
 
+  // a remote element's nodes are in the AUT, so it stands in with its description
+  if (isElementSnapshot($el)) {
+    return $el.node
+  }
+
   // unroll the jquery object
   const els = $jquery.unwrap($el)
 
@@ -247,7 +253,7 @@ export const getElements = ($el) => {
 // Example:
 // button:cy-contains("Login")
 $.expr.pseudos['cy-contains'] = $.expr.createPseudo((text) => {
-  text = JSON.parse(`"${ text }"`)
+  text = JSON.parse(`"${text}"`)
 
   return function (elem) {
     const testText = normalizeWhitespaces(elem)
@@ -259,7 +265,7 @@ $.expr.pseudos['cy-contains'] = $.expr.createPseudo((text) => {
 // Example:
 // .login-button:cy-contains-insensitive("login")
 $.expr.pseudos['cy-contains-insensitive'] = $.expr.createPseudo((text) => {
-  text = JSON.parse(`"${ text }"`)
+  text = JSON.parse(`"${text}"`)
 
   return function (elem) {
     let testText = normalizeWhitespaces(elem)

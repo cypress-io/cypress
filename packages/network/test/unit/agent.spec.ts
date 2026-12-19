@@ -791,7 +791,7 @@ describe('lib/agent', function () {
           debugProxy.stop()
         })
 
-        it(`Client certificate${testCase.presentClientCertificate ? ' ' : ' not '}presented for https request${testCase.option ? ` with config option ${testCase.option}` : '' }`, async () => {
+        it(`Client certificate${testCase.presentClientCertificate ? ' ' : ' not '}presented for https request${testCase.option ? ` with config option ${testCase.option}` : ''}`, async () => {
           const body = await request({
             url: `https://localhost:${HTTPS_PORT}/get`,
           })
@@ -867,6 +867,36 @@ describe('lib/agent', function () {
         'CONNECT foo.bar:1234 HTTP/1.1',
         'Host: foo.bar:1234',
         'Proxy-Authorization: Basic YmF6OnF1dXg=',
+        '', '',
+      ].join('\r\n'))
+    })
+
+    it('brackets an IPv6 address in the request line and Host header', function () {
+      const head = buildConnectReqHead('2001:db8::7334', '8443', {} as url.Url)
+
+      expect(head).toEqual([
+        'CONNECT [2001:db8::7334]:8443 HTTP/1.1',
+        'Host: [2001:db8::7334]:8443',
+        '', '',
+      ].join('\r\n'))
+    })
+
+    it('does not bracket an IPv6 address twice', function () {
+      const head = buildConnectReqHead('[2001:db8::7334]', '8443', {} as url.Url)
+
+      expect(head).toEqual([
+        'CONNECT [2001:db8::7334]:8443 HTTP/1.1',
+        'Host: [2001:db8::7334]:8443',
+        '', '',
+      ].join('\r\n'))
+    })
+
+    it('leaves an IPv4 address unbracketed', function () {
+      const head = buildConnectReqHead('192.0.2.45', '8443', {} as url.Url)
+
+      expect(head).toEqual([
+        'CONNECT 192.0.2.45:8443 HTTP/1.1',
+        'Host: 192.0.2.45:8443',
         '', '',
       ].join('\r\n'))
     })

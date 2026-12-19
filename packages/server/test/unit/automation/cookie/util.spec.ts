@@ -53,11 +53,23 @@ describe('lib/automation/cookie/util', () => {
       expect(cookieMatches(cookie, filter, { strictDomain: true })).toBe(true)
     })
 
+    it('strict matches a domain cookie\'s host with strictDomain=true', () => {
+      expect(cookieMatches({ name: 'foo', domain: '.www.foobar.com' } as any, { domain: 'www.foobar.com' }, { strictDomain: true })).toBe(true)
+      expect(cookieMatches({ name: 'foo', domain: '.foobar.com' } as any, { domain: 'www.foobar.com' }, { strictDomain: true })).toBe(false)
+    })
+
     it('fails apex domain match with strictDomain=true', () => {
       const cookie = { domain: 'example.com' } as CyCookie
       const filter = { domain: 'www.example.com' }
 
       expect(cookieMatches(cookie, filter, { strictDomain: true })).toBe(false)
+    })
+
+    it('does not match a filter domain that URL parsing rejects', () => {
+      const cookie: CyCookie = { name: 'sid', value: 'tok_7f3a', domain: 'www.example.com', path: '/', secure: true, httpOnly: true }
+      const filter = { domain: 'bü%cher.de' }
+
+      expect(cookieMatches(cookie, filter)).toBe(false)
     })
   })
 

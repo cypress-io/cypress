@@ -32,19 +32,20 @@ describe('controllers/iframes', () => {
         getSpec: vi.fn(),
         remoteStates: vi.fn(),
         config: {},
+        getRemoteRunnerOrigin: () => 'http://cypress-runner.example.com:3500',
       }
 
       iframesController.e2e(controllerOptions as any, mockReq as any, mockRes as any)
 
       expect(mockRes.setHeader).toHaveBeenCalledWith('Origin-Agent-Cluster', '?0')
       expect(files.handleIframe).toHaveBeenCalledWith(
-        mockReq, mockRes, controllerOptions.config, controllerOptions.remoteStates, expect.objectContaining({
+        mockReq, mockRes, controllerOptions.config, controllerOptions.remoteStates, 'http://cypress-runner.example.com:3500', expect.objectContaining({
           specType: 'integration',
         }),
       )
 
       // sinon.match({ specFilter: undefined }) also accepts the key being absent
-      expect(vi.mocked(files.handleIframe).mock.calls[0][4].specFilter).toBeUndefined()
+      expect(vi.mocked(files.handleIframe).mock.calls[0][5].specFilter).toBeUndefined()
     })
   })
 

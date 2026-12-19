@@ -141,6 +141,12 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
     cy.state('runnable').state = 'passed'
   }
 
+  // Sent when the primary cancels cy.origin(), such as when testTimeout fails
+  // it or the run is stopped, so the rest of the callback doesn't keep running
+  Cypress.specBridgeCommunicator.on('stop:origin:fn', () => {
+    cy.stop()
+  })
+
   Cypress.specBridgeCommunicator.on('run:origin:fn', async (options: RunOriginFnOptions) => {
     const { config, args, expose, file, fn, state, skipConfigValidation, logCounter } = options
 
@@ -177,8 +183,8 @@ export const handleOriginFn = (Cypress: Cypress.Cypress, cy: $Cy) => {
         return
       }
 
-      const currentAssertionUserInvocationStack = cy.state('current').get('currentAssertionCommand')?.get('userInvocationStack')
-      const userInvocationStack = cy.state('current').get('userInvocationStack')
+      const currentAssertionUserInvocationStack = cy.state('current')?.get('currentAssertionCommand')?.get('userInvocationStack')
+      const userInvocationStack = cy.state('current')?.get('userInvocationStack')
 
       cy.stop()
       Cypress.specBridgeCommunicator.toPrimary('queue:finished', { err, crossOriginUserInvocationStack: currentAssertionUserInvocationStack || userInvocationStack }, { syncGlobals: true })

@@ -161,7 +161,7 @@ export async function buildCypressApp (options: BuildCypressAppOpts) {
     ...packageJsonContents,
     scripts: {
       // After the `yarn --production` install, we need to patch packages
-      postinstall: 'patch-package',
+      postinstall: 'patch-package --error-on-warn',
     },
   }, { spaces: 2 })
 

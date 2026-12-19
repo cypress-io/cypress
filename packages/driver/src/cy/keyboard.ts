@@ -10,6 +10,7 @@ import $elements from '../dom/elements'
 import type { HTMLTextLikeElement, HTMLTextLikeInputElement } from '../dom/elements'
 import $selection from '../dom/selection'
 import $utils from '../cypress/utils'
+import { delay } from '../util/delay'
 import $window from '../dom/window'
 import type { Log } from '../cypress/log'
 import type { StateFunc } from '../cypress/state'
@@ -748,7 +749,7 @@ export class Keyboard {
         (chars) => {
           if (charsBetweenCurlyBracesRe.test(chars)) {
             // allow special chars and modifiers to be case-insensitive
-            return parseCharsBetweenCurlyBraces(chars) //.toLowerCase()
+            return parseCharsBetweenCurlyBraces(chars) // .toLowerCase()
           }
 
           // ignore empty strings
@@ -858,7 +859,7 @@ export class Keyboard {
       if (options.delay) {
         return Promise
         .try(fn)
-        .delay(options.delay)
+        .then(() => delay(options.delay))
       }
 
       return Promise
@@ -1023,7 +1024,7 @@ export class Keyboard {
         1,
         // eventOptions.locale
       )
-      /*1: IE11 Input method param*/
+      /* 1: IE11 Input method param */
       // event.initEvent(eventType)
 
       // or is IE
@@ -1352,7 +1353,7 @@ export class Keyboard {
       debug({ key })
 
       shouldIgnoreEvent('input', key.events) ||
-        this.fireSimulatedEvent(el, 'input', key, options)
+      this.fireSimulatedEvent(el, 'input', key, options)
 
       return
     }

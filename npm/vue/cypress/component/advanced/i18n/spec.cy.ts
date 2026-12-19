@@ -15,7 +15,8 @@ function expectHelloWorldGreeting () {
   expect(Object.keys(messages)).to.have.members(allLocales)
 
   allLocales.forEach((locale) => {
-    cy.get('select').select(locale).should('have.value', locale)
+    cy.get('select').select(locale)
+    cy.get('select').should('have.value', locale)
     const hello = translations[locale].hello
 
     cy.contains(hello)

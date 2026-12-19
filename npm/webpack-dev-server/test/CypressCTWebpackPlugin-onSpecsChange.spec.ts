@@ -23,7 +23,7 @@ const spec = (fileName: string): SpecWithRelativeRoot => {
 // so each event carries fresh objects even when the list is unchanged.
 const overIpc = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
-const createPlugin = (files: Cypress.Spec[]) => {
+const createPlugin = (files: Cypress.Spec[], { watching }: { watching?: { invalidate: () => void } } = {}) => {
   const devServerEvents = new EventEmitter()
   const utimesSync = vi.fn()
   let onCompilation!: (compilation: object) => void
@@ -42,6 +42,7 @@ const createPlugin = (files: Cypress.Spec[]) => {
   })
 
   plugin.apply({
+    watching,
     hooks: {
       beforeCompile: { tapAsync: vi.fn() },
       compilation: { tap: (_name: string, cb: typeof onCompilation) => onCompilation = cb },
@@ -100,5 +101,24 @@ describe('CypressCTWebpackPlugin onSpecsChange', () => {
     changeSpecs([{ ...button, relativeToCommonRoot: 'components/Button.cy.tsx' }])
 
     expect(utimesSync).toHaveBeenCalledOnce()
+  })
+
+  it('invalidates the watcher instead of touching the component index when webpack is watching', () => {
+    const watching = { invalidate: vi.fn() }
+    const { changeSpecs, utimesSync } = createPlugin(overIpc([button]), { watching })
+
+    changeSpecs([button, modal])
+
+    expect(watching.invalidate).toHaveBeenCalledOnce()
+    expect(utimesSync).not.toHaveBeenCalled()
+  })
+
+  it('leaves the watcher alone when the same specs arrive as new objects', () => {
+    const watching = { invalidate: vi.fn() }
+    const { changeSpecs } = createPlugin(overIpc([button, modal]), { watching })
+
+    changeSpecs([button, modal])
+
+    expect(watching.invalidate).not.toHaveBeenCalled()
   })
 })

@@ -24,7 +24,7 @@ const main = async () => {
     await execa('yarn', ['install', '--ignore-scripts'], { stdio: 'inherit' })
 
     for (const dir of ['.', 'packages/socket']) {
-      await execa(path.join(repoRoot, 'node_modules', '.bin', 'patch-package'), ['--error-on-fail'], { cwd: path.join(repoRoot, dir), stdio: 'inherit' })
+      await execa(path.join(repoRoot, 'node_modules', '.bin', 'patch-package'), ['--error-on-fail', '--error-on-warn'], { cwd: path.join(repoRoot, dir), stdio: 'inherit' })
     }
   }
 

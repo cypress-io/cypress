@@ -1,9 +1,9 @@
-# [@[secure]/webpack-batteries-included-preprocessor-v5.0.1](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-batteries-included-preprocessor-v5.0.0...@[secure]/webpack-batteries-included-preprocessor-v5.0.1) (2026-12-01)
+# [@cypress/webpack-batteries-included-preprocessor-v5.0.1](https://github.com/cypress-io/cypress/compare/@cypress/webpack-batteries-included-preprocessor-v5.0.0...@cypress/webpack-batteries-included-preprocessor-v5.0.1) (2026-12-01)
 
 
 ### chore
 
-* upgrade to ESLint 10 ([#35373](https://github.com/[secure]-io/[secure]/issues/35373)) ([9b05013](https://github.com/[secure]-io/[secure]/commit/9b05013f2831ec70563b8864710640622a741992))
+* upgrade to ESLint 10 ([#35373](https://github.com/cypress-io/cypress/issues/35373)) ([9b05013](https://github.com/cypress-io/cypress/commit/9b05013f2831ec70563b8864710640622a741992))
 
 
 ### BREAKING CHANGES
@@ -44,23 +44,23 @@ jsonc pin note, whose ESLint 9.38 requirement is now met.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WUv8r3qigEUVN4dpuXzbys
 
-# [@[secure]/webpack-batteries-included-preprocessor-v5.0.0](https://github.com/[secure]-io/[secure]/compare/@[secure]/webpack-batteries-included-preprocessor-v4.2.0...@[secure]/webpack-batteries-included-preprocessor-v5.0.0) (2026-08-26)
+# [@cypress/webpack-batteries-included-preprocessor-v5.0.0](https://github.com/cypress-io/cypress/compare/@cypress/webpack-batteries-included-preprocessor-v4.2.0...@cypress/webpack-batteries-included-preprocessor-v5.0.0) (2026-08-26)
 
 
 ### breaking
 
-* remove built-in CoffeeScript support ([#33654](https://github.com/[secure]-io/[secure]/issues/33654)) ([0b7017d](https://github.com/[secure]-io/[secure]/commit/0b7017d15ed1647b82a092fd69fba56dba42db08))
+* remove built-in CoffeeScript support ([#33654](https://github.com/cypress-io/cypress/issues/33654)) ([0b7017d](https://github.com/cypress-io/cypress/commit/0b7017d15ed1647b82a092fd69fba56dba42db08))
 
 
 ### BREAKING CHANGES
 
 * - **Cypress (semver: major, e.g. 16.0.0):** `cy.fixture()` no longer treats `.coffee` as executable CoffeeScript; those files are handled like other non-specialized extensions (e.g. raw UTF-8) unless you use encoding options.
-- **Cypress (semver: major):** The default `@[secure]/webpack-batteries-included-preprocessor` no longer registers `coffee-loader` or ships `coffeescript`. `.coffee` specs/support files will not compile unless users add their own webpack config via `@[secure]/webpack-preprocessor`.
-- **`@[secure]/webpack-batteries-included-preprocessor` (semver: minor → treat as breaking for consumers, e.g. 4.2.0):** Removed `coffee-loader` and `coffeescript` dependencies and the `/\.coffee$/` rule from default webpack options.
+- **Cypress (semver: major):** The default `@cypress/webpack-batteries-included-preprocessor` no longer registers `coffee-loader` or ships `coffeescript`. `.coffee` specs/support files will not compile unless users add their own webpack config via `@cypress/webpack-preprocessor`.
+- **`@cypress/webpack-batteries-included-preprocessor` (semver: minor → treat as breaking for consumers, e.g. 4.2.0):** Removed `coffee-loader` and `coffeescript` dependencies and the `/\.coffee$/` rule from default webpack options.
 
 Migration:
 - Use JavaScript or TypeScript for specs, support files, and object fixtures (`.json` / `.js`).
-- For CoffeeScript specs, use `@[secure]/webpack-preprocessor` with a custom webpack config that includes `coffee-loader` and `coffeescript`.
+- For CoffeeScript specs, use `@cypress/webpack-preprocessor` with a custom webpack config that includes `coffee-loader` and `coffeescript`.
 
 Also:
 - Rename system-tests fixture `coffee-react-interop` → `react-webpack-interop` and update `es_modules_spec` / `typescript_spec_support_spec`.

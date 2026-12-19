@@ -1,12 +1,13 @@
 import typescript from '@rollup/plugin-typescript'
 
-// inline all the values/imports from the entry point client.ts into the browser/client.js bundle
-// and provides declarations for the browser/client.d.ts bundle
+// Each entry inlines the files it imports from this package's src/ and leaves
+// npm imports such as `@opentelemetry/*` for the bundler of the package that
+// imports it to resolve. src/attach.ts explains why it is an entry of its own.
 const config = [
   {
-    input: 'src/client.ts',
+    input: ['src/client.ts', 'src/attach.ts'],
     output: {
-      file: 'browser/client.js',
+      dir: 'browser',
       format: 'esm',
     },
     plugins: [

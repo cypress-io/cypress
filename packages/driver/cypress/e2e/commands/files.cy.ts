@@ -18,7 +18,7 @@ describe('src/cy/commands/files', () => {
 
   describe('#readFile', () => {
     it('really works', () => {
-      cy.readFile('./cypress/fixtures/fileSpec.json').its('baseUrl').should('eq', 'http://localhost:3500')
+      cy.readFile('./cypress/fixtures/fileSpec.json').its('baseUrl').should('eq', 'http://localhost:8080')
     })
 
     it('works when contents are supposed to be null', () => {

@@ -6,7 +6,6 @@ import { IgnorePlugin } from 'webpack'
 import type { WebpackDevServerConfig } from '../src/devServer'
 import { CYPRESS_WEBPACK_ENTRYPOINT, makeWebpackConfig } from '../src/makeWebpackConfig'
 import { createModuleMatrixResult } from './test-helpers/createModuleMatrixResult'
-import type { SourceRelativeWebpackResult } from '../src/helpers/sourceRelativeWebpackModules'
 import { BundleAnalyzerPlugin } from 'webpack-bundle-analyzer'
 
 const WEBPACK_DEV_SERVER_VERSIONS: (5)[] = [5]
@@ -232,103 +231,158 @@ describe('makeWebpackConfig', () => {
   })
 
   describe('file watching', () => {
-    let sourceWebpackModulesResult: SourceRelativeWebpackResult
+    const sourceWebpackModulesResult = createModuleMatrixResult({
+      webpack: 5,
+      webpackDevServer: 5,
+    })
+    const projectRoot = '/Users/janelane/app'
+    const outputFolders = {
+      screenshotsFolder: `${projectRoot}/cypress/screenshots`,
+      videosFolder: `${projectRoot}/cypress/videos`,
+      downloadsFolder: `${projectRoot}/cypress/downloads`,
+    }
     let devServerConfig: WebpackDevServerConfig
+
+    const watchIgnored = async (webpackConfig: WebpackDevServerConfig['webpackConfig'] = {}) => {
+      const actual = await makeWebpackConfig({
+        devServerConfig: { ...devServerConfig, webpackConfig },
+        sourceWebpackModulesResult,
+      })
+
+      return actual.watchOptions?.ignored
+    }
 
     beforeEach(() => {
       devServerConfig = {
         specs: [],
         cypressConfig: {
-          projectRoot: '.',
+          projectRoot,
           devServerPublicPathRoute: '/test-public-path',
+          ...outputFolders,
         } as Cypress.PluginConfigOptions,
-        webpackConfig: {
-          entry: { main: 'src/index.js' },
-        },
         devServerEvents: new EventEmitter(),
       }
     })
 
-    describe('webpack-dev-server v5', () => {
+    describe('run mode', () => {
       beforeEach(() => {
-        sourceWebpackModulesResult = createModuleMatrixResult({
-          webpack: 5,
-          webpackDevServer: 5,
-        })
-      })
-
-      it('is disabled in run mode', async () => {
         devServerConfig.cypressConfig.isTextTerminal = true
-
-        const actual = await makeWebpackConfig({
-          devServerConfig,
-          sourceWebpackModulesResult,
-        })
-
-        expect(actual.watchOptions.ignored).toEqual('**/*')
       })
 
-      it('uses defaults in open mode', async () => {
+      it('ignores every file', async () => {
+        expect(await watchIgnored()).toEqual('**/*')
+      })
+
+      it('ignores every file with justInTimeCompile', async () => {
+        devServerConfig.cypressConfig.justInTimeCompile = true
+
+        expect(await watchIgnored()).toEqual('**/*')
+      })
+
+      it('replaces the user\'s watchOptions.ignored', async () => {
+        expect(await watchIgnored({ watchOptions: { ignored: ['**/node_modules'] } })).toEqual('**/*')
+      })
+    })
+
+    describe('open mode', () => {
+      beforeEach(() => {
         devServerConfig.cypressConfig.isTextTerminal = false
-
-        const actual = await makeWebpackConfig({
-          devServerConfig,
-          sourceWebpackModulesResult,
-        })
-
-        expect(actual.watchOptions?.ignored).toBeUndefined()
       })
-    })
-  })
 
-  describe('justInTimeCompile', () => {
-    let devServerConfig: WebpackDevServerConfig
+      it('ignores the screenshots, videos and downloads folders', async () => {
+        const ignored = await watchIgnored() as RegExp
 
-    const WEBPACK_MATRIX: {
-      webpack: 5
-      wds: 5
-    }[] = [
-      {
-        webpack: 5,
-        wds: 5,
-      },
-    ]
+        expect(ignored).toBeInstanceOf(RegExp)
+        expect(ignored.test(`${projectRoot}/cypress/screenshots`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/cypress/screenshots/Button.cy.tsx/renders (failed).png`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/cypress/videos/Button.cy.tsx.mp4`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/cypress/downloads/invoice.pdf`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/cypress/screenshots-archive/Button.png`)).toBe(false)
+        expect(ignored.test(`${projectRoot}/cypress/support/component.ts`)).toBe(false)
+        expect(ignored.test(`${projectRoot}/src/components/Button.tsx`)).toBe(false)
+      })
 
-    beforeEach(() => {
-      devServerConfig = {
-        specs: [],
-        cypressConfig: {
-          projectRoot: '.',
-          devServerPublicPathRoute: '/test-public-path',
-          justInTimeCompile: true,
-          baseUrl: null,
-        } as Cypress.PluginConfigOptions,
-        webpackConfig: {
-          entry: { main: 'src/index.js' },
-        },
-        devServerEvents: new EventEmitter(),
-      }
-    })
+      it('matches folders that contain regexp characters literally', async () => {
+        devServerConfig.cypressConfig.screenshotsFolder = `${projectRoot}/cypress/shots (1)+`
+        devServerConfig.cypressConfig.videosFolder = false
+        devServerConfig.cypressConfig.downloadsFolder = undefined
 
-    WEBPACK_MATRIX.forEach(({ webpack, wds }) => {
-      describe(`webpack: v${webpack} with webpack-dev-server v${wds}`, () => {
-        describe('run mode', () => {
-          beforeEach(() => {
-            devServerConfig.cypressConfig.isTextTerminal = true
-          })
+        const ignored = await watchIgnored() as RegExp
 
-          it('enables watching', async () => {
-            const actual = await makeWebpackConfig({
-              devServerConfig,
-              sourceWebpackModulesResult: createModuleMatrixResult({
-                webpack,
-                webpackDevServer: wds,
-              }),
-            })
+        expect(ignored.test(`${projectRoot}/cypress/shots (1)+/Button.png`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/cypress/shots 1/Button.png`)).toBe(false)
+      })
 
-            expect(actual.watchOptions?.ignored).toEqual(/node_modules/)
-          })
-        })
+      it('appends the folders to a user glob', async () => {
+        expect(await watchIgnored({ watchOptions: { ignored: '**/node_modules' } })).toEqual([
+          '**/node_modules',
+          outputFolders.screenshotsFolder,
+          outputFolders.videosFolder,
+          outputFolders.downloadsFolder,
+        ])
+      })
+
+      it('appends the folders to a user array without duplicating its entries', async () => {
+        expect(await watchIgnored({ watchOptions: { ignored: ['**/node_modules', '**/.git'] } })).toEqual([
+          '**/node_modules',
+          '**/.git',
+          outputFolders.screenshotsFolder,
+          outputFolders.videosFolder,
+          outputFolders.downloadsFolder,
+        ])
+      })
+
+      it('combines the folders with a user RegExp', async () => {
+        const ignored = await watchIgnored({ watchOptions: { ignored: /node_modules/i } }) as RegExp
+
+        expect(ignored).toBeInstanceOf(RegExp)
+        expect(ignored.flags).toEqual('i')
+        expect(ignored.test(`${projectRoot}/Node_Modules/react/index.js`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/cypress/videos/Button.cy.tsx.mp4`)).toBe(true)
+        expect(ignored.test(`${projectRoot}/src/components/Button.tsx`)).toBe(false)
+      })
+
+      it('replaces glob characters in folders appended to a user glob', async () => {
+        devServerConfig.cypressConfig.screenshotsFolder = '/Users/janelane/[work]/app/cypress/screenshots'
+        devServerConfig.cypressConfig.videosFolder = '/Users/janelane/{client,server}/app/cypress/videos'
+        devServerConfig.cypressConfig.downloadsFolder = '/Users/janelane/shots (1)+/app/cypress/downloads'
+
+        expect(await watchIgnored({ watchOptions: { ignored: '**/node_modules' } })).toEqual([
+          '**/node_modules',
+          '/Users/janelane/?work?/app/cypress/screenshots',
+          '/Users/janelane/?client,server?/app/cypress/videos',
+          '/Users/janelane/shots (1)+/app/cypress/downloads',
+        ])
+      })
+
+      it('converts Windows separators to forward slashes', async () => {
+        devServerConfig.cypressConfig.screenshotsFolder = 'C:\\Users\\janelane\\app\\cypress\\screenshots'
+        devServerConfig.cypressConfig.videosFolder = false
+        devServerConfig.cypressConfig.downloadsFolder = false
+
+        expect(await watchIgnored({ watchOptions: { ignored: '**/node_modules' } })).toEqual([
+          '**/node_modules',
+          'C:/Users/janelane/app/cypress/screenshots',
+        ])
+      })
+
+      it('skips disabled folders', async () => {
+        devServerConfig.cypressConfig.screenshotsFolder = false
+        devServerConfig.cypressConfig.videosFolder = undefined
+
+        expect(await watchIgnored({ watchOptions: { ignored: ['**/node_modules'] } })).toEqual([
+          '**/node_modules',
+          outputFolders.downloadsFolder,
+        ])
+      })
+
+      it('leaves watching untouched when every folder is disabled', async () => {
+        devServerConfig.cypressConfig.screenshotsFolder = false
+        devServerConfig.cypressConfig.videosFolder = false
+        devServerConfig.cypressConfig.downloadsFolder = false
+
+        expect(await watchIgnored()).toBeUndefined()
+        expect(await watchIgnored({ watchOptions: { ignored: /node_modules/ } })).toEqual(/node_modules/)
       })
     })
   })

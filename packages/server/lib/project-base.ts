@@ -219,7 +219,7 @@ export class ProjectBase extends EE {
       cfg.port = port
 
       // and set all the urls again
-      _.extend(cfg, config.setUrls(cfg))
+      _.extend(cfg, config.setUrls(cfg, this.testingType))
     }
 
     // The network path is per-launch and per-browser, so it is unknown here and
@@ -762,8 +762,8 @@ export class ProjectBase extends EE {
 
     const hideRunnerUi = (
       (this.options?.args?.runnerUi === false ||
-      (isDefaultProtocolEnabled && this._cfg.isTextTerminal && !this.options?.args?.runnerUi)) &&
-      !simulateOpenMode
+        (isDefaultProtocolEnabled && this._cfg.isTextTerminal && !this.options?.args?.runnerUi)) &&
+        !simulateOpenMode
     )
 
     // hide the command log if explicitly requested or if we are hiding the runner

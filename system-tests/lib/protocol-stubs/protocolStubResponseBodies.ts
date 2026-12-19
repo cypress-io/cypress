@@ -5,6 +5,7 @@ import fs from 'fs-extra'
 import { Transform } from 'stream'
 import type { AppCaptureProtocolInterface, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 const getFilePath = (filename) => {
   return path.join(
@@ -146,7 +147,17 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     }
   }
 
-  async afterSpec (): Promise<void> {
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
+
+  cdpReconnect (): Promise<void> {
+    return Promise.resolve()
+  }
+
+  async afterSpec (): Promise<undefined> {
     const recorded: RecordedResponseBody[] = [
       ...this.streams.map((capture): RecordedResponseBody => {
         const receivedBytes = capture.chunks.reduce((total, chunk) => total + chunk.length, 0)

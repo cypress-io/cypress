@@ -5,6 +5,7 @@ import { isDynamicAliasingPossible } from '../net-stubbing/aliasing'
 
 import $errUtils from '../../cypress/error_utils'
 import type { CypressError, InternalCypressError } from '../../cypress/error_utils'
+import { delay } from '../../util/delay'
 import type { $Cy } from '../../cypress/cy'
 import type { StateFunc } from '../../cypress/state'
 import type { Log } from '../../cypress/log'
@@ -69,7 +70,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
     })
 
     return Promise
-    .delay(ms, 'wait')
+    .resolve(delay(ms))
     .return(subject)
   }
 
@@ -131,7 +132,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
       // we always want to strip everything after the last '.'
       // since we support alias property 'request'
       if ((_.indexOf(str, '.') === -1) ||
-      _.keys(cy.state('aliases')).includes(str.slice(1))) {
+        _.keys(cy.state('aliases')).includes(str.slice(1))) {
         specifier = null
       } else {
         // potentially request, response

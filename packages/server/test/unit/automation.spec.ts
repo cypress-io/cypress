@@ -211,6 +211,25 @@ describe('lib/automation', () => {
     })
   })
 
+  describe('.normalize get:cookies and get:cookie', () => {
+    const cookie = (name: string, expirationDate?: number) => {
+      return { name, value: '1', domain: 'localhost', path: '/', secure: false, httpOnly: false, sameSite: 'lax', expirationDate }
+    }
+
+    const now = Date.now() / 1000
+
+    it('leaves out a cookie past its expiry that the browser has not purged', async () => {
+      const cookies = await automation.normalize('get:cookies', {}, () => Promise.resolve([cookie('expired', now - 1), cookie('session'), cookie('later', now + 60)]))
+
+      expect(cookies.map(({ name }) => name)).toStrictEqual(['later', 'session'])
+    })
+
+    it('yields null for a cookie past its expiry', async () => {
+      expect(await automation.normalize('get:cookie', { name: 'expired', domain: 'localhost' }, () => Promise.resolve(cookie('expired', now - 1)))).toBeNull()
+      expect(await automation.normalize('get:cookie', { name: 'later', domain: 'localhost' }, () => Promise.resolve(cookie('later', now + 60)))).toHaveProperty('name', 'later')
+    })
+  })
+
   describe('.normalize clear:cookie', () => {
     const url = 'https://app.foobar.com/'
     const jarCookies = () => cookieJar.getAllCookies().map((cookie) => `${cookie.key}=${cookie.value} ${cookie.domain}`)
@@ -280,6 +299,31 @@ describe('lib/automation', () => {
       await automation.normalize('clear:cookie', { name: 'foo', domain: 'app.foobar.com' }, async () => null)
 
       expect(jarCookies().sort()).toStrictEqual(['bar=other foobar.com', 'foo=parent foobar.com'])
+    })
+  })
+
+  describe('expired cookies', () => {
+    const nowInSeconds = () => Date.now() / 1000
+    const browserCookie = (name: string, expirationDate?: number) => ({ name, value: 'a1b2c3d4', domain: 'app.foobar.com', path: '/', ...expirationDate == null ? {} : { expirationDate } })
+
+    it('omits a cookie past its expiry from get:cookies', async () => {
+      const cookies = await automation.normalize('get:cookies', { domain: 'app.foobar.com' }, async () => {
+        return [browserCookie('expired', nowInSeconds() - 60), browserCookie('session'), browserCookie('persistent', nowInSeconds() + 3600)]
+      })
+
+      expect(cookies.map((cookie) => cookie.name)).toStrictEqual(['persistent', 'session'])
+    })
+
+    it('returns null from get:cookie for a cookie past its expiry', async () => {
+      const cookie = await automation.normalize('get:cookie', { name: 'expired', domain: 'app.foobar.com' }, async () => browserCookie('expired', nowInSeconds() - 60))
+
+      expect(cookie).toBeNull()
+    })
+
+    it('returns a cookie from get:cookie that has not expired', async () => {
+      const cookie = await automation.normalize('get:cookie', { name: 'persistent', domain: 'app.foobar.com' }, async () => browserCookie('persistent', nowInSeconds() + 3600))
+
+      expect(cookie).toMatchObject({ name: 'persistent', value: 'a1b2c3d4' })
     })
   })
 })

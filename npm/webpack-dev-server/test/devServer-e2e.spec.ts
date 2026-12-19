@@ -173,36 +173,40 @@ describe('#devServer', { timeout: 5000 }, () => {
     await closeServer(close)
   })
 
-  it('touches component index when a spec file is added and recompile', async function () {
-    // File watching only enabled when running in `open` mode
-    cypressConfig.isTextTerminal = false
-    const devServerEvents = new EventEmitter()
-    const { close } = await devServer({
-      webpackConfig,
-      cypressConfig,
-      specs: createSpecs('foo.spec.js'),
-      devServerEvents,
+  ;[{
+    mode: '`open` mode',
+    isTextTerminal: false,
+    justInTimeCompile: false,
+  }, {
+    mode: '`run` mode with justInTimeCompile',
+    isTextTerminal: true,
+    justInTimeCompile: true,
+  }].forEach(({ mode, isTextTerminal, justInTimeCompile }) => {
+    it(`recompiles when a spec file is added in ${mode}`, async function () {
+      const devServerEvents = new EventEmitter()
+      const { close, port } = await devServer({
+        webpackConfig: {},
+        cypressConfig: { ...cypressConfig, isTextTerminal, justInTimeCompile, devServerPublicPathRoute: '/__cypress/src' },
+        specs: createSpecs('foo.spec.js'),
+        devServerEvents,
+      })
+
+      const newSpec = createSpecs('bar.spec.js')[0]
+
+      await once(devServerEvents, 'dev-server:compile:success')
+      devServerEvents.emit('dev-server:specs:changed', {
+        specs: [newSpec],
+        options: { neededForJustInTimeCompile: justInTimeCompile },
+      })
+
+      await once(devServerEvents, 'dev-server:compile:success')
+
+      const response = await requestSpecFile('/__cypress/src/spec-0.js', port as number)
+
+      expect(response).toContain('bar.spec.js')
+
+      await closeServer(close)
     })
-
-    const newSpec: Cypress.Cypress['spec'] = {
-      name: `${root}/test/fixtures/bar.spec.js`,
-      relative: `${root}/test/fixtures/bar.spec.js`,
-      absolute: `${root}/test/fixtures/bar.spec.js`,
-    }
-
-    const oldmtime = fs.statSync(cypressConfig.indexHtmlFile).mtimeMs
-
-    await once(devServerEvents, 'dev-server:compile:success')
-    devServerEvents.emit('dev-server:specs:changed', {
-      specs: [newSpec],
-    })
-
-    await once(devServerEvents, 'dev-server:compile:success')
-    const updatedmtime = fs.statSync(cypressConfig.indexHtmlFile).mtimeMs
-
-    expect(oldmtime).not.toEqual(updatedmtime)
-
-    await closeServer(close)
   })
 
   ;[{

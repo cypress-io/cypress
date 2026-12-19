@@ -32,19 +32,19 @@ export type HTMLTextLikeElement = HTMLTextAreaElement | HTMLTextLikeInputElement
 
 export interface HTMLTextLikeInputElement extends HTMLInputElement {
   type:
-  | 'text'
-  | 'password'
-  | 'email'
-  | 'number'
-  | 'date'
-  | 'week'
-  | 'month'
-  | 'time'
-  | 'datetime'
-  | 'datetime-local'
-  | 'search'
-  | 'url'
-  | 'tel'
+    | 'text'
+    | 'password'
+    | 'email'
+    | 'number'
+    | 'date'
+    | 'week'
+    | 'month'
+    | 'time'
+    | 'datetime'
+    | 'datetime-local'
+    | 'search'
+    | 'url'
+    | 'tel'
   setSelectionRange: HTMLInputElement['setSelectionRange']
 }
 

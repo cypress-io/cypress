@@ -56,7 +56,8 @@ describe('<InstallDependencies />', () => {
     })
     .should('be.visible')
     .click()
-    .then(() => {
+
+    cy.then(() => {
       expect(onBack).to.have.been.calledOnce
     })
   })

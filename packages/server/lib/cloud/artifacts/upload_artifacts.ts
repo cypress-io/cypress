@@ -95,9 +95,9 @@ type UploadArtifactOptions = {
 const extractArtifactsFromOptions = async ({
   video, videoUploadUrl, screenshots, screenshotUploadUrls, captureUploadUrl, protocolCaptureMeta, protocolManager,
 }: Pick<UploadArtifactOptions,
-  'video' | 'videoUploadUrl' |
-  'screenshots' | 'screenshotUploadUrls' |
-  'captureUploadUrl' | 'protocolManager' | 'protocolCaptureMeta'
+'video' | 'videoUploadUrl' |
+'screenshots' | 'screenshotUploadUrls' |
+'captureUploadUrl' | 'protocolManager' | 'protocolCaptureMeta'
 >): Promise<IArtifact[]> => {
   const artifacts: IArtifact[] = []
 

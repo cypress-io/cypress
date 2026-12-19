@@ -1,6 +1,6 @@
-import { assertLogLength } from '../../../support/utils'
+import { assertLogLength, spyOnDriverSetTimeout } from '../../../support/utils'
 
-const { _, Promise, $ } = Cypress
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/check', () => {
   beforeEach(function () {
@@ -170,8 +170,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -195,8 +195,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -293,12 +293,14 @@ describe('src/cy/commands/actions/check', () => {
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$(':checkbox:first').on('change', (e) => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get(':checkbox:first').check().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
@@ -505,8 +507,8 @@ describe('src/cy/commands/actions/check', () => {
 
         $('<span>span on button</span>')
         .css('position', 'absolute')
-        .css('left', `${checkbox.offset()?.left }px`)
-        .css('top', `${checkbox.offset()?.top }px`)
+        .css('left', `${checkbox.offset()?.left}px`)
+        .css('top', `${checkbox.offset()?.top}px`)
         .css('padding', '5px')
         .css('display', 'inline-block')
         .css('background-color', 'yellow')
@@ -605,6 +607,7 @@ describe('src/cy/commands/actions/check', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const chk = $(':checkbox:first')
 
@@ -944,8 +947,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -965,8 +968,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -1142,8 +1145,8 @@ describe('src/cy/commands/actions/check', () => {
 
         $('<span>span on button</span>')
         .css('position', 'absolute')
-        .css('left', `${checkbox.offset()?.left }px`)
-        .css('top', `${checkbox.offset()?.top }px`)
+        .css('left', `${checkbox.offset()?.left}px`)
+        .css('top', `${checkbox.offset()?.top}px`)
         .css('padding', '5px')
         .css('display', 'inline-block')
         .css('background-color', 'yellow')
@@ -1268,6 +1271,7 @@ describe('src/cy/commands/actions/check', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const chk = $(':checkbox:first')
 

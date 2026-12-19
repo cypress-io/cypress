@@ -6,6 +6,7 @@ import $errUtils from './error_utils'
 import type { $Cy } from './cy'
 import { isRunnerAbleToCommunicateWithAut } from '../util/commandAUTCommunication'
 import { getSuperDomainOrigin } from '@packages/network-tools'
+import { isDocumentLocator, isElementLocator, isWindowLocator } from '../cy/remote/locators'
 
 // verbose since subject validation runs on every retry of a query
 const debugVerbose = Debug('cypress-verbose:driver:ensure')
@@ -97,7 +98,7 @@ const isType = (subject, type, name: string, cy: $Cy) => {
 
     if (types.length > 1) {
       // append a nice error message telling the user this
-      const msg = err.message.replace(/(failed because it requires .*)\./, `${wordJoin(['$1', ...types.slice(1)]) }.`)
+      const msg = err.message.replace(/(failed because it requires .*)\./, `${wordJoin(['$1', ...types.slice(1)])}.`)
       const errProps = $errUtils.modifyErrMsg(err, '', () => msg)
 
       $errUtils.mergeErrProps(err, errProps)
@@ -190,7 +191,8 @@ const isAttached = (subject, name: string, cy: $Cy, onFail?) => {
 }
 
 const isElement = (subject, name: string, cy: $Cy, onFail?) => {
-  if (!$dom.isElement(subject)) {
+  // existence of a locator's elements is checked when the agent resolves it
+  if (!$dom.isElement(subject) && !isElementLocator(subject)) {
     const current = cy.state('current')
 
     if ($dom.isJquery(subject) && subject.length === 0) {
@@ -220,7 +222,8 @@ const isElement = (subject, name: string, cy: $Cy, onFail?) => {
 }
 
 const isWindow = (subject, name: string, cy: $Cy) => {
-  if (!$dom.isWindow(subject)) {
+  // a window locator with a path targets one of the window's properties, not the window
+  if (!$dom.isWindow(subject) && !(isWindowLocator(subject) && subject.path.length === 0)) {
     const prev = cy.state('current')?.get('prev')
 
     $errUtils.throwErrByPath('subject.not_window_or_document', {
@@ -235,7 +238,7 @@ const isWindow = (subject, name: string, cy: $Cy) => {
 }
 
 const isDocument = (subject, name: string, cy: $Cy) => {
-  if (!$dom.isDocument(subject)) {
+  if (!$dom.isDocument(subject) && !isDocumentLocator(subject)) {
     const prev = cy.state('current')?.get('prev')
 
     $errUtils.throwErrByPath('subject.not_window_or_document', {

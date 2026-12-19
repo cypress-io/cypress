@@ -83,36 +83,47 @@ export const s3helpers = {
   },
 
   /**
-   * Copies one S3 object into another key, metadata is copied.
+   * Copies one S3 object into another key with its metadata. `addMetadata` is
+   * merged into the source's user metadata.
    * For copying a public zip file use content 'application/zip'
    * and ACL 'public-read'
    */
-  copyS3 (sourceKey: string, destinationKey: string, bucket: string,
+  async copyS3 (sourceKey: string, destinationKey: string, bucket: string,
     contentType: string, acl: ObjectCannedACL,
-    s3: S3): Promise<CopyObjectCommandOutput> {
-    return new Promise((resolve, reject) => {
-      debug('copying %s in bucket %s to %s', sourceKey, bucket, destinationKey)
+    s3: S3, addMetadata?: Record<string, string>): Promise<CopyObjectCommandOutput> {
+    debug('copying %s in bucket %s to %s', sourceKey, bucket, destinationKey)
 
-      const params: CopyObjectCommandInput = {
-        Bucket: bucket,
-        CopySource: `${bucket}/${sourceKey}`,
-        Key: destinationKey,
-        // when we copy S3 object, copy the original metadata, if any
-        MetadataDirective: 'COPY',
-        ContentType: contentType,
-        ACL: acl,
+    let metadata: Partial<CopyObjectCommandInput> = { MetadataDirective: 'COPY' }
+
+    // Adding user metadata means replacing all of it, which also resets headers
+    // like Cache-Control unless they are passed again.
+    if (addMetadata) {
+      const source = await s3.headObject({ Bucket: bucket, Key: sourceKey })
+
+      metadata = {
+        MetadataDirective: 'REPLACE',
+        Metadata: { ...source.Metadata, ...addMetadata },
+        CacheControl: source.CacheControl,
+        ContentDisposition: source.ContentDisposition,
+        ContentEncoding: source.ContentEncoding,
+        ContentLanguage: source.ContentLanguage,
+        Expires: source.Expires,
       }
+    }
 
-      s3.copyObject(params, (err, data) => {
-        if (err) {
-          return reject(err)
-        }
-
-        debug('result of copying')
-        debug('%o', data)
-        resolve(data)
-      })
+    const data = await s3.copyObject({
+      Bucket: bucket,
+      CopySource: `${bucket}/${sourceKey}`,
+      Key: destinationKey,
+      ...metadata,
+      ContentType: contentType,
+      ACL: acl,
     })
+
+    debug('result of copying')
+    debug('%o', data)
+
+    return data
   },
 
   /**
@@ -137,6 +148,24 @@ export const s3helpers = {
         debug('%o', data.Metadata)
         resole(data.Metadata)
       })
+    })
+  },
+
+  /**
+   * Like getUserMetadata, but resolves null when the object doesn't exist.
+   */
+  findUserMetadata (bucket: string, key: string, s3: S3): Promise<Record<string, string> | null> {
+    return s3helpers.getUserMetadata(bucket, key, s3).then((metadata) => metadata ?? {}, (err) => {
+      if (err?.name === 'NotFound' || err?.$metadata?.httpStatusCode === 404) {
+        return null
+      }
+
+      // Without s3:ListBucket, S3 answers 403 for a missing key too, so this can't be read as "missing".
+      if (err?.$metadata?.httpStatusCode === 403) {
+        throw new Error(`Access denied checking ${bucket}/${key}. Telling an existing object from a missing one needs s3:GetObject on it and s3:ListBucket on ${bucket}.`)
+      }
+
+      throw err
     })
   },
 

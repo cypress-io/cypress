@@ -12,7 +12,7 @@
     "check-ts": "tsc --noEmit && tsc -p tsconfig.esm.json --noEmit",
     "clean-cli-build": "rimraf build dist \"types/[!tests]*/\" types/net-stubbing.d.ts --glob",
     "dtslint": "dtslint types",
-    "postinstall": "patch-package && tsx ./scripts/sync-typedefs.ts",
+    "postinstall": "patch-package --error-on-warn && tsx ./scripts/sync-typedefs.ts",
     "lint": "eslint",
     "make-bin-executable": "tsx ./scripts/make-bin-executable.ts",
     "prepare-package-json": "tsx ./scripts/prepare-package-json.ts",
@@ -134,6 +134,9 @@
     },
     "./types/net-stubbing": {
       "types": "./types/net-stubbing.d.ts"
+    },
+    "./types/experimental-driver": {
+      "types": "./types/experimental-driver.d.ts"
     },
     "./vue": {
       "types": "./vue/dist/index.d.ts",

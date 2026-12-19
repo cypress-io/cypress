@@ -320,8 +320,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
     })
 
     indicators.forEach((indicator) => {
-      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .fa-circle')
-      .should('have.class', 'far')
+      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .command-message-indicator')
+      .should('have.class', 'font-awesome-icon-circle-regular')
       .should('have.class', `command-message-indicator-${indicator}`)
     })
 
@@ -344,8 +344,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
     })
 
     indicators.forEach((indicator) => {
-      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .fa-circle')
-      .should('have.class', 'fas')
+      cy.contains(`${indicator} indicator`).closest('.command').find('.command-message .command-message-indicator')
+      .should('have.class', 'font-awesome-icon-circle-solid')
       .should('have.class', `command-message-indicator-${indicator}`)
     })
 
@@ -383,7 +383,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
 
       cy.clock(date, ['Date'])
       // close and open tests so it freshly mounts
-      cy.contains('test 1').click().click()
+      cy.contains('test 1').click()
+      cy.contains('test 1').click()
       getProgress().should(($span) => {
         expect($span.attr('style')).to.contain('animation-duration: 1500ms')
         expect($span.attr('style')).to.contain('transform: scaleX(0.375)')
@@ -401,7 +402,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
 
       cy.clock(date, ['Date'])
       // close and open tests so it freshly mounts
-      cy.contains('test').click().click()
+      cy.contains('test').click()
+      cy.contains('test').click()
       getProgress().should(($span) => {
         expect($span.attr('style')).to.contain('animation-duration: 3000ms')
         expect($span.attr('style')).to.contain('transform: scaleX(0.75)')
@@ -410,7 +412,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
       // set the clock ahead as if time has passed
       cy.tick(2000)
 
-      cy.contains('test 1').click().click()
+      cy.contains('test 1').click()
+      cy.contains('test 1').click()
       getProgress().should(($span) => {
         expect($span.attr('style')).to.contain('animation-duration: 1000ms')
         expect($span.attr('style')).to.contain('transform: scaleX(0.25)')
@@ -499,7 +502,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
       .should('be.visible')
       .should('have.text', '4')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This event occurred 4 times')
+
+      cy.get('.cy-tooltip').should('have.text', 'This event occurred 4 times')
     })
 
     it('expands all events after clicking arrow', () => {
@@ -523,8 +527,11 @@ describe('commands', { viewportHeight: 1000 }, () => {
       cy.spy(runner, 'emit')
       cy.get('.command:nth-child(2)')
       .should('contain', '#exists')
-      .trigger('mouseover')
-      .click()
+      .as('command')
+
+      cy.get('@command').trigger('mouseover')
+      cy.get('@command').click()
+      cy.get('@command')
       .closest('.command')
       .find('.command-wrapper')
       .should('have.class', 'command-is-pinned')
@@ -622,7 +629,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
         .find('.num-children')
         .should('have.text', '1')
         .trigger('mouseover')
-        .get('.cy-tooltip').should('have.text', '1 log currently hidden')
+
+        cy.get('.cy-tooltip').should('have.text', '1 log currently hidden')
         .percySnapshot()
       })
 
@@ -668,6 +676,9 @@ describe('commands', { viewportHeight: 1000 }, () => {
         .find('.command-expander')
         .should('not.have.class', 'command-expander-is-open')
         .click()
+
+        cy.get('.command-name-within')
+        .find('.command-expander')
         .should('have.class', 'command-expander-is-open')
 
         cy.get('.command-name-within')
@@ -723,7 +734,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
         .find('.num-children')
         .should('have.text', '2')
         .trigger('mouseover')
-        .get('.cy-tooltip').should('have.text', '2 logs currently hidden')
+
+        cy.get('.cy-tooltip').should('have.text', '2 logs currently hidden')
 
         cy.get('.command-name-within')
         .find('.command-expander')
@@ -734,7 +746,8 @@ describe('commands', { viewportHeight: 1000 }, () => {
         .find('.num-children')
         .should('have.text', '5')
         .trigger('mouseover')
-        .get('.cy-tooltip').should('have.text', '5 logs currently hidden')
+
+        cy.get('.cy-tooltip').should('have.text', '5 logs currently hidden')
 
         cy.percySnapshot()
       })
@@ -922,8 +935,11 @@ describe('commands', { viewportHeight: 1000 }, () => {
         cy.get('.command-name-within')
         .find('.command-pin-target')
         .eq(0)
-        .trigger('mouseover')
-        .click()
+        .as('pinTarget')
+
+        cy.get('@pinTarget').trigger('mouseover')
+        cy.get('@pinTarget').click()
+        cy.get('@pinTarget')
         .closest('.command')
         .find('.command-wrapper')
         .should('have.class', 'command-is-pinned')

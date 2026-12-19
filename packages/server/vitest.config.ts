@@ -18,7 +18,6 @@ export default defineConfig({
     },
     poolOptions: {
       forks: {
-        // Match the mocha runner's header limit (test/scripts/run.js)
         execArgv: ['--max-http-header-size=1048576'],
       },
     },

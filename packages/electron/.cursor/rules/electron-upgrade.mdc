@@ -151,7 +151,9 @@ An Electron upgrade is **NOT a breaking change** if:
 - No new system dependencies required
 - No significant API changes
 
-### Write Changelog Entry
+### Describe the Change for the Release Changelog
+
+Put these lines in the PR description's "How has the user experience changed?" section. The release changelog is drafted from it.
 
 **For Breaking Changes**:
 ```markdown

@@ -79,9 +79,14 @@ type FamilyCache = {
 }
 
 export function buildConnectReqHead (hostname: string, port: string, proxy: url.Url) {
-  const connectReq = [`CONNECT ${hostname}:${port} HTTP/1.1`]
+  // `::1` becomes `[::1]`. An IPv6 literal in an authority must be bracketed (RFC 9110),
+  // and proxies reject the bare form. A hostname that is already bracketed is not an IP to
+  // `net.isIP`, so it passes through unchanged.
+  const host = net.isIP(hostname) === 6 ? `[${hostname}]` : hostname
+  const authority = `${host}:${port}`
+  const connectReq = [`CONNECT ${authority} HTTP/1.1`]
 
-  connectReq.push(`Host: ${hostname}:${port}`)
+  connectReq.push(`Host: ${authority}`)
 
   if (proxy.auth) {
     connectReq.push(`Proxy-Authorization: Basic ${Buffer.from(proxy.auth).toString('base64')}`)

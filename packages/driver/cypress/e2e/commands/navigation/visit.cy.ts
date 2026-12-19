@@ -7,6 +7,13 @@ type FooWindow = Cypress.AUTWindow & { foo?: string }
 
 describe('src/cy/commands/navigation', () => {
   context('#visit', () => {
+    it('refuses onPage, which only the experimental driver offers', () => {
+      // @ts-expect-error onPage's types load only with the experimental driver's
+      expect(() => cy.onPage('window:load', () => {}), 'cy.onPage').to.throw('`cy.onPage` is only available with the experimental driver')
+      // @ts-expect-error onPage's types load only with the experimental driver's
+      expect(() => Cypress.onPage('window:before:load', () => {}), 'Cypress.onPage').to.throw('`Cypress.onPage` is only available with the experimental driver')
+    })
+
     // TODO: fix this
     it('sets timeout to Cypress.config(pageLoadTimeout)', {
       pageLoadTimeout: 4567,
@@ -20,13 +27,13 @@ describe('src/cy/commands/navigation', () => {
 
     describe('removes window:load listeners when testIsolation=true', () => {
       it('removes for first url visit', () => {
-        const listeners = cy.listeners('window:load')
+        const listeners = cy.listeners('driver:window:load')
 
-        const winLoad = cy.spy(cy, 'once').withArgs('window:load')
+        const winLoad = cy.spy(cy, 'once').withArgs('driver:window:load')
 
         cy.visit('/fixtures/generic.html').then(() => {
           expect(winLoad).to.be.calledOnce
-          expect(cy.listeners('window:load')).to.deep.eq(listeners)
+          expect(cy.listeners('driver:window:load')).to.deep.eq(listeners)
         })
       })
     })
@@ -203,6 +210,7 @@ describe('src/cy/commands/navigation', () => {
 
     // https://github.com/cypress-io/cypress/issues/14445
     // FIXME: fix flaky test (webkit): https://github.com/cypress-io/cypress/issues/24600
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('should eventually fail on assertion despite redirects', { browser: '!webkit' }, (done) => {
       let hasDoneBeenCalled = false
 
@@ -269,6 +277,15 @@ describe('src/cy/commands/navigation', () => {
       .should('contain', 'one')
       .should('contain', 'two')
       .should('contain', 'three')
+    })
+
+    // https://github.com/cypress-io/cypress/issues/31890
+    it('requests an absolute Location without its dot segments', () => {
+      const href = encodeURIComponent('http://localhost:3500/./custom-headers')
+
+      cy.visit(`http://localhost:3500/redirect?code=302&href=${href}`)
+      cy.contains('hello there')
+      cy.location('pathname').should('eq', '/custom-headers')
     })
 
     // https://github.com/cypress-io/cypress/issues/3975
@@ -404,6 +421,7 @@ describe('src/cy/commands/navigation', () => {
         .withArgs([], 'pending').returns(4)
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits preserve:run:state with title + fn', (done) => {
         const obj = {
           currentId: 'r2',
@@ -439,6 +457,7 @@ describe('src/cy/commands/navigation', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('replaces window.location when origins don\'t match', (done) => {
         const fn = function (str, win) {
           const isEqual = win === top?.window

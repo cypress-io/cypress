@@ -87,6 +87,10 @@ const _getAutomation = async function (win, options: BrowserLaunchOpts, parent) 
 
   const automation = await CdpAutomation.create(pageCriClient.send, pageCriClient.on, pageCriClient.off, sendClose, parent, undefined, false, false, storageOrigins)
 
+  if (options.remoteAutScript) {
+    await automation.addRemoteAutScript(options.remoteAutScript)
+  }
+
   const startCaptureScreencast = async () => {
     if (options.isTextTerminal) {
       await pageCriClient.send('Page.stopScreencast')
@@ -167,7 +171,9 @@ function _installExtensions (win: BrowserWindow, extensionPaths: string[], optio
 }
 
 async function recordVideo (cdpAutomation: CdpAutomation, videoApi: RunModeVideoApi) {
-  const { writeVideoFrame } = await videoApi.useFfmpegVideoController()
+  const { writeVideoFrame } = await videoApi.useFfmpegVideoController({
+    flushFrames: (write) => cdpAutomation.writeCurrentVideoFrame(write),
+  })
 
   await cdpAutomation.startVideoRecording(writeVideoFrame, screencastOpts())
 }

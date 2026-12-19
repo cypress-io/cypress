@@ -220,8 +220,13 @@ describe('lib/browsers/firefox', () => {
         // the browser is reused across specs, so the per-spec video controller must be
         // re-created or compression fails with a missing controller.
         // @see https://github.com/cypress-io/cypress/issues/18415
-        expectCalledWith(videoApi.useFfmpegVideoController, { webmInput: true })
-        expectCalledWith(videoApi.onProjectCaptureVideoFrames, writeVideoFrame)
+        expectCalledWith(videoApi.useFfmpegVideoController, expect.objectContaining({ webmInput: true }))
+
+        const [onChunk] = videoApi.onProjectCaptureVideoFrames.mock.lastCall!
+        const chunk = Buffer.from('chunk for the next spec')
+
+        onChunk(chunk)
+        expect(writeVideoFrame).toHaveBeenCalledWith(chunk)
 
         const controllerOrder = videoApi.useFfmpegVideoController.mock.invocationCallOrder
         const navigateOrder = wdInstance.browsingContextNavigate.mock.invocationCallOrder
@@ -238,6 +243,76 @@ describe('lib/browsers/firefox', () => {
         // trailing frames from the finished spec's MediaRecorder bleed into the new spec's video.
         expect(captureOrder.length).toBeGreaterThan(0)
         expect(captureOrder[captureOrder.length - 1]).toBeGreaterThan(navigateOrder[0])
+      })
+
+      describe('flushing video frames', () => {
+        let writeVideoFrame: Mock
+        let flushFrames: () => Promise<void>
+        let onChunk: (data: Buffer) => void
+
+        beforeEach(async () => {
+          writeVideoFrame = vi.fn(() => true)
+          const videoApi = {
+            useFfmpegVideoController: vi.fn().mockResolvedValue({ writeVideoFrame, endVideoCapture: vi.fn().mockResolvedValue(undefined) }),
+            onProjectCaptureVideoFrames: vi.fn(),
+          }
+
+          options.videoApi = videoApi
+
+          await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+          flushFrames = videoApi.useFfmpegVideoController.mock.lastCall![0].flushFrames
+          onChunk = videoApi.onProjectCaptureVideoFrames.mock.lastCall![0]
+        })
+
+        // The flush passes chunks through without reading them, so these bytes stand in for
+        // MediaRecorder output rather than being a real webm chunk
+        it('finishes the flush only after writing a chunk recorded entirely after it started', async () => {
+          onChunk(Buffer.from('chunk recorded during the run'))
+
+          let flushed = false
+          const flush = flushFrames().then(() => {
+            flushed = true
+          })
+
+          onChunk(Buffer.from('chunk cut just before the run ended'))
+          await Promise.resolve()
+          expect(flushed).toBe(false)
+
+          const finalChunk = Buffer.from('chunk recorded after the run ended')
+
+          onChunk(finalChunk)
+          await flush
+
+          expect(writeVideoFrame).toHaveBeenLastCalledWith(finalChunk)
+          expect(flushed).toBe(true)
+        })
+
+        it('does not count a chunk the video dropped toward the flush', async () => {
+          onChunk(Buffer.from('chunk recorded during the run'))
+
+          let flushed = false
+          const flush = flushFrames().then(() => {
+            flushed = true
+          })
+
+          onChunk(Buffer.from('chunk cut just before the run ended'))
+          writeVideoFrame.mockReturnValueOnce(false)
+          onChunk(Buffer.from('chunk the video dropped'))
+          await Promise.resolve()
+          expect(flushed).toBe(false)
+
+          onChunk(Buffer.from('chunk recorded after the run ended'))
+          await flush
+
+          expect(flushed).toBe(true)
+        })
+
+        it('finishes the flush right away when the recorder never sent a chunk', async () => {
+          await flushFrames()
+
+          expect(writeVideoFrame).not.toHaveBeenCalled()
+        })
       })
 
       it('tears down the video controller and does not capture frames if BiDi setup fails', async () => {
@@ -304,6 +379,46 @@ describe('lib/browsers/firefox', () => {
       }))
     })
 
+    it('opens target=_blank links and window.open in tabs instead of windows', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+      expectCalledWith(vi.mocked(webdriver.newSession), matchSubset({
+        capabilities: {
+          alwaysMatch: {
+            'moz:firefoxOptions': {
+              prefs: {
+                'browser.link.open_newwindow': 3,
+              },
+            },
+          },
+        },
+      }))
+    })
+
+    it('keeps the runner\'s timers at a 4ms floor while another tab is in front', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+
+      expectCalledWith(vi.mocked(webdriver.newSession), matchSubset({
+        capabilities: {
+          alwaysMatch: {
+            'moz:firefoxOptions': {
+              prefs: {
+                'dom.min_background_timeout_value_without_budget_throttling': 4,
+                'dom.timeout.enable_budget_timer_throttling': false,
+              },
+            },
+          },
+        },
+      }))
+    })
+
+    it('closes the tabs the app opened when asked to close extra targets', async () => {
+      await firefox.open(browser as any, 'http://', options as any, automation as any)
+      await firefox.closeExtraTargets()
+
+      expect(bidiAutomationClient.closeExtraTabs).toHaveBeenCalledOnce()
+    })
+
     it('uses default preferences if before:browser:launch returns object with non-object preferences', async () => {
       vi.mocked(plugins.has).mockImplementation((event) => event === 'before:browser:launch' ? true : undefined as any)
       vi.mocked(plugins.execute).mockResolvedValue({
@@ -322,6 +437,18 @@ describe('lib/browsers/firefox', () => {
             },
           },
           firstMatch: [],
+        },
+      }))
+    })
+
+    it('leaves the AUT\'s dialogs for the experimental driver to answer', async () => {
+      await firefox.open(browser as any, 'http://', { ...options, experimentalDriver: true } as any, automation as any)
+
+      expectCalledWith(vi.mocked(webdriver.newSession), matchSubset({
+        capabilities: {
+          alwaysMatch: {
+            unhandledPromptBehavior: 'ignore',
+          },
         },
       }))
     })
@@ -419,6 +546,8 @@ describe('lib/browsers/firefox', () => {
           'browsingContext.contextDestroyed',
         ] })
 
+        expect(wdInstance.sessionSubscribe).toHaveBeenCalledOnce()
+
         expectCalledWith(wdInstance.browsingContextGetTree, {})
 
         expectCalledWith(wdInstance.browsingContextNavigate, {
@@ -430,6 +559,15 @@ describe('lib/browsers/firefox', () => {
         expectCalledWith(vi.mocked(BidiAutomation.create), wdInstance, automation)
         expectCalledWith(automation.use, bidiAutomationClient.automationMiddleware)
         expectCalledWith(bidiAutomationClient.setTopLevelContextId as Mock, mockContextId)
+        expect(bidiAutomationClient.addRemoteAutScript).not.toHaveBeenCalled()
+      })
+
+      it('adds the remote AUT script to every frame with experimentalDriver', async () => {
+        browser.family = 'firefox'
+        browser.majorVersion = '135'
+        await firefox.open(browser as any, 'http://', { ...options, experimentalDriver: true, remoteAutScript: { primaryOrigin: 'http://localhost:3500', namespace: '__cypress' } } as any, automation as any)
+
+        expect(bidiAutomationClient.addRemoteAutScript).toHaveBeenCalledExactlyOnceWith({ primaryOrigin: 'http://localhost:3500', namespace: '__cypress' })
       })
 
       afterEach(() => {
@@ -511,18 +649,18 @@ describe('lib/browsers/firefox', () => {
 
     it('writes extension and ensure write access', async () => {
       mockfs({
-        [path.resolve(`${__dirname }../../../../../extension/app-dist/v2`)]: {
+        [path.resolve(`${__dirname}../../../../../extension/app-dist/v2`)]: {
           'background.js': mockfs.file({
             mode: 0o444,
           }),
         },
-        [`${process.env.HOME }/.config/Cypress/cy/test/browsers/firefox-stable/interactive/CypressExtension`]: {
+        [`${process.env.HOME}/.config/Cypress/cy/test/browsers/firefox-stable/interactive/CypressExtension`]: {
           'background.js': mockfs.file({
             content: 'abcn',
             mode: 0o444,
           }),
         },
-        [path.resolve(`${__dirname }/../../extension`)]: { 'abc': 'test' },
+        [path.resolve(`${__dirname}/../../extension`)]: { 'abc': 'test' },
         '/path/to/appData/firefox-stable/interactive': {
           'chrome': { 'userChrome.css': '[foo userChrome.css]' },
         },

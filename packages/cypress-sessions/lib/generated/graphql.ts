@@ -115,10 +115,6 @@ export interface CohortInput {
   readonly weights: InputMaybe<ReadonlyArray<Scalars['Int']>>;
 }
 
-export type DevRelaunchAction =
-  | 'dismiss'
-  | 'trigger';
-
 export type ErrorTypeEnum =
   | 'ALLOW_CYPRESS_ENV_REMOVED'
   | 'AUTOMATION_SERVER_DISCONNECTED'

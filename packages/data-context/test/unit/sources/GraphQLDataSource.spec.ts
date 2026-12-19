@@ -1,6 +1,8 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest'
+import debugLib from 'debug'
 import dedent from 'dedent'
 import path from 'path'
+import { format } from 'util'
 import type { ExecutionResult } from 'graphql'
 import { execute, parse, subscribe } from 'graphql'
 import type { DataContext } from '../../../src'
@@ -54,6 +56,52 @@ describe('GraphQLDataSource', () => {
       contextValue: ctx,
     }))
   }
+
+  describe('pushed errors', () => {
+    let lines: string[]
+    let previousNamespaces: string
+    const originalLog = debugLib.log
+
+    beforeEach(() => {
+      lines = []
+      previousNamespaces = debugLib.disable()
+      debugLib.enable('cypress:data-context:graphql:errors')
+      debugLib.log = (...args: unknown[]) => {
+        lines.push(format(...args))
+      }
+    })
+
+    afterEach(() => {
+      debugLib.log = originalLog
+      debugLib.enable(previousNamespaces)
+    })
+
+    it('prints a field error from Cypress Cloud', async () => {
+      const stubbedFetch = ctx.util.fetch
+
+      ctx.util.fetch = async function (url, init) {
+        const res = await stubbedFetch.call(this, url, init)
+
+        if (!String(url).endsWith('/test-runner-graphql')) {
+          return res
+        }
+
+        const body = await res.json()
+
+        // Not a captured Cloud response: a made-up message in the GraphQL errors format
+        body.data.cloudViewer.fullName = null
+        body.errors = [{ message: 'Unable to load the user profile', path: ['cloudViewer', 'fullName'] }]
+
+        return new Response(JSON.stringify(body), { status: 200 })
+      }
+
+      await executeQuery(`query CypressViewer { cloudViewer { id fullName } }`)
+      await pushFragmentNextVal
+
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain('CypressViewer failed at cloudViewer.fullName: Unable to load the user profile')
+    })
+  })
 
   describe('pushQueryFragment', () => {
     it('calls "pushQueryFragment" on a query field that has resolved', async () => {

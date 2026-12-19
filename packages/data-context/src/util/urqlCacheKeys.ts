@@ -20,7 +20,6 @@ type UrqlCacheKeys = Omit<CacheExchangeOpts, 'keys'> & { keys: GraphCacheConfig[
  */
 export const urqlCacheKeys: Partial<UrqlCacheKeys> = {
   keys: {
-    DevState: (data) => data.__typename,
     Wizard: (data) => data.__typename,
     CloudRunCommitInfo: () => null,
     GitInfo: () => null,

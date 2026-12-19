@@ -52,7 +52,7 @@ export async function injectHtml (mw: ResponseInterceptionMiddlewareCtx): Promis
     })
     const encodedBody = iconv.encode(injectedBody, nodeCharset)
 
-    const pt = new PassThrough
+    const pt = new PassThrough()
 
     pt.write(encodedBody)
     pt.end()

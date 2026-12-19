@@ -3,7 +3,6 @@ import path from 'path'
 import { ProjectLike } from '../interfaceTypes/gql-ProjectLike'
 import { ScaffoldedFile } from './gql-ScaffoldedFile'
 import { CurrentProject } from './gql-CurrentProject'
-import { DevState } from './gql-DevState'
 import { AuthState } from './gql-AuthState'
 import { LocalSettings } from './gql-LocalSettings'
 import { VersionData } from './gql-VersionData'
@@ -38,12 +37,6 @@ export const Query = objectType({
       type: Wizard,
       description: 'Metadata about the wizard',
       resolve: (root, args, ctx) => ctx.coreData.wizard,
-    })
-
-    t.nonNull.field('dev', {
-      type: DevState,
-      description: 'The state of any info related to local development of the runner',
-      resolve: (root, args, ctx) => ctx.coreData.dev,
     })
 
     t.field('versions', {

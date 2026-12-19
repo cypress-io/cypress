@@ -579,6 +579,44 @@ describe('update browser version github action', () => {
         'utf8',
       )
     })
+
+    it('leaves the formatting of the rest of the file unchanged', () => {
+      const longLine = `      command: npm install --global "markdown-link-check@$(node -p "require('./package.json').devDependencies['markdown-link-check']")"`
+      const rest = [
+        '# Pinned browser versions',
+        'jobs:',
+        '  lint:',
+        '    steps:',
+        '      - run:',
+        longLine,
+        '',
+      ].join('\n')
+      const before = pipelineStubContent({ stableVersion: '1.0', betaVersion: '1.1', chromeForTestingStableVersion: '1.0' })
+
+      vi.spyOn(fs, 'readFileSync').mockImplementation((file, ...args) => {
+        return file === CIRCLECI_WORKFLOWS_FILEPATH ? `${before}${rest}` : realReadFileSync(file, ...args)
+      })
+
+      vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {})
+
+      updateBrowserVersionsFile({
+        latestBetaVersion: '2.1',
+        latestStableVersion: '2.0',
+        latestChromeForTestingStableVersion: '2.2',
+        latestFirefoxStableVersion: '101.0',
+        latestFirefoxBetaVersion: '102.0b3',
+      })
+
+      const after = pipelineStubContent({
+        stableVersion: '2.0',
+        betaVersion: '2.1',
+        chromeForTestingStableVersion: '2.2',
+        firefoxStableVersion: '101.0',
+        firefoxBetaVersion: '102.0b3',
+      })
+
+      expect(fs.writeFileSync).toHaveBeenCalledWith(CIRCLECI_WORKFLOWS_FILEPATH, `${after}${rest}`, 'utf8')
+    })
   })
 
   describe('.updatePRTitle', () => {
