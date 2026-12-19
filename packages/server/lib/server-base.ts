@@ -503,8 +503,6 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
 
     this._socket = new SocketCtor(config) as TSocket
 
-    clientCertificates.loadClientCertificateConfig(config)
-
     // Owned by the server for its whole lifetime: DriverInterceptRegistrationAdapter
     // binds to this object at open and every network runtime must share it, or
     // cy.intercept() stops matching.
@@ -563,7 +561,8 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
     app.use(createCommonRoutes(routeOptions))
 
     // Preserve Bluebird-typed return value.
-    return Bluebird.resolve(this.createServer(app, config, onWarning))
+    return Bluebird.resolve(clientCertificates.loadClientCertificateConfig(config))
+    .then(() => this.createServer(app, config, onWarning))
   }
 
   isBrowserNetworkMode = (): boolean => {

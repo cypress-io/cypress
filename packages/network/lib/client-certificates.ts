@@ -205,7 +205,7 @@ type Config = {
   }>
 }
 
-export function loadClientCertificateConfig (config: Config) {
+export async function loadClientCertificateConfig (config: Config) {
   const { clientCertificates } = config
 
   let index = 0
@@ -216,16 +216,16 @@ export function loadClientCertificateConfig (config: Config) {
     // The basic validation of the certificate configuration has already been done by this point
     // within the 'isValidClientCertificatesSet' function within packages/config/src/validation.js
     if (clientCertificates) {
-      clientCertificates.forEach((item) => {
+      for (const item of clientCertificates) {
         debug(`loading client cert at index ${index}`)
 
         const urlClientCertificates = new UrlClientCertificates(item.url)
 
         if (item.ca) {
-          item.ca.forEach((ca: string) => {
+          for (const ca of item.ca) {
             if (ca) {
               debug(`loading CA cert from '${ca}'`)
-              const caRaw = loadBinaryFromFile(ca)
+              const caRaw = await loadBinaryFromFile(ca)
 
               try {
                 // construct to validate; throws on malformed PEM
@@ -237,14 +237,14 @@ export function loadClientCertificateConfig (config: Config) {
 
               urlClientCertificates.clientCertificates.ca.push(caRaw)
             }
-          })
+          }
         }
 
         if (!item.certs || item.certs.length === 0) {
           throw new Error('Either PEM or PFX must be supplied')
         }
 
-        item.certs.forEach((cert) => {
+        for (const cert of item.certs) {
           if (!cert || (!cert.cert && !cert.pfx)) {
             throw new Error('Either PEM or PFX must be supplied')
           }
@@ -259,7 +259,7 @@ export function loadClientCertificateConfig (config: Config) {
             )
 
             debug(`loading PEM cert from '${cert.cert}'`)
-            const pemRaw = loadBinaryFromFile(cert.cert)
+            const pemRaw = await loadBinaryFromFile(cert.cert)
 
             try {
               new X509Certificate(pemRaw)
@@ -273,11 +273,11 @@ export function loadClientCertificateConfig (config: Config) {
 
             if (cert.passphrase) {
               debug(`loading PEM passphrase from '${cert.passphrase}'`)
-              passphrase = loadTextFromFile(cert.passphrase)
+              passphrase = await loadTextFromFile(cert.passphrase)
             }
 
             debug(`loading PEM key from '${cert.key}'`)
-            const pemKeyRaw = loadBinaryFromFile(cert.key)
+            const pemKeyRaw = await loadBinaryFromFile(cert.key)
 
             try {
               createPrivateKey({ key: pemKeyRaw, passphrase })
@@ -320,11 +320,11 @@ export function loadClientCertificateConfig (config: Config) {
 
             if (cert.passphrase) {
               debug(`loading PFX passphrase from '${cert.passphrase}'`)
-              passphrase = loadTextFromFile(cert.passphrase)
+              passphrase = await loadTextFromFile(cert.passphrase)
             }
 
             debug(`loading PFX cert from '${cert.pfx}'`)
-            const pfxRaw = loadBinaryFromFile(cert.pfx)
+            const pfxRaw = await loadBinaryFromFile(cert.pfx)
 
             loadPfx(pfxRaw, passphrase)
 
@@ -336,11 +336,11 @@ export function loadClientCertificateConfig (config: Config) {
               `loaded client PFX certificate for url: ${urlClientCertificates.url}`,
             )
           }
-        })
+        }
 
         clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates)
         index++
-      })
+      }
 
       debug(
         `loaded client certificates for ${clientCertificateStoreSingleton.getCertCount()} URL(s)`,
@@ -358,12 +358,10 @@ export function loadClientCertificateConfig (config: Config) {
   }
 }
 
-function loadBinaryFromFile (filepath: string): Buffer {
+function loadBinaryFromFile (filepath: string): Promise<Buffer> {
   debug(`loadCertificateFile: ${filepath}`)
 
-  // TODO: update to async
-  // eslint-disable-next-line no-restricted-syntax
-  return fs.readFileSync(filepath)
+  return fs.promises.readFile(filepath)
 }
 
 function isEncryptedPemKey (pem: Buffer): boolean {
@@ -375,12 +373,10 @@ function isEncryptedPemKey (pem: Buffer): boolean {
     || /Proc-Type:\s*4,ENCRYPTED/i.test(text)
 }
 
-function loadTextFromFile (filepath: string): string {
+function loadTextFromFile (filepath: string): Promise<string> {
   debug(`loadPassphraseFile: ${filepath}`)
 
-  // TODO: update to async
-  // eslint-disable-next-line no-restricted-syntax
-  return fs.readFileSync(filepath, 'utf8').toString()
+  return fs.promises.readFile(filepath, 'utf8')
 }
 
 function loadPfx (pfx: Buffer, passphrase: string | undefined): void {

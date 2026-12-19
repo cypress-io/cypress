@@ -360,7 +360,7 @@ describe('lib/client-certificates', () => {
   })
 
   describe('loads cert files', () => {
-    it('loads valid single PEM (no passphrase) and CA via absolute pathing', () => {
+    it('loads valid single PEM (no passphrase) and CA via absolute pathing', async () => {
       createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
       createCaFile(caFilepath)
 
@@ -376,7 +376,7 @@ describe('lib/client-certificates', () => {
       const keyFileData = fs.readFileSync(pemKeyFilepath)
       const caFileData = fs.readFileSync(caFilepath)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
       )
@@ -392,7 +392,7 @@ describe('lib/client-certificates', () => {
       expect(options.key[0].pem).toEqual(keyFileData)
     })
 
-    it('loads valid multiple PEMs (no passphrase) and CAs', () => {
+    it('loads valid multiple PEMs (no passphrase) and CAs', async () => {
       const pemFilepath1 = path.join(tempDirPath, 'testpem1.crt')
       const keyFilepath1 = path.join(tempDirPath, 'testpem1.key')
       const caFilepath1 = path.join(tempDirPath, 'testca1.crt')
@@ -445,7 +445,7 @@ describe('lib/client-certificates', () => {
       const keyFileData3 = fs.readFileSync(keyFilepath3)
       const caFileData3 = fs.readFileSync(caFilepath3)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
       )
@@ -467,7 +467,7 @@ describe('lib/client-certificates', () => {
       expect(options.key[2].pem).toEqual(keyFileData3)
     })
 
-    it('loads valid single PEM (with passphrase)', () => {
+    it('loads valid single PEM (with passphrase)', async () => {
       const passphrase = 'a_phrase'
 
       createPemFiles(
@@ -488,7 +488,7 @@ describe('lib/client-certificates', () => {
       const pemFileData = fs.readFileSync(pemFilepath)
       const keyFileData = fs.readFileSync(pemKeyFilepath)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
       )
@@ -503,7 +503,7 @@ describe('lib/client-certificates', () => {
       expect(options.key[0].pem).toEqual(keyFileData)
     })
 
-    it('loads valid single PEM and CA via relative pathing', () => {
+    it('loads valid single PEM and CA via relative pathing', async () => {
       createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
       createCaFile(caFilepath)
 
@@ -520,7 +520,7 @@ describe('lib/client-certificates', () => {
         undefined,
       )
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
       )
@@ -533,7 +533,7 @@ describe('lib/client-certificates', () => {
       expect(options.key[0].passphrase).toBeUndefined()
     })
 
-    it('loads valid single EC PEM (no passphrase)', () => {
+    it('loads valid single EC PEM (no passphrase)', async () => {
       createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined, 'ec')
       createCaFile(caFilepath, 'ec')
 
@@ -549,7 +549,7 @@ describe('lib/client-certificates', () => {
       const keyFileData = fs.readFileSync(pemKeyFilepath)
       const caFileData = fs.readFileSync(caFilepath)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
       )
@@ -565,7 +565,7 @@ describe('lib/client-certificates', () => {
       expect(options.key[0].pem).toEqual(keyFileData)
     })
 
-    it('loads valid single EC PEM (with passphrase)', () => {
+    it('loads valid single EC PEM (with passphrase)', async () => {
       const passphrase = 'ec_phrase'
 
       createPemFiles(
@@ -587,7 +587,7 @@ describe('lib/client-certificates', () => {
       const pemFileData = fs.readFileSync(pemFilepath)
       const keyFileData = fs.readFileSync(pemKeyFilepath)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
       )
@@ -602,7 +602,7 @@ describe('lib/client-certificates', () => {
       expect(options.key[0].pem).toEqual(keyFileData)
     })
 
-    it('detects invalid EC PEM passphrase', () => {
+    it('detects invalid EC PEM passphrase', async () => {
       const passphrase = 'ec_phrase'
 
       createPemFiles(
@@ -624,14 +624,12 @@ describe('lib/client-certificates', () => {
         pemPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow(
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow(
         `Cannot decrypt PEM key with supplied passphrase (check the passphrase file content and that it doesn't have unexpected whitespace at the end)`,
       )
     })
 
-    it('detects invalid PEM key passphrase', () => {
+    it('detects invalid PEM key passphrase', async () => {
       const passphrase = 'a_phrase'
 
       createPemFiles(
@@ -652,14 +650,12 @@ describe('lib/client-certificates', () => {
         pemPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow(
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow(
         `Cannot decrypt PEM key with supplied passphrase (check the passphrase file content and that it doesn't have unexpected whitespace at the end)`,
       )
     })
 
-    it('detects invalid PEM key file (no passphrase)', () => {
+    it('detects invalid PEM key file (no passphrase)', async () => {
       createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
       fs.writeFileSync(pemKeyFilepath, 'not-a-key')
 
@@ -672,12 +668,10 @@ describe('lib/client-certificates', () => {
         undefined,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Cannot parse PEM key')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Cannot parse PEM key')
     })
 
-    it('detects invalid PEM key file (with passphrase)', () => {
+    it('detects invalid PEM key file (with passphrase)', async () => {
       const passphrase = 'a_phrase'
 
       createPemFiles(
@@ -698,12 +692,10 @@ describe('lib/client-certificates', () => {
         pemPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Cannot parse PEM key')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Cannot parse PEM key')
     })
 
-    it('detects invalid PEM cert file', () => {
+    it('detects invalid PEM cert file', async () => {
       fs.writeFileSync(pemFilepath, 'not-a-cert')
 
       const url = createUniqueUrl()
@@ -715,12 +707,10 @@ describe('lib/client-certificates', () => {
         undefined,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Cannot parse PEM cert')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Cannot parse PEM cert')
     })
 
-    it('detects invalid CA file', () => {
+    it('detects invalid CA file', async () => {
       fs.writeFileSync(caFilepath, 'not-a-cert')
 
       const url = createUniqueUrl()
@@ -732,12 +722,10 @@ describe('lib/client-certificates', () => {
         undefined,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Cannot parse CA cert')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Cannot parse CA cert')
     })
 
-    it('detects missing PEM cert file', () => {
+    it('detects missing PEM cert file', async () => {
       const url = createUniqueUrl()
       const passphrase = 'a_phrase'
 
@@ -756,12 +744,10 @@ describe('lib/client-certificates', () => {
         pemPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('no such file or directory')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('no such file or directory')
     })
 
-    it('detects missing PEM key file', () => {
+    it('detects missing PEM key file', async () => {
       const url = createUniqueUrl()
       const passphrase = 'a_phrase'
 
@@ -780,12 +766,10 @@ describe('lib/client-certificates', () => {
         pemPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('no such file or directory')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('no such file or directory')
     })
 
-    it('detects missing PEM passphrase file', () => {
+    it('detects missing PEM passphrase file', async () => {
       const url = createUniqueUrl()
       const passphrase = 'a_phrase'
 
@@ -804,12 +788,10 @@ describe('lib/client-certificates', () => {
         'not-a-path',
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('no such file or directory')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('no such file or directory')
     })
 
-    it('detects missing CA file', () => {
+    it('detects missing CA file', async () => {
       const url = createUniqueUrl()
       const passphrase = 'a_phrase'
 
@@ -829,12 +811,10 @@ describe('lib/client-certificates', () => {
         pemPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('no such file or directory')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('no such file or directory')
     })
 
-    it('loads valid single EC PFX', () => {
+    it('loads valid single EC PFX', async () => {
       const passphrase = 'ec_pfx_passphrase'
 
       createPfxFiles(pfxFilepath, pfxPassphraseFilepath, passphrase, 'ec')
@@ -848,7 +828,7 @@ describe('lib/client-certificates', () => {
       )
       const pfxFileData = fs.readFileSync(pfxFilepath)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
 
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
@@ -861,7 +841,7 @@ describe('lib/client-certificates', () => {
       expect(options.pfx[0].passphrase).toEqual(passphrase)
     })
 
-    it('loads valid single PFX', () => {
+    it('loads valid single PFX', async () => {
       const passphrase = 'a_passphrase'
 
       createPfxFiles(pfxFilepath, pfxPassphraseFilepath, passphrase)
@@ -875,7 +855,7 @@ describe('lib/client-certificates', () => {
       )
       const pfxFileData = fs.readFileSync(pfxFilepath)
 
-      loadClientCertificateConfig(config)
+      await loadClientCertificateConfig(config)
 
       const options = clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(
         urllib.parse(url),
@@ -888,7 +868,7 @@ describe('lib/client-certificates', () => {
       expect(options.pfx[0].passphrase).toEqual(passphrase)
     })
 
-    it('detects invalid PFX passphrase', () => {
+    it('detects invalid PFX passphrase', async () => {
       const passphrase = 'a_passphrase'
 
       createPfxFiles(pfxFilepath, undefined, passphrase)
@@ -901,12 +881,10 @@ describe('lib/client-certificates', () => {
         pfxPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('mac verify failure')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('mac verify failure')
     })
 
-    it('detects missing PFX passphrase file', () => {
+    it('detects missing PFX passphrase file', async () => {
       const passphrase = 'a_passphrase'
 
       createPfxFiles(pfxFilepath, undefined, passphrase)
@@ -918,12 +896,10 @@ describe('lib/client-certificates', () => {
         pfxPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('mac verify failure')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('mac verify failure')
     })
 
-    it('detects invalid PFX file', () => {
+    it('detects invalid PFX file', async () => {
       fs.writeFileSync(pfxFilepath, 'not-a-pfx')
 
       const config = createSinglePfxConfig(
@@ -933,12 +909,10 @@ describe('lib/client-certificates', () => {
         pfxPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Unable to load PFX file: not enough data')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Unable to load PFX file: not enough data')
     })
 
-    it('detects missing PFX file', () => {
+    it('detects missing PFX file', async () => {
       const config = createSinglePfxConfig(
         createUniqueUrl(),
         undefined,
@@ -946,12 +920,10 @@ describe('lib/client-certificates', () => {
         pfxPassphraseFilepath,
       )
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Unable to load PFX file: not enough data')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Unable to load PFX file: not enough data')
     })
 
-    it('detects neither PEM nor PFX supplied', () => {
+    it('detects neither PEM nor PFX supplied', async () => {
       const config = {
         projectRoot: __dirname,
         clientCertificates: [
@@ -964,9 +936,7 @@ describe('lib/client-certificates', () => {
         ],
       }
 
-      expect(() => {
-        loadClientCertificateConfig(config)
-      }).toThrow('Either PEM or PFX must be supplied')
+      await expect(loadClientCertificateConfig(config)).rejects.toThrow('Either PEM or PFX must be supplied')
     })
   })
 })
