@@ -319,7 +319,9 @@ describe('src/cy/commands/screenshot', () => {
     it('sets name to undefined when not passed name', function () {
       automation.withArgs('take:screenshot').resolves(this.serverResult)
 
-      cy.screenshot().then(() => {
+      cy.screenshot()
+
+      cy.then(() => {
         expect(automation.withArgs('take:screenshot').args[0][1].name).to.be.undefined
       })
     })
@@ -327,7 +329,9 @@ describe('src/cy/commands/screenshot', () => {
     it('can pass name', function () {
       automation.withArgs('take:screenshot').resolves(this.serverResult)
 
-      cy.screenshot('my/file').then(() => {
+      cy.screenshot('my/file')
+
+      cy.then(() => {
         expect(automation.withArgs('take:screenshot').args[0][1].name).to.equal('my/file')
       })
     })
@@ -339,9 +343,9 @@ describe('src/cy/commands/screenshot', () => {
 
       cy.spy(Cypress, 'action').log(false)
 
-      cy
-      .screenshot('foo')
-      .then(() => {
+      cy.screenshot('foo')
+
+      cy.then(() => {
         expect(onBeforeScreenshotStub).to.be.calledOnce
         expect(onBeforeScreenshotStub.firstCall.args[0].get(0)).to.eq(cy.state('document').documentElement)
       })
@@ -354,9 +358,9 @@ describe('src/cy/commands/screenshot', () => {
 
       cy.spy(Cypress, 'action').log(false)
 
-      cy
-      .screenshot('foo')
-      .then(() => {
+      cy.screenshot('foo')
+
+      cy.then(() => {
         expect(onAfterScreenshotStub).to.be.calledOnce
         expect(onAfterScreenshotStub.firstCall.args[0].get(0)).to.eq(cy.state('document').documentElement)
       })
@@ -366,9 +370,9 @@ describe('src/cy/commands/screenshot', () => {
       automation.withArgs('take:screenshot').resolves(this.serverResult)
       cy.spy(Cypress, 'action').log(false)
 
-      cy
-      .screenshot('foo')
-      .then(() => {
+      cy.screenshot('foo')
+
+      cy.then(() => {
         expect(cy.pauseTimers).to.be.calledWith(true)
         expect(cy.pauseTimers).to.be.calledWith(false)
       })
@@ -379,9 +383,9 @@ describe('src/cy/commands/screenshot', () => {
       automation.withArgs('take:screenshot').resolves(this.serverResult)
       cy.spy(Cypress, 'action').log(false)
 
-      cy
-      .screenshot('foo')
-      .then(() => {
+      cy.screenshot('foo')
+
+      cy.then(() => {
         expect(cy.pauseTimers).not.to.be.called
       })
     })
@@ -395,9 +399,9 @@ describe('src/cy/commands/screenshot', () => {
         expect(cy.pauseTimers).not.to.be.calledWith(false)
       })
 
-      cy
-      .screenshot('foo', { onAfterScreenshot })
-      .then(() => {
+      cy.screenshot('foo', { onAfterScreenshot })
+
+      cy.then(() => {
         expect(onAfterScreenshot).to.be.calledOnce
         expect(cy.pauseTimers).to.be.calledWith(false)
       })
@@ -408,9 +412,9 @@ describe('src/cy/commands/screenshot', () => {
       cy.spy(Cypress, 'action').log(false)
       const clip = { width: 100, height: 100, x: 0, y: 0 }
 
-      cy
-      .screenshot({ clip })
-      .then(() => {
+      cy.screenshot({ clip })
+
+      cy.then(() => {
         expect(automation.withArgs('take:screenshot').args[0][1].userClip).to.equal(clip)
       })
     })
@@ -419,9 +423,9 @@ describe('src/cy/commands/screenshot', () => {
       automation.withArgs('take:screenshot').resolves(this.serverResult)
       cy.spy(Cypress, 'action').log(false)
 
-      cy
-      .screenshot()
-      .then(() => {
+      cy.screenshot()
+
+      cy.then(() => {
         expect(automation.withArgs('take:screenshot').args[0][1].viewport).to.eql({
           width: window.parent.innerWidth,
           height: window.parent.innerHeight,
@@ -454,9 +458,9 @@ describe('src/cy/commands/screenshot', () => {
       it('sends before:screenshot', () => {
         const runnable = cy.state('runnable')
 
-        cy
-        .screenshot('foo')
-        .then(() => {
+        cy.screenshot('foo')
+
+        cy.then(() => {
           expect(action.withArgs('cy:before:screenshot')).to.be.calledOnce
           expect(action.withArgs('cy:before:screenshot').args[0][1]).to.eql({
             id: runnable.id,
@@ -475,9 +479,9 @@ describe('src/cy/commands/screenshot', () => {
       it('sends after:screenshot', () => {
         const runnable = cy.state('runnable')
 
-        cy
-        .screenshot('foo')
-        .then(() => {
+        cy.screenshot('foo')
+
+        cy.then(() => {
           expect(action.withArgs('cy:after:screenshot')).to.be.calledOnce
           expect(action.withArgs('cy:after:screenshot').args[0][1]).to.eql({
             id: runnable.id,
@@ -499,9 +503,9 @@ describe('src/cy/commands/screenshot', () => {
         this.screenshotConfig.capture = 'runner'
         this.screenshotConfig.scale = false
 
-        cy
-        .screenshot('foo')
-        .then(() => {
+        cy.screenshot('foo')
+
+        cy.then(() => {
           expect(action.withArgs('cy:before:screenshot').args[0][1]).to.eql({
             id: runnable.id,
             isOpen: true,
@@ -521,9 +525,9 @@ describe('src/cy/commands/screenshot', () => {
 
         this.screenshotConfig.waitForAnimations = true
 
-        cy
-        .screenshot('foo')
-        .then(() => {
+        cy.screenshot('foo')
+
+        cy.then(() => {
           expect(action.withArgs('cy:before:screenshot').args[0][1]).to.eql({
             id: runnable.id,
             isOpen: true,
@@ -549,14 +553,16 @@ describe('src/cy/commands/screenshot', () => {
 
       it('takes a screenshot for each time it needs to scroll', () => {
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           expect(automation.withArgs('take:screenshot')).to.be.calledThrice
         })
       })
 
       it('sends capture: fullPage', () => {
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].capture).to.equal('fullPage')
@@ -567,7 +573,8 @@ describe('src/cy/commands/screenshot', () => {
 
       it('sends number of current screenshot for each time it needs to scroll', () => {
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].current).to.equal(1)
@@ -578,7 +585,8 @@ describe('src/cy/commands/screenshot', () => {
 
       it('sends total number of screenshots for each time it needs to scroll', () => {
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].total).to.equal(3)
@@ -594,7 +602,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(win, 'scrollTo')
 
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           expect(scrollTo.getCall(0).args.join(',')).to.equal('0,0')
           expect(scrollTo.getCall(1).args.join(',')).to.equal('0,200')
           expect(scrollTo.getCall(2).args.join(',')).to.equal('0,400')
@@ -608,14 +617,16 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(win, 'scrollTo')
 
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           expect(scrollTo.getCall(3).args.join(',')).to.equal('0,100')
         })
       })
 
       it('sends the right clip values', () => {
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].clip).to.eql({ x: 0, y: 0, width: 600, height: 200 })
@@ -661,7 +672,8 @@ describe('src/cy/commands/screenshot', () => {
             expect(onAfterScreenshotStub).not.to.be.called
           },
         })
-        .then(() => {
+
+        cy.then(() => {
           expect(onAfterScreenshotStub).to.be.calledOnce
           expect(onAfterScreenshotStub.firstCall.args[0]).to.match('.tall-element')
         })
@@ -669,14 +681,16 @@ describe('src/cy/commands/screenshot', () => {
 
       it('takes a screenshot for each time it needs to scroll', () => {
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(automation.withArgs('take:screenshot')).to.be.calledTwice
         })
       })
 
       it('sends number of current screenshot for each time it needs to scroll', () => {
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].current).to.equal(1)
@@ -686,7 +700,8 @@ describe('src/cy/commands/screenshot', () => {
 
       it('sends total number of screenshots for each time it needs to scroll', () => {
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].total).to.equal(2)
@@ -701,7 +716,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(win, 'scrollTo')
 
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(scrollTo.getCall(0).args.join(',')).to.equal('0,140')
           expect(scrollTo.getCall(1).args.join(',')).to.equal('0,340')
         })
@@ -714,7 +730,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(win, 'scrollTo')
 
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(scrollTo.getCall(2).args.join(',')).to.equal('0,100')
         })
       })
@@ -723,7 +740,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(scrollTo.getCall(0).args).to.eql([0, 140])
 
           const take = automation.withArgs('take:screenshot')
@@ -737,7 +755,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
         cy.get('.short-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           // even though we don't need to scroll, the implementation behaviour is to
           // try to scroll until the element is at the top of the viewport.
           expect(scrollTo.getCall(0).args).to.eql([0, 20])
@@ -754,7 +773,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
         cy.get('.tall-element').screenshot({ padding })
-        .then(() => {
+
+        cy.then(() => {
           const viewportHeight = getViewportHeight()
 
           expect(scrollTo.getCall(0).args).to.eql([0, 140 - padding])
@@ -784,7 +804,8 @@ describe('src/cy/commands/screenshot', () => {
         const scrollTo = cy.spy(cy.state('window'), 'scrollTo')
 
         cy.get('.short-element').screenshot({ padding })
-        .then(() => {
+
+        cy.then(() => {
           expect(scrollTo.getCall(0).args).to.eql([0, padding])
 
           const take = automation.withArgs('take:screenshot')
@@ -801,7 +822,9 @@ describe('src/cy/commands/screenshot', () => {
       it('works with cy.within()', () => {
         cy.get('.short-element').within(() => {
           cy.screenshot()
-        }).then(() => {
+        })
+
+        cy.then(() => {
           const take = automation.withArgs('take:screenshot')
 
           expect(take.args[0][1].clip).to.eql({ x: 40, y: 0, width: 200, height: 100 })
@@ -812,7 +835,9 @@ describe('src/cy/commands/screenshot', () => {
       it('ignores within subject when capturing the runner', () => {
         cy.get('.short-element').within(() => {
           cy.screenshot({ capture: 'runner' })
-        }).then(() => {
+        })
+
+        cy.then(() => {
           // the runner was captured ("appOnly === true" means to hide the runner UI)
           expect(action.withArgs('cy:before:screenshot').args[0][1].appOnly).to.be.false
           expect(automation.withArgs('take:screenshot').args[0][1].capture).to.equal('runner')
@@ -823,7 +848,8 @@ describe('src/cy/commands/screenshot', () => {
         automation.withArgs('take:screenshot').resolves(this.serverResult)
 
         cy.get('.short-element').screenshot({ capture: 'runner' })
-        .then(() => {
+
+        cy.then(() => {
           expect(action.withArgs('cy:before:screenshot').args[0][1].appOnly).to.be.true
           expect(automation.withArgs('take:screenshot').args[0][1].capture).to.equal('viewport')
         })
@@ -832,6 +858,7 @@ describe('src/cy/commands/screenshot', () => {
       it('passes through the existing $l subject', () => {
         cy
         .get('.short-element').then(($el) => {
+          // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what screenshot yields
           cy
           .get('.short-element')
           .screenshot()
@@ -845,6 +872,7 @@ describe('src/cy/commands/screenshot', () => {
         cy
         .window()
         .then((win) => {
+          // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what screenshot yields
           cy.wrap(win)
           .screenshot()
           .then((w) => {
@@ -857,6 +885,7 @@ describe('src/cy/commands/screenshot', () => {
         cy
         .document()
         .then((doc) => {
+          // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what screenshot yields
           cy.wrap(doc)
           .screenshot()
           .then((d: unknown) => {
@@ -882,7 +911,9 @@ describe('src/cy/commands/screenshot', () => {
       }, () => {
         const timeout = cy.spy(Promise.prototype, 'timeout')
 
-        cy.screenshot().then(() => {
+        cy.screenshot()
+
+        cy.then(() => {
           expect(timeout).to.be.calledWith(2500)
         })
       })
@@ -890,7 +921,9 @@ describe('src/cy/commands/screenshot', () => {
       it('can override timeout', () => {
         const timeout = cy.spy(Promise.prototype, 'timeout')
 
-        cy.screenshot({ timeout: 1000 }).then(() => {
+        cy.screenshot({ timeout: 1000 })
+
+        cy.then(() => {
           expect(timeout).to.be.calledWith(1000)
         })
       })
@@ -898,7 +931,9 @@ describe('src/cy/commands/screenshot', () => {
       it('can override timeout and pass name', () => {
         const timeout = cy.spy(Promise.prototype, 'timeout')
 
-        cy.screenshot('foo', { timeout: 1000 }).then(() => {
+        cy.screenshot('foo', { timeout: 1000 })
+
+        cy.then(() => {
           expect(timeout).to.be.calledWith(1000)
         })
       })
@@ -908,7 +943,9 @@ describe('src/cy/commands/screenshot', () => {
 
         cy.spy(cy, 'clearTimeout')
 
-        cy.screenshot().then(() => {
+        cy.screenshot()
+
+        cy.then(() => {
           expect(cy.clearTimeout).to.be.calledWith('take:screenshot')
 
           // restores the timeout afterwards
@@ -1170,7 +1207,9 @@ describe('src/cy/commands/screenshot', () => {
           }
         })
 
-        cy.screenshot('bar', { log: false }).then(function () {
+        cy.screenshot('bar', { log: false })
+
+        cy.then(function () {
           const { lastLog, hiddenLog } = this
 
           expect(lastLog).to.be.undefined
@@ -1186,7 +1225,9 @@ describe('src/cy/commands/screenshot', () => {
           }
         })
 
-        cy.screenshot('bar', { log: false }).then(function () {
+        cy.screenshot('bar', { log: false })
+
+        cy.then(function () {
           const { lastLog, hiddenLog } = this
 
           expect(lastLog).to.be.undefined
@@ -1198,7 +1239,9 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('ends immediately', () => {
-        cy.screenshot().then(function () {
+        cy.screenshot()
+
+        cy.then(function () {
           const { lastLog } = this
 
           expect(lastLog.get('ended')).to.be.true
@@ -1207,7 +1250,9 @@ describe('src/cy/commands/screenshot', () => {
       })
 
       it('snapshots immediately', () => {
-        cy.screenshot().then(function () {
+        cy.screenshot()
+
+        cy.then(function () {
           const { lastLog } = this
 
           expect(lastLog.get('snapshots').length).to.eq(1)
@@ -1225,7 +1270,9 @@ describe('src/cy/commands/screenshot', () => {
 
         expected = _.omit(expected, 'blackout', 'dimensions', 'screenshotOnRunFailure', 'scale', 'size')
 
-        cy.screenshot().then(() => {
+        cy.screenshot()
+
+        cy.then(() => {
           const consoleProps = this.lastLog.invoke('consoleProps')
           const actual = _.omit(consoleProps.props, 'blackout', 'dimensions', 'size')
           const { width, height } = this.serverResult.dimensions
@@ -1255,9 +1302,9 @@ describe('src/cy/commands/screenshot', () => {
         // @ts-expect-error - `hideRunnerUi` is an internal config key
         Cypress.config('hideRunnerUi', false)
 
-        cy
-        .screenshot()
-        .then(() => {
+        cy.screenshot()
+
+        cy.then(() => {
           expect(automation.withArgs('take:screenshot').args[0][1].hideRunnerUi).to.eql(false)
         })
       })
@@ -1269,9 +1316,9 @@ describe('src/cy/commands/screenshot', () => {
         // @ts-expect-error - `hideRunnerUi` is an internal config key
         Cypress.config('hideRunnerUi', true)
 
-        cy
-        .screenshot()
-        .then(() => {
+        cy.screenshot()
+
+        cy.then(() => {
           expect(automation.withArgs('take:screenshot').args[0][1].hideRunnerUi).to.eql(true)
         })
       })
