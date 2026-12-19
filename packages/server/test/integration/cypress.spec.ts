@@ -2036,9 +2036,7 @@ describe('lib/cypress', () => {
       })
     })
 
-    // TODO: fix failing test https://github.com/cypress-io/cypress/issues/23149
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('passes filtered options to Project#open and sets cli config', async () => {
+    it('passes filtered options to Project#open and sets cli config', async () => {
       const open = vi.spyOn(ServerBase.prototype, 'open').mockResolvedValue([] as any)
 
       vi.spyOn(interactiveMode, 'ready').mockImplementation(() => undefined as any)
@@ -2061,7 +2059,7 @@ describe('lib/cypress', () => {
 
         // "pick" out the list of properties that cannot exist on the root level so we can re-add them on the "e2e" object
         // TODO: refactor this part of the test, this is silly and a holdover from pre-split-config
-        const { experimentalOriginDependencies, supportFile, specPattern, excludeSpecPattern, baseUrl, slowTestThreshold, testIsolation, ...rest } = json
+        const { experimentalOriginDependencies, supportFile, specPattern, excludeSpecPattern, baseUrl, slowTestThreshold, testIsolation, justInTimeCompile, ...rest } = json
 
         return settings.writeForTesting(todosPath, { ...rest, e2e: { experimentalOriginDependencies, baseUrl, supportFile, specPattern, testIsolation, excludeSpecPattern } })
       }).then(async () => {
