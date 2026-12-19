@@ -21,7 +21,6 @@ export const mochaConfig: Linter.Config[] = [
     rules: {
       ...recommended.rules,
       'mocha/no-exclusive-tests': 'error',
-      // `recommended` leaves this off
       'mocha/no-root-hooks': 'error',
       // rules that are gold standard, but have many violations. The ones set to
       // `off` here should be re-enabled once their violations are fixed; that
