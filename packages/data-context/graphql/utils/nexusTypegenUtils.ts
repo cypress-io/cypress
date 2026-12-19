@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-syntax */
 import { spawn, execSync } from 'child_process'
 import chalk from 'chalk'
 import path from 'path'
@@ -20,12 +19,12 @@ function prefixTypegen (s: string) {
 }
 
 async function windowsTouch (filename: string, time: Date) {
-  // `fs.utimesSync` is used here to prevent existing file contents from being overwritten.
+  // `fs.utimes` is used here to prevent existing file contents from being overwritten.
   // It also updates the last modification timestamp of the file, which is consistent with what POSIX touch does.
   try {
-    fs.utimesSync(filename, time, time)
+    await fs.utimes(filename, time, time)
   } catch (e) {
-    fs.closeSync(fs.openSync(filename, 'w'))
+    await fs.ensureFile(filename)
   }
 }
 
