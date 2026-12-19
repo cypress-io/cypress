@@ -273,7 +273,7 @@ export const createRoutes = (props: DeepPartial<typeof routeHandlers> = {}) => {
   return _.values(_.merge(_.cloneDeep(routeHandlers), props))
 }
 
-// eslint-disable-next-line mocha/no-root-hooks -- resets the stub server state around every test of a spec that imports it
+// eslint-disable-next-line mocha/no-root-hooks -- resets the stub server state before every test in the mocha run
 beforeEach(() => {
   mockServerState.requests.length = 0
   mockServerState.specs.length = 0

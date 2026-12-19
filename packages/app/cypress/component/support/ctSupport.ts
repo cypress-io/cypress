@@ -8,7 +8,7 @@ export const StubWebsocket = new Proxy<Socket>(Object.create(null), {
   },
 })
 
-// eslint-disable-next-line mocha/no-root-hooks -- support file: runs around every test in every spec
+// eslint-disable-next-line mocha/no-root-hooks -- support file: applies to every spec
 beforeEach(() => {
   if (!window.top?.getEventManager) {
     throw Error('Could not find `window.top.getEventManager`. Expected `getEventManager` to be defined.')

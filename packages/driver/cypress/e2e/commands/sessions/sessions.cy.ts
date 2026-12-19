@@ -21,7 +21,7 @@ const clearAllSavedSessions = () => {
 
 describe('cy.session', { retries: 0 }, () => {
   before(async () => {
-    // sessions has logic built in to persists sessions on UI refresh
+    // sessions persist across UI refreshes, so clear any saved ones first
     await Cypress.session.clearAllSavedSessions()
   })
 

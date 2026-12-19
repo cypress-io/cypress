@@ -1,6 +1,5 @@
 describe('after hooks when the page load times out', () => {
   after(() => {
-    // ensure that we're stable in the after hooks
     expect(cy.state('isStable')).to.be.true
 
     // ensure we can enqueue a command without timing out
@@ -10,10 +9,8 @@ describe('after hooks when the page load times out', () => {
   })
 
   afterEach(() => {
-    // ensure that we're stable in the after hooks
     expect(cy.state('isStable')).to.be.true
 
-    // ensure that we can enqueue a command without timing out
     cy.then(() => {
       expect(true).to.be.true
     })

@@ -11,7 +11,7 @@ if (!isActuallyInteractive) {
 
 let ranPrivilegedCommandsInBeforeEach = false
 
-// eslint-disable-next-line mocha/no-root-hooks -- support file: runs around every test in every spec
+// eslint-disable-next-line mocha/no-root-hooks -- support file: applies to every spec
 beforeEach(function () {
   // always set that we're interactive so we
   // get consistent passes and failures when running

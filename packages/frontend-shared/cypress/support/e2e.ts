@@ -210,7 +210,7 @@ declare global {
   }
 }
 
-/* eslint-disable mocha/no-root-hooks -- support file: runs around every test in every spec */
+/* eslint-disable mocha/no-root-hooks -- support file: applies to every spec */
 before(() => {
   cy.task('setCyInCyVariables', { 'e2e_launchpadPort': undefined }).then(() => {
     taskInternal('__internal__before', undefined).then(({ launchpadPort }) => {
