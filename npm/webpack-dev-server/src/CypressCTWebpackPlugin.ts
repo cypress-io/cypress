@@ -117,8 +117,8 @@ export class CypressCTWebpackPlugin {
     const indexHtmlFilePath = path.isAbsolute(this.indexHtmlFile) ? this.indexHtmlFile : path.join(this.projectRoot, this.indexHtmlFile)
     const now = new Date()
 
-    // webpack's InputFileSystem type doesn't declare `utimes`, but a custom one (such as memfs) can
-    // provide Node's callback-style `utimes(path, atime, mtime, callback)`.
+    // webpack checks the index's timestamp through `inputFileSystem`, so a custom one such as memfs
+    // has to be touched itself. Its type doesn't declare `utimes`, hence the check.
     if ('utimes' in inputFileSystem && typeof inputFileSystem.utimes === 'function') {
       await promisify(inputFileSystem.utimes).call(inputFileSystem, indexHtmlFilePath, now, now)
 
