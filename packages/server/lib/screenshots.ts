@@ -180,21 +180,23 @@ const isMultipart = (data: Data) => {
   return _.isNumber(data.current) && _.isNumber(data.total)
 }
 
+const getCropDimensions = function (image, dimensions, pixelRatio = 1) {
+  // Dimensions x/y can sometimes return negative numbers
+  // https://github.com/cypress-io/cypress/issues/2034
+  // Round x/y before clamping width/height so x + width and y + height stay
+  // within the bitmap bounds and match the integer canvas size in stitchScreenshots.
+  const x = Math.max(0, Math.min(Math.round((dimensions?.x ?? 0) * pixelRatio), image.bitmap.width - 1))
+  const y = Math.max(0, Math.min(Math.round((dimensions?.y ?? 0) * pixelRatio), image.bitmap.height - 1))
+  const width = Math.max(0, Math.min(Math.round((dimensions?.width ?? 0) * pixelRatio), image.bitmap.width - x))
+  const height = Math.max(0, Math.min(Math.round((dimensions?.height ?? 0) * pixelRatio), image.bitmap.height - y))
+
+  return { x, y, width, height }
+}
+
 const crop = function (image, dimensions, pixelRatio = 1) {
   debug('dimensions before are %o', dimensions)
 
-  dimensions = _.transform(dimensions, (result, value, dimension) => {
-    return result[dimension] = value * pixelRatio
-  })
-
-  debug('dimensions for cropping are %o', dimensions)
-
-  // Dimensions x/y can sometimes return negative numbers
-  // https://github.com/cypress-io/cypress/issues/2034
-  const x = Math.max(0, Math.min(dimensions.x, image.bitmap.width - 1))
-  const y = Math.max(0, Math.min(dimensions.y, image.bitmap.height - 1))
-  const width = Math.min(dimensions.width, image.bitmap.width - x)
-  const height = Math.min(dimensions.height, image.bitmap.height - y)
+  const { x, y, width, height } = getCropDimensions(image, dimensions, pixelRatio)
 
   debug(`crop: from ${x}, ${y}`)
   debug(`        to ${width} x ${height}`)
@@ -267,18 +269,12 @@ const multipartConditionFn = function (data: Data, image) {
 }
 
 const stitchScreenshots = function (pixelRatio) {
-  const fullWidth = _
-  .chain(multipartImages)
-  .map('data.clip.width')
-  .min()
-  .multiply(pixelRatio)
-  .value()
+  const cropRects = multipartImages.map(({ data, image }) => {
+    return getCropDimensions(image, data.clip, pixelRatio)
+  })
 
-  const fullHeight = _
-  .chain(multipartImages)
-  .sumBy('data.clip.height')
-  .multiply(pixelRatio)
-  .value()
+  const fullWidth = _.minBy(cropRects, 'width')?.width ?? 0
+  const fullHeight = _.sumBy(cropRects, 'height')
 
   debug(`stitch ${multipartImages.length} images together`)
 

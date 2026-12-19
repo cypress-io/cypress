@@ -592,6 +592,140 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
           })
         })
       })
+
+      it('stitches together images with fractional clip dimensions without scanline skew', async () => {
+        const makePart = (leftColor: number, rightColor: number) => {
+          return async () => {
+            const img = new Jimp({ width: 100, height: 20, color: leftColor })
+
+            for (let y = 0; y < 20; y++) {
+              for (let x = 30; x < 100; x++) {
+                img.setPixelColor(rightColor, x, y)
+              }
+            }
+
+            const buf = await img.getBuffer('image/png')
+
+            return `data:image/png;base64,${buf.toString('base64')}`
+          }
+        }
+
+        const part1Data = {
+          titles: ['cy.screenshot() - fractional width'],
+          testId: 'r2',
+          name: 'fractional-stitch',
+          capture: 'viewport',
+          appOnly: true,
+          clip: { x: 10.4, y: 2.2, width: 53.8125, height: 5.4 },
+          viewport: { width: 100, height: 20 },
+          current: 1,
+          total: 2,
+        }
+
+        const part2Data = {
+          ...part1Data,
+          clip: { x: 10.4, y: 7.2, width: 53.8125, height: 5.4 },
+          current: 2,
+        }
+
+        const img1 = await screenshots.capture(part1Data, makePart(0xff0000ff, 0x0000ffff))
+
+        expect(img1).toBeNull()
+
+        const result = await screenshots.capture(part2Data, makePart(0x00ff00ff, 0xffff00ff))
+        const buf = await result.image.getBuffer('image/png')
+        const decoded = await Jimp.read(buf)
+
+        expect(decoded.bitmap.width).toBe(54)
+        expect(decoded.bitmap.height).toBe(10)
+
+        for (let y = 0; y < 5; y++) {
+          for (let x = 0; x < 20; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0xff0000ff)
+          }
+
+          for (let x = 20; x < 54; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0x0000ffff)
+          }
+        }
+
+        for (let y = 5; y < 10; y++) {
+          for (let x = 0; x < 20; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0x00ff00ff)
+          }
+
+          for (let x = 20; x < 54; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0xffff00ff)
+          }
+        }
+      })
+
+      it('stitches together images with fractional pixelRatio without scanline skew', async () => {
+        const makePart = (leftColor: number, rightColor: number) => {
+          return async () => {
+            const img = new Jimp({ width: 150, height: 30, color: leftColor })
+
+            for (let y = 0; y < 30; y++) {
+              for (let x = 45; x < 150; x++) {
+                img.setPixelColor(rightColor, x, y)
+              }
+            }
+
+            const buf = await img.getBuffer('image/png')
+
+            return `data:image/png;base64,${buf.toString('base64')}`
+          }
+        }
+
+        const part1Data = {
+          titles: ['cy.screenshot() - fractional pixelRatio'],
+          testId: 'r2',
+          name: 'fractional-dpr-stitch',
+          capture: 'viewport',
+          appOnly: true,
+          clip: { x: 1, y: 1, width: 53, height: 5 },
+          viewport: { width: 100, height: 20 },
+          current: 1,
+          total: 2,
+        }
+
+        const part2Data = {
+          ...part1Data,
+          clip: { x: 1, y: 6, width: 53, height: 5 },
+          current: 2,
+        }
+
+        const img1 = await screenshots.capture(part1Data, makePart(0xff0000ff, 0x0000ffff))
+
+        expect(img1).toBeNull()
+
+        const result = await screenshots.capture(part2Data, makePart(0x00ff00ff, 0xffff00ff))
+        const buf = await result.image.getBuffer('image/png')
+        const decoded = await Jimp.read(buf)
+
+        expect(decoded.bitmap.width).toBe(80)
+        expect(decoded.bitmap.height).toBe(16)
+
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 43; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0xff0000ff)
+          }
+
+          for (let x = 43; x < 80; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0x0000ffff)
+          }
+        }
+
+        for (let y = 8; y < 16; y++) {
+          for (let x = 0; x < 43; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0x00ff00ff)
+          }
+
+          for (let x = 43; x < 80; x++) {
+            expect(decoded.getPixelColor(x, y)).toBe(0xffff00ff)
+          }
+        }
+      })
     })
   })
 
@@ -638,6 +772,28 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
       screenshots.crop(jimpImage, dimensions({ width: 50 }))
 
       expect(jimpImage.crop).toHaveBeenCalledWith({ x: 0, y: 0, w: 40, h: 10 })
+    })
+
+    it('clamps width and height against rounded x and y without overflowing bitmap bounds', () => {
+      const img = new Jimp({ width: 100, height: 20, color: 0xff0000ff })
+
+      for (let y = 0; y < 20; y++) {
+        img.setPixelColor(0x00ff00ff, 0, y)
+        img.setPixelColor(0x0000ffff, 99, y)
+      }
+
+      const cropped = screenshots.crop(img, { x: 10.5, y: 0.5, width: 89.5, height: 19.5 })
+
+      expect(cropped.bitmap.width).toBe(89)
+      expect(cropped.bitmap.height).toBe(19)
+
+      for (let y = 0; y < 19; y++) {
+        for (let x = 0; x < 88; x++) {
+          expect(cropped.getPixelColor(x, y)).toBe(0xff0000ff)
+        }
+
+        expect(cropped.getPixelColor(88, y)).toBe(0x0000ffff)
+      }
     })
   })
 
