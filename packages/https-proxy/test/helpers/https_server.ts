@@ -18,7 +18,7 @@ const defaultOnRequest = function (req: IncomingMessage, res: ServerResponse) {
 
 let servers: https.Server<typeof IncomingMessage, typeof ServerResponse>[] = []
 
-export const create = (onRequest: (req: IncomingMessage, res: ServerResponse) => void) => {
+export const create = (onRequest?: (req: IncomingMessage, res: ServerResponse) => void) => {
   return https.createServer(options, onRequest != null ? onRequest : defaultOnRequest)
 }
 
