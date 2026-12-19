@@ -59,9 +59,10 @@ export class CodegenActions {
         const displayName = descriptor.displayName || ''
         let resolved = exportResolver.get(displayName)
 
-        // `export default connect(Counter)` has no identifier to record, but react-docgen only
-        // returns exported definitions, so one it names that matches no other export is the
-        // component the anonymous default export wraps.
+        // An anonymous default export takes the name of the component it wraps, so
+        // `export default connect(Counter)` becomes a default export named `Counter`.
+        // react-docgen only returns exported definitions, so one that matches no other
+        // export is the wrapped component.
         if (!resolved && displayName && exportResolver.has('')) {
           resolved = { exportName: displayName, isDefault: true }
           exportResolver.delete('')
@@ -257,7 +258,7 @@ function findAllWithLink (exportResolver: ExportResolver, reactDocgenResolvers: 
             exportName: id,
             isDefault: true,
           })
-        } else { // export default () => {}
+        } else { // export default () => {}, export default connect(Foo)
           exportResolver.set('', {
             exportName: 'Component',
             isDefault: true,
