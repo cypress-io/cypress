@@ -177,9 +177,7 @@ describe('utils', () => {
     it('keeps a hyphen before @ inside a tag as part of the tag', () => {
       const parsed = parseTagsGrep('@tag1-@tag2')
 
-      expect(parsed).toEqual([
-        [{ tag: '@tag1-@tag2', invert: false }],
-      ])
+      expect(parsed).toEqual([[{ tag: '@tag1-@tag2', invert: false }]])
     })
 
     it('allows all tags to be inverted', () => {
