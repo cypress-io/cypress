@@ -129,9 +129,7 @@ describe('CodegenActions', () => {
       expect(components[0].isDefault).toEqual(false)
     })
 
-    // TODO: "react-docgen" will resolve HOCs but our export detection does not. Can fall back to displayName here
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('handles higher-order-components', async () => {
+    it('handles higher-order-components', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc.jsx`, reactDocgen)
 
       expect(components).toHaveLength(1)

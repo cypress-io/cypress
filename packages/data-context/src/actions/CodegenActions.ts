@@ -57,7 +57,15 @@ export class CodegenActions {
 
       const resolvedDefs = defs.reduce<ReactComponentDescriptor[]>((acc, descriptor) => {
         const displayName = descriptor.displayName || ''
-        const resolved = exportResolver.get(displayName)
+        let resolved = exportResolver.get(displayName)
+
+        // `export default connect(Counter)` has no identifier to record, but react-docgen only
+        // returns exported definitions, so one it names that matches no other export is the
+        // component the anonymous default export wraps.
+        if (!resolved && displayName && exportResolver.has('')) {
+          resolved = { exportName: displayName, isDefault: true }
+          exportResolver.delete('')
+        }
 
         // Limitation of resolving an export to a detected react component means we will filter out
         // some valid components, but trying to generate them without knowing what the exportName is or
