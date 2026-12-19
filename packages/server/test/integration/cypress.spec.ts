@@ -2047,7 +2047,7 @@ describe('lib/cypress', () => {
       process.env.CYPRESS_responseTimeout = '5555'
       process.env.CYPRESS_watch_for_file_changes = 'false'
 
-      setCtx(makeDataContext({} as Parameters<typeof makeDataContext>[0]))
+      ctx = setCtx(makeDataContext({} as Parameters<typeof makeDataContext>[0]))
 
       await ctx.actions.project.setCurrentProjectAndTestingTypeForTestSetup(todosPath)
 
