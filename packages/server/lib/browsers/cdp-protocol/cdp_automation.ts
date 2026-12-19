@@ -94,7 +94,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private frameTree: Protocol.Page.FrameTree | undefined
   private gettingFrameTree: Promise<void> | undefined | null
   private autFrameId: string | undefined
-  private topFrame: Protocol.Page.Frame | undefined
+  private topFrameId: string | undefined
   // Electron accepts `beforeunload` dialogs itself, through `will-prevent-unload`,
   // before they could be accepted here, so they are only reported
   browserAcceptsBeforeUnloadDialogs = false
@@ -252,7 +252,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
     // known before any dialog can open, since an open dialog blocks Page.getFrameTree
     try {
-      cdpAutomation.topFrame = (await sendDebuggerCommandFn('Page.getFrameTree')).frameTree.frame
+      cdpAutomation.topFrameId = (await sendDebuggerCommandFn('Page.getFrameTree')).frameTree.frame.id
     } catch (err) {
       debug('failed to get the top frame id: %s', err?.message)
     }
@@ -564,24 +564,18 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   }
 
   private isFromTopFrame (params: Protocol.Page.JavascriptDialogOpeningEvent) {
-    const topFrame = this.topFrame ?? this.frameTree?.frame
+    // A tab's top frame keeps its id across navigations, unlike its url, which
+    // starts as about:blank before the runner loads.
+    const topFrameId = this.topFrameId ?? this.frameTree?.frame.id
 
-    if (params.frameId !== undefined && topFrame) {
-      return params.frameId === topFrame.id
+    if (params.frameId !== undefined && topFrameId !== undefined) {
+      return params.frameId === topFrameId
     }
 
-    // Without the dialog's frame id, its page tells: the runner's own page, or,
-    // before Cypress knows that, Cypress's `/__/` route that serves the runner.
+    // Without both frame ids, the frame's url tells: the runner is served under
+    // Cypress's `/__/` route.
     try {
-      const url = new URL(params.url)
-
-      if (topFrame) {
-        const runnerUrl = new URL(topFrame.url)
-
-        return url.origin === runnerUrl.origin && url.pathname === runnerUrl.pathname
-      }
-
-      return url.pathname.startsWith('/__/')
+      return new URL(params.url).pathname.startsWith('/__/')
     } catch {
       return false
     }
@@ -739,7 +733,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private _onFrameNavigated = async (params: Protocol.Page.FrameNavigatedEvent) => {
     // a frame without a parent is the runner's page, so a failed frame tree lookup doesn't leave it unknown
     if (!params.frame.parentId) {
-      this.topFrame = params.frame
+      this.topFrameId = params.frame.id
     }
 
     if (!this.autFrameNavigatedListener) {
@@ -765,7 +759,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
       const frameTree = (await this.send('Page.getFrameTree')).frameTree
 
-      this.topFrame = frameTree?.frame ?? this.topFrame
+      this.topFrameId = frameTree?.frame?.id ?? this.topFrameId
 
       let frame = this._findAutFrame(frameTree)
 
