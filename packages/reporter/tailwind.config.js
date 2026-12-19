@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 
-const { TailwindConfig, TailwindIconExtractor } = require('@cypress-design/css')
+const { TailwindConfig, TailwindIconExtractor } = require('@cypress-design/css/tailwind')
 const path = require('path')
 
 module.exports = {
