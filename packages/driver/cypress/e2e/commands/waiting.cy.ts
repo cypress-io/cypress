@@ -942,7 +942,9 @@ describe('src/cy/commands/waiting', () => {
           expect(xhr2.url).to.include('/users?num=2')
 
           expect(xhr3.request.url).to.include('/users?num=3')
-        }).wait('@getUsers').then((xhr) => {
+        })
+
+        cy.wait('@getUsers').then((xhr) => {
           expect(xhr.request.url).to.include('/users?num=4')
 
           expect(xhr.response?.body).to.deep.eq(resp)

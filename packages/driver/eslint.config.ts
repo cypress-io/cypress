@@ -39,6 +39,7 @@ export default [
       'cypress/e2e/dom/**',
       'cypress/e2e/memory/**',
       'cypress/e2e/cypress/**',
+      'cypress/e2e/commands/**',
       'cypress/component/**',
     ],
     rules: {

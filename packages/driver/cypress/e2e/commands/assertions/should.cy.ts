@@ -370,6 +370,7 @@ describe('src/cy/commands/assertions', () => {
           button.remove()
         })))
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the assertion retries on the button click yields
         cy.get('button:first').click().should('not.exist')
 
         cy.then(function () {
@@ -707,6 +708,7 @@ describe('src/cy/commands/assertions', () => {
           done()
         })
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the assertion retries on the button click yields
         cy.get('button:first').click().should('have.class', 'foo')
       })
 
