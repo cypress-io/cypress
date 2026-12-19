@@ -41,8 +41,10 @@ export const create = (win, now, methods) => {
           win[method].hadOwnProperty = true
         }
       } catch (error) {
-        // win[method] throws a SecurityError once the AUT has navigated
-        // cross-origin. Skip the flag and let uninstall restore what it can.
+        // Reading win[method] throws a SecurityError once the AUT is
+        // cross-origin, and flagging a frozen function the app put in its
+        // place throws a TypeError. Without the flag, uninstall deletes the
+        // method instead of putting the original back.
       }
     })
 

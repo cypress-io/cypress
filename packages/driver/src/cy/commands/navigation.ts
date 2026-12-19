@@ -752,8 +752,8 @@ export default (Commands, Cypress, cy, state, config) => {
     try {
       cy.$$('body', contentWindow.document)
     } catch (e) {
-      // Not expected to throw. Ignored so that this warm-up query can never
-      // fail the page load.
+      // Not expected to throw. The query only primes jQuery's support
+      // detection, so nothing depends on it succeeding.
     }
   })
 
