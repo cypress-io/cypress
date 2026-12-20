@@ -587,7 +587,6 @@ export class ProjectLifecycleManager {
   }
 
   private _setCurrentProject (projectRoot: string) {
-    // chdir fails on a missing path or a file, so it doubles as the project root check
     try {
       process.chdir(projectRoot)
     } catch {
