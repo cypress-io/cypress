@@ -1553,6 +1553,16 @@ describe('lib/browsers/cdp_automation', () => {
 
           expectCalledWith(send, 'Page.handleJavaScriptDialog', { accept: true })
         })
+
+        it('tells an AUT page under `/__/` from the runner\'s page when the dialog has no frame id', async () => {
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: undefined, type: 'beforeunload' })
+
+          await flush()
+
+          expect(send.withArgs('Page.handleJavaScriptDialog').calls).toHaveLength(1)
+          expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: 'https://app.example.com/__/auth/handler' })
+        })
       })
 
       it('only reports a dialog the browser accepts itself', async () => {
