@@ -211,7 +211,7 @@ export class ProjectBase extends EE {
     }).catch(async (err) => {
       // close() skips the server until it has opened, so a failed open (for
       // example a port already in use) would leak what open() had already
-      // started, such as the proxy runtime and the file server.
+      // started, such as the proxy runtime and its PreRequests sweep timer.
       await server.close().catch((closeErr) => {
         debug('closing server after failed open failed: %s', closeErr?.stack || closeErr)
       })
