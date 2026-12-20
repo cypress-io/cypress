@@ -143,6 +143,12 @@ describe('CodegenActions', () => {
       expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
     })
 
+    it('handles higher-order-components that take options before the component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc-options-first.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
     it('does not treat a named export with its own displayName as the default export', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/hoc-with-renamed-export.jsx`, reactDocgen)
 
@@ -151,6 +157,12 @@ describe('CodegenActions', () => {
 
     it('returns a forwardRef default export as an anonymous component', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-forward-ref.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Component', isDefault: true }])
+    })
+
+    it('returns a React.forwardRef default export as an anonymous component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-react-forward-ref.jsx`, reactDocgen)
 
       expect(components).toEqual([{ exportName: 'Component', isDefault: true }])
     })
