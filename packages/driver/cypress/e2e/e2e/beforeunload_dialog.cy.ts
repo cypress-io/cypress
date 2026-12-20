@@ -6,8 +6,6 @@ import type { Log } from '../../../src/cypress/log'
 // activation, so its `beforeunload` handler can open a "Leave site?" dialog.
 describe('beforeunload dialogs', { browser: '!webkit' }, () => {
   const beforeUnloadLogs: Log[] = []
-  // Firefox accepts the dialog itself, before Cypress could, so it isn't logged there
-  const loggedDialogs = Cypress.isBrowser('firefox') ? 0 : 1
 
   const visitActivatedPage = () => {
     cy.visit('/fixtures/blocking_beforeunload_event.html')
@@ -25,13 +23,7 @@ describe('beforeunload dialogs', { browser: '!webkit' }, () => {
     })
   })
 
-  it('accepts a beforeunload dialog on cy.reload()', () => {
-    visitActivatedPage()
-    cy.reload()
-    cy.wrap(beforeUnloadLogs).should('have.length', loggedDialogs)
-  })
-
-  it('logs the beforeunload dialog it accepts', { browser: { family: 'chromium' } }, () => {
+  it('accepts and logs a beforeunload dialog on cy.reload()', () => {
     visitActivatedPage()
     cy.reload()
     cy.wrap(beforeUnloadLogs).should('have.length', 1).then(([log]) => {
@@ -49,7 +41,7 @@ describe('beforeunload dialogs', { browser: '!webkit' }, () => {
     })
 
     cy.location('pathname').should('equal', '/fixtures/generic.html')
-    cy.wrap(beforeUnloadLogs).should('have.length', loggedDialogs)
+    cy.wrap(beforeUnloadLogs).should('have.length', 1)
   })
 
   // the next test's navigation to about:blank opens this page's dialog, so if
