@@ -19,11 +19,22 @@ describe('authChange subscription', () => {
   // An authChange event sent before the browser's subscription connects is missed.
   // `subscribed` is the listener DataEmitterActions.subscribeTo registers, which tells
   // it apart from the raw listener EventCollectorSource adds while a project is open.
-  const waitForAuthChangeSubscription = () => {
-    cy.withRetryableCtx((ctx) => {
-      const subscriptions = ctx.emitter['pub'].listeners('authChange').filter((listener) => listener.name === 'subscribed')
+  // The emitter outlives each page load and each test, so a subscription from an earlier
+  // page can still be registered: record the listeners before loading a page, and wait
+  // for one that wasn't there.
+  const recordAuthChangeSubscriptions = () => {
+    cy.withCtx((ctx, o) => {
+      o.testState.authChangeSubscriptionsBefore = ctx.emitter['pub'].listeners('authChange').filter((listener) => listener.name === 'subscribed')
+    })
+  }
 
-      expect(subscriptions).to.have.length.greaterThan(0)
+  const waitForAuthChangeSubscription = () => {
+    cy.withRetryableCtx((ctx, o) => {
+      const newSubscriptions = ctx.emitter['pub'].listeners('authChange').filter((listener) => {
+        return listener.name === 'subscribed' && !o.testState.authChangeSubscriptionsBefore.includes(listener)
+      })
+
+      expect(newSubscriptions).to.have.length.greaterThan(0)
     })
   }
 
@@ -38,6 +49,7 @@ describe('authChange subscription', () => {
       }, { AUTHED_USER })
 
       cy.startAppServer()
+      recordAuthChangeSubscriptions()
       cy.visitApp()
       cy.specsPageIsVisible()
     })
@@ -54,6 +66,7 @@ describe('authChange subscription', () => {
 
     it('responds to authChange subscription for logout', () => {
       setActiveUser()
+      recordAuthChangeSubscriptions()
       cy.reload() // Reload to show the latest state
       cy.contains('Test User')
       waitForAuthChangeSubscription()
@@ -76,6 +89,7 @@ describe('authChange subscription', () => {
       }, { AUTHED_USER })
 
       cy.startAppServer('component')
+      recordAuthChangeSubscriptions()
       cy.visitApp()
       cy.specsPageIsVisible()
     })
@@ -92,6 +106,7 @@ describe('authChange subscription', () => {
 
     it('responds to authChange subscription for logout', () => {
       setActiveUser()
+      recordAuthChangeSubscriptions()
       cy.reload() // Reload to show the latest state
       cy.contains('Test User')
       waitForAuthChangeSubscription()
@@ -105,6 +120,7 @@ describe('authChange subscription', () => {
 
   describe('in launchpad', () => {
     beforeEach(() => {
+      recordAuthChangeSubscriptions()
       cy.visitLaunchpad()
       cy.withCtx((ctx, o) => {
         o.sinon.stub(ctx._apis.electronApi, 'isMainWindowFocused').returns(true)
@@ -125,6 +141,7 @@ describe('authChange subscription', () => {
 
     it('responds to authChange subscription for logout', () => {
       setActiveUser()
+      recordAuthChangeSubscriptions()
       cy.visitLaunchpad()
       cy.contains('Test User')
       waitForAuthChangeSubscription()
