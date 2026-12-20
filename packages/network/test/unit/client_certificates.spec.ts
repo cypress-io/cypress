@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest'
 import { ParsedUrl, UrlMatcher, UrlClientCertificates, ClientCertificateStore, clientCertificateStoreSingleton, ClientCertificates, loadClientCertificateConfig } from '../../lib/client-certificates'
 // import { clientCertificateStore } from '../../lib/agent'
 import urllib from 'url'
@@ -981,6 +981,94 @@ describe('lib/client-certificates', () => {
       await loadClientCertificateConfig({ projectRoot: __dirname })
 
       expect(clientCertificateStoreSingleton.getCertCount()).toEqual(0)
+    })
+
+    describe('when a reload overlaps an earlier load', () => {
+      const slowCertFilepath = path.join(tempDirPath, 'slowpem.crt')
+
+      // Holds reads of `slowCertFilepath` until the test opens the gate, so the
+      // test decides which load finishes first.
+      function gateReadsOfSlowCert () {
+        let open = () => {}
+        const gate = new Promise<void>((resolve) => {
+          open = resolve
+        })
+        const readFile = fs.promises.readFile
+
+        vi.spyOn(fs.promises, 'readFile').mockImplementation(async (...args: Parameters<typeof readFile>) => {
+          if (args[0] === slowCertFilepath) {
+            await gate
+          }
+
+          return readFile(...args)
+        })
+
+        return open
+      }
+
+      function hasCertsFor (url: string) {
+        return clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(urllib.parse(url)) !== null
+      }
+
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      it('keeps the later config when the earlier load finishes last', async () => {
+        createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+        fs.copyFileSync(pemFilepath, slowCertFilepath)
+
+        const olderUrl = createUniqueUrl()
+        const newerUrl = createUniqueUrl()
+        const openGate = gateReadsOfSlowCert()
+
+        const older = loadClientCertificateConfig(createSinglePemConfig(olderUrl, undefined, slowCertFilepath, pemKeyFilepath, undefined))
+
+        await loadClientCertificateConfig(createSinglePemConfig(newerUrl, undefined, pemFilepath, pemKeyFilepath, undefined))
+        openGate()
+        await older
+
+        expect(clientCertificateStoreSingleton.getCertCount()).toEqual(1)
+        expect(hasCertsFor(newerUrl)).toBe(true)
+        expect(hasCertsFor(olderUrl)).toBe(false)
+      })
+
+      it('keeps the loaded config in the store while a reload reads its files', async () => {
+        createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+        fs.copyFileSync(pemFilepath, slowCertFilepath)
+
+        const currentUrl = createUniqueUrl()
+        const reloadedUrl = createUniqueUrl()
+
+        await loadClientCertificateConfig(createSinglePemConfig(currentUrl, undefined, pemFilepath, pemKeyFilepath, undefined))
+
+        const openGate = gateReadsOfSlowCert()
+        const reload = loadClientCertificateConfig(createSinglePemConfig(reloadedUrl, undefined, slowCertFilepath, pemKeyFilepath, undefined))
+
+        expect(hasCertsFor(currentUrl)).toBe(true)
+
+        openGate()
+        await reload
+
+        expect(hasCertsFor(currentUrl)).toBe(false)
+        expect(hasCertsFor(reloadedUrl)).toBe(true)
+      })
+
+      it('rejects an earlier load that fails last without clearing the later config', async () => {
+        createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+        fs.writeFileSync(slowCertFilepath, 'not a certificate')
+
+        const newerUrl = createUniqueUrl()
+        const openGate = gateReadsOfSlowCert()
+
+        const older = loadClientCertificateConfig(createSinglePemConfig(createUniqueUrl(), undefined, slowCertFilepath, pemKeyFilepath, undefined))
+
+        await loadClientCertificateConfig(createSinglePemConfig(newerUrl, undefined, pemFilepath, pemKeyFilepath, undefined))
+        openGate()
+
+        await expect(older).rejects.toThrow('Cannot parse PEM cert')
+        expect(hasCertsFor(newerUrl)).toBe(true)
+      })
     })
 
     it('names the entry that repeats a URL', async () => {

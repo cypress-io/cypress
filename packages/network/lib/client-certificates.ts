@@ -180,6 +180,8 @@ export class ClientCertificateStore {
 
 export const clientCertificateStoreSingleton = new ClientCertificateStore()
 
+let latestLoad = 0
+
 /**
  * Load and parse the client certificate configuration.  The structure and content of this
  * has already been validated; this function reads cert content from file and adds it to the
@@ -207,6 +209,7 @@ type Config = {
 
 export async function loadClientCertificateConfig (config: Config) {
   const { clientCertificates } = config
+  const load = ++latestLoad
 
   let index = 0
   const loaded: UrlClientCertificates[] = []
@@ -214,8 +217,6 @@ export async function loadClientCertificateConfig (config: Config) {
   const staging = new ClientCertificateStore()
 
   try {
-    clientCertificateStoreSingleton.clear()
-
     // The basic validation of the certificate configuration has already been done by this point
     // within the 'isValidClientCertificatesSet' function within packages/config/src/validation.js
     if (clientCertificates) {
@@ -345,22 +346,31 @@ export async function loadClientCertificateConfig (config: Config) {
         loaded.push(urlClientCertificates)
         index++
       }
-
-      // The reads above yield, so another load can run in between. Replacing the
-      // store's contents in one synchronous step leaves it holding only the entries
-      // of the last load to finish, never a mix of two, and nothing from a load
-      // that fails.
-      clientCertificateStoreSingleton.clear()
-      loaded.forEach((urlClientCertificates) => clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates))
-
-      debug(
-        `loaded client certificates for ${clientCertificateStoreSingleton.getCertCount()} URL(s)`,
-      )
     }
+
+    // The reads above yield, so a later call can start before this one ends. Only
+    // the latest call changes the shared store, and only in one synchronous step,
+    // so readers never see it emptied mid-load or overwritten by an older config.
+    if (load !== latestLoad) {
+      debug('client certificate load superseded by a later load, leaving the store unchanged')
+
+      return
+    }
+
+    clientCertificateStoreSingleton.clear()
+    loaded.forEach((urlClientCertificates) => clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates))
+
+    debug(
+      `loaded client certificates for ${clientCertificateStoreSingleton.getCertCount()} URL(s)`,
+    )
   } catch (e: any) {
     debug(
       `Failed to load client certificate for clientCertificates[${index}]: ${e.message} ${e.stack}`,
     )
+
+    if (load === latestLoad) {
+      clientCertificateStoreSingleton.clear()
+    }
 
     throw new Error(
       `Failed to load client certificates for clientCertificates[${index}]: ${e.message}.  For more debug details run Cypress with DEBUG=cypress:server:client-certificates*`,
