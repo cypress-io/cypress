@@ -137,6 +137,24 @@ describe('CodegenActions', () => {
       expect(components[0].isDefault).toEqual(true)
     })
 
+    it('handles nested and curried higher-order-components', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc-curried.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('does not treat a named export with its own displayName as the default export', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/hoc-with-renamed-export.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('returns a forwardRef default export as an anonymous component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-forward-ref.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Component', isDefault: true }])
+    })
+
     it('correctly parses typescript files', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/LoginForm.tsx`, reactDocgen)
 

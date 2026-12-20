@@ -51,16 +51,7 @@ export class CodegenActions {
 
       const resolvedDefs = result.reduce<ReactComponentDescriptor[]>((acc, descriptor) => {
         const displayName = descriptor.displayName || ''
-        let resolved = exportResolver.get(displayName)
-
-        // An anonymous default export takes the name of the component it wraps, so
-        // `export default connect(Counter)` becomes a default export named `Counter`.
-        // react-docgen only returns exported definitions, so one that matches no other
-        // export is the wrapped component.
-        if (!resolved && displayName && exportResolver.has('')) {
-          resolved = { exportName: displayName, isDefault: true }
-          exportResolver.delete('')
-        }
+        const resolved = exportResolver.get(displayName)
 
         // Limitation of resolving an export to a detected react component means we will filter out
         // some valid components, but trying to generate them without knowing what the exportName is or
@@ -200,6 +191,28 @@ export class CodegenActions {
 
 type ExportResolver = Map<string, ReactComponentDescriptor>
 
+const isReactDocgenLiteralArgument = (node: any) => /Literal$/.test(node.type) || ['ObjectExpression', 'ArrayExpression', 'SpreadElement'].includes(node.type)
+
+const isForwardRefCall = (node: any) => (node.callee.property ?? node.callee).name === 'forwardRef'
+
+// `withRouter(connect(mapState)(Counter))` becomes `Counter`, choosing the argument the way
+// react-docgen's resolveHOC does so the name matches the displayName it reports. react-docgen
+// documents a forwardRef call itself rather than the component inside it.
+function getWrappedComponentName (node: any): string | undefined {
+  if (node.type === 'Identifier') {
+    return node.name
+  }
+
+  if (node.type !== 'CallExpression' || !node.arguments.length || isForwardRefCall(node)) {
+    return undefined
+  }
+
+  const args = node.arguments
+  const componentArgument = args.length > 1 && isReactDocgenLiteralArgument(args[0]) ? args[args.length - 1] : args[0]
+
+  return getWrappedComponentName(componentArgument)
+}
+
 function findAllWithLink (exportResolver: ExportResolver, reactDocgenResolvers: typeof import('react-docgen').builtinResolvers) {
   return (fileState: any) => {
     visit(fileState.ast, {
@@ -242,14 +255,14 @@ function findAllWithLink (exportResolver: ExportResolver, reactDocgenResolvers: 
       },
       visitExportDefaultDeclaration: (path) => {
         const declaration: any = path.node.declaration
-        const id: string = declaration.name || declaration.id?.name
+        const id = declaration.id?.name ?? getWrappedComponentName(declaration)
 
-        if (id) { // export default Foo
+        if (id) { // export default Foo, export default connect(Foo)
           exportResolver.set(id, {
             exportName: id,
             isDefault: true,
           })
-        } else { // export default () => {}, export default connect(Foo)
+        } else { // export default () => {}, export default forwardRef(Foo)
           exportResolver.set('', {
             exportName: 'Component',
             isDefault: true,
