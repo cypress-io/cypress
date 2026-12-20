@@ -879,7 +879,8 @@ describe('App Top Nav Workflows', () => {
 
 describe('Growth Prompts Can Open Automatically', () => {
   beforeEach(() => {
-    cy.clock(1609891200000)
+    // Only Date: HeaderBarContent waits on a real setTimeout before it auto-opens a prompt
+    cy.clock(1609891200000, ['Date'])
     cy.scaffoldProject('launchpad')
     cy.openProject('launchpad')
     cy.startAppServer('e2e', { skipMockingPrompts: true })
