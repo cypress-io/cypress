@@ -13,9 +13,8 @@ const freezeDate = () => {
 }
 
 describe('App Top Nav Workflows', () => {
-  beforeEach(freezeDate)
-
   beforeEach(() => {
+    freezeDate()
     cy.scaffoldProject('launchpad')
   })
 
@@ -879,8 +878,6 @@ describe('App Top Nav Workflows', () => {
 })
 
 describe('Growth Prompts Can Open Automatically', () => {
-  beforeEach(freezeDate)
-
   beforeEach(() => {
     cy.clock(1609891200000)
     cy.scaffoldProject('launchpad')
