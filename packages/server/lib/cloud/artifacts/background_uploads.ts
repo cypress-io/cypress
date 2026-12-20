@@ -10,6 +10,17 @@ const MAX_UPLOAD_JOBS_IN_FLIGHT = 2
 // Bluebird 3.7 takes `asyncHooks`, but the pinned @types/bluebird predates it
 const configureBluebird: (options: Parameters<typeof Bluebird.config>[0] & { asyncHooks?: boolean }) => void = Bluebird.config
 
+/**
+ * Makes each Bluebird callback run in the async context it was registered in.
+ * Bluebird runs every callback from one shared queue, so otherwise the running
+ * spec's callbacks can run inside an upload job's redirect and print into that
+ * job's output. Callbacks registered before this is called stay unbound, so
+ * call it before a recorded run sets anything up.
+ */
+export const bindBluebirdCallbacksToTheirContext = () => {
+  configureBluebird({ asyncHooks: true })
+}
+
 type UploadJob = {
   output: capture.OutputBuffer
   done: boolean
@@ -24,14 +35,6 @@ type UploadJob = {
 export class BackgroundUploads {
   // started and not yet printed, oldest first
   private jobs: UploadJob[] = []
-
-  constructor () {
-    // Bluebird runs every callback from one shared queue, so without its async
-    // hooks a later spec's callback can run in a job's redirect and print into
-    // that job's output. Only promises created afterwards carry their context,
-    // so this is turned on before the first spec runs.
-    configureBluebird({ asyncHooks: true })
-  }
 
   /**
    * Starts `job` once fewer than MAX_UPLOAD_JOBS_IN_FLIGHT jobs are running,
