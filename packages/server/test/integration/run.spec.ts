@@ -148,7 +148,7 @@ describe('lib/modes/run', () => {
       return existingPaths.has(p) ? Promise.resolve(true) : undefined
     }) as any)
 
-    // mock the project config IPC loadConfig to avoid communicating over sub processes, which will not work here since we are mocking the directory
+    // A real config child process can't start against the stubbed file system
     vi.spyOn(ProjectConfigIpc.prototype, 'loadConfig').mockImplementation(() => {
       return Promise.resolve({
         requires: [],
@@ -167,7 +167,6 @@ describe('lib/modes/run', () => {
     ctx.coreData.machineBrowsers = Promise.resolve(foundBrowsers)
     ctx.project._specs = specs
 
-    // mock the websocket connection
     testGlobals.CY_TEST_MOCK = {
       waitForSocketConnection: true,
       listenForProjectEnd: { stats: { failures: 0 } },
@@ -193,27 +192,20 @@ describe('lib/modes/run', () => {
     vi.spyOn(OpenProject.prototype, 'launch').mockImplementation(((_browser, spec, browserOpts) => {
       switch (spec as unknown as string) {
         case 'foo.cy.ts':
-          // should be a fresh launch of the browser, so shouldLaunchNewTab should be false
           expect(browserOpts.shouldLaunchNewTab).toBe(false)
-          // pass the first spec
 
           return Promise.resolve()
         case 'bar.cy.ts':
           launchAttemptOfBarSpec++
           if (launchAttemptOfBarSpec === 1) {
-            // we are on our first launch of the browser. We are going to mock
-            // the browser unexpectedly closing out of our control
             expect(ctx.coreData.didBrowserPreviouslyHaveUnexpectedExit).toBe(false)
             // since this is not the first spec launched in the browser, we should launch with a new tab and NOT a new browser instance
             expect(browserOpts.shouldLaunchNewTab).toBe(true)
 
-            // mock unexpected close of browser in second spec
-            // return nothing as this promise should never resolve
             ctx.coreData.didBrowserPreviouslyHaveUnexpectedExit = true
 
-            return new Promise((resolve) => {
-              // never resolves as we are mocking the browser unexpectedly closing
-            })
+            // The browser closes out from under the run, so this launch never settles
+            return new Promise((resolve) => {})
           }
 
           // assume we are second launch attempt or later. We should have detected that the browser
@@ -370,7 +362,6 @@ describe('lib/modes/run', () => {
       // config resolves the support file by checking that it exists on disk
       existingPaths.add(componentSupportFile)
 
-      // load a component testing config
       vi.mocked(ProjectConfigIpc.prototype.loadConfig).mockImplementation(() => {
         return Promise.resolve({
           requires: [],
@@ -415,8 +406,6 @@ describe('lib/modes/run', () => {
     })
 
     it('resets server network state between specs so state does not leak across the shared tab', async () => {
-      // record the order of teardown operations across the spec run so we can assert
-      // that a server reset happens between specs (not only on the final spec)
       const teardownOrder: string[] = []
 
       vi.spyOn(ServerBase.prototype, 'destroyAut').mockImplementation(() => {
@@ -433,14 +422,9 @@ describe('lib/modes/run', () => {
 
       await run(options, Promise.resolve())
 
-      // 3 specs run in a single tab: the AUT is destroyed after each of the 2
-      // non-last specs (the last spec closes the tab instead)
+      // The last spec closes the tab instead of destroying the AUT
       expect(teardownOrder.filter((op) => op === 'destroyAut'), 'AUT destroyed after each non-last spec').toHaveLength(2)
 
-      // the server is reset after every spec, including *between* specs. Before the
-      // fix, single-tab mode skipped the reset between specs, so reset only ran once
-      // (on the final spec) and this ordering would instead be:
-      //   ['destroyAut', 'destroyAut', 'reset']
       expect(teardownOrder.slice(0, 4), 'server reset runs between specs in single-tab mode').toStrictEqual([
         'destroyAut',
         'reset',

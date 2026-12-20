@@ -106,19 +106,10 @@ describe('Server', () => {
           initialUrl = null
         }
 
-        // get all the config defaults
-        // and allow us to override them
-        // for each test
         return setupFullConfigWithDefaults(obj, (...args) => getCtx().file.getFilesByGlob(...args))
         .then((cfg) => {
-          // use a jar for each test
-          // but reset it automatically
-          // between test
           const jar = requestPromise.jar()
 
-          // use a custom request promise
-          // to automatically backfill these
-          // options including our proxy
           rp = (options = {}) => {
             let url
 
@@ -140,10 +131,8 @@ describe('Server', () => {
           }
 
           return Promise.all([
-            // open our https server
             httpsServer.start(8443),
 
-            // and open our cypress server
             (server = new ServerBase(cfg)),
 
             server.open(cfg, {
@@ -1203,13 +1192,11 @@ describe('Server', () => {
               redirects: [],
             })
 
-            // Verify the cross origin request was buffered
             const buffer = buffers.take('http://www.cypress.io/')
 
             expectNotEmpty(buffer)
             expect(buffer.urlDoesNotMatchPolicyBasedOnDomain).toBe(true)
 
-            // Verify the secondary remote state is returned
             expect(server.remoteStates.current()).toStrictEqual({
               auth: undefined,
               props: {
@@ -1239,12 +1226,10 @@ describe('Server', () => {
 
           return server._onResolveUrl('http://localhost:3500/', {}, automationRequest, { hasAlreadyVisitedUrl: true })
           .then((obj = {}) => {
-            // Verify the cross origin request was buffered
             const buffer = buffers.take('http://localhost:3500/')
 
             expectNotEmpty(buffer)
 
-            // Verify the secondary remote state is returned
             expect(server.remoteStates.current()).toStrictEqual({
               auth: undefined,
               props: {
@@ -1276,7 +1261,6 @@ describe('Server', () => {
 
           return server._onResolveUrl('http://localhost:3500/', {}, automationRequest, { hasAlreadyVisitedUrl: true })
           .then(() => {
-            // Verify the remote state was not updated
             expect(server.remoteStates.current()).toStrictEqual({
               auth: undefined,
               props: {
@@ -1292,7 +1276,6 @@ describe('Server', () => {
               fileServer: null,
             })
 
-            // Verify the cross origin request was buffered
             const buffer = buffers.take('http://localhost:3500/')
 
             expectNotEmpty(buffer)
@@ -1313,7 +1296,6 @@ describe('Server', () => {
 
           return server._onResolveUrl('http://localhost:3500/', {}, automationRequest, { isFromSpecBridge: true })
           .then(() => {
-            // Verify the remote state was not updated
             expect(server.remoteStates.current()).toStrictEqual({
               auth: undefined,
               props: {
@@ -1329,7 +1311,6 @@ describe('Server', () => {
               fileServer: null,
             })
 
-            // Verify the cross origin request was buffered
             const buffer = buffers.take('http://localhost:3500/')
 
             expectNotEmpty(buffer)
@@ -1808,15 +1789,6 @@ describe('Server', () => {
             cookies: [],
           })
         }).then(() => {
-          // @server.onRequest (req, res) ->
-          //   console.log "ON REQUEST!!!!!!!!!!!!!!!!!!!!!!"
-
-          //   nock("https://s3.amazonaws.com")
-          //   .get("/internal-test-runner-assets.cypress.io/index.html")
-          //   .reply 200, "<html><head></head><body>jsonplaceholder</body></html>", {
-          //     "Content-Type": "text/html"
-          //   }
-
           return rp(s3StaticHtmlUrl)
           .then((res) => {
             expect(res.statusCode).toBe(200)
@@ -1885,13 +1857,6 @@ describe('Server', () => {
               cookies: [],
             })
           }).then(() => {
-            // @server.onNextRequest (req, res) ->
-            //   nock("https://s3.amazonaws.com")
-            //   .get("/internal-test-runner-assets.cypress.io/index.html")
-            //   .reply 200, "<html><head></head><body>jsonplaceholder</body></html>", {
-            //     "Content-Type": "text/html"
-            //   }
-
             return rp(s3StaticHtmlUrl)
             .then((res) => {
               expect(res.statusCode).toBe(200)

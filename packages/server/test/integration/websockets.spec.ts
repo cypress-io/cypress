@@ -186,7 +186,6 @@ describe('Web Sockets', () => {
     })
 
     it('proxies https messages through http', async () => {
-      // force node into legit proxy mode like a browser
       const agent = new HttpsProxyAgent({
         host: 'localhost',
         port: cyPort,
@@ -221,12 +220,11 @@ describe('Web Sockets', () => {
       // to ws.foobar.com since that is where the websocket
       // server is mounted and this tests that we make
       // a connection to the right host instead of the
-      // origin (which isnt ws.foobar.com)
+      // origin (which isn't ws.foobar.com)
       nock.enableNetConnect('ws.foobar.com')
 
       evilDns.add('ws.foobar.com', '127.0.0.1')
 
-      // force node into legit proxy mode like a browser
       const agent = new HttpsProxyAgent({
         host: 'localhost',
         port: cyPort,
@@ -274,7 +272,6 @@ describe('Web Sockets', () => {
     const testSocketIo = function (wsUrl?: string, beforeFn?: () => void) {
       describe('behind Cy proxy', () => {
         beforeEach(async () => {
-          // force node into legit proxy mode like a browser
           const agent = new HttpsProxyAgent(`http://localhost:${cyPort}`)
 
           if (beforeFn != null) {
