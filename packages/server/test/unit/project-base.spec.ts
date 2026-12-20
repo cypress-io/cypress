@@ -8,6 +8,7 @@ import chokidar from 'chokidar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pkg from '@packages/root'
 import Fixtures from '@tooling/system-tests'
+import { NetworkProxy } from '@packages/proxy'
 import { ServerBase } from '../../lib/server-base'
 import { ProjectBase } from '../../lib/project-base'
 import { Automation } from '../../lib/automation'
@@ -29,6 +30,16 @@ vi.mock('@packages/data-context/graphql/schema', () => {
 
 vi.mock('@packages/data-context/graphql', () => {
   return { remoteSchemaWrapped: {} }
+})
+
+// A real ServerBase.open calls graphqlWS, and its `ws` server import does not
+// load as a constructor in this worker. Nothing here asserts on the graphql-ws
+// handle, and `close()` skips it when nothing was returned.
+vi.mock('@packages/data-context/graphql/makeGraphQLServer', () => {
+  return {
+    graphqlWS: vi.fn(),
+    tapGraphQLHTTP: vi.fn(),
+  }
 })
 
 type CallRecorder = { mock: { calls: unknown[][] } }
@@ -475,6 +486,41 @@ describe('lib/project-base', () => {
           projectRoot: todosPath,
         })
       })
+    })
+
+    it('closes the server when it fails to open', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.mocked(ServerBase.prototype.open).mockRejectedValue(portInUse)
+      const close = vi.spyOn(ServerBase.prototype, 'close').mockResolvedValue([])
+
+      await expect(project.open()).rejects.toBe(portInUse)
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(project._isServerOpen).toBe(false)
+    })
+
+    it('rethrows the open error when closing the server also fails', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.mocked(ServerBase.prototype.open).mockRejectedValue(portInUse)
+      vi.spyOn(ServerBase.prototype, 'close').mockRejectedValue(new Error('The server is not running'))
+
+      await expect(project.open()).rejects.toBe(portInUse)
+    })
+
+    it('disposes the proxy runtime of a real ServerBase when the port is already in use', async () => {
+      vi.mocked(ServerBase.prototype.open).mockRestore()
+
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.spyOn(ServerBase.prototype, '_listen').mockRejectedValue(portInUse)
+      const disposeNetworkProxy = vi.spyOn(NetworkProxy.prototype, 'dispose')
+
+      await expect(project.open()).rejects.toBe(portInUse)
+
+      expect(disposeNetworkProxy).toHaveBeenCalledOnce()
+      expect(project._isServerOpen).toBe(false)
     })
 
     it('executes before:run if in interactive mode', () => {
