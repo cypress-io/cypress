@@ -19,9 +19,8 @@ describe('authChange subscription', () => {
   // An authChange event sent before the browser's subscription connects is missed.
   // `subscribed` is the listener DataEmitterActions.subscribeTo registers, which tells
   // it apart from the raw listener EventCollectorSource adds while a project is open.
-  // The emitter outlives each page load and each test, so a subscription from an earlier
-  // page can still be registered: record the listeners before loading a page, and wait
-  // for one that wasn't there.
+  // The emitter outlives each page load and each test, so a subscription from an
+  // earlier page can still be registered.
   const recordAuthChangeSubscriptions = () => {
     cy.withCtx((ctx, o) => {
       o.testState.authChangeSubscriptionsBefore = ctx.emitter['pub'].listeners('authChange').filter((listener) => listener.name === 'subscribed')
