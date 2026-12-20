@@ -87,10 +87,11 @@ export class CypressCTWebpackPlugin {
   }
 
   /*
-   * The watcher only knows the specs that were in the last compile, so a new spec needs a
-   * recompile to be pulled in as a dependency. Invalidating the watcher starts one, and
-   * webpack-dev-middleware holds spec requests until it finishes. The middleware starts the
-   * watcher before the first compile, so it exists whenever there is a compilation.
+   * The loader builds the bundle's spec list from `files`, so any change to the list needs a
+   * recompile, and the watcher can't start one itself: a new spec isn't a dependency of the last
+   * compile. Invalidating the watcher starts it, and webpack-dev-middleware holds spec requests
+   * until it finishes. The middleware starts the watcher before the first compile, so it exists
+   * whenever there is a compilation.
    */
   private onSpecsChange = ({ specs, options }: { specs: Cypress.Cypress['spec'][], options?: { neededForJustInTimeCompile: boolean } }) => {
     if (!this.compilation || isDeepStrictEqual(specs, this.files)) {
