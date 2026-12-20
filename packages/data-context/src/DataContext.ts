@@ -441,7 +441,7 @@ export class DataContext {
 
   onWarning = (err: CypressError) => {
     if (this.isRunMode) {
-      // eslint-disable-next-line no-console -- run mode has no app UI to show warnings in, so they go to the terminal
+      // eslint-disable-next-line no-console -- run mode doesn't render the warning list, so warnings go to the terminal
       console.log(chalk.yellow(err.message))
     } else {
       const warning = {
