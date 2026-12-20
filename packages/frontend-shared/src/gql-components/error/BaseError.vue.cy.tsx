@@ -40,7 +40,8 @@ describe('<BaseError />', () => {
         render: (gqlVal) => (<BaseError gql={{
           ...gqlVal,
           ...errorProps,
-        }} onRetry={retrySpy} />),
+        }}
+          onRetry={retrySpy} />),
       })
     }
 

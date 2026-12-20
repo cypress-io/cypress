@@ -40,7 +40,8 @@ const suffixIcon = () => <LoadingIcon data-cy="loading-icon" class="animate-spin
 describe('<Alert />', () => {
   describe('title', () => {
     it('can accept slot as title slot', () => {
-      cy.mount(() => (<Alert dismissible status="success"
+      cy.mount(() => (<Alert dismissible
+        status="success"
       // @ts-expect-error - vSlots is a Vue JSX prop the component props do not declare
         vSlots={{
           title: alertRichTitle,

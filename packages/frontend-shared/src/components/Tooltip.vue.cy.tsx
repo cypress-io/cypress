@@ -99,7 +99,10 @@ describe('<Tooltip />', () => {
           <Tooltip v-slots={{
             popper: () => <Button>Call to Action!</Button>,
             default: () => <span>Hover Me!</span>,
-          }} placement="bottom" isInteractive color="dark" />
+          }}
+            placement="bottom"
+            isInteractive
+            color="dark" />
         </div>
       )
     })

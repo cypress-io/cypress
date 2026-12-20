@@ -107,7 +107,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/jsx-first-prop-new-line': 'off',
       '@stylistic/jsx-closing-bracket-location': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-max-props-per-line': 'off',
       '@stylistic/jsx-curly-brace-presence': 'off',
       '@stylistic/jsx-quotes': 'off',
     },
