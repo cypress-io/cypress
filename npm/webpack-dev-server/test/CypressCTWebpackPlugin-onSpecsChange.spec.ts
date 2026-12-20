@@ -54,13 +54,15 @@ const createPlugin = (
     },
   })
 
-  onCompilation({ inputFileSystem: inputFileSystemHasUtimes ? { utimes } : {} })
+  const inputFileSystem = inputFileSystemHasUtimes ? { utimes } : {}
+
+  onCompilation({ inputFileSystem })
 
   const changeSpecs = (specs: Cypress.Spec[]) => {
     devServerEvents.emit('dev-server:specs:changed', { specs: overIpc(specs) })
   }
 
-  return { changeSpecs, utimes }
+  return { changeSpecs, utimes, inputFileSystem }
 }
 
 describe('CypressCTWebpackPlugin onSpecsChange', () => {
@@ -101,6 +103,15 @@ describe('CypressCTWebpackPlugin onSpecsChange', () => {
 
     expect(utimes).toHaveBeenCalledOnce()
     expect(utimes).toHaveBeenCalledWith('/Users/janelane/app/cypress/support/component-index.html', expect.any(Date), expect.any(Date), expect.any(Function))
+  })
+
+  it('calls utimes with the input file system as `this`', () => {
+    const { changeSpecs, utimes, inputFileSystem } = createPlugin(overIpc([button]))
+
+    changeSpecs([button, modal])
+
+    expect(utimes).toHaveBeenCalledOnce()
+    expect(utimes.mock.contexts[0]).toBe(inputFileSystem)
   })
 
   it('touches the component index through fs when the input file system has no utimes', () => {
