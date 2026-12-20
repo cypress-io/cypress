@@ -6,7 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/adapters/serve-internal-routes.spec.ts",
     "unit/automation/commands/remote_aut_script.spec.ts",
     "unit/automation/commands/remote_snapshot.spec.ts",
     "unit/automation/cookie/converters/cdp.spec.ts",
