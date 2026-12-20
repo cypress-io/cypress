@@ -295,6 +295,7 @@ export const createRoutes = (props: DeepPartial<typeof routeHandlers> = {}) => {
   return _.values(_.merge(_.cloneDeep(routeHandlers), props))
 }
 
+// eslint-disable-next-line mocha/no-root-hooks -- resets the stub server state before every test in the mocha run
 beforeEach(() => {
   mockServerState.requests.length = 0
   mockServerState.specs.length = 0
@@ -497,6 +498,7 @@ const onServer = (routes) => {
   }
 }
 
+/* eslint-disable mocha/no-root-hooks -- each helper registers its hooks in the describe that calls it */
 export const enableCaptureProtocol = (stub = PROTOCOL_STUB_VALID) => {
   beforeEach(() => {
     protocolStub = stub
@@ -541,6 +543,7 @@ export const disableCaptureProtocolUploadUrl = () => {
     CAPTURE_PROTOCOL_ENABLED = true
   })
 }
+/* eslint-enable mocha/no-root-hooks */
 
 export const setupStubbedServer = (routes) => {
   systemTests.setup({

@@ -8,7 +8,6 @@ import chokidar from 'chokidar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pkg from '@packages/root'
 import Fixtures from '@tooling/system-tests'
-import * as config from '../../lib/config'
 import { ServerBase } from '../../lib/server-base'
 import { ProjectBase } from '../../lib/project-base'
 import { Automation } from '../../lib/automation'
@@ -310,72 +309,6 @@ describe('lib/project-base', () => {
 
       expect(cfg).not.toHaveProperty('state')
     })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('attaches warning to non-chrome browsers when chromeWebSecurity:false', async () => {
-      const cfg = Object.assign({}, {
-        supportFile,
-        browsers: [{ family: 'chromium', name: 'Canary' }, { family: 'some-other-family', name: 'some-other-name' }],
-        chromeWebSecurity: false,
-      })
-
-      ctx.lifecycleManager.getFullInitialConfig.mockRestore()
-      vi.spyOn(config, 'get').mockReturnValue(cfg)
-
-      await project.initializeConfig()
-      .then(() => {
-        const cfg = project.getConfig()
-
-        expect(cfg.chromeWebSecurity).toBe(false)
-        expect(cfg.browsers).toStrictEqual([
-          {
-            family: 'chromium',
-            name: 'Canary',
-          },
-          {
-            family: 'some-other-family',
-            name: 'some-other-name',
-            warning: `\
-Your project has set the configuration option: \`chromeWebSecurity\` to \`false\`.
-
-This option will not have an effect in Some-other-name. Tests that rely on web security being disabled will not run as expected.\
-`,
-          },
-        ])
-
-        expect(cfg).toBeTruthy()
-      })
-    })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // https://github.com/cypress-io/cypress/issues/17614
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('only attaches warning to non-chrome browsers when chromeWebSecurity:true', async () => {
-      ctx.lifecycleManager.restore?.()
-      vi.spyOn(ctx.lifecycleManager, 'getFullInitialConfig').mockReturnValue({
-        supportFile,
-        browsers: [{ family: 'chromium', name: 'Canary' }, { family: 'some-other-family', name: 'some-other-name' }],
-        chromeWebSecurity: true,
-      })
-
-      await project.initializeConfig()
-      .then(() => {
-        const cfg = project.getConfig()
-
-        expect(cfg.chromeWebSecurity).toBe(true)
-        expect(cfg.browsers).toStrictEqual([
-          {
-            family: 'chromium',
-            name: 'Canary',
-          },
-          {
-            family: 'some-other-family',
-            name: 'some-other-name',
-          },
-        ])
-      })
-    })
   })
 
   describe('#getConfig', () => {
@@ -573,40 +506,6 @@ This option will not have an effect in Some-other-name. Tests that rely on web s
       .then(() => {
         expect(system.info).not.toHaveBeenCalled()
         expectNotCalledWith(vi.mocked(runEvents.execute), 'before:run')
-      })
-    })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('does not call startSpecWatcher if not in interactive mode', () => {
-      const startSpecWatcherStub = vi.fn()
-
-      vi.spyOn(ProjectBase.prototype, 'initializeSpecStore').mockResolvedValue({
-        startSpecWatcher: startSpecWatcherStub,
-      })
-
-      projectConfig.isTextTerminal = true
-
-      return project.open()
-      .then(() => {
-        expect(startSpecWatcherStub).not.toHaveBeenCalled()
-      })
-    })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('calls startSpecWatcher if in interactive mode', () => {
-      const startSpecWatcherStub = vi.fn()
-
-      vi.spyOn(ProjectBase.prototype, 'initializeSpecStore').mockResolvedValue({
-        startSpecWatcher: startSpecWatcherStub,
-      })
-
-      projectConfig.isTextTerminal = false
-
-      return project.open()
-      .then(() => {
-        expect(startSpecWatcherStub).toHaveBeenCalled()
       })
     })
 

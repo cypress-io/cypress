@@ -26,6 +26,7 @@ const withoutRenderedOrigins = () => {
   // made outside cy.stub's sandbox, which restores its stubs after each test
   let backend: sinon.SinonStub
 
+  /* eslint-disable mocha/no-root-hooks -- registers its hooks in the describe that calls it */
   before(() => {
     backend = Cypress.sinon.stub(Cypress, 'backend').callThrough()
     backend.withArgs('get:rendered:html:origins').resolves({})
@@ -34,6 +35,7 @@ const withoutRenderedOrigins = () => {
   after(() => {
     backend.restore()
   })
+  /* eslint-enable mocha/no-root-hooks */
 }
 
 describe('test isolation', () => {

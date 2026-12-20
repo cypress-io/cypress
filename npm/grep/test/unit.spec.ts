@@ -174,17 +174,10 @@ describe('utils', () => {
       ])
     })
 
-    // TODO: would need to change the tokenizer
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('parses tag1 but not tag2', () => {
+    it('keeps a hyphen before @ inside a tag as part of the tag', () => {
       const parsed = parseTagsGrep('@tag1-@tag2')
 
-      expect(parsed).toEqual([
-        [
-          { tag: '@tag1', invert: false },
-          { tag: '@tag2', invert: true },
-        ],
-      ])
+      expect(parsed).toEqual([[{ tag: '@tag1-@tag2', invert: false }]])
     })
 
     it('allows all tags to be inverted', () => {

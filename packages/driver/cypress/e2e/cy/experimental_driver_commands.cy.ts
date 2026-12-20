@@ -60,6 +60,25 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         cy.getByRole('checkbox').should('have.id', 'check')
       })
     },
+    'getByRole off .shadow()': () => cy.get('#host').shadow().getByRole('button', { name: 'In shadow' }).should('have.id', 'in-shadow'),
+    getByText: () => cy.getByText('Role button').should('have.id', 'role-button'),
+    'getByText with a RegExp': () => cy.getByText(/^submit$/i).should('have.id', 'submit-button'),
+    'getByText with a global RegExp on adjacent elements': () => cy.getByText(/^(One|Two|Three)$/g).should('have.length', 3),
+    'getByText with a submit input\'s value': () => cy.getByText('Sign up now').should('have.id', 'sign-up'),
+    'getByText with a number': () => cy.getByText(1).should('have.id', 'page'),
+    'getByText with exact: false': () => cy.getByText('role BUTTON', { exact: false }).should('have.id', 'role-button'),
+    'getByText with includeShadowDom': () => cy.getByText('In shadow', { includeShadowDom: true }).should('have.id', 'in-shadow'),
+    'getByText off .shadow()': () => cy.get('#host').shadow().getByText('In shadow').should('have.id', 'in-shadow'),
+    'getByText within': () => {
+      cy.get('#form').within(() => {
+        cy.getByText('Submit').should('have.id', 'submit-button')
+      })
+    },
+    'getByText within the document': () => {
+      cy.document().within(() => {
+        cy.getByText('Submit').should('have.id', 'submit-button')
+      })
+    },
     'as and get(@alias)': () => {
       cy.get('#two').as('two')
       cy.get('@two').should('have.text', 'Two')
@@ -249,17 +268,23 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
       cy.get('#role-button').rightclick()
       expectStatus('rightclicked')
     },
-    type: () => cy.get('#text').type('abc').should('have.value', 'abc'),
+    type: () => {
+      cy.get('#text').type('abc')
+      cy.get('#text').should('have.value', 'abc')
+    },
     clear: () => {
       cy.get('#text').type('abc')
-      cy.get('#text').clear().should('have.value', '')
+      cy.get('#text').clear()
+      cy.get('#text').should('have.value', '')
     },
+    // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that type and clear each yield a remote subject the next action accepts
     'type after clear': () => cy.get('#text').type('abc').clear().type('xyz').should('have.value', 'xyz'),
     'type {enter} fires change': () => {
       cy.get('#outside').type('abc{enter}')
       expectStatus('changed:abc')
     },
     'type fires change when the input blurs': () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks that blur accepts the remote subject type yields
       cy.get('#outside').type('abc').blur()
       expectStatus('changed:abc')
     },
@@ -521,6 +546,15 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
 
     cy.wrap(Cypress.$(document.body)).click()
+  })
+
+  it('fails cy.getByText with a function, which can\'t be sent to the AUT', (done) => {
+    cy.on('fail', (err) => {
+      expect(err.message).to.include('`cy.getByText()` can\'t take a function argument when the experimental driver is enabled')
+      done()
+    })
+
+    cy.getByText((text) => text === 'Role button')
   })
 
   describe('the page\'s document.cookie after cy.clearCookie', () => {

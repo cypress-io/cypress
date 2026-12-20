@@ -157,9 +157,8 @@ describe('ProjectConfigManager', () => {
       await fs.remove(projectRoot)
     })
 
-    it('finds the support file when the first glob search fails with a filesystem error', async () => {
+    const makeConfigManager = (configFileContents: Cypress.ConfigOptions) => {
       const ctx = createTestDataContext('open')
-      const supportFile = path.join(projectRoot, 'cypress', 'support', 'e2e.js')
 
       const projectConfigManager = new ProjectConfigManager({
         ctx,
@@ -176,8 +175,60 @@ describe('ProjectConfigManager', () => {
 
       projectConfigManager.configFilePath = path.join(projectRoot, 'cypress.config.js')
       projectConfigManager.setTestingType('e2e')
-      vi.spyOn(projectConfigManager, 'getConfigFileContents').mockResolvedValue({ e2e: { supportFile: 'cypress/support/**/e2e.js' } })
+      vi.spyOn(projectConfigManager, 'getConfigFileContents').mockResolvedValue(configFileContents)
       vi.spyOn(projectConfigManager, 'reloadCypressEnvFile').mockResolvedValue({})
+      vi.spyOn(ctx.browser, 'machineBrowsers').mockResolvedValue([])
+
+      return projectConfigManager
+    }
+
+    const canary = {
+      name: 'chrome',
+      family: 'chromium',
+      channel: 'canary',
+      displayName: 'Canary',
+      version: '134.0.6974.0',
+      majorVersion: '134',
+      path: '/usr/bin/google-chrome-canary',
+    } as const
+
+    const firefox = {
+      name: 'firefox',
+      family: 'firefox',
+      channel: 'stable',
+      displayName: 'Firefox',
+      version: '133.0.3',
+      majorVersion: '133',
+      path: '/usr/bin/firefox',
+    } as const
+
+    it('attaches a warning to non-chromium browsers when chromeWebSecurity is false', async () => {
+      const projectConfigManager = makeConfigManager({ browsers: [canary, firefox], chromeWebSecurity: false })
+
+      const config = await projectConfigManager.getFullInitialConfig({})
+
+      expect(config.chromeWebSecurity).toBe(false)
+      expect(config.browsers).toEqual([
+        canary,
+        {
+          ...firefox,
+          warning: 'Your project has set the configuration option: `chromeWebSecurity` to `false`.\n\nThis option will not have an effect in Firefox. Tests that rely on web security being disabled will not run as expected.',
+        },
+      ])
+    })
+
+    it('does not attach a warning to any browser when chromeWebSecurity is true', async () => {
+      const projectConfigManager = makeConfigManager({ browsers: [canary, firefox], chromeWebSecurity: true })
+
+      const config = await projectConfigManager.getFullInitialConfig({})
+
+      expect(config.chromeWebSecurity).toBe(true)
+      expect(config.browsers).toEqual([canary, firefox])
+    })
+
+    it('finds the support file when the first glob search fails with a filesystem error', async () => {
+      const supportFile = path.join(projectRoot, 'cypress', 'support', 'e2e.js')
+      const projectConfigManager = makeConfigManager({ e2e: { supportFile: 'cypress/support/**/e2e.js' } })
 
       // globby rejects like this when a `**` support file pattern walks into a directory it cannot read
       const unreadableDir = path.join(projectRoot, 'cypress', 'support', 'private')

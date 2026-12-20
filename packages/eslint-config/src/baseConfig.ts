@@ -245,15 +245,11 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     // `off` here should be re-enabled once their violations are fixed; that
     // work is tracked in https://github.com/cypress-io/cypress/issues/35250
     rules: {
-      'no-async-promise-executor': 'off',
-
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
 
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
-
-      'cypress/unsafe-to-chain-command': 'off',
 
       // noisy, and not that helpful at this point. Maybe down the line we can
       // enable it.
@@ -269,6 +265,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       'cypress/no-async-tests': 'off',
       'cypress/no-assigning-return-values': 'off',
+      'cypress/unsafe-to-chain-command': 'off',
     },
   },
 

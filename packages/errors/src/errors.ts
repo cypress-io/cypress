@@ -757,12 +757,6 @@ export const AllCypressErrors = {
 
         ${fmt.stackTrace(err)}`
   },
-  ERROR_WRITING_FILE: (filePath: string, err: Error) => {
-    return errTemplate`\
-        Error writing to: ${fmt.path(filePath)}
-
-        ${fmt.stackTrace(err)}`
-  },
   NO_SPECS_FOUND: (folderPath: string, globPattern?: string[] | string | null) => {
     // no glob provided, searched all specs
     if (!globPattern) {
