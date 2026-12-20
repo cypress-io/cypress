@@ -503,7 +503,8 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
 
     this._socket = new SocketCtor(config) as TSocket
 
-    // Preserve Bluebird-typed return value.
+    // Bluebird rather than a native promise: callers chain Bluebird-only methods
+    // such as `.spread()` on the result.
     return Bluebird.resolve(clientCertificates.loadClientCertificateConfig(config)).then(() => {
       // Owned by the server for its whole lifetime: DriverInterceptRegistrationAdapter
       // binds to this object at open and every network runtime must share it, or
@@ -511,7 +512,7 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
       this._netStubbingState = netStubbingState()
 
       // The standing MITM proxy runtime is deliberately eager: constructing it costs
-      // ~6 KiB of retained heap in this process plus one sweep interval disposed at
+      // little retained heap in this process plus one sweep interval disposed at
       // close, and binds no port and opens no file descriptor. That buys a
       // Firefox/WebKit launch — or a Chrome→Firefox switch in open mode — a proxy
       // that is already built. The expensive part, the https/SNI proxy and its root

@@ -347,8 +347,9 @@ export async function loadClientCertificateConfig (config: Config) {
       }
 
       // The reads above yield, so another load can run in between. Replacing the
-      // store's contents in one synchronous step keeps the last load to finish from
-      // mixing with an earlier one, and a failed load from leaving partial entries.
+      // store's contents in one synchronous step leaves it holding only the entries
+      // of the last load to finish, never a mix of two, and nothing from a load
+      // that fails.
       clientCertificateStoreSingleton.clear()
       loaded.forEach((urlClientCertificates) => clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates))
 
