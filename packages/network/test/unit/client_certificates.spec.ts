@@ -953,8 +953,11 @@ describe('lib/client-certificates', () => {
       expect(clientCertificateStoreSingleton.getCertCount()).toEqual(1)
     })
 
-    it('leaves no partial entries in the store when a later entry fails', async () => {
+    it('empties the store, leaving no partial entries, when a later entry fails', async () => {
       createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+
+      await loadClientCertificateConfig(createSinglePemConfig(createUniqueUrl(), undefined, pemFilepath, pemKeyFilepath, undefined))
+      expect(clientCertificateStoreSingleton.getCertCount()).toEqual(1)
 
       const config = createSinglePemConfig(createUniqueUrl(), undefined, pemFilepath, pemKeyFilepath, undefined)
 
@@ -965,6 +968,17 @@ describe('lib/client-certificates', () => {
       })
 
       await expect(loadClientCertificateConfig(config)).rejects.toThrow('clientCertificates[1]')
+
+      expect(clientCertificateStoreSingleton.getCertCount()).toEqual(0)
+    })
+
+    it('empties the store when no client certificates are configured', async () => {
+      createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+
+      await loadClientCertificateConfig(createSinglePemConfig(createUniqueUrl(), undefined, pemFilepath, pemKeyFilepath, undefined))
+      expect(clientCertificateStoreSingleton.getCertCount()).toEqual(1)
+
+      await loadClientCertificateConfig({ projectRoot: __dirname })
 
       expect(clientCertificateStoreSingleton.getCertCount()).toEqual(0)
     })
