@@ -477,6 +477,27 @@ describe('lib/project-base', () => {
       })
     })
 
+    it('closes the server when it fails to open', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.mocked(ServerBase.prototype.open).mockRejectedValue(portInUse)
+      const close = vi.spyOn(ServerBase.prototype, 'close').mockResolvedValue([])
+
+      await expect(project.open()).rejects.toBe(portInUse)
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(project._isServerOpen).toBe(false)
+    })
+
+    it('rethrows the open error when closing the server also fails', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.mocked(ServerBase.prototype.open).mockRejectedValue(portInUse)
+      vi.spyOn(ServerBase.prototype, 'close').mockRejectedValue(new Error('The server is not running'))
+
+      await expect(project.open()).rejects.toBe(portInUse)
+    })
+
     it('executes before:run if in interactive mode', () => {
       const sysInfo = {
         osName: 'darwin',
