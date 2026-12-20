@@ -879,7 +879,8 @@ describe('App Top Nav Workflows', () => {
 
 describe('Growth Prompts Can Open Automatically', () => {
   beforeEach(() => {
-    // Only Date: HeaderBarContent waits on a real setTimeout before it auto-opens a prompt
+    // Fake only Date: with timers faked too, the specs page never loads, and the
+    // delay HeaderBarContent waits out before auto-opening a prompt never elapses
     cy.clock(1609891200000, ['Date'])
     cy.scaffoldProject('launchpad')
     cy.openProject('launchpad')
