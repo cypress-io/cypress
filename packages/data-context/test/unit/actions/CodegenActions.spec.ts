@@ -149,6 +149,18 @@ describe('CodegenActions', () => {
       expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
     })
 
+    it('handles higher-order-components that take a string before the component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc-name-first.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('handles higher-order-components that take the component before other arguments', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-memo-compare.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
     it('does not treat a named export with its own displayName as the default export', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/hoc-with-renamed-export.jsx`, reactDocgen)
 
