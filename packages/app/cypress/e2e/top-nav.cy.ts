@@ -13,9 +13,8 @@ const freezeDate = () => {
 }
 
 describe('App Top Nav Workflows', () => {
-  beforeEach(freezeDate)
-
   beforeEach(() => {
+    freezeDate()
     cy.scaffoldProject('launchpad')
   })
 
@@ -879,10 +878,10 @@ describe('App Top Nav Workflows', () => {
 })
 
 describe('Growth Prompts Can Open Automatically', () => {
-  beforeEach(freezeDate)
-
   beforeEach(() => {
-    cy.clock(1609891200000)
+    // Fake only Date: with timers faked too, the specs page never loads, and the
+    // delay HeaderBarContent waits out before auto-opening a prompt never elapses
+    cy.clock(1609891200000, ['Date'])
     cy.scaffoldProject('launchpad')
     cy.openProject('launchpad')
     cy.startAppServer('e2e', { skipMockingPrompts: true })
