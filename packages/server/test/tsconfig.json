@@ -6,7 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "integration/run.spec.ts",
     "integration/server.spec.ts",
     "integration/websockets.spec.ts",
     "unit/adapters/serve-internal-routes.spec.ts",
