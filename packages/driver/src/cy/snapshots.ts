@@ -24,11 +24,12 @@ export const create = ($$: $Cy['$$'], state: StateFunc) => {
       }
 
       try {
-        // if we can successfully set the attributethen set it on memo
-        // because it's possible the attribute is completely invalid
         tmpHtmlEl.setAttribute(attr.name, attr.value)
         memo[attr.name] = attr.value
-      } catch (error) { } // eslint-disable-line no-empty
+      } catch (error) {
+        // setAttribute throws an InvalidCharacterError for a name the parser
+        // accepted but the DOM API rejects, so leave that attribute out.
+      }
     }, {})
   }
 
