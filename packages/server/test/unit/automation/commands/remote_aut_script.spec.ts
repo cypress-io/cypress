@@ -19,11 +19,11 @@ describe('lib/automation/commands/remote_aut_script', () => {
     it('calls the AUT script\'s control with its arguments', async () => {
       const evaluateInAut = vi.fn(async () => {})
 
-      await callRemoteAut(evaluateInAut, { method: 'cookies', args: ['clear:cookie', 'foo'] })
+      await callRemoteAut(evaluateInAut, { method: 'cookies', args: ['clear:cookie', 'foo', null] })
       await callRemoteAut(evaluateInAut, { method: 'timers', args: ['pause', true] })
 
       expect(evaluateInAut.mock.calls).toEqual([
-        ['window["__cypressRemoteAut"]?.cookies(...["clear:cookie","foo"])'],
+        ['window["__cypressRemoteAut"]?.cookies(...["clear:cookie","foo",null])'],
         ['window["__cypressRemoteAut"]?.timers(...["pause",true])'],
       ])
     })
