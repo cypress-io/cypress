@@ -1433,6 +1433,12 @@ describe('lib/browsers/electron', () => {
       expect(childOptions().y).toBe(102)
     })
 
+    it('does not track the window state', async () => {
+      await launchChild()
+
+      expect(childOptions().trackState).toBe(false)
+    })
+
     it('passes along web security', async () => {
       await launchChild({ ...options, chromeWebSecurity: false })
 
@@ -1462,6 +1468,41 @@ describe('lib/browsers/electron', () => {
 
         return opts.onNewWindow.call(parentWin, { url: 'https://child.example.com' })
       }
+
+      // Electron rejects a failed load with this message, errno and code
+      const loadError = (errno: number, code: string, failedUrl: string) => {
+        return Object.assign(new Error(`${code} (${errno}) loading '${failedUrl}'`), { errno, code, url: failedUrl })
+      }
+
+      it('proceeds when the parent window closes before the child finishes launching', async () => {
+        vi.mocked(electron._launch).mockImplementationOnce(async () => {
+          parentWin.emit('closed')
+
+          throw loadError(-3, 'ERR_ABORTED', 'https://child.example.com/')
+        })
+
+        await expect(openChild()).resolves.toBeUndefined()
+      })
+
+      it('proceeds when the child window is destroyed while launching', async () => {
+        vi.mocked(electron._launch).mockRejectedValueOnce(new TypeError('Object has been destroyed'))
+
+        await expect(openChild()).resolves.toBeUndefined()
+      })
+
+      it('proceeds when the child window fails to load with ERR_FAILED', async () => {
+        vi.mocked(electron._launch).mockRejectedValueOnce(loadError(-2, 'ERR_FAILED', 'https://child.example.com/'))
+
+        await expect(openChild()).resolves.toBeUndefined()
+      })
+
+      it('rethrows any other error launching the child window', async () => {
+        const err = loadError(-105, 'ERR_NAME_NOT_RESOLVED', 'https://child.example.com/')
+
+        vi.mocked(electron._launch).mockRejectedValueOnce(err)
+
+        await expect(openChild()).rejects.toBe(err)
+      })
 
       it('destroys the child window when the parent window is closed', async () => {
         await openChild()
