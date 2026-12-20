@@ -1341,6 +1341,94 @@ describe('lib/browsers/cdp_automation', () => {
       })
     })
 
+    describe('activate:aut:frame', () => {
+      beforeEach(() => {
+        sendDebuggerCommand.withArgs('Page.getFrameTree').resolves({
+          frameTree: {
+            frame: { id: 'top' },
+            childFrames: [{
+              frame: { id: 'aut', name: 'Your project: Fixture Project', url: 'http://localhost:3500/fixtures/dom.html' },
+            }],
+          },
+        })
+
+        sendDebuggerCommand.withArgs('Page.createIsolatedWorld').resolves({ executionContextId: 456 })
+      })
+
+      it('evaluates a no-op with a user gesture in an isolated world of the AUT frame, without dispatching input', async () => {
+        sendDebuggerCommand.withArgs('Runtime.evaluate').resolves({ result: { type: 'undefined' } })
+
+        await onRequest('activate:aut:frame', {})
+
+        expectCalledWith(sendDebuggerCommand, 'Page.createIsolatedWorld', {
+          frameId: 'aut',
+          worldName: '__cypress_user_activation__',
+        })
+
+        expectCalledWith(sendDebuggerCommand, 'Runtime.evaluate', {
+          expression: 'void 0',
+          contextId: 456,
+          userGesture: true,
+        })
+
+        expectNotCalledWith(sendDebuggerCommand, 'Input.dispatchMouseEvent')
+        expectNotCalledWith(sendDebuggerCommand, 'Input.dispatchKeyEvent')
+      })
+
+      it('rejects if the evaluation throws', async () => {
+        sendDebuggerCommand.withArgs('Runtime.evaluate').resolves({ result: { type: 'object' }, exceptionDetails: { text: 'Uncaught' } })
+
+        await expect(onRequest('activate:aut:frame', {})).rejects.toThrow('Unable to activate the AUT frame: Uncaught')
+      })
+
+      describe('when the frame was activated before', () => {
+        beforeEach(async () => {
+          sendDebuggerCommand.withArgs('Runtime.evaluate').resolves({ result: { type: 'undefined' } })
+
+          await onRequest('activate:aut:frame', {})
+        })
+
+        it('evaluates in the world it made instead of making another', async () => {
+          await onRequest('activate:aut:frame', {})
+
+          expect(sendDebuggerCommand.withArgs('Page.createIsolatedWorld').calls).toHaveLength(1)
+          expect(sendDebuggerCommand.withArgs('Runtime.evaluate', { expression: 'void 0', contextId: 456, userGesture: true }).calls).toHaveLength(2)
+        })
+
+        it('makes another once Chromium clears every context', async () => {
+          sendDebuggerCommand.withArgs('Page.createIsolatedWorld').resolves({ executionContextId: 789 })
+
+          onFn.withArgs('Runtime.executionContextsCleared').yield()
+
+          await onRequest('activate:aut:frame', {})
+
+          expect(sendDebuggerCommand.withArgs('Page.createIsolatedWorld').calls).toHaveLength(2)
+        })
+
+        it('makes another once Chromium reports the world destroyed', async () => {
+          sendDebuggerCommand.withArgs('Page.createIsolatedWorld').resolves({ executionContextId: 789 })
+
+          onFn.withArgs('Runtime.executionContextDestroyed').yield({ executionContextId: 456, executionContextUniqueId: 'unique-456' })
+
+          await onRequest('activate:aut:frame', {})
+
+          expect(sendDebuggerCommand.withArgs('Page.createIsolatedWorld').calls).toHaveLength(2)
+          expectCalledWith(sendDebuggerCommand, 'Runtime.evaluate', { expression: 'void 0', contextId: 789, userGesture: true })
+        })
+
+        it('makes another once the frame\'s document has gone and taken the world with it', async () => {
+          sendDebuggerCommand.withArgs('Runtime.evaluate', { expression: 'void 0', contextId: 456, userGesture: true }).rejects(new Error('Cannot find context with specified id'))
+          sendDebuggerCommand.withArgs('Page.createIsolatedWorld').resolves({ executionContextId: 789 })
+          sendDebuggerCommand.withArgs('Runtime.evaluate', { expression: 'void 0', contextId: 789, userGesture: true }).resolves({ result: { type: 'undefined' } })
+
+          await onRequest('activate:aut:frame', {})
+
+          expect(sendDebuggerCommand.withArgs('Page.createIsolatedWorld').calls).toHaveLength(2)
+          expectCalledWith(sendDebuggerCommand, 'Runtime.evaluate', { expression: 'void 0', contextId: 789, userGesture: true })
+        })
+      })
+    })
+
     describe('.onBeforeUnloadDialogOpening', () => {
       const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
       const dialog = { url: 'http://localhost:3500/fixtures/dom.html', message: '', hasBrowserHandler: true }

@@ -27,6 +27,7 @@ import { cdpGetUrl } from '../../automation/commands/get_url'
 import { cdpReloadFrame } from '../../automation/commands/reload_frame'
 import { cdpNavigateHistory } from '../../automation/commands/navigate_history'
 import { cdpGetFrameTitle } from '../../automation/commands/get_frame_title'
+import { cdpActivateFrame } from '../../automation/commands/user_activation'
 import { CdpRemoteAgent, CdpRemoteTabs, RemoteTabs, tabsNotSupported } from '../../automation/commands/remote_agent'
 import { RemoteVisit } from '../../automation/commands/remote_visit'
 import { RemotePageHooks } from '../../automation/commands/remote_page_hooks'
@@ -102,6 +103,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private autFrameNavigatedListener: ((url: string) => void) | undefined
   private cachedDataUrlRequestIds: Set<string> = new Set()
   private executionContexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription> = new Map()
+  private activationWorlds: Map<Protocol.Page.FrameId, Protocol.Runtime.ExecutionContextId> = new Map()
   private remoteAgent: CdpRemoteAgent
   private remoteTabs: RemoteTabs | undefined
   private remoteVisit: RemoteVisit
@@ -121,6 +123,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
     onFn('Runtime.executionContextCreated', this.onExecutionContextCreated)
     onFn('Runtime.executionContextDestroyed', this.onExecutionContextDestroyed)
+    onFn('Runtime.executionContextsCleared', this.onExecutionContextsCleared)
 
     onFn('Page.javascriptDialogOpening', this.onBeforeUnloadDialogOpening)
 
@@ -515,6 +518,18 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     if (this.executionContexts.has(event.executionContextId)) {
       this.executionContexts.delete(event.executionContextId)
     }
+
+    for (const [frameId, contextId] of this.activationWorlds) {
+      if (contextId === event.executionContextId) {
+        this.activationWorlds.delete(frameId)
+      }
+    }
+  }
+
+  // Chromium clears every context when the top frame navigates, taking the isolated
+  // worlds with them
+  private onExecutionContextsCleared = () => {
+    this.activationWorlds.clear()
   }
 
   // A page with sticky user activation can open a "Leave site?" dialog from a `beforeunload`
@@ -955,6 +970,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         return cdpNavigateHistory(this.sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame(), data.historyNumber)
       case 'get:aut:title':
         return cdpGetFrameTitle(this.sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame())
+      case 'activate:aut:frame':
+        return cdpActivateFrame(this.sendDebuggerCommandFn, this.activationWorlds, await this._getAutFrame())
       case 'remote:agent':
       {
         const request: RemoteAgentRequest = data
