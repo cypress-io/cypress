@@ -1,3 +1,4 @@
+import type { Agent } from 'http'
 import ws from 'ws'
 import HttpsProxyAgent from 'https-proxy-agent'
 import evilDns from 'evil-dns'
@@ -12,7 +13,6 @@ import * as config from '../../lib/config'
 import { ServerBase } from '../../lib/server-base'
 import { SocketE2E } from '../../lib/socket-e2e'
 import { Automation } from '../../lib/automation'
-import { createRoutes } from '../../lib/routes'
 import { clearCtx, getCtx, makeDataContext, setCtx } from '../../lib/makeDataContext'
 import { GracefulExit } from '../../lib/util/graceful-exit'
 
@@ -29,6 +29,12 @@ const wsPort = 20000
 const wssPort = 8443
 
 const originalEnv = { ...process.env }
+
+// Safe because ws and engine.io-client only hand the agent to http(s).request,
+// which agent-base agents like this one are built for. https-proxy-agent's own
+// typings declare an https.Agent, which @types/node rejects where ws expects an
+// http.Agent.
+const createProxyAgent = (opts: ConstructorParameters<typeof HttpsProxyAgent>[0]) => new HttpsProxyAgent(opts) as Agent
 
 let ctx
 
@@ -79,7 +85,6 @@ describe('Web Sockets', () => {
 
     await server.open(cfg, {
       SocketCtor: SocketE2E,
-      createRoutes,
       testingType: 'e2e',
       getCurrentBrowser: () => null,
     })
@@ -116,7 +121,7 @@ describe('Web Sockets', () => {
 
   describe('proxying external websocket requests', () => {
     it('sends back ECONNRESET when error upgrading', async () => {
-      const agent = new HttpsProxyAgent(`http://localhost:${cyPort}`)
+      const agent = createProxyAgent(`http://localhost:${cyPort}`)
 
       server.remoteStates.set(`http://localhost:${otherPort}`)
 
@@ -133,8 +138,7 @@ describe('Web Sockets', () => {
     })
 
     it('proxies https messages', async () => {
-      const agent = new HttpsProxyAgent(`http://localhost:${cyPort}`, {
-      })
+      const agent = createProxyAgent(`http://localhost:${cyPort}`)
 
       wss.on('connection', (c) => {
         return c.on('message', (msg) => {
@@ -160,7 +164,7 @@ describe('Web Sockets', () => {
 
     it('proxies http messages through http proxy', async () => {
       // force node into legit proxy mode like a browser
-      const agent = new HttpsProxyAgent(`http://localhost:${cyPort}`)
+      const agent = createProxyAgent(`http://localhost:${cyPort}`)
 
       server.remoteStates.set(`http://localhost:${wsPort}`)
 
@@ -187,7 +191,7 @@ describe('Web Sockets', () => {
 
     it('proxies https messages through http', async () => {
       // force node into legit proxy mode like a browser
-      const agent = new HttpsProxyAgent({
+      const agent = createProxyAgent({
         host: 'localhost',
         port: cyPort,
         rejectUnauthorized: false,
@@ -227,7 +231,7 @@ describe('Web Sockets', () => {
       evilDns.add('ws.foobar.com', '127.0.0.1')
 
       // force node into legit proxy mode like a browser
-      const agent = new HttpsProxyAgent({
+      const agent = createProxyAgent({
         host: 'localhost',
         port: cyPort,
         rejectUnauthorized: false,
@@ -266,6 +270,7 @@ describe('Web Sockets', () => {
         cyNamespace: cfg.namespace,
         cookieNamespace: cfg.socketIoCookie,
         screenshotsFolder: cfg.screenshotsFolder,
+        onServiceWorkerClientEvent: vi.fn(),
       })
 
       return server.startWebsockets(automation, cfg, {})
@@ -275,14 +280,16 @@ describe('Web Sockets', () => {
       describe('behind Cy proxy', () => {
         beforeEach(async () => {
           // force node into legit proxy mode like a browser
-          const agent = new HttpsProxyAgent(`http://localhost:${cyPort}`)
+          const agent = createProxyAgent(`http://localhost:${cyPort}`)
 
           if (beforeFn != null) {
             beforeFn()
           }
 
           wsClient = socketIo.client(wsUrl || cfg.proxyUrl, {
-            agent,
+            // Safe because engine.io-client hands `agent` to ws in Node. It types the
+            // option as string | boolean only so browser-only builds keep compiling.
+            agent: agent as unknown as boolean,
             path: cfg.socketIoRoute,
             transports: ['websocket'],
             rejectUnauthorized: false,
@@ -381,13 +388,14 @@ describe('Web Sockets', () => {
         cyNamespace: cfg.namespace,
         cookieNamespace: cfg.socketIoCookie,
         screenshotsFolder: cfg.screenshotsFolder,
+        onServiceWorkerClientEvent: vi.fn(),
       })
 
       return server.startWebsockets(automation, cfg, {})
     })
 
     const openGraphqlWs = (origin?: string): Promise<{ opened: boolean, statusCode?: number }> => {
-      const agent = new HttpsProxyAgent(`http://localhost:${cyPort}`)
+      const agent = createProxyAgent(`http://localhost:${cyPort}`)
       const headers: Record<string, string> = {}
 
       if (origin !== undefined) {
