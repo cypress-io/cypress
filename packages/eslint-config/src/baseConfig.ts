@@ -251,8 +251,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
 
-      'cypress/unsafe-to-chain-command': 'off',
-
       // noisy, and not that helpful at this point. Maybe down the line we can
       // enable it.
       'import-x/default': 'warn',
@@ -267,6 +265,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       'cypress/no-async-tests': 'off',
       'cypress/no-assigning-return-values': 'off',
+      'cypress/unsafe-to-chain-command': 'off',
     },
   },
 
