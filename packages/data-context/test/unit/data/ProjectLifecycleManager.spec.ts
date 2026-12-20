@@ -1026,6 +1026,38 @@ describe('ProjectLifecycleManager', () => {
         messageMarkdown: expect.stringContaining(projectRoot),
       })
     })
+
+    it('leaves the working directory and current project unchanged for a bad root', async () => {
+      const cwdBefore = process.cwd()
+      const currentProjectBefore = ctx.coreData.currentProject
+
+      await expect(ctx.lifecycleManager.setCurrentProject(path.join(tmpDir, 'missing-project'))).rejects.toMatchObject({
+        type: 'NO_PROJECT_FOUND_AT_PROJECT_ROOT',
+      })
+
+      expect(process.cwd()).toBe(cwdBefore)
+      expect(ctx.coreData.currentProject).toBe(currentProjectBefore)
+      expect(ctx.lifecycleManager.projectRoot).toBe('foo')
+    })
+
+    it('changes into a project root that is a directory', async () => {
+      ctx = createDataContext(undefined, 'run')
+
+      await ctx.lifecycleManager.setCurrentProject(tmpDir)
+
+      expect(await fs.realpath(process.cwd())).toBe(await fs.realpath(tmpDir))
+      expect(ctx.lifecycleManager.projectRoot).toBe(tmpDir)
+      expect(ctx.coreData.currentProject).toBe(tmpDir)
+    })
+
+    it('throws NO_PROJECT_FOUND_AT_PROJECT_ROOT from the constructor for a --project that does not exist', () => {
+      const projectRoot = path.join(tmpDir, 'missing-project')
+
+      expect(() => createTestDataContext('run', { projectRoot })).toThrow(expect.objectContaining({
+        type: 'NO_PROJECT_FOUND_AT_PROJECT_ROOT',
+        messageMarkdown: expect.stringContaining(projectRoot),
+      }))
+    })
   })
 
   describe('#refreshMetaState', () => {
@@ -1045,6 +1077,37 @@ describe('ProjectLifecycleManager', () => {
 
     afterEach(async () => {
       await fs.remove(tmpDir).catch(() => {})
+    })
+
+    it('detects ES modules from "type": "module" in package.json', async () => {
+      await fs.writeJson(path.join(tmpDir, 'package.json'), { name: 'storefront-web', version: '1.4.0', type: 'module' })
+
+      const metaState = ctx.lifecycleManager.refreshMetaState()
+
+      expect(metaState.isProjectUsingESModules).toBe(true)
+    })
+
+    it('does not detect ES modules from a package.json without "type": "module"', async () => {
+      await fs.writeJson(path.join(tmpDir, 'package.json'), { name: 'storefront-web', version: '1.4.0', type: 'commonjs' })
+
+      const metaState = ctx.lifecycleManager.refreshMetaState()
+
+      expect(metaState.isProjectUsingESModules).toBe(false)
+    })
+
+    it.each([
+      ['missing', null],
+      ['malformed', '{ "name": "storefront-web",\n'],
+    ])('falls back to the defaults when package.json is %s', async (_description, contents) => {
+      if (contents !== null) {
+        await fs.writeFile(path.join(tmpDir, 'package.json'), contents)
+      }
+
+      const metaState = ctx.lifecycleManager.refreshMetaState()
+
+      expect(metaState.isProjectUsingESModules).toBe(false)
+      expect(metaState.isUsingTypeScript).toBe(false)
+      expect(ctx.lifecycleManager.configFilePath).toEqual(path.join(tmpDir, 'cypress.config.js'))
     })
 
     it.each(['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'])('detects cypress.config.%s without --config-file', async (extension) => {
