@@ -8,11 +8,13 @@ const pkg = require('@packages/root')
 
 const isWindows = Cypress.platform === 'win32'
 
-beforeEach(() => {
+const freezeDate = () => {
   cy.clock(Date.UTC(2021, 9, 30), ['Date'])
-})
+}
 
 describe('App Top Nav Workflows', () => {
+  beforeEach(freezeDate)
+
   beforeEach(() => {
     cy.scaffoldProject('launchpad')
   })
@@ -877,6 +879,8 @@ describe('App Top Nav Workflows', () => {
 })
 
 describe('Growth Prompts Can Open Automatically', () => {
+  beforeEach(freezeDate)
+
   beforeEach(() => {
     cy.clock(1609891200000)
     cy.scaffoldProject('launchpad')

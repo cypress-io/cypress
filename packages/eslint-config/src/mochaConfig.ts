@@ -21,13 +21,13 @@ export const mochaConfig: Linter.Config[] = [
     rules: {
       ...recommended.rules,
       'mocha/no-exclusive-tests': 'error',
+      'mocha/no-root-hooks': 'error',
       // rules that are gold standard, but have many violations. The ones set to
       // `off` here should be re-enabled once their violations are fixed; that
       // work is tracked in https://github.com/cypress-io/cypress/issues/35250
       'mocha/no-mocha-arrows': 'off',
       'mocha/no-setup-in-suite': 'off',
       'mocha/max-top-level-suites': 'off',
-      'mocha/no-root-hooks': 'off',
       'mocha/no-top-level-tests': 'off',
       'mocha/no-pending-tests': 'off',
       // no-async-in-sync-tests reads Cypress command chains as unawaited

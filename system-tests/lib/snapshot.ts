@@ -24,6 +24,7 @@ let unnamedCount = 0
 // overwrite each other's snapshot.
 const keyOwners = new Map<string, Map<string, string>>()
 
+/* eslint-disable mocha/no-root-hooks -- harness hook: runs around every system test */
 beforeEach(function () {
   currentTest = this.currentTest
   unnamedCount = 0
@@ -47,6 +48,7 @@ beforeEach(function () {
 afterEach(function () {
   currentTest = undefined
 })
+/* eslint-enable mocha/no-root-hooks */
 
 const isTruthyEnv = (name: string) => Boolean(process.env[name])
 
