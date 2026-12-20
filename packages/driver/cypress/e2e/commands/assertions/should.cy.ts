@@ -117,7 +117,7 @@ describe('src/cy/commands/assertions', () => {
         cy.$$('div:first').attr('id', 'bar')
       }))
 
-      cy.get('div:first').should('have.class', 'foo').debug().and('have.id', 'bar')
+      cy.get('div:first').should('have.class', 'foo').debug().should('have.id', 'bar')
     })
 
     it('skips over aliasing', () => {
@@ -129,7 +129,7 @@ describe('src/cy/commands/assertions', () => {
         cy.$$('div:first').attr('id', 'bar')
       }))
 
-      cy.get('div:first').as('div').should('have.class', 'foo').debug().and('have.id', 'bar')
+      cy.get('div:first').as('div').should('have.class', 'foo').debug().should('have.id', 'bar')
     })
 
     it('can change the subject', () => {
