@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'events'
-import fs from 'fs'
 import { CypressCTWebpackPlugin } from '../src/CypressCTWebpackPlugin'
 
 type SpecWithRelativeRoot = Cypress.Spec & { specFileExtension: string, relativeToCommonRoot: string }
@@ -24,12 +23,9 @@ const spec = (fileName: string): SpecWithRelativeRoot => {
 // so each event carries fresh objects even when the list is unchanged.
 const overIpc = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 
-const createPlugin = (
-  files: Cypress.Spec[],
-  { watching, inputFileSystemHasUtimes = true }: { watching?: { invalidate: () => void }, inputFileSystemHasUtimes?: boolean } = {},
-) => {
+const createPlugin = (files: Cypress.Spec[]) => {
   const devServerEvents = new EventEmitter()
-  const utimes = vi.fn((_path: string, _atime: Date, _mtime: Date, callback: (err?: Error) => void) => callback())
+  const watching = { invalidate: vi.fn() }
   let onCompilation!: (compilation: object) => void
 
   const plugin = new CypressCTWebpackPlugin({
@@ -54,15 +50,13 @@ const createPlugin = (
     },
   })
 
-  const inputFileSystem = inputFileSystemHasUtimes ? { utimes } : {}
-
-  onCompilation({ inputFileSystem })
+  onCompilation({})
 
   const changeSpecs = (specs: Cypress.Spec[]) => {
     devServerEvents.emit('dev-server:specs:changed', { specs: overIpc(specs) })
   }
 
-  return { changeSpecs, utimes, inputFileSystem }
+  return { changeSpecs, invalidate: watching.invalidate }
 }
 
 describe('CypressCTWebpackPlugin onSpecsChange', () => {
@@ -70,25 +64,21 @@ describe('CypressCTWebpackPlugin onSpecsChange', () => {
   const modal = spec('Modal')
   const tooltip = spec('Tooltip')
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('skips the recompile when the same specs arrive as new objects', () => {
-    const { changeSpecs, utimes } = createPlugin(overIpc([button, modal]))
+    const { changeSpecs, invalidate } = createPlugin(overIpc([button, modal]))
 
     changeSpecs([button, modal])
 
-    expect(utimes).not.toHaveBeenCalled()
+    expect(invalidate).not.toHaveBeenCalled()
   })
 
   it('skips the recompile when the list matches the one from the previous change', () => {
-    const { changeSpecs, utimes } = createPlugin(overIpc([button]))
+    const { changeSpecs, invalidate } = createPlugin(overIpc([button]))
 
     changeSpecs([button, modal])
     changeSpecs([button, modal])
 
-    expect(utimes).toHaveBeenCalledTimes(1)
+    expect(invalidate).toHaveBeenCalledOnce()
   })
 
   it.each([
@@ -97,58 +87,18 @@ describe('CypressCTWebpackPlugin onSpecsChange', () => {
     { title: 'removed', specs: [button] },
     { title: 'replaced', specs: [button, tooltip] },
   ])('recompiles when specs are $title', ({ specs }) => {
-    const { changeSpecs, utimes } = createPlugin(overIpc([button, modal]))
+    const { changeSpecs, invalidate } = createPlugin(overIpc([button, modal]))
 
     changeSpecs(specs)
 
-    expect(utimes).toHaveBeenCalledOnce()
-    expect(utimes).toHaveBeenCalledWith('/Users/janelane/app/cypress/support/component-index.html', expect.any(Date), expect.any(Date), expect.any(Function))
-  })
-
-  it('calls utimes with the input file system as `this`', () => {
-    const { changeSpecs, utimes, inputFileSystem } = createPlugin(overIpc([button]))
-
-    changeSpecs([button, modal])
-
-    expect(utimes).toHaveBeenCalledOnce()
-    expect(utimes.mock.contexts[0]).toBe(inputFileSystem)
-  })
-
-  it('touches the component index through fs when the input file system has no utimes', () => {
-    const fsUtimes = vi.spyOn(fs.promises, 'utimes').mockResolvedValue()
-    const { changeSpecs, utimes } = createPlugin(overIpc([button]), { inputFileSystemHasUtimes: false })
-
-    changeSpecs([button, modal])
-
-    expect(utimes).not.toHaveBeenCalled()
-    expect(fsUtimes).toHaveBeenCalledOnce()
-    expect(fsUtimes).toHaveBeenCalledWith('/Users/janelane/app/cypress/support/component-index.html', expect.any(Date), expect.any(Date))
+    expect(invalidate).toHaveBeenCalledOnce()
   })
 
   it('recompiles when a field of a spec changes', () => {
-    const { changeSpecs, utimes } = createPlugin(overIpc([button]))
+    const { changeSpecs, invalidate } = createPlugin(overIpc([button]))
 
     changeSpecs([{ ...button, relativeToCommonRoot: 'components/Button.cy.tsx' }])
 
-    expect(utimes).toHaveBeenCalledOnce()
-  })
-
-  it('invalidates the watcher instead of touching the component index when webpack is watching', () => {
-    const watching = { invalidate: vi.fn() }
-    const { changeSpecs, utimes } = createPlugin(overIpc([button]), { watching })
-
-    changeSpecs([button, modal])
-
-    expect(watching.invalidate).toHaveBeenCalledOnce()
-    expect(utimes).not.toHaveBeenCalled()
-  })
-
-  it('leaves the watcher alone when the same specs arrive as new objects', () => {
-    const watching = { invalidate: vi.fn() }
-    const { changeSpecs } = createPlugin(overIpc([button, modal]), { watching })
-
-    changeSpecs([button, modal])
-
-    expect(watching.invalidate).not.toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledOnce()
   })
 })
