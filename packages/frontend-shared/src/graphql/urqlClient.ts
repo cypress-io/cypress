@@ -25,7 +25,7 @@ import { initializeGlobalSubscriptions } from './urqlGlobalSubscriptions'
 import type { GlobalSubscriptions_PushFragmentSubscription } from '../generated/graphql'
 
 export function showError (error: unknown) {
-  // eslint-disable-next-line
+  // eslint-disable-next-line no-console -- surfaces GraphQL errors in the browser's devtools console
   console.error(error)
 }
 
