@@ -68,7 +68,6 @@ describe('lib/config', () => {
       projectRoot = '/_test-output/path/to/project'
 
       vi.spyOn(process, 'chdir').mockImplementation(() => {})
-      vi.spyOn(ctx.lifecycleManager, 'verifyProjectRoot').mockReturnValue(undefined)
 
       await ctx.lifecycleManager.setCurrentProject(projectRoot)
       ctx.lifecycleManager.setCurrentTestingType('e2e')

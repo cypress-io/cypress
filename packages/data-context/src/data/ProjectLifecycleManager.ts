@@ -587,7 +587,12 @@ export class ProjectLifecycleManager {
   }
 
   private _setCurrentProject (projectRoot: string) {
-    process.chdir(projectRoot)
+    // chdir fails on a missing path or a file, so it doubles as the project root check
+    try {
+      process.chdir(projectRoot)
+    } catch {
+      throw getError('NO_PROJECT_FOUND_AT_PROJECT_ROOT', projectRoot)
+    }
 
     this._projectRoot = projectRoot
     this._initializedProject = undefined
@@ -628,8 +633,6 @@ export class ProjectLifecycleManager {
     })
 
     this.ctx.clearLoadError()
-
-    this.verifyProjectRoot(projectRoot)
 
     if (this.readyToInitialize(this._projectRoot)) {
       this._configManager.initializeConfig().catch(this.onLoadError)
@@ -800,8 +803,7 @@ export class ProjectLifecycleManager {
     }
 
     try {
-      // TODO: convert to async FS method
-      // eslint-disable-next-line no-restricted-syntax
+      // eslint-disable-next-line no-restricted-syntax -- the constructor reaches this through _setCurrentProject and can't await
       const pkgJson = this.ctx.fs.readJsonSync(this._pathToFile('package.json'))
 
       if (pkgJson.type === 'module') {
@@ -866,18 +868,6 @@ export class ProjectLifecycleManager {
 
   private _pathToFile (file: string) {
     return path.isAbsolute(file) ? file : path.join(this.projectRoot, file)
-  }
-
-  private verifyProjectRoot (root: string) {
-    try {
-      // TODO: convert to async fs call
-      // eslint-disable-next-line no-restricted-syntax
-      if (!fs.statSync(root).isDirectory()) {
-        throw new Error('NOT DIRECTORY')
-      }
-    } catch (err) {
-      throw getError('NO_PROJECT_FOUND_AT_PROJECT_ROOT', this.projectRoot)
-    }
   }
 
   async destroy () {

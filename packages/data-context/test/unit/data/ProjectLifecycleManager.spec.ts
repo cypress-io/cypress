@@ -996,6 +996,38 @@ describe('ProjectLifecycleManager', () => {
     })
   })
 
+  describe('#setCurrentProject', () => {
+    let tmpDir: string
+
+    beforeEach(async () => {
+      tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cy-plm-root-'))
+    })
+
+    afterEach(async () => {
+      await fs.remove(tmpDir).catch(() => {})
+    })
+
+    it('throws NO_PROJECT_FOUND_AT_PROJECT_ROOT for a path that does not exist', async () => {
+      const projectRoot = path.join(tmpDir, 'missing-project')
+
+      await expect(ctx.lifecycleManager.setCurrentProject(projectRoot)).rejects.toMatchObject({
+        type: 'NO_PROJECT_FOUND_AT_PROJECT_ROOT',
+        messageMarkdown: expect.stringContaining(projectRoot),
+      })
+    })
+
+    it('throws NO_PROJECT_FOUND_AT_PROJECT_ROOT for a path that is a file', async () => {
+      const projectRoot = path.join(tmpDir, 'package.json')
+
+      await fs.writeFile(projectRoot, '{}\n')
+
+      await expect(ctx.lifecycleManager.setCurrentProject(projectRoot)).rejects.toMatchObject({
+        type: 'NO_PROJECT_FOUND_AT_PROJECT_ROOT',
+        messageMarkdown: expect.stringContaining(projectRoot),
+      })
+    })
+  })
+
   describe('#refreshMetaState', () => {
     let tmpDir: string
 
