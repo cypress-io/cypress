@@ -30,9 +30,10 @@ const wssPort = 8443
 
 const originalEnv = { ...process.env }
 
-// Safe because ws and engine.io-client only pass the agent on to http(s).request,
-// which accepts it. Its hand-written types claim an https.Agent, which
-// @types/node no longer accepts where ws expects an http.Agent.
+// Safe because ws and engine.io-client only hand the agent to http(s).request,
+// which agent-base agents like this one are built for. https-proxy-agent's own
+// typings declare an https.Agent, which @types/node rejects where ws expects an
+// http.Agent.
 const createProxyAgent = (opts: ConstructorParameters<typeof HttpsProxyAgent>[0]) => new HttpsProxyAgent(opts) as Agent
 
 let ctx
