@@ -41,7 +41,7 @@ A change to the driver, the runner's injection scripts, the proxy, or browser au
 | | Commands |
 | --- | --- |
 | **Work** | `cy.get` (including `includeShadowDom`), `.find`, `.eq`, `.contains` (including `includeShadowDom`), every other traversal (`.first`, `.last`, `.filter`, `.not`, `.children`, `.parent`, `.parents`, `.parentsUntil`, `.closest`, `.siblings`, `.next`, `.nextAll`, `.nextUntil`, `.prev`, `.prevAll`, `.prevUntil`), `.shadow`, `.frame`, `cy.tab`, `cy.root`, `cy.focused`, `cy.document`, `cy.getByRole`, `cy.getByText`, `cy.getByLabelText`, aliases (`.as` / `cy.get('@alias')`), `.should`, `.then`, `.each`, `.within`, `.its`, `.invoke`, `.click`, `.dblclick`, `.rightclick`, `.type`, `.clear`, `.check`, `.uncheck`, `.select`, `.selectFile`, `.focus`, `.blur`, `.submit`, `.trigger`, `.scrollIntoView`, `.scrollTo` (an element or the window), `cy.visit`, `cy.reload`, `cy.go`, `cy.url`, `cy.location`, `cy.hash`, `cy.title`, `cy.viewport`, `cy.session`, `cy.screenshot` and `.screenshot`, every cookie command, every storage command, `cy.press`, `cy.evaluate` |
-| **Not available** | `cy.origin` fails with an error: the experimental driver runs commands against a cross-origin AUT directly, so tests drop it and run its commands in place. `cy.prompt` fails with an error as soon as it's called, without waiting for its Cloud code to download: that code reads the AUT the way the legacy driver does, which a cross-origin AUT doesn't allow. Support is planned for a later release; until then, run `cy.prompt` tests with `experimentalDriver` off. |
+| **Not available** | `cy.origin` fails with an error: the experimental driver runs commands against a cross-origin AUT directly, so tests drop it and run its commands in place (see [`cy.origin`](#cyorigin)). `cy.prompt` fails with an error as soon as it's called, without waiting for its Cloud code to download: that code reads the AUT the way the legacy driver does, which a cross-origin AUT doesn't allow. Support is planned for a later release; until then, run `cy.prompt` tests with `experimentalDriver` off. |
 | **Limited** | `cy.window` yields a window locator, for `cy.stub` / `cy.spy` (see below). `.should` and `.and` can't take a callback when the subject is a locator. |
 
 Unchanged by the experimental driver, and so not probed: commands that never touch the AUT (`cy.request`, `cy.intercept`, `cy.wait`, `cy.task`, `cy.exec`, `cy.fixture`, `cy.readFile`, `cy.writeFile`, `cy.log`, `cy.wrap`, `.spread`, `cy.debug`, `cy.pause`), and limits WebKit already has with the legacy driver (`cy.press` and `cy.origin` aren't supported there).
@@ -275,6 +275,48 @@ cy.evaluate(() => window.store.state.cart.items.length).should('eq', 2)
 cy.evaluate(() => window.api.fetchProfile())
 ```
 
+## `cy.origin`
+
+`cy.origin()` fails with an error as soon as it's called, before its callback runs, so a suite written for the legacy driver fails at its first `cy.origin`. The experimental driver doesn't need it: commands already run against a cross-origin AUT, and a `cy.visit` to another origin only changes the AUT iframe. Remove the wrapper and run the commands inside it in place. What changes when they run in the spec instead of the legacy spec bridge:
+
+- **The commands can use the test's variables.** Legacy serializes the callback and runs it on that origin, so values come in through `args`. Without the wrapper, the commands close over the test's variables, and `args` goes away.
+- **The commands yield their usual subjects.** Legacy yields a serialized copy of the callback's last subject from `cy.origin`, and an element or window that can't be serialized throws when read. Without the wrapper, the last command's subject is yielded as it is, so an element comes back as a locator.
+- **Handlers apply beyond that origin.** A `cy.on` handler registered inside the callback, such as one for `uncaught:exception`, applied only to that origin, and a `Cypress.on` handler only to that origin's spec bridge. In the spec, `cy.on` applies to everything for the rest of the test, and `Cypress.on` for the rest of the run. Check the error or event in the handler if it should only cover that origin.
+- **Relative URLs resolve against `baseUrl`.** Inside `cy.origin`, a relative URL in `cy.visit` or `cy.request` resolves against the origin passed to `cy.origin`. In the spec it resolves against `baseUrl`, so a visit or request to the other origin needs its full URL.
+- **Code loaded with `Cypress.require`** (`experimentalOriginDependencies`) is imported in the spec, as any other module is.
+
+```js
+// before
+it('signs in through the identity provider', () => {
+  const user = { email: 'ada.lovelace@example.com', password: 'c0rrect-h0rse-battery' }
+
+  cy.visit('/')
+  cy.origin('https://auth.example.com', { args: { user } }, ({ user }) => {
+    const { fillLoginForm } = Cypress.require('../support/login')
+
+    cy.on('uncaught:exception', () => false)
+    cy.visit('/login')
+    fillLoginForm(user)
+    cy.get('.consent-scope').invoke('text')
+  }).should('eq', 'profile email')
+  cy.location('pathname').should('eq', '/dashboard')
+})
+
+// after
+import { fillLoginForm } from '../support/login'
+
+it('signs in through the identity provider', () => {
+  const user = { email: 'ada.lovelace@example.com', password: 'c0rrect-h0rse-battery' }
+
+  cy.visit('/')
+  cy.on('uncaught:exception', (err) => !err.message.includes('analytics is not defined'))
+  cy.visit('https://auth.example.com/login')
+  fillLoginForm(user)
+  cy.get('.consent-scope').should('have.text', 'profile email')
+  cy.location('pathname').should('eq', '/dashboard')
+})
+```
+
 ## Tabs
 
 - **`cy.tab(url?)`** drives a tab or popup the app opens; legacy can't drive another tab at all.
@@ -302,6 +344,27 @@ cy.evaluate(() => window.api.fetchProfile())
 - **The server answers every dialog straight away**, because an open dialog blocks the runner too when they share a renderer process: alerts and confirms are accepted, `beforeunload` is accepted, and prompts get `null`. Legacy leaves prompts as real, blocking dialogs.
 - **`window:alert`, `window:confirm` and `window:confirmed` fire afterwards**, as notifications. A `window:confirm` handler that returns `false` can't refuse the confirm; Cypress warns and suggests `cy.stub(win, 'confirm').returns(false)`, which replaces `confirm` so no dialog opens.
 - **Headed runs** briefly show the real dialog.
+
+To refuse a confirm, stub `window.confirm` to return `false` instead of returning `false` from a `window:confirm` handler. The stub replaces `confirm`, so no dialog opens and `window:confirm` doesn't fire: assert on the stub's calls rather than in a handler. Create the stub after `cy.visit`, and it works with both drivers; with the experimental driver, a stub created before `cy.visit` also applies to every page the AUT loads (see [`cy.stub` and `cy.spy`](#cystub-and-cyspy)).
+
+```js
+// before
+cy.visit('/projects/42')
+cy.on('window:confirm', (message) => {
+  expect(message).to.eq('Delete this project?')
+
+  return false
+})
+cy.get('.delete-project').click()
+cy.get('.project-title').should('exist')
+
+// after
+cy.visit('/projects/42')
+cy.window().then((win) => cy.stub(win, 'confirm').as('confirm').returns(false))
+cy.get('.delete-project').click()
+cy.get('@confirm').should('have.been.calledWith', 'Delete this project?')
+cy.get('.project-title').should('exist')
+```
 
 ## `cy.evaluate`
 
