@@ -398,10 +398,10 @@ describe('App: Specs', () => {
 
         cy.getByRole('dialog', { name: 'Create new spec', native: false }).within(() => {
           cy.findAllByTestId('card').eq(0)
-          .and('contain', 'Scaffold example specs')
+          .should('contain', 'Scaffold example specs')
 
           cy.findAllByTestId('card').eq(1)
-          .and('contain', 'Create new spec')
+          .should('contain', 'Create new spec')
         })
       })
 
@@ -411,10 +411,10 @@ describe('App: Specs', () => {
 
           cy.getByRole('dialog', { name: 'Create new spec', native: false }).within(() => {
             cy.findAllByTestId('card').eq(0)
-            .and('contain', 'Scaffold example specs')
+            .should('contain', 'Scaffold example specs')
 
             cy.findAllByTestId('card').eq(1)
-            .and('contain', 'Create new spec')
+            .should('contain', 'Create new spec')
             .click()
           })
 
@@ -470,7 +470,7 @@ describe('App: Specs', () => {
 
           cy.getByRole('button', { name: 'New spec' }).click()
           cy.findAllByTestId('card')
-          .and('contain', 'Create new spec')
+          .should('contain', 'Create new spec')
           .eq(1)
           .click()
 
@@ -492,10 +492,10 @@ describe('App: Specs', () => {
 
         cy.getByRole('dialog', { name: 'Create new spec', native: false }).within(() => {
           cy.findAllByTestId('card').eq(0)
-          .and('contain', 'Scaffold example specs')
+          .should('contain', 'Scaffold example specs')
 
           cy.findAllByTestId('card').eq(1)
-          .and('contain', 'Create new spec')
+          .should('contain', 'Create new spec')
           .click()
         })
 

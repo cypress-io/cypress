@@ -51,7 +51,7 @@ const createPlugin = (files: Cypress.Spec[]) => {
   })
 
   // beforeCompile skips filtering until webpack has created its first compilation
-  onCompilation({ inputFileSystem: { utimesSync: vi.fn() } })
+  onCompilation({})
 
   return {
     devServerEvents,

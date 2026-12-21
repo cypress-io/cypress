@@ -23,5 +23,12 @@ Internal mechanism belongs in code comments explaining *why*, not in help text.
 
 Every tap invocation reports itself once, on the way out, from `events.ts`: the command name, the names of the flags it parsed, the exit code, an error code, a duration, and the ids identifying the machine and Cloud user. Never the values — selectors, spec paths, test titles and project roots all travel in option values and error messages, so the payload is a fixed list of names and codes, and adding a field to it is a deliberate change to what Cypress collects.
 
-Setting `CYPRESS_DISABLE_GUEST_TELEMETRY` to any value turns that report off, and it is not a tap-only knob: it is the opt-out for everything Cypress collects without an account behind it. The paths that answer to it:
+Setting `CYPRESS_DISABLE_GUEST_TELEMETRY` to any value turns that report off, and it is not a tap-only knob: it is the opt-out for everything Cypress collects without an account behind it. To find the paths that answer to it, search for the variable outside tests, then for the importers of `isReportingDisabled`, the server helper in `packages/server/lib/cloud/reporting_disabled.ts` that the server's crash and error reports read it through:
+
+```bash
+git grep -n CYPRESS_DISABLE_GUEST_TELEMETRY -- ':!**/test/**'
+git grep -n isReportingDisabled -- packages/server/lib
+```
+
+A new collection path that runs without an account has to answer to it too.
 

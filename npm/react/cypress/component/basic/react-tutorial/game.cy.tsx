@@ -15,86 +15,88 @@ const BoardWrap = ({ squares, onPlay }: Pick<BoardProps, 'squares' | 'onPlay'>) 
   )
 }
 
-beforeEach(() => {
-  cy.viewport(400, 200)
-})
-
-it('renders empty Board', () => {
-  const squares = Array(9).fill(null)
-  const onPlay = cy.stub()
-
-  mount(<BoardWrap squares={squares} onPlay={onPlay} />)
-  cy.get('.board-row')
-  .eq(0)
-  .find('.square')
-  .eq(0)
-  .click()
-
-  cy.then(() => {
-    expect(onPlay).to.have.been.called
+describe('Game', () => {
+  beforeEach(() => {
+    cy.viewport(400, 200)
   })
-})
 
-it('renders Board with a few squares filled', () => {
-  const squares = Array(9).fill(null)
+  it('renders empty Board', () => {
+    const squares = Array(9).fill(null)
+    const onPlay = cy.stub()
 
-  squares[0] = 'X'
-  squares[1] = 'O'
-  mount(<BoardWrap squares={squares} onPlay={cy.stub()} />)
-  cy.get('.board-row')
-  .eq(0)
-  .find('.square')
-  .eq(0)
-  .should('have.text', 'X')
+    mount(<BoardWrap squares={squares} onPlay={onPlay} />)
+    cy.get('.board-row')
+    .eq(0)
+    .find('.square')
+    .eq(0)
+    .click()
 
-  cy.get('.board-row')
-  .eq(0)
-  .find('.square')
-  .eq(1)
-  .should('have.text', 'O')
-})
+    cy.then(() => {
+      expect(onPlay).to.have.been.called
+    })
+  })
 
-it('plays the game', () => {
-  mount(<Game />)
-  cy.contains('.game-board > .status', 'Next player: X').should('be.visible')
-  cy.get('.board-row')
-  .eq(0)
-  .find('.square')
-  .eq(0)
-  .click()
+  it('renders Board with a few squares filled', () => {
+    const squares = Array(9).fill(null)
 
-  cy.get('.board-row')
-  .eq(1)
-  .find('.square')
-  .eq(0)
-  .click()
+    squares[0] = 'X'
+    squares[1] = 'O'
+    mount(<BoardWrap squares={squares} onPlay={cy.stub()} />)
+    cy.get('.board-row')
+    .eq(0)
+    .find('.square')
+    .eq(0)
+    .should('have.text', 'X')
 
-  cy.get('.board-row')
-  .eq(0)
-  .find('.square')
-  .eq(1)
-  .click()
+    cy.get('.board-row')
+    .eq(0)
+    .find('.square')
+    .eq(1)
+    .should('have.text', 'O')
+  })
 
-  cy.get('.board-row')
-  .eq(1)
-  .find('.square')
-  .eq(1)
-  .click()
+  it('plays the game', () => {
+    mount(<Game />)
+    cy.contains('.game-board > .status', 'Next player: X').should('be.visible')
+    cy.get('.board-row')
+    .eq(0)
+    .find('.square')
+    .eq(0)
+    .click()
 
-  // X finishes the first row
-  cy.get('.board-row')
-  .eq(0)
-  .find('.square')
-  .eq(2)
-  .click()
+    cy.get('.board-row')
+    .eq(1)
+    .find('.square')
+    .eq(0)
+    .click()
 
-  cy.contains('.game-board > .status', 'Winner: X').should('be.visible')
-  // history of moves
-  cy.get('ol li')
-  .should('have.length', 6)
-  .first()
-  .should('have.text', 'Go to game start')
-  .click()
+    cy.get('.board-row')
+    .eq(0)
+    .find('.square')
+    .eq(1)
+    .click()
+
+    cy.get('.board-row')
+    .eq(1)
+    .find('.square')
+    .eq(1)
+    .click()
+
+    // X finishes the first row
+    cy.get('.board-row')
+    .eq(0)
+    .find('.square')
+    .eq(2)
+    .click()
+
+    cy.contains('.game-board > .status', 'Winner: X').should('be.visible')
+    // history of moves
+    cy.get('ol li')
+    .should('have.length', 6)
+    .first()
+    .should('have.text', 'Go to game start')
+    .click()
+  })
 })
 
 context('calculateWinner', () => {

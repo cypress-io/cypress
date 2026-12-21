@@ -1,15 +1,9 @@
-/* eslint-disable
-    no-console,
-*/
 import https from 'https'
 import { allowDestroy } from '@packages/network'
 import { options } from './certs'
 import type { IncomingMessage, ServerResponse } from 'http'
 
 const defaultOnRequest = function (req: IncomingMessage, res: ServerResponse) {
-  console.log('HTTPS SERVER REQUEST URL:', req.url)
-  console.log('HTTPS SERVER REQUEST HEADERS:', req.headers)
-
   res.setHeader('Content-Type', 'text/html')
   res.writeHead(200)
 
@@ -18,7 +12,7 @@ const defaultOnRequest = function (req: IncomingMessage, res: ServerResponse) {
 
 let servers: https.Server<typeof IncomingMessage, typeof ServerResponse>[] = []
 
-export const create = (onRequest: (req: IncomingMessage, res: ServerResponse) => void) => {
+export const create = (onRequest?: (req: IncomingMessage, res: ServerResponse) => void) => {
   return https.createServer(options, onRequest != null ? onRequest : defaultOnRequest)
 }
 
@@ -31,8 +25,6 @@ export const start = (port: number, onRequest?: (req: IncomingMessage, res: Serv
     servers.push(srv)
 
     srv.listen(port, () => {
-      console.log(`server listening on port: ${port}`)
-
       resolve(srv)
     })
   })

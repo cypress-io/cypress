@@ -14,9 +14,7 @@ yarn tsd          # build + run tsd type assertion tests
 
 ## Architecture
 
-- `src/index.ts` — public entry point; re-exports `mount` and types
-- `src/mount.ts` — core Vue 3 mounting logic (creates a Vue app instance inside the Cypress AUT iframe)
-- `src/types.ts` — shared TypeScript types for mount options
+- `src/index.ts` — public entry point; holds the Vue 3 `mount` logic and its option types
 - `src/shims-vue.d.ts` — TypeScript shim so `.vue` files can be imported
 
 ## Gotchas / Notes

@@ -104,7 +104,8 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
         cy.mount(() => (<Collapsible v-slots={{
           target: defaultTargetSlot,
           default: ({ toggle, open }) => (
-            <div data-testid="content"
+            <div
+              data-testid="content"
               onClick={toggle}
               class={open ? 'open' : 'not-open'}>
               Inner Content

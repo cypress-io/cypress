@@ -31,12 +31,13 @@ yarn workspace @packages/reporter cypress:run:ct -- --spec "<glob-pattern>"
 **Gotchas / Notes**
 
 - The reporter has no standalone build command; it is bundled via `@packages/runner`'s webpack build. Run `yarn workspace @packages/runner watch` to pick up reporter changes in the live app.
-- Tests have moved from `cypress/integration` to component tests (`*.cy.tsx` files colocated in `src/`).
+- Tests are e2e specs in `cypress/e2e/` and component tests (`*.cy.tsx` files colocated in `src/`).
 - The reporter uses MobX for state management — models in `src/runnables/`, `src/commands/`, etc. are observable.
 - The `browser` field in `package.json` points to `src/main.tsx`, meaning this package is consumed as a browser bundle, not a Node module.
 
 **Integration Points**
 
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/reporter'` outside this package.
+
 - Bundled into `@packages/runner` via webpack; changes here require rebuilding `@packages/runner`.
-- Consumes types from `@packages/types` and UI components from `@packages/frontend-shared` and `@packages/app`.
-- Driver events flow from `@packages/driver` into the reporter's event bus (`src/lib/events.ts`).
+- `@packages/app`'s event manager passes its `reporterBus` to the reporter as `runner`, and `events.listen()` in `src/lib/events.ts` subscribes to the driver events relayed on it.
