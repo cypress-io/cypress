@@ -16,7 +16,7 @@ export const getStartBundlePaths = (serverDir: string) => {
 
 const readCachedData = (cachePath: string) => {
   try {
-    // eslint-disable-next-line no-restricted-syntax
+    // eslint-disable-next-line no-restricted-syntax -- startup stays synchronous until start-cypress has appended Electron's switches
     return fs.readFileSync(cachePath)
   } catch {
     return undefined
@@ -31,8 +31,7 @@ const readCachedData = (cachePath: string) => {
 export const loadStartBundle = (serverDir: string): unknown => {
   const { bundlePath, cachePath } = getStartBundlePaths(serverDir)
   const writeCache = !!process.env.CYPRESS_INTERNAL_WRITE_START_BUNDLE_CACHE
-  // Synchronous on purpose: start-cypress appends Electron switches, which are ignored once the app is ready
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line no-restricted-syntax -- start-cypress appends Electron switches, which are ignored once the app is ready
   const bundleSource = fs.readFileSync(bundlePath, 'utf8')
   const cachedData = writeCache ? undefined : readCachedData(cachePath)
   // The wrapper sits on its own line so that lineOffset keeps stack positions in the bundle accurate
@@ -51,8 +50,7 @@ export const loadStartBundle = (serverDir: string): unknown => {
 
   if (writeCache) {
     process.once('exit', () => {
-      // 'exit' listeners must be synchronous
-      // eslint-disable-next-line no-restricted-syntax
+      // eslint-disable-next-line no-restricted-syntax -- 'exit' listeners must be synchronous
       fs.writeFileSync(cachePath, script.createCachedData())
     })
   }

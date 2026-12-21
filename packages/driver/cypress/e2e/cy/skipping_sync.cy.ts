@@ -27,46 +27,48 @@ Cypress.on('test:after:run', (attributes) => {
   }
 })
 
-beforeEach(() => {
-  // Set isInteractive to false to ensure that screenshots will be
-  // triggered in both run and open mode
-  // @ts-expect-error - isInteractive is not a test override, but the driver applies it at runtime
-  Cypress.config('isInteractive', false)
-})
-
-describe('generally skipped test', () => {
-  before(function () {
-    this.skip()
+describe('skipping tests', () => {
+  beforeEach(() => {
+    // Set isInteractive to false to ensure that screenshots will be
+    // triggered in both run and open mode
+    // @ts-expect-error - isInteractive is not a test override, but the driver applies it at runtime
+    Cypress.config('isInteractive', false)
   })
 
-  it('does not fail', function () {
-    expect(true).to.be.false
-  })
-})
+  describe('generally skipped test', () => {
+    before(function () {
+      this.skip()
+    })
 
-describe('individually skipped tests', () => {
-  it('does not fail when using this.skip', function () {
-    this.skip()
-    expect(true).to.be.false
-  })
-
-  // NOTE: We are skipping this test in order to test skip functionality
-  it.skip('does not fail when using it.skip', () => {
-    expect(true).to.be.false
-  })
-})
-
-describe('skipped test side effects', () => {
-  it('does not have a screenshot taken', () => {
-    expect(screenshotTaken).to.be.false
+    it('does not fail', function () {
+      expect(true).to.be.false
+    })
   })
 
-  it('does not fire failed event', () => {
-    expect(failedEventFired).to.be.false
+  describe('individually skipped tests', () => {
+    it('does not fail when using this.skip', function () {
+      this.skip()
+      expect(true).to.be.false
+    })
+
+    // NOTE: We are skipping this test in order to test skip functionality
+    it.skip('does not fail when using it.skip', () => {
+      expect(true).to.be.false
+    })
   })
 
-  it('does still mark all tests with the correct state', () => {
-    expect(pendingTests).to.have.length(3)
-    expect(passedTests).to.have.length(2)
+  describe('skipped test side effects', () => {
+    it('does not have a screenshot taken', () => {
+      expect(screenshotTaken).to.be.false
+    })
+
+    it('does not fire failed event', () => {
+      expect(failedEventFired).to.be.false
+    })
+
+    it('does still mark all tests with the correct state', () => {
+      expect(pendingTests).to.have.length(3)
+      expect(passedTests).to.have.length(2)
+    })
   })
 })

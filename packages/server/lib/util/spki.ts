@@ -44,11 +44,11 @@ function generateBundleFingerprints (pem: string, label: string): string[] {
 
 /**
  * Maps validated `trustedCertificates` entries to their SPKI fingerprints,
- * reading and parsing certs as needed. A read or parse failure throws a Cypress
- * error naming the offending entry. The result is deduped.
+ * reading and parsing certs as needed. A read or parse failure rejects with a
+ * Cypress error naming the offending entry. The result is deduped.
  */
-export function resolveTrustedCertificateFingerprints (entries: TrustedCertificateEntry[], projectRoot: string): string[] {
-  const fingerprints = entries.flatMap((entry, i) => {
+export async function resolveTrustedCertificateFingerprints (entries: TrustedCertificateEntry[], projectRoot: string): Promise<string[]> {
+  const fingerprints = await Promise.all(entries.map(async (entry, i) => {
     if ('spki' in entry) {
       return [entry.spki]
     }
@@ -61,14 +61,13 @@ export function resolveTrustedCertificateFingerprints (entries: TrustedCertifica
     let pem: string
 
     try {
-      // eslint-disable-next-line no-restricted-syntax
-      pem = fs.readFileSync(resolved, 'utf8')
+      pem = await fs.promises.readFile(resolved, 'utf8')
     } catch (err: any) {
       return errors.throwErr('TRUSTED_CERTIFICATES_LOAD_ERROR', entry.filePath, err)
     }
 
     return generateBundleFingerprints(pem, entry.filePath)
-  })
+  }))
 
-  return [...new Set(fingerprints)]
+  return [...new Set(fingerprints.flat())]
 }

@@ -141,7 +141,8 @@ describe('src/cy/commands/navigation', () => {
       cy
       .visit('/fixtures/generic.html')
       .get('#hashchange').click()
-      .then(() => {
+
+      cy.then(() => {
         cy.go('back')
         cy.go('forward')
         cy.get('#dimensions').click()

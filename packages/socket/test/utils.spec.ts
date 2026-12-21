@@ -52,6 +52,19 @@ describe('utils', () => {
     expect(decoded).toEqual(message)
   })
 
+  // https://github.com/cypress-io/cypress/issues/35779
+  it('preserves cycles and shared references in arrays with primitives and binary data', async () => {
+    const row: { id: number, self?: unknown } = { id: 1 }
+
+    row.self = row
+    const message = ['task', [row, 42, true, null, row, Buffer.from('payload')]]
+    const decoded = await decode(await encode(message, '/namespace'))
+
+    expect(decoded).toEqual(message)
+    expect(decoded[1][0].self).toBe(decoded[1][0])
+    expect(decoded[1][4]).toBe(decoded[1][0])
+  })
+
   // socket.io-parser 4.2.x defaults the Decoder's maxAttachments to 10 as part
   // of the GHSA-677m-j7p3-52f9 fix. Cypress's encode/decode helpers must lift
   // that cap so cy.request responses with many binary fields keep flowing.

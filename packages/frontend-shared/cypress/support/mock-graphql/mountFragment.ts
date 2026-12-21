@@ -195,6 +195,7 @@ export const registerMountFn = ({ plugins }: MountFnOptions = {}) => {
     return mountFragment(source, options, true)
   })
 
+  // eslint-disable-next-line mocha/no-root-hooks -- called from the component support files, so it applies to every spec
   beforeEach(() => {
     // clean all resolvers after each test
     mutationResolvers.clear()

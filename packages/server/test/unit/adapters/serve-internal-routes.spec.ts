@@ -460,7 +460,7 @@ describe('lib/adapters/serve-internal-routes', () => {
     }, next)
 
     expect(response.headers).toStrictEqual({ 'content-type': 'application/javascript' })
-    expect(response.body.toString()).toBe(source)
+    expect(response.body?.toString()).toBe(source)
   })
 
   it('drops content-encoding from an empty-body 304 without decoding', async () => {
@@ -484,7 +484,7 @@ describe('lib/adapters/serve-internal-routes', () => {
     // the cached entry being revalidated holds the identity bytes fulfilled
     // earlier, so the refreshed headers must not claim an encoding
     expect(response.headers).toStrictEqual({ etag: 'W/"80a-abc"' })
-    expect(response.body.length).toBe(0)
+    expect(response.body?.length).toBe(0)
   })
 
   describe('cypress-in-cypress inner (CYPRESS_INTERNAL_E2E_TESTING_SELF)', () => {
