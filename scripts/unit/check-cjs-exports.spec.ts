@@ -36,30 +36,40 @@ describe('check-cjs-exports', () => {
     it('reports nothing when the shape is unchanged', () => {
       const shape = { type: 'object', keys: ['getPathToE2E'] }
 
-      expect(diffShapes('@packages/example', shape, { ...shape })).toEqual([])
+      expect(diffShapes('@packages/example', shape, { ...shape })).toEqual({ breaking: [], additions: [] })
     })
 
-    it('names the keys a switch from `export =` to `export default` moves', () => {
-      expect(diffShapes('@packages/example', { type: 'object', keys: ['getPathToE2E'] }, { type: 'object', keys: ['default'] })).toEqual([
-        '@packages/example: export gained keys [default].',
-        '@packages/example: export lost keys [getPathToE2E].',
-      ])
+    it('fails on the key a switch from `export =` to `export default` loses', () => {
+      expect(diffShapes('@packages/example', { type: 'object', keys: ['getPathToE2E'] }, { type: 'object', keys: ['default'] })).toEqual({
+        breaking: ['@packages/example: export lost keys [getPathToE2E].'],
+        additions: ['@packages/example: new keys [default] aren\'t in the snapshot yet.'],
+      })
     })
 
-    it('reports a change of export type', () => {
-      expect(diffShapes('@cypress/webpack-preprocessor', { type: 'function', keys: ['__reset'] }, { type: 'object', keys: ['__reset'] })).toEqual([
-        '@cypress/webpack-preprocessor: export type changed from function to object.',
-      ])
+    it('fails on a change of export type', () => {
+      expect(diffShapes('@cypress/webpack-preprocessor', { type: 'function', keys: ['__reset'] }, { type: 'object', keys: ['__reset'] })).toEqual({
+        breaking: ['@cypress/webpack-preprocessor: export type changed from function to object.'],
+        additions: [],
+      })
     })
 
-    it('reports a package missing from the snapshot or from the tree', () => {
-      expect(diffShapes('@packages/icons', undefined, { type: 'object', keys: ['getPathToIcon'] })).toEqual([
-        '@packages/icons: not in the snapshot. Its CommonJS export has type object and keys [getPathToIcon].',
-      ])
+    it('only reports a new export, since no caller depends on it yet', () => {
+      expect(diffShapes('@packages/agent-info', { type: 'object', keys: ['detectAgent', 'isAgent'] }, { type: 'object', keys: ['detectAgent', 'isAgent', 'isAgentMode'] })).toEqual({
+        breaking: [],
+        additions: ['@packages/agent-info: new keys [isAgentMode] aren\'t in the snapshot yet.'],
+      })
+    })
 
-      expect(diffShapes('@packages/icons', { type: 'object', keys: ['getPathToIcon'] }, undefined)).toEqual([
-        '@packages/icons: in the snapshot, but its main entry is no longer CommonJS or the package is gone.',
-      ])
+    it('only reports a new package, but fails on one that left the tree', () => {
+      expect(diffShapes('@packages/icons', undefined, { type: 'object', keys: ['getPathToIcon'] })).toEqual({
+        breaking: [],
+        additions: ['@packages/icons: not in the snapshot yet.'],
+      })
+
+      expect(diffShapes('@packages/icons', { type: 'object', keys: ['getPathToIcon'] }, undefined)).toEqual({
+        breaking: ['@packages/icons: in the snapshot, but its main entry is no longer CommonJS or the package is gone.'],
+        additions: [],
+      })
     })
   })
 

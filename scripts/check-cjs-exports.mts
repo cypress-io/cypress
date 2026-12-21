@@ -1,5 +1,6 @@
 // Fails when the value a CommonJS caller gets from `require('<workspace package>')`
-// changes shape: its type, or its sorted own enumerable keys. Switching a
+// changes in a way that breaks callers: its type changes, or it loses one of
+// its own enumerable keys. New keys and new packages pass. Switching a
 // TypeScript entry from `export =` to `export default`, for example, turns a
 // function into `{ default }` and breaks every `require()` caller.
 //
@@ -51,33 +52,42 @@ export const describeShape = (value: unknown): Shape => {
   return { type, keys }
 }
 
-export const diffShapes = (name: string, expected: Shape | undefined, actual: Shape | undefined): string[] => {
+// A new key or a new package breaks no existing caller, so it's reported
+// rather than failed.
+export const diffShapes = (name: string, expected: Shape | undefined, actual: Shape | undefined) => {
+  const breaking: string[] = []
+  const additions: string[] = []
+
   if (!actual) {
-    return expected ? [`${name}: in the snapshot, but its main entry is no longer CommonJS or the package is gone.`] : []
+    if (expected) {
+      breaking.push(`${name}: in the snapshot, but its main entry is no longer CommonJS or the package is gone.`)
+    }
+
+    return { breaking, additions }
   }
 
   if (!expected) {
-    return [`${name}: not in the snapshot. Its CommonJS export has type ${actual.type} and keys [${actual.keys.join(', ')}].`]
-  }
+    additions.push(`${name}: not in the snapshot yet.`)
 
-  const problems: string[] = []
+    return { breaking, additions }
+  }
 
   if (expected.type !== actual.type) {
-    problems.push(`${name}: export type changed from ${expected.type} to ${actual.type}.`)
+    breaking.push(`${name}: export type changed from ${expected.type} to ${actual.type}.`)
   }
 
-  const added = actual.keys.filter((key) => !expected.keys.includes(key))
   const removed = expected.keys.filter((key) => !actual.keys.includes(key))
-
-  if (added.length) {
-    problems.push(`${name}: export gained keys [${added.join(', ')}].`)
-  }
+  const added = actual.keys.filter((key) => !expected.keys.includes(key))
 
   if (removed.length) {
-    problems.push(`${name}: export lost keys [${removed.join(', ')}].`)
+    breaking.push(`${name}: export lost keys [${removed.join(', ')}].`)
   }
 
-  return problems
+  if (added.length) {
+    additions.push(`${name}: new keys [${added.join(', ')}] aren't in the snapshot yet.`)
+  }
+
+  return { breaking, additions }
 }
 
 // A `.cjs` main, or a `.js` one in a package that isn't `"type": "module"`.
@@ -209,16 +219,23 @@ const main = async () => {
 
   const expected: Record<string, Shape> = JSON.parse(readFileSync(snapshotPath, 'utf8'))
   const names = [...new Set([...Object.keys(expected), ...Object.keys(shapes)])].sort()
-  const problems = names.flatMap((name) => diffShapes(name, expected[name], shapes[name]))
+  const diffs = names.map((name) => diffShapes(name, expected[name], shapes[name]))
+  const breaking = diffs.flatMap((diff) => diff.breaking)
+  const additions = diffs.flatMap((diff) => diff.additions)
+  const snapshot = path.relative(root, snapshotPath)
 
-  if (problems.length) {
-    process.stderr.write(`${problems.join('\n')}\n\nA CommonJS caller's require() now gets a different value. If that is intended, run \`yarn check-cjs-exports --update\` and commit ${path.relative(root, snapshotPath)}.\n`)
+  if (breaking.length) {
+    process.stderr.write(`${[...breaking, ...additions].join('\n')}\n\nA CommonJS caller's require() now gets a different value. If that is intended, run \`yarn check-cjs-exports --update\` and commit ${snapshot}.\n`)
     process.exitCode = 1
 
     return
   }
 
-  process.stdout.write(`The CommonJS export shapes of ${names.length} packages match ${path.relative(root, snapshotPath)}.\n`)
+  if (additions.length) {
+    process.stdout.write(`${additions.join('\n')}\nThey aren't protected until \`yarn check-cjs-exports --update\` adds them to ${snapshot}.\n`)
+  }
+
+  process.stdout.write(`No CommonJS export in ${snapshot} changed in a way that breaks callers.\n`)
 }
 
 if (process.argv[1] === scriptPath) {
