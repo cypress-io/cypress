@@ -772,6 +772,7 @@ export default {
       invalid_text: `${cmd('getByLabelText')} requires the label text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
       option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
       non_labelable_hint: 'A label with this text was found, but its `for` attribute points at a `<{{tag}}>`, which a label can\'t label. Only form controls such as `<input>`, `<select>` and `<textarea>` can have a label. To label a `<{{tag}}>`, give it an `aria-label` or `aria-labelledby` attribute instead.',
+      hidden_input_hint: 'A label with this text was found, but its `for` attribute points at an `<input type="hidden">`, which a label can\'t label because it isn\'t shown on the page. Point the label\'s `for` at the visible control instead. If that control isn\'t a form element, such as a `<div role="combobox">`, give it an `aria-labelledby` attribute with the label\'s `id`.',
       no_control_hint: 'A label with this text was found, but it isn\'t tied to a form control. Give the label a `for` attribute with the control\'s `id`, put the control inside the label, or point the control\'s `aria-labelledby` at the label\'s `id`.',
     },
   },

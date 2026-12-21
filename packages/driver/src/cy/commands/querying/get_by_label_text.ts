@@ -46,9 +46,14 @@ export const getNotFoundHint = (roots: GetByRoot[], text: Matcher, options: GetB
     return undefined
   }
 
-  return unlabelled.kind === 'non_labelable'
-    ? $errUtils.errByPath('get_by.getByLabelText.non_labelable_hint', { tag: unlabelled.tag }).message
-    : $errUtils.errByPath('get_by.getByLabelText.no_control_hint').message
+  switch (unlabelled.kind) {
+    case 'non_labelable':
+      return $errUtils.errByPath('get_by.getByLabelText.non_labelable_hint', { tag: unlabelled.tag }).message
+    case 'hidden_input':
+      return $errUtils.errByPath('get_by.getByLabelText.hidden_input_hint').message
+    default:
+      return $errUtils.errByPath('get_by.getByLabelText.no_control_hint').message
+  }
 }
 
 export function setUpGetByLabelText (command, Cypress, cy, text: unknown, userOptions: unknown) {

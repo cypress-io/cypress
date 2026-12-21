@@ -113,6 +113,8 @@ export const matchesLabelText = (element: Element, text: Matcher, { exact = true
 export type UnlabelledLabel =
   // a label whose `for` names an element that can't be labelled, such as a <section>
   | { kind: 'non_labelable', tag: string }
+  // a label whose `for` names an <input type="hidden">, the one input type that can't be labelled
+  | { kind: 'hidden_input' }
   // a label whose `for` names no element, or that has no `for` and no control inside it
   | { kind: 'no_control' }
 
@@ -127,7 +129,16 @@ export const findUnlabelledLabel = (roots: GetByRoot[], text: Matcher, { exact =
       const labelRoot = label.getRootNode()
       const target = label.htmlFor && isTreeRoot(labelRoot) ? labelRoot.getElementById(label.htmlFor) : null
 
-      return target ? { kind: 'non_labelable', tag: target.localName } : { kind: 'no_control' }
+      if (!target) {
+        return { kind: 'no_control' }
+      }
+
+      // `type` is checked as a property, not with instanceof, because the element belongs to the AUT's window
+      if (target.localName === 'input' && 'type' in target && target.type === 'hidden') {
+        return { kind: 'hidden_input' }
+      }
+
+      return { kind: 'non_labelable', tag: target.localName }
     }
   }
 

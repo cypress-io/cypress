@@ -123,6 +123,11 @@
       <section id="photos"></section>
 
       <label>Delivery notes</label>
+
+      <!-- a hidden input can't be labelled either -->
+      <label for="billing-region">Billing region</label>
+      <div role="combobox" tabindex="0">Ontario</div>
+      <input type="hidden" id="billing-region" name="billing-region" value="ON">
     </section>
 
     <section id="shadow">

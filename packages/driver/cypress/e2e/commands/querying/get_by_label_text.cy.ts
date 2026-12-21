@@ -361,6 +361,16 @@ describe('src/cy/commands/querying/get_by_label_text', () => {
       cy.getByLabelText('Photos')
     })
 
+    it('says when the label points at a hidden input', (done) => {
+      expectError('Expected to find an element with the label "Billing region", but never did.', done, (err) => {
+        expect(err.message).to.include('A label with this text was found, but its `for` attribute points at an `<input type="hidden">`, which a label can\'t label')
+        expect(err.message).to.include('give it an `aria-labelledby` attribute with the label\'s `id`')
+        expect(err.message).not.to.include('points at a `<input>`')
+      })
+
+      cy.getByLabelText('Billing region')
+    })
+
     it('says when the label isn\'t tied to a control', (done) => {
       expectError('Expected to find an element with the label "Delivery notes", but never did.', done, (err) => {
         expect(err.message).to.include('A label with this text was found, but it isn\'t tied to a form control.')
