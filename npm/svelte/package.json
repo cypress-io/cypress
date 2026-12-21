@@ -28,7 +28,7 @@
     "build": "rollup -c rollup.config.mjs",
     "postbuild": "node ../../scripts/sync-exported-npm-with-cli.js",
     "check-ts": "tsc --noEmit",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix"

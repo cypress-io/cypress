@@ -45,7 +45,7 @@
     "filter:specs": "PROJECT_NAME=filter-specs node ../../scripts/cypress.mts run --expose grep='Test 2',grepFilterSpecs=true --config specPattern='**/tags/*.cy.ts'",
     "grep": "PROJECT_NAME=grep node ../../scripts/cypress.mts run --config specPattern='**/grep-task.cy.ts'",
     "inverted": "PROJECT_NAME=inverted node ../../scripts/cypress.mts run --expose grep='-Test 2' --config specPattern='**/tags/*.cy.ts'",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "multiple-registrations": "PROJECT_NAME=multiple-registrations node ../../scripts/cypress.mts run --config specPattern='**/multiple-registrations.cy.ts'",
     "omit:specs": "PROJECT_NAME=omit-specs node ../../scripts/cypress.mts run --expose grep='Test 2',grepOmitFiltered=true --config specPattern='**/tags/*.cy.ts'",
     "or": "PROJECT_NAME=or node ../../scripts/cypress.mts run --expose grep='Test 1',grepTags='regression high' --config specPattern='**/tags/*.cy.ts'",

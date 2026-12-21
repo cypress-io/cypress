@@ -21,7 +21,7 @@
     "check-ts": "tsc --noEmit && tsc -p test/tsconfig.json",
     "cypress:open": "node ../../scripts/cypress.mts open --project . --component",
     "cypress:run": "node ../../scripts/cypress.mts run --project . --component",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "npm run test-unit && npm run cypress:run",
     "test-unit": "vitest run",
     "watch": "tsc -w"

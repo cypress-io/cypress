@@ -27,7 +27,7 @@
   "scripts": {
     "build": "tsc || echo 'built, with errors'",
     "check-ts": "tsc --noEmit",
-    "lint": "eslint . --no-warn-ignored",
+    "lint": "eslint --cache --cache-strategy content . --no-warn-ignored",
     "test": "vitest run",
     "test-debug": "vitest --inspect-brk --no-file-parallelism --test-timeout=0"
   },

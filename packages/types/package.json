@@ -23,7 +23,7 @@
     "build-prod": "yarn build",
     "check-ts": "tsc -p tsconfig.check.json",
     "clean": "rimraf cjs esm",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "vitest run",
     "watch": "yarn build:cjs --watch & yarn build:esm --watch"
   },

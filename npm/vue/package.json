@@ -31,7 +31,7 @@
     "check-ts": "yarn tsd && vue-tsc --noEmit && vue-tsc --noEmit -p cypress/tsconfig.json",
     "cy:open": "node ../../scripts/cypress.mts open --component --project ${PWD}",
     "cy:run": "node ../../scripts/cypress.mts run --component --project ${PWD}",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "yarn cy:run",
     "tsd": "yarn build && yarn tsc -p test-tsd/tsconfig.json",
     "watch": "yarn build --watch --watch.exclude ./dist/**/*"

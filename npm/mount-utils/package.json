@@ -18,7 +18,7 @@
     "build": "tsc || echo 'built, with type errors'",
     "postbuild": "node ../../scripts/sync-exported-npm-with-cli.js",
     "check-ts": "tsc --noEmit",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "watch": "tsc -w"
   },
   "lint-staged": {

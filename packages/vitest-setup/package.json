@@ -8,7 +8,7 @@
   },
   "scripts": {
     "check-ts": "tsc --noEmit",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "vitest run"
   },
   "lint-staged": {

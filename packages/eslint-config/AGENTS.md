@@ -61,11 +61,20 @@ A new workspace lints itself with its own config:
    ]
    ```
 
-2. Add `@packages/eslint-config` (`0.0.0-development`), `eslint` (`^10.14.0`) and `jiti` (`^2.4.2`) to `devDependencies`, and set the `lint` script to plain `eslint`, which finds the config and file extensions itself. ESLint loads `eslint.config.ts` through jiti at runtime, so no source file imports it. Declaring it keeps Yarn from resolving an older hoisted copy, which fails with `You are using an outdated version of the 'jiti' library`. Knip treats jiti as config infrastructure, so `yarn health-check` does not flag it.
+2. Add `@packages/eslint-config` (`0.0.0-development`), `eslint` (`^10.14.0`) and `jiti` (`^2.4.2`) to `devDependencies`, and set the `lint` script to `eslint --cache --cache-strategy content`. ESLint finds the config and file extensions itself. The `content` strategy keeps a branch switch, which changes timestamps but not content, from discarding the cache (see [Lint cache](#lint-cache)). ESLint loads `eslint.config.ts` through jiti at runtime, so no source file imports it. Declaring it keeps Yarn from resolving an older hoisted copy, which fails with `You are using an outdated version of the 'jiti' library`. Knip treats jiti as config infrastructure, so `yarn health-check` does not flag it.
 3. Add a `lint-staged` key to its `package.json`: `"**/*.{js,jsx,ts,tsx,json}": "eslint --fix"`, plus `vue` for a Vue package. Drop `json` if the workspace leaves out `jsonConfig`, or staged `.json` files only produce a "File ignored" warning. lint-staged hands each staged file to the nearest `package.json` with a `lint-staged` key. Without one, the workspace's files fall through to the root config, which reports them as `File ignored because of a matching ignore pattern` and lints nothing. `scripts/unit/lint-staged.spec.ts` fails if a workspace with an `eslint.config.*` has no `lint-staged` key.
 4. Add the workspace to the `--scope` list of the root `lint:fix` script.
 
 If the parser reports a file `was not found by the project service`, add the file to the workspace's `tsconfig.json` `include` (or `cypress/tsconfig.json` for Cypress specs), or set `parserOptions.allowDefaultProject` for those files in the workspace's config.
+
+## Lint cache
+
+A cached result ignores changes to every file but the one it is for, so rules that read other files can go stale:
+
+- The 14 workspaces that use [`noFloatingPromisesConfig`](#nofloatingpromisesconfig) run a type-aware rule. If you change a type that a file imports, the cache won't catch a promise that the change made floating in that file.
+- `n/no-extraneous-import` and `n/no-extraneous-require` (see [`nodeConfig`](#nodeconfig)) read `package.json`. If you remove a dependency, the cache won't report the files that still import it.
+
+To check for these, delete the workspace's `.eslintcache` and lint again. Appending `--no-cache` to `yarn lint` fails, because ESLint rejects `--cache-strategy` without `--cache`. CI lints without a cache, so it still catches them.
 
 ## Ignores
 
