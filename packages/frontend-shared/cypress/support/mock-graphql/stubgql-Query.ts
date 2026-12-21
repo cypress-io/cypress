@@ -4,9 +4,6 @@ import type { MaybeResolver } from './clientTestUtils'
 
 export const stubQuery: MaybeResolver<Query> = {
   __typename: 'Query',
-  dev () {
-    return {}
-  },
   localSettings (source, args, ctx) {
     return ctx.localSettings
   },

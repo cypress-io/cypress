@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events'
-import { RootRunnable } from '../../src/runnables/runnables-store'
+import type { RootRunnable } from '../../src/runnables/runnables-store'
 import { MobxRunnerStore } from '@packages/app/src/store/mobx-runner-store'
 
 let runner: EventEmitter
@@ -12,7 +12,7 @@ function visitAndRenderReporter (studioEnabled: boolean = false, studioActive: b
 
   runner = new EventEmitter()
 
-  const runnerStore = new MobxRunnerStore('e2e')
+  const runnerStore = new MobxRunnerStore()
 
   runnerStore.setSpec({
     name: 'foo.js',
@@ -86,6 +86,8 @@ describe('tests', () => {
     it('last retried attempt collapsed by default', () => {
       cy.contains('passed after retry')
       .scrollIntoView()
+
+      cy.contains('passed after retry')
       .parents('.collapsible').first()
       .should('not.have.class', 'is-open')
       .find('.collapsible-content')
@@ -107,6 +109,8 @@ describe('tests', () => {
 
       cy.get('@attempts').eq(1)
       .scrollIntoView()
+
+      cy.get('@attempts').eq(1)
       .find('.collapsible')
       .should('have.class', 'is-open')
       .find('.collapsible-indicator').should('not.exist')
@@ -163,7 +167,9 @@ describe('tests', () => {
     it('expands/collapses on enter', () => {
       cy.contains('test 1')
       .parents('.collapsible-header').first()
-      .focus().type('{enter}')
+      .focus()
+
+      cy.focused().type('{enter}')
 
       cy.get('@testWrapper')
       .should('have.class', 'is-open')
@@ -171,7 +177,9 @@ describe('tests', () => {
 
       cy.contains('test 1')
       .parents('.collapsible-header').first()
-      .focus().type('{enter}')
+      .focus()
+
+      cy.focused().type('{enter}')
 
       cy.get('@testWrapper')
       .should('not.have.class', 'is-open')
@@ -181,7 +189,9 @@ describe('tests', () => {
     it('expands/collapses on space', () => {
       cy.contains('test 1')
       .parents('.collapsible-header').first()
-      .focus().type(' ')
+      .focus()
+
+      cy.focused().type(' ')
 
       cy.get('@testWrapper')
       .should('have.class', 'is-open')
@@ -189,7 +199,9 @@ describe('tests', () => {
 
       cy.contains('test 1')
       .parents('.collapsible-header').first()
-      .focus().type(' ')
+      .focus()
+
+      cy.focused().type(' ')
 
       cy.get('@testWrapper')
       .should('not.have.class', 'is-open')

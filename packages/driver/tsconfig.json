@@ -13,8 +13,10 @@
     "types": [],
     "resolveJsonModule": true
   },
+  // tsconfig.experimental-driver.json checks these, with the types that only apply under the experimental driver
   "exclude": [
     "dist",
-    "test"
+    "cypress/e2e/e2e/remote_cross_origin",
+    "cypress/e2e/cy/experimental_driver_*.cy.ts"
   ]
 }

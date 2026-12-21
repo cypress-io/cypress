@@ -92,7 +92,7 @@ export const useRunnerStyle = () => {
     // viewport with midpoint and the the container width midpoint and apply a negative margin
     if (!screenshotStore.isScreenshotting) {
       style += `
-      margin-left: ${Math.round((containerWidth.value / 2) - (Math.round(autStore.viewportDimensions.width) / 2)) }px`
+      margin-left: ${Math.round((containerWidth.value / 2) - (Math.round(autStore.viewportDimensions.width) / 2))}px`
     }
 
     return style

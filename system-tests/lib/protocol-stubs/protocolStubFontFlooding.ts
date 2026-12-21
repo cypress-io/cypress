@@ -2,6 +2,7 @@ import path from 'path'
 import fs from 'fs-extra'
 import type { AppCaptureProtocolInterface, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 const getFilePath = (filename) => {
   return path.join(
@@ -15,8 +16,9 @@ const getFilePath = (filename) => {
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
   private filename: string
   private events = {
-    numberOfFontRequests: 0,
+    fontRequests: [] as string[],
   }
+
   private cdpClient: any
 
   getDbMetadata (): { offset: number, size: number } {
@@ -37,10 +39,10 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
 
     await this.cdpClient.send('Network.enable')
     this.cdpClient.on('Network.requestWillBeSent', (params) => {
-      // For the font flooding test, we want to count the number of font requests.
-      // There should only be 2 requests. One for each test in the spec.
-      if (params.type === 'Font') {
-        this.events.numberOfFontRequests += 1
+      // This session is the Cypress runner page, which loads web fonts of its own,
+      // so the count has to be scoped to the fixture's font.
+      if (params.type === 'Font' && params.request.url.includes('font-flooding')) {
+        this.events.fontRequests.push(params.request.url)
       }
     })
   }
@@ -58,7 +60,17 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
     }
   }
 
-  async afterSpec (): Promise<void> {
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
+
+  cdpReconnect (): Promise<void> {
+    return Promise.resolve()
+  }
+
+  async afterSpec (): Promise<undefined> {
     try {
       fs.outputFileSync(this.filename, JSON.stringify(this.events, null, 2))
     } catch (e) {

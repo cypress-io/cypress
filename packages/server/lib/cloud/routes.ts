@@ -1,9 +1,11 @@
 import _ from 'lodash'
-import UrlParse from 'url-parse'
+import { resolveDevelopmentCloudWorkspaceUrl } from '@packages/config'
 
 const app_config = require('../../config/app.json')
 
-export const apiUrl = app_config[process.env.CYPRESS_CONFIG_ENV || process.env.CYPRESS_INTERNAL_ENV || 'development'].api_url
+const environment = process.env.CYPRESS_CONFIG_ENV || process.env.CYPRESS_INTERNAL_ENV || 'development'
+
+export const apiUrl: string = resolveDevelopmentCloudWorkspaceUrl(app_config[environment].api_url, environment)
 
 const CLOUD_ENDPOINTS = {
   api: '',
@@ -24,16 +26,17 @@ const CLOUD_ENDPOINTS = {
   telemetry: 'telemetry',
 } as const
 
-const parseArgs = function (url, args: any[] = []) {
+const parseArgs = function (url: URL, args: any[] = []) {
   _.each(args, (value) => {
     if (_.isObject(value)) {
-      url.set('query', _.extend(url.query, value))
+      // `{ tag: null }` becomes `tag=`; URLSearchParams would stringify it to `tag=null`
+      _.forIn(value, (queryValue, key) => url.searchParams.set(key, queryValue ?? ''))
 
       return
     }
 
     if (_.isString(value) || _.isNumber(value)) {
-      url.set('pathname', url.pathname.replace(':id', value))
+      url.pathname = url.pathname.replace(':id', String(value))
 
       return
     }
@@ -45,10 +48,10 @@ const parseArgs = function (url, args: any[] = []) {
 const _makeRoutes = (baseUrl: string, routes: typeof CLOUD_ENDPOINTS) => {
   return _.reduce(routes, (memo, value, key) => {
     memo[key] = function (...args: any[]) {
-      let url = new UrlParse(baseUrl, true)
+      let url = new URL(baseUrl)
 
       if (value) {
-        url.set('pathname', value)
+        url.pathname = value
       }
 
       if (args.length) {

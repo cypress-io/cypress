@@ -3,8 +3,8 @@ import fs from 'fs-extra'
 import ffmpeg from 'fluent-ffmpeg'
 import systemTests from '../lib/system-tests'
 import { globAsync as glob } from '@packages/server/lib/util/glob'
-import * as videoCapture from '@packages/server/lib/video_capture'
 import Fixtures from '../lib/fixtures'
+import { getCodecData, getMsFromDuration } from '../lib/video'
 
 const NUM_TESTS = 4
 const MS_PER_TEST = 500
@@ -34,8 +34,8 @@ async function expectValidVideo (videoFile: string) {
     throw new Error(`Expected ${videoFile} to have a seekable ending frame, but it did not. The video may be corrupted or empty.`)
   })
 
-  const { duration } = await videoCapture.getCodecData(videoFile)
-  const durationMs = videoCapture.getMsFromDuration(duration)
+  const { duration } = await getCodecData(videoFile)
+  const durationMs = getMsFromDuration(duration)
 
   // a real recording has a positive duration; an empty/corrupt one does not
   expect(durationMs, `${videoFile} should have a positive duration`).to.be.a('number').and.to.be.greaterThan(0)
@@ -57,12 +57,13 @@ describe('e2e firefox video', () => {
     spec: 'video_compression.cy.js,simple_passing.cy.js',
     snapshot: false,
     config: {
-      allowCypressEnv: true,
       video: true,
       videoCompression: false,
       env: {
-        NUM_TESTS,
         MS_PER_TEST,
+      },
+      expose: {
+        NUM_TESTS,
       },
     },
     async onRun (exec) {

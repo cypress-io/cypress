@@ -38,7 +38,11 @@ export function resolveInjectionLevel (facts: InjectionLevelFacts): InjectionLev
 }
 
 function resolveInjectionLevelInner (facts: InjectionLevelFacts): InjectionLevel | false {
-  if (facts.hasFileServerError && !facts.isInitial) {
+  // The `__cypress.initial` cookie is written in the AUT's `beforeunload`, which a browser
+  // can run after a back/forward navigation's request has already gone out
+  const isAUTDocument = facts.isInitial || facts.isAUTFrame
+
+  if (facts.hasFileServerError && !isAUTDocument) {
     return 'partial'
   }
 
@@ -53,7 +57,7 @@ function resolveInjectionLevelInner (facts: InjectionLevelFacts): InjectionLevel
     return false
   }
 
-  if (facts.isInitial && isHTMLLike) {
+  if (isAUTDocument && isHTMLLike) {
     return 'full'
   }
 
@@ -72,10 +76,10 @@ export function resolveWantsSecurityRemoved (facts: SecurityRemovalFacts): boole
     // if experimentalModifyObstructiveThirdPartyCode is enabled, we want to modify all framebusting code that is html or javascript that passes through the proxy
     ((facts.experimentalModifyObstructiveThirdPartyCode
       && (facts.isHTML || facts.isRenderedHTML || facts.isJavaScript)) ||
-     facts.wantsInjection === 'full' ||
-     facts.wantsInjection === 'fullCrossOrigin' ||
-     // only modify JavasScript if matching the current origin policy or if experimentalModifyObstructiveThirdPartyCode is enabled (above)
-     (facts.isJavaScript && facts.isReqMatchSuperDomainOrigin))
+      facts.wantsInjection === 'full' ||
+      facts.wantsInjection === 'fullCrossOrigin' ||
+      // only modify JavasScript if matching the current origin policy or if experimentalModifyObstructiveThirdPartyCode is enabled (above)
+      (facts.isJavaScript && facts.isReqMatchSuperDomainOrigin))
 
   debug.document('resolveWantsSecurityRemoved modifyObstructive=%s thirdParty=%s wantsInjection=%s -> %s',
     facts.modifyObstructiveCode,
@@ -85,3 +89,31 @@ export function resolveWantsSecurityRemoved (facts: SecurityRemovalFacts): boole
 
   return wantsSecurityRemoved
 }
+
+// Pure, header-value-shaped predicates shared by the proxy middleware
+// (set-injection-level, service-worker injection) and the CDP body classifier
+// (packages/server should-stream-response-body.ts), so every consumer agrees
+// on what counts as HTML/JS content-type, an HTML-rendering Accept header,
+// and a service-worker script request — without re-deriving type lists.
+
+export function contentTypeIsHtml (contentType: string | undefined): boolean {
+  return !!contentType && contentType.includes('html')
+}
+
+export function acceptWillRenderHtml (accept: string | undefined, xRequestedWith: string | undefined): boolean {
+  // don't inject if this is an XHR from jquery
+  if (xRequestedWith) {
+    return false
+  }
+
+  // don't inject if we didn't find both text/html and application/xhtml+xml
+  return !!accept && accept.includes('text/html') && accept.includes('application/xhtml+xml')
+}
+
+const JAVASCRIPT_CONTENT_TYPES = ['application/javascript', 'application/x-javascript', 'text/javascript']
+
+export function contentTypeIsJavaScript (contentType: string | undefined): boolean {
+  return !!contentType && JAVASCRIPT_CONTENT_TYPES.some((type) => contentType.includes(type))
+}
+
+export const serviceWorkerHeaderIsScript = (value: string | string[] | undefined): boolean => value === 'script'

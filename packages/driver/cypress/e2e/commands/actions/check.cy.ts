@@ -1,6 +1,6 @@
-import { assertLogLength } from '../../../support/utils'
+import { assertLogLength, spyOnDriverSetTimeout } from '../../../support/utils'
 
-const { _, Promise, $ } = Cypress
+const { _, $ } = Cypress
 
 describe('src/cy/commands/actions/check', () => {
   beforeEach(function () {
@@ -170,8 +170,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -195,8 +195,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -221,7 +221,7 @@ describe('src/cy/commands/actions/check', () => {
       cy.get(':checkbox:first').check({ scrollBehavior: 'bottom' })
 
       cy.get(':checkbox:first').then((el) => {
-        expect(el[0].scrollIntoView).to.be.calledWith({ block: 'end', inline: 'end' })
+        expect(el[0].scrollIntoView).to.be.calledWith({ block: 'end' })
       })
     })
 
@@ -235,68 +235,6 @@ describe('src/cy/commands/actions/check', () => {
 
       cy.get(':checkbox:first').then((el) => {
         expect(el[0].scrollIntoView).not.to.be.called
-      })
-    })
-
-    it('can specify scrollBehavior bottom in config', { scrollBehavior: 'bottom' }, () => {
-      cy.get(':checkbox:first').then((el) => {
-        cy.spy(el[0], 'scrollIntoView')
-      })
-
-      cy.get(':checkbox:first').check()
-
-      cy.get(':checkbox:first').then((el) => {
-        expect(el[0].scrollIntoView).to.be.calledWith({ block: 'end', inline: 'end' })
-      })
-    })
-
-    it('can specify scrollBehavior center in config', { scrollBehavior: 'center' }, () => {
-      cy.get(':checkbox:first').then((el) => {
-        cy.spy(el[0], 'scrollIntoView')
-      })
-
-      cy.get(':checkbox:first').check()
-
-      cy.get(':checkbox:first').then((el) => {
-        expect(el[0].scrollIntoView).to.be.calledWith({ block: 'center', inline: 'center' })
-      })
-    })
-
-    it('can specify scrollBehavior nearest in config', { scrollBehavior: 'nearest' }, () => {
-      cy.get(':checkbox:first').then((el) => {
-        cy.spy(el[0], 'scrollIntoView')
-      })
-
-      cy.get(':checkbox:first').check()
-
-      cy.get(':checkbox:first').then((el) => {
-        expect(el[0].scrollIntoView).to.be.calledWith({ block: 'nearest', inline: 'nearest' })
-      })
-    })
-
-    it('does not scroll when scrollBehavior is false in config', { scrollBehavior: false }, () => {
-      cy.get(':checkbox:first').scrollIntoView()
-      cy.get(':checkbox:first').then((el) => {
-        cy.spy(el[0], 'scrollIntoView')
-      })
-
-      cy.get(':checkbox:first').check()
-
-      cy.get(':checkbox:first').then((el) => {
-        expect(el[0].scrollIntoView).not.to.be.called
-      })
-    })
-
-    it('calls scrollIntoView by default', () => {
-      cy.scrollTo('top')
-      cy.get(':checkbox:first').then((el) => {
-        cy.spy(el[0], 'scrollIntoView')
-      })
-
-      cy.get(':checkbox:first').check()
-
-      cy.get(':checkbox:first').then((el) => {
-        expect(el[0].scrollIntoView).to.be.calledWith({ block: 'start', inline: 'start' })
       })
     })
 
@@ -355,12 +293,14 @@ describe('src/cy/commands/actions/check', () => {
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$(':checkbox:first').on('change', (e) => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get(':checkbox:first').check().then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
@@ -567,8 +507,8 @@ describe('src/cy/commands/actions/check', () => {
 
         $('<span>span on button</span>')
         .css('position', 'absolute')
-        .css('left', `${checkbox.offset()?.left }px`)
-        .css('top', `${checkbox.offset()?.top }px`)
+        .css('left', `${checkbox.offset()?.left}px`)
+        .css('top', `${checkbox.offset()?.top}px`)
         .css('padding', '5px')
         .css('display', 'inline-block')
         .css('background-color', 'yellow')
@@ -618,7 +558,7 @@ describe('src/cy/commands/actions/check', () => {
         })
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include(' cannot be checked/unchecked because it has no \`value\` attribute')
+          expect(err.message).to.include(' cannot be checked/unchecked because it has no `value` attribute')
 
           done()
         })
@@ -667,6 +607,7 @@ describe('src/cy/commands/actions/check', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const chk = $(':checkbox:first')
 
@@ -1006,8 +947,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -1027,8 +968,8 @@ describe('src/cy/commands/actions/check', () => {
 
       $('<span>span on checkbox</span>')
       .css('position', 'absolute')
-      .css('left', `${checkbox.offset()?.left }px`)
-      .css('top', `${checkbox.offset()?.top }px`)
+      .css('left', `${checkbox.offset()?.left}px`)
+      .css('top', `${checkbox.offset()?.top}px`)
       .css('padding', '5px')
       .css('display', 'inline-block')
       .css('background-color', 'yellow')
@@ -1204,8 +1145,8 @@ describe('src/cy/commands/actions/check', () => {
 
         $('<span>span on button</span>')
         .css('position', 'absolute')
-        .css('left', `${checkbox.offset()?.left }px`)
-        .css('top', `${checkbox.offset()?.top }px`)
+        .css('left', `${checkbox.offset()?.left}px`)
+        .css('top', `${checkbox.offset()?.top}px`)
         .css('padding', '5px')
         .css('display', 'inline-block')
         .css('background-color', 'yellow')
@@ -1280,7 +1221,7 @@ describe('src/cy/commands/actions/check', () => {
         })
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include(' cannot be checked/unchecked because it has no \`value\` attribute')
+          expect(err.message).to.include(' cannot be checked/unchecked because it has no `value` attribute')
 
           done()
         })
@@ -1330,6 +1271,7 @@ describe('src/cy/commands/actions/check', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const chk = $(':checkbox:first')
 

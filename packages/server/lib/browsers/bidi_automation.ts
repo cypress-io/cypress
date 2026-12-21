@@ -8,7 +8,8 @@ import { AutomationNotImplemented } from '../automation/automation_not_implement
 import type Protocol from 'devtools-protocol'
 import type { Automation } from '../automation'
 import type { BrowserPreRequest, BrowserResponseReceived, ResourceType } from '@packages/proxy'
-import { AutomationMiddleware, AutomationCommands, toSupportedKey, AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
+import type { AutomationMiddleware, AutomationCommands, RemoteAutScriptConfig, RemoteNavigation } from '@packages/types'
+import { toSupportedKey, AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
 import type { Client as WebDriverClient } from 'webdriver'
 import type {
   NetworkBeforeRequestSentParameters,
@@ -16,6 +17,10 @@ import type {
   NetworkResponseCompletedParameters,
   NetworkFetchErrorParameters,
   BrowsingContextInfo,
+  BrowsingContextUserPromptOpenedParameters,
+  ScriptMessageParameters,
+  BrowsingContextNavigationInfo,
+  BrowsingContextHistoryUpdatedParameters,
 } from 'webdriver/build/bidi/localTypes'
 import type { CyCookie as CyBaseCookie } from '../automation/cookie/util'
 import type { BidiCyCookie as CyCookie, StoragePartialCookie } from '../automation/cookie/converters/bidi'
@@ -24,7 +29,16 @@ import { bidiReloadFrame } from '../automation/commands/reload_frame'
 import { bidiNavigateHistory } from '../automation/commands/navigate_history'
 import { bidiGetFrameTitle } from '../automation/commands/get_frame_title'
 import { bidiPerformUserGesture } from '../automation/commands/user_gesture'
-import { AUT_FRAME_HEADER } from './constants'
+import { BidiRemoteAgent, RemoteTabs } from '../automation/commands/remote_agent'
+import { RemoteVisit } from '../automation/commands/remote_visit'
+import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
+import type { AutScripts } from '../automation/commands/remote_visit'
+import { RemoteClock } from '../automation/commands/remote_clock'
+import { answerRemoteDialog } from '../automation/commands/remote_dialogs'
+import { RemoteStubs, parseStubCall } from '../automation/commands/remote_stubs'
+import { getRemoteAutScript, callRemoteAut } from '../automation/commands/remote_aut_script'
+import { RemoteErrorReports } from '../automation/commands/remote_errors'
+import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
 import type { StorageCookieFilter, StoragePartialCookie as BidiStoragePartialCookie } from 'webdriver/build/bidi/remoteTypes'
 
 const BIDI_DEBUG_NAMESPACE = 'cypress:server:browsers:bidi_automation'
@@ -108,6 +122,9 @@ const buildBiDiClearCookieFilterFromCyCookie = (cookie: CyCookie): StoragePartia
   return cookieToClearFilter
 }
 
+// passed to the stub recorder in place of a global binding, so the AUT can't see it
+const REMOTE_STUB_CHANNEL = { type: 'channel', value: { channel: 'cypress-remote-stubs' } } as const
+
 export class BidiAutomation {
   // events needed to subscribe to in order for our BiDi automation to work properly
   static BIDI_EVENTS = [
@@ -119,26 +136,259 @@ export class BidiAutomation {
     'browsingContext.contextDestroyed',
   ]
 
+  static REMOTE_BIDI_EVENTS = [
+    'browsingContext.userPromptOpened',
+    'script.message',
+  ]
+
+  // subscribed one at a time, since older Firefox releases reject the newer ones
+  static REMOTE_BIDI_NAVIGATION_EVENTS = [
+    'browsingContext.navigationStarted',
+    'browsingContext.load',
+    'browsingContext.navigationFailed',
+    'browsingContext.navigationAborted',
+    'browsingContext.downloadWillBegin',
+    'browsingContext.fragmentNavigated',
+    'browsingContext.historyUpdated',
+  ]
+
   private webDriverClient: WebDriverClient
   private automation: Automation
+  private remoteAgent: BidiRemoteAgent
+  private remoteTabs: RemoteTabs
+  private remoteVisit: RemoteVisit
+  private remotePageHooks: RemotePageHooks
+  private remoteClock: RemoteClock
+  private remoteStubs: RemoteStubs
+  private remoteErrors: RemoteErrorReports
+  private evaluateInAut: (expression: string) => Promise<unknown>
   private autContextId: string | undefined = undefined
+  private autNavigationId: string | null | undefined = undefined
   // set in firefox-utils when creating the webdriver session initially and in the 'reset:browser:tabs:for:next:spec' automation hook for subsequent tests when the top level context is recreated
   private topLevelContextId: string | undefined = undefined
   private interceptId: string | undefined = undefined
+  private autContextDeferred: PromiseWithResolvers<string> | undefined = undefined
+  private autContextRecovery: Promise<string | undefined> | undefined = undefined
+  // autContextId is unset while an identification's window.name read is in
+  // flight, so the match-based clear in onBrowsingContextDestroyed cannot catch
+  // a destroy of the candidate frame itself; these entries let the destroy mark
+  // the identification stale so a dead frame is never recorded.
+  private inFlightIdentifications = new Set<{ contextId: string, destroyed: boolean }>()
+  // AUT context identification needs a scriptEvaluate round trip, and reloads /
+  // navigations destroy and recreate the context, so an AUT-dependent automation
+  // request can legitimately arrive while no context is tracked. Requests wait
+  // up to this long for the context to (re)resolve before failing (#34705).
+  // Instance fields rather than constants so unit tests can shrink the wait.
+  private autContextResolveTimeoutMs = 4000
+  private closeExtraTabsTimeoutMs = 2000
+  private autContextPollIntervalMs = 250
 
   private constructor (webDriverClient: WebDriverClient, automation: Automation) {
     debug('initializing bidi automation')
     this.automation = automation
     this.webDriverClient = webDriverClient
+    this.remoteAgent = new BidiRemoteAgent(webDriverClient)
+    this.remoteTabs = new RemoteTabs(async () => {
+      return (await this.getExtraTabs()).map((tab) => {
+        return {
+          url: async () => tab.url,
+          call: (request) => this.remoteAgent.call(tab.context, request),
+        }
+      })
+    })
+
+    this.remoteStubs = new RemoteStubs({
+      addPreloadScript: async (source) => {
+        const { script } = await webDriverClient.scriptAddPreloadScript({
+          functionDeclaration: source,
+          arguments: [REMOTE_STUB_CHANNEL],
+          ...(this.topLevelContextId ? { contexts: [this.topLevelContextId] } : {}),
+        })
+
+        return () => webDriverClient.scriptRemovePreloadScript({ script })
+      },
+      callInAut: async (source) => {
+        const autContextId = await this.ensureAutContextId('Cannot stub the AUT: no AUT context initialized')
+        const result = await webDriverClient.scriptCallFunction({ functionDeclaration: source, arguments: [REMOTE_STUB_CHANNEL], target: { context: autContextId }, awaitPromise: false })
+
+        if (result.type === 'exception') {
+          throw new Error(result.exceptionDetails.text)
+        }
+
+        return result.result.type === 'string' ? result.result.value : undefined
+      },
+    })
+
+    const autScripts: AutScripts = {
+      addPreloadScript: async (source) => {
+        const { script } = await webDriverClient.scriptAddPreloadScript({
+          functionDeclaration: `() => ${source}`,
+          ...(this.topLevelContextId ? { contexts: [this.topLevelContextId] } : {}),
+        })
+
+        return () => webDriverClient.scriptRemovePreloadScript({ script })
+      },
+      evaluateInAut: async (expression, { awaitPromise = false } = {}) => {
+        const autContextId = await this.ensureAutContextId('Cannot run the visit callbacks: no AUT context initialized')
+        const result = await webDriverClient.scriptEvaluate({ expression, target: { context: autContextId }, awaitPromise })
+
+        if (result.type === 'exception') {
+          throw new Error(result.exceptionDetails.text)
+        }
+
+        if (result.result.type !== 'string') {
+          throw new Error(`Expected the visit callbacks to return a string, but got ${result.result.type}`)
+        }
+
+        return result.result.value
+      },
+    }
+
+    this.remoteVisit = new RemoteVisit(autScripts)
+    this.remotePageHooks = new RemotePageHooks(autScripts)
+    this.remoteClock = new RemoteClock(autScripts)
+    this.remoteErrors = new RemoteErrorReports(autScripts.evaluateInAut)
+    this.evaluateInAut = autScripts.evaluateInAut
+
     // bind Bidi Events to update the standard automation client
     // Error here is expected until webdriver adds initiatorType and destination to the request object
-    // @ts-expect-error
+    // @ts-expect-error - webdriver types request.destination as string, wider than our RequestDestination
     this.webDriverClient.on('network.beforeRequestSent', this.onBeforeRequestSent)
     this.webDriverClient.on('network.responseStarted', this.onResponseStarted)
     this.webDriverClient.on('network.responseCompleted', this.onResponseComplete)
     this.webDriverClient.on('network.fetchError', this.onFetchError)
     this.webDriverClient.on('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.on('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
+    this.webDriverClient.on('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.on('script.message', this.onScriptMessage)
+    this.webDriverClient.on('browsingContext.navigationStarted', this.onNavigationStarted)
+    this.webDriverClient.on('browsingContext.load', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.navigationFailed', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.navigationAborted', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.downloadWillBegin', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.fragmentNavigated', this.onFragmentNavigated)
+    this.webDriverClient.on('browsingContext.historyUpdated', this.onHistoryUpdated)
+  }
+
+  private pushAutNavigation = async (navigation: RemoteNavigation) => {
+    try {
+      await this.automation.push('remote:navigation', navigation)
+    } catch (err) {
+      debug('failed to report AUT navigation: %s', err?.message)
+    }
+  }
+
+  private onNavigationStarted = async ({ context, navigation }: BrowsingContextNavigationInfo) => {
+    if (context !== this.autContextId) {
+      return
+    }
+
+    this.autNavigationId = navigation
+    await this.pushAutNavigation({ event: 'started' })
+  }
+
+  // only the navigation in progress ends the AUT's load, not an earlier one it aborted
+  private onNavigationEnded = async ({ context, navigation }: BrowsingContextNavigationInfo) => {
+    if (context !== this.autContextId || this.autNavigationId === undefined || navigation !== this.autNavigationId) {
+      return
+    }
+
+    this.autNavigationId = undefined
+    await this.pushAutNavigation({ event: 'stopped' })
+  }
+
+  private onFragmentNavigated = async (info: BrowsingContextNavigationInfo) => {
+    if (info.context !== this.autContextId) {
+      return
+    }
+
+    await this.onNavigationEnded(info)
+    await this.pushAutNavigation({ event: 'withinDocument', source: 'hashchange' })
+  }
+
+  private onHistoryUpdated = async ({ context }: BrowsingContextHistoryUpdatedParameters) => {
+    if (context !== this.autContextId) {
+      return
+    }
+
+    await this.pushAutNavigation({ event: 'withinDocument', source: 'history' })
+  }
+
+  private onScriptMessage = async ({ channel, data, source }: ScriptMessageParameters) => {
+    if (channel !== REMOTE_STUB_CHANNEL.value.channel || source.context !== this.autContextId || data.type !== 'string') {
+      return
+    }
+
+    try {
+      await this.automation.push('remote:stub:call', parseStubCall(data.value))
+    } catch (err) {
+      debug('failed to report a stub call: %s', err?.message)
+    }
+  }
+
+  private onUserPromptOpened = async ({ context, type, message, handler }: BrowsingContextUserPromptOpenedParameters) => {
+    // any other handler means Firefox answers the prompt itself
+    if (handler !== 'ignore') {
+      return
+    }
+
+    try {
+      await answerRemoteDialog(this.automation, type, message, (accept) => this.webDriverClient.browsingContextHandleUserPrompt({ context, accept }))
+    } catch (err) {
+      debug('failed to report dialog: %s', err?.message)
+    }
+  }
+
+  // top-level contexts other than the runner's are tabs the app opened
+  private async getExtraTabs () {
+    const { contexts } = await this.webDriverClient.browsingContextGetTree({ maxDepth: 0 })
+
+    return contexts.filter((tab) => tab.context !== this.topLevelContextId)
+  }
+
+  // runs before every test, so a hung query or close must not hold up the test
+  private async withinCloseExtraTabsTimeout<T> (promise: Promise<T>, description: string): Promise<T | undefined> {
+    let timeout!: NodeJS.Timeout
+
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<undefined>((resolve) => {
+          timeout = setTimeout(() => {
+            debug('%s timed out after %dms', description, this.closeExtraTabsTimeoutMs)
+            resolve(undefined)
+          }, this.closeExtraTabsTimeoutMs)
+        }),
+      ])
+    } catch (err) {
+      debug('%s errored: %o', description, err)
+
+      return undefined
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  async closeExtraTabs () {
+    const topLevelContextId = this.topLevelContextId
+
+    // without the runner's context, every tab would count as extra
+    if (!topLevelContextId) {
+      return
+    }
+
+    const tree = await this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextGetTree({ maxDepth: 0 }), 'getting the tabs to close')
+
+    // the runner's tab was replaced during the query, so the tree may list the new one as extra
+    if (!tree || this.topLevelContextId !== topLevelContextId) {
+      return
+    }
+
+    await Promise.all(tree.contexts.filter(({ context }) => context !== topLevelContextId).map(({ context }) => {
+      debug('closing extra tab %s', context)
+
+      return this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextClose({ context }), `closing extra tab ${context}`)
+    }))
   }
 
   setTopLevelContextId = (contextId?: string) => {
@@ -154,63 +404,230 @@ export class BidiAutomation {
       return
     }
 
+    await this.identifyAndSetAutContext(params.context, params.parent)
+  }
+
+  private setAndResolveAutContextId (contextId: string) {
+    this.autContextId = contextId
+    this.autContextDeferred?.resolve(contextId)
+    this.autContextDeferred = undefined
+  }
+
+  // A promise that settles when the AUT context is (re)identified, shared by
+  // every request waiting on it and re-armed after each resolution.
+  private whenAutContextResolves (): Promise<string> {
+    if (this.autContextId) {
+      return Promise.resolve(this.autContextId)
+    }
+
+    if (!this.autContextDeferred) {
+      this.autContextDeferred = Promise.withResolvers<string>()
+      // The rejection on top-level destroy must not crash the process when no
+      // request happens to be awaiting the promise at that moment.
+      this.autContextDeferred.promise.catch(() => {})
+    }
+
+    return this.autContextDeferred.promise
+  }
+
+  // Determines whether `contextId` is the AUT iframe and records it if so.
+  // Shared by the contextCreated event and the on-demand recovery path in
+  // ensureAutContextId. Returns true when the context was the AUT.
+  private identifyAndSetAutContext = async (contextId: string, parentContextId: string): Promise<boolean> => {
     // The top-level context has more than one direct child iframe — the AUT and
     // the reporter iframe — and their creation order is not guaranteed, so
     // identify the AUT by its window.name (seeded with AUT_FRAME_NAME_IDENTIFIER
     // for exactly this purpose) rather than assuming it is the first child
     // created.
-    let contextName = ''
+    let contextName: string
+
+    const identification = { contextId, destroyed: false }
+
+    this.inFlightIdentifications.add(identification)
 
     try {
       contextName = (await this.webDriverClient.scriptEvaluate({
         expression: 'window.name',
-        target: { context: params.context },
+        target: { context: contextId },
         awaitPromise: false,
         // @ts-expect-error - result is not typed
       }))?.result?.value ?? ''
     } catch (err) {
-      debug(`could not read window.name for browsing context ${params.context}; skipping AUT identification for it: %o`, err)
+      debug(`could not read window.name for browsing context ${contextId}; skipping AUT identification for it: %o`, err)
 
-      return
+      return false
+    } finally {
+      this.inFlightIdentifications.delete(identification)
     }
 
     if (!contextName.startsWith(AUT_FRAME_NAME_IDENTIFIER)) {
-      debug(`browsing context ${params.context} (name: '${contextName}') is not the AUT; skipping.`)
+      debug(`browsing context ${contextId} (name: '${contextName}') is not the AUT; skipping.`)
 
-      return
+      return false
     }
 
-    debug(`new browsing context ${params.context} (name: '${contextName}' created within top-level parent context ${params.parent}.`)
-    debug(`setting browsing context ${params.context} as the AUT context.`)
+    // The window.name read yields; if the frame itself was destroyed while it
+    // was in flight, this identification is for a dead frame and must not be
+    // recorded.
+    if (identification.destroyed) {
+      debug(`browsing context ${contextId} was destroyed while being identified; discarding.`)
 
-    this.autContextId = params.context
+      return false
+    }
+
+    // Likewise if the top-level context changed or was destroyed during the
+    // read, this identification belongs to a dead tab.
+    if (this.topLevelContextId !== parentContextId) {
+      debug(`browsing context ${contextId} was identified against a stale top-level context ${parentContextId}; discarding.`)
+
+      return false
+    }
+
+    // The event path and the on-demand recovery path can identify concurrently
+    // (the window.name read yields); the first one to finish wins.
+    if (this.autContextId) {
+      return this.autContextId === contextId
+    }
+
+    debug(`browsing context ${contextId} (name: '${contextName}') identified within top-level parent context ${parentContextId}.`)
+    debug(`setting browsing context ${contextId} as the AUT context.`)
+
+    this.setAndResolveAutContextId(contextId)
 
     // in the case of top reloads for setting the url between specs, the AUT context gets destroyed but the top level context still exists.
     // in this case, we do NOT have to redefine the top level context intercept but instead update the autContextId to properly identify the
     // AUT in the request interceptor.
     if (!this.interceptId) {
-      debug(`no interceptor defined for top-level context ${params.parent}.`)
+      debug(`no interceptor defined for top-level context ${parentContextId}.`)
       debug(`creating interceptor to determine if a request belongs to the AUT.`)
       // BiDi can only intercept top level tab contexts (i.e., not iframes), so the intercept needs to be defined on the top level parent, which is the AUTs
       // direct parent in ALL cases. This gets cleaned up in the 'reset:browser:tabs:for:next:spec' automation hook.
       // error looks something like: Error: WebDriver Bidi command "network.addIntercept" failed with error: invalid argument - Context with id 123456789 is not a top-level browsing context
-      const { intercept } = await this.webDriverClient.networkAddIntercept({ phases: ['beforeRequestSent'], contexts: [params.parent] })
+      const { intercept } = await this.webDriverClient.networkAddIntercept({ phases: ['beforeRequestSent'], contexts: [parentContextId] })
 
-      debug(`created network intercept ${intercept} for top-level browsing context ${params.parent}`)
+      debug(`created network intercept ${intercept} for top-level browsing context ${parentContextId}`)
 
       // save a reference to the intercept ID to be cleaned up in the 'reset:browser:tabs:for:next:spec' automation hook.
       this.interceptId = intercept
     }
+
+    return true
+  }
+
+  // A contextCreated event can be missed for good: it can arrive before
+  // setTopLevelContextId records its parent, and its window.name read can fail
+  // while the frame is mid-navigation. Nothing replays those events, so
+  // re-derive the AUT from the live context tree instead. Concurrent callers
+  // share one in-flight recovery.
+  private recoverAutContextFromTree = (): Promise<string | undefined> => {
+    this.autContextRecovery ??= this.queryTreeForAutContext().finally(() => {
+      this.autContextRecovery = undefined
+    })
+
+    return this.autContextRecovery
+  }
+
+  // When a top-level context exists but no AUT context is tracked, the AUT
+  // iframe may well be live with its identification unobserved (see
+  // recoverAutContextFromTree) — so re-derive it: walk the top-level context's
+  // direct children in the live tree and identify the AUT by its window.name,
+  // exactly as the contextCreated event path would have.
+  private queryTreeForAutContext = async (): Promise<string | undefined> => {
+    const topLevelContextId = this.topLevelContextId
+
+    if (this.autContextId || !topLevelContextId) {
+      return this.autContextId
+    }
+
+    try {
+      const { contexts } = await this.webDriverClient.browsingContextGetTree({ root: topLevelContextId })
+      const children = contexts?.[0]?.children ?? []
+
+      for (const child of children) {
+        if (await this.identifyAndSetAutContext(child.context, topLevelContextId)) {
+          return this.autContextId
+        }
+      }
+    } catch (err) {
+      debug('could not recover the AUT context from the browsing context tree: %o', err)
+    }
+
+    return undefined
+  }
+
+  // Resolves the AUT context for an automation request, tolerating the windows
+  // where none is tracked: the identification round trip after contextCreated,
+  // the gap between a context being destroyed and recreated (reloads, top
+  // navigations, spec transitions), and missed contextCreated events.
+  private ensureAutContextId = async (failureMessage: string): Promise<string> => {
+    if (this.autContextId) {
+      return this.autContextId
+    }
+
+    // With no top-level context there is no tab to wait on or recover from.
+    if (!this.topLevelContextId) {
+      throw new Error(failureMessage)
+    }
+
+    // Subscribe before kicking off recovery so an identification that lands
+    // immediately still settles the race below.
+    const contextResolved = this.whenAutContextResolves()
+
+    // Wait for the AUT context id to be regrabbed — either the contextCreated
+    // event path identifies it or one of the recovery attempts re-derives it
+    // from the live tree (a successful recovery settles contextResolved via
+    // setAndResolveAutContextId) — for at most autContextResolveTimeoutMs. If
+    // nothing lands in time, or the top-level context is destroyed while
+    // waiting, throw. Recovery attempts are deliberately not awaited so a hung
+    // tree query cannot hold a request past the bound.
+    void this.recoverAutContextFromTree()
+    const recoveryInterval = setInterval(() => {
+      void this.recoverAutContextFromTree()
+    }, this.autContextPollIntervalMs)
+    let timeout!: NodeJS.Timeout
+
+    try {
+      const contextId = await Promise.race([
+        contextResolved,
+        new Promise<undefined>((resolve) => {
+          timeout = setTimeout(() => resolve(undefined), this.autContextResolveTimeoutMs)
+        }),
+      ])
+
+      if (contextId) {
+        return contextId
+      }
+    } catch (err) {
+      debug('stopped waiting for the AUT context: %o', err)
+    } finally {
+      clearInterval(recoveryInterval)
+      clearTimeout(timeout)
+    }
+
+    throw new Error(failureMessage)
   }
 
   private onBrowsingContextDestroyed = async (params: BrowsingContextInfo) => {
     debugVerbose('received browsingContext.contextDestroyed %o', params)
+
+    // A frame with an identification round trip in flight has no autContextId
+    // to match against below, so mark the identification stale directly.
+    for (const identification of this.inFlightIdentifications) {
+      if (identification.contextId === params.context) {
+        identification.destroyed = true
+      }
+    }
 
     // if the top level context gets destroyed, we need to clear the AUT context and destroy the interceptor as it is no longer applicable
     if (params.context === this.topLevelContextId) {
       debug(`top level browsing context ${params.context} destroyed`)
       // if the top level context is destroyed, we can imply that the AUT context is destroyed along with it
       this.autContextId = undefined
+      // Fail any requests still waiting on an AUT context: the tab they belong
+      // to is gone, and the AUT of a subsequently created tab must not satisfy
+      // them.
+      this.autContextDeferred?.reject(new Error(`top-level browsing context ${params.context} was destroyed`))
+      this.autContextDeferred = undefined
       this.setTopLevelContextId(undefined)
       if (this.interceptId) {
         // since we either have:
@@ -238,7 +655,7 @@ export class BidiAutomation {
   private onBeforeRequestSent = async (params: NetworkBeforeRequestSentParametersModified) => {
     debugVerbose('received network.beforeRequestSend %o', params)
 
-    let url = params.request.url
+    const url = params.request.url
 
     const parsedHeaders = {}
 
@@ -288,7 +705,7 @@ export class BidiAutomation {
           name: AUT_FRAME_HEADER,
           value: {
             type: 'string',
-            value: 'true',
+            value: getMetadataHeaderValue(),
           },
         })
       }
@@ -343,7 +760,9 @@ export class BidiAutomation {
       headers: parsedHeaders,
     }
 
-    this.automation.onRequestEvent?.('response:received', browserResponseReceived)
+    this.automation.onRequestEvent?.('response:received', browserResponseReceived)?.catch((error) => {
+      debugVerbose('error handling response:received %o', { requestId: params.request.request, error })
+    })
   }
 
   private onFetchError = (params: NetworkFetchErrorParameters) => {
@@ -438,11 +857,13 @@ export class BidiAutomation {
       name,
     } = cookie
     // get the cookie we are clearing from the BiDi API to make sure it exists
-    const cookieToBeCleared = (await this.getAllCookiesMatchingFilter({
+    const matching = await this.getAllCookiesMatchingFilter({
       domain,
       path,
       name,
-    }))[0]
+    })
+    // a cookie at a parent path or domain matches as well, and must not be cleared in place of this one
+    const cookieToBeCleared = matching.find((match) => match.path === path && match.domain === domain) ?? matching[0]
 
     debugCookies(`found cookie matching %o filter: %o`, { domain, name, path }, cookieToBeCleared)
 
@@ -463,6 +884,31 @@ export class BidiAutomation {
     this.webDriverClient.off('network.fetchError', this.onFetchError)
     this.webDriverClient.off('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.off('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
+    this.webDriverClient.off('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.off('script.message', this.onScriptMessage)
+    this.webDriverClient.off('browsingContext.navigationStarted', this.onNavigationStarted)
+    this.webDriverClient.off('browsingContext.load', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.navigationFailed', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.navigationAborted', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.downloadWillBegin', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.fragmentNavigated', this.onFragmentNavigated)
+    this.webDriverClient.off('browsingContext.historyUpdated', this.onHistoryUpdated)
+  }
+
+  // not tied to a context, so it covers every tab of the session
+  async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    await this.webDriverClient.sessionSubscribe({ events: BidiAutomation.REMOTE_BIDI_EVENTS })
+    await Promise.all(BidiAutomation.REMOTE_BIDI_NAVIGATION_EVENTS.map(async (event) => {
+      try {
+        await this.webDriverClient.sessionSubscribe({ events: [event] })
+      } catch (err) {
+        debug('could not subscribe to %s: %s', event, err?.message)
+      }
+    }))
+
+    await this.webDriverClient.scriptAddPreloadScript({ functionDeclaration: `() => ${await getRemoteAutScript(config, { reportErrors: true })}` })
+
+    await this.remoteAgent.preload()
   }
 
   static create (webdriverClient: WebDriverClient, automation: Automation) {
@@ -614,14 +1060,14 @@ export class BidiAutomation {
 
           return
         case 'key:press':
-          if (this.autContextId) {
-            debug(`key:press %s`, data.key)
-            await bidiKeyPress(toSupportedKey(data.key), this.webDriverClient, this.autContextId, this.topLevelContextId)
-          } else {
-            throw new Error('Cannot emit key press: no AUT context initialized')
-          }
+        {
+          const autContextId = await this.ensureAutContextId('Cannot emit key press: no AUT context initialized')
+
+          debug(`key:press %s`, data.key)
+          await bidiKeyPress(toSupportedKey(data.key), this.webDriverClient, autContextId, this.topLevelContextId)
 
           return
+        }
         case 'perform:user:gesture':
           // Firefox 93+ requires a transient user activation before display capture is allowed,
           // which the driver needs in order to record video via getUserMedia. We grant it by
@@ -636,41 +1082,65 @@ export class BidiAutomation {
           return
         case 'get:aut:url':
         {
-          if (this.autContextId) {
-            return bidiGetUrl(this.webDriverClient, this.autContextId)
-          }
+          const autContextId = await this.ensureAutContextId('Cannot get AUT url: no AUT context initialized')
 
-          throw new Error('Cannot get AUT url: no AUT context initialized')
+          return bidiGetUrl(this.webDriverClient, autContextId)
         }
 
         case 'reload:aut:frame':
         {
-          if (this.autContextId) {
-            await bidiReloadFrame(this.webDriverClient, this.autContextId, data.forceReload)
+          const autContextId = await this.ensureAutContextId('Cannot reload AUT frame: no AUT context initialized')
 
-            return
-          }
+          await bidiReloadFrame(this.webDriverClient, autContextId, data.forceReload)
 
-          throw new Error('Cannot reload AUT frame: no AUT context initialized')
+          return
         }
         case 'navigate:aut:history':
         {
-          if (this.autContextId) {
-            await bidiNavigateHistory(this.webDriverClient, this.autContextId, data.historyNumber)
+          const autContextId = await this.ensureAutContextId('Cannot navigate AUT frame history: no AUT context initialized')
 
-            return
-          }
+          await bidiNavigateHistory(this.webDriverClient, autContextId, data.historyNumber)
 
-          throw new Error('Cannot navigate AUT frame history: no AUT context initialized')
+          return
         }
         case 'get:aut:title':
         {
-          if (this.autContextId) {
-            return bidiGetFrameTitle(this.webDriverClient, this.autContextId)
-          }
+          const autContextId = await this.ensureAutContextId('Cannot get AUT title no AUT context initialized')
 
-          throw new Error('Cannot get AUT title no AUT context initialized')
+          return bidiGetFrameTitle(this.webDriverClient, autContextId)
         }
+        case 'remote:stub:add':
+          return this.remoteStubs.add(data)
+        case 'remote:stub:update':
+          return this.remoteStubs.update(data)
+        case 'remote:stubs:reset':
+          return this.remoteStubs.reset()
+        case 'remote:clock:install':
+          return this.remoteClock.install(data)
+        case 'remote:clock:tick':
+          return this.remoteClock.tick(data)
+        case 'remote:clock:set:system:time':
+          return this.remoteClock.setSystemTime(data)
+        case 'remote:clock:restore':
+          return this.remoteClock.restore()
+        case 'remote:errors:flush':
+          return this.remoteErrors.flush()
+        case 'remote:aut:call':
+          return callRemoteAut(this.evaluateInAut, data)
+        case 'remote:visit:before:load':
+          return this.remoteVisit.beforeLoad(data)
+        case 'remote:visit:on:load':
+          return this.remoteVisit.onLoad(data)
+        case 'remote:page:hooks:before:load':
+          return this.remotePageHooks.setBeforeLoad(data.hooks)
+        case 'remote:page:hooks:on:load':
+          return this.remotePageHooks.onLoad(data.hooks)
+        case 'remote:agent':
+          return this.remoteTabs.call(data, async () => {
+            const autContextId = await this.ensureAutContextId('Cannot run the remote agent: no AUT context initialized')
+
+            return this.remoteAgent.call(autContextId, data)
+          })
         default:
           debug('BiDi automation not implemented for message: %s', message)
           throw new AutomationNotImplemented(message, 'BiDiAutomation')

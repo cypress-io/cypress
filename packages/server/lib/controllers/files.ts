@@ -4,7 +4,7 @@ import { getCwd } from '../cwd'
 import Debug from 'debug'
 import { escapeFilenameInUrl } from '../util/escape_filename'
 import { getCtx } from '@packages/data-context'
-import { DocumentDomainInjection } from '@packages/network-tools'
+import { DocumentDomainInjection, serializeForInlineScript } from '@packages/network-tools'
 import { privilegedCommandsManager } from '../privileged-commands/privileged-commands-manager'
 import type { Cfg } from '../project-base'
 import type { RemoteStates } from '@packages/network-tools'
@@ -13,7 +13,7 @@ const debug = Debug('cypress:server:controllers')
 
 const files = {
 
-  async handleIframe (req: any, res: any, config: Cfg, remoteStates: RemoteStates, extraOptions: any) {
+  async handleIframe (req: any, res: any, config: Cfg, remoteStates: RemoteStates, remoteRunnerOrigin: string | undefined, extraOptions: any) {
     const test = req.params[0]
     const iframePath: string = getCwd('lib', 'html', 'iframe.html')
     const specFilter = _.get(extraOptions, 'specFilter')
@@ -37,19 +37,26 @@ const files = {
 
     const superDomain = injection.shouldInjectDocumentDomain(origin) ? injection.getHostname(origin) : ''
 
-    const privilegedChannel = await privilegedCommandsManager.getPrivilegedChannel({
-      browserFamily: req.query.browserFamily,
-      isSpecBridge: false,
-      namespace: config.namespace,
-      scripts: allFilesToSend,
-      url: req.proxiedUrl,
-      documentDomainContext: injection.shouldInjectDocumentDomain(origin),
-    })
+    let privilegedChannel: string | undefined
+
+    // the runner loads the spec frame on the primary origin, or on its own origin under the experimental driver, which never moves it
+    const isRemoteRunnerOrigin = !!remoteRunnerOrigin && new URL(req.proxiedUrl).origin === remoteRunnerOrigin
+
+    if (remoteStates.isPrimarySuperDomainOrigin(req.proxiedUrl) || isRemoteRunnerOrigin) {
+      privilegedChannel = await privilegedCommandsManager.getPrivilegedChannel({
+        browserFamily: req.query.browserFamily,
+        isSpecBridge: false,
+        namespace: config.namespace,
+        scripts: allFilesToSend,
+        url: req.proxiedUrl,
+        documentDomainContext: injection.shouldInjectDocumentDomain(origin),
+      })
+    }
 
     const iframeOptions = {
       superDomain,
       title: this.getTitle(test),
-      scripts: JSON.stringify(allFilesToSend),
+      scripts: serializeForInlineScript(allFilesToSend),
       privilegedChannel,
     }
 

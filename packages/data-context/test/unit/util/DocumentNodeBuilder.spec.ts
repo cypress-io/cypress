@@ -1,7 +1,8 @@
-import { describe, expect, it } from '@jest/globals'
+import { describe, expect, it } from 'vitest'
 import { graphqlSchema } from '../../../graphql/schema'
 import dedent from 'dedent'
-import { FieldNode, GraphQLObjectType, OperationDefinitionNode, parse, print } from 'graphql'
+import type { FieldNode, GraphQLObjectType, OperationDefinitionNode } from 'graphql'
+import { parse, print } from 'graphql'
 import { DocumentNodeBuilder } from '../../../src'
 
 const CLOUD_VIEWER_QUERY = parse(`
@@ -76,7 +77,7 @@ describe('DocumentNodeBuilder', () => {
   })
 
   it('queryNode: should create a node query + fragment', () => {
-    const selections = ((CLOUD_PROJECT_QUERY.definitions[0] as OperationDefinitionNode).selectionSet.selections as ReadonlyArray<FieldNode>)
+    const selections = (CLOUD_PROJECT_QUERY.definitions[0] as OperationDefinitionNode).selectionSet.selections as ReadonlyArray<FieldNode>
 
     const docNodeBuilder = new DocumentNodeBuilder({
       isNode: true,

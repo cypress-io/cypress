@@ -1,8 +1,6 @@
-/// <reference path="../../../cli/types/cypress-automation.d.ts" />
+/// <reference types="cypress" />
 
 export type AutomationElementId = `${string}-string`
-
-const invalidKeyErrorKind = 'InvalidKeyError'
 
 export type SupportedNamedKey = Cypress.SupportedNamedKey
 
@@ -46,6 +44,10 @@ function isSingleDigitNumber (key: number | string): boolean {
   return typeof key === 'number' && key === Math.floor(key) && key >= 0 && key <= 9
 }
 
+function isSupportedNamedKey (key: string): key is SupportedNamedKey {
+  return NamedKeys.some((namedKey) => namedKey === key)
+}
+
 /**
  * Type guard that checks if a string is a supported key for cy.press().
  * @param key The string to check
@@ -67,7 +69,7 @@ export function isSupportedKey (key: string | number): key is SupportedKey {
     // Check if it's a single grapheme cluster (user-perceived character)
     // This handles multi-codepoint characters like emoji with modifiers
     [...normalizedKey].length === 1 ||
-    NamedKeys.includes(key as SupportedNamedKey)
+    isSupportedNamedKey(key)
   )
 }
 
@@ -75,13 +77,9 @@ export function isSupportedKey (key: string | number): key is SupportedKey {
  * Error thrown when an unsupported key is used with cy.press().
  * Provides information about which keys are supported.
  */
-export class InvalidKeyError extends Error {
-  kind = invalidKeyErrorKind
+class InvalidKeyError extends Error {
   constructor (key: string) {
     super(`${key} is not supported by 'cy.press()'. Single-character keys are supported, as well as a selection of utility keys: ${NamedKeys.join(', ')}`)
-  }
-  static isInvalidKeyError (e: any): e is InvalidKeyError {
-    return e.kind === invalidKeyErrorKind
   }
 }
 

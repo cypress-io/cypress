@@ -6,9 +6,9 @@ import type { SubjectChain } from '../cypress/state'
 
 export const aliasRe = /^@.+/
 
-export const aliasIndexRe = /\.(all|[\d]+)$/
+export const aliasIndexRe = /\.(all|\d+)$/
 
-const aliasDisplayRe = /^([@]+)/
+const aliasDisplayRe = /^@+/
 const requestXhrRe = /\.request$/
 
 const reserved = ['test', 'runnable', 'timeout', 'slow', 'skip', 'inspect']
@@ -17,7 +17,6 @@ export const aliasDisplayName = (name: string) => {
   return name.replace(aliasDisplayRe, '')
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 export const create = (cy: $Cy) => ({
   addAlias (ctx: Mocha.Context, aliasObj: { alias: string, subjectChain: SubjectChain }) {
     const { alias } = aliasObj
@@ -123,4 +122,4 @@ export const create = (cy: $Cy) => ({
   },
 })
 
-export interface IAliases extends ReturnType<typeof create> {}
+export type IAliases = ReturnType<typeof create>

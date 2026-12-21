@@ -1,14 +1,24 @@
-import _ from 'lodash'
 import fakeTimers from '@sinonjs/fake-timers'
 
 type ClockWithTimers = ReturnType<typeof install> & {
   timers?: Record<string, { callAt: number }>
 }
 
+// @sinonjs/fake-timers 13+ fakes every supported time function by default when
+// no `toFake` list is provided. Substitute the historical default set — every
+// detected timer except `nextTick` and `queueMicrotask` — so cy.clock() fakes
+// the same functions as before the upgrade. An empty methods array is treated
+// as "no list" here, matching how 11.x already expanded it to that default.
 const install = (win, now, methods) => {
-  return fakeTimers.withGlobal(win).install({
+  const { timers, install: installClock } = fakeTimers.withGlobal(win)
+
+  const toFake = methods && methods.length
+    ? methods
+    : Object.keys(timers).filter((name) => name !== 'nextTick' && name !== 'queueMicrotask')
+
+  return installClock({
     now,
-    toFake: methods,
+    toFake,
   })
 }
 
@@ -58,7 +68,7 @@ export const create = (win, now, methods) => {
   }
 
   const restore = () => {
-    _.each(clock.methods, (method) => {
+    (clock.methods ?? []).forEach((method) => {
       try {
         // before restoring the clock, we need to
         // reset the hadOwnProperty in case a
@@ -72,7 +82,12 @@ export const create = (win, now, methods) => {
         if (fn && fn.hadOwnProperty && currentWindow[method]) {
           currentWindow[method].hadOwnProperty = true
         }
-      } catch (error) {} // eslint-disable-line no-empty
+      } catch (error) {
+        // Reading currentWindow[method] throws a SecurityError once the AUT is
+        // cross-origin, and flagging a frozen function the app put in its
+        // place throws a TypeError. Without the flag, uninstall deletes the
+        // method instead of putting the original back.
+      }
     })
 
     return clock.uninstall()
@@ -86,7 +101,7 @@ export const create = (win, now, methods) => {
   }
 
   const details = () => {
-    return _.pick(clock, 'now', 'methods')
+    return { now: clock.now, methods: clock.methods }
   }
 
   const setSystemTime = (now) => {

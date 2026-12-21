@@ -33,7 +33,8 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         const automationStub = cy.stub(Cypress, 'automation').withArgs('take:screenshot').resolves(serverResult)
 
         cy.screenshot({ capture: 'fullPage' })
-        .then(() => {
+
+        cy.then(() => {
           expect(automationStub).to.be.calledThrice
           expect(automationStub.args[0][1].capture).to.equal('fullPage')
           expect(automationStub.args[1][1].capture).to.equal('fullPage')
@@ -53,7 +54,8 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         const automationStub = cy.stub(Cypress, 'automation').withArgs('take:screenshot').resolves(serverResult)
 
         cy.screenshot({ capture: 'runner' })
-        .then(() => {
+
+        cy.then(() => {
           expect(automationStub).to.be.calledOnce
           expect(automationStub.args[0][1].capture).to.equal('runner')
         })
@@ -71,7 +73,8 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         const automationStub = cy.stub(Cypress, 'automation').withArgs('take:screenshot').resolves(serverResult)
 
         cy.screenshot({ capture: 'viewport' })
-        .then(() => {
+
+        cy.then(() => {
           expect(automationStub).to.be.calledOnce
           expect(automationStub.args[0][1].capture).to.equal('viewport')
         })
@@ -109,7 +112,8 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         const automationStub = cy.stub(Cypress, 'automation').withArgs('take:screenshot').resolves(serverResult)
 
         cy.screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(automationStub.args[0][1].titles).to.deep.equal(['cy.origin screenshot', 'without setting viewport', 'supports multiple titles'])
         })
       })
@@ -150,7 +154,8 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         const automationStub = cy.stub(Cypress, 'automation').withArgs('take:screenshot').resolves(serverResult)
 
         cy.get('.tall-element').screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(automationStub.args[0][1].clip.x).to.be.greaterThan(0)
           expect(automationStub.args[0][1].clip.y).to.be.greaterThan(0)
         })
@@ -170,7 +175,8 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         cy.state('runnable')._currentRetry = 2
 
         cy.screenshot()
-        .then(() => {
+
+        cy.then(() => {
           expect(automationStub.args[0][1].testAttemptIndex).to.equal(2)
         })
       })
@@ -266,6 +272,7 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
           },
         })
 
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- keeps cy.origin() open long enough for the screenshot timeout to fire
         cy.wait(200)
       })
     })
@@ -297,6 +304,7 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
           },
         })
 
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- keeps cy.origin() open long enough for the screenshot timeout to fire
         cy.wait(400)
       })
     })
@@ -326,6 +334,7 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         cy.screenshot()
 
         // wait to ensure the timeout error has time to process
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- keeps cy.origin() open long enough for the screenshot timeout to fire
         cy.wait(100)
       })
     })
@@ -357,6 +366,7 @@ context('cy.origin screenshot', { browser: '!webkit' }, () => {
         cy.screenshot({ disableTimersAndAnimations: false })
 
         // wait to ensure the timeout error has time to process
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- keeps cy.origin() open long enough for the screenshot timeout to fire
         cy.wait(100)
       })
     })

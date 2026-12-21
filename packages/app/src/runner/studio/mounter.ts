@@ -1,9 +1,10 @@
-import { App, createApp, StyleValue } from 'vue'
+import { createApp } from 'vue'
 import AssertionsMenu from './AssertionsMenu.ce.vue'
 import AssertionType from './AssertionType.ce.vue'
 import AssertionOptions from './AssertionOptions.ce.vue'
 import { getOrCreateHelperDom, getSelectorHighlightStyles } from '../dom'
 import type { PossibleAssertions, AddAssertion } from './types'
+import type { App, StyleValue } from 'vue'
 
 // Types
 interface StudioAssertionsMenuArgs {
@@ -61,9 +62,9 @@ function handleContainerClickOutside (e: MouseEvent, closeMenu: () => void): voi
   const target = e.target as HTMLElement
 
   const isMenuElement = target.closest('.assertions-menu') ||
-      target.closest('.assertion-type') ||
-      target.closest('.assertion-options') ||
-      target.closest('.assertion-option')
+    target.closest('.assertion-type') ||
+    target.closest('.assertion-options') ||
+    target.closest('.assertion-option')
 
   // Don't close menu if the click is on any menu-related elements
   if (isMenuElement) {
@@ -80,8 +81,8 @@ function setupVueContainerListeners (vueContainer: HTMLElement, closeMenu: () =>
 
     for (const el of paths) {
       if (classIncludes(el as EventTarget, 'single-assertion') ||
-          classIncludes(el as EventTarget, 'assertion-option') ||
-          (el instanceof HTMLElement && el.tagName === 'A' && classIncludes(el, 'close'))) {
+        classIncludes(el as EventTarget, 'assertion-option') ||
+        (el instanceof HTMLElement && el.tagName === 'A' && classIncludes(el, 'close'))) {
         el.dispatchEvent(new MouseEvent('click', e))
         break
       }

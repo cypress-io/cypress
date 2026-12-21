@@ -122,7 +122,8 @@ export default (Commands, Cypress, cy, state, config) => {
         $utils.log('Command Args:    ', previous && previous.get('args'))
         $utils.log('Current Subject: ', subject)
 
-        ////// HOVER OVER TO INSPECT THE CURRENT SUBJECT //////
+        ///    HOVER OVER TO INSPECT THE CURRENT SUBJECT    ///
+        // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- see the banner above
         subject
         ///////////////////////////////////////////////////////
 

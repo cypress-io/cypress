@@ -6,6 +6,7 @@ import { SpecOptions, codeGenerator } from '../codegen'
 import templates from '../codegen/templates'
 import type { CodeGenType } from '../gen/graphcache-config.gen'
 import { visit } from 'ast-types'
+import { isInsideDirOnDisk } from '../util/isInsideDir'
 
 interface ReactComponentDescriptor {
   exportName: string
@@ -15,10 +16,18 @@ interface ReactComponentDescriptor {
 export class CodegenActions {
   constructor (private ctx: DataContext) {}
 
-  async getReactComponentsFromFile (filePath: string, reactDocgen?: typeof import('react-docgen')): Promise<{components: ReactComponentDescriptor[], errored?: boolean }> {
+  async getReactComponentsFromFile (filePath: string, reactDocgen?: typeof import('react-docgen')): Promise<{ components: ReactComponentDescriptor[], errored?: boolean }> {
     try {
-      // this dance to get react-docgen is for now because react-docgen is a module and our typescript settings are set up to transpile to commonjs
-      // which will require the module, which will fail because it's an es module. This is a temporary workaround.
+      const project = this.ctx.currentProject
+
+      assert(project, 'Cannot read a component without currentProject.')
+
+      const componentPath = path.resolve(project, filePath)
+
+      if (!(await isInsideDirOnDisk(project, componentPath))) {
+        throw new Error(`Cannot read a component outside of the project: ${filePath}`)
+      }
+
       let actualReactDocgen = reactDocgen
 
       if (!actualReactDocgen) {
@@ -27,10 +36,10 @@ export class CodegenActions {
 
       const { parse: parseReactComponent, builtinResolvers: reactDocgenResolvers } = actualReactDocgen
 
-      const src = await this.ctx.fs.readFile(filePath, 'utf8')
+      const src = await this.ctx.fs.readFile(componentPath, 'utf8')
 
       const exportResolver: ExportResolver = new Map()
-      let result = parseReactComponent(src, {
+      const result = parseReactComponent(src, {
         resolver: findAllWithLink(exportResolver, reactDocgenResolvers),
         babelOptions: {
           configFile: false,
@@ -40,11 +49,7 @@ export class CodegenActions {
         },
       })
 
-      // types appear to be incorrect in react-docgen@6.0.0-alpha.3
-      // TODO: update when 6.0.0 stable is out for fixed types.
-      const defs = (Array.isArray(result) ? result : [result]) as { displayName: string }[]
-
-      const resolvedDefs = defs.reduce<ReactComponentDescriptor[]>((acc, descriptor) => {
+      const resolvedDefs = result.reduce<ReactComponentDescriptor[]>((acc, descriptor) => {
         const displayName = descriptor.displayName || ''
         const resolved = exportResolver.get(displayName)
 
@@ -62,8 +67,7 @@ export class CodegenActions {
     } catch (err) {
       this.ctx.debug(err)
 
-      // react-docgen throws an error if it doesn't find any components in a file.
-      // This is okay for our purposes, so if this is the error, catch it and return [].
+      // react-docgen throws when a file has no components, which isn't a failure here
       if (err.message === 'No suitable component definition found.') {
         return { components: [] }
       }
@@ -77,16 +81,20 @@ export class CodegenActions {
 
     assert(project, 'Cannot create spec without currentProject.')
 
-    const getCodeGenPath = () => {
-      return codeGenType === 'e2e'
-        ? this.ctx.path.join(
-          project,
-          codeGenCandidate,
-        )
-        : codeGenCandidate
+    const codeGenPath = path.resolve(project, codeGenCandidate)
+
+    if (!(await isInsideDirOnDisk(project, codeGenPath))) {
+      throw new Error(`Cannot generate a spec outside of the project: ${codeGenCandidate}`)
     }
 
-    const codeGenPath = getCodeGenPath()
+    // componentName is written into the generated spec as a JSX tag and an import binding
+    if (componentName !== undefined && !/^[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*$/u.test(componentName)) {
+      throw new Error(`Invalid component name: ${componentName}`)
+    }
+
+    if (codeGenType === 'component' && !(await this.ctx.fs.pathExists(codeGenPath))) {
+      throw new Error(`Cannot generate a spec for a component that does not exist: ${codeGenCandidate}`)
+    }
 
     const { specPattern = [] } = await this.ctx.project.specPatterns()
 
@@ -102,7 +110,7 @@ export class CodegenActions {
       isDefault,
     })
 
-    let codeGenOptions = await newSpecCodeGenOptions.getCodeGenOptions()
+    const codeGenOptions = await newSpecCodeGenOptions.getCodeGenOptions()
 
     const codeGenResults = await codeGenerator(
       { templateDir: templates[codeGenOptions.templateKey], target: codeGenOptions.overrideCodeGenDir || path.parse(codeGenPath).dir },
@@ -176,22 +184,43 @@ export class CodegenActions {
       return undefined
     }
 
-    // @ts-ignore - because of the conditional above, we know that devServer isn't a function
+    // @ts-expect-error - because of the conditional above, we know that devServer isn't a function
     return this.ctx.coreData.wizard.frameworks.find((framework) => framework.configFramework === config?.component?.devServer.framework)
   }
 }
 
 type ExportResolver = Map<string, ReactComponentDescriptor>
 
+const isReactDocgenLiteralArgument = (node: any) => /Literal$/.test(node.type) || ['ObjectExpression', 'ArrayExpression', 'SpreadElement'].includes(node.type)
+
+const isForwardRefCall = (node: any) => (node.callee.property ?? node.callee).name === 'forwardRef'
+
+// `withRouter(connect(mapState)(Counter))` becomes `Counter`, choosing the argument the way
+// react-docgen's resolveHOC does so the name matches the displayName it reports. react-docgen
+// documents a forwardRef call itself rather than the component inside it.
+function getWrappedComponentName (node: any): string | undefined {
+  if (node.type === 'Identifier') {
+    return node.name
+  }
+
+  if (node.type !== 'CallExpression' || !node.arguments.length || isForwardRefCall(node)) {
+    return undefined
+  }
+
+  const args = node.arguments
+  const componentArgument = args.length > 1 && isReactDocgenLiteralArgument(args[0]) ? args[args.length - 1] : args[0]
+
+  return getWrappedComponentName(componentArgument)
+}
+
 function findAllWithLink (exportResolver: ExportResolver, reactDocgenResolvers: typeof import('react-docgen').builtinResolvers) {
   return (fileState: any) => {
     visit(fileState.ast, {
-      // export const Foo, export { Foo, Bar }, export function FooBar () { ... }
       visitExportNamedDeclaration: (path) => {
         const declaration = path.node.declaration as any
 
-        if (declaration) { // export const Foo
-          if (declaration.id) {
+        if (declaration) {
+          if (declaration.id) { // export function Foo () {}, export class Foo {}
             exportResolver.set(declaration.id.name, { exportName: declaration.id.name, isDefault: false })
           } else { // export const Foo, Bar
             (path.node.declaration as any).declarations.forEach((node: any) => {
@@ -224,17 +253,16 @@ function findAllWithLink (exportResolver: ExportResolver, reactDocgenResolvers: 
 
         return false
       },
-      // export default Foo
       visitExportDefaultDeclaration: (path) => {
         const declaration: any = path.node.declaration
-        const id: string = declaration.name || declaration.id?.name
+        const id = declaration.id?.name ?? getWrappedComponentName(declaration)
 
-        if (id) { // export default Foo
+        if (id) { // export default Foo, export default connect(Foo)
           exportResolver.set(id, {
             exportName: id,
             isDefault: true,
           })
-        } else { // export default () => {}
+        } else { // export default () => {}, export default forwardRef(Foo)
           exportResolver.set('', {
             exportName: 'Component',
             isDefault: true,

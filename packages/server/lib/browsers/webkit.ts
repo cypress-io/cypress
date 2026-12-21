@@ -6,19 +6,25 @@ import type { Automation } from '../automation'
 import { WebKitAutomation } from './webkit-automation'
 import * as unhandledExceptions from '../unhandled_exceptions'
 import type { BrowserLaunchOpts, BrowserNewTabOpts } from '@packages/types'
+import type { CDPSocketServer } from '@packages/socket'
 import utils from './utils'
+import { toPlaywrightServerObject } from '../automation/commands/remote_agent'
 
 const debug = Debug('cypress:server:browsers:webkit')
 
 let wkAutomation: WebKitAutomation | undefined
 
-export async function connectToNewSpec (browser: Browser, options: BrowserNewTabOpts, automation: Automation) {
+export async function connectToNewSpec (browser: Browser, options: BrowserNewTabOpts, automation: Automation, cdpSocketServer?: CDPSocketServer) {
   if (!wkAutomation) throw new Error('connectToNewSpec called without wkAutomation')
 
   debug('connecting to new spec %o', { url: options.url, hasVideoApi: !!options.videoApi })
 
   automation.use(wkAutomation)
   wkAutomation.automation = automation
+
+  // without a fallback transport, replacing a working socket server with nothing would silently hang the next spec
+  if (cdpSocketServer) wkAutomation.cdpSocketServer = cdpSocketServer
+
   await options.onInitializeNewBrowserTab()
   await wkAutomation.reset({
     newUrl: options.url,
@@ -71,7 +77,43 @@ function removeBadExitListener () {
   else debug('did not find killProcessAndCleanup, which may cause interactive mode to unexpectedly open')
 }
 
-export async function open (browser: Browser, url: string, options: BrowserLaunchOpts, automation: Automation): Promise<BrowserInstance> {
+type LaunchedWebKit = { pwBrowser: playwright.Browser, websocketUrl: string, pid?: number }
+
+async function launchServer (pw: typeof playwright, preferences: playwright.LaunchOptions): Promise<LaunchedWebKit> {
+  const pwServer = await pw.webkit.launchServer(preferences)
+
+  removeBadExitListener()
+
+  const websocketUrl = pwServer.wsEndpoint()
+
+  return { pwBrowser: await pw.webkit.connect(websocketUrl), websocketUrl, pid: pwServer.process().pid }
+}
+
+// The experimental driver's agent needs Playwright's isolated world, which only an in-process client
+// can reach; `bind` still serves the websocket that `after:browser:launch` hands to users
+async function launchInProcess (pw: typeof playwright, preferences: playwright.LaunchOptions): Promise<LaunchedWebKit> {
+  const pwBrowser = await pw.webkit.launch(preferences)
+
+  removeBadExitListener()
+
+  if (typeof pwBrowser.bind !== 'function') {
+    await pwBrowser.close()
+
+    throw new Error('The experimental driver requires playwright-webkit 1.59.0 or later.')
+  }
+
+  // Playwright's exit cleanup was removed above, so nothing else would close this browser
+  const { endpoint } = await pwBrowser.bind('cypress', { host: '127.0.0.1', port: 0 }).catch(async (err) => {
+    await pwBrowser.close().catch((closeErr) => debug('closing WebKit after bind failed errored: %o', closeErr))
+
+    throw err
+  })
+  const pid: unknown = Reflect.get(Object(toPlaywrightServerObject(pwBrowser)), 'options')?.browserProcess?.process?.pid
+
+  return { pwBrowser, websocketUrl: endpoint, pid: typeof pid === 'number' ? pid : undefined }
+}
+
+export async function open (browser: Browser, url: string, options: BrowserLaunchOpts, automation: Automation, cdpSocketServer?: CDPSocketServer): Promise<BrowserInstance> {
   if (!options.experimentalWebKitSupport) {
     throw new Error('WebKit was launched, but the experimental feature was not enabled. Please add `experimentalWebKitSupport: true` to your config file to launch WebKit.')
   }
@@ -106,19 +148,18 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
 
   launchOptions.preferences.args = [...launchOptions.args, ...(launchOptions.preferences.args || [])]
 
-  let pwServer: playwright.BrowserServer
+  let launched: LaunchedWebKit
 
   try {
-    pwServer = await pw.webkit.launchServer(launchOptions.preferences)
+    launched = options.experimentalDriver
+      ? await launchInProcess(pw, launchOptions.preferences)
+      : await launchServer(pw, launchOptions.preferences)
   } catch (err) {
     err.message = `There was an error launching \`playwright-webkit\`: \n\n\`\`\`${err.message}\n\`\`\``
     throw err
   }
 
-  removeBadExitListener()
-
-  const websocketUrl = pwServer.wsEndpoint()
-  const pwBrowser = await pw.webkit.connect(websocketUrl)
+  const { pwBrowser, websocketUrl } = launched
 
   wkAutomation = await WebKitAutomation.create({
     automation,
@@ -128,12 +169,15 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
     videoApi: options.videoApi,
     userAgent: options.userAgent,
     isHeadless: !!browser.isHeadless,
+    cdpSocketServer,
+    experimentalDriver: !!options.experimentalDriver,
+    remoteAutScript: options.remoteAutScript,
   })
 
   automation.use(wkAutomation)
 
   class WkInstance extends EventEmitter implements BrowserInstance {
-    pid = pwServer.process().pid
+    pid = launched.pid
 
     constructor () {
       super()
@@ -176,8 +220,5 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
 }
 
 export async function closeExtraTargets () {
-  // we're currently holding off on implementing Webkit support in order
-  // to release Chromium support as soon as possible and may add Webkit
-  // support in the future
-  debug('Closing extra targets is not currently supported in Webkit')
+  await wkAutomation?.closeExtraPages()
 }

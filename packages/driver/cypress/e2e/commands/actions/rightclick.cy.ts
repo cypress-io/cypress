@@ -41,10 +41,18 @@ describe('src/cy/commands/actions/rightclick', () => {
       cy.getAll('el', 'pointerdown mousedown contextmenu pointerup mouseup').each(shouldBeCalled)
       cy.getAll('el', 'click').each(shouldNotBeCalled)
 
-      cy.getAll('el', 'pointerdown mousedown pointerup mouseup').each((stub) => {
+      cy.getAll('el', 'pointerdown mousedown').each((stub) => {
         expect(stub.firstCall.args[0]).to.containSubset({
           button: 2,
           buttons: 2,
+          which: 3,
+        })
+      })
+
+      cy.getAll('el', 'pointerup mouseup').each((stub) => {
+        expect(stub.firstCall.args[0]).to.containSubset({
+          button: 2,
+          buttons: 0,
           which: 3,
         })
       })
@@ -181,8 +189,6 @@ describe('src/cy/commands/actions/rightclick', () => {
 
           this.logs.push(log)
         })
-
-        null
       })
 
       it('throws when not a dom subject', (done) => {
@@ -269,6 +275,7 @@ describe('src/cy/commands/actions/rightclick', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const $button = cy.$$('button:first')
 
@@ -355,7 +362,7 @@ describe('src/cy/commands/actions/rightclick', () => {
             'Coords': midpoint,
           })
 
-          const tables = _.map(consoleProps.table, ((x) => x()))
+          const tables = _.map(consoleProps.table, (x) => x())
 
           expect(tables).to.containSubset([
             {

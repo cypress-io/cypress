@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { InstalledClock } from '@sinonjs/fake-timers'
 
-import * as clockModule from '../../../../src/cypress/clock'
 import registerClockCommands from '../../../../src/cy/commands/clock'
 
 describe('cy/commands/clock', () => {
@@ -10,7 +8,7 @@ describe('cy/commands/clock', () => {
     end: ReturnType<typeof vi.fn>
   }
 
-  let commands: Record<string, Function>
+  let commands: Record<string, (...args: any[]) => any>
   let logs: MockLog[]
   let state: ReturnType<typeof vi.fn>
   let stateValues: Record<string, any>
@@ -23,7 +21,7 @@ describe('cy/commands/clock', () => {
     addAll: ReturnType<typeof vi.fn>
   }
 
-  const registerCommands = () => {
+  const registerCommands = (cy = {}) => {
     commands = {}
     logs = []
     stateValues = { ctx: {}, window }
@@ -63,7 +61,7 @@ describe('cy/commands/clock', () => {
       }),
     }
 
-    registerClockCommands(Commands, Cypress, {}, state)
+    registerClockCommands(Commands, Cypress, cy, state)
   }
 
   beforeEach(() => {
@@ -84,7 +82,7 @@ describe('cy/commands/clock', () => {
 
     try {
       window.setTimeout(() => {
-        getPromise().then(() => {
+        void getPromise().then(() => {
           window.setTimeout(onLoaded, 100)
         })
       }, 100)
@@ -102,7 +100,7 @@ describe('cy/commands/clock', () => {
     const clock = commands.clock(undefined)
 
     try {
-      window.Promise.resolve().then(() => {
+      void window.Promise.resolve().then(() => {
         window.setTimeout(onLoaded, 0)
       })
 
@@ -173,19 +171,21 @@ describe('cy/commands/clock', () => {
   it('should fall back to a synchronous tick when async ticking is unavailable', async () => {
     const tick = vi.fn().mockReturnValue(250)
 
-    vi.spyOn(clockModule, 'create').mockReturnValue({
-      tick,
-      tickAsync: undefined,
-      restore: vi.fn(),
-      setSystemTime: vi.fn(),
-      bind: vi.fn(),
-      details: vi.fn((): Pick<InstalledClock, 'now' | 'methods'> => {
-        return { now: 0, methods: ['setTimeout'] }
-      }),
+    // the experimental driver's clock has no tickAsync
+    registerCommands({
+      driver: {
+        createClock: vi.fn(() => ({
+          tick,
+          restore: vi.fn(),
+          setSystemTime: vi.fn(),
+          bind: vi.fn(),
+          details: vi.fn(() => ({ now: 0, methods: ['setTimeout'] })),
+          installed: Promise.resolve(),
+        })),
+      },
     })
 
-    registerCommands()
-    commands.clock(undefined)
+    await commands.clock(undefined)
 
     await expect(commands.tick(undefined, 250)).resolves.toMatchObject({
       tick: expect.any(Function),
@@ -203,19 +203,21 @@ describe('cy/commands/clock', () => {
       throw new Error('boom')
     })
 
-    vi.spyOn(clockModule, 'create').mockReturnValue({
-      tick,
-      tickAsync: undefined,
-      restore: vi.fn(),
-      setSystemTime: vi.fn(),
-      bind: vi.fn(),
-      details: vi.fn((): Pick<InstalledClock, 'now' | 'methods'> => {
-        return { now: 0, methods: ['setTimeout'] }
-      }),
+    // the experimental driver's clock has no tickAsync
+    registerCommands({
+      driver: {
+        createClock: vi.fn(() => ({
+          tick,
+          restore: vi.fn(),
+          setSystemTime: vi.fn(),
+          bind: vi.fn(),
+          details: vi.fn(() => ({ now: 0, methods: ['setTimeout'] })),
+          installed: Promise.resolve(),
+        })),
+      },
     })
 
-    registerCommands()
-    commands.clock(undefined)
+    await commands.clock(undefined)
 
     await expect(commands.tick(undefined, 250)).rejects.toThrow('boom')
 

@@ -1,5 +1,6 @@
 import $dom from '../../dom'
 import $ from 'jquery'
+import { isElementSnapshot } from '../../cy/remote/element_snapshot'
 
 export const selectors = {
   visible: 'visible',
@@ -26,7 +27,7 @@ export type Methods = Accessors | Selectors | 'data' | 'class' | 'empty' | 'id' 
 
 export type PartialAssertionArgs = [Chai.Message, Chai.Message, any?, any?, boolean?]
 
-interface Callbacks {
+export interface Callbacks {
   onInvalid: (method, obj) => void
   onError: (err, method, obj, negated) => void
 }
@@ -35,10 +36,10 @@ interface Callbacks {
 // to be re-wrapped in our own
 // jquery, so we can control
 // the methods on it
-export const wrap = (ctx) => $(ctx._obj)
+export const wrap = (ctx) => (isElementSnapshot(ctx._obj) ? ctx._obj : $(ctx._obj))
 
 export function assertDom (ctx: Chai.AssertionStatic, utils: Chai.ChaiUtils, callbacks: Callbacks, method: Methods, ...args: PartialAssertionArgs) {
-  if (!$dom.isDom(ctx._obj) && !$dom.isJquery(ctx._obj)) {
+  if (!$dom.isDom(ctx._obj) && !$dom.isJquery(ctx._obj) && !isElementSnapshot(ctx._obj)) {
     try {
       // always fail the assertion
       // if we aren't a DOM like object

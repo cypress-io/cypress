@@ -9,15 +9,12 @@ yarn workspace @packages/ts test
 
 **Architecture**
 
-- `index.js` — Entry point; re-exports the configured ts-node/typescript-cached-transpile setup
-- `register.js` — Registers ts-node for require-time TypeScript transpilation in a single directory
-- `registerDir.js` — Registers ts-node for an entire directory tree
+- `register.js` — Calls `registerDir()` with no scope, so ts-node transpiles every required `.ts` file; loaded with `-r @packages/ts/register` or a plain `require`
+- `registerDir.js` — Exports a function that registers ts-node, limited to `scopeDir` when one is passed
 - `tsconfig.json` — Base TypeScript config shared across the monorepo
-- `tsconfig.dom.json` — TypeScript config variant for browser/DOM contexts
 - `tslint.json` — TSLint config (legacy linting) shared across packages
 
 **Gotchas / Notes**
 
 - In production builds, all TypeScript is pre-compiled to JavaScript, making this package's `register` export a no-op.
 - Only `register.js` and `registerDir.js` are included in the published `files`; the rest is for in-monorepo development use only.
-- Patches are applied via `patch-package` on postinstall.

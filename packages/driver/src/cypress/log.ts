@@ -1,9 +1,14 @@
-import _, { DebouncedFunc } from 'lodash'
+import type { DebouncedFunc } from 'lodash'
+import _ from 'lodash'
 import $ from 'jquery'
 import clone from 'clone'
 
 import { HIGHLIGHT_ATTR } from '../cy/snapshots'
+import { isElementSnapshot } from '../cy/remote/element_snapshot'
+import { isRemoteSubject } from '../cy/remote/locators'
+import type { RemoteSubject } from '../cy/remote/locators'
 import type { ISnapshots } from '../cy/snapshots'
+import type { RemoteSnapshot } from '../cy/remote/snapshots'
 import $dom from '../dom'
 import $utils from './utils'
 import $errUtils from './error_utils'
@@ -13,14 +18,204 @@ import type { StateFunc } from './state'
 
 // adds class methods for command, route, and agent logging
 // including the intermediate $Log interface
-const groupsOrTableRe = /^(groups|table)$/
+const groupsOrTableRe = /^(?:groups|table)$/
 const parentOrChildRe = /parent|child|system/
-const SNAPSHOT_PROPS = 'id snapshots $el url coords highlightAttr scrollBy viewportWidth viewportHeight'.split(' ')
+const SNAPSHOT_PROPS = 'id testId snapshots $el url coords highlightAttr scrollBy viewportWidth viewportHeight'.split(' ')
 const DISPLAY_PROPS = 'id alias aliasType callCount defaultCollapsedState displayName end err event functionName groupLevel hookId instrument isStubbed group hidden message method name numElements numResponses referencesAlias renderProps sessionInfo state testId timeout type url visible wallClockStartedAt testCurrentRetry'.split(' ')
-const PROTOCOL_PROPS = DISPLAY_PROPS.concat(['snapshots', 'createdAtTimestamp', 'updatedAtTimestamp', 'scrollBy', 'coords', 'highlightAttr'])
+const PROTOCOL_PROPS = DISPLAY_PROPS.concat(['snapshots', 'createdAtTimestamp', 'updatedAtTimestamp', 'scrollBy', 'coords', 'highlightAttr', 'protocolElementIds'])
 const BLACKLIST_PROPS = 'snapshots'.split(' ')
 
 const PROTOCOL_MESSAGE_TRUNCATION_LENGTH = 3000
+
+// Console props are read by tooling with a bounded context (see the tap
+// binding), so a value big enough to bury the rest of the payload is named by
+// its length instead of returned. A string is all content, so it is held to the
+// tighter bound; a container is mostly structure worth keeping, so it is
+// measured only after its own children were bounded and held to the looser one —
+// which is what keeps a response's headers and status readable next to the
+// response body that dwarfs them.
+const CONSOLE_PROPS_MAX_VALUE_LENGTH = 1000
+const CONSOLE_PROPS_MAX_CONTAINER_LENGTH = 10000
+
+export interface SerializeConsolePropsOptions {
+  /** Return every value in full, however long. */
+  full?: boolean
+}
+
+const serializedLength = (serialized): number => {
+  try {
+    return JSON.stringify(serialized)?.length ?? 0
+  } catch {
+    return 0
+  }
+}
+
+const withheld = (length: number): string => {
+  return `[${length.toLocaleString('en-US')} ${length === 1 ? 'character' : 'characters'} withheld — pass --json to include it]`
+}
+
+// A container's children are already bounded by the time this runs, so what is
+// measured is what would actually ship. The payload root is never named by its
+// length — collapsing it would leave the caller with no payload at all.
+const boundContainer = (serialized, depth: number, full: boolean): any => {
+  if (full || depth === 0) {
+    return serialized
+  }
+
+  const length = serializedLength(serialized)
+
+  return length > CONSOLE_PROPS_MAX_CONTAINER_LENGTH ? withheld(length) : serialized
+}
+
+const serializeConsolePropsValue = (value, key: string, ancestors: WeakSet<object>, full: boolean, depth: number, invokeFunction = false): any => {
+  if (BLACKLIST_PROPS.includes(key)) {
+    return null
+  }
+
+  if ($dom.isDom(value)) {
+    return $dom.stringify(value, 'short')
+  }
+
+  if (_.isFunction(value)) {
+    if (invokeFunction || groupsOrTableRe.test(key)) {
+      try {
+        return serializeConsolePropsValue(value(), key, ancestors, full, depth)
+      } catch {
+        return null
+      }
+    }
+
+    try {
+      return value.toString()
+    } catch {
+      return null
+    }
+  }
+
+  if (_.isSymbol(value)) {
+    return value.toString()
+  }
+
+  if (typeof value === 'bigint') {
+    return value.toString()
+  }
+
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    return null
+  }
+
+  if (typeof value === 'string') {
+    return !full && value.length > CONSOLE_PROPS_MAX_VALUE_LENGTH ? withheld(value.length) : value
+  }
+
+  if (!_.isObject(value)) {
+    return value
+  }
+
+  if (ancestors.has(value)) {
+    return null
+  }
+
+  ancestors.add(value)
+
+  let toJSON
+
+  try {
+    toJSON = (value as any).toJSON
+  } catch {
+    toJSON = undefined
+  }
+
+  // `Date` and anything else that opts into a JSON form would otherwise
+  // serialize as `{}`, since their state lives in internal slots.
+  if (_.isFunction(toJSON)) {
+    let serialized
+
+    try {
+      serialized = serializeConsolePropsValue(toJSON.call(value), key, ancestors, full, depth)
+    } catch {
+      serialized = null
+    }
+
+    ancestors.delete(value)
+
+    return serialized
+  }
+
+  if (_.isMap(value) || _.isSet(value)) {
+    let entries
+
+    try {
+      entries = _.isMap(value) ? [...value.entries()] : [...value.values()]
+    } catch {
+      entries = undefined
+    }
+
+    const serialized = entries ? serializeConsolePropsValue(entries, '', ancestors, full, depth) : null
+
+    ancestors.delete(value)
+
+    return serialized
+  }
+
+  if (_.isArray(value)) {
+    const serialized: any[] = []
+    let length: number
+
+    try {
+      length = value.length
+    } catch {
+      ancestors.delete(value)
+
+      return null
+    }
+
+    for (let index = 0; index < length; index++) {
+      try {
+        serialized.push(serializeConsolePropsValue(value[index], '', ancestors, full, depth + 1) ?? null)
+      } catch {
+        serialized.push(null)
+      }
+    }
+
+    ancestors.delete(value)
+
+    return boundContainer(serialized, depth, full)
+  }
+
+  const serialized: Record<string, any> = {}
+  const invokeChildren = key === 'table'
+  let childKeys: string[]
+
+  try {
+    childKeys = Object.keys(value)
+  } catch {
+    ancestors.delete(value)
+
+    return null
+  }
+
+  for (const childKey of childKeys) {
+    let childValue
+
+    try {
+      childValue = value[childKey]
+    } catch {
+      Object.defineProperty(serialized, childKey, { value: null, enumerable: true, configurable: true, writable: true })
+      continue
+    }
+
+    const child = serializeConsolePropsValue(childValue, childKey, ancestors, full, depth + 1, invokeChildren)
+
+    if (child !== undefined) {
+      Object.defineProperty(serialized, childKey, { value: child, enumerable: true, configurable: true, writable: true })
+    }
+  }
+
+  ancestors.delete(value)
+
+  return boundContainer(serialized, depth, full)
+}
 
 // Log attrs on `test.routes` / `agents` / `commands` / `hooks` retain payloads
 // (stringified args, URLs, `consoleProps`, custom `Cypress.log` fields, etc.) after a
@@ -87,42 +282,61 @@ export const LogUtils = {
 
   toSerializedJSON (attrs) {
     const { isDom } = $dom
+    // Every object seen during this call, not just the ancestors of the current
+    // value: re-walking an object on each path that reaches it is exponential
+    // in densely linked graphs. So any later reference, cyclic or not, is `null`.
+    const seen = new WeakSet<object>()
 
     const stringify = function (value, key) {
       if (BLACKLIST_PROPS.includes(key)) {
         return null
       }
 
-      if (_.isArray(value)) {
-        return _.map(value, stringify)
-      }
+      // Anything that throws, such as a getter or a revoked Proxy, becomes `null`
+      try {
+        if (isDom(value)) {
+          return $dom.stringify(value, 'short')
+        }
 
-      if (isDom(value)) {
-        return $dom.stringify(value, 'short')
-      }
+        if (_.isFunction(value) && groupsOrTableRe.test(key)) {
+          // Under another key, so a function that `groups` or `table` returns is not called in turn
+          return stringify(value(), '')
+        }
 
-      if (_.isFunction(value) && groupsOrTableRe.test(key)) {
-        return value()
-      }
+        if (_.isFunction(value) || _.isSymbol(value)) {
+          return value.toString()
+        }
 
-      if (_.isFunction(value) || _.isSymbol(value)) {
-        return value.toString()
-      }
+        if (!_.isObject(value)) {
+          return value
+        }
 
-      if (_.isObject(value)) {
-        // clone to nuke circular references
-        // and blow away anything that throws
-        try {
-          return _.mapValues(clone(value), stringify)
-        } catch (err) {
+        if (seen.has(value)) {
           return null
         }
-      }
 
-      return value
+        seen.add(value)
+
+        // `clone` copies a promise by subscribing to it, so a rejected one would
+        // reject its copy too, with nothing to handle it
+        if (value instanceof Promise) {
+          return {}
+        }
+
+        // A shallow clone picks which properties to keep (it skips getter-only
+        // ones on the prototype, which throw on objects like XMLHttpRequest) but
+        // leaves the children as the originals, so the check above sees them.
+        return _.isArray(value) ? _.map(value, stringify) : _.mapValues(clone(value, false, 1), stringify)
+      } catch (err) {
+        return null
+      }
     }
 
     return _.mapValues(attrs, stringify)
+  },
+
+  toSerializedConsoleProps (consoleProps, { full = false }: SerializeConsolePropsOptions = {}) {
+    return serializeConsolePropsValue(consoleProps, '', new WeakSet(), full, 0)
   },
 
   getDisplayProps: (attrs) => {
@@ -153,7 +367,7 @@ export const LogUtils = {
     return _
     .chain(tests)
     .flatMap((test) => test.prevAttempts ? [test, ...test.prevAttempts] : [test])
-    .flatMap<{id: string}>((tests) => [].concat(tests.agents, tests.routes, tests.commands))
+    .flatMap<{ id: string }>((tests) => [].concat(tests.agents, tests.routes, tests.commands))
     .compact()
     .union([{ id: '0' }])
     // id is a string in the form of 'log-origin-#', grab the number off the end.
@@ -281,12 +495,14 @@ const defaults = function (state: StateFunc, config, obj) {
 }
 
 export class Log {
-  createSnapshot: ISnapshots['createSnapshot']
+  createSnapshot: (...args: Parameters<ISnapshots['createSnapshot']>) => ReturnType<ISnapshots['createSnapshot']> | RemoteSnapshot
   state: StateFunc
   config: any
   fireChangeEvent: DebouncedFunc<((log) => (void | undefined))>
 
   _hasInitiallyLogged: boolean = false
+  // the experimental driver's subject, which its snapshots highlight in place of $el
+  remoteSubject?: RemoteSubject
   private attributes: Record<string, any> = { }
   private _emittedAttrs: Record<string, any> = {}
 
@@ -304,7 +520,7 @@ export class Log {
     }
   }
 
-  get (attr) {
+  get (attr?: string) {
     if (attr) {
       return this.attributes[attr]
     }
@@ -405,6 +621,8 @@ export class Log {
 
     if (obj && obj.$el) {
       this.setElAttrs()
+    } else if (obj && '$el' in obj) {
+      this.remoteSubject = undefined
     }
 
     this._hasInitiallyLogged && this.fireChangeEvent(this)
@@ -523,6 +741,25 @@ export class Log {
       return
     }
 
+    // a remote subject has nothing in the runner to highlight, only a snapshot, which finds its
+    // elements again from its query steps
+    if (isRemoteSubject($el) || isElementSnapshot($el)) {
+      this.unset('$el')
+      this.remoteSubject = isElementSnapshot($el) ? $el.locator : $el
+
+      // a resolved one also has elements to count, and the IDs Test Replay gave them, for
+      // highlighting them in a replay
+      if (isElementSnapshot($el)) {
+        this.set({
+          numElements: $el.length,
+          visible: this.isVisible($el.length, () => $el.elements.filter((el) => el.visible).length),
+          protocolElementIds: _.compact(_.map($el.elements, 'protocolElementId')),
+        })
+      }
+
+      return
+    }
+
     if (_.isElement($el)) {
       // wrap the element in jquery
       // if its just a plain element
@@ -541,11 +778,11 @@ export class Log {
     return this.set({
       highlightAttr: HIGHLIGHT_ATTR,
       numElements,
-      visible: this.isVisible($el, numElements),
+      visible: this.isVisible(numElements, () => $el.filter(':visible').length),
     })
   }
 
-  private isVisible ($el: JQuery<Element>, numElements: number): boolean | undefined {
+  private isVisible (numElements: number, countVisible: () => number): boolean | undefined {
     if (this.get('hidden')) {
       return undefined
     }
@@ -555,7 +792,7 @@ export class Log {
     }
 
     if (numElements <= MAX_VISIBILITY_CHECK_ELEMENTS) {
-      return numElements === $el.filter(':visible').length
+      return numElements === countVisible()
     }
 
     return undefined
@@ -574,7 +811,12 @@ export class Log {
     })
 
     // 2. merge in any other properties
-    return this.set(log.get())
+    this.set(log.get())
+
+    // a remote subject lives outside the attributes, which carry only its `$el: undefined` placeholder
+    this.remoteSubject = log.remoteSubject
+
+    return this
   }
 
   _shouldAutoEnd () {
@@ -584,8 +826,8 @@ export class Log {
     // and a command
     return (this.get('autoEnd') !== false) &&
       (this.get('ended') !== true) &&
-        (this.get('event') === false) &&
-          (this.get('instrument') === 'command')
+      (this.get('event') === false) &&
+      (this.get('instrument') === 'command')
   }
 
   finish () {
@@ -605,28 +847,31 @@ export class Log {
   }
 
   wrapConsoleProps () {
-    const _this = this
+    // the wrapper passes its own `this` on to the original consoleProps, so it
+    // reads this log through these arrows
+    const get = (attr: string) => this.get(attr)
+    const getError = (err) => this.getError(err)
 
     const { consoleProps } = this.attributes
 
     this.attributes.consoleProps = function (...invokedArgs) {
       const consoleObj: Record<string, any> = {
-        name: _this.get('name'),
-        type: _this.get('event') ? 'event' : 'command',
+        name: get('name'),
+        type: get('event') ? 'event' : 'command',
       }
 
       // TODO: right here we need to automatically
       // merge in "Yielded + Element" if there is an $el
 
       // and finally add error if one exists
-      if (_this.get('error')) {
+      if (get('error')) {
         _.defaults(consoleObj, {
-          error: _this.getError(_this.get('error')),
+          error: getError(get('error')),
         })
       }
 
       // add note if no snapshot exists on command instruments
-      if ((_this.get('instrument') === 'command') && _this.get('snapshot') && !_this.get('snapshots')) {
+      if ((get('instrument') === 'command') && get('snapshot') && !get('snapshots')) {
         consoleObj.snapshot = 'The snapshot is missing. Displaying current state of the DOM.'
       } else {
         delete consoleObj.snapshot

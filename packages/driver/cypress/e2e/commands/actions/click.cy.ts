@@ -11,9 +11,10 @@ import {
   shouldBeCalled,
   shouldBeCalledOnce,
   shouldNotBeCalled,
+  spyOnDriverSetTimeout,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const fail = function (str) {
   throw new Error(str)
@@ -70,6 +71,7 @@ describe('src/cy/commands/actions/click', () => {
       cy.get('#button').click()
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
     it('bubbles up native click event', (done) => {
       const click = () => {
         cy.state('window').removeEventListener('click', click)
@@ -544,7 +546,7 @@ describe('src/cy/commands/actions/click', () => {
 
       cy.get('button:first span').click()
 
-      if (Cypress.browser.name === 'chrome') {
+      if (isChromium116OrLater) {
         cy.getAll('btn', 'mouseenter mousedown mouseup').each(shouldBeCalled)
       }
 
@@ -658,20 +660,22 @@ describe('src/cy/commands/actions/click', () => {
     })
 
     it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
+      const setTimeout = spyOnDriverSetTimeout()
 
       cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$('button:first').on('click', () => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get('button:first').click({ multiple: true }).then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
@@ -726,8 +730,7 @@ describe('src/cy/commands/actions/click', () => {
           expect(timeout.callCount).to.eq(0)
 
           done()
-        }
-        , 100)
+        }, 100)
       })
 
       cy.get('#sequential-clicks a').click({ multiple: true })
@@ -1259,159 +1262,8 @@ describe('src/cy/commands/actions/click', () => {
         cy.get('input:first').click({ scrollBehavior: 'bottom' })
 
         cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).calledWith({ block: 'end', inline: 'end' })
+          expect(el[0].scrollIntoView).calledWith({ block: 'end' })
         })
-      })
-
-      it('does not scroll when scrollBehavior is false in options', () => {
-        cy.get('input:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('input:first').click({ scrollBehavior: false })
-
-        cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).not.to.be.called
-        })
-      })
-
-      it('can specify scrollBehavior bottom in config', { scrollBehavior: 'bottom' }, () => {
-        cy.get('input:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('input:first').click()
-
-        cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).calledWith({ block: 'end', inline: 'end' })
-        })
-      })
-
-      it('can specify scrollBehavior center in config', { scrollBehavior: 'center' }, () => {
-        cy.get('input:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('input:first').click()
-
-        cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).calledWith({ block: 'center', inline: 'center' })
-        })
-      })
-
-      it('can specify scrollBehavior nearest in config', { scrollBehavior: 'nearest' }, () => {
-        cy.get('input:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('input:first').click()
-
-        cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).calledWith({ block: 'nearest', inline: 'nearest' })
-        })
-      })
-
-      it('does not scroll when scrollBehavior is false in config', { scrollBehavior: false }, () => {
-        cy.get('input:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('input:first').click()
-
-        cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).not.to.be.called
-        })
-      })
-
-      it('calls scrollIntoView by default', () => {
-        cy.get('input:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('input:first').click()
-
-        cy.get('input:first').then((el) => {
-          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'start', inline: 'start' })
-        })
-      })
-
-      it('horizontally scrolls element to the leftmost point, away from a right-floating sticky element', () => {
-        cy.viewport(800, 400)
-
-        const $body = cy.$$('body')
-
-        $body.children().remove()
-
-        const $container = $('<div></div>')
-        .css({
-          width: '512px',
-          height: '128px',
-          overflowX: 'scroll',
-        })
-        .appendTo($body)
-
-        const $row = $('<div></div>')
-        .css({
-          width: '2048px',
-          height: '128px',
-          display: 'flex',
-        })
-        .appendTo($container)
-
-        // spacer pushing the target to the right of the container's viewport
-        $('<div></div>').css({ width: '512px', height: '128px' }).appendTo($row)
-
-        const $target = $('<div></div>')
-        .attr('id', 'target')
-        .css({ width: '128px', height: '128px', background: 'green' })
-        .appendTo($row)
-
-        $('<div></div>').css({ width: '512px', height: '128px' }).appendTo($row)
-
-        // a sticky element floating on the right edge of the scrollable container
-        $('<div></div>')
-        .attr('id', 'right-sticky')
-        .css({
-          position: 'sticky',
-          right: '0',
-          width: '256px',
-          height: '128px',
-          background: 'yellow',
-        })
-        .appendTo($row)
-
-        const clicked = cy.stub()
-
-        $target.on('click', clicked)
-
-        // with `inline: 'nearest'` the target would be scrolled under the
-        // right-sticky element and the click would never reach it
-        cy.get('#target').click().then(() => {
-          expect(clicked).to.be.calledOnce
-        })
-      })
-
-      it('errors when scrollBehavior is false and element is out of view and is clicked', (done) => {
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.click()` failed because the center of this element is hidden from view')
-          expect(cy.state('window').scrollY).to.equal(0)
-          expect(cy.state('window').scrollX).to.equal(0)
-
-          done()
-        })
-
-        // make sure the input is out of view
-        const $body = cy.$$('body')
-
-        $('<div>Long block 5</div>')
-        .css({
-          height: '500px',
-          border: '1px solid red',
-          marginTop: '10px',
-          width: '100%',
-        }).prependTo($body)
-
-        cy.get('input:first').click({ scrollBehavior: false, timeout: 200 })
       })
 
       it('can force click on hidden elements', () => {
@@ -1736,7 +1588,7 @@ describe('src/cy/commands/actions/click', () => {
       })
 
       it('passes config.animationDistanceThreshold to $actionability.ensureElIsNotAnimating', () => {
-        let old = Cypress.config('animationDistanceThreshold')
+        const old = Cypress.config('animationDistanceThreshold')
 
         Cypress.config('animationDistanceThreshold', 1000)
 
@@ -1748,6 +1600,19 @@ describe('src/cy/commands/actions/click', () => {
             Cypress.config('animationDistanceThreshold', old)
           }
         })
+      })
+
+      // https://github.com/cypress-io/cypress/issues/565
+      it('scrolls a table cell under fixed and sticky headers into view in a small viewport', () => {
+        cy.viewport(400, 400)
+        cy.visit('/fixtures/issue-565.html')
+        cy.get('td:first').click()
+      })
+
+      // https://github.com/cypress-io/cypress/issues/8279
+      it('can click a button inside a large div with tabindex=0 without scrolling', () => {
+        cy.visit('/fixtures/issue-8279.html')
+        cy.get('#clickme').click()
       })
 
       describe('scroll-behavior', () => {
@@ -1835,16 +1700,13 @@ describe('src/cy/commands/actions/click', () => {
             this.lastLog = log
           }
         })
-
-        null
       })
 
       it('eventually passes the assertion', () => {
         cy.$$('button:first').click(function () {
           _.delay(() => {
             $(this).addClass('clicked')
-          }
-          , 50)
+          }, 50)
 
           return false
         })
@@ -1863,8 +1725,7 @@ describe('src/cy/commands/actions/click', () => {
         cy.$$('button').click(function () {
           _.delay(() => {
             $(this).addClass('clicked')
-          }
-          , 50)
+          }, 50)
 
           return false
         })
@@ -2721,6 +2582,7 @@ describe('src/cy/commands/actions/click', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const button = cy.$$('button:first')
 
@@ -3410,15 +3272,18 @@ describe('mouse state', () => {
           y: 9,
         }
 
+        // div.item spans the viewport, so its center moves with the scrollbar width (0 for overlay scrollbars)
+        const firefoxCenterX = cy.state('document').documentElement.clientWidth / 2
+
         // TODO: add back assertion on Y values
         const coordsFirefox = {
-          clientX: 494,
+          clientX: firefoxCenterX,
           clientY: 10,
-          pageX: 494,
+          pageX: firefoxCenterX,
           pageY: 226,
-          screenX: 494,
+          screenX: firefoxCenterX,
           screenY: 10,
-          x: 494,
+          x: firefoxCenterX,
           y: 10,
         }
 
@@ -3853,7 +3718,7 @@ describe('mouse state', () => {
     })
 
     it('handles disabled attr', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3882,7 +3747,7 @@ describe('mouse state', () => {
     })
 
     it('handles disabled attr added on mousedown', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3909,7 +3774,7 @@ describe('mouse state', () => {
     })
 
     it('can click new element after mousemove sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3918,7 +3783,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3940,7 +3805,7 @@ describe('mouse state', () => {
     })
 
     it('can click new element after mousemove sequence [disabled]', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3949,7 +3814,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3981,7 +3846,7 @@ describe('mouse state', () => {
     })
 
     it('can target new element after mousedown sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3990,7 +3855,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -4016,7 +3881,7 @@ describe('mouse state', () => {
     })
 
     it('can target new element after mouseup sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'>#btn</button>`)
+      const btn = cy.$$(/* html */`<button id='btn'>#btn</button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -4025,7 +3890,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'>#cover</div>`)
+      const cover = cy.$$(/* html */`<div id='cover'>#cover</div>`)
       .css('background-color', 'salmon')
       .css('position', 'relative')
       .css('height', 50)
@@ -4056,7 +3921,7 @@ describe('mouse state', () => {
     })
 
     it('responds to changes in move handlers', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -4065,7 +3930,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)

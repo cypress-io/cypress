@@ -1,9 +1,7 @@
 import path from 'path'
 import fs from 'fs-extra'
 
-export type RunnerPkg = 'app' | 'runner'
-
-type FoldersWithDist = 'static' | 'driver' | RunnerPkg | 'launchpad'
+type FoldersWithDist = 'static' | 'driver' | 'app' | 'runner' | 'launchpad'
 
 export const resolveFromPackages = (...args: string[]) => {
   return path.join(...[__dirname, '..', '..', ...args])
@@ -25,8 +23,20 @@ export const getRunnerCrossOriginInjectionContents = () => {
   return getRunnerContents('injection_cross_origin.js')
 }
 
-export const getPathToIndex = (pkg: RunnerPkg) => {
-  return getPathToDist(pkg, 'index.html')
+export const getRunnerRemoteAutInjectionContents = () => {
+  return getRunnerContents('injection_remote_aut.js')
+}
+
+export const getRunnerRemoteAgentContents = () => {
+  return getRunnerContents('cypress_remote_agent.js')
+}
+
+export const getRunnerRemoteSnapshotContents = () => {
+  return getRunnerContents('cypress_remote_snapshot.js')
+}
+
+export const getRunnerRemoteClockContents = () => {
+  return getRunnerContents('cypress_remote_clock.js')
 }
 
 export const getPathToDesktopIndex = (graphqlPort: number) => {

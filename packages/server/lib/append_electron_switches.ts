@@ -22,7 +22,7 @@ export const appendElectronSwitches = (app: Electron.App) => {
       // regex will be used to convert ELECTRON_EXTRA_LAUNCH_ARGS into an array, for example
       // input: 'foo --ipsum=0 --bar=--baz=quux --lorem="--ipsum=dolor --sit=amet"'
       // output: ['foo', '--ipsum=0', '--bar=--baz=quux', '--lorem="--ipsum=dolor --sit=amet"']
-      const regex = /(?:[^\s"']+|"[^"]*"|'[^']*')+/g
+      const regex = /(?:[^\s"']|"[^"]*"|'[^']*')+/g
       const electronLaunchArguments = process.env.ELECTRON_EXTRA_LAUNCH_ARGS.match(regex) || []
 
       electronLaunchArguments.forEach((arg) => {
@@ -39,7 +39,7 @@ export const appendElectronSwitches = (app: Electron.App) => {
           let joinedValues = value.join('=')
 
           // check if the arg is wrapped in " or ' (unicode)
-          const isWrappedInQuotes = !!['\u0022', '\u0027'].find(((charAsUnicode) => joinedValues.startsWith(charAsUnicode) && joinedValues.endsWith(charAsUnicode)))
+          const isWrappedInQuotes = !!['\u0022', '\u0027'].find((charAsUnicode) => joinedValues.startsWith(charAsUnicode) && joinedValues.endsWith(charAsUnicode))
 
           if (isWrappedInQuotes) {
             joinedValues = joinedValues.slice(1, -1)

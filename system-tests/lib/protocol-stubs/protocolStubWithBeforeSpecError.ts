@@ -1,5 +1,6 @@
 import type { AppCaptureProtocolInterface, CDPClient, ResponseEndedWithEmptyBodyOptions, ResponseStreamOptions, ResponseStreamTimedOutOptions } from '@packages/types'
 import type { Readable } from 'stream'
+import { UPLOAD_STALL_SAMPLING_INTERVAL } from './uploadStallSamplingInterval'
 
 export class AppCaptureProtocol implements AppCaptureProtocolInterface {
   getDbMetadata (): { offset: number, size: number } {
@@ -8,12 +9,15 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
       size: 0,
     }
   }
+
   beforeSpec ({ archivePath, db }): void {
     throw new Error('Error in beforeSpec')
   }
+
   responseStreamReceived (options: ResponseStreamOptions): Readable {
     return options.responseStream
   }
+
   addRunnables (runnables: any): void {}
   commandLogAdded (log: any): void {}
   commandLogChanged (log: any): void {}
@@ -22,20 +26,35 @@ export class AppCaptureProtocol implements AppCaptureProtocolInterface {
   beforeTest (test: Record<string, any>): Promise<void> {
     return Promise.resolve()
   }
+
   preAfterTest (test: Record<string, any>, options: Record<string, any>): Promise<void> {
     return Promise.resolve()
   }
+
   afterTest (test: Record<string, any>): Promise<void> {
     return Promise.resolve()
   }
-  afterSpec (): Promise<void> {
+
+  uploadStallSamplingInterval () {
+    return UPLOAD_STALL_SAMPLING_INTERVAL
+  }
+
+  cleanup () {}
+
+  cdpReconnect (): Promise<void> {
     return Promise.resolve()
   }
+
+  afterSpec (): Promise<undefined> {
+    return Promise.resolve(undefined)
+  }
+
   connectToBrowser (cdpClient: CDPClient): Promise<void> {
     return Promise.resolve()
   }
+
   pageLoading (input: any): void {}
   resetTest (testId: string): void {}
-  responseEndedWithEmptyBody: (options: ResponseEndedWithEmptyBodyOptions) => {}
-  responseStreamTimedOut: (options: ResponseStreamTimedOutOptions) => {}
+  responseEndedWithEmptyBody: (options: ResponseEndedWithEmptyBodyOptions) => void
+  responseStreamTimedOut: (options: ResponseStreamTimedOutOptions) => void
 }

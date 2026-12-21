@@ -24,10 +24,7 @@ export function replaceStream (patterns: RegExp | RegExp[], replacements: string
   let tail = ''
 
   return through(function write (this: InternalStream, chunk) {
-    let emitted = false
-
     const emitTailUpTo = (index) => {
-      emitted = true
       this.queue(tail.slice(0, index))
       tail = tail.slice(index)
     }
@@ -41,9 +38,9 @@ export function replaceStream (patterns: RegExp | RegExp[], replacements: string
     ;(patterns as RegExp[]).forEach((pattern, i) => {
       const replacement = replacements[i]
 
-      tail = tail.replace(pattern, function replacer (match) {
+      tail = tail.replace(pattern, function replacer (match, ...rest) {
         // ugly, but necessary due to bizarre function signature of String#replace
-        const offset = arguments[arguments.length - 2] // eslint-disable-line prefer-rest-params
+        const offset = rest[rest.length - 2]
 
         if (offset + replacement.length > replacementEndIndex) {
           replacementEndIndex = offset + replacement.length
@@ -65,10 +62,6 @@ export function replaceStream (patterns: RegExp | RegExp[], replacements: string
       const breakableAt = splitter.nextBreak(tail, Math.max(0, tail.length - options.maxTailLength - 4))
 
       emitTailUpTo(breakableAt)
-    }
-
-    if (!emitted) {
-      // this.queue('')
     }
   }, function end (this: InternalStream) {
     if (tail.length) {

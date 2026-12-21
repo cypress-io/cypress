@@ -1,4 +1,4 @@
-The runner is a legacy webpack bundle that packages `@packages/reporter` and `@packages/driver` for use inside the Cypress test iframe. It is being progressively deprecated in favor of `@packages/app`, but still owns the production `cypress_runner.js` bundle and runner-level styles.
+The runner is a legacy webpack bundle that packages `@packages/reporter` and `@packages/driver` into `cypress_runner.js`, which `@packages/app` loads into its page and reads from `window.UnifiedRunner`. It is being progressively deprecated in favor of `@packages/app`, but still owns that production bundle and runner-level styles.
 
 **Key Commands**
 
@@ -6,29 +6,34 @@ The runner is a legacy webpack bundle that packages `@packages/reporter` and `@p
 # Build the webpack bundle (development)
 yarn workspace @packages/runner build
 
-# Build for production (minified)
+# Build for production: NODE_ENV=production, no eval source maps, not minified
 yarn workspace @packages/runner build-prod
+
+# Unit-test the AUT injection code (vitest + jsdom)
+yarn workspace @packages/runner test
 ```
 
 **Architecture**
 
-- `src/main.jsx` — Entry point; assembles reporter and driver into the runner iframe
-- `src/cross-origin.js` — Handles cross-origin iframe communication
+- `src/index.ts` — Entry point of the `cypress_runner.js` bundle; loads `main.scss` and `main.ts`
+- `src/main.ts` — Puts `unified-runner.tsx`'s exports on `window.UnifiedRunner`
+- `src/cross-origin.ts` — Entry point of the `cypress_cross_origin_runner.js` bundle, the cross-origin driver
 - `src/main.scss` — Runner-level styles (including legacy Cypress styles)
-- `unified-runner.tsx` — Unified runner entry used in some Cypress app contexts
+- `unified-runner.tsx` — The `window.UnifiedRunner` object: the driver, the reporter and their helpers
+- `injection/` — Scripts Cypress injects into the AUT, each built as its own `injection*.js` bundle
 - `webpack.config.ts` — Webpack configuration for the runner bundle
 - `dist/` — Generated bundle output (do not edit)
 
 **Gotchas / Notes**
 
 - This package is deprecated in favor of `@packages/app`. Do not add new features here; migrate to `@packages/app` instead.
-- Tests were moved to `@packages/app`; running `cypress:open` or `cypress:run` from this package will error.
-- Nx implicit dependencies on `@packages/driver`, `@packages/reporter`, and `@packages/config` mean any change in those packages invalidates the runner's Nx cache and triggers a rebuild.
-- `dom.js` uses webpack-specific loaders and cannot be imported directly by Vite.
+- The runner's Cypress tests were moved to `@packages/app`; running `cypress:open` or `cypress:run` from this package will error. `test/unit/injection` holds vitest specs for the AUT injection. The `main.ts` and `cross-origin.ts` specs mock their collaborators, while the `timers.ts` specs run the real timer wrapper against fake timers. The driver's Cypress specs, such as `aut_window_patches.cy.ts`, `cy/timers.cy.ts` and `origin/integrity.cy.ts`, exercise the injection end to end.
+- A change in any package listed in `nx.implicitDependencies` in `package.json` invalidates the runner's Nx cache and triggers a rebuild.
 
 **Integration Points**
 
-- Bundles `@packages/reporter` and `@packages/driver` as implicit webpack dependencies.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/runner'` outside this package.
+
 - The built `dist/cypress_runner.js` is served by `@packages/server` to the browser.
 
 **Auto-Generated Files**

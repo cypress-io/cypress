@@ -4,9 +4,9 @@ import type { DraggablePanel } from '../../src/runner/useRunnerStyle'
 const testingTypes = ['component', 'e2e'] as const
 
 const dragHandleToClientX = (panel: DraggablePanel, x: number) => {
-  return cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousedown', { eventConstructor: 'MouseEvent' })
-  .trigger('mousemove', { clientX: x })
-  .trigger('mouseup', { eventConstructor: 'MouseEvent' })
+  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousedown', { eventConstructor: 'MouseEvent' })
+  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousemove', { clientX: x })
+  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mouseup', { eventConstructor: 'MouseEvent' })
 }
 
 function startAtSpecsPage (testingType: typeof testingTypes[number]) {
@@ -66,7 +66,7 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
           throw new Error('"window.ws" is expected to be available')
         }
 
-        const originalEmit: Function = win.ws.emit
+        const originalEmit: (...args: any[]) => unknown = win.ws.emit
         const stub = cy.stub(win.ws as any, 'emit')
 
         stub.callsFake((...args) => {
@@ -149,16 +149,16 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
 
         // resize the reporter using each of the dragPositions and take Percy snapshots
         dragPositions.forEach((position, index) => {
-          dragHandleToClientX('panel2', position).then(() => {
-            const expectedScale = testingTypeExpectedScales[testingType][index]
+          dragHandleToClientX('panel2', position)
 
-            // CT hits 100% scale "earlier" than E2E, so sometimes there is no expected scale
-            if (expectedScale) {
-              cy.contains(expectedScale).should('be.visible')
-            } else {
-              cy.contains('%)').should('not.exist')
-            }
-          })
+          const expectedScale = testingTypeExpectedScales[testingType][index]
+
+          // CT hits 100% scale "earlier" than E2E, so sometimes there is no expected scale
+          if (expectedScale) {
+            cy.contains(expectedScale).should('be.visible')
+          } else {
+            cy.contains('%)').should('not.exist')
+          }
         })
       })
 
@@ -167,15 +167,15 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
         cy.viewport(1500, 1300)
 
         // make sure the reporter is narrow enough (should be, but don't want to depend on leftover state from above)
-        dragHandleToClientX('panel2', 400).then(() => {
-          cy.contains('%)').should('not.exist')
+        dragHandleToClientX('panel2', 400)
 
-          cy.viewport(1500, 400)
+        cy.contains('%)').should('not.exist')
 
-          const expectedScale = testingType === 'component' ? '61%' : '46%'
+        cy.viewport(1500, 400)
 
-          cy.contains(expectedScale).should('be.visible')
-        })
+        const expectedScale = testingType === 'component' ? '61%' : '46%'
+
+        cy.contains(expectedScale).should('be.visible')
 
         cy.get('[data-cy="select-browser"]').should('be.visible')
       })
@@ -219,11 +219,11 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
 
         let config = await ctx.actions.file.readFileInProject('cypress.config.js')
 
-        let oldFramework = `framework: 'react',`
-        let oldBundler = `bundler: 'webpack',`
-        let oldWebPackConfig = `webpackConfig: require('./webpack.config.js'),`
+        const oldFramework = `framework: 'react',`
+        const oldBundler = `bundler: 'webpack',`
+        const oldWebPackConfig = `webpackConfig: require('./webpack.config.js'),`
 
-        config = config.replace(oldFramework, ``).replace(oldBundler, ``).replace(oldWebPackConfig, ``).replace(`devServer: {`, ``).replace(/},/i, ``)
+        config = config.replace(oldFramework, ``).replace(oldBundler, ``).replace(oldWebPackConfig, ``).replace(`devServer: {`, ``).replace(/\},/, ``)
 
         await ctx.actions.file.writeFileInProject('cypress.config.js', config)
 
@@ -350,12 +350,8 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
   })
 
   describe('runSpec mutation', () => {
-    it('should trigger expected spec from POST', () => {
-      startAtSpecsPage('e2e')
-
-      cy.contains('E2E specs').should('be.visible')
-
-      cy.withCtx(async (ctx) => {
+    const postRunSpecMutation = () => {
+      return cy.withCtx(async (ctx) => {
         const currentProject = ctx.currentProject?.replaceAll('\\', '/')
         const specPath = `${currentProject}/cypress/e2e/dom-content.spec.js`
         const url = `http://127.0.0.1:${ctx.coreData.servers.gqlServerPort}/__launchpad/graphql?`
@@ -379,8 +375,47 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
           },
         )
       })
+    }
+
+    it('should trigger expected spec from POST', () => {
+      startAtSpecsPage('e2e')
+
+      cy.contains('E2E specs').should('be.visible')
+
+      postRunSpecMutation()
 
       cy.reporter().contains('Dom Content').should('be.visible')
+    })
+
+    it('should restart the spec from POST when it is already active', () => {
+      startAtSpecsPage('e2e')
+
+      cy.contains('E2E specs').should('be.visible')
+
+      postRunSpecMutation()
+
+      cy.reporter().contains('Dom Content').should('be.visible')
+      cy.waitForSpecToFinish({ passCount: 1 })
+
+      let firstRunStartedAt: number | undefined
+
+      cy.window().then((win) => {
+        const [test] = Object.values((win as any).Cypress.runner.getAllTestsState()) as any[]
+
+        firstRunStartedAt = new Date(test.wallClockStartedAt).getTime()
+        expect(firstRunStartedAt).to.be.greaterThan(0)
+      })
+
+      postRunSpecMutation()
+
+      // The same-spec target leaves the URL hash unchanged, so the app restarts the
+      // runner in place — a fresh start time is the proof the spec actually reran.
+      cy.window({ timeout: 15000 }).should((win) => {
+        const [test] = Object.values((win as any).Cypress.runner.getAllTestsState()) as any[]
+
+        expect(test.state).to.eq('passed')
+        expect(new Date(test.wallClockStartedAt).getTime()).to.be.greaterThan(firstRunStartedAt!)
+      })
     })
   })
 })

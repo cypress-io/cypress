@@ -1,13 +1,13 @@
 import { EventEmitter } from 'events'
-import { RootRunnable } from '../../src/runnables/runnables-store'
+import type { RootRunnable } from '../../src/runnables/runnables-store'
 import { itHandlesFileOpening } from '../support/utils'
 import type { BaseReporterProps } from '../../src/main'
 import type { RunnablesErrorModel } from '../../src/runnables/runnable-error'
 import appState from '../../src/lib/app-state'
-import { MobxRunnerStore } from '@packages/app/src/store'
+import { MobxRunnerStore } from '@packages/app/src/store/mobx-runner-store'
 import scroller from '../../src/lib/scroller'
 
-const runnerStore = new MobxRunnerStore('e2e')
+const runnerStore = new MobxRunnerStore()
 
 runnerStore.setSpec({
   name: 'foo.js',
@@ -78,7 +78,7 @@ describe('runnables', () => {
     start({ error })
 
     cy.contains(error.title)
-    cy.contains(error.callout)
+    cy.contains(error.callout!)
     cy.contains(error.message)
 
     cy.get('.error a').should('have.attr', 'href', error.link)
@@ -211,7 +211,8 @@ describe('runnables', () => {
       cy.get('[data-cy="runnable-options-button"]').click()
       cy.get('[data-cy="more-options-runnable-popover"]').should('be.visible')
       cy.get('[data-cy="runnable-popover-open-ide"]').click()
-      cy.get(selector).click().then(() => {
+      cy.get(selector).click()
+      cy.then(() => {
         expect(runner.emit).to.be.calledWith('open:file:unified')
       })
     })
@@ -235,10 +236,10 @@ describe('runnables', () => {
     it('does not add a scroll listener in run mode', () => {
       render({}, 'run')
       appState.startRunning()
-      cy.get('.container')
-      .trigger('scroll')
-      .trigger('scroll')
-      .trigger('scroll').then(() => {
+      cy.get('.container').trigger('scroll')
+      cy.get('.container').trigger('scroll')
+      cy.get('.container').trigger('scroll')
+      cy.then(() => {
         expect(spy).not.to.have.been.calledWith(false)
       })
     })

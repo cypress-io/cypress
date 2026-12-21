@@ -15,7 +15,8 @@ yarn test-e2e -- <path-to-spec>             # run a specific vitest e2e spec fil
 
 ## Architecture
 
-- `lib/index.ts` (compiled to `dist/`) — main entry; exports the preprocessor factory function
+- `index.ts` (compiled to `dist/`) — main entry; exports the preprocessor factory function
+- `lib/` — helpers for the entry: TypeScript detection and overrides, shared utilities
 - `test/unit/` — vitest unit tests
 - `test/e2e/` — vitest e2e tests that exercise real webpack compilation
 - `scripts/test-webpack-5.ts` — test runner script invoked by `yarn test`
@@ -23,5 +24,5 @@ yarn test-e2e -- <path-to-spec>             # run a specific vitest e2e spec fil
 ## Gotchas / Notes
 
 - Peer dependencies (`@babel/core`, `@babel/preset-env`, `babel-loader`, `webpack@^5`) must be installed in the consumer's project. This package deliberately ships without bundled loaders.
-- For a batteries-included alternative with TypeScript and CoffeeScript support built-in, use `@cypress/webpack-batteries-included-preprocessor`.
+- For a batteries-included alternative with TypeScript support built-in, use `@cypress/webpack-batteries-included-preprocessor`.
 - The `main` field points to `dist` (a directory), relying on Node's `index.js` resolution within it.

@@ -1,5 +1,5 @@
-import { EventEmitter } from 'events'
-import CommandModel from './../../src/commands/command-model'
+import type { EventEmitter } from 'events'
+import type CommandModel from './../../src/commands/command-model'
 
 const { _ } = Cypress
 
@@ -10,7 +10,7 @@ interface File {
 }
 
 interface HandlesFileOpeningProps {
-  getRunner: Function
+  getRunner: () => EventEmitter
   selector: string
   file: File
   stackTrace?: boolean
@@ -30,7 +30,8 @@ export const itHandlesFileOpening = ({ getRunner, selector, file, stackTrace = f
         cy.get(previousClickSelector).click()
       }
 
-      cy.get(selector).first().click().then(() => {
+      cy.get(selector).first().click()
+      cy.then(() => {
         expect(getRunner().emit).to.be.calledWith('open:file:unified')
       })
     })

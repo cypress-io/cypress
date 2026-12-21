@@ -35,7 +35,8 @@
 </template>
 
 <script lang="ts" setup>
-import { Ref, ref } from 'vue'
+import { ref } from 'vue'
+import type { Ref } from 'vue'
 import AssertionOptions from './AssertionOptions.ce.vue'
 import { IconChevronRightMedium } from '@cypress-design/vue-icon'
 import type { AssertionType } from './types'
@@ -60,10 +61,10 @@ const onOpen = () => {
 const onClose = (e: MouseEvent | FocusEvent) => {
   // Check if relatedTarget is a DOM element and is contained within the popper
   if (e.relatedTarget &&
-      typeof e.relatedTarget === 'object' &&
-      'nodeType' in e.relatedTarget &&
-      popperElement.value &&
-      popperElement.value.contains(e.relatedTarget as Node)) {
+    typeof e.relatedTarget === 'object' &&
+    'nodeType' in e.relatedTarget &&
+    popperElement.value &&
+    popperElement.value.contains(e.relatedTarget as Node)) {
     return
   }
 
@@ -86,7 +87,7 @@ const addAssertion = ({ type, name, value }) => {
 </script>
 
 <style scoped lang="scss">
-@import './assertions-style.scss';
+@use './assertions-style.scss';
 
 .assertion-type {
   cursor: default;
@@ -115,7 +116,7 @@ const addAssertion = ({ type, name, value }) => {
   &:focus {
     color: $indigo-300;
     outline: none;
-    @include box-shadow;
+    @include assertions-style.box-shadow;
   }
 
   &.single-assertion {

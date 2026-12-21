@@ -20,7 +20,7 @@ const getSessionDetailsByDomain = (sessState: Cypress.SessionData) => {
 
 const isSecureContext = (url: string) => url.startsWith('https:')
 
-const getCurrentOriginStorage = () => {
+const getWindowOriginStorage = () => {
   // localStorage.length property is not always accurate, we must stringify to check for entries
   // for ex) try setting localStorage.key = 'val' and reading localStorage.length, may be 0.
   const _localStorageStr = JSON.stringify(window.localStorage)
@@ -167,7 +167,7 @@ const getPostMessageLocalStorage = (specWindow, origins): Promise<any[]> => {
   return new Bluebird((resolve) => {
     // when the cross-domain iframe for each domain is loaded
     // we can only communicate through postmessage
-    onPostMessage = ((event) => {
+    onPostMessage = (event) => {
       const data = event.data
 
       if (data.type !== 'localStorage') return
@@ -180,7 +180,7 @@ const getPostMessageLocalStorage = (specWindow, origins): Promise<any[]> => {
       if (successOrigins.length === origins.length) {
         resolve(results)
       }
-    })
+    }
 
     specWindow.addEventListener('message', onPostMessage)
   })
@@ -211,11 +211,20 @@ function navigateAboutBlank ({ inBetweenTestsAndNextTestHasTestIsolationOn }: { 
   }
 
   return new Promise((resolve) => {
-    cy.once('window:load', resolve)
+    cy.once('driver:window:load', resolve)
 
-    Cypress.action('cy:url:changed', '')
+    try {
+      Cypress.action('cy:url:changed', '')
+    } catch (err) {
+      // between tests there's no test for a throwing url:changed listener to fail, and the page must still reset
+      if (!inBetweenTestsAndNextTestHasTestIsolationOn) {
+        throw err
+      }
 
-    return Cypress.action('cy:visit:blank', { testIsolation: true }) as unknown as Promise<void>
+      debug('url:changed listener threw while resetting the page: %o', err)
+    }
+
+    return Cypress.action('cy:visit:blank', { testIsolation: true })
   })
 }
 
@@ -282,7 +291,7 @@ const statusMap = {
 }
 
 export {
-  getCurrentOriginStorage,
+  getWindowOriginStorage,
   setPostMessageLocalStorage,
   getConsoleProps,
   getPostMessageLocalStorage,

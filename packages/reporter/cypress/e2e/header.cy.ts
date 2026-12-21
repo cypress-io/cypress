@@ -1,6 +1,15 @@
-import { TestFilter } from '@packages/types'
+import { MobxRunnerStore } from '@packages/app/src/store/mobx-runner-store'
+import type { TestFilter } from '@packages/types'
 import { EventEmitter } from 'events'
-import { RootRunnable } from '../../src/runnables/runnables-store'
+import type { RootRunnable } from '../../src/runnables/runnables-store'
+
+const runnerStore = new MobxRunnerStore()
+
+runnerStore.setSpec({
+  name: 'foo',
+  absolute: '/foo/bar',
+  relative: 'foo/bar',
+})
 
 const { _ } = Cypress
 
@@ -8,7 +17,7 @@ describe('header', () => {
   let runner: EventEmitter
   let runnables: RootRunnable
 
-  function setupReporter (opts?: { testFilter: TestFilter, totalUnfilteredTests: number, skipRunnableCreation?: boolean}) {
+  function setupReporter (opts?: { testFilter: TestFilter, totalUnfilteredTests: number, skipRunnableCreation?: boolean }) {
     if (opts?.skipRunnableCreation) {
       runnables = {}
     } else {
@@ -22,13 +31,7 @@ describe('header', () => {
     cy.visit('/').then((win) => {
       win.render({
         runner,
-        runnerStore: {
-          spec: {
-            name: 'foo',
-            absolute: '/foo/bar',
-            relative: 'foo/bar',
-          },
-        },
+        runnerStore,
       })
     })
 
@@ -137,9 +140,8 @@ describe('header', () => {
           cy.get('[data-cy="more-options-runnable-popover"]').should('be.visible')
 
           cy.get(switchSelector).invoke('attr', 'aria-checked').should('eq', 'true')
-          cy.get('body').type('a').then(() => {
-            cy.get(switchSelector).invoke('attr', 'aria-checked').should('eq', 'false')
-          })
+          cy.get('body').type('a')
+          cy.get(switchSelector).invoke('attr', 'aria-checked').should('eq', 'false')
         })
 
         it('the auto-scroll toggle emits save:state event when clicked', () => {

@@ -99,7 +99,7 @@ const handleCloseLogin = () => {
 
 // We debounce gql because, in tests, the gql prop can sometimes be `null`
 // for a split second, causing "Detached from DOM" problems, so we are
-//debouncing gql before it gets passed into the login/connect/record modals.
+// debouncing gql before it gets passed into the login/connect/record modals.
 // This seems like a good idea anyway, it will also prevent flashes of very temporary states
 const gqlRef = ref<LoginConnectModalsContentFragment | null>(null)
 

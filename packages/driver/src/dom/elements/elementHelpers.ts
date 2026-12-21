@@ -2,7 +2,23 @@ import $jquery from '../jquery'
 import _ from 'lodash'
 import type { HTMLSingleValueChangeInputElement, HTMLValueIsNumberTypeElement } from './types'
 
-const inputTypeNeedSingleValueChangeRe = /^(date|time|week|month|datetime-local)$/
+export const textLikeInputTypes = [
+  'text',
+  'password',
+  'email',
+  'number',
+  'date',
+  'week',
+  'month',
+  'time',
+  'datetime',
+  'datetime-local',
+  'search',
+  'url',
+  'tel',
+] as const
+
+const inputTypeNeedSingleValueChangeRe = /^(?:date|time|week|month|datetime-local)$/
 
 const valueIsNumberTypeRe = /progress|meter|li/
 
@@ -69,8 +85,10 @@ export const isSvg = function (el): el is SVGElement {
 }
 
 export const isValueNumberTypeElement = (el: HTMLElement): el is HTMLValueIsNumberTypeElement => {
-  return valueIsNumberTypeRe.test(getTagName(el))
+  return isValueNumberTypeTagName(getTagName(el))
 }
+
+export const isValueNumberTypeTagName = (tagName: string) => valueIsNumberTypeRe.test(tagName)
 
 export const isNeedSingleValueChangeInputElement = (el: HTMLElement): el is HTMLSingleValueChangeInputElement => {
   if (!isInput(el)) {

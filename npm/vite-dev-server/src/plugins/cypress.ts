@@ -1,6 +1,6 @@
 import debugFn from 'debug'
-import type { ModuleNode, PluginOption, ViteDevServer } from 'vite-7'
-import type { Vite_7, Vite_8 } from '../getVite.js'
+import type { ModuleNode, PluginOption, ViteDevServer } from 'vite-8'
+import type { Vite } from '../getVite.js'
 import { parse, HTMLElement } from 'node-html-parser'
 import fs from 'fs'
 
@@ -30,7 +30,7 @@ function getSpecsPathsSet (specs: Spec[]) {
 
 export const Cypress = (
   options: ViteDevServerConfig,
-  vite: Vite_7 | Vite_8,
+  vite: Vite,
 ): PluginOption => {
   let base = '/'
 
@@ -42,11 +42,14 @@ export const Cypress = (
   const indexHtmlFile = options.cypressConfig.indexHtmlFile
 
   let specsPathsSet = getSpecsPathsSet(specs)
-  // TODO: use async fs methods here
-  // eslint-disable-next-line no-restricted-syntax
-  let loader = fs.readFileSync(INIT_FILEPATH, 'utf8')
+  const loaderPromise = fs.promises.readFile(INIT_FILEPATH, 'utf8')
 
-  devServerEvents.on('dev-server:specs:changed', ({ specs, options }: { specs: Spec[], options?: { neededForJustInTimeCompile: boolean }}) => {
+  // A failed read is rethrown where configureServer awaits this. Without a
+  // handler here, it would also be reported as an unhandled rejection while
+  // Vite is still resolving its config.
+  loaderPromise.catch(() => {})
+
+  devServerEvents.on('dev-server:specs:changed', ({ specs, options }: { specs: Spec[], options?: { neededForJustInTimeCompile: boolean } }) => {
     if (options?.neededForJustInTimeCompile) {
       // if an option is needed for just in time compile, no-op as this isn't supported in vite
       return
@@ -91,6 +94,7 @@ export const Cypress = (
 
       // find </body> last index
       const endOfBody = indexHtmlContent.lastIndexOf('</body>')
+      const loader = await loaderPromise
 
       // insert the script in the end of the body
       const newHtml = `
@@ -102,6 +106,11 @@ export const Cypress = (
       return newHtml
     },
     configureServer: async (server: ViteDevServer) => {
+      // Fail dev server startup if the loader can't be read. Left to
+      // transformIndexHtml, the error would reject the middleware below, which
+      // never sends a response, so the spec iframe would hang.
+      await loaderPromise
+
       server.middlewares.use(`${base}index.html`, async (req, res) => {
         const transformedIndexHtml = await server.transformIndexHtml(base, '')
 

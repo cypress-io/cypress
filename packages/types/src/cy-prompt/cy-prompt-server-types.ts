@@ -46,11 +46,11 @@ export interface CyPromptCloudApi {
 
 type AsyncRetry = <TArgs extends any[], TResult>(
   fn: (...args: TArgs) => Promise<TResult>,
-  options: RetryOptions
+  options: RetryOptions,
 ) => (...args: TArgs) => Promise<TResult>
 
 export interface CyPromptAuthenticatedUserShape {
-  id?: string //Cloud user id
+  id?: string // Cloud user id
   name?: string
   email?: string
   authToken?: string
@@ -110,7 +110,7 @@ export interface CyPromptServerShape {
 
 export interface CyPromptServerDefaultShape {
   createCyPromptServer: (
-    options: CyPromptServerOptions
+    options: CyPromptServerOptions,
   ) => Promise<CyPromptServerShape> | CyPromptServerShape
   MOUNT_VERSION: number
 }

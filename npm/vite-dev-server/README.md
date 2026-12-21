@@ -20,7 +20,7 @@ export default defineConfig({
 })
 ```
 
-Function syntax:
+Function syntax with automatic discovery of `vite.config.*` from the project root:
 
 ```ts
 import { devServer } from '@cypress/vite-dev-server'
@@ -31,8 +31,7 @@ export default defineConfig({
     devServer(devServerConfig) {
       return devServer({
         ...devServerConfig,
-        framework: 'react',
-        viteConfig: require('./vite.config.js')
+        framework: 'react'
       })
     }
   }
@@ -57,6 +56,7 @@ We then merge the sourced config with the user's vite config, and layer on our o
 | >= v3 <= v5              | >= v10 <= v13 |
 | >= v6                    | >= v14        |
 | >= v7 (esm only)         | >= v15        |
+| >= v8 (esm only)         | >= v16        |
 
 #### `devServerPublicPathRoute` for Vite v5+
 

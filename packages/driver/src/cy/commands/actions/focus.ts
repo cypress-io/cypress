@@ -57,8 +57,8 @@ export default (Commands, Cypress, cy) => {
       // this is instead a noop.
       // TODO: throw on body instead (breaking change)
       const isBody = $dom.isJquery(options.$el) &&
-      $elements.isElement(options.$el.get(0)) &&
-      $elements.isBody(options.$el.get(0))
+        $elements.isElement(options.$el.get(0)) &&
+        $elements.isBody(options.$el.get(0))
 
       // https://dev.w3.org/html5/spec-LC/editing.html#specially-focusable
       // ensure there is only 1 dom element in the subject
@@ -94,8 +94,6 @@ export default (Commands, Cypress, cy) => {
       )) {
         // Force selection to end in WebKit, unless selection
         // has been set by user.
-        // It's a curried function, so the 2 arguments are valid.
-        // @ts-ignore
         $selection.moveSelectionToEnd(el, {
           onlyIfEmptySelection: true,
         })

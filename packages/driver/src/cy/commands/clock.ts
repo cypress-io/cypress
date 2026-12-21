@@ -1,12 +1,16 @@
 import _ from 'lodash'
 
-import { create as createClock, Clock } from '../../cypress/clock'
+import type { Clock } from '../../cypress/clock'
+import { create as createClock } from '../../cypress/clock'
 import $errUtils from '../../cypress/error_utils'
+import type { RemoteClock } from '../remote/clock'
 
-type CyClock = Clock & {
+// what the legacy clock and the experimental driver's clock share
+type CyClock = Pick<Clock | RemoteClock, 'setSystemTime' | 'details'> & {
   tick(ms: number | undefined, options?: Partial<Cypress.Loggable>): number
   tickAsync(ms: number | undefined, options?: Partial<Cypress.Loggable>): Promise<number>
   restore(options?: Partial<Cypress.Loggable>): void
+  bind(win): unknown
 }
 
 // create a global clock
@@ -19,6 +23,9 @@ export default function (Commands, Cypress, cy, state) {
     }
 
     clock = null
+
+    // the experimental driver restores the AUT's clock in the background, and the next test's page mustn't get it
+    return cy.driver?.clockRequests?.drain()
   }
 
   // reset before a run
@@ -32,7 +39,7 @@ export default function (Commands, Cypress, cy, state) {
   // its reset function
   Cypress.prependListener('test:before:after:run:async', reset)
 
-  Cypress.on('window:before:load', (contentWindow) => {
+  Cypress.on('driver:window:before:load', (contentWindow) => {
     // if a clock has been created before this event (likely before
     // a cy.visit(), then bind that clock to the new window
     if (clock) {
@@ -100,8 +107,11 @@ export default function (Commands, Cypress, cy, state) {
         })
       }
 
-      const createdClock = createClock(state('window'), now, methods)
-      const { tick, tickAsync, restore } = createdClock
+      const remoteClock: RemoteClock | undefined = cy.driver?.createClock?.(now, methods)
+      const createdClock = remoteClock ?? createClock(state('window'), now, methods)
+      const { tick, restore } = createdClock
+      // only the legacy clock flushes microtasks between timers
+      const legacyTickAsync = 'tickAsync' in createdClock ? createdClock.tickAsync : undefined
 
       const createTickLog = (ms: number | undefined, userOptions: Partial<Cypress.Loggable>) => {
         const tickMs = ms ?? 0
@@ -126,8 +136,21 @@ export default function (Commands, Cypress, cy, state) {
       }
 
       const endTickLog = (tickLog: ReturnType<typeof log>) => {
-        if (tickLog) {
+        if (!tickLog) {
+          return
+        }
+
+        const endLog = () => {
           tickLog.snapshot().end()
+        }
+
+        // the experimental driver's AUT ticks after this returns, so the snapshot waits for it
+        const clockRequests = cy.driver?.clockRequests
+
+        if (clockRequests) {
+          clockRequests.settled().then(endLog)
+        } else {
+          endLog()
         }
       }
 
@@ -143,8 +166,8 @@ export default function (Commands, Cypress, cy, state) {
         },
         tickAsync (ms: number | undefined, userOptions: Partial<Cypress.Loggable> = {}) {
           const { tickMs, tickLog } = createTickLog(ms, userOptions)
-          const tickResult = tickAsync
-            ? tickAsync.apply(this, [tickMs])
+          const tickResult = legacyTickAsync
+            ? legacyTickAsync.apply(this, [tickMs])
             : Promise.resolve().then(() => tick.apply(this, [tickMs]))
 
           return Promise.resolve(tickResult).finally(() => {
@@ -172,11 +195,20 @@ export default function (Commands, Cypress, cy, state) {
 
       clock = wrappedClock
 
-      log('clock', options.log)
-
       state('clock', clock)
 
       ctx.clock = clock
+
+      // the experimental driver logs once the AUT reports which methods the clock replaced
+      if (remoteClock) {
+        return remoteClock.installed.then(() => {
+          log('clock', options.log)
+
+          return clock
+        })
+      }
+
+      log('clock', options.log)
 
       return clock
     },
@@ -188,10 +220,13 @@ export default function (Commands, Cypress, cy, state) {
         return
       }
 
-      const tickOptions = options ?? {}
       const tickClock = clock
+      const clockRequests = cy.driver?.clockRequests
 
-      return tickClock.tickAsync(ms, tickOptions).then(() => tickClock)
+      // waits for the experimental driver's AUT to tick, and fails with what its timers threw
+      return tickClock.tickAsync(ms, options ?? {})
+      .then(() => clockRequests ? clockRequests.flush() : undefined)
+      .then(() => tickClock)
     },
   })
 }

@@ -1,7 +1,8 @@
 import type { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import * as enc from '../../encryption'
 import { PUBLIC_KEY_VERSION } from '../../constants'
-import crypto, { KeyObject } from 'crypto'
+import type { KeyObject } from 'crypto'
+import crypto from 'crypto'
 import { DecryptionError } from '../cloud_request_errors'
 import axios from 'axios'
 
@@ -58,7 +59,7 @@ const maybeDecryptErrorResponse = async (err: AxiosError<any> | Error & { error?
           err.response.data = await enc.decryptResponse(err.response.data, encryptionKey)
         }
       } catch (e) {
-        if (err.status && err.status >= 500 || err.status === 404) {
+        if ((err.status && err.status >= 500) || err.status === 404) {
           throw err
         }
 
@@ -72,7 +73,7 @@ const maybeDecryptErrorResponse = async (err: AxiosError<any> | Error & { error?
 
 const maybeVerifyResponseSignature = (res: AxiosResponse) => {
   if (res.config.encrypt === 'signed' && !res.headers['x-cypress-signature']) {
-    throw new Error(`Expected signed response for ${res.config.url }`)
+    throw new Error(`Expected signed response for ${res.config.url}`)
   }
 
   if (res.headers['x-cypress-signature']) {

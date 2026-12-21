@@ -8,7 +8,6 @@ const remoteJQueryisNotSameAsGlobal = (remoteJQuery) => {
   return remoteJQuery && (remoteJQuery !== $)
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 export const create = (state: StateFunc) => ({
   $$ (selector, context?) {
     if (context == null) {
@@ -42,4 +41,4 @@ export const create = (state: StateFunc) => ({
   },
 })
 
-export interface IJQuery extends ReturnType<typeof create> {}
+export type IJQuery = ReturnType<typeof create>

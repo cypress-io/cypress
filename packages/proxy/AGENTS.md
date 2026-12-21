@@ -35,7 +35,4 @@ yarn workspace @packages/proxy check-ts
 
 **Integration Points**
 
-- Used by `@packages/server` as the core HTTP interception layer.
-- Depends on `@packages/rewriter` to transform JS/HTML response bodies.
-- Depends on `@packages/net-stubbing` for `cy.intercept()` route matching.
-- Depends on `@packages/socket` for real-time communication with the browser.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/proxy'` outside this package.

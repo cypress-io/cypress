@@ -121,6 +121,32 @@ foo({
 })
 ```
 
+#### Type Assertions
+
+Don't use type assertions (`value as T` or `<T>value`). An assertion silences the compiler without checking anything, so a wrong one only shows up at runtime. Give values firm types instead:
+
+- Annotate the declaration (`const options: Options = …`).
+- Type the function's parameters and return value, so callers get the right type without casting.
+- Add a generic where the type depends on what the caller passes in.
+- Fix the type where it's declared, rather than correcting it everywhere it's used.
+- For a literal, use an annotation or `satisfies` (`{ … } satisfies Options`), which checks the literal against the type.
+
+Where a value's type really is only known at runtime, narrow it with a check:
+
+- Declare a predicate's return type as a type guard (`(value: unknown): value is ShadowRoot`) so callers narrow without casting.
+- Declare a function that throws on invalid input as an assertion function (`asserts value is Options`), so the code after the call sees the validated type. TypeScript only narrows through an assertion function declared with `function` or given an explicit type, such as a method on a typed interface.
+- Use `'prop' in value` to narrow before reading a property that only some subtypes have.
+
+`as const` is fine: it narrows a literal to its exact value rather than overriding its type.
+
+Only when no type can express what the code guarantees, keep the assertion under a disable that says what guarantees it:
+
+```ts
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because <what guarantees the type>
+```
+
+A workspace has the rule enforced once it adds [`noTypeAssertionsConfig`](../packages/eslint-config/AGENTS.md#notypeassertionsconfig) to its ESLint config.
+
 #### DRY
 
 If you find yourself defining more than two very similar interfaces or types, consider what can be DRY'd. Is it purely the types, or is there further refactoring that should be done? When DRY, prefer defining the type as close to the implementation that depends on that type as possible. Define parameter bags next to the function they're an argument for, and export them only when necessary. New interfaces should almost never need to be declared for intermediary variables in a function - if you find yourself doing this, there are probably structural refactors that should be considered before DRYing the type definitions.
@@ -154,7 +180,7 @@ Working through each package from leaf to shared to root nodes, and files within
 - Type definitions are added _only_ when adding them does not have a domino effect
 - When adding a type definition would have a domino effect, use an `any` type. Because we can warn on the use of `any` types, this serves as an implicit "todo" to come back and fix it.
 - Add definitely-typed dependencies as necessary
-- Add `@ts-expect-error` directives as necessary - we will warn on them, so they become an implicit "todo".
+- Add `@ts-expect-error` directives as necessary, each with a description of the error it suppresses (`// @ts-expect-error - <reason>`). `@typescript-eslint/ban-ts-comment` requires the description and bans `@ts-ignore` and `@ts-nocheck` ([`@packages/eslint-config`](../packages/eslint-config)). The directive fails type checking once the error is gone, so it stays an implicit "todo".
 
 ### Stage 2: Reduce Warnings
 

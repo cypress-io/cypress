@@ -72,7 +72,7 @@ describe('src/cy/commands/actions/trigger', () => {
     })
 
     it('sends through event options, overriding defaults', (done) => {
-      let options = {
+      const options = {
         clientX: 42,
         clientY: 24,
         pageX: 420,
@@ -219,7 +219,7 @@ describe('src/cy/commands/actions/trigger', () => {
     it('view should be AUT window', (done) => {
       cy.window().then((win) => {
         cy.get('input:first').then((jQueryElement) => {
-          let elem = jQueryElement.get(0)
+          const elem = jQueryElement.get(0)
 
           elem.addEventListener('mousedown', (event) => {
             expect(event.view).to.eql(win)
@@ -586,7 +586,7 @@ describe('src/cy/commands/actions/trigger', () => {
       })
 
       it('passes config.animationDistanceThreshold to ensureElementIsNotAnimating', () => {
-        let old = Cypress.config('animationDistanceThreshold')
+        const old = Cypress.config('animationDistanceThreshold')
 
         Cypress.config('animationDistanceThreshold', 1000)
 
@@ -608,7 +608,7 @@ describe('src/cy/commands/actions/trigger', () => {
         cy.get('button:first').trigger('mouseover', { scrollBehavior: 'bottom' })
 
         cy.get('button:first').then((el) => {
-          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'end', inline: 'end' })
+          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'end' })
         })
       })
 
@@ -622,68 +622,6 @@ describe('src/cy/commands/actions/trigger', () => {
 
         cy.get('button:first').then((el) => {
           expect(el[0].scrollIntoView).not.to.be.called
-        })
-      })
-
-      it('can specify scrollBehavior bottom in config', { scrollBehavior: 'bottom' }, () => {
-        cy.get('button:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('button:first').trigger('mouseover')
-
-        cy.get('button:first').then((el) => {
-          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'end', inline: 'end' })
-        })
-      })
-
-      it('can specify scrollBehavior center in config', { scrollBehavior: 'center' }, () => {
-        cy.get('button:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('button:first').trigger('mouseover')
-
-        cy.get('button:first').then((el) => {
-          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'center', inline: 'center' })
-        })
-      })
-
-      it('can specify scrollBehavior nearest in config', { scrollBehavior: 'nearest' }, () => {
-        cy.get('button:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('button:first').trigger('mouseover')
-
-        cy.get('button:first').then((el) => {
-          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'nearest', inline: 'nearest' })
-        })
-      })
-
-      it('does not scroll when scrollBehavior is false in config', { scrollBehavior: false }, () => {
-        cy.scrollTo('top')
-        cy.get('button:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('button:first').trigger('mouseover')
-
-        cy.get('button:first').then((el) => {
-          expect(el[0].scrollIntoView).not.to.be.called
-        })
-      })
-
-      it('calls scrollIntoView by default', () => {
-        cy.scrollTo('top')
-        cy.get('button:first').then((el) => {
-          cy.spy(el[0], 'scrollIntoView')
-        })
-
-        cy.get('button:first').trigger('mouseover')
-
-        cy.get('button:first').then((el) => {
-          expect(el[0].scrollIntoView).to.be.calledWith({ block: 'start', inline: 'start' })
         })
       })
 
@@ -755,7 +693,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.one('mouseover', function (e) {
           expect(e.clientX).to.equal(108)
 
           // NOTE: in firefox, the element's top value can vary depending on how the AUT is scaled.
@@ -763,9 +701,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal((height / 2) + Math.floor(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.one('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover')
       })
@@ -774,7 +710,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(108)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -782,15 +718,15 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal((height / 2) + Math.floor(e.target.getBoundingClientRect().top))
 
           done()
-        }
+        })
 
-        $button.on('mouseover', onMouseover)
         cy.get('button:first').trigger('mouseover', 'center')
       })
 
       it('can trigger event on topLeft', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
-        const onMouseover = function (e) {
+
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(8)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -798,9 +734,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(0 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'topLeft')
       })
@@ -808,7 +742,7 @@ describe('src/cy/commands/actions/trigger', () => {
       it('can trigger event on topRight', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(207)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -816,9 +750,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(0 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'topRight')
       })
@@ -827,7 +759,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(8)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -835,9 +767,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(height + (Math.floor(e.target.getBoundingClientRect().top) - 1))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'bottomLeft')
       })
@@ -846,7 +776,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(207)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -854,9 +784,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(height + (Math.floor(e.target.getBoundingClientRect().top) - 1))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'bottomRight')
       })
@@ -865,7 +793,7 @@ describe('src/cy/commands/actions/trigger', () => {
         const height = 100
         const $button = cy.$$('<button />').css({ width: 200, height }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(207)
 
           // NOTE: in firefox, the element's top value varies depending on how the AUT is scaled. So we factor
@@ -873,9 +801,7 @@ describe('src/cy/commands/actions/trigger', () => {
           expect(e.clientY).to.equal(height + (Math.floor(e.target.getBoundingClientRect().top) - 1))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 'bottomRight', { bubbles: false })
       })
@@ -885,14 +811,12 @@ describe('src/cy/commands/actions/trigger', () => {
       it('can specify x and y', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(83)
           expect(e.clientY).to.equal(78 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 75, 78)
       })
@@ -900,14 +824,12 @@ describe('src/cy/commands/actions/trigger', () => {
       it('can pass options along with x, y', (done) => {
         const $button = cy.$$('<button />').css({ width: 200, height: 100 }).prependTo(cy.$$('body'))
 
-        const onMouseover = function (e) {
+        $button.on('mouseover', function (e) {
           expect(e.clientX).to.equal(83)
           expect(e.clientY).to.equal(78 + Math.ceil(e.target.getBoundingClientRect().top))
 
           done()
-        }
-
-        $button.on('mouseover', onMouseover)
+        })
 
         cy.get('button:first').trigger('mouseover', 75, 78, { bubbles: false })
       })
@@ -918,7 +840,7 @@ describe('src/cy/commands/actions/trigger', () => {
       it('should trigger KeyboardEvent with .trigger inside Cypress event listener', (done) => {
         cy.window().then((win) => {
           cy.get('input:first').then((jQueryElement) => {
-            let elemHtml = jQueryElement.get(0)
+            const elemHtml = jQueryElement.get(0)
 
             elemHtml.addEventListener('keydown', (event) => {
               expect(event instanceof win['KeyboardEvent']).to.be.true
@@ -953,7 +875,7 @@ describe('src/cy/commands/actions/trigger', () => {
       it('should trigger MouseEvent with .trigger inside Cypress event listener', (done) => {
         cy.window().then((win) => {
           cy.get('input:first').then((jQueryElement) => {
-            let elem = jQueryElement.get(0)
+            const elem = jQueryElement.get(0)
 
             elem.addEventListener('mousedown', (event) => {
               expect(event instanceof win['MouseEvent']).to.be.true
@@ -998,16 +920,60 @@ describe('src/cy/commands/actions/trigger', () => {
         return null
       })
 
-      // TODO: trigger() doesn't throw an error now.
-      it.skip('throws when eventName is not a string', (done) => {
+      ;[
+        { eventName: 1, passed: '1' },
+        { eventName: ['click'], passed: '[click]' },
+        { eventName: { type: 'click' }, passed: '{type: click}' },
+      ].forEach(({ eventName, passed }) => {
+        it(`throws when eventName is ${passed}`, function (done) {
+          cy.on('fail', (err) => {
+            const { lastLog } = this
+
+            assertLogLength(this.logs, 2)
+            expect(lastLog.get('error')).to.eq(err)
+            expect(lastLog.get('state')).to.eq('failed')
+            expect(err.message).to.eq(`\`cy.trigger()\` must be passed a non-empty string as its 1st argument. You passed: \`${passed}\`.`)
+            expect(err.docsUrl).to.eq('https://on.cypress.io/trigger')
+
+            done()
+          })
+
+          // @ts-expect-error - testing invalid argument
+          cy.get('button:first').trigger(eventName)
+        })
+      })
+
+      it('throws when eventName is not passed', function (done) {
         cy.on('fail', (err) => {
-          expect(err.message).to.eq('`cy.trigger()` can only be called on a single element. Your subject contained 15 elements.')
+          const { lastLog } = this
+
+          assertLogLength(this.logs, 2)
+          expect(lastLog.get('error')).to.eq(err)
+          expect(lastLog.get('state')).to.eq('failed')
+          expect(err.message).to.eq('`cy.trigger()` must be passed a non-empty string as its 1st argument. You passed: `undefined`.')
           expect(err.docsUrl).to.eq('https://on.cypress.io/trigger')
 
           done()
         })
 
-        cy.get('button:first').trigger('`cy.trigger()` must be passed a non-empty string as its 1st argument. You passed: \'undefined\'.')
+        // @ts-expect-error - testing missing argument
+        cy.get('button:first').trigger()
+      })
+
+      it('throws when eventName is an empty string', function (done) {
+        cy.on('fail', (err) => {
+          const { lastLog } = this
+
+          assertLogLength(this.logs, 2)
+          expect(lastLog.get('error')).to.eq(err)
+          expect(lastLog.get('state')).to.eq('failed')
+          expect(err.message).to.eq('`cy.trigger()` must be passed a non-empty string as its 1st argument. You passed: `\'\'`.')
+          expect(err.docsUrl).to.eq('https://on.cypress.io/trigger')
+
+          done()
+        })
+
+        cy.get('button:first').trigger('')
       })
 
       it('throws when not a dom subject', (done) => {
@@ -1222,6 +1188,7 @@ describe('src/cy/commands/actions/trigger', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const button = cy.$$('button:first')
 

@@ -2,10 +2,10 @@ import _ from 'lodash'
 import Promise from 'bluebird'
 import { waitForRoute } from '../net-stubbing/wait-for-route'
 import { isDynamicAliasingPossible } from '../net-stubbing/aliasing'
-import ordinal from 'ordinal'
 
 import $errUtils from '../../cypress/error_utils'
 import type { CypressError, InternalCypressError } from '../../cypress/error_utils'
+import { delay } from '../../util/delay'
 import type { $Cy } from '../../cypress/cy'
 import type { StateFunc } from '../../cypress/state'
 import type { Log } from '../../cypress/log'
@@ -20,6 +20,19 @@ type waitOptions = {
   responseTimeout?: number
   timeout: number
   type?: 'request' | 'response'
+}
+
+const ordinalRules = new Intl.PluralRules('en-US', { type: 'ordinal' })
+
+const ordinalSuffixes: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: 'st',
+  two: 'nd',
+  few: 'rd',
+  other: 'th',
+}
+
+export const ordinal = (num: number) => {
+  return `${num}${ordinalSuffixes[ordinalRules.select(num)]}`
 }
 
 const getNumRequests = (state: StateFunc, alias: string) => {
@@ -57,7 +70,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
     })
 
     return Promise
-    .delay(ms, 'wait')
+    .resolve(delay(ms))
     .return(subject)
   }
 
@@ -81,8 +94,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
 
     const checkForXhr = async function (
       alias: string,
-      type: 'request'|'response',
-      index: number,
+      type: 'request' | 'response',
       num: string,
       options: waitOptions,
     ) {
@@ -106,19 +118,11 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
         return req
       }
 
-      // append .type to the alias
-      const xhr = cy.getIndexedXhrByAlias(`${alias}.${type}`, index)
-
-      // return our xhr object
-      if (xhr) {
-        return xhr
-      }
-
       return cy.retry(() => {
-        return checkForXhr.apply(window, [alias, type, index, num, options])
+        return checkForXhr.apply(window, [alias, type, num, options])
       },
       // TODO: What should `_log`'s type be?
-      // @ts-expect-error - Incompatible types.
+      // @ts-expect-error - waitOptions is not assignable to retryOptions
       options)
     }
 
@@ -128,7 +132,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
       // we always want to strip everything after the last '.'
       // since we support alias property 'request'
       if ((_.indexOf(str, '.') === -1) ||
-      _.keys(cy.state('aliases')).includes(str.slice(1))) {
+        _.keys(cy.state('aliases')).includes(str.slice(1))) {
         specifier = null
       } else {
         // potentially request, response
@@ -235,7 +239,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
           log.set('timeout', options.timeout)
         }
 
-        return checkForXhr(alias, 'request', index, num, options)
+        return checkForXhr(alias, 'request', num, options)
       }
 
       const waitForResponse = () => {
@@ -248,7 +252,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
           log.set('timeout', options.timeout)
         }
 
-        return checkForXhr(alias, 'response', index, num, options)
+        return checkForXhr(alias, 'response', num, options)
       }
 
       // if we were only waiting for the request

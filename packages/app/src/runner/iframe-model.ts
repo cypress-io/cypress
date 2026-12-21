@@ -1,12 +1,15 @@
 import { useSnapshotStore } from './snapshot-store'
 import { useAutStore } from '../store'
 import type { EventManager } from './event-manager'
+import { LIVE_AUT_SNAPSHOT, isRemoteSnapshotRef } from './remote-snapshot'
+import type { LiveAutSnapshot } from './remote-snapshot'
 
 export interface AutSnapshot {
-  id?: number
+  id?: string
+  testId?: string
   name?: string
   $el: any
-  snapshot?: AutSnapshot
+  snapshot?: AutSnapshot | LiveAutSnapshot
   coords: [number, number]
   scrollBy: {
     x: number
@@ -26,15 +29,16 @@ export interface AutSnapshot {
 export class IframeModel {
   isSnapshotPinned: boolean = false
   originalState?: AutSnapshot
-  detachedId?: number
+  detachedId?: string
   intervalId?: number
 
   constructor (
     private detachDom: () => AutSnapshot,
-    private restoreDom: (snapshot: any) => void,
+    private restoreDom: (snapshot: any, snapshotProps?: AutSnapshot) => void,
     private highlightEl: ({ body }: any, opts: any) => void,
     private isAUTSameOrigin: () => boolean,
     private eventManager: EventManager,
+    private isSnapshotLoading: () => boolean = () => false,
   ) {
     this._reset()
   }
@@ -71,6 +75,11 @@ export class IframeModel {
 
   _beforeRun = () => {
     const autStore = useAutStore()
+
+    // a remote snapshot is drawn over the AUT, which the run needs to see
+    if (this.originalState?.snapshot === LIVE_AUT_SNAPSHOT) {
+      this.restoreDom(LIVE_AUT_SNAPSHOT)
+    }
 
     autStore.setIsLoading(false)
     autStore.setIsRunning(true)
@@ -125,7 +134,7 @@ export class IframeModel {
     autStore.setHighlightUrl(false)
 
     if (!this.originalState) {
-      this._storeOriginalState()
+      this._storeOriginalState(snapshots[0])
     }
 
     this.detachedId = snapshotProps.id
@@ -139,7 +148,8 @@ export class IframeModel {
       let i = 0
 
       this.intervalId = window.setInterval(() => {
-        if (this.isSnapshotPinned) return
+        // a snapshot slower than the interval would otherwise be replaced before it's ever shown
+        if (this.isSnapshotPinned || this.isSnapshotLoading()) return
 
         i += 1
         if (!snapshots[i]) {
@@ -161,7 +171,7 @@ export class IframeModel {
   }
 
   _restoreDom (snapshot, snapshotProps) {
-    this.restoreDom(snapshot)
+    this.restoreDom(snapshot, snapshotProps)
 
     if (snapshotProps.$el) {
       this.highlightEl(snapshot, snapshotProps)
@@ -221,6 +231,14 @@ export class IframeModel {
 
     clearInterval(this.intervalId)
 
+    if (!this.originalState) {
+      this._storeOriginalState(snapshots[0])
+    }
+
+    // Claim the pending restore of any preview this pin replaced, so its deferred
+    // `hide:snapshot` cannot put the live page back over the pin.
+    this.detachedId = snapshotProps.id
+
     this._restoreDom(snapshots[0], snapshotProps)
   }
 
@@ -228,8 +246,27 @@ export class IframeModel {
     useSnapshotStore().$reset()
   }
 
-  _storeOriginalState () {
+  _storeOriginalState (snapshot?: unknown) {
     const autStore = useAutStore()
+
+    // the AUT stays loaded under a remote snapshot, so putting it back only hides the snapshot
+    if (isRemoteSnapshotRef(snapshot)) {
+      this.originalState = {
+        $el: undefined,
+        body: { get: () => undefined },
+        coords: [0, 0],
+        highlightAttr: '',
+        htmlAttrs: {},
+        scrollBy: { x: 0, y: 0 },
+        snapshot: LIVE_AUT_SNAPSHOT,
+        snapshots: [],
+        url: autStore.url || '',
+        viewportWidth: autStore.viewportWidth,
+        viewportHeight: autStore.viewportHeight,
+      }
+
+      return
+    }
 
     if (!this.isAUTSameOrigin()) {
       const Cypress = this.eventManager.getCypress()
@@ -242,7 +279,7 @@ export class IframeModel {
       Cypress.primaryOriginCommunicator.toAllSpecBridges('generate:final:snapshot', autStore.url || '')
       Cypress.primaryOriginCommunicator.once('snapshot:final:generated', (finalSnapshot) => {
         // todo(lachlan): UNIFY-1318 - find correct default, if they are even needed, for required fields ($el, coords...)
-        // @ts-ignore
+        // @ts-expect-error - originalState is typed as a full AutSnapshot, but only these fields are known here
         this.originalState = {
           body: finalSnapshot.body,
           htmlAttrs: finalSnapshot.htmlAttrs,
@@ -266,7 +303,7 @@ export class IframeModel {
     const { body, htmlAttrs } = finalSnapshot
 
     // todo(lachlan): UNIFY-1318 - find correct default, if they are even needed, for required fields ($el, coords...)
-    // @ts-ignore
+    // @ts-expect-error - originalState is typed as a full AutSnapshot, but only these fields are known here
     this.originalState = {
       body,
       htmlAttrs,

@@ -1,4 +1,4 @@
-/* eslint-disable no-console, prefer-rest-params */
+/* eslint-disable no-console */
 
 import { describe, it, expect } from 'vitest'
 import globby from 'globby'
@@ -13,9 +13,9 @@ import json5 from 'json5'
 
 const _spawn = cp.spawn
 
-cp.spawn = function () {
-  arguments[2].stdio = 'pipe'
-  const ret = _spawn.apply(this, arguments)
+cp.spawn = function (...args) {
+  args[2].stdio = 'pipe'
+  const ret = _spawn.apply(this, args)
 
   return ret
 }
@@ -29,7 +29,7 @@ const runTest = async (options: { spec?: string } = {}) => {
 
   if (!_.isArray(options.spec)) {
     const fileStr = (await fs.readFile(options.spec)).toString()
-    const match = /\/\*\s*EXPECT:\s*({.*})\s*\*\//s.exec(fileStr)
+    const match = /\/\*\s*EXPECT:\s*(\{.*\})\s*\*\//s.exec(fileStr)
 
     if (match) {
       console.log(match[1])
@@ -99,17 +99,13 @@ const runTest = async (options: { spec?: string } = {}) => {
 }
 
 const captureStdio = (stdio: NodeJS.WriteStream, tty?: boolean) => {
-  let logs = []
-  let passThrough = null
+  const logs = []
 
   const write = stdio.write
   const isTTY = stdio.isTTY
 
   stdio.write = function (str) {
     logs.push(str)
-    if (passThrough) {
-      return write.apply(this, [passThrough(str)])
-    }
   }
 
   if (tty !== undefined) stdio.isTTY = tty

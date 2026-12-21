@@ -1,6 +1,15 @@
+import { MobxRunnerStore } from '@packages/app/src/store/mobx-runner-store'
 import { EventEmitter } from 'events'
-import { RootRunnable } from './../../src/runnables/runnables-store'
+import type { RootRunnable } from './../../src/runnables/runnables-store'
 import { addCommand } from '../support/utils'
+
+const runnerStore = new MobxRunnerStore()
+
+runnerStore.setSpec({
+  name: 'foo',
+  absolute: '/foo/bar',
+  relative: 'foo/bar',
+})
 
 describe('aliases', () => {
   let runner: EventEmitter
@@ -16,13 +25,7 @@ describe('aliases', () => {
     cy.visit('/').then((win) => {
       win.render({
         runner,
-        runnerStore: {
-          spec: {
-            name: 'foo',
-            absolute: '/foo/bar',
-            relative: 'foo/bar',
-          },
-        },
+        runnerStore,
       })
     })
 
@@ -51,7 +54,8 @@ describe('aliases', () => {
       .find('.command-interceptions')
       .should('have.text', 'some status no alias')
       .trigger('mouseover')
-      .get('.cy-tooltip')
+
+      cy.get('.cy-tooltip')
       .should('have.text', 'This request matched:cy.intercept() spy with no alias')
       .percySnapshot()
     })
@@ -80,7 +84,8 @@ describe('aliases', () => {
       .parent().find('.command-interceptions-count')
       .should('contain.text', '2')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with no aliascy.route() spy with no alias')
+
+      cy.get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with no aliascy.route() spy with no alias')
       .percySnapshot()
     })
 
@@ -110,7 +115,8 @@ describe('aliases', () => {
       .parent().find('.command-interceptions-count')
       .should('contains.text', '2')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @firstAliascy.intercept() spy with alias @myAlias')
+
+      cy.get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @firstAliascy.intercept() spy with alias @myAlias')
       .percySnapshot()
     })
 
@@ -134,7 +140,8 @@ describe('aliases', () => {
       .find('.command-interceptions')
       .should('have.text', 'some status myAlias')
       .trigger('mouseover')
-      .get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @myAlias')
+
+      cy.get('.cy-tooltip').should('have.text', 'This request matched:cy.intercept() spy with alias @myAlias')
       .percySnapshot()
     })
   })
@@ -205,7 +212,7 @@ describe('aliases', () => {
           displayName: 'xhr',
           event: true,
           name: 'xhr',
-          // @ts-ignore
+          // @ts-expect-error - the interception omits the command and type fields the test does not need
           renderProps: { message: 'GET --- /posts', indicator: 'successful', interceptions: [{ alias: 'getPosts' }] },
         })
 
@@ -215,7 +222,7 @@ describe('aliases', () => {
           displayName: 'xhr',
           event: true,
           name: 'xhr',
-          // @ts-ignore
+          // @ts-expect-error - the interception omits the command and type fields the test does not need
           renderProps: { message: 'GET --- /posts', indicator: 'successful', interceptions: [{ alias: 'getPosts' }] },
         })
 

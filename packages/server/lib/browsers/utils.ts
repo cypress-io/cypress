@@ -2,6 +2,7 @@ import _ from 'lodash'
 import type { FoundBrowser } from '@packages/types'
 import * as errors from '../errors'
 import * as plugins from '../plugins'
+import { mergeLaunchOptions } from '../plugins/merge_plugin_results'
 import * as launcher from '@packages/launcher'
 import type { Automation } from '../automation'
 import type { Browser } from './types'
@@ -14,6 +15,8 @@ import { telemetry } from '@packages/telemetry'
 import { fs } from '../util/fs'
 import * as extension from '@packages/extension'
 import getPort from 'get-port'
+import { DISABLE_NAVIGATION_PRELOAD_WINDOW_EXPRESSION } from '@packages/proxy/lib/http/util/disable-navigation-preload.injected'
+import { listenForDownload, overrideServiceWorkerRegistration } from './page-bootstrap.injected'
 
 declare global {
   interface Window {
@@ -218,21 +221,7 @@ function extendLaunchOptionsFromPlugins (launchOptions, pluginConfigResult, opti
     errors.throwErr('UNEXPECTED_BEFORE_BROWSER_LAUNCH_PROPERTIES', unexpectedProperties, KNOWN_LAUNCH_OPTION_PROPERTIES)
   }
 
-  _.forEach(launchOptions, (val, key) => {
-    const pluginResultValue = pluginConfigResult[key]
-
-    if (pluginResultValue) {
-      if (_.isPlainObject(val)) {
-        launchOptions[key] = _.extend({}, launchOptions[key], pluginResultValue)
-
-        return
-      }
-
-      launchOptions[key] = pluginResultValue
-
-      return
-    }
-  })
+  Object.assign(launchOptions, mergeLaunchOptions(launchOptions, pluginConfigResult))
 
   return launchOptions
 }
@@ -250,6 +239,7 @@ const getWebKitBrowserVersion = async (pwWebkitModulePath?: string) => {
     // `playwright-core`, resolving from the webkit module's location finds the
     // correct `browsers.json`.
     const paths = pwWebkitModulePath ? [path.dirname(pwWebkitModulePath), process.cwd()] : [process.cwd()]
+    // eslint-disable-next-line n/no-extraneous-require -- playwright-webkit owns the playwright-core version
     const pwCorePath = path.dirname(require.resolve('playwright-core', { paths }))
     const browsersJsonPath = path.join(pwCorePath, 'browsers.json')
     const browsersJsonContents = await fs.readFile(browsersJsonPath, 'utf8')
@@ -415,8 +405,22 @@ const throwBrowserNotFound = function (browserName, browsers: FoundBrowser[] = [
   return errors.throwErr('BROWSER_NOT_FOUND_BY_NAME', browserName, formatBrowsersToOptions(browsers))
 }
 
-const initializeCDP = async (criClient: CriClient, automation: Automation) => {
+const initializeCDP = async (criClient: CriClient, automation: Automation, useBrowserNetworkInterception: boolean) => {
   await criClient.send('Runtime.enable')
+  // With `Runtime` enabled, V8 records a stack trace with line and column for
+  // every exception thrown in the page, caught or not. Computing those
+  // positions re-parses each function on the stack, and while the runner
+  // bundle evaluates that includes the whole bundle. Nothing reads these traces
+  // from this session: `Error.stack` is captured separately. V8 uses the largest
+  // size any session asks for, so DevTools and Test Replay's own session keep
+  // their traces. V8 rejects the size until `Runtime` is enabled, and the
+  // method is experimental, so a browser that rejects it only loses the speedup.
+  try {
+    await criClient.send('Runtime.setMaxCallStackSizeToCapture', { size: 0 })
+  } catch (err) {
+    debug('could not set Runtime.setMaxCallStackSizeToCapture: %s', err?.message ?? err)
+  }
+
   await criClient.send('Runtime.addBinding', {
     name: 'cypressUtilityBinding',
   })
@@ -443,81 +447,34 @@ const initializeCDP = async (criClient: CriClient, automation: Automation) => {
     }
   })
 
+  // Window-realm half of the #34652 fix. The worker-realm half, the shared
+  // mechanism, and its limits are documented in disable-navigation-preload.injected.ts.
+  //
+  // This neutralizes navigationPreload.enable() called from page JS, and
+  // best-effort disables preload on registrations persisted from an earlier
+  // run (whose scripts the worker-realm half never sees).
+  //
+  // It is placed first in the bootstrap source, try/caught, and shares no
+  // bindings with the blocks after it, so nothing later in the script can
+  // prevent it from running.
+  //
+  // Gated on useBrowserNetworkInterception (resolved from isBrowserNetworkMode
+  // at launch): navigation preload bypasses CDP Fetch, but the MITM path still
+  // intercepts it at the network layer, so only the browser network path needs
+  // this.
+  const disableNavigationPreloadInWindow = useBrowserNetworkInterception
+    ? `;${DISABLE_NAVIGATION_PRELOAD_WINDOW_EXPRESSION};`
+    : ''
+
   await criClient.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `
+    ${disableNavigationPreloadInWindow}
     const binding = window['cypressUtilityBinding']
     delete window['cypressUtilityBinding']
     ;(${listenForDownload.toString()})(binding)
     ;(${overrideServiceWorkerRegistration.toString()})(binding)
     `,
   })
-}
-
-const overrideServiceWorkerRegistration = (binding) => {
-  // The service worker container won't be available in different situations (like in the placeholder iframes we create
-  // in open mode). So only override the register function if it exists.
-  if (window.ServiceWorkerContainer) {
-    const oldRegister = window.ServiceWorkerContainer.prototype.register
-
-    window.ServiceWorkerContainer.prototype.register = function (scriptURL, options) {
-      const anchor = document.createElement('a')
-
-      let resolvedHref: URL
-
-      if (typeof scriptURL === 'string') {
-        anchor.setAttribute('href', scriptURL)
-        resolvedHref = new URL(anchor.href)
-      } else {
-        resolvedHref = scriptURL
-      }
-
-      anchor.remove()
-      const resolvedUrl = `${resolvedHref.origin}${resolvedHref.pathname}`
-
-      const serviceWorkerRegistrationEvent = {
-        type: 'service-worker-registration',
-        scriptURL: resolvedUrl,
-        initiatorOrigin: window.location.origin,
-      }
-
-      binding(JSON.stringify(serviceWorkerRegistrationEvent))
-
-      return oldRegister.apply(this, [scriptURL, options])
-    }
-  }
-}
-
-// The most efficient way to do this is to listen for the navigate event. However, this is only available in chromium browsers (after 102).
-// For older versions and for webkit, we need to listen for click events on anchor tags with the download attribute.
-const listenForDownload = (binding) => {
-  if (binding) {
-    const createDownloadEvent = (destination) => {
-      return JSON.stringify({
-        type: 'download',
-        destination,
-      })
-    }
-
-    if (window.navigation) {
-      window.navigation.addEventListener('navigate', (event) => {
-        if (typeof event.downloadRequest === 'string') {
-          binding(createDownloadEvent(event.destination.url))
-        }
-      })
-    } else {
-      document.addEventListener('click', (event) => {
-        if (event.target instanceof HTMLAnchorElement && typeof event.target.download === 'string') {
-          binding(createDownloadEvent(event.target.href))
-        }
-      })
-
-      document.addEventListener('keydown', (event) => {
-        if (event.target instanceof HTMLAnchorElement && event.key === 'Enter' && typeof event.target.download === 'string') {
-          binding(createDownloadEvent(event.target.href))
-        }
-      })
-    }
-  }
 }
 
 const browserUtils = {

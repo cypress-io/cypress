@@ -18,21 +18,21 @@ const TEST_ENCODINGS = [
 const e2ePath = Fixtures.projectPath('e2e')
 
 const fullController = (charset) => {
-  return (function (req, res) {
+  return function (req, res) {
     res.set({ 'content-type': `text/html;charset=${charset}` })
 
     return res.sendFile(path.join(e2ePath, `static/charsets/${charset}.html`))
-  })
+  }
 }
 
 const pageOnlyController = (charset) => {
-  return (function (req, res) {
+  return function (req, res) {
     res.set()
 
     return res.sendFile(path.join(e2ePath, `static/charsets/${charset}.html`), {
       headers: { 'content-type': 'text/html' },
     })
-  })
+  }
 }
 
 describe('e2e interception spec', () => {

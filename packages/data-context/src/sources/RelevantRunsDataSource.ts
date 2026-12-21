@@ -44,7 +44,7 @@ export class RelevantRunsDataSource {
   #pollingInterval: number = 30
   #cached: RelevantRun = RUNS_EMPTY_RETURN
 
-  #runsPoller?: Poller<'relevantRunChange', RelevantRun, { name: RelevantRunLocationEnum}>
+  #runsPoller?: Poller<'relevantRunChange', RelevantRun, { name: RelevantRunLocationEnum }>
 
   constructor (private ctx: DataContext) {}
 
@@ -76,7 +76,7 @@ export class RelevantRunsDataSource {
 
     debug(`Fetching runs for ${projectSlug} and ${shas.length} shas`)
 
-    //Not ideal typing for this return since the query is not fetching all the fields, but better than nothing
+    // Not ideal typing for this return since the query is not fetching all the fields, but better than nothing
     const result = await this.ctx.cloud.executeRemoteGraphQL<Pick<Query, 'cloudProjectBySlug'> & Pick<Query, 'pollingIntervals'>>({
       fieldName: 'cloudProjectBySlug',
       operationDoc: RELEVANT_RUN_OPERATION_DOC,
@@ -114,11 +114,12 @@ export class RelevantRunsDataSource {
     const runs = cloudProject.runsByCommitShas?.filter((run): run is CloudRun => {
       return run != null && !!run.runNumber && !!run.status && !!run.commitInfo?.sha
     }).map((run): RelevantRunInfo => {
+      // Safe because the filter above only keeps runs with these fields set
       return {
         runId: run.id,
         runNumber: run.runNumber!,
         status: run.status!,
-        sha: run.commitInfo?.sha!,
+        sha: run.commitInfo!.sha!,
         totalFailed: run.totalFailed || 0,
       }
     }) || []
@@ -137,7 +138,7 @@ export class RelevantRunsDataSource {
     const run = this.#cached.all.find((run) => run.runNumber === runNumber)
 
     if (run) {
-      //filter relevant runs in case moving causes the previously selected run to no longer be relevant
+      // filter relevant runs in case moving causes the previously selected run to no longer be relevant
       const relevantRuns = this.#takeRelevantRuns(this.#cached.all)
       const latestRuns = this.#cached.latest
 
@@ -251,13 +252,13 @@ export class RelevantRunsDataSource {
 
     debug(`New values %o`, toCache)
 
-    //only emit a new value if something changes
+    // only emit a new value if something changes
     if (!isEqual(toCache, this.#cached)) {
       debug('Values changed')
 
       debug('current cache: %o, new values: %o', this.#cached, toCache)
 
-      //TODO is the right thing to invalidate?  Can we just invalidate the runsByCommitShas field?
+      // TODO is the right thing to invalidate?  Can we just invalidate the runsByCommitShas field?
       const projectSlug = await this.ctx.project.projectId()
 
       await this.ctx.cloud.invalidate('Query', 'cloudProjectBySlug', { slug: projectSlug })
@@ -273,6 +274,10 @@ export class RelevantRunsDataSource {
 
       this.ctx.emitter.relevantRunChange(this.#cached)
     }
+  }
+
+  stopPolling () {
+    this.#runsPoller?.stop()
   }
 
   pollForRuns (location: RelevantRunLocationEnum) {

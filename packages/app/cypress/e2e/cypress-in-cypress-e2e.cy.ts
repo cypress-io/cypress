@@ -1,4 +1,3 @@
-import defaultMessages from '@packages/frontend-shared/src/locales/en-US.json'
 // import { snapshotAUTPanel } from './support/snapshot-aut-panel'
 import { getPathForPlatform } from '../../src/paths'
 
@@ -24,9 +23,8 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
     cy.findByTestId('select-browser').click()
     cy.get('[data-cy="viewport-size"]').should('be.visible')
 
-    cy.contains('Chrome 1')
-    .focus()
-    .type('{esc}')
+    cy.contains('Chrome 1').focus()
+    cy.contains('Chrome 1').type('{esc}')
 
     // TODO: restore when Percy CSS is fixed. See https://github.com/cypress-io/cypress/issues/23435
     // snapshotAUTPanel('browsers open')
@@ -70,7 +68,7 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
 
     // go to Settings page and back to spec runner
     cy.contains('a', 'Settings').click()
-    cy.contains(defaultMessages.settingsPage.device.title).should('be.visible')
+    cy.contains('Device settings').should('be.visible')
     cy.contains('a', 'Specs').click()
     cy.contains('dom-content.spec').click()
     cy.waitForSpecToFinish()
@@ -78,7 +76,7 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
 
     // go to Runs page and back to spec runner
     cy.contains('a', 'Runs').click()
-    cy.contains(defaultMessages.runs.connect.title).should('be.visible')
+    cy.contains('Connect to view your recorded runs').should('be.visible')
     cy.contains('a', 'Specs').click()
     cy.contains('dom-content.spec').click()
     cy.waitForSpecToFinish()
@@ -86,13 +84,12 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
   })
 
   it('redirects to the specs list with error if a spec is not found when navigating', () => {
-    const { title, intro, explainer } = defaultMessages.specPage.noSpecError
     const badFilePath = 'cypress/e2e/does-not-exist.spec.js'
 
     cy.visitApp(`/specs/runner?file=${badFilePath}`)
-    cy.contains(title).should('be.visible')
-    cy.contains(intro).should('be.visible')
-    cy.contains(explainer).should('be.visible')
+    cy.contains('Spec not found').should('be.visible')
+    cy.contains('There is no spec matching the following location:').should('be.visible')
+    cy.contains('It is possible that the file has been moved or deleted. Please choose from the list of specs below.').should('be.visible')
     cy.contains(getPathForPlatform(badFilePath)).should('be.visible')
     cy.location()
     .its('href')
@@ -102,12 +99,10 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
 
     // should clear after reload
     cy.reload()
-    cy.contains(title).should('not.exist')
+    cy.contains('Spec not found').should('not.exist')
   })
 
   it('redirects to the specs list with error if an open spec is not found when specs list updates', () => {
-    const { title, intro, explainer } = defaultMessages.specPage.noSpecError
-
     const goodFilePath = 'cypress/e2e/dom-content.spec.js'
 
     cy.visit(`http://localhost:4455/__/#/specs/runner?file=${goodFilePath}`)
@@ -117,9 +112,9 @@ describe('Cypress In Cypress E2E', { viewportWidth: 1500, defaultCommandTimeout:
     cy.withCtx((ctx, o) => {
       ctx.actions.project.setSpecs(ctx.project.specs.filter((spec) => !spec.absolute.includes(o.path)))
     }, { path: goodFilePath }).then(() => {
-      cy.contains(title).should('be.visible')
-      cy.contains(intro).should('be.visible')
-      cy.contains(explainer).should('be.visible')
+      cy.contains('Spec not found').should('be.visible')
+      cy.contains('There is no spec matching the following location:').should('be.visible')
+      cy.contains('It is possible that the file has been moved or deleted. Please choose from the list of specs below.').should('be.visible')
       cy.contains(getPathForPlatform(goodFilePath)).should('be.visible')
       cy.location()
       .its('href')

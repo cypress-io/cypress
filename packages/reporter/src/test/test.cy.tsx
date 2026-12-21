@@ -1,5 +1,7 @@
 import React from 'react'
 import Test from './test'
+import type TestModel from './test-model'
+import type { AppState } from '../lib/app-state'
 
 describe('test/test.tsx', () => {
   it('should mount', () => {
@@ -18,17 +20,20 @@ describe('test/test.tsx', () => {
       studioActive: false,
     }
 
-    cy.mount(<div className="runnable suite">
-      <Test
-        model={model}
-        appState={appState}
-        studioEnabled={false}
-      />
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <Test
+          model={model as unknown as TestModel}
+          appState={appState as unknown as AppState}
+          studioEnabled={false}
+        />
+      </div>,
+    )
 
     cy.percySnapshot()
 
-    cy.contains('foobar').click().realHover()
+    cy.contains('foobar').click()
+    cy.contains('foobar').realHover()
     cy.get('[data-cy="launch-studio"]').should('not.exist')
     cy.percySnapshot()
   })
@@ -49,17 +54,20 @@ describe('test/test.tsx', () => {
       studioActive: false,
     }
 
-    cy.mount(<div className="runnable suite">
-      <Test
-        model={model}
-        appState={appState}
-        studioEnabled
-      />
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <Test
+          model={model as unknown as TestModel}
+          appState={appState as unknown as AppState}
+          studioEnabled
+        />
+      </div>,
+    )
 
     cy.percySnapshot()
 
-    cy.contains('foobar').click().realHover()
+    cy.contains('foobar').click()
+    cy.contains('foobar').realHover()
 
     cy.get('[data-cy="launch-studio"]').should('exist')
 

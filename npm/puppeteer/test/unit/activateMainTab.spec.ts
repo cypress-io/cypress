@@ -34,12 +34,12 @@ describe('activateMainTab', () => {
     // tests more portable.
     prevWin = global.window
     prevDoc = global.document
-    // @ts-expect-error
+    // @ts-expect-error - `global.top` is typed `Window | null`
     prevTop = global.top
-    // @ts-expect-error
+    // @ts-expect-error - partial window mock
     global.window = window
     global.document = mockDocument as Document
-    // @ts-expect-error
+    // @ts-expect-error - partial window mock
     global.top = mockTop
 
     mockPage = {
@@ -53,7 +53,7 @@ describe('activateMainTab', () => {
 
   afterEach(() => {
     vi.clearAllTimers()
-    // @ts-expect-error
+    // @ts-expect-error - `prevWin` is typed as Window, not `Window & typeof globalThis`
     global.window = prevWin
     global.top = prevTop
     global.document = prevDoc
@@ -63,7 +63,7 @@ describe('activateMainTab', () => {
     vi.mocked(mockBrowser.pages).mockResolvedValue([mockPage] as Page[])
     vi.mocked(window.addEventListener).mockImplementation((event, listener) => {
       if (event === 'message') {
-        // @ts-expect-error
+        // @ts-expect-error - the listener may be an EventListenerObject, which is not callable
         listener({ data: { message: 'cypress:extension:main:tab:activated' } })
       }
     })
@@ -76,22 +76,19 @@ describe('activateMainTab', () => {
   it('sends a tab activation request to the plugin, and rejects if it times out', async () => {
     vi.mocked(mockBrowser.pages).mockResolvedValue([mockPage] as Page[])
 
-    return new Promise<void>(async (resolve) => {
-      mockPage.evaluate = vi.fn().mockImplementation(async (fn, ...args) => {
-        try {
-          await fn(...args)
-        } catch (error) {
-          expect(window.removeEventListener).toHaveBeenCalledExactlyOnceWith('message', expect.any(Function))
-          expect(error).toBeUndefined()
-          resolve()
-        }
-      })
+    // The rejection assertion has to be attached before the timers advance, or
+    // the timeout's rejection goes unhandled.
+    await Promise.all([
+      expect(activateMainTab(mockBrowser as Browser)).rejects.toBeUndefined(),
+      vi.advanceTimersByTimeAsync(ACTIVATION_TIMEOUT + 1),
+    ])
 
-        const activationPromise = activateMainTab(mockBrowser as Browser)
+    expect(window.postMessage).toHaveBeenCalledExactlyOnceWith({ message: 'cypress:extension:activate:main:tab' })
+    expect(window.addEventListener).toHaveBeenCalledExactlyOnceWith('message', expect.any(Function))
 
-        await vi.advanceTimersByTimeAsync(ACTIVATION_TIMEOUT + 1)
-        await activationPromise
-    })
+    const [, onMessage] = vi.mocked(window.addEventListener).mock.calls[0]
+
+    expect(window.removeEventListener).toHaveBeenCalledExactlyOnceWith('message', onMessage)
   })
 
   describe('when cy in cy', () => {

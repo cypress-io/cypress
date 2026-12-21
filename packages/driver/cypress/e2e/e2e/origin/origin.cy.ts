@@ -10,45 +10,72 @@ describe('cy.origin', { browser: '!webkit' }, () => {
     })
   })
 
-  if (!Cypress.config('injectDocumentDomain')) {
-    it('creates and does not inject into google subdomains', () => {
-    // Intercept google to keep our tests independent from google.
-      cy.intercept('https://www.google.com', {
-        body: '<html><head><title></title></head><body><p>google.com</p></body></html>',
-      })
+  // the proxy re-encodes the page, its injection included, in the page's own charset
+  it('controls a cross-origin page served in a charset other than UTF-8', () => {
+    cy.intercept('http://www.foobar.com:3500/fixtures/latin1.html', {
+      headers: { 'content-type': 'text/html; charset=iso-8859-1' },
+      body: '<html><head><title>Account</title></head><body><p data-cy="latin1-page">Signed in</p></body></html>',
+    })
 
-      cy.intercept('https://accounts.google.com', {
-        body: '<html><head><title></title></head><body><p>accounts.google.com</p></body></html>',
-      })
+    cy.visit('/fixtures/primary-origin.html')
+    cy.origin('http://www.foobar.com:3500', () => {
+      cy.visit('/fixtures/latin1.html')
+      cy.get('[data-cy="latin1-page"]').should('have.text', 'Signed in')
+      cy.document().then((doc) => {
+        doc.cookie = 'csrf=tok_91c2; Path=/'
 
-      cy.visit('https://www.google.com')
+        expect(doc.cookie).to.contain('csrf=tok_91c2')
+      })
+    })
+  })
+
+  // With injectDocumentDomain, google subdomains share a superdomain, so cy.origin()
+  // rejects them instead (see validation.cy.ts)
+  it('creates and does not inject into google subdomains', function () {
+    if (Cypress.config('injectDocumentDomain')) {
+      this.skip()
+    }
+
+  // Intercept google to keep our tests independent from google.
+    cy.intercept('https://www.google.com', {
+      body: '<html><head><title></title></head><body><p>google.com</p></body></html>',
+    })
+
+    cy.intercept('https://accounts.google.com', {
+      body: '<html><head><title></title></head><body><p>accounts.google.com</p></body></html>',
+    })
+
+    cy.visit('https://www.google.com')
+    cy.visit('https://accounts.google.com')
+    cy.origin('https://accounts.google.com', () => {
+      cy.window().then((win) => {
+        expect(win.Cypress).to.exist
+      })
+    })
+  })
+
+  it('creates and does not inject into google subdomains when visiting in an origin block', function () {
+    if (Cypress.config('injectDocumentDomain')) {
+      this.skip()
+    }
+
+  // Intercept google to keep our tests independent from google.
+    cy.intercept('https://www.google.com', {
+      body: '<html><head><title></title></head><body><p>google.com</p></body></html>',
+    })
+
+    cy.intercept('https://accounts.google.com', {
+      body: '<html><head><title></title></head><body><p>accounts.google.com</p></body></html>',
+    })
+
+    cy.visit('https://www.google.com')
+    cy.origin('https://accounts.google.com', () => {
       cy.visit('https://accounts.google.com')
-      cy.origin('https://accounts.google.com', () => {
-        cy.window().then((win) => {
-          expect(win.Cypress).to.exist
-        })
+      cy.window().then((win) => {
+        expect(win.Cypress).to.exist
       })
     })
-
-    it('creates and does not inject into google subdomains when visiting in an origin block', () => {
-    // Intercept google to keep our tests independent from google.
-      cy.intercept('https://www.google.com', {
-        body: '<html><head><title></title></head><body><p>google.com</p></body></html>',
-      })
-
-      cy.intercept('https://accounts.google.com', {
-        body: '<html><head><title></title></head><body><p>accounts.google.com</p></body></html>',
-      })
-
-      cy.visit('https://www.google.com')
-      cy.origin('https://accounts.google.com', () => {
-        cy.visit('https://accounts.google.com')
-        cy.window().then((win) => {
-          expect(win.Cypress).to.exist
-        })
-      })
-    })
-  }
+  })
 
   it('passes viewportWidth/Height state to the secondary origin', () => {
     const expectedViewport = [320, 480]
@@ -66,6 +93,30 @@ describe('cy.origin', { browser: '!webkit' }, () => {
       const secondaryViewport = [cy.state('viewportWidth'), cy.state('viewportHeight')]
 
       expect(secondaryViewport).to.deep.equal(expectedViewport)
+    })
+  })
+
+  // viewportWidth/viewportHeight test config overrides must stay in sync with the secondary
+  // origin's Cypress.config() even when the spec bridge is reused across tests, since
+  // `initialize:cypress` only runs once per spec bridge.
+  // https://github.com/cypress-io/cypress/pull/34262
+  describe('keeps viewport config overrides in sync inside a reused spec bridge', () => {
+    it('creates the spec bridge with the first override', { viewportWidth: 320, viewportHeight: 480 }, () => {
+      cy.visit('/fixtures/primary-origin.html')
+      cy.get('a[data-cy="cross-origin-secondary-link"]').click()
+      cy.origin('http://www.foobar.com:3500', () => {
+        expect(Cypress.config('viewportWidth')).to.equal(320)
+        expect(Cypress.config('viewportHeight')).to.equal(480)
+      })
+    })
+
+    it('reuses the spec bridge with a different override without going stale', { viewportWidth: 640, viewportHeight: 400 }, () => {
+      cy.visit('/fixtures/primary-origin.html')
+      cy.get('a[data-cy="cross-origin-secondary-link"]').click()
+      cy.origin('http://www.foobar.com:3500', () => {
+        expect(Cypress.config('viewportWidth')).to.equal(640)
+        expect(Cypress.config('viewportHeight')).to.equal(400)
+      })
     })
   })
 

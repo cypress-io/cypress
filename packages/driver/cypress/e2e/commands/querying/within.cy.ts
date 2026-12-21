@@ -9,6 +9,7 @@ describe('src/cy/commands/querying/within', () => {
     })
 
     it('invokes callback function with runnable.ctx', function () {
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- compared against the callback's own `this`
       const ctx = this
 
       cy.get('div:first').within(function () {
@@ -44,9 +45,31 @@ describe('src/cy/commands/querying/within', () => {
       })
     })
 
+    // https://github.com/cypress-io/cypress/issues/24178
+    it('finds content within a document subject', () => {
+      cy.document().within(() => {
+        cy.contains('#nested-div span', 'foo').should('exist')
+        cy.contains('foo').should('exist')
+      })
+    })
+
+    // https://github.com/cypress-io/cypress/issues/24178
+    it('reports missing content within a document as an assertion error', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.name).to.eq('AssertionError')
+        expect(err.message).to.eq('Timed out retrying after 100ms: Expected to find content: \'document-scope-missing-content\' within the element: <document> but never did.')
+        done()
+      })
+
+      cy.document().within(() => {
+        cy.contains('document-scope-missing-content', { timeout: 100 })
+      })
+    })
+
     it('does not change the subject', () => {
       const form = cy.$$('#by-name')
 
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#by-name').within(() => {}).then(($form) => {
         expect($form.get(0)).to.eq(form.get(0))
       })
@@ -55,6 +78,7 @@ describe('src/cy/commands/querying/within', () => {
     it('can be chained off an alias', () => {
       const form = cy.$$('#by-name')
 
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#by-name').as('nameForm')
       .within(() => {})
       .then(($form) => {
@@ -72,6 +96,7 @@ describe('src/cy/commands/querying/within', () => {
     it('can call child commands after within on the same subject', () => {
       const input = cy.$$('#by-name input:first')
 
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#by-name').within(() => {}).find('input:first').then(($input) => {
         expect($input.get(0)).to.eq(input.get(0))
       })
@@ -162,6 +187,7 @@ describe('src/cy/commands/querying/within', () => {
 
     // https://github.com/cypress-io/cypress/issues/4757
     it('subject is restored after within() call', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#wrapper').within(() => {
         cy.get('#upper').should('contain.text', 'New York')
       })
@@ -170,6 +196,7 @@ describe('src/cy/commands/querying/within', () => {
 
     // https://github.com/cypress-io/cypress/issues/5183
     it('contains() works after within() call', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get(`#wrapper`).within(() => cy.get(`#upper`)).should(`contain.text`, `New York`)
       cy.contains(`button`, `button`).should(`exist`)
     })
@@ -181,6 +208,29 @@ describe('src/cy/commands/querying/within', () => {
 
       cy.get('#wrapper').within(() => {
         cy.get(`#upper`).should(`contain.text`, `Newer York`)
+      })
+    })
+
+    // https://github.com/cypress-io/cypress/issues/34994
+    describe('contains() retries while the withinSubject is missing from the dom', () => {
+      beforeEach(() => {
+        cy.on('command:retry', _.once(() => {
+          cy.$$('body').append('<div id="wrapper"><div id="upper">Newer York</div></div>')
+        }))
+      })
+
+      it('with a selector', () => {
+        cy.get('#wrapper').within(() => {
+          cy.then(() => cy.$$('#wrapper').remove())
+          cy.contains('#upper', 'Newer York')
+        })
+      })
+
+      it('without a selector', () => {
+        cy.get('#wrapper').within(() => {
+          cy.then(() => cy.$$('#wrapper').remove())
+          cy.contains('Newer York')
+        })
       })
     })
 
@@ -205,7 +255,9 @@ describe('src/cy/commands/querying/within', () => {
           this.hiddenLog = log
         })
 
-        cy.get('div:first').within({ log: false }, () => {}).then(function () {
+        cy.get('div:first').within({ log: false }, () => {})
+
+        cy.then(function () {
           const { lastLog, hiddenLog } = this
 
           expect(lastLog).to.be.undefined
@@ -219,7 +271,9 @@ describe('src/cy/commands/querying/within', () => {
           this.hiddenLog = log
         })
 
-        cy.get('div:first').within({ log: false }, () => {}).then(function () {
+        cy.get('div:first').within({ log: false }, () => {})
+
+        cy.then(function () {
           const { lastLog, hiddenLog } = this
 
           expect(lastLog).to.be.undefined
@@ -229,6 +283,7 @@ describe('src/cy/commands/querying/within', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const div = cy.$$('div:first')
 
@@ -247,7 +302,8 @@ describe('src/cy/commands/querying/within', () => {
 
       it('snapshots after clicking', () => {
         cy.get('div:first').within(() => {})
-        .then(function () {
+
+        cy.then(function () {
           const { lastLog } = this
 
           expect(lastLog.get('snapshots').length).to.eq(1)
@@ -297,6 +353,21 @@ describe('src/cy/commands/querying/within', () => {
         })
 
         cy.noop().within(() => {})
+      })
+
+      // https://github.com/cypress-io/cypress/issues/34994
+      it('contains() times out with a content error when the withinSubject never returns to the dom', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.name).to.eq('AssertionError')
+          expect(err.message).to.include('Expected to find content: \'New York\' within the selector: \'#upper\' but never did.')
+
+          done()
+        })
+
+        cy.get('#wrapper').within(() => {
+          cy.then(() => cy.$$('#wrapper').remove())
+          cy.contains('#upper', 'New York')
+        })
       })
 
       it('throws when not a DOM subject', (done) => {

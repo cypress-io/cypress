@@ -8,6 +8,7 @@ export const StubWebsocket = new Proxy<Socket>(Object.create(null), {
   },
 })
 
+// eslint-disable-next-line mocha/no-root-hooks -- support file: applies to every spec
 beforeEach(() => {
   if (!window.top?.getEventManager) {
     throw Error('Could not find `window.top.getEventManager`. Expected `getEventManager` to be defined.')
@@ -15,7 +16,7 @@ beforeEach(() => {
 
   // this is always undefined, since we only define it when
   // running CT with a project that sets `experimentalSingleTabRunMode: true`
-  // @ts-ignore - dynamically defined during tests using
+  // @ts-expect-error - autDestroyedCount is not declared on the EventManager type
   expect(window.top.getEventManager().autDestroyedCount).to.be.undefined
 })
 
@@ -24,9 +25,6 @@ beforeEach(() => {
 export const createEventManager = () => {
   return new EventManager(
     null, // packages/driver, not needed for CT tests
-    // @ts-ignore
-    null, // MobX, also not needed in Vue CT tests,
-    null, // selectorPlaygroundModel,
     StubWebsocket,
   )
 }

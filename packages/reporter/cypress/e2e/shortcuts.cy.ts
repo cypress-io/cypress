@@ -1,5 +1,15 @@
-import sinon, { SinonStub, SinonSpy } from 'sinon'
-import { EventEmitter } from 'events'
+import { MobxRunnerStore } from '@packages/app/src/store/mobx-runner-store'
+import type { SinonStub, SinonSpy } from 'sinon'
+import sinon from 'sinon'
+import type { EventEmitter } from 'events'
+
+const runnerStore = new MobxRunnerStore()
+
+runnerStore.setSpec({
+  name: 'foo.js',
+  relative: 'relative/path/to/foo.js',
+  absolute: '/absolute/path/to/foo.js',
+})
 
 type EventEmitterStub = EventEmitter & Stub
 
@@ -26,13 +36,7 @@ describe('shortcuts', function () {
     cy.visit('/').then((win) => {
       win.render({
         runner,
-        runnerStore: {
-          spec: {
-            name: 'foo.js',
-            relative: 'relative/path/to/foo.js',
-            absolute: '/absolute/path/to/foo.js',
-          },
-        },
+        runnerStore,
       })
     })
 
@@ -48,7 +52,8 @@ describe('shortcuts', function () {
         expect(runner.emit).not.to.have.been.calledWith('runner:stop')
       })
 
-      cy.get('body').type('s').then(() => {
+      cy.get('body').type('s')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('runner:stop')
       })
     })
@@ -60,7 +65,8 @@ describe('shortcuts', function () {
 
       runner.on.withArgs('paused').callArgWith(1, 'next command')
 
-      cy.get('body').type('s').then(() => {
+      cy.get('body').type('s')
+      cy.then(() => {
         expect(runner.emit).not.to.have.been.calledWith('runner:stop')
       })
     })
@@ -70,7 +76,8 @@ describe('shortcuts', function () {
         expect(runner.emit).not.to.have.been.calledWith('runner:restart')
       })
 
-      cy.get('body').type('r').then(() => {
+      cy.get('body').type('r')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('runner:restart')
       })
     })
@@ -85,33 +92,39 @@ describe('shortcuts', function () {
         cy.get('[data-cy=toggle-specs-button]').should('have.attr', 'aria-expanded', 'false')
       })
 
-      cy.get('body').type('f').then(() => {
+      cy.get('body').type('f')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('save:state')
         cy.get('[data-cy=toggle-specs-button]').should('have.attr', 'aria-expanded', 'true')
       })
 
-      cy.get('body').type('f').then(() => {
+      cy.get('body').type('f')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('save:state')
         cy.get('[data-cy=toggle-specs-button]').should('have.attr', 'aria-expanded', 'false')
       })
     })
 
     it('continues resuming tests', () => {
-      cy.get('body').type('s').then(() => {
+      cy.get('body').type('s')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('runner:stop')
       })
 
-      cy.get('body').type('c').then(() => {
+      cy.get('body').type('c')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('runner:resume')
       })
     })
 
     it('go to next test', () => {
-      cy.get('body').type('s').then(() => {
+      cy.get('body').type('s')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('runner:stop')
       })
 
-      cy.get('body').type('n').then(() => {
+      cy.get('body').type('n')
+      cy.then(() => {
         expect(runner.emit).to.have.been.calledWith('runner:next')
       })
     })
@@ -138,7 +151,8 @@ describe('shortcuts', function () {
         $body.append('<input id="temp-input" />')
       })
       .get('#temp-input').type('r', { force: true })
-      .then(() => {
+
+      cy.then(() => {
         expect(runner.emit).not.to.have.been.calledWith('runner:restart')
       })
     })

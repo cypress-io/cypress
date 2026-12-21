@@ -60,7 +60,7 @@ import { allBrowsersIcons } from '@packages/frontend-shared/src/assets/browserLo
 import { useAutHeader } from './useAutHeader'
 
 const displayScale = computed(() => {
-  return autStore.scale < 1 ? `${Math.round(autStore.scale * 100) }%` : 0
+  return autStore.scale < 1 ? `${Math.round(autStore.scale * 100)}%` : 0
 })
 
 const autStore = useAutStore()

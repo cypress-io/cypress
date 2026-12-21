@@ -3,13 +3,31 @@ import { useSelectorPlaygroundStore } from '../store/selector-playground-store'
 import { blankContents } from '../components/Blank'
 import { logger } from './logger'
 import _ from 'lodash'
-/* eslint-disable no-duplicate-imports */
 import type { DebouncedFunc } from 'lodash'
 import { useStudioStore } from '../store/studio-store'
 import { getElementDimensions, setOffset } from './dimensions'
-import { getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
+import { containsComposed, getOrCreateHelperDom, getSelectorHighlightStyles, INT32_MAX } from './dom'
 import highlightMounter from './selector-playground/highlight-mounter'
 import Highlight from './selector-playground/Highlight.ce.vue'
+import { getRunnerConfigFromWindow } from './get-runner-config-from-window'
+import { RemoteSnapshotFrame } from './remote-snapshot-frame'
+import { createRemoteSnapshotClient } from './remote-snapshot-client'
+import { findHighlighted } from './remote-snapshot'
+
+// Everything except allow-top-navigation* and allow-popups-to-escape-sandbox, since
+// Firefox lets an unsandboxed popup navigate the runner through `opener.top`
+const EXPERIMENTAL_DRIVER_AUT_SANDBOX = [
+  'allow-downloads',
+  'allow-forms',
+  'allow-modals',
+  'allow-orientation-lock',
+  'allow-pointer-lock',
+  'allow-popups',
+  'allow-presentation',
+  'allow-same-origin',
+  'allow-scripts',
+  'allow-storage-access-by-user-activation',
+].join(' ')
 
 // JQuery bundled w/ Cypress
 type $CypressJQuery = any
@@ -22,6 +40,7 @@ export class AutIframe {
   $iframe?: JQuery<HTMLIFrameElement>
   // the iframes used to display snapshots of the AUT (currently used to display the studio snapshots)
   $snapshotIframes?: JQuery<HTMLIFrameElement>[]
+  remoteSnapshotFrame?: RemoteSnapshotFrame
 
   _highlightedEl?: Element
   private _currentHighlightingId: number = 0
@@ -34,7 +53,7 @@ export class AutIframe {
     this.debouncedToggleSelectorPlayground = _.debounce(this.toggleSelectorPlayground, 300)
   }
 
-  create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[] } {
+  create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[], remoteSnapshotIframe?: JQuery<HTMLIFrameElement> } {
     const $iframe = this.$('<iframe>', {
       id: `${AUT_FRAME_NAME_IDENTIFIER} '${this.projectName}'`,
       // seeds window.name so the injected bridge can identify the AUT frame from
@@ -44,6 +63,20 @@ export class AutIframe {
       title: `${AUT_FRAME_NAME_IDENTIFIER} '${this.projectName}'`,
       class: 'aut-iframe',
     })
+
+    // Chromium lets a same-site, cross-origin frame navigate top without user activation
+    const config = getRunnerConfigFromWindow()
+
+    if ('experimentalDriver' in config && config.experimentalDriver === true) {
+      $iframe.attr('sandbox', EXPERIMENTAL_DRIVER_AUT_SANDBOX)
+
+      this.remoteSnapshotFrame = new RemoteSnapshotFrame(
+        this.$,
+        `${AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER} - remote: '${this.projectName}'`,
+        createRemoteSnapshotClient(config.namespace),
+        (doc, { coords, highlightAttr }) => this.highlightEl({ body: { get: () => this.$(doc.body) } }, { $el: undefined, coords, highlightAttr, scrollBy: undefined }),
+      )
+    }
 
     this.$iframe = $iframe
 
@@ -68,6 +101,7 @@ export class AutIframe {
     return {
       autIframe: $iframe,
       autSnapshotIframes: this.$snapshotIframes,
+      remoteSnapshotIframe: this.remoteSnapshotFrame?.$iframe,
     }
   }
 
@@ -80,6 +114,8 @@ export class AutIframe {
     this.$snapshotIframes.forEach((iframe) => {
       iframe.remove()
     })
+
+    this.remoteSnapshotFrame?.destroy()
   }
 
   _showInitialBlankPage () {
@@ -126,7 +162,7 @@ export class AutIframe {
    * If the AUT is cross super domain origin relative to top, a security error is thrown and the method returns false
    * If the AUT is cross super domain origin relative to top and chromeWebSecurity is false, origins of the AUT and top need to be compared and returns false
    * Otherwise, if top and the AUT match super domain origins, the method returns true.
-   * If the AUT origin is "about://blank", that means the src attribute has been stripped off the iframe and is adhering to same origin policy
+   * If the AUT is on about:blank, the src attribute has been stripped off the iframe and it is adhering to same origin policy
    */
   doesAUTMatchTopSuperDomainOrigin = () => {
     const Cypress = this.eventManager.getCypress()
@@ -138,7 +174,11 @@ export class AutIframe {
       const locationTop = Cypress.Location.create(window.location.href)
       const locationAUT = Cypress.Location.create(currentHref)
 
-      return locationTop.superDomainOrigin === locationAUT.superDomainOrigin || locationAUT.superDomainOrigin === 'about://blank'
+      if (locationAUT.protocol === 'about:') {
+        return true
+      }
+
+      return locationTop.superDomainOrigin === locationAUT.superDomainOrigin
     } catch (err) {
       if (err.name === 'SecurityError') {
         return false
@@ -178,15 +218,31 @@ export class AutIframe {
     })
   }
 
-  restoreDom = (snapshot) => {
+  isSnapshotLoading = () => Boolean(this.remoteSnapshotFrame?.isLoading)
+
+  snapshotSettled = async (timeoutMs: number): Promise<string | undefined> => {
+    return this.remoteSnapshotFrame?.settled(timeoutMs)
+  }
+
+  restoreDom = (snapshot, snapshotProps?) => {
+    if (this.remoteSnapshotFrame?.restore(snapshot, snapshotProps)) {
+      return
+    }
+
     if (!this.doesAUTMatchTopSuperDomainOrigin()) {
+      if (!this.$iframe?.attr('src')) {
+        logger.logError('Cannot restore the snapshot: the AUT is cross origin and has no src attribute to remove.')
+
+        return
+      }
+
       /**
        * A load event fires here when the src is removed (as does an unload event).
        * This is equivalent to loading about:blank (see https://developer.mozilla.org/en-US/docs/Web/HTML/Element/iframe#attr-src).
        * This doesn't resort in a log message being generated for a new page.
        * In the event-manager code, we stop adding logs from other domains once the spec is finished.
        */
-      this.$iframe?.one('load', () => {
+      this.$iframe.one('load', () => {
         this.restoreDom(snapshot)
       })
 
@@ -328,7 +384,7 @@ export class AutIframe {
     const highlightingId = this._currentHighlightingId
 
     if (body) {
-      $el = body.get().find(`[${highlightAttr}]`)
+      $el = this.$(body.get().toArray().flatMap((root) => findHighlighted(root, highlightAttr)))
     } else {
       body = { get: () => this._body() }
     }
@@ -359,7 +415,7 @@ export class AutIframe {
       const $_el = this.$(element)
 
       // bail if our el no longer exists in the parent body
-      if (!this.$.contains(body, element)) {
+      if (!containsComposed(body, element)) {
         return
       }
 
@@ -378,7 +434,7 @@ export class AutIframe {
 
     // create all containers (off-DOM)
     elementsToProcess.forEach(({ $el: $_el, dimensions }) => {
-      const container = this._addElementBoxModelLayers($_el, $body, dimensions)
+      const container = this._addElementBoxModelLayers($_el, dimensions)
 
       container.setAttribute('data-highlight-el', `true`)
       containers.push(container)
@@ -659,7 +715,7 @@ export class AutIframe {
   }
 
   private _isInViewport = (win: Window, el: HTMLElement) => {
-    let rect = el.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
 
     return (
       rect.top >= 0 &&
@@ -770,9 +826,7 @@ export class AutIframe {
     return box
   }
 
-  private _addElementBoxModelLayers ($el, $body, dimensions?: ReturnType<typeof getElementDimensions>) {
-    $body = $body || this.$('body')
-
+  private _addElementBoxModelLayers ($el, dimensions?: ReturnType<typeof getElementDimensions>) {
     const el = $el.get(0)
 
     // Use existing dimensions if provided to avoid redundant getComputedStyle calls

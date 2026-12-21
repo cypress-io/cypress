@@ -1,6 +1,6 @@
 # @packages/errors
 
-Centralised error definitions and formatting utilities for the entire Cypress codebase. Provides the `errTemplate` tagged-template system for authoring structured, ANSI-colored error messages, and exports all named Cypress error types consumed by `server`, `driver`, `data-context`, and other packages.
+Centralised error definitions and formatting utilities for the entire Cypress codebase. Provides the `errTemplate` tagged-template system for authoring structured, ANSI-colored error messages, and exports all named Cypress error types.
 
 ## Key Commands
 
@@ -23,7 +23,7 @@ yarn workspace @packages/errors check-ts
 ```
 src/
   errors.ts                    All named Cypress error definitions (one export per error type)
-  errorTypes.ts                TypeScript enum/union of every error name
+  errorTypes.ts                Shared error interfaces (`CypressError`, `ErrorLike`, `SerializedError`, …); the error-name union is `AllCypressErrorNames` in errors.ts
   errorUtils.ts                Utilities: stack trace manipulation, error wrapping helpers
   errTemplate.ts               Tagged template literal system for constructing formatted errors
   normalizeNetworkErrorMessage.ts  Maps network error codes to human-readable messages
@@ -34,12 +34,11 @@ src/
 
 ## Gotchas / Notes
 
-- **Adding or removing keys in `src/errors.ts`** updates `AllCypressErrors`, which drives `ErrorTypeEnum` in `@packages/data-context`. Regenerate and commit `packages/data-context/schemas/schema.graphql` in the same PR (`yarn workspace @packages/data-context build`).
+- **Adding or removing keys in `src/errors.ts`** changes the GraphQL schema — run `yarn workspace @packages/data-context build` and commit both files it regenerates in the same PR (`packages/data-context/schemas/schema.graphql` and `packages/cypress-sessions/lib/generated/graphql.ts`), or downstream type-checking breaks. Mechanism: [`packages/data-context/AGENTS.md`](../data-context/AGENTS.md).
 - Builds to both `cjs/` and `esm/` directories. The `browser` field in `package.json` points to the ESM build, making it safe to import in browser bundles.
 - See `guides/error-handling.md` at the repo root for the full authoring guide on how to add new errors.
-- `errTemplate` uses `chalk` for ANSI coloring in Node.js and `ansi_up` for converting ANSI to HTML in browser contexts — do not import Node.js-only APIs inside error definitions.
+- `errTemplate` uses `chalk` for ANSI coloring, and `cloneErr` in `errors.ts` converts that ANSI to HTML with `ansi_up` when asked for `html` — do not import Node.js-only APIs inside error definitions.
 
 ## Integration Points
 
-- Imported by nearly every other package in the monorepo; changes here have broad impact.
-- Consumed by **@packages/server**, **@packages/driver**, **@packages/data-context**, **@packages/config**, and others for all user-facing error messages.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/errors'` outside this package.

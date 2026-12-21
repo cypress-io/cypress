@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { parseUrlIntoHostProtocolDomainTldPort, urlOriginsMatch, urlSameSiteMatch, urlMatchesPolicyProps, urlMatchesOriginProtectionSpace, getSuperDomainOrigin, policyFromConfig } from '../../lib'
-import { Policy } from '../../lib/cors'
+import { parseUrlIntoHostProtocolDomainTldPort, urlOriginsMatch, urlSameSiteMatch, urlMatchesPolicyProps, urlMatchesOriginProtectionSpace, getSuperDomainOrigin, getRemoteRunnerOrigin, policyFromConfig } from '../../lib'
+import type { Policy } from '../../lib/cors'
 import type { ParsedHostWithProtocolAndHost } from '../../lib/types'
 
 describe('lib/cors', () => {
   describe('.parseUrlIntoHostProtocolDomainTldPort', () => {
-    const expectUrlToBeParsedCorrectly = (url, obj) => {
+    const expectUrlToBeParsedCorrectly = (url: string, obj: ParsedHostWithProtocolAndHost) => {
       expect(parseUrlIntoHostProtocolDomainTldPort(url)).toEqual(obj)
     }
 
@@ -500,7 +500,7 @@ describe('lib/cors', () => {
       expect(urlMatchesOriginProtectionSpace(urlStr, origin), `the url: '${urlStr}' did not match origin protection space '${origin}' when it should have`).toBe(true)
     }
 
-    const assertDoesNotMatchOriginProtectionSpace = (urlStr, origin) => {
+    const assertDoesNotMatchOriginProtectionSpace = (urlStr: string, origin: string) => {
       expect(urlMatchesOriginProtectionSpace(urlStr, origin), `the url: '${urlStr}' matched origin protection space '${origin}' when it should not have`).toBe(false)
     }
 
@@ -550,6 +550,24 @@ describe('lib/cors', () => {
     it('subdomain', () => {
       expect(getSuperDomainOrigin('http://www.example.com')).toEqual('http://example.com')
       expect(getSuperDomainOrigin('http://www.app.herokuapp.com:8080')).toEqual('http://app.herokuapp.com:8080')
+    })
+  })
+
+  describe('.getRemoteRunnerOrigin', () => {
+    it('uses the cypress-runner host on the app\'s site', () => {
+      expect(getRemoteRunnerOrigin('http://shop.example.com:8080/cart', 1234)).toEqual('http://cypress-runner.example.com:8080')
+      expect(getRemoteRunnerOrigin('https://example.co.uk', 1234)).toEqual('https://cypress-runner.example.co.uk')
+    })
+
+    it('uses Cypress\'s own port for localhost and IPs', () => {
+      expect(getRemoteRunnerOrigin('http://localhost:3000', 1234)).toEqual('http://localhost:1234')
+      expect(getRemoteRunnerOrigin('http://127.0.0.1:3000', 1234)).toEqual('http://127.0.0.1:1234')
+    })
+
+    it('omits Cypress\'s port when it is the protocol\'s default', () => {
+      expect(getRemoteRunnerOrigin('http://127.0.0.1:3000', 80)).toEqual('http://127.0.0.1')
+      expect(getRemoteRunnerOrigin('https://localhost:3000', 443)).toEqual('https://localhost')
+      expect(getRemoteRunnerOrigin('http://[::1]:3000', '80')).toEqual('http://[::1]')
     })
   })
 
