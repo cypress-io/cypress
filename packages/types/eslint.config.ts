@@ -1,4 +1,4 @@
-import { baseConfig, jsonConfig, nodeConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noTypeAssertionsConfig, regexpConfig, vitestConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
@@ -13,4 +13,5 @@ export default [
       },
     },
   },
+  noTypeAssertionsConfig(['src/**']),
 ]

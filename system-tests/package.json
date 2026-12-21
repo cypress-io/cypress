@@ -69,7 +69,7 @@
     "diff": "8.0.4",
     "dockerode": "4.0.9",
     "esbuild": "^0.28.1",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "execa": "4.1.0",
     "express": "4.21.0",
     "express-session": "1.16.1",

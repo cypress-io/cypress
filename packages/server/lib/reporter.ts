@@ -513,8 +513,7 @@ export class Reporter {
   _createRunnable (runnableProps: RunnablePayload, type: 'suite' | 'test', parent?: InternalRunnable): InternalRunnable {
     const runnable = (() => {
       switch (type) {
-        case 'suite':
-          // eslint-disable-next-line no-case-declarations
+        case 'suite': {
           const suite = createSuite(runnableProps, parent)
 
           suite.tests = _.map(runnableProps.tests, (testProps) => {
@@ -526,6 +525,7 @@ export class Reporter {
           })
 
           return suite
+        }
         case 'test':
           return createRunnable(runnableProps, parent)
         default:

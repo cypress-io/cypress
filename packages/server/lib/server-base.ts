@@ -1184,9 +1184,11 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
   }
 
   _close () {
-    // bail early we dont have a server or we're not
-    // currently listening
+    // open() builds the proxy runtime before it listens, so a failed open (for
+    // example a port already in use) still leaves one to dispose.
     if (!this._server || !this.isListening) {
+      this.disposeProxyRuntime()
+
       return Promise.resolve(true)
     }
 

@@ -154,7 +154,8 @@ const Runnable: React.FC<RunnableComponentProps> = observer(({ model, studioEnab
     >
       {model.type === 'test'
         ? <Test model={model as TestModel} studioEnabled={studioEnabled} spec={spec}/>
-        : <Suite model={model as SuiteModel}
+        : <Suite
+            model={model as SuiteModel}
             studioEnabled={studioEnabled}
             spec={spec}
         />}

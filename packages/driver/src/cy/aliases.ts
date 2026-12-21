@@ -17,7 +17,6 @@ export const aliasDisplayName = (name: string) => {
   return name.replace(aliasDisplayRe, '')
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 export const create = (cy: $Cy) => ({
   addAlias (ctx: Mocha.Context, aliasObj: { alias: string, subjectChain: SubjectChain }) {
     const { alias } = aliasObj

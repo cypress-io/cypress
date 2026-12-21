@@ -1046,48 +1046,6 @@ describe('lib/cypress', () => {
       })
     })
 
-    // TODO: cover this error, and the other headed-mode errors, with integration tests.
-    // Skipped because its failure makes the websocket integration tests fail, and the
-    // error it asserts on probably can't be thrown by Cypress.
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('logs error and exits when project folder has read permissions only and cannot write cypress.config.js', () => {
-      // Root can write all things at all times, and `chmod 555` does not restrict writes on
-      // Windows, so this only asserts anything for a non-root POSIX user.
-      let euid
-
-      try {
-        // `process.geteuid` is absent on Windows and can fail elsewhere
-        // @see https://github.com/cypress-io/cypress/issues/17415
-        // eslint-disable-next-line no-restricted-properties
-        euid = process.geteuid?.()
-      } catch {
-        euid = undefined
-      }
-
-      if (euid === undefined || euid === 0) {
-        return
-      }
-
-      const permissionsPath = path.resolve('./permissions')
-      const cypressConfig = path.join(permissionsPath, 'cypress.config.js')
-
-      return fs.mkdir(permissionsPath)
-      .then(() => {
-        return fs.outputFileAsync(cypressConfig, 'module.exports = { e2e: { supportFile: false } }')
-      }).then(() => {
-        // read only
-        return fs.chmod(permissionsPath, '555')
-      }).then(() => {
-        return cypress.start([`--run-project=${permissionsPath}`])
-      }).then(() => {
-        return fs.chmod(permissionsPath, '777')
-      }).then(() => {
-        expectExitWithErr('ERROR_WRITING_FILE', permissionsPath)
-      }).finally(() => {
-        return fs.rmdir(permissionsPath, { recursive: true })
-      })
-    })
-
     it('logs error and exits when reporter does not exist', () => {
       return cypress.start([`--run-project=${todosPath}`, '--reporter', 'foobarbaz'])
       .then(() => {
@@ -2036,9 +1994,7 @@ describe('lib/cypress', () => {
       })
     })
 
-    // TODO: fix failing test https://github.com/cypress-io/cypress/issues/23149
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('passes filtered options to Project#open and sets cli config', async () => {
+    it('passes filtered options to Project#open and sets cli config', async () => {
       const open = vi.spyOn(ServerBase.prototype, 'open').mockResolvedValue([] as any)
 
       vi.spyOn(interactiveMode, 'ready').mockImplementation(() => undefined as any)
@@ -2049,19 +2005,21 @@ describe('lib/cypress', () => {
       process.env.CYPRESS_responseTimeout = '5555'
       process.env.CYPRESS_watch_for_file_changes = 'false'
 
-      setCtx(makeDataContext({} as Parameters<typeof makeDataContext>[0]))
+      ctx = setCtx(makeDataContext({} as Parameters<typeof makeDataContext>[0]))
 
       await ctx.actions.project.setCurrentProjectAndTestingTypeForTestSetup(todosPath)
 
       return user.set({ name: 'brian', email: 'brian@example.com', authToken: 'auth-token-123' })
       .then(() => ctx.lifecycleManager.getFullInitialConfig())
       .then((json) => {
-        // this should be overridden by the env argument
+        // CYPRESS_BASE_URL overrides this
         json.baseUrl = 'http://localhost:8080'
 
-        // "pick" out the list of properties that cannot exist on the root level so we can re-add them on the "e2e" object
-        // TODO: refactor this part of the test, this is silly and a holdover from pre-split-config
-        const { experimentalOriginDependencies, supportFile, specPattern, excludeSpecPattern, baseUrl, slowTestThreshold, testIsolation, ...rest } = json
+        // The root level rejects some resolved options: drop `slowTestThreshold` and
+        // `justInTimeCompile` so they fall back to their defaults, and move the others under `e2e`.
+        // TODO: write only the options this test needs. Writing back the whole resolved config
+        // breaks whenever another option is barred from the root level.
+        const { experimentalOriginDependencies, supportFile, specPattern, excludeSpecPattern, baseUrl, slowTestThreshold, testIsolation, justInTimeCompile, ...rest } = json
 
         return settings.writeForTesting(todosPath, { ...rest, e2e: { experimentalOriginDependencies, baseUrl, supportFile, specPattern, testIsolation, excludeSpecPattern } })
       }).then(async () => {
