@@ -3,8 +3,8 @@
 const { TailwindConfig, TailwindIconExtractor } = require('@cypress-design/css/tailwind')
 const path = require('path')
 
-// The directory holding the `@cypress-design` packages, found through one this
-// package declares, whose entry is `dist/index.umd.js`
+// `<dir>/@cypress-design/react-icon/dist/index.umd.js` becomes
+// `<dir>/@cypress-design`, wherever the installer put it
 const cypressDesignDir = path.resolve(require.resolve('@cypress-design/react-icon'), '../../..')
 
 module.exports = {

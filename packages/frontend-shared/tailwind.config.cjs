@@ -27,10 +27,10 @@ function textboxClasses (value, key = '') {
   return []
 }
 
-// The directory holding the `@cypress-design` component packages, found through
-// one this package declares, whose entry is `dist/index.umd.js`. app and
-// launchpad reuse this config, so the globs also cover the vue components that
-// only they depend on.
+// `<dir>/@cypress-design/vue-icon/dist/index.umd.js` becomes
+// `<dir>/@cypress-design`, wherever the installer put it. app and launchpad
+// reuse this config, so the globs also cover the vue components that only they
+// depend on.
 const cypressDesignDir = path.resolve(require.resolve('@cypress-design/vue-icon'), '../../..')
 
 /** @type {import('tailwindcss').Config} */
