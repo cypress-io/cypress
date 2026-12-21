@@ -308,7 +308,7 @@ describe('<DebugContainer />', () => {
     })
 
     it('simulates full running run with failed tests', () => {
-      //Change this value when modifying this test to allow time to see transitions
+      // Change this value when modifying this test to allow time to see transitions
       const waitTimeBetweenSimulatedEvents = 0
 
       cy.mountFragment(DebugSpecsFragmentDoc, {
@@ -316,7 +316,7 @@ describe('<DebugContainer />', () => {
         variables: defaultVariables,
         onResult: (result) => {
           if (result.currentProject?.cloudProject?.__typename === 'CloudProject') {
-            //creating copy to prevent mutation later on in this test
+            // creating copy to prevent mutation later on in this test
             const cloudRunCopy = JSON.parse(JSON.stringify(CloudRunStubs.failingWithTests))
 
             result.currentProject.cloudProject.runByNumber = {
@@ -345,7 +345,7 @@ describe('<DebugContainer />', () => {
 
       const getRun = (gql: DebugSpecsFragment) => {
         const run = gql.currentProject?.cloudProject?.__typename === 'CloudProject'
-        && gql.currentProject.cloudProject.runByNumber
+          && gql.currentProject.cloudProject.runByNumber
 
         if (!run) {
           throw Error('Could not find run')
@@ -498,10 +498,10 @@ describe('<DebugContainer />', () => {
           render: (gqlVal) => <DebugContainer gql={gqlVal} />,
         })
 
-        //can not open dropdown because there is only one other run
+        // can not open dropdown because there is only one other run
         cy.get('[data-cy="debug-toggle"]').should('not.exist')
 
-        //can switch to run with button
+        // can switch to run with button
         cy.get('button').contains('Switch to latest run')
       })
 
@@ -536,13 +536,13 @@ describe('<DebugContainer />', () => {
           render: (gqlVal) => <DebugContainer gql={gqlVal} />,
         })
 
-        //can not open dropdown because there is only one other run
+        // can not open dropdown because there is only one other run
         cy.get('[data-cy="debug-toggle"]').click()
 
-        //can switch to run with button
+        // can switch to run with button
         cy.get('button').contains('Switch to latest run')
 
-        //test scrolling
+        // test scrolling
 
         // The modern visibility algorithm doesn't detect scroll-clipped
         // elements as hidden, so assert geometrically that run-423 sits

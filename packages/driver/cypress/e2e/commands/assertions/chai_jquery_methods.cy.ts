@@ -396,6 +396,7 @@ describe('src/cy/commands/assertions', () => {
       })
 
       // https://github.com/cypress-io/cypress/issues/14359
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('shows undefined correctly', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {
@@ -409,6 +410,7 @@ describe('src/cy/commands/assertions', () => {
         cy.wrap(undefined).should('have.value', 'somevalue')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('shows the searched content instead of undefined when a previous traversal errors', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'assert') {

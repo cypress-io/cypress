@@ -13,8 +13,10 @@ import $selection from '../../dom/selection'
 import { traverse } from '../../dom/traversal'
 import { getRoleSelector } from '../../dom/accessibility'
 import { describeScope, findMatches } from '../../cy/commands/querying/get_by'
-import { getNotFoundHint } from '../../cy/commands/querying/get_by_role'
+import { getNotFoundHint as getRoleNotFoundHint } from '../../cy/commands/querying/get_by_role'
+import { getNotFoundHint as getTextNotFoundHint } from '../../cy/commands/querying/get_by_text'
 import { matchesRole } from '../../cy/commands/querying/role_match'
+import { TEXT_SELECTOR, matchesText } from '../../cy/commands/querying/text_match'
 import $LocalStorage from '../../cypress/local_storage'
 import $errUtils from '../../cypress/error_utils'
 import $utils from '../../cypress/utils'
@@ -60,10 +62,16 @@ import type {
   RemoteReads,
   ResolveArgs,
   ResolveResult,
-  RoleMiss,
+  QuerySearch,
+  SnapshotArgs,
+  SnapshotCanvasesArgs,
+  SnapshotSerializeArgs,
+  SnapshotMarkArgs,
   TypeArgs,
 } from '../protocol'
 import { AGENT_GLOBAL, PROTOCOL_ELEMENT_ID_REQUEST, PROTOCOL_ELEMENT_ID_RESPONSE } from '../protocol'
+import { REMOTE_FIELD_SET_EVENT } from '@packages/types/src/injection'
+import { captureCanvases, captureForServer, isSnapshotFrameSteps, noteScrolled, serializeCapture, snapshotFrameOwner } from './snapshot'
 
 const RETRY_INTERVAL = 16
 
@@ -94,6 +102,14 @@ const keyboard = new Keyboard(state)
 // created per call because it reads the browser from the shim when constructed
 const getMouse = () => createMouse(state, keyboard, focused, shim)
 
+// Where a query searches: a document scope becomes its <body>, as in the
+// legacy driver, so nothing in <head> such as the <title> can match. A shadow
+// root is a document fragment, which $dom.isDocument() also accepts, so this
+// checks for a document itself.
+const searchScope = ($current: JQuery<any> | null): JQuery<any> => {
+  return $current ? $current.map((i, el) => (el.nodeType === Node.DOCUMENT_NODE ? el.body : el)) : $(document.body)
+}
+
 // The elements a query searches, plus every shadow root inside them when it includes shadow DOM
 const withShadowRoots = (scope: Element[], includeShadowDom?: boolean) => {
   return includeShadowDom ? _.flatMap(scope, (root) => [root, ...findAllShadowRoots(root).filter($elements.isShadowRoot)]) : scope
@@ -105,6 +121,12 @@ const roleOptions = (step: RoleStep) => {
   const name = typeof step.name === 'object' ? new RegExp(step.name.source, step.name.flags) : step.name
 
   return { name, hidden: step.hidden, native: step.native }
+}
+
+type TextStep = Extract<QueryStep, { type: 'text' }>
+
+const textMatcher = (step: TextStep) => {
+  return typeof step.text === 'object' ? new RegExp(step.text.source, step.text.flags) : step.text
 }
 
 // What .its() and .invoke() act on: a single element, or an array of several, rather than a jQuery object,
@@ -172,8 +194,9 @@ const runEvaluateStep = ($subject: JQuery<any>, isDocument: boolean, { kind, pat
   return $(typeof fn === 'function' ? toElements(fn.apply(parent, args.map(fromDriverValue))) ?? [] : [])
 }
 
-const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
-  let $current: JQuery<any> | null = null
+// $start is what the steps before these found, when the caller already ran them
+const runSteps = (steps: readonly QueryStep[], $start: JQuery<any> | null = null): JQuery<any> => {
+  let $current: JQuery<any> | null = $start
 
   for (const [index, step] of steps.entries()) {
     switch (step.type) {
@@ -193,10 +216,17 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         $current = $(document)
         break
       case 'role': {
-        const roots = withShadowRoots(($current ?? $(document.body)).toArray(), step.includeShadowDom)
+        const roots = withShadowRoots(searchScope($current).toArray(), step.includeShadowDom)
         const options = roleOptions(step)
 
         $current = $(findMatches(roots, getRoleSelector(step.role), (el, cache) => matchesRole(el, step.role, options, cache)))
+        break
+      }
+      case 'text': {
+        const roots = withShadowRoots(searchScope($current).toArray(), step.includeShadowDom)
+        const text = textMatcher(step)
+
+        $current = $(findMatches(roots, TEXT_SELECTOR, (el) => matchesText(el, text, { exact: step.exact })))
         break
       }
       case 'contains': {
@@ -260,12 +290,21 @@ const requestProtocolElementId = (el: HTMLElement): string | undefined => {
   return protocolElementId
 }
 
+// What a retrying assertion asked for that any node can answer. A shadow root has no computed styles.
+const readNode = ($el: JQuery<HTMLElement>, reads: RemoteReads) => {
+  return {
+    descendants: reads.descendants.map((selector): [string, boolean] => [selector, $el.has(selector).length > 0]),
+    props: reads.props.map((name): [string, unknown] => [name, toDriverValue(null, $el.prop(name), false)]),
+    matches: reads.matches.map((selector): [string, boolean] => [selector, $el.is(selector)]),
+  }
+}
+
 const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEnabled: boolean): RemoteElementProps => {
   const $el = $(el)
 
   // a shadow root from .shadow() is a node but not an element
   if (!el.tagName) {
-    return { node: el.nodeName, tagName: el.nodeName.toLowerCase(), id: '', classes: [], text: el.textContent ?? '', html: (el as Partial<HTMLElement>).innerHTML ?? '', value: undefined, attributes: {}, visible: true, checked: false, selected: false, disabled: false, focused: false, focusable: false, empty: !el.childNodes.length }
+    return { node: el.nodeName, tagName: el.nodeName.toLowerCase(), id: '', classes: [], text: el.textContent ?? '', html: (el as Partial<HTMLElement>).innerHTML ?? '', value: undefined, attributes: {}, visible: true, checked: false, selected: false, disabled: false, focused: false, focusable: false, empty: !el.childNodes.length, ...(reads && readNode($el, reads)) }
   }
 
   const visible = $dom.isVisible(el)
@@ -289,37 +328,52 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
     empty: $el.is(':empty'),
     ...(isProtocolEnabled && { protocolElementId: requestProtocolElementId(el) }),
     ...(reads && {
-      styles: _.fromPairs(reads.styles.map((name) => [name, $el.css(name)])),
-      descendants: _.fromPairs(reads.descendants.map((selector) => [selector, $el.has(selector).length > 0])),
+      styles: reads.styles.map((name): [string, string] => [name, $el.css(name)]),
+      ...readNode($el, reads),
     }),
   }
 }
 
-// Lists the roles where a role step searched, for cy.getByRole's failure, as the legacy driver does
-const explainRoleMiss = (steps: readonly QueryStep[]): RoleMiss | undefined => {
-  const step = _.last(steps)
+// Says where a query searched, and when it found nothing, why
+const explainSearch = (step: RoleStep | TextStep, $before: JQuery<any> | null, found: boolean): QuerySearch => {
+  const $scope = searchScope($before)
+  const scope = describeScope($scope)
 
-  if (step?.type !== 'role') {
-    return undefined
+  if (found) {
+    return { scope, hint: '' }
   }
 
-  const $scope = steps.length > 1 ? runSteps(steps.slice(0, -1)) : $(document.body)
+  const roots = withShadowRoots($scope.toArray(), step.includeShadowDom)
+  const hint = step.type === 'role'
+    ? getRoleNotFoundHint(roots, step.role, roleOptions(step))
+    : getTextNotFoundHint(roots, textMatcher(step), { exact: step.exact })
 
-  return {
-    scope: describeScope($scope),
-    hint: getNotFoundHint(withShadowRoots($scope.toArray(), step.includeShadowDom), step.role, roleOptions(step)) ?? '',
-  }
+  return { scope, hint: hint ?? '' }
 }
 
 const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveResult => {
-  const elements = runSteps(steps).toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
+  const step = _.last(steps)
+  const describeAll = ($el: JQuery<any>) => $el.toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
 
-  return elements.length ? { elements } : { elements, roleMiss: explainRoleMiss(steps) }
+  if (step?.type !== 'role' && step?.type !== 'text') {
+    return { elements: describeAll(runSteps(steps)) }
+  }
+
+  // the steps before the query run once, for both its matches and where it searched
+  const $before = steps.length > 1 ? runSteps(steps.slice(0, -1)) : null
+  const elements = describeAll(runSteps([step], $before))
+
+  return { elements, querySearch: explainSearch(step, $before, elements.length > 0) }
 }
 
 // The server reads the element by reference to ask CDP which frame it owns, or
 // the string as the reason there isn't one
-const frameOwner = (steps: readonly QueryStep[]): HTMLElement | string => {
+const frameOwner = (steps: readonly QueryStep[]): Element | string => {
+  // a snapshot names the cross-origin iframes it found by index
+  if (isSnapshotFrameSteps(steps)) {
+    return snapshotFrameOwner(steps)
+  }
+
   const el = runSteps(steps).get(0)
 
   if (!el) {
@@ -639,7 +693,15 @@ const runScroll = (target, to, scroll: ScrollOptions) => {
   return new Bluebird((resolve, reject) => {
     $(asScrollContainer(target)).scrollTo(to, {
       ...scroll,
-      done: () => resolve(null),
+      done: () => {
+        const container = target === window ? undefined : $(target).get(0)
+
+        if (container) {
+          noteScrolled(container)
+        }
+
+        resolve(null)
+      },
       fail: () => {
         try {
           $errUtils.throwErrByPath('scrollTo.animation_failed')
@@ -867,18 +929,56 @@ const fromDriverValue = (value: unknown) => {
   return value
 }
 
+const isElementNode = (value: unknown) => (value as Node | null | undefined)?.nodeType === Node.ELEMENT_NODE
+
+// `.its('0.__vue_app__')` on `<div id="app">` gives `__vue_app__`. The page may have set such a name on the element
+// in its own world, which this isolated world doesn't share. A leading index on a single element that has no `0`
+// of its own, as a form or `<select>` does, is passed over, since the legacy driver read it off a jQuery object;
+// a missing index or `length` is a mistaken shape instead.
+const getMissingOnElement = (target: unknown, path: string) => {
+  const parts = _.toPath(path)
+  const passedOverIndex = isElementNode(target) && parts[0] === '0' && !('0' in (target as object))
+
+  if (passedOverIndex) {
+    parts.shift()
+  }
+
+  let value: any = target
+
+  for (const part of parts) {
+    if (value == null || !(part in Object(value))) {
+      return isElementNode(value) && part !== 'length' && !/^\d+$/.test(part) ? { missingOnElement: part, passedOverIndex } : undefined
+    }
+
+    value = value[part]
+  }
+
+  return undefined
+}
+
+const missingPath = (target: unknown, path: string, has: boolean) => {
+  return { has, ...(has ? undefined : getMissingOnElement(target, path)) }
+}
+
 const evaluatePath = async ($subject: JQuery<any> | null, target: any, { kind, path, args }: EvaluateArgs): Promise<EvaluatedPath> => {
   if (kind === 'its') {
-    return { value: toDriverValue($subject, _.get(target, path), true), has: _.hasIn(target, path) }
+    return { value: toDriverValue($subject, _.get(target, path), true), ...missingPath(target, path, _.hasIn(target, path)) }
   }
 
   const { parent, last, fn } = getMethod(target, path)
 
   if (typeof fn !== 'function') {
-    return { value: toDriverValue($subject, fn, true), has: parent != null && last in Object(parent), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
+    return { value: toDriverValue($subject, fn, true), ...missingPath(target, path, parent != null && last in Object(parent)), notFunction: String($utils.stringifyFriendlyTypeof(fn)) }
   }
 
   const returned = fn.apply(parent, args.map(fromDriverValue))
+
+  // The page's own report of a field a script set patches the main world, which the agent's world
+  // doesn't share, so a method such as stepUp or setRangeText called here is reported here
+  if (parent?.nodeType === Node.ELEMENT_NODE) {
+    parent.dispatchEvent(new Event(REMOTE_FIELD_SET_EVENT, { composed: true }))
+  }
+
   // a promise can't cross as JSON, so .invoke() yields what it resolves to
   const value = await returned
 
@@ -949,8 +1049,51 @@ const serializeError = (err: any): AgentError => {
   }
 }
 
+// A subject inside an iframe below the AUT, which the server marks before a snapshot so the
+// capture of its frame can highlight it. Keyed by mark, since a capture can start while an earlier
+// one is still reaching this frame.
+const KEPT_MARKS = 8
+const snapshotMarks = new Map<string, Element[]>()
+
+// the subject was found with these steps just before, so failing now only costs the highlight
+const subjectElements = (steps: QueryStep[]) => {
+  try {
+    return runSteps(steps).toArray()
+  } catch (err) {
+    return []
+  }
+}
+
+const snapshot = (context: AgentContext, { capture, steps, mark }: SnapshotArgs) => {
+  const highlight = new Set<Element>(steps?.length ? subjectElements(steps) : [])
+
+  if (mark) {
+    snapshotMarks.get(mark)?.forEach((el) => highlight.add(el))
+    snapshotMarks.delete(mark)
+  }
+
+  return captureForServer(capture, highlight, mark)
+}
+
+const snapshotMark = (context: AgentContext, { steps, mark }: SnapshotMarkArgs) => {
+  snapshotMarks.set(mark, subjectElements(steps))
+
+  // a capture that never reached this frame leaves its mark behind
+  for (const old of snapshotMarks.keys()) {
+    if (snapshotMarks.size <= KEPT_MARKS) break
+
+    snapshotMarks.delete(old)
+  }
+
+  return null
+}
+
 const methods = {
   resolve: (context: AgentContext, args: ResolveArgs) => resolve(context, args),
+  snapshot,
+  snapshotMark,
+  snapshotSerialize: (context: AgentContext, { capture, known }: SnapshotSerializeArgs) => serializeCapture(capture, known),
+  snapshotCanvases: (context: AgentContext, { capture }: SnapshotCanvasesArgs) => captureCanvases(capture),
   click: (context: AgentContext, args: ClickArgs) => click(context, args),
   check,
   type,
@@ -976,13 +1119,17 @@ const methods = {
 
 let testAttempt: string | undefined
 
-const call = async (method: keyof typeof methods, context: AgentContext, args: any): Promise<AgentResponse<unknown>> => {
+const prepare = (context: AgentContext) => {
   shim.setContext(context)
 
   if (context.testAttempt !== testAttempt) {
     testAttempt = context.testAttempt
     state('keyboardModifiers', null)
   }
+}
+
+const call = async (method: keyof typeof methods, context: AgentContext, args: any): Promise<AgentResponse<unknown>> => {
+  prepare(context)
 
   // the driver hears about the navigation from the browser too, but only after the next command may have started
   let navigating = false
@@ -1001,4 +1148,12 @@ const call = async (method: keyof typeof methods, context: AgentContext, args: a
   }
 }
 
-window[AGENT_GLOBAL] = { call, frameOwner }
+// The server passes these by reference to a function in the page's main world: the document,
+// which picks the frame to run in, then what the steps found
+const pageTargets = (context: AgentContext, steps: readonly QueryStep[]): Node[] => {
+  prepare(context)
+
+  return [document, ...runSteps(steps).toArray()]
+}
+
+window[AGENT_GLOBAL] = { call, frameOwner, pageTargets }

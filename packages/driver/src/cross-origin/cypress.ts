@@ -46,7 +46,7 @@ const createCypress = () => {
         try {
           // the AUT would be the frame with a matching origin, but not the same exact href.
           if (window.location.origin === frame.location.origin
-              && window.location.href !== frame.location.href) {
+            && window.location.href !== frame.location.href) {
             return frame
           }
         } catch (error) {
@@ -154,7 +154,6 @@ const setup = ({ cypressConfig, expose, isProtocolEnabled }: { cypressConfig: Cy
   cy.onBeforeAppWindowLoad = onBeforeAppWindowLoad(Cypress, cy)
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 const onBeforeAppWindowLoad = (Cypress: Cypress.Cypress, cy: $Cy) => (autWindow: Window) => {
   autWindow.Cypress = Cypress
 

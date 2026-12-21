@@ -19,6 +19,7 @@ const describeSkipIfWindows = Cypress.platform === 'win32' ? describe.skip : des
 for (const { projectName, test } of PROJECTS) {
   // Flaky, especially on windows. Issue to improve these tests: https://github.com/cypress-io/cypress/issues/24579
   describeSkipIfWindows(`CT Mount ${projectName}`, { viewportWidth: 1500, defaultCommandTimeout: 30000 }, () => {
+    // eslint-disable-next-line mocha/no-root-hooks -- describeSkipIfWindows is a describe the rule cannot recognize
     beforeEach(() => {
       cy.scaffoldProject(projectName)
       cy.findBrowsers()
@@ -33,10 +34,9 @@ for (const { projectName, test } of PROJECTS) {
         cy.contains(`${test}`).click()
         cy.waitForSpecToFinish(undefined)
         cy.reporter().find('.collapsible-header-inner:first').click()
-        cy.reporter().find('.command.command-name-mount > .command-wrapper').click().then(() => {
-          cy.get('iframe.aut-iframe').its('0.contentDocument.body').then(cy.wrap).within(() => {
-            cy.get('[data-cy-root]').children().should('have.length.at.least', 1)
-          })
+        cy.reporter().find('.command.command-name-mount > .command-wrapper').click()
+        cy.get('iframe.aut-iframe').its('0.contentDocument.body').then(cy.wrap).within(() => {
+          cy.get('[data-cy-root]').children().should('have.length.at.least', 1)
         })
       } else {
         cy.openProject(projectName, ['--component'])
@@ -46,10 +46,9 @@ for (const { projectName, test } of PROJECTS) {
         cy.contains(`${test}`).click()
         cy.waitForSpecToFinish(undefined)
 
-        cy.reporter().find('.command.command-name-mount > .command-wrapper').click().then(() => {
-          cy.get('iframe.aut-iframe').its('0.contentDocument.body').then(cy.wrap).within(() => {
-            cy.get('[data-cy-root]').children().should('have.length.at.least', 1)
-          })
+        cy.reporter().find('.command.command-name-mount > .command-wrapper').click()
+        cy.get('iframe.aut-iframe').its('0.contentDocument.body').then(cy.wrap).within(() => {
+          cy.get('[data-cy-root]').children().should('have.length.at.least', 1)
         })
       }
     })

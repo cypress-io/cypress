@@ -20,17 +20,20 @@ describe('test/test.tsx', () => {
       studioActive: false,
     }
 
-    cy.mount(<div className="runnable suite">
-      <Test
-        model={model as unknown as TestModel}
-        appState={appState as unknown as AppState}
-        studioEnabled={false}
-      />
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <Test
+          model={model as unknown as TestModel}
+          appState={appState as unknown as AppState}
+          studioEnabled={false}
+        />
+      </div>,
+    )
 
     cy.percySnapshot()
 
-    cy.contains('foobar').click().realHover()
+    cy.contains('foobar').click()
+    cy.contains('foobar').realHover()
     cy.get('[data-cy="launch-studio"]').should('not.exist')
     cy.percySnapshot()
   })
@@ -51,17 +54,20 @@ describe('test/test.tsx', () => {
       studioActive: false,
     }
 
-    cy.mount(<div className="runnable suite">
-      <Test
-        model={model as unknown as TestModel}
-        appState={appState as unknown as AppState}
-        studioEnabled
-      />
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <Test
+          model={model as unknown as TestModel}
+          appState={appState as unknown as AppState}
+          studioEnabled
+        />
+      </div>,
+    )
 
     cy.percySnapshot()
 
-    cy.contains('foobar').click().realHover()
+    cy.contains('foobar').click()
+    cy.contains('foobar').realHover()
 
     cy.get('[data-cy="launch-studio"]').should('exist')
 

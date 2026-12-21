@@ -26,4 +26,11 @@ export default [
       },
     },
   },
+  {
+    // Build scripts run once from the command line, where sync fs is simpler and blocks nothing else
+    files: ['scripts/**'],
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
 ]

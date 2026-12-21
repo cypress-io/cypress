@@ -54,7 +54,7 @@ describe('RelevantRunSpecsDataSource', () => {
     it('polls and emits changes', async () => {
       const testData = FAKE_PROJECT_ONE_RUNNING_RUN_ONE_SPEC
 
-      //clone the fixture so it is not modified for future tests
+      // clone the fixture so it is not modified for future tests
       const FAKE_PROJECT = JSON.parse(JSON.stringify(testData)) as typeof testData
 
       const runId = testData.data.cloudNodesByIds[0].id
@@ -233,7 +233,7 @@ describe('RelevantRunSpecsDataSource', () => {
 
       expect(gqlStubFirstCallFirstArg).toHaveProperty('operationDoc')
       // should match initial query with one fragment
-      expect(print(gqlStubFirstCallFirstArg.operationDoc)).toEqual(`${firstExpected }\n`)
+      expect(print(gqlStubFirstCallFirstArg.operationDoc)).toEqual(`${firstExpected}\n`)
 
       await createGraphQL(query2, fields, async (source, args, context, info) => {
         iterator2 = dataSource.pollForSpecs('runId', info)
@@ -274,7 +274,7 @@ describe('RelevantRunSpecsDataSource', () => {
 
       expect(gqlStubSecondCallFirstArg).toHaveProperty('operationDoc')
       // should match second query with two fragments
-      expect(print(gqlStubSecondCallFirstArg.operationDoc)).toEqual(`${secondExpected }\n`)
+      expect(print(gqlStubSecondCallFirstArg.operationDoc)).toEqual(`${secondExpected}\n`)
 
       iterator1.return(undefined)
       iterator2.return(undefined)

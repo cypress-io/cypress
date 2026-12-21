@@ -16,7 +16,8 @@ describe('experimental driver: tabs the AUT opens', { browser: '!electron' }, ()
 
   it('drives a target=_blank tab, then the AUT again', () => {
     cy.get('#blank').click()
-    cy.tab('label=blank').find('#username').type('grace').should('have.value', 'grace').and('be.focused')
+    cy.tab('label=blank').find('#username').type('grace')
+    cy.tab('label=blank').find('#username').should('have.value', 'grace').and('be.focused')
     cy.tab('label=blank').find('#events').should('contain', 'focus keydown input')
     cy.get('#open').should('be.visible')
     cy.get('#status').should('have.text', 'Signed out')
@@ -32,6 +33,17 @@ describe('experimental driver: tabs the AUT opens', { browser: '!electron' }, ()
   it('waits for a tab that opens later', () => {
     cy.get('#open-late').click()
     cy.tab(/foobar\.com/).find('#label').should('have.text', 'popup')
+  })
+
+  it('runs cy.evaluate in the main world of the tab', () => {
+    cy.get('#open').click()
+    cy.tab(/foobar\.com/).find('#username').type('ada')
+
+    // `username` is a const in the popup's own script, which only its main world sees
+    cy.tab(/foobar\.com/).find('#username').evaluate(([input]: HTMLInputElement[]) => {
+      // @ts-expect-error - a global the popup's script declares
+      return [window.location.origin, input.value, input === username]
+    }).should('deep.equal', ['http://www.foobar.com:3500', 'ada', true])
   })
 
   it('reports a missing tab', (done) => {

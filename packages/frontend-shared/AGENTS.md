@@ -29,7 +29,7 @@ src/
   assets/        Static assets (images, fonts) shared between apps
   components/    Base and higher-level Vue 3 components (inputs, cards, modals, header, etc.)
   composables/   Shared Vue composables (e.g., useExternalLink, useGraphQLClient)
-  generated/     Auto-generated files: GraphQL schema snapshot used in tests
+  generated/     Auto-generated files: GraphQL operation types and the schema snapshot used in tests
   gql-components/ Components that are tightly coupled to specific GraphQL queries/fragments
   graphql/       urql exchanges, GraphQL client setup, and fragment definitions
   public/        Static public assets served during development
@@ -55,5 +55,7 @@ src/
 
 ## Integration Points
 
-- Depends on **@packages/data-context** (implicit nx dependency) — the GraphQL schema types are generated from data-context's Nexus build.
-- Consumed by **@packages/app** and **@packages/launchpad** as a library; both import Vue components and composables directly from `src/`.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/frontend-shared'` outside this package.
+
+- `src/generated/graphql*.ts` is written by `@packages/data-context`'s `build:graphql`, and this package's `build` (`script/build.js`) builds `schema-for-tests.gen.json` from data-context's `schemas/schema.graphql`; rerun both after a schema change.
+- The package has no `main` or build output for consumers: they import Vue components and composables straight from `src/`.

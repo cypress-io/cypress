@@ -29,6 +29,7 @@ describe('fail handlers', () => {
     cy.get('#does-not-exist', { timeout: 100 })
   })
 
+  // eslint-disable-next-line mocha/handle-done-callback -- done is never called on purpose: the system test asserts on how Cypress reports it
   it('fails when a test with a done callback never calls it', { defaultCommandTimeout: 100 }, (done) => {
     cy.on('fail', () => {})
 
@@ -72,6 +73,7 @@ describe('fail handlers', () => {
         fetchUsers(replyWithMissingFixture)
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- done is never called on purpose: the system test asserts on how Cypress reports it
       it('fails with the error the handler rethrows in a test with a done callback', (done) => {
         fetchUsers(replyWithMissingFixture)
       })

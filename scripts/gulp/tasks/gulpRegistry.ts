@@ -64,7 +64,7 @@ export async function exitAllProcesses () {
   await Promise.all(Array.from(childProcesses).map(exitAndRemoveProcess))
 }
 
-process.stdin.resume() //so the program will not close instantly
+process.stdin.resume() // so the program will not close instantly
 
 const _task = gulp.task
 
@@ -114,7 +114,7 @@ function waitForChildrenToExit (timeoutMs: number): Promise<void> {
 function releaseTerminal () {
   for (const fd of [0, 1, 2]) {
     if (tty.isatty(fd)) {
-      // eslint-disable-next-line no-restricted-syntax -- runs in an 'exit' listener, which cannot wait
+      // Runs in an 'exit' listener, which cannot wait for an async close
       fs.closeSync(fd)
     }
   }

@@ -509,12 +509,12 @@ export const reload = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, conf
       cleanup = () => {
         knownCommandCausedInstability = false
 
-        return cy.removeListener('window:load', resolve)
+        return cy.removeListener('driver:window:load', resolve)
       }
 
       knownCommandCausedInstability = true
 
-      cy.once('window:load', resolve)
+      cy.once('driver:window:load', resolve)
 
       // Since webkit doesn't have an automation client and doesn't support cy.origin(), we need to use the legacy method to reload the page
       return usesLegacyWebKitNavigation(Cypress, cy) ? $utils.locReload(forceReload, state('window')) : Cypress.automation('reload:aut:frame', {
@@ -577,12 +577,12 @@ export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: 
 
         const didLoad = new Promise((resolve) => {
           cleanup = function () {
-            cy.removeListener('window:load', resolve)
+            cy.removeListener('driver:window:load', resolve)
 
             return cy.removeListener('window:before:unload', beforeUnload)
           }
 
-          return cy.once('window:load', resolve)
+          return cy.once('driver:window:load', resolve)
         })
 
         knownCommandCausedInstability = true
@@ -662,13 +662,18 @@ export const go = (Cypress: Cypress.Cypress, cy: $Cy, state: StateFunc, config: 
 export const resetServerState = (Cypress, state) => {
   state('redirectionCount', {})
 
-  // `blockHosts` is enforced server-side from a process-global config, so only the primary
-  // origin sends it, already resolved with any test config override by the time this fires
-  const options = Cypress.isCrossOriginSpecBridge ? {} : { blockHosts: Cypress.config('blockHosts') ?? null }
+  // the primary origin resets the server before every test. spec bridges stay registered
+  // between tests and receive `test:before:run:async` without the primary waiting on them,
+  // so a second reset from a bridge can land after the test's first commands and wipe
+  // routes they registered, such as a leading `cy.intercept()`.
+  if (Cypress.isCrossOriginSpecBridge) {
+    return
+  }
 
-  // reset any state on the backend
+  // reset any state on the backend. `blockHosts` is enforced server-side from a
+  // process-global config, already resolved with any test config override by the time this fires
   // TODO: this is a bug in e2e it needs to be returned
-  return Cypress.backend('reset:server:state', options)
+  return Cypress.backend('reset:server:state', { blockHosts: Cypress.config('blockHosts') ?? null })
 }
 
 export default (Commands, Cypress, cy, state, config) => {
@@ -710,7 +715,7 @@ export default (Commands, Cypress, cy, state, config) => {
       if (!resp.isOkStatusCode) {
         // if we didn't even get an OK response
         // then immediately die
-        const err: NotOkResponseError = new Error as any
+        const err: NotOkResponseError = new Error() as any
 
         err.gotResponse = true
         _.extend(err, resp)
@@ -720,7 +725,7 @@ export default (Commands, Cypress, cy, state, config) => {
 
       if (!resp.isHtml) {
         // throw invalid contentType error
-        const err: InvalidContentTypeError = new Error as any
+        const err: InvalidContentTypeError = new Error() as any
 
         err.invalidContentType = true
         _.extend(err, resp)
@@ -732,7 +737,7 @@ export default (Commands, Cypress, cy, state, config) => {
     })
   }
 
-  Cypress.on('window:before:load', (contentWindow) => {
+  Cypress.on('driver:window:before:load', (contentWindow) => {
     // if a user-loaded script redefines document.querySelectorAll and
     // numTestsKeptInMemory is 0 (no snapshotting), jQuery thinks
     // that document.querySelectorAll is not available (it tests to see that
@@ -744,11 +749,12 @@ export default (Commands, Cypress, cy, state, config) => {
     // causes it to snapshot before the user script is executed, but that's
     // not guaranteed to happen.)
     // https://github.com/cypress-io/cypress/issues/7676
-    // this shouldn't error, but we wrap it to ignore potential errors
-    // out of an abundance of caution
     try {
       cy.$$('body', contentWindow.document)
-    } catch (e) {} // eslint-disable-line no-empty
+    } catch (e) {
+      // Not expected to throw. The query only primes jQuery's support
+      // detection, so nothing depends on it succeeding.
+    }
   })
 
   Cypress.primaryOriginCommunicator.on('visit:url', ({ url }) => {
@@ -807,7 +813,8 @@ export default (Commands, Cypress, cy, state, config) => {
       options.hasAlreadyVisitedUrl = !!previouslyVisitedLocation
 
       // the experimental driver runs the callbacks inside the AUT, which is cross-origin to the runner
-      const remoteCallbacks = cy.driver.visit && (onBeforeLoadIsUserDefined || onLoadIsUserDefined) ? cy.driver.visit.serializeCallbacks(userOptions) : undefined
+      const remoteVisit = cy.driver.visit
+      const remoteCallbacks = remoteVisit && (onBeforeLoadIsUserDefined || onLoadIsUserDefined) ? remoteVisit.serializeCallbacks(userOptions) : undefined
 
       if (remoteCallbacks) {
         options.onBeforeLoad = () => {}
@@ -918,7 +925,8 @@ export default (Commands, Cypress, cy, state, config) => {
             // otherwise, resolve once this event fires
             cy.once(event, onEvent)
 
-            // the experimental driver runs onBeforeLoad in the AUT, whose window is cross-origin to this listener
+            // the experimental driver runs onBeforeLoad in the AUT, whose window is cross-origin to this listener.
+            // On the public event, so it runs after the test's own window:before:load handlers.
             if (cy.driver.readsAutDirectly) {
               cy.once('window:before:load', onBeforeLoad)
             }
@@ -965,8 +973,8 @@ export default (Commands, Cypress, cy, state, config) => {
       const runRemoteCallbacks = () => {
         return Promise.resolve(Cypress.automation('remote:visit:on:load', remoteCallbacks))
         .then(({ beforeLoadRan, error }) => {
-          if (error) {
-            throw Object.assign($errUtils.makeErrFromObj(_.omit(error, 'phase')), { isCallbackError: true })
+          if (error && remoteVisit) {
+            throw Object.assign(remoteVisit.fromCallbackError(error), { isCallbackError: true })
           }
 
           if (remoteCallbacks?.onBeforeLoad && !beforeLoadRan) {
@@ -1152,7 +1160,7 @@ export default (Commands, Cypress, cy, state, config) => {
 
             url = $Location.fullyQualifyUrl(url)
 
-            return changeIframeSrc(url, 'window:load')
+            return changeIframeSrc(url, 'driver:window:load')
             .then(() => {
               return onLoad(resp)
             })
@@ -1235,7 +1243,7 @@ export default (Commands, Cypress, cy, state, config) => {
         })
       }
 
-      const visiting = cy.driver.visit ? cy.driver.visit.getAutHref().then(visit) : visit()
+      const visiting = remoteVisit ? remoteVisit.getAutHref().then(visit) : visit()
 
       return visiting
       .timeout(options.timeout, 'visit')

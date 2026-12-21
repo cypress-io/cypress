@@ -163,7 +163,7 @@ function createSpawnFunction (
   }
 
   const spawnFunction = (overrides: any = {}): any => {
-    return new Promise(async (resolve: any, reject: any) => {
+    const run = async (resolve: any, reject: any) => {
       _.defaults(overrides, {
         onStderrData: false,
       })
@@ -245,11 +245,7 @@ function createSpawnFunction (
       debug('spawn args %o %o', args, _.omit(stdioOptions, 'env'))
       debug('spawning Cypress with executable: %s', executable)
 
-      const platform = await util.getPlatformInfo().catch((e) => reject(e))
-
-      if (!platform) {
-        return
-      }
+      await util.getPlatformInfo()
 
       if (handoff.signal) {
         return resolve(signalExitCode(handoff.signal))
@@ -452,6 +448,10 @@ function createSpawnFunction (
 
         reject(err)
       })
+    }
+
+    return new Promise((resolve: any, reject: any) => {
+      run(resolve, reject).catch(reject)
     })
   }
 

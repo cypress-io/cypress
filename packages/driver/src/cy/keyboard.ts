@@ -749,7 +749,7 @@ export class Keyboard {
         (chars) => {
           if (charsBetweenCurlyBracesRe.test(chars)) {
             // allow special chars and modifiers to be case-insensitive
-            return parseCharsBetweenCurlyBraces(chars) //.toLowerCase()
+            return parseCharsBetweenCurlyBraces(chars) // .toLowerCase()
           }
 
           // ignore empty strings
@@ -1024,7 +1024,7 @@ export class Keyboard {
         1,
         // eventOptions.locale
       )
-      /*1: IE11 Input method param*/
+      /* 1: IE11 Input method param */
       // event.initEvent(eventType)
 
       // or is IE
@@ -1353,7 +1353,7 @@ export class Keyboard {
       debug({ key })
 
       shouldIgnoreEvent('input', key.events) ||
-        this.fireSimulatedEvent(el, 'input', key, options)
+      this.fireSimulatedEvent(el, 'input', key, options)
 
       return
     }

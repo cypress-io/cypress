@@ -28,7 +28,7 @@
     "@typescript-eslint/parser": "^8.72.2",
     "@vitest/eslint-plugin": "^1.6.28",
     "@vue/compiler-sfc": "^3.5.43",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-chai-friendly": "^1.2.1",
     "eslint-plugin-compat": "^7.0.2",
@@ -47,6 +47,6 @@
     "vue-eslint-parser": "^10.4.2"
   },
   "peerDependencies": {
-    "eslint": "^10.14.0"
+    "eslint": "^10.17.0"
   }
 }

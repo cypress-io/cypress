@@ -31,6 +31,7 @@ describe('src/cy/commands/misc', () => {
         return null
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately', function (done) {
         cy.on('log:added', (attrs, log) => {
           if (log.get('name') === 'log') {
@@ -165,10 +166,12 @@ describe('src/cy/commands/misc', () => {
       cy.get('button').then(($btn) => {
         const btn = $btn.get(0)
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what click yields
         cy.wrap([btn]).click().then(($btn) => {
           expect(dom.isJquery($btn)).to.be.true
         })
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what click yields
         cy.wrap([btn, btn]).click({ multiple: true }).then(($btns) => {
           expect(dom.isJquery($btns)).to.be.true
         })
@@ -269,9 +272,9 @@ describe('src/cy/commands/misc', () => {
         })
 
         const timeoutPromise = new Promise((resolve) => {
-          setTimeout((() => {
+          setTimeout(() => {
             resolve(null)
-          }), 200)
+          }, 200)
         })
 
         cy.wrap(timeoutPromise)
@@ -288,9 +291,9 @@ describe('src/cy/commands/misc', () => {
         })
 
         const timeoutPromise = new Promise((resolve) => {
-          setTimeout((() => {
+          setTimeout(() => {
             resolve(null)
-          }), 200)
+          }, 200)
         })
 
         cy.wrap(timeoutPromise, { timeout: 100 })

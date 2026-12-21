@@ -68,7 +68,7 @@ describe('<SpecsList />', { keystrokeDelay: 0 }, () => {
         .as('specsListInput')
 
         cy.get('@specsListInput').type('garbage 🗑', { delay: 0 })
-        .get('[data-cy-spec-list-file]')
+        cy.get('[data-cy-spec-list-file]')
         .should('not.exist')
         .get('[data-cy-spec-list-directory]')
         .should('not.exist')
@@ -96,12 +96,14 @@ describe('<SpecsList />', { keystrokeDelay: 0 }, () => {
 
         const directory = longestSpec.relative.slice(0, longestSpec.relative.lastIndexOf('/'))
 
-        cy.get('@specsListInput').clear().type(directory)
+        cy.get('@specsListInput').clear()
+        cy.get('@specsListInput').type(directory)
         cy.get('[data-cy="spec-list-directory"]').first().should('contain', directory)
         cy.percySnapshot('matching directory search')
 
         // Support full relative path search
-        cy.get('@specsListInput').clear().type(longestSpec.relative)
+        cy.get('@specsListInput').clear()
+        cy.get('@specsListInput').type(longestSpec.relative)
         cy.get('[data-cy="spec-list-directory"]').first().should('contain', directory)
         cy.get('[data-cy="spec-list-file"]').should('contain', longestSpec.baseName)
 
@@ -115,6 +117,8 @@ describe('<SpecsList />', { keystrokeDelay: 0 }, () => {
           cy.contains('button[data-cy="row-directory-depth-0"]', new RegExp(`^${dir}`))
           .should('have.attr', 'aria-expanded', 'true')
           .click()
+
+          cy.contains('button[data-cy="row-directory-depth-0"]', new RegExp(`^${dir}`))
           .should('have.attr', 'aria-expanded', 'false')
         })
 
@@ -123,12 +127,14 @@ describe('<SpecsList />', { keystrokeDelay: 0 }, () => {
         cy.contains('button[data-cy="row-directory-depth-0"]', directories[0])
         .should('have.attr', 'aria-expanded', 'false')
         .focus()
-        .type('{enter}')
+
+        cy.focused().type('{enter}')
 
         cy.contains('button[data-cy="row-directory-depth-0"]', directories[0])
         .should('have.attr', 'aria-expanded', 'true')
         .focus()
-        .realPress('Space')
+
+        cy.realPress('Space')
 
         cy.contains('button[data-cy="row-directory-depth-0"]', directories[0])
         .should('have.attr', 'aria-expanded', 'false')

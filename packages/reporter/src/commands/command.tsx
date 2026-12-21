@@ -429,10 +429,15 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
     groupLevel = model.groupLevel < 6 ? model.groupLevel : 5
 
     for (let i = 1; i < groupLevel; i++) {
-      groupPlaceholder.push(<span key={`${groupId}-${i}`} className='command-group-block' onClick={(e) => {
-        e.stopPropagation()
-        model.toggleOpen()
-      }} />)
+      groupPlaceholder.push(
+        <span
+          key={`${groupId}-${i}`}
+          className='command-group-block'
+          onClick={(e) => {
+          e.stopPropagation()
+          model.toggleOpen()
+        }} />,
+      )
     }
   }
 
@@ -557,7 +562,9 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
                 {groupPlaceholder}
 
                 {model.hasChildren && groupId && (
-                  <div className={cs('command-expander-column-group', { 'nested-group-expander': model.groupLevel })} onClick={(e) => {
+                  <div
+                    className={cs('command-expander-column-group', { 'nested-group-expander': model.groupLevel })}
+                    onClick={(e) => {
                     e.stopPropagation()
                     model.toggleOpen()
                   }}>

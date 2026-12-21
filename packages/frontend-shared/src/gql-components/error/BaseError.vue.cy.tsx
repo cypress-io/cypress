@@ -37,10 +37,12 @@ describe('<BaseError />', () => {
       const retrySpy = cy.spy().as('retry')
 
       cy.mountFragment(BaseErrorFragmentDoc, {
-        render: (gqlVal) => (<BaseError gql={{
+        render: (gqlVal) => (<BaseError
+          gql={{
           ...gqlVal,
           ...errorProps,
-        }} onRetry={retrySpy} />),
+        }}
+          onRetry={retrySpy} />),
       })
     }
 
@@ -90,8 +92,9 @@ describe('<BaseError />', () => {
       cy.get(retryButtonSelector)
       .should('not.be.disabled')
       .click()
-      .click()
-      .get('@retry')
+
+      cy.get(retryButtonSelector).click()
+      cy.get('@retry')
       .should('have.been.calledTwice')
 
       cy.contains('OriginalError: foobar')

@@ -13,14 +13,14 @@ const xhrGet = function (win: Cypress.AUTWindow, url: string) {
   return xhr.send()
 }
 
-// keep track of outstanding requests and abort them so
-// they do not clog up the browser request queue
-beforeEach(() => {
-  _.each(reqQueue, (xhr) => xhr.abort())
-  reqQueue = []
-})
-
 describe('src/cy/commands/waiting', () => {
+  // keep track of outstanding requests and abort them so
+  // they do not clog up the browser request queue
+  beforeEach(() => {
+    _.each(reqQueue, (xhr) => xhr.abort())
+    reqQueue = []
+  })
+
   context('#wait', () => {
     describe('number argument', () => {
       it('passes the delay to setTimeout', () => {
@@ -152,6 +152,7 @@ describe('src/cy/commands/waiting', () => {
 
       it('waits for responseTimeout', {
         responseTimeout: 299,
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       }, (done) => {
         cy.on('command:retry', (options) => {
           if (options.type === 'response') {
@@ -174,6 +175,7 @@ describe('src/cy/commands/waiting', () => {
         .wait('@fetch')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for responseTimeout override', (done) => {
         cy.on('command:retry', (options) => {
           if (options.type === 'response') {
@@ -197,6 +199,7 @@ describe('src/cy/commands/waiting', () => {
         .wait('@fetch', { responseTimeout: 299 })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('waits for requestTimeout and responseTimeout override', (done) => {
         let retryCount = 0
 
@@ -939,7 +942,9 @@ describe('src/cy/commands/waiting', () => {
           expect(xhr2.url).to.include('/users?num=2')
 
           expect(xhr3.request.url).to.include('/users?num=3')
-        }).wait('@getUsers').then((xhr) => {
+        })
+
+        cy.wait('@getUsers').then((xhr) => {
           expect(xhr.request.url).to.include('/users?num=4')
 
           expect(xhr.response?.body).to.deep.eq(resp)
@@ -1445,6 +1450,7 @@ describe('src/cy/commands/waiting', () => {
 
         it('sets default responseTimeout', {
           responseTimeout: 299,
+          // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         }, function (done) {
           cy.on('command:retry', (command) => {
             if (command.type === 'response') {
@@ -1467,6 +1473,7 @@ describe('src/cy/commands/waiting', () => {
           .wait('@fetch')
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('sets custom responseTimeout', function (done) {
           cy.on('command:retry', (command) => {
             if (command.type === 'response') {
@@ -1489,6 +1496,7 @@ describe('src/cy/commands/waiting', () => {
           .wait('@fetch', { responseTimeout: 299 })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('updates to requestTimeout and responseTimeout at the proper times', function (done) {
           let log
           let retryCount = 0

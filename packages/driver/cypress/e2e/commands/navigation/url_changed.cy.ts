@@ -83,7 +83,8 @@ describe('src/cy/commands/navigation', () => {
         cy
         .visit('/fixtures/generic.html')
         .get('#dimensions').click()
-        .then(() => {
+
+        cy.then(() => {
           expect(emit).to.be.calledTwice
 
           expect(emit).to.be.calledWith(
@@ -102,7 +103,8 @@ describe('src/cy/commands/navigation', () => {
         cy
         .visit('/fixtures/generic.html')
         .get('#dimensions').click()
-        .then(function () {
+
+        cy.then(function () {
           assertLogLength(this.logs, 1)
 
           expect(this.logs[0].get('message')).to.eq(
@@ -128,7 +130,8 @@ describe('src/cy/commands/navigation', () => {
         cy
         .visit('/fixtures/generic.html')
         .get('#hashchange').click()
-        .then(() => {
+
+        cy.then(() => {
           expect(emit).to.be.calledWith(
             'url:changed',
             'http://localhost:3500/fixtures/generic.html#hashchange',
@@ -142,7 +145,8 @@ describe('src/cy/commands/navigation', () => {
         cy
         .visit('/fixtures/generic.html')
         .get('#hashchange').click()
-        .window().then((win) => {
+
+        cy.window().then((win) => {
           return new Promise((resolve) => {
             cy.once('navigation:changed', resolve)
 
@@ -187,7 +191,8 @@ describe('src/cy/commands/navigation', () => {
           cy
           .visit('/fixtures/generic.html')
           .get('#hashchange').click()
-          .window().then((win) => {
+
+          cy.window().then((win) => {
             return new Promise((resolve) => {
               cy.once('navigation:changed', resolve)
 
@@ -202,7 +207,8 @@ describe('src/cy/commands/navigation', () => {
           })
 
           cy.get('#dimensions').click()
-          .window().then((win) => {
+
+          cy.window().then((win) => {
             return new Promise((resolve) => {
               cy.on('navigation:changed', (event) => {
                 if (event.includes('(load)')) {
@@ -285,9 +291,9 @@ describe('src/cy/commands/navigation', () => {
             ohc = event
           }
 
-          cy
-          .get('#hashchange').click()
-          .then(function () {
+          cy.get('#hashchange').click()
+
+          cy.then(function () {
             const { lastLog } = this
 
             expect(lastLog.get('message')).to.eq('http://localhost:3500/fixtures/generic.html#hashchange')
@@ -311,7 +317,8 @@ describe('src/cy/commands/navigation', () => {
         cy
         .visit('/fixtures/generic.html')
         .get('#hashchange').click()
-        .window().then((win) => {
+
+        cy.window().then((win) => {
           return new Promise((resolve) => {
             cy.once('navigation:changed', resolve)
 
@@ -342,6 +349,7 @@ describe('src/cy/commands/navigation', () => {
     })
 
     describe('history.pushState', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits url:changed event', (done) => {
         let times = 1
 
@@ -354,6 +362,8 @@ describe('src/cy/commands/navigation', () => {
             expect(url).to.eq('http://localhost:3500/fixtures/pushState.html')
             Cypress.removeListener('url:changed', listener)
             done()
+
+            return
           }
 
           times++
@@ -399,6 +409,7 @@ describe('src/cy/commands/navigation', () => {
     })
 
     describe('history.replaceState', () => {
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('emits url:changed event', (done) => {
         let times = 1
 
@@ -411,6 +422,8 @@ describe('src/cy/commands/navigation', () => {
             expect(url).to.eq('http://localhost:3500/fixtures/replaceState.html')
             Cypress.removeListener('url:changed', listener)
             done()
+
+            return
           }
 
           times++

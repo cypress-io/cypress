@@ -3,7 +3,7 @@ import $jquery from './jquery'
 const docNode = window.Node.DOCUMENT_NODE
 const docFragmentNode = window.Node.DOCUMENT_FRAGMENT_NODE
 
-//TODO: make this not allow jquery
+// TODO: make this not allow jquery
 const isDocument = (obj: Node | JQuery): obj is Document => {
   try {
     let node = obj as Node

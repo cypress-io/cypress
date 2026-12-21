@@ -38,8 +38,9 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
     .get(targetSelector)
     .should('contain.text', targetText)
     .click()
-    .click()
-    .get(contentSelector)
+
+    cy.get(targetSelector).click()
+    cy.get(contentSelector)
     .should('contain.text', contentText)
   })
 
@@ -52,8 +53,9 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
     .get(targetSelector)
     .should('contain.text', targetText)
     .click()
-    .click()
-    .get(contentSelector)
+
+    cy.get(targetSelector).click()
+    cy.get(contentSelector)
     .should('not.exist')
   })
 
@@ -65,7 +67,8 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
       <p data-testid="overflowed-content">Out-of-bounds content</p>
     </Collapsible>))
     .get(targetSelector).click()
-    .get(overflowedContentSelector)
+
+    cy.get(overflowedContentSelector)
     // The modern visibility algorithm no longer reports scroll-clipped
     // elements as hidden, so assert geometrically that the overflowed
     // content sits below the scroll container's visible area.
@@ -76,7 +79,8 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
     })
     .parent()
     .scrollTo('bottom')
-    .get(overflowedContentSelector)
+
+    cy.get(overflowedContentSelector)
     .should('be.visible')
   })
 
@@ -88,9 +92,9 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
     </>))
     .get(targetSelector)
     .click()
-    .get(contentSelector)
-    .click()
-    .get(targetSelector)
+
+    cy.get(contentSelector).click()
+    cy.get(targetSelector)
     .should('have.class', 'open')
   })
 
@@ -100,7 +104,8 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
         cy.mount(() => (<Collapsible v-slots={{
           target: defaultTargetSlot,
           default: ({ toggle, open }) => (
-            <div data-testid="content"
+            <div
+              data-testid="content"
               onClick={toggle}
               class={open ? 'open' : 'not-open'}>
               Inner Content
@@ -108,9 +113,12 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
         }} />))
         .get(targetSelector)
         .click()
-        .get(contentSelector)
+
+        cy.get(contentSelector)
         .should('have.class', 'open')
         .click()
+
+        cy.get(contentSelector)
         .should('not.have.class', 'open')
       })
     })
@@ -130,7 +138,8 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
         .get(targetSelector)
         .should('have.class', 'not-open')
         .click()
-        .get(targetSelector)
+
+        cy.get(targetSelector)
         .should('have.class', 'open')
         .get(contentSelector)
         .should('have.class', 'open')

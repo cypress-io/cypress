@@ -19,14 +19,16 @@ describe('<Radio />', () => {
     const value = ref('private')
 
     cy.mount(() => (<div class="px-[24px]">
-      <Radio onUpdate:value={(val) => value.value = val}
+      <Radio
+        onUpdate:value={(val) => value.value = val}
         value={value.value}
         name="projectAccess"
         label="Project Access"
         options={options} />
     </div>))
 
-    cy.findByText('Public').click().then(() => {
+    cy.findByText('Public').click()
+    cy.then(() => {
       expect(value.value).to.eq('public')
     })
   })
@@ -35,7 +37,8 @@ describe('<Radio />', () => {
     const value = ref('private')
 
     cy.mount(() => (<div class="px-[24px]">
-      <Radio onUpdate:value={(val) => value.value = val}
+      <Radio
+        onUpdate:value={(val) => value.value = val}
         value={value.value}
         name="projectAccess"
         label="Project Access"

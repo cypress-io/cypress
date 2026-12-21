@@ -3,6 +3,7 @@
 import { expect } from 'chai'
 import path from 'path'
 import os from 'os'
+import http from 'http'
 import cp from 'child_process'
 import fs from 'fs-extra'
 import { stripVTControlCharacters } from 'util'
@@ -1474,6 +1475,88 @@ describe('tap CLI reading a pinned snapshot', function () {
     const rendered = await session.tap(['pin', '--clear'])
 
     snapshotRendering('pin clear with nothing pinned', rendered.stdout)
+  })
+})
+
+/**
+ * The experimental driver draws a snapshot in a frame of its own over the AUT, which
+ * keeps the live page loaded underneath.
+ */
+describe('tap CLI reading a pinned snapshot under the experimental driver', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let server: http.Server
+  let session: TapSession
+  let testId: string
+  let clickCommandId: string
+
+  before(async () => {
+    server = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'text/html')
+      res.end(`<!DOCTYPE html><html><body>
+        <div id="status">ready</div>
+        <button id="toggle" onclick="document.getElementById('status').textContent = 'clicked'">toggle</button>
+      </body></html>`)
+    })
+
+    await new Promise<void>((resolve) => server.listen(4479, resolve))
+
+    session = await openTapSession('tap-experimental-driver', { env: { CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER: '1' } })
+    await session.runSpec('cypress/e2e/pin-target.cy.ts')
+
+    testId = (await firstTest(session)).id
+    clickCommandId = rowNamed(await commandLog(session, testId), 'click').id
+  })
+
+  after(async () => {
+    await session?.kill()
+    server?.close()
+  })
+
+  it('reads the pinned snapshot rather than the live page', async () => {
+    const live = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(live.html).to.eq('<div id="status">clicked</div>')
+
+    const pin = await session.tap(['--json', 'pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'before'])
+
+    expect(pin.exitCode).to.eq(0)
+
+    const pinned = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(pinned.html, 'the pre-click snapshot').to.eq('<div id="status">ready</div>')
+
+    const aria = (await session.tap(['--json', 'aria', '--selector', '#toggle'])).json()
+
+    expect(aria.nodes[0]).to.include({ depth: 0, role: 'button', name: 'toggle' })
+
+    const inspected = (await session.tap(['--json', 'inspect', '--selector', '#status'])).json()
+
+    expect(inspected).to.deep.include({ found: true, tag: 'div' })
+  })
+
+  it('reads the snapshot a move switches to', async () => {
+    await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'after'])
+
+    const moved = await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'before'])
+
+    expect(moved.exitCode).to.eq(0)
+
+    const before = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(before.html, 'the pre-click snapshot').to.eq('<div id="status">ready</div>')
+  })
+
+  it('reads the live page again on --clear', async () => {
+    await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'before'])
+
+    const cleared = await session.tap(['pin', '--clear'])
+
+    expect(cleared.exitCode).to.eq(0)
+
+    const live = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(live.html, 'the live post-click page').to.eq('<div id="status">clicked</div>')
   })
 })
 

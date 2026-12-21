@@ -25,7 +25,7 @@ import { initializeGlobalSubscriptions } from './urqlGlobalSubscriptions'
 import type { GlobalSubscriptions_PushFragmentSubscription } from '../generated/graphql'
 
 export function showError (error: unknown) {
-  // eslint-disable-next-line
+  // eslint-disable-next-line no-console -- so GraphQL errors can be debugged from devtools
   console.error(error)
 }
 
@@ -109,7 +109,7 @@ export async function makeUrqlClient (config: UrqlClientConfig): Promise<Client>
 
   // GraphQL and urql are not used in app + run mode, so we don't add the
   // pub sub exchange.
-  if (config.target === 'launchpad' || config.target === 'app' && !cypressInRunMode) {
+  if (config.target === 'launchpad' || (config.target === 'app' && !cypressInRunMode)) {
     exchanges.push(pubSubExchange(io))
   }
 

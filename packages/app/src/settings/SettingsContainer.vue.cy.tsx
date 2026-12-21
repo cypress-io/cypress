@@ -3,9 +3,9 @@ import SettingsContainer from './SettingsContainer.vue'
 
 const mountSettingsContainer = () => cy.mountFragment(SettingsContainerFragmentDoc, { render: (gql) => <SettingsContainer gql={gql} /> })
 
-beforeEach(() => mountSettingsContainer())
-
 describe('<SettingsContainer />', { viewportHeight: 800, viewportWidth: 900 }, () => {
+  beforeEach(() => mountSettingsContainer())
+
   it('renders sections collapsed by default', () => {
     cy.findByTestId('settings').should('be.visible')
     cy.findByTestId('setting-expanded-container').should('not.exist')
@@ -17,9 +17,12 @@ describe('<SettingsContainer />', { viewportHeight: 800, viewportWidth: 900 }, (
   it('expands and collapses project settings', () => {
     cy.contains('Project settings').click()
 
-    cy.findByText('Experiments').scrollIntoView().should('be.visible')
-    cy.findByText('Spec patterns').scrollIntoView().should('be.visible')
-    cy.findByText('Resolved configuration').scrollIntoView().should('be.visible')
+    cy.findByText('Experiments').scrollIntoView()
+    cy.findByText('Experiments').should('be.visible')
+    cy.findByText('Spec patterns').scrollIntoView()
+    cy.findByText('Spec patterns').should('be.visible')
+    cy.findByText('Resolved configuration').scrollIntoView()
+    cy.findByText('Resolved configuration').should('be.visible')
     cy.findByText('Project settings').click()
 
     cy.findByText('Experiments').should('not.exist')
@@ -29,9 +32,12 @@ describe('<SettingsContainer />', { viewportHeight: 800, viewportWidth: 900 }, (
     cy.contains('Device settings').click()
 
     cy.findByText('External editor').should('be.visible')
-    cy.findByText('Proxy settings').scrollIntoView().should('be.visible')
-    cy.findByText('Desktop notifications').scrollIntoView().should('be.visible')
-    cy.findByText('Testing preferences').scrollIntoView().should('be.visible')
+    cy.findByText('Proxy settings').scrollIntoView()
+    cy.findByText('Proxy settings').should('be.visible')
+    cy.findByText('Desktop notifications').scrollIntoView()
+    cy.findByText('Desktop notifications').should('be.visible')
+    cy.findByText('Testing preferences').scrollIntoView()
+    cy.findByText('Testing preferences').should('be.visible')
     cy.percySnapshot()
 
     cy.findByText('Device settings').click()
@@ -42,7 +48,8 @@ describe('<SettingsContainer />', { viewportHeight: 800, viewportWidth: 900 }, (
   it('expands and collapses cloud settings', () => {
     cy.contains('Cypress Cloud settings').click()
 
-    cy.findByText('Project ID').scrollIntoView().should('be.visible')
+    cy.findByText('Project ID').scrollIntoView()
+    cy.findByText('Project ID').should('be.visible')
     cy.findByText('Cypress Cloud settings').click()
 
     cy.findByText('Project ID').should('not.exist')

@@ -31,14 +31,16 @@ describe('InlineSpecListHeader', () => {
     cy.findByLabelText('Search specs')
     // `force` necessary due to the field label being overlaid on top of the input
     .type(searchString, { delay: 0, force: true })
-    .get('@specFilterModel').its('value').should('eq', searchString)
+
+    cy.get('@specFilterModel').its('value').should('eq', searchString)
   })
 
   it('should emit add spec', () => {
     mountWithProps({ resultCount: 0 })
     cy.findAllByLabelText('New spec')
     .click()
-    .get('@new-spec')
+
+    cy.get('@new-spec')
     .should('have.been.called')
   })
 
@@ -51,7 +53,8 @@ describe('InlineSpecListHeader', () => {
     cy.findByLabelText('Search specs')
     // `force` necessary due to the field label being overlaid on top of the input
     .type('abcd', { delay: 0, force: true })
-    .get('@specFilterModel').its('value').should('eq', 'abcd')
+
+    cy.get('@specFilterModel').its('value').should('eq', 'abcd')
 
     cy.findByTestId('clear-search-button').click()
     cy.get('@specFilterModel').its('value').should('eq', '')

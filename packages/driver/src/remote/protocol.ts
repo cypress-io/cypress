@@ -1,5 +1,6 @@
 // Shared between the driver and the agent the server injects into the AUT frame.
 // Everything here crosses the automation protocol, so it must stay JSON-serializable.
+import type { RemoteSnapshotDocument } from '@packages/types'
 
 export type QueryStep =
   | { type: 'get', selector: string, includeShadowDom?: boolean }
@@ -12,8 +13,10 @@ export type QueryStep =
   | { type: 'focused' }
   // the AUT's document, which .its() and .invoke() read directly rather than through jQuery
   | { type: 'document' }
-  // cy.getByRole's matches within the elements before it, or the body; a RegExp name crosses as its parts
-  | { type: 'role', role: string, name?: string | number | { source: string, flags: string }, hidden?: boolean, native?: boolean, includeShadowDom?: boolean }
+  // cy.getByRole's matches within the elements before it, or the body
+  | { type: 'role', role: string, name?: JsonMatcher, hidden?: boolean, native?: boolean, includeShadowDom?: boolean }
+  // cy.getByText's matches within the elements before it, or the body
+  | { type: 'text', text: JsonMatcher, exact?: boolean, includeShadowDom?: boolean }
   // enters the document of the iframe the steps before it found
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
@@ -33,7 +36,12 @@ export interface EvaluateStep {
 }
 
 // A RegExp doesn't survive JSON, so its parts are sent instead
-export type TabUrl = string | { source: string, flags: string }
+type JsonRegExp = { source: string, flags: string }
+
+export type TabUrl = string | JsonRegExp
+
+// cy.getByRole's name or cy.getByText's text
+type JsonMatcher = string | number | JsonRegExp
 
 // The steps that find one iframe, run in the frame that contains it
 export interface FrameOwner {
@@ -81,9 +89,16 @@ export interface RemoteElementProps {
   // the ID Test Replay gave the element, while it's recording
   protocolElementId?: string
   // only what a retrying assertion asked for in RemoteReads
-  styles?: Record<string, string>
-  descendants?: Record<string, boolean>
+  styles?: ReadEntries<string>
+  descendants?: ReadEntries<boolean>
+  // tagged as in stub_values, so an undefined property survives JSON
+  props?: ReadEntries<unknown>
+  matches?: ReadEntries<boolean>
 }
+
+// What the agent read for each name or selector, as pairs rather than an object, since Playwright's
+// serializer drops an object key named `__proto__`, which would leave that read missing on every retry
+export type ReadEntries<T> = [string, T][]
 
 export interface AgentError {
   name: string
@@ -93,10 +108,13 @@ export interface AgentError {
   timedOut?: boolean
 }
 
-// computed styles and descendant selectors a snapshot can't answer without reading the AUT
+// computed styles, descendant selectors, properties and selectors to match that a snapshot can't answer
+// without reading the AUT
 export interface RemoteReads {
   styles: string[]
   descendants: string[]
+  props: string[]
+  matches: string[]
 }
 
 export interface ResolveArgs {
@@ -104,17 +122,18 @@ export interface ResolveArgs {
   reads?: RemoteReads
 }
 
-// Why steps that end in a role found nothing, which cy.getByRole's failure explains as the legacy driver's does
-export interface RoleMiss {
-  // where the role was searched, such as ` within the element: <form#login>`, or '' for the body
+// Where a query's last search looked, and why it found nothing, for its failure to explain as the legacy driver's does
+export interface QuerySearch {
+  // such as ` within the element: <form#login>`, or '' for the body
   scope: string
-  // the roles present there
+  // what a "never found" error adds after its first line, such as the roles that are present;
+  // '' when the query found something, or found nothing but has nothing useful to add
   hint: string
 }
 
 export interface ResolveResult {
   elements: RemoteElementProps[]
-  roleMiss?: RoleMiss
+  querySearch?: QuerySearch
 }
 
 export interface ActionOptions {
@@ -254,6 +273,10 @@ export interface EvaluatedPath {
   has: boolean
   // for invoke, the friendly type of a path that isn't a function
   notFunction?: string
+  // for a path that doesn't exist, the name it breaks at when what lacks that name is an element
+  missingOnElement?: string
+  // whether a leading `0` on a single element that has no `0` of its own was passed over to reach that name
+  passedOverIndex?: boolean
 }
 
 export interface EvaluateResult {
@@ -266,8 +289,37 @@ export interface ActionResult {
   coords: { top: number, left: number, topCenter: number, leftCenter: number, x: number, y: number }
 }
 
+// `steps` finds the subject in this frame; `mark` names a subject the server marked in it beforehand
+export interface SnapshotArgs {
+  // names the capture, for its frame hops and canvases
+  capture: string
+  steps?: QueryStep[]
+  mark?: string
+}
+
+// for the calls that read back what a capture kept: its serialized document and its canvases
+export interface SnapshotCanvasesArgs {
+  steps?: never
+  capture: string
+}
+
+export interface SnapshotSerializeArgs extends SnapshotCanvasesArgs {
+  // the markup the server already holds, which the agent sends by name only
+  known?: string[]
+}
+
+export interface SnapshotMarkArgs {
+  steps: QueryStep[]
+  mark: string
+}
+
 export type AgentMethods = {
   resolve: (args: ResolveArgs) => ResolveResult
+  // copies the page; the server reads the copy with snapshotSerialize after the test moves on
+  snapshot: (args: SnapshotArgs) => { remoteFrames: number }
+  snapshotSerialize: (args: SnapshotSerializeArgs) => RemoteSnapshotDocument
+  snapshotMark: (args: SnapshotMarkArgs) => null
+  snapshotCanvases: (args: SnapshotCanvasesArgs) => (string | undefined)[]
   click: (args: ClickArgs) => ActionResult
   // null when the element is already in that state
   check: (args: CheckArgs) => ActionResult | null

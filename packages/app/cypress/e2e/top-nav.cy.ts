@@ -8,12 +8,13 @@ const pkg = require('@packages/root')
 
 const isWindows = Cypress.platform === 'win32'
 
-beforeEach(() => {
+const freezeDate = () => {
   cy.clock(Date.UTC(2021, 9, 30), ['Date'])
-})
+}
 
 describe('App Top Nav Workflows', () => {
   beforeEach(() => {
+    freezeDate()
     cy.scaffoldProject('launchpad')
   })
 
@@ -272,7 +273,8 @@ describe('App Top Nav Workflows', () => {
     })
 
     it('shows popover with additional doc links', () => {
-      cy.get('@docsButton').click().should('have.attr', 'aria-expanded', 'true')
+      cy.get('@docsButton').click()
+      cy.findByTestId('app-header-bar').getByRole('button', { name: 'Docs' }).should('have.attr', 'aria-expanded', 'true')
 
       cy.getByRole('heading', { name: 'Getting started' }).filter('h2')
       cy.getByRole('heading', { name: 'References' }).filter('h2')
@@ -877,7 +879,9 @@ describe('App Top Nav Workflows', () => {
 
 describe('Growth Prompts Can Open Automatically', () => {
   beforeEach(() => {
-    cy.clock(1609891200000)
+    // Fake only Date: with timers faked too, the specs page never loads, and the
+    // delay HeaderBarContent waits out before auto-opening a prompt never elapses
+    cy.clock(1609891200000, ['Date'])
     cy.scaffoldProject('launchpad')
     cy.openProject('launchpad')
     cy.startAppServer('e2e', { skipMockingPrompts: true })

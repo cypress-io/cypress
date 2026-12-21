@@ -136,9 +136,8 @@ describe('<LoginConnectModalsContent />', () => {
 
         cy.findAllByLabelText('Project name*(You can change this later)').type('test-project')
 
-        cy.contains('button', 'Create project')
-        .click()
-        .then(() => {
+        cy.contains('button', 'Create project').click()
+        cy.then(() => {
           expect(createProjectStub.lastCall.args[0]).to.deep.eq({
             name: 'test-project',
             orgId: '122',

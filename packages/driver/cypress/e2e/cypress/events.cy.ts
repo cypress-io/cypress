@@ -95,13 +95,11 @@ describe('src/cypress', () => {
       })
 
       it('command:retry event', (done) => {
-        const handler = (options) => {
+        cy.on('command:retry', (options) => {
           expect(options._retries).to.equal(1)
           expect(options.error.message).to.equal('Expected to find element: `#foo`, but never found it.')
           done()
-        }
-
-        cy.on('command:retry', handler)
+        })
 
         cy.get('#foo')
       })
@@ -127,6 +125,7 @@ describe('src/cypress', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
       it('log:changed event', (done) => {
         const handler = (attr, log) => {
           cy.off('log:changed', handler)

@@ -8,7 +8,7 @@ import chokidar from 'chokidar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pkg from '@packages/root'
 import Fixtures from '@tooling/system-tests'
-import * as config from '../../lib/config'
+import { NetworkProxy } from '@packages/proxy'
 import { ServerBase } from '../../lib/server-base'
 import { ProjectBase } from '../../lib/project-base'
 import { Automation } from '../../lib/automation'
@@ -30,6 +30,16 @@ vi.mock('@packages/data-context/graphql/schema', () => {
 
 vi.mock('@packages/data-context/graphql', () => {
   return { remoteSchemaWrapped: {} }
+})
+
+// A real ServerBase.open calls graphqlWS, and its `ws` server import does not
+// load as a constructor in this worker. Nothing here asserts on the graphql-ws
+// handle, and `close()` skips it when nothing was returned.
+vi.mock('@packages/data-context/graphql/makeGraphQLServer', () => {
+  return {
+    graphqlWS: vi.fn(),
+    tapGraphQLHTTP: vi.fn(),
+  }
 })
 
 type CallRecorder = { mock: { calls: unknown[][] } }
@@ -310,72 +320,6 @@ describe('lib/project-base', () => {
 
       expect(cfg).not.toHaveProperty('state')
     })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('attaches warning to non-chrome browsers when chromeWebSecurity:false', async () => {
-      const cfg = Object.assign({}, {
-        supportFile,
-        browsers: [{ family: 'chromium', name: 'Canary' }, { family: 'some-other-family', name: 'some-other-name' }],
-        chromeWebSecurity: false,
-      })
-
-      ctx.lifecycleManager.getFullInitialConfig.mockRestore()
-      vi.spyOn(config, 'get').mockReturnValue(cfg)
-
-      await project.initializeConfig()
-      .then(() => {
-        const cfg = project.getConfig()
-
-        expect(cfg.chromeWebSecurity).toBe(false)
-        expect(cfg.browsers).toStrictEqual([
-          {
-            family: 'chromium',
-            name: 'Canary',
-          },
-          {
-            family: 'some-other-family',
-            name: 'some-other-name',
-            warning: `\
-Your project has set the configuration option: \`chromeWebSecurity\` to \`false\`.
-
-This option will not have an effect in Some-other-name. Tests that rely on web security being disabled will not run as expected.\
-`,
-          },
-        ])
-
-        expect(cfg).toBeTruthy()
-      })
-    })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // https://github.com/cypress-io/cypress/issues/17614
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('only attaches warning to non-chrome browsers when chromeWebSecurity:true', async () => {
-      ctx.lifecycleManager.restore?.()
-      vi.spyOn(ctx.lifecycleManager, 'getFullInitialConfig').mockReturnValue({
-        supportFile,
-        browsers: [{ family: 'chromium', name: 'Canary' }, { family: 'some-other-family', name: 'some-other-name' }],
-        chromeWebSecurity: true,
-      })
-
-      await project.initializeConfig()
-      .then(() => {
-        const cfg = project.getConfig()
-
-        expect(cfg.chromeWebSecurity).toBe(true)
-        expect(cfg.browsers).toStrictEqual([
-          {
-            family: 'chromium',
-            name: 'Canary',
-          },
-          {
-            family: 'some-other-family',
-            name: 'some-other-name',
-          },
-        ])
-      })
-    })
   })
 
   describe('#getConfig', () => {
@@ -544,6 +488,41 @@ This option will not have an effect in Some-other-name. Tests that rely on web s
       })
     })
 
+    it('closes the server when it fails to open', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.mocked(ServerBase.prototype.open).mockRejectedValue(portInUse)
+      const close = vi.spyOn(ServerBase.prototype, 'close').mockResolvedValue([])
+
+      await expect(project.open()).rejects.toBe(portInUse)
+
+      expect(close).toHaveBeenCalledOnce()
+      expect(project._isServerOpen).toBe(false)
+    })
+
+    it('rethrows the open error when closing the server also fails', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.mocked(ServerBase.prototype.open).mockRejectedValue(portInUse)
+      vi.spyOn(ServerBase.prototype, 'close').mockRejectedValue(new Error('The server is not running'))
+
+      await expect(project.open()).rejects.toBe(portInUse)
+    })
+
+    it('disposes the proxy runtime of a real ServerBase when the port is already in use', async () => {
+      vi.mocked(ServerBase.prototype.open).mockRestore()
+
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.spyOn(ServerBase.prototype, '_listen').mockRejectedValue(portInUse)
+      const disposeNetworkProxy = vi.spyOn(NetworkProxy.prototype, 'dispose')
+
+      await expect(project.open()).rejects.toBe(portInUse)
+
+      expect(disposeNetworkProxy).toHaveBeenCalledOnce()
+      expect(project._isServerOpen).toBe(false)
+    })
+
     it('executes before:run if in interactive mode', () => {
       const sysInfo = {
         osName: 'darwin',
@@ -573,40 +552,6 @@ This option will not have an effect in Some-other-name. Tests that rely on web s
       .then(() => {
         expect(system.info).not.toHaveBeenCalled()
         expectNotCalledWith(vi.mocked(runEvents.execute), 'before:run')
-      })
-    })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('does not call startSpecWatcher if not in interactive mode', () => {
-      const startSpecWatcherStub = vi.fn()
-
-      vi.spyOn(ProjectBase.prototype, 'initializeSpecStore').mockResolvedValue({
-        startSpecWatcher: startSpecWatcherStub,
-      })
-
-      projectConfig.isTextTerminal = true
-
-      return project.open()
-      .then(() => {
-        expect(startSpecWatcherStub).not.toHaveBeenCalled()
-      })
-    })
-
-    // FIXME: NEED TO MOVE TO DATA_CONTEXT PACKAGE
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('calls startSpecWatcher if in interactive mode', () => {
-      const startSpecWatcherStub = vi.fn()
-
-      vi.spyOn(ProjectBase.prototype, 'initializeSpecStore').mockResolvedValue({
-        startSpecWatcher: startSpecWatcherStub,
-      })
-
-      projectConfig.isTextTerminal = false
-
-      return project.open()
-      .then(() => {
-        expect(startSpecWatcherStub).toHaveBeenCalled()
       })
     })
 

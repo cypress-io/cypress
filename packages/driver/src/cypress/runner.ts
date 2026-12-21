@@ -86,12 +86,19 @@ const testBeforeRunAsync = (test, Cypress) => {
   })
 }
 
+// These events fire after the test's result has been reported, so a rejecting
+// handler has no test left to fail. Log its error and let the run continue.
+const logRejectedHandler = (err: unknown) => {
+  // eslint-disable-next-line no-console
+  console.error(err)
+}
+
 const testBeforeAfterRunAsync = (test, Cypress, ...args) => {
   return Promise.try(() => {
     if (!fired(TEST_BEFORE_AFTER_RUN_ASYNC_EVENT, test)) {
       return fire(TEST_BEFORE_AFTER_RUN_ASYNC_EVENT, test, Cypress, ...args)
     }
-  })
+  }).catch(logRejectedHandler)
 }
 
 const testAfterRunAsync = (test, Cypress) => {
@@ -99,7 +106,7 @@ const testAfterRunAsync = (test, Cypress) => {
     if (!fired(TEST_AFTER_RUN_ASYNC_EVENT, test)) {
       return fire(TEST_AFTER_RUN_ASYNC_EVENT, test, Cypress)
     }
-  })
+  }).catch(logRejectedHandler)
 }
 
 const runnableAfterRunAsync = (runnable, Cypress) => {
@@ -421,7 +428,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
 
             // make sure this test isnt the last test overall but also
             // isnt the last test in our filtered parent suite's tests array
-            if (test.final === false || (test !== _.last(allTests)) && (test !== _.last(tests))) {
+            if (test.final === false || ((test !== _.last(allTests)) && (test !== _.last(tests)))) {
               return true
             }
           }
@@ -544,6 +551,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
           Cypress.primaryOriginCommunicator.toAllSpecBridges('sync:state', { 'duringUserTestExecution': false })
           // Remove window:load and window:before:load listeners so that navigating to about:blank doesn't fire in user code.
           cy.removeAllListeners('internal:window:load')
+          cy.removeAllListeners('driver:window:load')
           cy.removeAllListeners('window:before:load')
           cy.removeAllListeners('window:load')
 
@@ -1270,7 +1278,6 @@ export default {
       return foundTest
     }
 
-    // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
     const onSpecError = (handlerType: HandlerType) => (event) => {
       const { originalErr, err: uncaughtErr } = $errUtils.errorFromUncaughtEvent(handlerType, event)
       let err = uncaughtErr
@@ -1728,7 +1735,7 @@ export default {
           // if we've been told to skip hooks at a certain nested level
           // this happens if we're handling a runnable that is going to retry due to failing in a hook
           const shouldSkipRunnable = test._skipHooksWithLevelGreaterThan != null
-          && (isBeforeEachHook || isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan)
+            && (isBeforeEachHook || (isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan))
 
           if (shouldSkipRunnable) {
             return _next.call(this)
@@ -2149,7 +2156,10 @@ export default {
         return _testFilter
       },
 
-      cleanupQueue (numTestsKeptInMemory) {
+      // returns the snapshots of the logs it cleans up
+      cleanupQueue (numTestsKeptInMemory): unknown[] {
+        const released: unknown[] = []
+
         const cleanup = (queue) => {
           if (queue.length > numTestsKeptInMemory) {
             const test = queue.shift()
@@ -2158,6 +2168,8 @@ export default {
 
             _.each(RUNNABLE_LOGS, (logs) => {
               return _.each(test[logs], (attrs) => {
+                released.push(...(attrs.snapshots ?? []))
+
                 // we know our attrs have been cleaned
                 // now, so lets store that
                 attrs._hasBeenCleanedUp = true
@@ -2170,7 +2182,9 @@ export default {
           }
         }
 
-        return cleanup(_testsQueue)
+        cleanup(_testsQueue)
+
+        return released
       },
 
       addLog (attrs, isInteractive) {

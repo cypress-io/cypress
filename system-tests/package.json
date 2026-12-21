@@ -60,7 +60,7 @@
     "chalk": "2.4.2",
     "chokidar": "3.5.1",
     "ci-info": "^4.1.0",
-    "compression": "1.8.0",
+    "compression": "1.8.2",
     "cookie-parser": "1.4.5",
     "cors": "2.8.5",
     "dayjs": "^1.11.23",
@@ -69,7 +69,7 @@
     "diff": "8.0.4",
     "dockerode": "4.0.9",
     "esbuild": "^0.28.1",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "execa": "4.1.0",
     "express": "4.21.0",
     "express-session": "1.16.1",
@@ -101,7 +101,7 @@
     "supertest": "4.0.2",
     "systeminformation": "^5.33.16",
     "tree-kill": "1.2.2",
-    "ws": "5.2.4"
+    "ws": "5.2.8"
   },
   "nx": {
     "targets": {

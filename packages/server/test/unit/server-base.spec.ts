@@ -448,6 +448,72 @@ describe('lib/server-base', () => {
 
       expect(server._httpsProxy).toBeUndefined()
     })
+
+    describe('the experimental driver\'s runner origin', () => {
+      beforeEach(() => {
+        _.extend(config, { experimentalDriver: true, baseUrl: 'http://www.foobar.com:4477', port: 54321 })
+        server = new ServerBase(config)
+        vi.spyOn(server, 'createServer').mockResolvedValue(undefined)
+      })
+
+      it('trusts the runner origin in e2e', async () => {
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(true)
+      })
+
+      it('does not trust a runner origin in component testing', async () => {
+        await server.open(config, getOpenOptions({ testingType: 'component' }))
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
+      })
+
+      it('does not trust a runner origin when the experimental driver is off', async () => {
+        _.extend(config, { experimentalDriver: false })
+        server = new ServerBase(config)
+        vi.spyOn(server, 'createServer').mockResolvedValue(undefined)
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
+      })
+
+      it('does not trust a runner origin without a baseUrl', async () => {
+        _.extend(config, { baseUrl: null })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://cypress-runner.foobar.com:4477')).toBe(false)
+      })
+
+      it('takes a loopback runner origin\'s port from config', async () => {
+        _.extend(config, { baseUrl: 'http://127.0.0.1:3000' })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1:54321')).toBe(true)
+      })
+
+      it('trusts a loopback runner origin on the protocol\'s default port', async () => {
+        _.extend(config, { baseUrl: 'http://127.0.0.1:3000', port: 80 })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1')).toBe(true)
+      })
+
+      it('trusts the runner origin once the port is assigned after open', async () => {
+        _.extend(config, { baseUrl: 'http://127.0.0.1:3000', port: null })
+
+        await server.open(config, getOpenOptions())
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1:54321')).toBe(false)
+
+        config.port = 54321
+
+        expect(server.socketAllowed.isTrustedOrigin('http://127.0.0.1:54321')).toBe(true)
+      })
+    })
   })
 
   describe('#setNetworkMode', () => {
@@ -1503,6 +1569,25 @@ describe('lib/server-base', () => {
       await server.open(config, getOpenOptions())
 
       const dispose = vi.spyOn(server._proxyRuntime.networkProxy, 'dispose')
+
+      await server.close()
+
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(server._networkProxy).toBeUndefined()
+      expect(server._proxyRuntime).toBeUndefined()
+    })
+
+    it('disposes the standing MITM NetworkProxy when open failed to listen', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.spyOn(server, '_listen').mockRejectedValue(portInUse)
+
+      await expect(server.open(config, getOpenOptions())).rejects.toBe(portInUse)
+
+      expect(server.isListening).toBe(false)
+
+      const runtime = server._proxyRuntime
+      const dispose = vi.spyOn(runtime.networkProxy, 'dispose')
 
       await server.close()
 

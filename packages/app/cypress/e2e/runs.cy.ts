@@ -309,8 +309,7 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
   })
 
   context('Runs - Create Project', () => {
-    // TODO: fix flaky test
-    it.skip('when a project is created, injects new projectId into the config file, and sends expected UTM params', () => {
+    it('when a project is created, injects new projectId into the config file, and sends expected UTM params', () => {
       cy.remoteGraphQLIntercept((obj) => {
         if (obj.operationName === 'SelectCloudProjectModal_CreateCloudProject_cloudProjectCreate') {
           obj.result.data!.cloudProjectCreate = {
@@ -332,7 +331,6 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
       cy.withCtx(async (ctx, o) => {
         o.sinon.spy(ctx.cloud, 'executeRemoteGraphQL')
 
-        //o.sinon.stub(ctx.lifecycleManager.git!, 'currentBranch').value('fakeBranch')
         const config = await ctx.project.getConfig()
 
         expect(config.projectId).to.not.equal('newProjectId')
@@ -341,7 +339,8 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
       moveToRunsPage()
       cy.findByText('Connect a Cypress Cloud project').click()
       cy.contains('button', 'Create project').click()
-      cy.findByText('This project is now connected to Cypress Cloud!', { timeout: 10000 }).scrollIntoView().should('be.visible')
+      cy.findByText('This project is now connected to Cypress Cloud!', { timeout: 10000 }).scrollIntoView()
+      cy.findByText('This project is now connected to Cypress Cloud!').should('be.visible')
 
       cy.withCtx(async (ctx) => {
         const config = await ctx.project.getConfig()
@@ -760,7 +759,8 @@ describe('App: Runs', { viewportWidth: 1200 }, () => {
           return obj.result
         })
 
-        cy.contains('button', 'Try again').click().should('not.exist')
+        cy.contains('button', 'Try again').click()
+        cy.contains('button', 'Try again').should('not.exist')
       })
     })
 

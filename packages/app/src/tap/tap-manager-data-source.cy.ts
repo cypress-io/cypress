@@ -2,7 +2,9 @@ import { tapManagerDataSource } from './tap-manager-data-source'
 import { useSnapshotStore } from '../runner/snapshot-store'
 import { useAutStore } from '../store'
 import type { AutIframe } from '../runner/aut-iframe'
+import { IframeModel } from '../runner/iframe-model'
 import type { AutSnapshot } from '../runner/iframe-model'
+import { createEventManager } from '../../cypress/component/support/ctSupport'
 
 describe('tap/tap-manager-data-source', () => {
   describe('getRunner', () => {
@@ -115,6 +117,33 @@ describe('tap/tap-manager-data-source', () => {
 
       expect(tapManagerDataSource.getSpecLoadError()).to.eq(LOAD_ERROR)
       expect(tapManagerDataSource.getScriptError()).to.eq(undefined)
+    })
+  })
+
+  describe('unpinSnapshot', () => {
+    let originalGetEventManager: typeof window.getEventManager
+
+    beforeEach(() => {
+      originalGetEventManager = window.getEventManager
+    })
+
+    afterEach(() => {
+      window.getEventManager = originalGetEventManager
+    })
+
+    it('answers once the app has put the live page back', async () => {
+      const liveDom = { name: 'live', body: { get: () => 'LIVE-BODY' }, htmlAttrs: {} }
+      const eventManager = createEventManager()
+      const restoreDom = cy.stub()
+      const model = new IframeModel(cy.stub().returns(liveDom), restoreDom, cy.stub(), () => true, eventManager, () => false)
+
+      model.listen()
+      window.getEventManager = (() => eventManager) as unknown as typeof window.getEventManager
+
+      eventManager.localBus.emit('pin:snapshot', { id: 'log-2', testId: 'r2', snapshots: [{ name: 'before' }, { name: 'after' }] } as unknown as AutSnapshot)
+      await tapManagerDataSource.unpinSnapshot()
+
+      expect(restoreDom).to.have.been.calledWith(liveDom)
     })
   })
 })

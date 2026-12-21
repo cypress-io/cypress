@@ -7,7 +7,8 @@ import dns from 'dns'
 import express from 'express'
 import http from 'http'
 import url from 'url'
-import zlibModule from 'zlib'
+import { promisify } from 'util'
+import zlib from 'zlib'
 import evilDns from 'evil-dns'
 import Promise from 'bluebird'
 import nock from 'nock'
@@ -26,6 +27,7 @@ import { cypressInternalLoopbackToken } from '../../lib/adapters/internal-routes
 import { SocketE2E } from '../../lib/socket-e2e'
 import * as config from '../../lib/config'
 import { ServerBase } from '../../lib/server-base'
+import type { Cfg } from '../../lib/project-base'
 import * as ensureUrl from '../../lib/util/ensure-url'
 import * as pluginsModule from '../../lib/plugins'
 import preprocessor from '../../lib/plugins/preprocessor'
@@ -33,10 +35,9 @@ import * as resolve from '../../lib/util/resolve'
 import { fs } from '../../lib/util/fs'
 import { cache } from '../../lib/cache'
 import { GracefulExit } from '../../lib/util/graceful-exit'
-import { createRoutes } from '../../lib/routes'
 import { clearCtx, getCtx, makeDataContext, setCtx } from '../../lib/makeDataContext'
 
-const zlib = Promise.promisifyAll(zlibModule)
+const gzipAsync = promisify(zlib.gzip)
 
 // `GracefulExit.resetForTesting` refuses to clear its singleton without this.
 const testGlobals = globalThis as { IS_TEST?: boolean }
@@ -47,6 +48,11 @@ const originalEnv = _.clone(process.env)
 
 // Per-test state shared between hooks and tests
 const t: Record<string, any> = {}
+
+interface SetupOptions {
+  projectRoot?: string
+  config?: Record<string, unknown>
+}
 
 const repoPackageJson = path.resolve(__dirname, '../../../../package.json')
 
@@ -122,7 +128,7 @@ describe('Routes', () => {
     ctx = getCtx()
     process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
-    vi.spyOn(ServerBase.prototype, 'reset').mockImplementation(() => {})
+    vi.spyOn(ServerBase.prototype, 'reset').mockImplementation(() => undefined)
     vi.spyOn(pluginsModule, 'has').mockReturnValue(false)
 
     // nock judges a proxied request by its target host, though it only reaches the local proxy
@@ -130,7 +136,7 @@ describe('Routes', () => {
 
     Fixtures.scaffold()
 
-    t.setup = async (initialUrl, obj = {}, spec, shouldCorrelatePreRequests = false) => {
+    t.setup = async (initialUrl: string | SetupOptions | null, obj: SetupOptions = {}, spec, shouldCorrelatePreRequests = false) => {
       if (_.isObject(initialUrl)) {
         obj = initialUrl
         initialUrl = null
@@ -175,16 +181,14 @@ describe('Routes', () => {
             options = {}
           }
 
-          _.defaults(options, {
+          return rp(_.defaults(options, {
             url: targetUrl,
             proxy: t.proxy,
             jar,
             simple: false,
             followRedirect: false,
             resolveWithFullResponse: true,
-          })
-
-          return rp(options)
+          }))
         }
 
         const open = () => {
@@ -195,13 +199,13 @@ describe('Routes', () => {
               httpsServer.start(8443),
 
               // and open our cypress server
-              (t.server = new ServerBase(cfg)),
+              // Safe because ServerBase reads the testing type from open()'s options, not from the config
+              (t.server = new ServerBase(cfg as unknown as Cfg)),
 
               t.server.open(cfg, {
                 SocketCtor: SocketE2E,
                 getSpec: () => spec,
                 getCurrentBrowser: () => null,
-                createRoutes,
                 testingType: 'e2e',
                 exit: false,
                 shouldCorrelatePreRequests: () => shouldCorrelatePreRequests,
@@ -581,6 +585,14 @@ describe('Routes', () => {
           baseUrl: 'http://www.foobar.com:8080',
         },
       })
+    })
+
+    it('serves the runner app at the runner\'s origin', async function () {
+      const res = await t.rp('http://cypress-runner.foobar.com:8080/__/')
+
+      expect(res.statusCode).toBe(200)
+      expect(res.body).not.toMatch(/This browser was not launched through Cypress\./)
+      expect(res.body).toMatch(/window.__Cypress__ = true/)
     })
 
     it('includes the privileged channel in the spec frame on the runner\'s origin', async function () {
@@ -1296,7 +1308,7 @@ describe('Routes', () => {
         const server = http.createServer(app)
 
         return Promise.fromCallback((cb) => {
-          return server.listen(12345, cb)
+          return server.listen(12345, () => cb(null))
         }).then(() => {
           return t.rp({
             url: 'http://localhost:12345',
@@ -2028,7 +2040,7 @@ describe('Routes', () => {
         .get('/login')
         .reply(200, 'foo', {
           'Content-Type': 'text/html',
-          'Content-Length': 123,
+          'Content-Length': '123',
         })
 
         return t.rp({
@@ -2432,7 +2444,7 @@ describe('Routes', () => {
           const match = /'nonce-([A-Za-z0-9+/]+={0,2})'/.exec(header)
 
           expect(match, `expected a nonce in CSP header "${header}"`).toEqual(expect.anything())
-          expect(header).toBe(buildExpected(match[1]))
+          expect(header).toBe(buildExpected(match?.[1]))
         }
 
         const cspHeaderWithNonceDirectives = `object-src 'none'; script-src-elem 'self'; script-src 'self' https://cdn.example.com; default-src 'self'`
@@ -2893,7 +2905,7 @@ describe('Routes', () => {
         const image = Fixtures.projectPath('e2e/static/javascript-logo.png')
 
         return Promise.all([
-          fs.statAsync(image).get('size'),
+          fs.statAsync(image).then((stats) => stats?.size),
           fs.readFileAsync(image, 'utf8'),
           t.setup('http://localhost:8881'),
         ])
@@ -2925,7 +2937,7 @@ describe('Routes', () => {
         const zipped = Fixtures.projectPath('e2e/static/javascript-logo.png.gz')
 
         return Promise.all([
-          fs.statAsync(image).get('size'),
+          fs.statAsync(image).then((stats) => stats?.size),
           fs.readFileAsync(image, 'utf8'),
           t.setup('http://localhost:8881'),
         ])
@@ -2964,7 +2976,7 @@ describe('Routes', () => {
         const font = Fixtures.projectPath('e2e/static/FiraSans-Regular.woff')
 
         return Promise.all([
-          fs.statAsync(font).get('size'),
+          fs.statAsync(font).then((stats) => stats?.size),
           fs.readFileAsync(font, 'utf8'),
           t.setup('http://localhost:8881'),
         ])
@@ -3767,7 +3779,7 @@ describe('Routes', () => {
 
           const response = `<html>${bytes}</html>`
 
-          return zlib.gzipAsync(response)
+          return gzipAsync(response)
           .then((resp) => {
             nock(t.server.remoteStates.current().origin)
             .get('/index.html')
@@ -3795,7 +3807,7 @@ describe('Routes', () => {
         it('handles multi-byte characters correctly on JS files', function () {
           const response = `0${Array(16 * 1024 * 2).fill('λφ').join('')}`
 
-          return zlib.gzipAsync(response)
+          return gzipAsync(response)
           .then((resp) => {
             nock(t.server.remoteStates.current().origin)
             .get('/index.js')
@@ -3821,7 +3833,7 @@ describe('Routes', () => {
         it('handles gzip responses that are slightly truncated', function () {
           const response = 'I am a gzipped response'
 
-          return zlib.gzipAsync(response)
+          return gzipAsync(response)
           .then((resp) => {
             nock(t.server.remoteStates.current().origin)
             .get('/app.js')
@@ -3848,7 +3860,7 @@ describe('Routes', () => {
         it('handles gzip responses that are slightly truncated when injecting', function () {
           const response = '<html>I am a gzipped response</html>'
 
-          return zlib.gzipAsync(response)
+          return gzipAsync(response)
           .then((resp) => {
             nock(t.server.remoteStates.current().origin)
             .get('/index.html')
@@ -3931,13 +3943,13 @@ describe('Routes', () => {
               'Content-Type': 'text/javascript',
             })
 
-            let reqTime = new Date()
+            let reqTime = Date.now()
 
             return t.rp('http://www.google.com/app.js')
             .then((res) => {
               expect(res.statusCode).toBe(200)
 
-              reqTime = new Date() - reqTime
+              reqTime = Date.now() - reqTime
 
               // shouldn't be more than 750ms
               expect(reqTime).toBeLessThan(750)
@@ -4101,7 +4113,7 @@ describe('Routes', () => {
       }
 
       describe('without injectDocumentDomain enabled', () => {
-        beforeEach(function () {
+        beforeEach(function (this: unknown) {
           t.setupProject = setupProject.bind(this)
 
           return t.setupProject({ fileServerFolder: 'dev' })
@@ -4230,7 +4242,7 @@ describe('Routes', () => {
       })
 
       describe('with config.injectDocumentDomain enabled', function () {
-        beforeEach(function () {
+        beforeEach(function (this: unknown) {
           injectDocumentDomain = true
           t.setupProject = setupProject.bind(this)
 
@@ -4564,7 +4576,7 @@ describe('Routes', () => {
     })
 
     describe('event source / server sent events / SSE', () => {
-      let onRequest = null
+      let onRequest: (req: http.IncomingMessage, res: http.ServerResponse) => void
 
       beforeEach(function () {
         onRequest = function () {}
@@ -4654,7 +4666,7 @@ describe('Routes', () => {
         Fixtures.scaffoldProject('e2e')
         .then(() => {
           t.httpSrv = http.createServer((req, res) => {
-            const { query } = url.parse(req.url, true)
+            const { query } = url.parse(req.url ?? '', true)
 
             if (_.has(query, 'chunked')) {
               res.setHeader('tranfer-encoding', 'chunked')
@@ -4833,7 +4845,10 @@ describe('Routes', () => {
         payload: { name: 'Brian' },
       })
       .reply(400, function (uri, requestBody) {
-        this.req.response.statusMessage = 'This is the custom status message'
+        // nock attaches the response to the request at runtime, but its types leave it out
+        if ('response' in this.req && this.req.response instanceof http.IncomingMessage) {
+          this.req.response.statusMessage = 'This is the custom status message'
+        }
 
         return {
           status: 400,

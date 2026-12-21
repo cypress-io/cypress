@@ -69,6 +69,7 @@ describe('src/cy/commands/querying/within', () => {
     it('does not change the subject', () => {
       const form = cy.$$('#by-name')
 
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#by-name').within(() => {}).then(($form) => {
         expect($form.get(0)).to.eq(form.get(0))
       })
@@ -77,6 +78,7 @@ describe('src/cy/commands/querying/within', () => {
     it('can be chained off an alias', () => {
       const form = cy.$$('#by-name')
 
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#by-name').as('nameForm')
       .within(() => {})
       .then(($form) => {
@@ -94,6 +96,7 @@ describe('src/cy/commands/querying/within', () => {
     it('can call child commands after within on the same subject', () => {
       const input = cy.$$('#by-name input:first')
 
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#by-name').within(() => {}).find('input:first').then(($input) => {
         expect($input.get(0)).to.eq(input.get(0))
       })
@@ -184,6 +187,7 @@ describe('src/cy/commands/querying/within', () => {
 
     // https://github.com/cypress-io/cypress/issues/4757
     it('subject is restored after within() call', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get('#wrapper').within(() => {
         cy.get('#upper').should('contain.text', 'New York')
       })
@@ -192,6 +196,7 @@ describe('src/cy/commands/querying/within', () => {
 
     // https://github.com/cypress-io/cypress/issues/5183
     it('contains() works after within() call', () => {
+      // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what within yields
       cy.get(`#wrapper`).within(() => cy.get(`#upper`)).should(`contain.text`, `New York`)
       cy.contains(`button`, `button`).should(`exist`)
     })
@@ -250,7 +255,9 @@ describe('src/cy/commands/querying/within', () => {
           this.hiddenLog = log
         })
 
-        cy.get('div:first').within({ log: false }, () => {}).then(function () {
+        cy.get('div:first').within({ log: false }, () => {})
+
+        cy.then(function () {
           const { lastLog, hiddenLog } = this
 
           expect(lastLog).to.be.undefined
@@ -264,7 +271,9 @@ describe('src/cy/commands/querying/within', () => {
           this.hiddenLog = log
         })
 
-        cy.get('div:first').within({ log: false }, () => {}).then(function () {
+        cy.get('div:first').within({ log: false }, () => {})
+
+        cy.then(function () {
           const { lastLog, hiddenLog } = this
 
           expect(lastLog).to.be.undefined
@@ -274,6 +283,7 @@ describe('src/cy/commands/querying/within', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const div = cy.$$('div:first')
 
@@ -292,7 +302,8 @@ describe('src/cy/commands/querying/within', () => {
 
       it('snapshots after clicking', () => {
         cy.get('div:first').within(() => {})
-        .then(function () {
+
+        cy.then(function () {
           const { lastLog } = this
 
           expect(lastLog.get('snapshots').length).to.eq(1)

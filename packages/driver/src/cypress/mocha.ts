@@ -108,7 +108,7 @@ export function calculateTestStatus (test: CypressTest, config?: NormalizedRetri
         //    stopIfAnyPassed is false OR
         //    stopIfAnyPassed is true and no tests have passed yet.
         // retry the test.
-        (config?.strategy === 'detect-flake-but-always-fail' && (!stopIfAnyPassed || stopIfAnyPassed && passingAttempts === 0))
+        (config?.strategy === 'detect-flake-but-always-fail' && (!stopIfAnyPassed || (stopIfAnyPassed && passingAttempts === 0)))
       )) {
       test.final = false
       shouldAttemptsContinue = true

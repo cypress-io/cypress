@@ -7,29 +7,31 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.get('#input').type('foo')
-    .should('have.value', 'foo')
+    cy.get('#input').should('have.value', 'foo')
   })
 
   it('.focus()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.get('#input').focus()
-    .should('be.focused')
+    cy.get('#input').should('be.focused')
   })
 
   it('.blur()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#input').type('foo').blur()
-    .should('not.be.focused')
+    cy.get('#input').type('foo')
+    cy.get('#input').blur()
+    cy.get('#input').should('not.be.focused')
   })
 
   it('.clear()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('#input')
-    .type('foo').should('have.value', 'foo')
-    .clear().should('have.value', '')
+    cy.get('#input').type('foo')
+    cy.get('#input').should('have.value', 'foo')
+    cy.get('#input').clear()
+    cy.get('#input').should('have.value', '')
   })
 
   // inline handlers stand in for listeners, since the spec can't attach any to the AUT's elements
@@ -68,30 +70,32 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
   it('.check()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get(':checkbox[name="colors"][value="blue"]')
-    .check().should('be.checked')
+    cy.get(':checkbox[name="colors"][value="blue"]').check()
+    cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
   })
 
   it('.uncheck()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get(':checkbox[name="colors"][value="blue"]')
-    .check().should('be.checked')
-    .uncheck().should('not.be.checked')
+    cy.get(':checkbox[name="colors"][value="blue"]').check()
+    cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
+    cy.get(':checkbox[name="colors"][value="blue"]').uncheck()
+    cy.get(':checkbox[name="colors"][value="blue"]').should('not.be.checked')
   })
 
   it('.select()', () => {
     cy.get('a[data-cy="dom-link"]').click()
 
-    cy.get('select[name="foods"]')
-    .select('Japanese').should('have.value', 'Japanese')
+    cy.get('select[name="foods"]').select('Japanese')
+    cy.get('select[name="foods"]').should('have.value', 'Japanese')
   })
 
   it('.scrollIntoView()', () => {
     cy.get('a[data-cy="scrolling-link"]').click()
 
     cy.get('#scroll-into-view-vertical').its('scrollTop').should('eq', 0)
-    cy.get('#scroll-into-view-vertical h5').scrollIntoView().should('be.visible')
+    cy.get('#scroll-into-view-vertical h5').scrollIntoView()
+    cy.get('#scroll-into-view-vertical h5').should('be.visible')
     cy.get('#scroll-into-view-vertical').its('scrollTop').should('be.greaterThan', 0)
   })
 
@@ -120,6 +124,39 @@ describe('experimental driver: actions in a cross-origin AUT', () => {
     cy.get('#basic').selectFile({ contents: '@foo', fileName: 'foo.txt' })
     cy.get('#basic').its('files.0.name').should('eq', 'foo.txt')
     cy.get('#basic').its('files.0.size').should('eq', 3)
+  })
+
+  context('an action that fails its checks', () => {
+    const timeout = 100
+    const failures: [string, (subject: Cypress.Chainable<JQuery<HTMLElement>>) => unknown, string][] = [
+      ['submit', (subject) => subject.submit({ timeout }), '`cy.submit()` can only be called on a `<form>`'],
+      ['trigger', (subject) => subject.trigger('mouseover', { timeout }), '`cy.trigger()` can only be called on a single element'],
+      ['blur', (subject) => subject.blur({ timeout }), '`cy.blur()` can only be called when there is a currently focused element'],
+    ]
+
+    for (const [name, act, message] of failures) {
+      it(`fails its own log with the error, for .${name}()`, (done) => {
+        const logs: Cypress.Log[] = []
+
+        cy.on('log:added', (attrs, log) => {
+          if (attrs.name === name) {
+            logs.push(log)
+          }
+        })
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include(message)
+          expect(logs).to.have.length(1)
+          expect(logs[0].get('state')).to.eq('failed')
+          expect(logs[0].get('error')).to.eq(err)
+
+          done()
+        })
+
+        cy.get('a[data-cy="dom-link"]').click()
+        act(cy.get<HTMLElement>(name === 'blur' ? '#input' : 'input'))
+      })
+    }
   })
 
   context('commands that read or navigate the AUT', () => {

@@ -203,21 +203,21 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **No Prettier** — Formatting is enforced entirely through ESLint. The `.prettierignore` excludes all files.
 - **Single quotes** — `'single'` quote style required for all JS/TS.
 - **No semicolons** — Enforced via ESLint (`semi: 'never'`).
-- **2-space indentation** — Standard across all JS/TS files.
+- **2-space indentation** — The convention across JS/TS files. ESLint doesn't check it there (`@stylistic/indent` is off), so match the surrounding code.
 - **Trailing commas** — Required in multiline contexts (`comma-dangle: 'always-multiline'`).
 - **No `var`** — `var` declarations are an ESLint error; use `const` or `let`.
 - **Template literals** — `prefer-template: 'error'` — no string concatenation.
 - **Object shorthand** — `object-shorthand: 'error'`.
 - **No `console`** — `no-console: 'error'`; use the logger utilities instead.
 - **TypeScript**: `strict: true` base, but `noImplicitAny: false` (implicit `any` allowed for pragmatic reasons).
-- **Type-only imports**: `importsNotUsedAsValues: "error"` — use `import type` for type-only imports.
+- **Type-only imports** — Use `import type` for type-only imports, as `@typescript-eslint/consistent-type-imports` requires.
 - **Call built-ins by their own name** — When a Node or browser built-in replaces a dependency, import it under its real name and call it directly (`stripVTControlCharacters(text)`), not aliased to the package it replaced (`stripVTControlCharacters as stripAnsi`). The alias reads as the old dependency and hides that the runtime now provides the behavior.
-- **Type guards over `as`** — Narrow with a type guard, an `asserts` function or an `in` check rather than an `as` assertion, and explain any assertion that remains with a "Safe because" comment. See [Type Assertions](./guides/typescript.md#type-assertions).
+- **No type assertions** — Don't write `x as T` or `<T>x`. Give values firm types instead: annotate the declaration, type the function's parameters and return value, add a generic, or fix the type where it's declared, and use an annotation or `satisfies` for a literal. Where a value's type is only known at runtime, narrow it with a type guard, an `asserts` function or an `in` check. `as const` is fine. Only when no type can express it, keep the assertion under `// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because <what guarantees the type>`. See [Type Assertions](./guides/typescript.md#type-assertions).
 - **Unused vars**: Unused variables and imports are errors. Unused function parameters and caught errors are allowed, since callbacks often have to accept arguments they ignore. In packages on the flat config, prefix a variable that exists only to be type-checked with `_`.
 - **No `.only` in tests** — `mocha/no-exclusive-tests: 'error'` (ESLint). Caught by `yarn lint` and by pre-commit ESLint (`lint-staged`). For intentional `.only` in fixtures or type samples, use `eslint-disable-next-line mocha/no-exclusive-tests` (with a short comment). In a Vitest spec, disable `vitest/no-focused-tests` instead: mocha's rules only apply where mocha runs the tests (see [`mochaConfig`](./packages/eslint-config/AGENTS.md#mochaconfig)).
 - **`.skip` requires a comment** — Must include `NOTE:`, `TODO:`, or `FIXME:` comment explaining why. In a workspace that spreads `vitestConfig`, a skip that has to stay also needs `eslint-disable-next-line vitest/no-disabled-tests` below that comment.
 - **Blank line before `return`** — Enforced via `padding-line-between-statements`.
-- **Sync FS calls** — Flagged with a warning (except `existsSync`); prefer async variants.
+- **Sync FS calls** — An error (except `existsSync`); use async variants. Tests, build scripts and the system-tests harness are exempt. Where shipped code needs a sync call, as a synchronous API like `getWindowSize()` does, add `eslint-disable-next-line no-restricted-syntax -- <reason>`.
 - **Regex performance** — Before adding or changing a regex, follow [Writing performant regular expressions](./guides/writing-performant-regular-expressions.md) and measure it with `yarn check-regex`.
 
 ### Code Comments

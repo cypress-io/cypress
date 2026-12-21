@@ -44,7 +44,7 @@ require(`@packages/server/lib/project-base`)
 type CypressConfig = { [key: string]: any }
 
 export type BrowserName = 'electron' | 'firefox' | 'chrome' | 'chrome-for-testing' | 'webkit'
-| '!electron' | '!chrome' | '!chrome-for-testing' | '!firefox' | '!webkit'
+  | '!electron' | '!chrome' | '!chrome-for-testing' | '!firefox' | '!webkit'
 
 export type ExecResult = {
   code: number | null
@@ -832,6 +832,7 @@ const systemTests = {
   snapshot,
 
   setup (options: SetupOptions = {}) {
+    /* eslint-disable mocha/no-root-hooks -- registers its hooks in the describe that calls it */
     beforeEach(async function () {
       Fixtures.remove()
 
@@ -866,6 +867,7 @@ const systemTests = {
         }
       }
     })
+    /* eslint-enable mocha/no-root-hooks */
   },
 
   options (ctx, options: ExecOptions) {
@@ -900,7 +902,7 @@ const systemTests = {
         }
 
         const specDir = options.specDir
-        || (options.testingType === 'component' ? '' : 'cypress/e2e')
+          || (options.testingType === 'component' ? '' : 'cypress/e2e')
 
         return path.join(projectPath, specDir, spec)
       })

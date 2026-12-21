@@ -210,6 +210,7 @@ declare global {
   }
 }
 
+/* eslint-disable mocha/no-root-hooks -- support file: applies to every spec */
 before(() => {
   cy.task('setCyInCyVariables', { 'e2e_launchpadPort': undefined }).then(() => {
     taskInternal('__internal__before', undefined).then(({ launchpadPort }) => {
@@ -232,6 +233,7 @@ afterEach(() => {
 after(() => {
   taskInternal('__internal__after', undefined)
 })
+/* eslint-enable mocha/no-root-hooks */
 
 function scaffoldProject (projectName: ProjectFixtureDir, options: { timeout?: number } = { timeout: SIXTY_SECONDS }) {
   return logInternal({ name: 'scaffoldProject', message: projectName }, () => {
@@ -464,9 +466,9 @@ function visitLaunchpad (options: { showWelcome?: boolean, spinnerTimeout?: numb
 function skipWelcome () {
   // click Continue on Welcome page
   // and wait for the button to disappear
-  return cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue')
-  .click()
-  .should('not.exist')
+  cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue').click()
+
+  return cy.contains('[data-cy="major-version-welcome-footer"] button', 'Continue').should('not.exist')
 }
 
 type UnwrapPromise<R> = R extends PromiseLike<infer U> ? U : R

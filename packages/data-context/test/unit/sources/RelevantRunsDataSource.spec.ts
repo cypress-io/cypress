@@ -141,14 +141,14 @@ describe('RelevantRunsDataSource', () => {
       const subValues: any[] = []
       const watchSubscription = async () => {
         for await (const value of subscription) {
-          //ignore the first undefined value
+          // ignore the first undefined value
           if (value) {
             subValues.push(value)
           }
         }
       }
 
-      //passing true to preserveSelectedRun to simulate being on the Debug page when this is called
+      // passing true to preserveSelectedRun to simulate being on the Debug page when this is called
 
       debug('first check with only one running run')
       await dataSource.checkRelevantRuns([FAKE_SHAS[0]], true)
@@ -222,14 +222,14 @@ describe('RelevantRunsDataSource', () => {
       const subValues: any[] = []
       const watchSubscription = async () => {
         for await (const value of subscription) {
-          //ignore the first undefined value
+          // ignore the first undefined value
           if (value) {
             subValues.push(value)
           }
         }
       }
 
-      //simulating being on page other than Debug so not passing preserveSelectedRun
+      // simulating being on page other than Debug so not passing preserveSelectedRun
 
       debug('first check with only one running run')
       await dataSource.checkRelevantRuns([FAKE_SHAS[0]])

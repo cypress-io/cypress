@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
+import Debug from 'debug'
 import path from 'path'
 import os from 'os'
 import type { Mock } from 'vitest'
@@ -206,7 +207,15 @@ describe('lib/cloud/protocol', () => {
     expect(cleanupStub).toHaveBeenCalledOnce()
   })
 
-  it('should be able to initialize a new spec', () => {
+  it.each([
+    { state: 'off', namespaces: '', verbose: undefined },
+    { state: 'on', namespaces: 'cypress-verbose:server:protocol', verbose: expect.any(Function) },
+  ])('should be able to initialize a new spec with verbose protocol debugging $state', ({ namespaces, verbose }) => {
+    const enabledNamespaces = Debug.disable()
+
+    Debug.enable(namespaces)
+    onTestFinished(() => Debug.enable(enabledNamespaces))
+
     vi.spyOn(protocol, 'beforeSpec').mockImplementation(() => {})
 
     ;(protocolManager as any)._errors = [
@@ -242,7 +251,7 @@ describe('lib/cloud/protocol', () => {
 
     expect(mockDatabase).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'protocol', 'instanceId.db'), {
       nativeBinding: path.join(path.dirname(require.resolve('better-sqlite3/package.json')), 'build', 'Release', 'better_sqlite3.node'),
-      verbose: expect.any(Function),
+      verbose,
     })
 
     expect(protocolManager['_instanceId']).toBe('instanceId')

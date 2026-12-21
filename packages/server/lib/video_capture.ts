@@ -164,7 +164,7 @@ export function start (options: StartOptions) {
 
     // the video's timeline begins at the first frame, so chapter timestamps must be measured from it
     if (writtenFramesCount === 1) {
-      startedVideoCapture = new Date
+      startedVideoCapture = new Date()
     }
 
     debugFrames('writing video frame')
@@ -202,7 +202,7 @@ export function start (options: StartOptions) {
       .on('start', (command) => {
         debug('capture started %o', { command })
 
-        startedVideoCapture = new Date
+        startedVideoCapture = new Date()
 
         return resolve({ cmd })
       }).on('codecData', (data) => {

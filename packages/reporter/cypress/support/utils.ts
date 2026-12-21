@@ -30,7 +30,8 @@ export const itHandlesFileOpening = ({ getRunner, selector, file, stackTrace = f
         cy.get(previousClickSelector).click()
       }
 
-      cy.get(selector).first().click().then(() => {
+      cy.get(selector).first().click()
+      cy.then(() => {
         expect(getRunner().emit).to.be.calledWith('open:file:unified')
       })
     })

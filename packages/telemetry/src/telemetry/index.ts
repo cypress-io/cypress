@@ -210,7 +210,7 @@ export class Telemetry implements TelemetryApi {
       span = this.tracer.startSpan(name, opts, ctx)
     }
 
-    //span keys must be unique, names do not.
+    // span keys must be unique, names do not.
     if (environment === 'development' && key && key in this.spans) {
       throw new Error(`Span key ${key} rejected. Span key already exists in spans map.`)
     }

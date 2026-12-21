@@ -8,7 +8,7 @@ import { SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions'
 import { OTLPTraceExporter } from './span-exporters/websocket-span-exporter'
 
-let telemetryInstance: TelemetryNoop | TelemetryClass = new TelemetryNoop
+let telemetryInstance: TelemetryNoop | TelemetryClass = new TelemetryNoop()
 
 /**
  * Initialize the telemetry singleton

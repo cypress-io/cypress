@@ -271,8 +271,7 @@ export const CypressEsm = (options?: CypressEsmOptions): Plugin => {
             attrs: {
               type: 'module',
             },
-            // eslint-disable-next-line no-restricted-syntax
-            children: fs.readFileSync(MODULE_CACHE_FILEPATH, 'utf-8'),
+            children: await fs.promises.readFile(MODULE_CACHE_FILEPATH, 'utf-8'),
           },
         ],
       }

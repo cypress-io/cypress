@@ -50,7 +50,8 @@ describe('test errors', () => {
     it('clicking prints to console', () => {
       const emit = cy.spy(runner, 'emit')
 
-      cy.get('.runnable-err-print').click().should(() => {
+      cy.get('.runnable-err-print').click()
+      cy.wrap(emit).should(() => {
         expect(emit).to.be.calledWith('runner:console:error')
 
         const err = emit.withArgs('runner:console:error').lastCall.args[1].err

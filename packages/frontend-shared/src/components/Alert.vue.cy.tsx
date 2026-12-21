@@ -40,7 +40,9 @@ const suffixIcon = () => <LoadingIcon data-cy="loading-icon" class="animate-spin
 describe('<Alert />', () => {
   describe('title', () => {
     it('can accept slot as title slot', () => {
-      cy.mount(() => (<Alert dismissible status="success"
+      cy.mount(() => (<Alert
+        dismissible
+        status="success"
       // @ts-expect-error - vSlots is a Vue JSX prop the component props do not declare
         vSlots={{
           title: alertRichTitle,
@@ -113,7 +115,8 @@ describe('<Alert />', () => {
       </Alert>))
       .get(alertBodySelector).should('be.visible')
       .get(alertHeaderSelector).click()
-      .get(alertBodySelector).should('be.visible')
+
+      cy.get(alertBodySelector).should('be.visible')
     })
 
     it('has a "dismiss" suffixIcon by default', () => {
@@ -137,8 +140,9 @@ describe('<Alert />', () => {
         <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}/>
       </div>))
 
-      cy.get(suffixIconSelector).focus().click()
-      .get(alertHeaderSelector).should('not.exist')
+      cy.get(suffixIconSelector).focus()
+      cy.get(suffixIconSelector).click()
+      cy.get(alertHeaderSelector).should('not.exist')
     })
 
     it('accepts a custom dismiss icon, via slot', () => {
@@ -187,7 +191,8 @@ describe('<Alert />', () => {
 
       cy.mount(<Alert collapsible title={alertTitle} modelValue={modelValue.value} {...methods}/>)
       cy.get(alertBodySelector).should('not.exist')
-      cy.get(alertHeaderSelector).click().get(alertBodySelector).should('not.exist')
+      cy.get(alertHeaderSelector).click()
+      cy.get(alertBodySelector).should('not.exist')
     })
   })
 
@@ -238,7 +243,8 @@ describe('<Alert />', () => {
             icon-classes="icon-dark-orange-400 w-[16px] h-[16px]"
           >
               Nothing good is happening here!</Alert>
-          <Alert icon={CoffeeIcon}
+          <Alert
+            icon={CoffeeIcon}
             dismissible
             status="error"
             modelValue={modelValue.value}

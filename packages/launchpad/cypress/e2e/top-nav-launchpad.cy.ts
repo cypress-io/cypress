@@ -6,11 +6,11 @@ const pkg = require('@packages/root')
 
 const headerBarId = 'header-bar-content'
 
-beforeEach(() => {
-  cy.clock(Date.UTC(2021, 9, 30), ['Date'])
-})
-
 describe('Launchpad Top Nav Workflows', () => {
+  beforeEach(() => {
+    cy.clock(Date.UTC(2021, 9, 30), ['Date'])
+  })
+
   context('Page Name', () => {
     it('shows the current page name in the top nav', () => {
       cy.scaffoldProject('launchpad')
@@ -178,7 +178,8 @@ describe('Launchpad Top Nav Workflows', () => {
       })
 
       it('shows popover with additional doc links', () => {
-        cy.get('@docsButton').click().should('have.attr', 'aria-expanded', 'true')
+        cy.get('@docsButton').click()
+        cy.findByTestId(headerBarId).getByRole('button', { name: 'Docs' }).should('have.attr', 'aria-expanded', 'true')
 
         cy.getByRole('heading', { name: 'Getting started' }).filter('h2')
         cy.getByRole('heading', { name: 'References' }).filter('h2')

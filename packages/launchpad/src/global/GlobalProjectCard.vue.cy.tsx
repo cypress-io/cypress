@@ -15,7 +15,8 @@ describe('<GlobalProjectCard />', () => {
     cy.mountFragment(GlobalProjectCardFragmentDoc, {
       render: (gqlValue) => (
         <div class="p-12 overflow-auto resize-x max-w-[600px]">
-          <GlobalProjectCard gql={gqlValue}
+          <GlobalProjectCard
+            gql={gqlValue}
             onOpenInIDE={openInIDESpy}
             onOpenInFinder={openInFinderSpy}
             onRemoveProject={removeProjectSpy}
@@ -40,27 +41,24 @@ describe('<GlobalProjectCard />', () => {
     })
 
     it('emits openInIDE with path value on click', () => {
-      cy.contains('Open in IDE')
-      .click()
-      .get('@openInIDESpy')
+      cy.contains('Open in IDE').click()
+      cy.get('@openInIDESpy')
       .should('have.been.calledOnceWith', defaultPath)
       .get(menuSelector)
       .should('not.exist')
     })
 
     it('emits openInFinder with path value on click', () => {
-      cy.contains('Open in Finder')
-      .click()
-      .get('@openInFinderSpy')
+      cy.contains('Open in Finder').click()
+      cy.get('@openInFinderSpy')
       .should('have.been.calledOnceWith', defaultPath)
       .get(menuSelector)
       .should('not.exist')
     })
 
     it('emits removeProject with path value on click', () => {
-      cy.contains('Remove project')
-      .click()
-      .get('@removeProjectSpy')
+      cy.contains('Remove project').click()
+      cy.get('@removeProjectSpy')
       .should('have.been.calledOnceWith', defaultPath)
       .get(menuSelector)
       .should('not.exist')
@@ -68,9 +66,8 @@ describe('<GlobalProjectCard />', () => {
 
     describe('dismiss', () => {
       it('opens project when card is clicked on while menu is open', () => {
-        cy.get(projectCardSelector)
-        .click()
-        .get('@setCurrentProjectSpy')
+        cy.get(projectCardSelector).click()
+        cy.get('@setCurrentProjectSpy')
         .should('have.been.calledOnceWith', defaultPath)
       })
 
@@ -78,20 +75,20 @@ describe('<GlobalProjectCard />', () => {
         cy.get('@openMenuButton')
         .should('be.visible')
         .click()
-        .get('@setCurrentProjectSpy')
+
+        cy.get('@setCurrentProjectSpy')
         .should('not.have.been.called')
       })
 
       it('dismisses when escape is pressed', () => {
         cy.get('body').type('{esc}')
-        .get(menuSelector)
+        cy.get(menuSelector)
         .should('not.exist')
       })
 
       it('dismisses when clicking off the menu', () => {
-        cy.get('body')
-        .click(0, 0)
-        .get(menuSelector)
+        cy.get('body').click(0, 0)
+        cy.get(menuSelector)
         .should('not.exist')
       })
     })

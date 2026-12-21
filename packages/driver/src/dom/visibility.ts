@@ -169,8 +169,8 @@ const elHasNoEffectiveWidthOrHeight = ($el: JQuery) => {
   // short-circuit and read it only when the zero-length/transform-none
   // branch needs it.
   return (isZeroLengthAndTransformNone(width, height, transform) && !el.textContent?.trim().length) ||
-  isZeroLengthAndOverflowHidden(width, height, elHasOverflowHidden($el)) ||
-  (el.getClientRects().length <= 0)
+    isZeroLengthAndOverflowHidden(width, height, elHasOverflowHidden($el)) ||
+    (el.getClientRects().length <= 0)
 }
 
 const isZeroLengthAndTransformNone = (width, height, transform) => {
@@ -243,8 +243,8 @@ const elHasPositionAbsolute = ($el: JQuery<HTMLElement>) => {
 
 const elHasClippableOverflow = function ($el) {
   return OVERFLOW_PROPS.includes($el.css('overflow')) ||
-          OVERFLOW_PROPS.includes($el.css('overflow-y')) ||
-            OVERFLOW_PROPS.includes($el.css('overflow-x'))
+    OVERFLOW_PROPS.includes($el.css('overflow-y')) ||
+    OVERFLOW_PROPS.includes($el.css('overflow-x'))
 }
 
 const canClipContent = function ($el: JQuery<HTMLElement>, $ancestor: JQuery<HTMLElement>) {
@@ -523,7 +523,6 @@ const parentHasOpacityZero = function ($el) {
   return parentHasOpacityZero($el.parent())
 }
 
-/* eslint-disable no-cond-assign */
 export const getReasonIsHidden = function (elOrJquery, options = { checkOpacity: true }) {
   // TODO: need to add in the reason an element
   // is hidden when its fixed position and its
@@ -586,19 +585,25 @@ export const getReasonIsHidden = function (elOrJquery, options = { checkOpacity:
     return `This element \`${node}\` is not visible because it has CSS property: \`display: none\``
   }
 
-  if ($parent = parentHasDisplayNone(getParent($el))) {
+  $parent = parentHasDisplayNone(getParent($el))
+
+  if ($parent) {
     parentNode = stringifyElement($parent, 'short')
 
     return `This element \`${node}\` is not visible because its parent \`${parentNode}\` has CSS property: \`display: none\``
   }
 
-  if ($parent = parentHasVisibilityHidden(getParent($el))) {
+  $parent = parentHasVisibilityHidden(getParent($el))
+
+  if ($parent) {
     parentNode = stringifyElement($parent, 'short')
 
     return `This element \`${node}\` is not visible because its parent \`${parentNode}\` has CSS property: \`visibility: hidden\``
   }
 
-  if ($parent = parentHasVisibilityCollapse(getParent($el))) {
+  $parent = parentHasVisibilityCollapse(getParent($el))
+
+  if ($parent) {
     parentNode = stringifyElement($parent, 'short')
 
     return `This element \`${node}\` is not visible because its parent \`${parentNode}\` has CSS property: \`visibility: collapse\``
@@ -620,7 +625,9 @@ export const getReasonIsHidden = function (elOrJquery, options = { checkOpacity:
     return `This element \`${node}\` is not visible because it has CSS property: \`opacity: 0\``
   }
 
-  if (($parent = parentHasOpacityZero($el.parent())) && options.checkOpacity) {
+  $parent = parentHasOpacityZero($el.parent())
+
+  if ($parent && options.checkOpacity) {
     parentNode = stringifyElement($parent, 'short')
 
     return `This element \`${node}\` is not visible because its parent \`${parentNode}\` has CSS property: \`opacity: 0\``
@@ -640,7 +647,9 @@ export const getReasonIsHidden = function (elOrJquery, options = { checkOpacity:
     return `This element \`${node}\` is not visible because it is rotated and its backface is hidden.`
   }
 
-  if ($parent = parentHasNoClientWidthOrHeightAndOverflowHidden(getParent($el))) {
+  $parent = parentHasNoClientWidthOrHeightAndOverflowHidden(getParent($el))
+
+  if ($parent) {
     parentNode = stringifyElement($parent, 'short')
     const width = elClientWidth($parent)
     const height = elClientHeight($parent)
@@ -667,7 +676,6 @@ export const getReasonIsHidden = function (elOrJquery, options = { checkOpacity:
 
   return `This element \`${node}\` is not visible.`
 }
-/* eslint-enable no-cond-assign */
 
 export default {
   isVisible,

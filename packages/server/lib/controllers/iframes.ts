@@ -31,6 +31,7 @@ interface IFramesController {
 interface E2E extends IFramesController {
   remoteStates: RemoteStates
   getSpec: () => FoundSpec | null
+  getRemoteRunnerOrigin: () => string | undefined
 }
 
 interface CT extends IFramesController {
@@ -38,7 +39,7 @@ interface CT extends IFramesController {
 }
 
 export const iframesController = {
-  e2e: async ({ getSpec, remoteStates, config }: E2E, req: Request, res: Response) => {
+  e2e: async ({ getSpec, remoteStates, config, getRemoteRunnerOrigin }: E2E, req: Request, res: Response) => {
     const extraOptions = {
       specType: 'integration',
     }
@@ -54,7 +55,7 @@ export const iframesController = {
     // https://github.com/cypress-io/cypress/issues/20147
     res.setHeader('Origin-Agent-Cluster', '?0')
 
-    await files.handleIframe(req, res, config, remoteStates, extraOptions)
+    await files.handleIframe(req, res, config, remoteStates, getRemoteRunnerOrigin(), extraOptions)
   },
 
   component: ({ config, nodeProxy }: CT, req: Request, res: Response) => {

@@ -67,13 +67,13 @@ describe('src/cy/commands/navigation', () => {
     })
 
     it('removes window:load listeners', () => {
-      const listeners = cy.listeners('window:load')
+      const listeners = cy.listeners('driver:window:load')
 
-      const winLoad = cy.spy(cy, 'once').withArgs('window:load')
+      const winLoad = cy.spy(cy, 'once').withArgs('driver:window:load')
 
       cy.reload().then(() => {
         expect(winLoad).to.be.calledOnce
-        expect(cy.listeners('window:load')).to.deep.eq(listeners)
+        expect(cy.listeners('driver:window:load')).to.deep.eq(listeners)
       })
     })
 

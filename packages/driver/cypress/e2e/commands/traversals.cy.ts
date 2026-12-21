@@ -105,6 +105,7 @@ describe('src/cy/commands/traversals', () => {
           cy.get('#list')[name](arg)
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('returns no elements', (done) => {
           const errIncludes = (el, node) => {
             cy.on('fail', (err) => {
@@ -146,6 +147,7 @@ describe('src/cy/commands/traversals', () => {
           })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('logs immediately before resolving', (done) => {
           cy.on('log:added', (attrs, log) => {
             if (log.get('name') === name) {

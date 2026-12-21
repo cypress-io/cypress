@@ -1215,7 +1215,7 @@ describe('src/cy/commands/connectors', () => {
         cy.wrap({ '0': 'whoa' }).its(0).should('eq', 'whoa')
 
         // eslint-disable-next-line no-sparse-arrays
-        cy.wrap([/*empty*/, 'spooky']).its(0).should('not.exist')
+        cy.wrap([/* empty */, 'spooky']).its(0).should('not.exist')
       })
 
       it('reduces into dot separated values', () => {
@@ -1448,6 +1448,7 @@ describe('src/cy/commands/connectors', () => {
           })
         })
 
+        // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
         it('logs immediately before resolving', (done) => {
           cy.on('log:added', (attrs, log) => {
             if (log.get('name') === 'its') {
@@ -1732,7 +1733,7 @@ describe('src/cy/commands/connectors', () => {
           cy.wrap(obj).its('foo.bar.baz.fizz')
         });
 
-        [null/*, undefined*/].forEach((val) => {
+        [null/* , undefined */].forEach((val) => {
           it(`throws on traversed '${val}' subject`, (done) => {
             cy.on('fail', (err) => {
               expect(err.message).to.include(`Timed out retrying after 100ms: \`cy.its()\` errored because the property: \`a.b\` returned a \`${val}\` value.`)
@@ -1898,7 +1899,9 @@ describe('src/cy/commands/connectors', () => {
 
         cy.get('#dom').each(() => {
           return count += 1
-        }).then(() => {
+        })
+
+        cy.then(() => {
           expect(count).to.eq(1)
         })
       })
@@ -1910,6 +1913,7 @@ describe('src/cy/commands/connectors', () => {
 
         expect($lis).to.have.length(3)
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
         cy.get('#list li').each(($li, i, arr) => {
           expect(i).to.eq(count)
           count += 1
@@ -1935,7 +1939,9 @@ describe('src/cy/commands/connectors', () => {
               resolve()
             }, 20)
           })
-        }).then(($lis) => {
+        })
+
+        cy.then(() => {
           expect(count).to.eq(3)
           expect(new Date().getTime() - start.getTime()).to.be.gt(60)
         })
@@ -1945,6 +1951,7 @@ describe('src/cy/commands/connectors', () => {
         let count = 0
         const arr = [1, 2, 3]
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
         cy.wrap(arr).each((num, i, a) => {
           expect(a).to.eq(arr)
           expect(i).to.eq(count)
@@ -1968,7 +1975,8 @@ describe('src/cy/commands/connectors', () => {
         fn = cy.spy(fn)
 
         cy.wrap(arr).each(fn)
-        .then((a) => {
+
+        cy.then(() => {
           expect(fn).to.be.calledTwice
         })
       })
@@ -1976,7 +1984,9 @@ describe('src/cy/commands/connectors', () => {
       it('works when the "each" is nested', () => {
         let count = 0
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
         cy.get('#list li').each(($li, i, arr) => {
+          // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
           cy.wrap($li).parent().siblings('#asdf').find('li').each(($li2, i2, arr2) => {
             return count += 1
           }).then(($lis) => {
@@ -1995,7 +2005,9 @@ describe('src/cy/commands/connectors', () => {
 
         cy.get('div:first').each(($div) => {
           return count += 1
-        }).then(() => {
+        })
+
+        cy.then(() => {
           expect(count).to.eq(1)
         })
       })

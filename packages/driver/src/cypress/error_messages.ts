@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import $ from 'jquery'
 import { stripIndent } from 'common-tags'
 import capitalize from 'underscore.string/capitalize'
 import $stackUtils from './stack_utils'
@@ -117,7 +118,11 @@ const locatorMisuseAdvice = (kind: string, name: string, group: string) => {
           cy.wrap($el).should('have.length', 3)
           cy.wrap($el).eq(0).click()
           cy.wrap($el).eq(0).its('scrollWidth').should('be.gt', 100)
-          cy.wrap($el).eq(0).invoke('toDataURL')`
+          cy.wrap($el).eq(0).invoke('toDataURL')
+
+        To stub or spy on an element's method, do it on the prototype the element inherits it from:
+
+          cy.window().its('HTMLElement.prototype').then((proto) => cy.stub(proto, 'focus'))`
     case 'read':
       return stripIndent`
         Read the element's property in the AUT with \`.its()\`, or assert on it with \`.should()\`:
@@ -566,6 +571,18 @@ export default {
     },
   },
 
+  evaluate: {
+    invalid_argument: `${cmd('evaluate')} must be passed a callback function, optionally after an options object.`,
+    invalid_subject: `${cmd('evaluate')} can only be chained off elements, a document or a window from the AUT, such as what ${cmd('get')}, ${cmd('document')} or ${cmd('window')} yields. Start a new chain with ${cmd('evaluate')} and pass values in through the \`args\` option.`,
+    returned_elements: `The ${cmd('evaluate')} callback returned an element, which can't be sent to the test. Return a value read from it instead, such as its text or a property, or find it with ${cmd('get')}.`,
+    callback_threw: ({ name, message }) => `The ${cmd('evaluate')} callback threw an error in the AUT:\n\n> ${name ? `${name}: ` : ''}${message}`,
+    result_too_large: `The ${cmd('evaluate')} callback returned a value larger than {{limit}} characters of JSON, which is too large to send to the test. Return only the part of it you need, such as one entry of a store rather than the whole store.`,
+    missing_property: `The subject of ${cmd('evaluate')} doesn't exist: \`{{path}}\` is \`{{value}}\` in the AUT.`,
+    unreadable_property: `The subject of ${cmd('evaluate')} can't be read: reading \`{{path}}\` in the AUT threw:\n\n> {{message}}`,
+    awaiting_callback: `${cmd('evaluate')} is waiting for its callback to finish in the AUT. If the callback returns a promise, the promise hasn't settled.`,
+    invalid_option_timeout: `${cmd('evaluate')} only accepts a \`number\` for its \`timeout\` option. You passed: \`{{timeout}}\``,
+  },
+
   end: {
     removed: {
       message: `${cmd('end')} was removed in Cypress version 16.0.0. A Cypress chain is already terminated when the next \`cy.<command>()\` starts a new chain, so \`.end()\` calls can be removed.`,
@@ -742,6 +759,13 @@ export default {
       role_with_whitespace: `${cmd('getByRole')} was passed the role \`{{role}}\`, but a role is a single word with no spaces, such as \`'button'\`. Query one role at a time.`,
       no_native_element: `${cmd('getByRole')} was passed \`native: true\`, but HTML has no native element with the role \`{{role}}\`, so only a \`role\` attribute can give an element that role. Remove \`native: true\` to find it.`,
       native_hint: 'Some elements have the role "{{role}}" only through a `role` attribute, so they were skipped. The native elements for this role are: {{tags}}. To include elements with a `role` attribute, pass `{ native: false }`.',
+    },
+
+    getByText: {
+      docsUrl: 'https://on.cypress.io/getbytext',
+      invalid_text: `${cmd('getByText')} requires the text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
+      option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
+      split_text_hint: 'The text is on the page, but split across more than one element, such as a `<b>` inside a `<button>`. `cy.getByText()` matches the text of one element at a time, not counting the text of its children. To match text across elements, use `cy.contains()`.',
     },
   },
 
@@ -1323,6 +1347,15 @@ export default {
     },
   },
 
+  on_page: {
+    experimental_driver_only ({ on }) {
+      return `\`${on}.onPage\` is only available with the experimental driver. Use \`${on}.on('window:before:load', fn)\` or \`${on}.on('window:load', fn)\` instead, or start Cypress with \`CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER=1\`.`
+    },
+    invalid_arguments ({ event }) {
+      return `\`onPage\` takes \`'window:before:load'\` or \`'window:load'\`, an optional \`{ args }\` object and a handler, as in \`cy.onPage('window:before:load', { args }, (win, args) => {})\`. It was called with the event \`${event}\`.`
+    },
+  },
+
   origin: {
     docsUrl: 'https://on.cypress.io/origin',
     invalid_url_argument: {
@@ -1505,6 +1538,11 @@ export default {
       `,
       docsUrl: 'https://on.cypress.io/proxy-configuration',
     },
+    promptExperimentalDriverUnsupported: stripIndent`\
+      \`cy.prompt\` is currently not supported with the experimental driver, but will be supported in a future release.
+
+      To use \`cy.prompt\`, use the legacy driver.
+    `,
   },
 
   reload: {
@@ -1861,9 +1899,133 @@ export default {
     },
     confirm_answered: `A \`window:confirm\` handler returned \`false\`, but with the experimental driver the confirm \`{{message}}\` was already accepted. Stub it instead: \`cy.window().then((win) => cy.stub(win, 'confirm').returns(false))\`.`,
     stub_not_applied: `Cypress could not apply \`{{method}}\` in the AUT: {{message}}`,
+    stub_missing_owner: `Cypress could not apply \`{{method}}\` in the AUT: \`window.{{path}}\` doesn't exist in the current page. To stub an object the page creates as it loads, create the stub before ${cmd('visit')}, which installs it once the page creates the object.`,
+    stub_missing_method: `Cypress could not apply \`{{method}}\` in the AUT: \`window.{{path}}\` doesn't exist in the current page, so there's no method to stub.`,
+    stub_unreachable_target ({ cmd: command, kind }) {
+      const what = {
+        element: 'an element locator',
+        document: 'a document locator',
+        value: 'a value read from the AUT, which is a copy of it',
+      }[kind]
+
+      return stripIndent`
+        ${cmd(command)} can't replace a method on ${what} when the experimental driver is enabled, since the AUT is cross-origin to the test. It only reaches the AUT through a path from ${cmd('window')}.
+
+        Stub the object through that path, or stub the prototype that provides the method:
+
+          cy.window().its('document').then((doc) => cy.${command}(doc, 'execCommand'))
+          cy.window().its('HTMLElement.prototype').then((proto) => cy.${command}(proto, 'focus'))`
+    },
+    window_assignment ({ prop }) {
+      return stripIndent`
+        Only a stub or spy from \`cy.stub()\` or \`cy.spy()\` can be assigned to a window locator, as in \`win.${prop} = cy.stub()\`, when the experimental driver is enabled. The AUT's window is cross-origin to the test, so other values can't be set on it from here.
+
+        To give the page a value, pass it with ${cmd('visit')}'s \`args\` option and set it in \`onBeforeLoad\`:
+
+          cy.visit('/', { args: { ${prop}: value }, onBeforeLoad (win, args) { win.${prop} = args.${prop} } })`
+    },
+    stub_fake_reference_error ({ method, name, error }) {
+      return stripIndent`
+        ${error}
+
+        The \`callsFake\` function for \`${method}\` runs inside the AUT when the experimental driver is enabled, so it can't use \`${name}\` if that's a variable from the test. Instead:
+
+          - Return static data with \`.returns()\`, \`.resolves()\` or \`.withArgs(x).returns(y)\`.
+          - Read the calls from the stub or its alias, with \`callCount\` and \`args\`, rather than recording them in a variable.
+          - Pass data with ${cmd('visit')}'s \`args\` option, set it on the window in \`onBeforeLoad\`, and read it from \`window\` in the fake.
+          - Call the original method with \`.callThrough()\`.`
+    },
     visit_before_load_did_not_run: `${cmd('visit')} could not run its \`onBeforeLoad\` callback in the page before it loaded.`,
+    serialized_callback_reference_error ({ callback, error }) {
+      return stripIndent`
+        ${error}
+
+        ${callback} ran inside the AUT when the experimental driver is enabled, so it can't use variables from the test. If the missing name is one of them, pass its value in with the \`args\` option and read it from the callback's second argument.
+
+        To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
+    },
+    cy_in_serialized_callback ({ callback }) {
+      return `${callback} ran inside the AUT when the experimental driver is enabled, so it can't use \`cy\`. To stub or spy on the AUT's window, create the stub before ${cmd('visit')} with \`cy.window().then((win) => cy.stub(win, 'fetch'))\`.`
+    },
+    page_event_listener ({ event }) {
+      return `\`${event}\` handlers can't be added with \`on\` when the experimental driver is enabled, because the test can't read the AUT's window. Use \`cy.onPage('${event}', { args }, (win, args) => {})\`, which runs the handler inside the AUT, or \`Cypress.onPage\` for one that lasts the spec.`
+    },
+    page_handler_args ({ event }) {
+      return `The \`args\` of a \`${event}\` handler are sent to the AUT as JSON when the experimental driver is enabled, so they can only hold strings, numbers, booleans, \`null\`, arrays and plain objects, with no cycles.`
+    },
+    page_handlers_not_sent ({ error }) {
+      return `Cypress couldn't add the test's \`window:before:load\` handlers to the AUT, so they wouldn't run on its next page load:\n\n${error}`
+    },
+    page_load_handler_timeout ({ timeout }) {
+      return `A \`window:load\` handler didn't finish within the \`pageLoadTimeout\` of ${timeout}ms. A handler that returns a promise holds up the page load until it settles.`
+    },
     unsupported_argument ({ cmd: command }) {
       return `${cmd(command)} only takes arguments that can be sent to the AUT as JSON, such as selectors, numbers and plain objects, when the experimental driver is enabled, since it runs there.`
+    },
+    function_argument ({ cmd: command }) {
+      return stripIndent`
+        ${cmd(command)} can't take a function argument when the experimental driver is enabled, since it runs in the AUT and a function can't be sent there.
+
+        To narrow the elements, chain a query such as ${cmd('filter')} or ${cmd('find')}. To run your own code, use ${cmd('evaluate')}, which runs it in the AUT's page and yields what it returns:
+
+          cy.get('li').evaluate((items) => items.filter((item) => item.textContent.includes('Ada')).length)`
+    },
+    document_cookie ({ cmd: command }) {
+      return `${cmd(command)} can't read \`cookie\` from a document locator when the experimental driver is enabled. It reads the document in an isolated world, which doesn't see how Cypress gives a cross-origin AUT its cookies, so the value can differ from the \`document.cookie\` the page's own code sees. Read cookies with ${cmd('getCookie')} or ${cmd('getCookies')}, and change them with ${cmd('setCookie')} or ${cmd('clearCookie')}.`
+    },
+    isolated_property ({ cmd: command, path, missing }) {
+      return stripIndent`
+        ${cmd(command)} found no \`${missing}\` on the element while reading \`${path}\`. Check the property's name. If it's one the app sets, such as a framework's \`__vue_app__\` or a custom element's class property, ${cmd(command)} can't see it: with the experimental driver enabled, it reads elements in an isolated world, which shares the AUT's DOM but not its JavaScript, so it only sees built-in properties such as \`value\`, \`checked\` and \`dataset\`.
+
+        To read a property the app sets, use ${cmd('evaluate')}, which runs in the AUT's page:
+
+          cy.get('#app').evaluate(([el]) => el.__vue_app__.config.globalProperties.$store.state.user)`
+    },
+    jquery_method ({ method, args, index, target }) {
+      const [first, second] = args
+      const name = typeof first === 'string' ? first : undefined
+      // a string becomes a single-quoted literal, escaped as JSON escapes it: `O'Brien` becomes `'O\'Brien'`
+      const quote = (value: unknown) => typeof value === 'string' ? `'${JSON.stringify(value).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, '\\\'')}'` : JSON.stringify(value)
+      const path = (property: string) => quote(`${index === undefined ? '' : `${index}.`}${property}`)
+      const member = (base: string, property: string) => /^[A-Z_$][\w$]*$/i.test(property) ? `${base}.${property}` : `${base}[${quote(property)}]`
+      // jQuery maps attribute-style names to properties (`readonly` to `readOnly`), turns a dashed style name into the
+      // camelCase one a style declaration takes (`-webkit-transform` to `WebkitTransform`), and adds `px` to a number
+      // for a style that isn't unitless
+      // `propFix` is public on jQuery but missing from its types
+      const propName = (property: string): string => _.get($, ['propFix', property], property)
+      const isCustomStyle = (style: string) => style.startsWith('--')
+      const camelStyle = (style: string) => style.replace(/^-ms-/, 'ms-').replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase())
+      const styleValue = (style: string, value: unknown) => typeof value === 'number' && !isCustomStyle(style) && !$.cssNumber[camelStyle(style)] ? `${value}px` : value
+      const readStyle = (style: string) => isCustomStyle(style) ? `getComputedStyle(${target}).getPropertyValue(${quote(style)})` : member(`getComputedStyle(${target})`, camelStyle(style))
+      const evaluateSetter = (statements: string[]) => `To set it, use ${cmd('evaluate')}, as in \`.evaluate((elements) => { ${statements.join('; ')} })\`.`
+      const entries: [string, unknown][] = _.isPlainObject(first) ? Object.entries(first as object) : name === undefined ? [] : [[name, second]]
+      const toSetters = (toStatement: (key: string, value: unknown) => string) => entries.length ? evaluateSetter(entries.map(([key, value]) => toStatement(key, value))) : undefined
+      // jQuery's own signatures: `val`, `text` and `html` set with one argument, `prop`, `attr` and `css` with two or an object
+      const isSetter = ['val', 'text', 'html'].includes(method) ? args.length > 0 : ['prop', 'attr', 'css'].includes(method) && (args.length > 1 || _.isPlainObject(first))
+      const setters = {
+        val: () => evaluateSetter([`${target}.value = ${quote(first)}`]),
+        text: () => evaluateSetter([`${target}.textContent = ${quote(first)}`]),
+        html: () => evaluateSetter([`${target}.innerHTML = ${quote(first)}`]),
+        prop: () => toSetters((key, value) => `${member(target, propName(key))} = ${quote(value)}`),
+        attr: () => name === undefined ? toSetters((key, value) => `${target}.setAttribute(${quote(key)}, ${quote(value)})`) : `To set an attribute, use \`.invoke(${path('setAttribute')}, ${quote(name)}, ${quote(second)})\`.`,
+        css: () => toSetters((key, value) => isCustomStyle(key) ? `${target}.style.setProperty(${quote(key)}, ${quote(value)})` : `${member(`${target}.style`, camelStyle(key))} = ${quote(styleValue(key, value))}`),
+      }
+      const getters = {
+        val: () => `To read its value, use \`.its(${path('value')})\`.`,
+        text: () => `To read its text, use \`.its(${path('textContent')})\`.`,
+        html: () => `To read its HTML, use \`.its(${path('innerHTML')})\`.`,
+        prop: () => `To read a property, use \`.its(${path(propName(name ?? 'value'))})\`.`,
+        attr: () => `To read an attribute, use \`.invoke(${path('getAttribute')}, ${quote(name ?? 'id')})\`.`,
+        css: () => `To read a style, use ${cmd('evaluate')}, as in \`.evaluate((elements) => ${readStyle(name ?? 'color')})\`.`,
+      }
+      const replacement = (isSetter ? setters : getters)[method]?.() ?? `Read the element's properties with \`.its()\`, or call its own methods, as in \`.invoke(${path('getAttribute')}, 'id')\`.`
+
+      return stripIndent`
+        ${cmd('invoke')} calls \`${method}\` on the element itself when the experimental driver is enabled, not on a jQuery object, and found no \`${method}\` method on it. ${replacement}
+
+        If the app defines \`${method}\` on the element, as a component or custom element might, ${cmd('invoke')} can't see it, since it reads elements in an isolated world that shares the AUT's DOM but not its JavaScript. Call it with ${cmd('evaluate')}, which runs in the AUT's page:
+
+          .evaluate((elements) => ${target}.${method}())`
     },
     awaiting_aut ({ cmd: command }) {
       return `${cmd(command)} is waiting for the AUT to answer.`
@@ -1893,6 +2055,20 @@ export default {
     },
     locator_misuse ({ what, name, group, kind }) {
       return `\`${what}\` can't be used on ${aLocator(kind)}. With the experimental driver enabled, commands yield a locator that describes how to find the ${kind} in the AUT, not the ${kind} itself, so nothing can be read from it or called on it in the test.\n\n${locatorMisuseAdvice(kind, name, group)}`
+    },
+    custom_query ({ cmd: command, overwritten, certain, cause }) {
+      const query = overwritten ? `The \`Cypress.Commands.overwriteQuery()\` of ${cmd(command)}` : `The custom query ${cmd(command)}`
+      const what = certain ? 'read the AUT directly' : 'threw a `TypeError` while its subject was a locator, so it may have read the AUT directly'
+
+      return `${query} ${what}, which custom queries can't do yet when the experimental driver is enabled. ${cause}\n\n${stripIndent`
+        A query's subject is a locator, which describes how to find elements in the AUT but holds none of them, and the AUT's window and document can't be read from the test. Build the query from built-in queries instead, which find their elements in the AUT. \`cy.now()\` returns a built-in query's function, and an overwrite can yield what \`originalFn\` returns:
+
+          Cypress.Commands.addQuery('getButton', (label) => {
+            const getButtons = cy.now('get', 'button')
+            const containing = cy.now('contains', label)
+
+            return (subject) => containing(getButtons(subject))
+          })`}`
     },
     locator_assertion ({ kind }) {
       if (kind === 'window') {

@@ -40,15 +40,14 @@ describe('experimental driver: navigation in a cross-origin AUT', () => {
 
     describe('window:load', () => {
       it('reloads', () => {
-        let loads = 0
-
-        cy.on('window:load', () => {
-          loads++
+        // the handler runs in the page, so it leaves its mark there
+        cy.onPage('window:load', (win) => {
+          win.document.body.setAttribute('data-window-load', win.location.href)
         })
 
         cy.get('button[data-cy="reload"]').click()
+        cy.get('body').should('have.attr', 'data-window-load', SECONDARY_ORIGIN_PAGE)
         cy.wrap(null).should(() => {
-          expect(loads).to.equal(1)
           expect(logNames).to.include('page load')
         })
 
@@ -56,16 +55,14 @@ describe('experimental driver: navigation in a cross-origin AUT', () => {
       })
 
       it('navigates to a new page', () => {
-        let loads = 0
-
-        cy.on('window:load', () => {
-          loads++
+        cy.onPage('window:load', (win) => {
+          win.document.body.setAttribute('data-window-load', win.location.href)
         })
 
         cy.get('a[data-cy="cross-origin-page"]').click()
         cy.get('a[data-cy="cross-origin-secondary-link"]').its('textContent').should('equal', SECONDARY_ORIGIN_PAGE)
+        cy.get('body').should('have.attr', 'data-window-load', 'http://www.foobar.com:3500/fixtures/primary-origin.html')
         cy.wrap(null).should(() => {
-          expect(loads).to.equal(1)
           expect(logNames).to.include('page load')
         })
 

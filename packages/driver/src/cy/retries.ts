@@ -30,7 +30,6 @@ type retryOptions = {
   total?: number
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 export const create = (Cypress: ICypress, state: StateFunc, timeout: $Cy['timeout'], clearTimeout: $Cy['clearTimeout'], whenStable: $Cy['whenStable'], finishAssertions: (err?: Error) => void) => ({
   retry (fn, options: retryOptions) {
     // remove the runnables timeout because we are now in retry
@@ -50,7 +49,7 @@ export const create = (Cypress: ICypress, state: StateFunc, timeout: $Cy['timeou
       _runnableTimeout: runnableTimeout,
       _interval: 16,
       _retries: 0,
-      _start: new Date,
+      _start: new Date(),
       _name: current?.get('name'),
     })
 

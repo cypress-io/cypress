@@ -117,7 +117,7 @@ describe('src/cy/commands/assertions', () => {
         cy.$$('div:first').attr('id', 'bar')
       }))
 
-      cy.get('div:first').should('have.class', 'foo').debug().and('have.id', 'bar')
+      cy.get('div:first').should('have.class', 'foo').debug().should('have.id', 'bar')
     })
 
     it('skips over aliasing', () => {
@@ -129,7 +129,7 @@ describe('src/cy/commands/assertions', () => {
         cy.$$('div:first').attr('id', 'bar')
       }))
 
-      cy.get('div:first').as('div').should('have.class', 'foo').debug().and('have.id', 'bar')
+      cy.get('div:first').as('div').should('have.class', 'foo').debug().should('have.id', 'bar')
     })
 
     it('can change the subject', () => {
@@ -191,6 +191,7 @@ describe('src/cy/commands/assertions', () => {
      *
      * https://stackoverflow.com/questions/15276873/is-javascript-test-saving-state-in-the-regex
      */
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('should be consistent with log message across retries', (done) => {
       let assertionMessage
 
@@ -198,6 +199,8 @@ describe('src/cy/commands/assertions', () => {
         if (assertionMessage) {
           expect(assertionMessage).to.equal(cy.state('current').get('logs')[1].get('message'))
           done()
+
+          return
         }
 
         assertionMessage = cy.state('current').get('logs')[1].get('message')
@@ -367,6 +370,7 @@ describe('src/cy/commands/assertions', () => {
           button.remove()
         })))
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the assertion retries on the button click yields
         cy.get('button:first').click().should('not.exist')
 
         cy.then(function () {
@@ -374,6 +378,7 @@ describe('src/cy/commands/assertions', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('resolves all 3 assertions', (done) => {
         const logs: Cypress.Log[] = []
 
@@ -665,6 +670,7 @@ describe('src/cy/commands/assertions', () => {
         cy.get('button:first', { timeout: 500 }).should('have.class', 'does-not-have-class')
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('has a pending state while retrying for commands with onFail', function (done) {
         cy.on('command:retry', () => {
           // Wait for the readFile response to come back from the server
@@ -702,6 +708,7 @@ describe('src/cy/commands/assertions', () => {
           done()
         })
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the assertion retries on the button click yields
         cy.get('button:first').click().should('have.class', 'foo')
       })
 

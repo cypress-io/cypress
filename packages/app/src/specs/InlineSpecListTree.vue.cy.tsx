@@ -29,7 +29,8 @@ describe('InlineSpecListTree', () => {
     .first()
     .find('button')
     .focus() // avoid Cypress triggering a 'click' before typing (which causes 2 separate toggles, meaning no state change)
-    .type('{enter}')
+
+    cy.focused().type('{enter}')
 
     cy.findAllByTestId('spec-row-item')
     .should('have.length', 1)
@@ -37,9 +38,9 @@ describe('InlineSpecListTree', () => {
     .find('button')
     .should('have.attr', 'aria-expanded', 'false')
     .type('{rightarrow}') // expand this folder
-    .type('{downarrow}') // move to next row
-    .focused() // focused element should be next row
-    .type('{enter}') // should close next row
+
+    cy.focused().type('{downarrow}') // move to next row
+    cy.focused().type('{enter}') // focused element should be next row, so this closes it
 
     // now only one link should be shown
     cy.get('[data-cy=spec-row-item] a').should('have.length', 1)

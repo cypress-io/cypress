@@ -100,22 +100,12 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       // enabling them, even with customized options, may result in large diffs.
       '@stylistic/indent': 'off', // ['warn', 2, { MemberExpression: 0 }],
       '@stylistic/operator-linebreak': 'off',
-      '@stylistic/max-statements-per-line': 'off',
       '@stylistic/quote-props': 'off',
-      '@stylistic/spaced-comment': 'off',
-      '@stylistic/no-extra-parens': 'off',
-      '@stylistic/new-parens': 'off',
-      '@stylistic/indent-binary-ops': 'off',
-      '@stylistic/template-curly-spacing': 'off',
-      '@stylistic/no-mixed-operators': 'off',
       '@stylistic/jsx-tag-spacing': 'off',
-      '@stylistic/jsx-function-call-newline': 'off',
       '@stylistic/jsx-wrap-multilines': 'off',
       '@stylistic/jsx-closing-tag-location': 'off',
-      '@stylistic/jsx-first-prop-new-line': 'off',
       '@stylistic/jsx-closing-bracket-location': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-max-props-per-line': 'off',
       '@stylistic/jsx-curly-brace-presence': 'off',
       '@stylistic/jsx-quotes': 'off',
     },
@@ -188,7 +178,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       ],
       'no-restricted-syntax': [
         // esquery tool: https://estools.github.io/esquery/
-        'warn',
+        'error',
         {
           // match sync FS methods except for `existsSync`
           // examples: fse.readFileSync, fs.readFileSync, this.ctx.fs.readFileSync...
@@ -241,19 +231,23 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   },
 
   {
+    // Sync fs only matters where it blocks the event loop of a Cypress run; in tests it doesn't
+    files: testFiles,
+    rules: {
+      'no-restricted-syntax': 'off',
+    },
+  },
+
+  {
     // rules that are gold standard, but have many violations. The ones set to
     // `off` here should be re-enabled once their violations are fixed; that
     // work is tracked in https://github.com/cypress-io/cypress/issues/35250
     rules: {
-      'no-async-promise-executor': 'off',
-
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
 
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
-
-      'cypress/unsafe-to-chain-command': 'off',
 
       // noisy, and not that helpful at this point. Maybe down the line we can
       // enable it.
@@ -269,6 +263,13 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       'cypress/no-async-tests': 'off',
       'cypress/no-assigning-return-values': 'off',
+      'cypress/unsafe-to-chain-command': 'off',
+    },
+  },
+  {
+    files: ['**/*.cy.{js,jsx,ts,tsx}', '**/cypress/**'],
+    rules: {
+      'cypress/no-and': 'error',
     },
   },
 

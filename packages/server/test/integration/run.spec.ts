@@ -211,9 +211,9 @@ describe('lib/modes/run', () => {
             // return nothing as this promise should never resolve
             ctx.coreData.didBrowserPreviouslyHaveUnexpectedExit = true
 
-            return new Promise(((resolve) => {
+            return new Promise((resolve) => {
               // never resolves as we are mocking the browser unexpectedly closing
-            }))
+            })
           }
 
           // assume we are second launch attempt or later. We should have detected that the browser
@@ -388,9 +388,7 @@ describe('lib/modes/run', () => {
       vi.spyOn(ProjectBase.prototype, 'getConfig').mockImplementation(function (this: ProjectBase) {
         const config = realGetConfig.call(this)
 
-        config.experimentalSingleTabRunMode = true
-
-        return config
+        return Object.assign(config, { experimentalSingleTabRunMode: true })
       })
 
       // component testing starts a dev server to derive config.baseUrl; stub it so the
@@ -427,6 +425,8 @@ describe('lib/modes/run', () => {
 
       vi.spyOn(ServerBase.prototype, 'reset').mockImplementation(() => {
         teardownOrder.push('reset')
+
+        return undefined
       })
 
       options = { ...options, testingType: 'component' }

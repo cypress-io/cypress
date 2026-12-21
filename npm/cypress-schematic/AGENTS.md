@@ -27,4 +27,4 @@ yarn test -- "<glob-pattern>"          # run vitest specs matching a glob
 
 - Unlike most packages in this workspace, this package does NOT compile to a separate `dist/` directory — the TypeScript is compiled in-place and the `main` field points to `./src`. Nx outputs are `src/**/*.js` and `src/**/*.d.ts`.
 - The directory name in the monorepo is `cypress-schematic/` but the published package name is `@cypress/schematic`.
-- Peer dependencies require `@angular/cli >= 20.0.0` and `cypress >= 15.8.0`.
+- For the supported Angular and Cypress versions, read `peerDependencies` in this package's `package.json`.

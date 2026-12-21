@@ -73,6 +73,8 @@ export default [
     rules: {
       // the harness reports progress and run results straight to the terminal
       'no-console': 'off',
+      // the harness, its specs and scripts are test tooling, where sync fs costs users nothing
+      'no-restricted-syntax': 'off',
     },
   },
   {
@@ -103,6 +105,7 @@ export default [
       'prefer-const': 'off',
       'prefer-rest-params': 'off',
       'vue/require-default-prop': 'off',
+      'cypress/no-and': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait
       // errors that system tests assert on, so their fixed waits are the
       // scenario under test
@@ -112,6 +115,14 @@ export default [
       // patterns are the scenario under test
       'mocha/consistent-structure': 'off',
       'mocha/no-return-and-done': 'off',
+      // Cypress runs each spec in its own mocha run, so a user's root hooks
+      // reach only that spec, and fixture specs exercise how the runner
+      // handles them
+      'mocha/no-root-hooks': 'off',
+      // fixture specs chain off actions the way user specs do, and some of
+      // those chains build the command logs and errors that system tests
+      // assert on
+      'cypress/unsafe-to-chain-command': 'off',
       // import-x cannot parse the `.d.mts` types of @vitejs/plugin-vue
       'import-x/default': 'off',
       'import-x/namespace': 'off',
