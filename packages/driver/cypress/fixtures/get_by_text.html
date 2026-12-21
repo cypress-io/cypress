@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Text</title>
+  <style>
+    .hidden-by-css { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="basic">
+      <h2 id="basic-heading">Order summary</h2>
+      <p id="spaced">
+        Order
+        placed
+      </p>
+      <p id="case">Order Placed Today</p>
+      <span id="number">42</span>
+      <button id="split-button">Save <b id="draft">draft</b></button>
+      <input id="submit-input" type="submit" value="Submit order">
+      <input id="text-input" value="Submit order">
+      <div id="hidden-text" class="hidden-by-css">Hidden text</div>
+    </section>
+
+    <section id="repeated">
+      <p id="first-total">Total</p>
+      <div id="nested"><p id="second-total">Total</p></div>
+    </section>
+
+    <section id="adjacent">
+      <p id="first-refund">Refund</p>
+      <p id="second-refund">Refund</p>
+    </section>
+
+    <section id="ignored">
+      <script>window.scriptText = 'Script text'</script>
+      <style>.style-text { color: rebeccapurple; }</style>
+    </section>
+
+    <section id="shadow">
+      <div id="shadow-host"></div>
+    </section>
+
+    <section id="dynamic">
+      <button id="add-message" onclick="setTimeout(() => document.getElementById('dynamic-container').insertAdjacentHTML('beforeend', '<p id=&quot;message&quot;>Saved</p>'), 100)">Add message</button>
+      <div id="dynamic-container"></div>
+    </section>
+  </main>
+
+  <script>
+    const shadowRoot = document.getElementById('shadow-host').attachShadow({ mode: 'open' })
+
+    shadowRoot.innerHTML = '<p id="shadow-text">Shadow text</p>'
+  </script>
+</body>
+</html>

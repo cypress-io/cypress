@@ -52,9 +52,7 @@ export const processCallback = ({ file, fn, projectRoot }: CrossOriginCallbackAr
         return reject(err)
       }
 
-      // this won't throw an EMFILE error since it's using an in-memory file
-      // system, so the usual restrictions on sync methods don't apply
-      // eslint-disable-next-line no-restricted-syntax
+      // eslint-disable-next-line no-restricted-syntax -- reads webpack's in-memory (memfs) output, not disk
       const result = fs.readFileSync(outputPath).toString()
 
       resolvePromise(result)

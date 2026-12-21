@@ -848,6 +848,7 @@ const systemTests = {
   snapshot,
 
   setup (options: SetupOptions = {}) {
+    /* eslint-disable mocha/no-root-hooks -- registers its hooks in the describe that calls it */
     beforeEach(async function () {
       Fixtures.remove()
 
@@ -882,6 +883,7 @@ const systemTests = {
         }
       }
     })
+    /* eslint-enable mocha/no-root-hooks */
   },
 
   options (ctx, options: ExecOptions) {

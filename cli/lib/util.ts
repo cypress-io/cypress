@@ -266,7 +266,7 @@ const getApplicationDataFolder = (...paths: string[]): string => {
     folder = `${folder}-workspace-${cloudWorkspaceNum}`
   }
 
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line no-restricted-syntax -- returns synchronously; the short-lived CLI process reads one small file
   const pkg = JSON.parse(fs.readFileSync(relativeToRepoRoot('package.json') as string, 'utf8'))
   const PRODUCT_NAME = pkg.productName || pkg.name
   const OS_DATA_PATH = ospath.data()
@@ -373,16 +373,14 @@ const util = {
   },
 
   pkgBuildInfo (): any {
-    // making this async would require many changes
-    // eslint-disable-next-line no-restricted-syntax
+    // eslint-disable-next-line no-restricted-syntax -- many synchronous callers; the short-lived CLI process reads one small file
     const pkgContent = fs.readFileSync(relativeToRepoRoot('package.json') as string, 'utf8')
 
     return JSON.parse(pkgContent).buildInfo
   },
 
   pkgVersion (): string {
-    // making this async would require many changes
-    // eslint-disable-next-line no-restricted-syntax
+    // eslint-disable-next-line no-restricted-syntax -- many synchronous callers; the short-lived CLI process reads one small file
     const pkgContent = fs.readFileSync(relativeToRepoRoot('package.json') as string, 'utf8')
 
     return JSON.parse(pkgContent).version

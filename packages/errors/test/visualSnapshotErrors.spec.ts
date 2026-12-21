@@ -645,11 +645,6 @@ describe('visual error templates', () => {
         default: ['/path/to/read/file.ts', makeErr()],
       }
     },
-    ERROR_WRITING_FILE: () => {
-      return {
-        default: ['/path/to/write/file.ts', makeErr()],
-      }
-    },
     NO_SPECS_FOUND: () => {
       return {
         default: ['/path/to/project/root', '**_spec.js'],

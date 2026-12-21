@@ -9,8 +9,7 @@ const n: ESLint.Plugin = require('eslint-plugin-n')
 
 const repoRoot = path.resolve(__dirname, '../../..')
 
-// ESLint loads configs synchronously, so the floors can't be read async
-// eslint-disable-next-line no-restricted-syntax
+// eslint-disable-next-line no-restricted-syntax -- workspaces spread nodeConfig as a plain array, so the floors are read while the module loads
 const readRepoFile = (file: string) => fs.readFileSync(path.join(repoRoot, file), 'utf8')
 
 /**

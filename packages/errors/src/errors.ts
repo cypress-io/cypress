@@ -783,12 +783,6 @@ export const AllCypressErrors = {
 
         ${fmt.stackTrace(err)}`
   },
-  ERROR_WRITING_FILE: (filePath: string, err: Error) => {
-    return errTemplate`\
-        Error writing to: ${fmt.path(filePath)}
-
-        ${fmt.stackTrace(err)}`
-  },
   NO_SPECS_FOUND: (folderPath: string, globPattern?: string[] | string | null) => {
     // no glob provided, searched all specs
     if (!globPattern) {
@@ -846,7 +840,7 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/renderer-process-crashed`
   },
-  BROWSER_CRASHED: (browserName: string, code: string | number, signal: string) => {
+  BROWSER_CRASHED: (browserName: string, code: string | number | null, signal: string) => {
     return errTemplate`\
         We detected that the ${fmt.highlight(browserName)} process just crashed with code '${fmt.highlight(code)}' and signal '${fmt.highlight(signal)}'.
 

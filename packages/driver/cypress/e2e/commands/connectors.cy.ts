@@ -1899,7 +1899,9 @@ describe('src/cy/commands/connectors', () => {
 
         cy.get('#dom').each(() => {
           return count += 1
-        }).then(() => {
+        })
+
+        cy.then(() => {
           expect(count).to.eq(1)
         })
       })
@@ -1911,6 +1913,7 @@ describe('src/cy/commands/connectors', () => {
 
         expect($lis).to.have.length(3)
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
         cy.get('#list li').each(($li, i, arr) => {
           expect(i).to.eq(count)
           count += 1
@@ -1936,7 +1939,9 @@ describe('src/cy/commands/connectors', () => {
               resolve()
             }, 20)
           })
-        }).then(($lis) => {
+        })
+
+        cy.then(() => {
           expect(count).to.eq(3)
           expect(new Date().getTime() - start.getTime()).to.be.gt(60)
         })
@@ -1946,6 +1951,7 @@ describe('src/cy/commands/connectors', () => {
         let count = 0
         const arr = [1, 2, 3]
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
         cy.wrap(arr).each((num, i, a) => {
           expect(a).to.eq(arr)
           expect(i).to.eq(count)
@@ -1969,7 +1975,8 @@ describe('src/cy/commands/connectors', () => {
         fn = cy.spy(fn)
 
         cy.wrap(arr).each(fn)
-        .then((a) => {
+
+        cy.then(() => {
           expect(fn).to.be.calledTwice
         })
       })
@@ -1977,7 +1984,9 @@ describe('src/cy/commands/connectors', () => {
       it('works when the "each" is nested', () => {
         let count = 0
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
         cy.get('#list li').each(($li, i, arr) => {
+          // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks what each yields
           cy.wrap($li).parent().siblings('#asdf').find('li').each(($li2, i2, arr2) => {
             return count += 1
           }).then(($lis) => {
@@ -1996,7 +2005,9 @@ describe('src/cy/commands/connectors', () => {
 
         cy.get('div:first').each(($div) => {
           return count += 1
-        }).then(() => {
+        })
+
+        cy.then(() => {
           expect(count).to.eq(1)
         })
       })

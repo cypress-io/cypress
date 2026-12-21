@@ -49,7 +49,10 @@ describe('<CreateSpecCard />', { viewportWidth: 400, viewportHeight: 400 }, () =
     const onClickSpy = cy.spy().as('onClickSpy')
 
     cy.mount(() => (<div class="m-12">
-      <CreateSpecCard icon={DocumentCode} header={header} description={shortDescription}
+      <CreateSpecCard
+        icon={DocumentCode}
+        header={header}
+        description={shortDescription}
         onClick={onClickSpy} />
     </div>))
     .get(specCardSelector)

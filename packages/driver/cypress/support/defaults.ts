@@ -11,6 +11,7 @@ if (!isActuallyInteractive) {
 
 let ranPrivilegedCommandsInBeforeEach = false
 
+// eslint-disable-next-line mocha/no-root-hooks -- support file: applies to every spec
 beforeEach(function () {
   // always set that we're interactive so we
   // get consistent passes and failures when running
@@ -24,13 +25,12 @@ beforeEach(function () {
     Cypress.config('numTestsKeptInMemory', 1)
   }
 
-  // remove all event listeners
-  // from the window
-  // this could fail if this window
-  // is a cross origin window
+  // remove all event listeners from the window
   try {
     Cypress.$(cy.state('window')).off()
-  } catch (error) {} // eslint-disable-line no-empty
+  } catch (error) {
+    // a cross-origin window throws when jQuery reads it, and its listeners can't be removed from here
+  }
 
   // only want to run this as part of the privileged commands spec
   if (Cypress.spec.baseName === 'privileged_commands.cy.ts') {

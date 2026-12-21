@@ -117,7 +117,7 @@ describe('src/cy/commands/assertions', () => {
         cy.$$('div:first').attr('id', 'bar')
       }))
 
-      cy.get('div:first').should('have.class', 'foo').debug().and('have.id', 'bar')
+      cy.get('div:first').should('have.class', 'foo').debug().should('have.id', 'bar')
     })
 
     it('skips over aliasing', () => {
@@ -129,7 +129,7 @@ describe('src/cy/commands/assertions', () => {
         cy.$$('div:first').attr('id', 'bar')
       }))
 
-      cy.get('div:first').as('div').should('have.class', 'foo').debug().and('have.id', 'bar')
+      cy.get('div:first').as('div').should('have.class', 'foo').debug().should('have.id', 'bar')
     })
 
     it('can change the subject', () => {
@@ -370,6 +370,7 @@ describe('src/cy/commands/assertions', () => {
           button.remove()
         })))
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the assertion retries on the button click yields
         cy.get('button:first').click().should('not.exist')
 
         cy.then(function () {
@@ -707,6 +708,7 @@ describe('src/cy/commands/assertions', () => {
           done()
         })
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the assertion retries on the button click yields
         cy.get('button:first').click().should('have.class', 'foo')
       })
 

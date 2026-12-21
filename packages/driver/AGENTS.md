@@ -59,7 +59,6 @@ The exception is a bug that exhausts the browser's memory. Reproducing it in a C
 
 ## Integration Points
 
-- Runtime dependency of **@packages/runner** (bundled) and implicitly **@packages/app** (loaded via Module Federation).
-- Uses **@packages/net-stubbing** for the browser-side `cy.intercept()` implementation.
-- Uses **@packages/socket** for browser↔server real-time communication.
-- Uses **@packages/errors** for consistent error formatting.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/driver'` outside this package.
+
+- `@packages/app` does not import the driver. The runner's webpack bundle bundles it and exposes it as `window.UnifiedRunner.CypressDriver` (`packages/runner/unified-runner.tsx`), which the app reads after loading `cypress_runner.js`, so a driver change reaches the app only through a runner rebuild.

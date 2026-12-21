@@ -72,7 +72,10 @@ export default function (Commands, Cypress, cy, state) {
 
     try {
       hasSpreadArray = subject && subject._spreadArray
-    } catch (error) {} // eslint-disable-line no-empty
+    } catch (error) {
+      // Reading a property of a cross-origin window throws a SecurityError,
+      // and such a subject is never a spread array.
+    }
 
     let args = remoteSubject || subject
 

@@ -13,8 +13,10 @@ import $selection from '../../dom/selection'
 import { traverse } from '../../dom/traversal'
 import { getRoleSelector } from '../../dom/accessibility'
 import { describeScope, findMatches } from '../../cy/commands/querying/get_by'
-import { getNotFoundHint } from '../../cy/commands/querying/get_by_role'
+import { getNotFoundHint as getRoleNotFoundHint } from '../../cy/commands/querying/get_by_role'
+import { getNotFoundHint as getTextNotFoundHint } from '../../cy/commands/querying/get_by_text'
 import { matchesRole } from '../../cy/commands/querying/role_match'
+import { TEXT_SELECTOR, matchesText } from '../../cy/commands/querying/text_match'
 import $LocalStorage from '../../cypress/local_storage'
 import $errUtils from '../../cypress/error_utils'
 import $utils from '../../cypress/utils'
@@ -60,7 +62,7 @@ import type {
   RemoteReads,
   ResolveArgs,
   ResolveResult,
-  RoleMiss,
+  QuerySearch,
   SnapshotArgs,
   SnapshotCanvasesArgs,
   SnapshotSerializeArgs,
@@ -100,6 +102,14 @@ const keyboard = new Keyboard(state)
 // created per call because it reads the browser from the shim when constructed
 const getMouse = () => createMouse(state, keyboard, focused, shim)
 
+// Where a query searches: a document scope becomes its <body>, as in the
+// legacy driver, so nothing in <head> such as the <title> can match. A shadow
+// root is a document fragment, which $dom.isDocument() also accepts, so this
+// checks for a document itself.
+const searchScope = ($current: JQuery<any> | null): JQuery<any> => {
+  return $current ? $current.map((i, el) => (el.nodeType === Node.DOCUMENT_NODE ? el.body : el)) : $(document.body)
+}
+
 // The elements a query searches, plus every shadow root inside them when it includes shadow DOM
 const withShadowRoots = (scope: Element[], includeShadowDom?: boolean) => {
   return includeShadowDom ? _.flatMap(scope, (root) => [root, ...findAllShadowRoots(root).filter($elements.isShadowRoot)]) : scope
@@ -111,6 +121,12 @@ const roleOptions = (step: RoleStep) => {
   const name = typeof step.name === 'object' ? new RegExp(step.name.source, step.name.flags) : step.name
 
   return { name, hidden: step.hidden, native: step.native }
+}
+
+type TextStep = Extract<QueryStep, { type: 'text' }>
+
+const textMatcher = (step: TextStep) => {
+  return typeof step.text === 'object' ? new RegExp(step.text.source, step.text.flags) : step.text
 }
 
 // What .its() and .invoke() act on: a single element, or an array of several, rather than a jQuery object,
@@ -178,8 +194,9 @@ const runEvaluateStep = ($subject: JQuery<any>, isDocument: boolean, { kind, pat
   return $(typeof fn === 'function' ? toElements(fn.apply(parent, args.map(fromDriverValue))) ?? [] : [])
 }
 
-const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
-  let $current: JQuery<any> | null = null
+// $start is what the steps before these found, when the caller already ran them
+const runSteps = (steps: readonly QueryStep[], $start: JQuery<any> | null = null): JQuery<any> => {
+  let $current: JQuery<any> | null = $start
 
   for (const [index, step] of steps.entries()) {
     switch (step.type) {
@@ -199,10 +216,17 @@ const runSteps = (steps: readonly QueryStep[]): JQuery<any> => {
         $current = $(document)
         break
       case 'role': {
-        const roots = withShadowRoots(($current ?? $(document.body)).toArray(), step.includeShadowDom)
+        const roots = withShadowRoots(searchScope($current).toArray(), step.includeShadowDom)
         const options = roleOptions(step)
 
         $current = $(findMatches(roots, getRoleSelector(step.role), (el, cache) => matchesRole(el, step.role, options, cache)))
+        break
+      }
+      case 'text': {
+        const roots = withShadowRoots(searchScope($current).toArray(), step.includeShadowDom)
+        const text = textMatcher(step)
+
+        $current = $(findMatches(roots, TEXT_SELECTOR, (el) => matchesText(el, text, { exact: step.exact })))
         break
       }
       case 'contains': {
@@ -310,26 +334,36 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
   }
 }
 
-// Lists the roles where a role step searched, for cy.getByRole's failure, as the legacy driver does
-const explainRoleMiss = (steps: readonly QueryStep[]): RoleMiss | undefined => {
-  const step = _.last(steps)
+// Says where a query searched, and when it found nothing, why
+const explainSearch = (step: RoleStep | TextStep, $before: JQuery<any> | null, found: boolean): QuerySearch => {
+  const $scope = searchScope($before)
+  const scope = describeScope($scope)
 
-  if (step?.type !== 'role') {
-    return undefined
+  if (found) {
+    return { scope, hint: '' }
   }
 
-  const $scope = steps.length > 1 ? runSteps(steps.slice(0, -1)) : $(document.body)
+  const roots = withShadowRoots($scope.toArray(), step.includeShadowDom)
+  const hint = step.type === 'role'
+    ? getRoleNotFoundHint(roots, step.role, roleOptions(step))
+    : getTextNotFoundHint(roots, textMatcher(step), { exact: step.exact })
 
-  return {
-    scope: describeScope($scope),
-    hint: getNotFoundHint(withShadowRoots($scope.toArray(), step.includeShadowDom), step.role, roleOptions(step)) ?? '',
-  }
+  return { scope, hint: hint ?? '' }
 }
 
 const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveResult => {
-  const elements = runSteps(steps).toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
+  const step = _.last(steps)
+  const describeAll = ($el: JQuery<any>) => $el.toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
 
-  return elements.length ? { elements } : { elements, roleMiss: explainRoleMiss(steps) }
+  if (step?.type !== 'role' && step?.type !== 'text') {
+    return { elements: describeAll(runSteps(steps)) }
+  }
+
+  // the steps before the query run once, for both its matches and where it searched
+  const $before = steps.length > 1 ? runSteps(steps.slice(0, -1)) : null
+  const elements = describeAll(runSteps([step], $before))
+
+  return { elements, querySearch: explainSearch(step, $before, elements.length > 0) }
 }
 
 // The server reads the element by reference to ask CDP which frame it owns, or

@@ -256,6 +256,12 @@ describe('src/cy/commands/querying/get_by_role', () => {
       cy.document().getByRole('banner').should('have.length', 1)
       cy.window().getByRole('banner').should('have.length', 1)
     })
+
+    it('searches the whole page inside .within() on the document', () => {
+      cy.document().within(() => {
+        cy.getByRole('banner').should('have.length', 1)
+      })
+    })
   })
 
   context('retries', () => {

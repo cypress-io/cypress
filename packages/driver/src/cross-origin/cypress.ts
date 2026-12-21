@@ -154,7 +154,6 @@ const setup = ({ cypressConfig, expose, isProtocolEnabled }: { cypressConfig: Cy
   cy.onBeforeAppWindowLoad = onBeforeAppWindowLoad(Cypress, cy)
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 const onBeforeAppWindowLoad = (Cypress: Cypress.Cypress, cy: $Cy) => (autWindow: Window) => {
   autWindow.Cypress = Cypress
 

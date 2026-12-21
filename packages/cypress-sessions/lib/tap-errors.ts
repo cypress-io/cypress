@@ -164,6 +164,16 @@ export const TAP_ERROR_COPY = {
     description: `The ${TAP_TARGET} could not start the spec.`,
     solution: `Check the ${TAP_TARGET} with \`cypress tap status\`, then try again.`,
   },
+  /** Raised when `run --wait` gave up before the requested spec finished. */
+  WAIT_TIMED_OUT: {
+    description: 'The spec did not finish within the wait timeout.',
+    solution: 'The spec may still be running. Check it with `cypress tap status`, or pass a longer `--wait-timeout`.',
+  },
+  /** Raised when `run --wait` saw the session move to another spec before the requested one finished. */
+  RUN_INTERRUPTED: {
+    description: `The ${TAP_TARGET} moved to another spec before the requested one finished.`,
+    solution: 'Run the spec again with `cypress tap run <spec> --wait`.',
+  },
   /** Raised when the given path matches no spec the session can run. */
   SPEC_NOT_FOUND: {
     description: `The ${TAP_TARGET} has no spec matching that path.`,

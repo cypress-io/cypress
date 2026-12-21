@@ -129,14 +129,54 @@ describe('CodegenActions', () => {
       expect(components[0].isDefault).toEqual(false)
     })
 
-    // TODO: "react-docgen" will resolve HOCs but our export detection does not. Can fall back to displayName here
-    // eslint-disable-next-line vitest/no-disabled-tests
-    it.skip('handles higher-order-components', async () => {
+    it('handles higher-order-components', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc.jsx`, reactDocgen)
 
       expect(components).toHaveLength(1)
       expect(components[0].exportName).toEqual('Counter')
       expect(components[0].isDefault).toEqual(true)
+    })
+
+    it('handles nested and curried higher-order-components', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc-curried.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('handles higher-order-components that take options before the component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc-options-first.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('handles higher-order-components that take a string before the component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-hoc-name-first.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('handles higher-order-components that take the component before other arguments', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-memo-compare.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('does not treat a named export with its own displayName as the default export', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/hoc-with-renamed-export.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Counter', isDefault: true }])
+    })
+
+    it('returns a forwardRef default export as an anonymous component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-forward-ref.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Component', isDefault: true }])
+    })
+
+    it('returns a React.forwardRef default export as an anonymous component', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-react-forward-ref.jsx`, reactDocgen)
+
+      expect(components).toEqual([{ exportName: 'Component', isDefault: true }])
     })
 
     it('correctly parses typescript files', async () => {

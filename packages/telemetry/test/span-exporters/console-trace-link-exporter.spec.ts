@@ -150,8 +150,6 @@ describe('consoleTraceLinkExporter', () => {
 
       // @ts-expect-error - _log is private; replace it to capture output
       exporter._log = (...args) => {
-        // eslint-disable-next-line no-console
-        console.log(args)
         expect(args[0]).toEqual('Trace end: [spanName] - https://ui.honeycomb.io/team/environments/environment/datasets/serviceName/trace?trace_id=traceId')
       }
 

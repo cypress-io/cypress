@@ -95,14 +95,11 @@ After Lerna `build` / `build-prod`, `scripts/binary/build.ts` runs **`node index
 
 ### `Cannot find module 'electron'` (false failure)
 
-**Cause:** Parent shell has **`ELECTRON_RUN_AS_NODE=1`** (common in Cursor/Electron agent hosts). `packages/server/lib/util/electron-app.js` `isRunning()` then returns true, `start-cypress.js` calls **`require('electron')`**, and Node fails — the production **`dist/`** tree does **not** include the `electron` npm package (only the packaged Electron app later).
+**Cause:** Parent shell has **`ELECTRON_RUN_AS_NODE=1`** (common in Cursor/Electron agent hosts). `packages/server/lib/util/electron-app.ts` `isRunning()` then returns true, `start-cypress.js` calls **`require('electron')`**, and Node fails — the production **`dist/`** tree does **not** include the `electron` npm package (only the packaged Electron app later).
 
 **Not:** missing `copyAllToDist` / sandbox hiding `node_modules`. Repro: with `ELECTRON_RUN_AS_NODE=1` the staged dist fails; with **`env -u ELECTRON_RUN_AS_NODE`** the same `node …/dist/index.js --version` succeeds.
 
-**Mitigations:**
-
-1. Agents: **`env -u ELECTRON_RUN_AS_NODE yarn binary-build …`** (and package steps).
-2. Repo: `testDistVersion` in `scripts/binary/build.ts` omits **`ELECTRON_RUN_AS_NODE`** from the child `execa` env so builds are stable even when the parent sets it.
+**Mitigation:** **`env -u ELECTRON_RUN_AS_NODE yarn binary-build …`** (and package steps). `testDistVersion` in `scripts/binary/build.ts` passes the parent environment through to the child `execa` call unchanged, so the variable has to be unset in the shell that starts the build.
 
 ### `different version reported`
 

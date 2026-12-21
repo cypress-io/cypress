@@ -35,7 +35,7 @@ src/
   layouts/       Top-level Vue layout wrappers
   navigation/    Sidebar and navigation components
   pages/         Route-level page components (one per view)
-  prompt/        Prompt/dialog overlay components
+  prompt/        `cy.prompt` modals, rendered from the Cloud-delivered cy-prompt bundle
   router/        Vue Router configuration
   runner/        AUT iframe container and runner toolbar components
   runs/          Cypress Cloud runs list and run details views
@@ -48,14 +48,13 @@ src/
 ## Gotchas / Notes
 
 - The app uses Vite for building but is **not** started directly — run `yarn watch` from the **repo root**, which spawns the Gulp pipeline. The `start` and `watch` scripts in this package intentionally error out to enforce this.
-- Tests use a **cypress-in-cypress** self-testing pattern (canonical description; other packages point here): the app itself is the AUT. Two env vars are involved and they are not the same one. The outer process is started by the `cypress:run-cypress-in-cypress` script with `CYPRESS_INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=1`; the inner, unprefixed `INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true` is handed to the child Cypress process via `--expose`. `@packages/launchpad`, `@cypress/vite-dev-server`, and `@cypress/webpack-dev-server` all use the same pair.
+- Tests use a **cypress-in-cypress** self-testing pattern (canonical description; other packages point here): the app itself is the AUT. Two env vars are involved and they are not the same one. The outer process is started by the `cypress:run-cypress-in-cypress` script with `CYPRESS_INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=1`; the inner, unprefixed `INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true` is handed to the child Cypress process via `--expose`. To see which other workspaces use the same pair, search `package.json` files for `INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT`.
 - The `test` script is a no-op (`echo 'ok'`) — use `cypress:run:ct` or `cypress:run:e2e` directly.
-- Module Federation (`@module-federation/runtime`) is used to load the runner and reporter bundles at runtime.
+- Module Federation (`@module-federation/runtime`) loads the Studio and `cy.prompt` bundles at runtime (`src/studio/StudioPanel.vue`, `src/prompt/*Modal.vue`). The driver and reporter come instead from the runner's `cypress_runner.js`, which `src/runner/injectBundle.ts` adds as a script tag and which exposes them on `window.UnifiedRunner`.
 - `CYPRESS_SNAPSHOT_UPDATE=1` triggers mocha event snapshot updates during the dedicated snapshot E2E run.
 
 ## Integration Points
 
-- Consumes **@packages/frontend-shared** for shared components, composables, and GraphQL fragment types.
-- Consumes **@packages/data-context** for the GraphQL schema types (browser-side `src/index.ts` browser entry).
-- Consumes **@packages/socket** for browser↔server real-time IPC.
-- Consumed by **@packages/server** / **@packages/resolve-dist** which serves the built `dist/` assets to the browser.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/app'` outside this package.
+
+- `@packages/server` serves the built `dist/` to the browser, finding it through `getPathToDist('app')` from `@packages/resolve-dist` (`packages/server/lib/routes.ts`).
