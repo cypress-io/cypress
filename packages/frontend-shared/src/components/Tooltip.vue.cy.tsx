@@ -96,7 +96,8 @@ describe('<Tooltip />', () => {
     cy.mount(() => {
       return (
         <div class="flex m-[100px] p-4 w-[150px] gap-[160px]">
-          <Tooltip v-slots={{
+          <Tooltip
+            v-slots={{
             popper: () => <Button>Call to Action!</Button>,
             default: () => <span>Hover Me!</span>,
           }}

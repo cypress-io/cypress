@@ -126,7 +126,8 @@ export const StudioTest = observer(({ appState, runnablesStore, statsStore }: St
             <div className='studio-header__test-section-left-content'>
               <StatusIcon test={currentTest} />
               {parentTitles.length > 0 ? (
-                <Tooltip title={<ul className='studio-tooltip__breadcrumb-list' ref={tooltipRef}>
+                <Tooltip
+                  title={<ul className='studio-tooltip__breadcrumb-list' ref={tooltipRef}>
                   {getParentTitlesListElements(parentTitles)}
                 </ul>}
                   wrapperClassName='studio-header__test-tooltip-wrapper'
