@@ -37,7 +37,8 @@ describe('<BaseError />', () => {
       const retrySpy = cy.spy().as('retry')
 
       cy.mountFragment(BaseErrorFragmentDoc, {
-        render: (gqlVal) => (<BaseError gql={{
+        render: (gqlVal) => (<BaseError
+          gql={{
           ...gqlVal,
           ...errorProps,
         }}

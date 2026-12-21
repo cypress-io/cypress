@@ -40,7 +40,8 @@ const suffixIcon = () => <LoadingIcon data-cy="loading-icon" class="animate-spin
 describe('<Alert />', () => {
   describe('title', () => {
     it('can accept slot as title slot', () => {
-      cy.mount(() => (<Alert dismissible
+      cy.mount(() => (<Alert
+        dismissible
         status="success"
       // @ts-expect-error - vSlots is a Vue JSX prop the component props do not declare
         vSlots={{
@@ -242,7 +243,8 @@ describe('<Alert />', () => {
             icon-classes="icon-dark-orange-400 w-[16px] h-[16px]"
           >
               Nothing good is happening here!</Alert>
-          <Alert icon={CoffeeIcon}
+          <Alert
+            icon={CoffeeIcon}
             dismissible
             status="error"
             modelValue={modelValue.value}

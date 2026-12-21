@@ -15,7 +15,8 @@ describe('<ConfigCode />', () => {
   context('with mock values', () => {
     it('shows empty object in one line', () => {
       cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode data-cy="code"
+        <ConfigCode
+          data-cy="code"
           gql={{
           id: 'project-id',
           configFile: 'cypress.config.js',
@@ -36,7 +37,8 @@ describe('<ConfigCode />', () => {
 
     it('shows the arrayTest nicely', () => {
       cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode data-cy="code"
+        <ConfigCode
+          data-cy="code"
           gql={{
           id: 'project-id',
           configFile: 'cypress.config.js',
@@ -54,7 +56,8 @@ describe('<ConfigCode />', () => {
 
     it('shows arrayTest tooltip on hover value', () => {
       cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode data-cy="code"
+        <ConfigCode
+          data-cy="code"
           gql={{
           id: 'project-id',
           configFile: 'cypress.config.js',
@@ -78,7 +81,8 @@ describe('<ConfigCode />', () => {
 
     it('shows the objectTest nicely', () => {
       cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode data-cy="code"
+        <ConfigCode
+          data-cy="code"
           gql={{
           id: 'project-id',
           configFile: 'cypress.config.js',
@@ -98,7 +102,8 @@ describe('<ConfigCode />', () => {
 
     it('shows objectTest tooltip on hover value', () => {
       cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode data-cy="code"
+        <ConfigCode
+          data-cy="code"
           gql={{
           id: 'project-id',
           configFile: 'cypress.config.js',
@@ -125,7 +130,8 @@ describe('<ConfigCode />', () => {
   context('with real config file', () => {
     beforeEach(() => {
       cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode data-cy="code"
+        <ConfigCode
+          data-cy="code"
           gql={{
           id: 'project-id',
           configFile: 'cypress.config.js',

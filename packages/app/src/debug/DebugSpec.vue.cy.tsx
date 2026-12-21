@@ -183,7 +183,8 @@ describe('<DebugSpec/> with multiple test results', () => {
   it('mounts correctly for single groups', () => {
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec}
+        <DebugSpec
+          spec={spec}
           testResults={testResultSingleGroup}
           groups={singleGroup}
           testingType={'e2e'}
@@ -561,7 +562,8 @@ describe('Open in IDE', () => {
 
   const renderDebugSpec = ({ foundLocally } = { foundLocally: true }) => cy.mount(() =>
     <div class="p-[24px]">
-      <DebugSpec spec={spec}
+      <DebugSpec
+        spec={spec}
         testResults={testResultSingleGroup}
         groups={singleGroup}
         testingType={'e2e'}

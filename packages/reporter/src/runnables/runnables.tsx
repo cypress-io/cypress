@@ -60,7 +60,8 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
             relativeFile: spec.relative,
             absoluteFile: spec.absolute,
           }}>
-            <a href="#"
+            <a
+              href="#"
               onClick={(event) => {
               event.preventDefault()
             }}>
