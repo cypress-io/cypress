@@ -1,7 +1,6 @@
 const fs = require('fs-extra')
 const path = require('path')
 const del = require('del')
-const glob = require('glob')
 const esbuild = require('esbuild')
 const os = require('os')
 const workingDir = path.join(fs.realpathSync(os.tmpdir()), 'binary-cleanup-workdir')
@@ -35,14 +34,87 @@ async function removeEmptyDirectories (directory) {
   }
 }
 
-// bluebird and lodash are nested under many packages at the same major version, so every package uses the top-level copy
+// Every `node_modules/<name>` directory under buildAppDir, relative to it, shallowest first. Symlinked
+// directories are not followed, since a workspace link such as `node_modules/@packages/server` points
+// back into `packages`, which is walked on its own.
+const findInstalledCopies = async (buildAppDir, names) => {
+  const copies = []
+
+  const walk = async (relativeDir) => {
+    const entries = await fs.readdir(path.join(buildAppDir, relativeDir), { withFileTypes: true }).catch(() => [])
+
+    await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
+      const child = path.join(relativeDir, entry.name)
+
+      if (entry.name === 'node_modules') {
+        for (const name of names) {
+          if (await fs.pathExists(path.join(buildAppDir, child, name, 'package.json'))) {
+            copies.push({ name, dir: path.join(child, name) })
+          }
+        }
+      }
+
+      await walk(child)
+    }))
+  }
+
+  await walk('.')
+
+  return copies.sort((a, b) => a.dir.split(path.sep).length - b.dir.split(path.sep).length)
+}
+
+// The copy that a package in `dependentDir` resolves once its own `node_modules/<name>` is gone:
+// the nearest one in an ancestor's node_modules that is not being removed, as Node's lookup finds it.
+const findCopyAbove = (dependentDir, name, isRemoved, buildAppDir) => {
+  let dir = path.dirname(dependentDir)
+
+  while (dir !== '.' && dir !== path.dirname(dir)) {
+    const candidate = path.join(dir, 'node_modules', name)
+
+    if (path.basename(dir) !== 'node_modules' && !isRemoved(candidate) && fs.existsSync(path.join(buildAppDir, candidate, 'package.json'))) {
+      return candidate
+    }
+
+    dir = path.dirname(dir)
+  }
+
+  const topLevel = path.join('node_modules', name)
+
+  return fs.existsSync(path.join(buildAppDir, topLevel, 'package.json')) ? topLevel : undefined
+}
+
+const majorVersion = async (buildAppDir, packageDir) => {
+  const { version = '' } = await fs.readJson(path.join(buildAppDir, packageDir, 'package.json'))
+
+  return version.split('.')[0]
+}
+
+// Removes the nested copies of bluebird and lodash, wherever the package manager put them, that can
+// fall back to a copy of the same major version further up: `packages/server/node_modules/lodash`
+// becomes `node_modules/lodash`. They are nested under many packages, so this keeps one copy of each
+// in the binary. A copy whose fallback is a different major version stays.
 const consolidateDuplicateDependencies = async (buildAppDir) => {
-  for (const dependency of ['bluebird', 'lodash']) {
-    const duplicates = glob.sync(`{packages,node_modules/@cypress,node_modules/@packages}/**/node_modules/${dependency}`, { cwd: buildAppDir })
+  const dependencies = ['bluebird', 'lodash']
+  const copies = await findInstalledCopies(buildAppDir, dependencies)
 
-    console.log(`removing ${duplicates.length} nested copies of ${dependency}`)
+  for (const dependency of dependencies) {
+    const removed = new Set()
+    const nested = copies.filter(({ name, dir }) => name === dependency && dir !== path.join('node_modules', dependency))
 
-    await Promise.all(duplicates.map((duplicate) => fs.remove(path.join(buildAppDir, duplicate))))
+    for (const { dir } of nested) {
+      const dependentDir = path.dirname(path.dirname(dir))
+      const fallback = findCopyAbove(dependentDir, dependency, (candidate) => removed.has(candidate), buildAppDir)
+
+      if (fallback && await majorVersion(buildAppDir, fallback) === await majorVersion(buildAppDir, dir)) {
+        removed.add(dir)
+      } else {
+        console.log(`keeping ${dir}: no copy of the same major version above it`)
+      }
+    }
+
+    console.log(`removing ${removed.size} nested copies of ${dependency}`)
+
+    await Promise.all([...removed].map((duplicate) => fs.remove(path.join(buildAppDir, duplicate))))
   }
 }
 

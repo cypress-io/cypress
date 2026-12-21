@@ -3,7 +3,7 @@ import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
 
-const { createExactCaseChecker, removeBundledDependencies } = require('../../binary/binary-cleanup')
+const { consolidateDuplicateDependencies, createExactCaseChecker, removeBundledDependencies } = require('../../binary/binary-cleanup')
 
 describe('binary-cleanup', () => {
   describe('createExactCaseChecker', () => {
@@ -126,6 +126,84 @@ describe('binary-cleanup', () => {
       expect(await exists('node_modules/mocha-junit-reporter/index.js')).toBe(true)
       expect(await exists('node_modules/xml/lib/xml.js')).toBe(true)
       expect(await exists('node_modules/lodash/lodash.js')).toBe(false)
+    })
+  })
+
+  describe('consolidateDuplicateDependencies', () => {
+    let buildAppDir: string
+
+    const exists = (relativePath: string) => fs.pathExists(path.join(buildAppDir, relativePath))
+
+    const install = (packageDir: string, name: string, version: string) => {
+      return fs.outputJson(path.join(buildAppDir, packageDir, 'package.json'), { name, version })
+    }
+
+    beforeEach(async () => {
+      buildAppDir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'binary-cleanup-')))
+
+      await install('node_modules/bluebird', 'bluebird', '3.7.2')
+      await install('node_modules/lodash', 'lodash', '4.17.21')
+    })
+
+    afterEach(async () => {
+      await fs.remove(buildAppDir)
+    })
+
+    it('removes the copies nested under workspace packages, as Yarn installs them', async () => {
+      await install('packages/server/node_modules/lodash', 'lodash', '4.17.21')
+      await install('packages/server/node_modules/send/node_modules/bluebird', 'bluebird', '3.5.3')
+      await install('node_modules/@packages/data-context/node_modules/lodash', 'lodash', '4.17.15')
+      await install('node_modules/@cypress/request/node_modules/bluebird', 'bluebird', '3.7.2')
+
+      await consolidateDuplicateDependencies(buildAppDir)
+
+      expect(await exists('packages/server/node_modules/lodash')).toBe(false)
+      expect(await exists('packages/server/node_modules/send/node_modules/bluebird')).toBe(false)
+      expect(await exists('node_modules/@packages/data-context/node_modules/lodash')).toBe(false)
+      expect(await exists('node_modules/@cypress/request/node_modules/bluebird')).toBe(false)
+      expect(await exists('node_modules/bluebird')).toBe(true)
+      expect(await exists('node_modules/lodash')).toBe(true)
+    })
+
+    it('removes the copies nested under a hoisted third-party package, as pnpm\'s hoisted linker installs them', async () => {
+      await install('node_modules/send/node_modules/bluebird', 'bluebird', '3.5.3')
+      await install('node_modules/inquirer/node_modules/lodash', 'lodash', '4.17.15')
+
+      await consolidateDuplicateDependencies(buildAppDir)
+
+      expect(await exists('node_modules/send/node_modules/bluebird')).toBe(false)
+      expect(await exists('node_modules/inquirer/node_modules/lodash')).toBe(false)
+    })
+
+    it('keeps a copy of a different major version from the one it would fall back to', async () => {
+      await install('node_modules/getos/node_modules/lodash', 'lodash', '3.10.1')
+      await install('node_modules/getos/node_modules/async/node_modules/lodash', 'lodash', '4.17.21')
+
+      await consolidateDuplicateDependencies(buildAppDir)
+
+      expect(await exists('node_modules/getos/node_modules/lodash')).toBe(true)
+      // removing this one would make async load the lodash 3 above it
+      expect(await exists('node_modules/getos/node_modules/async/node_modules/lodash')).toBe(true)
+    })
+
+    it('keeps a nested copy when there is no top-level copy to fall back to', async () => {
+      await fs.remove(path.join(buildAppDir, 'node_modules', 'bluebird'))
+      await install('packages/server/node_modules/bluebird', 'bluebird', '3.7.2')
+
+      await consolidateDuplicateDependencies(buildAppDir)
+
+      expect(await exists('packages/server/node_modules/bluebird')).toBe(true)
+    })
+
+    it('does not follow a workspace symlink back into packages', async () => {
+      await install('packages/server/node_modules/lodash', 'lodash', '4.17.21')
+      await fs.ensureDir(path.join(buildAppDir, 'node_modules', '@packages'))
+      await fs.symlink(path.join(buildAppDir, 'packages', 'server'), path.join(buildAppDir, 'node_modules', '@packages', 'server'), 'dir')
+
+      await consolidateDuplicateDependencies(buildAppDir)
+
+      expect(await exists('packages/server/node_modules/lodash')).toBe(false)
+      expect(await exists('node_modules/lodash')).toBe(true)
     })
   })
 })
