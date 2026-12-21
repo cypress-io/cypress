@@ -6,8 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/automation/cookie/converters/cdp.spec.ts",
-    "unit/browsers/bidi_automation.spec.ts",
     "unit/browsers/browser-cri-client.spec.ts",
     "unit/browsers/browsers.spec.ts",
     "unit/browsers/cdp-body-capture.spec.ts",
