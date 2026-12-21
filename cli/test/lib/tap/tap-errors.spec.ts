@@ -40,6 +40,7 @@ describe('lib/tap error registry', () => {
         "PROJECT_NOT_LOADED",
         "PROTOCOL_MISMATCH",
         "RENDERER_UNRESPONSIVE",
+        "RUN_INTERRUPTED",
         "SESSION_NOT_FOUND",
         "SESSION_OUTDATED",
         "SNAPSHOT_NOT_FOUND",
@@ -56,6 +57,7 @@ describe('lib/tap error registry', () => {
         "UNKNOWN_ERROR",
         "UNKNOWN_OPTION",
         "UNSUPPORTED_BROWSER",
+        "WAIT_TIMED_OUT",
       ]
     `)
   })
@@ -619,6 +621,16 @@ describe('lib/tap error rendering catalogue', () => {
     SPEC_IN_PROGRESS: {
       invocation: 'cypress tap dom --selector "#status"',
       failure: new SpecInProgressTapError('cypress/e2e/checkout.cy.ts'),
+    },
+    // cli/lib/tap/wait-for-run.ts
+    WAIT_TIMED_OUT: {
+      invocation: 'cypress tap run cypress/e2e/checkout.cy.ts --wait --wait-timeout 120000',
+      failure: new TapError('WAIT_TIMED_OUT', { detail: 'Waited 120000ms for "cypress/e2e/checkout.cy.ts", which was last running.' }),
+    },
+    // cli/lib/tap/wait-for-run.ts
+    RUN_INTERRUPTED: {
+      invocation: 'cypress tap run cypress/e2e/checkout.cy.ts --wait',
+      failure: new TapError('RUN_INTERRUPTED', { detail: 'Cypress is now on "cypress/e2e/login.cy.ts".' }),
     },
     // cli/lib/tap/commands/run.ts
     SPEC_START_FAILED: {
