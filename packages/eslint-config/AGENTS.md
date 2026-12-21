@@ -205,9 +205,7 @@ Fix a hit by giving the value a firm type, as [Type Assertions](../../guides/typ
 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because <what guarantees the type>
 ```
 
-These workspaces opt in:
-
-- `types`: `src/**`
+To see which workspaces opt in, and for which files, search the workspaces' `eslint.config.ts` files for `noTypeAssertionsConfig`.
 
 ## `reactConfig`
 
