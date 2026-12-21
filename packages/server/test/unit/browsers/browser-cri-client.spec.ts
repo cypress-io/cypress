@@ -154,7 +154,8 @@ describe('lib/browsers/browser-cri-client', function () {
     onError = vi.fn()
     onServiceWorkerClientEvent = vi.fn()
     criClientCreate = stub()
-    vi.spyOn(CriClient, 'create').mockImplementation(criClientCreate)
+    // Safe because each test resolves criClientCreate with a client mock holding the CriClient members that test exercises
+    vi.spyOn(CriClient, 'create').mockImplementation(criClientCreate as typeof CriClient.create)
 
     getClient = ({ protocolManager, fullyManageTabs } = {}) => {
       // the browser-level client wraps onAsynchronousError and passes an
@@ -192,7 +193,7 @@ describe('lib/browsers/browser-cri-client', function () {
 
     it('stops retrying and reports the exit when the browser exits before connecting', async function () {
       connectAsync.mockRestore()
-      const getDelayMsForRetry = vi.spyOn(protocol, '_getDelayMsForRetry').mockReturnValue(0)
+      const getDelayMsForRetry = vi.spyOn(protocol, '_getDelayMsForRetry').mockReturnValue(100)
       const connect = vi.spyOn(net, 'connect').mockImplementation(() => {
         const socket = new net.Socket()
 
@@ -1709,9 +1710,13 @@ describe('lib/browsers/browser-cri-client', function () {
     let onPageConnectionLost: MockInstance
 
     const loseConnection = async () => {
-      const [createOptions] = criClientCreate.mock.calls.find(([options]) => options.target === '1')!
+      const [{ onCriConnectionLost }] = vi.mocked(CriClient.create).mock.calls.find(([options]) => options.target === '1')!
 
-      createOptions.onCriConnectionLost()
+      if (!onCriConnectionLost) {
+        throw new Error('the page client was created without an onCriConnectionLost handler')
+      }
+
+      onCriConnectionLost()
 
       await onPageConnectionLost.mock.results.at(-1)!.value
     }
