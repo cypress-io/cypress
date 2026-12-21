@@ -682,7 +682,7 @@ export const printCompletedArtifactUpload = ({ pathToFile, key, fileSize, succes
   process.stdout.write('\n')
 }
 
-export const logUploadResults = (results: ArtifactUploadResult[], protocolFatalError: ProtocolError | undefined) => {
+export const logUploadResults = (results: ArtifactUploadResult[], protocolFatalError: ProtocolError | undefined, specName?: string) => {
   if (!results.length) {
     return
   }
@@ -695,7 +695,8 @@ export const logUploadResults = (results: ArtifactUploadResult[], protocolFatalE
 
   console.log('')
 
-  terminal.header('Uploaded Cloud Artifacts', {
+  // These results can print after later specs' output, so name the spec they belong to
+  terminal.header(specName ? `Uploaded Cloud Artifacts: ${specName}` : 'Uploaded Cloud Artifacts', {
     color: ['blue'],
   })
 
@@ -704,23 +705,4 @@ export const logUploadResults = (results: ArtifactUploadResult[], protocolFatalE
   results.forEach(({ key, ...report }, i, { length }) => {
     printCompletedArtifactUpload({ key, ...report }, labels, chalk.grey(`${i + 1}/${length}`))
   })
-}
-
-const UPLOAD_ACTIVITY_INTERVAL = typeof env.get('CYPRESS_UPLOAD_ACTIVITY_INTERVAL') === 'undefined' ? 15000 : env.get('CYPRESS_UPLOAD_ACTIVITY_INTERVAL')
-
-export const beginUploadActivityOutput = () => {
-  console.log('')
-  process.stdout.write(chalk.bold.blue('  Uploading Cloud Artifacts: '))
-  process.stdout.write(chalk.bold.blue('. '))
-  const uploadActivityInterval = setInterval(() => {
-    process.stdout.write(chalk.bold.blue('. '))
-  }, Number(UPLOAD_ACTIVITY_INTERVAL))
-
-  return () => {
-    if (uploadActivityInterval) {
-      console.log('')
-    }
-
-    clearInterval(uploadActivityInterval)
-  }
 }

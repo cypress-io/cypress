@@ -109,9 +109,7 @@ exports['video compression true / coerces true to 32 CRF'] = `
   - Screenshot - Nothing to upload 
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: video_compression.cy.js)
 
   - Video - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/videos/video_compression.cy.js.mp4
 

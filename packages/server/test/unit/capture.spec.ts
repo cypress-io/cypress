@@ -100,4 +100,114 @@ describe('lib/capture', () => {
       expect(captured.data).toStrictEqual(['Opening Cypress...\n'])
     })
   })
+
+  describe('.redirect', () => {
+    let write: ReturnType<typeof vi.spyOn>
+    let captured: ReturnType<typeof capture.stdout>
+
+    beforeEach(() => {
+      write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+      vi.stubGlobal('console', new Console({ stdout: process.stdout, stderr: process.stderr }))
+      captured = capture.stdout()
+    })
+
+    afterEach(() => {
+      write.mockRestore()
+      vi.unstubAllGlobals()
+    })
+
+    it('sends what the redirected work prints to its buffer, and nothing to the capture or the terminal', async () => {
+      const output = new capture.OutputBuffer()
+
+      await capture.redirect(output, async () => {
+        console.log('  (Uploaded Cloud Artifacts: login.cy.ts)')
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        process.stdout.write('  - Video - Done Uploading 1.2 MB in 391ms 1/1\n')
+      })
+
+      expect(output.toString()).toBe('  (Uploaded Cloud Artifacts: login.cy.ts)\n  - Video - Done Uploading 1.2 MB in 391ms 1/1\n')
+      expect(captured.data).toStrictEqual([])
+      expect(write).not.toHaveBeenCalled()
+    })
+
+    it('keeps output that is printed alongside the redirected work in the capture', async () => {
+      const output = new capture.OutputBuffer()
+      let finishUpload: () => void = () => {}
+
+      const job = capture.redirect(output, async () => {
+        await new Promise<void>((resolve) => finishUpload = resolve)
+        process.stdout.write('  - Screenshot - Done Uploading 48 kB in 162ms 1/1\n')
+      })
+
+      process.stdout.write('  Running:  checkout.cy.ts\n')
+      finishUpload()
+      await job
+
+      expect(captured.data).toStrictEqual(['  Running:  checkout.cy.ts\n'])
+      expect(output.toString()).toBe('  - Screenshot - Done Uploading 48 kB in 162ms 1/1\n')
+    })
+
+    it('calls back a redirected write with a callback', async () => {
+      const callback = vi.fn()
+
+      capture.redirect(new capture.OutputBuffer(), () => {
+        expect(process.stdout.write('  - Test Replay - Done Uploading 3.4 MB in 1.2s 1/1\n', callback)).toBe(true)
+      })
+
+      await new Promise((resolve) => process.nextTick(resolve))
+
+      expect(callback).toHaveBeenCalledOnce()
+    })
+
+    it('stops redirecting once the buffer is closed', () => {
+      const output = new capture.OutputBuffer()
+
+      capture.redirect(output, () => {
+        process.stdout.write('  - Video - Failed Uploading after 30s 1/1\n')
+        output.close()
+        process.stdout.write('Warning: We encountered an error while confirming the upload of artifacts.\n')
+      })
+
+      expect(output.toString()).toBe('  - Video - Failed Uploading after 30s 1/1\n')
+      expect(captured.data).toStrictEqual(['Warning: We encountered an error while confirming the upload of artifacts.\n'])
+    })
+
+    it('redirects process.log', () => {
+      const log = process.log
+      const logStub = vi.fn()
+
+      process.log = logStub
+      capture.stdout()
+
+      const output = new capture.OutputBuffer()
+
+      capture.redirect(output, () => {
+        process.log!('  (Uploaded Cloud Artifacts: login.cy.ts)\n')
+      })
+
+      process.log = log
+
+      expect(output.toString()).toBe('  (Uploaded Cloud Artifacts: login.cy.ts)\n')
+      expect(logStub).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('.writeToTerminal', () => {
+    it('writes with the original write, so an active capture does not see it', async () => {
+      vi.resetModules()
+
+      const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+      const freshCapture = await import('../../lib/capture')
+      const captured = freshCapture.stdout()
+
+      freshCapture.writeToTerminal('  (Uploaded Cloud Artifacts: login.cy.ts)\n')
+
+      expect(write).toHaveBeenCalledExactlyOnceWith('  (Uploaded Cloud Artifacts: login.cy.ts)\n')
+      expect(write.mock.contexts[0]).toBe(process.stdout)
+      expect(captured.data).toStrictEqual([])
+
+      freshCapture.restore()
+      write.mockRestore()
+    })
+  })
 })

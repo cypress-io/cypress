@@ -18,9 +18,12 @@ import * as env from '../util/env'
 import * as ciProvider from '../util/ci_provider'
 import { flattenSuiteIntoRunnables } from '../util/tests_utils'
 import { getEligibleTestTitles, getFilterMessage } from '../cloud/filter_tests'
-import { uploadArtifacts } from '../cloud/artifacts/upload_artifacts'
+import { prepareArtifactUploads, uploadPreparedArtifacts } from '../cloud/artifacts/upload_artifacts'
+import type { PreparedArtifactUploads } from '../cloud/artifacts/upload_artifacts'
+import { BackgroundUploads } from '../cloud/artifacts/background_uploads'
 
 import type { Cfg } from '../project-base'
+import type { ProtocolManager } from '../cloud/protocol'
 import type { RunResult } from './results'
 import type { ReadyOptions } from './run'
 
@@ -145,16 +148,19 @@ returns:
 ]
 */
 
+// `output` is what the spec's upload job printed, which its capture never sees
 const updateInstanceStdout = async (options: any = {}) => {
-  const { runId, instanceId, captured } = options
+  const { runId, instanceId, captured, output } = options
 
-  const stdout = captured.toString()
+  const stdout = `${captured.toString()}${output?.toString() ?? ''}`
 
-  return api.updateInstanceStdout({
-    runId,
-    stdout,
-    instanceId,
-  }).catch((err: any) => {
+  try {
+    return await api.updateInstanceStdout({
+      runId,
+      stdout,
+      instanceId,
+    })
+  } catch (err) {
     debug('failed updating instance stdout %o', {
       stack: err.stack,
     })
@@ -167,7 +173,7 @@ const updateInstanceStdout = async (options: any = {}) => {
     }
 
     return undefined
-  }).finally(capture.restore)
+  }
 }
 
 const postInstanceResults = (options: any = {}) => {
@@ -656,9 +662,12 @@ const createRunAndRecordSpecs = (options: any = {}) => {
       // only surface it once for the whole run.
       let hasShownRerunWarning = false
 
+      const backgroundUploads = new BackgroundUploads()
+
       const beforeSpecRun = () => {
         telemetry.startSpan({ name: 'record:beforeSpecRun' })
         project.setOnTestsReceived(onTestsReceived)
+        backgroundUploads.printFinished()
         capture.restore()
 
         captured = capture.stdout()
@@ -692,7 +701,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
         })
       }
 
-      const afterSpecRun = (spec: any, results: RunResult, config: any) => {
+      const afterSpecRun = async (spec: any, results: RunResult, config: any) => {
         // don't do anything if we failed to
         // create the instance
         if (!instanceId || results.skippedSpec) {
@@ -703,7 +712,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
 
         debug('after spec run %o', { spec })
 
-        return postInstanceResults({
+        const resp = await postInstanceResults({
           group,
           config,
           results,
@@ -711,19 +720,26 @@ const createRunAndRecordSpecs = (options: any = {}) => {
           ciBuildId,
           instanceId,
         })
-        .then((resp: any) => {
-          if (!resp) {
-            return
-          }
 
-          debug('postInstanceResults resp %o', resp)
-          const { video, screenshots } = results
-          const { videoUploadUrl, captureUploadUrl, screenshotUploadUrls } = resp
+        if (!resp) {
+          return
+        }
 
-          return uploadArtifacts({
+        debug('postInstanceResults resp %o', resp)
+        const { video, screenshots } = results
+        const { videoUploadUrl, captureUploadUrl, screenshotUploadUrls } = resp
+        const protocolManager: ProtocolManager | undefined = project.protocolManager
+
+        // the next spec resets these, and this spec's uploads finish while it runs
+        const specInstanceId: string = instanceId
+        const specCaptured = captured
+
+        let preparedUploads: PreparedArtifactUploads
+
+        try {
+          preparedUploads = await prepareArtifactUploads({
             runId,
-            // @ts-expect-error TODO: Fix this saying instanceId cannot be null here - we returned earlier if null
-            instanceId,
+            instanceId: specInstanceId,
             video,
             screenshots,
             videoUploadUrl,
@@ -732,21 +748,42 @@ const createRunAndRecordSpecs = (options: any = {}) => {
             projectId,
             spec,
             protocolCaptureMeta,
-            protocolManager: project.protocolManager,
+            protocolSnapshot: protocolManager?.snapshotSpec(),
             screenshotUploadUrls,
             quiet,
           })
-          .finally(() => {
+        } catch (err) {
+          // always attempt to upload stdout
+          // even if uploading failed
+          await updateInstanceStdout({
+            captured: specCaptured,
+            instanceId: specInstanceId,
+          })
+
+          telemetry.getSpan('record:afterSpecRun')?.end()
+
+          throw err
+        }
+
+        await backgroundUploads.start(async (output) => {
+          const uploadSpan = telemetry.startSpan({ name: 'record:uploadSpecArtifacts' })
+
+          try {
+            await uploadPreparedArtifacts(preparedUploads)
+          } finally {
             // always attempt to upload stdout
             // even if uploading failed
-            return updateInstanceStdout({
-              captured,
-              instanceId,
-            }).finally(() => {
-              telemetry.getSpan('record:afterSpecRun')?.end()
+            await updateInstanceStdout({
+              captured: specCaptured,
+              output,
+              instanceId: specInstanceId,
             })
-          })
+
+            uploadSpan?.end()
+          }
         })
+
+        telemetry.getSpan('record:afterSpecRun')?.end()
       }
 
       const onTestsReceived = async (runnables: any, cb: any) => {
@@ -855,6 +892,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
         onTestsReceived,
         beforeSpecRun,
         afterSpecRun,
+        afterAllSpecsRun: () => backgroundUploads.drain(),
       })
     })
   })
@@ -870,8 +908,6 @@ export = {
   _postInstanceTests,
 
   updateInstanceStdout,
-
-  uploadArtifacts,
 
   throwIfNoProjectId,
 

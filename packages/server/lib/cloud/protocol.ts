@@ -358,57 +358,54 @@ export class ProtocolManager implements ProtocolManagerShape {
     }
   }
 
-  async uploadCaptureArtifact ({ uploadUrl, fileSize, filePath }: CaptureArtifact) {
-    if (!this._protocol || !filePath || !this._db) {
-      debug('not uploading due to one of the following being falsy: %o', {
-        _protocol: !!this._protocol,
-        archivePath: !!filePath,
-        _db: !!this._db,
-      })
+  /**
+   * Copies everything the upload of the spec that just ran reads, so the
+   * upload can go on while the next spec's `beforeSpec` resets this manager.
+   * Errors recorded on the snapshot stay with that spec.
+   */
+  snapshotSpec (): ProtocolSpecSnapshot {
+    const protocol = this._protocol
+    const canUpload = !!protocol && !!this._db
+    let dbMetadata: DbMetadata | undefined
+    let dbMetadataError: unknown
+    let uploadStallSamplingInterval: number | undefined
+    let uploadStallSamplingIntervalError: unknown
 
-      return
-    }
-
-    const captureErrors = !process.env.CYPRESS_LOCAL_PROTOCOL_PATH
-
-    debug(`uploading %s to %s with a file size of %s`, filePath, uploadUrl, fileSize)
-
-    try {
-      const environmentSuppliedInterval = parseInt(process.env.CYPRESS_TEST_REPLAY_UPLOAD_SAMPLING_INTERVAL || '', 10)
-      const samplingInterval = !Number.isNaN(environmentSuppliedInterval) ?
-        environmentSuppliedInterval :
-        this._protocol.uploadStallSamplingInterval ? this._protocol.uploadStallSamplingInterval() : DEFAULT_STREAM_SAMPLING_INTERVAL
-
-      await putProtocolArtifact(filePath, dbSizeLimit(), uploadUrl, samplingInterval)
-
-      return {
-        fileSize,
-        success: true,
-        specAccess: this._protocol.getDbMetadata(),
-        ...(this._afterSpecDurations ? {
-          afterSpecDurations: this._afterSpecDurations,
-        } : {}),
-      }
-    } catch (e) {
-      if (captureErrors) {
-        this.captureError({
-          error: e,
-          captureMethod: 'uploadCaptureArtifact',
-          fatal: true,
-          isUploadError: true,
-        })
-
-        throw e
+    if (canUpload) {
+      try {
+        uploadStallSamplingInterval = protocol.uploadStallSamplingInterval?.()
+      } catch (error) {
+        uploadStallSamplingIntervalError = error
       }
 
-      return
-    } finally {
-      if (DELETE_DB) {
-        await fs.unlink(filePath).catch((e) => {
-          debug('Error unlinking db %o', e)
-        })
+      try {
+        dbMetadata = protocol.getDbMetadata()
+      } catch (error) {
+        dbMetadataError = error
       }
     }
+
+    const errors = this._errors
+
+    // when the protocol is disabled, beforeSpec stops resetting these, so a
+    // later spec would report this spec's errors as its own
+    this._errors = []
+
+    return new ProtocolSpecSnapshot({
+      errorReportMeta: {
+        runId: this._runId,
+        instanceId: this._instanceId,
+        captureHash: this._captureHash,
+      },
+      archivePath: this._archivePath,
+      canUpload,
+      dbMetadata,
+      dbMetadataError,
+      afterSpecDurations: this._afterSpecDurations,
+      uploadStallSamplingInterval,
+      uploadStallSamplingIntervalError,
+      errors,
+    })
   }
 
   async cdpReconnect () {
@@ -425,7 +422,11 @@ export class ProtocolManager implements ProtocolManagerShape {
    */
   private captureError (error: ProtocolError) {
     if (this.options?.mode === 'studio') {
-      void this.dispatchErrors([error], {
+      void dispatchErrors({
+        runId: this._runId,
+        instanceId: this._instanceId,
+        captureHash: this._captureHash,
+      }, [error], {
         osName: os.platform(),
         projectSlug: this.options?.projectId,
         specName: this._specName,
@@ -433,73 +434,6 @@ export class ProtocolManager implements ProtocolManagerShape {
       })
     } else {
       this._errors.push(error)
-    }
-  }
-
-  async reportNonFatalErrors (context?: {
-    osName: string
-    projectSlug?: string
-    specName?: string
-    mode?: 'record' | 'studio'
-  }) {
-    const errors = this._errors.filter(({ fatal }) => !fatal)
-
-    await this.dispatchErrors(errors, context)
-
-    this._errors = []
-  }
-
-  /**
-   * Transmit errors to the cloud.
-   *
-   * @param errors
-   * @param context
-   * @returns
-   */
-  private async dispatchErrors (errors: ProtocolError[], context?: {
-    osName: string
-    projectSlug?: string
-    specName?: string
-    mode?: 'record' | 'studio'
-  }) {
-    if (errors.length === 0) {
-      return
-    }
-
-    try {
-      const payload: ProtocolErrorReport = {
-        runId: this._runId,
-        instanceId: this._instanceId,
-        captureHash: this._captureHash,
-        errors: errors.map((e) => {
-          return {
-            name: e.error.name ?? `Unknown name`,
-            stack: e.error.stack ?? `Unknown stack`,
-            message: e.error.message ?? `Unknown message`,
-            captureMethod: e.captureMethod,
-            args: e.args ? this.stringify(e.args) : undefined,
-            runnableId: e.runnableId,
-          }
-        }),
-        context,
-      }
-
-      const body = JSON.stringify(payload)
-
-      await fetch(routes.apiRoutes.captureProtocolErrors() as string, {
-        // @ts-expect-error - this is supported
-        agent: strictAgent,
-        method: 'POST',
-        body,
-        headers: {
-          'Content-Type': 'application/json',
-          'x-cypress-version': pkg.version,
-          'x-os-name': os.platform(),
-          'x-arch': os.arch(),
-        },
-      })
-    } catch (e) {
-      debug(`Error calling ProtocolManager.sendErrors: %o, original errors %o`, e, errors)
     }
   }
 
@@ -573,13 +507,188 @@ export class ProtocolManager implements ProtocolManagerShape {
       return undefined
     }
   }
+}
 
-  private stringify (val: any) {
-    try {
-      return JSON.stringify(val)
-    } catch (e) {
-      return `Unserializable ${typeof val}`
+type DbMetadata = ReturnType<AppCaptureProtocolInterface['getDbMetadata']>
+
+type ErrorReportMeta = Pick<ProtocolErrorReport, 'runId' | 'instanceId' | 'captureHash'>
+
+type ErrorReportContext = {
+  osName: string
+  projectSlug?: string
+  specName?: string
+  mode?: 'record' | 'studio'
+}
+
+const stringify = (val: any) => {
+  try {
+    return JSON.stringify(val)
+  } catch (e) {
+    return `Unserializable ${typeof val}`
+  }
+}
+
+/**
+ * Transmit errors to the cloud.
+ */
+const dispatchErrors = async (meta: ErrorReportMeta, errors: ProtocolError[], context?: ErrorReportContext) => {
+  if (errors.length === 0) {
+    return
+  }
+
+  try {
+    const payload: ProtocolErrorReport = {
+      ...meta,
+      errors: errors.map((e) => {
+        return {
+          name: e.error.name ?? `Unknown name`,
+          stack: e.error.stack ?? `Unknown stack`,
+          message: e.error.message ?? `Unknown message`,
+          captureMethod: e.captureMethod,
+          args: e.args ? stringify(e.args) : undefined,
+          runnableId: e.runnableId,
+        }
+      }),
+      context,
     }
+
+    const body = JSON.stringify(payload)
+
+    await fetch(routes.apiRoutes.captureProtocolErrors() as string, {
+      // @ts-expect-error - this is supported
+      agent: strictAgent,
+      method: 'POST',
+      body,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-cypress-version': pkg.version,
+        'x-os-name': os.platform(),
+        'x-arch': os.arch(),
+      },
+    })
+  } catch (e) {
+    debug(`Error calling ProtocolManager.sendErrors: %o, original errors %o`, e, errors)
+  }
+}
+
+/**
+ * One spec's Test Replay capture, as it stood when the spec finished: what its
+ * upload and error report need, independent of the `ProtocolManager` that the
+ * next spec goes on to reuse.
+ */
+export class ProtocolSpecSnapshot {
+  private errors: ProtocolError[]
+
+  constructor (private readonly state: {
+    errorReportMeta: ErrorReportMeta
+    archivePath?: string
+    canUpload: boolean
+    dbMetadata?: DbMetadata
+    dbMetadataError?: unknown
+    afterSpecDurations?: AfterSpecDurations & { afterSpecTotal: number }
+    uploadStallSamplingInterval?: number
+    uploadStallSamplingIntervalError?: unknown
+    errors: ProtocolError[]
+  }) {
+    this.errors = state.errors
+  }
+
+  getArchivePath (): string | undefined {
+    return this.state.archivePath
+  }
+
+  hasErrors (): boolean {
+    return !!this.errors.length
+  }
+
+  hasFatalError (): boolean {
+    debug(this.errors)
+
+    return this.errors.some((e) => e.fatal)
+  }
+
+  getFatalError (): ProtocolError | undefined {
+    return this.errors.find((e) => e.fatal)
+  }
+
+  getNonFatalErrors (): ProtocolError[] {
+    return this.errors.filter((e) => !e.fatal)
+  }
+
+  addFatalError (captureMethod: ProtocolCaptureMethod, error: Error, args?: any) {
+    this.errors.push({
+      fatal: true,
+      error,
+      captureMethod,
+      args,
+    })
+  }
+
+  async uploadCaptureArtifact ({ uploadUrl, fileSize, filePath }: CaptureArtifact) {
+    if (!this.state.canUpload || !filePath) {
+      debug('not uploading due to one of the following being falsy: %o', {
+        canUpload: this.state.canUpload,
+        archivePath: !!filePath,
+      })
+
+      return
+    }
+
+    const captureErrors = !process.env.CYPRESS_LOCAL_PROTOCOL_PATH
+
+    debug(`uploading %s to %s with a file size of %s`, filePath, uploadUrl, fileSize)
+
+    try {
+      const environmentSuppliedInterval = parseInt(process.env.CYPRESS_TEST_REPLAY_UPLOAD_SAMPLING_INTERVAL || '', 10)
+
+      if (Number.isNaN(environmentSuppliedInterval) && this.state.uploadStallSamplingIntervalError) {
+        throw this.state.uploadStallSamplingIntervalError
+      }
+
+      const samplingInterval = !Number.isNaN(environmentSuppliedInterval) ?
+        environmentSuppliedInterval :
+        this.state.uploadStallSamplingInterval ?? DEFAULT_STREAM_SAMPLING_INTERVAL
+
+      await putProtocolArtifact(filePath, dbSizeLimit(), uploadUrl, samplingInterval)
+
+      if (this.state.dbMetadataError) {
+        throw this.state.dbMetadataError
+      }
+
+      return {
+        fileSize,
+        success: true,
+        specAccess: this.state.dbMetadata,
+        ...(this.state.afterSpecDurations ? {
+          afterSpecDurations: this.state.afterSpecDurations,
+        } : {}),
+      }
+    } catch (e) {
+      if (captureErrors) {
+        this.errors.push({
+          error: e,
+          captureMethod: 'uploadCaptureArtifact',
+          fatal: true,
+          isUploadError: true,
+        })
+
+        throw e
+      }
+
+      return
+    } finally {
+      if (DELETE_DB) {
+        await fs.unlink(filePath).catch((e) => {
+          debug('Error unlinking db %o', e)
+        })
+      }
+    }
+  }
+
+  async reportNonFatalErrors (context?: ErrorReportContext) {
+    await dispatchErrors(this.state.errorReportMeta, this.getNonFatalErrors(), context)
+
+    this.errors = []
   }
 }
 
