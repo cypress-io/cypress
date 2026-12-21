@@ -89,7 +89,9 @@ const getLabelElements = (element: Element): Element[] => {
 
 // With more than one label, the element matches all of them joined with spaces, each one alone,
 // or, with three or more, all but one of them: labels "Start", "Date" give "Start Date", "Start"
-// and "Date".
+// and "Date". These are the candidates Testing Library's queryAllByLabelText tries, the last ones
+// in its `labelsFiltered.length > 1` branch:
+// https://github.com/testing-library/dom-testing-library/blob/v10.4.0/src/queries/label-text.ts
 const getLabelTextCandidates = (texts: string[]): string[] => {
   if (texts.length < 2) {
     return texts
