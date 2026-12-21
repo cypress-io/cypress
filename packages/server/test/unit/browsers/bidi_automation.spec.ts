@@ -58,7 +58,7 @@ const routedStub = () => {
   })
 }
 
-// `automationMiddleware` is typed as the shared interface, where every hook is optional
+// `automationMiddleware` is typed as the shared interface, where every hook is optional and nullable
 const onRequest = (bidiAutomation: BidiAutomation): OnRequestEvent => {
   const { onRequest } = bidiAutomation.automationMiddleware
 
@@ -69,8 +69,9 @@ const onRequest = (bidiAutomation: BidiAutomation): OnRequestEvent => {
   return onRequest
 }
 
-// Captured from Firefox 149 over WebDriver BiDi. Firefox also sends `tlsEnd`,
-// which webdriver's `NetworkFetchTimingInfo` leaves out.
+// Firefox 149 sends `tlsEnd`, which webdriver's `NetworkFetchTimingInfo` leaves
+// out, so these captures sit outside the request literals, where the
+// excess-property check would reject it.
 const firefoxTimings = {
   beforeRequestSent: { timeOrigin: 0, requestTime: 1797820606324.957, redirectStart: 0, redirectEnd: 0, fetchStart: 0, dnsStart: 0, dnsEnd: 0, connectStart: 0, connectEnd: 0, tlsStart: 0, tlsEnd: 0, requestStart: 0, responseStart: 0, responseEnd: 0 },
   responseCompleted: { timeOrigin: 0, requestTime: 1797820606194.604, redirectStart: 0, redirectEnd: 0, fetchStart: 1797820606212.563, dnsStart: 1797820606212.563, dnsEnd: 1797820606212.635, connectStart: 1797820606212.762, connectEnd: 1797820606214.662, tlsStart: 0, tlsEnd: 1797820606214.662, requestStart: 1797820606221.027, responseStart: 1797820606223.35, responseEnd: 1797820606223.535 },
