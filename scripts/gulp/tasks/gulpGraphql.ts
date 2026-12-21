@@ -33,7 +33,7 @@ export async function nexusCodegenWatch () {
 }
 
 export async function graphqlCodegen () {
-  return spawned('gql-codegen', 'yarn graphql-codegen --config graphql/graphql-codegen.yml', {
+  return spawned('gql-codegen', '../../node_modules/.bin/graphql-codegen --config graphql/graphql-codegen.yml', {
     cwd: monorepoPaths.pkgDataContext,
     waitForExit: true,
   })
