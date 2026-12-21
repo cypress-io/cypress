@@ -57,6 +57,17 @@ describe('resolveInstalledFiles', () => {
     ])
   })
 
+  it('follows a driver to the copy that @wdio/utils starts, not one that packages/server only imports types from', async () => {
+    await install('packages/server/node_modules/geckodriver', 'geckodriver')
+    await install('node_modules/webdriver', 'webdriver')
+    await install('node_modules/@wdio/utils', '@wdio/utils')
+    await install('node_modules/@wdio/utils/node_modules/geckodriver', 'geckodriver')
+
+    expect(resolveInstalledFiles(rootDir, [['packages/server', 'webdriver', '@wdio/utils', 'geckodriver']], 'dist/install.js')).toEqual([
+      path.join(rootDir, 'node_modules/@wdio/utils/node_modules/geckodriver/dist/install.js'),
+    ])
+  })
+
   it('does not look above the root directory', async () => {
     expect(() => resolveInstalledFiles(rootDir, [['packages/server', 'edgedriver']], 'dist/install.js')).toThrow('could not find edgedriver')
   })

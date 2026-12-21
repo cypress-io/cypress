@@ -104,8 +104,10 @@ const consolidateDuplicateDependencies = async (buildAppDir) => {
     for (const { dir } of nested) {
       const dependentDir = path.dirname(path.dirname(dir))
       const fallback = findCopyAbove(dependentDir, dependency, (candidate) => removed.has(candidate), buildAppDir)
+      // A fallback that is a symlink to this copy, as a store-based layout links them, is not another copy
+      const isSameCopy = fallback && await fs.realpath(path.join(buildAppDir, fallback)) === await fs.realpath(path.join(buildAppDir, dir))
 
-      if (fallback && await majorVersion(buildAppDir, fallback) === await majorVersion(buildAppDir, dir)) {
+      if (fallback && !isSameCopy && await majorVersion(buildAppDir, fallback) === await majorVersion(buildAppDir, dir)) {
         removed.add(dir)
       } else {
         console.log(`keeping ${dir}: no copy of the same major version above it`)

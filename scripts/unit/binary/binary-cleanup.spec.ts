@@ -195,6 +195,16 @@ describe('binary-cleanup', () => {
       expect(await exists('packages/server/node_modules/bluebird')).toBe(true)
     })
 
+    it('keeps a copy whose fallback is a symlink to that same copy, as a store-based layout links them', async () => {
+      await fs.remove(path.join(buildAppDir, 'node_modules', 'lodash'))
+      await install('node_modules/.pnpm/lodash@4.17.21/node_modules/lodash', 'lodash', '4.17.21')
+      await fs.symlink(path.join(buildAppDir, 'node_modules/.pnpm/lodash@4.17.21/node_modules/lodash'), path.join(buildAppDir, 'node_modules', 'lodash'), 'dir')
+
+      await consolidateDuplicateDependencies(buildAppDir)
+
+      expect(await exists('node_modules/.pnpm/lodash@4.17.21/node_modules/lodash/package.json')).toBe(true)
+    })
+
     it('does not follow a workspace symlink back into packages', async () => {
       await install('packages/server/node_modules/lodash', 'lodash', '4.17.21')
       await fs.ensureDir(path.join(buildAppDir, 'node_modules', '@packages'))

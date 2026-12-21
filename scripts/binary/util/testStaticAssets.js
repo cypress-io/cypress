@@ -130,8 +130,8 @@ const testStaticAssets = async (buildResourcePath) => {
     testPackageStaticAssets({
       assetPaths: resolveInstalledFiles(buildResourcePath, [
         ['packages/socket', 'engine.io-parser'],
-        ['packages/socket', 'engine.io', 'engine.io-parser'],
-        ['packages/socket', 'engine.io-client', 'engine.io-parser'],
+        ['packages/socket', 'socket.io', 'engine.io', 'engine.io-parser'],
+        ['packages/socket', 'socket.io-client', 'engine.io-client', 'engine.io-parser'],
       ], 'build/cjs/encodePacket.browser.js'),
       badStrings: [
         '(data instanceof ArrayBuffer || isView(data))',
@@ -142,7 +142,7 @@ const testStaticAssets = async (buildResourcePath) => {
       ],
     }),
     testPackageStaticAssets({
-      assetPaths: resolveInstalledFiles(buildResourcePath, [['packages/server', 'geckodriver']], 'dist/install.js'),
+      assetPaths: resolveInstalledFiles(buildResourcePath, [['packages/server', 'webdriver', '@wdio/utils', 'geckodriver']], 'dist/install.js'),
       badStrings: [
         'await download()',
       ],
@@ -151,7 +151,7 @@ const testStaticAssets = async (buildResourcePath) => {
       ],
     }),
     testPackageStaticAssets({
-      assetPaths: resolveInstalledFiles(buildResourcePath, [['packages/server', 'edgedriver']], 'dist/install.js'),
+      assetPaths: resolveInstalledFiles(buildResourcePath, [['packages/server', 'webdriver', '@wdio/utils', 'edgedriver']], 'dist/install.js'),
       badStrings: [
         'await download()',
       ],
