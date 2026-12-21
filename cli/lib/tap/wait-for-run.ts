@@ -31,7 +31,8 @@ export const WAIT_SETTLE_LIMIT_MS = 60_000
 /**
  * How long the runner page may keep answering without the requested spec starting.
  * A spec that is building or running reports as such, so a page that shows neither
- * for this long never received the request.
+ * for this long never received the request. Time the page spends unreadable does not
+ * count, since it shows nothing either way.
  */
 export const WAIT_START_LIMIT_MS = 60_000
 
@@ -97,8 +98,7 @@ const hasStartTime = (runState: TapRunState): boolean => !Number.isNaN(Date.pars
 /**
  * Polls the session until the requested spec reaches a verdict. A rerun of the same
  * spec, such as one a save starts, is followed to its own verdict; a switch to any
- * other spec, once the requested one was seen running or by a run that started after
- * the request, ends the wait as interrupted.
+ * other spec after the runner showed the requested one ends the wait as interrupted.
  *
  * One connection serves every read. The session is looked up again only when that
  * connection fails, which is also how a session that exited is noticed: its browser
@@ -110,16 +110,31 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
   const deadline = options.waitTimeoutMs === undefined ? Infinity : startedWaiting + options.waitTimeoutMs
 
   let seenInProgress = false
+  let seenWanted = false
   let lastState: string | undefined
   let settlingSince: number | undefined
-  let firstReadAt: number | undefined
   let noSpecSince: number | undefined
+
+  // The start limit counts only time the page answered: each stretch of answered reads
+  // is added up once a read fails, and the current one runs from its first read.
+  let answeredMs = 0
+  let answeringSince: number | undefined
+  let lastAnsweredAt: number | undefined
+
+  const stopAnswering = (): void => {
+    if (answeringSince !== undefined && lastAnsweredAt !== undefined) {
+      answeredMs += lastAnsweredAt - answeringSince
+    }
+
+    answeringSince = undefined
+  }
 
   // Returns the verdict once the requested run has one, and undefined until then.
   const inspect = (runState: TapRunState): WaitedRun['runState'] | undefined => {
     const spec = runState.spec === null ? null : posixify(runState.spec)
 
-    firstReadAt ??= Date.now()
+    lastAnsweredAt = Date.now()
+    answeringSince ??= lastAnsweredAt
 
     // The runner page reloading onto the spec, as it does on a save, has no spec
     // selected for a moment, so only one that stays deselected ends the wait.
@@ -135,15 +150,18 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
 
     noSpecSince = undefined
 
-    // Another spec still on screen from before the request is expected until the
-    // runner navigates; one that started after the request replaced ours.
+    // `run` returns before the runner navigates, so until it shows the requested spec,
+    // another one is the spec selected before the request, which can still start or
+    // fail to build. Once the requested spec was shown, another one replaced it.
     if (spec !== wanted) {
-      if (spec !== null && (seenInProgress || startedAfterRequest(runState, options))) {
+      if (spec !== null && (seenInProgress || (seenWanted && startedAfterRequest(runState, options)))) {
         throw new TapError('RUN_INTERRUPTED', { detail: `Cypress is now on "${spec}".` })
       }
 
       return notStarted(spec)
     }
+
+    seenWanted = true
 
     // A run of this spec already under way when the request came in is not the
     // requested one, so it neither counts as that run starting nor holds off the
@@ -171,7 +189,9 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
   // Fails once the page has answered for the start limit without the requested spec
   // starting, naming the spec Cypress is on instead when it is another one.
   const notStarted = (shown: string | null): undefined => {
-    if (firstReadAt === undefined || Date.now() - firstReadAt < WAIT_START_LIMIT_MS) {
+    const answeredFor = answeredMs + (answeringSince === undefined ? 0 : Date.now() - answeringSince)
+
+    if (answeredFor < WAIT_START_LIMIT_MS) {
       return undefined
     }
 
@@ -258,6 +278,7 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
       }
 
       settlingSince ??= Date.now()
+      stopAnswering()
 
       debug('run-state unreadable while waiting on %s: %o', wanted, err)
 

@@ -216,12 +216,38 @@ describe('lib/tap/wait-for-run', () => {
     expect(value?.runState).toEqual(passed(rerunAt))
   })
 
-  it('fails as interrupted when another spec starts after the request before the requested one was seen', async () => {
-    readsInTurn({ ...running(), spec: 'cypress/e2e/login.cy.ts' })
+  it('fails as interrupted when another spec starts after the runner showed the requested one', async () => {
+    readsInTurn(passed(BEFORE_REQUEST), { ...running(), spec: 'cypress/e2e/login.cy.ts' })
 
     const { error } = await settle(waitForRun(options()))
 
     expect(error).toMatchObject({ code: 'RUN_INTERRUPTED', detail: 'Cypress is now on "cypress/e2e/login.cy.ts".' })
+  })
+
+  it('waits out the spec selected before the request starting before the runner navigates to the requested one', async () => {
+    const previous = 'cypress/e2e/login.cy.ts'
+    const buildFailedAt = '2026-12-10T15:30:00.412Z'
+
+    readsInTurn(
+      { spec: previous, totalSpecs: 4, state: 'loading', startedAt: null },
+      { ...running(), spec: previous },
+      { spec: previous, totalSpecs: 4, state: 'failed', startedAt: buildFailedAt, error: 'Error: Webpack Compilation Error\nSyntaxError: Unexpected token (4:2)' },
+      running(),
+      passed(AFTER_REQUEST),
+    )
+
+    const { value, error } = await settle(waitForRun(options()))
+
+    expect(error).toBeUndefined()
+    expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+  })
+
+  it('names the spec selected before the request when the runner never navigates to the requested one', async () => {
+    readsAlways({ ...running(), spec: 'cypress/e2e/login.cy.ts' })
+
+    const { error } = await settle(waitForRun(options()))
+
+    expect(error).toMatchObject({ code: 'SPEC_START_FAILED', detail: `"${SPEC}" had not started after 60s; Cypress is on "cypress/e2e/login.cy.ts".` })
   })
 
   describe('a spec that never starts', () => {
@@ -255,6 +281,33 @@ describe('lib/tap/wait-for-run', () => {
       expect(error).toBeUndefined()
       expect(value?.runState).toEqual(passed(AFTER_REQUEST))
       expect(Date.now() - REQUESTED_AT).toBeGreaterThan(WAIT_START_LIMIT_MS)
+    })
+
+    it('does not count time the page spent unreadable after it first answered', async () => {
+      // 20 stale reads, 40s unreadable, then 45 more stale reads: 105s since the first
+      // read, but only 65s of it answered, so the limit is reached on the answered time.
+      const unreadable = Array.from({ length: 40 }, () => new TapError('BINDING_NOT_FOUND'))
+      const stale = (count: number) => Array.from({ length: count }, () => passed(BEFORE_REQUEST))
+
+      readsInTurn(...stale(20), ...unreadable)
+      readsAlways(passed(BEFORE_REQUEST))
+
+      const { error } = await settle(waitForRun(options()))
+
+      expect(error).toMatchObject({ code: 'SPEC_START_FAILED' })
+      expect(Date.now() - REQUESTED_AT).toBeGreaterThan(WAIT_START_LIMIT_MS + 30 * WAIT_POLL_INTERVAL_MS)
+    })
+
+    it('lets the requested spec start after a stretch unreadable that would have used up the limit by wall time', async () => {
+      const unreadable = Array.from({ length: 40 }, () => new TapError('BINDING_NOT_FOUND'))
+      const stale = (count: number) => Array.from({ length: count }, () => passed(BEFORE_REQUEST))
+
+      readsInTurn(...stale(20), ...unreadable, ...stale(5), running(), passed(AFTER_REQUEST))
+
+      const { value, error } = await settle(waitForRun(options()))
+
+      expect(error).toBeUndefined()
+      expect(value?.runState).toEqual(passed(AFTER_REQUEST))
     })
 
     it('fails when the run already under way at the request keeps running instead of restarting', async () => {
