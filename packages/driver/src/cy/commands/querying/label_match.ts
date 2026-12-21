@@ -84,6 +84,8 @@ const getLabelElements = (element: Element): Element[] => {
     return labelledBy
   }
 
+  // A <label> with `for` labels only the element it names, as the browser has it:
+  // `<label for="a">Nickname <input id="b"></label>` labels #a, not #b.
   return hasLabels(element) && element.labels ? Array.from(element.labels) : []
 }
 
