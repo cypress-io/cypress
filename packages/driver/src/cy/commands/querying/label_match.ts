@@ -19,6 +19,12 @@ const isTreeRoot = (node: Node): node is Document | DocumentFragment => {
   return node.nodeType === Node.DOCUMENT_NODE || node.nodeType === Node.DOCUMENT_FRAGMENT_NODE
 }
 
+const byId = (element: Element, id: string): HTMLElement | null => {
+  const root = element.getRootNode()
+
+  return isTreeRoot(root) ? root.getElementById(id) : null
+}
+
 const hasLabels = (element: Element): element is Element & { labels: NodeListOf<HTMLLabelElement> | null } => 'labels' in element
 
 const hasSelectedOptions = (element: Element): element is Element & { selectedOptions: HTMLCollectionOf<HTMLOptionElement> } => 'selectedOptions' in element
@@ -72,14 +78,10 @@ const getLabelContent = (element: Element): string => {
 // stays whole.
 const getLabelElements = (element: Element): Element[] => {
   const ids = element.getAttribute('aria-labelledby')?.split(/[ \t\n\f\r]+/).filter(Boolean) ?? []
-  const root = element.getRootNode()
+  const labelledBy = ids.map((id) => byId(element, id)).filter((el): el is HTMLElement => el !== null)
 
-  if (ids.length && isTreeRoot(root)) {
-    const labelledBy = ids.map((id) => root.getElementById(id)).filter((el): el is HTMLElement => el !== null)
-
-    if (labelledBy.length) {
-      return labelledBy
-    }
+  if (labelledBy.length) {
+    return labelledBy
   }
 
   return hasLabels(element) && element.labels ? Array.from(element.labels) : []
@@ -126,8 +128,7 @@ export const findUnlabelledLabel = (roots: GetByRoot[], text: Matcher, { exact =
         continue
       }
 
-      const labelRoot = label.getRootNode()
-      const target = label.htmlFor && isTreeRoot(labelRoot) ? labelRoot.getElementById(label.htmlFor) : null
+      const target = label.htmlFor ? byId(label, label.htmlFor) : null
 
       if (!target) {
         return { kind: 'no_control' }
