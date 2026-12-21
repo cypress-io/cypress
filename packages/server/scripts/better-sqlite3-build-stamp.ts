@@ -10,7 +10,8 @@
 // node-gyp clears at the start of a rebuild, so an interrupted rebuild leaves none.
 
 import crypto from 'crypto'
-import fs from 'fs/promises'
+import fs from 'fs-extra'
+import _ from 'lodash'
 import path from 'path'
 
 const SERVER_DIR = path.join(__dirname, '..')
@@ -31,8 +32,6 @@ interface BuildPaths {
   binary: string
   stamp: string
 }
-
-const readJson = async (file: string) => JSON.parse(await fs.readFile(file, 'utf8'))
 
 const resolvePackageJson = (name: string) => require.resolve(`${name}/package.json`, { paths: [SERVER_DIR] })
 
@@ -57,9 +56,9 @@ export const computeStamp = async ({ binary, betterSqlite3PackageJson, electronP
   serverPackageJson: string
 }): Promise<BuildStamp> => {
   const [betterSqlite3, electron, server, binarySha256] = await Promise.all([
-    readJson(betterSqlite3PackageJson),
-    readJson(electronPackageJson),
-    readJson(serverPackageJson),
+    fs.readJson(betterSqlite3PackageJson),
+    fs.readJson(electronPackageJson),
+    fs.readJson(serverPackageJson),
     hashFile(binary),
   ])
 
@@ -73,18 +72,12 @@ export const computeStamp = async ({ binary, betterSqlite3PackageJson, electronP
   }
 }
 
-const isSameStamp = (a: BuildStamp, b: BuildStamp) => {
-  const keys = Object.keys(a) as (keyof BuildStamp)[]
-
-  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key])
-}
-
 // Resolves to the reason a rebuild is needed, or undefined when the build is current.
 export const findRebuildReason = async (paths: BuildPaths, computeCurrent: () => Promise<BuildStamp>): Promise<string | undefined> => {
   let recorded: BuildStamp
 
   try {
-    recorded = await readJson(paths.stamp)
+    recorded = await fs.readJson(paths.stamp)
   } catch {
     return `no readable build stamp at ${paths.stamp}`
   }
@@ -97,7 +90,7 @@ export const findRebuildReason = async (paths: BuildPaths, computeCurrent: () =>
     return `could not read the current build inputs: ${err.message}`
   }
 
-  if (!isSameStamp(recorded, current)) {
+  if (!_.isEqual(recorded, current)) {
     return `build inputs changed since the last rebuild:\n  recorded ${JSON.stringify(recorded)}\n  current  ${JSON.stringify(current)}`
   }
 
@@ -126,7 +119,7 @@ const main = async (command: string | undefined) => {
   }
 
   if (command === 'write') {
-    await fs.writeFile(paths.stamp, `${JSON.stringify(await computeCurrent(), null, 2)}\n`)
+    await fs.writeJson(paths.stamp, await computeCurrent(), { spaces: 2 })
 
     return 0
   }

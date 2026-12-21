@@ -1,3 +1,4 @@
+import { writeJson } from 'fs-extra'
 import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
@@ -12,8 +13,6 @@ describe('scripts/better-sqlite3-build-stamp', () => {
   let betterSqlite3PackageJson: string
   let electronPackageJson: string
   let serverPackageJson: string
-
-  const writeJson = (file: string, value: unknown) => fs.writeFile(file, JSON.stringify(value))
 
   const computeCurrent = () => {
     return computeStamp({ binary: paths.binary, betterSqlite3PackageJson, electronPackageJson, serverPackageJson })
