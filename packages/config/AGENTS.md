@@ -1,6 +1,6 @@
 # @packages/config
 
-Contains the canonical Cypress configuration option definitions, validation logic, and AST-based utilities for reading and modifying `cypress.config` files. Used by `server`, `data-context`, and `driver` to resolve and validate user-provided configuration values.
+Contains the canonical Cypress configuration option definitions, validation logic, and AST-based utilities for reading and modifying `cypress.config` files, used to resolve and validate user-provided configuration values.
 
 ## Key Commands
 
@@ -40,6 +40,4 @@ src/
 
 ## Integration Points
 
-- Depended on by **@packages/server**, **@packages/data-context**, and **@packages/driver** for configuration schema and validation.
-- Uses **@packages/errors** (dev dep) for error type definitions.
-- Uses **@packages/network-tools** (dev dep) for URL/domain utilities used in validation.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/config'` outside this package.

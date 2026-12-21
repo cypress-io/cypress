@@ -203,14 +203,14 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **No Prettier** — Formatting is enforced entirely through ESLint. The `.prettierignore` excludes all files.
 - **Single quotes** — `'single'` quote style required for all JS/TS.
 - **No semicolons** — Enforced via ESLint (`semi: 'never'`).
-- **2-space indentation** — Standard across all JS/TS files.
+- **2-space indentation** — The convention across JS/TS files. ESLint doesn't check it there (`@stylistic/indent` is off), so match the surrounding code.
 - **Trailing commas** — Required in multiline contexts (`comma-dangle: 'always-multiline'`).
 - **No `var`** — `var` declarations are an ESLint error; use `const` or `let`.
 - **Template literals** — `prefer-template: 'error'` — no string concatenation.
 - **Object shorthand** — `object-shorthand: 'error'`.
 - **No `console`** — `no-console: 'error'`; use the logger utilities instead.
 - **TypeScript**: `strict: true` base, but `noImplicitAny: false` (implicit `any` allowed for pragmatic reasons).
-- **Type-only imports**: `importsNotUsedAsValues: "error"` — use `import type` for type-only imports.
+- **Type-only imports** — Use `import type` for type-only imports, as `@typescript-eslint/consistent-type-imports` requires.
 - **Call built-ins by their own name** — When a Node or browser built-in replaces a dependency, import it under its real name and call it directly (`stripVTControlCharacters(text)`), not aliased to the package it replaced (`stripVTControlCharacters as stripAnsi`). The alias reads as the old dependency and hides that the runtime now provides the behavior.
 - **Type guards over `as`** — Narrow with a type guard, an `asserts` function or an `in` check rather than an `as` assertion, and explain any assertion that remains with a "Safe because" comment. See [Type Assertions](./guides/typescript.md#type-assertions).
 - **Unused vars**: Unused variables and imports are errors. Unused function parameters and caught errors are allowed, since callbacks often have to accept arguments they ignore. In packages on the flat config, prefix a variable that exists only to be type-checked with `_`.
