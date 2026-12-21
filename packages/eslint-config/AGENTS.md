@@ -24,6 +24,8 @@ src/
   jsonConfig.ts         Opt-in JSON linting (eslint-plugin-jsonc, eslint-plugin-package-json), including package.json ordering
   mochaConfig.ts        eslint-plugin-mocha's rules, which `baseConfig` applies to Cypress specs and mocha workspaces add for their Node-side suites
   nodeConfig.ts         Opt-in Node runtime-floor and dependency checks (eslint-plugin-n) for Node-side workspaces, plus `userNodeConfig` for code on the user's Node
+  noTypeAssertionsConfig.ts
+                        `noTypeAssertionsConfig(files)`: opt-in ban on type assertions, scoped to the files given minus specs and tests
   reactConfig.ts        `reactConfig(files)`: opt-in React rules (@eslint-react/eslint-plugin), scoped to the React files given, and `frontendReactConfig()`, the same rules for every `.tsx` file in the Vue packages except their Vue JSX. Requires the plugin on call
   regexpConfig.ts       Opt-in regular expression checks (eslint-plugin-regexp) for every workspace's JS, TS and .vue scripts
   typeAwareConfig.ts    `noFloatingPromisesConfig(files)`: opt-in `@typescript-eslint/no-floating-promises` with a project service, scoped to the files given
@@ -186,6 +188,26 @@ These workspaces opt in, for their shipped source only:
 - `icons`: `index.ts` and `index.mts`
 
 Specs are left out (`config` and `reporter` predate this and keep theirs): they commonly start a promise and assert on it later, so the hits are mostly noise, and giving them a project service would slow lint further. The other workspaces don't opt in yet; adding one means fixing its hits and measuring its lint time first.
+
+## `noTypeAssertionsConfig`
+
+`noTypeAssertionsConfig(files)` turns on `@typescript-eslint/consistent-type-assertions` with `assertionStyle: 'never'` for `files`, minus spec and test files (`*.spec.*`, `*.test.*`, `*.cy.*`). It returns a single block, so add it after `baseConfig` without spreading it:
+
+```ts
+noTypeAssertionsConfig(['src/**']),
+```
+
+A workspace has one such block. To cover more of its source, add the globs to that block's `files` rather than adding a second block.
+
+Fix a hit by giving the value a firm type, as [Type Assertions](../../guides/typescript.md#type-assertions) describes. An assertion that no type can express stays, under a disable that says what guarantees the type:
+
+```ts
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because <what guarantees the type>
+```
+
+These workspaces opt in:
+
+- `types`: `src/**`
 
 ## `reactConfig`
 
