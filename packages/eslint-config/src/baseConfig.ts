@@ -106,7 +106,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/jsx-closing-tag-location': 'off',
       '@stylistic/jsx-closing-bracket-location': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-curly-brace-presence': 'off',
       '@stylistic/jsx-quotes': 'off',
     },
   },
