@@ -8,6 +8,10 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
+import { bundleFromCoordinator, cloudWorkerFromEnv, connectToCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
+import preprocessor from '../plugins/preprocessor'
+import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
+import { randomUUID } from 'crypto'
 import * as errors from '../errors'
 import { Reporter } from '../reporter'
 import browserUtils from '../browsers'
@@ -26,6 +30,7 @@ import type { Cfg, ProjectBase } from '../project-base'
 import type { Browser } from '../browsers/types'
 import type { Data } from '../util/fs'
 import * as printResults from '../util/print-run'
+import type { ShardSummary } from '../util/print-run'
 import { telemetry } from '@packages/telemetry'
 import type { CypressRunResult } from './results'
 import { createPublicBrowser, createPublicConfig, createPublicRunResults, createPublicSpec, createPublicSpecResults } from './results'
@@ -141,10 +146,6 @@ const sumByProp = (runs, prop) => {
   return _.sumBy(runs, prop) || 0
 }
 
-const getRun = (run, prop) => {
-  return _.get(run, prop)
-}
-
 async function writeOutput (outputPath, results) {
   if (!outputPath) {
     return
@@ -225,7 +226,12 @@ const removeOldProfiles = (browser) => {
   })
 }
 
-async function trashAssets (config: Cfg) {
+// with workers, downloadsFolder is this process's worker-<n> subfolder; clear every worker's
+const downloadsRoot = (downloadsFolder: string, workers: number) => {
+  return workers > 1 && /^worker-\d+$/.test(path.basename(downloadsFolder)) ? path.dirname(downloadsFolder) : downloadsFolder
+}
+
+async function trashAssets (config: Cfg, workers: number) {
   if (config.trashAssetsBeforeRuns !== true) {
     return
   }
@@ -234,7 +240,7 @@ async function trashAssets (config: Cfg) {
     await Promise.all([
       trash.folder(config.videosFolder),
       typeof config.screenshotsFolder === 'string' ? trash.folder(config.screenshotsFolder) : Promise.resolve(),
-      trash.folder(config.downloadsFolder),
+      trash.folder(downloadsRoot(config.downloadsFolder, workers)),
     ])
   } catch (err) {
     // dont make trashing assets fail the build
@@ -862,17 +868,17 @@ function screenshotMetadata (data: any, resp: any) {
   }
 }
 
-async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
+async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, startWorkers?: () => void, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
   if (globalThis.CY_TEST_MOCK?.runSpecs) return globalThis.CY_TEST_MOCK.runSpecs
 
-  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager } = options
+  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, startWorkers, shard } = options
 
   const isHeadless = !headed
 
   browser.isHeadless = isHeadless
   browser.isHeaded = !isHeadless
 
-  if (!options.quiet) {
+  if (!options.quiet && !isWorker) {
     printResults.displayRunStarting({
       config,
       specs,
@@ -883,6 +889,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
       parallel,
       specPattern,
       autoCancelAfterFailures,
+      shard,
     })
   }
 
@@ -968,10 +975,15 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
   const beforeRunSpan = telemetry.startSpan({ name: 'lifecycle:before:run' })
 
-  await runEvents.execute('before:run', beforeRunDetails)
+  if (!isWorker) {
+    await runEvents.execute('before:run', beforeRunDetails)
+  }
+
+  startWorkers?.()
+
   beforeRunSpan?.end()
 
-  const runs = await iterateThroughSpecs({
+  const ownRuns = await iterateThroughSpecs({
     specs,
     config,
     runEachSpec,
@@ -979,11 +991,11 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
     beforeSpecRun,
   })
 
+  const runs = collectRuns ? await collectRuns(ownRuns) : ownRuns
+
   const results: CypressRunResult = {
     status: 'finished',
-    startedTestsAt: getRun(_.first(runs), 'stats.wallClockStartedAt'),
-    endedTestsAt: getRun(_.last(runs), 'stats.wallClockEndedAt'),
-    totalDuration: sumByProp(runs, 'stats.wallClockDuration'),
+    ...runTimes(runs, { concurrent: collectRuns != null }),
     totalSuites: sumByProp(runs, 'stats.suites'),
     totalTests: sumByProp(runs, 'stats.tests'),
     totalPassed: sumByProp(runs, 'stats.passes'),
@@ -1007,10 +1019,16 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
   debug('final results of all runs: %o', publicResults)
 
-  await runEvents.execute('after:run', publicResults)
+  if (!isWorker) {
+    await runEvents.execute('after:run', publicResults)
+  }
+
   afterRunSpan?.end()
 
-  await writeOutput(outputPath, publicResults)
+  if (!isWorker) {
+    await writeOutput(outputPath, publicResults)
+  }
+
   runSpan?.end()
 
   return results
@@ -1125,6 +1143,9 @@ export interface ReadyOptions {
   testingType: TestingType
   webSecurity: boolean
   passWithNoTests: boolean
+  workers?: number
+  workerIndex?: number
+  shard?: string
 }
 
 async function ready (options: ReadyOptions) {
@@ -1147,6 +1168,20 @@ async function ready (options: ReadyOptions) {
   // project picker.
   options.projectRoot = options.projectRoot ?? String(options.cwd ?? process.cwd())
   const projectRoot = options.projectRoot
+  const isWorker = options.workerIndex != null
+  // spawned workers run whatever the coordinator hands them, so only it splits the specs
+  const shard = !isWorker && options.shard != null ? parseShard(options.shard) : undefined
+
+  if (shard && options.record) {
+    errors.throwErr('SHARD_WITH_RECORD')
+  }
+
+  if (!isWorker && options.exit === false && options.workers != null && resolveWorkerCount(options.workers) > 1) {
+    errors.throwErr('WORKERS_WITH_NO_EXIT')
+  }
+
+  const usesWorkers = isWorker || (options.workers != null && options.workers !== 1)
+
   const { record, key, ciBuildId, parallel, group, browser: browserName, tag, testingType, socketId, autoCancelAfterFailures } = options
 
   assert(socketId)
@@ -1191,8 +1226,12 @@ async function ready (options: ReadyOptions) {
 
   if (record) {
     recordMode.throwIfNoProjectId(projectId, configFile)
-    recordMode.throwIfIncorrectCiBuildIdUsage(ciBuildId, parallel, group)
-    recordMode.throwIfIndeterminateCiBuildId(ciBuildId, parallel, group)
+
+    // Cloud joins a host's workers into one run from the host id they send, so it decides whether their build id flags fit
+    if (!usesWorkers) {
+      recordMode.throwIfIncorrectCiBuildIdUsage(ciBuildId, parallel, group)
+      recordMode.throwIfIndeterminateCiBuildId(ciBuildId, parallel, group)
+    }
   }
 
   // user code might have modified list of allowed browsers
@@ -1203,6 +1242,8 @@ async function ready (options: ReadyOptions) {
 
   specPattern = relativeSpecPattern(projectRoot, specPattern)
 
+  const workers = isWorker || options.workers == null ? 1 : resolveWorkerCount(options.workers)
+
   const [sys, browser] = await Promise.all([
     system.info(),
     (async () => {
@@ -1212,19 +1253,23 @@ async function ready (options: ReadyOptions) {
 
       return browser
     })(),
-    trashAssets(config),
+    isWorker ? undefined : trashAssets(config, workers),
   ])
 
-  const specs = project.ctx.project.specs
+  const allSpecs = project.ctx.project.specs
+  const specs = shard ? shardSpecs(allSpecs, shard) : allSpecs
+  const shardSummary = shard ? { ...shard, of: allSpecs.length } : undefined
 
   if (!specs.length) {
-    if (options.passWithNoTests) {
+    // with more shards than specs, some shards have nothing to run
+    if (options.passWithNoTests || (shard && allSpecs.length)) {
       const results = await passWithNoTests({
         ...options,
         specs,
         specPattern,
         config,
         browser,
+        shard: shardSummary,
       } as EmptyRunOptions)
 
       await writeOutput(options.outputPath, createPublicRunResults(results))
@@ -1240,7 +1285,7 @@ async function ready (options: ReadyOptions) {
     // relativeSpecPattern uses a forward-slash concat and may not strip Windows absolute paths;
     // fall back to path.relative for any pattern that remains absolute.
     const relativePatterns = rawPatterns.map((p) => path.isAbsolute(p) ? path.relative(projectRoot, p) : p)
-    const unmatchedPatterns = project.ctx.project.getUnmatchedPatterns(relativePatterns, specs)
+    const unmatchedPatterns = project.ctx.project.getUnmatchedPatterns(relativePatterns, allSpecs)
 
     if (unmatchedPatterns.length > 0) {
       errors.warning('SPEC_FILE_NOT_FOUND', projectRoot, unmatchedPatterns)
@@ -1255,11 +1300,41 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
+  const coordinator = workers > 1 ? startCoordinator({
+    specs,
+    workers,
+    record: record ? { hostId: randomUUID() } : undefined,
+    bundle: (filePath) => preprocessor.getFile(filePath, config),
+    // component testing sets baseUrl to the dev server it started
+    devServer: testingType === 'component' && config.baseUrl ? { port: Number(new URL(config.baseUrl).port), updateSpecs: emitSpecsChanged } : undefined,
+    runAsNode: browser.name !== 'electron',
+  }) : undefined
+
+  if (coordinator && testingType === 'component') {
+    routeSpecUpdates((specs, options) => {
+      return options?.neededForJustInTimeCompile ? coordinator.compileDevServerSpecs() : emitSpecsChanged(specs, options)
+    })
+  }
+
+  const coordinatorChannel = isWorker ? connectToCoordinator() : undefined
+
+  if (coordinatorChannel) {
+    preprocessor.setBundleSource(bundleFromCoordinator(coordinatorChannel))
+
+    if (process.env[SHARED_DEV_SERVER_PORT_ENV]) {
+      routeSpecUpdates(devServerSpecsToCoordinator(coordinatorChannel))
+    }
+  }
+
   async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
+    const cloudHooks = { beforeSpecRun, afterSpecRun }
+    const coordinatorHooks = coordinator?.hooks(cloudHooks)
+    const hooks = coordinatorChannel ? workerHooks(cloudHooks, coordinatorChannel) : coordinatorHooks ?? cloudHooks
+
     const results = await runSpecs({
       autoCancelAfterFailures,
-      beforeSpecRun,
-      afterSpecRun,
+      beforeSpecRun: hooks.beforeSpecRun,
+      afterSpecRun: hooks.afterSpecRun,
       projectRoot,
       socketId,
       parallel,
@@ -1284,9 +1359,22 @@ async function ready (options: ReadyOptions) {
       exit: options.exit,
       webSecurity: options.webSecurity,
       protocolManager: project.protocolManager,
+      isWorker,
+      collectRuns: coordinatorHooks?.collectRuns,
+      startWorkers: coordinator?.startRun,
+      shard: shardSummary,
+    }).catch((err) => {
+      // the caller prints this error, which would otherwise land in the output still held for the coordinator's spec
+      coordinatorHooks?.releaseOutput()
+
+      throw err
     })
 
-    if (!options.quiet) {
+    if (coordinatorChannel) {
+      await reportWorkerFinished(coordinatorChannel)
+    }
+
+    if (!options.quiet && !isWorker) {
       printResults.renderSummaryTable(runUrl, results)
       printResults.maybeLogCloudRecommendationMessage(results.runs || [], record)
     }
@@ -1314,6 +1402,7 @@ async function ready (options: ReadyOptions) {
       projectRoot,
       projectName,
       specPattern,
+      workers: isWorker ? cloudWorkerFromEnv() : coordinator?.cloudWorker,
       runAllSpecs,
       onError,
       quiet: options.quiet,
