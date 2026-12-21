@@ -366,6 +366,8 @@ describe('src/cy/commands/querying/get_by_label_text', () => {
       expectError('Expected to find an element with the label "Billing region", but never did.', done, (err) => {
         expect(err.message).to.include('A label with this text was found, but its `for` attribute points at an `<input type="hidden">`, which a label can\'t label')
         expect(err.message).to.include('give it an `aria-labelledby` attribute with the label\'s `id`')
+        expect(err.message).to.include('HTML lets a label label every `<input>` type except `hidden`.')
+        expect(err.message).not.to.include('shown on the page')
         expect(err.message).not.to.include('points at a `<input>`')
       })
 
