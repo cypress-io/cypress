@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import _ from 'lodash'
+import fs from 'fs'
+import os from 'os'
 import path from 'path'
 
 const semanticReleasePullRequest = `
@@ -226,6 +228,7 @@ const semanticReleaseNew = () => {
 }
 
 describe('semantic release', () => {
+  let injectVersions
   let parseSemanticReleaseOutput
   let releasePackages
   let execaStub
@@ -258,6 +261,7 @@ describe('semantic release', () => {
 
     const npmRelease = require('../npm-release')
 
+    injectVersions = npmRelease.injectVersions
     parseSemanticReleaseOutput = npmRelease.parseSemanticReleaseOutput
     releasePackages = npmRelease.releasePackages
   })
@@ -476,6 +480,170 @@ The following packages failed to release:
       const result = await releasePackages(['package-1', 'package-2', 'package-3'])
 
       expect(result).toBe(2)
+    })
+  })
+
+  describe('#injectVersions', () => {
+    let workspaceRoot
+
+    const versions = {
+      'cypress': { currentVersion: '15.8.1', nextVersion: undefined },
+      '@cypress/mount-utils': { currentVersion: '4.1.2', nextVersion: '4.2.0' },
+      '@cypress/vite-plugin-cypress-esm': { currentVersion: '1.6.0', nextVersion: undefined },
+      '@cypress/webpack-dev-server': { currentVersion: '5.1.3', nextVersion: undefined },
+      '@cypress/vue': { currentVersion: '6.0.1', nextVersion: '6.0.2' },
+    }
+
+    const workspacePackage = (name, packageJson) => {
+      const location = path.join(workspaceRoot, name.replace('/', '__'))
+
+      fs.mkdirSync(location)
+      fs.writeFileSync(path.join(location, 'package.json'), JSON.stringify({ name, version: '0.0.0-development', ...packageJson }, null, 2))
+
+      return { name, location, version: packageJson.version || '0.0.0-development', private: !!packageJson.private }
+    }
+
+    const publishedManifest = (packageJson, packagesToRelease = ['@cypress/vue']) => {
+      const packages = [
+        workspacePackage('@cypress/vue', packageJson),
+        workspacePackage('@packages/eslint-config', { private: true }),
+        workspacePackage('@packages/vitest-setup', { version: '1.0.0', private: true }),
+      ]
+
+      injectVersions(packagesToRelease, versions, packages)
+
+      return JSON.parse(fs.readFileSync(path.join(packages[0].location, 'package.json'), 'utf8'))
+    }
+
+    beforeEach(() => {
+      workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-release-'))
+      vi.spyOn(console, 'log').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      fs.rmSync(workspaceRoot, { recursive: true, force: true })
+    })
+
+    describe('workspace: specs', () => {
+      it('replaces workspace:* with the exact version', () => {
+        expect(publishedManifest({ dependencies: { '@cypress/mount-utils': 'workspace:*' } }).dependencies)
+        .toEqual({ '@cypress/mount-utils': '4.2.0' })
+      })
+
+      it('treats a bare workspace: like workspace:*', () => {
+        expect(publishedManifest({ dependencies: { '@cypress/mount-utils': 'workspace:' } }).dependencies)
+        .toEqual({ '@cypress/mount-utils': '4.2.0' })
+      })
+
+      it('replaces workspace:^ with a caret range on the version', () => {
+        expect(publishedManifest({ dependencies: { '@cypress/mount-utils': 'workspace:^' } }).dependencies)
+        .toEqual({ '@cypress/mount-utils': '^4.2.0' })
+      })
+
+      it('replaces workspace:~ with a tilde range on the version', () => {
+        expect(publishedManifest({ dependencies: { '@cypress/mount-utils': 'workspace:~' } }).dependencies)
+        .toEqual({ '@cypress/mount-utils': '~4.2.0' })
+      })
+
+      it('keeps the range of workspace:<range>', () => {
+        expect(publishedManifest({ dependencies: {
+          '@cypress/mount-utils': 'workspace:^4.1.0',
+          '@cypress/webpack-dev-server': 'workspace:>=5.0.0 <6',
+        } }).dependencies).toEqual({
+          '@cypress/mount-utils': '^4.1.0',
+          '@cypress/webpack-dev-server': '>=5.0.0 <6',
+        })
+      })
+
+      it('uses the current version of a package that is not being released', () => {
+        expect(publishedManifest({ dependencies: { '@cypress/vite-plugin-cypress-esm': 'workspace:^' } }).dependencies)
+        .toEqual({ '@cypress/vite-plugin-cypress-esm': '^1.6.0' })
+      })
+
+      it('turns an alias into an npm: alias of the target package', () => {
+        expect(publishedManifest({ dependencies: {
+          'mount-utils': 'workspace:@cypress/mount-utils@^',
+          'esm-plugin': 'workspace:@cypress/vite-plugin-cypress-esm@*',
+        } }).dependencies).toEqual({
+          'mount-utils': 'npm:@cypress/mount-utils@^4.2.0',
+          'esm-plugin': 'npm:@cypress/vite-plugin-cypress-esm@1.6.0',
+        })
+      })
+
+      it('rewrites optionalDependencies, peerDependencies and devDependencies', () => {
+        const manifest = publishedManifest({
+          optionalDependencies: { '@cypress/mount-utils': 'workspace:~' },
+          peerDependencies: { 'cypress': 'workspace:^', '@cypress/webpack-dev-server': 'workspace:*' },
+          devDependencies: { '@cypress/vite-plugin-cypress-esm': 'workspace:*', 'cypress': 'workspace:*' },
+        })
+
+        expect(manifest.optionalDependencies).toEqual({ '@cypress/mount-utils': '~4.2.0' })
+        expect(manifest.peerDependencies).toEqual({ 'cypress': '^15.8.1', '@cypress/webpack-dev-server': '5.1.3' })
+        expect(manifest.devDependencies).toEqual({ '@cypress/vite-plugin-cypress-esm': '1.6.0', 'cypress': '15.8.1' })
+      })
+
+      it('gives a private workspace devDependency its checked-in version', () => {
+        expect(publishedManifest({ devDependencies: {
+          '@packages/eslint-config': 'workspace:*',
+          '@packages/vitest-setup': 'workspace:^',
+        } }).devDependencies).toEqual({
+          '@packages/eslint-config': '0.0.0-development',
+          '@packages/vitest-setup': '^1.0.0',
+        })
+      })
+
+      it('errors on a private workspace package in a field consumers install', () => {
+        expect(() => publishedManifest({ dependencies: { '@packages/eslint-config': 'workspace:*' } }))
+        .toThrow('Could not inject a version for @packages/eslint-config into @cypress/vue\'s dependencies since it has no current or next version')
+      })
+
+      it('errors on a spec that references a workspace package by path', () => {
+        expect(() => publishedManifest({ dependencies: { '@cypress/mount-utils': 'workspace:../mount-utils' } }))
+        .toThrow('"workspace:../mount-utils" references a workspace package by path')
+      })
+
+      it('errors when the package has no current or next version', () => {
+        const packages = [
+          workspacePackage('@cypress/vue', { peerDependencies: { '@cypress/mount-utils': 'workspace:^' } }),
+          workspacePackage('@cypress/mount-utils', {}),
+        ]
+
+        expect(() => injectVersions(['@cypress/vue'], { ...versions, '@cypress/mount-utils': {} }, packages)).toThrow('Could not inject a version for @cypress/mount-utils into @cypress/vue\'s peerDependencies')
+      })
+    })
+
+    describe('existing specs', () => {
+      it('replaces 0.0.0-development and * in dependencies', () => {
+        expect(publishedManifest({ dependencies: {
+          '@cypress/mount-utils': '0.0.0-development',
+          'cypress': '*',
+          'debug': '^4.4.3',
+        } }).dependencies).toEqual({
+          '@cypress/mount-utils': '4.2.0',
+          'cypress': '15.8.1',
+          'debug': '^4.4.3',
+        })
+      })
+
+      it('leaves consumer ranges and the sentinel alone outside dependencies', () => {
+        const manifest = publishedManifest({
+          peerDependencies: { 'cypress': '>=7.0.0', '@cypress/webpack-dev-server': '*' },
+          devDependencies: { '@cypress/mount-utils': '0.0.0-development', '@packages/eslint-config': '0.0.0-development' },
+        })
+
+        expect(manifest.peerDependencies).toEqual({ 'cypress': '>=7.0.0', '@cypress/webpack-dev-server': '*' })
+        expect(manifest.devDependencies).toEqual({ '@cypress/mount-utils': '0.0.0-development', '@packages/eslint-config': '0.0.0-development' })
+      })
+
+      it('does not rewrite a package.json with nothing to inject', () => {
+        const packageJson = { name: '@cypress/vue', peerDependencies: { cypress: '>=7.0.0' } }
+        const info = workspacePackage('@cypress/vue', packageJson)
+        const before = fs.readFileSync(path.join(info.location, 'package.json'), 'utf8')
+
+        injectVersions(['@cypress/vue'], versions, [info])
+
+        expect(fs.readFileSync(path.join(info.location, 'package.json'), 'utf8')).toBe(before)
+      })
     })
   })
 })

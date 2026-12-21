@@ -118,11 +118,52 @@ const getPackageVersions = async (packages) => {
   return versions
 }
 
-// updates a public package's package.json
-// replaces any local dependencies that have a * version
-// with the actual numbered version of that dependency
-// if that dependency is also going to be released from this run
-// it updates with the new version
+const DEPENDENCY_FIELDS = ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies']
+
+// Turns a pnpm `workspace:` spec into the spec pnpm itself would publish, given
+// the version of the package it points at (1.5.0 here):
+// `workspace:*` and bare `workspace:` become `1.5.0`, `workspace:^` becomes `^1.5.0`,
+// `workspace:~` becomes `~1.5.0`, any other range such as `workspace:^1.2.0` becomes
+// `^1.2.0`, and an alias such as `workspace:foo@^` becomes `npm:foo@^1.5.0`.
+// Returns the target package name alongside, since an alias names a different package.
+const parseWorkspaceSpec = (dependency, spec) => {
+  let range = spec.slice('workspace:'.length)
+  let target = dependency
+  let alias = false
+
+  const aliasMatch = range.match(/^((?:@[^/@]+\/)?[^/@]+)@(.*)$/)
+
+  if (aliasMatch) {
+    [, target, range] = aliasMatch
+    alias = true
+  }
+
+  if (range.startsWith('.') || range.startsWith('/')) {
+    return { error: `${dependency}: "${spec}" references a workspace package by path, which cannot be published. Use "workspace:*" or a range instead` }
+  }
+
+  return {
+    target,
+    toPublishedSpec: (version) => {
+      let published = range
+
+      if (range === '' || range === '*') {
+        published = version
+      } else if (range === '^' || range === '~') {
+        published = `${range}${version}`
+      }
+
+      return alias ? `npm:${target}@${published}` : published
+    },
+  }
+}
+
+const isLegacyLocalSpec = (spec) => spec === SENTINEL_VERSION || spec === '*'
+
+// updates a public package's package.json so it can be published:
+// - a `workspace:` spec in any dependency field becomes a real version or range
+// - a "0.0.0-development" or "*" spec in `dependencies` becomes the dependency's version
+// a dependency that is also going to be released from this run gets its new version
 const injectVersions = (packagesToRelease, versions, packages) => {
   console.log('\nInjecting versions into package.json files...')
 
@@ -131,22 +172,58 @@ const injectVersions = (packagesToRelease, versions, packages) => {
 
     const info = packages.find((p) => p.name === name)
     const packageJson = readPackageJson(info)
+    let changed = false
 
-    if (packageJson.dependencies) {
-      for (const dependency in packageJson.dependencies) {
-        if (packageJson.dependencies[dependency] === '0.0.0-development' || packageJson.dependencies[dependency] === '*') {
-          const version = versions[dependency].nextVersion || versions[dependency].currentVersion
+    for (const field of DEPENDENCY_FIELDS) {
+      const deps = packageJson[field]
 
-          if (!version) {
-            return error(`Could not inject a version for ${dependency} since it has no current or next version`)
-          }
-
-          packageJson.dependencies[dependency] = version
-
-          console.log(`\t${dependency}: ${version}`)
-        }
+      if (!deps) {
+        continue
       }
 
+      for (const dependency in deps) {
+        const spec = deps[dependency]
+        const isWorkspaceSpec = spec.startsWith('workspace:')
+
+        if (!isWorkspaceSpec && !(field === 'dependencies' && isLegacyLocalSpec(spec))) {
+          continue
+        }
+
+        let target = dependency
+        let toPublishedSpec = (version) => version
+
+        if (isWorkspaceSpec) {
+          const parsed = parseWorkspaceSpec(dependency, spec)
+
+          if (parsed.error) {
+            return error(`Could not inject a version into ${name}'s ${field}: ${parsed.error}`)
+          }
+
+          ({ target, toPublishedSpec } = parsed)
+        }
+
+        let version
+
+        if (versions[target]) {
+          version = versions[target].nextVersion || versions[target].currentVersion
+        } else if (field === 'devDependencies') {
+          // a private workspace package is never published, so its checked-in version
+          // is the best we have; devDependencies aren't installed by consumers
+          version = (packages.find((p) => p.name === target) || {}).version
+        }
+
+        if (!version) {
+          return error(`Could not inject a version for ${target} into ${name}'s ${field} since it has no current or next version`)
+        }
+
+        deps[dependency] = toPublishedSpec(version)
+        changed = true
+
+        console.log(`\t${field} ${dependency}: ${deps[dependency]}`)
+      }
+    }
+
+    if (packageJson.dependencies || changed) {
       fs.writeFileSync(getPackagePath(info), JSON.stringify(packageJson, null, 2))
     }
   }
@@ -243,6 +320,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  injectVersions,
   parseSemanticReleaseOutput,
   readPackageJson,
   releasePackages,

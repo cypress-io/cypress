@@ -16,6 +16,9 @@ vi.mock('fs-extra', async (importActual) => {
   }
 })
 
+// readJson's last overload takes a callback, which is the one vi.mocked would pick
+const mockedReadJson = () => vi.mocked<(file: string) => Promise<unknown>>(fs.readJson)
+
 describe('package.json build', () => {
   beforeEach(function (): void {
     // stub package.json in CLI
@@ -50,5 +53,27 @@ describe('package.json build', () => {
     }
 
     expect(snapshot).toMatchSnapshot()
+  })
+
+  it('drops workspace: specs for bundled @packages/ dependencies and devDependencies', async () => {
+    mockedReadJson().mockResolvedValue({
+      name: 'cypress',
+      dependencies: { '@packages/agent-info': 'workspace:*', 'debug': '^4.4.3' },
+      devDependencies: { '@cypress/react': 'workspace:*' },
+    })
+
+    const result = await makeUserPackageFile()
+
+    expect(result.dependencies).toEqual({ debug: '^4.4.3' })
+    expect(result.devDependencies).toBeUndefined()
+  })
+
+  it('refuses to publish any other workspace: spec', async () => {
+    mockedReadJson().mockResolvedValue({
+      name: 'cypress',
+      dependencies: { '@cypress/mount-utils': 'workspace:^' },
+    })
+
+    await expect(makeUserPackageFile()).rejects.toThrow('dependencies @cypress/mount-utils: "workspace:^" would be published as is')
   })
 })

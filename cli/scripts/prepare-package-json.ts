@@ -25,6 +25,24 @@ function getStdout (cmd: string): string {
   return shell.exec(cmd).trim()
 }
 
+// The cypress package bundles its workspace dependencies (the @packages/ ones) and
+// publishes no other, so nothing here can turn a `workspace:` spec into a version.
+function assertNoWorkspaceSpecs (json: Record<string, unknown>): void {
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+    const deps = json[field]
+
+    if (!deps || typeof deps !== 'object') {
+      continue
+    }
+
+    for (const [name, spec] of Object.entries(deps)) {
+      if (typeof spec === 'string' && spec.startsWith('workspace:')) {
+        throw new Error(`${field} ${name}: "${spec}" would be published as is. Bundle the package into the cypress build or depend on a published version`)
+      }
+    }
+  }
+}
+
 function preparePackageForNpmRelease (json: any, branchName?: string): any {
   // modify the existing package.json
   // to prepare it for releasing to npm
@@ -59,6 +77,8 @@ function preparePackageForNpmRelease (json: any, branchName?: string): any {
       size: 't="$(npm pack .)"; wc -c "${t}"; tar tvf "${t}"; rm "${t}";',
     },
   })
+
+  assertNoWorkspaceSpecs(json)
 
   return json
 }
