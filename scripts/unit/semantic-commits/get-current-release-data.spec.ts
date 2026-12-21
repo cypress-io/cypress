@@ -13,16 +13,16 @@ describe('semantic-commits/get-current-release-data', () => {
     buildInfo: { commitSha: SHA_16_2_0, commitDate: 'date-16.2.0' },
   }
 
-  const stubExec = ({ tag, latestIsAncestor = false }: { tag?: string, latestIsAncestor?: boolean }) => {
+  const npmInfo15_21_1 = { version: '15.21.1', buildInfo: { commitSha: 'sha-15.21.1', commitDate: 'date-15.21.1' } }
+
+  const stubExec = ({ tag, latestIsAncestor = false, versionInfo = npmInfo15_21_1 }: { tag?: string, latestIsAncestor?: boolean, versionInfo?: object }) => {
     vi.spyOn(childProcess, 'execSync').mockImplementation((command) => {
-      if (command === 'yarn info cypress --json') {
-        return JSON.stringify({ data: npmInfo })
+      if (command === 'npm view cypress --json') {
+        return JSON.stringify(npmInfo)
       }
 
-      if (command === 'yarn info cypress@15.21.1 --json') {
-        return JSON.stringify({
-          data: { buildInfo: { commitSha: 'sha-15.21.1', commitDate: 'date-15.21.1' } },
-        })
+      if (command === 'npm view cypress@15.21.1 --json') {
+        return JSON.stringify(versionInfo)
       }
 
       return undefined
@@ -68,6 +68,22 @@ describe('semantic-commits/get-current-release-data', () => {
     expect(getCurrentReleaseData(false)).toMatchObject({
       version: '15.21.1',
       isPreviousMajor: true,
+      buildSha: 'sha-15.21.1',
+      commitDate: 'date-15.21.1',
+    })
+  })
+
+  it('reads the newest entry when npm view prints an array of versions', () => {
+    stubExec({
+      tag: 'v15.21.1',
+      versionInfo: [
+        { version: '15.21.0', buildInfo: { commitSha: 'sha-15.21.0', commitDate: 'date-15.21.0' } },
+        npmInfo15_21_1,
+      ],
+    })
+
+    expect(getCurrentReleaseData(false)).toMatchObject({
+      version: '15.21.1',
       buildSha: 'sha-15.21.1',
       commitDate: 'date-15.21.1',
     })

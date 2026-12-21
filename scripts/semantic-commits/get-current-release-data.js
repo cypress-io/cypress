@@ -1,10 +1,14 @@
 const childProcess = require('child_process')
 const semver = require('semver')
 
-const getYarnInfo = (pkg) => {
-  const stdout = childProcess.execSync(`yarn info ${pkg} --json`)
+/**
+ * `npm view` prints an array instead of one object when the spec matches
+ * several versions, so keep the newest (last) entry.
+ */
+const getNpmInfo = (pkg) => {
+  const info = JSON.parse(childProcess.execSync(`npm view ${pkg} --json`))
 
-  return JSON.parse(stdout).data
+  return Array.isArray(info) ? info[info.length - 1] : info
 }
 
 /**
@@ -41,7 +45,7 @@ const isAncestorOfHead = (sha) => {
 const getCurrentReleaseData = (verbose = true) => {
   verbose && console.log('Get Current Release Information\n')
 
-  const npmInfo = getYarnInfo('cypress')
+  const npmInfo = getNpmInfo('cypress')
   const latestVersion = npmInfo['dist-tags'].latest
 
   let version = latestVersion
@@ -59,7 +63,7 @@ const getCurrentReleaseData = (verbose = true) => {
       throw new Error(`No published cypress version found for major ${branchMajor}.`)
     }
 
-    buildInfo = getYarnInfo(`cypress@${version}`).buildInfo
+    buildInfo = getNpmInfo(`cypress@${version}`).buildInfo
   }
 
   const latestReleaseInfo = {
