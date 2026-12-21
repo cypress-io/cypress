@@ -1,4 +1,4 @@
-import { assertLogLength } from '../../support/utils'
+import { assertLogLength, SETUP_TIMEOUT } from '../../support/utils'
 import { byDriver } from '../../support/driver'
 const { _, $ } = Cypress
 
@@ -44,7 +44,7 @@ describe('src/cy/commands/window', () => {
             return null
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               Reflect.deleteProperty(window, 'foo')
             })
 
@@ -76,7 +76,7 @@ describe('src/cy/commands/window', () => {
             })
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               setTimeout(() => {
                 Reflect.set(window, 'foo', 'bar')
               }, 30)
@@ -116,7 +116,7 @@ describe('src/cy/commands/window', () => {
             cy.window().should('have.property', 'foo', 'bar')
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               setTimeout(() => {
                 Reflect.set(window, 'foo', 'foo')
               }, 30)
@@ -182,7 +182,7 @@ describe('src/cy/commands/window', () => {
             cy.window().should('have.property', 'foo', 'bar')
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               Reflect.set(window, 'foo', 'foo')
             })
 
@@ -366,7 +366,7 @@ describe('src/cy/commands/window', () => {
             return null
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               Reflect.deleteProperty(document, 'foo')
             })
 
@@ -398,7 +398,7 @@ describe('src/cy/commands/window', () => {
             })
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               setTimeout(() => {
                 Reflect.set(document, 'foo', 'bar')
               }, 30)
@@ -438,7 +438,7 @@ describe('src/cy/commands/window', () => {
             cy.document().should('have.property', 'foo', 'bar')
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               setTimeout(() => {
                 Reflect.set(document, 'foo', 'foo')
               }, 30)
@@ -504,7 +504,7 @@ describe('src/cy/commands/window', () => {
             cy.document().should('have.property', 'foo', 'bar')
           },
           experimental: () => {
-            cy.evaluate({ log: false }, () => {
+            cy.evaluate({ log: false, timeout: SETUP_TIMEOUT }, () => {
               Reflect.set(document, 'foo', 'foo')
             })
 

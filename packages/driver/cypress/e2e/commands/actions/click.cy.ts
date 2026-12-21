@@ -1,5 +1,6 @@
 import {
   assertLogLength,
+  SETUP_TIMEOUT,
   clickCommandLog,
   attachListeners,
   attachFocusListeners,
@@ -303,13 +304,13 @@ const buttonWithSpan = (dx: number, dy: number) => {
 // Moves the first button steadily right for a second, faster than the default distance threshold,
 // and reports its clicks to a stub aliased `click`, with whether it was still animating
 const animateButton = () => {
-  cy.get('button:first').evaluate(([button]: HTMLButtonElement[]) => {
+  cy.get('button:first', { timeout: SETUP_TIMEOUT }).evaluate({ timeout: SETUP_TIMEOUT }, ([button]: HTMLButtonElement[]) => {
     button.animate([{ transform: 'translateX(0px)' }, { transform: 'translateX(800px)' }], { duration: 1000, easing: 'linear' })
   })
 
   const click = defineWindowStub('__animatedClick', 'click')
 
-  cy.get('button:first').evaluate(([button]: HTMLButtonElement[]) => {
+  cy.get('button:first', { timeout: SETUP_TIMEOUT }).evaluate({ timeout: SETUP_TIMEOUT }, ([button]: HTMLButtonElement[]) => {
     button.addEventListener('click', () => {
       window['__animatedClick']({ animating: button.getAnimations().some((animation) => animation.playState === 'running') })
     })

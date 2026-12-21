@@ -317,3 +317,34 @@ Cypress.Commands.add('shouldWithTimeout', shouldWithTimeout)
 const chaiSubset = require('chai-subset')
 
 chai.use(chaiSubset)
+
+// Stubs Cypress.automation to fail loudly on any call a test hasn't stubbed. The experimental driver
+// drives the AUT through Cypress.automation, with `remote:` messages such as the page's
+// `window:before:load` handlers and `:aut:` ones such as `get:aut:url` on a visit, so under it
+// those still reach the server.
+export const stubAutomationStrictly = (): sinon.SinonStub => {
+  return byDriver({
+    legacy: () => cy.stub(Cypress, 'automation').rejects(new Error('Cypress.automation was not stubbed')),
+    experimental: () => {
+      const automation = cy.stub(Cypress, 'automation').rejects(new Error('Cypress.automation was not stubbed'))
+
+      automation.withArgs(Cypress.sinon.match(/^remote:|:aut:/)).callThrough()
+
+      return automation
+    },
+  })
+}
+
+// For setup that reaches the AUT in a suite that lowers defaultCommandTimeout for the command it
+// tests: a round trip to the AUT can take longer than that lowered timeout
+export const SETUP_TIMEOUT = 4000
+
+// Spies on the Bluebird `.timeout()` that commands use to apply their timeout. Under the experimental
+// driver a logged spy call takes a snapshot, which it waits on with `.timeout()`, so logging the
+// spy would never end.
+export const spyOnPromiseTimeout = (): sinon.SinonSpy => {
+  return byDriver({
+    legacy: () => cy.spy(Promise.prototype, 'timeout'),
+    experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
+  })
+}

@@ -1,7 +1,10 @@
+import { describeLegacyDriverOnly } from '../../../support/driver'
+
 // https://github.com/cypress-io/cypress/issues/35812
+// cy.origin is legacy-only; e2e/remote_cross_origin/intercept_after_origin.cy.ts covers this under the experimental driver
 // The first test registers a spec bridge, which stays registered for the rest of
 // the spec, so the tests run in order without test isolation.
-describe('cy.intercept() in a test after cy.origin()', { browser: '!webkit', testIsolation: false, retries: 0 }, () => {
+describeLegacyDriverOnly('cy.intercept() in a test after cy.origin()', { browser: '!webkit', testIsolation: false, retries: 0 }, () => {
   const interceptAndFetch = () => {
     cy.intercept('/fixtures/example.json').as('example')
 

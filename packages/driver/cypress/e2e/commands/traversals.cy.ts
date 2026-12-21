@@ -1,4 +1,4 @@
-import { assertLogLength } from '../../support/utils'
+import { assertLogLength, SETUP_TIMEOUT } from '../../support/utils'
 import { byDriver } from '../../support/driver'
 
 const { _, $, dom } = Cypress
@@ -58,7 +58,7 @@ describe('src/cy/commands/traversals', () => {
     // What the traversal finds from #list, found with the DOM's own APIs in the order jQuery yields it, and
     // described as the command log describes an element
     const expectedFromList = () => {
-      return cy.get('#list').evaluate({ args: { name } }, ([list]: HTMLElement[], { name }: { name: string }) => {
+      return cy.get('#list', { timeout: SETUP_TIMEOUT }).evaluate({ args: { name }, timeout: SETUP_TIMEOUT }, ([list]: HTMLElement[], { name }: { name: string }) => {
         const walk = (start: Element | null, next: (el: Element) => Element | null) => {
           const found: Element[] = []
 

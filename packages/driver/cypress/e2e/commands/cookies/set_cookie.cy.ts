@@ -1,4 +1,4 @@
-import { assertLogLength, isWebKit } from '../../../support/utils'
+import { assertLogLength, isWebKit, stubAutomationStrictly, spyOnPromiseTimeout } from '../../../support/utils'
 import { stripIndent } from 'common-tags'
 const { Promise } = Cypress
 
@@ -6,8 +6,7 @@ describe('src/cy/commands/cookies', () => {
   let automation: sinon.SinonStub
 
   beforeEach(() => {
-    // fail loudly on any automation call a test hasn't stubbed
-    automation = cy.stub(Cypress, 'automation').rejects(new Error('Cypress.automation was not stubbed'))
+    automation = stubAutomationStrictly()
 
     cy.visit('http://localhost:3500/fixtures/generic.html')
   })
@@ -107,7 +106,7 @@ describe('src/cy/commands/cookies', () => {
       }, () => {
         automation.resolves(null)
 
-        const timeout = cy.spy(Promise.prototype, 'timeout')
+        const timeout = spyOnPromiseTimeout()
 
         cy.setCookie('foo', 'bar').then(() => {
           expect(timeout).to.be.calledWith(2500)
@@ -117,7 +116,7 @@ describe('src/cy/commands/cookies', () => {
       it('can override timeout', () => {
         automation.resolves(null)
 
-        const timeout = cy.spy(Promise.prototype, 'timeout')
+        const timeout = spyOnPromiseTimeout()
 
         cy.setCookie('foo', 'bar', { timeout: 1000 }).then(() => {
           expect(timeout).to.be.calledWith(1000)

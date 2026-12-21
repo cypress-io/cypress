@@ -1,14 +1,10 @@
-const { Promise } = Cypress
-
-// eslint-disable-next-line mocha/no-exports -- exports nothing: it makes TypeScript and webpack treat this spec as a module
-export {}
+import { stubAutomationStrictly, spyOnPromiseTimeout } from '../../../support/utils'
 
 describe('src/cy/commands/cookies', () => {
   let automation: sinon.SinonStub
 
   beforeEach(() => {
-    // fail loudly on any automation call a test hasn't stubbed
-    automation = cy.stub(Cypress, 'automation').rejects(new Error('Cypress.automation was not stubbed'))
+    automation = stubAutomationStrictly()
 
     cy.visit('http://localhost:3500/fixtures/generic.html')
   })
@@ -61,7 +57,7 @@ describe('src/cy/commands/cookies', () => {
       .withArgs('clear:cookies', [{ domain: 'localhost', name: 'foo' }])
       .resolves([])
 
-      const timeout = cy.spy(Promise.prototype, 'timeout')
+      const timeout = spyOnPromiseTimeout()
 
       Cypress.emitThen('test:before:run:async', {
         id: 'r1',

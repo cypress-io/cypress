@@ -1,4 +1,5 @@
 import lodash from 'lodash'
+import { byDriver } from '../../support/driver'
 
 const { $, Promise } = Cypress
 
@@ -31,10 +32,27 @@ describe('driver/src/cypress/index', () => {
         return Boolean(elem.getAttribute('foo'))
       }
 
-      const $foo = $('<div foo=\'bar\'>foo element</div>').appendTo(cy.$$('body'))
+      byDriver({
+        legacy: () => {
+          const $foo = $('<div foo=\'bar\'>foo element</div>').appendTo(cy.$$('body'))
 
-      cy.get(':foo').then(($el) => {
-        expect($el.get(0)).to.eq($foo.get(0))
+          cy.get(':foo').then(($el) => {
+            expect($el.get(0)).to.eq($foo.get(0))
+          })
+        },
+        experimental: () => {
+          // the selector works with Cypress.$ on elements the spec builds, but commands query the
+          // AUT with its own selector engine, which doesn't have it
+          expect($('<div><div foo=\'bar\'>foo element</div></div>').find(':foo').text()).to.eq('foo element')
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('unsupported pseudo: foo')
+          })
+
+          cy.get(':foo').then(() => {
+            throw new Error('cy.get() found an element with a custom selector the AUT doesn\'t have')
+          })
+        },
       })
     })
 
@@ -47,10 +65,25 @@ describe('driver/src/cypress/index', () => {
         return Boolean(elem.getAttribute('foo'))
       }
 
-      const $foo = $('<div foo=\'bar\'>foo element</div>').appendTo(cy.$$('body'))
+      byDriver({
+        legacy: () => {
+          const $foo = $('<div foo=\'bar\'>foo element</div>').appendTo(cy.$$('body'))
 
-      cy.get(':foo').then(($el) => {
-        expect($el.get(0)).to.eq($foo.get(0))
+          cy.get(':foo').then(($el) => {
+            expect($el.get(0)).to.eq($foo.get(0))
+          })
+        },
+        experimental: () => {
+          expect($('<div><div foo=\'bar\'>foo element</div></div>').find(':foo').text()).to.eq('foo element')
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('unsupported pseudo: foo')
+          })
+
+          cy.get(':foo').then(() => {
+            throw new Error('cy.get() found an element with a custom selector the AUT doesn\'t have')
+          })
+        },
       })
     })
   })

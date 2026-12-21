@@ -1,5 +1,4 @@
-import { assertLogLength } from '../../support/utils'
-import { byDriver } from '../../support/driver'
+import { assertLogLength, spyOnPromiseTimeout } from '../../support/utils'
 
 const { Promise } = Cypress
 
@@ -117,11 +116,7 @@ describe('src/cy/commands/task', () => {
       })
 
       it('defaults timeout to Cypress.config(taskTimeout)', () => {
-        const timeout = byDriver({
-          legacy: () => cy.spy(Promise.prototype, 'timeout'),
-          // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
-          experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
-        })
+        const timeout = spyOnPromiseTimeout()
 
         cy.task('foo').then(() => {
           expect(timeout).to.be.calledWith(2500)
@@ -129,11 +124,7 @@ describe('src/cy/commands/task', () => {
       })
 
       it('can override timeout', () => {
-        const timeout = byDriver({
-          legacy: () => cy.spy(Promise.prototype, 'timeout'),
-          // a logged call takes a snapshot, which the experimental driver waits on with .timeout(), so logging it would never end
-          experimental: () => cy.spy(Promise.prototype, 'timeout').log(false),
-        })
+        const timeout = spyOnPromiseTimeout()
 
         cy.task('foo', null, { timeout: 1000 }).then(() => {
           expect(timeout).to.be.calledWith(1000)

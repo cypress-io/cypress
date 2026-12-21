@@ -1,3 +1,5 @@
+import { byDriver } from '../../../support/driver'
+
 describe('src/cy/commands/querying/get_by_text', () => {
   const { _ } = Cypress
 
@@ -6,6 +8,9 @@ describe('src/cy/commands/querying/get_by_text', () => {
   })
 
   const ids = ($el: JQuery) => $el.toArray().map((el) => el.id)
+
+  // the experimental driver's counterpart, which runs in the AUT
+  const idsIn = (els: Element[]) => els.map((el) => el.id)
 
   context('matching', () => {
     it('finds an element by its whole text', () => {
@@ -22,8 +27,15 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('matches part of the text, ignoring case, with exact: false', () => {
-      cy.get('#basic').getByText('order placed', { exact: false }).then(($el) => {
-        expect(ids($el)).to.deep.eq(['spaced', 'case'])
+      byDriver({
+        legacy: () => {
+          cy.get('#basic').getByText('order placed', { exact: false }).then(($el) => {
+            expect(ids($el)).to.deep.eq(['spaced', 'case'])
+          })
+        },
+        experimental: () => {
+          cy.get('#basic').getByText('order placed', { exact: false }).evaluate(idsIn).should('deep.eq', ['spaced', 'case'])
+        },
       })
     })
 
@@ -40,7 +52,25 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('calls a function with the text and the element', () => {
-      cy.getByText((text, element) => text === 'Order summary' && element?.tagName === 'H2').should('have.id', 'basic-heading')
+      byDriver({
+        legacy: () => {
+          cy.getByText((text, element) => text === 'Order summary' && element?.tagName === 'H2').should('have.id', 'basic-heading')
+        },
+        experimental: () => {
+          // the experimental driver matches in the AUT, which a function can't be sent to. If nothing
+          // rejects it, the last command throws, which fails the fail handler's assertion.
+          const matcher = cy.stub()
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.getByText()` can\'t take a function argument when the experimental driver is enabled')
+            expect(matcher).not.to.be.called
+          })
+
+          cy.getByText(matcher).then(() => {
+            throw new Error('`cy.getByText()` took a function')
+          })
+        },
+      })
     })
 
     it('matches only an element\'s own text, not its children\'s', () => {
@@ -50,8 +80,15 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('matches a submit, button or reset input by its value', () => {
-      cy.getByText('Submit order').then(($el) => {
-        expect(ids($el)).to.deep.eq(['submit-input'])
+      byDriver({
+        legacy: () => {
+          cy.getByText('Submit order').then(($el) => {
+            expect(ids($el)).to.deep.eq(['submit-input'])
+          })
+        },
+        experimental: () => {
+          cy.getByText('Submit order').evaluate(idsIn).should('deep.eq', ['submit-input'])
+        },
       })
     })
 
@@ -69,8 +106,15 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('yields every match, in document order', () => {
-      cy.getByText('Total').then(($el) => {
-        expect(ids($el)).to.deep.eq(['first-total', 'second-total'])
+      byDriver({
+        legacy: () => {
+          cy.getByText('Total').then(($el) => {
+            expect(ids($el)).to.deep.eq(['first-total', 'second-total'])
+          })
+        },
+        experimental: () => {
+          cy.getByText('Total').evaluate(idsIn).should('deep.eq', ['first-total', 'second-total'])
+        },
       })
     })
 
@@ -81,14 +125,28 @@ describe('src/cy/commands/querying/get_by_text', () => {
     // A global or sticky regex starts each test where its last match ended, so
     // a match on one element would make the element right after it fail.
     it('matches adjacent elements with a global regular expression', () => {
-      cy.get('#adjacent').getByText(/Refund/g).then(($el) => {
-        expect(ids($el)).to.deep.eq(['first-refund', 'second-refund'])
+      byDriver({
+        legacy: () => {
+          cy.get('#adjacent').getByText(/Refund/g).then(($el) => {
+            expect(ids($el)).to.deep.eq(['first-refund', 'second-refund'])
+          })
+        },
+        experimental: () => {
+          cy.get('#adjacent').getByText(/Refund/g).evaluate(idsIn).should('deep.eq', ['first-refund', 'second-refund'])
+        },
       })
     })
 
     it('matches adjacent elements with a sticky regular expression', () => {
-      cy.get('#adjacent').getByText(/Refund/y).then(($el) => {
-        expect(ids($el)).to.deep.eq(['first-refund', 'second-refund'])
+      byDriver({
+        legacy: () => {
+          cy.get('#adjacent').getByText(/Refund/y).then(($el) => {
+            expect(ids($el)).to.deep.eq(['first-refund', 'second-refund'])
+          })
+        },
+        experimental: () => {
+          cy.get('#adjacent').getByText(/Refund/y).evaluate(idsIn).should('deep.eq', ['first-refund', 'second-refund'])
+        },
       })
     })
   })
@@ -135,10 +193,21 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('retries until the text changes', () => {
-      cy.get('#number').then(($el) => {
-        setTimeout(() => {
-          $el.text('43')
-        }, 100)
+      byDriver({
+        legacy: () => {
+          cy.get('#number').then(($el) => {
+            setTimeout(() => {
+              $el.text('43')
+            }, 100)
+          })
+        },
+        experimental: () => {
+          cy.get('#number').evaluate(([el]) => {
+            setTimeout(() => {
+              el.textContent = '43'
+            }, 100)
+          })
+        },
       })
 
       cy.getByText('43').should('have.id', 'number')
@@ -158,12 +227,25 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('logs the text and options', function () {
-      cy.getByText('order', { exact: false }).then(function ($el) {
-        const { lastLog } = this
+      byDriver({
+        legacy: () => {
+          cy.getByText('order', { exact: false }).then(function ($el) {
+            const { lastLog } = this
 
-        expect(lastLog.get('message')).to.eq('order, {exact: false}')
-        expect(lastLog.get('type')).to.eq('parent')
-        expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+            expect(lastLog.get('message')).to.eq('order, {exact: false}')
+            expect(lastLog.get('type')).to.eq('parent')
+            expect(lastLog.get('$el').get(0)).to.eq($el.get(0))
+          })
+        },
+        experimental: () => {
+          cy.getByText('order', { exact: false }).then(function ($el) {
+            const { lastLog } = this
+
+            expect(lastLog.get('message')).to.eq('order, {exact: false}')
+            expect(lastLog.get('type')).to.eq('parent')
+            expect(_.isEqual(lastLog.remoteSubject, $el)).to.be.true
+          })
+        },
       })
     })
 
@@ -174,16 +256,33 @@ describe('src/cy/commands/querying/get_by_text', () => {
     })
 
     it('includes the query in the console props', function () {
-      cy.get('#basic').getByText('Order summary').then(function ($el) {
-        const consoleProps = this.lastLog.invoke('consoleProps')
+      byDriver({
+        legacy: () => {
+          cy.get('#basic').getByText('Order summary').then(function ($el) {
+            const consoleProps = this.lastLog.invoke('consoleProps')
 
-        expect(consoleProps.name).to.eq('getByText')
-        expect(consoleProps.props).to.deep.eq({
-          Text: 'Order summary',
-          'Applied To': cy.$$('#basic').get(0),
-          Yielded: $el.get(0),
-          Elements: 1,
-        })
+            expect(consoleProps.name).to.eq('getByText')
+            expect(consoleProps.props).to.deep.eq({
+              Text: 'Order summary',
+              'Applied To': cy.$$('#basic').get(0),
+              Yielded: $el.get(0),
+              Elements: 1,
+            })
+          })
+        },
+        experimental: () => {
+          cy.get('#basic').getByText('Order summary').then(function () {
+            const consoleProps = this.lastLog.invoke('consoleProps')
+
+            expect(consoleProps.name).to.eq('getByText')
+            expect(consoleProps.props).to.deep.eq({
+              Text: 'Order summary',
+              'Applied To': '<section#basic>',
+              Yielded: '<h2#basic-heading>',
+              Elements: 1,
+            })
+          })
+        },
       })
     })
   })
