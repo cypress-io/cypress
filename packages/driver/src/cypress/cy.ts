@@ -109,7 +109,6 @@ const setTopOnError = function (Cypress, cy: $Cy) {
     return
   }
 
-  // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
   const onTopError = (handlerType) => (event) => {
     const { originalErr, err, promise } = $errUtils.errorFromUncaughtEvent(handlerType, event) as ErrorFromProjectRejectionEvent
 
@@ -1212,7 +1211,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
   private contentWindowListeners (contentWindow) {
     bindToListeners(contentWindow, {
-      // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
       onError: (handlerType) => (event) => {
         const { originalErr, err, promise } = $errUtils.errorFromUncaughtEvent(handlerType, event) as ErrorFromProjectRejectionEvent
 

@@ -1278,7 +1278,6 @@ export default {
       return foundTest
     }
 
-    // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
     const onSpecError = (handlerType: HandlerType) => (event) => {
       const { originalErr, err: uncaughtErr } = $errUtils.errorFromUncaughtEvent(handlerType, event)
       let err = uncaughtErr
