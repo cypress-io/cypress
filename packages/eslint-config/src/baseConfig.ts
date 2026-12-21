@@ -268,6 +268,12 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'cypress/unsafe-to-chain-command': 'off',
     },
   },
+  {
+    files: ['**/*.cy.{js,jsx,ts,tsx}', '**/cypress/**'],
+    rules: {
+      'cypress/no-and': 'error',
+    },
+  },
 
   chaiFriendlyConfig(testFiles),
 

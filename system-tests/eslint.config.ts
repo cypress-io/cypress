@@ -105,6 +105,7 @@ export default [
       'prefer-const': 'off',
       'prefer-rest-params': 'off',
       'vue/require-default-prop': 'off',
+      'cypress/no-and': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait
       // errors that system tests assert on, so their fixed waits are the
       // scenario under test
