@@ -355,6 +355,7 @@ describe('src/cy/commands/querying/get_by_label_text', () => {
     it('says when the label points at an element that can\'t be labelled', (done) => {
       expectError('Expected to find an element with the label "Photos", but never did.', done, (err) => {
         expect(err.message).to.include('A label with this text was found, but its `for` attribute points at a `<section>`, which a label can\'t label.')
+        expect(err.message).to.include('Only `<button>`, `<input>`, `<meter>`, `<output>`, `<progress>`, `<select>`, and `<textarea>` elements can have a label.')
         expect(err.message).to.include('give it an `aria-label` or `aria-labelledby` attribute instead')
       })
 
