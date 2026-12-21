@@ -1,3 +1,4 @@
+const path = require('path')
 const cypressCSS = require('@cypress-design/css')
 const textboxConstants = require('@cypress-design/constants-textbox')
 
@@ -26,14 +27,20 @@ function textboxClasses (value, key = '') {
   return []
 }
 
+// The directory holding the `@cypress-design` component packages, found through
+// one this package declares, whose entry is `dist/index.umd.js`. app and
+// launchpad reuse this config, so the globs also cover the vue components that
+// only they depend on.
+const cypressDesignDir = path.resolve(require.resolve('@cypress-design/vue-icon'), '../../..')
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   presets: [cypressCSS.TailwindConfig()],
   content: {
     files: [
-      '../../node_modules/@cypress-design/vue-*/dist/*.js',
-      '../../node_modules/@cypress-design/react-*/dist/*.js',
-      '../../node_modules/@cypress-design/constants-tabs/dist/*.js',
+      `${cypressDesignDir}/vue-*/dist/*.js`,
+      `${cypressDesignDir}/react-*/dist/*.js`,
+      `${cypressDesignDir}/constants-tabs/dist/*.js`,
       { raw: textboxClasses(textboxConstants).join(' '), extension: 'html' },
       './src/**/*.{vue,js,ts,jsx,tsx,scss,css}',
     ],

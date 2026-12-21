@@ -19,7 +19,7 @@ export const baseConfig: Cypress.ConfigOptions = {
     '*.idp.com': '127.0.0.1',
     'localalias': '127.0.0.1',
   },
-  reporter: '../../node_modules/cypress-multi-reporters/index.js',
+  reporter: require.resolve('cypress-multi-reporters'),
   reporterOptions: {
     configFile: '../../mocha-reporter-config.json',
   },
