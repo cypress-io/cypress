@@ -23,6 +23,10 @@ const hasLabels = (element: Element): element is Element & { labels: NodeListOf<
 
 const hasSelectedOptions = (element: Element): element is Element & { selectedOptions: HTMLCollectionOf<HTMLOptionElement> } => 'selectedOptions' in element
 
+const isTextField = (element: Element): element is HTMLInputElement | HTMLTextAreaElement => {
+  return element.localName === 'input' || element.localName === 'textarea'
+}
+
 // A label's text, leaving out the controls inside it:
 // `<label for="region">Country <select><option>US</option></select></label>` has the text "Country ".
 // The browser's name for the #region input includes the select's "US". Leaving it out keeps the
@@ -43,8 +47,8 @@ const getOwnLabelText = (node: Node): string => {
 // - a <label>: its own text, leaving out the controls inside it
 // - a <select>: what it shows, its selected options joined with spaces, each by its `label`
 //   attribute or else its text
-// - an element with a value, such as an <input>: its value
-// - anything else: its text
+// - an <input> or <textarea>: its value
+// - anything else: its text, even when it has a `value`, as a <button> or <data> can
 const getLabelContent = (element: Element): string => {
   if (element.localName === 'label') {
     return getOwnLabelText(element)
@@ -54,9 +58,11 @@ const getLabelContent = (element: Element): string => {
     return Array.from(element.selectedOptions, (option) => option.label).join(' ')
   }
 
-  const value: unknown = Reflect.get(element, 'value')
+  if (isTextField(element)) {
+    return element.value
+  }
 
-  return (typeof value === 'string' && value) || element.textContent || ''
+  return element.textContent ?? ''
 }
 
 // `aria-labelledby` takes the place of an element's <label>s, as it does for its accessible name.

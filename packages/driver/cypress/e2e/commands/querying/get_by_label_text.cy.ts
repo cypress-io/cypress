@@ -62,6 +62,40 @@ describe('src/cy/commands/querying/get_by_label_text', () => {
       cy.getByLabelText('Japanese yen').should('have.id', 'convert')
       cy.getByLabelText('JPY').should('not.exist')
     })
+
+    it('reads a <button> an aria-labelledby names by its text, not its value', () => {
+      cy.getByLabelText('Save draft').should('have.id', 'draft-title')
+      cy.getByLabelText('save-draft').should('not.exist')
+    })
+
+    it('reads an <option> an aria-labelledby names by its text, not its value', () => {
+      cy.getByLabelText('New Zealand').should('have.id', 'postcode')
+      cy.getByLabelText('nz').should('not.exist')
+    })
+
+    it('reads a <data> an aria-labelledby names by its text, not its value', () => {
+      cy.getByLabelText('Extra large').should('have.id', 'size-notes')
+      cy.getByLabelText('xl').should('not.exist')
+    })
+
+    it('reads a submit <input> an aria-labelledby names by its value', () => {
+      cy.getByLabelText('Send message').should('have.id', 'send-notes')
+    })
+
+    it('reads a <textarea> an aria-labelledby names by its value', () => {
+      cy.getByLabelText('Fragile items').should('have.id', 'packing-notes')
+    })
+
+    it('reads a cleared <textarea> an aria-labelledby names as empty, not by its default text', () => {
+      cy.get('#note-label').clear()
+      cy.getByLabelText('Fragile items').should('not.exist')
+    })
+
+    it('reads a <textarea> an aria-labelledby names by the value typed into it', () => {
+      cy.get('#note-label').clear()
+      cy.get('#note-label').type('Keep upright')
+      cy.getByLabelText('Keep upright').should('have.id', 'packing-notes')
+    })
   })
 
   context('matching', () => {
