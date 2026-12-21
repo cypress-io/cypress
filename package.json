@@ -59,6 +59,7 @@
     "binary-zip": "node ./scripts/binary.js zip",
     "build": "node ./scripts/lerna-build.js && yarn workspace @packages/electron build-binary && lerna run build-cli --stream",
     "check-binary-on-cdn": "node ./scripts/binary/check-binary-on-cdn.js",
+    "check-cjs-exports": "node scripts/check-cjs-exports.mts",
     "check-lockfile": "yarn dedupe-lockfile --list --fail",
     "check-lockfile-drift": "./scripts/check-lockfile-drift.sh",
     "check-markdown-links": "markdown-link-check --quiet --config scripts/markdown-link-check.json $(git ls-files '*.md' '*.mdx')",

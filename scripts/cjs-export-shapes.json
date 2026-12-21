@@ -1,0 +1,488 @@
+{
+  "@cypress/mount-utils": {
+    "type": "object",
+    "keys": [
+      "ROOT_SELECTOR",
+      "getContainerEl",
+      "setupHooks"
+    ]
+  },
+  "@cypress/puppeteer": {
+    "type": "object",
+    "keys": [
+      "retry",
+      "setup"
+    ]
+  },
+  "@cypress/webpack-batteries-included-preprocessor": {
+    "type": "function",
+    "keys": [
+      "__reset",
+      "defaultOptions",
+      "getFullWebpackOptions"
+    ]
+  },
+  "@cypress/webpack-dev-server": {
+    "type": "object",
+    "keys": [
+      "default",
+      "devServer"
+    ]
+  },
+  "@cypress/webpack-preprocessor": {
+    "type": "function",
+    "keys": [
+      "__bundles",
+      "__reset",
+      "getResolvedTypescriptVersion"
+    ]
+  },
+  "@packages/agent-info": {
+    "type": "object",
+    "keys": [
+      "detectAgent",
+      "isAgent",
+      "isAgentMode"
+    ]
+  },
+  "@packages/config": {
+    "type": "object",
+    "keys": [
+      "addTestingTypeToCypressConfig",
+      "addToCypressConfig",
+      "allowed",
+      "breakingOptions",
+      "coerce",
+      "defaultExcludeSpecPattern",
+      "defaultSpecPattern",
+      "getBreakingKeys",
+      "getBreakingRootKeys",
+      "getCloudRecordingConfigKeys",
+      "getDefaultValues",
+      "getPublicConfigKeys",
+      "hideKeys",
+      "isResolvedConfigPropDefault",
+      "isUnsafePort",
+      "matchesConfigKey",
+      "options",
+      "resetIssuedWarnings",
+      "resolveDevelopmentCloudWorkspaceNumber",
+      "resolveDevelopmentCloudWorkspaceUrl",
+      "setUrls",
+      "setupFullConfigWithDefaults",
+      "testOverrideLevels",
+      "updateWithPluginValues",
+      "validate",
+      "validateNeedToRestartOnChange",
+      "validateNoBreakingConfig",
+      "validateNoBreakingConfigRoot",
+      "validateNoBreakingTestingTypeConfig",
+      "validateOverridableAtRunTime",
+      "validation"
+    ]
+  },
+  "@packages/cypress-sessions": {
+    "type": "object",
+    "keys": [
+      "AttemptNotFoundTapError",
+      "CommandNotFoundTapError",
+      "InvalidValueTapError",
+      "KNOWN_COMMANDS",
+      "LEGACY_TAP_GRAPHQL_PATH",
+      "MAX_DERIVED_SELECTORS",
+      "MIN_SCHEMA_VERSION",
+      "MissingArgumentsTapError",
+      "MissingCompanionOptionTapError",
+      "MissingOptionTapError",
+      "PIN_TARGET_REMEDY",
+      "SCHEMA_VERSION",
+      "SESSIONS_DIRNAME",
+      "SESSIONS_ROUTE_PREFIX",
+      "SESSION_ID_HEADER",
+      "SessionNotFoundTapError",
+      "SnapshotNotFoundTapError",
+      "SpecInProgressTapError",
+      "TAP_BINDING_GLOBAL",
+      "TAP_COMMANDS",
+      "TAP_ERROR_COPY",
+      "TAP_EXEC_METHOD",
+      "TAP_GRAPHQL_ROUTE_PREFIX",
+      "TAP_NATIVE_COMMANDS",
+      "TAP_SCHEMA_METHOD",
+      "TAP_SCHEMA_VERSION",
+      "TAP_SUPPORTED_BROWSER_FAMILY",
+      "TAP_TARGET",
+      "TapError",
+      "TapSpecsOperation",
+      "TestNotFoundTapError",
+      "UnknownCommandTapError",
+      "UnknownOptionTapError",
+      "UnknownTapError",
+      "VersionSkewTapError",
+      "buildTapSchema",
+      "cypressSessionsDir",
+      "isCompatibleRecord",
+      "isLoadError",
+      "isStartingRecord",
+      "isTapError",
+      "isTapSupportedBrowser",
+      "parseRecordPid",
+      "recordFileName",
+      "recordPath",
+      "sessionProbePath",
+      "tapErrorCopy",
+      "tapGraphqlPath",
+      "tapRunSpecOperation",
+      "unmetDependency"
+    ]
+  },
+  "@packages/data-context": {
+    "type": "object",
+    "keys": [
+      "DataContext",
+      "DocumentNodeBuilder",
+      "clearCtx",
+      "getCtx",
+      "getServerPluginHandlers",
+      "globalPubSub",
+      "hasCtx",
+      "registerServerPluginHandler",
+      "resetPluginHandlers",
+      "setCtx"
+    ]
+  },
+  "@packages/electron": {
+    "type": "object",
+    "keys": [
+      "cli",
+      "default",
+      "getElectronNodeVersion",
+      "getElectronVersion",
+      "icons",
+      "install",
+      "installIfNeeded",
+      "open"
+    ]
+  },
+  "@packages/errors": {
+    "type": "object",
+    "keys": [
+      "AllCypressErrors",
+      "cloneErr",
+      "default",
+      "errorUtils",
+      "get",
+      "getError",
+      "isCypressErr",
+      "log",
+      "logWarning",
+      "stackUtils",
+      "stripAnsi",
+      "theme",
+      "throwErr",
+      "warnIfExplicitCiBuildId",
+      "warning"
+    ]
+  },
+  "@packages/example": {
+    "type": "object",
+    "keys": [
+      "getPathToE2E"
+    ]
+  },
+  "@packages/extension": {
+    "type": "object",
+    "keys": [
+      "getPathToExtension",
+      "getPathToV3Extension",
+      "setHostAndPath"
+    ]
+  },
+  "@packages/https-proxy": {
+    "type": "object",
+    "keys": [
+      "CA",
+      "createProxy",
+      "resetProxy"
+    ]
+  },
+  "@packages/icons": {
+    "type": "object",
+    "keys": [
+      "getPathToFavicon",
+      "getPathToIcon",
+      "getPathToLogo"
+    ]
+  },
+  "@packages/network": {
+    "type": "object",
+    "keys": [
+      "CombinedAgent",
+      "agent",
+      "allowDestroy",
+      "blocked",
+      "buildConnectReqHead",
+      "clientCertificates",
+      "concatStream",
+      "connect",
+      "createProxySock",
+      "getProxyOrTargetOverrideForUrl",
+      "httpUtils",
+      "isResponseStatusCode200",
+      "shouldProxyForUrl",
+      "strictAgent"
+    ]
+  },
+  "@packages/network-interception": {
+    "type": "object",
+    "keys": [
+      "DICT_STRING_MATCHER_FIELDS",
+      "HttpIntercept",
+      "NetworkInterceptionCore",
+      "NetworkPolicyRegistry",
+      "PLAIN_FIELDS",
+      "SERIALIZABLE_REQ_PROPS",
+      "SERIALIZABLE_RES_PROPS",
+      "STRING_MATCHER_FIELDS",
+      "acceptWillRenderHtml",
+      "contentTypeIsHtml",
+      "contentTypeIsJavaScript",
+      "createBlockedHosts",
+      "createCspAllowList",
+      "createDocumentRewrite",
+      "doesRouteMatch",
+      "getAllStringMatcherFields",
+      "getMatchableForRequest",
+      "getRoutesForRequest",
+      "isRedirectStatus",
+      "matchRoutes",
+      "matchesRoutePreflight",
+      "mergeDeletedHeaders",
+      "mergeIncomingRequestChanges",
+      "mergeWithPreservedBuffers",
+      "planSubscriptions",
+      "registerDefaultNetworkPolicies",
+      "resolveInjectionLevel",
+      "resolveWantsSecurityRemoved",
+      "serviceWorkerHeaderIsScript",
+      "shouldLogRequest"
+    ]
+  },
+  "@packages/network-tools": {
+    "type": "object",
+    "keys": [
+      "DEFAULT_DOMAIN_NAME",
+      "DocumentDomainBehavior",
+      "DocumentDomainInjection",
+      "OriginBehavior",
+      "RemoteStates",
+      "addDefaultPort",
+      "domainPropsToHostname",
+      "getAuthority",
+      "getPath",
+      "getRemoteRunnerOrigin",
+      "getSuperDomain",
+      "getSuperDomainFromParsedHost",
+      "getSuperDomainOrigin",
+      "getSupportedAcceptEncoding",
+      "isLocalhost",
+      "isSecureUrl",
+      "origin",
+      "parseDomain",
+      "parseUrlIntoHostProtocolDomainTldPort",
+      "policyFromConfig",
+      "removeDefaultPort",
+      "serializeForInlineScript",
+      "stripProtocolAndDefaultPorts",
+      "toFileServerUrl",
+      "urlMatchesOriginProtectionSpace",
+      "urlMatchesPolicyProps",
+      "urlOriginsMatch",
+      "urlSameSiteMatch"
+    ]
+  },
+  "@packages/proxy": {
+    "type": "object",
+    "keys": [
+      "ErrorMiddleware",
+      "NetworkProxy",
+      "RequestCredentialLevel",
+      "RequestMiddleware",
+      "ResourceType",
+      "ResponseMiddleware",
+      "createProxyNetworkInterception",
+      "createSyntheticProxyCodec",
+      "defaultMiddleware",
+      "getMetadataHeaderValue",
+      "stripCypressCookies",
+      "toIdentityResponse"
+    ]
+  },
+  "@packages/resolve-dist": {
+    "type": "object",
+    "keys": [
+      "getPathToDesktopIndex",
+      "getPathToDist",
+      "getRunnerCrossOriginInjectionContents",
+      "getRunnerInjectionContents",
+      "getRunnerRemoteAgentContents",
+      "getRunnerRemoteAutInjectionContents",
+      "getRunnerRemoteClockContents",
+      "getRunnerRemoteSnapshotContents",
+      "resolveFromPackages"
+    ]
+  },
+  "@packages/root": {
+    "type": "object",
+    "keys": [
+      "bugs",
+      "description",
+      "devDependencies",
+      "engines",
+      "homepage",
+      "keywords",
+      "license",
+      "lint-staged",
+      "name",
+      "packageManager",
+      "private",
+      "productName",
+      "repository",
+      "resolutions",
+      "scripts",
+      "version",
+      "workspaces"
+    ]
+  },
+  "@packages/scaffold-config": {
+    "type": "object",
+    "keys": [
+      "CT_FRAMEWORKS",
+      "SUPPORT_STATUSES",
+      "WIZARD_BUNDLERS",
+      "WIZARD_DEPENDENCIES",
+      "WIZARD_DEPENDENCY_ANGULAR_CLI",
+      "WIZARD_DEPENDENCY_ANGULAR_COMMON",
+      "WIZARD_DEPENDENCY_ANGULAR_CORE",
+      "WIZARD_DEPENDENCY_ANGULAR_DEVKIT_BUILD_ANGULAR",
+      "WIZARD_DEPENDENCY_ANGULAR_PLATFORM_BROWSER",
+      "WIZARD_DEPENDENCY_NEXT",
+      "WIZARD_DEPENDENCY_REACT",
+      "WIZARD_DEPENDENCY_REACT_DOM",
+      "WIZARD_DEPENDENCY_SVELTE",
+      "WIZARD_DEPENDENCY_TYPESCRIPT",
+      "WIZARD_DEPENDENCY_VITE",
+      "WIZARD_DEPENDENCY_VUE_3",
+      "WIZARD_DEPENDENCY_WEBPACK",
+      "areAllDepsSatisfied",
+      "commandsFileBody",
+      "componentIndexHtmlGenerator",
+      "dependencyNamesToDetect",
+      "detectFramework",
+      "detectLanguage",
+      "detectThirdPartyCTFrameworks",
+      "getBundler",
+      "isDependencyInstalled",
+      "isDependencyInstalledByName",
+      "isRepositoryRoot",
+      "isThirdPartyDefinition",
+      "resolveComponentFrameworkDefinition",
+      "supportFileComponent",
+      "supportFileE2E",
+      "validateThirdPartyModule"
+    ]
+  },
+  "@packages/socket": {
+    "type": "object",
+    "keys": [
+      "CDPSocketServer",
+      "SocketIOServer",
+      "encodeEventParts",
+      "getClientVersion",
+      "getPathToClientSource"
+    ]
+  },
+  "@packages/stderr-filtering": {
+    "type": "object",
+    "keys": [
+      "DEBUG_PREFIX",
+      "END_TAG",
+      "FilterPrefixedContent",
+      "FilterTaggedContent",
+      "START_TAG",
+      "TagStream",
+      "WriteToDebug",
+      "filter",
+      "logError"
+    ]
+  },
+  "@packages/telemetry": {
+    "type": "object",
+    "keys": [
+      "OTLPTraceExporterCloud",
+      "OTLPTraceExporterIpc",
+      "decodeTelemetryContext",
+      "encodeTelemetryContext",
+      "getSpanNames",
+      "telemetry"
+    ]
+  },
+  "@packages/types": {
+    "type": "object",
+    "keys": [
+      "AUT_FRAME_NAME_IDENTIFIER",
+      "AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER",
+      "BROWSER_FAMILY",
+      "BROWSER_STATUS",
+      "BannerIds",
+      "CODE_LANGUAGES",
+      "CYPRESS_REMOTE_MANIFEST_URL",
+      "CY_IN_AUT_ERROR_NAME",
+      "CY_IN_CY_SIMULATE_RUN_MODE",
+      "CY_PROMPT_STATUSES",
+      "GET_MAJOR_VERSION_FOR_CONTENT",
+      "MAX_VISIBILITY_CHECK_ELEMENTS",
+      "NPM_CYPRESS_REGISTRY_URL",
+      "NamedKeys",
+      "NotifyCompletionStatuses",
+      "PACKAGE_MANAGERS",
+      "PLUGINS_STATE",
+      "REMOTE_AUT_API",
+      "REMOTE_FIELD_SET_EVENT",
+      "REMOTE_SHADOW_ATTACHED_EVENT",
+      "REPORTER_FRAME_NAME",
+      "RESOLVED_FROM",
+      "RUNNABLE_LOGS",
+      "RUNNABLE_PROPS",
+      "RUNNER_FRAME_NAME_IDENTIFIERS",
+      "RUN_ALL_SPECS",
+      "RUN_ALL_SPECS_KEY",
+      "SPEC_BRIDGE_FRAME_NAME_IDENTIFIER",
+      "SPEC_FRAME_NAME_IDENTIFIER",
+      "STUDIO_STATUSES",
+      "SpaceKey",
+      "StudioMetricsTypes",
+      "USKeyboard",
+      "allowedKeys",
+      "authStateName",
+      "defaultPreferences",
+      "gitStatusType",
+      "isDeprecatedBrowser",
+      "isProtocolInitializationError",
+      "isRunnerFrameName",
+      "isSupportedKey",
+      "toSupportedKey"
+    ]
+  },
+  "cypress": {
+    "type": "object",
+    "keys": [
+      "cli",
+      "default",
+      "defineComponentFramework",
+      "defineConfig",
+      "open",
+      "run"
+    ]
+  }
+}
