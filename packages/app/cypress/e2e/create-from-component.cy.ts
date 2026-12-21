@@ -62,6 +62,7 @@ function reactOnlyTests () {
 }
 
 function validateCreateFromComponentCard (framework: FrameworkOptions, beforeEachFn: () => void, expectedSpecPath: string) {
+  // eslint-disable-next-line mocha/no-root-hooks -- registers its hooks in the describe that calls it
   beforeEach(beforeEachFn)
 
   const createSpecFromComponent = (inSuccessDialog: () => void) => {

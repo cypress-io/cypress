@@ -13,14 +13,14 @@ const xhrGet = function (win: Cypress.AUTWindow, url: string) {
   return xhr.send()
 }
 
-// keep track of outstanding requests and abort them so
-// they do not clog up the browser request queue
-beforeEach(() => {
-  _.each(reqQueue, (xhr) => xhr.abort())
-  reqQueue = []
-})
-
 describe('src/cy/commands/waiting', () => {
+  // keep track of outstanding requests and abort them so
+  // they do not clog up the browser request queue
+  beforeEach(() => {
+    _.each(reqQueue, (xhr) => xhr.abort())
+    reqQueue = []
+  })
+
   context('#wait', () => {
     describe('number argument', () => {
       it('passes the delay to setTimeout', () => {
@@ -942,7 +942,9 @@ describe('src/cy/commands/waiting', () => {
           expect(xhr2.url).to.include('/users?num=2')
 
           expect(xhr3.request.url).to.include('/users?num=3')
-        }).wait('@getUsers').then((xhr) => {
+        })
+
+        cy.wait('@getUsers').then((xhr) => {
           expect(xhr.request.url).to.include('/users?num=4')
 
           expect(xhr.response?.body).to.deep.eq(resp)

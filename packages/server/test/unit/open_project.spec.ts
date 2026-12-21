@@ -1,4 +1,5 @@
 import _ from 'lodash'
+import path from 'path'
 import Bluebird from 'bluebird'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
@@ -346,6 +347,50 @@ describe('lib/open_project', () => {
             proxyServer: 'http://cy-proxy-server',
             proxyBypassList: '<-loopback>',
           }))
+        })
+      })
+
+      describe('trusted certificates', () => {
+        const LEAF_FINGERPRINT = 'FATqPodQyOdF/d9ZiS7za/C4uyu1X3a+xiWhG3DF0RY='
+        const SECOND_FINGERPRINT = 'uH9YgbDZndcCZqx0feO5DCRNOmmMJdOOElQVeoBVdPI='
+        const MISSING_CERT = 'certs/corporate-root-ca.pem'
+
+        it('passes the resolved, deduped fingerprints to the launcher on the browser network path', async () => {
+          config.trustedCertificates = [
+            { spki: LEAF_FINGERPRINT },
+            { spki: SECOND_FINGERPRINT },
+            { spki: LEAF_FINGERPRINT },
+          ]
+
+          await openProject.launch(browser, spec)
+
+          expect(browsersOpen().mock.lastCall![1].trustedCertificateFingerprints).toStrictEqual([LEAF_FINGERPRINT, SECOND_FINGERPRINT])
+        })
+
+        it('passes an empty list on the browser network path when no certificates are configured', async () => {
+          await openProject.launch(browser, spec)
+
+          expect(browsersOpen().mock.lastCall![1].trustedCertificateFingerprints).toStrictEqual([])
+        })
+
+        it('rejects the launch before opening the browser when a certificate file cannot be read', async () => {
+          config.trustedCertificates = [{ spki: LEAF_FINGERPRINT }, { filePath: MISSING_CERT }]
+
+          const err = await openProject.launch(browser, spec).then(() => {
+            throw new Error('expected launch to reject')
+          }, (err) => err)
+
+          expect(err).toHaveProperty('type', 'TRUSTED_CERTIFICATES_LOAD_ERROR')
+          expect(err.message).toContain(`ENOENT: no such file or directory, open '${path.join(todosPath, MISSING_CERT)}'`)
+          expect(browsersOpen()).not.toHaveBeenCalled()
+        })
+
+        it('does not read the certificates on the MITM path', async () => {
+          config.trustedCertificates = [{ filePath: MISSING_CERT }]
+
+          await openProject.launch({ name: 'firefox', family: 'firefox' }, spec)
+
+          expect(browsersOpen().mock.lastCall![1].trustedCertificateFingerprints).toBeUndefined()
         })
       })
 

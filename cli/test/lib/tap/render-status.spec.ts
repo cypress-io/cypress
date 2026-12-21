@@ -84,7 +84,7 @@ describe('lib/tap/render/status', () => {
       'PID   PROJECT        TYPE  BROWSER',
       '4242  /projects/app  e2e   Chrome',
       '',
-      '✖ cypress/e2e/login.cy.ts  (started at 10:15:00 AM)',
+      '✖ cypress/e2e/login.cy.ts  (failed at 10:15:00 AM)',
       '',
       'Error: Webpack Compilation Error',
       'SyntaxError: Unexpected token (4:2)',

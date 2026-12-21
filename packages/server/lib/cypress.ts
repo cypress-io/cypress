@@ -7,6 +7,7 @@
 // essentially do it all again when we boot the correct
 // mode.
 import type { ChildProcess } from 'child_process'
+import { WORKER_INDEX_ENV } from './util/worker_index'
 import Debug from 'debug'
 import { getPublicConfigKeys } from '@packages/config'
 import { toObject } from './util/args'
@@ -16,9 +17,10 @@ import { getCwd } from './cwd'
 import type { CypressError } from '@packages/errors'
 import { toNumber } from 'lodash'
 import { GracefulExit, getTeardownTimeoutMs } from './util/graceful-exit'
+import os from 'os'
 import type { BrowserWindow } from 'electron'
 import type { CypressRunResult } from './modes/results'
-import { isRunning, scale, setRemoteDebuggingPort } from './util/electron-app'
+import { isRunning, isRunningAsElectronProcess, scale, setRemoteDebuggingPort } from './util/electron-app'
 import * as appData from './util/app_data'
 const debug = Debug('cypress:server:cypress')
 
@@ -90,9 +92,6 @@ export = {
   },
 
   runElectron (mode: Mode, options: any): Promise<RunElectronResult> {
-    // wrap all of this in a promise to force the
-    // promise interface - even if it doesn't matter
-    // in dev mode due to cp.spawn
     return Promise.resolve().then(async () => {
       // if we have the electron property on versions
       // that means we're already running in electron
@@ -117,7 +116,6 @@ export = {
 
       debug('electron open arguments %o', args)
 
-      // const mainEntryFile = require.main.filename
       const serverMain = getCwd()
 
       const child: ChildProcess = await cypressElectron.open(serverMain, args)
@@ -169,6 +167,22 @@ export = {
     }
 
     debug('from argv %o got options %o', argv, options)
+
+    // the plugins child is forked before run mode starts and inherits this
+    if (options.workers != null && options.workerIndex == null) {
+      process.env[WORKER_INDEX_ENV] = '0'
+    }
+
+    if (options.workerIndex != null) {
+      // the IPC channel closes when the coordinator exits, even from SIGKILL. Signalling ourselves
+      // would skip teardown on Windows, where process.kill ends the process outright
+      process.once('disconnect', () => GracefulExit.exitGracefully(128 + os.constants.signals.SIGTERM))
+
+      // each Electron process gets its own Dock icon on macOS; one per run is enough
+      if (process.platform === 'darwin' && process.versions.electron && isRunningAsElectronProcess()) {
+        require('electron').app.setActivationPolicy('accessory')
+      }
+    }
 
     // `cypress open` takes no --key, so open mode can only get a record key from the environment
     // @ts-expect-error TODO: Fix type that says attachRecordKey is not a function
@@ -224,7 +238,13 @@ export = {
     debug('starting in mode %s with options %o', mode, options)
 
     if (mode === 'interactive') {
-      return this.runElectron(mode, options)
+      if (this.isCurrentlyRunningElectron()) {
+        return this.runElectron(mode, options)
+      }
+
+      // The only rejection here is a failure to spawn Electron. Inside Electron, interactive-mode errors stay with the
+      // entry point, which prints them without the Cypress Cloud exception report that exitErr can send in production.
+      return this.runElectron(mode, options).catch((err) => exitErr(err, options.posixExitCodes))
     }
 
     try {

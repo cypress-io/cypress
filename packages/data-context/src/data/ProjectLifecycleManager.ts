@@ -258,7 +258,10 @@ export class ProjectLifecycleManager {
            *      leverage the dev server cache for recompiling for when we actually have a spec to add to the dev server entry.
            *      The empty specs are handled within the @cypress/webpack-dev-server package as this has no impact on vite.
            */
-          const devServerOptions = await this.ctx._apis.projectApi.getDevServer().start({ specs: this.ctx.project.specs, config: finalConfig })
+          // a spawned `--workers` process uses the coordinator's dev server rather than starting its own. A Cypress
+          // started from a worker's plugins child inherits the port too, so the mode options say whether this is that worker
+          const sharedDevServerPort = this.ctx.modeOptions.workerIndex ? Number(process.env.CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT) || undefined : undefined
+          const devServerOptions = sharedDevServerPort ? { port: sharedDevServerPort } : await this.ctx._apis.projectApi.getDevServer().start({ specs: this.ctx.project.specs, config: finalConfig })
           .catch((err) => {
             span?.end()
             const devServer = this.loadedConfigFile?.component?.devServer
@@ -587,7 +590,11 @@ export class ProjectLifecycleManager {
   }
 
   private _setCurrentProject (projectRoot: string) {
-    process.chdir(projectRoot)
+    try {
+      process.chdir(projectRoot)
+    } catch {
+      throw getError('NO_PROJECT_FOUND_AT_PROJECT_ROOT', projectRoot)
+    }
 
     this._projectRoot = projectRoot
     this._initializedProject = undefined
@@ -628,8 +635,6 @@ export class ProjectLifecycleManager {
     })
 
     this.ctx.clearLoadError()
-
-    this.verifyProjectRoot(projectRoot)
 
     if (this.readyToInitialize(this._projectRoot)) {
       this._configManager.initializeConfig().catch(this.onLoadError)
@@ -800,8 +805,7 @@ export class ProjectLifecycleManager {
     }
 
     try {
-      // TODO: convert to async FS method
-      // eslint-disable-next-line no-restricted-syntax
+      // eslint-disable-next-line no-restricted-syntax -- the constructor reaches this through _setCurrentProject and can't await
       const pkgJson = this.ctx.fs.readJsonSync(this._pathToFile('package.json'))
 
       if (pkgJson.type === 'module') {
@@ -866,18 +870,6 @@ export class ProjectLifecycleManager {
 
   private _pathToFile (file: string) {
     return path.isAbsolute(file) ? file : path.join(this.projectRoot, file)
-  }
-
-  private verifyProjectRoot (root: string) {
-    try {
-      // TODO: convert to async fs call
-      // eslint-disable-next-line no-restricted-syntax
-      if (!fs.statSync(root).isDirectory()) {
-        throw new Error('NOT DIRECTORY')
-      }
-    } catch (err) {
-      throw getError('NO_PROJECT_FOUND_AT_PROJECT_ROOT', this.projectRoot)
-    }
   }
 
   async destroy () {
