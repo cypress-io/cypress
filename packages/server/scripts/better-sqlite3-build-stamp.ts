@@ -6,7 +6,9 @@
 // electron-rebuild's own skip check (`.forge-meta`) only compares arch and ABI,
 // and passes when the binary is missing or was replaced by something else, such
 // as an install script writing a Node-ABI build, so the rebuild keeps `-f` and
-// this stamp decides whether to run it. The stamp lives in build/Release, which
+// `rebuild-better-sqlite3-if-needed` runs `check` to decide whether to run it.
+// `rebuild-better-sqlite3` always rebuilds, for a binary that matches its stamp
+// and still fails to load. The stamp lives in build/Release, which
 // node-gyp clears at the start of a rebuild, so an interrupted rebuild leaves none.
 
 import crypto from 'crypto'

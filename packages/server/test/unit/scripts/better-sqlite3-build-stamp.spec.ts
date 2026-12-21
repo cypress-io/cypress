@@ -1,4 +1,4 @@
-import { writeJson } from 'fs-extra'
+import { readJson, writeJson } from 'fs-extra'
 import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
@@ -105,6 +105,12 @@ describe('scripts/better-sqlite3-build-stamp', () => {
 
       expect(await findRebuildReason(paths, computeCurrent)).toMatch(/build inputs changed/)
     }
+  })
+
+  it('falls back to the same command as rebuild-better-sqlite3', async () => {
+    const { scripts } = await readJson(path.join(__dirname, '..', '..', '..', 'package.json'))
+
+    expect(scripts['rebuild-better-sqlite3-if-needed']).toBe(`tsx ./scripts/better-sqlite3-build-stamp.ts check || (${scripts['rebuild-better-sqlite3']})`)
   })
 
   it('rebuilds when the stamp has a field the current build lacks', async () => {
