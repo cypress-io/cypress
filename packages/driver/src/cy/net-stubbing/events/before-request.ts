@@ -284,6 +284,7 @@ export const onBeforeRequest: HandlerFn<CyHttpMessages.IncomingRequest> = (Cypre
 
   function updateRequest (req) {
     if (request) {
+      req.headers = lowercaseHttpHeaderKeys(req.headers)
       request.request = _.cloneDeep(req)
 
       request.state = 'Intercepted'

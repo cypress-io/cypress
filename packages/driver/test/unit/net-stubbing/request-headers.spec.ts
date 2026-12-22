@@ -15,6 +15,15 @@ describe('lowercaseHttpHeaderKeys', () => {
     expect(headers['x-request-id']).to.eq('abc-123')
     expect(headers['Content-Type']).toBeUndefined()
   })
+
+  it('keeps the last value when the same header appears with different casing', () => {
+    const headers = lowercaseHttpHeaderKeys({
+      'content-type': 'text/plain',
+      'Content-Type': 'application/json',
+    })
+
+    expect(headers['content-type']).to.eq('application/json')
+  })
 })
 
 describe('onBeforeRequest headers', () => {
