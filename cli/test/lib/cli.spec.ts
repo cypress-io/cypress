@@ -695,6 +695,16 @@ describe('cli', () => {
       expect(run.start).toBeCalledWith({ posixExitCodes: true })
     })
 
+    it('calls run with --workers count', async () => {
+      await exec('run --workers 3')
+      expect(run.start).toBeCalledWith({ workers: '3' })
+    })
+
+    it('calls run with --shard as a string', async () => {
+      await exec('run --shard 2/4')
+      expect(run.start).toBeCalledWith({ shard: '2/4' })
+    })
+
     describe('component-testing', () => {
       it('passes to run.start the correct args for component-testing', async () => {
         await exec('run --component --dev')

@@ -155,7 +155,10 @@ export class ProjectConfigIpc extends EventEmitter {
 
     debug('sending %s message to child process %s with args %o', event, this._childProcess.pid, args)
 
-    return this._childProcess.send({ event, args })
+    // ChildProcess.send also returns false when the message is only queued behind a full ipc backlog
+    this._childProcess.send({ event, args })
+
+    return true
   }
 
   on (evt: 'childProcess:unhandledError', listener: (err: CypressError) => void): this

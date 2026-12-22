@@ -18,7 +18,8 @@ export interface RunStateResult {
    * The run every other field describes, named by the driver's own start time;
    * `null` while loading. A rerun leaves the previous run's finished verdict
    * readable until the incoming one starts, and that payload is identical on
-   * every other field — this is what tells the two apart.
+   * every other field — this is what tells the two apart. A build that fails
+   * never starts a run, so it is named by when the failure was reported.
    */
   startedAt?: string | null
   totalTests?: number
@@ -54,9 +55,11 @@ export const runStateCommand = defineCommand('run-state', async (): Promise<RunS
   // A spec that failed to build never ran, however settled its runner looks: it
   // reaches mocha with no tests, so it aggregates to the same all-zero sweep a
   // wholly passing run does. The build failure is the only thing that tells
-  // them apart, and it is terminal — a poller has to stop on it, not wait.
+  // them apart, and it is terminal — a poller has to stop on it, not wait. A
+  // runner left over from an earlier run still carries that run's start time,
+  // so the failure is named by when it was reported instead.
   if (error) {
-    return { spec, totalSpecs, state: 'failed', startedAt: runner?.getStartTime() ?? null, error: buildFailure(error) }
+    return { spec, totalSpecs, state: 'failed', startedAt: tapManagerDataSource.getScriptErrorTime() ?? null, error: buildFailure(error) }
   }
 
   if (!runner) {

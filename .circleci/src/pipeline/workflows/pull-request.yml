@@ -169,6 +169,8 @@ jobs:
   - driver-integration-tests-chrome:
       context: test-runner:cypress-record-key
       filters: &runDriverTests pipeline.parameters.run-driver-tests == true
+      resource_class: large.gen2
+      workers: '3'
       requires:
         - ready-to-test
   - h2-dual-stack-tests:
@@ -452,6 +454,13 @@ jobs:
       filters: *codeJobs
       requires:
         - ready-to-test
+  - test-kitchensink:
+      name: test-kitchensink-shard
+      parallelism: 2
+      run-args: --shard $((CIRCLE_NODE_INDEX + 1))/$CIRCLE_NODE_TOTAL --workers 2
+      filters: *codeJobs
+      requires:
+        - ready-to-test
 
   # Finalization jobs
   - percy-finalize:
@@ -485,6 +494,7 @@ jobs:
         - health-check
         - lint-types
         - test-kitchensink
+        - test-kitchensink-shard
         # Conditional jobs (halt early when not needed)
         - cli-visual-tests
         - unit-tests
