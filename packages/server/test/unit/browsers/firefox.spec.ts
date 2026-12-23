@@ -925,6 +925,15 @@ describe('lib/browsers/firefox', () => {
       })
     })
 
+    it('throws FIREFOX_COULD_NOT_CONNECT with the reason when the launch rejects with a string', async () => {
+      vi.mocked(webdriver.newSession).mockRejectedValue('session not created')
+
+      await expect(firefox.open(browser as any, 'http://', options as any, automation as any)).rejects.toMatchObject({
+        type: 'FIREFOX_COULD_NOT_CONNECT',
+        details: expect.stringContaining('session not created'),
+      })
+    })
+
     it('does not delete a session when the WebDriver session could not be created', async () => {
       wdInstance.deleteSession = vi.fn()
       vi.mocked(webdriver.newSession).mockRejectedValue(new Error('session not created'))
