@@ -6,7 +6,8 @@ const childProcess = require('child_process')
 
 const { getCurrentReleaseData } = require('../../semantic-commits/get-current-release-data')
 
-// `npm view` output captured from the registry, trimmed to the fields the script reads
+// `npm view` output captured from the registry, keeping only the fields the script reads
+// and the versions these tests use
 const fixture = (name: string) => readFileSync(path.join(__dirname, '__fixtures__', name), 'utf8')
 
 const npmViewCypress = fixture('npm-view-cypress.json')

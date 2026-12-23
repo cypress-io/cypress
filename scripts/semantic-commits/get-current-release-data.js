@@ -2,8 +2,9 @@ const childProcess = require('child_process')
 const semver = require('semver')
 
 /**
- * `npm view` prints an array instead of one object when the spec matches
- * several versions, so keep the newest (last) entry.
+ * Parses `npm view` output into one version's data. A spec that matches
+ * several versions, such as `cypress@15.21.x`, prints an array, oldest first,
+ * so this keeps the last entry.
  */
 const getNpmInfo = (pkg) => {
   const info = JSON.parse(childProcess.execSync(`npm view ${pkg} --json`))
