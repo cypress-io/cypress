@@ -59,12 +59,14 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
             originalFile: spec.relative,
             relativeFile: spec.relative,
             absoluteFile: spec.absolute,
-          }}>
+          }}
+          >
             <a
               href="#"
               onClick={(event) => {
               event.preventDefault()
-            }}>
+            }}
+            >
               <h3><OpenIcon />Open file in IDE</h3>
             </a>
           </OpenFileInIDE>
@@ -74,7 +76,8 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
               <a
                 data-cy="studio-create-test"
                 className='open-studio'
-                onClick={_launchStudio}>
+                onClick={_launchStudio}
+              >
                 <h3>
                   <StudioIcon /> Create test with Cypress Studio
                 </h3>
@@ -100,14 +103,15 @@ const RunnablesList: React.FC<RunnablesListProps> = observer(({ runnables, studi
   return (
     <div className='wrap'>
       <ul className='runnables'>
-        {_.map(runnables, (runnable, index) =>
-          (<Runnable
+        {_.map(runnables, (runnable, index) => (
+          <Runnable
             key={runnable.id}
             model={runnable}
             studioEnabled={studioEnabled}
             shouldShowConnectingDots={shouldShowConnectionDots(runnables, runnable, index)}
             spec={spec}
-          />))}
+          />
+        ))}
       </ul>
     </div>
   )

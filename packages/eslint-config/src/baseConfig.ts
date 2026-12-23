@@ -104,7 +104,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/jsx-tag-spacing': 'off',
       '@stylistic/jsx-wrap-multilines': 'off',
       '@stylistic/jsx-closing-tag-location': 'off',
-      '@stylistic/jsx-closing-bracket-location': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
       '@stylistic/jsx-quotes': 'off',
     },
@@ -271,8 +270,8 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   chaiFriendlyConfig(testFiles),
 
   {
-    // the Vue recommended config ships its rules here as warnings, and
-    // flatConfigs.typescript leaves the import-x ones unset
+    // the Vue recommended config ships these as warnings, and
+    // flatConfigs.typescript leaves these import-x rules unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',
@@ -310,6 +309,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
       'import-x/default': 'error',
       'import-x/namespace': 'error',
+      'import-x/no-duplicates': 'error',
     },
   },
 
@@ -370,8 +370,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', {
         prefer: 'type-imports',
-        // the fixer must not emit the inline specifiers
-        // `consistent-type-specifier-style` forbids
         fixStyle: 'separate-type-imports',
         // inline `import()` type annotations are erased on emit regardless
         disallowTypeAnnotations: false,

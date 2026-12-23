@@ -68,7 +68,8 @@ describe('<OpenBrowserList />', () => {
         <div class="border-current border resize overflow-auto">
           <OpenBrowserList
             gql={gqlVal}
-            onNavigatedBack={cy.stub().as('navigatedBack')}/>
+            onNavigatedBack={cy.stub().as('navigatedBack')}
+          />
         </div>),
     })
 
@@ -84,7 +85,8 @@ describe('<OpenBrowserList />', () => {
       render: (gqlVal) => (
         <div class="border-current border resize overflow-auto">
           <OpenBrowserList
-            gql={gqlVal} />
+            gql={gqlVal}
+          />
         </div>),
     })
 
@@ -102,7 +104,8 @@ describe('<OpenBrowserList />', () => {
         <div class="border-current border resize overflow-auto">
           <OpenBrowserList
             gql={gqlVal}
-            onCloseBrowser={cy.stub().as('closeBrowser')}/>
+            onCloseBrowser={cy.stub().as('closeBrowser')}
+          />
         </div>),
     })
 
@@ -126,7 +129,8 @@ describe('<OpenBrowserList />', () => {
           <div class="border-current border resize overflow-auto">
             <OpenBrowserList
               gql={gqlVal}
-              onCloseBrowser={cy.stub().as('closeBrowser')}/>
+              onCloseBrowser={cy.stub().as('closeBrowser')}
+            />
           </div>)
       },
     })
@@ -146,7 +150,8 @@ describe('<OpenBrowserList />', () => {
           <div class="border-current border resize overflow-auto">
             <OpenBrowserList
               gql={gqlVal}
-              onCloseBrowser={cy.stub().as('closeBrowser')}/>
+              onCloseBrowser={cy.stub().as('closeBrowser')}
+            />
           </div>)
       },
     })
@@ -166,7 +171,8 @@ describe('<OpenBrowserList />', () => {
             <OpenBrowserList
               gql={gqlVal}
               onLaunch={cy.stub().as('launch')}
-              onCloseBrowser={cy.stub().as('closeBrowser')}/>
+              onCloseBrowser={cy.stub().as('closeBrowser')}
+            />
           </div>)
       },
     })

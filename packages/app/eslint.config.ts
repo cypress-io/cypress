@@ -43,6 +43,14 @@ export default [
     },
   },
   {
+    // The `#host/*` specifiers are different modules, but tsconfig.json maps them
+    // all to one `.d.ts`, so the rule reports them as duplicates
+    files: ['src/runner/hostModules.ts'],
+    rules: {
+      'import-x/no-duplicates': 'off',
+    },
+  },
+  {
     files: ['vite.config.mjs'],
     rules: {
       // import-x cannot parse the `.d.ts` types of @vitejs/plugin-legacy

@@ -94,20 +94,23 @@ interface AttemptsProps {
 }
 
 const Attempts: React.FC<AttemptsProps> = observer(({ test, isSingleStudioTest, scrollIntoView }: AttemptsProps) => {
-  return (<ul className={cs('attempts', {
-    'has-multiple-attempts': test.hasMultipleAttempts,
-    'single-studio-test': Boolean(isSingleStudioTest),
-  })}>
-    {test.attempts.map((attempt) => {
-      return (
-        <Attempt
-          key={attempt.id}
-          scrollIntoView={scrollIntoView}
-          model={attempt}
-        />
-      )
+  return (
+    <ul className={cs('attempts', {
+      'has-multiple-attempts': test.hasMultipleAttempts,
+      'single-studio-test': Boolean(isSingleStudioTest),
     })}
-  </ul>)
+    >
+      {test.attempts.map((attempt) => {
+        return (
+          <Attempt
+            key={attempt.id}
+            scrollIntoView={scrollIntoView}
+            model={attempt}
+          />
+        )
+      })}
+    </ul>
+  )
 })
 
 Attempts.displayName = 'Attempts'

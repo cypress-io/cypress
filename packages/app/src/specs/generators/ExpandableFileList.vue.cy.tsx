@@ -38,7 +38,8 @@ describe('<ExpandableFileList />', { viewportHeight: 500, viewportWidth: 400 }, 
       cy.mount(() => (<div class="m-2 min-w-[300px] resize overflow-auto">
         <ExpandableFileList
           v-slots={{ 'expanded-content': <div>This is the expanded content</div> }}
-          files={files} />
+          files={files}
+        />
       </div>))
 
       cy.contains('This is the expanded content').should('not.exist')
@@ -66,13 +67,15 @@ describe('<ExpandableFileList />', { viewportHeight: 500, viewportWidth: 400 }, 
           onClick={() => {
             files.value.push(allFiles[idx])
             idx++
-          }}>
+          }}
+        >
           Add File
         </button>
 
         <ExpandableFileList
           v-slots={{ 'no-results': noResultsSlot }}
-          files={files.value} />
+          files={files.value}
+        />
 
       </div>))
       .get(noResultsSelector).should('be.visible')

@@ -101,16 +101,20 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
   describe('slotProps', () => {
     describe('toggle', () => {
       it('passes the toggle slot prop to the default slot', () => {
-        cy.mount(() => (<Collapsible v-slots={{
-          target: defaultTargetSlot,
-          default: ({ toggle, open }) => (
-            <div
-              data-testid="content"
-              onClick={toggle}
-              class={open ? 'open' : 'not-open'}>
-              Inner Content
-            </div>),
-        }} />))
+        cy.mount(() => (
+          <Collapsible v-slots={{
+            target: defaultTargetSlot,
+            default: ({ toggle, open }) => (
+              <div
+                data-testid="content"
+                onClick={toggle}
+                class={open ? 'open' : 'not-open'}
+              >
+                Inner Content
+              </div>),
+          }}
+          />
+        ))
         .get(targetSelector)
         .click()
 

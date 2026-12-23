@@ -43,7 +43,8 @@ describe('<FileMatch />', { viewportWidth: 600, viewportHeight: 300 }, () => {
           matches={matches}
           extensionPattern={extensionPattern.value}
           pattern={pattern.value}
-          {...methods} />
+          {...methods}
+        />
       </div>))
     })
 

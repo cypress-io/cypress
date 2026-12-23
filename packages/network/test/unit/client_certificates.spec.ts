@@ -348,7 +348,7 @@ const pemPassphraseFilepath = path.join(tempDirPath, pemPassphraseFilename)
 const pfxFilepath = path.join(tempDirPath, pfxFilename)
 const pfxPassphraseFilepath = path.join(tempDirPath, pfxPassphraseFilename)
 
-describe('lib/client-certificates', () => {
+describe('lib/client-certificates loadClientCertificateConfig', () => {
   beforeAll(() => {
     if (!fs.existsSync(tempDirPath)) {
       fs.mkdirSync(tempDirPath)
