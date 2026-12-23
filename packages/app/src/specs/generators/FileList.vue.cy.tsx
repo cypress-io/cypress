@@ -60,13 +60,15 @@ describe('<FileList />', { viewportHeight: 500, viewportWidth: 400 }, () => {
           onClick={() => {
             files.value.push(allFiles[idx])
             idx++
-          }}>
+          }}
+        >
           Add File
         </button>
 
         <FileList
           v-slots={{ 'no-results': noResultsSlot }}
-          files={files.value} />
+          files={files.value}
+        />
 
       </div>))
       .get(noResultsSelector).should('be.visible')

@@ -26,12 +26,14 @@ describe('<SelectFrameworkOrBundler />', () => {
   })
 
   it('shows detected flag', () => {
-    cy.mount(() => (<SelectFrameworkOrBundler
-      label="Front-end Framework"
-      selectorType="framework"
-      options={manyOptions}
-      value="react"
-    />))
+    cy.mount(() => (
+      <SelectFrameworkOrBundler
+        label="Front-end Framework"
+        selectorType="framework"
+        options={manyOptions}
+        value="react"
+      />
+    ))
 
     cy.contains('React.js').click()
     cy.contains('li', 'Vue.js').contains('(detected)').should('be.visible')

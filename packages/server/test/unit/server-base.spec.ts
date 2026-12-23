@@ -609,7 +609,7 @@ describe('lib/server-base', () => {
     })
   })
 
-  describe('#createServer', () => {
+  describe('#createServer graphql-ws endpoint', () => {
     it('restricts the graphql-ws endpoint to subscriptions and the mutations the runner sends', async () => {
       const app = server.createExpressApp({ morgan: false })
 

@@ -7,12 +7,15 @@ describe('<UpdateCypressModal />', { viewportWidth: 1000, viewportHeight: 750 },
   it('renders expected content & emits expected events', () => {
     const handleClose = cy.stub()
 
-    cy.mount(() => (<UpdateCypressModal
-      installedVersion={installedVersion}
-      latestVersion={latestVersion}
-      show={true}
-      onClose={handleClose}
-      installCommand="npm i "/>))
+    cy.mount(() => (
+      <UpdateCypressModal
+        installedVersion={installedVersion}
+        latestVersion={latestVersion}
+        show={true}
+        onClose={handleClose}
+        installCommand="npm i "
+      />
+    ))
 
     cy.contains(`Upgrade to Cypress ${latestVersion}`).should('be.visible')
     cy.contains(`You are currently running Version ${installedVersion} of Cypress. `).should('be.visible')
@@ -27,12 +30,15 @@ describe('<UpdateCypressModal />', { viewportWidth: 1000, viewportHeight: 750 },
   })
 
   it('renders project-specific instructions when a project name prop is present', () => {
-    cy.mount(() => (<UpdateCypressModal
-      projectName="test-project"
-      installedVersion={installedVersion}
-      latestVersion={latestVersion}
-      show={true}
-      installCommand="npm i "/>))
+    cy.mount(() => (
+      <UpdateCypressModal
+        projectName="test-project"
+        installedVersion={installedVersion}
+        latestVersion={latestVersion}
+        show={true}
+        installCommand="npm i "
+      />
+    ))
 
     cy.contains('To upgrade to the latest version for your project, first close this app, then paste the command below into your terminal:').should('be.visible')
   })

@@ -24,7 +24,8 @@ describe('<Radio />', () => {
         value={value.value}
         name="projectAccess"
         label="Project Access"
-        options={options} />
+        options={options}
+      />
     </div>))
 
     cy.findByText('Public').click()
@@ -45,7 +46,8 @@ describe('<Radio />', () => {
         options={options}
         v-slots={{
           option: ({ option, checked }) => <div>foo - {option.label} {checked ? '(checked)' : ''}</div>,
-        }}/>
+        }}
+      />
     </div>))
 
     cy.findByText('foo - Private (checked)').should('be.visible')
