@@ -493,7 +493,7 @@ describe('lib/exec/detached', function () {
     })
   })
 
-  describe('openDetachedOutput', () => {
+  describe('openDetachedOutput file paths', () => {
     it('opens two distinct files under the temp directory', async () => {
       vi.spyOn(os, 'tmpdir').mockReturnValue(dir)
 

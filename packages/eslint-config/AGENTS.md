@@ -273,7 +273,7 @@ On top of `recommended`:
 - `no-focused-tests`, `no-disabled-tests` and `hoisted-apis-on-top` are errors. A skipped test that has to stay needs an `eslint-disable-next-line vitest/no-disabled-tests` below its `NOTE:`, `TODO:` or `FIXME:` comment, which `@cypress/dev/skip-comment` already requires. An intentional `.only` needs `eslint-disable-next-line vitest/no-focused-tests`. Mocha's rules don't apply to Vitest specs (see [`mochaConfig`](#mochaconfig)), so the directive names no `mocha/` rule.
 - `valid-expect` allows a second argument to `expect`, which Vitest takes as the failure message. It reports a chai property assertion such as `.to.be.true` as a matcher that was never called, so write those with a called matcher (`.toBe(true)`, `.toBeUndefined()`, `.toEqual(expect.anything())` for `.to.exist`).
 - `no-standalone-expect` accepts assertions in `beforeAll`, `beforeEach`, `afterEach` and `afterAll`, where a failure fails the tests the hook belongs to.
-- `expect-expect`, `no-conditional-expect`, `prefer-called-exactly-once-with`, `no-identical-title` and `valid-title` are off. `vitestConfig.ts` gives the reason for each. `no-identical-title` reports existing duplicate titles that `mocha/no-identical-title` misses, so turning it on means renaming them first.
+- `expect-expect`, `no-conditional-expect`, `prefer-called-exactly-once-with` and `valid-title` are off. `vitestConfig.ts` gives the reason for each.
 - The block declares the globals Vitest injects under `globals: true` (`describe`, `it`, `vi` and the rest), read-only, so JS specs that use them pass `no-undef`.
 - `vitest/unbound-method`, the plugin's one rule that needs type information, is not enabled.
 
@@ -326,5 +326,5 @@ graphql-eslint's processor refuses `.vue` files under flat config, and its docum
 ## Known gaps
 
 - No rule reports a duplicate JSX prop, such as two `className`s, in `.js` or `.jsx` files. `eslint-plugin-react`'s `jsx-no-duplicate-props` did; `@eslint-react/eslint-plugin` has no counterpart, and TypeScript only checks `.tsx`.
-- Vitest specs get no check for duplicate test titles, exported helpers, nested tests or empty titles. `vitest/no-identical-title` covers the first once the existing duplicates are renamed; `@vitest/eslint-plugin` has no counterpart for `mocha/no-exports` or `mocha/no-nested-tests`, and `vitest/valid-title`, which reports empty titles, is off.
+- Vitest specs get no check for exported helpers, nested tests or empty titles. `@vitest/eslint-plugin` has no counterpart for `mocha/no-exports` or `mocha/no-nested-tests`, and `vitest/valid-title`, which reports empty titles, is off.
 - `jsonConfig` does not collapse `{ }` to `{}`. `jsonc/object-curly-spacing` skips empty objects, and no off-the-shelf rule covers them.
