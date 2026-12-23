@@ -430,7 +430,7 @@ describe('utils', () => {
     })
   })
 
-  describe('parseFullTitleGrep', () => {
+  describe('shouldTestRunTitle', () => {
     const shouldIt = (search, testName, expected) => {
       const parsed = parseFullTitleGrep(search)
 

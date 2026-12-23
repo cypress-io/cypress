@@ -280,11 +280,13 @@ const Message: React.FC<MessageProps> = observer(({ model }: MessageProps) => (
     {!!model.renderProps.indicator && (
       <MessageIndicator indicator={model.renderProps.indicator} wentToOrigin={model.renderProps.wentToOrigin} />
     )}
-    {!!model.displayMessage && <span
-      className='command-message-text'
-      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it renders the command message, except for visit, request and origin, whose URL passes through unescaped
-      dangerouslySetInnerHTML={{ __html: formattedMessage(model.displayMessage, model.name) }}
-    />}
+    {!!model.displayMessage && (
+      <span
+        className='command-message-text'
+        // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it renders the command message, except for visit, request and origin, whose URL passes through unescaped
+        dangerouslySetInnerHTML={{ __html: formattedMessage(model.displayMessage, model.name) }}
+      />
+    )}
     {model.isSelfHealed && (
       <SelfHealedBadge source='command' />
     )}
@@ -436,7 +438,8 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
           onClick={(e) => {
           e.stopPropagation()
           model.toggleOpen()
-        }} />,
+        }}
+        />,
       )
     }
   }
@@ -567,7 +570,8 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
                     onClick={(e) => {
                     e.stopPropagation()
                     model.toggleOpen()
-                  }}>
+                  }}
+                  >
                     <ChevronIcon className={cs('command-expander', { 'command-expander-is-open': model.hasChildren && !!model.isOpen })} />
                   </div>
                 )}

@@ -107,20 +107,20 @@ describe('telemetry is enabled', () => {
   })
 
   describe('startSpan', () => {
-    it('returns undefined', () => {
+    it('returns the span', () => {
       expect(telemetry.startSpan({ name: 'nope' })).toBeDefined()
     })
   })
 
   describe('getSpan', () => {
-    it('returns undefined', () => {
+    it('returns the span', () => {
       telemetry.startSpan({ name: 'nope' })
       expect(telemetry.getSpan('nope')).toBeDefined()
     })
   })
 
   describe('findActiveSpan', () => {
-    it('returns undefined', () => {
+    it('returns the matching span', () => {
       const spanny = telemetry.startSpan({ name: 'active', active: true })
 
       expect(telemetry.findActiveSpan((span) => true)).toBeDefined()
@@ -138,7 +138,7 @@ describe('telemetry is enabled', () => {
     })
   })
 
-  describe('getResources', () => {
+  describe('getResources record key redaction', () => {
     it('does not include the record key from the command line', () => {
       const resources = telemetry.getResources()
 
@@ -148,7 +148,7 @@ describe('telemetry is enabled', () => {
   })
 
   describe('getActiveContextObject', () => {
-    it('returns an empty object', () => {
+    it('returns the trace context of the active span', () => {
       const spanny = telemetry.startSpan({ name: 'active', active: true })
 
       expect(telemetry.getActiveContextObject().context.traceparent).toBeDefined()
@@ -157,7 +157,7 @@ describe('telemetry is enabled', () => {
   })
 
   describe('getResources', () => {
-    it('returns an empty object', () => {
+    it('returns the service and SDK attributes', () => {
       expect(telemetry.getResources()).toEqual(expect.objectContaining({
         'service.name': 'cypress-app',
         'telemetry.sdk.language': 'nodejs',
@@ -175,7 +175,7 @@ describe('telemetry is enabled', () => {
   })
 
   describe('exporter', () => {
-    it('returns undefined', () => {
+    it('returns the exporter', () => {
       expect(telemetry.exporter()).toBeDefined()
     })
   })

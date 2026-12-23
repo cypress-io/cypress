@@ -181,7 +181,7 @@ describe('cy/commands/helpers/windows', () => {
           expect(automationCallCount).toBe(2)
         })
 
-        it('retries when the onFail handler is called with a TitleNotYetAvailableError error', async () => {
+        it('retries when the onFail handler is called with an AssertionError', async () => {
           // when calling the onFail handler with acceptable errors, we will be retrying the automation client
           // for this test, the automation client will be called twice
           let automationCallCount = 0
