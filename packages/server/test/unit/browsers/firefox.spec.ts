@@ -1081,6 +1081,21 @@ describe('lib/browsers/firefox', () => {
         expectCalledWith(emit, 'exit')
       })
 
+      it('kills only firefox and emits the exit event when webdriver reports no driver PID', async () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
+
+        delete wdInstance.capabilities['wdio:driverPID']
+
+        const instance = await firefox.open(browser as any, 'http://', options as any, automation as any)
+        const onExit = vi.fn()
+
+        instance.on('exit', onExit)
+        instance.kill()
+
+        expect(kill.mock.calls).toEqual([[1234]])
+        expect(onExit).toHaveBeenCalledOnce()
+      })
+
       it('kills geckodriver even if killing firefox throws', async () => {
         const kill = vi.spyOn(process, 'kill').mockImplementation((pid) => {
           if (pid === 1234) {

@@ -6,7 +6,7 @@ import type ProtocolMapping from 'devtools-protocol/types/protocol-mapping'
 import type { Protocol } from 'devtools-protocol'
 import type WebSocket from 'ws'
 import type { CypressError } from '@packages/errors'
-import type { SendDebuggerCommand, OnFn, OffFn, CdpCommand, CdpEvent } from './cdp_automation'
+import type { SendDebuggerCommand, OnFn, OffFn, CdpCommand, CdpEvent, CdpEventName } from './cdp_automation'
 import { CDPDisconnectedError } from './cri-errors'
 import type { ProtocolManagerShape } from '@packages/types'
 
@@ -32,7 +32,7 @@ type EnableCommand = {
 }
 
 type Subscription = {
-  eventName: CdpEvent
+  eventName: CdpEventName<CdpEvent>
   cb: (...args: any[]) => void
 }
 
@@ -724,7 +724,7 @@ export class CriClient implements ICriClient {
     return this._enqueueCommand(command, params, sessionId)
   }
 
-  public on = <T extends CdpEvent> (eventName: T, cb: CDPListener<T>) => {
+  public on = <T extends CdpEvent> (eventName: CdpEventName<T>, cb: CDPListener<T>) => {
     if (eventName === 'Target.targetCrashed') {
       debug('attaching crash listener')
     }
@@ -755,7 +755,7 @@ export class CriClient implements ICriClient {
     this.enableCommands = this.enableCommands.filter((entry) => entry.sessionId !== sessionId)
   }
 
-  public off = <T extends keyof ProtocolMapping.Events> (eventName: T, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => {
+  public off = <T extends CdpEvent> (eventName: CdpEventName<T>, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => {
     // an event this client never subscribed to is expected here:
     // resetBrowserTargets replays every page subscription against the browser
     // client, which only ever received the `Network.*` ones. A miss has to leave

@@ -18,7 +18,6 @@ import mimeDb from 'mime-db'
 import type { BidiAutomation } from './bidi_automation'
 import type { Automation } from '../automation'
 import { getCtx } from '@packages/data-context'
-import type { CypressError } from '@packages/errors'
 import { getError } from '@packages/errors'
 import type { BrowserLaunchOpts, BrowserNewTabOpts, RunModeVideoApi } from '@packages/types'
 import type { Client as WebDriverClient, RemoteConfig } from 'webdriver'
@@ -560,9 +559,13 @@ async function createVideoController (videoApi: RunModeVideoApi) {
   }
 }
 
+const isNoSuchProcessError = (error: unknown): boolean => {
+  return error instanceof Error && 'code' in error && error.code === 'ESRCH'
+}
+
 export async function open (browser: Browser, url: string, options: BrowserLaunchOpts, automation: Automation): Promise<BrowserInstance> {
   const defaultLaunchOptions = utils.getDefaultLaunchOptions({
-    extensions: [] as string[],
+    extensions: [],
     preferences: _.extend({}, defaultPreferences),
     args: [
       '-new-instance',
@@ -806,7 +809,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
 
     debug(`firefox running on pid: ${browserPID}`)
 
-    const driverPID: number = webdriverClient.capabilities['wdio:driverPID'] as number
+    const driverPID = webdriverClient.capabilities['wdio:driverPID']
 
     debug(`webdriver running on pid: ${driverPID}`)
 
@@ -824,7 +827,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
       try {
         browserReturnStatus = process.kill(browserPID)
       } catch (error: unknown) {
-        if ((error as CypressError)?.code === 'ESRCH') {
+        if (isNoSuchProcessError(error)) {
           debugVerbose('browser process no longer exists. continuing...')
         } else {
           browserKillError = error
@@ -836,9 +839,12 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
       let driverReturnStatus = true
 
       try {
-        driverReturnStatus = process.kill(driverPID)
+        // webdriver only reports a PID for a driver process it started
+        if (driverPID !== undefined) {
+          driverReturnStatus = process.kill(driverPID)
+        }
       } catch (error: unknown) {
-        if ((error as CypressError)?.code === 'ESRCH') {
+        if (isNoSuchProcessError(error)) {
           debugVerbose('geckodriver/webdriver process no longer exists. continuing...')
         } else {
           throw error
@@ -883,7 +889,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
       await failedLaunchCleanup
     }
 
-    errors.throwErr('FIREFOX_COULD_NOT_CONNECT', err as Error)
+    errors.throwErr('FIREFOX_COULD_NOT_CONNECT', err instanceof Error ? err : new Error(String(err)))
   }
 
   return browserInstanceWrapper

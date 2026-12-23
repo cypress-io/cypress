@@ -1,6 +1,7 @@
 import type { Protocol } from 'devtools-protocol'
 import debugModule from 'debug'
 import type { ICriClient } from './cri-client'
+import { errorMessage } from '../../util/error_message'
 
 const debug = debugModule('cypress:server:browsers:cdp-protocol:read-response-body')
 
@@ -93,10 +94,10 @@ const readTakenBody = async (client: ReadBodyClient, stream: string, url: string
       }
     }
   } catch (err) {
-    throw new TakenBodyReadError(`Could not read the body of ${url}: ${(err as Error).message}`)
+    throw new TakenBodyReadError(`Could not read the body of ${url}: ${errorMessage(err)}`)
   } finally {
     await client.send('IO.close', { handle: stream }, sessionId).catch((err) => {
-      debug('could not close the body stream of %s: %s', url, (err as Error).message)
+      debug('could not close the body stream of %s: %s', url, errorMessage(err))
     })
   }
 

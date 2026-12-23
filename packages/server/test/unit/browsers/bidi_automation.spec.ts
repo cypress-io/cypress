@@ -523,6 +523,20 @@ describe('lib/browsers/bidi_automation', () => {
           })
         })
 
+        it('reports the initiator type as other when BiDi leaves it out', async () => {
+          BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
+
+          mockRequest.initiator = { lineNumber: 12, columnNumber: 4 }
+
+          mockWebdriverClient.emit('network.beforeRequestSent', mockRequest)
+
+          await flushPromises()
+
+          expect(mockAutomationClient.onBrowserPreRequest).toHaveBeenCalledWith(expect.objectContaining({
+            initiator: { type: 'other', lineNumber: 12, columnNumber: 4 },
+          }))
+        })
+
         it('correctly calculates the browser pre-request for the middleware', async () => {
           BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
 

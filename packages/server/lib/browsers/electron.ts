@@ -714,7 +714,7 @@ export = {
       removeAllListeners () {
         return tryToCall(win, 'removeAllListeners')
       },
-    }) as BrowserInstance
+    })
 
     await utils.executeAfterBrowserLaunch(browser, {
       webSocketDebuggerUrl: browserCriClient!.getWebSocketDebuggerUrl(),
