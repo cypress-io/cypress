@@ -16,6 +16,7 @@ import type { Browser, BrowserInstance, GracefulShutdownOptions } from './types'
 import os from 'os'
 import mimeDb from 'mime-db'
 import type { BidiAutomation } from './bidi_automation'
+import { errorMessage } from '../util/error_message'
 import type { Automation } from '../automation'
 import { getCtx } from '@packages/data-context'
 import { getError } from '@packages/errors'
@@ -889,7 +890,7 @@ export async function open (browser: Browser, url: string, options: BrowserLaunc
       await failedLaunchCleanup
     }
 
-    errors.throwErr('FIREFOX_COULD_NOT_CONNECT', err instanceof Error ? err : new Error(String(err)))
+    errors.throwErr('FIREFOX_COULD_NOT_CONNECT', err instanceof Error ? err : new Error(errorMessage(err)))
   }
 
   return browserInstanceWrapper

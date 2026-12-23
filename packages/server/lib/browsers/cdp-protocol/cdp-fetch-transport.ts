@@ -227,7 +227,8 @@ type ResponsePauseDeferred = PromiseWithResolvers<CdpFetchTransportResponse> & {
   cookieStoreWhenContinued?: Promise<Protocol.Network.Cookie[] | undefined>
 }
 
-// net-stubbing sets this flag on the error it throws for `forceNetworkError`
+// net-stubbing sets this flag on the error it throws for `forceNetworkError`, and the
+// proxy copies it to the error it raises when that closes the browser connection
 const isForcedNetworkError = (err: unknown): boolean => {
   return err instanceof Error && 'isForceNetworkError' in err && err.isForceNetworkError === true
 }
@@ -834,7 +835,7 @@ export class CdpFetchTransport {
         }
       }
 
-      debug('CDP Fetch transport error: %s', err instanceof Error ? err.stack || err.message : String(err))
+      debug('CDP Fetch transport error: %s', (err instanceof Error && err.stack) || errorMessage(err))
     }
   }
 
