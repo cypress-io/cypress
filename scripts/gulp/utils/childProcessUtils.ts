@@ -268,10 +268,10 @@ function streamHandler (cp: ChildProcess, config: StreamHandlerConfig) {
 }
 
 /**
- * Spawns `command` without a shell. On Windows, `vite` or
- * `./node_modules/.bin/vite` runs the `vite.cmd` shim, found through `PATHEXT`
- * relative to `opts.cwd`. Node refuses to spawn `.cmd` and `.bat` files without
- * a shell, so cross-spawn runs them through `cmd.exe` with their arguments escaped.
+ * On Windows, `vite` or `./node_modules/.bin/vite` runs its `vite.cmd` shim
+ * through `cmd.exe` with the arguments escaped, finding the shim through
+ * `PATHEXT` in `opts.cwd` or on `PATH`. Node refuses to spawn `.cmd` and `.bat`
+ * files without a shell. Other platforms get a plain `child_process.spawn()`.
  */
 export function universalSpawn (
   command: string,
