@@ -141,8 +141,8 @@ describe('CDPCommandQueue', () => {
         queue.add(addCommand.command, addCommand.params)
         const found = queue.extract(searchCommand)
 
-        expect(found.command).toBe(searchCommand.command)
-        expect(found.params).toBe(searchCommand.params)
+        expect(found!.command).toBe(searchCommand.command)
+        expect(found!.params).toBe(searchCommand.params)
         expect(queue.entries).toHaveLength(0)
       })
     })
@@ -172,7 +172,7 @@ describe('CDPCommandQueue', () => {
       queue.add(removeAttribute.command, removeAttribute.params)
       const next = queue.shift()
 
-      expect(next.command).toBe(enableAnimation.command)
+      expect(next!.command).toBe(enableAnimation.command)
       expect(queue.entries).toHaveLength(1)
     })
   })
