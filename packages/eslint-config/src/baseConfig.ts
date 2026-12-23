@@ -374,8 +374,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', {
         prefer: 'type-imports',
-        // the fixer must not emit the inline specifiers
-        // `consistent-type-specifier-style` forbids
         fixStyle: 'separate-type-imports',
         // inline `import()` type annotations are erased on emit regardless
         disallowTypeAnnotations: false,
