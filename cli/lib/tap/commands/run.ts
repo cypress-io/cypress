@@ -2,17 +2,36 @@ import { resolveLiveSession } from '../../cypress-sessions'
 import { TAP_TARGET, TapSpecsOperation, tapRunSpecOperation } from '@packages/cypress-sessions'
 import { querySessionGraphql } from '../session-gql'
 import { renderOutcome, renderTapFailure } from '../output'
+import { renderWaiting } from '../render/run'
+import logger from '../../logger'
 import { defineNativeCommand } from './definition'
 import type { TapErrorCode, LiveSessionState } from '@packages/cypress-sessions'
-import type { TapCliOptions } from '../types'
+import type { TapCliOptions, TapRunState } from '../types'
 import { posixify } from '../../util'
+import { parsePositiveInt } from '../utils'
+import { waitForRun } from '../wait-for-run'
+import type { WaitedRun } from '../wait-for-run'
 
-/** What `cypress tap run` returns once a spec is requested. Poll `status` for progress. */
+/**
+ * What `cypress tap run` returns: the spec once it is requested, or with `--wait`, its
+ * verdict once it has finished.
+ */
 export interface TapRunResult {
   /** Project-relative path of the requested spec. */
   spec: string
-  /** The spec has been requested; not a live run-state — poll `status` for that. */
-  status: 'running'
+  /**
+   * `running` when the spec has been requested, which is not a live run-state — poll
+   * `status` for that. With `--wait`, the verdict of the run the request started.
+   */
+  status: 'running' | 'passed' | 'failed'
+  /** With `--wait`, the run the verdict describes, named by its start time; for a spec that failed to build, the time the build failed. */
+  startedAt?: string | null
+  /** With `--wait`, the number of tests the spec declares. */
+  totalTests?: number
+  /** With `--wait`, the per-outcome test counts. */
+  results?: TapRunState['results']
+  /** With `--wait`, why the spec could not run, when it failed to build or threw while loading. */
+  error?: string
   /**
    * Why the session's plugins process exited, when it has. The spec is still requested, but until
    * the configuration loads again an end-to-end spec fails to build with this as its error, and a
@@ -41,8 +60,30 @@ const findTargetSpec = async (session: LiveSessionState, relative: string) => {
   return (specsData.currentProject?.specs ?? []).find((spec) => posixify(spec.relative) === wanted)
 }
 
-const runSpec = async (options: TapCliOptions, args: { spec: string }): Promise<number> => {
+const pluginsErrorOf = (session: LiveSessionState) => {
+  return session.pluginsError ? { pluginsError: session.pluginsError.message } : {}
+}
+
+const waitedResult = ({ runState, session }: WaitedRun, spec: string): TapRunResult => {
+  return {
+    spec,
+    status: runState.state,
+    startedAt: runState.startedAt ?? null,
+    ...(runState.totalTests !== undefined ? { totalTests: runState.totalTests } : {}),
+    ...(runState.results ? { results: runState.results } : {}),
+    ...(runState.error ? { error: runState.error } : {}),
+    ...pluginsErrorOf(session),
+  }
+}
+
+// The options are read before a session is resolved, so a value this command
+// cannot use is reported as itself rather than as whatever the search for a
+// Cypress to run it against happened to find.
+const runSpec = async (options: TapCliOptions, args: { spec: string }, commandOptions: { wait?: string, 'wait-timeout'?: string }): Promise<number> => {
   try {
+    const wait = commandOptions.wait === 'true'
+    const waitTimeoutMs = commandOptions['wait-timeout'] === undefined ? undefined : parsePositiveInt(commandOptions['wait-timeout'], 'wait-timeout')
+
     const { session } = await resolveLiveSession({ session: options.session, cwd: process.cwd() })
 
     const match = await findTargetSpec(session, args.spec)
@@ -51,18 +92,33 @@ const runSpec = async (options: TapCliOptions, args: { spec: string }): Promise<
       return await renderTapFailure({ code: 'SPEC_NOT_FOUND', detail: `Looked for "${args.spec}".` })
     }
 
+    const requestedAt = Date.now()
     const { runSpec: result } = await querySessionGraphql(session, tapRunSpecOperation(match.absolute), RUN_SPEC_TIMEOUT_MS)
 
     if (result?.__typename === 'RunSpecResponse') {
-      const launched: TapRunResult = {
-        spec: posixify(result.spec.relative),
-        status: 'running',
-        ...(session.pluginsError ? { pluginsError: session.pluginsError.message } : {}),
+      const spec = posixify(result.spec.relative)
+
+      if (!wait) {
+        renderOutcome('run', { spec, status: 'running', ...pluginsErrorOf(session) } satisfies TapRunResult, options.json)
+
+        return 0
       }
 
-      renderOutcome('run', launched, options.json)
+      if (!options.json) {
+        logger.always(renderWaiting(spec))
+      }
 
-      return 0
+      const waited = await waitForRun({
+        session,
+        spec,
+        requestedAt,
+        waitTimeoutMs,
+        callTimeoutMs: options.timeout,
+      })
+
+      renderOutcome('run', waitedResult(waited, spec), options.json)
+
+      return waited.runState.state === 'passed' ? 0 : 1
     }
 
     const failure = result?.__typename === 'RunSpecError'

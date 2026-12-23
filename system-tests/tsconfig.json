@@ -13,7 +13,6 @@
     "lib": ["esnext"],
     "skipLibCheck": true,
     "noImplicitReturns": false,
-    "strictNullChecks": false,
-    "typeRoots": ["../node_modules/@types"]
+    "strictNullChecks": false
   }
 }

@@ -258,7 +258,10 @@ export class ProjectLifecycleManager {
            *      leverage the dev server cache for recompiling for when we actually have a spec to add to the dev server entry.
            *      The empty specs are handled within the @cypress/webpack-dev-server package as this has no impact on vite.
            */
-          const devServerOptions = await this.ctx._apis.projectApi.getDevServer().start({ specs: this.ctx.project.specs, config: finalConfig })
+          // a spawned `--workers` process uses the coordinator's dev server rather than starting its own. A Cypress
+          // started from a worker's plugins child inherits the port too, so the mode options say whether this is that worker
+          const sharedDevServerPort = this.ctx.modeOptions.workerIndex ? Number(process.env.CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT) || undefined : undefined
+          const devServerOptions = sharedDevServerPort ? { port: sharedDevServerPort } : await this.ctx._apis.projectApi.getDevServer().start({ specs: this.ctx.project.specs, config: finalConfig })
           .catch((err) => {
             span?.end()
             const devServer = this.loadedConfigFile?.component?.devServer

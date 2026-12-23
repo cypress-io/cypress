@@ -68,8 +68,8 @@ describe('<StatsMetadata />', () => {
       <div class='flex bg-gray-50 gap-x-3'>
         <StatsMetadata
           order={['DURATION', 'OS', 'BROWSER', 'TESTING']}
-          specDuration={'2:23'}
-          testing={'component'}
+          specDuration='2:23'
+          testing='component'
           groups={[group_linux_chrome]}
         />
       </div>
@@ -97,8 +97,8 @@ describe('<StatsMetadata />', () => {
       <div class='flex bg-gray-50 gap-x-3'>
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration={'2:23-3:40'}
-          testing={'e2e'}
+          specDuration='2:23-3:40'
+          testing='e2e'
           groups={[group_macos_edge, group_linux_chrome, group_windows_webkit]}
         />
       </div>
@@ -126,8 +126,8 @@ describe('<StatsMetadata />', () => {
       <div class='flex bg-gray-50 gap-x-3'>
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration={'2:23-3:40'}
-          testing={'e2e'}
+          specDuration='2:23-3:40'
+          testing='e2e'
           groups={[group_linux_chrome, group_windows_chrome]}
         />
       </div>
@@ -153,8 +153,8 @@ describe('<StatsMetadata />', () => {
       <div class='flex bg-gray-50 gap-x-3'>
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration={'2:23-3:40'}
-          testing={'e2e'}
+          specDuration='2:23-3:40'
+          testing='e2e'
           groups={[group_windows_webkit, group_windows_chrome]}
         />
       </div>
@@ -187,8 +187,8 @@ describe('<StatsMetadata />', () => {
       <div class='flex bg-gray-50 gap-x-3'>
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration={'2:23-3:40'}
-          testing={'component'}
+          specDuration='2:23-3:40'
+          testing='component'
           groups={[group_macos_edge, group_linux_chrome, group_macos_edge]}
         />
       </div>
@@ -218,8 +218,8 @@ describe('<StatsMetadata />', () => {
       <div class='flex bg-gray-50 gap-x-3'>
         <StatsMetadata
           order={['DURATION', 'OS', 'BROWSER', 'TESTING']}
-          specDuration={'2:23'}
-          testing={'component'}
+          specDuration='2:23'
+          testing='component'
           groups={[group_linux_chrome]}
           v-slots={slots}
         />
