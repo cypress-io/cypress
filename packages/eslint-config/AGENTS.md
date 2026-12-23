@@ -71,12 +71,13 @@ If the parser reports a file `was not found by the project service`, add the fil
 
 ## Lint cache
 
-A cached result ignores changes to every file but the one it is for, so rules that read other files can go stale:
+A cached result is reused until the file or the config changes, so a change anywhere else can leave it stale:
 
 - Workspaces that use [`noFloatingPromisesConfig`](#nofloatingpromisesconfig) run a type-aware rule. If you change a type that a file imports, the cache won't catch a promise that the change made floating in that file.
 - `n/no-extraneous-import` and `n/no-extraneous-require` (see [`nodeConfig`](#nodeconfig)) read `package.json`. If you remove a dependency, the cache won't report the files that still import it.
+- The config names the Cypress-authored rules in `src/rules/` but doesn't contain their code, so editing one leaves every workspace's cache in place.
 
-To check for these, delete the workspace's `.eslintcache` and lint again. Appending `--no-cache` to `yarn lint` fails, because ESLint rejects `--cache-strategy` without `--cache`. CI lints without a cache, so it still catches them.
+To check for these, delete the affected `.eslintcache` files and lint again. Each workspace keeps its own at its root; `find . -name .eslintcache -not -path '*/node_modules/*' -delete` from the repo root clears them all. Appending `--no-cache` to `yarn lint` fails, because ESLint rejects `--cache-strategy` without `--cache`. CI lints without a cache, so it still catches them.
 
 ## Ignores
 
