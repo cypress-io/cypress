@@ -275,7 +275,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
   {
     // the Vue recommended config ships these as warnings, and
-    // flatConfigs.typescript leaves import-x/namespace unset
+    // flatConfigs.typescript leaves these import-x rules unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',
@@ -312,6 +312,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/v-slot-style': 'error',
 
       'import-x/namespace': 'error',
+      'import-x/no-duplicates': 'error',
     },
   },
 
@@ -372,8 +373,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', {
         prefer: 'type-imports',
-        // the fixer must not emit the inline specifiers
-        // `consistent-type-specifier-style` forbids
         fixStyle: 'separate-type-imports',
         // inline `import()` type annotations are erased on emit regardless
         disallowTypeAnnotations: false,
