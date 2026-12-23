@@ -40,13 +40,16 @@ const suffixIcon = () => <LoadingIcon data-cy="loading-icon" class="animate-spin
 describe('<Alert />', () => {
   describe('title', () => {
     it('can accept slot as title slot', () => {
-      cy.mount(() => (<Alert
-        dismissible
-        status="success"
-      // @ts-expect-error - vSlots is a Vue JSX prop the component props do not declare
-        vSlots={{
-          title: alertRichTitle,
-        }}></Alert>))
+      cy.mount(() => (
+        <Alert
+          dismissible
+          status="success"
+          // @ts-expect-error - vSlots is a Vue JSX prop the component props do not declare
+          vSlots={{
+            title: alertRichTitle,
+          }}
+        ></Alert>
+      ))
     })
   })
 
@@ -62,10 +65,12 @@ describe('<Alert />', () => {
     })
 
     it('renders the prefixIcon slot even when an icon is passed in', () => {
-      cy.mount(() => (<Alert
-        v-slots={{ prefixIcon }}
-        icon={() => <LoadingIcon data-cy="loading-icon" />}
-      />))
+      cy.mount(() => (
+        <Alert
+          v-slots={{ prefixIcon }}
+          icon={() => <LoadingIcon data-cy="loading-icon" />}
+        />
+      ))
       .get('[data-cy=coffee-icon]').should('be.visible')
       .get('[data-cy=loading-icon]').should('not.exist')
     })
@@ -248,7 +253,8 @@ describe('<Alert />', () => {
             dismissible
             status="error"
             modelValue={modelValue.value}
-            {...methods}>Close me, please!</Alert>
+            {...methods}
+          >Close me, please!</Alert>
           <Alert v-slots={{ suffixIcon }} collapsible status="default">A notice.</Alert>
           <Alert>Default alert</Alert>
           <Alert headerClass="underline text-pink-500 bg-pink-100" bodyClass="bg-pink-50" icon={suffixIcon}>test</Alert>
