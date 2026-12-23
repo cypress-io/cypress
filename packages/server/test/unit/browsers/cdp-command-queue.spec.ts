@@ -133,8 +133,8 @@ describe('CDPCommandQueue', () => {
 
     describe('when the given search predicate exists in the queue', () => {
       beforeEach(() => {
-        searchCommand = enableAnimation
-        addCommand = enableAnimation
+        searchCommand = removeAttribute
+        addCommand = removeAttribute
       })
 
       it('returns the matching enqueued command, and removes it from the queue', () => {
@@ -185,9 +185,14 @@ describe('CDPCommandQueue', () => {
       const deferred = Promise.withResolvers()
 
       queue.unshift({
-        command: enableAnimation.command,
+        command: removeAttribute.command,
+        params: removeAttribute.params,
         deferred,
       })
+
+      expect(queue.entries.map((entry) => entry.command)).toStrictEqual([removeAttribute.command, enableAnimation.command])
+      expect(queue.entries[0].params).toBe(removeAttribute.params)
+      expect(queue.entries[0].deferred).toBe(deferred)
     })
   })
 })
