@@ -77,7 +77,8 @@ describe('Debug page states', () => {
         <DebugTimedout
           ci={{ id: '123', url: 'https://circleci.com/', formattedProvider: 'CircleCI', ciBuildNumberFormatted: '12345' }}
           totalSkippedSpecs={4}
-          totalSpecs={50} />,
+          totalSpecs={50}
+        />,
       )
 
       cy.findByTestId('collapsible').should('be.visible')

@@ -102,13 +102,15 @@ const Suite: React.FC<SuiteProps> = observer(({ eventManager = events, model, st
   const runnablesList = useMemo(() => (
     <ul className='runnables'>
       {_.map(model.children, (runnable, index) => {
-        return (<Runnable
-          key={runnable.id}
-          model={runnable}
-          studioEnabled={studioEnabled}
-          shouldShowConnectingDots={shouldShowConnectionDots(model.children, runnable, index)}
-          spec={spec}
-        />)
+        return (
+          <Runnable
+            key={runnable.id}
+            model={runnable}
+            studioEnabled={studioEnabled}
+            shouldShowConnectingDots={shouldShowConnectionDots(model.children, runnable, index)}
+            spec={spec}
+          />
+        )
       })}
     </ul>
   ), [model.children, studioEnabled, spec])
@@ -158,7 +160,7 @@ const Runnable: React.FC<RunnableComponentProps> = observer(({ model, studioEnab
             model={model as SuiteModel}
             studioEnabled={studioEnabled}
             spec={spec}
-        />}
+          />}
     </li>
     {shouldShowConnectingDots && <div className='runnable-dotted-line' />}
   </>

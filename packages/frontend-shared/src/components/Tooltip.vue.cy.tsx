@@ -103,7 +103,8 @@ describe('<Tooltip />', () => {
           }}
             placement="bottom"
             isInteractive
-            color="dark" />
+            color="dark"
+          />
         </div>
       )
     })

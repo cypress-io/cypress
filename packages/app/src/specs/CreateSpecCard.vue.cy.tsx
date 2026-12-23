@@ -53,7 +53,8 @@ describe('<CreateSpecCard />', { viewportWidth: 400, viewportHeight: 400 }, () =
         icon={DocumentCode}
         header={header}
         description={shortDescription}
-        onClick={onClickSpy} />
+        onClick={onClickSpy}
+      />
     </div>))
     .get(specCardSelector)
     .click()
