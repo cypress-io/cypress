@@ -713,8 +713,8 @@ describe('lib/browsers/index', () => {
 
       // Safe because `open` reads only `name` and `family` to pick the Electron
       // launcher, whose `open` is stubbed, and reads no other launch option on
-      // this path. Automation is only passed through to that stub.
-      return browsers.open(browser as Browser, options as BrowserLaunchOpts, null as unknown as Automation, ctx)
+      // this path.
+      return browsers.open(browser as Browser, options as BrowserLaunchOpts, automation, ctx)
       .then((instance) => {
         return { instance, browserInstance, onBrowserOpen, setBrowserStatus, delay }
       })

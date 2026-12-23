@@ -63,7 +63,7 @@ const expectCalledOnceWith = (mock: Mock, ...expected: unknown[]) => {
   expectCalledWith(mock, ...expected)
 }
 
-type Behavior = (...args: any[]) => any
+type Behavior = (...args: any[]) => unknown
 type Route = { expected: unknown[], behavior?: Behavior }
 
 // sinon withArgs semantics: the longest matching argument prefix wins, ties go
@@ -102,7 +102,7 @@ const stub = <Args extends unknown[] = unknown[]>(defaultBehavior?: Behavior) =>
   return Object.assign(fn, { withArgs })
 }
 
-type Stub<Args extends unknown[] = unknown[]> = ReturnType<typeof stub<Args>>
+type Stub<Args extends unknown[] = unknown[], Return = unknown> = Mock<(...args: Args) => Return> & Pick<ReturnType<typeof stub<Args>>, 'withArgs'>
 
 const cdp = vi.hoisted(() => {
   return { state: { criImport: undefined as any } }
@@ -124,7 +124,7 @@ describe('lib/browsers/browser-cri-client', function () {
   let off: Mock
   let close: Mock
   let removeSessionEnablements: Mock
-  let criClientCreate: Stub<Parameters<typeof CriClient.create>>
+  let criClientCreate: Stub<Parameters<typeof CriClient.create>, any>
   let criImport: Stub & {
     Version: Stub
   }
