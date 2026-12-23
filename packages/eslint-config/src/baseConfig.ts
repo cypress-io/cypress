@@ -238,9 +238,9 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   },
 
   {
-    // rules that are gold standard, but have many violations. The ones set to
-    // `off` here should be re-enabled once their violations are fixed; that
-    // work is tracked in https://github.com/cypress-io/cypress/issues/35250
+    // rules that are gold standard, but have many violations. They should be
+    // re-enabled once their violations are fixed; that work is tracked in
+    // https://github.com/cypress-io/cypress/issues/35250
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
@@ -271,8 +271,8 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   chaiFriendlyConfig(testFiles),
 
   {
-    // the Vue recommended config ships these as warnings, and
-    // flatConfigs.typescript leaves these import-x rules unset
+    // the Vue recommended config ships its rules here as warnings, and
+    // flatConfigs.typescript leaves the import-x ones unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',

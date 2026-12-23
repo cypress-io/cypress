@@ -9,10 +9,9 @@ export default [
   ...vitestConfig.map((block) => ({ ...block, files: ['unit/**/*.spec.{js,ts}'] })),
   {
     settings: {
-      // These CommonJS packages declare no default export in their types, but
-      // ts-node's `esModuleInterop` and Node's ESM loader both supply one.
-      // `esModuleInterop` in a tsconfig here would silence import-x/default too,
-      // but also for our own modules, where a missing default is a real bug.
+      // The types of these CommonJS packages have no default export, but ts-node
+      // and Node's ESM loader both supply one. Setting `esModuleInterop` in a
+      // tsconfig instead would also hide missing defaults in our own modules.
       'import-x/ignore': ['node_modules[\\\\/](?:@types[\\\\/])?(?:chokidar|fs-extra|semver)[\\\\/]'],
     },
     languageOptions: {
