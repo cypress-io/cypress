@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Mock } from 'vitest'
+import type { Mock, MockInstance } from 'vitest'
 import { Readable } from 'stream'
 import type { Protocol } from 'devtools-protocol'
 import { HttpIntercept } from '@packages/network-interception'
@@ -41,6 +41,11 @@ function createPausedRequest (options: {
   } as Protocol.Fetch.RequestPausedEvent
 }
 
+const requestPolicyFields: Pick<CdpFetchTransportRequest, 'initialPriority' | 'referrerPolicy'> = {
+  initialPriority: 'High',
+  referrerPolicy: 'strict-origin-when-cross-origin',
+}
+
 const anyArg = Symbol('anyArg')
 
 // expected arguments match a prefix of the call, so trailing arguments (e.g. a sessionId) are ignored
@@ -48,17 +53,17 @@ function argsMatch (args: unknown[], expected: unknown[]) {
   return expected.length <= args.length && expected.every((value, i) => value === anyArg || isDeepStrictEqual(args[i], value))
 }
 
-const callsMatching = (mock: Mock, expected: unknown[]) => mock.mock.calls.filter((call) => argsMatch(call, expected))
+const callsMatching = (mock: MockInstance, expected: unknown[]) => mock.mock.calls.filter((call) => argsMatch(call, expected))
 
-const expectCalledWith = (mock: Mock, ...expected: unknown[]) => {
+const expectCalledWith = (mock: MockInstance, ...expected: unknown[]) => {
   expect(callsMatching(mock, expected), `calls matching ${String(expected[0])}`).not.toHaveLength(0)
 }
 
-const expectNotCalledWith = (mock: Mock, ...expected: unknown[]) => {
+const expectNotCalledWith = (mock: MockInstance, ...expected: unknown[]) => {
   expect(callsMatching(mock, expected), `calls matching ${String(expected[0])}`).toHaveLength(0)
 }
 
-const expectCalledOnceWith = (mock: Mock, ...expected: unknown[]) => {
+const expectCalledOnceWith = (mock: MockInstance, ...expected: unknown[]) => {
   expect(mock).toHaveBeenCalledOnce()
   expectCalledWith(mock, ...expected)
 }
@@ -133,7 +138,7 @@ function createNetworkExtraInfo () {
     stop: vi.fn(),
     flush: vi.fn(),
     clear: vi.fn(),
-    responseExtraInfo: vi.fn(async () => undefined),
+    responseExtraInfo: vi.fn(async (): Promise<Partial<Protocol.Network.ResponseReceivedExtraInfoEvent> | undefined> => undefined),
   }
 }
 
@@ -324,6 +329,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
 
@@ -345,6 +351,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         resourceType: 'xhr' as const,
       }
@@ -358,6 +365,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
 
@@ -377,6 +385,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {
           accept: '*/*',
         },
@@ -417,6 +426,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
 
@@ -437,6 +447,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postData: 'original',
       }
@@ -457,6 +468,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
 
@@ -477,6 +489,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postData: body.toString('utf8'),
         postDataEntries: [{ bytes: body.toString('base64') }],
@@ -492,6 +505,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postDataEntries: parts.map((part) => ({ bytes: part.toString('base64') })),
       }
@@ -505,6 +519,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postData: 'name=value',
       }
@@ -521,6 +536,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         hasPostData: true,
         postDataEntries: [{}],
@@ -536,6 +552,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postData: body.toString('utf8'),
         postDataEntries: [{ bytes: body.toString('base64') }],
@@ -559,6 +576,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: { 'content-type': 'application/json; charset=utf-8' },
         postData: 'chrome-lossy-view',
         postDataEntries: [{ bytes: body.toString('base64') }],
@@ -581,6 +599,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postData: body.toString('utf8'),
         postDataEntries: [{ bytes: body.toString('base64') }],
@@ -600,6 +619,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         hasPostData: true,
         postDataEntries: [{ bytes: body.toString('base64') }],
@@ -619,6 +639,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'POST',
+        ...requestPolicyFields,
         headers: {},
         postData: body.toString('utf8'),
         postDataEntries: [{ bytes: body.toString('base64') }],
@@ -638,12 +659,14 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
       const transportResponse = {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         requestId: 'fetch-request',
         responseCode: 200,
@@ -684,6 +707,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       })
 
@@ -691,6 +715,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         requestId: 'fetch-request',
         responseCode: 200,
@@ -711,6 +736,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       })
 
@@ -718,10 +744,11 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         requestId: 'fetch-request',
         responseCode: 200,
-        responsePhrase: 'OK',
+        responseStatusText: 'OK',
         ...overrides,
       })
     }
@@ -758,6 +785,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       })
 
@@ -765,6 +793,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         requestId: 'fetch-request',
         responseCode: 200,
@@ -952,6 +981,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       })
 
@@ -959,6 +989,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         requestId: 'fetch-request',
         responseCode: 200,
@@ -1013,7 +1044,7 @@ describe('CdpFetchTransport', () => {
 
       const toHeaderEntries = (headers: Record<string, string>) => Object.entries(headers).map(([name, value]) => ({ name, value }))
 
-      it.each([
+      it.each<{ change: string, headers: Record<string, string> }>([
         { change: 'changed', headers: { location: '/rewritten', date: 'today' } },
         { change: 'removed', headers: { date: 'today' } },
       ])('fulfills a redirect whose location middleware $change', ({ headers }) => {
@@ -1262,6 +1293,7 @@ describe('CdpFetchTransport', () => {
         requestId: 'fetch-request',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       })
 
@@ -1269,6 +1301,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
         requestId: 'fetch-request',
         responseCode: 200,
@@ -1299,6 +1332,7 @@ describe('CdpFetchTransport', () => {
         requestId: 'fetch-request',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
 
@@ -1342,6 +1376,7 @@ describe('CdpFetchTransport', () => {
         id: 'network-1',
         url: 'https://example.test/',
         method: 'GET',
+        ...requestPolicyFields,
         headers: {},
       }
 
@@ -2986,10 +3021,12 @@ describe('CdpFetchTransport', () => {
           client.sendWithArgs('Network.deleteCookies').rejects(new Error('Sanitizing cookie failed'))
         }
 
+        const headers: Protocol.Network.Headers = options.setCookie !== undefined ? { 'Set-Cookie': options.setCookie } : {}
+
         networkExtraInfo.responseExtraInfo.mockImplementation(async () => {
           return options.extraInfoUnavailable ? undefined : {
             requestId: 'network-1',
-            headers: options.setCookie !== undefined ? { 'Set-Cookie': options.setCookie } : {},
+            headers,
             // the reason is arbitrary; the transport only reads cookieLine
             blockedCookies: (options.blockedCookies ?? []).map((cookieLine) => ({ cookieLine, blockedReasons: ['SameSiteLax'] })),
             ...(options.cookiePartitionKey ? { cookiePartitionKey: options.cookiePartitionKey } : {}),
@@ -3648,7 +3685,7 @@ describe('CdpFetchTransport', () => {
 
       const continueArgs = client.send.mock.calls.find((call) => call[0] === 'Fetch.continueRequest')?.[1]
 
-      expect(continueArgs.postData).toBe(binaryBody.toString('base64'))
+      expect(continueArgs).toHaveProperty('postData', binaryBody.toString('base64'))
     })
 
     it('fails the request pause when middleware requests a network error', async () => {
