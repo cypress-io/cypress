@@ -26,7 +26,8 @@ describe('<ConfigCode />', () => {
             value: {},
             from: 'plugin',
           }],
-        }} />
+        }}
+        />
       </div>))
 
       cy.contains(`emptyObjectTest:`).should('contain.text', '{},')
@@ -48,7 +49,8 @@ describe('<ConfigCode />', () => {
             value: arrayTest,
             from: 'plugin',
           }],
-        }} />
+        }}
+        />
       </div>))
 
       cy.contains(`arrayTest:`).should('contain.text', `['${arrayTest.join('\', \'')}', ]`)
@@ -67,7 +69,8 @@ describe('<ConfigCode />', () => {
             value: arrayTest,
             from: 'plugin',
           }],
-        }} />
+        }}
+        />
       </div>))
 
       Cypress._.each(arrayTest, (val) => {
@@ -92,7 +95,8 @@ describe('<ConfigCode />', () => {
             value: objectTest,
             from: 'env',
           }],
-        }} />
+        }}
+        />
       </div>))
 
       const expectedText = `{${Object.entries(objectTest).map(([key, value]) => `${key}: '${value}'`).join(', ')}, }`
@@ -113,7 +117,8 @@ describe('<ConfigCode />', () => {
             value: objectTest,
             from: 'env',
           }],
-        }} />
+        }}
+        />
       </div>))
 
       Cypress._.each(Object.values(objectTest), (value) => {
@@ -137,7 +142,8 @@ describe('<ConfigCode />', () => {
           configFile: 'cypress.config.js',
           configFileAbsolutePath: '/path/to/cypress.config.js',
           config,
-        }} />
+        }}
+        />
       </div>))
     })
 
