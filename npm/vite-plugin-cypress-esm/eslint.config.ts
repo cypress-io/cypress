@@ -26,4 +26,11 @@ export default [
       'no-console': 'off',
     },
   },
+  {
+    // Each import statement is a syntax the plugin has to transform
+    files: ['cypress/component/importSyntax.cy.ts'],
+    rules: {
+      'import-x/no-duplicates': 'off',
+    },
+  },
 ]

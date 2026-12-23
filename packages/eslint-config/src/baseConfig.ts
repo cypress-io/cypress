@@ -276,7 +276,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
   {
     // the Vue recommended config ships these as warnings, and
-    // flatConfigs.typescript leaves import-x/namespace unset
+    // flatConfigs.typescript leaves these import-x rules unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',
@@ -313,6 +313,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/v-slot-style': 'error',
 
       'import-x/namespace': 'error',
+      'import-x/no-duplicates': 'error',
     },
   },
 
