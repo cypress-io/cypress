@@ -312,10 +312,10 @@ describe('lib/config', () => {
           })
         })
 
-        it('fails if component.baseUrl is incorrect', () => {
-          setup({ component: { baseUrl: false } })
+        it('fails if e2e.baseUrl is incorrect', () => {
+          setup({ e2e: { baseUrl: false } })
 
-          return expectValidationFails('Expected component.baseUrl to be a fully qualified URL (starting with `http://` or `https://`).')
+          return expectValidationFails('Expected e2e.baseUrl to be a fully qualified URL (starting with `http://` or `https://`).')
           .then(() => {
             return expectValidationFails('the value was: false')
           })
