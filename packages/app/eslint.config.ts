@@ -43,8 +43,8 @@ export default [
     },
   },
   {
-    // The `#host/*` specifiers are different packages, but tsconfig.json maps them
-    // all to one `.d.ts`, so the rule resolves them to the same module
+    // The `#host/*` specifiers are different modules, but tsconfig.json maps them
+    // all to one `.d.ts`, so the rule reports them as duplicates
     files: ['src/runner/hostModules.ts'],
     rules: {
       'import-x/no-duplicates': 'off',
