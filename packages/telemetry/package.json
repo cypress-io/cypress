@@ -21,7 +21,7 @@
     "check-ts": "tsc -p tsconfig.cjs.json --noEmit && tsc -p tsconfig.browser.json --noEmit && yarn -s tslint -p tsconfig.cjs.json",
     "clean": "rimraf esm cjs",
     "clean-deps": "rimraf node_modules",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "yarn test-unit",
     "test-debug": "vitest --inspect-brk --no-file-parallelism --test-timeout=0",
     "test-unit": "vitest run",

@@ -31,7 +31,7 @@
     "check-ts": "tsc --noEmit",
     "cypress:open": "node ../../scripts/cypress.mts open",
     "cypress:run": "node ../../scripts/cypress.mts run --browser chrome",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "semantic-release": "semantic-release",
     "test": "vitest run",
     "test-debug": "vitest --inspect-brk --no-file-parallelism --test-timeout=0 --hook-timeout=0",

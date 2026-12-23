@@ -14,7 +14,7 @@
     "clean": "rimraf --glob 'lib/*.js' && rimraf --glob 'lib/**/*.js' || true",
     "clean-deps": "rimraf node_modules",
     "clean-js": "yarn clean",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "size": "t=\"cypress-v0.0.0.tgz\"; yarn pack --filename \"${t}\"; wc -c \"cli/${t}\"; tar tvf \"${t}\"; rm \"${t}\";",
     "test": "yarn test-unit",
     "test-debug": "vitest --inspect-brk --no-file-parallelism --test-timeout=0",

@@ -17,7 +17,7 @@
     "build-prod": "yarn build",
     "check-ts": "tsc -p tsconfig.cjs.json --noEmit",
     "clean-deps": "rimraf node_modules",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "regenerate:certs": "cd ./test/helpers/certs && ./regenerate-certs.sh",
     "test": "yarn test-unit",
     "test-debug": "vitest --inspect-brk --test-timeout=0 --hook-timeout=0",

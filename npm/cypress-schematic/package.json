@@ -23,7 +23,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "build:watch": "tsc -p tsconfig.build.json --watch",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "vitest run --no-file-parallelism"
   },
   "lint-staged": {

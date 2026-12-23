@@ -11,7 +11,7 @@
     "build-prod": "tsc --project .",
     "check-ts": "tsc --noEmit && yarn -s tslint",
     "clean-deps": "rimraf node_modules",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "vitest",
     "test-debug": "vitest --inspect-brk --no-file-parallelism --test-timeout=0",
     "test-watch": "vitest watch",

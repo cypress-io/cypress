@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "echo 'internal-scripts build: no build necessary'",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,mts,json}": "eslint --fix"

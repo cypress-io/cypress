@@ -19,7 +19,7 @@
     "build-assets": "tsx ./scripts/build.ts && tsx ./scripts/ico.ts",
     "build-prod": "yarn build",
     "check-ts": "tsc -p tsconfig.cjs.json --noEmit",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "yarn test-unit",
     "test-unit": "vitest run"
   },

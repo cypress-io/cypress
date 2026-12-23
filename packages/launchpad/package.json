@@ -17,7 +17,7 @@
     "cypress:run:e2e": "yarn cypress:run-cypress-in-cypress node ../../scripts/cypress.mts run --e2e --project . --expose INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true",
     "cypress:run-cypress-in-cypress": "cross-env CYPRESS_INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=1 TZ=America/New_York",
     "dev": "yarn cypress:run-cypress-in-cypress gulp dev --project . --expose INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=true",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "start": "echo 'run yarn dev from the root' && exit 1",
     "test": "yarn cypress:run:ct",
     "tslint": "tslint --config ../ts/tslint.json --project . --exclude ../graphql/src/gen/nxs.gen.ts && tslint --config ../ts/tslint.json --project tsconfig.react.json",
