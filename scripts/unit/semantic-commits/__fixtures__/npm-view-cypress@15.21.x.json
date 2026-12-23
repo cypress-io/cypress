@@ -1,0 +1,29 @@
+[
+  {
+    "version": "15.21.0",
+    "buildInfo": {
+      "stable": true,
+      "commitSha": "f7281bae34c0895a29e67d1c6d87b8fe7d0f4e27",
+      "commitDate": "2026-08-18T16:13:49.000Z",
+      "commitBranch": "develop"
+    }
+  },
+  {
+    "version": "15.21.1",
+    "buildInfo": {
+      "stable": true,
+      "commitSha": "979b6a213e49e5ca65c9f7f53e023331f68ad459",
+      "commitDate": "2026-08-25T13:46:16.000Z",
+      "commitBranch": "develop"
+    }
+  },
+  {
+    "version": "15.21.2",
+    "buildInfo": {
+      "stable": true,
+      "commitSha": "e0e8f963e23d845799c62bc1c74642b533ba3fd7",
+      "commitDate": "2026-11-12T22:33:48.000Z",
+      "commitBranch": "v15"
+    }
+  }
+]
