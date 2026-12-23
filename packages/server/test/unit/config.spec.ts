@@ -312,7 +312,7 @@ describe('lib/config', () => {
           })
         })
 
-        it('fails if nested property is incorrect', () => {
+        it('fails if component.baseUrl is incorrect', () => {
           setup({ component: { baseUrl: false } })
 
           return expectValidationFails('Expected component.baseUrl to be a fully qualified URL (starting with `http://` or `https://`).')

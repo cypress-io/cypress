@@ -138,7 +138,7 @@ describe('telemetry is enabled', () => {
     })
   })
 
-  describe('getResources', () => {
+  describe('getResources record key redaction', () => {
     it('does not include the record key from the command line', () => {
       const resources = telemetry.getResources()
 
