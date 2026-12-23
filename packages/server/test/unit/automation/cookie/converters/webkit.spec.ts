@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import { convertPlaywrightCookieToCyCookie, convertCyCookieToPlaywrightCookie } from '../../../../../lib/automation/cookie/converters/webkit'
 import type { CyCookie } from '../../../../../lib/automation/cookie/util'
 

@@ -247,10 +247,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
-
-      // noisy, and not that helpful at this point. Maybe down the line we can
-      // enable it.
-      'import-x/default': 'warn',
     },
   },
 
@@ -276,7 +272,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
   {
     // the Vue recommended config ships these as warnings, and
-    // flatConfigs.typescript leaves import-x/namespace unset
+    // flatConfigs.typescript leaves these import-x rules unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',
@@ -312,6 +308,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/v-on-style': 'error',
       'vue/v-slot-style': 'error',
 
+      'import-x/default': 'error',
       'import-x/namespace': 'error',
     },
   },
