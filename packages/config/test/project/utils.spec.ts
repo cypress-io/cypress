@@ -980,7 +980,7 @@ describe('config/src/project/utils', () => {
       await defaults('namespace', '__cypress')
     })
 
-    it('baseUrl=http://localhost:8000/app/', async function () {
+    it('baseUrl=http://localhost:8000/app/ when given three trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/app/', {
         baseUrl: 'http://localhost:8000/app///',
       })
