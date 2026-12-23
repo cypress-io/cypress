@@ -54,6 +54,7 @@
     "@vue/compiler-dom": "3.5.44",
     "@vueuse/core": "7.7.1",
     "cross-env": "7.0.3",
+    "cypress-multi-reporters": "1.4.0",
     "cypress-real-events": "1.15.0",
     "dedent": "^0.7.0",
     "disparity": "^3.2.0",
