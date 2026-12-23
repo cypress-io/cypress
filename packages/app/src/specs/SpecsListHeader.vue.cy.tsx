@@ -88,7 +88,7 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
   it('shows the count correctly when not searching', () => {
     const mountWithSpecCount = (count = 0) => {
       cy.mount(() => (<div class="max-w-[800px] p-12 resize overflow-auto"><SpecsListHeader
-        modelValue={''}
+        modelValue=''
         specCount={count}
       /></div>))
     }
@@ -110,7 +110,7 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
 
     cy.mount(() => counts.map(([resultCount, specCount]) => (
       <div class="max-w-[800px] p-12 resize overflow-auto"><SpecsListHeader
-        modelValue={'foo'}
+        modelValue='foo'
         resultCount={resultCount}
         specCount={specCount}
       /></div>)))

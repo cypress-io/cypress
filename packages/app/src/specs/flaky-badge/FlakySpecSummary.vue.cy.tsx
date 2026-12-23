@@ -31,7 +31,7 @@ describe('<FlakySpecSummary />', () => {
         <FlakySpecSummary
           specName="test"
           specExtension=".cy.tsx"
-          severity={'unknown_value'}
+          severity='unknown_value'
           // @ts-expect-error - checks that the component tolerates a null count, which the prop type excludes
           totalFlakyRuns={null}
           // @ts-expect-error - checks that the component tolerates a null count, which the prop type excludes
