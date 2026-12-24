@@ -46,7 +46,7 @@ const rejectsExceptOnCall = (err: unknown, resolvingCall: number) => {
 
 const encryptRequest = encryption.encryptRequest
 
-const decryptReqBodyAndRespond = ({ reqBody, resBody }, fn) => {
+const decryptReqBodyAndRespond = ({ reqBody, resBody }: { reqBody?: Record<string, unknown>, resBody: Record<string, unknown> }, fn?: () => void) => {
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
     modulusLength: 2048,
   })
@@ -145,7 +145,7 @@ describe('lib/cloud/api', () => {
     vi.spyOn(cache, 'getUser').mockResolvedValue({
       name: 'foo bar',
       email: 'foo@bar',
-      // authToken: 'auth-token-123'
+      authToken: 'auth-token-123',
     })
   })
 
@@ -170,7 +170,7 @@ describe('lib/cloud/api', () => {
       nock.cleanAll()
 
       return api.ping()
-      .thenThrow()
+      .thenThrow(new Error('should have thrown here'))
       .catch(() => {
         expect(agent.addRequest).toHaveBeenCalledOnce()
 
@@ -184,7 +184,7 @@ describe('lib/cloud/api', () => {
       nock.cleanAll()
 
       return api.ping()
-      .thenThrow()
+      .thenThrow(new Error('should have thrown here'))
       .catch(() => {
         expect(agent.addRequest).toHaveBeenCalledOnce()
 
@@ -204,7 +204,7 @@ describe('lib/cloud/api', () => {
         process.env.NO_PROXY = ''
 
         return api.ping()
-        .thenThrow()
+        .thenThrow(new Error('should have thrown here'))
         .catch(() => {
           expect(agent.addRequest).toHaveBeenCalledOnce()
 
@@ -939,6 +939,7 @@ describe('lib/cloud/api', () => {
       .reply(200, {})
 
       return api.createRun({
+        ...buildProps,
         timeout: 100,
       })
       .then(() => {
@@ -962,7 +963,7 @@ describe('lib/cloud/api', () => {
         },
       }
 
-      return api.createRun({ project })
+      return api.createRun({ ...buildProps, project })
       .then(() => {
         expect(api.rp.post).toHaveBeenCalledWith(expect.objectContaining({ timeout: 60000 }))
       })
@@ -1012,7 +1013,7 @@ describe('lib/cloud/api', () => {
       .times(2)
       .reply(500, {})
 
-      return api.createRun({})
+      return api.createRun(buildProps)
       .then(() => {
         throw new Error('should have thrown here')
       })
@@ -1158,7 +1159,7 @@ describe('lib/cloud/api', () => {
         },
       })
 
-      return api.postInstanceTests({ instanceId: 'instance-id-123' })
+      return api.postInstanceTests({ runId: 'run-id-123', instanceId: 'instance-id-123' })
       .then(() => {
         throw new Error('should have thrown here')
       }).catch((err) => {
@@ -1186,6 +1187,7 @@ describe('lib/cloud/api', () => {
       .reply(200, {})
 
       return api.postInstanceTests({
+        runId: 'run-id-123',
         instanceId: 'instance-id-123',
         timeout: 100,
       })
@@ -1199,7 +1201,7 @@ describe('lib/cloud/api', () => {
     it('sets timeout to 60 seconds', () => {
       vi.spyOn(api.rp, 'post').mockResolvedValue(undefined)
 
-      return api.postInstanceTests({})
+      return api.postInstanceTests(props)
       .then(() => {
         expect(api.rp.post).toHaveBeenCalledWith(expect.objectContaining({ timeout: 60000 }))
       })
@@ -1266,7 +1268,7 @@ describe('lib/cloud/api', () => {
         },
       })
 
-      return api.postInstanceResults({ instanceId: 'instance-id-123' })
+      return api.postInstanceResults(updateProps)
       .then(() => {
         throw new Error('should have thrown here')
       }).catch((err) => {
@@ -1294,7 +1296,7 @@ describe('lib/cloud/api', () => {
       .reply(200, {})
 
       return api.postInstanceResults({
-        instanceId: 'instance-id-123',
+        ...updateProps,
         timeout: 100,
       })
       .then(() => {
@@ -1307,7 +1309,7 @@ describe('lib/cloud/api', () => {
     it('sets timeout to 60 seconds', () => {
       vi.spyOn(api.rp, 'post').mockResolvedValue(undefined)
 
-      return api.postInstanceResults({})
+      return api.postInstanceResults(updateProps)
       .then(() => {
         expect(api.rp.post).toHaveBeenCalledWith(expect.objectContaining({ timeout: 60000 }))
       })
@@ -1361,7 +1363,7 @@ describe('lib/cloud/api', () => {
         },
       })
 
-      return api.updateInstanceStdout({ instanceId: 'instance-id-123' })
+      return api.updateInstanceStdout({ runId: 'run-id-123', instanceId: 'instance-id-123', stdout: 'foobarbaz\n' })
       .then(() => {
         throw new Error('should have thrown here')
       }).catch((err) => {
@@ -1388,7 +1390,9 @@ describe('lib/cloud/api', () => {
       .reply(200, {})
 
       return api.updateInstanceStdout({
+        runId: 'run-id-123',
         instanceId: 'instance-id-123',
+        stdout: 'foobarbaz\n',
         timeout: 100,
       })
       .then(() => {
@@ -1401,7 +1405,7 @@ describe('lib/cloud/api', () => {
     it('sets timeout to 60 seconds', () => {
       vi.spyOn(api.rp, 'put').mockResolvedValue(undefined)
 
-      return api.updateInstanceStdout({})
+      return api.updateInstanceStdout({ runId: 'run-id-123', instanceId: 'instance-id-123', stdout: 'foobarbaz\n' })
       .then(() => {
         expect(api.rp.put).toHaveBeenCalledWith(expect.objectContaining({ timeout: 60000 }))
       })
@@ -1417,6 +1421,7 @@ describe('lib/cloud/api', () => {
       .reply(500, {})
 
       return api.updateInstanceStdout({
+        runId: 'run-id-123',
         instanceId: 'instance-id-123',
         stdout: 'foobarbaz\n',
       })
@@ -1530,7 +1535,8 @@ describe('lib/cloud/api', () => {
       const p = Promise.resolve({})
 
       vi.spyOn(p, 'timeout')
-      vi.spyOn(api.rp, 'post').mockReturnValue(p)
+      // Safe because `rp` resolves through Bluebird, and createCrashReport only calls `timeout` and `catch` on the result
+      vi.spyOn(api.rp, 'post').mockReturnValue(p as ReturnType<typeof api.rp.post>)
 
       setup({ foo: 'bar' }, 'auth-token-123')
 
