@@ -21,7 +21,7 @@ export class MobxRunnerStore {
 
 export function getMobxRunnerStore () {
   if (!mobxRunnerStore) {
-    throw Error('mobxRunnerStore is undefined! Need to call initializeMobxStore')
+    throw new Error('mobxRunnerStore is undefined! Need to call initializeMobxStore')
   }
 
   return mobxRunnerStore

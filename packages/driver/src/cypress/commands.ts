@@ -30,7 +30,7 @@ const getTypeByPrevSubject = (prevSubject) => {
 const internalError = (path, args) => {
   $errUtils.throwErrByPath(path, {
     args,
-    stack: (new cy.state('specWindow').Error('add command stack')).stack,
+    stack: (new (cy.state('specWindow').Error)('add command stack')).stack,
     errProps: {
       appendToStack: {
         title: 'From Cypress Internals',

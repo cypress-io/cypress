@@ -761,7 +761,7 @@ export class ProjectBase extends EE {
   // window width and height, DevTools open or not, etc.
   getConfig (): Cfg {
     if (!this._cfg) {
-      throw Error('Must call #initializeConfig before accessing config.')
+      throw new Error('Must call #initializeConfig before accessing config.')
     }
 
     debug('project has config %o', this._cfg)

@@ -617,7 +617,7 @@ const pruneEmptySuites = (rootSuite, testFilter: NonNullable<TestFilter>) => {
 
   let totalUnfilteredTests = 0
 
-  for (const suite of [...rootSuite.suites]) {
+  for (const suite of rootSuite.suites) {
     totalUnfilteredTests += pruneEmptySuites(suite, testFilter)
   }
 

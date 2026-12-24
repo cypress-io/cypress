@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import type { ESLint } from 'eslint'
 import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint'
 
@@ -14,6 +15,11 @@ import { flatConfigs as eslintPluginImportXFlatConfigs } from 'eslint-plugin-imp
 
 import { mochaConfig } from './mochaConfig'
 import { cypressDevPlugin } from './rules'
+
+// The plugin only exposes its types through `exports`, which the `node` module
+// resolution of several workspaces that type-check this file ignores, so load
+// it untyped
+const unicorn: ESLint.Plugin = require('eslint-plugin-unicorn').default
 
 const testFiles = [
   '**/test/**/*.{js,jsx,ts,tsx}',
@@ -125,6 +131,18 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     files: testFiles,
     rules: {
       '@cypress/dev/skip-comment': 'error',
+    },
+  },
+
+  // Rules are picked one by one: most of the plugin's `recommended` preset would
+  // rewrite working code
+  {
+    plugins: {
+      unicorn,
+    },
+    rules: {
+      'unicorn/no-useless-spread': 'error',
+      'unicorn/throw-new-error': 'error',
     },
   },
 

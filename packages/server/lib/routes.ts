@@ -499,7 +499,7 @@ export const createCommonRoutes = ({
   })
 
   if (!clientRoute) {
-    throw Error(`clientRoute is required. Received ${clientRoute}`)
+    throw new Error(`clientRoute is required. Received ${clientRoute}`)
   }
 
   router.get(clientRoute, (req: Request & { proxiedUrl?: string }, res) => {

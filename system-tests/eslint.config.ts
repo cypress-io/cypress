@@ -105,6 +105,8 @@ export default [
       'no-restricted-syntax': 'off',
       'prefer-const': 'off',
       'prefer-rest-params': 'off',
+      'unicorn/no-useless-spread': 'off',
+      'unicorn/throw-new-error': 'off',
       'vue/require-default-prop': 'off',
       'cypress/no-and': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait

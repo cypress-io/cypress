@@ -6,7 +6,7 @@ export function getRunnerElement () {
   const runnerElement = document.getElementById(RUNNER_ID)
 
   if (!runnerElement) {
-    throw Error(`Expected runner element with #${RUNNER_ID} but did not find it.`)
+    throw new Error(`Expected runner element with #${RUNNER_ID} but did not find it.`)
   }
 
   return runnerElement
