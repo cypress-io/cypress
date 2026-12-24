@@ -12,14 +12,14 @@ interface LaunchStudioIconProps {
 export const LaunchStudioIcon: React.FC<LaunchStudioIconProps> = ({ content, onClick }) => {
   return (
     <Tooltip
-      placement='right'
-      className='cy-tooltip'
+      placement="right"
+      className="cy-tooltip"
       title={content}
     >
       <a
         onClick={onClick}
-        className='runnable-controls-studio'
-        data-cy='launch-studio'
+        className="runnable-controls-studio"
+        data-cy="launch-studio"
       >
         <IconChevronRightMedium style={{ marginTop: '-1px' }} />
       </a>

@@ -26,18 +26,18 @@ const SessionRow: React.FC<SessionRowProps> = (model) => {
   return (
     <FlashOnClick
       key={name}
-      message='Printed output to your console'
+      message="Printed output to your console"
       onClick={() => printToConsole(id)}
       shouldShowMessage={() => true}
-      wrapperClassName='session-item-wrapper'
+      wrapperClassName="session-item-wrapper"
     >
-      <div className='session-item'>
+      <div className="session-item">
         <span className={cs('session-info', { 'spec-session': !isGlobalSession })}>
-          {isGlobalSession && <GlobeIcon className='global-session-icon' />}
+          {isGlobalSession && <GlobeIcon className="global-session-icon" />}
           {name}
         </span>
         <Tag
-          customClassName='session-status'
+          customClassName="session-status"
           content={status}
           type={model.tagType}
         />
@@ -54,11 +54,11 @@ const Sessions: React.FC<SessionPanelProps> = ({ model }) => {
   }
 
   return (
-    <ul className='instruments-container hooks-container sessions-container'>
-      <li className='hook-item'>
+    <ul className="instruments-container hooks-container sessions-container">
+      <li className="hook-item">
         <Collapsible
           header={<>Sessions <i style={{ textTransform: 'none' }}>({sessions.length})</i></>}
-          headerClass='hook-header'
+          headerClass="hook-header"
           headerExtras={(
             <div
               className="clear-sessions"
@@ -67,7 +67,7 @@ const Sessions: React.FC<SessionPanelProps> = ({ model }) => {
               <span><BanIcon /> Clear All Sessions</span>
             </div>
           )}
-          contentClass='instrument-content session-content'
+          contentClass="instrument-content session-content"
         >
           {sessions.map((session) => (<SessionRow key={session.id} {...session} />))}
         </Collapsible>

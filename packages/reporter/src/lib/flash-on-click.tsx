@@ -29,10 +29,10 @@ const FlashOnClick: React.FC<Props> = observer(({ message, onClick, wrapperClass
 
   return (
     <Tooltip
-      placement='top'
+      placement="top"
       title={message}
       visible={show}
-      className='cy-tooltip'
+      className="cy-tooltip"
       wrapperClassName={wrapperClassName}
     >
       {cloneElement(child as ReactElement, { onClick: _onClick })}

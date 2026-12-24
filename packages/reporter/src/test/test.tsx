@@ -47,11 +47,11 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
     return (
       <>
         <StateIcon aria-hidden className="runnable-state-icon" state={model.state} />
-        <span className='runnable-title'>
+        <span className="runnable-title">
           <span>{model.title}</span>
-          <span className='visually-hidden'>{model.state}</span>
+          <span className="visually-hidden">{model.state}</span>
           {model.isSelfHealed && (
-            <SelfHealedBadge source='test' />
+            <SelfHealedBadge source="test" />
           )}
         </span>
         {_controls()}
@@ -70,9 +70,9 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
         <LaunchStudioIcon
           key={`studio-command-${model}`}
           content={(
-            <div className='flex items-center py-[8px] px-[8px]'>
+            <div className="flex items-center py-[8px] px-[8px]">
               <div><IconCypressStudio className="mr-[10px]" /></div>
-              <div className='text-sm text-gray-700'>Edit in Studio</div>
+              <div className="text-sm text-gray-700">Edit in Studio</div>
             </div>
           )}
           onClick={_launchStudio}
@@ -85,7 +85,7 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
     }
 
     return (
-      <span className='runnable-controls'>
+      <span className="runnable-controls">
         {controls}
       </span>
     )
@@ -95,8 +95,8 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
     <Collapsible
       containerRef={containerRef}
       header={_header()}
-      headerClass='runnable-wrapper'
-      contentClass='runnable-instruments'
+      headerClass="runnable-wrapper"
+      contentClass="runnable-instruments"
       isOpen={model.isOpen}
       onOpenStateChangeRequested={(isOpen: boolean) => model.setIsOpen(isOpen)}
       hideExpander
