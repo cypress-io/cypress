@@ -4,6 +4,7 @@ import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint'
 
 import cy from 'eslint-plugin-cypress'
 import chaiFriendly from 'eslint-plugin-chai-friendly'
+import promise from 'eslint-plugin-promise'
 
 import globals from 'globals'
 import vue from 'eslint-plugin-vue'
@@ -125,6 +126,17 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     files: testFiles,
     rules: {
       '@cypress/dev/skip-comment': 'error',
+    },
+  },
+
+  // The plugin's `recommended` preset is left out: its other rules overlap with
+  // `@typescript-eslint/no-floating-promises` or mistake `cy.then()` for a promise
+  {
+    plugins: {
+      promise,
+    },
+    rules: {
+      'promise/no-multiple-resolved': 'error',
     },
   },
 

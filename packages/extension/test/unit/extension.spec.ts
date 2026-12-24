@@ -82,7 +82,7 @@ describe('Extension', () => {
       const stdout = await new Promise((resolve, reject) => {
         exec(cmd, (error, stdout) => {
           if (error) {
-            reject(error)
+            return reject(error)
           }
 
           resolve(stdout)
