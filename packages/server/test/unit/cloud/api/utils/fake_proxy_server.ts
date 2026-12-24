@@ -29,7 +29,6 @@ app.get('/error', (req, res) => {
 
 let ca: CA
 let caPromise: Promise<CA> | null = null
-// Cache certificate generation promises per hostname to prevent parallel writes
 const certPromises: Map<string, Promise<{ cert: string, key: string }>> = new Map()
 
 interface DestroyableProxyOptions {

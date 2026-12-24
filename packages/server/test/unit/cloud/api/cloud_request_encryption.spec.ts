@@ -148,12 +148,10 @@ describe('CloudRequest Encryption', () => {
   })
 
   it('verifies the signed response', async () => {
-    // Good
     const data = await TestReq.get('/signed', { encrypt: 'signed' }).then((d) => d.data)
 
     expect(data).toBe(fs.readFileSync(__filename, 'utf8'))
 
-    // Bad
     try {
       await TestReq.get('/invalid-signing', { encrypt: 'signed' })
       throw new Error('Unreachable')
@@ -212,14 +210,12 @@ describe('CloudRequest Encryption', () => {
   })
 
   it('supports a signed response on encrypted requests', async () => {
-    // Good
     const data = await TestReq.post('/signed-post', {
       foo: 'bar',
     }, { encrypt: 'signed' }).then((d) => d.data)
 
     expect(data).toStrictEqual({ foo: 'bar' })
 
-    // Bad
     try {
       await TestReq.post('/invalid-signed-post', {}, {
         encrypt: 'signed',

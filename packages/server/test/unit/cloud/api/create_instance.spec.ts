@@ -111,7 +111,6 @@ describe('API createInstance', () => {
           .reply(200, instanceResponseData)
         })
 
-        // axios throws an AggregateError
         if (AXIOS_LABEL === label) {
           it('throws an aggregate error', async () => {
             let thrown: AggregateError | undefined = undefined
@@ -142,7 +141,7 @@ describe('API createInstance', () => {
             }
 
             expect(thrown).not.toBeUndefined()
-            // Safe because the assertion above rules out undefined, and this one fails if `isApiError` is missing
+            // Safe because this assertion fails unless `thrown` has `isApiError`
             expect((thrown as Error & { isApiError?: boolean }).isApiError).toBe(true)
           })
         }

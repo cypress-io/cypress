@@ -51,10 +51,7 @@ const decryptReqBodyAndRespond = ({ reqBody, resBody }: { reqBody?: Record<strin
     modulusLength: 2048,
   })
 
-  /**
-   * @type {crypto.KeyObject}
-   */
-  let _secretKey
+  let _secretKey: crypto.KeyObject
 
   const encryptRequestSpy = vi.spyOn(encryption, 'encryptRequest').mockImplementation(async (params) => {
     if (reqBody) {
@@ -791,9 +788,7 @@ describe('lib/cloud/api', () => {
       }))
 
       const project = {
-        set protocolManager (val) {
-          // don't override with the setter so that the protocol manager is always the same
-        },
+        set protocolManager (val) {},
         get protocolManager () {
           return protocolManager
         },
@@ -870,9 +865,7 @@ describe('lib/cloud/api', () => {
       })
 
       const project = {
-        set protocolManager (val) {
-          // don't override with the setter so that the protocol manager is always the same
-        },
+        set protocolManager (val) {},
         get protocolManager () {
           return protocolManager
         },
@@ -955,9 +948,7 @@ describe('lib/cloud/api', () => {
       .mockResolvedValueOnce({ runId: 'foo' })
 
       const project = {
-        set protocolManager (val) {
-          // don't override with the setter so that the protocol manager is always the same
-        },
+        set protocolManager (val) {},
         get protocolManager () {
           return protocolManager
         },
@@ -1538,7 +1529,7 @@ describe('lib/cloud/api', () => {
       const p = Promise.resolve({})
 
       vi.spyOn(p, 'timeout')
-      // Safe because `rp` resolves through Bluebird, and createCrashReport only calls `timeout` and `catch` on the result
+      // Safe because `rp` returns a Bluebird promise too, and createCrashReport only calls `timeout` on it
       vi.spyOn(api.rp, 'post').mockReturnValue(p as ReturnType<typeof api.rp.post>)
 
       setup({ foo: 'bar' }, 'auth-token-123')
@@ -1549,10 +1540,8 @@ describe('lib/cloud/api', () => {
     })
 
     it('times out after exceeding timeout', () => {
-      // force our connection to be delayed 5 seconds
       setup({ foo: 'bar' }, 'auth-token-123', 5000)
 
-      // and set the timeout to only be 50ms
       return api.createCrashReport({ foo: 'bar' }, 'auth-token-123', 50)
       .then(() => {
         throw new Error('errored: it did not catch the timeout error!')
