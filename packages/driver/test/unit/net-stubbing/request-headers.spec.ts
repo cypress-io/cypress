@@ -24,6 +24,15 @@ describe('lowercaseHttpHeaderKeys', () => {
 
     expect(headers['content-type']).to.eq('application/json')
   })
+
+  it('keeps the last value when canonical casing precedes lowercase', () => {
+    const headers = lowercaseHttpHeaderKeys({
+      'Content-Type': 'text/plain',
+      'content-type': 'application/json',
+    })
+
+    expect(headers['content-type']).to.eq('application/json')
+  })
 })
 
 describe('onBeforeRequest headers', () => {
