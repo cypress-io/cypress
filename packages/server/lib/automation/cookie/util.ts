@@ -1,4 +1,4 @@
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import { pathMatch } from 'tough-cookie'
 import { parseDomain } from '@packages/network-tools'
 import { tryDomainMatch } from './jar'
