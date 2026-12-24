@@ -22,7 +22,7 @@ const FileNameOpener: React.FC<Props> = observer((props: Props) => {
   return (
     <Tooltip title='Open in IDE' wrapperClassName={props.className} className='cy-tooltip'>
       <span>
-        <OpenFileInIDE fileDetails={props.fileDetails} >
+        <OpenFileInIDE fileDetails={props.fileDetails}>
           <a href="#" onClick={(e) => e.preventDefault()}>
             {props.hasIcon && (
               <TextIcon />

@@ -3,7 +3,7 @@ import { useStudioStore } from '../store/studio-store'
 import StudioButton from './StudioButton.vue'
 
 const mountStudioButton = (eventManager = createEventManager()) => {
-  return cy.mount(<StudioButton eventManager={eventManager}/>)
+  return cy.mount(<StudioButton eventManager={eventManager} />)
 }
 
 describe('StudioButton', () => {

@@ -8,7 +8,7 @@ describe('<Icon />', () => {
   it('handles an icon SVG', () => {
     cy.mount(() => (
       <div class="m-10 text-6xl">
-        <Icon icon={IconCoffee}/>
+        <Icon icon={IconCoffee} />
       </div>
     )).get('svg').should('be.visible')
   })

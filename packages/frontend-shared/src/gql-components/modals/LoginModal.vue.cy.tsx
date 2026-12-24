@@ -179,7 +179,7 @@ describe('<LoginModal />', { viewportWidth: 1000, viewportHeight: 750 }, () => {
         },
         render: (gqlVal) => (
           <div class="border-current border h-[700px] resize overflow-auto">
-            <LoginModal gql={gqlVal} utmMedium="testing"/>
+            <LoginModal gql={gqlVal} utmMedium="testing" />
           </div>
         ),
       })
@@ -204,7 +204,7 @@ describe('<LoginModal />', { viewportWidth: 1000, viewportHeight: 750 }, () => {
 
           return (
             <div class="border-current border h-[700px] resize overflow-auto">
-              <LoginModal gql={gqlVal} onCancel={cancelSpy} utmMedium="testing"/>
+              <LoginModal gql={gqlVal} onCancel={cancelSpy} utmMedium="testing" />
             </div>
           )
         },

@@ -7,7 +7,7 @@ describe('<LayeredBrowserIcons/>', () => {
     browsers.forEach((ele) => {
       cy.mount(() => (
         <div class='bg-gray-50 p-[24px]'>
-          <LayeredBrowserIcons browsers={[ele]}/>
+          <LayeredBrowserIcons browsers={[ele]} />
         </div>
       ))
 
@@ -19,11 +19,11 @@ describe('<LayeredBrowserIcons/>', () => {
     cy.mount(() => (
       <div class='bg-gray-50 p-[24px]'>
         <LayeredBrowserIcons browsers={browsers} />
-        <LayeredBrowserIcons browsers={['CHROME', 'FIREFOX', 'EDGE']}/>
+        <LayeredBrowserIcons browsers={['CHROME', 'FIREFOX', 'EDGE']} />
         <LayeredBrowserIcons browsers={['CHROME CANARY', 'WEBKIT', 'ELECTRON']} />
-        <LayeredBrowserIcons browsers={['FIREFOX', 'WEBKIT', 'EDGE']}/>
-        <LayeredBrowserIcons browsers={['FIREFOX', 'EDGE', 'CHROME CANARY', 'WEBKIT']}/>
-        <LayeredBrowserIcons browsers={['EDGE', 'CHROME', 'WEBKIT', 'ELECTRON']}/>
+        <LayeredBrowserIcons browsers={['FIREFOX', 'WEBKIT', 'EDGE']} />
+        <LayeredBrowserIcons browsers={['FIREFOX', 'EDGE', 'CHROME CANARY', 'WEBKIT']} />
+        <LayeredBrowserIcons browsers={['EDGE', 'CHROME', 'WEBKIT', 'ELECTRON']} />
         <LayeredBrowserIcons browsers={['CHROME', 'CHROME BETA', 'CHROME CANARY']} />
       </div>
     ))

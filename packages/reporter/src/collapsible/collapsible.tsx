@@ -54,7 +54,7 @@ const Collapsible: React.FC<CollapsibleProps> = ({ isOpen: isOpenAsProp = false,
   return (
     <div className={cs('collapsible', { 'is-open': isOpen })} ref={containerRef}>
       {/* This empty div acts as an intersection observer target to toggle the header shadow based on scroll position */}
-      <div ref={fixedElementRef}/>
+      <div ref={fixedElementRef} />
       <div className={cs('collapsible-header-wrapper', headerClass)} ref={headerRef}>
         <div
           aria-expanded={isOpen}
