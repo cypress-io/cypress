@@ -450,7 +450,7 @@ export class EventManager {
           // FIXME: handle surfacing the error to the browser instead of hanging with
           // 'Your tests are loading...' message. Fix in https://github.com/cypress-io/cypress/issues/23627
           if (res && res.error) {
-            reject(res.error)
+            return reject(res.error)
           }
 
           resolve(null)

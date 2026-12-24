@@ -70,7 +70,7 @@ export class OTLPTraceExporter
       return new Promise<void>((resolve, reject) => {
         this.ws.emit('backend:request', 'telemetry', serviceRequest, (res?: { error: Error }) => {
           if (res && res.error) {
-            reject(res.error)
+            return reject(res.error)
           }
 
           resolve()
