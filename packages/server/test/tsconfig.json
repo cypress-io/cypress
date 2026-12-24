@@ -6,7 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/capture.spec.ts",
     "unit/cloud/api/api.spec.ts",
     "unit/cloud/api/cloud_request.spec.ts",
     "unit/cloud/api/cloud_request_encryption.spec.ts",
