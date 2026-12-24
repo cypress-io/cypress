@@ -35,7 +35,7 @@ describe('Proxy Logging', () => {
               testLog(log)
               resolve()
             } catch (err) {
-              // eslint-disable-next-line no-console
+              // eslint-disable-next-line no-console -- don't throw, a later log update may pass
               console.error('assertions failed:', err)
             }
           }
@@ -103,8 +103,7 @@ describe('Proxy Logging', () => {
               ['Resource Type', 'Method', 'URL', 'Request went to origin?', 'Request Headers', 'Response Status Code', 'Response Headers'],
             )
           } catch (err) {
-            // don't throw, eventually the log update will come in
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- don't throw, eventually the log update will come in
             console.error('assertion error', err)
 
             return
@@ -277,8 +276,7 @@ describe('Proxy Logging', () => {
               'RouteHandler Type': 'StaticResponse stub',
             })
           } catch (error) {
-            // don't throw, eventually the log update will come in
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- don't throw, eventually the log update will come in
             console.error('assertion error', error)
 
             return
@@ -305,8 +303,7 @@ describe('Proxy Logging', () => {
               message: 'GET 304 /some-url',
             })
           } catch (error) {
-            // don't throw, eventually the log update will come in
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- don't throw, eventually the log update will come in
             console.error('assertion error', error)
 
             return

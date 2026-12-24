@@ -328,7 +328,7 @@ export class EventManager {
 
       this.ws.emit('studio:init', { sessionId: this.studioStore.sessionId }, ({ canAccessStudioAI, cloudStudioSessionId, error }) => {
         if (error) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the browser console is the only place this Studio error is shown
           console.error(error)
         }
 
@@ -355,7 +355,7 @@ export class EventManager {
     const executeStudioCancel = () => {
       this.ws.emit('studio:destroy', ({ error }) => {
         if (error) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the browser console is the only place this Studio error is shown
           console.error(error)
         }
 
@@ -519,7 +519,7 @@ export class EventManager {
 
       this.ws.emit('studio:init', { sessionId: this.studioStore.sessionId }, ({ canAccessStudioAI, cloudStudioSessionId, error }) => {
         if (error) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the browser console is the only place this Studio error is shown
           console.error(error)
         }
 

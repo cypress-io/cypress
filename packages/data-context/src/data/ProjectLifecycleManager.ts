@@ -974,8 +974,7 @@ export class ProjectLifecycleManager {
     const created = relativePaths(['valid'])
 
     if (created.length) {
-      // A success notice, so not stderr, where an unattended caller reads it as a failure
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- a success notice, so not stderr, where an unattended caller reads it as a failure
       console.log(`Cypress set up e2e testing for this project by creating or updating: ${created.join(', ')}. Review these files and commit them.`)
     }
 

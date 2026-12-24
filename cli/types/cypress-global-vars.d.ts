@@ -11,7 +11,7 @@ cy.get('button').click()
 cy.get('.result').contains('Expected text')
 ```
  */
-// eslint-disable-next-line no-var
+// eslint-disable-next-line no-var -- `let` and `const` stay off `globalThis`, see above
 declare var cy: Cypress.cy & CyEventEmitter
 
 /**
@@ -24,5 +24,5 @@ Cypress.version // => "1.4.0"
 Cypress._ // => Lodash _
 ```
  */
-// eslint-disable-next-line no-var
+// eslint-disable-next-line no-var -- `let` and `const` stay off `globalThis`, see above
 declare var Cypress: Cypress.Cypress & CyEventEmitter

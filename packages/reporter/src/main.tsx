@@ -1,4 +1,3 @@
-/* global JSX */
 import { action } from 'mobx'
 import { observer } from 'mobx-react'
 import cs from 'classnames'

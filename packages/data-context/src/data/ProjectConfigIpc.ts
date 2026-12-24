@@ -45,7 +45,7 @@ export type PluginIpcHandler = (ipc: ProjectConfigIpc) => void
  * If running as root on Linux, no-sandbox must be passed or Chrome will not start
  */
 const isSandboxNeeded = () => {
-  // eslint-disable-next-line no-restricted-properties
+  // eslint-disable-next-line no-restricted-properties -- the platform check keeps this from running on Windows
   return (os.platform() === 'linux') && (process.geteuid && process.geteuid() === 0)
 }
 

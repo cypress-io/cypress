@@ -6,7 +6,7 @@
     <template #header>
       <PromoHeader title="Copy the command below to record your first run">
         <template #description>
-          <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
+          <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -- line breaks inside the link would add spaces around its text -->
           Review the <ExternalLink :href="guideUrl">guide on recording runs</ExternalLink> to Cypress Cloud
         </template>
         <template #content>

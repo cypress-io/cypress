@@ -76,7 +76,7 @@ describe('webpack preprocessor - e2e', () => {
   it('allows attaching catch later on syntax error without triggering unhandled rejection', async () => {
     process.on('unhandledRejection', (err) => {
       // @ts-expect-error - `unhandledRejection` types the reason as `unknown`
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- puts the stack in the test output, which the error thrown below leaves out
       console.error('Unhandled Rejection:', err.stack)
       throw new Error('Should not have trigger unhandled rejection')
     })

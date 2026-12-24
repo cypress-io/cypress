@@ -61,7 +61,7 @@ const USER_FRIENDLY_TYPE_DETECTORS = _.map([
 
 export default {
   warning (msg) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- warnings go to the user's browser console
     return console.warn(`Cypress Warning: ${msg}`)
   },
 
@@ -72,7 +72,7 @@ export default {
   },
 
   log (...msgs) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- writes to the user's browser console
     return console.log(...msgs)
   },
 

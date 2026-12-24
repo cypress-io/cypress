@@ -65,7 +65,7 @@ export function createEntries (options) {
       finalConfig.output.file = pkg.main
     }
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- build progress is meant for the terminal
     console.log(`Building ${format}: ${finalConfig.output.file}`)
 
     return finalConfig
