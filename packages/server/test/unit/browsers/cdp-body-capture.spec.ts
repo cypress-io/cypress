@@ -221,7 +221,7 @@ describe('CdpBodyCapture', () => {
 
       await tick()
 
-      expect(stream.writableEnded).toBe(false)
+      expect(stream).toHaveProperty('writableEnded', false)
 
       const ended = onceEvent(stream, 'end')
 

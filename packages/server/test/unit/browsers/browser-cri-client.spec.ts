@@ -68,9 +68,9 @@ type Route = { expected: unknown[], behavior?: Behavior }
 
 // sinon withArgs semantics: the longest matching argument prefix wins, ties go
 // to the latest registration, and a route without a behavior uses the default
-const stub = (defaultBehavior?: Behavior) => {
+const stub = <Args extends unknown[] = unknown[]>(defaultBehavior?: Behavior) => {
   const routes: Route[] = []
-  const fn = vi.fn((...args: unknown[]) => {
+  const fn = vi.fn((...args: Args) => {
     const route = routes
     .filter(({ expected }) => argsMatch(args, expected))
     .sort((a, b) => a.expected.length - b.expected.length)
@@ -102,7 +102,7 @@ const stub = (defaultBehavior?: Behavior) => {
   return Object.assign(fn, { withArgs })
 }
 
-type Stub = ReturnType<typeof stub>
+type Stub<Args extends unknown[] = unknown[], Return = unknown> = Mock<(...args: Args) => Return> & Pick<ReturnType<typeof stub<Args>>, 'withArgs'>
 
 const cdp = vi.hoisted(() => {
   return { state: { criImport: undefined as any } }
@@ -124,7 +124,7 @@ describe('lib/browsers/browser-cri-client', function () {
   let off: Mock
   let close: Mock
   let removeSessionEnablements: Mock
-  let criClientCreate: Stub
+  let criClientCreate: Stub<Parameters<typeof CriClient.create>, any>
   let criImport: Stub & {
     Version: Stub
   }
@@ -192,7 +192,7 @@ describe('lib/browsers/browser-cri-client', function () {
 
     it('stops retrying and reports the exit when the browser exits before connecting', async function () {
       connectAsync.mockRestore()
-      const getDelayMsForRetry = vi.spyOn(protocol, '_getDelayMsForRetry').mockReturnValue(0)
+      const getDelayMsForRetry = vi.spyOn(protocol, '_getDelayMsForRetry').mockReturnValue(100)
       const connect = vi.spyOn(net, 'connect').mockImplementation(() => {
         const socket = new net.Socket()
 
@@ -1711,7 +1711,7 @@ describe('lib/browsers/browser-cri-client', function () {
     const loseConnection = async () => {
       const [createOptions] = criClientCreate.mock.calls.find(([options]) => options.target === '1')!
 
-      createOptions.onCriConnectionLost()
+      createOptions.onCriConnectionLost!()
 
       await onPageConnectionLost.mock.results.at(-1)!.value
     }
