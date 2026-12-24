@@ -11,11 +11,9 @@ import { useEventManager } from './useEventManager'
 const spec: SpecFile = {
   absolute: '/projects/store/cypress/e2e/checkout.cy.ts',
   baseName: 'checkout.cy.ts',
-  fileExtension: '.ts',
   fileName: 'checkout',
   name: 'cypress/e2e/checkout.cy.ts',
   relative: 'cypress/e2e/checkout.cy.ts',
-  specFileExtension: '.cy.ts',
 }
 
 const rejectionMessage = (promise: Promise<unknown>) => {
@@ -48,7 +46,7 @@ describe('runner/index', () => {
     Reflect.deleteProperty(window, 'ws')
   })
 
-  // Module state only ever goes from unset to set for these, so this has to run first
+  // Has to run first: nothing clears the AutIframe model or the MobX store once `initialize` sets them
   it('throws when the runner is used before it is initialized', () => {
     expect(() => getEventManager()).to.throw('eventManager is undefined. Make sure you call initializeEventManager before attempting to access it.')
     expect(() => getAutIframeModel()).to.throw('Must create a new instance of AutIframe before accessing')

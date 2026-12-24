@@ -1,4 +1,5 @@
 import { Runner_ConfigChangeDocument } from '../../generated/graphql'
+import type { Runner_ConfigChangeSubscription } from '../../generated/graphql'
 import Runner from './Runner.vue'
 
 describe('<Runner />', () => {
@@ -10,7 +11,7 @@ describe('<Runner />', () => {
 
     cy.mount(Runner, { global: { stubs: { SpecRunnerContainerOpenMode: true } } })
 
-    cy.stubSubscriptionEvent(Runner_ConfigChangeDocument, () => {
+    cy.stubSubscriptionEvent(Runner_ConfigChangeDocument, (): Runner_ConfigChangeSubscription => {
       return { __typename: 'Subscription', configChange: { __typename: 'CurrentProject', id: 'project-1', serveConfig: null } }
     })
 
