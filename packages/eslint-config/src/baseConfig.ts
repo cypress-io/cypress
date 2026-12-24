@@ -129,8 +129,9 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     },
   },
 
-  // The plugin's `recommended` preset is left out: its other rules overlap with
-  // `@typescript-eslint/no-floating-promises` or mistake `cy.then()` for a promise
+  // The plugin's `recommended` preset stays off: `promise/catch-or-return` overlaps
+  // with `@typescript-eslint/no-floating-promises`, and `promise/no-callback-in-promise`
+  // reports mocha's `done` inside `cy.then()`, which isn't a promise
   {
     plugins: {
       promise,
