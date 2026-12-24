@@ -45,7 +45,7 @@ const Tag = ({
   }
 
   return (
-    <Tooltip placement='top' title={tooltipMessage} className='cy-tooltip'>
+    <Tooltip placement="top" title={tooltipMessage} className="cy-tooltip">
       {tagContent}
     </Tooltip>
   )

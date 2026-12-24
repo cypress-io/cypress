@@ -102,7 +102,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/operator-linebreak': 'off',
       '@stylistic/quote-props': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-quotes': 'off',
     },
   },
 

@@ -21,11 +21,11 @@ import WarningIcon from '@packages/frontend-shared/src/assets/icons/warning_x16.
 import { StudioTest } from '../studio/StudioTest'
 
 const Loading = () => (
-  <div className='runnable-loading'>
-    <div className='runnable-loading-animation'>
+  <div className="runnable-loading">
+    <div className="runnable-loading-animation">
       <div /><div /><div /><div /><div />
     </div>
-    <div className='runnable-loading-title'>Your tests are loading...</div>
+    <div className="runnable-loading-title">Your tests are loading...</div>
   </div>
 )
 
@@ -46,7 +46,7 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
   const isAllSpecs = spec.absolute === '__all' || spec.relative === '__all'
 
   return (
-    <div className='no-tests'>
+    <div className="no-tests">
       <h2>
         <WarningIcon className="warning-icon" />No tests found.
       </h2>
@@ -70,25 +70,25 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
               <h3><OpenIcon />Open file in IDE</h3>
             </a>
           </OpenFileInIDE>
-          <p className='text-muted'>Write a test using your preferred text editor.</p>
+          <p className="text-muted">Write a test using your preferred text editor.</p>
           {studioEnabled && (
             <>
               <a
                 data-cy="studio-create-test"
-                className='open-studio'
+                className="open-studio"
                 onClick={_launchStudio}
               >
                 <h3>
                   <StudioIcon /> Create test with Cypress Studio
                 </h3>
               </a>
-              <p className='text-muted open-studio-desc'>Use an interactive tool to author a test right here.</p>
+              <p className="text-muted open-studio-desc">Use an interactive tool to author a test right here.</p>
             </>
           )}
         </>
       )}
       <hr />
-      <p>Need help? Learn how to <a className='help-link' href='https://on.cypress.io/intro' target='_blank' rel='noreferrer'>test your application</a> with Cypress</p>
+      <p>Need help? Learn how to <a className="help-link" href="https://on.cypress.io/intro" target="_blank" rel="noreferrer">test your application</a> with Cypress</p>
     </div>
   )
 }
@@ -101,8 +101,8 @@ interface RunnablesListProps {
 
 const RunnablesList: React.FC<RunnablesListProps> = observer(({ runnables, studioEnabled, spec }: RunnablesListProps) => {
   return (
-    <div className='wrap'>
-      <ul className='runnables'>
+    <div className="wrap">
+      <ul className="runnables">
         {_.map(runnables, (runnable, index) => (
           <Runnable
             key={runnable.id}
@@ -198,7 +198,7 @@ const Runnables: React.FC<RunnablesProps> = observer(({ appState, scroller, erro
   }, [])
 
   return (
-    <div ref={containerRef} className='container'>
+    <div ref={containerRef} className="container">
       <RunnablesContent
         appState={appState}
         runnablesStore={runnablesStore}
