@@ -55,12 +55,13 @@ describe('getCloudMetadata', () => {
     })
   })
 
-  it('uses the development Cloud URL for an environment without one of its own', async () => {
+  it('returns a Cloud URL that never resolves for the test environment', async () => {
     process.env.CYPRESS_CONFIG_ENV = 'test'
 
-    await getCloudMetadata(mockCloudDataSource)
+    const { cloudUrl } = await getCloudMetadata(mockCloudDataSource)
 
-    expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
+    expect(cloudUrl).toBe('http://cloud.invalid')
+    expect(mockCloudDataSource.getCloudUrl).not.toHaveBeenCalled()
   })
 
   it('should return the cloud metadata based on the default environment', async () => {

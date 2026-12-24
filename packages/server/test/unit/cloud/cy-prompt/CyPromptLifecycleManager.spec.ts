@@ -81,6 +81,7 @@ describe('CyPromptLifecycleManager', () => {
   })
 
   beforeEach(async () => {
+    vi.stubEnv('CYPRESS_CONFIG_ENV', 'staging')
     postCyPromptSessionStub = vi.fn()
     cyPromptManagerSetupStub = vi.fn().mockResolvedValue(undefined)
     ensureCyPromptBundleStub = vi.fn()
@@ -171,6 +172,7 @@ describe('CyPromptLifecycleManager', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
     GracefulExit.resetForTesting()
 
@@ -241,7 +243,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('staging')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
     })
@@ -292,7 +294,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('staging')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
 
@@ -349,7 +351,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('staging')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
 
@@ -473,7 +475,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('staging')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
     })
