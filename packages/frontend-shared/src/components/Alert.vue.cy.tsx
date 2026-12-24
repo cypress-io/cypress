@@ -48,7 +48,8 @@ describe('<Alert />', () => {
           vSlots={{
             title: alertRichTitle,
           }}
-        ></Alert>
+        >
+        </Alert>
       ))
     })
   })
@@ -115,9 +116,11 @@ describe('<Alert />', () => {
     it('cannot be collapsed', () => {
       const { modelValue, methods } = makeDismissibleProps()
 
-      cy.mount(() => (<Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}>
-        <p data-cy="body-content">{ faker.lorem.paragraphs(5) }</p>
-      </Alert>))
+      cy.mount(() => (
+        <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}>
+          <p data-cy="body-content">{ faker.lorem.paragraphs(5) }</p>
+        </Alert>
+      ))
       .get(alertBodySelector).should('be.visible')
       .get(alertHeaderSelector).click()
 
@@ -141,9 +144,11 @@ describe('<Alert />', () => {
     it('can be dismissed', () => {
       const { modelValue, methods } = makeDismissibleProps()
 
-      cy.mount(() => (<div class="space-y-2 text-center p-4">
-        <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}/>
-      </div>))
+      cy.mount(() => (
+        <div class="space-y-2 text-center p-4">
+          <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}/>
+        </div>
+      ))
 
       cy.get(suffixIconSelector).focus()
       cy.get(suffixIconSelector).click()
@@ -177,12 +182,14 @@ describe('<Alert />', () => {
       const alerts = types.map((type) => {
         const { modelValue, methods } = makeDismissibleProps()
 
-        return (<div>
-          <h2 class="capitalize">{Object.keys(type)[0]}</h2>
-          <Alert title={alertTitle} modelValue={modelValue.value} {...type} {...methods}>
-            <p>{ faker.lorem.paragraphs(2) }</p>
-          </Alert>
-        </div>)
+        return (
+          <div>
+            <h2 class="capitalize">{Object.keys(type)[0]}</h2>
+            <Alert title={alertTitle} modelValue={modelValue.value} {...type} {...methods}>
+              <p>{ faker.lorem.paragraphs(2) }</p>
+            </Alert>
+          </div>
+        )
       })
 
       cy.mount(() => <div class="space-y-2 p-4">{ alerts }</div>)
@@ -247,14 +254,17 @@ describe('<Alert />', () => {
             icon={ErrorOutlineIcon}
             icon-classes="icon-dark-orange-400 w-[16px] h-[16px]"
           >
-              Nothing good is happening here!</Alert>
+              Nothing good is happening here!
+          </Alert>
           <Alert
             icon={CoffeeIcon}
             dismissible
             status="error"
             modelValue={modelValue.value}
             {...methods}
-          >Close me, please!</Alert>
+          >
+            Close me, please!
+          </Alert>
           <Alert v-slots={{ suffixIcon }} collapsible status="default">A notice.</Alert>
           <Alert>Default alert</Alert>
           <Alert headerClass="underline text-pink-500 bg-pink-100" bodyClass="bg-pink-50" icon={suffixIcon}>test</Alert>

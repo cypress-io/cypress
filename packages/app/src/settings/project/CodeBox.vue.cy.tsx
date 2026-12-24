@@ -4,19 +4,21 @@ import IconOctothorpe from '~icons/cy/octothorpe_x16.svg'
 
 describe('<CodeBox/>', () => {
   it('renders the code', () => {
-    cy.mount(() =>
-      (<div class="p-12 resize-x overflow-auto">
+    cy.mount(() => (
+      <div class="p-12 resize-x overflow-auto">
         <CodeBox code="123456789" prefixIcon={IconOctothorpe}/>
-      </div>))
+      </div>
+    ))
 
     cy.findByText('123456789').should('be.visible')
   })
 
   it('renders the confidential', () => {
-    cy.mount(() =>
-      (<div class="p-12 resize-x overflow-auto">
+    cy.mount(() => (
+      <div class="p-12 resize-x overflow-auto">
         <CodeBox confidential code="123456789" prefixIcon={IconOctothorpe}/>
-      </div>))
+      </div>
+    ))
 
     cy.findByText('123456789').should('not.exist')
     cy.get('[aria-label="Record Key Visibility Toggle"]').click()
@@ -24,10 +26,11 @@ describe('<CodeBox/>', () => {
   })
 
   it('renders the icon', () => {
-    cy.mount(() =>
-      (<div class="p-12 resize-x overflow-auto">
+    cy.mount(() => (
+      <div class="p-12 resize-x overflow-auto">
         <CodeBox code="123456789" prefixIcon={() => <IconOctothorpe data-cy="icon"/>}/>
-      </div>))
+      </div>
+    ))
 
     cy.get('[data-cy="icon"]').should('be.visible')
   })

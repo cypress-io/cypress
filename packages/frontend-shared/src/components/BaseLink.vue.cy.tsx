@@ -5,7 +5,9 @@ describe('<BaseLink />', () => {
     cy.mount(() => (
       <BaseLink
         href="http://test.test"
-      >Test Link</BaseLink>
+      >
+        Test Link
+      </BaseLink>
     ))
 
     cy.get('a').should('have.class', 'text-indigo-500')
@@ -18,7 +20,9 @@ describe('<BaseLink />', () => {
         href="http://test.test"
         useDefaultHocus={false}
         class="text-blue-500"
-      >Test Link</BaseLink>
+      >
+        Test Link
+      </BaseLink>
     ))
 
     cy.get('a')

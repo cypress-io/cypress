@@ -177,10 +177,11 @@ describe('<LoginModal />', { viewportWidth: 1000, viewportHeight: 750 }, () => {
           result.authState.name = 'AUTH_COULD_NOT_LAUNCH_BROWSER'
           result.authState.message = 'http://127.0.0.1:0000/redirect-to-auth'
         },
-        render: (gqlVal) =>
-          (<div class="border-current border h-[700px] resize overflow-auto">
+        render: (gqlVal) => (
+          <div class="border-current border h-[700px] resize overflow-auto">
             <LoginModal gql={gqlVal} utmMedium="testing"/>
-          </div>),
+          </div>
+        ),
       })
 
       cy.contains('button', 'Try again').should('not.be.visible')
@@ -201,9 +202,11 @@ describe('<LoginModal />', { viewportWidth: 1000, viewportHeight: 750 }, () => {
           gqlVal.authState.name = 'AUTH_ERROR_DURING_LOGIN'
           gqlVal.authState.message = errorText
 
-          return (<div class="border-current border h-[700px] resize overflow-auto">
-            <LoginModal gql={gqlVal} onCancel={cancelSpy} utmMedium="testing"/>
-          </div>)
+          return (
+            <div class="border-current border h-[700px] resize overflow-auto">
+              <LoginModal gql={gqlVal} onCancel={cancelSpy} utmMedium="testing"/>
+            </div>
+          )
         },
       })
 

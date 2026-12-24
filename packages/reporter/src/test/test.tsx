@@ -44,17 +44,19 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
   }, [isMounted, model])
 
   const _header = () => {
-    return (<>
-      <StateIcon aria-hidden className="runnable-state-icon" state={model.state} />
-      <span className='runnable-title'>
-        <span>{model.title}</span>
-        <span className='visually-hidden'>{model.state}</span>
-        {model.isSelfHealed && (
-          <SelfHealedBadge source='test' />
-        )}
-      </span>
-      {_controls()}
-    </>)
+    return (
+      <>
+        <StateIcon aria-hidden className="runnable-state-icon" state={model.state} />
+        <span className='runnable-title'>
+          <span>{model.title}</span>
+          <span className='visually-hidden'>{model.state}</span>
+          {model.isSelfHealed && (
+            <SelfHealedBadge source='test' />
+          )}
+        </span>
+        {_controls()}
+      </>
+    )
   }
 
   const _controls = () => {

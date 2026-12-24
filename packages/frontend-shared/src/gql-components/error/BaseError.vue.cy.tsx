@@ -136,9 +136,11 @@ describe('<BaseError />', () => {
         result.errorMessage = customMessage
         result.errorStack = customStack
       },
-      render: (gqlVal) => (<div class="p-[16px]">
-        <BaseError gql={gqlVal} />
-      </div>),
+      render: (gqlVal) => (
+        <div class="p-[16px]">
+          <BaseError gql={gqlVal} />
+        </div>
+      ),
     })
     .get('body')
     .should('contain.text', customHeaderMessage)

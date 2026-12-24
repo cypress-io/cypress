@@ -205,9 +205,12 @@ describe('<FileChooser />', () => {
       const loading = ref(true)
       const buttonSelector = '[data-testid=toggle-button]'
 
-      cy.mount(() => (<div>
-        <button data-testid="toggle-button" onClick={() => loading.value = !loading.value}>Toggle Loading</button>
-        <FileChooser files={allFiles} loading={loading.value} extensionPattern={extensionPattern} /></div>))
+      cy.mount(() => (
+        <div>
+          <button data-testid="toggle-button" onClick={() => loading.value = !loading.value}>Toggle Loading</button>
+          <FileChooser files={allFiles} loading={loading.value} extensionPattern={extensionPattern} />
+        </div>
+      ))
       .get(loadingSelector).should('be.visible')
 
       cy.get(buttonSelector).click()
@@ -230,7 +233,8 @@ describe('<FileChooser />', () => {
         {...spies}
         extensionPattern={extensionPattern}
         files={allFiles}
-      ></FileChooser>))
+      >
+      </FileChooser>))
     // Make sure the extension is in the button
     .get(fileMatchButtonSelector)
     .should('have.text', extensionPattern)
@@ -266,7 +270,8 @@ describe('<FileChooser />', () => {
         onSelectFile={onSelectFileStub}
         extensionPattern={extensionPattern}
         files={allFiles}
-      ></FileChooser>))
+      >
+      </FileChooser>))
 
     cy.findAllByTestId('file-list-row').first().click()
     cy.then(() => {

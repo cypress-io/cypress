@@ -37,9 +37,11 @@ describe('<ShikiHighlight/>', { viewportWidth: 800, viewportHeight: 500 }, () =>
   })
 
   it('playground', () => {
-    cy.mount(() => (<div class="p-12">
-      <ShikiHighlight code={devServerCode} lang="js" lineNumbers />
-    </div>))
+    cy.mount(() => (
+      <div class="p-12">
+        <ShikiHighlight code={devServerCode} lang="js" lineNumbers />
+      </div>
+    ))
 
     cy.contains(devServerCode).should('be.visible')
   })
@@ -57,9 +59,11 @@ describe('<ShikiHighlight/>', { viewportWidth: 800, viewportHeight: 500 }, () =>
 
     `
 
-    cy.mount(() => (<div class="p-12">
-      <ShikiHighlight code={code} lang="js" lineNumbers />
-    </div>))
+    cy.mount(() => (
+      <div class="p-12">
+        <ShikiHighlight code={code} lang="js" lineNumbers />
+      </div>
+    ))
     .get('.line')
     .should('have.length', numLines)
 
