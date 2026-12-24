@@ -4,6 +4,7 @@ import { agent, strictAgent } from '@packages/network'
 import type { CreateAxiosDefaults, AxiosInstance } from 'axios'
 import axios from 'axios'
 import debugLib from 'debug'
+import type { InspectOptions } from 'util'
 import { stripVTControlCharacters as stripAnsi } from 'util'
 import { CloudRequest, createCloudRequest } from '../../../../lib/cloud/api/cloud_request'
 import cloudApi from '../../../../lib/cloud/api'
@@ -18,6 +19,12 @@ import { PassThrough } from 'stream'
 import fetch from 'cross-fetch'
 import nock from 'nock'
 import fs from 'fs-extra'
+
+declare module 'debug' {
+  interface Debug {
+    inspectOpts: InspectOptions
+  }
+}
 
 // The logging assertions expect debug's TTY format, and a vitest worker's stderr is never a TTY.
 // debug fixes each instance's color mode at creation, so this has to run before the SUT is imported.
@@ -53,6 +60,7 @@ describe('CloudRequest', () => {
   const getCreatedConfig = (): CreateAxiosDefaults => {
     const [config] = vi.mocked(axios.create).mock.calls[0]
 
+    // Safe because createCloudRequest always passes a config to axios.create
     return config as CreateAxiosDefaults
   }
 
@@ -65,7 +73,7 @@ describe('CloudRequest', () => {
   })
 
   describe('Proxy Requests', () => {
-    const prevEnv = {
+    const prevEnv: NodeJS.ProcessEnv = {
       HTTP_PROXY: undefined,
       HTTPS_PROXY: undefined,
       CYPRESS_INTERNAL_ENV: undefined,

@@ -2,7 +2,7 @@ import type http from 'http'
 import type { AddressInfo } from 'net'
 import type { Application } from 'express'
 import express from 'express'
-import Promise from 'bluebird'
+import Bluebird from 'bluebird'
 import debugLib from 'debug'
 import DebuggingProxy from '@cypress/debugging-proxy'
 import getPort from 'get-port'
@@ -46,9 +46,11 @@ interface DestroyableProxyOptions {
 }
 
 export class DestroyableProxy extends DebuggingProxy {
+  private readonly destroyableServer: ReturnType<typeof allowDestroy>
+
   constructor (readonly options: DestroyableProxyOptions) {
     super(options)
-    allowDestroy(this.server)
+    this.destroyableServer = allowDestroy(this.server)
   }
 
   get baseUrl () {
@@ -62,12 +64,13 @@ export class DestroyableProxy extends DebuggingProxy {
   }
 
   teardown () {
-    return Promise.fromCallback((cb) => {
-      this.server.destroy(cb)
+    return Bluebird.fromCallback((cb) => {
+      this.destroyableServer.destroy(cb)
     })
   }
 
   get port () {
+    // Safe because the port is only read after start() has the server listening on one
     return (this.server.address() as AddressInfo).port
   }
 }
@@ -112,7 +115,7 @@ export async function fakeServer (opts: FakeServerOptions, serverApp: Applicatio
       if (opts.auth) {
         const serverAuth = req.headers['authorization']
 
-        if (serverAuth.split(' ', 2)[1] !== server.correctAuth) {
+        if (serverAuth?.split(' ', 2)[1] !== server.correctAuth) {
           res.writeHead(401, 'Unauthorized')
           res.end()
 
