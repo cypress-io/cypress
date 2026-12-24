@@ -5,10 +5,10 @@ import './screenshot.scss'
 
 const Layout: FunctionalComponent = () => {
   return (
-    <div id='wrapper'>
-      <div id='header'>Header</div>
-      <div id='body'>Body</div>
-      <div id='footer'>Footer</div>
+    <div id="wrapper">
+      <div id="header">Header</div>
+      <div id="body">Body</div>
+      <div id="footer">Footer</div>
     </div>
   )
 }

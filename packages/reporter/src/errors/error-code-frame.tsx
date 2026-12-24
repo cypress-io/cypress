@@ -23,7 +23,7 @@ const ErrorCodeFrame: React.FC<Props> = observer(({ codeFrame }) => {
   }, [])
 
   return (
-    <div className='test-err-code-frame'>
+    <div className="test-err-code-frame">
       <FileNameOpener className="runnable-err-file-path" fileDetails={codeFrame} hasIcon />
       <pre ref={codeFrameRef} data-line={highlightLine}>
         <code className={`language-${language || 'text'}`}>{frame}</code>
