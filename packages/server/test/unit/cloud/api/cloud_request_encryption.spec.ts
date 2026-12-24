@@ -60,7 +60,7 @@ describe('CloudRequest Encryption', () => {
       }).catch(next)
     }
 
-    next()
+    return next()
   })
 
   function signResponse (req: Request, res: Response, val: Buffer | string) {
