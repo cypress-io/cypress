@@ -63,10 +63,12 @@ const SuiteHeaderIcon = ({ isOpen, state }: { isOpen: boolean, state: SuiteModel
       break
   }
 
-  return <>
-    {isOpen ? <IconChevronDownMedium className='header-collapsible-indicator' strokeColor='gray-700' style={headerIconStyle} /> : <IconChevronRightMedium size='16' className='header-collapsible-indicator' strokeColor='gray-700' style={headerIconStyle} />}
-    {headerIcon}
-  </>
+  return (
+    <>
+      {isOpen ? <IconChevronDownMedium className='header-collapsible-indicator' strokeColor='gray-700' style={headerIconStyle} /> : <IconChevronRightMedium size='16' className='header-collapsible-indicator' strokeColor='gray-700' style={headerIconStyle} />}
+      {headerIcon}
+    </>
+  )
 }
 
 interface SuiteHeaderProps {
@@ -146,24 +148,25 @@ interface RunnableComponentProps {
 // component breaks that, so it needs to stay a Class-based component or
 // else the driver tests need to be refactored to support it being functional
 const Runnable: React.FC<RunnableComponentProps> = observer(({ model, studioEnabled, shouldShowConnectingDots, spec }) => {
-  return (<>
-    <li
-      className={cs(`${model.type} runnable runnable-${model.state}`, {
-        'runnable-retried': model.hasRetried,
-        'last-test-margin-bottom': model.type === 'test' && !shouldShowConnectingDots,
-      })}
-      data-model-state={model.state}
-    >
-      {model.type === 'test'
-        ? <Test model={model as TestModel} studioEnabled={studioEnabled} spec={spec}/>
-        : <Suite
-            model={model as SuiteModel}
-            studioEnabled={studioEnabled}
-            spec={spec}
-          />}
-    </li>
-    {shouldShowConnectingDots && <div className='runnable-dotted-line' />}
-  </>
+  return (
+    <>
+      <li
+        className={cs(`${model.type} runnable runnable-${model.state}`, {
+          'runnable-retried': model.hasRetried,
+          'last-test-margin-bottom': model.type === 'test' && !shouldShowConnectingDots,
+        })}
+        data-model-state={model.state}
+      >
+        {model.type === 'test'
+          ? <Test model={model as TestModel} studioEnabled={studioEnabled} spec={spec} />
+          : <Suite
+              model={model as SuiteModel}
+              studioEnabled={studioEnabled}
+              spec={spec}
+            />}
+      </li>
+      {shouldShowConnectingDots && <div className='runnable-dotted-line' />}
+    </>
   )
 })
 

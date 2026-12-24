@@ -6,9 +6,11 @@ describe('<Config/>', { viewportWidth: 1200, viewportHeight: 1600 }, () => {
   it('renders the title, description, code, and legend', () => {
     cy.mountFragment(ConfigFragmentDoc, {
       render (gql) {
-        return (<div class="p-12 resize-x overflow-auto">
-          <Config gql={gql}/>
-        </div>)
+        return (
+          <div class="p-12 resize-x overflow-auto">
+            <Config gql={gql} />
+          </div>
+        )
       },
     })
 
@@ -35,9 +37,11 @@ describe('<Config/>', { viewportWidth: 1200, viewportHeight: 1600 }, () => {
         })
       },
       render (gql) {
-        return (<div class="p-12 resize-x overflow-auto">
-          <Config gql={gql}/>
-        </div>)
+        return (
+          <div class="p-12 resize-x overflow-auto">
+            <Config gql={gql} />
+          </div>
+        )
       },
     });
 
