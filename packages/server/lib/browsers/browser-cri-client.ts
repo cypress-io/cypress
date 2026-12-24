@@ -7,10 +7,11 @@ import { _connectAsync, _getDelayMsForRetry } from './protocol'
 import * as errors from '../errors'
 import type { CypressError } from '@packages/errors'
 import { CriClient, DEFAULT_NETWORK_ENABLE_OPTIONS } from './cdp-protocol/cri-client'
+import type { CdpEventName } from './cdp-protocol/cdp_automation'
 import { sendLargeMessagesInFragments } from './cdp-protocol/send-large-messages-in-fragments'
 import { cypressSessions } from '../cypress-sessions'
 import { serviceWorkerClientEventHandler, serviceWorkerClientEventHandlerName } from '@packages/proxy/lib/http/util/service-worker-manager'
-import type { CyPromptManagerShape, ProtocolManagerShape, CdpClientShape, OnExtraTargetCriClientReady, ExtraTargetDetach } from '@packages/types'
+import type { CyPromptManagerShape, ProtocolManagerShape, OnExtraTargetCriClientReady, ExtraTargetDetach } from '@packages/types'
 import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/service-worker-manager'
 import { EXTRA_TARGET_HEADER, getMetadataHeaderValue } from './constants'
 
@@ -207,10 +208,8 @@ interface ExtraTarget {
 
 type ServiceWorkerBindingListener = (event: Protocol.Runtime.BindingCalledEvent) => void
 
-// CDPConnection rebroadcasts every event under `${method}.${sessionId}` as well
-// as its bare name, and the per-session form is not in ProtocolMapping.
-const serviceWorkerBindingEvent = (sessionId: SessionId) => {
-  return `Runtime.bindingCalled.${sessionId}` as 'Runtime.bindingCalled'
+const serviceWorkerBindingEvent = (sessionId: SessionId): CdpEventName<'Runtime.bindingCalled'> => {
+  return `Runtime.bindingCalled.${sessionId}`
 }
 
 export class BrowserCriClient {
@@ -677,7 +676,7 @@ export class BrowserCriClient {
     let detach: ExtraTargetDetach | undefined
 
     try {
-      detach = await browserCriClient.onExtraTargetCriClientReady?.(extraTargetCriClient as CdpClientShape)
+      detach = await browserCriClient.onExtraTargetCriClientReady?.(extraTargetCriClient)
     } catch (err) {
       debug('onExtraTargetCriClientReady failed on extra target#%s: %s', targetId, err)
     }
@@ -995,19 +994,19 @@ export class BrowserCriClient {
     }
 
     this.currentlyAttachedTarget.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     this.currentlyAttachedProtocolTarget?.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     this.currentlyAttachedCyPromptTarget?.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     this.currentlyAttachedStudioTarget?.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     if (target) {
@@ -1080,7 +1079,7 @@ export class BrowserCriClient {
     const listener = serviceWorkerClientEventHandler(this.onServiceWorkerClientEvent)
 
     this.serviceWorkerBindings.set(sessionId, listener)
-    this.browserClient.on(serviceWorkerBindingEvent(sessionId), listener)
+    this.browserClient.on<'Runtime.bindingCalled'>(serviceWorkerBindingEvent(sessionId), listener)
   }
 
   removeServiceWorkerBinding (sessionId: SessionId) {
@@ -1093,7 +1092,7 @@ export class BrowserCriClient {
     debug('Remove service worker binding (session: %s)', sessionId)
 
     this.serviceWorkerBindings.delete(sessionId)
-    this.browserClient.off(serviceWorkerBindingEvent(sessionId), listener)
+    this.browserClient.off<'Runtime.bindingCalled'>(serviceWorkerBindingEvent(sessionId), listener)
   }
 
   // Detaching the Fetch transport is left to `Target.targetDestroyed`, which

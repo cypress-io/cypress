@@ -925,6 +925,24 @@ describe('lib/browsers/firefox', () => {
       })
     })
 
+    it('throws FIREFOX_COULD_NOT_CONNECT with the reason when the launch rejects with a string', async () => {
+      vi.mocked(webdriver.newSession).mockRejectedValue('session not created')
+
+      await expect(firefox.open(browser as any, 'http://', options as any, automation as any)).rejects.toMatchObject({
+        type: 'FIREFOX_COULD_NOT_CONNECT',
+        details: expect.stringContaining('session not created'),
+      })
+    })
+
+    it('throws FIREFOX_COULD_NOT_CONNECT with the reason when the launch rejects with an error-like object', async () => {
+      vi.mocked(webdriver.newSession).mockRejectedValue({ name: 'WebDriverError', message: 'session not created' })
+
+      await expect(firefox.open(browser as any, 'http://', options as any, automation as any)).rejects.toMatchObject({
+        type: 'FIREFOX_COULD_NOT_CONNECT',
+        details: expect.stringContaining('session not created'),
+      })
+    })
+
     it('does not delete a session when the WebDriver session could not be created', async () => {
       wdInstance.deleteSession = vi.fn()
       vi.mocked(webdriver.newSession).mockRejectedValue(new Error('session not created'))
@@ -1079,6 +1097,21 @@ describe('lib/browsers/firefox', () => {
         expectCalledWith(kill, 5678)
         // makes sure the exit event is called to signal to the rest of cypress server that the processes are killed
         expectCalledWith(emit, 'exit')
+      })
+
+      it('kills only firefox and emits the exit event when webdriver reports no driver PID', async () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
+
+        delete wdInstance.capabilities['wdio:driverPID']
+
+        const instance = await firefox.open(browser as any, 'http://', options as any, automation as any)
+        const onExit = vi.fn()
+
+        instance.on('exit', onExit)
+        instance.kill()
+
+        expect(kill.mock.calls).toEqual([[1234]])
+        expect(onExit).toHaveBeenCalledOnce()
       })
 
       it('kills geckodriver even if killing firefox throws', async () => {

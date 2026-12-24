@@ -1,4 +1,3 @@
-import type * as playwright from 'playwright-webkit'
 import { pathMatch } from 'tough-cookie'
 import { parseDomain } from '@packages/network-tools'
 import { tryDomainMatch } from './jar'
@@ -41,7 +40,7 @@ export function isHostOnlyCookie (cookie) {
   return parsedDomain && parsedDomain.tld !== cookie.domain
 }
 
-export const cookieMatches = (cookie: CyCookie | playwright.Cookie, filter?: CyCookieFilter, options?: { strictDomain: boolean }) => {
+export const cookieMatches = (cookie: Pick<CyCookie, 'name' | 'domain' | 'path'>, filter?: CyCookieFilter, options?: { strictDomain: boolean }) => {
   if (filter?.domain) {
     // a domain cookie's leading dot doesn't change which host it's for
     if (options?.strictDomain ? filter.domain.replace(/^\./, '') !== cookie.domain.replace(/^\./, '') : !tryDomainMatch(filter?.domain, cookie.domain)) {

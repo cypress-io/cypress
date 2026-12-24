@@ -6,10 +6,7 @@ import type { ResourceType } from '@packages/proxy'
 const validResourceTypes: ResourceType[] = ['fetch', 'xhr', 'websocket', 'stylesheet', 'script', 'image', 'font', 'cspviolationreport', 'ping', 'manifest', 'other']
 
 export const normalizeResourceType = (resourceType: string | undefined): ResourceType => {
-  resourceType = resourceType ? resourceType.toLowerCase() : 'unknown'
-  if (validResourceTypes.includes(resourceType as ResourceType)) {
-    return resourceType as ResourceType
-  }
+  const normalized = resourceType?.toLowerCase()
 
-  return 'other'
+  return validResourceTypes.find((validType) => validType === normalized) ?? 'other'
 }
