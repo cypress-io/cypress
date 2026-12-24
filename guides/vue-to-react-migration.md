@@ -35,15 +35,21 @@ Replace the color classes on a cy icon with props:
 - **`icon-light-secondary-<color>`**: `secondaryFillColor="<color>"`
 - **`group-hocus:icon-dark-<color>`**: `hocusStrokeColor="<color>"` with `interactiveColorsOnGroup`
 
-Write each color as a literal in the source. Tailwind only generates the classes it can find there, so a color built from string parts renders without its color.
+Write each color as a string directly in the color prop, as in `strokeColor="jade-400"`. Tailwind only generates a color’s class when it finds that exact form. It misses a color in a ternary, a variable, a lookup object or a prop of your own component, and the icon can then draw in the text color. When the color depends on state, render one element per color:
 
-Five icons follow a different rule: `dot-solid_x4`, `grommet_x16`, `status-download-done_x24`, `status-download-pending_x24` and `no-internet_x48`. Their replacements draw the main layer with the stroke, so `icon-light-<color>` becomes `strokeColor="<color>"`. Of the five, only `IconDotOutlineLarge` and `IconTechnologyNoInternet` also take `fillColor`.
+```tsx
+{isPassing
+  ? <IconStatusPassedSimple size="4" strokeColor="jade-400" />
+  : <IconStatusFailedSimple size="4" strokeColor="red-400" />}
+```
 
-Always pass a color. A cy icon with no color class usually draws in gray-1000, but its replacement draws in the current text color.
+Some icons need a different mapping, which their notes in the table give. For example, `dot-solid_x4` draws on its light layer, so `icon-light-<color>` becomes `strokeColor="<color>"`.
+
+Always pass a color, unless the notes say the icon’s colors are built in. A cy icon with no color class draws in the colors written in its SVG file, but its replacement draws in the current text color. When you port one, look up those colors in the SVG file and pass them as props.
 
 ### Icon table
 
-An exact match is the same drawing. Its color props can still differ, so read the notes. An approximate match looks slightly different and needs a design review when you port it.
+An exact match is the same drawing. Its color props can still differ, so read the notes. An approximate match looks slightly different. Design has approved every approximate match in the table, so you can port them without another review.
 
 | cy icon | React icon | Size | Match | Notes |
 | --- | --- | --- | --- | --- |
@@ -81,7 +87,7 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `document-text_x16` | `IconDocumentText` | 16 | exact | The same drawing as `document-blank_x16`. |
 | `dollar_x16` | `IconCurrencyUsd` | 16 | exact | The source box is 10x16. The one usage sets 16px. |
 | `dot-outline-small` | `IconDotOutlineSmall` | 8 | exact | No size in its name. The one usage sets 8px. |
-| `dot-solid_x4` | `IconStatusPlaceholderSimple` | 4 | approximate | Colors under [Colors by file](#colors-by-file). |
+| `dot-solid_x4` | `IconStatusPlaceholderSimple` | 4 | approximate | `icon-light-*` becomes `strokeColor`. Colors under [Colors by file](#colors-by-file). |
 | `drag-project_x80` | `IconTechnologyDragProject` | 48 | approximate | The same drawing in a 48px box, without the 80px file’s empty margin. Add 16px of padding; don’t stretch it to 80px. The dashed outline is `secondaryStrokeColor`. |
 | `errored-outline_x16` | `IconWarningCircle` | 16 | exact |  |
 | `errored-solid_x16` | `IconStatusErroredSolid` | 16 | exact | Color is fixed today: pass `strokeColor="orange-400"`. |
@@ -89,20 +95,20 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `eye-closed_x16` | `IconGeneralEyeClosed` | 16 | exact | The slash follows the text color, not `strokeColor`, so set a text color class too. |
 | `eye-open_x16` | `IconGeneralEyeOpen` | 16 | exact |  |
 | `failed-solid_x16` | `IconStatusFailedSolid` | 16 | exact | Color is fixed today: pass `strokeColor="red-400"`. |
-| `file-changes-added_x24` | `IconFileChangesAdded` | 24 | exact |  |
-| `file-changes-error_x24` | `IconFileChangesError` | 24 | exact |  |
-| `file-changes-skipped_x24` | `IconFileChangesSkipped` | 24 | exact |  |
-| `file-changes-warning_x24` | `IconFileChangesWarning` | 24 | exact |  |
+| `file-changes-added_x24` | `IconFileChangesAdded` | 24 | exact | Colors are built in. It takes no color props. |
+| `file-changes-error_x24` | `IconFileChangesError` | 24 | exact | Colors are built in. It takes no color props. |
+| `file-changes-skipped_x24` | `IconFileChangesSkipped` | 24 | exact | Colors are built in. It takes no color props. |
+| `file-changes-warning_x24` | `IconFileChangesWarning` | 24 | exact | Colors are built in. It takes no color props. |
 | `folder-outline_x16` | `IconObjectFolderLight` | 16 | exact |  |
 | `folder-outline_x24` | `IconObjectFolderLight` | 24 | exact |  |
-| `folder_x16` | `IconObjectFolderDark` | 16 | approximate | The layers are swapped: `icon-dark-*` becomes `fillColor`, `icon-light-*` becomes `strokeColor`. Sits 1px higher unless you pass `viewBox="0 0 16 14"`. |
+| `folder_x16` | `IconObjectFolderDark` | 16 | approximate | The layers are swapped: `icon-dark-*` becomes `fillColor`, `icon-light-*` becomes `strokeColor`. With no color class it draws in `fillColor="gray-900"` and `strokeColor="gray-800"`, so pass those. Sits 1px higher unless you pass `viewBox="0 0 16 14"`. |
 | `globe_x16` | `IconGeneralEarth` | 16 | exact | Not `IconGeneralGlobe`, which is a different drawing. |
 | `grommet_x16` | `IconDotOutlineLarge` | 8 | approximate | Needs 8px side margins to keep the 24px footprint. Colors under [Colors by file](#colors-by-file). |
 | `infinity-loop_x18` | `IconTechnologyInfinityLoop` | 20 | exact | The file is 20x20 despite its name. |
 | `laptop_x24` | `IconDeviceLaptop` | 24 | exact |  |
 | `life-ring_x16` | `IconGeneralLifeRing` | 16 | exact |  |
 | `lightning_x16` | `IconShapeLightningBolt` | 16 | exact | The source box is 14x16. Every usage sets 16px. |
-| `loading_x16` | `IconLoading` | 16 | exact | Add `className="animate-spin"`. For 24px and 48px spinners keep `size="16"` and the width and height classes. |
+| `loading_x16` | `IconLoading` | 16 | exact | Add `className="animate-spin"`. With no color class it draws in `strokeColor="indigo-400"` and `fillColor="gray-100"`, so pass those. For 24px and 48px spinners keep `size="16"` and the width and height classes. |
 | `locked-project_x48` | `IconTechnologyLockedProject` | 48 | exact |  |
 | `magnifying-glass_x16` | `IconObjectMagnifyingGlass` | 16 | exact |  |
 | `no-internet_x48` | `IconTechnologyNoInternet` | 48 | approximate | Color under [Colors by file](#colors-by-file). The badge stays red. |
@@ -157,10 +163,10 @@ These usages have agreed colors:
 - **`ManualInstall.vue`, installed**: `IconStatusPassedSolid` at 24 with `strokeColor="jade-400"`.
 - **`ManualInstall.vue`, pending**: `IconStatusQueuedOutline` at 24 with `strokeColor="gray-300"`.
 - **`DebugLoading.vue`, both dots**: `IconStatusPlaceholderSimple` at 4 with `strokeColor="gray-100"`.
-- **`DebugTestLoadingContainer.vue`**: `IconStatusPlaceholderSimple` at 4. Replace the `dotClass` prop with a color prop, to which `DebugLoading` passes `gray-50`.
+- **`DebugTestLoadingContainer.vue`**: `IconStatusPlaceholderSimple` at 4 with `strokeColor="gray-50"`. Remove the `dotClass` prop: both callers pass the same color, and Tailwind wouldn’t find it in a prop of our own.
 - **`SpecRunSummary.vue` and `FlakySpecSummary.vue`, separators**: `IconStatusPlaceholderSimple` at 4 with `strokeColor="gray-200"`.
 
-The small dots in `RunStatusDots.vue` are all size 4, and the icon depends on the run’s status:
+The small dots in `RunStatusDots.vue` are all size 4, and the icon depends on the run’s status. Render one element per status, so that Tailwind finds each color:
 
 - **Passed**: `IconStatusPassedSimple` with `strokeColor="jade-400"`
 - **Running**: `IconStatusRunningSimple` with `strokeColor="indigo-400"`. It pulses, which the current dot doesn’t.
