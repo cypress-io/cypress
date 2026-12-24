@@ -19,7 +19,7 @@ export const baseConfig: Cypress.ConfigOptions = {
     '*.idp.com': '127.0.0.1',
     'localalias': '127.0.0.1',
   },
-  reporter: '../../node_modules/cypress-multi-reporters/index.js',
+  reporter: require.resolve('cypress-multi-reporters'),
   reporterOptions: {
     configFile: '../../mocha-reporter-config.json',
   },
@@ -54,4 +54,23 @@ export const baseConfig: Cypress.ConfigOptions = {
   },
 }
 
-export default defineConfig(baseConfig)
+// these need the experimental driver, which CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER turns on for the whole run, so cypress.config-experimentalDriver.ts runs them
+export const EXPERIMENTAL_DRIVER_SPECS = [
+  'cypress/e2e/e2e/remote_cross_origin/**/*.cy.ts',
+  'cypress/e2e/cy/experimental_driver_{actions,agents,aut_window,clock,commands,frames,isolation,isolation_dialogs,parity,sessions,tabs}.cy.ts',
+]
+
+// these check whichever driver is on, so the default config and cypress.config-experimentalDriver.ts both run them
+export const BOTH_DRIVER_SPECS = [
+  'cypress/e2e/cy/experimental_driver.cy.ts',
+  'cypress/e2e/cy/custom_command_subjects.cy.ts',
+  'cypress/e2e/cy/custom_queries.cy.ts',
+]
+
+export default defineConfig({
+  ...baseConfig,
+  e2e: {
+    ...baseConfig.e2e,
+    excludeSpecPattern: EXPERIMENTAL_DRIVER_SPECS,
+  },
+})

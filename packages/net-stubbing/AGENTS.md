@@ -19,7 +19,7 @@ yarn workspace @packages/net-stubbing check-ts
 **Architecture**
 
 - `lib/server/` — Server-side interception logic
-  - `index.ts` — Entry point; registers the net-stubbing plugin with the proxy
+  - `index.ts` — Entry point; re-exports the middleware, the driver-event handler and `netStubbingState`
   - `middleware/` — The `request`/`response`/`error` middleware the proxy mounts
   - `handle-intercept-request.ts`, `handle-intercept-response.ts` — Request/response orchestration
   - `intercepted-request.ts` — Represents a request currently being intercepted
@@ -32,10 +32,12 @@ yarn workspace @packages/net-stubbing check-ts
 **Gotchas / Notes**
 
 - Do not build `.js` files manually during development; `@packages/ts` provides require-time transpilation.
-- End-to-end behavioral tests live in `@packages/driver` (`net_stubbing_spec`), not in this package's `test/` directory.
+- End-to-end behavioral tests live in `@packages/driver` (`cypress/e2e/commands/net_stubbing/`), not in this package's `test/` directory.
 - The `lib/server/` entry point is what gets imported by `@packages/server`; the browser side is in `@packages/driver`.
 
 **Integration Points**
 
-- Loaded by `@packages/proxy` via `@packages/server` to intercept requests matching registered routes.
-- Communicates with `@packages/driver` over `@packages/socket` to exchange route registrations and response stubs.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/net-stubbing'` outside this package.
+
+- `@packages/proxy` runs the steps in `lib/server/middleware/` inside its own request, response and error middleware chains.
+- Route registrations and stub responses from `@packages/driver` arrive over the server's socket and reach `lib/server/driver-events.ts` through `DriverInterceptRegistrationAdapter`. `@packages/server` creates the `netStubbingState` that this handler and the proxy middleware share.

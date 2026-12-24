@@ -1,6 +1,8 @@
-import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
+import { SemanticResourceAttributes } from '@opentelemetry/semantic-conventions'
 import { telemetry, encodeTelemetryContext, decodeTelemetryContext } from '../src/node'
 import { OTLPTraceExporter as OTLPTraceExporterCloud } from '../src/span-exporters/cloud-span-exporter'
+import { REDACTED } from '../src/detectors/processDetectorSync'
 
 // stub out the otlp exporter so we don't send requests to localhost:4318
 vi.mock('@opentelemetry/exporter-trace-otlp-http')
@@ -78,8 +80,11 @@ describe('telemetry is disabled', () => {
 })
 
 describe('telemetry is enabled', () => {
+  const argv = process.argv
+
   beforeAll(() => {
     vi.stubEnv('CYPRESS_INTERNAL_ENABLE_TELEMETRY', 'true')
+    process.argv = [...argv, '--key', 'record-key-value']
     const exporter = new OTLPTraceExporterCloud()
 
     expect(() => {
@@ -91,6 +96,10 @@ describe('telemetry is enabled', () => {
     }).not.toThrow()
   })
 
+  afterAll(() => {
+    process.argv = argv
+  })
+
   describe('isEnabled', () => {
     it('returns true', () => {
       expect(telemetry.isEnabled()).toBe(true)
@@ -98,20 +107,20 @@ describe('telemetry is enabled', () => {
   })
 
   describe('startSpan', () => {
-    it('returns undefined', () => {
+    it('returns the span', () => {
       expect(telemetry.startSpan({ name: 'nope' })).toBeDefined()
     })
   })
 
   describe('getSpan', () => {
-    it('returns undefined', () => {
+    it('returns the span', () => {
       telemetry.startSpan({ name: 'nope' })
       expect(telemetry.getSpan('nope')).toBeDefined()
     })
   })
 
   describe('findActiveSpan', () => {
-    it('returns undefined', () => {
+    it('returns the matching span', () => {
       const spanny = telemetry.startSpan({ name: 'active', active: true })
 
       expect(telemetry.findActiveSpan((span) => true)).toBeDefined()
@@ -129,8 +138,17 @@ describe('telemetry is enabled', () => {
     })
   })
 
+  describe('getResources record key redaction', () => {
+    it('does not include the record key from the command line', () => {
+      const resources = telemetry.getResources()
+
+      expect(resources[SemanticResourceAttributes.PROCESS_COMMAND_ARGS]).toEqual(expect.arrayContaining(['--key', REDACTED]))
+      expect(JSON.stringify(resources)).not.toContain('record-key-value')
+    })
+  })
+
   describe('getActiveContextObject', () => {
-    it('returns an empty object', () => {
+    it('returns the trace context of the active span', () => {
       const spanny = telemetry.startSpan({ name: 'active', active: true })
 
       expect(telemetry.getActiveContextObject().context.traceparent).toBeDefined()
@@ -139,7 +157,7 @@ describe('telemetry is enabled', () => {
   })
 
   describe('getResources', () => {
-    it('returns an empty object', () => {
+    it('returns the service and SDK attributes', () => {
       expect(telemetry.getResources()).toEqual(expect.objectContaining({
         'service.name': 'cypress-app',
         'telemetry.sdk.language': 'nodejs',
@@ -157,7 +175,7 @@ describe('telemetry is enabled', () => {
   })
 
   describe('exporter', () => {
-    it('returns undefined', () => {
+    it('returns the exporter', () => {
       expect(telemetry.exporter()).toBeDefined()
     })
   })

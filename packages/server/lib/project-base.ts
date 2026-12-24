@@ -10,7 +10,6 @@ import * as config from './config'
 import * as errors from './errors'
 import preprocessor from './plugins/preprocessor'
 import runEvents from './plugins/run_events'
-import { Reporter } from './reporter'
 import * as savedState from './saved_state'
 import { SocketCt } from './socket-ct'
 import { SocketE2E } from './socket-e2e'
@@ -173,13 +172,21 @@ export class ProjectBase extends EE {
 
     this._server = new ServerBase(cfg)
 
-    new CyPromptLifecycleManager().initializeCyPromptManager({
-      cloudDataSource: this.ctx.cloud,
-      ctx: this.ctx,
-      record: this.options.record,
-      key: this.options.key,
-      projectId: cfg.projectId,
-    })
+    const isSimulatedOpenMode = !!process.env.CYPRESS_INTERNAL_SIMULATE_OPEN_MODE
+
+    // cy.prompt requires both an authenticated user and a projectId. In open mode
+    // the user can still log in or add a projectId to their config, so we download
+    // the bundle eagerly. A run's config is fixed, so without a projectId there is
+    // no way to reach a usable state and downloading the bundle is wasted work.
+    if (!cfg.isTextTerminal || isSimulatedOpenMode || cfg.projectId || process.env.CYPRESS_LOCAL_CY_PROMPT_PATH) {
+      new CyPromptLifecycleManager().initializeCyPromptManager({
+        cloudDataSource: this.ctx.cloud,
+        ctx: this.ctx,
+        record: this.options.record,
+        key: this.options.key,
+        projectId: cfg.projectId,
+      })
+    }
 
     if ((!cfg.isTextTerminal || process.env.CYPRESS_INTERNAL_SIMULATE_OPEN_MODE) && this.testingType === 'e2e') {
       const studioLifecycleManager = new StudioLifecycleManager()
@@ -192,7 +199,8 @@ export class ProjectBase extends EE {
       })
     }
 
-    const [port, warning] = await this._server.open(cfg, {
+    const server = this._server
+    const [port, warning] = await server.open(cfg, {
       getCurrentBrowser: () => this.browser,
       getSpec: () => this.spec,
       onError: this.options.onError,
@@ -200,6 +208,15 @@ export class ProjectBase extends EE {
       shouldCorrelatePreRequests: this.shouldCorrelatePreRequests,
       testingType: this.testingType,
       SocketCtor: this.testingType === 'e2e' ? SocketE2E : SocketCt,
+    }).catch(async (err) => {
+      // close() skips the server until it has opened, so a failed open (for
+      // example a port already in use) would leak what open() had already
+      // started, such as the proxy runtime and its PreRequests sweep timer.
+      await server.close().catch((closeErr) => {
+        debug('closing server after failed open failed: %s', closeErr?.stack || closeErr)
+      })
+
+      throw err
     })
 
     this.ctx.actions.servers.setAppServerPort(port)
@@ -212,7 +229,7 @@ export class ProjectBase extends EE {
       cfg.port = port
 
       // and set all the urls again
-      _.extend(cfg, config.setUrls(cfg))
+      _.extend(cfg, config.setUrls(cfg, this.testingType))
     }
 
     // The network path is per-launch and per-browser, so it is unknown here and
@@ -354,6 +371,9 @@ export class ProjectBase extends EE {
     if (!report) {
       return
     }
+
+    // the reporter loads mocha, which open mode only needs once a spec runs
+    const { Reporter }: typeof import('./reporter') = require('./reporter')
 
     try {
       Reporter.loadReporter(reporter, projectRoot)
@@ -718,7 +738,7 @@ export class ProjectBase extends EE {
 
   async initializeConfig (): Promise<Cfg> {
     this.ctx.lifecycleManager.setAndLoadCurrentTestingType(this.testingType)
-    let theCfg: Cfg = {
+    const theCfg: Cfg = {
       ...(await this.ctx.lifecycleManager.getFullInitialConfig()),
       testingType: this.testingType,
     } as Cfg // ?? types are definitely wrong here I think
@@ -736,7 +756,7 @@ export class ProjectBase extends EE {
     return this._cfg
   }
 
-  // returns project config (user settings + defaults + cypress.config.{js,ts,mjs,cjs})
+  // returns project config (user settings + defaults + cypress.config.{js,ts,mjs,cjs,mts,cts})
   // with additional object "state" which are transient things like
   // window width and height, DevTools open or not, etc.
   getConfig (): Cfg {
@@ -752,8 +772,8 @@ export class ProjectBase extends EE {
 
     const hideRunnerUi = (
       (this.options?.args?.runnerUi === false ||
-      (isDefaultProtocolEnabled && this._cfg.isTextTerminal && !this.options?.args?.runnerUi)) &&
-      !simulateOpenMode
+        (isDefaultProtocolEnabled && this._cfg.isTextTerminal && !this.options?.args?.runnerUi)) &&
+        !simulateOpenMode
     )
 
     // hide the command log if explicitly requested or if we are hiding the runner
@@ -799,7 +819,7 @@ export class ProjectBase extends EE {
       throw new Error('Missing project root')
     }
 
-    let state = await savedState.create(options.type === 'project' ? this.projectRoot : undefined, this.cfg.isTextTerminal)
+    const state = await savedState.create(options.type === 'project' ? this.projectRoot : undefined, this.cfg.isTextTerminal)
 
     await state.set(stateChanges)
     this.cfg.state = await state.get()

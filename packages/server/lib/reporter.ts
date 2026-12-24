@@ -8,7 +8,7 @@ import Mocha from 'mocha-7.2.0'
 import mochaReporters from 'mocha-7.2.0/lib/reporters'
 import mochaCreateStatsCollector from 'mocha-7.2.0/lib/stats-collector'
 import Debug from 'debug'
-import { overrideRequire } from './override_require'
+import { overrideResolve } from './override_resolve'
 import type {
   CypressTestStatusInfo,
   InternalRunnable,
@@ -30,7 +30,7 @@ const debug = Debug('cypress:server:reporter')
 const mochaColor = mochaReporters.Base.color
 const mochaSymbols = mochaReporters.Base.symbols
 
-// override calls to `require('mocha*')` when to always resolve with a mocha we control
+// override `require('mocha*')` and `require.resolve('mocha*')` to always resolve with a mocha we control
 // otherwise mocha will be resolved from project's node_modules and might not work with our code
 const customReporterMochaPath = path.dirname(require.resolve('mocha-7.2.0'))
 
@@ -75,10 +75,12 @@ const getIconStatus = (status: RunnableState | undefined): IconStatus => {
   }
 }
 
-overrideRequire((depPath, _load) => {
-  if ((depPath === 'mocha') || depPath.startsWith('mocha/')) {
-    return _load(depPath.replace('mocha', customReporterMochaPath))
+overrideResolve((request) => {
+  if ((request === 'mocha') || request.startsWith('mocha/')) {
+    return request.replace('mocha', customReporterMochaPath)
   }
+
+  return undefined
 })
 
 // if Mocha.Suite.prototype.titlePath
@@ -177,7 +179,7 @@ const mochaProps = {
 
 const toMochaProps = (testProps: Record<string, unknown>) => {
   return _.each(mochaProps, (val, key) => {
-    if (testProps.hasOwnProperty(key)) {
+    if (Object.hasOwn(testProps, key)) {
       testProps[val] = testProps[key]
 
       delete testProps[key]
@@ -197,7 +199,7 @@ const toAttemptProps = (runnable: InternalRunnable): RunnableAttemptPayload => {
 }
 
 const mergeRunnable = (eventName: ReporterEventName) => {
-  return (function (testProps: RunnablePayload, runnables: Record<string, InternalRunnable>) {
+  return function (testProps: RunnablePayload, runnables: Record<string, InternalRunnable>) {
     toMochaProps(testProps as Record<string, unknown>)
 
     const runnable = runnables[testProps.id!]
@@ -218,7 +220,7 @@ const mergeRunnable = (eventName: ReporterEventName) => {
     }
 
     return [_.extend(runnable, testProps) as InternalRunnable]
-  })
+  }
 }
 
 const safelyMergeRunnable = function (hookProps: RunnablePayload, runnables: Record<string, InternalRunnable>) {
@@ -416,7 +418,7 @@ export class Reporter {
         if (!retriesConfig?.experimentalStrategy) {
           fmt =
             Array(indents).join('  ') +
-            mochaColor('checkmark', `  ${ mochaSymbols.ok}`) +
+            mochaColor('checkmark', `  ${mochaSymbols.ok}`) +
             mochaColor('pass', ' %s') +
             mochaColor(durationColor, ' (%dms)')
 
@@ -432,7 +434,7 @@ export class Reporter {
 
             fmt =
               Array(indents).join('  ') +
-              mochaColor(lastTestStatus.overallStatusColor, `  ${ lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
+              mochaColor(lastTestStatus.overallStatusColor, `  ${lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
 
             // or Log: `✓(Attempt 3 of 3) test title` when the overall outerStatus of a test has passed
             // eslint-disable-next-line no-console
@@ -443,7 +445,7 @@ export class Reporter {
 
           const finalMessaging =
             Array(indents).join('  ') +
-            mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${ finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
+            mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
             mochaColor(finalTestStatus.overallStatusColor, ' %s') +
             mochaColor(durationColor, ' (%dms)')
 
@@ -476,7 +478,7 @@ export class Reporter {
 
           const fmt =
             Array(indents).join('  ') +
-            mochaColor(lastTestStatus.overallStatusColor, `  ${ lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
+            mochaColor(lastTestStatus.overallStatusColor, `  ${lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
 
           // Log: `✖(Attempt 3 of 3) test title (300ms)` when a test fails and none of the retries have passed
           // eslint-disable-next-line no-console
@@ -487,7 +489,7 @@ export class Reporter {
 
         const finalMessaging =
           Array(indents).join('  ') +
-          mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${ finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
+          mochaColor(finalTestStatus.overallStatusSymbolColor, `  ${finalTestStatus.overallStatusSymbol ? finalTestStatus.overallStatusSymbol : ''}`) +
           mochaColor(finalTestStatus.overallStatusColor, ' %s') +
           mochaColor(durationColor, ' (%dms)')
 
@@ -511,8 +513,7 @@ export class Reporter {
   _createRunnable (runnableProps: RunnablePayload, type: 'suite' | 'test', parent?: InternalRunnable): InternalRunnable {
     const runnable = (() => {
       switch (type) {
-        case 'suite':
-          // eslint-disable-next-line no-case-declarations
+        case 'suite': {
           const suite = createSuite(runnableProps, parent)
 
           suite.tests = _.map(runnableProps.tests, (testProps) => {
@@ -524,6 +525,7 @@ export class Reporter {
           })
 
           return suite
+        }
         case 'test':
           return createRunnable(runnableProps, parent)
         default:
@@ -556,7 +558,7 @@ export class Reporter {
 
     const args = this.parseArgs(event as ReporterEventName, arg)
 
-    return this.runner && this.runner.emit.apply(this.runner, args as Parameters<Mocha.Runner['emit']>)
+    return this.runner && this.runner.emit(...(args as Parameters<Mocha.Runner['emit']>))
   }
 
   parseArgs (event: ReporterEventName, arg?: RunnablePayload): [string, ...unknown[]] {
@@ -781,14 +783,13 @@ export class Reporter {
 
     debug('trying to load reporter:', reporterName)
 
-    // Explicitly require this here (rather than dynamically) so that it gets included in the v8 snapshot
+    // Built-in reporters are required by name so the start bundle includes them
     if (reporterName === 'teamcity') {
       debug(`${reporterName} is built-in reporter`)
 
       return require('mocha-teamcity-reporter')
     }
 
-    // Explicitly require this here (rather than dynamically) so that it gets included in the v8 snapshot
     if (reporterName === 'junit') {
       debug(`${reporterName} is built-in reporter`)
 

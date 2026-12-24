@@ -59,10 +59,14 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
             originalFile: spec.relative,
             relativeFile: spec.relative,
             absoluteFile: spec.absolute,
-          }}>
-            <a href="#" onClick={(event) => {
+          }}
+          >
+            <a
+              href="#"
+              onClick={(event) => {
               event.preventDefault()
-            }}>
+            }}
+            >
               <h3><OpenIcon />Open file in IDE</h3>
             </a>
           </OpenFileInIDE>
@@ -72,7 +76,8 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
               <a
                 data-cy="studio-create-test"
                 className='open-studio'
-                onClick={_launchStudio}>
+                onClick={_launchStudio}
+              >
                 <h3>
                   <StudioIcon /> Create test with Cypress Studio
                 </h3>
@@ -83,7 +88,7 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
         </>
       )}
       <hr />
-      <p>Need help? Learn how to <a className='help-link' href='https://on.cypress.io/intro' target='_blank'>test your application</a> with Cypress</p>
+      <p>Need help? Learn how to <a className='help-link' href='https://on.cypress.io/intro' target='_blank' rel='noreferrer'>test your application</a> with Cypress</p>
     </div>
   )
 }
@@ -98,14 +103,15 @@ const RunnablesList: React.FC<RunnablesListProps> = observer(({ runnables, studi
   return (
     <div className='wrap'>
       <ul className='runnables'>
-        {_.map(runnables, (runnable, index) =>
-          (<Runnable
+        {_.map(runnables, (runnable, index) => (
+          <Runnable
             key={runnable.id}
             model={runnable}
             studioEnabled={studioEnabled}
             shouldShowConnectingDots={shouldShowConnectionDots(runnables, runnable, index)}
             spec={spec}
-          />))}
+          />
+        ))}
       </ul>
     </div>
   )
@@ -188,6 +194,7 @@ const Runnables: React.FC<RunnablesProps> = observer(({ appState, scroller, erro
     // so we pass maybeHandleScroll. If we don't, Cypress blows up with an error like
     // `A container must be set on the scroller with scroller.setContainer(container)`
     scroller.setContainer(containerRef.current as Element, maybeHandleScroll)
+  // eslint-disable-next-line @eslint-react/exhaustive-deps -- the scroller container is set once, on mount
   }, [])
 
   return (

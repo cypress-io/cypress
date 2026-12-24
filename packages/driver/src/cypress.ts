@@ -41,7 +41,6 @@ import type { StateFunc } from './cypress/state'
 
 import * as $Events from './cypress/events'
 import $Keyboard from './cy/keyboard'
-import * as resolvers from './cypress/resolvers'
 import { PrimaryOriginCommunicator, SpecBridgeCommunicator } from './cross-origin/communicator'
 import { setupAutEventHandlers } from './cypress/aut_event_handlers'
 
@@ -49,12 +48,15 @@ import type { CachedTestState, ReporterRunState, RunState } from '@packages/type
 import { DocumentDomainInjection } from '@packages/network-tools'
 import { setSpecContentSecurityPolicy } from './util/privileged_channel'
 
-import { telemetry } from '@packages/telemetry/browser/client'
+import { telemetry } from '@packages/telemetry/browser/attach'
+import { onPage } from './cypress/page_listeners'
+import { isExperimentalDriverEnabled } from './cy/remote'
 
 const debug = debugFn('cypress:driver:cypress')
 
 declare global {
   interface Window {
+    __attachToCypress?: (Cypress: Cypress.Cypress) => void
     __cySkipValidateConfig: boolean
     Cypress: Cypress.Cypress
     Runner: any
@@ -69,7 +71,7 @@ const jqueryProxyFn = function (...args) {
     $errUtils.throwErrByPath('miscellaneous.no_cy')
   }
 
-  return this.cy.$$.apply(this.cy, args)
+  return this.cy.$$(...args)
 }
 
 const throwPrivateCommandInterface = (method) => {
@@ -158,6 +160,9 @@ class $Cypress {
   specBridgeCommunicator: SpecBridgeCommunicator
   isCrossOriginSpecBridge: boolean
   on: any
+  off: any
+  once: any
+  listeners: any
   stackUtils: typeof $stackUtils | null = null
 
   // attach to $Cypress to access
@@ -175,8 +180,6 @@ class $Cypress {
   Log = LogUtils
   LocalStorage = $LocalStorage
   Mocha = $Mocha
-  resolveWindowReference = resolvers.resolveWindowReference
-  resolveLocationReference = resolvers.resolveLocationReference
   Mouse = {
     create: createMouse,
   }
@@ -197,6 +200,7 @@ class $Cypress {
       })
     },
   }
+
   utils = $utils
   _ = _
   Blob = blobUtil
@@ -337,7 +341,7 @@ class $Cypress {
     this.Cookies = $Cookies.create(config.namespace, domainName)
 
     // TODO: Remove this after $Events functions are added to $Cypress.
-    // @ts-ignore
+    // @ts-expect-error - ProxyLogging expects the public Cypress type, not $Cypress
     this.ProxyLogging = new ProxyLogging(this)
 
     return this.action('cypress:config', config)
@@ -384,6 +388,14 @@ class $Cypress {
     return this.runner.run(fn)
   }
 
+  onPage (event: unknown, optionsOrFn: unknown, fn?: unknown) {
+    if (!isExperimentalDriverEnabled(this)) {
+      return $errUtils.throwErrByPath('on_page.experimental_driver_only', { args: { on: 'Cypress' } })
+    }
+
+    return onPage(this, event, optionsOrFn, fn)
+  }
+
   // Method to manually re-execute Runner (usually within $autIframe)
   // used mainly by Component Testing
   restartRunner () {
@@ -416,7 +428,7 @@ class $Cypress {
     this.stackUtils = $stackUtils
 
     // wire up command create to cy
-    // @ts-expect-error
+    // @ts-expect-error - $Commands.create expects the public Cypress type, not $Cypress
     this.Commands = $Commands.create(this, this.cy, this.state, this.config)
 
     this.events.proxyTo(this.cy)
@@ -432,6 +444,18 @@ class $Cypress {
         projectRoot: this.config('projectRoot'),
         specRelativePath: this.spec.relative,
         specAbsolutePath: this.spec.absolute,
+      })
+      .catch((error) => {
+        // Only the spec's own scripts failing is a spec load error; a failure setting up the
+        // CSP below is not. The runner reports this as a failed test, which does not tell
+        // `cypress tap` that the spec itself threw while loading.
+        try {
+          this.emit('spec:load:error', error)
+        } catch (listenerError) {
+          // a throwing listener must not keep the failing test from being created
+        }
+
+        throw error
       })
       .then(() => {
         this.areSourceMapsAvailable = $sourceMapUtils.areSourceMapsAvailable()
@@ -666,8 +690,10 @@ class $Cypress {
       case 'runner:runnable:after:run:async':
         return this.emitThen('runnable:after:run:async', ...args)
 
-      case 'runner:test:after:run':
-        this.runner.cleanupQueue(this.config('numTestsKeptInMemory'))
+      case 'runner:test:after:run': {
+        const released = this.runner.cleanupQueue(this.config('numTestsKeptInMemory'))
+
+        this.cy?.driver.releaseSnapshots?.(released)
 
         // this event is how the reporter knows how to display
         // stats and runnable properties such as errors
@@ -681,6 +707,7 @@ class $Cypress {
         }
 
         break
+      }
       case 'cy:before:all:screenshots':
         return this.emit('before:all:screenshots', ...args)
 
@@ -733,8 +760,11 @@ class $Cypress {
       case 'cy:visit:failed':
         return this.emit('visit:failed', args[0])
 
-      case 'cy:visit:blank':
-        return this.emitThen('visit:blank', args[0])
+      case 'cy:visit:blank': {
+        const wait = this.cy?.driver.beforeBlankPage?.()
+
+        return wait ? Promise.resolve(wait).then(() => this.emitThen('visit:blank', args[0])) : this.emitThen('visit:blank', args[0])
+      }
 
       case 'cy:viewport:changed':
         return this.emit('viewport:changed', ...args)
@@ -790,6 +820,26 @@ class $Cypress {
       case 'app:uncaught:exception':
         return this.emitMap('uncaught:exception', ...args)
 
+      // the server reports these for the AUT whatever the driver, so one can arrive between specs, when there's no cy
+      case 'app:remote:uncaught:exception':
+        return this.cy?.driver.onRemoteUncaughtException?.(args[0])
+
+      // the AUT's window is cross-origin to the runner; the test's own handlers already ran inside the AUT
+      case 'app:remote:window:before:load':
+        return this.emit('driver:window:before:load', this.state('window'))
+
+      case 'app:remote:page:hook:errors':
+        return this.cy?.driver.onRemotePageHookErrors?.(args[0].errors)
+
+      case 'app:remote:stub:call':
+        return this.emit('internal:remote:stub:call', args[0])
+
+      case 'app:remote:dialog':
+        return this.cy?.driver.onRemoteDialog?.(args[0])
+
+      case 'app:remote:navigation':
+        return this.cy?.driver.onRemoteNavigation?.(args[0])
+
       case 'app:window:alert':
         return this.emit('window:alert', args[0])
 
@@ -804,6 +854,12 @@ class $Cypress {
 
       case 'app:window:before:load':
         this.cy.onBeforeAppWindowLoad(args[0])
+        this.emit('driver:window:before:load', args[0])
+
+        // the experimental driver runs the test's window:before:load handlers in the AUT instead
+        if (this.cy?.driver.readsAutDirectly === false) {
+          return
+        }
 
         return this.emit('window:before:load', args[0])
 
@@ -822,6 +878,13 @@ class $Cypress {
           window: args[0],
           url: args[1],
         })
+
+        this.emit('driver:window:load', args[0])
+
+        // the experimental driver runs the test's window:load handlers in the AUT instead
+        if (this.cy?.driver.readsAutDirectly === false) {
+          return
+        }
 
         return this.emit('window:load', args[0])
 
@@ -907,6 +970,12 @@ class $Cypress {
   }
 
   automation (eventName, ...args) {
+    const wait = this.cy?.driver.beforeAutomation?.(eventName)
+
+    return wait ? Promise.resolve(wait).then(() => this._automate(eventName, ...args)) : this._automate(eventName, ...args)
+  }
+
+  _automate (eventName, ...args) {
     // wrap action in promise
     return new Promise((resolve, reject) => {
       const fn = function (reply) {

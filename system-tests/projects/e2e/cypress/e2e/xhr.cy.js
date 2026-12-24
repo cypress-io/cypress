@@ -98,6 +98,7 @@ describe('xhrs', () => {
   })
 
   // https://github.com/cypress-io/cypress/issues/5431
+  // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
   it('can stub a 100kb response', (done) => {
     const body = 'X'.repeat(100 * 1024)
 
@@ -166,7 +167,7 @@ describe('xhrs', () => {
       cy.get('#create').click()
       cy.wait('@createUser')
       .its('request.body')
-      .should('equal', '{\"some\":\"data\"}')
+      .should('equal', '{"some":"data"}')
     })
 
     // TODO: When Intercepted, aborted XHR requests do not resolve the cy.wait command. https://github.com/cypress-io/cypress/issues/24492

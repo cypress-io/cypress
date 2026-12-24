@@ -5,10 +5,9 @@ import { convertBiDiCookieToCyCookie, convertCyCookieToBiDiCookie, convertSameSi
 import { bidiKeyPress } from '../automation/commands/key_press'
 import { AutomationNotImplemented } from '../automation/automation_not_implemented'
 
-import type Protocol from 'devtools-protocol'
 import type { Automation } from '../automation'
 import type { BrowserPreRequest, BrowserResponseReceived, ResourceType } from '@packages/proxy'
-import type { AutomationMiddleware, AutomationCommands } from '@packages/types'
+import type { AutomationMiddleware, AutomationCommands, RemoteAutScriptConfig, RemoteNavigation } from '@packages/types'
 import { toSupportedKey, AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
 import type { Client as WebDriverClient } from 'webdriver'
 import type {
@@ -17,16 +16,27 @@ import type {
   NetworkResponseCompletedParameters,
   NetworkFetchErrorParameters,
   BrowsingContextInfo,
+  BrowsingContextUserPromptOpenedParameters,
+  ScriptMessageParameters,
+  BrowsingContextNavigationInfo,
+  BrowsingContextHistoryUpdatedParameters,
 } from 'webdriver/build/bidi/localTypes'
-import type { CyCookie as CyBaseCookie } from '../automation/cookie/util'
 import type { BidiCyCookie as CyCookie, StoragePartialCookie } from '../automation/cookie/converters/bidi'
 import { bidiGetUrl } from '../automation/commands/get_url'
 import { bidiReloadFrame } from '../automation/commands/reload_frame'
 import { bidiNavigateHistory } from '../automation/commands/navigate_history'
 import { bidiGetFrameTitle } from '../automation/commands/get_frame_title'
 import { bidiPerformUserGesture } from '../automation/commands/user_gesture'
-import { AUT_FRAME_HEADER } from './constants'
-import type { StorageCookieFilter, StoragePartialCookie as BidiStoragePartialCookie } from 'webdriver/build/bidi/remoteTypes'
+import { BidiRemoteAgent, RemoteTabs } from '../automation/commands/remote_agent'
+import { RemoteVisit } from '../automation/commands/remote_visit'
+import { RemotePageHooks } from '../automation/commands/remote_page_hooks'
+import type { AutScripts } from '../automation/commands/remote_visit'
+import { RemoteClock } from '../automation/commands/remote_clock'
+import { answerRemoteDialog } from '../automation/commands/remote_dialogs'
+import { RemoteStubs, parseStubCall } from '../automation/commands/remote_stubs'
+import { getRemoteAutScript, callRemoteAut } from '../automation/commands/remote_aut_script'
+import { RemoteErrorReports } from '../automation/commands/remote_errors'
+import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
 
 const BIDI_DEBUG_NAMESPACE = 'cypress:server:browsers:bidi_automation'
 const BIDI_COOKIE_DEBUG_NAMESPACE = `${BIDI_DEBUG_NAMESPACE}:cookies`
@@ -109,6 +119,9 @@ const buildBiDiClearCookieFilterFromCyCookie = (cookie: CyCookie): StoragePartia
   return cookieToClearFilter
 }
 
+// passed to the stub recorder in place of a global binding, so the AUT can't see it
+const REMOTE_STUB_CHANNEL = { type: 'channel', value: { channel: 'cypress-remote-stubs' } } as const
+
 export class BidiAutomation {
   // events needed to subscribe to in order for our BiDi automation to work properly
   static BIDI_EVENTS = [
@@ -120,9 +133,34 @@ export class BidiAutomation {
     'browsingContext.contextDestroyed',
   ]
 
+  static REMOTE_BIDI_EVENTS = [
+    'browsingContext.userPromptOpened',
+    'script.message',
+  ]
+
+  // subscribed one at a time, since older Firefox releases reject the newer ones
+  static REMOTE_BIDI_NAVIGATION_EVENTS = [
+    'browsingContext.navigationStarted',
+    'browsingContext.load',
+    'browsingContext.navigationFailed',
+    'browsingContext.navigationAborted',
+    'browsingContext.downloadWillBegin',
+    'browsingContext.fragmentNavigated',
+    'browsingContext.historyUpdated',
+  ]
+
   private webDriverClient: WebDriverClient
   private automation: Automation
+  private remoteAgent: BidiRemoteAgent
+  private remoteTabs: RemoteTabs
+  private remoteVisit: RemoteVisit
+  private remotePageHooks: RemotePageHooks
+  private remoteClock: RemoteClock
+  private remoteStubs: RemoteStubs
+  private remoteErrors: RemoteErrorReports
+  private evaluateInAut: (expression: string) => Promise<unknown>
   private autContextId: string | undefined = undefined
+  private autNavigationId: string | null | undefined = undefined
   // set in firefox-utils when creating the webdriver session initially and in the 'reset:browser:tabs:for:next:spec' automation hook for subsequent tests when the top level context is recreated
   private topLevelContextId: string | undefined = undefined
   private interceptId: string | undefined = undefined
@@ -139,21 +177,215 @@ export class BidiAutomation {
   // up to this long for the context to (re)resolve before failing (#34705).
   // Instance fields rather than constants so unit tests can shrink the wait.
   private autContextResolveTimeoutMs = 4000
+  private closeExtraTabsTimeoutMs = 2000
   private autContextPollIntervalMs = 250
 
   private constructor (webDriverClient: WebDriverClient, automation: Automation) {
     debug('initializing bidi automation')
     this.automation = automation
     this.webDriverClient = webDriverClient
+    this.remoteAgent = new BidiRemoteAgent(webDriverClient)
+    this.remoteTabs = new RemoteTabs(async () => {
+      return (await this.getExtraTabs()).map((tab) => {
+        return {
+          url: async () => tab.url,
+          call: (request) => this.remoteAgent.call(tab.context, request),
+        }
+      })
+    })
+
+    this.remoteStubs = new RemoteStubs({
+      addPreloadScript: async (source) => {
+        const { script } = await webDriverClient.scriptAddPreloadScript({
+          functionDeclaration: source,
+          arguments: [REMOTE_STUB_CHANNEL],
+          ...(this.topLevelContextId ? { contexts: [this.topLevelContextId] } : {}),
+        })
+
+        return () => webDriverClient.scriptRemovePreloadScript({ script })
+      },
+      callInAut: async (source) => {
+        const autContextId = await this.ensureAutContextId('Cannot stub the AUT: no AUT context initialized')
+        const result = await webDriverClient.scriptCallFunction({ functionDeclaration: source, arguments: [REMOTE_STUB_CHANNEL], target: { context: autContextId }, awaitPromise: false })
+
+        if (result.type === 'exception') {
+          throw new Error(result.exceptionDetails.text)
+        }
+
+        return result.result.type === 'string' ? result.result.value : undefined
+      },
+    })
+
+    const autScripts: AutScripts = {
+      addPreloadScript: async (source) => {
+        const { script } = await webDriverClient.scriptAddPreloadScript({
+          functionDeclaration: `() => ${source}`,
+          ...(this.topLevelContextId ? { contexts: [this.topLevelContextId] } : {}),
+        })
+
+        return () => webDriverClient.scriptRemovePreloadScript({ script })
+      },
+      evaluateInAut: async (expression, { awaitPromise = false } = {}) => {
+        const autContextId = await this.ensureAutContextId('Cannot run the visit callbacks: no AUT context initialized')
+        const result = await webDriverClient.scriptEvaluate({ expression, target: { context: autContextId }, awaitPromise })
+
+        if (result.type === 'exception') {
+          throw new Error(result.exceptionDetails.text)
+        }
+
+        if (result.result.type !== 'string') {
+          throw new Error(`Expected the visit callbacks to return a string, but got ${result.result.type}`)
+        }
+
+        return result.result.value
+      },
+    }
+
+    this.remoteVisit = new RemoteVisit(autScripts)
+    this.remotePageHooks = new RemotePageHooks(autScripts)
+    this.remoteClock = new RemoteClock(autScripts)
+    this.remoteErrors = new RemoteErrorReports(autScripts.evaluateInAut)
+    this.evaluateInAut = autScripts.evaluateInAut
+
     // bind Bidi Events to update the standard automation client
     // Error here is expected until webdriver adds initiatorType and destination to the request object
-    // @ts-expect-error
+    // @ts-expect-error - webdriver types request.destination as string, wider than our RequestDestination
     this.webDriverClient.on('network.beforeRequestSent', this.onBeforeRequestSent)
     this.webDriverClient.on('network.responseStarted', this.onResponseStarted)
     this.webDriverClient.on('network.responseCompleted', this.onResponseComplete)
     this.webDriverClient.on('network.fetchError', this.onFetchError)
     this.webDriverClient.on('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.on('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
+    this.webDriverClient.on('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.on('script.message', this.onScriptMessage)
+    this.webDriverClient.on('browsingContext.navigationStarted', this.onNavigationStarted)
+    this.webDriverClient.on('browsingContext.load', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.navigationFailed', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.navigationAborted', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.downloadWillBegin', this.onNavigationEnded)
+    this.webDriverClient.on('browsingContext.fragmentNavigated', this.onFragmentNavigated)
+    this.webDriverClient.on('browsingContext.historyUpdated', this.onHistoryUpdated)
+  }
+
+  private pushAutNavigation = async (navigation: RemoteNavigation) => {
+    try {
+      await this.automation.push('remote:navigation', navigation)
+    } catch (err) {
+      debug('failed to report AUT navigation: %s', err?.message)
+    }
+  }
+
+  private onNavigationStarted = async ({ context, navigation }: BrowsingContextNavigationInfo) => {
+    if (context !== this.autContextId) {
+      return
+    }
+
+    this.autNavigationId = navigation
+    await this.pushAutNavigation({ event: 'started' })
+  }
+
+  // only the navigation in progress ends the AUT's load, not an earlier one it aborted
+  private onNavigationEnded = async ({ context, navigation }: BrowsingContextNavigationInfo) => {
+    if (context !== this.autContextId || this.autNavigationId === undefined || navigation !== this.autNavigationId) {
+      return
+    }
+
+    this.autNavigationId = undefined
+    await this.pushAutNavigation({ event: 'stopped' })
+  }
+
+  private onFragmentNavigated = async (info: BrowsingContextNavigationInfo) => {
+    if (info.context !== this.autContextId) {
+      return
+    }
+
+    await this.onNavigationEnded(info)
+    await this.pushAutNavigation({ event: 'withinDocument', source: 'hashchange' })
+  }
+
+  private onHistoryUpdated = async ({ context }: BrowsingContextHistoryUpdatedParameters) => {
+    if (context !== this.autContextId) {
+      return
+    }
+
+    await this.pushAutNavigation({ event: 'withinDocument', source: 'history' })
+  }
+
+  private onScriptMessage = async ({ channel, data, source }: ScriptMessageParameters) => {
+    if (channel !== REMOTE_STUB_CHANNEL.value.channel || source.context !== this.autContextId || data.type !== 'string') {
+      return
+    }
+
+    try {
+      await this.automation.push('remote:stub:call', parseStubCall(data.value))
+    } catch (err) {
+      debug('failed to report a stub call: %s', err?.message)
+    }
+  }
+
+  private onUserPromptOpened = async ({ context, type, message, handler }: BrowsingContextUserPromptOpenedParameters) => {
+    // any other handler means Firefox answers the prompt itself
+    if (handler !== 'ignore') {
+      return
+    }
+
+    try {
+      await answerRemoteDialog(this.automation, type, message, (accept) => this.webDriverClient.browsingContextHandleUserPrompt({ context, accept }))
+    } catch (err) {
+      debug('failed to report dialog: %s', err?.message)
+    }
+  }
+
+  // top-level contexts other than the runner's are tabs the app opened
+  private async getExtraTabs () {
+    const { contexts } = await this.webDriverClient.browsingContextGetTree({ maxDepth: 0 })
+
+    return contexts.filter((tab) => tab.context !== this.topLevelContextId)
+  }
+
+  // runs before every test, so a hung query or close must not hold up the test
+  private async withinCloseExtraTabsTimeout<T> (promise: Promise<T>, description: string): Promise<T | undefined> {
+    let timeout!: NodeJS.Timeout
+
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<undefined>((resolve) => {
+          timeout = setTimeout(() => {
+            debug('%s timed out after %dms', description, this.closeExtraTabsTimeoutMs)
+            resolve(undefined)
+          }, this.closeExtraTabsTimeoutMs)
+        }),
+      ])
+    } catch (err) {
+      debug('%s errored: %o', description, err)
+
+      return undefined
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  async closeExtraTabs () {
+    const topLevelContextId = this.topLevelContextId
+
+    // without the runner's context, every tab would count as extra
+    if (!topLevelContextId) {
+      return
+    }
+
+    const tree = await this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextGetTree({ maxDepth: 0 }), 'getting the tabs to close')
+
+    // the runner's tab was replaced during the query, so the tree may list the new one as extra
+    if (!tree || this.topLevelContextId !== topLevelContextId) {
+      return
+    }
+
+    await Promise.all(tree.contexts.filter(({ context }) => context !== topLevelContextId).map(({ context }) => {
+      debug('closing extra tab %s', context)
+
+      return this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextClose({ context }), `closing extra tab ${context}`)
+    }))
   }
 
   setTopLevelContextId = (contextId?: string) => {
@@ -204,7 +436,7 @@ export class BidiAutomation {
     // identify the AUT by its window.name (seeded with AUT_FRAME_NAME_IDENTIFIER
     // for exactly this purpose) rather than assuming it is the first child
     // created.
-    let contextName = ''
+    let contextName: string
 
     const identification = { contextId, destroyed: false }
 
@@ -420,7 +652,7 @@ export class BidiAutomation {
   private onBeforeRequestSent = async (params: NetworkBeforeRequestSentParametersModified) => {
     debugVerbose('received network.beforeRequestSend %o', params)
 
-    let url = params.request.url
+    const url = params.request.url
 
     const parsedHeaders = {}
 
@@ -440,7 +672,7 @@ export class BidiAutomation {
       headers: parsedHeaders,
       resourceType,
       originalResourceType: params.request.initiatorType || params.request.destination,
-      initiator: params.initiator as Protocol.Network.Initiator,
+      initiator: params.initiator && { ...params.initiator, type: params.initiator.type ?? 'other' },
       // Since we are NOT using CDP, we set the values to 0 to indicate that we do not have this information.
       // This is important when determining pre-request timeout and removal behavior
       cdpRequestWillBeSentTimestamp: 0,
@@ -470,7 +702,7 @@ export class BidiAutomation {
           name: AUT_FRAME_HEADER,
           value: {
             type: 'string',
-            value: 'true',
+            value: getMetadataHeaderValue(),
           },
         })
       }
@@ -489,7 +721,7 @@ export class BidiAutomation {
         // if the continueRequest fails for any reason, we need to remove the prerequest from the automation client
         this.automation.onRemoveBrowserPreRequest?.(params.request.request)
         // happens if you kill the Cypress app in the middle of request interception. This error can be ignored
-        if (!(err as Error)?.message.includes('no such request')) {
+        if (!(err instanceof Error && err.message.includes('no such request'))) {
           throw err
         }
       }
@@ -525,7 +757,9 @@ export class BidiAutomation {
       headers: parsedHeaders,
     }
 
-    this.automation.onRequestEvent?.('response:received', browserResponseReceived)
+    this.automation.onRequestEvent?.('response:received', browserResponseReceived)?.catch((error) => {
+      debugVerbose('error handling response:received %o', { requestId: params.request.request, error })
+    })
   }
 
   private onFetchError = (params: NetworkFetchErrorParameters) => {
@@ -601,7 +835,7 @@ export class BidiAutomation {
     // because of the above comment on the BiDi API, we get ALL cookies not filtering by domain
     // (name filter is safe to reduce the payload coming back)
     // and filter out all cookies that apply to the given domain, path, and name (which should already be done)
-    const filteredCookies = normalizedCookies.filter((cookie) => cookieMatches(cookie as CyBaseCookie, filter))
+    const filteredCookies = normalizedCookies.filter((cookie) => cookieMatches(cookie, filter))
 
     debugCookies(`filtered additional cookies based on domain, path, or name: %o`, filteredCookies)
 
@@ -620,11 +854,13 @@ export class BidiAutomation {
       name,
     } = cookie
     // get the cookie we are clearing from the BiDi API to make sure it exists
-    const cookieToBeCleared = (await this.getAllCookiesMatchingFilter({
+    const matching = await this.getAllCookiesMatchingFilter({
       domain,
       path,
       name,
-    }))[0]
+    })
+    // a cookie at a parent path or domain matches as well, and must not be cleared in place of this one
+    const cookieToBeCleared = matching.find((match) => match.path === path && match.domain === domain) ?? matching[0]
 
     debugCookies(`found cookie matching %o filter: %o`, { domain, name, path }, cookieToBeCleared)
 
@@ -632,7 +868,7 @@ export class BidiAutomation {
 
     // if it does, convert it to a BiDi cookie filter and delete the cookie
     await this.webDriverClient.storageDeleteCookies({
-      filter: buildBiDiClearCookieFilterFromCyCookie(cookieToBeCleared) as StorageCookieFilter,
+      filter: buildBiDiClearCookieFilterFromCyCookie(cookieToBeCleared),
     })
 
     return cookieToBeCleared
@@ -645,6 +881,31 @@ export class BidiAutomation {
     this.webDriverClient.off('network.fetchError', this.onFetchError)
     this.webDriverClient.off('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.off('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
+    this.webDriverClient.off('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.off('script.message', this.onScriptMessage)
+    this.webDriverClient.off('browsingContext.navigationStarted', this.onNavigationStarted)
+    this.webDriverClient.off('browsingContext.load', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.navigationFailed', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.navigationAborted', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.downloadWillBegin', this.onNavigationEnded)
+    this.webDriverClient.off('browsingContext.fragmentNavigated', this.onFragmentNavigated)
+    this.webDriverClient.off('browsingContext.historyUpdated', this.onHistoryUpdated)
+  }
+
+  // not tied to a context, so it covers every tab of the session
+  async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    await this.webDriverClient.sessionSubscribe({ events: BidiAutomation.REMOTE_BIDI_EVENTS })
+    await Promise.all(BidiAutomation.REMOTE_BIDI_NAVIGATION_EVENTS.map(async (event) => {
+      try {
+        await this.webDriverClient.sessionSubscribe({ events: [event] })
+      } catch (err) {
+        debug('could not subscribe to %s: %s', event, err?.message)
+      }
+    }))
+
+    await this.webDriverClient.scriptAddPreloadScript({ functionDeclaration: `() => ${await getRemoteAutScript(config, { reportErrors: true })}` })
+
+    await this.remoteAgent.preload()
   }
 
   static create (webdriverClient: WebDriverClient, automation: Automation) {
@@ -674,7 +935,7 @@ export class BidiAutomation {
         {
           debugCookies(`set:cookie %o`, data)
           await this.webDriverClient.storageSetCookie({
-            cookie: convertCyCookieToBiDiCookie(data) as BidiStoragePartialCookie,
+            cookie: convertCyCookieToBiDiCookie(data),
           })
 
           const cookies = await this.getAllCookiesMatchingFilter(data)
@@ -686,7 +947,7 @@ export class BidiAutomation {
           debugCookies(`add:cookies %o`, data)
           await Promise.all(data.map((cookie) => {
             return this.webDriverClient.storageSetCookie({
-              cookie: convertCyCookieToBiDiCookie(cookie) as BidiStoragePartialCookie,
+              cookie: convertCyCookieToBiDiCookie(cookie),
             })
           }))
 
@@ -699,7 +960,7 @@ export class BidiAutomation {
 
           await Promise.all(data.map((cookie) => {
             return this.webDriverClient.storageSetCookie({
-              cookie: convertCyCookieToBiDiCookie(cookie) as BidiStoragePartialCookie,
+              cookie: convertCyCookieToBiDiCookie(cookie),
             })
           }))
 
@@ -845,6 +1106,38 @@ export class BidiAutomation {
 
           return bidiGetFrameTitle(this.webDriverClient, autContextId)
         }
+        case 'remote:stub:add':
+          return this.remoteStubs.add(data)
+        case 'remote:stub:update':
+          return this.remoteStubs.update(data)
+        case 'remote:stubs:reset':
+          return this.remoteStubs.reset()
+        case 'remote:clock:install':
+          return this.remoteClock.install(data)
+        case 'remote:clock:tick':
+          return this.remoteClock.tick(data)
+        case 'remote:clock:set:system:time':
+          return this.remoteClock.setSystemTime(data)
+        case 'remote:clock:restore':
+          return this.remoteClock.restore()
+        case 'remote:errors:flush':
+          return this.remoteErrors.flush()
+        case 'remote:aut:call':
+          return callRemoteAut(this.evaluateInAut, data)
+        case 'remote:visit:before:load':
+          return this.remoteVisit.beforeLoad(data)
+        case 'remote:visit:on:load':
+          return this.remoteVisit.onLoad(data)
+        case 'remote:page:hooks:before:load':
+          return this.remotePageHooks.setBeforeLoad(data.hooks)
+        case 'remote:page:hooks:on:load':
+          return this.remotePageHooks.onLoad(data.hooks)
+        case 'remote:agent':
+          return this.remoteTabs.call(data, async () => {
+            const autContextId = await this.ensureAutContextId('Cannot run the remote agent: no AUT context initialized')
+
+            return this.remoteAgent.call(autContextId, data)
+          })
         default:
           debug('BiDi automation not implemented for message: %s', message)
           throw new AutomationNotImplemented(message, 'BiDiAutomation')

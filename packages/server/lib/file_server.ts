@@ -18,7 +18,7 @@ export type FileServer = {
   token: string
   port: () => number
   address: () => string
-  close: () => void
+  close: () => Promise<void>
 }
 
 const onRequest = function (req: http.IncomingMessage, res: http.ServerResponse, expectedToken: string, fileServerFolder: string) {
@@ -63,14 +63,12 @@ const onRequest = function (req: http.IncomingMessage, res: http.ServerResponse,
 const MAX_LISTEN_ATTEMPTS = 3
 
 export const create = (fileServerFolder: string, { maxAttempts = MAX_LISTEN_ATTEMPTS } = {}): Promise<FileServer> => {
-  return new Promise(((resolve, reject) => {
+  return new Promise((resolve, reject) => {
     const token = randomId(64)
 
-    const srv = http.createServer(httpUtils.lenientOptions, (req: http.IncomingMessage, res: http.ServerResponse) => {
+    const srv = allowDestroy(http.createServer(httpUtils.lenientOptions, (req: http.IncomingMessage, res: http.ServerResponse) => {
       return onRequest(req, res, token, fileServerFolder)
-    })
-
-    allowDestroy(srv)
+    }))
 
     let attempts = 0
 
@@ -113,7 +111,6 @@ export const create = (fileServerFolder: string, { maxAttempts = MAX_LISTEN_ATTE
             return `http://localhost:${this.port()}`
           },
           close () {
-            // @ts-expect-error - destroyAsync is defined when allowDestroy is called
             return srv.destroyAsync()
           },
         }
@@ -123,5 +120,5 @@ export const create = (fileServerFolder: string, { maxAttempts = MAX_LISTEN_ATTE
     }
 
     return listen()
-  }))
+  })
 }

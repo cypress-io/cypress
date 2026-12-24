@@ -17,11 +17,13 @@ Cypress.on('uncaught:exception', () => false)
 function verifyErrorOnlyCapturedOnce (err: string) {
   let count = 0
 
-  return cy.reporter().find('.command-message-text').each(($el) => {
+  cy.reporter().find('.command-message-text').each(($el) => {
     if ($el.text().includes(err)) {
       count++
     }
-  }).then(() => {
+  })
+
+  return cy.then(() => {
     // ensures the error is not double-captured (as per #23920)
     expect(count).to.eq(1)
   })
@@ -349,7 +351,8 @@ angularVersions.forEach((angularVersion) => {
     numTestsKeptInMemory: 1,
   }, () => {
     beforeEach(() => {
-      cy.scaffoldProject(`angular-${angularVersion}`)
+      // A cold Angular install on Windows CI can exceed the default 60s
+      cy.scaffoldProject(`angular-${angularVersion}`, { timeout: 120000 })
     })
 
     it('error conditions', () => {

@@ -1,10 +1,11 @@
 import { defineConfig } from 'cypress'
+import express from 'express'
 import webpackConfig from './webpack.config'
 import WP from '../../npm/webpack-preprocessor'
 
 export default defineConfig({
   projectId: 'ypt4pf',
-  reporter: '../../node_modules/cypress-multi-reporters/index.js',
+  reporter: require.resolve('cypress-multi-reporters'),
 
   reporterOptions: {
     configFile: '../../mocha-reporter-config.json',
@@ -18,8 +19,6 @@ export default defineConfig({
   e2e: {
     baseUrl: 'http://localhost:5006',
     setupNodeEvents (on, config) {
-      const express = require('express')
-
       express().use(express.static('dist')).listen(5006)
 
       on('file:preprocessor', WP({

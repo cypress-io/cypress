@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import la from 'lazy-ass'
+import assert from 'assert'
 import path from 'path'
 import Debug from 'debug'
 import minimist from 'minimist'
@@ -33,6 +33,7 @@ const allowList = [
   'global',
   'group',
   'headed',
+  'headless',
   'inspectBrk',
   'key',
   'mode',
@@ -53,6 +54,7 @@ const allowList = [
   'runnerUi',
   'noRunnerUi',
   'runProject',
+  'shard',
   'smokeTest',
   'spec',
   'tag',
@@ -61,6 +63,8 @@ const allowList = [
   'userNodePath',
   'userNodeVersion',
   'version',
+  'workerIndex',
+  'workers',
 ] as const
 
 /** Parsed CLI argv object returned by {@link toObject}. */
@@ -176,7 +180,7 @@ const JSONOrCoerce = (str: unknown): unknown => {
 }
 
 const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<string, unknown> => {
-  la(_.isString(argName) && Boolean(argName), 'missing config argName to be parsed')
+  assert(_.isString(argName) && Boolean(argName), 'missing config argName to be parsed')
 
   try {
     if (typeof str === 'object') {
@@ -201,7 +205,8 @@ const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<str
     .chain(str)
     .replace(nestedObjectsInCurlyBracesRe, commasToPipes)
     .replace(nestedArraysInSquareBracketsRe, commasToPipes)
-    .split(',')
+    // split only on commas that start a new key=value pair
+    .split(/,(?=[^,]*=)/)
     .map((pair: string) => {
       return pair.split(everythingAfterFirstEqualRe)
     })
@@ -266,9 +271,9 @@ const parseSpecArgv = (pattern: string): string[] => {
     if (token === ',') {
       const isBreakable =
           (!opens.length && !closes.length) ||
-          index > opens[opens.length - 1] &&
-          index > closes[closes.length - 1] &&
-          opens.length === closes.length
+          (index > opens[opens.length - 1] &&
+            index > closes[closes.length - 1] &&
+            opens.length === closes.length)
 
       if (isBreakable) {
         return {
@@ -363,6 +368,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
     'smoke-test': 'smokeTest',
     'testing-type': 'testingType',
     'posix-exit-codes': 'posixExitCodes',
+    'worker-index': 'workerIndex',
   }
 
   // takes an array of args and converts
@@ -370,7 +376,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   let options = minimist(argv, {
     alias,
     // never cast the following CLI arguments
-    string: ['ci-build-id'],
+    string: ['ci-build-id', 'shard'],
   }) as ParsedCypressArgv
 
   debug('parsed argv options %o', { options })
@@ -409,7 +415,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
     options.execPath = tail[1]
   }
 
-  let { spec } = options
+  const { spec } = options
   const { env, expose, config, reporterOptions, outputPath, tag, autoCancelAfterFailures } = options
   let project = (options.project || options.runProject) as string | undefined
 

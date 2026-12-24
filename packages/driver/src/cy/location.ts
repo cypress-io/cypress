@@ -34,7 +34,6 @@ const getRemoteLocationFromCrossOriginWindow = (autWindow: Window): Promise<Loca
   })
 }
 
-// eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
 export const create = (state: StateFunc) => ({
   getRemoteLocation (key?: string | undefined, win?: Window) {
     try {
@@ -52,7 +51,7 @@ export const create = (state: StateFunc) => ({
       return ''
     }
   },
-  async getCrossOriginRemoteLocation (win?: Window): Promise<LocationObject> {
+  async getCrossOriginRemoteLocation (win?: Window, getAutUrl?: () => PromiseLike<string>): Promise<LocationObject> {
     const autWindow = win ?? state('window')
 
     if (!autWindow) {
@@ -66,11 +65,11 @@ export const create = (state: StateFunc) => ({
 
       autLocation = $Location.create(remoteUrl)
     } catch (e) {
-      autLocation = await getRemoteLocationFromCrossOriginWindow(autWindow)
+      autLocation = getAutUrl ? $Location.create(await getAutUrl()) : await getRemoteLocationFromCrossOriginWindow(autWindow)
     }
 
     return autLocation
   },
 })
 
-export interface ILocation extends ReturnType<typeof create> {}
+export type ILocation = ReturnType<typeof create>

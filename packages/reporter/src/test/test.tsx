@@ -44,21 +44,23 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
   }, [isMounted, model])
 
   const _header = () => {
-    return (<>
-      <StateIcon aria-hidden className="runnable-state-icon" state={model.state} />
-      <span className='runnable-title'>
-        <span>{model.title}</span>
-        <span className='visually-hidden'>{model.state}</span>
-        {model.isSelfHealed && (
-          <SelfHealedBadge source='test' />
-        )}
-      </span>
-      {_controls()}
-    </>)
+    return (
+      <>
+        <StateIcon aria-hidden className="runnable-state-icon" state={model.state} />
+        <span className='runnable-title'>
+          <span>{model.title}</span>
+          <span className='visually-hidden'>{model.state}</span>
+          {model.isSelfHealed && (
+            <SelfHealedBadge source='test' />
+          )}
+        </span>
+        {_controls()}
+      </>
+    )
   }
 
   const _controls = () => {
-    let controls: Array<JSX.Element> = []
+    const controls: Array<JSX.Element> = []
 
     // Check if we're running all specs by looking at the spec relative path
     const isRunningAllSpecs = spec?.relative === '__all'
@@ -67,12 +69,12 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
       controls.push(
         <LaunchStudioIcon
           key={`studio-command-${model}`}
-          content={
+          content={(
             <div className='flex items-center py-[8px] px-[8px]'>
               <div><IconCypressStudio className="mr-[10px]" /></div>
               <div className='text-sm text-gray-700'>Edit in Studio</div>
             </div>
-          }
+          )}
           onClick={_launchStudio}
         />,
       )

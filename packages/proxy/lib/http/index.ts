@@ -72,7 +72,7 @@ const createBrowserConnectionClosedError = () => {
 export enum HttpStages {
   IncomingRequest,
   IncomingResponse,
-  Error
+  Error,
 }
 
 export type HttpMiddleware<T> = (this: HttpMiddlewareThis<T>) => void
@@ -125,7 +125,8 @@ export type ServerCtx = Readonly<{
   request: ServerRequest
   serverBus: EventEmitter
   getCurrentBrowser: () => FoundBrowser
-  // See disable-navigation-preload.ts (#34652). Named to match the launch
+  // Leaves service worker scripts unmodified when set, see
+  // getServiceWorkerInstrumentationExpression. Named to match the launch
   // option (BrowserLaunchOpts.useBrowserNetworkInterception), not
   // network-mode.ts's isBrowserNetworkMode() - same concept, but that name
   // is already an established function/method elsewhere in this codebase
@@ -134,7 +135,7 @@ export type ServerCtx = Readonly<{
   useBrowserNetworkInterception?: boolean
 }>
 
-const READONLY_MIDDLEWARE_KEYS: (keyof HttpMiddlewareThis<{}>)[] = [
+const READONLY_MIDDLEWARE_KEYS: ReadonlySet<string> = new Set<keyof HttpMiddlewareThis<unknown>>([
   'buffers',
   'config',
   'getFileServerToken',
@@ -147,7 +148,7 @@ const READONLY_MIDDLEWARE_KEYS: (keyof HttpMiddlewareThis<{}>)[] = [
   'onError',
   'skipMiddleware',
   'onlyRunMiddleware',
-]
+])
 
 export type HttpMiddlewareThis<T> = HttpMiddlewareCtx<T> & ServerCtx & Readonly<{
   buffers: HttpBuffers
@@ -163,14 +164,22 @@ export type HttpMiddlewareThis<T> = HttpMiddlewareCtx<T> & ServerCtx & Readonly<
   onlyRunMiddleware: (names: string[]) => void
 }>
 
-export function _runStage (type: HttpStages, ctx: any, onError: Function) {
+export function _runStage (type: HttpStages, ctx: any, onError: (error: Error) => unknown) {
   ctx.stage = HttpStages[type]
 
   const runMiddlewareStack = (): Promise<void> => {
     const middlewares = ctx.middleware[type]
+    const remainingMiddlewares: Record<string, HttpMiddleware<any>> = {}
+    let middlewareName: string | undefined
 
     // pop the first pair off the middleware
-    const middlewareName = _.keys(middlewares)[0]
+    for (const name in middlewares) {
+      if (middlewareName === undefined) {
+        middlewareName = name
+      } else {
+        remainingMiddlewares[name] = middlewares[name]
+      }
+    }
 
     if (!middlewareName) {
       return Promise.resolve()
@@ -178,20 +187,19 @@ export function _runStage (type: HttpStages, ctx: any, onError: Function) {
 
     const middleware = middlewares[middlewareName]
 
-    ctx.middleware[type] = _.omit(middlewares, middlewareName)
+    ctx.middleware[type] = remainingMiddlewares
 
     return new Bluebird((resolve) => {
       let ended = false
 
+      // Runs up to twice for every middleware of every request, so it compares
+      // keys in place rather than copying the ctx first.
       function copyChangedCtx () {
-        _.chain(fullCtx)
-        .omit(READONLY_MIDDLEWARE_KEYS)
-        .forEach((value, key) => {
-          if (ctx[key] !== value) {
-            ctx[key] = value
+        for (const key in fullCtx) {
+          if (!READONLY_MIDDLEWARE_KEYS.has(key) && ctx[key] !== fullCtx[key]) {
+            ctx[key] = fullCtx[key]
           }
-        })
-        .value()
+        }
       }
 
       function _onError (error: Error) {
@@ -323,7 +331,7 @@ export function _runStage (type: HttpStages, ctx: any, onError: Function) {
 }
 
 function getUniqueRequestId (requestId: string) {
-  const match = /^(.*)-retry-([\d]+)$/.exec(requestId)
+  const match = /^(.*)-retry-(\d+)$/.exec(requestId)
 
   if (match) {
     return `${match[1]}-retry-${Number(match[2]) + 1}`
@@ -347,7 +355,7 @@ export class Http {
   request: ServerRequest
   socket: SocketBroadcaster
   serverBus: EventEmitter
-  renderedHTMLOrigins: {[key: string]: boolean} = {}
+  renderedHTMLOrigins: { [key: string]: boolean } = {}
   autUrl?: string
   getCookieJar: () => CookieJar
   protocolManager?: ProtocolManagerShape
@@ -419,9 +427,10 @@ export class Http {
 
         await _runStage(HttpStages.IncomingRequest, ctx, onError)
 
-        // If the response has been destroyed after handling the incoming request, it implies the that request was canceled by the browser.
-        // In this case we don't want to run the response middleware and should just exit.
-        if (ctx.res.destroyed) {
+        // Skip the response middleware only when the browser canceled: destroyed before finishing.
+        // The synthetic response auto-destroys after end(), so a middleware that finished it
+        // (blocked-host 503, unload redirect) also reads as destroyed.
+        if (ctx.res.destroyed && !ctx.res.writableFinished) {
           const error: Error & { isForceNetworkError?: boolean } = createBrowserConnectionClosedError()
 
           // forceNetworkError destroys the res itself; carry its tag through
@@ -458,11 +467,15 @@ export class Http {
             }
           } catch (err) {
             span?.end()
-            await onError(err as Error)
+
+            // A browser cancel aborts the exchange; whatever next() rejected with is a side effect of that.
+            const error = ctx.res.destroyed && !ctx.res.writableFinished ? createBrowserConnectionClosedError() : err as Error
+
+            await onError(error)
 
             // Re-throw so transports (e.g. CDP Fetch) fail the pause instead of
             // encoding a synthetic empty success body via decodeResponse.
-            throw err
+            throw error
           }
         }
 
@@ -515,7 +528,9 @@ export class Http {
       getFileServerToken: this.getFileServerToken,
       remoteStates: this.remoteStates,
       request: this.request,
-      middleware: _.cloneDeep(this.middleware),
+      // Each stage is replaced as its middleware runs, never edited in place,
+      // so copying the stages is enough to keep requests from sharing them.
+      middleware: _.mapValues(this.middleware, (stage) => ({ ...stage })),
       netStubbingState: this.netStubbingState,
       networkInterceptionCore: this.networkInterceptionCore,
       networkInterception: this.networkInterception,

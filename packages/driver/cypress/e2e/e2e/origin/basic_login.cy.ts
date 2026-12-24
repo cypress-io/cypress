@@ -64,7 +64,7 @@ describe('basic login', { browser: '!webkit' }, () => {
   describe('visit secondary first', () => {
     describe('How to determine primary origin', () => {
       // NOTE: Enable to set the top origin to foobar before running the next test.
-      it.skip('reset top', () => {
+      it.skip('reset top before logging in with primary set via baseurl', () => {
         cy.visit('http://www.foobar.com:3500/fixtures/auth/index.html')
       })
 
@@ -82,7 +82,7 @@ describe('basic login', { browser: '!webkit' }, () => {
         .should('equal', 'Welcome FJohnson')
       })
 
-      it('reset top', () => {
+      it('reset top before logging in with primary set via visit', () => {
         cy.visit('http://www.foobar.com:3500/fixtures/auth/index.html')
       })
 
@@ -162,7 +162,7 @@ describe('Multi-step Auth', { browser: '!webkit' }, () => {
   it.skip('final auth redirects back to localhost - nested', () => {
     cy.visit('/fixtures/auth/index.html')
     cy.get('[data-cy="login-with-approval"]').click() // takes you to foobar.com.../approval
-    cy.url() //fail
+    cy.url() // fail
     cy.origin('http://www.foobar.com:3500', () => { // Parent origin is localhost
       cy.get('[data-cy="approve-orig"]').click() // takes you to idp.com
       cy.origin('http://www.idp.com:3500', () => { // Parent origin is foobar.com

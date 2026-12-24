@@ -39,12 +39,13 @@ const AttemptHeader = ({ index, state }: { index: number, state: TestState }) =>
 
 interface AttemptProps {
   model: AttemptModel
-  scrollIntoView: Function
+  scrollIntoView: () => void
 }
 
 const Attempt: React.FC<AttemptProps> = observer(({ model, scrollIntoView }) => {
   const [isMounted, setIsMounted] = useState(false)
 
+  // eslint-disable-next-line @eslint-react/exhaustive-deps -- runs after every render on purpose, so each re-render after mount scrolls the attempt into view
   useEffect(() => {
     if (isMounted) {
       scrollIntoView()
@@ -89,24 +90,27 @@ Attempt.displayName = 'Attempt'
 interface AttemptsProps {
   test: TestModel
   isSingleStudioTest?: boolean
-  scrollIntoView: Function
+  scrollIntoView: () => void
 }
 
 const Attempts: React.FC<AttemptsProps> = observer(({ test, isSingleStudioTest, scrollIntoView }: AttemptsProps) => {
-  return (<ul className={cs('attempts', {
-    'has-multiple-attempts': test.hasMultipleAttempts,
-    'single-studio-test': Boolean(isSingleStudioTest),
-  })}>
-    {test.attempts.map((attempt) => {
-      return (
-        <Attempt
-          key={attempt.id}
-          scrollIntoView={scrollIntoView}
-          model={attempt}
-        />
-      )
+  return (
+    <ul className={cs('attempts', {
+      'has-multiple-attempts': test.hasMultipleAttempts,
+      'single-studio-test': Boolean(isSingleStudioTest),
     })}
-  </ul>)
+    >
+      {test.attempts.map((attempt) => {
+        return (
+          <Attempt
+            key={attempt.id}
+            scrollIntoView={scrollIntoView}
+            model={attempt}
+          />
+        )
+      })}
+    </ul>
+  )
 })
 
 Attempts.displayName = 'Attempts'

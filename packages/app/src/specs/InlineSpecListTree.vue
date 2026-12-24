@@ -55,7 +55,7 @@
                 :directory="row.data.name"
                 class="flex items-center justify-center h-full opacity-0 run-all"
                 :spec-number="runAllSpecsStore.directoryChildren[row.data.id].length"
-                @runAllSpecs="() => runAllSpecsStore.runSelectedSpecs(row.data.id)"
+                @run-all-specs="() => runAllSpecsStore.runSelectedSpecs(row.data.id)"
               />
             </template>
           </DirectoryItem>
@@ -98,7 +98,7 @@ const isCurrentSpec = (row: UseCollapsibleTreeNode<SpecTreeNode<FuzzyFoundSpec>>
 }
 
 const collapsible = computed(() => useCollapsibleTree(buildSpecTree<FuzzyFoundSpec>(props.specs), { dropRoot: true, cache: props.treeExpansionCache }))
-const treeSpecList = computed(() => collapsible.value.tree.filter(((item) => !item.hidden.value)))
+const treeSpecList = computed(() => collapsible.value.tree.filter((item) => !item.hidden.value))
 
 const findCurrentSpecIndex = computed(() => {
   return treeSpecList.value.findIndex((s) => isCurrentSpec(s))

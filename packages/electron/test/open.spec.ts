@@ -67,8 +67,8 @@ describe('open', () => {
   let mockStderrDebugFn: Mock<ReturnType<typeof Debug>>
 
   beforeEach(() => {
-    // @ts-expect-error
-    mockChildProcess = vi.mocked<ChildProcess>({
+    // @ts-expect-error - partial child process mock
+    mockChildProcess = vi.mocked<ChildProcessWithoutNullStreams>({
       on: vi.fn(),
       stderr: {
         pipe: vi.fn(),
@@ -81,17 +81,17 @@ describe('open', () => {
       },
     })
 
-    // @ts-expect-error
+    // @ts-expect-error - partial Writable mock that only stubs `pipe`
     mockProcessStdoutWritePipe = vi.mocked<Writable>({
       pipe: vi.fn(),
     })
 
-    // @ts-expect-error
+    // @ts-expect-error - partial Writable mock that only stubs `pipe`
     mockProcessStdinWritePipe = vi.mocked<Writable>({
       pipe: vi.fn(),
     })
 
-    // @ts-expect-error
+    // @ts-expect-error - partial Writable mock that only stubs `pipe`
     mockFilterWriter = vi.mocked<Writable>({
       pipe: vi.fn(),
     })
@@ -101,6 +101,9 @@ describe('open', () => {
 
     // happy path defaults
     argv = ['--port', '1234']
+    // `os` is automocked, so without a default here `platform` keeps whatever the
+    // previously executed block set and the sandbox flag leaks across tests.
+    vi.mocked(os.platform).mockReturnValue('darwin')
     vi.spyOn(inspector, 'url').mockReturnValue(undefined)
     vi.mocked(spawn).mockReturnValue(mockChildProcess)
     vi.mocked(access).mockResolvedValue(undefined)
@@ -112,7 +115,7 @@ describe('open', () => {
     vi.mocked(filter).mockReturnValue(mockFilterWriter)
     mockElectronDebugFn = vi.fn()
     mockStderrDebugFn = vi.fn()
-    // @ts-expect-error
+    // @ts-expect-error - returns undefined for other namespaces, which Debug's return type does not allow
     vi.mocked(Debug).mockImplementation((ns) => {
       if (ns === 'cypress:electron') {
         return mockElectronDebugFn
@@ -123,12 +126,12 @@ describe('open', () => {
       }
     })
 
-    // @ts-expect-error
-    vi.spyOn(process, 'exit').mockImplementation(() => {})
+    vi.spyOn(process, 'exit').mockImplementation((() => {}) as () => never)
   })
 
   afterEach(() => {
     vi.clearAllMocks()
+    vi.unstubAllEnvs()
   })
 
   it('opens the electron app and returns the child process', async () => {
@@ -157,7 +160,7 @@ describe('open', () => {
 
   describe('when electron logging is enabled via debug', () => {
     beforeEach(() => {
-      // @ts-expect-error
+      // @ts-expect-error - `enabled` is not on the Mock type, but open() reads it from the debugger
       mockElectronDebugFn.enabled = true
     })
 
@@ -186,7 +189,7 @@ describe('open', () => {
     beforeEach(() => {
       vi.stubEnv('CYPRESS_INTERNAL_ENV', 'production')
       vi.stubEnv('ELECTRON_ENABLE_LOGGING', '0')
-      // @ts-expect-error
+      // @ts-expect-error - `enabled` is not on the Mock type, but open() reads it from the debugger
       mockElectronDebugFn.enabled = false
     })
 
@@ -198,14 +201,34 @@ describe('open', () => {
   })
 
   describe('when platform is linux', () => {
+    // `process.geteuid` does not exist on Windows: `vi.spyOn` throws on a missing
+    // property, and a restore there has to delete the stub, not reinstate a value.
+    let originalDescriptor: PropertyDescriptor | undefined
+
+    const stubGeteuid = (euid?: number) => {
+      Object.defineProperty(process, 'geteuid', {
+        value: euid === undefined ? undefined : () => euid,
+        writable: true,
+        configurable: true,
+      })
+    }
+
     beforeEach(() => {
       vi.spyOn(os, 'platform').mockReturnValue('linux')
+      originalDescriptor = Object.getOwnPropertyDescriptor(process, 'geteuid')
     })
 
-    describe('anmd geteuid returns 0', () => {
+    afterEach(() => {
+      if (originalDescriptor) {
+        Object.defineProperty(process, 'geteuid', originalDescriptor)
+      } else {
+        Reflect.deleteProperty(process, 'geteuid')
+      }
+    })
+
+    describe('and geteuid returns 0', () => {
       beforeEach(() => {
-        // @ts-expect-error
-        vi.spyOn(process, 'geteuid').mockReturnValue(0)
+        stubGeteuid(0)
       })
 
       it('spawns with --no-sandbox', async () => {
@@ -216,9 +239,7 @@ describe('open', () => {
 
     describe('and geteuid returns 1000', () => {
       beforeEach(() => {
-        // @ts-expect-error
-
-        vi.spyOn(process, 'geteuid').mockReturnValue(1000)
+        stubGeteuid(1000)
       })
 
       it('spawns without --no-sandbox', async () => {
@@ -228,21 +249,8 @@ describe('open', () => {
     })
 
     describe('and geteuid is undefined', () => {
-      let originalGeteuid: typeof process.geteuid
-
       beforeEach(() => {
-        originalGeteuid = process.geteuid
-        Object.defineProperty(process, 'geteuid', {
-          value: undefined,
-          writable: true,
-        })
-      })
-
-      afterEach(() => {
-        Object.defineProperty(process, 'geteuid', {
-          value: originalGeteuid,
-          writable: true,
-        })
+        stubGeteuid()
       })
 
       it('spawns without --no-sandbox', async () => {
@@ -250,6 +258,41 @@ describe('open', () => {
         expect(spawn).toHaveBeenCalledWith(execPath, expect.not.arrayContaining(['--no-sandbox']), { stdio: 'pipe' })
       })
     })
+
+    describe('ozone platform', () => {
+      // The shape @packages/server's args.toArray gives these options
+      const runArgv = ['--browser=electron', '--cwd=/home/jane/projects/storefront', '--runProject=/home/jane/projects/storefront']
+      const openArgv = ['--cwd=/home/jane/projects/storefront', '--project=/home/jane/projects/storefront', '--testingType=e2e']
+
+      it.each([
+        ['a run', runArgv],
+        ['a run with --headless', [...runArgv, '--headed=false']],
+        ['cypress open --headless', [...openArgv, '--headed=false', '--headless=true']],
+      ])('spawns with --ozone-platform=x11 for %s', async (_name, argv) => {
+        await open(appPath, argv)
+        expect(spawn).toHaveBeenCalledWith(execPath, expect.arrayContaining(['--ozone-platform=x11']), { stdio: 'pipe' })
+      })
+
+      it.each([
+        ['a run with --headed', [...runArgv, '--headed=true']],
+        ['cypress open', openArgv],
+      ])('leaves the platform to Electron for %s', async (_name, argv) => {
+        await open(appPath, argv)
+        expect(spawn).toHaveBeenCalledWith(execPath, expect.not.arrayContaining(['--ozone-platform=x11']), { stdio: 'pipe' })
+      })
+
+      it('leaves the platform to ELECTRON_EXTRA_LAUNCH_ARGS when it names one', async () => {
+        vi.stubEnv('ELECTRON_EXTRA_LAUNCH_ARGS', '--ozone-platform=wayland')
+
+        await open(appPath, runArgv)
+        expect(spawn).toHaveBeenCalledWith(execPath, expect.not.arrayContaining(['--ozone-platform=x11']), { stdio: 'pipe' })
+      })
+    })
+  })
+
+  it('leaves the platform to Electron for a run on other operating systems', async () => {
+    await open(appPath, ['--browser=electron', '--runProject=/home/jane/projects/storefront'])
+    expect(spawn).toHaveBeenCalledWith(execPath, expect.not.arrayContaining(['--ozone-platform=x11']), { stdio: 'pipe' })
   })
 
   describe('child process', () => {
@@ -329,7 +372,7 @@ describe('open', () => {
       process.removeAllListeners('SIGINT')
       process.removeAllListeners('SIGTERM')
 
-      vi.spyOn(process, 'exit').mockImplementation(() => {})
+      vi.spyOn(process, 'exit').mockImplementation((() => {}) as () => never)
 
       vi.mocked(mockChildProcess.on).mockImplementation((event: string, fn) => {
         if (event === 'close') {
@@ -461,7 +504,7 @@ describe('open', () => {
       })
 
       it('logs error stack and exits with code 1', async () => {
-        await expect(open('nonexistent/path', argv))
+        await open('nonexistent/path', argv)
 
         expect(console.debug).toHaveBeenCalledWith(expect.any(String))
         expect(process.exit).toHaveBeenCalledWith(1)

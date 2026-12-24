@@ -8,6 +8,10 @@ import Bluebird from 'bluebird'
 import assert from 'assert'
 
 import recordMode from './record'
+import { bundleFromCoordinator, cloudWorkerFromEnv, connectToCoordinator, devServerSpecsToCoordinator, parseShard, reportWorkerFinished, resolveWorkerCount, runTimes, SHARED_DEV_SERVER_PORT_ENV, shardSpecs, startCoordinator, workerHooks } from './run-workers'
+import preprocessor from '../plugins/preprocessor'
+import { emitSpecsChanged, routeSpecUpdates } from '../plugins/dev-server'
+import { randomUUID } from 'crypto'
 import * as errors from '../errors'
 import { Reporter } from '../reporter'
 import browserUtils from '../browsers'
@@ -15,16 +19,18 @@ import { openProject } from '../open_project'
 import * as videoCapture from '../video_capture'
 import { fs, getPath } from '../util/fs'
 import runEvents from '../plugins/run_events'
+import { endRunOnConfigProcessExit, isConfigProcessExit, wasConfigProcessExitReported } from '../util/config_process_exit'
 import * as env from '../util/env'
 import trash from '../util/trash'
 import { id as randomId } from '../util/random'
 import * as system from '../util/system'
 import { run as runChromePolicyCheck } from '../util/chrome_policy_check'
-import type { SpecWithRelativeRoot, SpecFile, TestingType, OpenProjectLaunchOpts, FoundBrowser, BrowserVideoController, VideoRecording, ProcessOptions, ProtocolManagerShape, AutomationCommands } from '@packages/types'
+import type { SpecWithRelativeRoot, SpecFile, TestingType, OpenProjectLaunchOpts, FoundBrowser, BrowserVideoController, FfmpegVideoControllerOptions, VideoRecording, ProcessOptions, ProtocolManagerShape, AutomationCommands } from '@packages/types'
 import type { Cfg, ProjectBase } from '../project-base'
 import type { Browser } from '../browsers/types'
 import type { Data } from '../util/fs'
 import * as printResults from '../util/print-run'
+import type { ShardSummary } from '../util/print-run'
 import { telemetry } from '@packages/telemetry'
 import type { CypressRunResult } from './results'
 import { createPublicBrowser, createPublicConfig, createPublicRunResults, createPublicSpec, createPublicSpecResults } from './results'
@@ -47,7 +53,10 @@ let currentSetScreenshotMetadata: SetScreenshotMetadata
 let isRunCancelled = false
 
 const debug = Debug('cypress:server:run')
-const DELAY_TO_LET_VIDEO_FINISH_MS = 1000
+
+// A flush can stall, such as when Firefox's recorder stops sending chunks partway through a run.
+// Capture then ends with the frames that did arrive, so a stall costs each spec a second at most.
+export const VIDEO_FLUSH_TIMEOUT_MS = 1000
 
 // WebKit records video through Playwright, which ties each recording to a single page and only
 // finalizes the file when that page closes (https://github.com/cypress-io/cypress/issues/23815).
@@ -137,10 +146,6 @@ const sumByProp = (runs, prop) => {
   return _.sumBy(runs, prop) || 0
 }
 
-const getRun = (run, prop) => {
-  return _.get(run, prop)
-}
-
 async function writeOutput (outputPath, results) {
   if (!outputPath) {
     return
@@ -221,7 +226,12 @@ const removeOldProfiles = (browser) => {
   })
 }
 
-async function trashAssets (config: Cfg) {
+// with workers, downloadsFolder is this process's worker-<n> subfolder; clear every worker's
+const downloadsRoot = (downloadsFolder: string, workers: number) => {
+  return workers > 1 && /^worker-\d+$/.test(path.basename(downloadsFolder)) ? path.dirname(downloadsFolder) : downloadsFolder
+}
+
+async function trashAssets (config: Cfg, workers: number) {
   if (config.trashAssetsBeforeRuns !== true) {
     return
   }
@@ -230,7 +240,7 @@ async function trashAssets (config: Cfg) {
     await Promise.all([
       trash.folder(config.videosFolder),
       typeof config.screenshotsFolder === 'string' ? trash.folder(config.screenshotsFolder) : Promise.resolve(),
-      trash.folder(config.downloadsFolder),
+      trash.folder(downloadsRoot(config.downloadsFolder, workers)),
     ])
   } catch (err) {
     // dont make trashing assets fail the build
@@ -238,7 +248,7 @@ async function trashAssets (config: Cfg) {
   }
 }
 
-async function startVideoRecording (options: { previous?: VideoRecording, project: Project, spec: SpecWithRelativeRoot, videosFolder: string, overwrite: boolean }): Promise<VideoRecording> {
+export async function startVideoRecording (options: { previous?: VideoRecording, project: Project, spec: SpecWithRelativeRoot, videosFolder: string, overwrite: boolean }): Promise<VideoRecording> {
   if (!options.videosFolder) throw new Error('Missing videoFolder for recording')
 
   async function videoPath (ext: string, suffix: string = '') {
@@ -294,7 +304,7 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
   }
 
   let ffmpegController: BrowserVideoController
-  let _ffmpegOpts: Pick<videoCapture.StartOptions, 'webmInput'>
+  let _ffmpegOpts: FfmpegVideoControllerOptions | undefined
 
   const videoRecording: VideoRecording = {
     api: {
@@ -303,7 +313,7 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
       compressedVideoName,
       async useFfmpegVideoController (ffmpegOpts) {
         _ffmpegOpts = ffmpegOpts || _ffmpegOpts
-        ffmpegController = await videoCapture.start({ ...videoRecording.api, ..._ffmpegOpts })
+        ffmpegController = await videoCapture.start({ ...videoRecording.api, webmInput: _ffmpegOpts?.webmInput })
 
         // This wrapper enables re-binding writeVideoFrame to a new video stream when running in single-tab mode.
         const controllerWrap: BrowserVideoController = {
@@ -311,7 +321,17 @@ async function startVideoRecording (options: { previous?: VideoRecording, projec
           writeVideoFrame: function writeVideoFrameWrap (data) {
             if (!ffmpegController) throw new Error('missing ffmpegController in writeVideoFrameWrap')
 
-            ffmpegController.writeVideoFrame(data)
+            return ffmpegController.writeVideoFrame(data)
+          },
+          async flushFrames () {
+            // A flush that outlives its timeout must not write into the next spec's video, which
+            // single-tab mode records through this same wrapper
+            const flushingController = ffmpegController
+
+            await _ffmpegOpts?.flushFrames?.((data) => flushingController.writeVideoFrame(data, { final: true }))
+          },
+          get startedVideoCapture () {
+            return ffmpegController.startedVideoCapture
           },
           async restart () {
             await videoRecording.api.useFfmpegVideoController(_ffmpegOpts)
@@ -448,6 +468,7 @@ function launchBrowser (options: { browser: Browser, spec: SpecWithRelativeRoot,
       if (warnings[message]) return
 
       warnings[message] = err
+      onWarning(err)
     },
   }
 
@@ -503,7 +524,7 @@ async function waitForBrowserToConnect (options: { project: Project, socketId: s
   }
 
   // TODO: remove the need to extend options and avoid the type error
-  // @ts-expect-error
+  // @ts-expect-error - setScreenshotMetadata is not declared on the run options type
   options.setScreenshotMetadata = (data) => {
     return currentSetScreenshotMetadata(data)
   }
@@ -625,6 +646,23 @@ function waitForSocketConnection (project: Project, id: string) {
   })
 }
 
+// https://github.com/cypress-io/cypress/issues/2370
+// The browser may not have sent a frame of the run's final state yet, so ask it for one before capture ends
+export async function flushVideoFrames (videoController: BrowserVideoController) {
+  if (!videoController.flushFrames) return
+
+  const span = telemetry.startSpan({ name: 'video:capture:flushFrames' })
+
+  try {
+    await Bluebird.resolve(videoController.flushFrames()).timeout(VIDEO_FLUSH_TIMEOUT_MS)
+    debug('flushed final video frames')
+  } catch (err) {
+    debug('flushing final video frames failed, ending capture with the frames received so far: %o', err)
+  }
+
+  span?.end()
+}
+
 async function waitForTestsToFinishRunning (options: { project: Project, browser: Browser, screenshots: ScreenshotMetadata[], videoCompression: number | boolean, exit: boolean, spec: SpecWithRelativeRoot, estimated: number, quiet: boolean, config: Cfg, shouldKeepTabOpen: boolean, isLastSpec: boolean, testingType: TestingType, videoRecording?: VideoRecording, protocolManager?: ProtocolManagerShape }) {
   if (globalThis.CY_TEST_MOCK?.waitForTestsToFinishRunning) return Promise.resolve(globalThis.CY_TEST_MOCK.waitForTestsToFinishRunning)
 
@@ -646,20 +684,12 @@ async function waitForTestsToFinishRunning (options: { project: Project, browser
   // Cypress Cloud told us to skip this spec
   const skippedSpec = results.skippedSpec
 
-  // https://github.com/cypress-io/cypress/issues/2370
-  // delay 1 second if we're recording a video to give
-  // the browser padding to render the final frames
-  // to avoid chopping off the end of the video
   const videoController = videoRecording?.controller
 
   debug('received videoController %o', { videoController })
 
   if (videoController && !skippedSpec) {
-    const span = telemetry.startSpan({ name: 'video:capture:delayToLetFinish' })
-
-    debug('delaying to extend video %o', { DELAY_TO_LET_VIDEO_FINISH_MS })
-    await Bluebird.delay(DELAY_TO_LET_VIDEO_FINISH_MS)
-    span?.end()
+    await flushVideoFrames(videoController)
   }
 
   if (screenshots) {
@@ -839,17 +869,17 @@ function screenshotMetadata (data: any, resp: any) {
   }
 }
 
-async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
+async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, startWorkers?: () => void, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
   if (globalThis.CY_TEST_MOCK?.runSpecs) return globalThis.CY_TEST_MOCK.runSpecs
 
-  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager } = options
+  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, startWorkers, shard } = options
 
   const isHeadless = !headed
 
   browser.isHeadless = isHeadless
   browser.isHeaded = !isHeadless
 
-  if (!options.quiet) {
+  if (!options.quiet && !isWorker) {
     printResults.displayRunStarting({
       config,
       specs,
@@ -860,6 +890,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
       parallel,
       specPattern,
       autoCancelAfterFailures,
+      shard,
     })
   }
 
@@ -905,14 +936,9 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
       }
     }
 
-    const { results } = await runSpec(config, spec, options, estimated, isFirstSpecInBrowser, index === length - 1)
+    const { results, browserNeedsRelaunch } = await runSpec(config, spec, options, estimated, isFirstSpecInBrowser, index === length - 1)
 
-    if (results?.error?.includes('We detected that the Chrome process just crashed with code')) {
-      // If the browser has crashed, make sure isFirstSpecInBrowser is set to true as the browser will be relaunching
-      isFirstSpecInBrowser = true
-    } else {
-      isFirstSpecInBrowser = false
-    }
+    isFirstSpecInBrowser = browserNeedsRelaunch
 
     span?.end()
 
@@ -950,10 +976,15 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
   const beforeRunSpan = telemetry.startSpan({ name: 'lifecycle:before:run' })
 
-  await runEvents.execute('before:run', beforeRunDetails)
+  if (!isWorker) {
+    await runEvents.execute('before:run', beforeRunDetails)
+  }
+
+  startWorkers?.()
+
   beforeRunSpan?.end()
 
-  const runs = await iterateThroughSpecs({
+  const ownRuns = await iterateThroughSpecs({
     specs,
     config,
     runEachSpec,
@@ -961,11 +992,11 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
     beforeSpecRun,
   })
 
+  const runs = collectRuns ? await collectRuns(ownRuns) : ownRuns
+
   const results: CypressRunResult = {
     status: 'finished',
-    startedTestsAt: getRun(_.first(runs), 'stats.wallClockStartedAt'),
-    endedTestsAt: getRun(_.last(runs), 'stats.wallClockEndedAt'),
-    totalDuration: sumByProp(runs, 'stats.wallClockDuration'),
+    ...runTimes(runs, { concurrent: collectRuns != null }),
     totalSuites: sumByProp(runs, 'stats.suites'),
     totalTests: sumByProp(runs, 'stats.tests'),
     totalPassed: sumByProp(runs, 'stats.passes'),
@@ -989,10 +1020,16 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
   debug('final results of all runs: %o', publicResults)
 
-  await runEvents.execute('after:run', publicResults)
+  if (!isWorker) {
+    await runEvents.execute('after:run', publicResults)
+  }
+
   afterRunSpan?.end()
 
-  await writeOutput(outputPath, publicResults)
+  if (!isWorker) {
+    await writeOutput(outputPath, publicResults)
+  }
+
   runSpan?.end()
 
   return results
@@ -1000,6 +1037,8 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
 async function runSpec (config, spec: SpecWithRelativeRoot, options: { project: Project, browser: Browser, onError: (err: Error) => void, config: Cfg, quiet: boolean, exit: boolean, testingType: TestingType, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape } & Pick<Cfg, 'video' | 'videosFolder' | 'videoCompression'>, estimated, isFirstSpecInBrowser, isLastSpec) {
   const { project, browser, onError } = options
+  // waitForTestsToFinishRunning replaces the terminator once this spec finishes
+  const specEarlyExitTerminator = earlyExitTerminator
 
   const { isHeadless } = browser
 
@@ -1078,7 +1117,9 @@ async function runSpec (config, spec: SpecWithRelativeRoot, options: { project: 
     }),
   ])
 
-  return { results }
+  const { exitErrorType } = specEarlyExitTerminator
+
+  return { results, browserNeedsRelaunch: exitErrorType === 'BROWSER_CRASHED' || exitErrorType === 'TESTS_DID_NOT_START_FAILED' }
 }
 
 export interface ReadyOptions {
@@ -1103,6 +1144,9 @@ export interface ReadyOptions {
   testingType: TestingType
   webSecurity: boolean
   passWithNoTests: boolean
+  workers?: number
+  workerIndex?: number
+  shard?: string
 }
 
 async function ready (options: ReadyOptions) {
@@ -1125,6 +1169,20 @@ async function ready (options: ReadyOptions) {
   // project picker.
   options.projectRoot = options.projectRoot ?? String(options.cwd ?? process.cwd())
   const projectRoot = options.projectRoot
+  const isWorker = options.workerIndex != null
+  // spawned workers run whatever the coordinator hands them, so only it splits the specs
+  const shard = !isWorker && options.shard != null ? parseShard(options.shard) : undefined
+
+  if (shard && options.record) {
+    errors.throwErr('SHARD_WITH_RECORD')
+  }
+
+  if (!isWorker && options.exit === false && options.workers != null && resolveWorkerCount(options.workers) > 1) {
+    errors.throwErr('WORKERS_WITH_NO_EXIT')
+  }
+
+  const usesWorkers = isWorker || (options.workers != null && options.workers !== 1)
+
   const { record, key, ciBuildId, parallel, group, browser: browserName, tag, testingType, socketId, autoCancelAfterFailures } = options
 
   assert(socketId)
@@ -1135,15 +1193,25 @@ async function ready (options: ReadyOptions) {
 
   const onError = options.onError = (err) => {
     debug('onError', new Error().stack)
+
+    if (isConfigProcessExit(err)) {
+      return endRunOnConfigProcessExit(err)
+    }
+
+    if (wasConfigProcessExitReported()) {
+      return
+    }
+
     earlyExitTerminator.exitEarly(err)
   }
 
   // alias and coerce to null
-  let specPatternFromCli = options.spec || null
+  const specPatternFromCli = options.spec || null
 
   // ensure the project exists
   // and open up the project
-  const browsers = await browserUtils.get()
+  // Use the data context's cached detection so browsers are detected once per run
+  const browsers: FoundBrowser[] = await require('@packages/data-context').getCtx().browser.machineBrowsers()
 
   debug('found all system browsers %o', browsers.map(createPublicBrowser))
   // TODO: refactor this so we don't need to extend options
@@ -1159,8 +1227,12 @@ async function ready (options: ReadyOptions) {
 
   if (record) {
     recordMode.throwIfNoProjectId(projectId, configFile)
-    recordMode.throwIfIncorrectCiBuildIdUsage(ciBuildId, parallel, group)
-    recordMode.throwIfIndeterminateCiBuildId(ciBuildId, parallel, group)
+
+    // Cloud joins a host's workers into one run from the host id they send, so it decides whether their build id flags fit
+    if (!usesWorkers) {
+      recordMode.throwIfIncorrectCiBuildIdUsage(ciBuildId, parallel, group)
+      recordMode.throwIfIndeterminateCiBuildId(ciBuildId, parallel, group)
+    }
   }
 
   // user code might have modified list of allowed browsers
@@ -1171,6 +1243,8 @@ async function ready (options: ReadyOptions) {
 
   specPattern = relativeSpecPattern(projectRoot, specPattern)
 
+  const workers = isWorker || options.workers == null ? 1 : resolveWorkerCount(options.workers)
+
   const [sys, browser] = await Promise.all([
     system.info(),
     (async () => {
@@ -1180,19 +1254,23 @@ async function ready (options: ReadyOptions) {
 
       return browser
     })(),
-    trashAssets(config),
+    isWorker ? undefined : trashAssets(config, workers),
   ])
 
-  const specs = project.ctx.project.specs
+  const allSpecs = project.ctx.project.specs
+  const specs = shard ? shardSpecs(allSpecs, shard) : allSpecs
+  const shardSummary = shard ? { ...shard, of: allSpecs.length } : undefined
 
   if (!specs.length) {
-    if (options.passWithNoTests) {
+    // with more shards than specs, some shards have nothing to run
+    if (options.passWithNoTests || (shard && allSpecs.length)) {
       const results = await passWithNoTests({
         ...options,
         specs,
         specPattern,
         config,
         browser,
+        shard: shardSummary,
       } as EmptyRunOptions)
 
       await writeOutput(options.outputPath, createPublicRunResults(results))
@@ -1208,7 +1286,7 @@ async function ready (options: ReadyOptions) {
     // relativeSpecPattern uses a forward-slash concat and may not strip Windows absolute paths;
     // fall back to path.relative for any pattern that remains absolute.
     const relativePatterns = rawPatterns.map((p) => path.isAbsolute(p) ? path.relative(projectRoot, p) : p)
-    const unmatchedPatterns = project.ctx.project.getUnmatchedPatterns(relativePatterns, specs)
+    const unmatchedPatterns = project.ctx.project.getUnmatchedPatterns(relativePatterns, allSpecs)
 
     if (unmatchedPatterns.length > 0) {
       errors.warning('SPEC_FILE_NOT_FOUND', projectRoot, unmatchedPatterns)
@@ -1223,11 +1301,41 @@ async function ready (options: ReadyOptions) {
     runChromePolicyCheck(onWarning)
   }
 
+  const coordinator = workers > 1 ? startCoordinator({
+    specs,
+    workers,
+    record: record ? { hostId: randomUUID() } : undefined,
+    bundle: (filePath) => preprocessor.getFile(filePath, config),
+    // component testing sets baseUrl to the dev server it started
+    devServer: testingType === 'component' && config.baseUrl ? { port: Number(new URL(config.baseUrl).port), updateSpecs: emitSpecsChanged } : undefined,
+    runAsNode: browser.name !== 'electron',
+  }) : undefined
+
+  if (coordinator && testingType === 'component') {
+    routeSpecUpdates((specs, options) => {
+      return options?.neededForJustInTimeCompile ? coordinator.compileDevServerSpecs() : emitSpecsChanged(specs, options)
+    })
+  }
+
+  const coordinatorChannel = isWorker ? connectToCoordinator() : undefined
+
+  if (coordinatorChannel) {
+    preprocessor.setBundleSource(bundleFromCoordinator(coordinatorChannel))
+
+    if (process.env[SHARED_DEV_SERVER_PORT_ENV]) {
+      routeSpecUpdates(devServerSpecsToCoordinator(coordinatorChannel))
+    }
+  }
+
   async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
+    const cloudHooks = { beforeSpecRun, afterSpecRun }
+    const coordinatorHooks = coordinator?.hooks(cloudHooks)
+    const hooks = coordinatorChannel ? workerHooks(cloudHooks, coordinatorChannel) : coordinatorHooks ?? cloudHooks
+
     const results = await runSpecs({
       autoCancelAfterFailures,
-      beforeSpecRun,
-      afterSpecRun,
+      beforeSpecRun: hooks.beforeSpecRun,
+      afterSpecRun: hooks.afterSpecRun,
       projectRoot,
       socketId,
       parallel,
@@ -1252,9 +1360,22 @@ async function ready (options: ReadyOptions) {
       exit: options.exit,
       webSecurity: options.webSecurity,
       protocolManager: project.protocolManager,
+      isWorker,
+      collectRuns: coordinatorHooks?.collectRuns,
+      startWorkers: coordinator?.startRun,
+      shard: shardSummary,
+    }).catch((err) => {
+      // the caller prints this error, which would otherwise land in the output still held for the coordinator's spec
+      coordinatorHooks?.releaseOutput()
+
+      throw err
     })
 
-    if (!options.quiet) {
+    if (coordinatorChannel) {
+      await reportWorkerFinished(coordinatorChannel)
+    }
+
+    if (!options.quiet && !isWorker) {
       printResults.renderSummaryTable(runUrl, results)
       printResults.maybeLogCloudRecommendationMessage(results.runs || [], record)
     }
@@ -1282,6 +1403,7 @@ async function ready (options: ReadyOptions) {
       projectRoot,
       projectName,
       specPattern,
+      workers: isWorker ? cloudWorkerFromEnv() : coordinator?.cloudWorker,
       runAllSpecs,
       onError,
       quiet: options.quiet,

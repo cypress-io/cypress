@@ -11,6 +11,12 @@ if (!/^\d+\.\d+\.\d+$/.test(args.version)) {
   throw new Error('A valid semantic version (X.Y.Z) must be passed in `--version`.')
 }
 
+const branch = args.branch || 'develop'
+
+if (!/^[\w./-]+$/.test(branch)) {
+  throw new Error('A valid branch name must be passed in `--branch`.')
+}
+
 const log = (...args) => console.log('🏗', ...args)
 
 const exec = args['dry-run'] ?
@@ -18,9 +24,9 @@ const exec = args['dry-run'] ?
   : (...args) => execSync(...args)
 
 log('Running `move-binaries`...')
-exec(`node ./scripts/binary.js move-binaries --sha ${args.sha} --version ${args.version}`, { stdio: 'inherit' })
+exec(`node ./scripts/binary.js move-binaries --sha ${args.sha} --version ${args.version}${args.replace ? ' --replace' : ''}`, { stdio: 'inherit' })
 
-const prereleaseNpmUrl = `https://cdn.cypress.io/beta/npm/${args.version}/linux-x64/develop-${args.sha}/cypress.tgz`
+const prereleaseNpmUrl = `https://cdn.cypress.io/beta/npm/${args.version}/linux-x64/${branch}-${args.sha}/cypress.tgz`
 
 log('Running `create-stable-npm-package`...')
 exec(`./scripts/create-stable-npm-package.sh ${prereleaseNpmUrl}`, { stdio: 'inherit' })

@@ -13,15 +13,18 @@ describe('hooks/hooks.tsx', () => {
       hookName: 'TEST BODY',
     } as unknown as HookModel
 
-    cy.mount(<div className="runnable suite">
-      <div className="hooks-container">
-        <Hook model={model} showNumber={false} scrollIntoView={() => {}} />
-      </div>
-    </div>)
+    cy.mount(
+      <div className="runnable suite">
+        <div className="hooks-container">
+          <Hook model={model} showNumber={false} scrollIntoView={() => {}} />
+        </div>
+      </div>,
+    )
 
     cy.percySnapshot()
 
-    cy.contains('TEST BODY').click().realHover()
+    cy.contains('TEST BODY').click()
+    cy.contains('TEST BODY').realHover()
     cy.percySnapshot()
   })
 })

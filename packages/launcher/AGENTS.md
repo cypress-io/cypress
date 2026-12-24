@@ -22,25 +22,24 @@ yarn workspace @packages/launcher check-ts
 
 ```
 lib/
-  browsers.ts        Master list of known browser definitions (names, family, version regexes)
+  browsers.ts        `launch()`: spawns a detected browser with the given URL and arguments
   detect.ts          Platform-aware browser detection (delegates to darwin/linux/windows)
   errors.ts          Launcher-specific error definitions
   known-browsers.ts  Static registry of all browsers Cypress knows about
   types.ts           TypeScript types: FoundBrowser, Browser, LaunchOptions, etc.
   utils.ts           Shared helper functions
-  darwin/            macOS detection: reads app bundles, plist files, and spotlight
-  linux/             Linux detection: searches common install paths and PATH entries
-  windows/           Windows detection: reads registry and known install locations
+  darwin/            macOS detection: reads the version from each app bundle's Info.plist
+  linux/             Linux detection: looks up browser binaries on PATH
+  windows/           Windows detection: checks known install locations and reads `.exe` version info
 ```
 
 ## Gotchas / Notes
 
-- This package does **not** have a pre-built output in the repo; `build-prod` is run by the binary build pipeline. During development, `@packages/ts` provides require-time transpilation.
+- This package does **not** have a pre-built output in the repo; `build-prod` is run by the binary build pipeline. During development, its TypeScript is transpiled at require time by whatever loads it (the server through `tsx`).
 - `mock-fs` is used in unit tests to simulate filesystem layouts for each OS without needing real browser installs.
 - `win-version-info` reads Windows PE (Portable Executable) file headers to extract browser version strings from `.exe` files.
-- The `nx.implicitDependencies` on `@packages/data-context` means that changes to data-context trigger launcher rebuilds in CI, because data-context exposes browser state to the GraphQL layer.
+- `lib/detect.ts` imports `removeDuplicateBrowsers` from data-context's `BrowserDataSource`, which is why `nx.implicitDependencies` lists `@packages/data-context` and changes there trigger launcher rebuilds in CI.
 
 ## Integration Points
 
-- Consumed by **@packages/server** to enumerate browsers and launch them during `cypress open` and `cypress run`.
-- Consumed by **@packages/data-context** which surfaces the browser list through the GraphQL API to the front-end.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/launcher'` outside this package.

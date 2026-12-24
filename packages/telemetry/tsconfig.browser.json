@@ -1,7 +1,8 @@
 {
   "extends": "./tsconfig.json",
   "include": [
-    "src/client.ts"
+    "src/client.ts",
+    "src/attach.ts"
   ],
   "compilerOptions": {
     "outDir": "./browser",

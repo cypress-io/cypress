@@ -55,7 +55,7 @@ export async function correlateBrowserPreRequest (mw: RequestInterceptionMiddlew
       requestId,
       method: mw.req.method,
       url: mw.req.proxiedUrl,
-      // @ts-ignore
+      // @ts-expect-error - IncomingHttpHeaders allows undefined values, which BrowserPreRequest headers do not
       headers: mw.req.headers,
       resourceType: 'document',
       originalResourceType: 'document',
@@ -75,9 +75,9 @@ export async function correlateBrowserPreRequest (mw: RequestInterceptionMiddlew
   mw.res.once('close', onClose)
 
   mw.debug('waiting for prerequest')
-  mw.pendingRequest = mw.getPreRequest((({ browserPreRequest, noPreRequestExpected }) => {
+  mw.pendingRequest = mw.getPreRequest(({ browserPreRequest, noPreRequestExpected }) => {
     mw.req.browserPreRequest = browserPreRequest
     mw.req.noPreRequestExpected = noPreRequestExpected
     copyResourceTypeAndNext()
-  }))
+  })
 }

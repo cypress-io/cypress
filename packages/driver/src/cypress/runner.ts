@@ -8,13 +8,14 @@ import $utils from './utils'
 import $errUtils from './error_utils'
 import $stackUtils from './stack_utils'
 import { getResolvedTestConfigOverride } from '../cy/testConfigOverrides'
+import { createTestTimeout } from './test_timeout'
 import debugFn from 'debug'
 import { RUNNABLE_LOGS, RUNNABLE_PROPS } from '@packages/types'
 import type { Emissions, SerializedTest, TestFilter } from '@packages/types'
 import { SKIPPED_DUE_TO_BROWSER_MESSAGE } from './mocha'
 
-const mochaCtxKeysRe = /^(_runnable|test)$/
-const betweenQuotesRe = /\"(.+?)\"/
+const mochaCtxKeysRe = /^(?:_runnable|test)$/
+const betweenQuotesRe = /"(.+?)"/
 
 const HOOKS = ['beforeAll', 'beforeEach', 'afterEach', 'afterAll'] as const
 // event fired before hooks and test execution
@@ -43,14 +44,13 @@ const isStudioMode = () => {
   }
 }
 
-const RUNNER_EVENTS = [
-  TEST_BEFORE_RUN_ASYNC_EVENT,
-  TEST_BEFORE_RUN_EVENT,
-  TEST_BEFORE_AFTER_RUN_ASYNC_EVENT,
-  TEST_AFTER_RUN_ASYNC_EVENT,
-  TEST_AFTER_RUN_EVENT,
-  RUNNABLE_AFTER_RUN_ASYNC_EVENT,
-] as const
+type RunnerEvent =
+  | typeof TEST_BEFORE_RUN_ASYNC_EVENT
+  | typeof TEST_BEFORE_RUN_EVENT
+  | typeof TEST_BEFORE_AFTER_RUN_ASYNC_EVENT
+  | typeof TEST_AFTER_RUN_ASYNC_EVENT
+  | typeof TEST_AFTER_RUN_EVENT
+  | typeof RUNNABLE_AFTER_RUN_ASYNC_EVENT
 
 export type HandlerType = 'error' | 'unhandledrejection'
 
@@ -58,7 +58,7 @@ const duration = (before: Date, after: Date) => {
   return Number(before) - Number(after)
 }
 
-const fire = (event: typeof RUNNER_EVENTS[number], runnable, Cypress, ...args) => {
+const fire = (event: RunnerEvent, runnable, Cypress, ...args) => {
   debug('fire: %o', { event })
   if (runnable._fired == null) {
     runnable._fired = {}
@@ -74,7 +74,7 @@ const fire = (event: typeof RUNNER_EVENTS[number], runnable, Cypress, ...args) =
   return Cypress.action(event, wrap(runnable), runnable, ...args)
 }
 
-const fired = (event: typeof RUNNER_EVENTS[number], runnable) => {
+const fired = (event: RunnerEvent, runnable) => {
   return !!(runnable._fired && runnable._fired[event])
 }
 
@@ -86,12 +86,19 @@ const testBeforeRunAsync = (test, Cypress) => {
   })
 }
 
+// These events fire after the test's result has been reported, so a rejecting
+// handler has no test left to fail. Log its error and let the run continue.
+const logRejectedHandler = (err: unknown) => {
+  // eslint-disable-next-line no-console
+  console.error(err)
+}
+
 const testBeforeAfterRunAsync = (test, Cypress, ...args) => {
   return Promise.try(() => {
     if (!fired(TEST_BEFORE_AFTER_RUN_ASYNC_EVENT, test)) {
       return fire(TEST_BEFORE_AFTER_RUN_ASYNC_EVENT, test, Cypress, ...args)
     }
-  })
+  }).catch(logRejectedHandler)
 }
 
 const testAfterRunAsync = (test, Cypress) => {
@@ -99,7 +106,7 @@ const testAfterRunAsync = (test, Cypress) => {
     if (!fired(TEST_AFTER_RUN_ASYNC_EVENT, test)) {
       return fire(TEST_AFTER_RUN_ASYNC_EVENT, test, Cypress)
     }
-  })
+  }).catch(logRejectedHandler)
 }
 
 const runnableAfterRunAsync = (runnable, Cypress) => {
@@ -129,7 +136,7 @@ const testAfterRun = (test, Cypress) => {
     // perf loop only through
     // a tests OWN properties and not
     // inherited properties from its shared ctx
-    for (let key of Object.keys(test.ctx || {})) {
+    for (const key of Object.keys(test.ctx || {})) {
       const value = test.ctx[key]
 
       if (_.isObject(value) && !mochaCtxKeysRe.test(key)) {
@@ -230,7 +237,7 @@ const forceGc = (obj) => {
   // aggressively forces GC by purging
   // references to ctx, and removes callback
   // functions for closures
-  for (let key of Object.keys(obj.ctx || {})) {
+  for (const key of Object.keys(obj.ctx || {})) {
     obj.ctx[key] = undefined
   }
 
@@ -240,8 +247,8 @@ const forceGc = (obj) => {
 }
 
 const eachHookInSuite = (suite, fn) => {
-  for (let type of HOOKS) {
-    for (let hook of suite[`_${type}`]) {
+  for (const type of HOOKS) {
+    for (const hook of suite[`_${type}`]) {
       fn(hook)
     }
   }
@@ -421,7 +428,7 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
 
             // make sure this test isnt the last test overall but also
             // isnt the last test in our filtered parent suite's tests array
-            if (test.final === false || (test !== _.last(allTests)) && (test !== _.last(tests))) {
+            if (test.final === false || ((test !== _.last(allTests)) && (test !== _.last(tests)))) {
               return true
             }
           }
@@ -544,14 +551,12 @@ const overrideRunnerHook = (Cypress, _runner, getTestById, getTest, setTest, get
           Cypress.primaryOriginCommunicator.toAllSpecBridges('sync:state', { 'duringUserTestExecution': false })
           // Remove window:load and window:before:load listeners so that navigating to about:blank doesn't fire in user code.
           cy.removeAllListeners('internal:window:load')
+          cy.removeAllListeners('driver:window:load')
           cy.removeAllListeners('window:before:load')
           cy.removeAllListeners('window:load')
 
           // This will navigate to about:blank if test isolation is on
           await testBeforeAfterRunAsync(test, Cypress, { nextTestHasTestIsolationOn })
-          // Clear cached spec-bridge targets after isolation; the runner must serve
-          // a current app build so `notifyCrossOriginBridgeReady` re-binds the iframe.
-          Cypress.primaryOriginCommunicator.clearCrossOriginDriverWindows()
         }
 
         testAfterRun(test, Cypress)
@@ -654,6 +659,18 @@ const pruneEmptySuites = (rootSuite, testFilter: NonNullable<TestFilter>) => {
   return totalUnfilteredTests
 }
 
+// a test also runs the hooks of every enclosing suite; set them on each
+// normalized test so they're recorded even when the command log is hidden
+const addSuiteHooksToTests = (normalizedSuite, inheritedHooks = []) => {
+  const suiteHooks = _.unionBy(normalizedSuite.hooks, inheritedHooks, 'hookId')
+
+  _.each(normalizedSuite.tests, (test) => {
+    test.hooks = _.unionBy(test.hooks, suiteHooks, 'hookId')
+  })
+
+  _.each(normalizedSuite.suites, (childSuite) => addSuiteHooksToTests(childSuite, suiteHooks))
+}
+
 const normalizeAll = (suite, initialTests = {}, testFilter, setTestsById, setTests, getRunnableId, getHookId, setOnlyTestId, getOnlyTestId, getNewTestLineNumber, getIsStudioCreatedTest) => {
   let totalUnfilteredTests = 0
 
@@ -681,6 +698,8 @@ const normalizeAll = (suite, initialTests = {}, testFilter, setTestsById, setTes
   const tests: Record<string, any> = {}
 
   const normalizedSuite = normalize(suite, tests, initialTests, getRunnableId, getHookId, setOnlyTestId, getOnlyTestId, getNewTestLineNumber, getIsStudioCreatedTest)
+
+  addSuiteHooksToTests(normalizedSuite)
 
   if (setTestsById) {
     // use callback here to hand back
@@ -972,7 +991,8 @@ function getTestFromRunnable (runnable) {
 
     case 'test':
       return runnable
-    default: null
+    default:
+      break
   }
 }
 
@@ -1258,9 +1278,9 @@ export default {
       return foundTest
     }
 
-    // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
     const onSpecError = (handlerType: HandlerType) => (event) => {
-      let { originalErr, err } = $errUtils.errorFromUncaughtEvent(handlerType, event)
+      const { originalErr, err: uncaughtErr } = $errUtils.errorFromUncaughtEvent(handlerType, event)
+      let err = uncaughtErr
 
       debugErrors('uncaught spec error: %o', originalErr)
 
@@ -1327,6 +1347,9 @@ export default {
       ended: {},
     }
     let _startTime: string | null = null
+    // Read once the support file and spec have run, before any test's
+    // overrides apply, so it includes a value set with Cypress.config() there
+    let _globalTestTimeout: number | undefined
     // the Cloud FILTER keep-list (test full titles) for test-level rerun
     // optimization; retained so it can be re-applied after a cross-origin reload
     let _testFilter: string[] | null = null
@@ -1585,7 +1608,7 @@ export default {
       getNewTestLineNumber,
       setIsStudioCreatedTest,
       getIsStudioCreatedTest,
-      normalizeAll (tests, skipCollectingLogs, testFilter) {
+      normalizeAll (tests, skipCollectingLogs, testFilter?) {
         _skipCollectingLogs = skipCollectingLogs
         // if we have an uncaught error then slice out
         // all of the tests and suites and just generate
@@ -1623,6 +1646,8 @@ export default {
         }
 
         _runnerListeners(_runner, Cypress, _emissions, getTestById, getTest, setTest, getTestFromHookOrFindTest)
+
+        _globalTestTimeout = Cypress.config('testTimeout')
 
         return _runner.run((failures) => {
           // if we happen to make it all the way through
@@ -1710,12 +1735,14 @@ export default {
           // if we've been told to skip hooks at a certain nested level
           // this happens if we're handling a runnable that is going to retry due to failing in a hook
           const shouldSkipRunnable = test._skipHooksWithLevelGreaterThan != null
-          && (isBeforeEachHook || isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan)
+            && (isBeforeEachHook || (isAfterEachHook && runnable.titlePath().length > test._skipHooksWithLevelGreaterThan))
 
           if (shouldSkipRunnable) {
             return _next.call(this)
           }
         }
+
+        const testTimeout = createTestTimeout(Cypress, cy, runnable, test, isHook ? runnableName : null, _globalTestTimeout)
 
         const next = (err) => {
           // now set the duration of the after runnable run async event
@@ -1759,6 +1786,14 @@ export default {
         }
 
         const onNext = (err) => {
+          const testTimeoutErr = testTimeout?.clear()
+
+          err = err || testTimeoutErr
+
+          if (err) {
+            cy.cancelPendingCommands()
+          }
+
           // when done with the function set that to end
           fnDurationEnd = new Date()
 
@@ -1872,6 +1907,8 @@ export default {
           // since all test:before:run:async listeners have completed
           cy.state('duringUserTestExecution', true)
 
+          testTimeout?.start()
+
           return runnableRun.call(runnable, onNext)
         })
       },
@@ -1912,7 +1949,7 @@ export default {
         // search through all of the tests
         // until we find the current test
         // and break then
-        for (let testRunnable of _tests) {
+        for (const testRunnable of _tests) {
           if (testRunnable.id === id) {
             break
           } else {
@@ -1930,7 +1967,7 @@ export default {
       getAllTestsState (): Record<string, SerializedTest> {
         const tests: Record<string, SerializedTest> = {}
 
-        for (let testRunnable of _tests) {
+        for (const testRunnable of _tests) {
           const test = serializeTest(testRunnable)
 
           // `_titlePath` is only stamped on the normalized runnable copy;
@@ -1948,7 +1985,7 @@ export default {
       getAllTestStates (): Record<string, SerializedTest['state']> {
         const states: Record<string, SerializedTest['state']> = {}
 
-        for (let testRunnable of _tests) {
+        for (const testRunnable of _tests) {
           states[testRunnable.id] = testRunnable.state
         }
 
@@ -1958,7 +1995,7 @@ export default {
       getAllTestsSummary (): Record<string, SerializedTest> {
         const tests: Record<string, SerializedTest> = {}
 
-        for (let testRunnable of _tests) {
+        for (const testRunnable of _tests) {
           const test = wrap(testRunnable) as SerializedTest
 
           test._titlePath = testRunnable.titlePath()
@@ -2066,7 +2103,7 @@ export default {
 
         _emissions = emissions
 
-        for (let test of _tests) {
+        for (const test of _tests) {
           if (getTestIndexFromId(test.id) !== _resumedAtTestIndex) {
             test._ALREADY_RAN = true
             test.pending = true
@@ -2119,7 +2156,10 @@ export default {
         return _testFilter
       },
 
-      cleanupQueue (numTestsKeptInMemory) {
+      // returns the snapshots of the logs it cleans up
+      cleanupQueue (numTestsKeptInMemory): unknown[] {
+        const released: unknown[] = []
+
         const cleanup = (queue) => {
           if (queue.length > numTestsKeptInMemory) {
             const test = queue.shift()
@@ -2128,6 +2168,8 @@ export default {
 
             _.each(RUNNABLE_LOGS, (logs) => {
               return _.each(test[logs], (attrs) => {
+                released.push(...(attrs.snapshots ?? []))
+
                 // we know our attrs have been cleaned
                 // now, so lets store that
                 attrs._hasBeenCleanedUp = true
@@ -2140,7 +2182,9 @@ export default {
           }
         }
 
-        return cleanup(_testsQueue)
+        cleanup(_testsQueue)
+
+        return released
       },
 
       addLog (attrs, isInteractive) {
@@ -2150,7 +2194,7 @@ export default {
           return
         }
 
-        let test = getTestById(attrs.testId)
+        const test = getTestById(attrs.testId)
 
         // bail if for whatever reason we
         // cannot associate this log to a test

@@ -33,7 +33,8 @@ const toUploadReportPayload = (acc: {
   const reportWithoutOriginalError = _.omit(report, 'originalError')
 
   if (key === ArtifactKinds.PROTOCOL) {
-    let { error, errorStack, allErrors } = reportWithoutOriginalError
+    const { allErrors } = reportWithoutOriginalError
+    let { error, errorStack } = reportWithoutOriginalError
 
     if (allErrors) {
       const messages = allErrors.map((error) => {
@@ -94,9 +95,9 @@ type UploadArtifactOptions = {
 const extractArtifactsFromOptions = async ({
   video, videoUploadUrl, screenshots, screenshotUploadUrls, captureUploadUrl, protocolCaptureMeta, protocolManager,
 }: Pick<UploadArtifactOptions,
-  'video' | 'videoUploadUrl' |
-  'screenshots' | 'screenshotUploadUrls' |
-  'captureUploadUrl' | 'protocolManager' | 'protocolCaptureMeta'
+'video' | 'videoUploadUrl' |
+'screenshots' | 'screenshotUploadUrls' |
+'captureUploadUrl' | 'protocolManager' | 'protocolCaptureMeta'
 >): Promise<IArtifact[]> => {
   const artifacts: IArtifact[] = []
 

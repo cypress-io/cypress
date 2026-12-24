@@ -5,11 +5,9 @@ describe('a11y - slider', () => {
 
   context('slider - handles activation', () => {
     it('semantic', () => {
-      cy.get('#test-a11y-semantic-slider').as('range')
-      .focus()
-      .invoke('val', 1)
-      .trigger('change')
-      .should('have.value', '1')
+      cy.get('#test-a11y-semantic-slider').as('range').focus()
+      cy.get('@range').invoke('val', 1).trigger('change')
+      cy.get('@range').should('have.value', '1')
     })
 
     it('styled div', () => {
@@ -17,13 +15,13 @@ describe('a11y - slider', () => {
     })
 
     it('role', () => {
+      cy.get('#test-a11y-role-slider-container').click(20, 4)
       cy.get('#test-a11y-role-slider-container')
-      .click(20, 4)
       .should('have.attr', 'aria-valuenow')
       .and('equal', '1')
 
+      cy.get('#test-a11y-role-slider-container').type('{rightArrow}')
       cy.get('#test-a11y-role-slider-container')
-      .type('{rightArrow}')
       .should('have.attr', 'aria-valuenow')
       .and('equal', '2')
     })

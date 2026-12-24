@@ -2,7 +2,7 @@ import _ from 'lodash'
 import cypressRequest from '@cypress/request'
 import cypressRequestPromise from '@cypress/request-promise'
 import url from 'url'
-import tough from 'tough-cookie'
+import { Cookie } from 'tough-cookie'
 import debugModule from 'debug'
 import Promise from 'bluebird'
 import stream from 'stream'
@@ -10,6 +10,7 @@ import duplexify from 'duplexify'
 import { agent } from '@packages/network'
 import * as statusCode from './util/status_code'
 import { streamBuffer } from './util/stream_buffer'
+import { expiryTime, tryDomainMatch } from './automation/cookie/jar'
 
 const debug = debugModule('cypress:server:request')
 
@@ -18,26 +19,25 @@ const NETWORK_ERRORS = 'ECONNREFUSED ECONNRESET EPIPE EHOSTUNREACH EAI_AGAIN ENO
 const VERBOSE_REQUEST_OPTS = 'followRedirect strictSSL'.split(' ')
 const HTTP_CLIENT_REQUEST_EVENTS = 'abort connect continue information socket timeout upgrade'.split(' ')
 const TLS_VERSION_ERROR_RE = /TLSV1_ALERT_PROTOCOL_VERSION|UNSUPPORTED_PROTOCOL/
-const SAMESITE_NONE_RE = /; +samesite=(?:'none'|"none"|none)/i
+const ABSOLUTE_HTTP_URL_RE = /^https?:/
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 
-const convertSameSiteToughToExtension = (sameSite, setCookie) => {
-  // tough-cookie@4.0.0 uses 'none' as a default, so run this regex to detect if
-  // SameSite=None was not explicitly set
-  // @see https://github.com/salesforce/tough-cookie/issues/191
-  const isUnspecified = (sameSite === 'none') && !SAMESITE_NONE_RE.test(setCookie)
+// `Location: http://localhost:3000/./hello` is followed to `http://localhost:3000/hello`,
+// as browsers do. `@cypress/request` requests an absolute Location's path as written,
+// so a server that routes by exact path answers 404, but it follows a string returned
+// from `followRedirect` in place of the Location. `resolvedUrl` comes from `url.resolve`,
+// which removes dot segments. A relative Location is left to `@cypress/request`, which
+// removes them too and resolves against the URL it actually requested. That can differ
+// from the URL Cypress tracks, such as for a file from the file server.
+const redirectTarget = (location: string, resolvedUrl: string): string | true => {
+  return ABSOLUTE_HTTP_URL_RE.test(location) ? resolvedUrl : true
+}
 
-  if (isUnspecified) {
-    // not explicitly set, so fall back to the browser's default
-    return undefined
-  }
-
-  if (sameSite === 'none') {
-    return 'no_restriction'
-  }
-
-  return sameSite
+// SameSite=None becomes 'no_restriction', the extension's name for it. A cookie
+// without a SameSite stays undefined, so the browser applies its default
+const convertSameSiteToughToExtension = (sameSite) => {
+  return sameSite === 'none' ? 'no_restriction' : sameSite
 }
 
 const getOriginalHeaders = (req: Record<string, any> = {}) => {
@@ -100,7 +100,7 @@ const pipeEvent = (source, destination, event) => {
 const caseInsensitiveGet = function (obj, property) {
   const lowercaseProperty = property.toLowerCase()
 
-  for (let key of Object.keys(obj)) {
+  for (const key of Object.keys(obj)) {
     if (key.toLowerCase() === lowercaseProperty) {
       return obj[key]
     }
@@ -112,13 +112,23 @@ const caseInsensitiveGet = function (obj, property) {
 const caseInsensitiveSet = function (obj, property, val) {
   const lowercaseProperty = property.toLowerCase()
 
-  for (let key of Object.keys(obj)) {
+  for (const key of Object.keys(obj)) {
     if (key.toLowerCase() === lowercaseProperty) {
       obj[key] = val
     }
   }
 
   obj[lowercaseProperty] = val
+}
+
+const caseInsensitiveDelete = function (obj, property) {
+  const lowercaseProperty = property.toLowerCase()
+
+  for (const key of Object.keys(obj)) {
+    if (key.toLowerCase() === lowercaseProperty) {
+      delete obj[key]
+    }
+  }
 }
 
 type AutomationFn = (event: string, data?: any) => Promise<any>
@@ -242,8 +252,6 @@ export class Request {
 
     let req = null
 
-    const self = this
-
     const delayStream = new stream.PassThrough()
     let reqBodyBuffer: ReturnType<typeof streamBuffer> | null = streamBuffer()
     const retryStream = duplexify(reqBodyBuffer, delayStream)
@@ -262,7 +270,7 @@ export class Request {
       cleanup()
     }
 
-    const tryStartStream = function () {
+    const tryStartStream = () => {
       // if our request has been aborted
       // in the time that we were waiting to retry
       // then immediately bail
@@ -270,7 +278,7 @@ export class Request {
         return
       }
 
-      const reqStream = self.r(opts)
+      const reqStream = this.r(opts)
       let didReceiveResponse = false
 
       const retry = function ({ delay, attempt }) {
@@ -324,7 +332,7 @@ export class Request {
         }
 
         // otherwise, see if we can retry another request under the hood...
-        return self.maybeRetryOnNetworkFailure(err, {
+        return this.maybeRetryOnNetworkFailure(err, {
           opts,
           retryIntervals,
           delaysRemaining,
@@ -346,7 +354,7 @@ export class Request {
         didReceiveResponse = true
 
         // ok, no net error, but what about a bad status code?
-        return self.maybeRetryOnStatusCodeFailure(incomingRes, {
+        return this.maybeRetryOnStatusCodeFailure(incomingRes, {
           opts,
           requestId,
           delaysRemaining,
@@ -427,8 +435,6 @@ export class Request {
       retryOnStatusCodeFailure,
     } = opts
 
-    const self = this
-
     const retry = ({ delay }) => {
       return Promise.delay(delay)
       .then(() => {
@@ -451,7 +457,7 @@ export class Request {
       })
     }).then((res) => {
       // ok, no net error, but what about a bad status code?
-      return self.maybeRetryOnStatusCodeFailure(res, {
+      return this.maybeRetryOnStatusCodeFailure(res, {
         opts,
         requestId,
         retryIntervals,
@@ -561,6 +567,28 @@ export class Request {
     })
   }
 
+  private setRedirectCookieHeader (req: Record<string, any>, newUrl: string, originalUrl: string, automationFn: AutomationFn, userCookieHeader?: string) {
+    // a Cookie header passed by the user is meant for the host it was sent to
+    const existingHeader = url.parse(newUrl).hostname === url.parse(originalUrl).hostname ? userCookieHeader : undefined
+
+    caseInsensitiveDelete(req.headers, 'Cookie')
+
+    if (existingHeader) {
+      req.headers.cookie = existingHeader
+    }
+
+    return this.setRequestCookieHeader(req, newUrl, automationFn, existingHeader)
+  }
+
+  // followRedirect is called with the request being redirected as `this`, so it
+  // reaches this instance through the returned arrow
+  private redirectCookieSyncer (automationFn: AutomationFn, originalUrl: string, userCookieHeader?: string) {
+    return (incomingRes: any, fromUrl: string, req: Record<string, any>, toUrl: string) => {
+      return this.setCookiesOnBrowser(incomingRes, fromUrl, automationFn)
+      .then(() => this.setRedirectCookieHeader(req, toUrl, originalUrl, automationFn, userCookieHeader))
+    }
+  }
+
   private setCookiesOnBrowser (res: any, resUrl: string, automationFn: AutomationFn): Promise<any> {
     let cookies = res.headers['set-cookie']
 
@@ -578,7 +606,7 @@ export class Request {
     debug('setting cookies on browser %o', { url: parsedUrl.href, defaultDomain, cookies })
 
     return Promise.map(cookies as string[], (cyCookie) => {
-      let cookie: any = tough.Cookie.parse(cyCookie, { loose: true } as tough.Cookie.ParseOptions)
+      let cookie: any = Cookie.parse(cyCookie, { loose: true })
 
       debug('parsing cookie %o', { cyCookie, toughCookie: cookie })
 
@@ -598,19 +626,19 @@ export class Request {
         cookie.hostOnly = true
       }
 
-      if (!tough.domainMatch(defaultDomain!, cookie.domain)) {
+      if (!tryDomainMatch(defaultDomain!, cookie.domain)) {
         debug('domain match failed:', { defaultDomain })
 
         return
       }
 
-      const expiry = cookie.expiryTime()
+      const expiry = expiryTime(cookie)
 
       if (isFinite(expiry)) {
         cookie.expiry = expiry / 1000
       }
 
-      cookie.sameSite = convertSameSiteToughToExtension(cookie.sameSite, cyCookie)
+      cookie.sameSite = convertSameSiteToughToExtension(cookie.sameSite)
 
       cookie = _.pick(cookie, SERIALIZABLE_COOKIE_PROPS)
 
@@ -664,7 +692,8 @@ export class Request {
       strictSSL: false,
     })
 
-    const self = this
+    const userCookieHeader = caseInsensitiveGet(options.headers!, 'cookie')
+    const syncRedirectCookies = this.redirectCookieSyncer(automationFn, options.url!, userCookieHeader)
 
     const {
       followRedirect,
@@ -683,17 +712,15 @@ export class Request {
       // we need to override the init method and
       // first set the received cookies on the browser
       // and then grab the cookies for the new url
-      return self.setCookiesOnBrowser(incomingRes, currentUrl!, automationFn)
+      return syncRedirectCookies(incomingRes, currentUrl!, this, newUrl)
       .then(() => {
-        return self.setRequestCookieHeader(this, newUrl, automationFn)
-      }).then(() => {
         currentUrl = newUrl
 
-        return true
+        return redirectTarget(incomingRes.headers.location, newUrl)
       })
     }
 
-    return this.setRequestCookieHeader(options, options.url!, automationFn, caseInsensitiveGet(options.headers!, 'cookie'))
+    return this.setRequestCookieHeader(options, options.url!, automationFn, userCookieHeader)
     .then(() => {
       return () => {
         debug('sending request as stream %o', merge(options))
@@ -717,7 +744,7 @@ export class Request {
 
     // normalize case sensitivity
     // to be lowercase
-    let accept = options.headers!.Accept
+    const accept = options.headers!.Accept
 
     if (accept) {
       delete options.headers!.Accept
@@ -768,7 +795,7 @@ export class Request {
       options.json = false
     }
 
-    const self = this
+    const userCookieHeader = caseInsensitiveGet(options.headers!, 'cookie')
 
     const send = () => {
       const ms = Date.now()
@@ -783,6 +810,8 @@ export class Request {
       let currentUrl = options.url
 
       if (options.followRedirect) {
+        const syncRedirectCookies = this.redirectCookieSyncer(automationFn, options.url!, userCookieHeader)
+
         options.followRedirect = function (incomingRes) {
           const newUrl = url.resolve(currentUrl!, incomingRes.headers.location)
 
@@ -795,13 +824,11 @@ export class Request {
           // we need to override the init method and
           // first set the new cookies on the browser
           // and then grab the cookies for the new url
-          return self.setCookiesOnBrowser(incomingRes, currentUrl!, automationFn)
+          return syncRedirectCookies(incomingRes, currentUrl!, this, newUrl)
           .then(() => {
-            return self.setRequestCookieHeader(this, newUrl, automationFn)
-          }).then(() => {
             currentUrl = newUrl
 
-            return true
+            return redirectTarget(incomingRes.headers.location, newUrl)
           })
         }
       }
@@ -828,7 +855,7 @@ export class Request {
     }
 
     if (options.cookies) {
-      return self.setRequestCookieHeader(options, options.url!, automationFn, caseInsensitiveGet(options.headers!, 'cookie'))
+      return this.setRequestCookieHeader(options, options.url!, automationFn, userCookieHeader)
       .then(send)
     }
 

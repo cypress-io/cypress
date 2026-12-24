@@ -167,7 +167,7 @@ describe('Cypress Studio - Navigation and URL Management', () => {
     inputNewTestName()
 
     // the studio url parameters should be removed
-    cy.location().its('hash').and('not.contain', 'suiteId=').and('contain', 'studio=').and('contain', 'testId=r2').and('not.contain', 'entrySource=')
+    cy.location().its('hash').should('not.contain', 'suiteId=').and('contain', 'studio=').and('contain', 'testId=r2').and('not.contain', 'entrySource=')
 
     cy.reporter().find('.studio-single-test-container').should('be.visible')
 
@@ -177,7 +177,7 @@ describe('Cypress Studio - Navigation and URL Management', () => {
     cy.reload()
 
     // the studio url parameters should be removed
-    cy.location().its('hash').and('not.contain', 'suiteId=').and('contain', 'studio=').and('contain', 'testId=r2').and('not.contain', 'entrySource=')
+    cy.location().its('hash').should('not.contain', 'suiteId=').and('contain', 'studio=').and('contain', 'testId=r2').and('not.contain', 'entrySource=')
     cy.reporter().find('.studio-single-test-container').should('be.visible')
   })
 
@@ -223,8 +223,6 @@ describe('studio functionality', () => {
 })`)
     })
 
-    cy.wait(200)
-
     cy.findByTestId('studio-save-button').click()
 
     cy.location().its('hash').should('contain', 'testId=r3').and('contain', 'studio=')
@@ -237,7 +235,7 @@ describe('studio functionality', () => {
 
     cy.reporter().find('[data-cy="studio-back-button"]').click()
 
-    cy.location().its('hash').and('not.contain', 'testId=').and('not.contain', 'studio=')
+    cy.location().its('hash').should('not.contain', 'testId=').and('not.contain', 'studio=')
   })
 
   it('removes the studio url parameters when closing studio existing test with the studio header button', () => {
@@ -247,7 +245,7 @@ describe('studio functionality', () => {
 
     cy.findByTestId('studio-header-studio-button').click()
 
-    cy.location().its('hash').and('not.contain', 'testId=').and('not.contain', 'studio=').and('not.contain', 'sessionId=')
+    cy.location().its('hash').should('not.contain', 'testId=').and('not.contain', 'studio=').and('not.contain', 'sessionId=')
   })
 
   it('does not prompt for a URL until studio is active', () => {
@@ -278,6 +276,6 @@ describe('studio functionality', () => {
 
     cy.findByTestId('studio-header-studio-button').click()
 
-    cy.location().its('hash').and('not.contain', 'suiteId=').and('not.contain', 'studio=').and('not.contain', 'entrySource=')
+    cy.location().its('hash').should('not.contain', 'suiteId=').and('not.contain', 'studio=').and('not.contain', 'entrySource=')
   })
 })

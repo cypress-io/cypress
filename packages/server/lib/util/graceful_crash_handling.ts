@@ -85,7 +85,7 @@ export const patchRunResultsAfterCrash = (
   }
 }
 
-const defaultStats = (error: Error): BaseReporterResults => {
+export const defaultStats = (error: Error): BaseReporterResults => {
   return {
     error: stripAnsi(error.message),
     stats: {
@@ -107,6 +107,8 @@ export class EarlyExitTerminator {
 
   private pendingRunnable: any
   private intermediateStats: ReporterResults | undefined
+
+  exitErrorType: string | undefined
 
   constructor () {
     this.terminator = Promise.withResolvers<BaseReporterResults>()
@@ -134,6 +136,8 @@ export class EarlyExitTerminator {
 
       return
     }
+
+    this.exitErrorType = error.type
 
     // eslint-disable-next-line no-console
     console.log('')

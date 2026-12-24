@@ -3,13 +3,13 @@ export type MemoryLog = Record<string, number>
 
 // Parse a cgroup `memory.stat` file (lines of `key value`) into a numeric lookup.
 export const parseMemoryStat = (rawStats: string): Record<string, number> => {
-  return rawStats.split('\n').filter(Boolean).reduce((acc, line) => {
+  return rawStats.split('\n').filter(Boolean).reduce<Record<string, number>>((acc, line) => {
     const [key, value] = line.split(' ')
 
     acc[key] = Number(value)
 
     return acc
-  }, {} as Record<string, number>)
+  }, {})
 }
 
 // Returns the available memory in bytes: the total limit minus the working set

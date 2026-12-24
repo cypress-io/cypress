@@ -9,7 +9,7 @@ import { URL } from 'url'
 import { performance } from 'perf_hooks'
 
 import type { BrowserPreRequest, BrowserResponseReceived } from '@packages/proxy'
-import type { CDPClient, ProtocolManagerShape, WriteVideoFrame, AutomationMiddleware, AutomationCommands } from '@packages/types'
+import type { CDPClient, ProtocolManagerShape, WriteVideoFrame, AutomationMiddleware, AutomationCommands, RemoteAgentRequest, RemoteAutScriptConfig, RemoteNavigation } from '@packages/types'
 import type { Automation } from '../../automation'
 import type { CyCookie, CyCookieFilter } from '../../automation/cookie/util'
 import { cookieMatches } from '../../automation/cookie/util'
@@ -19,7 +19,7 @@ import { DEFAULT_NETWORK_ENABLE_OPTIONS } from './cri-client'
 import { CDPDisconnectedError } from './cri-errors'
 import { normalizeResourceType } from './normalize-resource-type'
 import { cdpKeyPress } from '../../automation/commands/key_press'
-import { AUT_FRAME_HEADER } from '../constants'
+import { AUT_FRAME_HEADER, getMetadataHeaderValue } from '../constants'
 
 import { toSupportedKey, AUT_FRAME_NAME_IDENTIFIER, isRunnerFrameName } from '@packages/types'
 
@@ -27,12 +27,34 @@ import { cdpGetUrl } from '../../automation/commands/get_url'
 import { cdpReloadFrame } from '../../automation/commands/reload_frame'
 import { cdpNavigateHistory } from '../../automation/commands/navigate_history'
 import { cdpGetFrameTitle } from '../../automation/commands/get_frame_title'
+import { CdpRemoteAgent, CdpRemoteTabs, RemoteTabs, tabsNotSupported } from '../../automation/commands/remote_agent'
+import { RemoteVisit } from '../../automation/commands/remote_visit'
+import { RemotePageHooks } from '../../automation/commands/remote_page_hooks'
+import type { AutScripts } from '../../automation/commands/remote_visit'
+import { RemoteClock } from '../../automation/commands/remote_clock'
+import { answerRemoteDialog } from '../../automation/commands/remote_dialogs'
+import { REMOTE_STUB_BINDING, RemoteStubs, parseStubCall } from '../../automation/commands/remote_stubs'
+import { RemoteErrorReports, cdpUncaughtException } from '../../automation/commands/remote_errors'
+import { getRemoteAutScript, callRemoteAut } from '../../automation/commands/remote_aut_script'
+import { evaluateInFrameContext } from '../../automation/helpers/evaluate_in_frame_context'
+import type { CdpTab } from '../../automation/commands/remote_agent'
 
 export type CdpCommand = keyof ProtocolMapping.Commands
 
 export type CdpEvent = keyof ProtocolMapping.Events
 
+// CDPConnection rebroadcasts every event under `${method}.${sessionId}` as well
+// as its bare name, and the per-session form is not in ProtocolMapping. NoInfer
+// because T would otherwise be inferred as the part before the first dot.
+export type CdpEventName<T extends CdpEvent> = T | `${NoInfer<T>}.${string}`
+
+const debug = debugModule('cypress:server:browsers:cdp_automation')
 const debugVerbose = debugModule('cypress-verbose:server:browsers:cdp_automation')
+
+// `cookies` is left out because Network.clearBrowserCookies clears every
+// cookie at once, and `file_systems` because it is very slow to clear:
+// https://github.com/cypress-io/cypress/pull/32703
+const RESET_STORAGE_TYPES = 'indexeddb,local_storage,shader_cache,service_workers,cache_storage,interest_groups,shared_storage'
 
 export function screencastOpts (everyNthFrame = Number(process.env.CYPRESS_EVERY_NTH_FRAME || 5)): Protocol.Page.StartScreencastRequest {
   return {
@@ -43,9 +65,9 @@ export function screencastOpts (everyNthFrame = Number(process.env.CYPRESS_EVERY
 
 export type SendDebuggerCommand = <T extends CdpCommand>(message: T, data?: ProtocolMapping.Commands[T]['paramsType'][0], sessionId?: string) => Promise<ProtocolMapping.Commands[T]['returnType']>
 
-export type OnFn = <T extends CdpEvent>(eventName: T, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => void
+export type OnFn = <T extends CdpEvent>(eventName: CdpEventName<T>, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => void
 
-export type OffFn = <T extends CdpEvent>(eventName: T, cb: (data: any) => void) => void
+export type OffFn = <T extends CdpEvent>(eventName: CdpEventName<T>, cb: (data: any) => void) => void
 
 type SendCloseCommand = (shouldKeepTabOpen: boolean) => Promise<any> | void
 interface HasFrame {
@@ -79,8 +101,16 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private autFrameNavigatedListener: ((url: string) => void) | undefined
   private cachedDataUrlRequestIds: Set<string> = new Set()
   private executionContexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription> = new Map()
+  private remoteAgent: CdpRemoteAgent
+  private remoteTabs: RemoteTabs | undefined
+  private remoteVisit: RemoteVisit
+  private remotePageHooks: RemotePageHooks
+  private remoteClock: RemoteClock
+  private remoteStubs: RemoteStubs
+  private remoteErrors: RemoteErrorReports
+  private evaluateInAut: (expression: string) => Promise<unknown>
 
-  private constructor (private sendDebuggerCommandFn: SendDebuggerCommand, private onFn: OnFn, private offFn: OffFn, private sendCloseCommandFn: SendCloseCommand, private automation: Automation, private focusTabOnScreenshot: boolean = false, private isHeadless: boolean = false) {
+  private constructor (private sendDebuggerCommandFn: SendDebuggerCommand, private onFn: OnFn, private offFn: OffFn, private sendCloseCommandFn: SendCloseCommand, private automation: Automation, private focusTabOnScreenshot: boolean = false, private bringsPageToFront: boolean = false, private storageOrigins: Set<string> = new Set()) {
     onFn('Network.requestWillBeSent', this.onNetworkRequestWillBeSent)
     onFn('Network.responseReceived', this.onResponseReceived)
     onFn('Network.requestServedFromCache', this.onRequestServedFromCache)
@@ -94,6 +124,54 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     this.on = onFn
     this.off = offFn
     this.send = sendDebuggerCommandFn
+    this.remoteAgent = new CdpRemoteAgent(sendDebuggerCommandFn, this.executionContexts)
+    // registered on first use, since the binding is a global on every page of the target
+    let stubBinding: Promise<unknown> | undefined
+    const addStubBinding = () => stubBinding ??= sendDebuggerCommandFn('Runtime.addBinding', { name: REMOTE_STUB_BINDING })
+
+    this.remoteStubs = new RemoteStubs({
+      addPreloadScript: async (source) => {
+        await addStubBinding()
+
+        const { identifier } = await sendDebuggerCommandFn('Page.addScriptToEvaluateOnNewDocument', { source: `(${source})(window.${REMOTE_STUB_BINDING})` })
+
+        return () => sendDebuggerCommandFn('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+      },
+      callInAut: async (source) => {
+        await addStubBinding()
+
+        const { result, exceptionDetails } = await evaluateInFrameContext(`(${source})(window.${REMOTE_STUB_BINDING})`, sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame())
+
+        if (exceptionDetails) {
+          throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
+        }
+
+        return result.value
+      },
+    })
+
+    const autScripts: AutScripts = {
+      addPreloadScript: async (source) => {
+        const { identifier } = await sendDebuggerCommandFn('Page.addScriptToEvaluateOnNewDocument', { source })
+
+        return () => sendDebuggerCommandFn('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+      },
+      evaluateInAut: async (expression, options) => {
+        const { result, exceptionDetails } = await evaluateInFrameContext(expression, sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame(), options)
+
+        if (exceptionDetails) {
+          throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
+        }
+
+        return result.value
+      },
+    }
+
+    this.remoteVisit = new RemoteVisit(autScripts)
+    this.remotePageHooks = new RemotePageHooks(autScripts)
+    this.remoteClock = new RemoteClock(autScripts)
+    this.remoteErrors = new RemoteErrorReports(autScripts.evaluateInAut)
+    this.evaluateInAut = autScripts.evaluateInAut
   }
 
   async startVideoRecording (writeVideoFrame: WriteVideoFrame, screencastOpts) {
@@ -113,8 +191,56 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     await this.sendDebuggerCommandFn('Page.startScreencast', screencastOpts)
   }
 
-  static async create (sendDebuggerCommandFn: SendDebuggerCommand, onFn: OnFn, offFn: OffFn, sendCloseCommandFn: SendCloseCommand, automation: Automation, protocolManager?: ProtocolManagerShape, focusTabOnScreenshot: boolean = false, isHeadless?: boolean): Promise<CdpAutomation> {
-    const cdpAutomation = new CdpAutomation(sendDebuggerCommandFn, onFn, offFn, sendCloseCommandFn, automation, focusTabOnScreenshot, isHeadless)
+  // only the experimental driver adds the script, so these stay off for the legacy driver
+  async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    this.onFn('Network.requestWillBeSent', this.onAutDocumentRequest)
+    this.onFn('Runtime.exceptionThrown', this.onExceptionThrown)
+    this.onFn('Page.javascriptDialogOpening', this.onJavascriptDialogOpening)
+    this.onFn('Runtime.bindingCalled', this.onBindingCalled)
+    this.onFn('Page.frameStoppedLoading', this.onFrameStoppedLoading)
+    this.onFn('Page.navigatedWithinDocument', this.onNavigatedWithinDocument)
+
+    await this.send('Page.addScriptToEvaluateOnNewDocument', { source: await getRemoteAutScript(config, { reportErrors: false }) })
+
+    await this.remoteAgent.preload()
+  }
+
+  useRemoteTabs (getTabs: () => CdpTab[]) {
+    const cdpTabs = new CdpRemoteTabs(getTabs)
+
+    this.remoteTabs = new RemoteTabs(() => cdpTabs.list())
+  }
+
+  /**
+   * Writes a frame of what the page shows right now. The screencast only sends a frame when the
+   * page repaints, so a page that has stopped changing may never send one of its final state.
+   */
+  async writeCurrentVideoFrame (writeVideoFrame: WriteVideoFrame) {
+    await this.focusTabForScreenshot()
+
+    const { data } = await this.sendDebuggerCommandFn('Page.captureScreenshot', { format: 'jpeg' })
+
+    writeVideoFrame(Buffer.from(data, 'base64'))
+  }
+
+  private async focusTabForScreenshot () {
+    if (!this.focusTabOnScreenshot) return
+
+    try {
+      await this.activateMainTab()
+    } catch (e) {
+      debugVerbose('Error while attempting to activate main tab: %o', e)
+    }
+  }
+
+  /**
+   * @param storageOrigins the origins the browser has sent requests to since
+   * the last `reset:browser:state`. Pass the same set to every instance created
+   * for one browser, so a reset clears origins that an earlier tab's instance
+   * recorded.
+   */
+  static async create (sendDebuggerCommandFn: SendDebuggerCommand, onFn: OnFn, offFn: OffFn, sendCloseCommandFn: SendCloseCommand, automation: Automation, protocolManager?: ProtocolManagerShape, focusTabOnScreenshot: boolean = false, bringsPageToFront?: boolean, storageOrigins?: Set<string>): Promise<CdpAutomation> {
+    const cdpAutomation = new CdpAutomation(sendDebuggerCommandFn, onFn, offFn, sendCloseCommandFn, automation, focusTabOnScreenshot, bringsPageToFront, storageOrigins)
 
     await sendDebuggerCommandFn('Network.enable', protocolManager?.networkEnableOptions ?? DEFAULT_NETWORK_ENABLE_OPTIONS)
 
@@ -140,7 +266,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         })
       })()`
 
-    if (this.isHeadless) {
+    if (this.bringsPageToFront) {
       debugVerbose('Headless, so bringing page to front instead of negotiating with extension')
       await this.sendDebuggerCommandFn('Page.bringToFront')
     } else {
@@ -160,7 +286,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         // If rejected due to timeout, fall back to bringing the main tab to focus -
         // this will steal window focus, so it is a last resort. If any other error
         // was thrown, re-throw as it was unexpected.
-        if ((e as Error).message === ActivationTimeoutMessage) {
+        if (e instanceof Error && e.message === ActivationTimeoutMessage) {
           await this.sendDebuggerCommandFn('Page.bringToFront')
         } else {
           throw e
@@ -184,6 +310,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       return
     }
 
+    this.recordStorageOrigin(url)
+
     // Firefox: https://searchfox.org/mozilla-central/rev/98a9257ca2847fad9a19631ac76199474516b31e/remote/cdp/domains/parent/Network.jsm#397
     // Firefox lacks support for urlFragment and initiator, two nice-to-haves
     const browserPreRequest: BrowserPreRequest = {
@@ -203,6 +331,53 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     }
 
     await this.automation.onBrowserPreRequest?.(browserPreRequest)
+  }
+
+  private recordStorageOrigin (url: string) {
+    try {
+      const { protocol, origin } = new URL(url)
+
+      if (protocol === 'http:' || protocol === 'https:') {
+        this.storageOrigins.add(origin)
+      }
+    } catch {
+      // not a parseable URL, so it has no origin that could hold storage
+    }
+  }
+
+  // Chrome rejects `origin: '*'` from version 158 on, so each origin the
+  // browser has requested is cleared by name. Every clear runs even when one
+  // fails, and any failure is then thrown: a spec that starts with the last
+  // spec's data fails in ways that are hard to trace back to this. An origin
+  // that failed is kept for the next reset.
+  private async resetBrowserState () {
+    const origins = [...this.storageOrigins]
+
+    this.storageOrigins.clear()
+
+    debug('resetting browser state for origins %o', origins)
+
+    const clears: [string, Promise<unknown>][] = [
+      ['Network.clearBrowserCookies', this.sendDebuggerCommandFn('Network.clearBrowserCookies')],
+      ['Network.clearBrowserCache', this.sendDebuggerCommandFn('Network.clearBrowserCache')],
+      ...origins.map((origin): [string, Promise<unknown>] => {
+        return [`Storage.clearDataForOrigin for ${origin}`, this.sendDebuggerCommandFn('Storage.clearDataForOrigin', { origin, storageTypes: RESET_STORAGE_TYPES })
+        .catch((err) => {
+          this.storageOrigins.add(origin)
+          throw err
+        })]
+      }),
+    ]
+
+    const results = await Promise.allSettled(clears.map(([, clear]) => clear))
+
+    const failures = results.flatMap((result, i) => {
+      return result.status === 'rejected' ? [`${clears[i][0]}: ${result.reason?.message ?? result.reason}`] : []
+    })
+
+    if (failures.length) {
+      throw new Error(`Cypress could not clear the browser's state before the next spec:\n\n${failures.join('\n')}`)
+    }
   }
 
   private onRequestServedFromCache = (params: Protocol.Network.RequestServedFromCacheEvent) => {
@@ -237,7 +412,9 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       headers: params.response.headers,
     }
 
-    this.automation.onRequestEvent?.('response:received', browserResponseReceived)
+    this.automation.onRequestEvent?.('response:received', browserResponseReceived)?.catch((error) => {
+      debugVerbose('error handling response:received %o', { requestId: params.requestId, error })
+    })
   }
 
   private onServiceWorkerRegistrationUpdated = (params: Protocol.ServiceWorker.WorkerRegistrationUpdatedEvent) => {
@@ -251,6 +428,72 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private onExecutionContextCreated = (event: Protocol.Runtime.ExecutionContextCreatedEvent) => {
     debugVerbose('new execution context:', event)
     this.executionContexts.set(event.context.id, event.context)
+  }
+
+  private isAutMainWorld = async (executionContextId: Protocol.Runtime.ExecutionContextId) => {
+    const context = this.executionContexts.get(executionContextId)
+
+    return !!context?.auxData?.isDefault && this._isAUTFrame(context.auxData.frameId)
+  }
+
+  // the experimental driver can't listen for errors in a cross-origin AUT, so it learns of them here
+  private onExceptionThrown = (event: Protocol.Runtime.ExceptionThrownEvent) => this.remoteErrors.report(this.reportException(event))
+
+  private reportException = async ({ exceptionDetails }: Protocol.Runtime.ExceptionThrownEvent) => {
+    try {
+      if (!exceptionDetails.executionContextId || !(await this.isAutMainWorld(exceptionDetails.executionContextId))) {
+        return
+      }
+
+      await this.automation.push('remote:uncaught:exception', await cdpUncaughtException(this.sendDebuggerCommandFn, exceptionDetails))
+    } catch (err) {
+      debugVerbose('failed to report AUT exception: %s', err?.message)
+    }
+  }
+
+  private onBindingCalled = async ({ name, payload, executionContextId }: Protocol.Runtime.BindingCalledEvent) => {
+    if (name !== REMOTE_STUB_BINDING) {
+      return
+    }
+
+    try {
+      if (await this.isAutMainWorld(executionContextId)) {
+        await this.automation.push('remote:stub:call', parseStubCall(payload))
+      }
+    } catch (err) {
+      debugVerbose('failed to report a stub call: %s', err?.message)
+    }
+  }
+
+  private onJavascriptDialogOpening = async ({ type, message }: Protocol.Page.JavascriptDialogOpeningEvent) => {
+    try {
+      await answerRemoteDialog(this.automation, type, message, (accept) => this.sendDebuggerCommandFn('Page.handleJavaScriptDialog', { accept }))
+    } catch (err) {
+      debugVerbose('failed to report dialog: %s', err?.message)
+    }
+  }
+
+  private pushAutNavigation = async (frameId: string, navigation: RemoteNavigation) => {
+    try {
+      if (await this._isAUTFrame(frameId)) {
+        await this.automation.push('remote:navigation', navigation)
+      }
+    } catch (err) {
+      debugVerbose('failed to report AUT navigation: %s', err?.message)
+    }
+  }
+
+  // a document request that starts its own loader is a cross-document navigation
+  private onAutDocumentRequest = async ({ type, frameId, requestId, loaderId }: Protocol.Network.RequestWillBeSentEvent) => {
+    if (type === 'Document' && frameId && requestId === loaderId) {
+      await this.pushAutNavigation(frameId, { event: 'started' })
+    }
+  }
+
+  private onFrameStoppedLoading = ({ frameId }: Protocol.Page.FrameStoppedLoadingEvent) => this.pushAutNavigation(frameId, { event: 'stopped' })
+
+  private onNavigatedWithinDocument = ({ frameId, navigationType }: Protocol.Page.NavigatedWithinDocumentEvent) => {
+    return this.pushAutNavigation(frameId, { event: 'withinDocument', source: navigationType === 'fragment' ? 'hashchange' : 'history' })
   }
 
   private onExecutionContextDestroyed = (event: Protocol.Runtime.ExecutionContextDestroyedEvent) => {
@@ -355,11 +598,11 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private _findAutFrame = (frameTree: HasFrame | undefined): HasFrame | undefined => {
     const isAutName = (item: HasFrame) => !!item.frame?.name?.startsWith(AUT_FRAME_NAME_IDENTIFIER)
 
-    let frame = _.find(frameTree?.childFrames || [], isAutName) as HasFrame | undefined
+    let frame = frameTree?.childFrames?.find(isAutName)
 
     // Cy-in-cy nests the real AUT under the outer AUT frame
     if (process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF && frame) {
-      frame = _.find(frame.childFrames || [], isAutName) as HasFrame | undefined
+      frame = frame.childFrames?.find(isAutName)
     }
 
     if (frame) {
@@ -441,9 +684,9 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         // that the runner does not name itself
         debugVerbose('could not identify AUT frame, falling back to the first non-runner child frame %o', { childFrameNames: frameTree?.childFrames?.map((item) => item.frame?.name) })
 
-        frame = _.find(frameTree?.childFrames || [], (item: HasFrame) => {
+        frame = frameTree?.childFrames?.find((item) => {
           return !isRunnerFrameName(item.frame?.name)
-        }) as HasFrame | undefined
+        })
 
         if (!frame) {
           throw new Error('Could not find AUT frame')
@@ -454,7 +697,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     } catch (err) {
       debugVerbose('failed to get aut frame:', err.stack)
 
-      throw new Error('Could not find AUT frame')
+      throw new Error('Could not find AUT frame', { cause: err })
     }
   }
 
@@ -475,7 +718,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
         return this._continueRequest(client, params, {
           name: AUT_FRAME_HEADER,
-          value: 'true',
+          value: getMetadataHeaderValue(),
         })
       }
 
@@ -530,7 +773,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
 
       case 'add:cookies':
-        setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie)) as Protocol.Network.SetCookieRequest[]
+        setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie))
 
         return this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
 
@@ -557,9 +800,10 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
 
       case 'clear:cookies': {
+        const filters: CyCookieFilter[] = data
         const clearedCookies: CyCookie[] = []
 
-        for (const cookie of data as CyCookieFilter[]) {
+        for (const cookie of filters) {
           // resolve with the value of the removed cookie
           // also, getting the cookie via CDP first will ensure that we send a cookie `domain` to CDP
           // that matches the cookie domain that is really stored
@@ -585,31 +829,20 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       case 'take:screenshot': {
         debugVerbose('capturing screenshot')
 
-        if (this.focusTabOnScreenshot) {
-          try {
-            await this.activateMainTab()
-          } catch (e) {
-            debugVerbose('Error while attempting to activate main tab: %o', e)
-          }
-        }
+        await this.focusTabForScreenshot()
 
         let screenshot: Protocol.Page.CaptureScreenshotResponse
 
         try {
           screenshot = await this.sendDebuggerCommandFn('Page.captureScreenshot', { format: 'png' })
         } catch (err) {
-          throw new Error(`The browser responded with an error when Cypress attempted to take a screenshot.\n\nDetails:\n${err.message}`)
+          throw new Error(`The browser responded with an error when Cypress attempted to take a screenshot.\n\nDetails:\n${err.message}`, { cause: err })
         }
 
         return `data:image/png;base64,${screenshot.data}`
       }
       case 'reset:browser:state':
-        return Promise.all([
-          // Note that we are omitting `file_systems` as it is very non-performant to clear:
-          // https://github.com/cypress-io/cypress/pull/32703
-          this.sendDebuggerCommandFn('Storage.clearDataForOrigin', { origin: '*', storageTypes: 'cookies,indexeddb,local_storage,shader_cache,service_workers,cache_storage,interest_groups,shared_storage' }),
-          this.sendDebuggerCommandFn('Network.clearBrowserCache'),
-        ])
+        return this.resetBrowserState()
       case 'reset:browser:tabs:for:next:spec':
         return this.sendCloseCommandFn(data.shouldKeepTabOpen)
       case 'focus:browser:window':
@@ -628,6 +861,43 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         return cdpNavigateHistory(this.sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame(), data.historyNumber)
       case 'get:aut:title':
         return cdpGetFrameTitle(this.sendDebuggerCommandFn, this.executionContexts, await this._getAutFrame())
+      case 'remote:agent':
+      {
+        const request: RemoteAgentRequest = data
+        const callInAut = async () => this.remoteAgent.call(await this._getAutFrame(), request)
+
+        if (!this.remoteTabs) {
+          return request.tab ? tabsNotSupported('Electron') : callInAut()
+        }
+
+        return this.remoteTabs.call(request, callInAut)
+      }
+      case 'remote:stub:add':
+        return this.remoteStubs.add(data)
+      case 'remote:stub:update':
+        return this.remoteStubs.update(data)
+      case 'remote:stubs:reset':
+        return this.remoteStubs.reset()
+      case 'remote:clock:install':
+        return this.remoteClock.install(data)
+      case 'remote:clock:tick':
+        return this.remoteClock.tick(data)
+      case 'remote:clock:set:system:time':
+        return this.remoteClock.setSystemTime(data)
+      case 'remote:clock:restore':
+        return this.remoteClock.restore()
+      case 'remote:errors:flush':
+        return this.remoteErrors.flush()
+      case 'remote:aut:call':
+        return callRemoteAut(this.evaluateInAut, data)
+      case 'remote:visit:before:load':
+        return this.remoteVisit.beforeLoad(data)
+      case 'remote:visit:on:load':
+        return this.remoteVisit.onLoad(data)
+      case 'remote:page:hooks:before:load':
+        return this.remotePageHooks.setBeforeLoad(data.hooks)
+      case 'remote:page:hooks:on:load':
+        return this.remotePageHooks.onLoad(data.hooks)
       default:
         throw new Error(`No automation handler registered for: '${message}'`)
     }

@@ -1,7 +1,10 @@
 import { tapManagerDataSource } from './tap-manager-data-source'
 import { useSnapshotStore } from '../runner/snapshot-store'
+import { useAutStore } from '../store'
 import type { AutIframe } from '../runner/aut-iframe'
+import { IframeModel } from '../runner/iframe-model'
 import type { AutSnapshot } from '../runner/iframe-model'
+import { createEventManager } from '../../cypress/component/support/ctSupport'
 
 describe('tap/tap-manager-data-source', () => {
   describe('getRunner', () => {
@@ -88,6 +91,59 @@ describe('tap/tap-manager-data-source', () => {
       useSnapshotStore().pinSnapshot({ ...PINNED_PROPS, id: undefined, testId: undefined })
 
       expect(tapManagerDataSource.getPinnedSnapshot()).to.eq(undefined)
+    })
+  })
+
+  // Read against the real AUT store, which the event manager fills as the spec loads
+  describe('getScriptError and getSpecLoadError', () => {
+    const LOAD_ERROR = 'TypeError: Failed to fetch dynamically imported module: http://localhost:8080/src/Bad.cy.jsx'
+
+    it('report nothing for a spec that built and loaded', () => {
+      expect(tapManagerDataSource.getScriptError()).to.eq(undefined)
+      expect(tapManagerDataSource.getScriptErrorTime()).to.eq(undefined)
+      expect(tapManagerDataSource.getSpecLoadError()).to.eq(undefined)
+    })
+
+    it('report a build failure the app shows over the AUT as the script error alone', () => {
+      useAutStore().setScriptError({ type: 'BUNDLE_ERROR', error: 'Error: Webpack Compilation Error' })
+
+      expect(tapManagerDataSource.getScriptError()).to.eq('Error: Webpack Compilation Error')
+      expect(Date.parse(String(tapManagerDataSource.getScriptErrorTime())), 'when the failure was reported').to.be.closeTo(Date.now(), 5_000)
+      expect(tapManagerDataSource.getSpecLoadError()).to.eq(undefined)
+    })
+
+    it('report a spec that threw while loading, which still has a run, as the load error alone', () => {
+      useAutStore().setSpecLoadError(LOAD_ERROR)
+
+      expect(tapManagerDataSource.getSpecLoadError()).to.eq(LOAD_ERROR)
+      expect(tapManagerDataSource.getScriptError()).to.eq(undefined)
+    })
+  })
+
+  describe('unpinSnapshot', () => {
+    let originalGetEventManager: typeof window.getEventManager
+
+    beforeEach(() => {
+      originalGetEventManager = window.getEventManager
+    })
+
+    afterEach(() => {
+      window.getEventManager = originalGetEventManager
+    })
+
+    it('answers once the app has put the live page back', async () => {
+      const liveDom = { name: 'live', body: { get: () => 'LIVE-BODY' }, htmlAttrs: {} }
+      const eventManager = createEventManager()
+      const restoreDom = cy.stub()
+      const model = new IframeModel(cy.stub().returns(liveDom), restoreDom, cy.stub(), () => true, eventManager, () => false)
+
+      model.listen()
+      window.getEventManager = (() => eventManager) as unknown as typeof window.getEventManager
+
+      eventManager.localBus.emit('pin:snapshot', { id: 'log-2', testId: 'r2', snapshots: [{ name: 'before' }, { name: 'after' }] } as unknown as AutSnapshot)
+      await tapManagerDataSource.unpinSnapshot()
+
+      expect(restoreDom).to.have.been.calledWith(liveDom)
     })
   })
 })

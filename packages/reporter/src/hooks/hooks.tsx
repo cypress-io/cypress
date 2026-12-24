@@ -25,13 +25,13 @@ const HookHeader = ({ model, number }: HookHeaderProps) => (
 interface HookComponentProps {
   model: HookModel
   showNumber: boolean
-  scrollIntoView: Function
+  scrollIntoView: () => void
 }
 
 const Hook: React.FC<HookComponentProps> = observer(({ model, showNumber, scrollIntoView }: HookComponentProps) => (
   <li className={cs('hook-item', { 'hook-failed': model.failed })}>
     <Collapsible
-      header={
+      header={(
         <>
           <HookHeader model={model} number={showNumber ? model.hookNumber : undefined} />
           {model.invocationDetails && Cypress.testingType !== 'component' && (
@@ -40,7 +40,7 @@ const Hook: React.FC<HookComponentProps> = observer(({ model, showNumber, scroll
             </span>
           )}
         </>
-      }
+      )}
       headerClass='hook-header'
       isOpen
     >
@@ -62,7 +62,7 @@ interface HooksModel {
 interface HooksProps {
   state?: AppState
   model: HooksModel
-  scrollIntoView: Function
+  scrollIntoView: () => void
 }
 
 const Hooks: React.FC<HooksProps> = observer(({ state = appState, model, scrollIntoView }: HooksProps) => (

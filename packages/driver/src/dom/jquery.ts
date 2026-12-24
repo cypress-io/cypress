@@ -7,7 +7,7 @@ function wrap (obj) {
 }
 
 const query = (selector, context) => {
-  // @ts-ignore
+  // @ts-expect-error - $.fn.init is not declared in the jQuery types
   return new $.fn.init(selector, context)
 }
 
@@ -25,9 +25,13 @@ export const isJquery = (obj: any): obj is JQuery<any> => {
   let hasJqueryProperty = false
 
   try {
-    // chai will throw if trying to access jquery on an assertion
     hasJqueryProperty = obj && ('jquery' in obj || obj.jquery)
-  } catch (e) {} // eslint-disable-line no-empty
+  } catch (e) {
+    // `in` throws a TypeError on a primitive such as a string and a
+    // SecurityError on a cross-origin window, and a chai assertion's proxy
+    // throws on the unknown `jquery` property. None of these is a jQuery
+    // object.
+  }
 
   // does it have the jquery property and does this
   // instance have a constructor with a jquery property

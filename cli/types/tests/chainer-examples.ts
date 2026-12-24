@@ -11,6 +11,7 @@ cy.wrap(6).should('be.at.least', 5)
 cy.wrap(4).should('be.below', 5)
 
 function argsTest () {
+  // eslint-disable-next-line prefer-rest-params -- `be.arguments` asserts on an arguments object
   cy.wrap(arguments).should('be.arguments')
 }
 
@@ -45,17 +46,26 @@ cy.wrap(undefined).should('be.undefined')
 
 cy.wrap(6).should('be.within', 5, 10)
 
-namespace ChangeSingleParam {
+;
+
+() => {
   let dots = ''
-  function addDot () { dots += '.' }
-  function getDots () { return dots }
+
+  function addDot () {
+    dots += '.'
+  }
+  function getDots () {
+    return dots
+  }
   cy.wrap(addDot).should('change', getDots)
 }
 
 () => {
   const myObj = { dots: '' }
 
-  function addDot () { myObj.dots += '.' }
+  function addDot () {
+    myObj.dots += '.'
+  }
   cy.wrap(addDot).should('change', myObj, 'dots')
 }
 
@@ -66,15 +76,21 @@ cy.wrap('tester').should('contain', 'test')
 () => {
   let val = 1
 
-  function subtractTwo () { val -= 2 }
-  function getVal () { return val }
+  function subtractTwo () {
+    val -= 2
+  }
+  function getVal () {
+    return val
+  }
   cy.wrap(subtractTwo).should('decrease', getVal)
 }
 
 () => {
   const myObj = { val: 1 }
 
-  function subtractTwo () { myObj.val -= 2 }
+  function subtractTwo () {
+    myObj.val -= 2
+  }
   cy.wrap(subtractTwo).should('decrease', myObj, 'val')
 }
 
@@ -176,8 +192,12 @@ cy.wrap([1, 2, 3]).should('include.members', [1, 2])
 () => {
   let val = 1
 
-  function addTwo () { val += 2 }
-  function getVal () { return val }
+  function addTwo () {
+    val += 2
+  }
+  function getVal () {
+    return val
+  }
   cy.wrap(addTwo).should('increase', getVal)
 
   const myObj = { val: 1 }
@@ -201,14 +221,18 @@ cy.wrap(1).should('satisfy', (num) => num > 0)
 ;
 
 () => {
-  function badFn () { throw new TypeError('Illegal salmon!') }
+  function badFn () {
+    throw new TypeError('Illegal salmon!')
+  }
   cy.wrap(badFn).should('throw')
   cy.wrap(badFn).should('throw', 'salmon')
   cy.wrap(badFn).should('throw', /salmon/)
 }
 
 () => {
-  function badFn () { throw new TypeError('Illegal salmon!') }
+  function badFn () {
+    throw new TypeError('Illegal salmon!')
+  }
   cy.wrap(badFn).should('throw', TypeError)
   cy.wrap(badFn).should('throw', TypeError, /salmon/)
 }
@@ -265,15 +289,21 @@ cy.wrap('cypress').should('not.be.NaN')
 () => {
   let dots = ''
 
-  function addDot () { dots += '.' }
-  function getDots () { return dots }
+  function addDot () {
+    dots += '.'
+  }
+  function getDots () {
+    return dots
+  }
   cy.wrap(() => {}).should('not.change', getDots)
 }
 
 () => {
   const myObj = { dots: '' }
 
-  function addDot () { myObj.dots += '.' }
+  function addDot () {
+    myObj.dots += '.'
+  }
   cy.wrap(() => {}).should('not.change', myObj, 'dots')
 }
 
@@ -284,15 +314,21 @@ cy.wrap('tester').should('not.contain', 'foo')
 () => {
   let val = 1
 
-  function subtractTwo () { val -= 2 }
-  function getVal () { return val }
+  function subtractTwo () {
+    val -= 2
+  }
+  function getVal () {
+    return val
+  }
   cy.wrap(() => {}).should('not.decrease', getVal)
 }
 
 () => {
   const myObj = { val: 1 }
 
-  function subtractTwo () { myObj.val -= 2 }
+  function subtractTwo () {
+    myObj.val -= 2
+  }
   cy.wrap(() => {}).should('not.decrease', myObj, 'val')
 }
 
@@ -351,8 +387,12 @@ cy.wrap('foobar').should('not.include', 'baz')
 () => {
   let val = 1
 
-  function addTwo () { val += 2 }
-  function getVal () { return val }
+  function addTwo () {
+    val += 2
+  }
+  function getVal () {
+    return val
+  }
   cy.wrap(() => {}).should('not.increase', getVal)
 }
 
@@ -372,14 +412,18 @@ cy.wrap(1).should('not.satisfy', (num) => num < 0)
 ;
 
 () => {
-  function badFn () { console.log('Illegal salmon!') }
+  function badFn () {
+    console.log('Illegal salmon!')
+  }
   cy.wrap(badFn).should('not.throw')
   cy.wrap(badFn).should('not.throw', 'salmon')
   cy.wrap(badFn).should('not.throw', /salmon/)
 }
 
 () => {
-  function badFn () { console.log('Illegal salmon!') }
+  function badFn () {
+    console.log('Illegal salmon!')
+  }
   cy.wrap(badFn).should('not.throw')
   cy.wrap(badFn).should('not.throw', 'salmon')
   cy.wrap(badFn).should('not.throw', /salmon/)
@@ -515,6 +559,9 @@ cy.get('foo').click({
 
 cy.get('foo').rightclick()
 cy.get('foo').dblclick()
+cy.get('li').dblclick({ multiple: false })
+cy.get('li').dblclick('topRight', { multiple: false })
+cy.get('li').dblclick(15, 40, { multiple: false })
 
 // cy.$$() is not jQuery(). It only queries.
 // $ExpectError

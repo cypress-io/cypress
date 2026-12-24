@@ -21,15 +21,15 @@ const manifest = (v: 'v2' | 'v3') => {
 }
 
 const buildAppV2 = async () => {
-  await execAsync('yarn build:v2')
+  await execAsync('npm run build:v2')
 }
 
 const buildAppV3 = async () => {
-  await execAsync('yarn build:v3')
+  await execAsync('npm run build:v3')
 }
 
 const buildLib = async () => {
-  await execAsync('yarn build:lib')
+  await execAsync('npm run build:lib')
 }
 
 const html = () => {

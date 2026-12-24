@@ -56,8 +56,8 @@ export function useTreeExpansionCache (
 
   // Each write is a read-modify-write of the project's state.json on the server, so collapsing
   // several directories in a row is coalesced into a single save.
-  debouncedWatch(persisted, (value) => {
-    setTreeExpansionCache.executeMutation({ value: JSON.stringify({ specsListTreeExpansion: toPersistedState(value, specs()) }) })
+  debouncedWatch(persisted, async (value) => {
+    await setTreeExpansionCache.executeMutation({ value: JSON.stringify({ specsListTreeExpansion: toPersistedState(value, specs()) }) })
   }, { deep: true, debounce })
 
   // A filtered tree ignores the persisted state so that every match stays visible. Toggles made

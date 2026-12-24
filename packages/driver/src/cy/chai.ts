@@ -1,4 +1,3 @@
-/* eslint-disable prefer-rest-params */
 // tests in driver/cypress/integration/commands/assertions_spec.js
 
 import _ from 'lodash'
@@ -13,25 +12,12 @@ import $errUtils from '../cypress/error_utils'
 import $stackUtils from '../cypress/stack_utils'
 import $chaiJquery from '../cypress/chai_jquery'
 import * as chaiInspect from './chai/inspect'
+import { escapeMarkdown, formatMessageTemplate, removeOrKeepSingleQuotesBetweenStars } from './chai/message_format'
 import type { StateFunc } from '../cypress/state'
 import type { $Cy } from '../cypress/cy'
+import { isElementSnapshot } from './remote/element_snapshot'
+import { isLocator } from './remote/locators'
 
-// all words between single quotes
-const allPropertyWordsBetweenSingleQuotes = /('.*?')/g
-
-const allBetweenFourStars = /\*\*.*\*\*/
-const allNumberStrings = /'([0-9]+)'/g
-const allEmptyStrings = /''/g
-const allSingleQuotes = /'/g
-const allEscapedSingleQuotes = /\\'/g
-const allQuoteMarkers = /__quote__/g
-const allWordsBetweenCurlyBraces = /(#{.+?})/g
-const allQuadStars = /\*\*\*\*/g
-const leadingWhitespaces = /\*\*'\s*/g
-const trailingWhitespaces = /\s*'\*\*/g
-const whitespace = /\s/g
-const valueHasLeadingOrTrailingWhitespaces = /\*\*'\s+|\s+'\*\*/
-const imageMarkdown = /!\[.*?\]\(.*?\)/g
 const doubleslashRe = /\\\\/g
 const escapedDoubleslashRe = /__double_slash__/g
 
@@ -75,10 +61,13 @@ chai.use((chai, u) => {
       switch (method) {
         case 'visible':
           if (!negated) {
-            // add reason hidden unless we expect the element to be hidden
-            const reason = $dom.getReasonIsHidden(obj)
+            // add reason hidden unless we expect the element to be hidden. A remote
+            // element's reason comes from the agent, since the element is in the AUT.
+            const reason = isElementSnapshot(obj) ? obj.elements[0]?.hiddenReason : $dom.getReasonIsHidden(obj)
 
-            err.message += `\n\n${reason}`
+            if (reason) {
+              err.message += `\n\n${reason}`
+            }
           }
 
           break
@@ -111,11 +100,14 @@ chai.use((chai, u) => {
     // Firefox returns [object Window] but Chrome returns [object Object]
     // So, we try throwing an error and check the error message.
     try {
+      /* eslint-disable @typescript-eslint/no-unused-expressions -- the reads are the probe */
       val && val.document
       val && val.inspect
+      /* eslint-enable @typescript-eslint/no-unused-expressions */
     } catch (e: any) {
-      if (e.stack.indexOf('cross-origin') !== -1 || // chrome
-      e.message.indexOf('cross-origin') !== -1) { // firefox
+      // A getter can throw any value, not only an Error
+      if ((typeof e?.stack === 'string' && e.stack.includes('cross-origin')) || // chrome
+        (typeof e?.message === 'string' && e.message.includes('cross-origin'))) { // firefox
         return `[window]`
       }
     }
@@ -126,51 +118,13 @@ chai.use((chai, u) => {
   const escapeDoubleSlash = (str: string) => str.replace(doubleslashRe, '__double_slash__')
   const restoreDoubleSlash = (str: string) => str.replace(escapedDoubleslashRe, '\\\\')
 
-  // remove any single quotes between our **,
-  // except escaped quotes, empty strings and number strings.
-  const removeOrKeepSingleQuotesBetweenStars = (message) => {
-    // remove any single quotes between our **, preserving escaped quotes
-    // and if an empty string, put the quotes back
-    return message.replace(allBetweenFourStars, (match) => {
-      if (valueHasLeadingOrTrailingWhitespaces.test(match)) {
-        // Above we used \s+, but below we use \s*.
-        // It's because of the strings like '   love' that have empty spaces on one side only.
-        match = match
-        .replace(leadingWhitespaces, (match) => {
-          return match.replace(`**'`, '**__quote__')
-          .replace(whitespace, '&nbsp;')
-        })
-        .replace(trailingWhitespaces, (match) => {
-          return match.replace(`'**`, '__quote__**')
-          .replace(whitespace, '&nbsp;')
-        })
-      }
-
-      return match
-      .replace(allEscapedSingleQuotes, '__quote__') // preserve escaped quotes
-      .replace(allNumberStrings, '__quote__$1__quote__') // preserve number strings (e.g. '42')
-      .replace(allEmptyStrings, '__quote____quote__') // preserve empty strings (e.g. '')
-      .replace(allSingleQuotes, '')
-      .replace(allQuoteMarkers, '\'') // put escaped quotes back
-    })
-  }
-
-  const escapeMarkdown = (message) => {
-    return message.replace(imageMarkdown, '``$&``')
-  }
-
-  const replaceArgMessages = (args, str) => {
+  // Only the message templates (args[1] and args[2]) are rewritten. The
+  // expected and actual values (args[3] and args[4]) are user data, and
+  // rewriting them would change what the message displays.
+  const replaceArgMessages = (args: any[], str) => {
     return _.reduce(args, (memo: string[], value, index) => {
-      if (_.isString(value)) {
-        value = value
-        .replace(allWordsBetweenCurlyBraces, '**$1**')
-        .replace(allEscapedSingleQuotes, '__quote__')
-        .replace(allPropertyWordsBetweenSingleQuotes, '**$1**')
-        // when a value has ** in it, **** are sometimes created after the process above.
-        // remove them with this.
-        .replace(allQuadStars, '**')
-
-        memo.push(value)
+      if ((index === 1 || index === 2) && _.isString(value)) {
+        memo.push(formatMessageTemplate(value))
       } else {
         memo.push(value)
       }
@@ -244,21 +198,15 @@ chai.use((chai, u) => {
       }
 
       msg = msg || ''
-      msg = msg
-      .replace(/#\{this\}/g, () => {
-        return chaiUtils.objDisplay(val)
-      })
-      .replace(/#\{act\}/g, () => {
-        return chaiUtils.objDisplay(actual)
-      })
-      .replace(/#\{exp\}/g, () => {
-        return chaiUtils.objDisplay(expected)
+      // A single pass, so a tag inside an inserted value isn't substituted again
+      msg = msg.replace(/#\{(this|act|exp)\}/g, (_match, tag) => {
+        return chaiUtils.objDisplay(tag === 'this' ? val : tag === 'act' ? actual : expected)
       })
 
       return (flagMsg ? `${flagMsg}: ${msg}` : msg)
     }
 
-    // @ts-expect-error chai's getMessage has two overloads; we only override the (obj, args) one.
+    // @ts-expect-error - chai's getMessage has two overloads; we only override the (obj, args) one.
     chaiUtils.getMessage = function (assert, args) {
       const obj = assert._obj
 
@@ -266,6 +214,8 @@ chai.use((chai, u) => {
       if ($dom.isDom(obj)) {
         // replace object with our formatted one
         assert._obj = $dom.stringify(obj, 'short')
+      } else if (isElementSnapshot(obj)) {
+        assert._obj = obj.node
       }
 
       const msg = _origGetmessage.call(this, assert, args)
@@ -279,24 +229,39 @@ chai.use((chai, u) => {
     }
 
     chai.Assertion.overwriteMethod('match', (_super) => {
-      return (function (regExp) {
-        if (_.isRegExp(regExp) || $dom.isDom(this._obj)) {
-          return _super.apply(this, arguments)
+      return function (regExp, ...rest) {
+        if (_.isRegExp(regExp) || $dom.isDom(this._obj) || isElementSnapshot(this._obj)) {
+          return _super.call(this, regExp, ...rest)
         }
 
         const err = $errUtils.cypressErrByPath('chai.match_invalid_argument', { args: { regExp } })
 
         err.retry = false
         throw err
-      })
+      }
     })
 
+    // Whether `value` holds `text` as whole words, as the legacy driver's `[value~='text']` selector
+    // matches it: `Sign up` holds `up` and `Sign up` but not `Sig`
+    const hasWord = (value: string | undefined, text: string) => {
+      return value !== undefined && ` ${value.replace(/[\x20\t\r\n\f]+/g, ' ')} `.includes(` ${text} `)
+    }
+
     const containFn1 = (_super) => {
-      return (function (text) {
+      return function (text, ...rest) {
         let obj = this._obj
 
+        if (isElementSnapshot(obj)) {
+          return this.assert(
+            obj.elements.some((el) => el.text.includes(text) || (el.attributes.type === 'submit' && hasWord(el.attributes.value, text))),
+            'expected #{this} to contain #{exp}',
+            'expected #{this} not to contain #{exp}',
+            text,
+          )
+        }
+
         if (!($dom.isElement(obj))) {
-          return _super.apply(this, arguments)
+          return _super.call(this, text, ...rest)
         }
 
         const escText = escapeQuotes(
@@ -317,40 +282,41 @@ chai.use((chai, u) => {
           'expected #{this} not to contain #{exp}',
           text,
         )
-      })
+      }
     }
 
     const makeMethodChainable = (_super) => {
-      return (function () {
-        return _super.apply(this, arguments)
-      })
+      return function (...args) {
+        return _super.apply(this, args)
+      }
     }
 
-    // @ts-expect-error `makeMethodChainable` is necessary to make the method chainable but does not match the type definition.
+    // @ts-expect-error - `makeMethodChainable` is necessary to make the method chainable but does not match the type definition.
     chai.Assertion.overwriteChainableMethod('contain', containFn1, makeMethodChainable)
 
     chai.Assertion.overwriteChainableMethod('length',
       (_super) => {
-        return (function (length) {
+        return function (length, ...rest) {
           let obj = this._obj
+          const isRemote = isElementSnapshot(obj)
 
-          if (!($dom.isJquery(obj) || $dom.isElement(obj))) {
-            return _super.apply(this, arguments)
+          if (!($dom.isJquery(obj) || $dom.isElement(obj) || isRemote)) {
+            return _super.call(this, length, ...rest)
           }
 
           length = $utils.normalizeNumber(length)
 
           // filter out anything not currently in our document
           // Cast to JQuery since we've already checked isJquery || isElement above
-          const $obj = (obj as JQuery<any>)
+          const $obj = obj as JQuery<any>
 
-          if ($dom.isDetached($obj)) {
+          if (!isRemote && $dom.isDetached($obj)) {
             obj = (this._obj = $obj.filter((index, el) => {
               return $dom.isAttached(el)
             }))
           }
 
-          const node = $obj.length ? $dom.stringify($obj, 'short') : ($obj as any).selector
+          const node = isRemote ? obj.node : ($obj.length ? $dom.stringify($obj, 'short') : ($obj as any).selector)
 
           // if our length assertion fails we need to check to
           // ensure that the length argument is a finite number
@@ -358,8 +324,8 @@ chai.use((chai, u) => {
           try {
             return this.assert(
               obj.length === length,
-              `expected '${node}' to have a length of \#{exp} but got \#{act}`,
-              `expected '${node}' to not have a length of \#{exp}`,
+              `expected '${node}' to have a length of #{exp} but got #{act}`,
+              `expected '${node}' to not have a length of #{exp}`,
               length,
               obj.length,
             )
@@ -392,20 +358,50 @@ chai.use((chai, u) => {
             e2.retry = false
             throw e2
           }
-        })
+        }
       },
-      // @ts-expect-error `makeMethodChainable` is necessary to make the method chainable but does not match the type definition.
+      // @ts-expect-error - `makeMethodChainable` is necessary to make the method chainable but does not match the type definition.
       makeMethodChainable)
 
     // chai registers `exist` and its `exists` alias as separate properties, so
     // overwrite both to keep Cypress's DOM-aware existence behavior consistent.
     const existAssertion = (_super) => {
-      return (function () {
+      return function (...args) {
         const obj = this._obj
+
+        if (isElementSnapshot(obj)) {
+          const exists = obj.length > 0
+
+          if (!exists) {
+            this._obj = null
+          }
+
+          try {
+            return this.assert(
+              exists,
+              'expected #{act} to exist in the DOM',
+              'expected #{act} not to exist in the DOM',
+              obj.node,
+              obj.node,
+            )
+          } catch (e1: any) {
+            e1.node = obj.node
+            e1.negated = chaiUtils.flag(this, 'negate')
+            e1.type = 'existence'
+
+            const newMessage = exists
+              ? `Expected ${obj.node} not to exist in the DOM, but it was continuously found.`
+              : `Expected to find element: \`${obj.selector}\`, but never found it.`
+
+            $errUtils.modifyErrMsg(e1, newMessage, () => newMessage)
+
+            throw e1
+          }
+        }
 
         if (!($dom.isJquery(obj) || $dom.isElement(obj))) {
           try {
-            return _super.apply(this, arguments)
+            return _super.apply(this, args)
           } catch (e: any) {
             e.type = 'existence'
             throw e
@@ -413,7 +409,7 @@ chai.use((chai, u) => {
         } else {
           let isAttached
           // Cast to JQuery since we've already checked isJquery || isElement above
-          const $obj = (obj as JQuery<any>)
+          const $obj = obj as JQuery<any>
 
           // Only an empty jQuery collection (length 0) represents a non-existent
           // subject. A raw DOM element always exists and has no `length`, so nulling
@@ -428,8 +424,8 @@ chai.use((chai, u) => {
           try {
             return this.assert(
               (isAttached = $dom.isAttached($obj)),
-              'expected \#{act} to exist in the DOM',
-              'expected \#{act} not to exist in the DOM',
+              'expected #{act} to exist in the DOM',
+              'expected #{act} not to exist in the DOM',
               node,
               node,
             )
@@ -454,7 +450,7 @@ chai.use((chai, u) => {
             throw e1
           }
         }
-      })
+      }
     }
 
     chai.Assertion.overwriteProperty('exist', existAssertion)
@@ -477,12 +473,30 @@ chai.use((chai, u) => {
     state('currentAssertionUserInvocationStack', userInvocationStack)
   }
 
+  // A locator only describes how to find something in the AUT. Cypress's own assertions run
+  // against what its steps found, so one reaching chai here came from the test.
+  const throwIfLocatorAsserted = (value) => {
+    if (isLocator(value)) {
+      $errUtils.throwErrByPath('experimental_driver.locator_assertion', {
+        args: { kind: value.__cypressLocator },
+        errProps: { retry: false },
+      })
+    }
+  }
+
   const createPatchedAssert = (specWindow, state: StateFunc, assertFn) => {
-    return (function (...args) {
+    return function (...args) {
       let err
-      const passed = chaiUtils.test(this, args as Chai.AssertionArgs)
       const value = chaiUtils.flag(this, 'object')
       const expected = args[3]
+
+      throwIfLocatorAsserted(value)
+
+      if (isLocator(expected)) {
+        $errUtils.throwErrByPath('experimental_driver.locator_comparison', { errProps: { retry: false } })
+      }
+
+      const passed = chaiUtils.test(this, args as Chai.AssertionArgs)
 
       const customArgs = replaceArgMessages(args, this._obj)
 
@@ -512,7 +526,7 @@ chai.use((chai, u) => {
       }
 
       throw err
-    })
+    }
   }
 
   const overrideExpect = (specWindow, state: StateFunc) => {
@@ -521,6 +535,8 @@ chai.use((chai, u) => {
     // the outside world
     return (val, message) => {
       captureUserInvocationStack(specWindow, state, overrideExpect)
+
+      throwIfLocatorAsserted(val)
 
       // make the assertion
       return new chai.Assertion(val, message)
@@ -538,11 +554,11 @@ chai.use((chai, u) => {
     const fns = _.functions(chai.assert)
 
     _.each(fns, (name) => {
-      fn[name] = function () {
+      fn[name] = function (...args) {
         state('assertUsed', true)
         captureUserInvocationStack(specWindow, state, overrideAssert)
 
-        return chai.assert[name].apply(this, arguments)
+        return chai.assert[name].apply(this, args)
       }
     })
 

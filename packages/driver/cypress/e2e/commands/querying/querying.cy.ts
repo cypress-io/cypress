@@ -95,8 +95,7 @@ describe('src/cy/commands/querying', () => {
           expect(retrys).to.eq(2)
 
           done()
-        }
-        , 100)
+        }, 100)
       })
 
       cy.on('command:retry', () => {
@@ -138,6 +137,12 @@ describe('src/cy/commands/querying', () => {
           // and cause it to be re-rendered
           cy.$$('body').append(cy.$$('<foobarbazquux>asdf</foobarbazquux>'))
         }).get('@foo').should('contain', 'asdf')
+      })
+
+      // https://github.com/cypress-io/cypress/issues/4373
+      it('can get a custom element when the framework patches Node.prototype', () => {
+        cy.visit('/fixtures/issue-4373.html')
+        cy.get('lightning-badge')
       })
     })
 
@@ -446,6 +451,7 @@ describe('src/cy/commands/querying', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'get') {
@@ -783,6 +789,38 @@ describe('src/cy/commands/querying', () => {
         cy.get('.spinner\'')
       })
 
+      // https://github.com/cypress-io/cypress/issues/3847
+      describe('invalid selector', () => {
+        const selector = '\'input\''
+        // mirrors the error Sizzle throws
+        const error = new Error(`Syntax error, unrecognized expression: ${selector}`)
+
+        it('fails with the selector syntax error when log is true', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.message).to.eql(error.message)
+            expect(err.name).to.eql(error.name)
+            done()
+
+            return false
+          })
+
+          cy.get(selector)
+        })
+
+        it('fails with the selector syntax error instead of an unhandled rejection when log is false', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.message).to.eql(error.message)
+            expect(err.name).to.eql(error.name)
+            expect(err.message).not.to.match(/Unhandled\srejection\sTypeError/)
+            done()
+
+            return false
+          })
+
+          cy.get(selector, { log: false })
+        })
+      })
+
       it('throws on too many elements after timing out waiting for length', (done) => {
         const buttons = cy.$$('button')
 
@@ -873,7 +911,8 @@ describe('src/cy/commands/querying', () => {
             cy.on('command:retry', retry)
           })
         }).get('#get-json').as('getJsonButton').click()
-        .wait('@getJSON')
+
+        cy.wait('@getJSON')
         .get('getJsonButton')
       })
 
@@ -987,15 +1026,22 @@ describe('src/cy/commands/querying', () => {
       })
 
       it('throws when alias property is `0`', (done) => {
+        let start: number
+
         cy.on('fail', (err) => {
           expect(err.message).to.include('`0` is not a valid alias property. Are you trying to ask for the first response? If so write `@getUsers.1`')
+          // retrying can never make `0` a valid index, so it should fail without waiting out the timeout
+          expect(Date.now() - start).to.be.lessThan(1000)
 
           done()
         })
 
         cy
         .intercept(/users/, {}).as('getUsers')
-        .get('@getUsers.0')
+        .then(() => {
+          start = Date.now()
+        })
+        .get('@getUsers.0', { timeout: 10000 })
       })
 
       it('throws when alias property isnt just a digit', (done) => {
@@ -1185,14 +1231,12 @@ describe('src/cy/commands/querying', () => {
       const bText = 'Boruto'
 
       cy.contains('a, button', aText).then(($el) => {
-        $el as unknown as JQuery<HTMLAnchorElement>
         expect($el?.length).to.eq(1)
         expect($el).to.match('a')
         expect($el.text()).to.eq(aText)
       })
 
       cy.contains('a, button', bText).then(($el) => {
-        $el as unknown as JQuery<HTMLButtonElement>
         expect($el?.length).to.eq(1)
         expect($el).to.match('button')
         expect($el.text()).to.eq(bText)
@@ -1308,8 +1352,7 @@ describe('src/cy/commands/querying', () => {
           expect(retrys).to.eq(2)
 
           done()
-        }
-        , 50)
+        }, 50)
       })
 
       cy.on('command:retry', () => {
@@ -1324,7 +1367,7 @@ describe('src/cy/commands/querying', () => {
     // https://github.com/cypress-io/cypress/issues/8626
     it(`works correctly with ' character inside Regexp.`, () => {
       $(`<button>'</button>`).appendTo($('body'))
-      cy.contains(/\'/)
+      cy.contains(/'/)
     })
 
     // https://github.com/cypress-io/cypress/issues/19116
@@ -1361,6 +1404,41 @@ describe('src/cy/commands/querying', () => {
       it('returns null when no content exists', () => {
         cy.contains('alksjdflkasjdflkajsdf').should('not.exist').then(($el) => {
           expect($el).to.be.null
+        })
+      })
+
+      // https://github.com/cypress-io/cypress/issues/25962
+      describe('describes the missing subject by its content', () => {
+        let assertMessage: string | undefined
+
+        beforeEach(() => {
+          assertMessage = undefined
+
+          cy.on('log:added', (attrs, log) => {
+            if (attrs.name === 'assert' && assertMessage === undefined) {
+              assertMessage = log.get('message')
+            }
+          })
+
+          return null
+        })
+
+        it('in an existence assertion', () => {
+          cy.contains('does-not-exist').should('not.exist').then(() => {
+            expect(assertMessage).to.eq('expected **does-not-exist** not to exist in the DOM')
+          })
+        })
+
+        it('in an existence assertion with a filter', () => {
+          cy.contains('span', 'does-not-exist').should('not.exist').then(() => {
+            expect(assertMessage).to.eq('expected **span, does-not-exist** not to exist in the DOM')
+          })
+        })
+
+        it('in a length assertion', () => {
+          cy.contains('does-not-exist').should('have.length', 0).then(() => {
+            expect(assertMessage).to.eq('expected **does-not-exist** to have a length of **0**')
+          })
         })
       })
     })
@@ -1734,6 +1812,7 @@ space
         return null
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         cy.on('log:added', (attrs, log) => {
           if (attrs.name === 'contains') {
@@ -1787,6 +1866,12 @@ space
         })
       })
 
+      it('sets type to parent when used as a parent command', () => {
+        cy.contains('foo').then(function () {
+          expect(this.lastLog.get('type')).to.eq('parent')
+        })
+      })
+
       it('logs when not exists', () => {
         cy.contains('does-not-exist').should('not.exist').then(function () {
           expect(this.lastLog.get('message')).to.eq('does-not-exist')
@@ -1804,10 +1889,11 @@ space
       })
 
       // https://github.com/cypress-io/cypress/issues/1119
-      it('logs "0" on cy.contains(0)', function () {
+      it('logs "contains 0" on cy.contains(0)', function () {
         cy.state('document').write('<span>0</span>')
 
         cy.contains(0).then(() => {
+          expect(this.lastLog.get('name')).to.eq('contains')
           expect(this.lastLog.get('message')).to.eq('0')
         })
       })
@@ -1845,6 +1931,36 @@ space
         })
 
         return null
+      })
+
+      describe('in a document without a <body>', () => {
+        beforeEach(() => {
+          cy.document().then((doc) => {
+            doc.body.remove()
+          })
+        })
+
+        it('throws when there is no filter', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.name).to.eq('AssertionError')
+            expect(err.message).to.include('Expected to find content: \'brand new content\' but never did.')
+
+            done()
+          })
+
+          cy.contains('brand new content')
+        })
+
+        it('throws when there is a filter', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.name).to.eq('AssertionError')
+            expect(err.message).to.include('Expected to find content: \'brand new content\' within the selector: \'span\' but never did.')
+
+            done()
+          })
+
+          cy.contains('span', 'brand new content')
+        })
       })
 
       _.each([undefined, null], (val) => {
@@ -1957,7 +2073,7 @@ space
           const containsLog = this.logs[0]
           const assertionLog = this.logs[1]
 
-          expect(err.message).to.contain(`Expected not to find content: \'button\' but continuously found it.`)
+          expect(err.message).to.contain(`Expected not to find content: 'button' but continuously found it.`)
 
           expect(containsLog.get('state')).to.eq('passed')
           expect(containsLog.get('error')).to.be.undefined

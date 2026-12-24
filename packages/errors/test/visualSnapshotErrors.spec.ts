@@ -443,6 +443,26 @@ describe('visual error templates', () => {
         default: [{ parallel: 'true' }],
       }
     },
+    INVALID_SHARD: () => {
+      return {
+        default: ['5/4'],
+      }
+    },
+    SHARD_WITH_RECORD: () => {
+      return {
+        default: [],
+      }
+    },
+    WORKERS_WITH_NO_EXIT: () => {
+      return {
+        default: [],
+      }
+    },
+    INVALID_WORKERS: () => {
+      return {
+        default: ['zero'],
+      }
+    },
     INCORRECT_CI_BUILD_ID_USAGE: () => {
       return {
         default: [{ ciBuildId: 'ciBuildId123' }],
@@ -526,7 +546,7 @@ describe('visual error templates', () => {
       }
     },
     CLOUD_PROTOCOL_UPLOAD_HTTP_FAILURE: () => {
-      // @ts-expect-error
+      // @ts-expect-error - `status`, `statusText`, `url` and `responseBody` are assigned below
       const err: Error & { status: number, statusText: string, url: string, message: string, responseBody: string } = makeErr()
 
       err.status = 500
@@ -539,7 +559,7 @@ describe('visual error templates', () => {
       }
     },
     CLOUD_PROTOCOL_UPLOAD_NETWORK_FAILURE: () => {
-      // @ts-expect-error
+      // @ts-expect-error - `url` is assigned below
       const err: Error & { url: string } = makeErr()
 
       err.url = 'https://some/url'
@@ -549,7 +569,7 @@ describe('visual error templates', () => {
       }
     },
     CLOUD_PROTOCOL_UPLOAD_STREAM_STALL_FAILURE: () => {
-      // @ts-expect-error
+      // @ts-expect-error - `chunkSizeBytes` and `maxActivityDwellTime` are assigned below
       const err: Error & { chunkSizeBytes: number, maxActivityDwellTime: number } = new Error('stream stall')
 
       err.chunkSizeBytes = 65536
@@ -560,9 +580,9 @@ describe('visual error templates', () => {
       }
     },
     CLOUD_PROTOCOL_UPLOAD_AGGREGATE_ERROR: () => {
-      // @ts-expect-error
+      // @ts-expect-error - `errors` is assigned below
       const aggregateError: Error & { errors: any[] } = makeErr()
-      // @ts-expect-error
+      // @ts-expect-error - `errors` is assigned below
       const aggregateErrorWithSystemError: Error & { errors: any[] } = makeErr()
 
       const errOne = makeErr()
@@ -571,7 +591,7 @@ describe('visual error templates', () => {
 
       aggregateError.errors = [errOne, errTwo, errThree]
 
-      // @ts-expect-error
+      // @ts-expect-error - `kind` and `url` are assigned below
       const errSystemErr: Error & { kind: string, url: string } = new Error('http://some/url: ECONNRESET')
 
       errSystemErr.kind = 'SystemError'
@@ -610,6 +630,11 @@ describe('visual error templates', () => {
         default: [2020],
       }
     },
+    PORT_BLOCKED_BY_BROWSER: () => {
+      return {
+        default: [],
+      }
+    },
     FILE_SERVER_COULD_NOT_LISTEN: () => {
       return {
         default: [3, makeErr()],
@@ -618,11 +643,6 @@ describe('visual error templates', () => {
     ERROR_READING_FILE: () => {
       return {
         default: ['/path/to/read/file.ts', makeErr()],
-      }
-    },
-    ERROR_WRITING_FILE: () => {
-      return {
-        default: ['/path/to/write/file.ts', makeErr()],
       }
     },
     NO_SPECS_FOUND: () => {
@@ -690,6 +710,35 @@ describe('visual error templates', () => {
 
       return {
         default: ['/path/to/cypress.config.js', err],
+      }
+    },
+    CONFIG_PROCESS_EXITED_UNEXPECTEDLY: () => {
+      return {
+        default: [1, null],
+        unknown: [null, null],
+        sigkill: [null, 'SIGKILL'],
+        sigkillComponent: [null, 'SIGKILL', 'component'],
+      }
+    },
+    TRUSTED_CERTIFICATES_LOAD_ERROR: () => {
+      return {
+        default: ['certs/server.crt.pem', makeErr()],
+        pem: ['trustedCertificates[0].pem', makeErr()],
+      }
+    },
+    CLIENT_CERTIFICATES_NOT_LOADED: () => {
+      return {
+        default: ['https://example.com/secure'],
+      }
+    },
+    CLIENT_CERTIFICATES_CONFLICT: () => {
+      return {
+        default: ['example.com:443', ['https://example.com/one', 'https://example.com/two']],
+      }
+    },
+    CLIENT_CERTIFICATES_PATH_SCOPED: () => {
+      return {
+        default: ['example.com:443', ['https://example.com/secure/*']],
       }
     },
     SETUP_NODE_EVENTS_INVALID_EVENT_NAME_ERROR: () => {
@@ -909,6 +958,15 @@ describe('visual error templates', () => {
         electron: ['electron', 2345, makeErr()],
       }
     },
+    CDP_BROWSER_EXITED_BEFORE_CONNECT: () => {
+      const err = makeErr()
+
+      return {
+        default: ['Chrome', 1, null, err],
+        profileInUse: ['Chrome', 21, null, err],
+        signal: ['Chrome', null, 'SIGKILL', err],
+      }
+    },
     FIREFOX_COULD_NOT_CONNECT: () => {
       const err = makeErr()
 
@@ -923,6 +981,11 @@ describe('visual error templates', () => {
         default: [err],
       }
     },
+    CDP_PAGE_CONNECTION_LOST: () => {
+      return {
+        default: ['Chrome'],
+      }
+    },
     CDP_RETRYING_CONNECTION: () => {
       return {
         default: [1, 'chrome', 62],
@@ -930,7 +993,8 @@ describe('visual error templates', () => {
     },
     BROWSER_NETWORK_INTERCEPTION_ESCAPE: () => {
       return {
-        default: ['https://www.example.com/dashboard'],
+        default: ['https://www.example.com/dashboard', false],
+        runnerDocument: ['https://www.example.com/__/#/specs/runner?file=cypress/e2e/spec.cy.js', true],
       }
     },
     BROWSER_PROCESS_CLOSED_UNEXPECTEDLY: () => {
@@ -973,6 +1037,12 @@ describe('visual error templates', () => {
     CONFIG_FILE_DEV_SERVER_INVALID_RETURN: () => {
       return {
         default: [{}],
+      }
+    },
+    DEV_SERVER_START_FAILED: () => {
+      return {
+        default: ['cypress.config.ts', 'webpack', makeErr()],
+        customDevServer: ['cypress.config.ts', undefined, makeErr()],
       }
     },
     PLUGINS_RUN_EVENT_ERROR: () => {

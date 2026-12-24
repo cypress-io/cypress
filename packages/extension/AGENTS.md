@@ -37,9 +37,10 @@ app/
     service-worker.ts   MV3 service worker replacing the background page
     manifest.json       MV3 manifest
   newtab.html / popup.html   Extension UI pages
-lib-dist/              Compiled TypeScript library code (published)
+lib/
+  index.ts              Node API the server uses: bundle paths and `setHostAndPath` for the V2 background script
+lib-dist/              Compiled `lib/` (published)
 app-dist/              Compiled extension bundles (published)
-theme/                 Extension icon and popup theme assets
 ```
 
 ## Gotchas / Notes
@@ -50,6 +51,6 @@ theme/                 Extension icon and popup theme assets
 
 ## Integration Points
 
-- Depends on **@packages/socket** at runtime for browser↔server communication.
-- Depends on **@packages/icons** for extension icon assets.
-- Consumed by **@packages/server** which injects the built extension into browser launch arguments.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/extension'` outside this package.
+
+- `@packages/socket` and `@packages/icons` are dev dependencies because they are consumed at build time: webpack bundles the socket client into the V2 bundle, and `gulpfile.ts` copies the icons in.

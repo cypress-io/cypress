@@ -4,6 +4,7 @@ import path from 'path'
 import debug from 'debug'
 import Promise from 'bluebird'
 import * as appData from '../util/app_data'
+import { isSpecFrameScript, NotSpecFrameScriptError } from '../util/spec_frame_scripts'
 import * as plugins from '../plugins'
 import { telemetry } from '@packages/telemetry'
 import type { PluginIpcHandler, PreprocessorError } from '@packages/types'
@@ -45,6 +46,7 @@ const clientSideError = function (err: PreprocessorError): string {
 const baseEmitter = new EventEmitter()
 let fileObjects: Record<string, FileObject> = {}
 let fileProcessors: Record<string, Promise<string>> = {}
+let bundleSource: ((filePath: string) => PromiseLike<string>) | undefined
 
 plugins.registerHandler((ipc: PluginIpcHandler) => {
   ipc.on('preprocessor:rerun', (filePath: string) => {
@@ -65,6 +67,7 @@ interface PreprocessorAPI {
   clientSideError: (err: PreprocessorError) => string
   emitter: EventEmitter
   getFile: (filePath: string, config: Cfg) => Promise<string>
+  setBundleSource: (source: ((filePath: string) => PromiseLike<string>) | undefined) => void
   removeFile: (filePath: string, config: Cfg) => void
   close: () => void
 }
@@ -78,6 +81,10 @@ const API: PreprocessorAPI = {
 
   getFile (filePath: string, config: Cfg) {
     let fileObject: FileObject
+
+    if (!isSpecFrameScript(config, filePath)) {
+      return Promise.reject(new NotSpecFrameScriptError(filePath))
+    }
 
     debugFn(`getting file ${filePath}`)
     filePath = path.resolve(config.projectRoot, filePath)
@@ -122,7 +129,9 @@ const API: PreprocessorAPI = {
     const preprocessor = (fileProcessors[filePath] = Promise.try(() => {
       const span = telemetry.startSpan({ name: 'file:preprocessor' })
 
-      return plugins.execute('file:preprocessor', fileObject).then((arg: string) => {
+      const bundled = bundleSource ? Promise.resolve(bundleSource(filePath)) : plugins.execute('file:preprocessor', fileObject)
+
+      return bundled.then((arg: string) => {
         span?.setAttribute('file', arg)
         span?.end()
 
@@ -133,9 +142,12 @@ const API: PreprocessorAPI = {
     return preprocessor
   },
 
-  removeFile (filePath: string, config: Cfg) {
-    let fileObject: FileObject
+  // A spawned `--workers` process bundles through its coordinator instead of its own plugins child
+  setBundleSource (source) {
+    bundleSource = source
+  },
 
+  removeFile (filePath: string, config: Cfg) {
     filePath = path.resolve(config.projectRoot, filePath)
 
     if (!(filePath in fileProcessors)) {
@@ -146,7 +158,7 @@ const API: PreprocessorAPI = {
 
     baseEmitter.emit('close', filePath)
 
-    fileObject = fileObjects[filePath]
+    const fileObject: FileObject = fileObjects[filePath]
 
     if (fileObject) {
       fileObject.emit('close')

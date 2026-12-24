@@ -89,12 +89,17 @@ describe('hooks', () => {
 
       it('collapses on click', () => {
         cy.contains('before each').click()
+
+        cy.contains('before each')
         .closest('.collapsible').find('.commands-container')
         .should('not.exist')
       })
 
       it('expands on second click', () => {
-        cy.contains('before each').click().click()
+        cy.contains('before each').click()
+        cy.contains('before each').click()
+
+        cy.contains('before each')
         .closest('.collapsible').find('.commands-container')
         .should('be.visible')
       })

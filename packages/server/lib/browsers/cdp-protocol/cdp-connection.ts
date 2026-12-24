@@ -3,9 +3,9 @@ import Debug from 'debug'
 import EventEmitter from 'events'
 import CDP from 'chrome-remote-interface'
 import type { CypressError } from '@packages/errors'
-import type { DebuggableCDPClient } from './debug-cdp-connection'
 import { debugCdpConnection } from './debug-cdp-connection'
-import type { CdpEvent, CdpCommand } from './cdp_automation'
+import { sendLargeMessagesInFragments } from './send-large-messages-in-fragments'
+import type { CdpEvent, CdpEventName, CdpCommand } from './cdp_automation'
 import { CDPDisconnectedError, CDPTerminatedError, CDPAlreadyConnectedError } from './cri-errors'
 import { asyncRetry } from '../../util/async_retry'
 import * as errors from '../../errors'
@@ -15,9 +15,9 @@ const verboseDebugNs = 'cypress-verbose:server:browsers:cdp-connection'
 
 export type CDPListener<T extends keyof ProtocolMapping.Events> = (params: ProtocolMapping.Events[T][0], sessionId?: string) => void
 
-// CDPClient extends EventEmitter, but does not export that type information from its
-// definitelytyped module
-export type CdpClient = Exclude<EventEmitter, CDP.Client> & CDP.Client
+// CDPClient extends EventEmitter and keeps its socket on `_ws`, but does not export
+// that type information from its definitelytyped module
+export type CdpClient = Exclude<EventEmitter, CDP.Client> & CDP.Client & { _ws?: WebSocket }
 
 /**
  * There are three error messages we can encounter which should not be re-thrown, but
@@ -39,6 +39,9 @@ type CDPConnectionEventListeners = {
   'cdp-connection-reconnect-error': (err: CypressError) => void
   'cdp-connection-reconnect': () => void
   'cdp-connection-closed': () => void
+  // Only for a socket that closed without disconnect() being called, which
+  // 'cdp-connection-closed' can't tell apart from one Cypress closed itself.
+  'cdp-connection-lost': () => void
   'cdp-connection-reconnect-attempt': (attemptNumber: number) => void
 }
 export type CDPConnectionEvent = keyof CDPConnectionEventListeners
@@ -67,10 +70,10 @@ export class CDPConnection {
   get ws () {
     // this is reached into by browser-cri-client to detect close events - needs rethinking.
     // _connection can be undefined after a terminal disconnect, so this must stay optional
-    return (this._connection as { _ws?: WebSocket } | undefined)?._ws
+    return this._connection?._ws
   }
 
-  on<T extends CdpEvent> (event: T, callback: CDPListener<T>) {
+  on<T extends CdpEvent> (event: CdpEventName<T>, callback: CDPListener<T>) {
     this.debug('attaching event listener to cdp connection', event)
 
     this._emitter.on(event, callback)
@@ -81,7 +84,7 @@ export class CDPConnection {
     this._emitter.on(event, callback)
   }
 
-  off<T extends CdpEvent> (event: T, callback: CDPListener<T>) {
+  off<T extends CdpEvent> (event: CdpEventName<T>, callback: CDPListener<T>) {
     this._emitter.off(event, callback)
   }
 
@@ -98,9 +101,14 @@ export class CDPConnection {
       throw new CDPAlreadyConnectedError(`Cannot connect to CDP. Client target ${this._options.target} is already connected. Did you disconnect first?`)
     }
 
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because chrome-remote-interface's client class extends EventEmitter, which its published types leave out
     this._connection = await CDP(this._options) as CdpClient
 
-    debugCdpConnection(this.verboseDebug.namespace, this._connection as DebuggableCDPClient)
+    // Before the debug logger, which wraps `_ws.send` too and parses each call
+    // as JSON, so it has to see whole messages rather than fragments.
+    sendLargeMessagesInFragments(this._connection)
+
+    debugCdpConnection(this.verboseDebug.namespace, this._connection)
 
     this._connection.on('event', this._broadcastEvent)
 
@@ -126,6 +134,7 @@ export class CDPConnection {
     }
 
     this._emitter.emit('cdp-connection-closed')
+    this._emitter.emit('cdp-connection-lost')
   }
 
   async disconnect () {
@@ -228,10 +237,10 @@ export class CDPConnection {
       this._emitter.emit('cdp-connection-reconnect')
     } catch (err) {
       this.debug('reconnection to target %s did not succeed after %d attempt(s) over %dms: ', this._options.target, attempt, Date.now() - reconnectionStartedAt, err)
-      const significantError: Error = err.errors ? (err as AggregateError).errors[err.errors.length - 1] : err
+      const significantError: Error = err instanceof AggregateError ? err.errors[err.errors.length - 1] : err
 
       const retryHaltedDueToClosed = CDPTerminatedError.isCDPTerminatedError(err) ||
-        (err as AggregateError)?.errors?.find((predicate) => CDPTerminatedError.isCDPTerminatedError(predicate))
+        (err instanceof AggregateError && err.errors.some((predicate) => CDPTerminatedError.isCDPTerminatedError(predicate)))
 
       // if .disconnect() was called while trying to reconnect, there will be no active connection
       // so the .disconnect() method will not emit the connection closed event. However, we do

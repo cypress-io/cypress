@@ -29,7 +29,7 @@ or
 yarn add --dev @cypress/grep
 ```
 
-**Requirements**: Cypress 10.0.0 or higher
+**Requirements**: Cypress 15.10.0 or higher
 
 ### 2. Register in your support file
 
@@ -478,4 +478,4 @@ const { plugin: cypressGrepPlugin } = require('@cypress/grep/plugin')
 
 ## License
 
-MIT - See [LICENSE](LICENSE) file for details.
+MIT - See [LICENSE](../../LICENSE) file for details.

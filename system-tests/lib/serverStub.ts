@@ -9,7 +9,6 @@ import type { RecordSchemaVersions } from './validations/cloudValidations'
 import { getExample, assertSchema } from './validations/cloudValidations'
 
 import * as jose from 'jose'
-import base64Url from 'base64url'
 
 import systemTests from './system-tests'
 
@@ -73,7 +72,7 @@ export const postRunResponseWithProtocolDisabled = (response = postRunResponse) 
 
 type DeepPartial<T> = {
   [P in keyof T]?: DeepPartial<T[P]>;
-};
+}
 const sendUploadUrls = function (req, res) {
   const { body } = req
 
@@ -137,6 +136,7 @@ type RouteHandler = {
   resSchema?: {
     [K in keyof RecordSchemaVersions]: [K, keyof RecordSchemaVersions[K]]
   }[keyof RecordSchemaVersions]
+  onReqBody?: (body: Record<string, unknown>) => void
   res?: RequestHandler | object
 }
 
@@ -273,6 +273,7 @@ export const createRoutes = (props: DeepPartial<typeof routeHandlers> = {}) => {
   return _.values(_.merge(_.cloneDeep(routeHandlers), props))
 }
 
+// eslint-disable-next-line mocha/no-root-hooks -- resets the stub server state before every test in the mocha run
 beforeEach(() => {
   mockServerState.requests.length = 0
   mockServerState.specs.length = 0
@@ -298,7 +299,7 @@ const getResponse = function (responseSchema) {
 
   const [name, version] = responseSchema
 
-  // @ts-expect-error
+  // @ts-expect-error - the schema name and version come from an untyped tuple, which cannot satisfy the generated schema keys
   return getExample(name, version, 'res')
 }
 
@@ -306,10 +307,10 @@ const sendResponse = function (req, res, responseBody) {
   return new Promise<void>((resolve) => {
     const _writeRaw = res._writeRaw
 
-    res._writeRaw = function () {
+    res._writeRaw = function (...args) {
       resolve()
 
-      return _writeRaw.apply(this, arguments)
+      return _writeRaw.apply(this, args)
     }
 
     if (_.isFunction(responseBody)) {
@@ -321,13 +322,16 @@ const sendResponse = function (req, res, responseBody) {
   })
 }
 
-const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBody, expectedResponseSchema) {
-  let reqName; let reqVersion
+type BodySchema = NonNullable<RouteHandler['reqSchema']>
 
-  if (expectedRequestSchema) {
-    [reqName, reqVersion] = expectedRequestSchema
-  }
+const assertBodySchema = (schema: BodySchema, type: 'req' | 'res', body: unknown) => {
+  const [name, version] = schema
 
+  // @ts-expect-error - TS can't tie the version to its schema name once both come out of a union of tuples
+  assertSchema(name, version, type)(body)
+}
+
+const ensureSchema = function (onRequestBody, expectedRequestSchema: BodySchema | undefined, responseBody, expectedResponseSchema: BodySchema | undefined) {
   return async function (req, res) {
     const { body } = req
 
@@ -337,8 +341,7 @@ const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBod
 
     try {
       if (expectedRequestSchema) {
-        // @ts-expect-error
-        assertSchema(reqName, reqVersion, 'req')(body)
+        assertBodySchema(expectedRequestSchema, 'req', body)
       }
 
       res.expectedResponseSchema = expectedResponseSchema
@@ -352,7 +355,6 @@ const ensureSchema = function (onRequestBody, expectedRequestSchema, responseBod
         body,
       })
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.log('Schema Error:', err.message)
       debug(err)
 
@@ -383,12 +385,9 @@ const assertResponseBodySchema = function (req, res, next) {
     if (res.expectedResponseSchema && _.inRange(res.statusCode, 200, 299)) {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
 
-      const [resName, resVersion] = res.expectedResponseSchema
-
       try {
-        assertSchema(resName, resVersion, 'res')(body)
+        assertBodySchema(res.expectedResponseSchema, 'res', body)
       } catch (err) {
-        // eslint-disable-next-line no-console
         console.log('Schema Error:', err.message)
 
         return res.status(412).json(err)
@@ -406,7 +405,7 @@ const assertResponseBodySchema = function (req, res, next) {
 }
 
 const onServer = (routes) => {
-  return (function (app) {
+  return function (app) {
     app.use(bodyParser.json())
     app.use((req, res, next) => {
       if (req.headers['x-cypress-encrypted']) {
@@ -416,7 +415,7 @@ const onServer = (routes) => {
           return crypto.createSecretKey(
             crypto.privateDecrypt(
               TEST_PRIVATE,
-              Buffer.from(base64Url.toBase64(jwe.recipients[0].encrypted_key), 'base64'),
+              Buffer.from(jwe.recipients[0].encrypted_key, 'base64url'),
             ),
           )
         }
@@ -440,9 +439,10 @@ const onServer = (routes) => {
         route.resSchema,
       ))
     })
-  })
+  }
 }
 
+/* eslint-disable mocha/no-root-hooks -- each helper registers its hooks in the describe that calls it */
 export const enableCaptureProtocol = (stub = PROTOCOL_STUB_VALID) => {
   beforeEach(() => {
     protocolStub = stub
@@ -487,6 +487,7 @@ export const disableCaptureProtocolUploadUrl = () => {
     CAPTURE_PROTOCOL_ENABLED = true
   })
 }
+/* eslint-enable mocha/no-root-hooks */
 
 export const setupStubbedServer = (routes) => {
   systemTests.setup({

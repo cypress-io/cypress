@@ -2,11 +2,16 @@
 // and needs none of systemTests.it's spawn/snapshot machinery or its global setup.
 import { expect } from 'chai'
 import path from 'path'
-import stripAnsi from 'strip-ansi'
+import os from 'os'
+import http from 'http'
+import cp from 'child_process'
+import fs from 'fs-extra'
+import { stripVTControlCharacters } from 'util'
 import { TAP_ERROR_COPY } from '@packages/cypress-sessions'
 import type { TapErrorCopy } from '@packages/cypress-sessions'
-import { openTapSession, openTapSessionViaModuleApi, tapWithoutSession } from '../lib/tap-open'
-import type { TapSession } from '../lib/tap-open'
+import { openTapSession, openDetachedTapSession, openTapSessionViaModuleApi, tapWithoutSession } from '../lib/tap-open'
+import type { TapSession, DetachedTapSession } from '../lib/tap-open'
+import { snapshot } from '../lib/snapshot'
 
 const SPEC = 'cypress/e2e/aut-content.cy.js'
 const SLOW_SPEC = 'cypress/e2e/slow.cy.js'
@@ -61,21 +66,10 @@ const copyFor = (code: keyof typeof TAP_ERROR_COPY): string => {
  * Snapshots human-readable output after scrubbing paths, ports, and timing so failures
  * represent rendering changes rather than environment differences.
  */
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const snapshot = require('snap-shot-it')
 
 const snapshotRendering = (name: string, text: string, extra: Array<[RegExp, string]> = []): void => {
-  // The patched snap-shot-core resolves the snapshot file from this global (see
-  // patches/snap-shot-core*), but still creates the directory relative to the real
-  // process.cwd() — so the two only agree when this equals the cwd the runner uses,
-  // the workspace root. That is what `systemTests.snapshot` sets, and setting it any
-  // deeper makes the write fail with ENOENT.
-  const globals = global as unknown as { CACHED_CWD_FOR_SNAP_SHOT_IT: string }
-
-  globals.CACHED_CWD_FOR_SNAP_SHOT_IT = path.join(__dirname, '..')
-
   // `layout` can leave column padding behind ANSI resets, so trim after stripping them.
-  let normalized = stripAnsi(text)
+  let normalized = stripVTControlCharacters(text)
   .split('\n')
   .map((line) => line.trimEnd())
   .join('\n')
@@ -86,7 +80,7 @@ const snapshotRendering = (name: string, text: string, extra: Array<[RegExp, str
   // The whole parenthetical, not just the clock digits: the label carries a meridiem
   // (and would carry a different shape under another locale or a 24-hour clock), so
   // scrubbing only the digits leaves an AM/PM that flips with the time of day.
-  .replace(/\(started at [^)]*\)/g, '(started at <time>)')
+  .replace(/\((started|failed) at [^)]*\)/g, '($1 at <time>)')
   .replace(/\b\d{1,2}:\d{2}:\d{2}(\.\d+)?\b/g, '<time>')
   // mm:ss only; colons on either side identify a file:line:column location.
   .replace(/(?<!:)\b\d{2}:\d{2}\b(?!:)/g, '<duration>')
@@ -289,8 +283,8 @@ describe('tap CLI before any spec has run', function () {
   })
 
   // Declared last: it selects a spec, which every test above depends on not having happened.
-  it('confirms for humans what a run launched', async () => {
-    // `run` returns as soon as the spec is requested, so it reports what was launched.
+  it('acknowledges a requested run as running and points at status', async () => {
+    // `run` returns as soon as the spec is requested, so it acknowledges that rather than an outcome.
     const result = await session.tap(['run', SPEC])
 
     expect(result.exitCode).to.eq(0)
@@ -598,7 +592,7 @@ describe('tap CLI against a settled run', function () {
     snapshotRendering('specs listing', [heading, ...rows.sort()].join('\n'), [
       // Each row trails git's relative last-modified time, which drifts with the
       // clock — "a few seconds ago" the moment after scaffolding, more later.
-      [/ {2,}[\w ]+ ago$/gm, '  <modified>'],
+      [/ {2}[\w ]+ ago$/gm, '  <modified>'],
     ])
   })
 
@@ -933,6 +927,76 @@ describe('tap CLI with more than one session running', function () {
 })
 
 /**
+ * Without the welcome screen dismissed, open mode waits for a person to click Continue
+ * before it launches the browser. An AI agent running `cypress open` with the project,
+ * testing type and browser given has no one to click, so it skips the wait. Nothing is
+ * seeded here, so this session only gets a browser if that holds.
+ */
+describe('tap CLI against a session an AI agent opened with the welcome screen undismissed', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let session: TapSession
+
+  before(async () => {
+    session = await openTapSession('tap-retries', {
+      seedWelcome: false,
+      env: { CLAUDECODE: '1', CYPRESS_AGENT_MODE: undefined },
+    })
+  })
+
+  after(async () => {
+    await session?.kill()
+  })
+
+  it('has a browser attached without anyone dismissing the welcome screen', async () => {
+    const status = await session.status()
+
+    expect(status.browserAttached, JSON.stringify(status)).to.eq(true)
+  })
+
+  it('runs a spec', async () => {
+    const status = await session.runSpec(SPEC)
+
+    expect(status.status).to.eq('passed')
+  })
+})
+
+/**
+ * In a project with no Cypress configuration, open mode creates the configuration and
+ * support files and then waits for a person to press Continue in the Launchpad before it
+ * loads them. An AI agent running `cypress open --e2e` has no one to press it, so it
+ * continues on its own: one launch is enough for a session to register.
+ */
+describe('tap CLI against a session an AI agent opened in a project with no Cypress configuration', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let session: TapSession
+
+  before(async () => {
+    session = await openTapSession('pristine', {
+      seedWelcome: false,
+      env: { CLAUDECODE: '1', CYPRESS_AGENT_MODE: undefined },
+    })
+  })
+
+  after(async () => {
+    await session?.kill()
+  })
+
+  it('registers a session with a browser attached from a single launch', async () => {
+    const status = await session.status()
+
+    expect(status.browserAttached, JSON.stringify(status)).to.eq(true)
+  })
+
+  it('creates the configuration and support files it started with', async () => {
+    for (const file of ['cypress.config.js', 'cypress/support/e2e.js']) {
+      expect(await fs.pathExists(path.join(session.projectRoot, file)), file).to.eq(true)
+    }
+  })
+})
+
+/**
  * A pid alive but no longer answering: the only state that reports
  * STALE_SESSION rather than NO_SESSION.
  */
@@ -1025,6 +1089,136 @@ describe('tap CLI against a Module-API-booted session', function () {
 
     expect(result.exitCode).to.eq(1)
     expect(result.json()).to.deep.include({ ambiguous: true, count: 3 })
+  })
+})
+
+// The app keeps writing to these after the command returns, so nothing but the test removes them
+const removeDetachedOutput = async (session: DetachedTapSession | undefined): Promise<void> => {
+  const written = /written to "([^"]+)" and "([^"]+)"/.exec(session?.launch.stdout ?? '')
+
+  await Promise.all((written ? [written[1], written[2]] : []).map((file) => fs.remove(file)))
+}
+
+/**
+ * `cypress open --detached` returns once the app is ready and leaves it running on its own. The
+ * app's output and display must outlive the command, or the app stops soon after it returns.
+ */
+describe('tap CLI against a session started with cypress open --detached', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let session: DetachedTapSession
+
+  before(async () => {
+    session = await openDetachedTapSession('tap-retries')
+  })
+
+  after(async () => {
+    await session?.kill()
+    await removeDetachedOutput(session)
+  })
+
+  it('returns once the app is ready, saying where its output is written', async () => {
+    expect(session.launch.exitCode, `${session.launch.stdout}${session.launch.stderr}`).to.eq(0)
+
+    const written = /written to "([^"]+)" and "([^"]+)"/.exec(session.launch.stdout)
+
+    expect(written, session.launch.stdout).to.not.eq(null)
+
+    for (const file of [written![1], written![2]]) {
+      expect(await fs.pathExists(file), file).to.eq(true)
+    }
+  })
+
+  it('keeps the app running after the command returned', async () => {
+    // The pipes closed as the command exited, so the app's first later write was the failure.
+    await new Promise((resolve) => setTimeout(resolve, 10000))
+
+    const status = await session.status()
+
+    expect(status.browserAttached, JSON.stringify(status)).to.eq(true)
+  })
+
+  it('runs a spec', async () => {
+    const status = await session.runSpec(SPEC)
+
+    expect(status.status).to.eq('passed')
+  })
+})
+
+/**
+ * With no DISPLAY the CLI starts a Xvfb of its own. That Xvfb has to outlive the command, and
+ * nothing is left to stop it once the command has returned, so it has to stop by itself once
+ * the app has closed.
+ */
+describe('tap CLI against a session started with cypress open --detached and no DISPLAY', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let session: DetachedTapSession | undefined
+  let xvfbPid: number | undefined
+  let closed = false
+
+  // A process that exited but was not reaped yet still answers a signal, so read its state instead
+  const isRunning = async (pid: number): Promise<boolean> => {
+    try {
+      return !/^\d+ \(.*\) Z/.test(await fs.readFile(`/proc/${pid}/stat`, 'utf8'))
+    } catch {
+      return false
+    }
+  }
+
+  before(async function () {
+    if (os.platform() !== 'linux') {
+      return this.skip()
+    }
+
+    session = await openDetachedTapSession('tap-retries', { ownDisplay: true })
+
+    // Xvfb writes its pid to its lock file
+    xvfbPid = Number((await fs.readFile(session.xvfbLockFile!, 'utf8')).trim())
+  })
+
+  after(async () => {
+    if (!closed) {
+      await session?.kill()
+    }
+
+    await removeDetachedOutput(session)
+
+    if (xvfbPid && await isRunning(xvfbPid)) {
+      process.kill(xvfbPid, 'SIGKILL')
+      await fs.remove(session!.xvfbLockFile!)
+    }
+  })
+
+  it('starts Xvfb in a session of its own', function () {
+    expect(session!.launch.exitCode, `${session!.launch.stdout}${session!.launch.stderr}`).to.eq(0)
+
+    const sessionId = Number(cp.execFileSync('ps', ['-o', 'sid=', '-p', String(xvfbPid)]).toString().trim())
+
+    expect(sessionId).to.eq(xvfbPid)
+  })
+
+  it('keeps the app connected to its display after the command returned', async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10000))
+
+    const status = await session!.status()
+
+    expect(status.browserAttached, JSON.stringify(status)).to.eq(true)
+    expect(await isRunning(xvfbPid!)).to.eq(true)
+  })
+
+  it('stops Xvfb and removes its lock file once the app has closed', async () => {
+    await session!.kill()
+    closed = true
+
+    const deadline = Date.now() + 30000
+
+    while ((await isRunning(xvfbPid!) || await fs.pathExists(session!.xvfbLockFile!)) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+
+    expect(await isRunning(xvfbPid!), 'Xvfb is still running').to.eq(false)
+    expect(await fs.pathExists(session!.xvfbLockFile!), 'the lock file is still there').to.eq(false)
   })
 })
 
@@ -1171,6 +1365,14 @@ describe('tap CLI reading a pinned snapshot', function () {
     expect(failureOutput(result)).to.include(copyFor('INVALID_OPTIONS'))
   })
 
+  it('exits 1 naming the missing ID, with the pin help, when given only one of the pair', async () => {
+    const result = await session.tap(['pin', '--test-id', testId])
+
+    expect(result.exitCode).to.eq(1)
+    expect(failureOutput(result)).to.include('You passed the --test-id flag without also passing the --command-id flag.')
+    expect(failureOutput(result)).to.include('Usage: cypress tap pin [options]')
+  })
+
   it('exits 1 with SNAPSHOT_NOT_FOUND and names the snapshots there are', async () => {
     const result = await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'midway'])
 
@@ -1273,6 +1475,88 @@ describe('tap CLI reading a pinned snapshot', function () {
     const rendered = await session.tap(['pin', '--clear'])
 
     snapshotRendering('pin clear with nothing pinned', rendered.stdout)
+  })
+})
+
+/**
+ * The experimental driver draws a snapshot in a frame of its own over the AUT, which
+ * keeps the live page loaded underneath.
+ */
+describe('tap CLI reading a pinned snapshot under the experimental driver', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let server: http.Server
+  let session: TapSession
+  let testId: string
+  let clickCommandId: string
+
+  before(async () => {
+    server = http.createServer((_req, res) => {
+      res.setHeader('content-type', 'text/html')
+      res.end(`<!DOCTYPE html><html><body>
+        <div id="status">ready</div>
+        <button id="toggle" onclick="document.getElementById('status').textContent = 'clicked'">toggle</button>
+      </body></html>`)
+    })
+
+    await new Promise<void>((resolve) => server.listen(4479, resolve))
+
+    session = await openTapSession('tap-experimental-driver', { env: { CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER: '1' } })
+    await session.runSpec('cypress/e2e/pin-target.cy.ts')
+
+    testId = (await firstTest(session)).id
+    clickCommandId = rowNamed(await commandLog(session, testId), 'click').id
+  })
+
+  after(async () => {
+    await session?.kill()
+    server?.close()
+  })
+
+  it('reads the pinned snapshot rather than the live page', async () => {
+    const live = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(live.html).to.eq('<div id="status">clicked</div>')
+
+    const pin = await session.tap(['--json', 'pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'before'])
+
+    expect(pin.exitCode).to.eq(0)
+
+    const pinned = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(pinned.html, 'the pre-click snapshot').to.eq('<div id="status">ready</div>')
+
+    const aria = (await session.tap(['--json', 'aria', '--selector', '#toggle'])).json()
+
+    expect(aria.nodes[0]).to.include({ depth: 0, role: 'button', name: 'toggle' })
+
+    const inspected = (await session.tap(['--json', 'inspect', '--selector', '#status'])).json()
+
+    expect(inspected).to.deep.include({ found: true, tag: 'div' })
+  })
+
+  it('reads the snapshot a move switches to', async () => {
+    await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'after'])
+
+    const moved = await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'before'])
+
+    expect(moved.exitCode).to.eq(0)
+
+    const before = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(before.html, 'the pre-click snapshot').to.eq('<div id="status">ready</div>')
+  })
+
+  it('reads the live page again on --clear', async () => {
+    await session.tap(['pin', '--test-id', testId, '--command-id', clickCommandId, '--at', 'before'])
+
+    const cleared = await session.tap(['pin', '--clear'])
+
+    expect(cleared.exitCode).to.eq(0)
+
+    const live = (await session.tap(['--json', 'dom', '--selector', '#status'])).json()
+
+    expect(live.html, 'the live post-click page').to.eq('<div id="status">clicked</div>')
   })
 })
 
@@ -1424,7 +1708,7 @@ describe('tap CLI debugging a failed run end to end', function () {
     )
 
     snapshotRendering('complete failed run debugging journey', journeyOutput.join('\n\n'), [
-      [/ {2,}[\w ]+ ago$/gm, '  <modified>'],
+      [/ {2}[\w ]+ ago$/gm, '  <modified>'],
       [new RegExp(pid, 'g'), '<pid>'],
       [/x \d+ {3}y \d+/, 'x <x>   y <y>'],
       [/ {2,}/g, '  '],
@@ -1987,6 +2271,65 @@ describe('tap CLI against a spec that cannot be built', function () {
  * A before-all that throws takes its whole suite with it. Skipped is the one
  * outcome the counts strip shows only when it is non-zero.
  */
+/**
+ * A configuration that breaks after the project loaded leaves the server, and the
+ * browser showing the last run, up and answering, so only the `error` stage says
+ * the project is broken. Cypress stops watching the file once it fails to load, so
+ * the session stays broken until it is restarted.
+ */
+describe('tap CLI against a session whose configuration breaks', function () {
+  this.timeout(SUITE_TIMEOUT_MS)
+
+  let session: TapSession
+
+  before(async () => {
+    session = await openTapSession('tap-retries')
+    await session.runSpec(SPEC)
+
+    await fs.writeFile(path.join(session.projectRoot, 'cypress.config.js'), `throw new Error('this-configuration-is-broken')\n`)
+  })
+
+  after(async () => {
+    await session?.kill()
+  })
+
+  it('reports the error instead of the run the browser still shows', async () => {
+    const broken = await session.waitForStatus((status) => status.status === 'error', 'the broken configuration reported')
+
+    expect(broken.error, 'the reason the project stopped loading').to.include('this-configuration-is-broken')
+    expect(broken.pid).to.be.a('number')
+    expect(broken.spec, 'the last run no longer describes the project').to.be.undefined
+    expect(broken.results).to.be.undefined
+  })
+
+  it('renders the error for humans', async () => {
+    const result = await session.tap(['status'])
+
+    expect(result.exitCode).to.eq(0)
+    expect(result.stdout).to.include('error')
+    expect(result.stdout).to.include('this-configuration-is-broken')
+  })
+
+  it('lists the session as one that could not load', async () => {
+    const broken = await session.waitForStatus((status) => status.status === 'error', 'the broken configuration reported')
+    const listed = (await session.tap(['--json', 'sessions'])).json<Array<{ pid: number, loadError?: string }>>()
+
+    expect(listed.find((entry) => entry.pid === broken.pid)?.loadError).to.include('this-configuration-is-broken')
+  })
+
+  it('refuses the commands that drive the session, pointing them at status', async () => {
+    await session.waitForStatus((status) => status.status === 'error', 'the broken configuration reported')
+
+    const read = await session.tap(['dom'])
+    const run = await session.tap(['run', SPEC])
+
+    expect(read.exitCode).to.eq(1)
+    expect(failureOutput(read)).to.include(copyFor('PROJECT_NOT_LOADED'))
+    expect(run.exitCode).to.eq(1)
+    expect(failureOutput(run)).to.include(copyFor('PROJECT_NOT_LOADED'))
+  })
+})
+
 describe('tap CLI against a suite a hook took down', function () {
   this.timeout(SUITE_TIMEOUT_MS)
 

@@ -15,7 +15,7 @@ import Button from '@cypress-design/react-button'
 import events from '../lib/events'
 
 const getConnectors = (num: number) => {
-  let connectors: JSX.Element[] = []
+  const connectors: JSX.Element[] = []
 
   for (let i = 0; i < num; i++) {
     connectors.push(
@@ -37,7 +37,7 @@ const getParentTitlesListElements = (parentTitles: string[]) => {
 }
 
 const StatusIcon = ({ test }: { test: Test }) => {
-  let className = 'state-icon'
+  const className = 'state-icon'
 
   if (test.state === 'active') {
     return <IconStatusRunningOutline className={className} data-cy='running-icon' size='16' fillColor='gray-700' strokeColor='indigo-400' />
@@ -108,45 +108,51 @@ export const StudioTest = observer(({ appState, runnablesStore, statsStore }: St
   }, [])
 
   return (
-    currentTest && (<>
-      {/* This empty div acts as an intersection observer target to toggle the header shadow based on scroll position */}
-      <div ref={fixedElementRef} />
-      <div className='studio-single-test-container'>
-        <div className='studio-header__test-section' ref={testSectionRef}>
-          <div className='studio-header__test-section-left'>
+    currentTest && (
+      <>
+        {/* This empty div acts as an intersection observer target to toggle the header shadow based on scroll position */}
+        <div ref={fixedElementRef} />
+        <div className='studio-single-test-container'>
+          <div className='studio-header__test-section' ref={testSectionRef}>
+            <div className='studio-header__test-section-left'>
 
-            <Tooltip placement='bottom' title={<p>All tests</p>} className='cy-tooltip'>
-              <div>
-                <Button data-cy='studio-back-button' size='32' variant='outline-indigo' className='studio-header__back-button' onClick={handleBackButton}>
-                  <IconArrowLeft size='16' strokeColor='indigo-400' />
-                </Button>
+              <Tooltip placement='bottom' title={<p>All tests</p>} className='cy-tooltip'>
+                <div>
+                  <Button data-cy='studio-back-button' size='32' variant='outline-indigo' className='studio-header__back-button' onClick={handleBackButton}>
+                    <IconArrowLeft size='16' strokeColor='indigo-400' />
+                  </Button>
+                </div>
+              </Tooltip>
+
+              <div className='studio-header__test-section-left-content'>
+                <StatusIcon test={currentTest} />
+                {parentTitles.length > 0 ? (
+                  <Tooltip
+                    title={(
+                      <ul className='studio-tooltip__breadcrumb-list' ref={tooltipRef}>
+                        {getParentTitlesListElements(parentTitles)}
+                      </ul>
+                    )}
+                    wrapperClassName='studio-header__test-tooltip-wrapper'
+                    className={cx(
+                    'studio-tooltip cy-tooltip',
+                  )}
+                  >
+                    {testTitle}
+                  </Tooltip>
+                ) : testTitle}
               </div>
-            </Tooltip>
-
-            <div className='studio-header__test-section-left-content'>
-              <StatusIcon test={currentTest} />
-              {parentTitles.length > 0 ? (
-                <Tooltip title={<ul className='studio-tooltip__breadcrumb-list' ref={tooltipRef}>
-                  {getParentTitlesListElements(parentTitles)}
-                </ul>}
-                wrapperClassName='studio-header__test-tooltip-wrapper' className={cx(
-                  'studio-tooltip cy-tooltip',
-                )}>
-                  {testTitle}
-                </Tooltip>
-              ) : testTitle}
+            </div>
+            <div className='studio-header__test-section-right'>
+              <Duration duration={statsStore.duration} />
+              <Controls appState={appState} />
             </div>
           </div>
-          <div className='studio-header__test-section-right'>
-            <Duration duration={statsStore.duration} />
-            <Controls appState={appState} />
+          <div className='studio-single-test-attempts' ref={containerRef}>
+            <Attempts isSingleStudioTest test={currentTest} scrollIntoView={scrollIntoView} />
           </div>
         </div>
-        <div className='studio-single-test-attempts' ref={containerRef}>
-          <Attempts isSingleStudioTest test={currentTest} scrollIntoView={scrollIntoView} />
-        </div>
-      </div>
-    </>
+      </>
     )
   )
 })

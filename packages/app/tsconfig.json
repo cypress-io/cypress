@@ -1,14 +1,21 @@
 {
   "extends": "../frontend-shared/tsconfig.json",
+  // React `.tsx` files are checked by tsconfig.react.json
   "include": [
-    "src/**/*.vue", 
-    "src/**/*.tsx", 
+    "src/**/*.vue",
+    "src/**/*.vue.tsx",
+    "src/**/*.vue.cy.tsx",
+    "src/**/*.vue.spec.tsx",
     "src/**/*.ts",
-    "cypress/**/*.ts", 
-    "cypress/**/*.tsx",
+    "cypress/**/*.ts",
+    "cypress/**/*.vue.tsx",
+    "cypress/**/*.vue.cy.tsx",
+    "cypress/**/*.vue.spec.tsx",
     "*.d.ts",
-    "../frontend-shared/src/**/*.vue", 
-    "../frontend-shared/src/**/*.tsx", 
+    "../frontend-shared/src/**/*.vue",
+    "../frontend-shared/src/**/*.vue.tsx",
+    "../frontend-shared/src/**/*.vue.cy.tsx",
+    "../frontend-shared/src/**/*.vue.spec.tsx",
     "../frontend-shared/cypress/**/*.ts"
   ],
   "compilerOptions": {
@@ -17,11 +24,12 @@
     "useDefineForClassFields": true,
     "noImplicitThis": true,
     "paths": {
-      "@cy/i18n": ["../frontend-shared/src/locales/i18n"],
       "@cy/components/*": ["../frontend-shared/src/components/*"],
       "@cy/gql-components/*": ["../frontend-shared/src/gql-components/*"],
       "@cy/store/*": ["../frontend-shared/src/store/*"],
-      "@packages/*": ["../*"]
+      "@packages/*": ["../*"],
+      // see src/runner/react-untyped.d.ts
+      "#host/*": ["./src/runner/react-untyped.d.ts"]
     },
     "target": "ES2022",
     "types": [

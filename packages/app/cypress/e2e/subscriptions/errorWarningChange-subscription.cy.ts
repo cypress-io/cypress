@@ -43,7 +43,7 @@ module.exports = {
 }`)
         })
 
-        cy.contains(cy.i18n.launchpadErrors.generic.retryButton).click()
+        cy.contains('Try again').click()
         cy.contains('Error').should('not.exist')
       })
 
@@ -62,7 +62,8 @@ module.exports = {
 
         assertLoadingIntoErrorWorks('SyntaxError')
         cy.contains('Your configFile is invalid').should('be.visible')
-        cy.contains('Unexpected token \',\'').scrollIntoView().should('be.visible')
+        cy.contains('Unexpected token \',\'').scrollIntoView()
+        cy.contains('Unexpected token \',\'').should('be.visible')
         cy.withCtx(async (ctx) => {
           await ctx.actions.file.writeFileInProject('cypress.config.js',
 `   
@@ -74,7 +75,7 @@ module.exports = {
 }`)
         })
 
-        cy.contains(cy.i18n.launchpadErrors.generic.retryButton).click()
+        cy.contains('Try again').click()
         cy.contains('h2', 'SyntaxError').should('not.exist')
       })
     })

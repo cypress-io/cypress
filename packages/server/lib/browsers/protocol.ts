@@ -5,7 +5,7 @@ import utils from './utils'
 const errors = require('../errors')
 
 export function _getDelayMsForRetry (i, browserName) {
-  let maxRetries = Number.parseInt(process.env.CYPRESS_CONNECT_RETRY_THRESHOLD ? process.env.CYPRESS_CONNECT_RETRY_THRESHOLD : '62')
+  const maxRetries = Number.parseInt(process.env.CYPRESS_CONNECT_RETRY_THRESHOLD ? process.env.CYPRESS_CONNECT_RETRY_THRESHOLD : '62')
 
   if (i < 10) {
     return 100
@@ -25,12 +25,12 @@ export function _getDelayMsForRetry (i, browserName) {
 }
 
 export function _connectAsync (opts) {
-  return Bluebird.fromCallback((cb) => {
+  return Bluebird.fromCallback<Socket>((cb) => {
     connect.createRetryingSocket(opts, cb)
   })
   .then((sock) => {
     // can be closed, just needed to test the connection
-    (sock as Socket).end()
+    sock.end()
   })
 }
 

@@ -1,5 +1,17 @@
 const Debug = require('debug')
-const { isRunning: isElectronRunning } = require('./lib/util/electron-app')
+const { calculateCypressInternalEnv, configureLongStackTraces } = require('./lib/environment')
+
+// Set before the requires below: modules such as lib/cloud/routes read it when they load
+process.env['CYPRESS_INTERNAL_ENV'] = calculateCypressInternalEnv()
+configureLongStackTraces(process.env['CYPRESS_INTERNAL_ENV'])
+process.env['CYPRESS'] = 'true'
+
+// Store the user's value before lib/request sets it to '0', so the config process can restore it for their Node code.
+if (process.env.NODE_TLS_REJECT_UNAUTHORIZED !== undefined) {
+  process.env.CYPRESS_INTERNAL_ORIGINAL_NODE_TLS_REJECT_UNAUTHORIZED = process.env.NODE_TLS_REJECT_UNAUTHORIZED
+}
+
+const { isRunning: isElectronRunning, isRunningAsElectronProcess } = require('./lib/util/electron-app')
 const { telemetry, OTLPTraceExporterCloud } = require('@packages/telemetry')
 const { apiRoutes } = require('./lib/cloud/routes')
 const encryption = require('./lib/cloud/encryption')
@@ -9,13 +21,7 @@ const { NetProfiler } = require('./lib/util/net_profiler')
 const { debugElapsedTime } = require('./lib/util/performance_benchmark')
 const { suppress } = require('./lib/util/suppress_warnings')
 
-const { calculateCypressInternalEnv, configureLongStackTraces } = require('./lib/environment')
-
 const debug = Debug('cypress:server:start-cypress')
-
-process.env['CYPRESS_INTERNAL_ENV'] = calculateCypressInternalEnv()
-configureLongStackTraces(process.env['CYPRESS_INTERNAL_ENV'])
-process.env['CYPRESS'] = 'true'
 
 // are we in the main node process or the electron process?
 const isRunningElectron = isElectronRunning()
@@ -25,10 +31,13 @@ const pkg = require('@packages/root')
 if (isRunningElectron) {
   // if we are in the electron process, we need to patch the electron switches before Cypress launches the app
   // @see https://www.electronjs.org/docs/latest/api/environment-variables#electron_run_as_node
-  const { app } = require('electron')
-  const { appendElectronSwitches } = require('./lib/append_electron_switches')
+  // a --workers process started as plain Node has no Electron app to configure
+  if (isRunningAsElectronProcess()) {
+    const { app } = require('electron')
+    const { appendElectronSwitches } = require('./lib/append_electron_switches')
 
-  appendElectronSwitches(app)
+    appendElectronSwitches(app)
+  }
 
   // To pass unencrypted telemetry data to an independent open telemetry endpoint,
   // disable the encryption header, update the url, and add any other required headers.

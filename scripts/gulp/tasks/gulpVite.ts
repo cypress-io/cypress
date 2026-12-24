@@ -13,7 +13,7 @@ import { monorepoPaths } from '../monorepoPaths'
 import type { AllSpawnableApps } from '../utils/childProcessUtils'
 import { spawned, spawnUntilMatch } from '../utils/childProcessUtils'
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                      Local Development Workflow
  * Spawn the Vite frontend dev servers in watch mode.
  * * viteApp
@@ -78,12 +78,12 @@ function spawnViteDevServer (
 ) {
   return spawnUntilMatch(prefix, {
     command,
-    match: /VITE v(\d+.)+ ready in \d+/,
+    match: /VITE v\d[\d.]*\s+ready in \d+/,
     options,
   })
 }
 
-/**------------------------------------------------------------------------
+/** ------------------------------------------------------------------------
  *                             Build Tasks
  * Build the Vite frontend(s) for production to be served by the Launchpad
  * and App. Generally used in CI.
@@ -92,7 +92,7 @@ function spawnViteDevServer (
  *------------------------------------------------------------------------**/
 
 export function viteBuildApp () {
-  return spawned('vite:build-app', `yarn vite build --outDir dist`, {
+  return spawned('vite:build-app', `./node_modules/.bin/vite build --outDir dist`, {
     cwd: monorepoPaths.pkgApp,
     waitForExit: true,
     env: {
@@ -103,13 +103,13 @@ export function viteBuildApp () {
 }
 
 export function viteBuildAndWatchApp () {
-  return watchViteBuild('vite:build-watch-app', `yarn vite build --watch`, {
+  return watchViteBuild('vite:build-watch-app', `./node_modules/.bin/vite build --watch`, {
     cwd: monorepoPaths.pkgApp,
   })
 }
 
 export function viteBuildLaunchpad () {
-  return spawned('vite:build-launchpad', `yarn vite build --outDir dist`, {
+  return spawned('vite:build-launchpad', `./node_modules/.bin/vite build --outDir dist`, {
     cwd: monorepoPaths.pkgLaunchpad,
     waitForExit: true,
     env: {
@@ -119,13 +119,13 @@ export function viteBuildLaunchpad () {
 }
 
 export function viteBuildAndWatchLaunchpad () {
-  return watchViteBuild('vite:build-watch-launchpad', `yarn vite build --watch`, {
+  return watchViteBuild('vite:build-watch-launchpad', `./node_modules/.bin/vite build --watch`, {
     cwd: monorepoPaths.pkgLaunchpad,
   })
 }
 
 export function generateShikiTheme () {
-  return spawned('vite:build-generate-shiki-theme', `yarn generate-shiki-theme`, {
+  return spawned('vite:build-generate-shiki-theme', `npm run generate-shiki-theme`, {
     cwd: monorepoPaths.pkgFrontendShared,
   })
 }
@@ -138,14 +138,14 @@ export async function viteClean () {
 }
 
 export function viteCleanApp () {
-  return spawned('vite-clean', `yarn clean`, {
+  return spawned('vite-clean', `npm run clean`, {
     cwd: monorepoPaths.pkgApp,
     waitForExit: true,
   })
 }
 
 export function viteCleanLaunchpad () {
-  return spawned('vite-clean', `yarn clean`, {
+  return spawned('vite-clean', `npm run clean`, {
     cwd: monorepoPaths.pkgLaunchpad,
     waitForExit: true,
   })

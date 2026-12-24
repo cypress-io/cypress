@@ -10,7 +10,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
 
     cy.origin('http://www.foobar.com:3500', () => {
       cy.get('#input').type('foo')
-      .should('have.value', 'foo')
+      cy.get('#input').should('have.value', 'foo')
     })
   })
 
@@ -19,7 +19,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
 
     cy.origin('http://www.foobar.com:3500', () => {
       cy.get('#input').focus()
-      .should('be.focused')
+      cy.get('#input').should('be.focused')
     })
   })
 
@@ -27,8 +27,9 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#input').type('foo').blur()
-      .should('not.be.focused')
+      cy.get('#input').type('foo')
+      cy.get('#input').blur()
+      cy.get('#input').should('not.be.focused')
     })
   })
 
@@ -36,9 +37,10 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#input')
-      .type('foo').should('have.value', 'foo')
-      .clear().should('have.value', '')
+      cy.get('#input').type('foo')
+      cy.get('#input').should('have.value', 'foo')
+      cy.get('#input').clear()
+      cy.get('#input').should('have.value', '')
     })
   })
 
@@ -104,8 +106,8 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get(':checkbox[name="colors"][value="blue"]')
-      .check().should('be.checked')
+      cy.get(':checkbox[name="colors"][value="blue"]').check()
+      cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
     })
   })
 
@@ -113,9 +115,10 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get(':checkbox[name="colors"][value="blue"]')
-      .check().should('be.checked')
-      .uncheck().should('not.be.checked')
+      cy.get(':checkbox[name="colors"][value="blue"]').check()
+      cy.get(':checkbox[name="colors"][value="blue"]').should('be.checked')
+      cy.get(':checkbox[name="colors"][value="blue"]').uncheck()
+      cy.get(':checkbox[name="colors"][value="blue"]').should('not.be.checked')
     })
   })
 
@@ -123,8 +126,8 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="dom-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('select[name="foods"]')
-      .select('Japanese').should('have.value', 'Japanese')
+      cy.get('select[name="foods"]').select('Japanese')
+      cy.get('select[name="foods"]').should('have.value', 'Japanese')
     })
   })
 
@@ -132,8 +135,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.get('a[data-cy="scrolling-link"]').click()
 
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.get('#scroll-into-view-vertical h5')
-      .then(($el) => {
+      cy.get('#scroll-into-view-vertical h5').then(($el) => {
         // Before scrolling, the heading is below the scroll container's
         // visible area. The modern visibility algorithm no longer reports
         // scroll-clipped elements as hidden, so assert the geometry directly.
@@ -141,7 +143,9 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
 
         expect($el[0].getBoundingClientRect().top).to.be.greaterThan(container.getBoundingClientRect().bottom)
       })
-      .scrollIntoView().should('be.visible')
+
+      cy.get('#scroll-into-view-vertical h5').scrollIntoView()
+      cy.get('#scroll-into-view-vertical h5').should('be.visible')
     })
   })
 
@@ -181,9 +185,8 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     cy.origin('http://www.foobar.com:3500', () => {
       cy.wrap(Cypress.Buffer.from('foo')).as('foo')
 
-      cy.get('#basic')
-      .selectFile({ contents: '@foo', fileName: 'foo.txt' })
-      .should(($input) => {
+      cy.get('#basic').selectFile({ contents: '@foo', fileName: 'foo.txt' })
+      cy.get('#basic').should(($input) => {
         const input = $input[0] as HTMLInputElement
         const file = input!.files![0]
 
@@ -204,6 +207,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
   // However, users may not have access to the AUT window object, so cy.window() yielded window objects
   // may return cross-origin errors.
   context('cross-origin AUT commands working with cy.origin()', () => {
+    // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
     it('.window()', (done) => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.window().then((win) => {
@@ -212,6 +216,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
         expect(win.length).to.equal(2)
         try {
           // but cannot access cross-origin properties
+          // eslint-disable-next-line chai-friendly/no-unused-expressions -- the catch block asserts on the error
           win[0].location.href
         } catch (e) {
           expect(e.name).to.equal('SecurityError')
@@ -272,7 +277,7 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     const assertOriginFailure = (err: Error, done: () => void) => {
       expect(err.message).to.include(`The command was expected to run against origin \`http://localhost:3500\` but the application is at origin \`http://www.foobar.com:3500\`.`)
       expect(err.message).to.include(`This commonly happens when you have either not navigated to the expected origin or have navigated away unexpectedly.`)
-      expect(err.message).to.include(`Using \`cy.origin()\` to wrap the commands run on \`http://www.foobar.com:3500\` will likely fix this issue.`)
+      expect(err.message).to.include(`Use \`cy.origin()\` to wrap the commands run on \`http://www.foobar.com:3500\`.`)
       expect(err.message).to.include(`cy.origin('http://www.foobar.com:3500', () => {\`\n\`  <commands targeting http://www.foobar.com:3500 go here>\`\n\`})`)
 
       //  make sure that the secondary origin failures do NOT show up as spec failures or AUT failures
@@ -659,7 +664,8 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.origin('http://www.foobar.com:3500', () => {
         // FIXME: snapshot shows the primary domain (before type). Should be secondary
-        cy.get('#input').type('foo').blur()
+        cy.get('#input').type('foo')
+        cy.get('#input').blur()
       })
 
       cy.shouldWithTimeout(() => {
@@ -684,7 +690,8 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.origin('http://www.foobar.com:3500', () => {
         // FIXME: snapshot shows the primary domain. Should be secondary
-        cy.get('#input').type('foo').clear()
+        cy.get('#input').type('foo')
+        cy.get('#input').clear()
       })
 
       cy.shouldWithTimeout(() => {
@@ -755,8 +762,8 @@ context('cy.origin actions', { browser: '!webkit' }, () => {
     it('.uncheck()', () => {
       cy.get('a[data-cy="dom-link"]').click()
       cy.origin('http://www.foobar.com:3500', () => {
-        cy.get(':checkbox[name="colors"][value="blue"]')
-        .check().uncheck()
+        cy.get(':checkbox[name="colors"][value="blue"]').check()
+        cy.get(':checkbox[name="colors"][value="blue"]').uncheck()
       })
 
       cy.shouldWithTimeout(() => {

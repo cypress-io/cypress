@@ -7,11 +7,13 @@ import { _connectAsync, _getDelayMsForRetry } from './protocol'
 import * as errors from '../errors'
 import type { CypressError } from '@packages/errors'
 import { CriClient, DEFAULT_NETWORK_ENABLE_OPTIONS } from './cdp-protocol/cri-client'
+import type { CdpEventName } from './cdp-protocol/cdp_automation'
+import { sendLargeMessagesInFragments } from './cdp-protocol/send-large-messages-in-fragments'
 import { cypressSessions } from '../cypress-sessions'
 import { serviceWorkerClientEventHandler, serviceWorkerClientEventHandlerName } from '@packages/proxy/lib/http/util/service-worker-manager'
-import type { CyPromptManagerShape, ProtocolManagerShape, CdpClientShape, OnExtraTargetCriClientReady, ExtraTargetDetach } from '@packages/types'
+import type { CyPromptManagerShape, ProtocolManagerShape, OnExtraTargetCriClientReady, ExtraTargetDetach } from '@packages/types'
 import type { ServiceWorkerEventHandler } from '@packages/proxy/lib/http/util/service-worker-manager'
-import { EXTRA_TARGET_HEADER } from './constants'
+import { EXTRA_TARGET_HEADER, getMetadataHeaderValue } from './constants'
 
 const debug = Debug('cypress:server:browsers:browser-cri-client')
 
@@ -28,8 +30,11 @@ type BrowserCriClientOptions = {
   onExtraTargetCriClientReady?: OnExtraTargetCriClientReady
 }
 
+export type BrowserExit = { code: number | null, signal: NodeJS.Signals | null }
+
 type BrowserCriClientCreateOptions = {
   browserName: string
+  getBrowserExit?: () => BrowserExit | undefined
   fullyManageTabs?: boolean
   hosts: string[]
   onAsynchronousError: (err: CypressError) => void
@@ -46,7 +51,7 @@ interface ManageTabsOptions {
   browserCriClient: BrowserCriClient
   browserName
   host: string
-  onAsynchronousError: Function
+  onAsynchronousError: (err: CypressError) => void
   port: number
   protocolManager?: ProtocolManagerShape
   // Overrides CHILD_TARGET_INTERCEPTION_TIMEOUT_MS. Exposed for tests only.
@@ -70,7 +75,7 @@ interface TargetDestroyedOptions {
   browserClient: CriClient
   browserCriClient: BrowserCriClient
   event: Protocol.Target.TargetDestroyedEvent
-  onAsynchronousError: Function
+  onAsynchronousError: (err: CypressError) => void
 }
 
 // How long to wait for the page connection to confirm session-scoped Fetch
@@ -80,7 +85,7 @@ interface TargetDestroyedOptions {
 // headroom without wedging a worker indefinitely if that never arrives.
 const CHILD_TARGET_INTERCEPTION_TIMEOUT_MS = 4000
 
-const ensureLiveBrowser = async (hosts: string[], port: number, browserName: string): Promise<string> => {
+const ensureLiveBrowser = async (hosts: string[], port: number, browserName: string, getBrowserExit?: () => BrowserExit | undefined): Promise<string> => {
   // since we may be attempting to connect to multiple hosts, 'connected'
   // is set to true once one of the connections succeeds so the others
   // can be cancelled
@@ -94,6 +99,12 @@ const ensureLiveBrowser = async (hosts: string[], port: number, browserName: str
         // if we successfully connected to a different host, cancel any remaining connection attempts
         if (connected) {
           debug('cancelling any additional retries %o', { host, port })
+
+          return
+        }
+
+        if (getBrowserExit?.()) {
+          debug('browser exited, cancelling any additional retries %o', { host, port })
 
           return
         }
@@ -113,7 +124,10 @@ const ensureLiveBrowser = async (hosts: string[], port: number, browserName: str
     .catch((err) => {
       // don't throw an error if we've already connected
       if (!connected) {
-        const e = errors.get('CDP_COULD_NOT_CONNECT', browserName, port, err)
+        const exit = getBrowserExit?.()
+        const e = exit
+          ? errors.get('CDP_BROWSER_EXITED_BEFORE_CONNECT', browserName, exit.code, exit.signal, err)
+          : errors.get('CDP_COULD_NOT_CONNECT', browserName, port, err)
 
         e.cause = {
           err,
@@ -144,13 +158,26 @@ const ensureLiveBrowser = async (hosts: string[], port: number, browserName: str
   })
 }
 
-const retryWithIncreasingDelay = async <T>(retryable: () => Promise<T>, browserName: string, port: number): Promise<T> => {
+const CONNECTION_ERROR_CODES = ['ECONNREFUSED', 'ECONNRESET', 'EPIPE']
+
+const isConnectionError = (err: unknown) => {
+  return err instanceof Error && 'code' in err && typeof err.code === 'string' && CONNECTION_ERROR_CODES.includes(err.code)
+}
+
+const retryWithIncreasingDelay = async <T>(retryable: () => Promise<T>, browserName: string, port: number, getBrowserExit?: () => BrowserExit | undefined): Promise<T> => {
   let retryIndex = 0
 
   const retry = async () => {
     try {
       return await retryable()
     } catch (err) {
+      const exit = isConnectionError(err) ? getBrowserExit?.() : undefined
+
+      if (exit) {
+        debug('browser exited, not retrying %o', { exit, err })
+        errors.throwErr('CDP_BROWSER_EXITED_BEFORE_CONNECT', browserName, exit.code, exit.signal, err)
+      }
+
       retryIndex++
       const delay = _getDelayMsForRetry(retryIndex, browserName)
 
@@ -181,10 +208,8 @@ interface ExtraTarget {
 
 type ServiceWorkerBindingListener = (event: Protocol.Runtime.BindingCalledEvent) => void
 
-// CDPConnection rebroadcasts every event under `${method}.${sessionId}` as well
-// as its bare name, and the per-session form is not in ProtocolMapping.
-const serviceWorkerBindingEvent = (sessionId: SessionId) => {
-  return `Runtime.bindingCalled.${sessionId}` as 'Runtime.bindingCalled'
+const serviceWorkerBindingEvent = (sessionId: SessionId): CdpEventName<'Runtime.bindingCalled'> => {
+  return `Runtime.bindingCalled.${sessionId}`
 }
 
 export class BrowserCriClient {
@@ -210,10 +235,10 @@ export class BrowserCriClient {
   closing = false
   closed = false
   resettingBrowserTargets = false
-  gracefulShutdown?: Boolean
+  gracefulShutdown?: boolean
   extraTargetClients: Map<TargetId, ExtraTarget> = new Map()
   serviceWorkerBindings: Map<SessionId, ServiceWorkerBindingListener> = new Map()
-  onClose: Function | null = null
+  onClose: ((gracefulShutdown?: boolean) => void) | null = null
   /**
    * Cross-connection hold closing #34674's interception gap:
    *
@@ -280,6 +305,7 @@ export class BrowserCriClient {
    * @param {BrowserCriClientCreateOptions} options the options for creating the browser cri client
    * @param options.browserName the display name of the browser being launched
    * @param options.fullyManageTabs whether or not to fully manage tabs. This is useful for firefox where some work is done with GeckoDriver and some with CDP. We don't want to handle disconnections in this class in those scenarios
+   * @param options.getBrowserExit returns how the launched browser process exited, if it has; connecting stops retrying once it does
    * @param options.hosts the hosts to which to attempt to connect
    * @param options.onAsynchronousError callback for any cdp fatal errors
    * @param options.onReconnect callback for when the browser cri client reconnects to the browser
@@ -292,6 +318,7 @@ export class BrowserCriClient {
     const {
       browserName,
       fullyManageTabs,
+      getBrowserExit,
       hosts,
       onAsynchronousError,
       onReconnect,
@@ -301,7 +328,7 @@ export class BrowserCriClient {
       onExtraTargetCriClientReady,
     } = options
 
-    const host = await ensureLiveBrowser(hosts, port, browserName)
+    const host = await ensureLiveBrowser(hosts, port, browserName, getBrowserExit)
 
     return retryWithIncreasingDelay(async () => {
       const versionInfo = await CRI.Version({ host, port, useHostName: true })
@@ -340,7 +367,7 @@ export class BrowserCriClient {
       }
 
       return browserCriClient
-    }, browserName, port)
+    }, browserName, port, getBrowserExit)
   }
 
   static async _manageTabs (options: ManageTabsOptions) {
@@ -462,7 +489,8 @@ export class BrowserCriClient {
     const { browserClient, browserCriClient, CriConstructor, event, host, port, protocolManager, childTargetInterceptionTimeoutMs = CHILD_TARGET_INTERCEPTION_TIMEOUT_MS } = options
     const CreateCRI = CriConstructor || CRI
     const { sessionId, targetInfo, waitingForDebugger } = event
-    let { targetId, url } = targetInfo
+    const { targetId } = targetInfo
+    let { url } = targetInfo
 
     debug('Target.attachedToTarget %o', targetInfo)
 
@@ -608,6 +636,8 @@ export class BrowserCriClient {
       return await run()
     }
 
+    sendLargeMessagesInFragments(extraTargetCriClient)
+
     browserCriClient.addExtraTargetClient(targetInfo, extraTargetCriClient)
 
     // Fetch.enable + continue must stay paired — enabling without a continue
@@ -632,7 +662,7 @@ export class BrowserCriClient {
           requestId: params.requestId,
           headers: [
             ...headers,
-            { name: EXTRA_TARGET_HEADER, value: 'true' },
+            { name: EXTRA_TARGET_HEADER, value: getMetadataHeaderValue() },
           ],
         }
 
@@ -646,7 +676,7 @@ export class BrowserCriClient {
     let detach: ExtraTargetDetach | undefined
 
     try {
-      detach = await browserCriClient.onExtraTargetCriClientReady?.(extraTargetCriClient as CdpClientShape)
+      detach = await browserCriClient.onExtraTargetCriClientReady?.(extraTargetCriClient)
     } catch (err) {
       debug('onExtraTargetCriClientReady failed on extra target#%s: %s', targetId, err)
     }
@@ -829,6 +859,11 @@ export class BrowserCriClient {
         protocolManager: this.protocolManager,
         fullyManageTabs: this.fullyManageTabs,
         browserClient: this.browserClient,
+        onCriConnectionLost: () => {
+          this._onPageConnectionLost(target.targetId).catch((err) => {
+            debug('error handling page connection loss for %s: %o', target.targetId, err)
+          })
+        },
       })
 
       // Clone the target here so that we separate the protocol client and the main client.
@@ -839,6 +874,63 @@ export class BrowserCriClient {
 
       return this.currentlyAttachedTarget
     }, this.browserName, this.port)
+  }
+
+  /**
+   * The page target's connection doesn't reconnect, so once its socket closes,
+   * every request Chrome paused for interception stays paused: the page never
+   * loads, `pageLoadTimeout` never fires, and the run waits forever. Ends the
+   * run instead.
+   *
+   * A closed tab or browser also closes this socket, but _onTargetDestroyed
+   * reports those, so this waits as long as that handler does and then only
+   * acts if the tab is still open and nothing else has closed the client.
+   */
+  private _onPageConnectionLost = async (targetId: string): Promise<void> => {
+    debug('page connection lost for target %s', targetId)
+
+    const isStillUnexplained = () => {
+      return targetId === this.currentlyAttachedTarget?.targetId
+        && !this.currentlyAttachedTarget.closed
+        && !this.currentlyAttachedTarget.crashed
+        && !this.browserClient.crashed
+        && !this.closing
+        && !this.closed
+        && !this.resettingBrowserTargets
+        && this.gracefulShutdown === undefined
+    }
+
+    await Bluebird.delay(500)
+
+    if (!isStillUnexplained()) {
+      debug('page connection loss for target %s is expected or already handled', targetId)
+
+      return
+    }
+
+    let targets: Protocol.Target.TargetInfo[]
+
+    try {
+      ({ targetInfos: targets } = await this.browserClient.send('Target.getTargets'))
+    } catch (err) {
+      // The browser connection's own error handling reports a dead browser.
+      debug('could not list targets after page connection loss for %s: %o', targetId, err)
+
+      return
+    }
+
+    if (!isStillUnexplained() || !targets.some((target) => target.targetId === targetId)) {
+      debug('page target %s is gone or was closed; leaving it to Target.targetDestroyed', targetId)
+
+      return
+    }
+
+    const err = errors.get('CDP_PAGE_CONNECTION_LOST', this.browserName)
+
+    // stop the run instead of moving to the next spec, which would hang too
+    err.isFatalApiErr = true
+
+    this.onAsynchronousError(err)
   }
 
   /**
@@ -902,19 +994,19 @@ export class BrowserCriClient {
     }
 
     this.currentlyAttachedTarget.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     this.currentlyAttachedProtocolTarget?.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     this.currentlyAttachedCyPromptTarget?.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     this.currentlyAttachedStudioTarget?.queue.subscriptions.forEach((subscription) => {
-      this.browserClient.off(subscription.eventName, subscription.cb as any)
+      this.browserClient.off(subscription.eventName, subscription.cb)
     })
 
     if (target) {
@@ -926,6 +1018,11 @@ export class BrowserCriClient {
         protocolManager: this.protocolManager,
         fullyManageTabs: this.fullyManageTabs,
         browserClient: this.browserClient,
+        onCriConnectionLost: () => {
+          this._onPageConnectionLost(target.targetId).catch((err) => {
+            debug('error handling page connection loss for %s: %o', target.targetId, err)
+          })
+        },
       })
 
       const currentTarget = this.currentlyAttachedTarget
@@ -982,7 +1079,7 @@ export class BrowserCriClient {
     const listener = serviceWorkerClientEventHandler(this.onServiceWorkerClientEvent)
 
     this.serviceWorkerBindings.set(sessionId, listener)
-    this.browserClient.on(serviceWorkerBindingEvent(sessionId), listener)
+    this.browserClient.on<'Runtime.bindingCalled'>(serviceWorkerBindingEvent(sessionId), listener)
   }
 
   removeServiceWorkerBinding (sessionId: SessionId) {
@@ -995,7 +1092,7 @@ export class BrowserCriClient {
     debug('Remove service worker binding (session: %s)', sessionId)
 
     this.serviceWorkerBindings.delete(sessionId)
-    this.browserClient.off(serviceWorkerBindingEvent(sessionId), listener)
+    this.browserClient.off<'Runtime.bindingCalled'>(serviceWorkerBindingEvent(sessionId), listener)
   }
 
   // Detaching the Fetch transport is left to `Target.targetDestroyed`, which

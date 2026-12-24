@@ -8,6 +8,7 @@ import { pinnedBlock } from './pinned'
 const PHASE = {
   passed: { icon: stateBadge.passed.icon, tint: color.pass },
   failed: { icon: stateBadge.failed.icon, tint: color.fail },
+  error: { icon: color.fail('●'), tint: color.fail },
   running: { icon: color.pending('●'), tint: color.pending },
 } as const
 
@@ -16,14 +17,25 @@ const phaseOf = (status: string) => PHASE[status as keyof typeof PHASE] ?? { ico
 // Where the session is: the selected spec led by its phase icon and trailed by
 // the run's start time, or — before a spec is selected — the phase on its own.
 // The icon carries the phase over a spec, so the line doesn't also spell it out.
-const phaseLine = (status: TapStatus): string => {
+// A spec that failed to build never started, so its time is when it failed.
+const phaseLine = (status: RunProgress): string => {
   const { icon, tint } = phaseOf(status.status)
 
   if (!status.spec) {
     return `${icon} ${tint(status.status)}`
   }
 
-  return titleLine(icon, status.spec, status.startedAt ? startedAtLabel(status.startedAt) : undefined)
+  const failedToBuild = !!status.error && !status.results
+
+  return titleLine(icon, status.spec, status.startedAt ? startedAtLabel(status.startedAt, failedToBuild ? 'failed' : 'started') : undefined)
+}
+
+type RunProgress = Pick<TapStatus, 'status' | 'spec' | 'startedAt' | 'results' | 'error'>
+
+// The selected spec's phase and, once it has run, its counts. `run --wait` reports
+// a finished run with the same block, so the two read the same verdict the same way.
+export const runProgressBlock = (progress: RunProgress): string[] => {
+  return [phaseLine(progress), ...(progress.results ? [countsLine(progress.results)] : [])]
 }
 
 export const renderStatusHuman = (status: TapStatus): string => {
@@ -40,20 +52,19 @@ export const renderStatusHuman = (status: TapStatus): string => {
     testingType: status.testingType ?? null,
     browserName: status.browserName ?? null,
     browserAttached: status.browserAttached,
+    pluginsError: status.pluginsError,
   }
 
-  const progress = [phaseLine(status)]
-
-  if (status.results) {
-    progress.push(countsLine(status.results))
-  }
-
-  const blocks = [sessionColumns([session]), progress]
+  const blocks = [sessionColumns([session]), runProgressBlock(status)]
 
   // A spec that failed to build has no results to show, so the failure is the
   // only thing the run has to say.
   if (status.error) {
     blocks.push([color.fail(status.error)])
+  }
+
+  if (status.pluginsError) {
+    blocks.push([color.warn(status.pluginsError)])
   }
 
   if (status.pinned) {

@@ -1,5 +1,4 @@
 import { loadSpec } from './support/spec-loader'
-import defaultMessages from '@packages/frontend-shared/src/locales/en-US.json'
 
 describe('src/cypress/runner', () => {
   describe('tests finish with correct state', () => {
@@ -92,6 +91,9 @@ describe('src/cypress/runner', () => {
       .find('.command-wrapper')
       .should('not.have.class', 'command-is-pinned')
       .click()
+
+      cy.reporter().contains('li.command-name-assert', 'assert')
+      .find('.command-wrapper')
       .should('have.class', 'command-is-pinned')
     })
 
@@ -109,24 +111,29 @@ describe('src/cypress/runner', () => {
       .find('.command-wrapper')
       .should('not.have.class', 'command-is-pinned')
       .click()
+
+      cy.reporter().contains('li.command-name-click', 'click')
+      .find('.command-wrapper')
       .should('have.class', 'command-is-pinned')
 
-      const { highlightsLabel } = defaultMessages.runner.snapshot
-
       // disable highlights
-      cy.findByLabelText(highlightsLabel)
+      cy.findByLabelText('Highlights')
       .should('have.attr', 'aria-checked', 'true')
       .click()
-      .should('have.attr', 'aria-checked', 'false')
+
+      cy.findByLabelText('Highlights').should('have.attr', 'aria-checked', 'false')
 
       // pin another command, expect highlights be enabled for new snapshot
       cy.reporter().contains('li.command-name-get', 'get')
       .find('.command-wrapper')
       .should('not.have.class', 'command-is-pinned')
       .click()
+
+      cy.reporter().contains('li.command-name-get', 'get')
+      .find('.command-wrapper')
       .should('have.class', 'command-is-pinned')
 
-      cy.findByLabelText(highlightsLabel)
+      cy.findByLabelText('Highlights')
       .should('have.attr', 'aria-checked', 'true')
     })
 
@@ -143,6 +150,9 @@ describe('src/cypress/runner', () => {
       cy.reporter().contains('li.command-name-click', 'click')
       .find('.command-wrapper')
       .click()
+
+      cy.reporter().contains('li.command-name-click', 'click')
+      .find('.command-wrapper')
       .should('have.class', 'command-is-pinned')
 
       // change active snapshot
@@ -154,6 +164,9 @@ describe('src/cypress/runner', () => {
       cy.reporter().contains('li.command-name-type', 'type')
       .find('.command-wrapper')
       .click()
+
+      cy.reporter().contains('li.command-name-type', 'type')
+      .find('.command-wrapper')
       .should('have.class', 'command-is-pinned')
 
       cy.get('[data-cy-active-snapshot-toggle="true"').should('contain', 'before')
@@ -176,7 +189,7 @@ describe('src/cypress/runner', () => {
       cy.reporter().find('[data-cy="runnable-popover-open-ide"]').click()
 
       cy.withCtx((ctx, o) => {
-        expect(ctx.actions.file.openFile).to.have.been.calledWith(o.sinon.match(new RegExp(`simple-cy-assert\.runner\.cy\.js$`)), 1, 1)
+        expect(ctx.actions.file.openFile).to.have.been.calledWith(o.sinon.match(/simple-cy-assert\.runner\.cy\.js$/), 1, 1)
       })
 
       cy.reporter().find('[data-cy="runnable-header"] [data-cy="spec-duration"]').should('exist')
@@ -239,13 +252,15 @@ describe('src/cypress/runner', () => {
 
       cy.reporter().contains('.test', 'never gets here').should('have.class', 'runnable-failed')
       cy.reporter().contains('.command', 'beforeEach').find('.command-state-failed')
-      cy.reporter().contains('.runnable-err', 'beforeEach').scrollIntoView().should('be.visible')
+      cy.reporter().contains('.runnable-err', 'beforeEach').scrollIntoView()
+      cy.reporter().contains('.runnable-err', 'beforeEach').should('be.visible')
 
       cy.reporter().contains('.test', 'is pending').should('have.class', 'runnable-pending')
 
       cy.reporter().contains('.test', 'fails this').should('have.class', 'runnable-failed')
       cy.reporter().contains('.command', 'afterEach').find('.command-state-failed')
-      cy.reporter().contains('.runnable-err', 'afterEach').scrollIntoView().should('be.visible')
+      cy.reporter().contains('.runnable-err', 'afterEach').scrollIntoView()
+      cy.reporter().contains('.runnable-err', 'afterEach').should('be.visible')
 
       cy.reporter().contains('.test', 'does not run this').should('have.class', 'runnable-processing')
 
@@ -253,7 +268,8 @@ describe('src/cypress/runner', () => {
 
       cy.reporter().contains('.test', 'fails on this').should('have.class', 'runnable-failed')
       cy.reporter().contains('.command', 'after').find('.command-state-failed')
-      cy.reporter().contains('.runnable-err', 'after').scrollIntoView().should('be.visible')
+      cy.reporter().contains('.runnable-err', 'after').scrollIntoView()
+      cy.reporter().contains('.runnable-err', 'after').should('be.visible')
     })
 
     it('async timeout spec', () => {

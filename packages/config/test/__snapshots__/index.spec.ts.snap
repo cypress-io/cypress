@@ -101,7 +101,9 @@ exports[`config/src/index > .getDefaultValues > returns list of public config ke
   "supportFolder": false,
   "taskTimeout": 60000,
   "testIsolation": true,
+  "testTimeout": 0,
   "trashAssetsBeforeRuns": true,
+  "trustedCertificates": [],
   "userAgent": null,
   "video": false,
   "videoCompression": false,
@@ -111,6 +113,7 @@ exports[`config/src/index > .getDefaultValues > returns list of public config ke
   "visibilityStrategy": "modern",
   "waitForAnimations": true,
   "watchForFileChanges": true,
+  "workerIndex": null,
 }
 `;
 
@@ -197,7 +200,9 @@ exports[`config/src/index > .getDefaultValues > returns list of public config ke
   "supportFolder": false,
   "taskTimeout": 60000,
   "testIsolation": true,
+  "testTimeout": 0,
   "trashAssetsBeforeRuns": true,
+  "trustedCertificates": [],
   "userAgent": null,
   "video": false,
   "videoCompression": false,
@@ -207,6 +212,7 @@ exports[`config/src/index > .getDefaultValues > returns list of public config ke
   "visibilityStrategy": "modern",
   "waitForAnimations": true,
   "watchForFileChanges": true,
+  "workerIndex": null,
 }
 `;
 
@@ -264,8 +270,10 @@ exports[`config/src/index > .getPublicConfigKeys > returns list of public config
   "supportFile",
   "supportFolder",
   "taskTimeout",
+  "testTimeout",
   "testIsolation",
   "trashAssetsBeforeRuns",
+  "trustedCertificates",
   "userAgent",
   "video",
   "videoCompression",

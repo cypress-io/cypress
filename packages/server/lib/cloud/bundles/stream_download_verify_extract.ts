@@ -1,10 +1,10 @@
 import { createWriteStream } from 'fs'
 import { ensureDir, remove } from 'fs-extra'
 import { pipeline } from 'stream/promises'
-import { Transform } from 'stream'
+import type { Readable } from 'stream'
 import path from 'path'
 import os from 'os'
-import type { Parser as TarParser } from 'tar'
+import { entries } from 'tar'
 import fetch from 'cross-fetch'
 import Debug from 'debug'
 import { strictAgent } from '@packages/network'
@@ -16,7 +16,7 @@ import { PUBLIC_KEY_VERSION } from '../constants'
 import { createStreamingSignatureVerifier } from '../encryption'
 import type { BundleErrorStage, BundleKind } from './bundle_error'
 import { BundleError } from './bundle_error'
-import { isInsideDir } from './is_inside_dir'
+import { isInsideDir } from '@packages/data-context/src/util/isInsideDir'
 
 const pkg = require('@packages/root')
 
@@ -28,16 +28,14 @@ const RETRY_DELAY_MS = 500
 
 interface StreamDownloadVerifyExtractOptions {
   url: string
-  projectId?: string
   staging: string
   kind: BundleKind
 }
 
-const buildHeaders = (projectId: string | undefined): Record<string, string> => {
+const buildHeaders = (): Record<string, string> => {
   return {
     'x-route-version': '1',
     'x-cypress-signature': PUBLIC_KEY_VERSION,
-    ...(projectId ? { 'x-cypress-project-slug': projectId } : {}),
     'x-os-name': os.platform(),
     'x-cypress-version': pkg.version,
   }
@@ -138,61 +136,38 @@ const wrapAsBundleError = (
   })
 }
 
-const runDownloadAttempt = async ({ url, projectId, staging, kind }: StreamDownloadVerifyExtractOptions): Promise<string> => {
+// The iterator deliberately has no `return()` method: tar calls it when it reaches the
+// end of the archive, and on a Node Readable it would destroy the body before the rest is verified.
+const verifyingReader = (body: Readable, verifier: ReturnType<typeof createStreamingSignatureVerifier>) => {
+  const iterator = body[Symbol.asyncIterator]()
+
+  return {
+    async next (): Promise<IteratorResult<Uint8Array, undefined>> {
+      const res = await iterator.next()
+
+      if (!res.done) verifier.update(res.value)
+
+      return res
+    },
+    [Symbol.asyncIterator] () {
+      return this
+    },
+  }
+}
+
+const runDownloadAttempt = async ({ url, staging, kind }: StreamDownloadVerifyExtractOptions): Promise<string> => {
   // Each attempt starts from a clean staging dir so retries can't see
   // partial bytes from the previous attempt.
   await remove(staging).catch(() => { /* ignore */ })
   await ensureDir(staging)
 
   const verifier = createStreamingSignatureVerifier()
-  const tee = new Transform({
-    transform (chunk, _enc, cb) {
-      verifier.update(chunk)
-      cb(null, chunk)
-    },
-  })
-
-  // tar must stay out of the V8 snapshot — the snapshot rewriter breaks its
-  // classes ("Must call super constructor"). The snapshot bundler resolves a
-  // bare 'tar' require via `main`, but can't resolve the 'tar/parse' `exports`
-  // subpath, so this require is left for Node to resolve from disk at runtime.
-  // TS can't resolve the subpath either (node10 moduleResolution), hence the cast.
-  const { Parser } = require('tar/parse') as { Parser: typeof TarParser }
-  const parser = new Parser({ strict: true })
-  const entryPromises: Promise<void>[] = []
-
-  parser.on('entry', (entry) => {
-    if (entry.type !== 'File') {
-      entry.resume()
-
-      return
-    }
-
-    const targetPath = path.resolve(staging, entry.path)
-
-    if (!isInsideDir(staging, targetPath)) {
-      debug('rejecting entry outside staging: %s', entry.path)
-      entry.resume()
-
-      return
-    }
-
-    const writePromise = (async () => {
-      await ensureDir(path.dirname(targetPath))
-
-      const ws = createWriteStream(targetPath, { mode: entry.mode || 0o644 })
-
-      await pipeline(entry, ws)
-    })()
-
-    entryPromises.push(writePromise)
-  })
 
   const controller = new AbortController()
   const fetchTimeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
 
-  let bundleSig: string | null = null
-  let manifestSig: string | null = null
+  let bundleSig: string | null
+  let manifestSig: string | null
 
   try {
     debug('fetching %s bundle from %s', kind, url)
@@ -204,7 +179,7 @@ const runDownloadAttempt = async ({ url, projectId, staging, kind }: StreamDownl
         // @ts-expect-error - this is supported
         agent: strictAgent,
         method: 'GET',
-        headers: buildHeaders(projectId),
+        headers: buildHeaders(),
         encrypt: 'signed',
         signal: controller.signal,
       })
@@ -219,14 +194,30 @@ const runDownloadAttempt = async ({ url, projectId, staging, kind }: StreamDownl
     bundleSig = response.headers.get('x-cypress-signature')
     manifestSig = response.headers.get('x-cypress-manifest-signature')
 
+    // Safe because cross-fetch's Node runtime returns a Node Readable as the body.
+    const body = response.body as unknown as Readable
+
     try {
-      // @ts-expect-error - response.body is a Node Readable in cross-fetch's Node runtime
-      await pipeline(response.body, tee, parser)
-      await Promise.all(entryPromises)
+      const reader = verifyingReader(body, verifier)
+
+      for await (const entry of entries(reader, { strict: true })) {
+        if (entry.type !== 'File') continue
+
+        const targetPath = path.resolve(staging, entry.path)
+
+        if (!isInsideDir(staging, targetPath)) {
+          debug('rejecting entry outside staging: %s', entry.path)
+          continue
+        }
+
+        await ensureDir(path.dirname(targetPath))
+        await pipeline(entry.body, createWriteStream(targetPath, { mode: entry.mode || 0o644 }))
+      }
+
+      // The signature covers the whole body, including what follows the end of the archive.
+      for (let res = await reader.next(); !res.done; res = await reader.next()) { /* verify only */ }
     } catch (err: any) {
-      // Drain any in-flight entry writes so they don't surface as unhandled
-      // rejections after the pipeline has already errored.
-      await Promise.allSettled(entryPromises)
+      body.destroy()
 
       throw wrapAsBundleError(err, url, kind, 'extract')
     }

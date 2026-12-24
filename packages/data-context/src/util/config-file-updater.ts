@@ -13,7 +13,11 @@ interface ErrorObj {
   get(type: string, ...args: any[]): Error
 }
 
-export async function insertValuesInConfigFile (file: string, obj: {}, errors: ErrorObj) {
+function toLiteral (value: boolean | number | string) {
+  return typeof value === 'string' ? `'${value.replace(/[\\']/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}'` : stringify(value)
+}
+
+export async function insertValuesInConfigFile (file: string, obj: Record<string, any>, errors: ErrorObj) {
   const fileContents = await fs.readFile(file, { encoding: 'utf8' })
 
   const transformedFileContents = await insertValueInJSString(fileContents, obj, errors)
@@ -31,7 +35,7 @@ export async function insertValueInJSString (fileContents: string, obj: Record<s
 
   function handleExport (nodePath: NodePath<namedTypes.CallExpression, any> | NodePath<namedTypes.ObjectExpression, any>): void {
     if (nodePath.node.type === 'CallExpression'
-        && nodePath.node.callee.type === 'Identifier') {
+      && nodePath.node.callee.type === 'Identifier') {
       const functionName = nodePath.node.callee.name
 
       if (isDefineConfigFunction(ast as File, functionName)) {
@@ -53,7 +57,7 @@ export async function insertValueInJSString (fileContents: string, obj: Record<s
     visitAssignmentExpression (nodePath) {
       if (nodePath.node.left.type === 'MemberExpression') {
         if (nodePath.node.left.object.type === 'Identifier' && nodePath.node.left.object.name === 'module'
-        && nodePath.node.left.property.type === 'Identifier' && nodePath.node.left.property.name === 'exports') {
+          && nodePath.node.left.property.type === 'Identifier' && nodePath.node.left.property.name === 'exports') {
           handleExport(nodePath.get('right'))
         }
       }
@@ -102,15 +106,15 @@ function isDefineConfigFunction (ast: File, functionName: string): boolean {
     visitVariableDeclarator (nodePath) {
       // if this is a require of cypress
       if (nodePath.node.init?.type === 'CallExpression'
-      && nodePath.node.init.callee.type === 'Identifier'
-      && nodePath.node.init.callee.name === 'require'
-      && nodePath.node.init.arguments[0]?.type === 'StringLiteral'
-      && nodePath.node.init.arguments[0].value === 'cypress') {
+        && nodePath.node.init.callee.type === 'Identifier'
+        && nodePath.node.init.callee.name === 'require'
+        && nodePath.node.init.arguments[0]?.type === 'StringLiteral'
+        && nodePath.node.init.arguments[0].value === 'cypress') {
         if (nodePath.node.id?.type === 'ObjectPattern') {
           const defineConfigFunctionNode = nodePath.node.id.properties.find((prop) => {
             return prop.type === 'ObjectProperty'
-          && prop.key.type === 'Identifier'
-          && prop.key.name === 'defineConfig'
+              && prop.key.type === 'Identifier'
+              && prop.key.name === 'defineConfig'
           })
 
           if (defineConfigFunctionNode) {
@@ -123,11 +127,11 @@ function isDefineConfigFunction (ast: File, functionName: string): boolean {
     },
     visitImportDeclaration (nodePath) {
       if (nodePath.node.source.type === 'StringLiteral'
-      && nodePath.node.source.value === 'cypress') {
+        && nodePath.node.source.value === 'cypress') {
         const defineConfigFunctionNode = nodePath.node.specifiers?.find((specifier) => {
           return specifier.type === 'ImportSpecifier'
-          && specifier.imported.type === 'Identifier'
-        && specifier.imported.name === 'defineConfig'
+            && specifier.imported.type === 'Identifier'
+            && specifier.imported.name === 'defineConfig'
         })
 
         if (defineConfigFunctionNode) {
@@ -157,7 +161,7 @@ function setRootKeysSplicers (
   const keysToUpdate = objKeys.filter((key) => {
     return objectLiteralNode.properties.find((prop) => {
       return prop.type === 'ObjectProperty'
-      && matchKey(prop, key)
+        && matchKey(prop, key)
     })
   })
 
@@ -178,7 +182,7 @@ function setRootKeysSplicers (
   debug('keys to instert %o', keysToInsert)
 
   if (keysToInsert.length) {
-    const valuesInserted = `\n${lineStartSpacer}${ keysToInsert.map((key) => `${key}: ${stringify(obj[key])},`).join(`\n${lineStartSpacer}`)}`
+    const valuesInserted = `\n${lineStartSpacer}${keysToInsert.map((key) => `${key}: ${toLiteral(obj[key])},`).join(`\n${lineStartSpacer}`)}`
 
     splicers.push({
       start: objectLiteralStartIndex,
@@ -200,7 +204,7 @@ function setSubKeysSplicers (
 
   const keysToUpdateWithObjects: string[] = []
 
-  const objSubkeys = Object.keys(obj).filter((key) => typeof obj[key] === 'object').reduce((acc: Array<{parent: string, subkey: string}>, key) => {
+  const objSubkeys = Object.keys(obj).filter((key) => typeof obj[key] === 'object').reduce((acc: Array<{ parent: string, subkey: string }>, key) => {
     keysToUpdateWithObjects.push(key)
     Object.entries(obj[key]).forEach(([subkey, value]) => {
       if (['boolean', 'number', 'string'].includes(typeof value)) {
@@ -232,7 +236,7 @@ function setSubKeysSplicers (
   for (const key in keysToInsertForSubKeys) {
     subvaluesInserted += `\n${parentLineStartSpacer}${key}: {`
     keysToInsertForSubKeys[key]?.forEach((subkey) => {
-      subvaluesInserted += `\n${parentLineStartSpacer}${lineStartSpacer}${subkey}: ${stringify(obj[key][subkey])},`
+      subvaluesInserted += `\n${parentLineStartSpacer}${lineStartSpacer}${subkey}: ${toLiteral(obj[key][subkey])},`
     })
 
     subvaluesInserted += `\n${parentLineStartSpacer}},`
@@ -271,7 +275,7 @@ function setSplicerToUpdateProperty (splicers: Splicer[],
     splicers.push({
       start: (propertyToUpdate.value as any).start,
       end: (propertyToUpdate.value as any).end,
-      replaceString: stringify(updatedValue),
+      replaceString: toLiteral(updatedValue),
     })
   } else {
     debug('error', propertyToUpdate?.value)
@@ -282,7 +286,7 @@ function setSplicerToUpdateProperty (splicers: Splicer[],
 function propertyFromKey (objectLiteralNode: namedTypes.ObjectExpression | undefined, key: string): namedTypes.ObjectProperty | undefined {
   return objectLiteralNode?.properties.find((prop) => {
     return prop.type === 'ObjectProperty'
-    && matchKey(prop, key)
+      && matchKey(prop, key)
   }) as namedTypes.ObjectProperty
 }
 
@@ -294,13 +298,13 @@ function isUndefinedOrNull (value: NodePath['node']): value is namedTypes.Identi
   return value.type === 'Identifier' && ['undefined', 'null'].includes(value.name)
 }
 
-interface Splicer{
+interface Splicer {
   start: number
   end: number
   replaceString: string
 }
 
 function matchKey (prop: namedTypes.ObjectProperty, key: string): boolean {
-  return prop.key.type === 'Identifier' && prop.key.name === key
-    || prop.key.type === 'StringLiteral' && prop.key.value === key
+  return (prop.key.type === 'Identifier' && prop.key.name === key)
+    || (prop.key.type === 'StringLiteral' && prop.key.value === key)
 }

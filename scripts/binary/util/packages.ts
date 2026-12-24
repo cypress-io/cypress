@@ -3,7 +3,7 @@ import fs from 'fs-extra'
 import util from 'util'
 import path from 'path'
 import glob from 'glob'
-import la from 'lazy-ass'
+import assert from 'assert'
 import check from 'check-more-types'
 import execa from 'execa'
 import debugLib from 'debug'
@@ -13,7 +13,7 @@ const debug = debugLib('cypress:binary')
 const globAsync = util.promisify(glob)
 
 const pathToPackageJson = function (packageFolder) {
-  la(check.unemptyString(packageFolder), 'expected package path', packageFolder)
+  assert(check.unemptyString(packageFolder), `expected package path: ${packageFolder}`)
 
   return path.join(packageFolder, 'package.json')
 }
@@ -27,9 +27,7 @@ const createCLIExecutable = (command) => {
       console.log('in folder:', cwd)
     }
 
-    // la(check.maybe.string(cwd), 'invalid CWD string', cwd)
-
-    return execa(command, args, { stdio: 'inherit', cwd })
+    return execa(command, args, { stdio: 'inherit', cwd, preferLocal: true })
     // if everything is ok, resolve with nothing
     .then(() => undefined)
     .catch((result) => {
@@ -40,9 +38,9 @@ const createCLIExecutable = (command) => {
   }
 }
 
-const yarn = createCLIExecutable('yarn')
+const lerna = createCLIExecutable('lerna')
 
-export const runAllCleanJs = _.partial(yarn, ['lerna', 'run', 'clean-js', '--ignore', 'cli'])
+export const runAllCleanJs = _.partial(lerna, ['run', 'clean-js', '--ignore', 'cli'])
 
 export async function copyAllToDist (distDir: string) {
   await fs.ensureDir(distDir)
@@ -151,7 +149,6 @@ export const replaceLocalNpmVersions = async function (basePath: string) {
         const localPkgPath = path.join(basePath, 'npm', pkgName)
 
         json.dependencies[depName] = `file:${localPkgPath}`
-        shouldWriteFile = true
 
         if (!visited.has(localPkgPath)) {
           await updatePackageJson(`./npm/${pkgName}`)

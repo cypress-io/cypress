@@ -1,4 +1,4 @@
-import type { StudioManagerShape, StudioStatus, StudioServerDefaultShape, StudioServerShape, StudioConfig, ProtocolManagerShape, StudioCloudApi, StudioAIInitializeOptions, StudioEvent, StudioAddSocketListenersOptions, StudioServerOptions, StudioCDPClient } from '@packages/types'
+import type { StudioManagerShape, StudioStatus, StudioServerDefaultShape, StudioServerShape, StudioConfig, ProtocolManagerShape, StudioCloudApi, StudioAIInitializeOptions, StudioEvent, StudioAddSocketListenersOptions, StudioServerOptions, StudioCDPClient, DebugData } from '@packages/types'
 import type { Router } from 'express'
 import Debug from 'debug'
 import { requireScript } from '../require_script'
@@ -7,7 +7,6 @@ import type { BinaryLike } from 'crypto'
 import crypto from 'crypto'
 import { StudioElectron } from './StudioElectron'
 import exception from '../exception'
-import type { DebugData } from '@packages/types'
 
 interface StudioServer { default: StudioServerDefaultShape }
 
@@ -151,7 +150,7 @@ export class StudioManager implements StudioManagerShape {
       debug('invoking sync method %s with args %o', method, args)
 
       // @ts-expect-error - TS not associating the method & args properly, even though we know it's correct
-      return this._studioServer[method].apply(this._studioServer, args)
+      return this._studioServer[method](...args)
     } catch (error: unknown) {
       let actualError: Error
 
@@ -186,7 +185,7 @@ export class StudioManager implements StudioManagerShape {
       debug('invoking async method %s with args %o', method, args)
 
       // @ts-expect-error - TS not associating the method & args properly, even though we know it's correct
-      return await this._studioServer[method].apply(this._studioServer, args)
+      return await this._studioServer[method](...args)
     } catch (error: unknown) {
       let actualError: Error
 

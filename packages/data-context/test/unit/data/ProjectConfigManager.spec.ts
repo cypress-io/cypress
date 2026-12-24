@@ -1,7 +1,17 @@
-import { describe, expect, it, beforeEach, afterEach } from '@jest/globals'
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
+import fs from 'fs-extra'
+import os from 'os'
+import path from 'path'
+import globby from 'globby'
 import { createTestDataContext } from '../helper'
 import { ProjectConfigManager } from '../../../src/data/ProjectConfigManager'
 import { EventRegistrar } from '../../../src/data/EventRegistrar'
+
+vi.mock('globby', async (importOriginal) => {
+  const { default: actualGlobby } = await importOriginal<typeof import('globby')>()
+
+  return { default: vi.fn(actualGlobby) }
+})
 
 let configManager: ProjectConfigManager
 let eventRegistrar: EventRegistrar
@@ -41,6 +51,7 @@ describe('ProjectConfigManager', () => {
       const configManagerInternals = configManager as any
 
       configManagerInternals._eventsIpc = {
+        expectExit: () => {},
         send: () => false,
         on: () => {
           throw new Error('should not wait on a child that is already gone')
@@ -62,6 +73,7 @@ describe('ProjectConfigManager', () => {
 
       // never acks, so the promise can only settle via its own timeout
       configManagerInternals._eventsIpc = {
+        expectExit: () => {},
         send: () => true,
         on: () => {},
       }
@@ -108,7 +120,7 @@ describe('ProjectConfigManager', () => {
 
   describe('#eventProcessPid', () => {
     it('returns process id from events ipc', () => {
-      // @ts-expect-error
+      // @ts-expect-error - a partial `ProjectConfigIpc` stub on the private `_eventsIpc`
       configManager._eventsIpc = {
         childProcessPid: 45699,
       }
@@ -117,9 +129,125 @@ describe('ProjectConfigManager', () => {
     })
 
     it('does not throw if config manager is not initialized', () => {
-      // @ts-expect-error
+      // @ts-expect-error - `_eventsIpc` is private
       configManager._eventsIpc = undefined
       expect(configManager.eventProcessPid).toEqual(undefined)
+    })
+  })
+
+  describe('#getFullInitialConfig', () => {
+    let projectRoot: string
+    let originalCypressInternalEnv: string | undefined
+
+    beforeEach(async () => {
+      originalCypressInternalEnv = process.env.CYPRESS_INTERNAL_ENV
+      process.env.CYPRESS_INTERNAL_ENV = 'test'
+      projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'project-config-manager-'))
+      await fs.outputFile(path.join(projectRoot, 'cypress', 'support', 'e2e.js'), '')
+    })
+
+    afterEach(async () => {
+      if (originalCypressInternalEnv === undefined) {
+        delete process.env.CYPRESS_INTERNAL_ENV
+      } else {
+        process.env.CYPRESS_INTERNAL_ENV = originalCypressInternalEnv
+      }
+
+      vi.restoreAllMocks()
+      await fs.remove(projectRoot)
+    })
+
+    const makeConfigManager = (configFileContents: Cypress.ConfigOptions) => {
+      const ctx = createTestDataContext('open')
+
+      const projectConfigManager = new ProjectConfigManager({
+        ctx,
+        configFile: 'cypress.config.js',
+        projectRoot,
+        handlers: [],
+        hasCypressEnvFile: false,
+        eventRegistrar,
+        onError: (error) => {},
+        onInitialConfigLoaded: () => {},
+        onFinalConfigLoaded: () => Promise.resolve(),
+        refreshLifecycle: () => Promise.resolve(),
+      })
+
+      projectConfigManager.configFilePath = path.join(projectRoot, 'cypress.config.js')
+      projectConfigManager.setTestingType('e2e')
+      vi.spyOn(projectConfigManager, 'getConfigFileContents').mockResolvedValue(configFileContents)
+      vi.spyOn(projectConfigManager, 'reloadCypressEnvFile').mockResolvedValue({})
+      vi.spyOn(ctx.browser, 'machineBrowsers').mockResolvedValue([])
+
+      return projectConfigManager
+    }
+
+    const canary = {
+      name: 'chrome',
+      family: 'chromium',
+      channel: 'canary',
+      displayName: 'Canary',
+      version: '134.0.6974.0',
+      majorVersion: '134',
+      path: '/usr/bin/google-chrome-canary',
+    } as const
+
+    const firefox = {
+      name: 'firefox',
+      family: 'firefox',
+      channel: 'stable',
+      displayName: 'Firefox',
+      version: '133.0.3',
+      majorVersion: '133',
+      path: '/usr/bin/firefox',
+    } as const
+
+    it('attaches a warning to non-chromium browsers when chromeWebSecurity is false', async () => {
+      const projectConfigManager = makeConfigManager({ browsers: [canary, firefox], chromeWebSecurity: false })
+
+      const config = await projectConfigManager.getFullInitialConfig({})
+
+      expect(config.chromeWebSecurity).toBe(false)
+      expect(config.browsers).toEqual([
+        canary,
+        {
+          ...firefox,
+          warning: 'Your project has set the configuration option: `chromeWebSecurity` to `false`.\n\nThis option will not have an effect in Firefox. Tests that rely on web security being disabled will not run as expected.',
+        },
+      ])
+    })
+
+    it('does not attach a warning to any browser when chromeWebSecurity is true', async () => {
+      const projectConfigManager = makeConfigManager({ browsers: [canary, firefox], chromeWebSecurity: true })
+
+      const config = await projectConfigManager.getFullInitialConfig({})
+
+      expect(config.chromeWebSecurity).toBe(true)
+      expect(config.browsers).toEqual([canary, firefox])
+    })
+
+    it('finds the support file when the first glob search fails with a filesystem error', async () => {
+      const supportFile = path.join(projectRoot, 'cypress', 'support', 'e2e.js')
+      const projectConfigManager = makeConfigManager({ e2e: { supportFile: 'cypress/support/**/e2e.js' } })
+
+      // globby rejects like this when a `**` support file pattern walks into a directory it cannot read
+      const unreadableDir = path.join(projectRoot, 'cypress', 'support', 'private')
+      const eaccesError = Object.assign(new Error(`EACCES: permission denied, scandir '${unreadableDir}'`), {
+        errno: -13,
+        code: 'EACCES',
+        syscall: 'scandir',
+        path: unreadableDir,
+      })
+
+      vi.mocked(globby)
+      .mockRejectedValueOnce(eaccesError)
+      .mockResolvedValueOnce([supportFile])
+
+      const config = await projectConfigManager.getFullInitialConfig({}, false)
+
+      expect(config.supportFile).toEqual(supportFile)
+      expect(globby).toHaveBeenCalledTimes(2)
+      expect(globby).toHaveBeenNthCalledWith(2, expect.any(Array), expect.objectContaining({ suppressErrors: true }))
     })
   })
 })

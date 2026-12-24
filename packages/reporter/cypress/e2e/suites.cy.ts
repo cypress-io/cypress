@@ -104,7 +104,9 @@ describe('suites', () => {
       it('expands/collapses on enter', () => {
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type('{enter}')
+        .focus()
+
+        cy.focused().type('{enter}')
 
         cy.get('@suiteWrapper')
         .should('not.have.class', 'is-open')
@@ -113,7 +115,9 @@ describe('suites', () => {
 
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type('{enter}')
+        .focus()
+
+        cy.focused().type('{enter}')
 
         cy.get('@suiteWrapper')
         .should('have.class', 'is-open')
@@ -124,7 +128,9 @@ describe('suites', () => {
       it('expands/collapses on space', () => {
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type(' ')
+        .focus()
+
+        cy.focused().type(' ')
 
         cy.get('@suiteWrapper')
         .should('not.have.class', 'is-open')
@@ -133,12 +139,56 @@ describe('suites', () => {
 
         cy.contains('suite 1')
         .parents('.collapsible-header')
-        .focus().type(' ')
+        .focus()
+
+        cy.focused().type(' ')
 
         cy.get('@suiteWrapper')
         .should('have.class', 'is-open')
         .find('.collapsible-content').eq(0)
         .should('be.visible')
+      })
+    })
+  })
+
+  describe('header', () => {
+    const suiteHeader = (title: string) => cy.contains('.collapsible-header', title)
+
+    it('updates the status icon when a test changes the suite state', () => {
+      suiteHeader('suite 2').find('.header-icon')
+      .should('have.class', 'icon-dark-secondary-jade-400')
+
+      cy.then(() => {
+        runner.emit('test:after:run', {
+          id: 'r9',
+          state: 'failed',
+          final: true,
+          err: {
+            name: 'AssertionError',
+            message: 'expected 3 to equal 4',
+            stack: 'AssertionError: expected 3 to equal 4\n    at Context.eval (cypress/e2e/math.cy.ts:12:21)',
+          },
+        }, false)
+      })
+
+      suiteHeader('suite 2').find('.header-icon')
+      .should('have.class', 'icon-dark-secondary-red-400')
+      .and('not.have.class', 'icon-dark-secondary-jade-400')
+    })
+
+    it('flips the arrow when the suite collapses and expands', () => {
+      suiteHeader('suite 1').find('.header-collapsible-indicator')
+      .invoke('prop', 'innerHTML')
+      .then((expandedArrow) => {
+        cy.contains('suite 1').click()
+
+        suiteHeader('suite 1').find('.header-collapsible-indicator')
+        .should('not.have.prop', 'innerHTML', expandedArrow)
+
+        cy.contains('suite 1').click()
+
+        suiteHeader('suite 1').find('.header-collapsible-indicator')
+        .should('have.prop', 'innerHTML', expandedArrow)
       })
     })
   })

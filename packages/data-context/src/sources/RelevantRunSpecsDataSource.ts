@@ -13,7 +13,7 @@ const debug = debugLib('cypress:data-context:sources:RelevantRunSpecsDataSource'
 
 type PartialCloudRunWithId = Partial<CloudRun> & Pick<CloudRun, 'id'>
 
-//Not ideal typing for this return since the query is not fetching all the fields, but better than nothing
+// Not ideal typing for this return since the query is not fetching all the fields, but better than nothing
 type RelevantRunSpecsCloudResult = {
   cloudNodesByIds: Array<PartialCloudRunWithId>
 } & Pick<Query, 'pollingIntervals'>
@@ -84,9 +84,13 @@ export class RelevantRunSpecsDataSource {
     return nodes || []
   }
 
+  stopPolling () {
+    this.#poller?.stop()
+  }
+
   pollForSpecs (runId: string, info: GraphQLResolveInfo) {
     debug(`pollForSpecs called`)
-    //TODO Get spec counts before poll starts
+    // TODO Get spec counts before poll starts
     if (!this.#poller) {
       this.#poller = new Poller(this.ctx, 'relevantRunSpecChange', this.#pollingInterval, async (subscriptions) => {
         debug('subscriptions', subscriptions.length)
@@ -97,7 +101,7 @@ export class RelevantRunSpecsDataSource {
 
         const query = this.createQuery(compact(subscriptions.map((sub) => sub.meta?.info)))
 
-        //debug('query', query)
+        // debug('query', query)
 
         this.#query = query
 
@@ -179,7 +183,7 @@ export class RelevantRunSpecsDataSource {
         }
       }
 
-      ${allFragments.map((fragment) => `${print(fragment) }\n`).join('\n')}
+      ${allFragments.map((fragment) => `${print(fragment)}\n`).join('\n')}
     `
 
     return gql(document)
@@ -238,7 +242,7 @@ const createFragments = (infos: GraphQLResolveInfo[], combinedFragmentName: stri
 const createFragment = (info: GraphQLResolveInfo, index: number) => {
   const fragmentType = info.returnType.toString()
 
-  //remove aliases
+  // remove aliases
   const newFieldNode = visit(info.fieldNodes[0]!, {
     enter (node) {
       const newNode = {
@@ -250,7 +254,8 @@ const createFragment = (info: GraphQLResolveInfo, index: number) => {
     },
   })
 
-  const selections = newFieldNode.selectionSet?.selections!
+  // Safe because GraphQL validation requires a selection set on the object fields this resolves
+  const selections = newFieldNode.selectionSet!.selections
 
   return {
     kind: 'FragmentDefinition' as const,
@@ -304,7 +309,9 @@ const createCombinedFragment = (name: string, fragmentNames: string[], type: Gra
  * @param info to extract field names from
  */
 const getFields = (info: GraphQLResolveInfo) => {
-  const selections = info.fieldNodes[0]!.selectionSet?.selections!
+  // Safe because a resolver always has a field node, and GraphQL validation
+  // requires a selection set on the object fields this resolves
+  const selections = info.fieldNodes[0]!.selectionSet!.selections
 
   const fields = selections.map((selection) => selection.kind === 'Field' && selection.name.value).filter((field): field is string => typeof field === 'string')
 

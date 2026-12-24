@@ -1,4 +1,4 @@
-/// <reference path="../../../cli/types/cypress-automation.d.ts" />
+/// <reference types="cypress" />
 
 export type AutomationElementId = `${string}-string`
 
@@ -44,6 +44,10 @@ function isSingleDigitNumber (key: number | string): boolean {
   return typeof key === 'number' && key === Math.floor(key) && key >= 0 && key <= 9
 }
 
+function isSupportedNamedKey (key: string): key is SupportedNamedKey {
+  return NamedKeys.some((namedKey) => namedKey === key)
+}
+
 /**
  * Type guard that checks if a string is a supported key for cy.press().
  * @param key The string to check
@@ -65,7 +69,7 @@ export function isSupportedKey (key: string | number): key is SupportedKey {
     // Check if it's a single grapheme cluster (user-perceived character)
     // This handles multi-codepoint characters like emoji with modifiers
     [...normalizedKey].length === 1 ||
-    NamedKeys.includes(key as SupportedNamedKey)
+    isSupportedNamedKey(key)
   )
 }
 

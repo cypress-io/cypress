@@ -13,9 +13,6 @@ workflows:
                   - pack-workflows
 
 parameters:
-  publish-binary-branch:
-    type: string
-    default: main
   force-persist-artifacts:
     type: boolean
     default: false
@@ -24,9 +21,10 @@ parameters:
   run-all-jobs:
     type: boolean
     default: false
-  # Set to true by the CircleCI Scheduled Pipeline that runs the `windows` workflow.
-  # (can also be set manually to run the Windows workflow)
-  run-windows-workflow:
+  # Set to true by the CircleCI Scheduled Pipeline that runs the `windows`,
+  # `linux-arm64`, `darwin-x64`, and `darwin-arm64` workflows on develop or release/*.
+  # (can also be set manually to run those workflows)
+  run-platform-workflows:
     type: boolean
     default: false
   # Opt-in Percy visual snapshots. Default false so CI skips Percy; enable via
@@ -116,10 +114,13 @@ commands:
           condition:
             not:
               or:
-                - equal: [<<pipeline.trigger_source>>, 'api']
+                - equal: [<<pipeline.trigger.type>>, 'api']
                 - equal: [<<pipeline.git.branch>>, 'develop']
                 - matches:
                     pattern: /^release\/.*/
+                    value: <<pipeline.git.branch>>
+                - matches:
+                    pattern: /^v\d+$/
                     value: <<pipeline.git.branch>>
           steps:
             - run:
@@ -130,7 +131,16 @@ commands:
                   }
 
                   if [ ! -z "${CIRCLE_PULL_REQUEST##*/}" ]; then
-                    DRAFT=$(curl --silent "https://api.github.com/repos/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/pulls/${CIRCLE_PULL_REQUEST##*/}" | jq '.draft')
+                    PR_API_URL="https://api.github.com/repos/${CIRCLE_PROJECT_USERNAME}/${CIRCLE_PROJECT_REPONAME}/pulls/${CIRCLE_PULL_REQUEST##*/}"
+
+                    # Unauthenticated requests from CircleCI's shared IPs can get a
+                    # throttling or "forbidden" page instead of JSON, so treat an
+                    # unreadable response as not a draft rather than failing the pipeline.
+                    DRAFT=$(curl --silent --show-error --fail --max-time 15 "${PR_API_URL}" | jq -r '.draft' 2>/dev/null) || DRAFT=unknown
+
+                    if [[ "${DRAFT}" != true && "${DRAFT}" != false ]]; then
+                      echo "Could not read the PR's draft status from GitHub (got: ${DRAFT:-empty}); running CI."
+                    fi
 
                     if [[ "${DRAFT}" == true ]]; then
                       echo "Skipping CI; PR is in draft - to trigger CI , click the 'Trigger Pipeline' button in the CircleCI UI."
@@ -180,7 +190,8 @@ jobs:
               name: Generate path-filtered pipeline parameters
               environment:
                 RUN_ALL_JOBS: << pipeline.parameters.run-all-jobs >>
-                PERCY_ENABLED: << pipeline.parameters.percy-enabled >>
+                TRIGGER_TYPE: "<< pipeline.trigger.type >>"
+                BASE_REVISION: "<< pipeline.git.base_revision >>"
               command: |
                 bash .circleci/scripts/generate-pipeline-parameters.sh \
                   > /tmp/pipeline-parameters.json

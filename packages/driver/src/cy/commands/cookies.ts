@@ -102,8 +102,7 @@ interface GetAndClearOptions {
 
 export default function (Commands, Cypress: InternalCypress.Cypress, cy, state, config) {
   function getDefaultDomain () {
-    const win = state('window') as Window | undefined
-    const hostname = win?.location.hostname
+    const hostname = cy.driver.getAutHostname ? cy.driver.getAutHostname() : (state('window') as Window | undefined)?.location.hostname
 
     // if hostname is undefined, the AUT is on about:blank, so use the
     // spec frame's hostname instead
@@ -248,8 +247,7 @@ export default function (Commands, Cypress: InternalCypress.Cypress, cy, state, 
         // mismatch here is retryable - keep retrying until the AUT is reachable
         // or the command times out (matching the previous
         // retryIfCommandAUTOriginMismatch behavior).
-        if (checkAUTCommunication) {
-          // @ts-expect-error
+        if (checkAUTCommunication && cy.driver.readsAutDirectly) {
           Cypress.ensure.commandCanCommunicateWithAUT(cy)
         }
 
@@ -572,8 +570,6 @@ export default function (Commands, Cypress: InternalCypress.Cypress, cy, state, 
 
       validateDomainOption(userOptions.domain, 'clearCookie', log)
 
-      Cypress.emit('clear:cookie', name)
-
       // TODO: prevent clearing a cypress namespace
       return cy.retryIfCommandAUTOriginMismatch(() => {
         return automateCookies({
@@ -592,6 +588,8 @@ export default function (Commands, Cypress: InternalCypress.Cypress, cy, state, 
         .then(pickCookieProps)
         .then((result) => {
           cookie = result
+
+          Cypress.emit('clear:cookie', name, result)
 
           // null out the current subject
           return null

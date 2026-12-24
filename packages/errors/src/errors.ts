@@ -6,7 +6,7 @@ import _ from 'lodash'
 import path from 'path'
 import stripAnsi from 'strip-ansi'
 import type { BreakingErrResult, ProtocolCaptureMethod, TestingType } from '@packages/types'
-import { logError, parseResolvedPattern, pluralize } from './errorUtils'
+import { logError, parseResolvedPattern } from './errorUtils'
 import { errPartial, errTemplate, fmt, theme } from './errTemplate'
 import { stackWithoutMessage } from './stackUtils'
 import type { ClonedError, ConfigValidationFailureInfo, CypressError, ErrTemplateResult, ErrorLike } from './errorTypes'
@@ -162,7 +162,7 @@ export const AllCypressErrors = {
   CLOUD_API_RESPONSE_FAILED_RETRYING: (
     arg1: { tries: number, delay: string, response: Error },
   ) => {
-    const time = pluralize('time', arg1.tries)
+    const time = arg1.tries === 1 ? 'time' : 'times'
     const { delay } = arg1
     const message = normalizeNetworkErrorMessage(arg1.response)
 
@@ -474,6 +474,32 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/record-params-without-recording`
   },
+  INVALID_SHARD: (arg1: unknown) => {
+    return errTemplate`\
+        The ${fmt.flag(`--shard`)} flag must be ${fmt.highlightSecondary(`<index>/<total>`)}, such as ${fmt.highlightSecondary(`2/4`)}, where the index is between 1 and the total.
+
+        You passed: ${fmt.highlight(String(arg1))}`
+  },
+  SHARD_WITH_RECORD: () => {
+    return errTemplate`\
+        The ${fmt.flag(`--shard`)} flag can't be used with ${fmt.flag(`--record`)}.
+
+        Cypress Cloud balances specs across machines in a recorded run. Run the same command on each machine with ${fmt.flag(`--parallel`)} instead.
+
+        https://on.cypress.io/parallelization`
+  },
+  WORKERS_WITH_NO_EXIT: () => {
+    return errTemplate`\
+        The ${fmt.flag(`--workers`)} flag can't be used with ${fmt.flag(`--no-exit`)}.
+
+        ${fmt.flag(`--no-exit`)} keeps the browser open after a spec finishes, which only works when every spec runs in one process. Leave out ${fmt.flag(`--workers`)} to keep the browser open.`
+  },
+  INVALID_WORKERS: (arg1: unknown) => {
+    return errTemplate`\
+        The ${fmt.flag(`--workers`)} flag must be a whole number of 1 or more.
+
+        You passed: ${fmt.highlight(String(arg1))}`
+  },
   INCORRECT_CI_BUILD_ID_USAGE: (arg1: Record<string, string>) => {
     return errTemplate`\
         You passed the ${fmt.flag(`--ci-build-id`)} flag but did not provide either a ${fmt.flag(`--group`)} or ${fmt.flag(`--parallel`)} flag.
@@ -675,7 +701,7 @@ export const AllCypressErrors = {
       return AllCypressErrors.CLOUD_PROTOCOL_UPLOAD_HTTP_FAILURE(error.errors[0] as Error & { url: string, status: number, statusText: string, responseBody: string })
     }
 
-    let systemErr = error.errors.find((err) => {
+    const systemErr = error.errors.find((err) => {
       return err.kind === 'SystemError'
     })
     const recommendation = systemErr ? errPartial`Some or all of the errors encountered are system-level network errors. Please verify your network configuration for connecting to ${fmt.highlightSecondary(systemErr.url)}` : null
@@ -733,6 +759,14 @@ export const AllCypressErrors = {
   PORT_IN_USE_SHORT: (arg1: string | number) => {
     return errTemplate`Port ${fmt.highlight(arg1)} is already in use.`
   },
+  PORT_BLOCKED_BY_BROWSER: () => {
+    return errTemplate`\
+        Cypress could not find a port that browsers allow
+
+        Chrome, Electron, Firefox and WebKit refuse to load any URL on the ports Cypress was randomly assigned, so the runner could never connect to Cypress
+
+        Set the ${fmt.highlightSecondary('port')} option in your Cypress configuration to a port browsers allow`
+  },
   FILE_SERVER_COULD_NOT_LISTEN: (attempts: number, err: Error) => {
     return errTemplate`\
         Cypress could not start its internal file server.
@@ -746,12 +780,6 @@ export const AllCypressErrors = {
   ERROR_READING_FILE: (filePath: string, err: Error) => {
     return errTemplate`\
         Error reading from: ${fmt.path(filePath)}
-
-        ${fmt.stackTrace(err)}`
-  },
-  ERROR_WRITING_FILE: (filePath: string, err: Error) => {
-    return errTemplate`\
-        Error writing to: ${fmt.path(filePath)}
 
         ${fmt.stackTrace(err)}`
   },
@@ -812,7 +840,7 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/renderer-process-crashed`
   },
-  BROWSER_CRASHED: (browserName: string, code: string | number, signal: string) => {
+  BROWSER_CRASHED: (browserName: string, code: string | number | null, signal: string) => {
     return errTemplate`\
         We detected that the ${fmt.highlight(browserName)} process just crashed with code '${fmt.highlight(code)}' and signal '${fmt.highlight(signal)}'.
 
@@ -901,6 +929,57 @@ export const AllCypressErrors = {
 
       ${fmt.stackTrace(err)}
     `
+  },
+  CONFIG_PROCESS_EXITED_UNEXPECTEDLY: (code: number | null, signal: string | null, testingType?: string) => {
+    const exitedWith = signal ? `signal ${signal}` : code !== null ? `code ${code}` : 'no exit code or signal'
+    const oomHint = signal === 'SIGKILL'
+      ? fmt.off(`\n\nA SIGKILL usually means the operating system ran out of memory and killed the process.${testingType === 'component' ? ' In component testing this process also runs your dev server, which can use a lot of memory.' : ''}`)
+      : fmt.off('')
+
+    return errTemplate`\
+      The process that loads your ${fmt.highlight(`configFile`)} and runs your Node events exited unexpectedly (${fmt.highlightSecondary(exitedWith)}).${oomHint}
+
+      Cypress cannot run your Node events without this process.`
+  },
+  TRUSTED_CERTIFICATES_LOAD_ERROR: (filePathOrLabel: string, err: Error) => {
+    return errTemplate`\
+      Cypress could not load a certificate you listed in ${fmt.highlight(`trustedCertificates`)}.
+
+      The entry was: ${fmt.highlightSecondary(filePathOrLabel)}
+
+      ${fmt.highlightSecondary(err.message)}
+
+      Each entry must supply exactly one of a ${fmt.highlightSecondary(`filePath`)} to a PEM file (relative paths resolve against your project root), an inline ${fmt.highlightSecondary(`pem`)} string, or a base64 SHA-256 ${fmt.highlightSecondary(`spki`)} fingerprint.`
+  },
+  CLIENT_CERTIFICATES_CONFLICT: (origin: string, urls: string[]) => {
+    return errTemplate`\
+      Cypress could not apply your ${fmt.highlight(`clientCertificates`)} configuration.
+
+      More than one certificate is configured for ${fmt.highlightSecondary(origin)}:
+
+      ${fmt.listItems(urls)}
+
+      A browser opens one connection per origin and presents a single client certificate on it, before any path is known. Configure one certificate per origin.
+
+      Setting ${fmt.highlightSecondary(`forceHttp1: true`)} routes this run through Cypress's HTTP/1 proxy, which makes the request itself and so can honor per-path entries, at the cost of HTTP/2.`
+  },
+  CLIENT_CERTIFICATES_PATH_SCOPED: (origin: string, urls: string[]) => {
+    return errTemplate`\
+      Cypress could not apply your ${fmt.highlight(`clientCertificates`)} configuration.
+
+      The certificate for ${fmt.highlightSecondary(origin)} is limited to part of that origin:
+
+      ${fmt.listItems(urls)}
+
+      A browser presents a client certificate when it connects to an origin, before any path is known, so Cypress cannot keep it to the configured path. Configure the certificate for the whole origin by removing the path from the URL.
+
+      Setting ${fmt.highlightSecondary(`forceHttp1: true`)} routes this run through Cypress's HTTP/1 proxy, which makes the request itself and so can honor per-path entries, at the cost of HTTP/2.`
+  },
+  CLIENT_CERTIFICATES_NOT_LOADED: (url: string) => {
+    return errTemplate`\
+      Cypress could not load the certificate configured in ${fmt.highlight(`clientCertificates`)} for ${fmt.highlightSecondary(url)}.
+
+      The entry was accepted during validation but no certificate was available for it when the browser launched, so Cypress stopped rather than run without presenting it.`
   },
   // TODO: make this relative path, not absolute
   SETUP_NODE_EVENTS_INVALID_EVENT_NAME_ERROR: (configFilePath: string, invalidEventName: string, validEventNames: string[], err: Error) => {
@@ -991,7 +1070,7 @@ export const AllCypressErrors = {
 
         ${fmt.stringify(browsers)}
 
-        ${fmt.highlight(`browsers`)} is the list of browsers Cypress detected on your machine — it does not choose which browser to run. The most common cause of this error is a ${fmt.highlightSecondary(`CYPRESS_BROWSERS`)} environment variable, which Cypress applies to this configuration value.
+        ${fmt.highlight(`browsers`)} is the list of browsers Cypress detected on your machine; it does not choose which browser to run. The most common cause of this error is a ${fmt.highlightSecondary(`CYPRESS_BROWSERS`)} environment variable, which Cypress applies to this configuration value.
 
         To run your tests in a specific browser, remove that value and pass the browser by name instead:
 
@@ -1238,10 +1317,38 @@ export const AllCypressErrors = {
 
         ${fmt.stackTrace(arg1)}`
   },
+  CDP_BROWSER_EXITED_BEFORE_CONNECT: (browserName: string, code: number | null, signal: string | null, err: Error) => {
+    const exitStatus = code === null ? `signal ${signal}` : `code ${code}`
+
+    // 21 is Chromium's PROFILE_IN_USE: the browser handed its launch to a running instance on the same profile, which refused it
+    if (code === 21) {
+      return errTemplate`\
+          Cypress could not connect to ${fmt.off(_.capitalize(browserName))} because the browser exited with ${fmt.highlight(exitStatus)} before the Chrome DevTools Protocol connection was established.
+
+          This exit code means the browser found another ${fmt.off(_.capitalize(browserName))} window already running on the same profile. This usually happens when the ${fmt.highlightSecondary('UserDataDir')} enterprise or group policy is set, because the policy overrides the profile directory Cypress launches the browser with. You can review the applied policies by visiting ${fmt.url('chrome://policy')} (or ${fmt.url('edge://policy')} for Edge).
+
+          Close every ${fmt.off(_.capitalize(browserName))} window and try again, or run your tests in a different browser.
+
+          ${fmt.stackTrace(err)}`
+    }
+
+    return errTemplate`\
+        Cypress could not connect to ${fmt.off(_.capitalize(browserName))} because the browser exited with ${fmt.highlight(exitStatus)} before the Chrome DevTools Protocol connection was established.
+
+        ${fmt.stackTrace(err)}`
+  },
   CDP_RETRYING_CONNECTION: (attempt: string | number, browserName: string, connectRetryThreshold: number) => {
     return errTemplate`Still waiting to connect to ${fmt.off(_.capitalize(browserName))}, retrying in 1 second ${fmt.meta(`(attempt ${attempt}/${connectRetryThreshold})`)}`
   },
-  BROWSER_NETWORK_INTERCEPTION_ESCAPE: (url: string) => {
+  BROWSER_NETWORK_INTERCEPTION_ESCAPE: (url: string, isRunnerDocument: boolean) => {
+    // The partial carries its own trailing blank line and is interpolated
+    // inline below, so the paragraph that follows keeps its spacing whether or
+    // not there is a remedy to add.
+    const runnerDocumentRemedy = isRunnerDocument ? errPartial`
+        The escaped document is Cypress's own runner, which is served on the origin under test. A service worker that origin registered in an earlier session answered for it. If you have disabled ${fmt.highlight(`testIsolation`)}, re-enable it so Cypress clears that worker before loading the runner; otherwise, clear the browser profile or this origin's site data.
+
+        ` : null
+
     return errTemplate`\
         A document served by a service worker was not intercepted by Cypress:
 
@@ -1249,7 +1356,7 @@ export const AllCypressErrors = {
 
         The browser started the service worker and let it serve this document before Cypress could attach to it. The response kept its original headers and was invisible to ${fmt.highlight(`cy.intercept`)} and Test Replay. If the document carries framebusting headers, the visit will time out.
 
-        Only the first escaped document in a spec is reported here. If this causes failures, set ${fmt.highlight(`forceHttp1`)} to ${fmt.highlight(`true`)} in your Cypress configuration to route traffic through Cypress's HTTP proxy, or configure ${fmt.highlight(`retries`)} so an affected test re-runs after Cypress has attached to the worker.
+        ${runnerDocumentRemedy}Only the first escaped document in a spec is reported here. If this causes failures, set ${fmt.highlight(`forceHttp1`)} to ${fmt.highlight(`true`)} in your Cypress configuration to route traffic through Cypress's HTTP proxy, or configure ${fmt.highlight(`retries`)} so an affected test re-runs after Cypress has attached to the worker.
 
         Details: ${fmt.url(`https://github.com/cypress-io/cypress/issues/34674`)}`
   },
@@ -1264,6 +1371,14 @@ export const AllCypressErrors = {
       We detected that the ${fmt.highlight(browserName)} tab running Cypress tests closed unexpectedly.
 
       We have failed the current spec and aborted the run.`
+  },
+  CDP_PAGE_CONNECTION_LOST: (browserName: string) => {
+    return errTemplate`\
+      Cypress lost its connection to the ${fmt.highlight(browserName)} tab running Cypress tests while the tab was still open.
+
+      Requests the tab was waiting on can no longer finish, so we have failed the current spec and aborted the run.
+
+      If this keeps happening, please open an issue with the output of running Cypress with ${fmt.highlightSecondary('DEBUG=cypress:server:browsers:*')}.`
   },
   UNEXPECTED_BEFORE_BROWSER_LAUNCH_PROPERTIES: (arg1: string[], arg2: string[]) => {
     return errTemplate`\
@@ -1619,6 +1734,20 @@ export const AllCypressErrors = {
     `
   },
 
+  DEV_SERVER_START_FAILED: (configFile: string, bundler: string | undefined, err: ErrorLike) => {
+    const devServer = bundler ? errPartial`the ${fmt.highlight(bundler)} dev server` : errPartial`your dev server`
+
+    return errTemplate`
+      Cypress could not start ${devServer} for component testing. Fix the error below, then run Cypress again.
+
+      Read about configuring the dev server: https://on.cypress.io/dev-server
+
+      The ${fmt.highlight('component.devServer')} set in ${fmt.path(configFile)} threw this error:
+
+      ${fmt.stackTrace(err)}
+    `
+  },
+
   UNEXPECTED_MUTATION_ERROR: (mutationField: string, args: any, err: Error) => {
     return errTemplate`
       An unexpected internal error occurred while executing the ${fmt.highlight(mutationField)} operation with payload:
@@ -1668,7 +1797,7 @@ export const AllCypressErrors = {
     return errTemplate`
       The testing type selected (${fmt.highlight(testingType)}) is not configured in your config file.
 
-      Please run ‘cypress open’ and choose your testing type to automatically update your configuration file.
+      Please run ${fmt.highlight(`cypress open`)} and choose your testing type to automatically update your configuration file.
 
       https://on.cypress.io/configuration
     `
@@ -1755,7 +1884,7 @@ export const getError = function <Type extends keyof AllCypressErrorObj> (type: 
     return err
   }
 
-  // @ts-expect-error
+  // @ts-expect-error - `args` is not typed as the parameter tuple of the template selected by `type`
   const result = AllCypressErrors[type](...args) as ErrTemplateResult
 
   const { message, details, originalError, messageMarkdown } = result
@@ -1821,8 +1950,8 @@ export const cloneErr = function (err: CypressError | GenericError, options: { h
     // revert back the distorted characters
     // in case there is an error in a child_process
     // that contains quotes
-    .replace(/\&\#x27;/g, '\'')
-    .replace(/\&quot\;/g, '"')
+    .replace(/&#x27;/g, '\'')
+    .replace(/&quot;/g, '"')
   }
 
   // and any own (custom) properties

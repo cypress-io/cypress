@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ServiceWorkerManager, serviceWorkerClientEventHandler } from '../../../../lib/http/util/service-worker-manager'
 
 const createBrowserPreRequest = (
@@ -517,7 +517,7 @@ describe('lib/http/util/service-worker-manager', () => {
         })
 
         it('supports a request with a hash parameter', async () => {
-          let result = manager.processBrowserPreRequest(createBrowserPreRequest({
+          const result = manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://localhost:8080/foo.js',
           }))
 
@@ -538,6 +538,24 @@ describe('lib/http/util/service-worker-manager', () => {
             url: 'http://localhost:8080/foo.js',
             hasRedirectResponse: true,
           }))).toBe(false)
+        })
+
+        it('does not wait for a fetch event for a synchronous XHR', async () => {
+          vi.useFakeTimers()
+
+          try {
+            const result = manager.processBrowserPreRequest({
+              ...createBrowserPreRequest({ url: 'http://localhost:8080/foo.json' }),
+              headers: { 'x-cypress-is-sync-request': 'true' },
+            })
+
+            await vi.advanceTimersByTimeAsync(0)
+
+            expect(vi.getTimerCount()).toBe(0)
+            expect(await result).toBe(false)
+          } finally {
+            vi.useRealTimers()
+          }
         })
 
         it('supports a pre-request that times out when it does not receive a fetch event', async () => {
@@ -642,7 +660,7 @@ describe('lib/http/util/service-worker-manager', () => {
           expect(registration?.isHandlingRequests).toBe(false)
           expect(serviceWorker?.controlledURLs).toEqual(new Set())
 
-          let result = manager.processBrowserPreRequest(createBrowserPreRequest({
+          const result = manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://localhost:8080/index.html',
             originalResourceType: 'Document',
           }))
@@ -677,7 +695,7 @@ describe('lib/http/util/service-worker-manager', () => {
             scope: 'http://localhost:8080',
           })
 
-          let result = manager.processBrowserPreRequest(createBrowserPreRequest({
+          const result = manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://example.com/bar.css',
             callFrameUrl: 'http://localhost:8080/foo.js',
           }))
@@ -712,7 +730,7 @@ describe('lib/http/util/service-worker-manager', () => {
             scope: 'http://localhost:8080',
           })
 
-          let result = manager.processBrowserPreRequest(createBrowserPreRequest({
+          const result = manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://example.com/bar.css',
             callFrameUrl: 'http://localhost:8080/foo.js',
           }))
@@ -736,7 +754,7 @@ describe('lib/http/util/service-worker-manager', () => {
           const registration = manager['serviceWorkerRegistrations'].get('1')
           const serviceWorker = registration?.activatedServiceWorker
 
-          let result = manager.processBrowserPreRequest(createBrowserPreRequest({
+          const result = manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://localhost:9999/index.html',
             originalResourceType: 'Document',
           }))
@@ -750,7 +768,7 @@ describe('lib/http/util/service-worker-manager', () => {
           const registration = manager['serviceWorkerRegistrations'].get('1')
           const serviceWorker = registration?.activatedServiceWorker
 
-          let result = manager.processBrowserPreRequest(createBrowserPreRequest({
+          const result = manager.processBrowserPreRequest(createBrowserPreRequest({
             url: 'http://localhost:8080/index.html',
             originalResourceType: 'Fetch',
           }))

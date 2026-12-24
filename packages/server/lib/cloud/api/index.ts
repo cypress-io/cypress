@@ -17,7 +17,7 @@ import type { AfterSpecDurations } from '@packages/types'
 import { agent } from '@packages/network'
 import type { CombinedAgent } from '@packages/network'
 
-import { getApiUrl, apiRoutes, makeRoutes } from '../routes'
+import { apiUrl, apiRoutes, makeRoutes } from '../routes'
 import { getText } from '../../util/status_code'
 import * as enc from '../encryption'
 import getEnvInformationForProjectRoot from '../environment'
@@ -33,6 +33,7 @@ import { transformError } from './axios_middleware/transform_error'
 import { DecryptionError } from './cloud_request_errors'
 import { isNonRetriableCertErrorCode } from '../network/non_retriable_cert_error_codes'
 import { filterRuntimeConfigForRecording } from '../../config'
+import type { CloudWorkerDetails } from '../../modes/run-workers'
 
 // Import cloud validation types for better type safety
 import type {
@@ -139,11 +140,10 @@ const rp = request.defaults((params, callback) => {
 
       params.transform = async function (body, response) {
         const { statusCode } = response
-        const options = this // request promise options
-
         const throwStatusCodeErrWithResp = (message, responseBody) => {
-          // @ts-ignore - server's check-ts fails on this, but driver's check-ts does not, so expect-error is not appropriate
-          throw new RequestErrors.StatusCodeError(response.statusCode, message, options, responseBody)
+          // `this` is the request-promise options that rp calls transform with
+          // @ts-expect-error - StatusCodeError expects request's Options, which require url, but RequestPromiseOptions makes it optional
+          throw new RequestErrors.StatusCodeError(response.statusCode, message, this, responseBody)
         }
 
         // response is valid and we are encrypting
@@ -289,6 +289,7 @@ type CreateRunOptions = CreateRunRequestType & {
   projectRoot: string
   project: ProjectBase
   timeout?: number
+  workers?: CloudWorkerDetails
 }
 
 // Use cloud validation types for better type safety
@@ -405,6 +406,7 @@ export default {
             'specPattern',
             'tags',
             'testingType',
+            'workers',
           ]),
           runnerCapabilities,
         }
@@ -466,7 +468,7 @@ export default {
           projectId: options.projectId,
           testingType: options.testingType,
           cloudApi: {
-            url: getApiUrl(),
+            url: apiUrl,
             retryWithBackoff: this.retryWithBackoff,
             requestPromise: this.rp,
           },
@@ -635,7 +637,6 @@ export default {
     return retryWithBackoff(async (attemptIndex) => {
       const { projectRoot, timeout, ...preflightRequestBody } = preflightInfo
 
-      const apiUrl = getApiUrl()
       const preflightBaseProxy = apiUrl.replace('api', 'api-proxy')
 
       const envInformation = await getEnvInformationForProjectRoot(projectRoot, process.pid.toString())

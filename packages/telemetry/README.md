@@ -104,6 +104,10 @@ const { telemetry, OTLPTraceExporterCloud } = require('@packages/telemetry')
 
 ```
 
+The server attaches the record key from `--key`, or from `CYPRESS_RECORD_KEY` when `--key` is not given. `cypress open` has no `--key` option, so open mode only exports spans when `CYPRESS_RECORD_KEY` is set.
+
+Spans that only exist in open mode, such as `launchpad:mounted` and `specs:list:first:render`, reach Honeycomb from the `open-mode-telemetry` CI job. It runs `node scripts/open-mode-telemetry.mts`, which opens a generated project with 500 specs several times and closes Cypress once the server has received those spans.
+
 When developing Cypress locally it is possible to override the telemetry endpoint and send unencrypted data to your own honeycomb instance. This is recommended when verifying newly added spans and any sort of local telemetry development.
 
 ```js
@@ -148,7 +152,15 @@ import { telemetry } from '@packages/telemetry/browser/client'
 telemetry.init({options})
 ```
 
-The browser singleton is also stored on window, in some cases when the telemetry package is included in multiple packages you can use the `attach` method to retrieve and setup the singleton from the instance saved on window.
+The browser singleton is also stored on window. A bundle that runs on a page where another bundle already called `init`, such as the driver inside `cypress_runner.js`, should import the attach entry instead. It forwards `startSpan`, `getSpan`, `findActiveSpan`, `endActiveSpanAndChildren` and `getActiveContextObject` to the singleton on window, and does nothing when there isn't one. It doesn't include the OpenTelemetry SDK, so the bundle doesn't ship a second copy.
+
+```js
+import { telemetry } from '@packages/telemetry/browser/attach'
+
+telemetry.getSpan('cypress:app')?.end()
+```
+
+The full client's `attach` method copies the singleton from window into that client, for bundles that need its other methods.
 
 ```js
 import { telemetry } from '@packages/telemetry/browser/client'

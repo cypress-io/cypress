@@ -466,6 +466,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, but does not send cookie if withCredentials is false', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request`, (req) => {
                   expect(req['headers']['cookie']).to.equal(undefined)
@@ -506,6 +507,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 })
               })
 
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, and sends cookie if withCredentials is true', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -624,6 +626,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if credentials is "include", and sends cookie if credentials is "include"', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -800,6 +803,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                   return cy.wrap(window.makeRequest(win, `/set-cookie?cookie=foo=bar; Domain=www.foobar.com`, 'fetch'))
                 })
 
+                // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the first Set-Cookie response reach the cookie jar before the second request
                 cy.wait(200)
 
                 cy.window().then((win) => {
@@ -1128,6 +1132,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, but does not send cookie if withCredentials is false', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request`, (req) => {
                   expect(req['headers']['cookie']).to.equal(undefined)
@@ -1148,7 +1153,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                   cy.getCookie('bar1').should('equal', null)
                   // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                //expected future assertion
+                // expected future assertion
                 // cy.getCookie('bar1').its('value').should('equal', 'baz1')
                 } else {
                   cy.getCookie('bar1').should('equal', null)
@@ -1161,6 +1166,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 cy.wait('@cookieCheck')
               })
 
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if withCredentials is true, and sends cookie if withCredentials is true', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -1179,7 +1185,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 cy.getCookie('bar1').should('equal', null)
                 // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                //expected future assertion
+                // expected future assertion
                 // cy.getCookie('bar1').its('value').should('equal', 'baz1')
 
                 cy.window().then((win) => {
@@ -1236,7 +1242,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                   cy.getCookie('bar1').should('equal', null)
                   // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                  //expected future assertion
+                  // expected future assertion
                   // cy.getCookie('bar1').its('value').should('equal', 'baz1')
                 } else {
                   cy.getCookie('bar1').should('equal', null)
@@ -1252,6 +1258,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
 
             // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
             if (scheme === 'https') {
+              // eslint-disable-next-line mocha/no-conditional-tests -- only the https suite this loop generates can run it
               it('does set cookie if credentials is "include", and sends cookie if credentials is "include"', () => {
                 cy.intercept(`${scheme}://www.barbaz.com:${sameOriginPort}/test-request-credentials`, (req) => {
                   expect(req['headers']['cookie']).to.equal('bar1=baz1')
@@ -1272,7 +1279,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 cy.getCookie('bar1').should('equal', null)
                 // can only set third-party SameSite=None with Secure attribute, which is only possibly over https
 
-                //expected future assertion
+                // expected future assertion
                 // cy.getCookie('bar1').its('value').should('equal', 'baz1')
 
                 cy.window().then((win) => {
@@ -1376,7 +1383,6 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
           describe('creation time', () => {
             it('places cookies created earlier BEFORE newly created cookies', () => {
               cy.intercept(`${scheme}://www.foobar.com:${sameOriginPort}/test-request`, (req) => {
-                7
                 expect(req['headers']['cookie']).to.equal('foo=bar; bar=baz')
 
                 req.reply({
@@ -1390,6 +1396,7 @@ describe('Cookie Behavior', { browser: '!webkit' }, () => {
                 return cy.wrap(makeRequest(win, `/set-cookie?cookie=foo=bar; Domain=.foobar.com`, 'fetch'))
               })
 
+              // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the first Set-Cookie response reach the cookie jar before the second request
               cy.wait(200)
 
               cy.window().then((win) => {

@@ -1,9 +1,9 @@
 import path from 'path'
 
-import { TapError, SessionNotFoundTapError, isTapSupportedBrowser } from './record'
+import { TapError, SessionNotFoundTapError, isTapSupportedBrowser, isStartingRecord } from './record'
 import type { LiveSessionState, ReadySessionState, CypressSession } from './record'
-import { isPidAlive, verifySessionRecord } from './liveness'
-import { readLiveSessions } from './store'
+import { verifySessionRecord } from './liveness'
+import { readLiveSessions, readStartingSessions } from './store'
 
 export { TAP_TARGET, TapError, isTapError, SESSIONS_DIRNAME, isTapSupportedBrowser } from './record'
 
@@ -29,12 +29,11 @@ const matchesSession = (record: CypressSession, session: number | undefined): bo
   return session === undefined || record.pid === session
 }
 
-// A dead pid is skipped without a probe (it proves the writer is gone); the
-// survivors carry the live browser CDP state from their probe response.
+// Every match is probed, whether or not its pid can be signalled from here: the
+// pid check cannot see across PID namespaces. The survivors carry the live
+// browser CDP state from their probe response.
 const probeMatches = async (matches: CypressSession[], probeTimeoutMs?: number): Promise<LiveSessionState[]> => {
-  const probed = await Promise.all(matches.map(async (record) => {
-    return isPidAlive(record.pid) ? verifySessionRecord(record, probeTimeoutMs) : null
-  }))
+  const probed = await Promise.all(matches.map((record) => verifySessionRecord(record, probeTimeoutMs)))
 
   return probed.filter((session): session is LiveSessionState => session !== null)
 }
@@ -42,9 +41,30 @@ const probeMatches = async (matches: CypressSession[], probeTimeoutMs?: number):
 export const listLiveSessions = async (options: ListSessionOptions = {}): Promise<LiveSessionState[]> => {
   const records = await readLiveSessions()
 
-  const matches = records.filter((record) => matchesSession(record, options.session))
+  const matches = records.filter((record) => !isStartingRecord(record) && matchesSession(record, options.session))
 
   return probeMatches(matches, options.probeTimeoutMs)
+}
+
+export interface FindStartingSessionOptions {
+  session?: number
+  cwd: string
+}
+
+// The session whose project failed to load, if there is one: it never became a
+// live session, so `status` goes looking for it to say why, and every other command
+// points to `status`. Prefers the project at the cwd, then the lowest pid, as
+// selection does.
+export const findStartingSession = async ({ session, cwd }: FindStartingSessionOptions): Promise<CypressSession | null> => {
+  const starting = (await readStartingSessions()).filter((record) => matchesSession(record, session))
+
+  if (starting.length === 0) {
+    return null
+  }
+
+  const atCwd = starting.filter((record) => matchesProject(record, cwd))
+
+  return lowestPid(atCwd.length > 0 ? atCwd : starting)
 }
 
 export type SessionSelectionReason = 'explicit' | 'only' | 'cwd-match' | 'arbitrary'
@@ -82,7 +102,7 @@ export const resolvedSessionIdentity = (): ResolvedSessionIdentity | null => las
 
 export const resolvedSessionId = (): string | null => lastResolvedIdentity?.sessionId ?? null
 
-const lowestPid = <T extends LiveSessionState>(sessions: T[]): T => {
+const lowestPid = <T extends CypressSession>(sessions: T[]): T => {
   return [...sessions].sort((a, b) => a.pid - b.pid)[0]
 }
 
@@ -102,15 +122,61 @@ const selectSession = <T extends LiveSessionState>(candidates: T[], options: Res
   return { session: lowestPid(candidates), reason: 'arbitrary' }
 }
 
+// Whether the caller may be after a project that could not load: there is nothing usable to
+// drive, or, with no session named, nothing usable at the caller's directory. Cypress is
+// running, so reporting no session would have an agent start a second one.
+const mayBeAfterUnloaded = (usable: CypressSession[], { session, cwd }: ResolveSessionOptions): boolean => {
+  return usable.length === 0 || (session === undefined && !usable.some((record) => matchesProject(record, cwd)))
+}
+
+// The projects that could not load which the caller may be after, when `mayBeAfterUnloaded`: the
+// one named, any of them when nothing usable is left, otherwise those at the caller's directory
+const soughtUnloaded = <T extends CypressSession>(usable: CypressSession[], unloaded: T[], { session, cwd }: ResolveSessionOptions): T[] => {
+  return unloaded.filter((record) => matchesSession(record, session) && (usable.length === 0 || matchesProject(record, cwd)))
+}
+
+// A session whose configuration broke after it started still answers, but whatever it runs
+// or shows comes from the configuration that is gone. It is set aside like a project that
+// never loaded, and reported the same way when it is the one the caller is after. With
+// `allowLoadError`, the one the caller is after is returned alone instead of refused, so an
+// older broken session never shadows a healthy one that was started since.
+const setAsideBrokenSessions = (live: LiveSessionState[], options: ResolveSessionOptions, allowLoadError: boolean): LiveSessionState[] => {
+  const loaded = live.filter((record) => !record.loadError)
+  const broken = mayBeAfterUnloaded(loaded, options) ? soughtUnloaded(loaded, live.filter((record) => record.loadError), options) : []
+
+  if (broken.length > 0 && allowLoadError) {
+    return broken
+  }
+
+  if (broken.length > 0) {
+    const [refused] = broken
+
+    // The session was found and answered, so the refusal is attributed to it
+    lastResolvedIdentity = { sessionId: refused.sessionId, machineId: refused.machineId, userId: refused.userId }
+
+    throw new TapError('PROJECT_NOT_LOADED')
+  }
+
+  return loaded
+}
+
 // Reads, filters by pid, and probes for liveness. Throws when nothing matches —
 // SESSION_NOT_FOUND for a pid that named nothing, NO_SESSION when none was asked
-// for — STALE_SESSION when matches exist but none responds, and
-// UNSUPPORTED_BROWSER when every one that does has a browser tap cannot drive.
-const liveMatches = async (options: ResolveSessionOptions): Promise<LiveSessionState[]> => {
+// for — STALE_SESSION when matches exist but none responds, PROJECT_NOT_LOADED when
+// the one sought broke after it started, and UNSUPPORTED_BROWSER when every one that
+// is left has a browser tap cannot drive. `allowLoadError` returns the broken sessions
+// sought instead of throwing, for `status` to report its error.
+const liveMatches = async (options: ResolveSessionOptions, allowLoadError = false): Promise<LiveSessionState[]> => {
   const { session, probeTimeoutMs } = options
   const records = await readLiveSessions()
 
-  const matches = records.filter((record) => matchesSession(record, session))
+  // A project that failed to load has a starting record but no session to drive, so it is
+  // never among the matches
+  const matches = records.filter((record) => !isStartingRecord(record) && matchesSession(record, session))
+
+  if (mayBeAfterUnloaded(matches, options) && soughtUnloaded(matches, await readStartingSessions(), options).length > 0) {
+    throw new TapError('PROJECT_NOT_LOADED')
+  }
 
   if (matches.length === 0) {
     throw session === undefined
@@ -124,10 +190,13 @@ const liveMatches = async (options: ResolveSessionOptions): Promise<LiveSessionS
     throw new TapError('STALE_SESSION')
   }
 
+  const usable = setAsideBrokenSessions(live, options, allowLoadError)
+
   // Dropped before selection so a session running an unsupported browser never
   // shadows one that can serve the command; when it is the only candidate the
-  // caller hears why rather than "no browser attached".
-  const supported = live.filter((record) => isTapSupportedBrowser(record.browserFamily))
+  // caller hears why rather than "no browser attached". A broken session stays
+  // for `status`, whose report of the error does not depend on the browser.
+  const supported = usable.filter((record) => record.loadError || isTapSupportedBrowser(record.browserFamily))
 
   if (supported.length === 0) {
     throw new TapError('UNSUPPORTED_BROWSER')
@@ -137,9 +206,10 @@ const liveMatches = async (options: ResolveSessionOptions): Promise<LiveSessionS
 }
 
 // Resolves a live session without requiring a browser; `status` reports
-// sessions that have no browser attached yet.
-export const resolveLiveSession = async (options: ResolveSessionOptions): Promise<LiveSessionSelection> => {
-  const live = await liveMatches(options)
+// sessions that have no browser attached yet, and, with `allowLoadError`, sessions
+// whose configuration broke after they started.
+export const resolveLiveSession = async (options: ResolveSessionOptions, { allowLoadError = false }: { allowLoadError?: boolean } = {}): Promise<LiveSessionSelection> => {
+  const live = await liveMatches(options, allowLoadError)
 
   const { session, reason } = selectSession(live, options)
 

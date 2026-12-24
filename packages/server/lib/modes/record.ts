@@ -1,6 +1,6 @@
 import _ from 'lodash'
 import path from 'path'
-import la from 'lazy-ass'
+import { inspect } from 'util'
 import Debug from 'debug'
 import Promise from 'bluebird'
 import isForkPr from 'is-fork-pr'
@@ -172,7 +172,8 @@ const updateInstanceStdout = async (options: any = {}) => {
 
 const postInstanceResults = (options: any = {}) => {
   const { runId, instanceId, results, group, parallel, ciBuildId } = options
-  let { stats, tests, video, screenshots, reporterStats, error } = results
+  const { stats, reporterStats, error } = results
+  let { tests, video, screenshots } = results
 
   video = Boolean(video)
 
@@ -208,7 +209,9 @@ const postInstanceResults = (options: any = {}) => {
 }
 
 const getCommitFromGitOrCi = (git: any): PostRunRequest_v3Type['commit'] => {
-  la(_.isPlainObject(git), 'expected git information object', git)
+  if (!_.isPlainObject(git)) {
+    throw new Error(`expected git information object, got ${inspect(git)}`)
+  }
 
   return ciProvider.commitDefaults({
     sha: git.sha,
@@ -241,7 +244,8 @@ const createRun = Promise.method((options: any = {}) => {
     ciBuildId: null,
   })
 
-  let { projectRoot, projectId, recordKey, platform, git, specPattern, specs, parallel, ciBuildId, group, tags, testingType, autoCancelAfterFailures, project } = options
+  const { projectRoot, projectId, platform, git, parallel, group, tags, testingType, autoCancelAfterFailures, project, workers } = options
+  let { recordKey, specPattern, specs, ciBuildId } = options
 
   if (recordKey == null) {
     recordKey = env.get('CYPRESS_RECORD_KEY')
@@ -299,6 +303,7 @@ const createRun = Promise.method((options: any = {}) => {
     commit,
     autoCancelAfterFailures,
     project,
+    workers,
   })
   .then((response: any) => {
     if (!(response && response.warnings && response.warnings.length)) {
@@ -522,7 +527,7 @@ interface InstanceOptions {
 }
 
 async function createInstance (options: InstanceOptions) {
-  let { spec, runId, group, groupId, parallel, machineId, ciBuildId, platform } = options
+  const { spec, runId, group, groupId, parallel, machineId, ciBuildId, platform } = options
 
   const resolvedSpec = spec ? getSpecRelativePath(spec) : null
 
@@ -590,6 +595,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
     quiet,
     autoCancelAfterFailures,
     ctx,
+    workers,
   } = options
   const recordKey = options.key
 
@@ -630,6 +636,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
       configFile: config ? config.configFile : null,
       autoCancelAfterFailures,
       project,
+      workers,
     })
     .then((resp) => {
       telemetry.getSpan('record:createRun')?.end()
@@ -745,7 +752,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
         })
       }
 
-      const onTestsReceived = (async (runnables: any, cb: any) => {
+      const onTestsReceived = async (runnables: any, cb: any) => {
         // we failed createInstance earlier, nothing to do
         if (!instanceId) {
           return cb()
@@ -843,7 +850,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
           onError(err)
           debug('postInstanceTests failed, allowing browser to hang until it is killed: Error %o', { err })
         }
-      })
+      }
 
       return runAllSpecs({
         runUrl,

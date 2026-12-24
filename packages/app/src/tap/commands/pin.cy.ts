@@ -47,8 +47,9 @@ describe('tap/commands/pin', () => {
     const pinSnapshot = cy.stub(tapManagerDataSource, 'pinSnapshot').callsFake((_props, index, testId, logId) => pinInApp(logId, index, testId))
     const changeSnapshotState = cy.stub(tapManagerDataSource, 'changeSnapshotState').callsFake((index) => showing && pinInApp(showing.logId, index, showing.testId))
     const unpinSnapshot = cy.stub(tapManagerDataSource, 'unpinSnapshot').callsFake(unpinInApp)
+    const waitForSnapshotShown = cy.stub(tapManagerDataSource, 'waitForSnapshotShown').resolves()
 
-    return { getRunner, pinSnapshot, changeSnapshotState, unpinSnapshot, isRunning, pinInApp, unpinInApp }
+    return { getRunner, pinSnapshot, changeSnapshotState, unpinSnapshot, waitForSnapshotShown, isRunning, pinInApp, unpinInApp }
   }
 
   it('pins the last snapshot by default, driving the app pin', async () => {
@@ -73,6 +74,45 @@ describe('tap/commands/pin', () => {
     })
 
     expect(JSON.parse(JSON.stringify(outcome))).to.deep.eq(outcome)
+  })
+
+  it('answers once the app has drawn the pinned snapshot', () => {
+    const { pinSnapshot, waitForSnapshotShown } = stubSource()
+    let draw: () => void = () => {}
+
+    waitForSnapshotShown.callsFake(() => {
+      return new Promise<void>((resolve) => {
+        draw = resolve
+      })
+    })
+
+    let answered = false
+
+    void new TapManager(CYPRESS_VERSION).exec('pin', {}, { 'test-id': 'r2', 'command-id': '1' }).then(() => {
+      answered = true
+    })
+
+    cy.wrap(waitForSnapshotShown).should('have.been.calledOnce')
+    cy.then(() => {
+      expect(waitForSnapshotShown).to.have.been.calledAfter(pinSnapshot)
+      expect(answered, 'while the snapshot is still being drawn').to.eq(false)
+
+      draw()
+    })
+
+    cy.wrap(() => answered).invoke('call').should('eq', true)
+  })
+
+  it('fails, and releases the pin, when the app can\'t draw the snapshot', async () => {
+    const { unpinSnapshot, waitForSnapshotShown } = stubSource()
+
+    waitForSnapshotShown.resolves('it is no longer stored')
+
+    const outcome = await new TapManager(CYPRESS_VERSION).exec('pin', {}, { 'test-id': 'r2', 'command-id': '1' })
+
+    expect(outcome).to.deep.eq({ error: { code: 'SNAPSHOT_UNAVAILABLE', detail: 'The snapshot can\'t be shown: it is no longer stored' } })
+    expect(unpinSnapshot).to.have.been.calledOnce
+    expect(tapManagerDataSource.getPinnedSnapshot()).to.eq(undefined)
   })
 
   it('pins a named snapshot via --at', async () => {
@@ -497,9 +537,19 @@ describe('tap/commands/pin', () => {
   it('requires a test and command (or --clear) before attempting a pin', async () => {
     const { pinSnapshot } = stubSource()
 
-    const outcome = await new TapManager(CYPRESS_VERSION).exec('pin', {}, { 'test-id': 'r2' })
+    const manager = new TapManager(CYPRESS_VERSION)
+    const neither = await manager.exec('pin')
+    const testOnly = await manager.exec('pin', {}, { 'test-id': 'r2' })
+    const commandOnly = await manager.exec('pin', {}, { 'command-id': '1' })
 
-    expect((outcome as { error: { code: string } }).error.code).to.eq('INVALID_OPTIONS')
+    expect((neither as { error: { code: string } }).error.code).to.eq('INVALID_OPTIONS')
+    // Half the pair is answered the way any flag missing its companion is.
+    expect((testOnly as { error: { code: string, detail: string } }).error.code).to.eq('MISSING_COMPANION_OPTION')
+    expect((testOnly as { error: { code: string, detail: string } }).error.detail).to.contain('`--test-id` flag without also passing the `--command-id` flag')
+    expect((commandOnly as { error: { code: string, detail: string } }).error.code).to.eq('MISSING_COMPANION_OPTION')
+    expect((commandOnly as { error: { code: string, detail: string } }).error.detail).to.contain('`--command-id` flag without also passing the `--test-id` flag')
+    // `--clear` makes the pair moot, so a stray ID beside it still releases.
+    expect(await manager.exec('pin', {}, { 'test-id': 'r2', clear: 'true' })).to.deep.eq({ result: { cleared: false } })
     // A malformed pin never drives the app pin.
     expect(pinSnapshot).not.to.have.been.called
   })

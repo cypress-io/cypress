@@ -24,7 +24,7 @@ Before starting, gather the following information:
 ```bash
 # Update the electron version in the root package.json
 # File: /package.json
-# Line: "electron": "36.8.1" -> "electron": "NEW_VERSION"
+# Line: "electron": "CURRENT_VERSION" -> "electron": "NEW_VERSION"
 ```
 
 ### Update Electron Package Dependencies
@@ -38,20 +38,19 @@ Before starting, gather the following information:
 
 When Electron is upgraded, the bundled Node.js version often changes. Sync this across the monorepo:
 
-### Node Version Files
+### Files Carrying the Node Version
+
+`/.node-version` holds the current development Node version, which should match the Node.js
+version bundled with the new Electron. Every tracked file that repeats it, including Docker
+image tags and CI image anchors, is found with a fixed-string search, run before you edit
+`.node-version`:
+
 ```bash
-# Update these files with the new Node.js version:
-# File: /.node-version
-# File: /.nvmrc
-# Both should match the Node.js version bundled with the new Electron
+git grep -nF "$(cat .node-version)" -- ':!**/CHANGELOG.md'
 ```
 
-### Package.json Engines
-```bash
-# File: /package.json
-# Update engines.node to match the new Node.js version
-# Example: "node": ">=22.18.0" -> "node": ">=NEW_NODE_VERSION"
-```
+Update each hit to the new version. `engines.node` in `/cli/package.json` is the **user's**
+supported Node range, not the development Node: don't bump it with an Electron upgrade.
 
 ### TypeScript Node Types
 ```bash
@@ -74,39 +73,19 @@ If only the **minor/patch** Node version changes within the same major, this fil
 
 ## Step 3: Update Docker Configuration
 
-### Docker Compose
-```bash
-# File: /docker-compose.yml
-# Update the base-internal image reference:
-# "cypress/base-internal:22.18.0-trixie" -> "cypress/base-internal:NEW_NODE_VERSION-trixie"
-```
+Every `cypress/base-internal:<node-version>-*` image tag among the hits of the search in Step 2
+needs a published image for the new Node version (see External Dependencies).
 
-### CircleCI Workflows
-```bash
-# File: /.circleci/src/@workflows.yml
-# Update base-internal image references:
-# "base-internal-trixie: &base-internal-trixie cypress/base-internal:22.18.0-trixie" -> "base-internal-trixie: &base-internal-trixie cypress/base-internal:NEW_NODE_VERSION-trixie"
-# "base-internal-yarn-berry: &base-internal-yarn-berry cypress/base-internal:22.18.0-yarn-berry" -> "base-internal-yarn-berry: &base-internal-yarn-berry cypress/base-internal:NEW_NODE_VERSION-yarn-berry"
-# "base-internal-minimum-node: &base-internal-minimum-node cypress/base-internal:22.18.0" -> "base-internal-minimum-node: &base-internal-minimum-node cypress/base-internal:NEW_NODE_VERSION"
-```
+Leave the `base-internal-minimum-node` anchor alone. It runs CI on the oldest Node that
+`engines.node` in `/cli/package.json` supports, so it follows that range, not the development
+Node.
 
 ## Step 4: Update Dependencies
-
-### Better SQLite3
-
-```bash
-# Check if better-sqlite3 needs updating for new Electron prebuilds looking through https://github.com/WiseLibs/better-sqlite3/commits/master/ to find the version number released after 'Prebuild for Election NEW_VERSION'.
-# Files to update:
-# /packages/server/package.json
-# /packages/types/package.json
-# Look for versions that support the new Electron version
-```
 
 ### Node ABI Resolution
 ```bash
 # File: /package.json
-# Update node-abi resolution if needed:
-# "node-abi": "4.9.0" -> "node-abi": "NEW_VERSION"
+# Update the node-abi entry in "resolutions" if needed, to a release that knows the new Electron version
 # Check https://github.com/electron/node-abi/releases for latest version
 ```
 
@@ -154,7 +133,9 @@ An Electron upgrade is **NOT a breaking change** if:
 - No new system dependencies required
 - No significant API changes
 
-### Write Changelog Entry
+### Describe the Change for the Release Changelog
+
+Put these lines in the PR description's "How has the user experience changed?" section. The release changelog is drafted from it.
 
 **For Breaking Changes**:
 ```markdown
@@ -199,25 +180,7 @@ yarn test
 # - Chromium behavior changes
 ```
 
-## Step 11: V8 Snapshot Cache (if needed)
-
-### Update V8 Snapshot Cache
-```bash
-# Run GitHub workflow: update_v8_snapshot_cache.yml
-# Use branch with electron updates
-# Select 'Generate from scratch' and 'commit directly to branch'
-# Takes 6-8 hours to complete
-```
-
 ## Common Issues and Solutions
-
-### Integrity Check Failures
-```bash
-# Update fs.readFileSync string representation in:
-# /scripts/binary/binary-integrity-check-source.js
-# Create throwaway script: console.log(fs.readFileSync.toString())
-# Run with: electron throwaway-script.js
-```
 
 ### ResizeObserver Errors
 ```bash
@@ -227,9 +190,8 @@ yarn test
 
 ### Electron Crashes After Protocol Database Init
 ```bash
-# Usually due to mismatched better-sqlite3 prebuild
-# Solution: git clean -xfd && yarn
-# Ensure latest OS version
+# Usually a missing or stale node_modules/better-sqlite3/build/Release/better_sqlite3.node
+# Solution: yarn workspace @packages/server rebuild-better-sqlite3 (or git clean -xfd && yarn)
 ```
 
 ### Node ABI Out of Date
@@ -243,24 +205,22 @@ yarn test
 
 ### Global Search for Old Versions
 ```bash
-# Search for old Node.js version across codebase
-grep -r "OLD_NODE_VERSION" . --exclude-dir=node_modules --exclude-dir=dist
+# Every tracked file carrying the current Node.js version (run before editing .node-version)
+git grep -nF "$(cat .node-version)" -- ':!**/CHANGELOG.md'
 
-# Search for old Electron version
-grep -r "OLD_ELECTRON_VERSION" . --exclude-dir=node_modules --exclude-dir=dist
+# Every tracked file carrying the current Electron version
+git grep -nF "OLD_ELECTRON_VERSION" -- ':!**/CHANGELOG.md'
 
 # Update any found references
 ```
 
 ### Key Files Checklist
-- [ ] `/package.json` - electron version, engines.node, node-abi resolution
-- [ ] `/.node-version` - Node.js version
-- [ ] `/.nvmrc` - Node.js version  
-- [ ] `/docker-compose.yml` - base-internal image
-- [ ] `/.circleci/workflows.yml` - base-internal images
-- [ ] `/packages/server/package.json` - better-sqlite3 version
-- [ ] `/packages/types/package.json` - better-sqlite3 version
-- [ ] `/system-tests/test-binary/*` - Docker image references
+
+The searches above find every file that repeats the full Node or Electron version. Check these
+too, which they don't find:
+
+- [ ] `/package.json` - node-abi entry in `resolutions`
+- [ ] `/packages/electron/package.json` - `@electron/packager`, if the new Electron needs it
 - [ ] `/system-tests/test-binary/ci_environments_spec.ts` - **if Node major changed:** `node:<major>` and every `cypress/base-internal:ubuntu*-node<major>` tag (additional Ubuntu rows may exist over time)
 - [ ] All `@types/node` references across monorepo
 
@@ -273,20 +233,11 @@ These require manual updates in external repositories:
 - Create new `base-internal` images with matching Node.js/Chromium versions
 - Publish to Docker Hub
 
-### Binary Publishing
-- Update `cypress-publish-binary` repository
-- Update electron version in package.json
-- Update CircleCI configuration
-- Update Docker image references
-
 ## Validation Commands
 
 ```bash
-# Verify Electron version
-yarn workspace @packages/electron getElectronVersion
-
-# Verify Node.js version
-yarn workspace @packages/electron getElectronNodeVersion
+# Verify the Electron version and the Node.js version bundled in it (after yarn workspace @packages/electron build)
+env -u ELECTRON_RUN_AS_NODE node -e "const e = require('@packages/electron'); console.log(e.getElectronVersion()); e.getElectronNodeVersion().then(console.log)"
 
 # Build and test
 yarn build

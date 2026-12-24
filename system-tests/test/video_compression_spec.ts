@@ -4,8 +4,8 @@ import fs from 'fs-extra'
 import humanInterval from 'human-interval'
 import systemTests from '../lib/system-tests'
 import { globAsync as glob } from '@packages/server/lib/util/glob'
-import * as videoCapture from '@packages/server/lib/video_capture'
 import Fixtures from '../lib/fixtures'
+import { getChapters, getCodecData, getMsFromDuration } from '../lib/video'
 
 import {
   createRoutes,
@@ -16,7 +16,6 @@ import {
 
 const NUM_TESTS = 40
 const MS_PER_TEST = 500
-const EXPECTED_DURATION_MS = NUM_TESTS * MS_PER_TEST
 
 // ffmpeg command that extracts the final frame as a jpg
 function outputFinalFrameAsJpg (inputFile, outputFile) {
@@ -81,29 +80,21 @@ describe('e2e video compression', () => {
           throw new Error(`Expected video to have seekable ending frame, but it did not. The video may be corrupted.`)
         })
 
-        const { duration } = await videoCapture.getCodecData(files[0])
-        const durationMs = videoCapture.getMsFromDuration(duration)
+        const { duration } = await getCodecData(files[0])
+        const durationMs = getMsFromDuration(duration)
 
         expect(durationMs).to.be.ok
-        // TODO(origin): this was taking longer and failing in webkit
-        expect(durationMs).to.be.closeTo(EXPECTED_DURATION_MS, humanInterval('20 seconds'))
 
-        const { chapters } = await videoCapture.getChapters(files[0])
+        const chapters = await getChapters(files[0])
 
-        // There are 40 chapters but we test only the first one
-        // because what we want to check is if chapters are added properly.
-        // In a chapter object, there are properties like 'end' and 'end_time'.
-        // We don't check them here because they return the test time in milliseconds.
-        // They cannot be guessed correctly and they can cause flakiness.
-        expect(chapters[0].id).to.eq(0)
+        expect(chapters).to.have.length(NUM_TESTS)
+        expect(chapters[0].timeBase).to.eq('1/1000')
         expect(chapters[0].start).to.eq(0)
-        expect(chapters[0].start_time).to.eq(0)
-        expect(chapters[0]['TAG:title']).to.eq('num: 1 makes some long tests')
-        expect(chapters[0].time_base).to.eq('1/1000')
-        expect(chapters[0].end).to.be.a('number')
-        expect(Number.isNaN(chapters[0].end)).to.be.false
-        expect(chapters[0].end_time).to.be.a('number')
-        expect(Number.isNaN(chapters[0].end_time)).to.be.false
+        expect(chapters[0].title).to.eq('num: 1 makes some long tests')
+
+        // The video and chapter 1 also span the runner's load before the first test, which can
+        // stall on a busy machine, so compare against where the last test ends, not a fixed duration.
+        expect(durationMs).to.be.closeTo(chapters[NUM_TESTS - 1].end, humanInterval('5 seconds'))
 
         expect(stdout).to.match(/Compression progress:\s+\d{1,3}%/)
       },
@@ -127,7 +118,7 @@ describe('video compression 0', () => {
 const { instanceId } = postRunInstanceResponse
 
 describe('video compression true', () => {
-  // @see ./record_spec.js for additional references
+  // @see ./record_spec.ts for additional references
   setupStubbedServer(createRoutes())
 
   systemTests.it('coerces true to 32 CRF', {

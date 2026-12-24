@@ -138,7 +138,7 @@ const browsers = {
 
   setFocus,
 
-  _setInstance (_instance: BrowserInstance) {
+  _setInstance (_instance: BrowserInstance | null) {
     // for testing
     instance = _instance
   },
@@ -292,7 +292,7 @@ const browsers = {
       // On windows the crash produces 2147483651 as an exit code. We should add to the list of crashes we handle as we see them.
       // In the future we may consider delegating to the browsers to determine if an exit is a crash since it might be different
       // depending on what browser has crashed.
-      const browserDidCrash = code === null && ['SIGTRAP', 'SIGABRT'].includes(signal) || code === 2147483651 && signal === null
+      const browserDidCrash = (code === null && ['SIGTRAP', 'SIGABRT'].includes(signal)) || (code === 2147483651 && signal === null)
 
       // Must happen before we tear down instance state below, so that the
       // post-spec teardown that follows a crash fails fast instead of hanging.
@@ -317,18 +317,14 @@ const browsers = {
       }
     })
 
-    // TODO: instead of waiting an arbitrary
-    // amount of time here we could instead
-    // wait for the socket.io connect event
-    // which would mean that our browser is
-    // completely rendered and open. that would
-    // mean moving this code out of here and
-    // into the project itself
-    // (just like headless code)
-    // ----------------------------
-    // give a little padding around
-    // the browser opening
-    await Bluebird.delay(1000)
+    // Run mode already waits for the browser's socket to connect before it
+    // considers the browser launched, so padding here only delays every spec.
+    // Open mode reports the browser as 'open' once this resolves, so give the
+    // window a moment to render before saying so.
+    // TODO: wait for the socket.io connect event in open mode too
+    if (!options.isTextTerminal) {
+      await Bluebird.delay(1000)
+    }
 
     if (instance === null) {
       return null

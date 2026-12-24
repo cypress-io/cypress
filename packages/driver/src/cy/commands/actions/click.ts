@@ -4,6 +4,7 @@ import Promise from 'bluebird'
 import $dom from '../../../dom'
 import $utils from '../../../cypress/utils'
 import $errUtils from '../../../cypress/error_utils'
+import { delay } from '../../../util/delay'
 import $actionability from '../../actionability'
 import type { ElViewportPosition } from '../../../dom/coordinates'
 import type { $Cy } from '../../../cypress/cy'
@@ -44,7 +45,7 @@ type MouseActionOptions = {
   y: number
   userOptions: Record<string, any>
   onReady: (fromElViewport: ElViewportPosition, forceEl: ForceEl) => any
-  onTable: Function
+  onTable: (domEvents: any) => Record<number, () => unknown>
   defaultOptions?: Record<string, any>
 }
 
@@ -164,7 +165,7 @@ export default (Commands, Cypress, cy: $Cy, state, config) => {
         }
 
         return Promise
-        .delay($actionability.delay, 'click')
+        .resolve(delay($actionability.delay))
         .then(() => {
           // display the red dot at these coords
           // because we snapshot and output a command per click

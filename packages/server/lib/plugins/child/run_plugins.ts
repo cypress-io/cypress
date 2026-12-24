@@ -8,6 +8,7 @@ import { wrap as wrapPreprocessor } from './preprocessor'
 import { wrap as wrapDevServer } from './dev-server'
 import { typescript as resolveTypescript } from '../../util/resolve'
 import { wrapBefore as wrapBeforeBrowserLaunch } from './browser_launch'
+import { combineHandlersByEvent } from './combine_handlers'
 import { nonNodeRequires, serializeError, wrapChildPromise } from '../util'
 import { validateEvent } from './validate_event'
 import { processCallback as processCrossOriginCallback } from './cross_origin'
@@ -76,20 +77,18 @@ export class RunPlugins {
         return
       }
 
-      if (event === 'task') {
-        const existingEventId = this.registeredEventsByName[event]
+      const combineHandlers = combineHandlersByEvent[event]
+      const existingEventId = this.registeredEventsByName[event]
 
-        if (existingEventId !== undefined) {
-          handler = this.taskMerge(
-            this.registeredEventsById[existingEventId].handler as TaskEventHandler,
-            handler as TaskEventHandler,
-          )
-
-          this.registeredEventsById[existingEventId] = { event, handler }
-          debug('extend task events with id', existingEventId)
-
-          return
+      if (combineHandlers && existingEventId !== undefined) {
+        this.registeredEventsById[existingEventId] = {
+          event,
+          handler: combineHandlers(this.registeredEventsById[existingEventId].handler, handler),
         }
+
+        debug('combine %s handlers with id', event, existingEventId)
+
+        return
       }
 
       const eventId = this.eventIdCount++
@@ -110,6 +109,9 @@ export class RunPlugins {
     registerChildEvent('_get:task:keys', () => {})
     registerChildEvent('_process:cross:origin:callback', processCrossOriginCallback)
 
+    // read before setupNodeEvents can change the config; a Cypress started from this child inherits the worker's env, so the env can't say
+    const spawnedWorker = (initialConfig.workerIndex ?? 0) > 0
+
     return Promise
     .try(() => {
       debug('Calling setupNodeEvents')
@@ -118,6 +120,9 @@ export class RunPlugins {
     })
     .tap(() => {
       if (!this.registeredEventsByName['file:preprocessor']) {
+        // a spawned --workers process gets its bundles from the coordinator, so it never needs webpack
+        if (spawnedWorker) return
+
         debug('register default preprocessor')
         registerChildEvent('file:preprocessor', this._getDefaultPreprocessor(initialConfig))
       } else {
@@ -201,16 +206,6 @@ export class RunPlugins {
     const invoke = () => _.keys(taskEvent ? taskEvent.handler : {})
 
     wrapChildPromise(this.ipc, invoke, ids)
-  }
-
-  taskMerge (target: TaskEventHandler, events: TaskEventHandler) {
-    const duplicates = _.intersection(_.keys(target), _.keys(events))
-
-    if (duplicates.length) {
-      require('@packages/errors').warning('DUPLICATE_TASK_KEY', duplicates)
-    }
-
-    return _.extend(target, events)
   }
 
   taskExecute (ids: PluginInvokeIds, args: any[]) {

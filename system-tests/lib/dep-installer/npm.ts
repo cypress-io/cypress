@@ -1,6 +1,6 @@
 import path from 'path'
-import tempDir from 'temp-dir'
 import { homedir } from 'os'
+import { tmpDir } from '../fixtures'
 import type { InstallCommand } from './types'
 
 export function getNpmCommand (opts: {
@@ -18,7 +18,7 @@ export function getNpmCommand (opts: {
   if (!opts.runScripts) cmd += ' --ignore-scripts'
 
   if (opts.isCI) cmd += ` --cache=${homedir()}/.cy-npm-cache`
-  else cmd += ` --cache=${path.join(tempDir, 'cy-system-tests-npm-cache', String(Date.now()))}`
+  else cmd += ` --cache=${path.join(tmpDir, 'cy-system-tests-npm-cache', String(Date.now()))}`
 
   return { cmd }
 }

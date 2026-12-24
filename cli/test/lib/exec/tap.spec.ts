@@ -1,18 +1,17 @@
+import { stripVTControlCharacters } from 'util'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import logger from '../../../lib/logger'
-import { listLiveSessions, resolveLiveSession, resolveSession } from '../../../lib/cypress-sessions'
+import { listLiveSessions, resolveLiveSession, resolveSession, findStartingSession } from '../../../lib/cypress-sessions'
 import type { LiveSessionSelection, LiveSessionState } from '../../../lib/cypress-sessions'
 import { withTapConnection } from '../../../lib/tap/tap-connection'
 import { FIND_SESSION_TIMEOUT_MS } from '../../../lib/tap/cdp-timeout'
 import { querySessionGraphql } from '../../../lib/tap/session-gql'
-import { tapCliCommands } from '../../../lib/tap/commands'
 import type { TapConnection } from '../../../lib/tap/tap-connection'
 import { withResolvedAutFrame } from '../../../lib/tap/aut/frame'
 import type { AutFrame } from '../../../lib/tap/aut/frame'
-import { buildTapSchema } from '@packages/cypress-sessions'
+import { buildTapSchema, TAP_ERROR_COPY, SessionNotFoundTapError } from '@packages/cypress-sessions'
 import type { TapExecResult, TapSchema } from '@packages/cypress-sessions'
-import { TAP_ERROR_COPY, SessionNotFoundTapError } from '@packages/cypress-sessions'
 import tap from '../../../lib/exec/tap'
 import util from '../../../lib/util'
 import { mockResolved, mockConnection, readySession, resetTapMocks, schema, tapError } from './tap-fixtures'
@@ -33,6 +32,7 @@ vi.mock('../../../lib/cypress-sessions', async (importActual) => {
     listLiveSessions: vi.fn(),
     resolveLiveSession: vi.fn(),
     resolveSession: vi.fn(),
+    findStartingSession: vi.fn(),
   }
 })
 
@@ -43,7 +43,10 @@ vi.mock('../../../lib/tap/aut/frame', async (importActual) => {
 })
 
 describe('lib/exec/tap', () => {
-  beforeEach(resetTapMocks)
+  beforeEach(() => {
+    resetTapMocks()
+    vi.mocked(findStartingSession).mockReset()
+  })
 
   afterEach(() => {
     vi.useRealTimers()
@@ -393,20 +396,22 @@ describe('lib/exec/tap', () => {
   })
 
   describe('the CLI-native sessions command', () => {
-    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => ({
-      schemaVersion: 1,
-      pid: 54321,
-      projectRoot: '/projects/app',
-      serverPort: 49200,
-      sessionId: 'inst-1',
-      testingType: 'e2e',
-      cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
-      browserName: 'Chrome',
-      browserFamily: 'chromium',
-      machineId: null,
-      userId: null,
-      ...overrides,
-    })
+    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => {
+      return {
+        schemaVersion: 1,
+        pid: 54321,
+        projectRoot: '/projects/app',
+        serverPort: 49200,
+        sessionId: 'inst-1',
+        testingType: 'e2e',
+        cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
+        browserName: 'Chrome',
+        browserFamily: 'chromium',
+        machineId: null,
+        userId: null,
+        ...overrides,
+      }
+    }
 
     // Reporting whether the runner page answers takes a session, so this command
     // opens one — bounded, and only where there is a browser to ask.
@@ -427,6 +432,35 @@ describe('lib/exec/tap', () => {
       expect(() => JSON.parse(output)).toThrow()
 
       expect(withTapConnection).toHaveBeenCalledTimes(1)
+    })
+
+    it('carries the load error of a session whose project stopped loading', async () => {
+      vi.mocked(listLiveSessions).mockResolvedValue([
+        liveSession({ pid: 111, loadError: { message: 'Your configFile is invalid' } }),
+        liveSession({ pid: 222 }),
+      ])
+
+      expect(await tap.start(['sessions'], { json: true })).toBe(0)
+
+      const [broken, working] = JSON.parse(logger.print())
+
+      expect(broken.loadError).toBe('Your configFile is invalid')
+      expect(working).not.toHaveProperty('loadError')
+    })
+
+    it('carries the plugins error of a session whose plugins process stopped', async () => {
+      vi.mocked(listLiveSessions).mockResolvedValue([
+        liveSession({ pid: 111, pluginsError: { message: 'The plugins process exited unexpectedly' } }),
+        liveSession({ pid: 222 }),
+      ])
+
+      expect(await tap.start(['sessions'], { json: true })).toBe(0)
+
+      const [crashed, working] = JSON.parse(logger.print())
+
+      expect(crashed.pluginsError).toBe('The plugins process exited unexpectedly')
+      expect(crashed).not.toHaveProperty('loadError')
+      expect(working).not.toHaveProperty('pluginsError')
     })
 
     it('bounds the renderer probe with --timeout', async () => {
@@ -498,6 +532,29 @@ describe('lib/exec/tap', () => {
       expect(output).toContain('select a testing type')
     })
 
+    it('points to status instead of telling the reader to start Cypress when a project failed to load', async () => {
+      vi.mocked(listLiveSessions).mockResolvedValue([])
+      vi.mocked(findStartingSession).mockResolvedValue({ pid: 1 } as any)
+
+      expect(await tap.start(['sessions'], {})).toBe(0)
+
+      const output = logger.print()
+
+      expect(output).toContain('could not load')
+      expect(output).toContain('cypress tap status')
+      expect(output).not.toContain('Start Cypress')
+    })
+
+    it('looks for the failed project with the session and directory it was given', async () => {
+      vi.mocked(listLiveSessions).mockResolvedValue([])
+      vi.mocked(findStartingSession).mockResolvedValue(null)
+
+      expect(await tap.start(['sessions'], { session: 4242 })).toBe(0)
+
+      expect(findStartingSession).toHaveBeenCalledWith({ session: 4242, cwd: process.cwd() })
+      expect(logger.print()).toContain('select a testing type')
+    })
+
     it('forwards --session as the discovery filter', async () => {
       vi.mocked(listLiveSessions).mockResolvedValue([])
 
@@ -529,20 +586,22 @@ describe('lib/exec/tap', () => {
   })
 
   describe('the CLI-native status command', () => {
-    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => ({
-      schemaVersion: 1,
-      pid: 4242,
-      projectRoot: '/projects/app',
-      serverPort: 49200,
-      sessionId: 'inst-1',
-      testingType: 'e2e',
-      cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
-      browserName: 'Chrome',
-      browserFamily: 'chromium',
-      machineId: null,
-      userId: null,
-      ...overrides,
-    })
+    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => {
+      return {
+        schemaVersion: 1,
+        pid: 4242,
+        projectRoot: '/projects/app',
+        serverPort: 49200,
+        sessionId: 'inst-1',
+        testingType: 'e2e',
+        cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
+        browserName: 'Chrome',
+        browserFamily: 'chromium',
+        machineId: null,
+        userId: null,
+        ...overrides,
+      }
+    }
 
     const mockLiveResolved = (session: LiveSessionState): LiveSessionSelection => {
       const selection: LiveSessionSelection = { session, reason: 'only', candidateCount: 1 }
@@ -579,6 +638,51 @@ describe('lib/exec/tap', () => {
       expect(JSON.parse(logger.print())).toEqual({ status: 'not connected' })
     })
 
+    describe('when the project failed to load', () => {
+      const starting = {
+        schemaVersion: 1,
+        pid: 111,
+        projectRoot: '/projects/app',
+        serverPort: 0,
+        sessionId: 'starting-session',
+        testingType: 'e2e' as const,
+        status: 'starting' as const,
+        loadError: { message: 'Your configFile is invalid: /projects/app/cypress.config.js' },
+      }
+
+      it('reports the error and the project instead of "not connected"', async () => {
+        vi.mocked(resolveLiveSession).mockRejectedValue(tapError('NO_SESSION', 'none'))
+        vi.mocked(findStartingSession).mockResolvedValue(starting)
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toEqual({
+          status: 'error',
+          pid: 111,
+          projectRoot: '/projects/app',
+          testingType: 'e2e',
+          error: 'Your configFile is invalid: /projects/app/cypress.config.js',
+        })
+      })
+
+      it('shows the error to a person reading the output', async () => {
+        vi.mocked(resolveLiveSession).mockRejectedValue(tapError('STALE_SESSION', 'stale'))
+        vi.mocked(findStartingSession).mockResolvedValue(starting)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(logger.print()).toContain('error')
+        expect(logger.print()).toContain('Your configFile is invalid')
+      })
+
+      it('looks for the session the caller named', async () => {
+        vi.mocked(resolveLiveSession).mockRejectedValue(new SessionNotFoundTapError(111))
+        vi.mocked(findStartingSession).mockResolvedValue(starting)
+
+        await tap.start(['status'], { session: 111, json: true })
+
+        expect(findStartingSession).toHaveBeenCalledWith(expect.objectContaining({ session: 111 }))
+      })
+    })
+
     // A poller watching one pid should read "not connected" once it exits, rather
     // than flipping to a failure the moment its record goes.
     it('reports "not connected" when the pid it was given has gone', async () => {
@@ -602,6 +706,42 @@ describe('lib/exec/tap', () => {
       expect(output).not.toContain('not connected')
     })
 
+    describe('when the configuration broke after the session started', () => {
+      const broken = () => liveSession({ pid: 111, loadError: { message: 'Your configFile is invalid: /projects/app/cypress.config.js' } })
+
+      it('reports the error instead of the run the browser still shows', async () => {
+        mockLiveResolved(broken())
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toEqual({
+          status: 'error',
+          pid: 111,
+          projectRoot: '/projects/app',
+          testingType: 'e2e',
+          error: 'Your configFile is invalid: /projects/app/cypress.config.js',
+        })
+
+        expect(withTapConnection).not.toHaveBeenCalled()
+        // Every other command is refused such a session, so status has to ask for it
+        expect(resolveLiveSession).toHaveBeenCalledWith(expect.anything(), { allowLoadError: true })
+      })
+
+      it('shows the error to a person reading the output', async () => {
+        mockLiveResolved(broken())
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(logger.print()).toContain('error')
+        expect(logger.print()).toContain('Your configFile is invalid')
+      })
+
+      it('reports it even when no browser is attached', async () => {
+        mockLiveResolved({ ...broken(), cdpBrowserWsUrl: null, browserName: null })
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print()).status).toBe('error')
+      })
+    })
+
     it('reports "browser not selected" without opening a connection when no browser is attached', async () => {
       mockLiveResolved(liveSession({ pid: 111, cdpBrowserWsUrl: null, browserName: null }))
 
@@ -617,6 +757,37 @@ describe('lib/exec/tap', () => {
 
       // The early lifecycle is reported from discovery alone.
       expect(withTapConnection).not.toHaveBeenCalled()
+    })
+
+    describe('when the plugins process exited after the session started', () => {
+      const crashed = (overrides: Partial<LiveSessionState> = {}) => liveSession({ pluginsError: { message: 'The plugins process exited unexpectedly' }, ...overrides })
+
+      it('reports the run the session is on, with the crash beside it', async () => {
+        mockLiveResolved(crashed())
+        mockConnection(schema, { result: { spec: null, totalSpecs: 3 } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toEqual({
+          status: 'spec not selected',
+          pid: 4242,
+          projectRoot: '/projects/app',
+          testingType: 'e2e',
+          browserAttached: true,
+          browserName: 'Chrome',
+          totalSpecs: 3,
+          pluginsError: 'The plugins process exited unexpectedly',
+        })
+      })
+
+      it('reports it before a browser is attached', async () => {
+        mockLiveResolved(crashed({ cdpBrowserWsUrl: null, browserName: null }))
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toEqual(expect.objectContaining({
+          status: 'browser not selected',
+          pluginsError: 'The plugins process exited unexpectedly',
+        }))
+      })
     })
 
     it('reports "spec not selected" with totalSpecs when a browser is attached and on the spec list', async () => {
@@ -731,7 +902,7 @@ describe('lib/exec/tap', () => {
 
       await tap.start(['status'], { session: 1234 })
 
-      expect(resolveLiveSession).toHaveBeenCalledWith({ session: 1234, cwd: process.cwd() })
+      expect(resolveLiveSession).toHaveBeenCalledWith({ session: 1234, cwd: process.cwd() }, { allowLoadError: true })
     })
 
     it('exits 1 and renders the failure when the session is unreachable despite a browser', async () => {
@@ -774,20 +945,22 @@ describe('lib/exec/tap', () => {
   })
 
   describe('the CLI-native specs command', () => {
-    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => ({
-      schemaVersion: 1,
-      pid: 4242,
-      projectRoot: '/projects/app',
-      serverPort: 49200,
-      sessionId: 'inst-1',
-      testingType: 'e2e',
-      cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
-      browserName: 'Chrome',
-      browserFamily: 'chromium',
-      machineId: null,
-      userId: null,
-      ...overrides,
-    })
+    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => {
+      return {
+        schemaVersion: 1,
+        pid: 4242,
+        projectRoot: '/projects/app',
+        serverPort: 49200,
+        sessionId: 'inst-1',
+        testingType: 'e2e',
+        cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
+        browserName: 'Chrome',
+        browserFamily: 'chromium',
+        machineId: null,
+        userId: null,
+        ...overrides,
+      }
+    }
 
     const mockLiveResolved = (session: LiveSessionState): LiveSessionSelection => {
       const selection: LiveSessionSelection = { session, reason: 'only', candidateCount: 1 }
@@ -966,20 +1139,22 @@ describe('lib/exec/tap', () => {
   })
 
   describe('the CLI-native run command', () => {
-    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => ({
-      schemaVersion: 1,
-      pid: 4242,
-      projectRoot: '/projects/app',
-      serverPort: 49200,
-      sessionId: 'inst-1',
-      testingType: 'e2e',
-      cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
-      browserName: 'Chrome',
-      browserFamily: 'chromium',
-      machineId: null,
-      userId: null,
-      ...overrides,
-    })
+    const liveSession = (overrides: Partial<LiveSessionState> = {}): LiveSessionState => {
+      return {
+        schemaVersion: 1,
+        pid: 4242,
+        projectRoot: '/projects/app',
+        serverPort: 49200,
+        sessionId: 'inst-1',
+        testingType: 'e2e',
+        cdpBrowserWsUrl: 'ws://127.0.0.1:9222/devtools/browser/abc',
+        browserName: 'Chrome',
+        browserFamily: 'chromium',
+        machineId: null,
+        userId: null,
+        ...overrides,
+      }
+    }
 
     const mockLiveResolved = (session: LiveSessionState): LiveSessionSelection => {
       const selection: LiveSessionSelection = { session, reason: 'only', candidateCount: 1 }
@@ -1001,7 +1176,7 @@ describe('lib/exec/tap', () => {
       })
     }
 
-    it('triggers the run and renders the launch outcome, without opening a connection', async () => {
+    it('triggers the run and acknowledges it as running, without opening a connection', async () => {
       mockLiveResolved(liveSession())
       mockSessionGraphql()
 
@@ -1009,24 +1184,35 @@ describe('lib/exec/tap', () => {
 
       const output = logger.print()
 
-      expect(output).toContain('cypress/e2e/login.cy.ts')
-      expect(output).toContain('e2e')
-      expect(output).toContain('Chrome')
+      expect(output).toContain('cypress/e2e/login.cy.ts is running')
+      expect(output).toContain('use tap status to check progress')
+      expect(output).not.toContain('testing type')
       expect(() => JSON.parse(output)).toThrow()
 
       // The run is driven from the session's data layer, not over a CDP connection.
       expect(withTapConnection).not.toHaveBeenCalled()
     })
 
-    it('prints the raw launch outcome with --json', async () => {
+    it('prints the running acknowledgement with --json, not the launched spec object', async () => {
       mockLiveResolved(liveSession())
       mockSessionGraphql()
 
       expect(await tap.start(['run', 'cypress/e2e/login.cy.ts'], { json: true })).toBe(0)
       expect(JSON.parse(logger.print())).toEqual({
         spec: 'cypress/e2e/login.cy.ts',
-        testingType: 'e2e',
-        browser: 'Chrome',
+        status: 'running',
+      })
+    })
+
+    it('carries the plugins error of a session whose plugins process stopped', async () => {
+      mockLiveResolved(liveSession({ pluginsError: { message: 'The plugins process exited unexpectedly' } }))
+      mockSessionGraphql()
+
+      expect(await tap.start(['run', 'cypress/e2e/login.cy.ts'], { json: true })).toBe(0)
+      expect(JSON.parse(logger.print())).toEqual({
+        spec: 'cypress/e2e/login.cy.ts',
+        status: 'running',
+        pluginsError: 'The plugins process exited unexpectedly',
       })
     })
 
@@ -1101,6 +1287,116 @@ describe('lib/exec/tap', () => {
       expect(await tap.start(['run', 'cypress/e2e/login.cy.ts'], {})).toBe(1)
       expect(logger.print()).toContain(TAP_ERROR_COPY.NO_SESSION.description)
       expect(querySessionGraphql).not.toHaveBeenCalled()
+    })
+
+    describe('with --wait', () => {
+      const REQUESTED_AT = Date.parse('2026-12-10T15:30:00.000Z')
+      const STARTED_AT = '2026-12-10T15:30:01.204Z'
+
+      beforeEach(() => {
+        vi.useFakeTimers({ now: REQUESTED_AT, toFake: ['Date'] })
+      })
+
+      const finished = (state: 'passed' | 'failed', extra: Record<string, unknown> = {}): TapExecResult => {
+        return {
+          result: {
+            spec: 'cypress/e2e/login.cy.ts',
+            totalSpecs: 3,
+            state,
+            startedAt: STARTED_AT,
+            totalTests: 4,
+            results: state === 'passed' ? { passed: 4, failed: 0, pending: 0, skipped: 0 } : { passed: 3, failed: 1, pending: 0, skipped: 0 },
+            ...extra,
+          },
+        }
+      }
+
+      it('blocks until the requested run finishes, reports its verdict, and exits 0 when it passed', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        const call = mockConnection(schema, finished('passed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toEqual({
+          spec: 'cypress/e2e/login.cy.ts',
+          status: 'passed',
+          startedAt: STARTED_AT,
+          totalTests: 4,
+          results: { passed: 4, failed: 0, pending: 0, skipped: 0 },
+        })
+
+        expect(call).toHaveBeenCalledWith('exec', ['run-state', {}, {}])
+      })
+
+      it('says it is waiting as soon as the spec is requested, then reports the verdict', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('passed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'])).toBe(0)
+
+        const lines = stripVTControlCharacters(logger.print()).split('\n')
+
+        expect(lines.slice(0, 3)).toEqual(['● cypress/e2e/login.cy.ts is running', 'waiting for it to finish', ''])
+        expect(lines.slice(3).join('\n')).toContain('✓ 4')
+      })
+
+      it('exits 1 when the requested run failed, without reporting it as a tap failure', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('failed'))
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '-w'], { json: true })).toBe(1)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'failed', results: { failed: 1 } })
+        expect(vi.mocked(console.error)).not.toHaveBeenCalled()
+      })
+
+      it('carries why the spec could not run and the plugins error', async () => {
+        mockLiveResolved(liveSession({ pluginsError: { message: 'The plugins process exited unexpectedly' } }))
+        mockSessionGraphql()
+        // A build that fails is named by when it failed.
+        mockConnection(schema, { result: { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 3, state: 'failed', startedAt: STARTED_AT, error: 'Error: Webpack Compilation Error' } } satisfies TapExecResult)
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(1)
+        expect(JSON.parse(logger.print())).toEqual({
+          spec: 'cypress/e2e/login.cy.ts',
+          status: 'failed',
+          startedAt: STARTED_AT,
+          error: 'Error: Webpack Compilation Error',
+          pluginsError: 'The plugins process exited unexpectedly',
+        })
+      })
+
+      it('follows the session it requested the run from by pid', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, finished('passed'))
+
+        await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], {})
+
+        expect(resolveLiveSession).toHaveBeenLastCalledWith({ session: 4242, cwd: process.cwd() })
+      })
+
+      it('renders a failure that ends the wait and exits 1', async () => {
+        mockLiveResolved(liveSession())
+        mockSessionGraphql()
+        mockConnection(schema, { error: { code: 'BINDING_THREW', detail: 'run-state threw: TypeError: Cannot read properties of undefined (reading \'getStartTime\')' } } satisfies TapExecResult)
+
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], {})).toBe(1)
+        expect(logger.print()).toContain(TAP_ERROR_COPY.BINDING_THREW.description)
+      })
+
+      it('rejects --wait-timeout without --wait before resolving a session', async () => {
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait-timeout', '30000'], {})).toBe(1)
+        expect(logger.print()).toContain('--wait-timeout')
+        expect(resolveLiveSession).not.toHaveBeenCalled()
+      })
+
+      it('rejects a --wait-timeout that is not a positive integer before resolving a session', async () => {
+        expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait', '--wait-timeout', '2m'], {})).toBe(1)
+        expect(logger.print()).toContain('--wait-timeout')
+        expect(resolveLiveSession).not.toHaveBeenCalled()
+      })
     })
   })
 
@@ -1325,17 +1621,18 @@ describe('lib/exec/tap', () => {
 
       expect(await tap.start(['command', '--help'], {})).toBe(0)
       expect(logger.print()).toMatchInlineSnapshot(`
-        "Usage: cypress tap command [options]
+        "Usage: cypress tap command [options] --test-id <test-id> --command-id <command-id>
 
         Retrieves a single command from a test's command log: its reporter row, the DOM
         snapshots pinnable on it, and any associated console properties.
 
         Options:
           -t, --test-id <test-id>        test id, as listed by the reporter command
+                                         (required)
           -c, --command-id <command-id>  command id, as listed by the reporter command
                                          — a row number (test body first when
                                          duplicated), an e-prefixed event id, or
-                                         hook-qualified like "h1:3"
+                                         hook-qualified like "h1:3" (required)
           -a, --attempt <attempt>        1-based attempt (attempt 1 = first run);
                                          defaults to the latest
           -d, --depth <depth>            how many levels of nested console properties

@@ -1,4 +1,3 @@
-import _ from 'lodash'
 import fakeTimers from '@sinonjs/fake-timers'
 
 // @sinonjs/fake-timers 13+ fakes every supported time function by default when
@@ -27,7 +26,7 @@ export const create = (win, now, methods) => {
   }
 
   const restore = () => {
-    _.each(clock.methods, (method) => {
+    (clock.methods ?? []).forEach((method) => {
       try {
         // before restoring the clock, we need to
         // reset the hadOwnProperty in case a
@@ -41,7 +40,12 @@ export const create = (win, now, methods) => {
         if (fn && fn.hadOwnProperty && win[method]) {
           win[method].hadOwnProperty = true
         }
-      } catch (error) {} // eslint-disable-line no-empty
+      } catch (error) {
+        // Reading win[method] throws a SecurityError once the AUT is
+        // cross-origin, and flagging a frozen function the app put in its
+        // place throws a TypeError. Without the flag, uninstall deletes the
+        // method instead of putting the original back.
+      }
     })
 
     return clock.uninstall()
@@ -54,7 +58,7 @@ export const create = (win, now, methods) => {
   }
 
   const details = () => {
-    return _.pick(clock, 'now', 'methods')
+    return { now: clock.now, methods: clock.methods }
   }
 
   const setSystemTime = (now) => {

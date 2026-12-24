@@ -1,8 +1,17 @@
-import { baseConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, noTypeAssertionsConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
 import globals from 'globals'
 
 export default [
   ...baseConfig,
+  ...regexpConfig,
+  ...jsonConfig,
+  ...nodeConfig,
+  {
+    // The config child process runs on the user's Node
+    ...userNodeConfig,
+    files: ['lib/plugins/child/**'],
+  },
+  ...vitestConfig,
   {
     languageOptions: {
       parserOptions: {
@@ -15,20 +24,14 @@ export default [
       },
     },
   },
+  noFloatingPromisesConfig(['lib/**/*.ts']),
+  noTypeAssertionsConfig(['lib/browsers/**']),
   {
-    files: ['test/**/*.{js,ts}'],
-    languageOptions: {
-      globals: {
-        // Test-specific globals
-        mockery: 'readonly',
-        proxyquire: 'readonly',
-        supertest: 'readonly',
-        sinon: 'readonly',
-        nock: 'readonly',
-      },
-    },
-  },
-  {
-    ignores: ['test/support/fixtures/server/**/*', 'lib/validations/**/*'],
+    ignores: [
+      'test/support/fixtures/server/**/*',
+      'lib/validations/**/*',
+      // The memory profiler writes here, relative to the cwd, when specs run from this package
+      'cypress/logs/**/*',
+    ],
   },
 ]

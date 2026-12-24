@@ -12,7 +12,6 @@ describe('runner/cypress retries.ui.spec', {
   numTestsKeptInMemory: 1,
 }, () => {
   afterEach(() => {
-    // @ts-ignore
     if (cy.state('test').state === 'passed') {
       snapshotReporter()
     }
@@ -38,6 +37,17 @@ describe('runner/cypress retries.ui.spec', {
     cy.reporter().find('.runnable-err-print').should('be.visible')
   })
 
+  it('passes on the retry after a beforeEach command timed out', () => {
+    loadSpec({
+      filePath: 'retries/before-each-command-timeout.retries.cy.ts',
+      passCount: 1,
+      failCount: 0,
+    })
+
+    cy.reporter().contains('Attempt 1').click()
+    cy.reporter().find('.attempt-1').contains('Cypress test was stopped while running this command.')
+  })
+
   it('can toggle failed prev attempt open and log its error', { viewportHeight: 1200 }, () => {
     loadSpec({
       filePath: 'retries/all-retry-one-failure.retries.cy.js',
@@ -49,8 +59,8 @@ describe('runner/cypress retries.ui.spec', {
       cy.spy(win.console, 'error').as('console_error')
     })
 
+    cy.reporter().contains('Attempt 1').click()
     cy.reporter().contains('Attempt 1')
-    .click()
     .closest('.attempt-item')
     .find('.runnable-err-print')
     .click()
@@ -67,7 +77,7 @@ describe('runner/cypress retries.ui.spec', {
         try {
           fn()
         } catch (e) {
-          // @ts-ignore
+          // @ts-expect-error - the internal cy.fail type requires an options argument this call does not need
           cy.fail(e)
         }
       }
@@ -86,7 +96,7 @@ describe('runner/cypress retries.ui.spec', {
         }))
 
         cy.window().then((win) => {
-          // @ts-ignore
+          // @ts-expect-error - Screenshot.onAfterScreenshot is internal and missing from the public Cypress type
           win.Cypress.Screenshot.onAfterScreenshot = stub
         })
       },
@@ -107,13 +117,15 @@ describe('runner/cypress retries.ui.spec', {
       failCount: 0,
     })
 
-    cy.reporter().find(attemptTag(1)).click().parentsUntil('.collapsible').last().parent().within(() => {
+    cy.reporter().find(attemptTag(1)).click()
+    cy.reporter().find(attemptTag(1)).parentsUntil('.collapsible').last().parent().within(() => {
       cy.get('.instruments-container').should('contain', 'Spies / Stubs (1)')
       cy.get('.instruments-container').should('contain', 'Routes (1)')
       cy.get('.runnable-err').should('contain', 'AssertionError')
     })
 
-    cy.reporter().find(attemptTag(2)).click().parentsUntil('.collapsible').last().parent().within(() => {
+    cy.reporter().find(attemptTag(2)).click()
+    cy.reporter().find(attemptTag(2)).parentsUntil('.collapsible').last().parent().within(() => {
       cy.get('.instruments-container').should('contain', 'Spies / Stubs (2)')
       cy.get('.instruments-container').should('contain', 'Routes (2)')
       cy.get('.runnable-err').should('contain', 'AssertionError')
@@ -219,9 +231,8 @@ describe('runner/cypress retries.ui.spec', {
         failCount: 0,
       })
 
-      cy.reporter().contains('Attempt 1')
-      .click()
-      .then(shouldBeOpen)
+      cy.reporter().contains('Attempt 1').click()
+      cy.reporter().contains('Attempt 1').then(shouldBeOpen)
 
       cy.reporter().find('.attempt-1 .hook-item .collapsible:contains(after each (1))').find('.command-state-failed')
       cy.reporter().find('.attempt-1 .hook-item .collapsible:contains(after each (2))')
@@ -229,7 +240,7 @@ describe('runner/cypress retries.ui.spec', {
       cy.reporter().find('.attempt-1 .hook-item .collapsible:contains(after all)').should('not.exist')
 
       cy.reporter().contains('Attempt 2').click()
-      .then(shouldBeOpen)
+      cy.reporter().contains('Attempt 2').then(shouldBeOpen)
 
       cy.reporter().find('.attempt-2 .hook-item .collapsible:contains(after each (1))')
       cy.reporter().find('.attempt-2 .hook-item .collapsible:contains(after each (2))')
@@ -286,7 +297,7 @@ describe('runner/cypress retries.ui.spec', {
 
   describe('can configure retries', () => {
     after(() => {
-      // @ts-ignore
+      // @ts-expect-error - window.top may be null, and it does not declare the test-only __cySkipValidateConfig flag
       window.top.__cySkipValidateConfig = false
     })
 
@@ -298,12 +309,12 @@ describe('runner/cypress retries.ui.spec', {
     }
 
     const containText = (text) => {
-      return (($el) => {
+      return ($el) => {
         expect($el[0]).property('innerText').contain(text)
-      })
+      }
     }
 
-    // @ts-ignore
+    // @ts-expect-error - window.top may be null, and it does not declare the test-only __cySkipValidateConfig flag
     window.top.__cySkipValidateConfig = true
 
     it('via config value', () => {

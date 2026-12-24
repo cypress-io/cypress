@@ -8,13 +8,11 @@ const LazyDog = React.lazy(async () => {
   return comp
 })
 
-interface LazyComponentProps {}
-
-export const LazyComponent: React.FC<LazyComponentProps> = () => {
+export const LazyComponent: React.FC = () => {
   return (
     <div>
       Loading a dog:
-      <React.Suspense fallback={'loading...'}>
+      <React.Suspense fallback='loading...'>
         <LazyDog />
       </React.Suspense>
     </div>

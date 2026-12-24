@@ -52,29 +52,31 @@ type DevServerCreateResult = {
  *
  * @param config
  */
-export function devServer (devServerConfig: WebpackDevServerConfig): Promise<Cypress.ResolvedDevServerConfig> {
-  return new Promise(async (resolve, reject) => {
-    const result = await devServer.create(devServerConfig) as DevServerCreateResult
+export async function devServer (devServerConfig: WebpackDevServerConfig): Promise<Cypress.ResolvedDevServerConfig> {
+  const result = await devServer.create(devServerConfig) as DevServerCreateResult
 
-    result.server.start().then(() => {
-      if (!result.server.options.port) {
-        return reject(new Error(`Expected port ${result.server.options.port} to be a number`))
-      }
+  await result.server.start()
 
-      debug(`Component testing webpack server ${result.version} started on port %s`, result.server.options.port)
+  // with port 0 (`cypress run --port 0`), the OS picks the port and options.port stays 0
+  const address = result.server.server?.address()
+  const port = address && typeof address === 'object' ? address.port : result.server.options.port
 
-      resolve({
-        port: result.server.options.port as number,
-        // Close is for unit testing only. We kill this child process which will handle the closing of the server
-        close: async (done) => {
-          debug('closing dev server')
-          result.server.stop().then(() => done?.()).catch(done).finally(() => {
-            debug('closed dev server')
-          })
-        },
+  if (!port) {
+    throw new Error(`Expected port ${port} to be a number`)
+  }
+
+  debug(`Component testing webpack server ${result.version} started on port %s`, port)
+
+  return {
+    port: port as number,
+    // Close is for unit testing only. We kill this child process which will handle the closing of the server
+    close: async (done) => {
+      debug('closing dev server')
+      result.server.stop().then(() => done?.()).catch(done).finally(() => {
+        debug('closed dev server')
       })
-    }).catch(reject)
-  })
+    },
+  }
 }
 
 export type PresetHandlerResult = { frameworkConfig: Configuration, sourceWebpackModulesResult: SourceRelativeWebpackResult }

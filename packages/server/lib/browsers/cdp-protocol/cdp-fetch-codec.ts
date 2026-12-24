@@ -14,12 +14,6 @@ import type {
 
 const debugVerbose = debugModule('cypress-verbose:server:browsers:cdp-fetch-codec')
 
-type CdpFetchHttpResponse = HttpResponse & {
-  body?: string | Buffer
-  headers?: HttpHeaders
-  statusCode?: number
-}
-
 function toResponseHeaders (headers?: HttpHeaders): CdpFetchTransportResponse['responseHeaders'] {
   if (!headers) {
     return undefined
@@ -30,7 +24,7 @@ function toResponseHeaders (headers?: HttpHeaders): CdpFetchTransportResponse['r
       return []
     }
 
-    return ([] as string[]).concat(value).map((headerValue) => {
+    return [value].flat().map((headerValue) => {
       return {
         name,
         value: headerValue,
@@ -51,7 +45,7 @@ function toHttpHeaders (headers?: CdpFetchTransportResponse['responseHeaders']):
     const existing = memo[key]
 
     if (existing) {
-      memo[key] = ([] as string[]).concat(existing, value)
+      memo[key] = [existing, value].flat()
     } else {
       memo[key] = value
     }
@@ -100,8 +94,13 @@ function headerEntriesChanged (left: Protocol.Fetch.HeaderEntry[], right: Protoc
   // Compare case-insensitively on name and order-insensitively overall — CDP
   // pause events and the middleware view can fold the same headers back in a
   // different order and casing without that being a meaningful change.
+  // Set-Cookie keeps its order: when two lines set the same cookie, the later
+  // one wins, so a handler that only reorders them changes the cookie stored.
   const normalize = (entries: Protocol.Fetch.HeaderEntry[]) => {
-    return entries.map(({ name, value }) => `${name.toLowerCase()}: ${value}`).sort()
+    const lines = entries.map(({ name, value }) => `${name.toLowerCase()}: ${value}`)
+    const isSetCookie = (line: string) => line.startsWith('set-cookie: ')
+
+    return [...lines.filter((line) => !isSetCookie(line)).sort(), ...lines.filter(isSetCookie)]
   }
 
   const leftNorm = normalize(left)
@@ -115,14 +114,21 @@ function headerEntriesChanged (left: Protocol.Fetch.HeaderEntry[], right: Protoc
 }
 
 /**
+ * The origin's headers for fulfilling it with its decoded body:
+ * `Content-Encoding` (such as `gzip`), `Content-Length` and `Transfer-Encoding`
+ * are dropped, since they describe the wire body, not the one being sent.
+ */
+export function toUnchangedFulfilledHeaders (headers: Protocol.Fetch.HeaderEntry[]): Protocol.Fetch.HeaderEntry[] {
+  return stripHeaderEntries(headers, WIRE_ENCODING_HEADERS)
+}
+
+/**
  * Middleware headers describe the body the pipeline produced — including any
  * re-encoding by CompressBody — so keep their content-encoding and only drop
  * stale length headers. The pause-header fallback describes the wire body, not
  * the decoded body we fulfill with, so its encoding headers are stripped too.
  */
-function toFulfilledHeaders (headers?: HttpHeaders, pauseHeaders?: Protocol.Fetch.HeaderEntry[]): Protocol.Fetch.HeaderEntry[] | undefined {
-  const middlewareHeaders = toResponseHeaders(headers)
-
+function toFulfilledHeaders (middlewareHeaders?: Protocol.Fetch.HeaderEntry[], pauseHeaders?: Protocol.Fetch.HeaderEntry[]): Protocol.Fetch.HeaderEntry[] | undefined {
   if (middlewareHeaders) {
     return stripHeaderEntries(middlewareHeaders, WIRE_LENGTH_HEADERS)
   }
@@ -130,24 +136,29 @@ function toFulfilledHeaders (headers?: HttpHeaders, pauseHeaders?: Protocol.Fetc
   return pauseHeaders ? stripHeaderEntries(pauseHeaders, WIRE_ENCODING_HEADERS) : undefined
 }
 
+// The pipeline drops Connection from the responses it passes on, since it is
+// hop-by-hop on the proxy path, so the middleware view of a keep-alive
+// HTTP/1.1 response lacks the origin's Connection line.
+const CONTINUED_FROM_PAUSE_HEADERS = new Set([...WIRE_ENCODING_HEADERS, 'connection'])
+
 /**
  * The browser replays the origin's own wire body on continueResponse, so the
  * pause's wire encoding headers still describe it and are carried over the
- * middleware view, which only ever saw the decoded body. An unchanged set is
- * omitted entirely so CDP keeps the browser's original headers rather than a
- * lowercased, re-folded reconstruction — the same "don't override what you
- * didn't touch" rule continueRequestHeaders applies at the request stage.
+ * middleware view, which only ever saw the decoded body. Connection is carried
+ * over the same way, or every keep-alive response would read as changed. An
+ * unchanged set is omitted entirely so CDP keeps the browser's original
+ * headers rather than a lowercased, re-folded reconstruction — the same "don't
+ * override what you didn't touch" rule continueRequestHeaders applies at the
+ * request stage.
  */
-function toContinuedHeaders (headers?: HttpHeaders, pauseHeaders?: Protocol.Fetch.HeaderEntry[]): Protocol.Fetch.HeaderEntry[] | undefined {
-  const middlewareHeaders = toResponseHeaders(headers)
-
+function toContinuedHeaders (middlewareHeaders?: Protocol.Fetch.HeaderEntry[], pauseHeaders?: Protocol.Fetch.HeaderEntry[]): Protocol.Fetch.HeaderEntry[] | undefined {
   if (!middlewareHeaders) {
     return undefined
   }
 
   const continuedHeaders = [
-    ...stripHeaderEntries(middlewareHeaders, WIRE_ENCODING_HEADERS),
-    ...pickHeaderEntries(pauseHeaders ?? [], WIRE_ENCODING_HEADERS),
+    ...stripHeaderEntries(middlewareHeaders, CONTINUED_FROM_PAUSE_HEADERS),
+    ...pickHeaderEntries(pauseHeaders ?? [], CONTINUED_FROM_PAUSE_HEADERS),
   ]
 
   if (!headerEntriesChanged(continuedHeaders, pauseHeaders ?? [])) {
@@ -167,7 +178,7 @@ function toNetworkHeaders (headers?: HttpHeaders): Protocol.Network.Headers {
       return memo
     }
 
-    memo[name] = ([] as string[]).concat(value).map(String).join(', ')
+    memo[name] = [value].flat().map(String).join(', ')
 
     return memo
   }, {})
@@ -195,13 +206,21 @@ function toPausePostData (entries?: Protocol.Network.PostDataEntry[]): Buffer | 
   return Buffer.concat(entries.map(({ bytes }) => Buffer.from(bytes!, 'base64')))
 }
 
-function contentTypeOf (entries?: Protocol.Fetch.HeaderEntry[]): string | undefined {
+function headerValueOf (entries: Protocol.Fetch.HeaderEntry[] | undefined, headerName: string): string | undefined {
   const values = entries
-  ?.filter(({ name }) => name.toLowerCase() === 'content-type')
+  ?.filter(({ name }) => name.toLowerCase() === headerName)
   .map(({ value }) => value)
 
   return values?.length ? values.join(', ') : undefined
 }
+
+// Headers that decide where and how Chrome follows a redirect. Only these are
+// compared, because the pipeline drops hop-by-hop headers such as Connection,
+// so a full comparison would flag every HTTP/1.1 redirect as changed.
+const REDIRECT_FOLLOW_HEADERS = ['location', 'referrer-policy']
+
+// Headers Chrome checks before it lets a document load in a frame.
+const FRAME_EMBEDDING_HEADERS = ['x-frame-options', 'content-security-policy']
 
 /**
  * Fulfill only when continueResponse would leave the Network record out of
@@ -218,6 +237,28 @@ function contentTypeOf (entries?: Protocol.Fetch.HeaderEntry[]): string | undefi
  * Fetch.fulfillRequest:
  *   - the body, which no longer matches the origin bytes
  *   - the content-type, which mimeType and charset are derived from
+ *
+ * A redirect whose location or referrer-policy changed is fulfilled too. At a
+ * redirect pause, Chrome records overridden headers but follows the redirect
+ * as the origin sent it: to the origin's location, with the referrer policy
+ * the origin set. CDP cannot read a redirect's body, so it is fulfilled empty.
+ * A handler that removes the location therefore gets an empty body here, where
+ * the MITM path sends the origin's.
+ *
+ * A document whose X-Frame-Options or Content-Security-Policy changed is
+ * fulfilled too. Chrome decides whether a document may load in a frame from
+ * the headers the origin sent, so a continueResponse that drops X-Frame-Options
+ * or a frame-ancestors directive still leaves the AUT frame blocked
+ * (net::ERR_BLOCKED_BY_RESPONSE). HTML documents are already fulfilled because
+ * injection changes their body; this covers the ones Cypress does not inject
+ * into, such as an empty error page. A redirect and a response sent on as a
+ * 304 are left out: Chrome never frames a redirect, and it fills a 304 from its
+ * cache, which a fulfilled response would replace with an empty body.
+ *
+ * A stream-shaped response (bodySkipped) whose content-type changed is
+ * continued instead: fulfilling needs the body, and its body was never read.
+ * Its Network record keeps the wire mimeType, which Test Replay then sees.
+ *
  * Spy-only, status, and other header intercepts stay on continueResponse.
  * If Chrome ever derives another Network.responseReceived field from a header
  * without recomputing it for overrides, that header joins the fulfill list.
@@ -227,22 +268,49 @@ function contentTypeOf (entries?: Protocol.Fetch.HeaderEntry[]): string | undefi
  */
 function encodePausedResponse (
   { originalBodyDigest, ...pausedResponse }: CdpFetchTransportResponse,
-  response: CdpFetchHttpResponse,
+  response: HttpResponse,
 ): CdpFetchTransportResponse {
+  const middlewareHeaders = toResponseHeaders(response.headers)
   const bodyModified = response.body !== undefined && !isOriginBody(response.body, originalBodyDigest)
-  const middlewareContentType = contentTypeOf(toResponseHeaders(response.headers))
+  const middlewareContentType = headerValueOf(middlewareHeaders, 'content-type')
   const contentTypeModified = middlewareContentType !== undefined
-    && middlewareContentType !== contentTypeOf(pausedResponse.responseHeaders)
+    && middlewareContentType !== headerValueOf(pausedResponse.responseHeaders, 'content-type')
 
-  const fulfilled = bodyModified || (contentTypeModified && response.body !== undefined)
+  // A header the middleware removed counts as changed; middleware that
+  // reported no headers at all changed nothing.
+  const redirectModified = pausedResponse.redirectPause === true
+    && middlewareHeaders !== undefined
+    && REDIRECT_FOLLOW_HEADERS.some((headerName) => {
+      return headerValueOf(middlewareHeaders, headerName) !== headerValueOf(pausedResponse.responseHeaders, headerName)
+    })
+
+  const frameEmbeddingModified = pausedResponse.documentPause === true
+    && pausedResponse.redirectPause !== true
+    && (response.statusCode ?? pausedResponse.responseCode) !== 304
+    && middlewareHeaders !== undefined
+    && FRAME_EMBEDDING_HEADERS.some((headerName) => {
+      return headerValueOf(middlewareHeaders, headerName) !== headerValueOf(pausedResponse.responseHeaders, headerName)
+    })
+
+  // A skipped body was never read, so its placeholder cannot replace the stream.
+  // A taken body can't be continued, so it is fulfilled even when unchanged.
+  // Middleware that ends an empty response writes no body at all, and
+  // fulfilling with none sends the same empty body the origin did.
+  const bodyReadable = !pausedResponse.bodySkipped && response.body !== undefined
+  const bodyReadableOrEmpty = bodyReadable || (!pausedResponse.bodySkipped && originalBodyDigest?.length === 0)
+  const fulfilled = pausedResponse.bodyTaken === true
+    || bodyModified
+    || (contentTypeModified && bodyReadable)
+    || (frameEmbeddingModified && bodyReadableOrEmpty)
+    || redirectModified
 
   return {
     ...pausedResponse,
     fulfilled,
     responseCode: response.statusCode ?? pausedResponse.responseCode,
     responseHeaders: fulfilled
-      ? toFulfilledHeaders(response.headers, pausedResponse.responseHeaders)
-      : toContinuedHeaders(response.headers, pausedResponse.responseHeaders),
+      ? toFulfilledHeaders(middlewareHeaders, pausedResponse.responseHeaders)
+      : toContinuedHeaders(middlewareHeaders, pausedResponse.responseHeaders),
     ...(fulfilled ? { body: toResponseBody(response.body) } : {}),
   }
 }
@@ -262,12 +330,13 @@ export function createCdpFetchCodec (): TransportCodecPort<CdpFetchTransportRequ
 
   const requireRequestPause = (id: string): CdpFetchTransportRequest & { requestId: string } => {
     const request = requireRequest(id)
+    const { requestId } = request
 
-    if (!request.requestId) {
+    if (!requestId) {
       throw new Error(`No CDP Fetch request pause found for ${id}. Stubbed responses require the original request pause id.`)
     }
 
-    return request as CdpFetchTransportRequest & { requestId: string }
+    return { ...request, requestId }
   }
 
   return {
@@ -350,6 +419,8 @@ export function createCdpFetchCodec (): TransportCodecPort<CdpFetchTransportRequ
         transportRequest.hadMatchingRoutes = httpRequest.hadMatchingRoutes
       }
 
+      transportRequest.responseTimeout = httpRequest.responseTimeout
+
       return transportRequest
     },
 
@@ -376,16 +447,15 @@ export function createCdpFetchCodec (): TransportCodecPort<CdpFetchTransportRequ
     },
 
     encodeResponse (httpResponse: HttpResponse): CdpFetchTransportResponse {
-      const response = httpResponse as CdpFetchHttpResponse
       const pausedResponse = inFlightResponses.get(httpResponse.id)
-      const transportResponse = pausedResponse ? encodePausedResponse(pausedResponse, response) : {
+      const transportResponse = pausedResponse ? encodePausedResponse(pausedResponse, httpResponse) : {
         // Middleware answered at the request stage, so no response pause exists —
         // rebuild the fulfill params (requestId/sessionId) from the stashed request pause.
         ...requireRequestPause(httpResponse.id),
         fulfilled: true,
-        responseCode: response.statusCode ?? 200,
-        responseHeaders: toFulfilledHeaders(response.headers),
-        body: toResponseBody(response.body),
+        responseCode: httpResponse.statusCode ?? 200,
+        responseHeaders: toFulfilledHeaders(toResponseHeaders(httpResponse.headers)),
+        body: toResponseBody(httpResponse.body),
       }
 
       transportResponse.url = httpResponse.url

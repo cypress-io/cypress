@@ -11,9 +11,10 @@ import {
   shouldBeCalled,
   shouldBeCalledOnce,
   shouldNotBeCalled,
+  spyOnDriverSetTimeout,
 } from '../../../support/utils'
 
-const { _, $, Promise } = Cypress
+const { _, $ } = Cypress
 
 const fail = function (str) {
   throw new Error(str)
@@ -70,6 +71,7 @@ describe('src/cy/commands/actions/click', () => {
       cy.get('#button').click()
     })
 
+    // eslint-disable-next-line mocha/handle-done-callback -- done is called from a handler stored in a variable or property, which the rule does not follow
     it('bubbles up native click event', (done) => {
       const click = () => {
         cy.state('window').removeEventListener('click', click)
@@ -544,7 +546,7 @@ describe('src/cy/commands/actions/click', () => {
 
       cy.get('button:first span').click()
 
-      if (Cypress.browser.name === 'chrome') {
+      if (isChromium116OrLater) {
         cy.getAll('btn', 'mouseenter mousedown mouseup').each(shouldBeCalled)
       }
 
@@ -658,20 +660,22 @@ describe('src/cy/commands/actions/click', () => {
     })
 
     it('inserts artificial delay of 50ms', () => {
-      cy.spy(Promise, 'delay')
+      const setTimeout = spyOnDriverSetTimeout()
 
       cy.get('#button').click().then(() => {
-        expect(Promise.delay).to.be.calledWith(50)
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
     it('delays 50ms before resolving', () => {
+      let setTimeout
+
       cy.$$('button:first').on('click', () => {
-        cy.spy(Promise, 'delay')
+        setTimeout = spyOnDriverSetTimeout()
       })
 
       cy.get('button:first').click({ multiple: true }).then(() => {
-        expect(Promise.delay).to.be.calledWith(50, 'click')
+        expect(setTimeout).to.be.calledWith(Cypress.sinon.match.func, 50)
       })
     })
 
@@ -726,8 +730,7 @@ describe('src/cy/commands/actions/click', () => {
           expect(timeout.callCount).to.eq(0)
 
           done()
-        }
-        , 100)
+        }, 100)
       })
 
       cy.get('#sequential-clicks a').click({ multiple: true })
@@ -1585,7 +1588,7 @@ describe('src/cy/commands/actions/click', () => {
       })
 
       it('passes config.animationDistanceThreshold to $actionability.ensureElIsNotAnimating', () => {
-        let old = Cypress.config('animationDistanceThreshold')
+        const old = Cypress.config('animationDistanceThreshold')
 
         Cypress.config('animationDistanceThreshold', 1000)
 
@@ -1597,6 +1600,19 @@ describe('src/cy/commands/actions/click', () => {
             Cypress.config('animationDistanceThreshold', old)
           }
         })
+      })
+
+      // https://github.com/cypress-io/cypress/issues/565
+      it('scrolls a table cell under fixed and sticky headers into view in a small viewport', () => {
+        cy.viewport(400, 400)
+        cy.visit('/fixtures/issue-565.html')
+        cy.get('td:first').click()
+      })
+
+      // https://github.com/cypress-io/cypress/issues/8279
+      it('can click a button inside a large div with tabindex=0 without scrolling', () => {
+        cy.visit('/fixtures/issue-8279.html')
+        cy.get('#clickme').click()
       })
 
       describe('scroll-behavior', () => {
@@ -1684,16 +1700,13 @@ describe('src/cy/commands/actions/click', () => {
             this.lastLog = log
           }
         })
-
-        null
       })
 
       it('eventually passes the assertion', () => {
         cy.$$('button:first').click(function () {
           _.delay(() => {
             $(this).addClass('clicked')
-          }
-          , 50)
+          }, 50)
 
           return false
         })
@@ -1712,8 +1725,7 @@ describe('src/cy/commands/actions/click', () => {
         cy.$$('button').click(function () {
           _.delay(() => {
             $(this).addClass('clicked')
-          }
-          , 50)
+          }, 50)
 
           return false
         })
@@ -2570,6 +2582,7 @@ describe('src/cy/commands/actions/click', () => {
         })
       })
 
+      // eslint-disable-next-line mocha/handle-done-callback -- the listener calls done once the event it waits for arrives
       it('logs immediately before resolving', (done) => {
         const button = cy.$$('button:first')
 
@@ -3259,15 +3272,18 @@ describe('mouse state', () => {
           y: 9,
         }
 
+        // div.item spans the viewport, so its center moves with the scrollbar width (0 for overlay scrollbars)
+        const firefoxCenterX = cy.state('document').documentElement.clientWidth / 2
+
         // TODO: add back assertion on Y values
         const coordsFirefox = {
-          clientX: 494,
+          clientX: firefoxCenterX,
           clientY: 10,
-          pageX: 494,
+          pageX: firefoxCenterX,
           pageY: 226,
-          screenX: 494,
+          screenX: firefoxCenterX,
           screenY: 10,
-          x: 494,
+          x: firefoxCenterX,
           y: 10,
         }
 
@@ -3702,7 +3718,7 @@ describe('mouse state', () => {
     })
 
     it('handles disabled attr', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3731,7 +3747,7 @@ describe('mouse state', () => {
     })
 
     it('handles disabled attr added on mousedown', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3758,7 +3774,7 @@ describe('mouse state', () => {
     })
 
     it('can click new element after mousemove sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3767,7 +3783,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3789,7 +3805,7 @@ describe('mouse state', () => {
     })
 
     it('can click new element after mousemove sequence [disabled]', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3798,7 +3814,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3830,7 +3846,7 @@ describe('mouse state', () => {
     })
 
     it('can target new element after mousedown sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3839,7 +3855,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)
@@ -3865,7 +3881,7 @@ describe('mouse state', () => {
     })
 
     it('can target new element after mouseup sequence', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'>#btn</button>`)
+      const btn = cy.$$(/* html */`<button id='btn'>#btn</button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3874,7 +3890,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'>#cover</div>`)
+      const cover = cy.$$(/* html */`<div id='cover'>#cover</div>`)
       .css('background-color', 'salmon')
       .css('position', 'relative')
       .css('height', 50)
@@ -3905,7 +3921,7 @@ describe('mouse state', () => {
     })
 
     it('responds to changes in move handlers', () => {
-      const btn = cy.$$(/*html*/`<button id='btn'></button>`)
+      const btn = cy.$$(/* html */`<button id='btn'></button>`)
       .css({
         float: 'left',
         display: 'block',
@@ -3914,7 +3930,7 @@ describe('mouse state', () => {
       })
       .appendTo(cy.$$('body'))
 
-      const cover = cy.$$(/*html*/`<div id='cover'></div>`)
+      const cover = cy.$$(/* html */`<div id='cover'></div>`)
       .css('background-color', 'blue')
       .css('position', 'relative')
       .css('height', 50)

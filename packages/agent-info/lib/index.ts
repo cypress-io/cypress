@@ -42,7 +42,7 @@ const AGENTS: readonly (readonly [AgentName, readonly EnvCheck[]])[] = [
   ['auggie', ['AUGMENT_AGENT']],
   ['goose', ['GOOSE_PROVIDER']],
   ['junie', ['JUNIE_DATA', 'JUNIE_SHIM_PATH']],
-  ['devin', [envMatcher('EDITOR', /(^|[\\/])devin(\.exe)?$/)]],
+  ['devin', [envMatcher('EDITOR', /(?:^|[\\/])devin(?:\.exe)?$/)]],
   ['cursor', ['CURSOR_AGENT']],
   ['kiro', [envMatcher('TERM_PROGRAM', /kiro/, { noTTY: true })]],
 ]
@@ -74,4 +74,23 @@ export const detectAgent = (env: NodeJS.ProcessEnv = process.env): AgentName | u
 
 export const isAgent = (env: NodeJS.ProcessEnv = process.env): boolean => {
   return !!detectAgent(env)
+}
+
+const AGENT_MODE_VARIABLE = 'CYPRESS_AGENT_MODE'
+
+// Detection cannot know every host, so a person can force the agent behavior on
+// for one the table misses, or off for a human whose shell carries a marker.
+// Any other value defers to detection.
+export const isAgentMode = (env: NodeJS.ProcessEnv = process.env): boolean => {
+  const override = env[AGENT_MODE_VARIABLE]?.trim().toLowerCase()
+
+  if (override === '1' || override === 'true') {
+    return true
+  }
+
+  if (override === '0' || override === 'false') {
+    return false
+  }
+
+  return isAgent(env)
 }

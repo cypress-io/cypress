@@ -4,14 +4,10 @@ import 'tailwindcss/tailwind.css'
 import urql from '@urql/vue'
 import App from './App.vue'
 import { makeUrqlClient } from '@packages/frontend-shared/src/graphql/urqlClient'
-// tslint:disable-next-line: no-implicit-dependencies - unsure how to handle these
-import { createI18n } from '@cy/i18n'
 import { createRouter } from './router/router'
 import { TapManager } from './tap/tap-manager'
 import { injectBundle } from './runner/injectBundle'
 import { createPinia } from './store'
-import Toast, { POSITION } from 'vue-toastification'
-import 'vue-toastification/dist/index.css'
 import { createWebsocket } from './runner'
 import { getRunnerConfigFromWindow } from './runner/get-runner-config-from-window'
 import { telemetry } from '@packages/telemetry/browser/client'
@@ -38,17 +34,16 @@ telemetry.attachWebSocket(ws)
 // So it'll be ready when we need to run a spec. If not, we will wait for it.
 injectBundle(config.namespace)
 
-app.use(Toast, {
-  position: POSITION.BOTTOM_RIGHT,
-  draggable: false,
-  closeOnClick: false,
-})
-
 await makeUrqlClient({ target: 'app', namespace: config.namespace, socketIoRoute: config.socketIoRoute, port: config.port }).then((client) => {
   app.use(urql, client)
   app.use(createRouter())
-  app.use(createI18n())
   app.use(createPinia())
 
   app.mount('#app')
 })
+
+telemetry.startSpan({
+  name: 'app:mounted',
+  parentSpan: telemetry.getSpan('cypress:app'),
+  opts: { startTime: now, attributes: { timeToScriptStartMs: Math.round(now) } },
+})?.end()

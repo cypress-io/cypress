@@ -25,14 +25,15 @@ yarn workspace @packages/electron start
 
 ```
 src/
-  electron.ts          Electron process bootstrap (BrowserWindow setup, IPC handlers)
-  index.ts             Public API entry: exposes open(), install(), and paths()
+  electron.ts          Node-side API: install(), installIfNeeded(), icons(), version getters, and the cli() argument dispatcher
+  index.ts             Package entry: re-exports electron.ts and open()
   install.ts           Downloads and installs the Electron binary via @electron/packager
   open.ts              Opens Electron with the Cypress app loaded
   paths.ts             Resolves paths to the Electron binary and resources
   print-node-version.ts  Utility to print Node.js version bundled in Electron
 app/
-  index.js             Minimal Electron `main` process entry injected into the packaged app
+  index.js             Comment-only stub; satisfies `@electron/packager`'s entry-point check
+  package.json         Empty manifest; marks this as the app dir `@electron/packager` packages
 bin/
   cypress-electron     CLI script: delegates to install or open based on arguments
 ```
@@ -40,11 +41,11 @@ bin/
 ## Gotchas / Notes
 
 - After `yarn install`, this package requires an explicit `yarn build` before it is usable — the `postinstall` script prints a reminder but does not build automatically.
-- The `build:esm` target exists but is not part of the default `build` target for daily use; it is available for testing ESM compatibility.
-- `@electron/fuses` is used to set Electron security fuses (e.g., disabling Node.js integration in renderers) during binary packaging.
+- `@electron/fuses` sets Electron security fuses during binary packaging, from `scripts/after-pack-hook.js`, not from this package.
+- `app/` is a placeholder, not a runnable app, and neither file in it may be deleted. `install.ts` passes it to `@electron/packager` as `dir: 'app'`, which resolves against the cwd — so `build-binary` has to be run from this package's root, as `yarn workspace` does. The packager's `validateElectronApp` then requires both a `package.json` and the `main` it names; since that manifest declares no `main`, the entry point it looks for is exactly `index.js`. Both are stubs on purpose — nothing in `app/` ever executes, because `packageAndExit()` deletes the packaged `resources/app` right after packaging and `open()` symlinks the real app over that path at launch.
 
 ## Integration Points
 
-- Depends on **@packages/icons** for the application icon assets used when packaging the binary.
-- Depends on **@packages/stderr-filtering** to suppress noisy Electron stderr output during tests.
-- Consumed by the Cypress binary build pipeline and by **@packages/server** which spawns the Electron process.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/electron'` outside this package.
+
+- `scripts/binary/build.ts` imports it by relative path (`../../packages/electron`), so the package-name search misses it.

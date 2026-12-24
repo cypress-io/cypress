@@ -10,7 +10,7 @@ vi.mock('os', async (importActual) => {
 
   return {
     default: {
-      // @ts-expect-error
+      // @ts-expect-error - importActual returns unknown, so .default is untyped
       ...actual.default,
       platform: vi.fn(),
     },
@@ -22,7 +22,7 @@ vi.mock('../../../lib/util', async (importActual) => {
 
   return {
     default: {
-      // @ts-expect-error
+      // @ts-expect-error - importActual returns unknown, so .default is untyped
       ...actual.default,
       isInstalledGlobally: vi.fn(),
     },
@@ -146,6 +146,14 @@ describe('exec run', () => {
     it('adds --posix-exit-codes', () => {
       expect(run.processRunOptions({ posixExitCodes: true })).toEqual(expect.arrayContaining(['--posix-exit-codes']))
     })
+
+    it('adds --workers with a count', () => {
+      expect(run.processRunOptions({ workers: 3 })).toEqual(expect.arrayContaining(['--workers', 3]))
+    })
+
+    it('adds --shard', () => {
+      expect(run.processRunOptions({ shard: '2/4' })).toEqual(expect.arrayContaining(['--shard', '2/4']))
+    })
   })
 
   describe('.start', () => {
@@ -186,7 +194,17 @@ describe('exec run', () => {
 
     it('spawns with --headed true', async () => {
       await run.start({ headed: true })
-      expect(spawnStart).toHaveBeenCalledWith(['--run-project', process.cwd(), '--headed', true], expect.anything())
+      expect(spawnStart).toHaveBeenCalledWith(['--run-project', process.cwd(), '--headed', true], expect.objectContaining({ headless: false }))
+    })
+
+    it('spawns headless by default', async () => {
+      await run.start()
+      expect(spawnStart).toHaveBeenCalledWith(['--run-project', process.cwd()], expect.objectContaining({ headless: true }))
+    })
+
+    it('spawns headless with --headless', async () => {
+      await run.start({ headless: true })
+      expect(spawnStart).toHaveBeenCalledWith(['--run-project', process.cwd(), '--headed', 'false'], expect.objectContaining({ headless: true }))
     })
 
     it('spawns with --no-exit', async () => {

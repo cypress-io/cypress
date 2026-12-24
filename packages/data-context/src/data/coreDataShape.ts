@@ -11,7 +11,7 @@ import type { EventCollectorSource, GitDataSource } from '../sources'
 import { machineId as getMachineId } from 'node-machine-id'
 
 export interface AuthenticatedUserShape {
-  id?: string //Cloud user id
+  id?: string // Cloud user id
   name?: string
   email?: string
   authToken?: string
@@ -38,10 +38,6 @@ interface ServersDataShape {
    * protocol clients close before the HTTP server tears down sockets.
    */
   gqlGraphqlWsDispose?: Maybe<() => Promise<void>>
-}
-
-export interface DevStateShape {
-  refreshState: null | string
 }
 
 interface LocalSettingsDataShape {
@@ -114,7 +110,6 @@ export interface CoreDataShape {
   servers: ServersDataShape
   hasInitializedMode: 'run' | 'open' | null
   cloudGraphQLError: ErrorWrapperSource | null
-  dev: DevStateShape
   localSettings: LocalSettingsDataShape
   app: AppDataShape
   currentProject: string | null
@@ -154,9 +149,6 @@ export function makeCoreData (modeOptions: Partial<AllModeOptions> = {}): CoreDa
     allBrowsers: null,
     hasInitializedMode: null,
     cloudGraphQLError: null,
-    dev: {
-      refreshState: null,
-    },
     app: {
       isGlobalMode: Boolean(modeOptions.global),
       browsers: null,

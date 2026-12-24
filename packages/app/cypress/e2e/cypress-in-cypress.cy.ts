@@ -4,9 +4,9 @@ import type { DraggablePanel } from '../../src/runner/useRunnerStyle'
 const testingTypes = ['component', 'e2e'] as const
 
 const dragHandleToClientX = (panel: DraggablePanel, x: number) => {
-  return cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousedown', { eventConstructor: 'MouseEvent' })
-  .trigger('mousemove', { clientX: x })
-  .trigger('mouseup', { eventConstructor: 'MouseEvent' })
+  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousedown', { eventConstructor: 'MouseEvent' })
+  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mousemove', { clientX: x })
+  cy.get(`[data-cy="${panel}ResizeHandle"]`).trigger('mouseup', { eventConstructor: 'MouseEvent' })
 }
 
 function startAtSpecsPage (testingType: typeof testingTypes[number]) {
@@ -66,7 +66,7 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
           throw new Error('"window.ws" is expected to be available')
         }
 
-        const originalEmit: Function = win.ws.emit
+        const originalEmit: (...args: any[]) => unknown = win.ws.emit
         const stub = cy.stub(win.ws as any, 'emit')
 
         stub.callsFake((...args) => {
@@ -149,16 +149,16 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
 
         // resize the reporter using each of the dragPositions and take Percy snapshots
         dragPositions.forEach((position, index) => {
-          dragHandleToClientX('panel2', position).then(() => {
-            const expectedScale = testingTypeExpectedScales[testingType][index]
+          dragHandleToClientX('panel2', position)
 
-            // CT hits 100% scale "earlier" than E2E, so sometimes there is no expected scale
-            if (expectedScale) {
-              cy.contains(expectedScale).should('be.visible')
-            } else {
-              cy.contains('%)').should('not.exist')
-            }
-          })
+          const expectedScale = testingTypeExpectedScales[testingType][index]
+
+          // CT hits 100% scale "earlier" than E2E, so sometimes there is no expected scale
+          if (expectedScale) {
+            cy.contains(expectedScale).should('be.visible')
+          } else {
+            cy.contains('%)').should('not.exist')
+          }
         })
       })
 
@@ -167,15 +167,15 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
         cy.viewport(1500, 1300)
 
         // make sure the reporter is narrow enough (should be, but don't want to depend on leftover state from above)
-        dragHandleToClientX('panel2', 400).then(() => {
-          cy.contains('%)').should('not.exist')
+        dragHandleToClientX('panel2', 400)
 
-          cy.viewport(1500, 400)
+        cy.contains('%)').should('not.exist')
 
-          const expectedScale = testingType === 'component' ? '61%' : '46%'
+        cy.viewport(1500, 400)
 
-          cy.contains(expectedScale).should('be.visible')
-        })
+        const expectedScale = testingType === 'component' ? '61%' : '46%'
+
+        cy.contains(expectedScale).should('be.visible')
 
         cy.get('[data-cy="select-browser"]').should('be.visible')
       })
@@ -219,11 +219,11 @@ describe('Cypress in Cypress', { viewportWidth: 1500, defaultCommandTimeout: 100
 
         let config = await ctx.actions.file.readFileInProject('cypress.config.js')
 
-        let oldFramework = `framework: 'react',`
-        let oldBundler = `bundler: 'webpack',`
-        let oldWebPackConfig = `webpackConfig: require('./webpack.config.js'),`
+        const oldFramework = `framework: 'react',`
+        const oldBundler = `bundler: 'webpack',`
+        const oldWebPackConfig = `webpackConfig: require('./webpack.config.js'),`
 
-        config = config.replace(oldFramework, ``).replace(oldBundler, ``).replace(oldWebPackConfig, ``).replace(`devServer: {`, ``).replace(/},/i, ``)
+        config = config.replace(oldFramework, ``).replace(oldBundler, ``).replace(oldWebPackConfig, ``).replace(`devServer: {`, ``).replace(/\},/, ``)
 
         await ctx.actions.file.writeFileInProject('cypress.config.js', config)
 

@@ -6,6 +6,9 @@ import { useSnapshotStore } from '../runner/snapshot-store'
 import { useAutStore } from '../store'
 import type { PinSnapshotProps, PinSnapshotRunner, TapElementSelectorSource, TapTestsRunner } from './types'
 
+// Below the CLI's default 30s call timeout, so a pin that can't be drawn fails with its reason
+const SNAPSHOT_SHOWN_TIMEOUT_MS = 10_000
+
 // The runner-page event manager, reached through the app's own window binding —
 // never `window.Cypress`, which is the outer driver in cypress-in-cypress.
 const eventManager = () => {
@@ -109,6 +112,26 @@ export const tapManagerDataSource = {
     }
   },
 
+  // When that build failure was reported, as an ISO timestamp.
+  getScriptErrorTime (): string | undefined {
+    try {
+      return useAutStore().scriptErrorAt ?? undefined
+    } catch {
+      return undefined
+    }
+  },
+
+  // Why the spec threw while it was loading, such as a component spec that failed to
+  // compile. The runner still reports a run for it, with a failing test it generates
+  // for the error. Cleared at the start of every run, like the build failure.
+  getSpecLoadError (): string | undefined {
+    try {
+      return useAutStore().specLoadError ?? undefined
+    } catch {
+      return undefined
+    }
+  },
+
   pinSnapshot (props: PinSnapshotProps, index: number, testId: string, logId: string): void {
     eventManager()?.localBus.emit('pin:snapshot', props)
 
@@ -150,7 +173,26 @@ export const tapManagerDataSource = {
     }
   },
 
-  unpinSnapshot (): void {
+  async unpinSnapshot (): Promise<void> {
     eventManager()?.snapshotUnpinned()
+
+    // The app puts the live page back on its next task
+    await new Promise((resolve) => setTimeout(resolve))
+  },
+
+  // Why the snapshot isn't shown, if it isn't. The experimental driver fetches a
+  // snapshot before drawing it, so until then the AUT area still shows what it
+  // showed before the pin.
+  async waitForSnapshotShown (): Promise<string | undefined> {
+    let autIframe: ReturnType<typeof getAutIframeModel>
+
+    try {
+      autIframe = getAutIframeModel()
+    } catch {
+      // No AUT iframe in this context — nothing is being drawn.
+      return undefined
+    }
+
+    return autIframe.snapshotSettled(SNAPSHOT_SHOWN_TIMEOUT_MS)
   },
 }

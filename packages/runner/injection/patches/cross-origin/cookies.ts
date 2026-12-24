@@ -1,8 +1,9 @@
 import {
   CookieJar,
-  toughCookieToAutomationCookie,
   automationCookieToToughCookie,
 } from '@packages/server/lib/automation/cookie/jar'
+import { isBlockedByExisting, isExpired, isSameCookie, meetsDocumentCookieRules, parseDocumentCookie } from '@packages/server/lib/automation/cookie/document-cookie-rules'
+import { isSecureUrl } from '@packages/network-tools/lib/uri'
 import type { Cookie as ToughCookie,
   SerializableAutomationCookie,
 } from '@packages/server/lib/automation/cookie/jar'
@@ -15,9 +16,12 @@ const parseDocumentCookieString = (documentCookieString: string): SerializableAu
   if (!documentCookieString || !documentCookieString.trim().length) return []
 
   return documentCookieString.split(';').map((cookieString) => {
-    const [name, value] = cookieString.split('=')
+    // a cookie without a name has no '=', and a value may contain one
+    const separator = cookieString.indexOf('=')
+    const name = separator === -1 ? '' : cookieString.slice(0, separator)
+    const value = cookieString.slice(separator + 1)
 
-    let cookieDomain = location.hostname
+    const cookieDomain = location.hostname
 
     return {
       name: name.trim(),
@@ -34,15 +38,14 @@ const parseDocumentCookieString = (documentCookieString: string): SerializableAu
   })
 }
 
-const sendCookieToServer = (cookie: SerializableAutomationCookie) => {
+export type SendCookie = (cookieString: string, url: string) => void
+
+const sendCookieToServer: SendCookie = (cookieString, url) => {
   window.top!.postMessage({
     event: 'cross:origin:aut:set:cookie',
     data: {
-      cookie,
-      url: location.href,
-      // url will always match the cookie domain, so strict context tells
-      // tough-cookie to allow it to be set
-      sameSiteContext: 'strict',
+      cookieString,
+      url,
     },
   }, '*')
 }
@@ -53,15 +56,19 @@ const sendCookieToServer = (cookie: SerializableAutomationCookie) => {
 // document.cookie runs into cross-origin restrictions when the AUT is on
 // a different origin than top. The goal is to make it act like it would
 // if the user's app was run in top.
-export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie[]) => {
+export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie[], sendCookie: SendCookie = sendCookieToServer) => {
+  // browsers keep reading and writing cookies against the url the document
+  // loaded with, even after history.pushState() changes location
   const url = location.href
+  const { pathname } = location
   const domain = location.hostname
   const cookieJar = new CookieJar()
+  const isSecure = isSecureUrl(new URL(url))
   const existingCookies = parseDocumentCookieString(document.cookie)
 
   const getDocumentCookieValue = () => {
-    return cookieJar.getCookies(url, undefined).map((cookie: ToughCookie) => {
-      return `${cookie.key}=${cookie.value}`
+    return cookieJar.getCookies(url, undefined, { http: false, secure: isSecure }).map((cookie: ToughCookie) => {
+      return cookie.key ? `${cookie.key}=${cookie.value}` : cookie.value
     }).join('; ')
   }
 
@@ -71,13 +78,14 @@ export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie
     })
   }
 
-  const setCookie = (cookie: ToughCookie | string) => {
+  const setCookie = (cookie: ToughCookie | string, { http = false } = {}) => {
     try {
-      return cookieJar.setCookie(cookie, url, undefined)
+      return cookieJar.setCookie(cookie, url, undefined, { http })
     } catch (err) {
       // it's possible setting the cookie fails because the domain does not
-      // match. this is expected and okay to do nothing, since it wouldn't be
-      // set in the browser anyway
+      // match, or because it is or would replace an HttpOnly cookie. this is
+      // expected and okay to do nothing, since it wouldn't be set in the
+      // browser anyway
       return
     }
   }
@@ -94,53 +102,34 @@ export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie
 
     set (newValue: any) {
       const stringValue = `${newValue}`
-      const parsedCookie = CookieJar.parse(stringValue)
+      const cookie = parseDocumentCookie(stringValue, pathname)
 
-      if (parsedCookie?.hostOnly === null) {
-        // we want to make sure the hostOnly property is respected when syncing with CDP/extension to prevent duplicates.
-        // in the case it is not set, we need to calculate it
-        parsedCookie.hostOnly = isHostOnlyCookie(parsedCookie.domain || domain)
+      // the server drops writes that break these rules, so keep them out of document.cookie too
+      if (!cookie || !meetsDocumentCookieRules(cookie, isSecure, domain)) return getDocumentCookieValue()
+
+      const stored = { name: cookie.key, domain: cookie.domain || domain, path: cookie.path || '/' }
+      const isBlocked = cookieJar.getAllCookies().some((existing) => {
+        return !isExpired(existing) && isBlockedByExisting({ ...existing, name: existing.key, domain: existing.domain || domain }, stored, isSecure)
+      })
+
+      if (isBlocked) return getDocumentCookieValue()
+
+      // tough-cookie refuses to replace an HttpOnly cookie, even one that has expired
+      if (cookieJar.getAllCookies().some((existing) => isExpired(existing) && isSameCookie({ name: existing.key, domain: existing.domain || domain, path: existing.path }, stored))) {
+        cookieJar.removeCookie(stored)
       }
 
-      // if result is undefined, it was invalid and couldn't be parsed
-      if (!parsedCookie) return getDocumentCookieValue()
+      if (!setCookie(cookie)) return getDocumentCookieValue()
 
-      // if the cookie is expired, remove it in our cookie jar
-      // and via setting it inside our automation client with the correct expiry.
-      // This will have the effect of removing the cookie
-      if (parsedCookie.expiryTime() < Date.now()) {
-        cookieJar.removeCookie({
-          name: parsedCookie.key,
-          path: parsedCookie.path || '/',
-          domain: parsedCookie.domain as string,
-        })
-
-        // send the cookie to the server so it can be removed from the browser
-        // via automation. If the cookie expiry is set inside the server-side cookie jar,
-        // the cookie will be automatically removed.
-        sendCookieToServer(toughCookieToAutomationCookie(parsedCookie, domain))
-
-        return getDocumentCookieValue()
+      // an expired cookie removes the one it replaces, here and in the browser
+      if (isExpired(cookie)) {
+        cookieJar.removeCookie(stored)
       }
 
-      // we should be able to pass in parsedCookie here instead of the string
-      // value, but tough-cookie doesn't recognize it using an instanceof
-      // check and throws an error. because we can't, we have to massage
-      // some of the properties below to be correct
-      const cookie = setCookie(stringValue)
-
-      if (cookie) {
-        cookie.sameSite = parsedCookie.sameSite
-
-        if (!parsedCookie.path) {
-          cookie.path = '/'
-        }
-
-        // send the cookie to the server so it can be set in the browser via
-        // automation and in our server-side cookie jar so it's available
-        // to subsequent injections
-        sendCookieToServer(toughCookieToAutomationCookie(cookie, domain))
-      }
+      // send the cookie to the server so it can be set in the browser via
+      // automation and in our server-side cookie jar so it's available
+      // to subsequent injections
+      sendCookie(stringValue, url)
 
       return getDocumentCookieValue()
     },
@@ -150,23 +139,37 @@ export const patchDocumentCookie = (requestCookies: SerializableAutomationCookie
     cookieJar.removeAllCookies()
   }
 
-  const bindCypressListeners = (Cypress: Cypress.Cypress) => {
+  // called for Cypress cookie commands, so that the document.cookie value is updated optimistically
+  const onCookieCommand = {
+    'set:cookie': (cookie: SerializableAutomationCookie) => {
+      setCookie(automationCookieToToughCookie(cookie, domain), { http: true })
+    },
+    // with no path, the cookie is cleared at every path
+    'clear:cookie': (name: string, cleared?: { domain?: string, path?: string } | null) => {
+      cookieJar.removeCookie({
+        name,
+        // the browser clears one cookie, which may be one set for a parent domain
+        domain: cleared?.domain || domain,
+        path: cleared?.path,
+      })
+    },
+    'clear:cookies': reset,
+  }
+
+  const bindCypressListeners = (Cypress: typeof globalThis.Cypress) => {
     Cypress.on('test:before:run', reset)
 
-    // the following listeners are called from Cypress cookie commands, so that
-    // the document.cookie value is updated optimistically
-    Cypress.on('set:cookie', (cookie: SerializableAutomationCookie) => {
-      setCookie(automationCookieToToughCookie(cookie, domain))
+    Cypress.on('set:cookie', onCookieCommand['set:cookie'])
+    Cypress.on('clear:cookie', (name: string, cleared?: { domain?: string, path?: string } | null) => {
+      // Chromium clears the cookie at every path, other browsers only the one they return
+      onCookieCommand['clear:cookie'](name, cleared && { ...cleared, path: Cypress.isBrowser({ family: 'chromium' }) ? undefined : cleared.path })
     })
 
-    Cypress.on('clear:cookie', (name: string) => {
-      cookieJar.removeCookie({ name, domain })
-    })
-
-    Cypress.on('clear:cookies', reset)
+    Cypress.on('clear:cookies', onCookieCommand['clear:cookies'])
   }
 
   return {
     onCypress: bindCypressListeners,
+    onCookieCommand,
   }
 }

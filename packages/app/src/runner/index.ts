@@ -107,6 +107,7 @@ function createIframeModel () {
     autIframe.highlightEl,
     autIframe.doesAUTMatchTopSuperDomainOrigin,
     getEventManager(),
+    autIframe.isSnapshotLoading,
   )
 
   iframeModel.listen()
@@ -268,8 +269,8 @@ function runSpecCT (config, spec: SpecFile) {
 function addIframe ({ $container, id, src, className }) {
   const $addedIframe = document.createElement('iframe')
 
-  $addedIframe.id = id,
-  $addedIframe.name = id,
+  $addedIframe.id = id
+  $addedIframe.name = id
   $addedIframe.className = className
 
   $container.appendChild($addedIframe)
@@ -307,13 +308,15 @@ async function runSpecE2E (config, spec: SpecFile) {
   // create new AUT
   const autIframe = getAutIframeModel()
 
-  const { autIframe: $autIframe, autSnapshotIframes: $autSnapshotIframes } = autIframe.create()
+  const { autIframe: $autIframe, autSnapshotIframes: $autSnapshotIframes, remoteSnapshotIframe: $remoteSnapshotIframe } = autIframe.create()
 
   $autIframe.appendTo($container)
 
   $autSnapshotIframes.forEach((iframe) => {
     iframe.appendTo($container)
   })
+
+  $remoteSnapshotIframe?.appendTo($container)
 
   // Remove the spec bridge iframe
   document.querySelectorAll('iframe.spec-bridge-iframe').forEach((el) => {

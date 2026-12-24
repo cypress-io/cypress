@@ -10,7 +10,7 @@ const PLACEHOLDER_COMMANDS = ['mount', 'hover']
 
 const builtInCommands = [
   // `default` is necessary if a file uses `export default` syntax.
-  // @ts-ignore
+  // @ts-expect-error - not every command module has a default export
   ..._.toArray(allCommands).map((c) => c.default || c),
   addNetstubbingCommand,
 ]
@@ -50,10 +50,26 @@ export default {
     const builtInCommandNames = {}
     let addingBuiltIns
 
+    // the driver's own commands are added first; a built-in of the same name is left out
+    const driverCommandNames = new Set<string>()
+    let addingDriverCommands = false
+
+    const isReplacedByDriver = (name: string) => {
+      if (addingDriverCommands) {
+        driverCommandNames.add(name)
+
+        return false
+      }
+
+      return addingBuiltIns && driverCommandNames.has(name)
+    }
+
+    const wrapCustomQuery = (name: string, fn, overwritten: boolean) => cy.driver.wrapCustomQuery?.(name, fn, overwritten) ?? fn
+
     const Commands = {
       addAllSync (obj) {
         // perf loop
-        for (let name in obj) {
+        for (const name in obj) {
           const fn = obj[name]
 
           Commands.addSync(name, fn)
@@ -64,6 +80,10 @@ export default {
       },
 
       addSync (name: string, fn: (...args: any[]) => any) {
+        if (isReplacedByDriver(name)) {
+          return
+        }
+
         return cy.addCommandSync(name, fn)
       },
 
@@ -74,7 +94,7 @@ export default {
         }
 
         // perf loop
-        for (let name in obj) {
+        for (const name in obj) {
           const fn = obj[name]
 
           Commands.add(name, options, fn)
@@ -85,6 +105,10 @@ export default {
       },
 
       add (name, options, fn) {
+        if (isReplacedByDriver(name)) {
+          return
+        }
+
         if (builtInCommandNames[name]) {
           internalError('miscellaneous.invalid_new_command', { name })
         }
@@ -156,6 +180,10 @@ export default {
       },
 
       addQuery (name: string, fn: (...args: any[]) => QueryFunction) {
+        if (isReplacedByDriver(name)) {
+          return
+        }
+
         if (reservedCommandNames.has(name)) {
           internalError('miscellaneous.reserved_command_query', { name })
         }
@@ -169,7 +197,7 @@ export default {
         }
 
         queries[name] = fn
-        cy.addQuery({ name, fn })
+        cy.addQuery({ name, fn: addingBuiltIns ? fn : wrapCustomQuery(name, fn, false) })
       },
 
       overwriteQuery (name: string, fn: (...args: any[]) => QueryFunction) {
@@ -189,12 +217,18 @@ export default {
           return fn.apply(this, args)
         }
 
-        cy.addQuery({ name, fn: queries[name] })
+        cy.addQuery({ name, fn: wrapCustomQuery(name, queries[name], true) })
       },
     }
 
     addingBuiltIns = true
-    for (let cmd of builtInCommands) {
+    addingDriverCommands = true
+    for (const cmd of cy.driver.commands) {
+      cmd(Commands, Cypress, cy, state, config)
+    }
+    addingDriverCommands = false
+
+    for (const cmd of builtInCommands) {
       cmd(Commands, Cypress, cy, state, config)
     }
     addingBuiltIns = false
