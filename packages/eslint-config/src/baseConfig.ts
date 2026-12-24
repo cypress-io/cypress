@@ -237,19 +237,15 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   },
 
   {
-    // rules that are gold standard, but have many violations. The ones set to
-    // `off` here should be re-enabled once their violations are fixed; that
-    // work is tracked in https://github.com/cypress-io/cypress/issues/35250
+    // rules that are gold standard, but have many violations. They should be
+    // re-enabled once their violations are fixed; that work is tracked in
+    // https://github.com/cypress-io/cypress/issues/35250
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
 
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
-
-      // noisy, and not that helpful at this point. Maybe down the line we can
-      // enable it.
-      'import-x/default': 'warn',
     },
   },
 
@@ -311,6 +307,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/v-on-style': 'error',
       'vue/v-slot-style': 'error',
 
+      'import-x/default': 'error',
       'import-x/namespace': 'error',
       'import-x/no-duplicates': 'error',
     },
