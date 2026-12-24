@@ -69,12 +69,12 @@ const Test: React.FC<TestProps> = observer(({ model, events: eventsProps = event
       controls.push(
         <LaunchStudioIcon
           key={`studio-command-${model}`}
-          content={
+          content={(
             <div className='flex items-center py-[8px] px-[8px]'>
               <div><IconCypressStudio className="mr-[10px]" /></div>
               <div className='text-sm text-gray-700'>Edit in Studio</div>
             </div>
-          }
+          )}
           onClick={_launchStudio}
         />,
       )

@@ -72,7 +72,8 @@ describe('<OpenBrowserList />', () => {
             gql={gqlVal}
             onNavigatedBack={cy.stub().as('navigatedBack')}
           />
-        </div>),
+        </div>
+      ),
     })
 
     cy.contains('button', 'Switch testing type').click()
@@ -89,7 +90,8 @@ describe('<OpenBrowserList />', () => {
           <OpenBrowserList
             gql={gqlVal}
           />
-        </div>),
+        </div>
+      ),
     })
 
     cy.get('[data-cy-browser]').each((browser) => cy.wrap(browser).should('have.attr', 'aria-disabled', 'true'))
@@ -108,7 +110,8 @@ describe('<OpenBrowserList />', () => {
             gql={gqlVal}
             onCloseBrowser={cy.stub().as('closeBrowser')}
           />
-        </div>),
+        </div>
+      ),
     })
 
     cy.get('[data-cy-browser]').each((browser) => cy.wrap(browser).should('have.attr', 'aria-disabled', 'true'))
@@ -133,7 +136,8 @@ describe('<OpenBrowserList />', () => {
               gql={gqlVal}
               onCloseBrowser={cy.stub().as('closeBrowser')}
             />
-          </div>)
+          </div>
+        )
       },
     })
 
@@ -154,7 +158,8 @@ describe('<OpenBrowserList />', () => {
               gql={gqlVal}
               onCloseBrowser={cy.stub().as('closeBrowser')}
             />
-          </div>)
+          </div>
+        )
       },
     })
 
@@ -175,7 +180,8 @@ describe('<OpenBrowserList />', () => {
               onLaunch={cy.stub().as('launch')}
               onCloseBrowser={cy.stub().as('closeBrowser')}
             />
-          </div>)
+          </div>
+        )
       },
     })
 

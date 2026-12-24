@@ -234,7 +234,8 @@ describe('<FileChooser />', () => {
         extensionPattern={extensionPattern}
         files={allFiles}
       >
-      </FileChooser>))
+      </FileChooser>
+    ))
     // Make sure the extension is in the button
     .get(fileMatchButtonSelector)
     .should('have.text', extensionPattern)
@@ -271,7 +272,8 @@ describe('<FileChooser />', () => {
         extensionPattern={extensionPattern}
         files={allFiles}
       >
-      </FileChooser>))
+      </FileChooser>
+    ))
 
     cy.findAllByTestId('file-list-row').first().click()
     cy.then(() => {

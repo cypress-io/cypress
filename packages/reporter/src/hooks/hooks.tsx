@@ -31,7 +31,7 @@ interface HookComponentProps {
 const Hook: React.FC<HookComponentProps> = observer(({ model, showNumber, scrollIntoView }: HookComponentProps) => (
   <li className={cs('hook-item', { 'hook-failed': model.failed })}>
     <Collapsible
-      header={
+      header={(
         <>
           <HookHeader model={model} number={showNumber ? model.hookNumber : undefined} />
           {model.invocationDetails && Cypress.testingType !== 'component' && (
@@ -40,7 +40,7 @@ const Hook: React.FC<HookComponentProps> = observer(({ model, showNumber, scroll
             </span>
           )}
         </>
-      }
+      )}
       headerClass='hook-header'
       isOpen
     >

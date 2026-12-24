@@ -560,7 +560,7 @@ describe('Open in IDE', () => {
     },
   }
 
-  const renderDebugSpec = ({ foundLocally } = { foundLocally: true }) => cy.mount(() =>
+  const renderDebugSpec = ({ foundLocally } = { foundLocally: true }) => cy.mount(() => (
     <div class="p-[24px]">
       <DebugSpec
         spec={spec}
@@ -570,7 +570,8 @@ describe('Open in IDE', () => {
         foundLocally={foundLocally}
         matchesCurrentTestingType={true}
       />
-    </div>)
+    </div>
+  ))
 
   it('shows openInIDE if file is found locally', () => {
     renderDebugSpec()
