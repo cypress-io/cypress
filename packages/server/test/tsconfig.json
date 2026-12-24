@@ -6,12 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/cloud/api/api.spec.ts",
-    "unit/cloud/api/cloud_request.spec.ts",
-    "unit/cloud/api/cloud_request_encryption.spec.ts",
-    "unit/cloud/api/create_instance.spec.ts",
-    "unit/cloud/api/put_protocol_artifact.spec.ts",
-    "unit/cloud/api/utils/fake_proxy_server.ts",
     "unit/cloud/auth.spec.ts",
     "unit/cloud/cy-prompt/CyPromptLifecycleManager.spec.ts",
     "unit/cloud/encryption.spec.ts",
