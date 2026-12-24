@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- the script's progress and errors are meant for the terminal */
 import execa from 'execa'
 import path from 'path'
 import pkg from '../package.json'
@@ -35,7 +36,6 @@ const main = async () => {
 
   const checkExit = async ({ exitCode, step }) => {
     if (typeof exitCode !== 'number') {
-      // eslint-disable-next-line no-console -- the script's progress and errors are meant for the terminal
       console.error(`${step} finished with missing exit code from execa (received ${exitCode})`)
     }
 
@@ -48,11 +48,9 @@ const main = async () => {
   pkg.dependencies['webpack'] = '^5.39.0'
   delete pkg.devDependencies['@types/webpack']
   delete pkg.devDependencies['webpack']
-  // eslint-disable-next-line no-console -- the script's progress and errors are meant for the terminal
   console.log('[@cypress/webpack-preprocessor]: updating package.json...')
   fs.writeFileSync(pkgJsonPath, JSON.stringify(pkg, null, 2))
 
-  // eslint-disable-next-line no-console -- the script's progress and errors are meant for the terminal
   console.log('[@cypress/webpack-preprocessor]: install dependencies...')
   await install()
 

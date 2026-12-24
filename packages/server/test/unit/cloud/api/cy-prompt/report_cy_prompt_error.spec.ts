@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- the tests assert on the stubbed `console.error` */
 import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportCyPromptError } from '@packages/server/lib/cloud/api/cy-prompt/report_cy_prompt_error'
@@ -46,7 +47,6 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
         cyPromptMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         'Error in testMethod:',
         error,
@@ -66,7 +66,6 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
         cyPromptMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         'Error in testMethod:',
         error,
@@ -86,7 +85,6 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
         cyPromptMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         'Error in testMethod:',
         error,

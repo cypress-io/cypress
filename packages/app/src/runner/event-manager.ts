@@ -29,6 +29,11 @@ type $Cypress = any
 
 const noop = () => {}
 
+const logStudioError = (error: unknown) => {
+  // eslint-disable-next-line no-console -- the browser console is the only place a Studio error is shown
+  console.error(error)
+}
+
 let crossOriginOnMessageRef = (event: MessageEvent) => {
   return undefined
 }
@@ -328,8 +333,7 @@ export class EventManager {
 
       this.ws.emit('studio:init', { sessionId: this.studioStore.sessionId }, ({ canAccessStudioAI, cloudStudioSessionId, error }) => {
         if (error) {
-          // eslint-disable-next-line no-console -- the browser console is the only place this Studio error is shown
-          console.error(error)
+          logStudioError(error)
         }
 
         this.studioStore.setCanAccessStudioAI(canAccessStudioAI)
@@ -355,8 +359,7 @@ export class EventManager {
     const executeStudioCancel = () => {
       this.ws.emit('studio:destroy', ({ error }) => {
         if (error) {
-          // eslint-disable-next-line no-console -- the browser console is the only place this Studio error is shown
-          console.error(error)
+          logStudioError(error)
         }
 
         maybeCleanUpProtocol()
@@ -519,8 +522,7 @@ export class EventManager {
 
       this.ws.emit('studio:init', { sessionId: this.studioStore.sessionId }, ({ canAccessStudioAI, cloudStudioSessionId, error }) => {
         if (error) {
-          // eslint-disable-next-line no-console -- the browser console is the only place this Studio error is shown
-          console.error(error)
+          logStudioError(error)
         }
 
         this.studioStore.setCanAccessStudioAI(canAccessStudioAI)

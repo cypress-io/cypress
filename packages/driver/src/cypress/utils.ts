@@ -72,7 +72,7 @@ export default {
   },
 
   log (...msgs) {
-    // eslint-disable-next-line no-console -- writes to the user's browser console
+    // eslint-disable-next-line no-console -- `cy.debug()` prints its details through this
     return console.log(...msgs)
   },
 

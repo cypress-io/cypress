@@ -30,7 +30,7 @@ async function activateMainTab () {
     // without Chrome stealing focus from other running apps
     await chrome.tabs.update(cypressTab.id, { active: true })
   } catch (err) {
-    // eslint-disable-next-line no-console -- ignore the error but log it; it only shows when inspecting the service worker, so it won't clutter up the console for users
+    // eslint-disable-next-line no-console -- only shows when inspecting the service worker, so it won't clutter up the user's console
     console.log('Activating main Cypress tab errored:', err)
   }
 }

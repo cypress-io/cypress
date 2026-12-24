@@ -417,7 +417,7 @@ const preprocessor: WebpackPreprocessor = (options?: PreprocessorOptions = {}): 
       debug('finished bundling', outputPath)
 
       if (debugStats.enabled) {
-        /* eslint-disable-next-line no-console -- printed only when the stats debug namespace is enabled */
+        /* eslint-disable-next-line no-console -- opt-in output that keeps webpack's own formatting */
         console.error(stats.toString({ colors: true }))
       }
 

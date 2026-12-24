@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- `header` and `divider` print to the terminal */
 import _ from 'lodash'
 import chalk from 'chalk'
 import Table from 'cli-table3'
@@ -194,12 +195,12 @@ export const header = (message: string, options: { color?: string[] | null } = {
     }, message)
   }
 
-  console.log(message) // eslint-disable-line no-console -- this helper prints to the terminal
+  console.log(message)
 }
 
 export const divider = (symbol, color = 'gray') => {
   const cols = getMaximumColumns()
   const str = symbol.repeat(cols)
 
-  console.log(chalk[color](str)) // eslint-disable-line no-console -- this helper prints to the terminal
+  console.log(chalk[color](str))
 }

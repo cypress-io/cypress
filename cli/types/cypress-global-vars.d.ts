@@ -1,6 +1,7 @@
 // Only `var` lands on `typeof globalThis` in an ambient global declaration, which
 // is what keeps `cy` and `Cypress` reachable on `window` and `globalThis`. The
 // driver reassigns both at runtime.
+/* eslint-disable no-var -- see above */
 
 /**
  * Global variables `cy` added by Cypress with all API commands.
@@ -11,7 +12,6 @@ cy.get('button').click()
 cy.get('.result').contains('Expected text')
 ```
  */
-// eslint-disable-next-line no-var -- `let` and `const` stay off `globalThis`, see above
 declare var cy: Cypress.cy & CyEventEmitter
 
 /**
@@ -24,5 +24,4 @@ Cypress.version // => "1.4.0"
 Cypress._ // => Lodash _
 ```
  */
-// eslint-disable-next-line no-var -- `let` and `const` stay off `globalThis`, see above
 declare var Cypress: Cypress.Cypress & CyEventEmitter

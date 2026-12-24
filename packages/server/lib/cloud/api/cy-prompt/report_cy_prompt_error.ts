@@ -54,7 +54,7 @@ export function reportCyPromptError ({
     process.env.NODE_ENV === 'development' ||
     process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF
   ) {
-    // eslint-disable-next-line no-console -- local development reads the error in the terminal
+    // eslint-disable-next-line no-console -- see above
     console.error(`Error in ${cyPromptMethod}:`, errorToReport)
 
     return

@@ -129,7 +129,7 @@ const testAfterRun = (test, Cypress) => {
       // Since the test status has already been emitted this can't affect the test status.
       // Let's just log the error to console
       // TODO: revisit when we handle uncaught exceptions/rejections between tests
-      // eslint-disable-next-line no-console -- the browser console is the only place left to report it
+      // eslint-disable-next-line no-console -- see above
       console.error(e)
     }
 

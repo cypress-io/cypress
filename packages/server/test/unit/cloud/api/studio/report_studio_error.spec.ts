@@ -1,3 +1,4 @@
+/* eslint-disable no-console -- the tests assert on the stubbed `console.error` */
 import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportStudioError } from '@packages/server/lib/cloud/api/studio/report_studio_error'
@@ -47,7 +48,6 @@ describe('lib/cloud/api/studio/report_studio_error', () => {
         studioMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         START_TAG,
         'Error in testMethod:',
@@ -69,7 +69,6 @@ describe('lib/cloud/api/studio/report_studio_error', () => {
         studioMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         START_TAG,
         'Error in testMethod:',
@@ -91,7 +90,6 @@ describe('lib/cloud/api/studio/report_studio_error', () => {
         studioMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         START_TAG,
         'Error in testMethod:',
