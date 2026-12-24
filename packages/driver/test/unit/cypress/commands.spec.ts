@@ -34,7 +34,8 @@ describe('cypress/commands', () => {
 
   it('points a rejected command at the user\'s spec and keeps the Cypress stack apart', () => {
     const cy: any = { addCommand: vi.fn(), driver: { commands: [] } }
-    const Commands: any = $Commands.create({} as any, cy, vi.fn() as any, vi.fn() as any)
+    const Cypress: any = {}
+    const Commands: any = $Commands.create(Cypress, cy, vi.fn(), vi.fn())
 
     let error: any
 

@@ -431,7 +431,7 @@ describe('ProjectActions', () => {
     it('rejects with an Error when the config file cannot be updated', async () => {
       await useConfigFile('cypress.config.js', `module.exports = { projectId: getProjectId() }`)
 
-      await expect(actions.setProjectIdInConfigFile('z9dxah')).rejects.toBeInstanceOf(Error)
+      await expect(actions.setProjectIdInConfigFile('z9dxah')).rejects.toStrictEqual(new Error('COULD_NOT_UPDATE_CONFIG_FILE'))
     })
   })
 

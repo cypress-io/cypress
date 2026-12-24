@@ -4,9 +4,25 @@ import { useSnapshotStore } from './snapshot-store'
 import { createTestAutIframe } from '../../cypress/component/support/ctSupport'
 
 describe('runner/snapshot-store', () => {
-  const before = { name: 'before' }
-  const after = { name: 'after' }
-  const snapshotProps = { id: 'log-1', testId: 'r2', snapshots: [before, after] } as unknown as AutSnapshot
+  const makeSnapshot = (overrides: Partial<AutSnapshot>): AutSnapshot => {
+    return {
+      $el: undefined,
+      coords: [0, 0],
+      scrollBy: { x: 0, y: 0 },
+      snapshots: [],
+      highlightAttr: 'data-cypress-el',
+      htmlAttrs: {},
+      viewportHeight: 660,
+      viewportWidth: 1000,
+      url: 'https://store.example.com/checkout',
+      body: { get: () => undefined },
+      ...overrides,
+    }
+  }
+
+  const before = makeSnapshot({ name: 'before' })
+  const after = makeSnapshot({ name: 'after' })
+  const snapshotProps = makeSnapshot({ id: 'log-1', testId: 'r2', snapshots: [before, after] })
 
   let autIframe: AutIframe
 
