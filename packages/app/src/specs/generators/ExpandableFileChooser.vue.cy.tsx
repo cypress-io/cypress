@@ -197,7 +197,8 @@ describe('<ExpandableFileChooser />', () => {
         {...spies}
         extensionPattern={extensionPattern}
         files={allFiles}
-      ></ExpandableFileChooser>))
+      >
+      </ExpandableFileChooser>))
     // Make sure the extension is in the button
     .get(fileMatchButtonSelector)
     .should('have.text', extensionPattern)

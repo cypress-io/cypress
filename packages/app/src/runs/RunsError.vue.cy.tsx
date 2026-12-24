@@ -28,17 +28,19 @@ describe('<RunsError />', () => {
     cy.mount({
       name: 'RunsError',
       render () {
-        return (<div class="h-screen">
-          <RunsError
-            message="Request access to view the recorded runs."
-            icon="access"
-            buttonText="Request Access"
-            buttonIcon={PaperAirplaneIcon}
-          >
-          This is a private project that you do not currently have access to. <br/>
-          Please request access from the project owner in order to view the list of runs.
-          </RunsError>
-        </div>)
+        return (
+          <div class="h-screen">
+            <RunsError
+              message="Request access to view the recorded runs."
+              icon="access"
+              buttonText="Request Access"
+              buttonIcon={PaperAirplaneIcon}
+            >
+            This is a private project that you do not currently have access to. <br/>
+            Please request access from the project owner in order to view the list of runs.
+            </RunsError>
+          </div>
+        )
       },
     })
   })

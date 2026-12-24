@@ -129,7 +129,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
               minPanel4Width={minPanel4Width}
               showPanel4={true}
             />
-          </div></div>))
+          </div>
+        </div>))
     })
 
     it('the panels can be resized', () => {

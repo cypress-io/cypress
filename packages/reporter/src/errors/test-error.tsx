@@ -49,9 +49,13 @@ const TriggerAction = ({ triggerAction }: { triggerAction: 'loginModal' | 'proje
     })
   }
 
-  return <div className='runnable-err-trigger-action'><a onClick={openTriggerActionModal}>
-    {triggerAction === 'loginModal' ? 'Log in to Cypress Cloud.' : 'Connect project to Cypress Cloud.'}
-  </a></div>
+  return (
+    <div className='runnable-err-trigger-action'>
+      <a onClick={openTriggerActionModal}>
+        {triggerAction === 'loginModal' ? 'Log in to Cypress Cloud.' : 'Connect project to Cypress Cloud.'}
+      </a>
+    </div>
+  )
 }
 
 interface TestErrorProps {

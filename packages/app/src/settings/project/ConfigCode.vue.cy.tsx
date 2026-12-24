@@ -14,21 +14,23 @@ const objectTest = {
 describe('<ConfigCode />', () => {
   context('with mock values', () => {
     it('shows empty object in one line', () => {
-      cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode
-          data-cy="code"
-          gql={{
-          id: 'project-id',
-          configFile: 'cypress.config.js',
-          configFileAbsolutePath: '/path/to/cypress.config.js',
-          config: [{
-            field: 'emptyObjectTest',
-            value: {},
-            from: 'plugin',
-          }],
-        }}
-        />
-      </div>))
+      cy.mount(() => (
+        <div class="p-12 overflow-auto">
+          <ConfigCode
+            data-cy="code"
+            gql={{
+            id: 'project-id',
+            configFile: 'cypress.config.js',
+            configFileAbsolutePath: '/path/to/cypress.config.js',
+            config: [{
+              field: 'emptyObjectTest',
+              value: {},
+              from: 'plugin',
+            }],
+          }}
+          />
+        </div>
+      ))
 
       cy.contains(`emptyObjectTest:`).should('contain.text', '{},')
       cy.contains(`emptyObjectTest:`).within(($subject) => {
@@ -37,41 +39,45 @@ describe('<ConfigCode />', () => {
     })
 
     it('shows the arrayTest nicely', () => {
-      cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode
-          data-cy="code"
-          gql={{
-          id: 'project-id',
-          configFile: 'cypress.config.js',
-          configFileAbsolutePath: '/path/to/cypress.config.js',
-          config: [{
-            field: 'arrayTest',
-            value: arrayTest,
-            from: 'plugin',
-          }],
-        }}
-        />
-      </div>))
+      cy.mount(() => (
+        <div class="p-12 overflow-auto">
+          <ConfigCode
+            data-cy="code"
+            gql={{
+            id: 'project-id',
+            configFile: 'cypress.config.js',
+            configFileAbsolutePath: '/path/to/cypress.config.js',
+            config: [{
+              field: 'arrayTest',
+              value: arrayTest,
+              from: 'plugin',
+            }],
+          }}
+          />
+        </div>
+      ))
 
       cy.contains(`arrayTest:`).should('contain.text', `['${arrayTest.join('\', \'')}', ]`)
     })
 
     it('shows arrayTest tooltip on hover value', () => {
-      cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode
-          data-cy="code"
-          gql={{
-          id: 'project-id',
-          configFile: 'cypress.config.js',
-          configFileAbsolutePath: '/path/to/cypress.config.js',
-          config: [{
-            field: 'arrayTest',
-            value: arrayTest,
-            from: 'plugin',
-          }],
-        }}
-        />
-      </div>))
+      cy.mount(() => (
+        <div class="p-12 overflow-auto">
+          <ConfigCode
+            data-cy="code"
+            gql={{
+            id: 'project-id',
+            configFile: 'cypress.config.js',
+            configFileAbsolutePath: '/path/to/cypress.config.js',
+            config: [{
+              field: 'arrayTest',
+              value: arrayTest,
+              from: 'plugin',
+            }],
+          }}
+          />
+        </div>
+      ))
 
       Cypress._.each(arrayTest, (val) => {
         cy.findByText(`'${val}',`).realHover()
@@ -83,21 +89,23 @@ describe('<ConfigCode />', () => {
     })
 
     it('shows the objectTest nicely', () => {
-      cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode
-          data-cy="code"
-          gql={{
-          id: 'project-id',
-          configFile: 'cypress.config.js',
-          configFileAbsolutePath: '/path/to/cypress.config.js',
-          config: [{
-            field: 'objectTest',
-            value: objectTest,
-            from: 'env',
-          }],
-        }}
-        />
-      </div>))
+      cy.mount(() => (
+        <div class="p-12 overflow-auto">
+          <ConfigCode
+            data-cy="code"
+            gql={{
+            id: 'project-id',
+            configFile: 'cypress.config.js',
+            configFileAbsolutePath: '/path/to/cypress.config.js',
+            config: [{
+              field: 'objectTest',
+              value: objectTest,
+              from: 'env',
+            }],
+          }}
+          />
+        </div>
+      ))
 
       const expectedText = `{${Object.entries(objectTest).map(([key, value]) => `${key}: '${value}'`).join(', ')}, }`
 
@@ -105,21 +113,23 @@ describe('<ConfigCode />', () => {
     })
 
     it('shows objectTest tooltip on hover value', () => {
-      cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode
-          data-cy="code"
-          gql={{
-          id: 'project-id',
-          configFile: 'cypress.config.js',
-          configFileAbsolutePath: '/path/to/cypress.config.js',
-          config: [{
-            field: 'objectTest',
-            value: objectTest,
-            from: 'env',
-          }],
-        }}
-        />
-      </div>))
+      cy.mount(() => (
+        <div class="p-12 overflow-auto">
+          <ConfigCode
+            data-cy="code"
+            gql={{
+            id: 'project-id',
+            configFile: 'cypress.config.js',
+            configFileAbsolutePath: '/path/to/cypress.config.js',
+            config: [{
+              field: 'objectTest',
+              value: objectTest,
+              from: 'env',
+            }],
+          }}
+          />
+        </div>
+      ))
 
       Cypress._.each(Object.values(objectTest), (value) => {
         cy.findByText(`'${value}',`).realHover()
@@ -134,17 +144,19 @@ describe('<ConfigCode />', () => {
 
   context('with real config file', () => {
     beforeEach(() => {
-      cy.mount(() => (<div class="p-12 overflow-auto">
-        <ConfigCode
-          data-cy="code"
-          gql={{
-          id: 'project-id',
-          configFile: 'cypress.config.js',
-          configFileAbsolutePath: '/path/to/cypress.config.js',
-          config,
-        }}
-        />
-      </div>))
+      cy.mount(() => (
+        <div class="p-12 overflow-auto">
+          <ConfigCode
+            data-cy="code"
+            gql={{
+            id: 'project-id',
+            configFile: 'cypress.config.js',
+            configFileAbsolutePath: '/path/to/cypress.config.js',
+            config,
+          }}
+          />
+        </div>
+      ))
     })
 
     it('renders all the keys passed in', () => {

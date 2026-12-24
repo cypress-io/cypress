@@ -14,10 +14,11 @@ describe('<OpenBrowserList />', () => {
 
   it('renders a long list of found browsers correctly', () => {
     cy.mountFragment(OpenBrowserListFragmentDoc, {
-      render: (gqlVal) =>
-        (<div class="border-current border resize overflow-auto">
+      render: (gqlVal) => (
+        <div class="border-current border resize overflow-auto">
           <OpenBrowserList gql={gqlVal}/>
-        </div>),
+        </div>
+      ),
     })
 
     longBrowsersList.forEach((browser) => {
@@ -33,10 +34,11 @@ describe('<OpenBrowserList />', () => {
 
   it('marks the Electron browser as deprecated', () => {
     cy.mountFragment(OpenBrowserListFragmentDoc, {
-      render: (gqlVal) =>
-        (<div class="border-current border resize overflow-auto">
+      render: (gqlVal) => (
+        <div class="border-current border resize overflow-auto">
           <OpenBrowserList gql={gqlVal}/>
-        </div>),
+        </div>
+      ),
     })
 
     // The Electron card renders a deprecated ribbon.

@@ -14,9 +14,11 @@ describe('<Experiments />', { viewportWidth: 800, viewportHeight: 600 }, () => {
   it('renders experiments that are passed in', () => {
     cy.mountFragment(ExperimentsFragmentDoc, {
       render (gql) {
-        return (<div class="py-4 px-8">
-          <Experiments gql={gql} />
-        </div>)
+        return (
+          <div class="py-4 px-8">
+            <Experiments gql={gql} />
+          </div>
+        )
       },
     })
 

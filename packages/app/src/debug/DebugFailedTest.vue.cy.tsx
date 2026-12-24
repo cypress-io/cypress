@@ -189,10 +189,11 @@ describe('<DebugFailedTest/>', () => {
   })
 
   it('conditionally renders artifacts', () => {
-    const render = (testResult: TestResults) => cy.mount(() =>
-      (<div data-cy="test-group">
+    const render = (testResult: TestResults) => cy.mount(() => (
+      <div data-cy="test-group">
         <DebugFailedTest failedTestsResult={[testResult]} groups={[group1]} expandable={false}/>
-      </div>))
+      </div>
+    ))
 
     const testResult: TestResults = {
       id: '676df87874',

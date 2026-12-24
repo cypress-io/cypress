@@ -23,7 +23,9 @@ export const SpecFileName = ({ spec }: { spec: Cypress.Cypress['spec'] }) => {
     relativeFile: relativeSpecPath,
   }
 
-  return <div className='spec-file-name'>
-    {fileDetails.displayFile || fileDetails.originalFile}{!!fileDetails.line && `:${fileDetails.line}`}{!!fileDetails.column && `:${fileDetails.column}`}
-  </div>
+  return (
+    <div className='spec-file-name'>
+      {fileDetails.displayFile || fileDetails.originalFile}{!!fileDetails.line && `:${fileDetails.line}`}{!!fileDetails.column && `:${fileDetails.column}`}
+    </div>
+  )
 }

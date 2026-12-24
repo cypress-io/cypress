@@ -218,10 +218,12 @@ const Interceptions: React.FC<RenderProps> = observer(({ interceptions, wentToOr
 
   return (
     <Tag
-      content={<>
-        {status && <span className='status'>{status} </span>}
-        {displayAlias || <em className='no-alias'>no alias</em>}
-      </>}
+      content={(
+        <>
+          {status && <span className='status'>{status} </span>}
+          {displayAlias || <em className='no-alias'>no alias</em>}
+        </>
+      )}
       count={count > 1 ? count : undefined}
       type='route'
       tooltipMessage={interceptsTitle}
