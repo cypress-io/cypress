@@ -40,7 +40,7 @@ const exception = {
     return {
       name: stripPath(err.name),
       message: stripPath(err.message),
-      stack: stripPath(err.stack as string),
+      stack: stripPath(err.stack),
     }
   },
 

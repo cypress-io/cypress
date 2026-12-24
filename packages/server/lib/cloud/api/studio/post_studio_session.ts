@@ -2,8 +2,7 @@ import { asyncRetry, linearDelay } from '../../../util/async_retry'
 import { isRetryableError } from '../../network/is_retryable_error'
 import { ParseKinds, postFetch } from '../../network/fetch'
 import { getStandardHeaders } from '../get_standard_headers'
-
-const routes = require('../../routes') as typeof import('../../routes')
+import * as routes from '../../routes'
 
 interface PostStudioSessionOptions {
   projectId?: string

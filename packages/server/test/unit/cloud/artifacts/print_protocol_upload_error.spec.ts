@@ -33,6 +33,15 @@ describe('printProtocolUploadError', () => {
     })
   })
 
+  describe('when passed an error whose `errors` is not a list', () => {
+    it('prints a CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR warning', () => {
+      const error = Object.assign(new Error('Validation failed'), { errors: { size: 'is too large' } })
+
+      print(error)
+      expect(stubbedErrorWarning).toHaveBeenCalledWith('CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR', error)
+    })
+  })
+
   describe('when passed an http error', () => {
     it('prints a CLOUD_PROTOCOL_UPLOAD_HTTP_FAILURE', () => {
       const error = new HttpError('Service Unavailable', 'http://some.url', 503, 'Service Unavailable', '', {} as Response)
@@ -57,6 +66,15 @@ describe('printProtocolUploadError', () => {
 
       print(err)
       expect(stubbedErrorWarning).toHaveBeenCalledWith('CLOUD_PROTOCOL_UPLOAD_STREAM_STALL_FAILURE', err)
+    })
+  })
+
+  describe('when passed a thrown value that is not an Error', () => {
+    it('prints a CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR warning', () => {
+      const thrown: any = 'The database connection is not open'
+
+      print(thrown)
+      expect(stubbedErrorWarning).toHaveBeenCalledWith('CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR', thrown)
     })
   })
 

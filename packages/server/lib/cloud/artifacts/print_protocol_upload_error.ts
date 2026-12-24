@@ -6,12 +6,18 @@ import * as errors from '../../errors'
 
 const debug = Debug('cypress:server:cloud:artifacts')
 
+// The capture code is loaded from Cypress Cloud and can throw a value that is not an Error,
+// and `in` throws on a primitive.
+const hasErrors = (error: unknown): error is AggregateError => {
+  return typeof error === 'object' && error !== null && 'errors' in error && Array.isArray(error.errors)
+}
+
 export const printProtocolUploadError = (error: Error) => {
   debug('protocol error: %o', error)
   // eslint-disable-next-line no-console
   console.log('')
-  if ((error as AggregateError).errors) {
-    errors.warning('CLOUD_PROTOCOL_UPLOAD_AGGREGATE_ERROR', error as AggregateError)
+  if (hasErrors(error)) {
+    errors.warning('CLOUD_PROTOCOL_UPLOAD_AGGREGATE_ERROR', error)
   } else if (HttpError.isHttpError(error)) {
     errors.warning('CLOUD_PROTOCOL_UPLOAD_HTTP_FAILURE', error)
   } else if (SystemError.isSystemError(error)) {

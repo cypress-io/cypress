@@ -22,25 +22,25 @@ export class BundleError extends Error {
     this.stage = options.stage
 
     if (options.cause !== undefined) {
-      (this as Error & { cause?: unknown }).cause = options.cause
+      this.cause = options.cause
 
-      const cause = options.cause as { code?: unknown, errno?: unknown, syscall?: unknown } | null | undefined
+      const cause: { code?: unknown, errno?: unknown, syscall?: unknown } = typeof options.cause === 'object' && options.cause !== null ? options.cause : {}
 
-      if (typeof cause?.code === 'string') {
+      if (typeof cause.code === 'string') {
         this.code = cause.code
       }
 
-      if (typeof cause?.errno === 'number') {
+      if (typeof cause.errno === 'number') {
         this.errno = cause.errno
       }
 
-      if (typeof cause?.syscall === 'string') {
+      if (typeof cause.syscall === 'string') {
         this.syscall = cause.syscall
       }
     }
   }
 
   static isBundleError (err: unknown): err is BundleError {
-    return err instanceof Error && (err as Error).name === 'BundleError'
+    return err instanceof Error && err.name === 'BundleError'
   }
 }

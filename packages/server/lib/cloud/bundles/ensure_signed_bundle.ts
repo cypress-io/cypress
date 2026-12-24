@@ -104,7 +104,7 @@ const ensureSignedBundleIn = async (baseDir: string, {
     debug('%s bundle published to %s', kind, finalDir)
 
     return {
-      manifest: JSON.parse(manifestText) as Record<string, string>,
+      manifest: JSON.parse(manifestText),
       bundleDir: finalDir,
     }
   } finally {

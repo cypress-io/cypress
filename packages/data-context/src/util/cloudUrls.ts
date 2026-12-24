@@ -8,6 +8,10 @@ export const CLOUD_URLS = {
 
 export type CloudEnv = keyof typeof CLOUD_URLS
 
+export function isCloudEnv (env: string): env is CloudEnv {
+  return Object.keys(CLOUD_URLS).includes(env)
+}
+
 /** Resolves the Cloud URL for the selected environment, applying the development workspace offset. */
 export function resolveCloudUrl (environment: CloudEnv, env: NodeJS.ProcessEnv = process.env): string {
   return resolveDevelopmentCloudWorkspaceUrl(CLOUD_URLS[environment], environment, env)
