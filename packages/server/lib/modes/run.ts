@@ -468,6 +468,7 @@ function launchBrowser (options: { browser: Browser, spec: SpecWithRelativeRoot,
       if (warnings[message]) return
 
       warnings[message] = err
+      onWarning(err)
     },
   }
 

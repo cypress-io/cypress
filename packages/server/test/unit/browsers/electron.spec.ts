@@ -311,9 +311,9 @@ describe('lib/browsers/electron', () => {
       vi.mocked(plugins.has).mockReturnValue(true)
       vi.mocked(plugins.execute).mockResolvedValue({ extensions: ['foo', 'bar'] })
 
-      vi.mocked(Windows.installExtension).mockImplementation((_win, extensionPath) => {
+      vi.mocked(Windows.installExtension).mockImplementation(async (_win, extensionPath) => {
         if (extensionPath === 'bar') {
-          throw new Error('Error')
+          throw new Error('Extension directory not found: bar')
         }
       })
 
