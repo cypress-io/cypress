@@ -23,7 +23,12 @@ Named imports tree-shake. The generic `<Icon name="..." />` component doesn’t:
 
 An icon throws when it’s asked for a size it doesn’t ship, so use the size in the [table](#icon-table). To draw an icon at another size, keep the table’s `size` and set the width and height with classes.
 
-The Vue icons are sized in `em`, with a minimum width and height taken from the `_x16` part of the name. An icon with no size in its name follows the font size around it.
+The Vue icons are sized in `em`, with a minimum width and height taken from the `_x16` part of the name. That minimum has two effects to watch for:
+
+- **Smaller size classes do nothing on the Vue icon.** The React icon has no minimum, so the same classes would shrink it. Leave them out.
+- **Larger text makes the Vue icon grow.** In 18px text, a 16px icon draws at 18px. Set `w-[18px] h-[18px]` on the React icon to match.
+
+An icon with no size in its name has no minimum, so it follows the font size around it. Add `w-[1em] h-[1em]` to the React icon to keep that, leaving out whichever one the usage already sets.
 
 ### Color
 
@@ -35,7 +40,17 @@ Replace the color classes on a cy icon with props:
 - **`icon-light-secondary-<color>`**: `secondaryFillColor="<color>"`
 - **`group-hocus:icon-dark-<color>`**: `hocusStrokeColor="<color>"` with `interactiveColorsOnGroup`
 
-Write each color as a string directly in the color prop, as in `strokeColor="jade-400"`. Tailwind only generates a color’s class when it finds that exact form. It misses a color in a ternary, a variable, a lookup object or a prop of your own component, and the icon can then draw in the text color. When the color depends on state, render one element per color:
+Write each color as a string directly in the color prop, as in `strokeColor="jade-400"`. Tailwind only generates a color’s class when it finds that exact form. It misses a color in a ternary, a variable, a lookup object or a prop of your own component, and the icon can then draw in the text color. Tailwind also reads one line at a time, and an `{expression}` in a prop hides any color after it on that line. Put color props first, or give each prop its own line:
+
+```tsx
+// Tailwind misses this color
+<IconObjectBook size={size} strokeColor="indigo-500" />
+
+// Tailwind finds this one
+<IconObjectBook strokeColor="indigo-500" size={size} />
+```
+
+The same goes for an icon that follows a parent’s `key={id}` on one line. When the color depends on state, render one element per color:
 
 ```tsx
 {isPassing
@@ -57,13 +72,13 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `action-restart_x16` | `IconActionRestart` | 16 | exact | Drawn on the light layer today, so `icon-light-white` becomes `strokeColor="white"`. |
 | `add-large_x16` | `IconActionAddLarge` | 16 | exact |  |
 | `add-small_x16` | `IconActionAddSmall` | 16 | exact |  |
-| `arrow-right_x16` | `IconArrowRight` | 16 | exact |  |
+| `arrow-right_x16` | `IconArrowRight` | 16 | exact | Launchpad’s `Main.vue` draws it at 18px: add `w-[18px] h-[18px]` there. |
 | `book` | `IconObjectBook` | 16 | exact | No size in its name. The one usage sets 16px. |
 | `book_x16` | `IconObjectBook` | 16 | exact |  |
 | `box-open_x48` | `IconObjectBoxOpen` | 48 | exact |  |
 | `cancelled-solid_x16` | `IconStatusCancelledSolid` | 16 | exact | Always gray-400: the registry SVG has no color layer, so `strokeColor` does nothing. |
 | `chain-link_x16` | `IconObjectChainLink` | 16 | exact |  |
-| `chevron-down` | `IconChevronDownLarge` | 16 | exact | No size in its name, so it renders at 1em. Keep the `w-[10px]` or `max-w-[16px]` class each usage has. |
+| `chevron-down` | `IconChevronDownLarge` | 16 | exact | No size in its name, so it renders at 1em. Add `h-[1em]`, and `w-[1em]` unless the usage sets a width. Keep the `w-[10px]` or `max-w-[16px]` class each usage has. |
 | `chevron-down-small_x16` | `IconChevronDownSmall` | 16 | exact |  |
 | `chevron-right-small_x16` | `IconChevronRightSmall` | 16 | exact |  |
 | `chevron-right_x16` | `IconChevronRightSmall` | 16 | exact |  |
@@ -119,7 +134,7 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `paper-airplane_x16` | `IconObjectPaperAirplane` | 16 | exact |  |
 | `passed-solid_x16` | `IconStatusPassedSolid` | 16 | exact | Color is fixed today: pass `strokeColor="jade-400"`. |
 | `placeholder-solid_x16` | `IconStatusPlaceholderSolid` | 16 | exact | Color is fixed today: pass `strokeColor="gray-200"`. |
-| `power-standby` | `IconActionPower` | 16 | exact | No size in its name, so it renders at 1em. The one usage inherits its font size. |
+| `power-standby` | `IconActionPower` | 16 | exact | No size in its name, so it renders at 1em. Add `w-[1em] h-[1em]`. |
 | `profile_x16` | `IconUserGeneralOutline` | 16 | exact |  |
 | `puzzle-piece_x16` | `IconPuzzlePiece` | 16 | exact | Uses `fill-*` and `stroke-*` classes today: pass `strokeColor="gray-300"`, `fillColor="gray-50"`, `hocusStrokeColor="indigo-500"`, `hocusFillColor="indigo-50"` and `interactiveColorsOnGroup`. |
 | `rate-high_x16` | `IconStatusSeverityHigh` | 16 | approximate | Colors are built in, so pass none. The drawing moves up to 1px. |
@@ -141,7 +156,7 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `tech-branch-h_x16` | `IconTechnologyBranchH` | 16 | exact |  |
 | `technology-terminal_x16` | `IconTechnologyTerminal` | 16 | exact |  |
 | `terminal_x16` | `IconTechnologyTerminal` | 16 | approximate | Drawn at 70% opacity and without the light title bar, so `icon-light-*` has nothing to color. |
-| `test-results_x24` | `IconTechnologyTestResults` | 24 | exact | Every usage sets only `icon-dark-white`: pass `fillColor="gray-200"` too. |
+| `test-results_x24` | `IconTechnologyTestResults` | 24 | exact | Every usage sets only `icon-dark-white`: pass `fillColor="gray-200"` too. Drop the `w-[16px] h-[16px]` classes, which have no effect on the 24px icon today. |
 | `testing-type-component-solid_x24` | `IconTestingTypeComponentSolid` | 24 | approximate | Slightly different layout. The sidebar header uses `strokeColor="jade-600"` and `fillColor="jade-300"`. |
 | `testing-type-component-solid_x64` | `IconTestingTypeComponentSolid` | 64 | exact |  |
 | `testing-type-component_x16` | `IconTestingTypeComponent` | 16 | exact | Color is fixed to white today: pass `strokeColor="white"`. |
