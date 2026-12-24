@@ -10,7 +10,7 @@
     "build:cjs": "rimraf index.js && rollup -c rollup.config.mjs -f cjs -o index.js",
     "build:esm": "rimraf index.mjs && rollup -c rollup.config.mjs -f esm -o index.mjs",
     "build:prod": "yarn build",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix"

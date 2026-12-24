@@ -9,7 +9,7 @@
     "postbuild": "node ../../scripts/sync-exported-npm-with-cli.js",
     "check-ts": "tsc --noEmit",
     "dev": "rollup -c rollup.config.mjs -w",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "dependencies": {},
   "devDependencies": {

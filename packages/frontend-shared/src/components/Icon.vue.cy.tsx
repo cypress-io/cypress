@@ -8,7 +8,7 @@ describe('<Icon />', () => {
   it('handles an icon SVG', () => {
     cy.mount(() => (
       <div class="m-10 text-6xl">
-        <Icon icon={IconCoffee}/>
+        <Icon icon={IconCoffee} />
       </div>
     )).get('svg').should('be.visible')
   })
@@ -36,13 +36,15 @@ describe('<Icon />', () => {
       'pink',
     ]
 
-    cy.mount(() => (<div class="m-10 grid gap-[1rem]">
-      <h1 class="text-2xl text-center">Icon Sizes</h1>
-      { textSizes.map((size, i) => (
-        <span class={`text-${size} text-${colors[i]}-500 text-center`}>
-          {size }<Icon icon={IconHeart}></Icon>
-        </span>))}
-    </div>
+    cy.mount(() => (
+      <div class="m-10 grid gap-[1rem]">
+        <h1 class="text-2xl text-center">Icon Sizes</h1>
+        { textSizes.map((size, i) => (
+          <span class={`text-${size} text-${colors[i]}-500 text-center`}>
+            {size }<Icon icon={IconHeart}></Icon>
+          </span>
+        ))}
+      </div>
     ))
   })
 })

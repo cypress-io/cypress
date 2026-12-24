@@ -12,7 +12,7 @@ describe('<InlineRunAllSpecs/>', { viewportHeight: 50, viewportWidth: 150 }, () 
       cy.mount(() => {
         return (
           <div class="flex justify-center">
-            <InlineRunAllSpecs specNumber={40} directory='cypress/e2e' onRunAllSpecs={runAllStub}/>
+            <InlineRunAllSpecs specNumber={40} directory='cypress/e2e' onRunAllSpecs={runAllStub} />
           </div>
         )
       })

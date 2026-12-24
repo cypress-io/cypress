@@ -2,7 +2,7 @@ import FlakySpecSummary from './FlakySpecSummary.vue'
 
 describe('<FlakySpecSummary />', () => {
   it('severities', () => {
-    cy.mount(() =>
+    cy.mount(() => (
       <div>
         <FlakySpecSummary
           specName="test"
@@ -31,7 +31,7 @@ describe('<FlakySpecSummary />', () => {
         <FlakySpecSummary
           specName="test"
           specExtension=".cy.tsx"
-          severity={'unknown_value'}
+          severity='unknown_value'
           // @ts-expect-error - checks that the component tolerates a null count, which the prop type excludes
           totalFlakyRuns={null}
           // @ts-expect-error - checks that the component tolerates a null count, which the prop type excludes
@@ -39,7 +39,8 @@ describe('<FlakySpecSummary />', () => {
           // @ts-expect-error - checks that the component tolerates a null count, which the prop type excludes
           runsSinceLastFlake={null}
         />,
-      </div>)
+      </div>
+    ))
 
     cy.findByTestId('flaky-specsummary-loading-1').should('be.visible')
     cy.percySnapshot()

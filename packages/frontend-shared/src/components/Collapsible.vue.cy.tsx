@@ -13,28 +13,34 @@ const defaultSlots = { target: defaultTargetSlot }
 describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
   describe('initiallyOpen', () => {
     it('defaults to closed', () => {
-      cy.mount(() => (<>
-        <Collapsible v-slots={defaultSlots}>
-          <p data-testid="content">{ contentText }</p>
-        </Collapsible>
-      </>)).get(targetSelector).should('have.class', 'not-open')
+      cy.mount(() => (
+        <>
+          <Collapsible v-slots={defaultSlots}>
+            <p data-testid="content">{ contentText }</p>
+          </Collapsible>
+        </>
+      )).get(targetSelector).should('have.class', 'not-open')
     })
 
     it('can be set to open initially', () => {
-      cy.mount(() => (<>
-        <Collapsible v-slots={defaultSlots} initiallyOpen>
-          <p data-testid="content">{ contentText }</p>
-        </Collapsible>
-      </>)).get(targetSelector).should('have.class', 'open')
+      cy.mount(() => (
+        <>
+          <Collapsible v-slots={defaultSlots} initiallyOpen>
+            <p data-testid="content">{ contentText }</p>
+          </Collapsible>
+        </>
+      )).get(targetSelector).should('have.class', 'open')
     })
   })
 
   it('renders the target and content slots', () => {
-    cy.mount(() => (<>
-      <Collapsible v-slots={defaultSlots}>
-        <p data-testid="content">{ contentText }</p>
-      </Collapsible>
-    </>))
+    cy.mount(() => (
+      <>
+        <Collapsible v-slots={defaultSlots}>
+          <p data-testid="content">{ contentText }</p>
+        </Collapsible>
+      </>
+    ))
     .get(targetSelector)
     .should('contain.text', targetText)
     .click()
@@ -45,11 +51,13 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
   })
 
   it('does not render default slot if lazy', () => {
-    cy.mount(() => (<>
-      <Collapsible v-slots={defaultSlots} lazy={true}>
-        <p data-testid="content">{ contentText }</p>
-      </Collapsible>
-    </>))
+    cy.mount(() => (
+      <>
+        <Collapsible v-slots={defaultSlots} lazy={true}>
+          <p data-testid="content">{ contentText }</p>
+        </Collapsible>
+      </>
+    ))
     .get(targetSelector)
     .should('contain.text', targetText)
     .click()
@@ -62,10 +70,12 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
   it('overflows properly', () => {
     const overflowedContentSelector = '[data-testid=overflowed-content]'
 
-    cy.mount(() => (<Collapsible maxHeight="200px" v-slots={defaultSlots}>
-      <div class="h-[900px]">Large content</div>
-      <p data-testid="overflowed-content">Out-of-bounds content</p>
-    </Collapsible>))
+    cy.mount(() => (
+      <Collapsible maxHeight="200px" v-slots={defaultSlots}>
+        <div class="h-[900px]">Large content</div>
+        <p data-testid="overflowed-content">Out-of-bounds content</p>
+      </Collapsible>
+    ))
     .get(targetSelector).click()
 
     cy.get(overflowedContentSelector)
@@ -85,11 +95,13 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
   })
 
   it('does not toggle when clicking on content', () => {
-    cy.mount(() => (<>
-      <Collapsible v-slots={defaultSlots}>
-        <p data-testid="content">{ contentText }</p>
-      </Collapsible>
-    </>))
+    cy.mount(() => (
+      <>
+        <Collapsible v-slots={defaultSlots}>
+          <p data-testid="content">{ contentText }</p>
+        </Collapsible>
+      </>
+    ))
     .get(targetSelector)
     .click()
 
@@ -101,16 +113,21 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
   describe('slotProps', () => {
     describe('toggle', () => {
       it('passes the toggle slot prop to the default slot', () => {
-        cy.mount(() => (<Collapsible v-slots={{
-          target: defaultTargetSlot,
-          default: ({ toggle, open }) => (
-            <div
-              data-testid="content"
-              onClick={toggle}
-              class={open ? 'open' : 'not-open'}>
-              Inner Content
-            </div>),
-        }} />))
+        cy.mount(() => (
+          <Collapsible v-slots={{
+            target: defaultTargetSlot,
+            default: ({ toggle, open }) => (
+              <div
+                data-testid="content"
+                onClick={toggle}
+                class={open ? 'open' : 'not-open'}
+              >
+                Inner Content
+              </div>
+            ),
+          }}
+          />
+        ))
         .get(targetSelector)
         .click()
 
@@ -153,17 +170,19 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
 
     const target = ({ open }) => (<h1 class={['text-xl', { 'pb-2': open }]}>Click here to open</h1>)
 
-    cy.mount(() => (<div class="rounded mx-auto border my-4 text-center p-4 w-[300px]">
+    cy.mount(() => (
+      <div class="rounded mx-auto border my-4 text-center p-4 w-[300px]">
 
-      <Collapsible v-slots={{ target }}>
-        <div class="space-y-2">
-          <h2 class="bg-gray-50 text-center text-lg">
-            Content Header
-          </h2>
-          <p class="bg-red-500 h-[900px]">{ text }</p>
-          <p class="bg-green-500">{ bottomText }</p>
-        </div>
-      </Collapsible>
-    </div>))
+        <Collapsible v-slots={{ target }}>
+          <div class="space-y-2">
+            <h2 class="bg-gray-50 text-center text-lg">
+              Content Header
+            </h2>
+            <p class="bg-red-500 h-[900px]">{ text }</p>
+            <p class="bg-green-500">{ bottomText }</p>
+          </div>
+        </Collapsible>
+      </div>
+    ))
   })
 })

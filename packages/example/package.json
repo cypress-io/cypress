@@ -18,7 +18,7 @@
     "predeploy": "yarn build",
     "deploy": "gh-pages -d build -b gh-pages",
     "postinstall": "echo '@packages/example needs: yarn build'",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "yarn test-unit",
     "test-e2e": "cypress run",
     "test-unit": "vitest run"

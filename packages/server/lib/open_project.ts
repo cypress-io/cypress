@@ -247,6 +247,7 @@ export class OpenProject extends EventEmitter {
     }
 
     options.onError = this.projectBase.options.onError
+    options.onWarning ??= this.projectBase.options.onWarning
 
     this.relaunchBrowser = async () => {
       debug(

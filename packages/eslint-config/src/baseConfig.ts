@@ -101,12 +101,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/indent': 'off', // ['warn', 2, { MemberExpression: 0 }],
       '@stylistic/operator-linebreak': 'off',
       '@stylistic/quote-props': 'off',
-      '@stylistic/jsx-tag-spacing': 'off',
-      '@stylistic/jsx-wrap-multilines': 'off',
-      '@stylistic/jsx-closing-tag-location': 'off',
-      '@stylistic/jsx-closing-bracket-location': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-curly-brace-presence': 'off',
       '@stylistic/jsx-quotes': 'off',
     },
   },
@@ -239,19 +234,15 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   },
 
   {
-    // rules that are gold standard, but have many violations. The ones set to
-    // `off` here should be re-enabled once their violations are fixed; that
-    // work is tracked in https://github.com/cypress-io/cypress/issues/35250
+    // rules that are gold standard, but have many violations. They should be
+    // re-enabled once their violations are fixed; that work is tracked in
+    // https://github.com/cypress-io/cypress/issues/35250
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
 
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
-
-      // noisy, and not that helpful at this point. Maybe down the line we can
-      // enable it.
-      'import-x/default': 'warn',
     },
   },
 
@@ -277,7 +268,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
   {
     // the Vue recommended config ships these as warnings, and
-    // flatConfigs.typescript leaves import-x/namespace unset
+    // flatConfigs.typescript leaves these import-x rules unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',
@@ -313,7 +304,9 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/v-on-style': 'error',
       'vue/v-slot-style': 'error',
 
+      'import-x/default': 'error',
       'import-x/namespace': 'error',
+      'import-x/no-duplicates': 'error',
     },
   },
 
@@ -374,8 +367,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', {
         prefer: 'type-imports',
-        // the fixer must not emit the inline specifiers
-        // `consistent-type-specifier-style` forbids
         fixStyle: 'separate-type-imports',
         // inline `import()` type annotations are erased on emit regardless
         disallowTypeAnnotations: false,

@@ -153,9 +153,12 @@ describe('<ExpandableFileChooser />', () => {
       })
 
       it('renders the extension inside of the no results view', () => {
-        cy.mount(() => (<ExpandableFileChooser
-          extensionPattern={extensionPattern}
-          files={[]} />))
+        cy.mount(() => (
+          <ExpandableFileChooser
+            extensionPattern={extensionPattern}
+            files={[]}
+          />
+        ))
         .get(noResultsSelector)
         .findByText(extensionPattern).should('be.visible')
 
@@ -163,9 +166,12 @@ describe('<ExpandableFileChooser />', () => {
       })
 
       it('resets the extension to the initial extension', () => {
-        cy.mount(() => (<ExpandableFileChooser
-          extensionPattern={extensionPattern}
-          files={[]} />))
+        cy.mount(() => (
+          <ExpandableFileChooser
+            extensionPattern={extensionPattern}
+            files={[]}
+          />
+        ))
         .get(fileMatchButtonSelector)
         .should('have.text', extensionPattern)
         .click()
@@ -190,7 +196,10 @@ describe('<ExpandableFileChooser />', () => {
       <ExpandableFileChooser
         {...spies}
         extensionPattern={extensionPattern}
-        files={allFiles}></ExpandableFileChooser>))
+        files={allFiles}
+      >
+      </ExpandableFileChooser>
+    ))
     // Make sure the extension is in the button
     .get(fileMatchButtonSelector)
     .should('have.text', extensionPattern)
@@ -225,7 +234,8 @@ describe('<ExpandableFileChooser />', () => {
       <ExpandableFileChooser
         v-slots={{ item: <div>This is the expanded content</div> }}
         extensionPattern={extensionPattern}
-        files={allFiles}>
+        files={allFiles}
+      >
       </ExpandableFileChooser>
     ))
 

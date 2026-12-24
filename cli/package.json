@@ -13,7 +13,7 @@
     "clean-cli-build": "rimraf build dist \"types/[!tests]*/\" types/net-stubbing.d.ts --glob",
     "dtslint": "dtslint types",
     "postinstall": "patch-package --error-on-warn && tsx ./scripts/sync-typedefs.ts",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "make-bin-executable": "tsx ./scripts/make-bin-executable.ts",
     "prepare-package-json": "tsx ./scripts/prepare-package-json.ts",
     "size": "t=\"cypress-v0.0.0.tgz\"; yarn pack --filename \"${t}\"; wc -c \"${t}\"; tar tvf \"${t}\"; rm \"${t}\";",

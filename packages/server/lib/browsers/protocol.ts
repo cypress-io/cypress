@@ -25,12 +25,12 @@ export function _getDelayMsForRetry (i, browserName) {
 }
 
 export function _connectAsync (opts) {
-  return Bluebird.fromCallback((cb) => {
+  return Bluebird.fromCallback<Socket>((cb) => {
     connect.createRetryingSocket(opts, cb)
   })
   .then((sock) => {
     // can be closed, just needed to test the connection
-    (sock as Socket).end()
+    sock.end()
   })
 }
 

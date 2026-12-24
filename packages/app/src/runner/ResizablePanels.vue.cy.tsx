@@ -48,7 +48,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
             minPanel3Width={minPanel3Width}
             minPanel4Width={minPanel4Width}
           />
-        </div>))
+        </div>
+      ))
     })
 
     it('the panels can be resized', () => {
@@ -129,7 +130,9 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
               minPanel4Width={minPanel4Width}
               showPanel4={true}
             />
-          </div></div>))
+          </div>
+        </div>
+      ))
     })
 
     it('the panels can be resized', () => {
@@ -247,7 +250,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
               offsetLeft={100}
             />
           </div>
-        </div>))
+        </div>
+      ))
 
       assertWidth('panel1', defaultPanel1Width)
       assertWidth('panel2', defaultPanel2Width)
@@ -272,7 +276,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
             v-slots={slotContents}
             showPanel1={false}
           />
-        </div>))
+        </div>
+      ))
 
       cy.contains('panel1').should('not.be.visible')
       assertWidth('panel2', defaultPanel2Width)
@@ -289,7 +294,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
             v-slots={slotContents}
             showPanel2={false}
           />
-        </div>))
+        </div>
+      ))
 
       cy.contains('panel2').should('not.be.visible')
       assertWidth('panel1', defaultPanel1Width)
@@ -308,7 +314,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
             showPanel1={false}
             showPanel2={false}
           />
-        </div>))
+        </div>
+      ))
 
       cy.contains('panel1').should('not.be.visible')
       cy.contains('panel2').should('not.be.visible')
@@ -325,7 +332,8 @@ describe('<ResizablePanels />', { viewportWidth: 1500 }, () => {
             showPanel2={false}
             showPanel4={true}
           />
-        </div>))
+        </div>
+      ))
 
       cy.contains('panel1').should('not.be.visible')
       cy.contains('panel2').should('not.be.visible')

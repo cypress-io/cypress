@@ -980,13 +980,13 @@ describe('config/src/project/utils', () => {
       await defaults('namespace', '__cypress')
     })
 
-    it('baseUrl=http://localhost:8000/app/', async function () {
+    it('baseUrl=http://localhost:8000/app/ when given three trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/app/', {
         baseUrl: 'http://localhost:8000/app///',
       })
     })
 
-    it('baseUrl=http://localhost:8000/app/', async function () {
+    it('baseUrl=http://localhost:8000/app/ when given two trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/app/', {
         baseUrl: 'http://localhost:8000/app//',
       })
@@ -998,7 +998,7 @@ describe('config/src/project/utils', () => {
       })
     })
 
-    it('baseUrl=http://localhost:8000/', async function () {
+    it('baseUrl=http://localhost:8000/ when given two trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/', {
         baseUrl: 'http://localhost:8000//',
       })

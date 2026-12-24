@@ -49,9 +49,13 @@ const TriggerAction = ({ triggerAction }: { triggerAction: 'loginModal' | 'proje
     })
   }
 
-  return <div className='runnable-err-trigger-action'><a onClick={openTriggerActionModal}>
-    {triggerAction === 'loginModal' ? 'Log in to Cypress Cloud.' : 'Connect project to Cypress Cloud.'}
-  </a></div>
+  return (
+    <div className='runnable-err-trigger-action'>
+      <a onClick={openTriggerActionModal}>
+        {triggerAction === 'loginModal' ? 'Log in to Cypress Cloud.' : 'Connect project to Cypress Cloud.'}
+      </a>
+    </div>
+  )
 }
 
 interface TestErrorProps {
@@ -85,11 +89,12 @@ const TestError: React.FC<TestErrorProps> = ({ err, groupLevel = 0, testId, comm
     }
   }
 
-  const _header =
+  const _header = (
     <>
       <IconChevronRightMedium className='err-collapsible-indicator' size='16' strokeColor='red-400' />
       Stack trace
     </>
+  )
 
   return (
     <div className={cs('runnable-err', { 'recovered-test-err': err.isRecovered })}>
@@ -112,12 +117,12 @@ const TestError: React.FC<TestErrorProps> = ({ err, groupLevel = 0, testId, comm
             {err.triggerAction && <TriggerAction triggerAction={err.triggerAction} />}
           </div>
           {codeFrame && <ErrorCodeFrame codeFrame={codeFrame} />}
-          {err.stack &&
+          {err.stack && (
             <Collapsible
               header={_header}
               hideExpander={true}
               headerClass='runnable-err-stack-expander'
-              headerExtras={
+              headerExtras={(
                 <FlashOnClick onClick={_onPrint} message="Printed output to your console">
                   <div
                     className="runnable-err-print"
@@ -128,11 +133,12 @@ const TestError: React.FC<TestErrorProps> = ({ err, groupLevel = 0, testId, comm
                     <div tabIndex={-1}><TerminalIcon /> <span>Print to console</span></div>
                   </div>
                 </FlashOnClick>
-              }
+              )}
               contentClass='runnable-err-stack-trace'
             >
               <ErrorStack err={err} />
-            </Collapsible>}
+            </Collapsible>
+          )}
         </div>
       </div>
     </div>

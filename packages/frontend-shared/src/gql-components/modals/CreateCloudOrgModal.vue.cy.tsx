@@ -6,9 +6,11 @@ describe('<CreateCloudOrgModal />', () => {
     cy.mountFragment(CreateCloudOrgModalFragmentDoc, {
 
       render (gql) {
-        return (<div class="h-screen">
-          <CreateCloudOrgModal gql={gql}/>
-        </div>)
+        return (
+          <div class="h-screen">
+            <CreateCloudOrgModal gql={gql} />
+          </div>
+        )
       },
     })
   })

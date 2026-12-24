@@ -6,15 +6,7 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/browsers/browser-cri-client.spec.ts",
-    "unit/browsers/browsers.spec.ts",
-    "unit/browsers/cdp-body-capture.spec.ts",
-    "unit/browsers/cdp-command-queue.spec.ts",
-    "unit/browsers/cdp-fetch-transport.spec.ts",
-    "unit/browsers/cdp_automation.spec.ts",
-    "unit/browsers/cri-client.spec.ts",
     "unit/browsers/electron.spec.ts",
-    "unit/browsers/firefox-util.spec.ts",
     "unit/browsers/firefox.spec.ts",
     "unit/browsers/memory/memory.spec.ts",
     "unit/browsers/protocol.spec.ts",

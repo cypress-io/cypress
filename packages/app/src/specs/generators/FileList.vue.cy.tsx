@@ -24,9 +24,11 @@ describe('<FileList />', { viewportHeight: 500, viewportWidth: 400 }, () => {
     beforeEach(() => {
       const selectFileSpy = cy.spy().as('selectFileSpy')
 
-      cy.mount(() => (<div class="m-2 min-w-[300px] resize overflow-auto">
-        <FileList onSelectFile={selectFileSpy} files={files} />
-      </div>))
+      cy.mount(() => (
+        <div class="m-2 min-w-[300px] resize overflow-auto">
+          <FileList onSelectFile={selectFileSpy} files={files} />
+        </div>
+      ))
     })
 
     it('renders all of the files passed in', () => {
@@ -54,21 +56,25 @@ describe('<FileList />', { viewportHeight: 500, viewportWidth: 400 }, () => {
       const files: Ref<typeof allFiles> = ref([])
       let idx = 0
 
-      cy.mount(() => (<div>
-        <button
-          data-testid="add-file"
-          onClick={() => {
-            files.value.push(allFiles[idx])
-            idx++
-          }}>
-          Add File
-        </button>
+      cy.mount(() => (
+        <div>
+          <button
+            data-testid="add-file"
+            onClick={() => {
+              files.value.push(allFiles[idx])
+              idx++
+            }}
+          >
+            Add File
+          </button>
 
-        <FileList
-          v-slots={{ 'no-results': noResultsSlot }}
-          files={files.value} />
+          <FileList
+            v-slots={{ 'no-results': noResultsSlot }}
+            files={files.value}
+          />
 
-      </div>))
+        </div>
+      ))
       .get(noResultsSelector).should('be.visible')
 
       cy.percySnapshot()

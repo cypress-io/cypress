@@ -14,10 +14,11 @@ describe('<OpenBrowserList />', () => {
 
   it('renders a long list of found browsers correctly', () => {
     cy.mountFragment(OpenBrowserListFragmentDoc, {
-      render: (gqlVal) =>
-        (<div class="border-current border resize overflow-auto">
-          <OpenBrowserList gql={gqlVal}/>
-        </div>),
+      render: (gqlVal) => (
+        <div class="border-current border resize overflow-auto">
+          <OpenBrowserList gql={gqlVal} />
+        </div>
+      ),
     })
 
     longBrowsersList.forEach((browser) => {
@@ -33,10 +34,11 @@ describe('<OpenBrowserList />', () => {
 
   it('marks the Electron browser as deprecated', () => {
     cy.mountFragment(OpenBrowserListFragmentDoc, {
-      render: (gqlVal) =>
-        (<div class="border-current border resize overflow-auto">
-          <OpenBrowserList gql={gqlVal}/>
-        </div>),
+      render: (gqlVal) => (
+        <div class="border-current border resize overflow-auto">
+          <OpenBrowserList gql={gqlVal} />
+        </div>
+      ),
     })
 
     // The Electron card renders a deprecated ribbon.
@@ -68,8 +70,10 @@ describe('<OpenBrowserList />', () => {
         <div class="border-current border resize overflow-auto">
           <OpenBrowserList
             gql={gqlVal}
-            onNavigatedBack={cy.stub().as('navigatedBack')}/>
-        </div>),
+            onNavigatedBack={cy.stub().as('navigatedBack')}
+          />
+        </div>
+      ),
     })
 
     cy.contains('button', 'Switch testing type').click()
@@ -84,8 +88,10 @@ describe('<OpenBrowserList />', () => {
       render: (gqlVal) => (
         <div class="border-current border resize overflow-auto">
           <OpenBrowserList
-            gql={gqlVal} />
-        </div>),
+            gql={gqlVal}
+          />
+        </div>
+      ),
     })
 
     cy.get('[data-cy-browser]').each((browser) => cy.wrap(browser).should('have.attr', 'aria-disabled', 'true'))
@@ -102,8 +108,10 @@ describe('<OpenBrowserList />', () => {
         <div class="border-current border resize overflow-auto">
           <OpenBrowserList
             gql={gqlVal}
-            onCloseBrowser={cy.stub().as('closeBrowser')}/>
-        </div>),
+            onCloseBrowser={cy.stub().as('closeBrowser')}
+          />
+        </div>
+      ),
     })
 
     cy.get('[data-cy-browser]').each((browser) => cy.wrap(browser).should('have.attr', 'aria-disabled', 'true'))
@@ -126,8 +134,10 @@ describe('<OpenBrowserList />', () => {
           <div class="border-current border resize overflow-auto">
             <OpenBrowserList
               gql={gqlVal}
-              onCloseBrowser={cy.stub().as('closeBrowser')}/>
-          </div>)
+              onCloseBrowser={cy.stub().as('closeBrowser')}
+            />
+          </div>
+        )
       },
     })
 
@@ -146,8 +156,10 @@ describe('<OpenBrowserList />', () => {
           <div class="border-current border resize overflow-auto">
             <OpenBrowserList
               gql={gqlVal}
-              onCloseBrowser={cy.stub().as('closeBrowser')}/>
-          </div>)
+              onCloseBrowser={cy.stub().as('closeBrowser')}
+            />
+          </div>
+        )
       },
     })
 
@@ -166,8 +178,10 @@ describe('<OpenBrowserList />', () => {
             <OpenBrowserList
               gql={gqlVal}
               onLaunch={cy.stub().as('launch')}
-              onCloseBrowser={cy.stub().as('closeBrowser')}/>
-          </div>)
+              onCloseBrowser={cy.stub().as('closeBrowser')}
+            />
+          </div>
+        )
       },
     })
 

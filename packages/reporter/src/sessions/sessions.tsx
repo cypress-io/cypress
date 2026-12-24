@@ -59,14 +59,14 @@ const Sessions: React.FC<SessionPanelProps> = ({ model }) => {
         <Collapsible
           header={<>Sessions <i style={{ textTransform: 'none' }}>({sessions.length})</i></>}
           headerClass='hook-header'
-          headerExtras={
+          headerExtras={(
             <div
               className="clear-sessions"
               onClick={() => events.emit('clear:all:sessions')}
             >
               <span><BanIcon /> Clear All Sessions</span>
             </div>
-          }
+          )}
           contentClass='instrument-content session-content'
         >
           {sessions.map((session) => (<SessionRow key={session.id} {...session} />))}

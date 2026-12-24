@@ -285,7 +285,7 @@ describe('#setup', () => {
       )
     })
 
-    it('returns error object if message handler with given name cannot be found', async () => {
+    it('returns error object if message handler with given name is not a function', async () => {
       let taskResult: any = null
 
       on.mockImplementation(async (event, handler) => {

@@ -14,12 +14,6 @@ import type {
 
 const debugVerbose = debugModule('cypress-verbose:server:browsers:cdp-fetch-codec')
 
-type CdpFetchHttpResponse = HttpResponse & {
-  body?: string | Buffer
-  headers?: HttpHeaders
-  statusCode?: number
-}
-
 function toResponseHeaders (headers?: HttpHeaders): CdpFetchTransportResponse['responseHeaders'] {
   if (!headers) {
     return undefined
@@ -30,7 +24,7 @@ function toResponseHeaders (headers?: HttpHeaders): CdpFetchTransportResponse['r
       return []
     }
 
-    return ([] as string[]).concat(value).map((headerValue) => {
+    return [value].flat().map((headerValue) => {
       return {
         name,
         value: headerValue,
@@ -51,7 +45,7 @@ function toHttpHeaders (headers?: CdpFetchTransportResponse['responseHeaders']):
     const existing = memo[key]
 
     if (existing) {
-      memo[key] = ([] as string[]).concat(existing, value)
+      memo[key] = [existing, value].flat()
     } else {
       memo[key] = value
     }
@@ -184,7 +178,7 @@ function toNetworkHeaders (headers?: HttpHeaders): Protocol.Network.Headers {
       return memo
     }
 
-    memo[name] = ([] as string[]).concat(value).map(String).join(', ')
+    memo[name] = [value].flat().map(String).join(', ')
 
     return memo
   }, {})
@@ -274,7 +268,7 @@ const FRAME_EMBEDDING_HEADERS = ['x-frame-options', 'content-security-policy']
  */
 function encodePausedResponse (
   { originalBodyDigest, ...pausedResponse }: CdpFetchTransportResponse,
-  response: CdpFetchHttpResponse,
+  response: HttpResponse,
 ): CdpFetchTransportResponse {
   const middlewareHeaders = toResponseHeaders(response.headers)
   const bodyModified = response.body !== undefined && !isOriginBody(response.body, originalBodyDigest)
@@ -336,12 +330,13 @@ export function createCdpFetchCodec (): TransportCodecPort<CdpFetchTransportRequ
 
   const requireRequestPause = (id: string): CdpFetchTransportRequest & { requestId: string } => {
     const request = requireRequest(id)
+    const { requestId } = request
 
-    if (!request.requestId) {
+    if (!requestId) {
       throw new Error(`No CDP Fetch request pause found for ${id}. Stubbed responses require the original request pause id.`)
     }
 
-    return request as CdpFetchTransportRequest & { requestId: string }
+    return { ...request, requestId }
   }
 
   return {
@@ -452,16 +447,15 @@ export function createCdpFetchCodec (): TransportCodecPort<CdpFetchTransportRequ
     },
 
     encodeResponse (httpResponse: HttpResponse): CdpFetchTransportResponse {
-      const response = httpResponse as CdpFetchHttpResponse
       const pausedResponse = inFlightResponses.get(httpResponse.id)
-      const transportResponse = pausedResponse ? encodePausedResponse(pausedResponse, response) : {
+      const transportResponse = pausedResponse ? encodePausedResponse(pausedResponse, httpResponse) : {
         // Middleware answered at the request stage, so no response pause exists —
         // rebuild the fulfill params (requestId/sessionId) from the stashed request pause.
         ...requireRequestPause(httpResponse.id),
         fulfilled: true,
-        responseCode: response.statusCode ?? 200,
-        responseHeaders: toFulfilledHeaders(toResponseHeaders(response.headers)),
-        body: toResponseBody(response.body),
+        responseCode: httpResponse.statusCode ?? 200,
+        responseHeaders: toFulfilledHeaders(toResponseHeaders(httpResponse.headers)),
+        body: toResponseBody(httpResponse.body),
       }
 
       transportResponse.url = httpResponse.url

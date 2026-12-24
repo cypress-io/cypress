@@ -27,7 +27,7 @@ const createCLIExecutable = (command) => {
       console.log('in folder:', cwd)
     }
 
-    return execa(command, args, { stdio: 'inherit', cwd })
+    return execa(command, args, { stdio: 'inherit', cwd, preferLocal: true })
     // if everything is ok, resolve with nothing
     .then(() => undefined)
     .catch((result) => {
@@ -38,9 +38,9 @@ const createCLIExecutable = (command) => {
   }
 }
 
-const yarn = createCLIExecutable('yarn')
+const lerna = createCLIExecutable('lerna')
 
-export const runAllCleanJs = _.partial(yarn, ['lerna', 'run', 'clean-js', '--ignore', 'cli'])
+export const runAllCleanJs = _.partial(lerna, ['run', 'clean-js', '--ignore', 'cli'])
 
 export async function copyAllToDist (distDir: string) {
   await fs.ensureDir(distDir)

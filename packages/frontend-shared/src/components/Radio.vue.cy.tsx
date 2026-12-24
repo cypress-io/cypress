@@ -18,14 +18,17 @@ describe('<Radio />', () => {
   it('should be updating values', () => {
     const value = ref('private')
 
-    cy.mount(() => (<div class="px-[24px]">
-      <Radio
-        onUpdate:value={(val) => value.value = val}
-        value={value.value}
-        name="projectAccess"
-        label="Project Access"
-        options={options} />
-    </div>))
+    cy.mount(() => (
+      <div class="px-[24px]">
+        <Radio
+          onUpdate:value={(val) => value.value = val}
+          value={value.value}
+          name="projectAccess"
+          label="Project Access"
+          options={options}
+        />
+      </div>
+    ))
 
     cy.findByText('Public').click()
     cy.then(() => {
@@ -36,17 +39,20 @@ describe('<Radio />', () => {
   it('can use the option slot to customize rendering of options', () => {
     const value = ref('private')
 
-    cy.mount(() => (<div class="px-[24px]">
-      <Radio
-        onUpdate:value={(val) => value.value = val}
-        value={value.value}
-        name="projectAccess"
-        label="Project Access"
-        options={options}
-        v-slots={{
-          option: ({ option, checked }) => <div>foo - {option.label} {checked ? '(checked)' : ''}</div>,
-        }}/>
-    </div>))
+    cy.mount(() => (
+      <div class="px-[24px]">
+        <Radio
+          onUpdate:value={(val) => value.value = val}
+          value={value.value}
+          name="projectAccess"
+          label="Project Access"
+          options={options}
+          v-slots={{
+            option: ({ option, checked }) => <div>foo - {option.label} {checked ? '(checked)' : ''}</div>,
+          }}
+        />
+      </div>
+    ))
 
     cy.findByText('foo - Private (checked)').should('be.visible')
     cy.findByText('foo - Public').should('be.visible')

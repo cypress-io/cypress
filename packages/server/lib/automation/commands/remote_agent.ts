@@ -5,7 +5,7 @@ import type { RemoteAgentFrameOwner, RemoteAgentRequest, RemotePageCall } from '
 import { getRunnerRemoteAgentContents, getRunnerRemoteSnapshotContents } from '@packages/resolve-dist'
 import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automation'
 import type { Client as WebDriverClient } from 'webdriver'
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import type { ScriptEvaluateResult, ScriptRemoteValue } from 'webdriver/build/bidi/localTypes'
 import { pageCallDeclaration, pageCallFailed, pageCallInterrupted, pageCallPayload, pageCallUnsettled, pageTargetsExpression, settleWithin, toPageCallResponse } from './remote_page_call'
 

@@ -17,6 +17,15 @@ export type InterceptionEscape = {
 const MAX_PAUSED_KEYS = 8192
 const MAX_DOCUMENT_REQUESTS = 512
 
+// A Map iterates in insertion order, so its first key is the oldest.
+const deleteOldest = (ledger: Map<string, unknown>) => {
+  const oldestKey = ledger.keys().next().value
+
+  if (oldestKey !== undefined) {
+    ledger.delete(oldestKey)
+  }
+}
+
 const requestKey = (method: string, url: string) => `${method} ${url}`
 
 const networkKey = (requestId: string, sessionId?: string) => `${sessionId ?? 'root'}:${requestId}`
@@ -128,7 +137,7 @@ export class InterceptionEscapeDetector {
     const key = requestKey(event.request.method, event.request.url)
 
     if (this.pauseCredits.size >= MAX_PAUSED_KEYS && !this.pauseCredits.has(key)) {
-      this.pauseCredits.delete(this.pauseCredits.keys().next().value as string)
+      deleteOldest(this.pauseCredits)
     }
 
     this.pauseCredits.set(key, (this.pauseCredits.get(key) ?? 0) + 1)
@@ -161,7 +170,7 @@ export class InterceptionEscapeDetector {
     // Redirect hops re-emit under the same requestId; the overwrite keeps the
     // entry pointed at the URL the response will actually arrive under.
     if (this.documentRequests.size >= MAX_DOCUMENT_REQUESTS && !this.documentRequests.has(networkKey(event.requestId, sessionId))) {
-      this.documentRequests.delete(this.documentRequests.keys().next().value as string)
+      deleteOldest(this.documentRequests)
     }
 
     this.documentRequests.set(networkKey(event.requestId, sessionId), {

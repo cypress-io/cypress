@@ -1,28 +1,30 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { readFileSync } from 'fs'
+import path from 'path'
 
 const childProcess = require('child_process')
 
 const { getCurrentReleaseData } = require('../../semantic-commits/get-current-release-data')
 
+// `npm view` output captured from the registry, keeping only the fields the script reads
+// and the versions these tests use
+const fixture = (name: string) => readFileSync(path.join(__dirname, '__fixtures__', name), 'utf8')
+
+const npmViewCypress = fixture('npm-view-cypress.json')
+const npmViewCypress15_21_2 = fixture('npm-view-cypress@15.21.2.json')
+const npmViewCypress15_21_x = fixture('npm-view-cypress@15.21.x.json')
+
 describe('semantic-commits/get-current-release-data', () => {
-  const SHA_16_2_0 = 'db52e1e7720c445afdffac740185bcf2b08a9b8c'
+  const LATEST_SHA = '0bda3cd2805b548dc01e6128dbf4a633d865b3bb'
 
-  const npmInfo = {
-    'dist-tags': { latest: '16.2.0' },
-    versions: ['15.21.0', '15.21.1', '16.0.0', '16.2.0'],
-    buildInfo: { commitSha: SHA_16_2_0, commitDate: 'date-16.2.0' },
-  }
-
-  const stubExec = ({ tag, latestIsAncestor = false }: { tag?: string, latestIsAncestor?: boolean }) => {
+  const stubExec = ({ tag, latestIsAncestor = false, versionOutput = npmViewCypress15_21_2 }: { tag?: string, latestIsAncestor?: boolean, versionOutput?: string }) => {
     vi.spyOn(childProcess, 'execSync').mockImplementation((command) => {
-      if (command === 'yarn info cypress --json') {
-        return JSON.stringify({ data: npmInfo })
+      if (command === 'npm view cypress --json') {
+        return npmViewCypress
       }
 
-      if (command === 'yarn info cypress@15.21.1 --json') {
-        return JSON.stringify({
-          data: { buildInfo: { commitSha: 'sha-15.21.1', commitDate: 'date-15.21.1' } },
-        })
+      if (command === 'npm view cypress@15.21.2 --json') {
+        return versionOutput
       }
 
       return undefined
@@ -31,7 +33,7 @@ describe('semantic-commits/get-current-release-data', () => {
     vi.spyOn(childProcess, 'execFileSync').mockImplementation((file, args) => {
       const argv = JSON.stringify([file, args])
 
-      if (argv === JSON.stringify(['git', ['merge-base', '--is-ancestor', SHA_16_2_0, 'HEAD']])) {
+      if (argv === JSON.stringify(['git', ['merge-base', '--is-ancestor', LATEST_SHA, 'HEAD']])) {
         if (!latestIsAncestor) throw new Error('not an ancestor')
 
         return ''
@@ -52,36 +54,48 @@ describe('semantic-commits/get-current-release-data', () => {
   })
 
   it('uses the npm latest release on the current major', () => {
-    stubExec({ tag: 'v16.2.0', latestIsAncestor: true })
+    stubExec({ tag: 'v16.7.0', latestIsAncestor: true })
 
     expect(getCurrentReleaseData(false)).toMatchObject({
-      version: '16.2.0',
+      version: '16.7.0',
       isPreviousMajor: false,
-      buildSha: SHA_16_2_0,
-      commitDate: 'date-16.2.0',
+      buildSha: LATEST_SHA,
+      commitDate: '2026-12-21T21:26:23.000Z',
     })
   })
 
   it('uses the newest release of a previous major', () => {
-    stubExec({ tag: 'v15.21.1' })
+    stubExec({ tag: 'v15.21.2' })
 
     expect(getCurrentReleaseData(false)).toMatchObject({
-      version: '15.21.1',
+      version: '15.21.2',
       isPreviousMajor: true,
-      buildSha: 'sha-15.21.1',
-      commitDate: 'date-15.21.1',
+      buildSha: 'e0e8f963e23d845799c62bc1c74642b533ba3fd7',
+      commitDate: '2026-11-12T22:33:48.000Z',
+    })
+  })
+
+  // The script only passes exact versions, which npm answers with one object.
+  // This feeds the array npm prints for `cypress@15.21.x` to that call instead.
+  it('reads the newest entry when npm view prints an array of versions', () => {
+    stubExec({ tag: 'v15.21.2', versionOutput: npmViewCypress15_21_x })
+
+    expect(getCurrentReleaseData(false)).toMatchObject({
+      version: '15.21.2',
+      buildSha: 'e0e8f963e23d845799c62bc1c74642b533ba3fd7',
+      commitDate: '2026-11-12T22:33:48.000Z',
     })
   })
 
   it('uses the npm latest release when it is in the branch history but not tagged yet', () => {
-    stubExec({ tag: 'v15.21.1', latestIsAncestor: true })
+    stubExec({ tag: 'v15.21.2', latestIsAncestor: true })
 
-    expect(getCurrentReleaseData(false)).toMatchObject({ version: '16.2.0', isPreviousMajor: false })
+    expect(getCurrentReleaseData(false)).toMatchObject({ version: '16.7.0', isPreviousMajor: false })
   })
 
   it('uses the npm latest release when no release tag is reachable', () => {
     stubExec({})
 
-    expect(getCurrentReleaseData(false)).toMatchObject({ version: '16.2.0' })
+    expect(getCurrentReleaseData(false)).toMatchObject({ version: '16.7.0' })
   })
 })

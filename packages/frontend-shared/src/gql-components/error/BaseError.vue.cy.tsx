@@ -37,12 +37,15 @@ describe('<BaseError />', () => {
       const retrySpy = cy.spy().as('retry')
 
       cy.mountFragment(BaseErrorFragmentDoc, {
-        render: (gqlVal) => (<BaseError
-          gql={{
-          ...gqlVal,
-          ...errorProps,
-        }}
-          onRetry={retrySpy} />),
+        render: (gqlVal) => (
+          <BaseError
+            gql={{
+              ...gqlVal,
+              ...errorProps,
+            }}
+            onRetry={retrySpy}
+          />
+        ),
       })
     }
 
@@ -136,9 +139,11 @@ describe('<BaseError />', () => {
         result.errorMessage = customMessage
         result.errorStack = customStack
       },
-      render: (gqlVal) => (<div class="p-[16px]">
-        <BaseError gql={gqlVal} />
-      </div>),
+      render: (gqlVal) => (
+        <div class="p-[16px]">
+          <BaseError gql={gqlVal} />
+        </div>
+      ),
     })
     .get('body')
     .should('contain.text', customHeaderMessage)
@@ -161,7 +166,8 @@ describe('<BaseError />', () => {
           v-slots={{
             header: () => <>{customHeaderMessage}</>,
             message: () => <>{customMessage}</> }}
-        />),
+        />
+      ),
     })
     .get('body')
     .should('contain.text', customHeaderMessage)

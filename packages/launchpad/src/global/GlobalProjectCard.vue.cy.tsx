@@ -20,7 +20,8 @@ describe('<GlobalProjectCard />', () => {
             onOpenInIDE={openInIDESpy}
             onOpenInFinder={openInFinderSpy}
             onRemoveProject={removeProjectSpy}
-            on_setCurrentProject={setCurrentProjectSpy} />
+            on_setCurrentProject={setCurrentProjectSpy}
+          />
         </div>
       ),
     })

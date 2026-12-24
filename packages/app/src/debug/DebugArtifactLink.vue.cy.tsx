@@ -12,7 +12,7 @@ describe('<DebugArtifacts />', () => {
   it('mounts correctly, provides expected tooltip content, and emits correct event', () => {
     artifactMapping.forEach((artifact) => {
       cy.mount(() => (
-        <DebugArtifactLink class="m-[24px] inline-flex" icon={artifact.icon} popperText={artifact.text} url={artifact.url}/>
+        <DebugArtifactLink class="m-[24px] inline-flex" icon={artifact.icon} popperText={artifact.text} url={artifact.url} />
       ))
 
       cy.findByTestId(`artifact-for-${artifact.icon}`).should('have.length', 1)
@@ -28,10 +28,10 @@ describe('<DebugArtifacts />', () => {
   it('mounts correctly for all icons together and has correct URLs', () => {
     cy.mount(() => (
       <div class="flex grow space-x-4.5 pt-[24px] justify-center" data-cy='debug-artifacts-all'>
-        <DebugArtifactLink icon={'TERMINAL_LOG'} popperText={'View Log'} url={'www.cypress.io'}/>
-        <DebugArtifactLink icon={'IMAGE_SCREENSHOT'} popperText={'View Screenshot'} url={'cloud.cypress.io'}/>
-        <DebugArtifactLink icon={'PLAY'} popperText={'View Video'} url={'www.cypress.io'}/>
-        <DebugArtifactLink icon={'REPLAY'} popperText={'View Test Replay'} url={'www.cypress.io'}/>
+        <DebugArtifactLink icon='TERMINAL_LOG' popperText='View Log' url='www.cypress.io' />
+        <DebugArtifactLink icon='IMAGE_SCREENSHOT' popperText='View Screenshot' url='cloud.cypress.io' />
+        <DebugArtifactLink icon='PLAY' popperText='View Video' url='www.cypress.io' />
+        <DebugArtifactLink icon='REPLAY' popperText='View Test Replay' url='www.cypress.io' />
       </div>
     ))
 

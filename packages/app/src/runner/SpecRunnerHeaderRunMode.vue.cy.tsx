@@ -17,7 +17,7 @@ describe('SpecRunnerHeaderRunMode', { viewportHeight: 500 }, () => {
       autStore.updateUrl('http://localhost:4000')
       autStore.setScale(0.4)
 
-      cy.mount(<SpecRunnerHeaderRunMode/>)
+      cy.mount(<SpecRunnerHeaderRunMode />)
 
       cy.get('[data-cy="select-browser"]').should('be.visible')
       .click()

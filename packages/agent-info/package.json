@@ -11,7 +11,7 @@
   "scripts": {
     "build": "yarn clean && tsc",
     "clean": "rimraf -rf ./{dist,coverage}",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "vitest",
     "watch": "tsc --watch"
   },

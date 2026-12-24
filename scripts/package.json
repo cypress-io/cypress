@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "echo 'internal-scripts build: no build necessary'",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,mts,json}": "eslint --fix"
@@ -15,6 +15,7 @@
     "@tooling/system-tests": "0.0.0-development",
     "chalk": "4.1.2",
     "chokidar": "3.6.0",
+    "cross-spawn": "^7.0.6",
     "esbuild": "^0.28.1",
     "fast-json-stable-stringify": "^2.1.0",
     "gulplog": "^1.0.0",
@@ -25,6 +26,7 @@
     "@packages/eslint-config": "0.0.0-development",
     "@packages/ts": "0.0.0-development",
     "@packages/vitest-setup": "0.0.0-development",
+    "@types/cross-spawn": "^6.0.6",
     "eslint": "^10.17.0",
     "globals": "^15.12.0",
     "jiti": "^2.4.2",

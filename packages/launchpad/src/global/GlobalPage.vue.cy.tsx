@@ -10,9 +10,11 @@ const testProjectPath = '/usr/local/dev/projects/some-test-title'
 describe('<GlobalPage />', { viewportHeight: 900, viewportWidth: 1200 }, () => {
   describe('without projects', () => {
     it('renders the empty state', () => {
-      cy.mount(() => (<div>
-        <GlobalPage gql={{ gql: {} } as unknown as GlobalPageFragment}/>
-      </div>))
+      cy.mount(() => (
+        <div>
+          <GlobalPage gql={{ gql: {} } as unknown as GlobalPageFragment} />
+        </div>
+      ))
 
       cy.findByText('Add project').should('be.visible')
       cy.findByText('Get started by adding your first project below.').should('be.visible')

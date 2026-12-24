@@ -10,10 +10,15 @@ vi.mock('graphql', async () => {
 })
 
 // The same split gives data-context's `import { Server } from 'ws'` the ESM
-// wrapper of the root `ws`, which has no `Server` export.
-vi.mock('../../../../node_modules/ws/wrapper.mjs', async () => {
+// wrapper of the `ws` it resolves, which has no `Server` export.
+const dataContextWs = await vi.hoisted(async () => {
   const { createRequire } = await import('module')
-  const rootWs = createRequire(import.meta.url)('../../../../node_modules/ws/index.js')
+  const path = await import('path')
+  const dataContextPackageJson = createRequire(import.meta.url).resolve('@packages/data-context/package.json')
+  const requireFromDataContext = createRequire(dataContextPackageJson)
+  const wsDir = path.dirname(requireFromDataContext.resolve('ws/package.json'))
 
-  return { ...rootWs, default: rootWs }
+  return { wrapperPath: path.join(wsDir, 'wrapper.mjs'), cjs: requireFromDataContext('ws') }
 })
+
+vi.mock(dataContextWs.wrapperPath, () => ({ ...dataContextWs.cjs, default: dataContextWs.cjs }))

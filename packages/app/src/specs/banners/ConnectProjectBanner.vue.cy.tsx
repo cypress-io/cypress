@@ -5,7 +5,7 @@ describe('<ConnectProjectBanner />', () => {
   const cohortOption = { cohort: '', value: 'Bring your recorded test results into your local development workflow to monitor, run, and fix tests all in the Cypress app.' }
 
   it('should render expected content', () => {
-    cy.mount({ render: () => <ConnectProjectBanner hasBannerBeenShown={true} cohortOption={cohortOption}/> })
+    cy.mount({ render: () => <ConnectProjectBanner hasBannerBeenShown={true} cohortOption={cohortOption} /> })
 
     cy.contains('Connect your project to Cypress Cloud').should('be.visible')
     cy.contains('Bring your recorded test results into your local development workflow to monitor, run, and fix tests all in the Cypress app.').should('be.visible')
@@ -26,7 +26,7 @@ describe('<ConnectProjectBanner />', () => {
     })
 
     it('should record expected event on mount', () => {
-      cy.mount({ render: () => <ConnectProjectBanner hasBannerBeenShown={false} cohortOption={cohortOption}/> })
+      cy.mount({ render: () => <ConnectProjectBanner hasBannerBeenShown={false} cohortOption={cohortOption} /> })
 
       cy.get('@recordEvent').should('have.been.calledWith', {
         campaign: 'Create project',
@@ -38,7 +38,7 @@ describe('<ConnectProjectBanner />', () => {
     })
 
     it('should not record event on mount if already shown', () => {
-      cy.mount({ render: () => <ConnectProjectBanner hasBannerBeenShown={true} cohortOption={cohortOption}/> })
+      cy.mount({ render: () => <ConnectProjectBanner hasBannerBeenShown={true} cohortOption={cohortOption} /> })
 
       cy.get('@recordEvent').should('not.have.been.called')
     })

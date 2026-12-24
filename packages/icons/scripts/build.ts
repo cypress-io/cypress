@@ -13,8 +13,6 @@ async function build () {
   await fs.remove(distPath)
   await fs.mkdir(iconsPath, { recursive: true })
 
-  await exec('yarn tsc -p ./tsconfig.build.json')
-
   if (os.platform() === 'darwin') {
     await exec('iconutil -c icns assets/cypress.iconset -o dist/icons/cypress.icns')
   }

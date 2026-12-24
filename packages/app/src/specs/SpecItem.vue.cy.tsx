@@ -6,7 +6,8 @@ describe('SpecItem', () => {
       <div>
         <SpecItem fileName="Render" extension=".cy.tsx"></SpecItem>
         <SpecItem fileName="FirstThreeHighlighted" extension=".cy.tsx" indexes={[0, 1, 2]}></SpecItem>
-      </div>))
+      </div>
+    ))
 
     cy.contains('Render.cy.tsx').should('be.visible')
 
@@ -49,7 +50,8 @@ describe('SpecItem', () => {
     cy.mount(() => (
       <div>
         <SpecItem fileName={specFileName} extension=".cy.tsx"></SpecItem>
-      </div>))
+      </div>
+    ))
 
     // We should be able to see at least the first 20 characters of the spec name
     // It should have a title attribute that is equal to the full file name
