@@ -105,6 +105,12 @@ describe('detect', () => {
     })
   })
 
+  it('rejects on a platform without a helper', async () => {
+    vi.spyOn(os, 'platform').mockReturnValue('freebsd')
+
+    await expect(detect()).rejects.toThrow('Could not find helper for freebsd')
+  })
+
   it('checks browser definitions one at a time and keeps their order', async () => {
     let inFlight = 0
     let maxInFlight = 0

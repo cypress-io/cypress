@@ -153,6 +153,12 @@ describe('lib/routes', () => {
       }
     }
 
+    it('requires a clientRoute', () => {
+      routeOptions.config.clientRoute = undefined
+
+      expect(() => setupCommonRoutes()).toThrow('clientRoute is required. Received undefined')
+    })
+
     it('sends 301 if a chrome https upgrade is detected for /', () => {
       const { router } = setupCommonRoutes()
 

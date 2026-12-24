@@ -1,8 +1,10 @@
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
+import path from 'path'
 import type { MockInstance } from 'vitest'
 import type { DataContext } from '../../../src'
 import { createTestDataContext } from '../helper'
-import { getPathToDist } from '@packages/resolve-dist'
+
+const packagesDir = path.resolve(__dirname, '../../../..')
 
 describe('HtmlDataSource', () => {
   describe('#fetchAppHtml', () => {
@@ -10,7 +12,7 @@ describe('HtmlDataSource', () => {
     let readFile: MockInstance<any>
     let originalViteDev: string | undefined
 
-    const appIndexHtml = getPathToDist('app', 'index.html')
+    const appIndexHtml = path.join(packagesDir, 'app', 'dist', 'index.html')
     const enoent = (message: string) => Object.assign(new Error(message), { code: 'ENOENT' })
 
     beforeEach(() => {
@@ -127,7 +129,7 @@ describe('HtmlDataSource', () => {
     it('bootstraps browser telemetry into the built launchpad page', async () => {
       const html = await ctx.html.launchpadHtml()
 
-      expect(readFile).toHaveBeenCalledWith(getPathToDist('launchpad', 'index.html'), 'utf8')
+      expect(readFile).toHaveBeenCalledWith(path.join(packagesDir, 'launchpad', 'dist', 'index.html'), 'utf8')
       expect(html).toContain('window.__CYPRESS_TELEMETRY__ = {"context":{},"resources":{},"isVerbose":false}')
       expect(html.indexOf('__CYPRESS_TELEMETRY__')).toBeLessThan(html.indexOf('<div id="app">'))
     })
@@ -180,6 +182,7 @@ describe('HtmlDataSource', () => {
       readFile.mockResolvedValue('<html><head></head><body>Cypress is not proxied</body></html>')
 
       await expect(ctx.html.appHtml(true, false)).resolves.not.toContain('cypress_runner.js')
+      expect(readFile).toHaveBeenCalledWith(path.join(packagesDir, 'server', 'lib', 'html', 'non_proxied_error.html'), 'utf-8')
     })
   })
 
