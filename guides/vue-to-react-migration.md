@@ -207,9 +207,9 @@ Use the registry’s logo where there is one. They ship at size 16 only:
 - **CI providers**: `IconTechnologyLogoAwsCodebuild`, `IconTechnologyLogoBitbucket`, `IconTechnologyLogoCircleci`, `IconTechnologyLogoGitlab`
 - **Editors**: `IconTechnologyLogoCursor`, which is black by default where the current logo is dark gray
 
-These have no registry logo:
+These have no registry logo, or aren’t logos:
 
 - **GitHub Actions**: render `assets/logos/github-actions.svg?url` in an `<img>`.
 - **VS Code, Atom, WebStorm, Vim, Sublime Text and Emacs**: these come from the iconify `logos` collection today. Add each SVG to `assets/logos` when you port `ChooseExternalEditor.vue`, and render it in an `<img>`.
 - **`mdi/computer` and `mdi/code`**: these generic icons are used in `ChooseExternalEditor.vue` and `ConfigCode.vue`. Choose a registry icon with design when you port each file.
-- **`mdi/check`**: `Select.vue` marks the selected option with it, in jade-400. The closest registry icon is `IconCheckmark` at 16. Check it with design when you port the file.
+- **`mdi/check`**: `Select.vue` marks the selected option with it, in jade-400. Use `IconCheckmark` at 16 with `strokeColor="jade-400"`, which design has approved.
