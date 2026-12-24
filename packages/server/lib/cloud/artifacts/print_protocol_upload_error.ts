@@ -6,8 +6,10 @@ import * as errors from '../../errors'
 
 const debug = Debug('cypress:server:cloud:artifacts')
 
-const hasErrors = (error: Error): error is AggregateError => {
-  return 'errors' in error && Array.isArray(error.errors)
+// The capture code is loaded from Cypress Cloud and can throw a value that is not an Error,
+// and `in` throws on a primitive.
+const hasErrors = (error: unknown): error is AggregateError => {
+  return typeof error === 'object' && error !== null && 'errors' in error && Array.isArray(error.errors)
 }
 
 export const printProtocolUploadError = (error: Error) => {

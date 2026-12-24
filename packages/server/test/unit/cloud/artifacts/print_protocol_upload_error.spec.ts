@@ -69,6 +69,15 @@ describe('printProtocolUploadError', () => {
     })
   })
 
+  describe('when passed a thrown value that is not an Error', () => {
+    it('prints a CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR warning', () => {
+      const thrown: any = 'The database connection is not open'
+
+      print(thrown)
+      expect(stubbedErrorWarning).toHaveBeenCalledWith('CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR', thrown)
+    })
+  })
+
   describe('when passed some other kind of error', () => {
     it('prints a CLOUD_PROTOCOL_UPLOAD_UNKNOWN_ERROR warning', () => {
       const err = new Error('message')
