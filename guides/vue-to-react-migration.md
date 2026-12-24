@@ -45,7 +45,7 @@ Write each color as a string directly in the color prop, as in `strokeColor="jad
 
 Some icons need a different mapping, which their notes in the table give. For example, `dot-solid_x4` draws on its light layer, so `icon-light-<color>` becomes `strokeColor="<color>"`.
 
-Always pass a color, unless the notes say the icon’s colors are built in. A cy icon with no color class draws in the colors written in its SVG file, but its replacement draws in the current text color. When you port one, look up those colors in the SVG file and pass them as props.
+Pass a color for every layer the icon has, unless the notes say its colors are built in. When a cy icon has no class for a layer, that layer draws in the color written in its SVG file. The replacement’s default can be different: usually the current text color for `strokeColor` and gray-200 for `fillColor`. So when a usage sets only `icon-dark-*`, or no color at all, look up the missing colors in the SVG file and pass them as props.
 
 ### Icon table
 
@@ -88,7 +88,7 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `dollar_x16` | `IconCurrencyUsd` | 16 | exact | The source box is 10x16. The one usage sets 16px. |
 | `dot-outline-small` | `IconDotOutlineSmall` | 8 | exact | No size in its name. The one usage sets 8px. |
 | `dot-solid_x4` | `IconStatusPlaceholderSimple` | 4 | approximate | `icon-light-*` becomes `strokeColor`. Colors under [Colors by file](#colors-by-file). |
-| `drag-project_x80` | `IconTechnologyDragProject` | 48 | approximate | The same drawing in a 48px box, without the 80px file’s empty margin. Add 16px of padding; don’t stretch it to 80px. The dashed outline is `secondaryStrokeColor`. |
+| `drag-project_x80` | `IconTechnologyDragProject` | 48 | approximate | The same drawing in a 48px box, without the 80px file’s empty margin. Add a 16px margin to keep the 80px footprint. Don’t use padding, which shrinks the drawing, or stretch it to 80px. The dashed outline is `secondaryStrokeColor`. |
 | `errored-outline_x16` | `IconWarningCircle` | 16 | exact |  |
 | `errored-solid_x16` | `IconStatusErroredSolid` | 16 | exact | Color is fixed today: pass `strokeColor="orange-400"`. |
 | `export_x16` | `IconActionExport` | 16 | exact | Two channels: the box is `secondaryStrokeColor` and the arrow `strokeColor`. Pass both. |
@@ -122,9 +122,9 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `power-standby` | `IconActionPower` | 16 | exact | No size in its name, so it renders at 1em. The one usage inherits its font size. |
 | `profile_x16` | `IconUserGeneralOutline` | 16 | exact |  |
 | `puzzle-piece_x16` | `IconPuzzlePiece` | 16 | exact | Uses `fill-*` and `stroke-*` classes today: pass `strokeColor="gray-300"`, `fillColor="gray-50"`, `hocusStrokeColor="indigo-500"`, `hocusFillColor="indigo-50"` and `interactiveColorsOnGroup`. |
-| `rate-high_x16` | `IconStatusSeverityHigh` | 16 | approximate | Outline is solid gray-200 instead of 20% black, and the drawing moves up to 1px. |
-| `rate-low_x16` | `IconStatusSeverityLow` | 16 | approximate | Outline is solid gray-200 instead of 20% black, and the drawing moves up to 1px. |
-| `rate-medium_x16` | `IconStatusSeverityMedium` | 16 | approximate | Outline is solid gray-200 instead of 20% black, and the drawing moves up to 1px. |
+| `rate-high_x16` | `IconStatusSeverityHigh` | 16 | approximate | Colors are built in, so pass none. The drawing moves up to 1px. |
+| `rate-low_x16` | `IconStatusSeverityLow` | 16 | approximate | Colors are built in, so pass none. Outline is solid gray-200 instead of 20% black, and the drawing moves up to 1px. |
+| `rate-medium_x16` | `IconStatusSeverityMedium` | 16 | approximate | Colors are built in, so pass none. Outline is solid gray-200 instead of 20% black, and the drawing moves up to 1px. |
 | `refresh_x16` | `IconActionRefresh` | 16 | approximate | Pass `viewBox="0 0 14 14"`, or it draws small and off center. |
 | `restart_x16` | `IconActionRestart` | 16 | exact |  |
 | `running-outline_x16` | `IconLoading` | 16 | exact | Colors are fixed today: pass `strokeColor="indigo-400"`, `fillColor="gray-100"` and `className="animate-spin"`. |
@@ -141,13 +141,13 @@ An exact match is the same drawing. Its color props can still differ, so read th
 | `tech-branch-h_x16` | `IconTechnologyBranchH` | 16 | exact |  |
 | `technology-terminal_x16` | `IconTechnologyTerminal` | 16 | exact |  |
 | `terminal_x16` | `IconTechnologyTerminal` | 16 | approximate | Drawn at 70% opacity and without the light title bar, so `icon-light-*` has nothing to color. |
-| `test-results_x24` | `IconTechnologyTestResults` | 24 | exact |  |
-| `testing-type-component-solid_x24` | `IconTestingTypeComponentSolid` | 24 | approximate | Matches `IconTestingTypeE2ESolid`, which the sidebar header already uses at 24px. |
+| `test-results_x24` | `IconTechnologyTestResults` | 24 | exact | Every usage sets only `icon-dark-white`: pass `fillColor="gray-200"` too. |
+| `testing-type-component-solid_x24` | `IconTestingTypeComponentSolid` | 24 | approximate | Slightly different layout. The sidebar header uses `strokeColor="jade-600"` and `fillColor="jade-300"`. |
 | `testing-type-component-solid_x64` | `IconTestingTypeComponentSolid` | 64 | exact |  |
 | `testing-type-component_x16` | `IconTestingTypeComponent` | 16 | exact | Color is fixed to white today: pass `strokeColor="white"`. |
 | `testing-type-component_x64` | `IconTestingTypeComponent` | 64 | exact |  |
 | `testing-type-e2e-solid_x64` | `IconTestingTypeE2ESolid` | 64 | exact |  |
-| `testing-type-e2e_x16` | `IconTestingTypeE2E` | 16 | exact |  |
+| `testing-type-e2e_x16` | `IconTestingTypeE2E` | 16 | exact | The launch button sets only `icon-dark-white`: pass `fillColor="jade-300"` there too. |
 | `testing-type-e2e_x64` | `IconTestingTypeE2E` | 64 | exact |  |
 | `user-outline_x16` | `IconUserGeneralOutline` | 16 | exact |  |
 | `vertical-dots_x16` | `IconMenuDotsVertical` | 16 | exact |  |
@@ -188,13 +188,13 @@ Design approved these replacements for cy icons that are now gone. Port them unc
 
 Use the registry’s logo where there is one. They ship at size 16 only:
 
-- **Frameworks and bundlers**: `IconTechnologyLogoAngular`, `IconTechnologyLogoNextjs`, `IconTechnologyLogoReact`, `IconTechnologyLogoSvelte`, `IconTechnologyLogoVue`, `IconTechnologyLogoWebpack`
+- **Frameworks and bundlers**: `IconTechnologyLogoAngular`, `IconTechnologyLogoNextjs`, `IconTechnologyLogoReact`, `IconTechnologyLogoSvelte`, `IconTechnologyLogoVite`, `IconTechnologyLogoVue`, `IconTechnologyLogoWebpack`
 - **CI providers**: `IconTechnologyLogoAwsCodebuild`, `IconTechnologyLogoBitbucket`, `IconTechnologyLogoCircleci`, `IconTechnologyLogoGitlab`
 - **Editors**: `IconTechnologyLogoCursor`, which is black by default where the current logo is dark gray
 
-These have no usable registry logo:
+These have no registry logo:
 
-- **Vite**: `IconTechnologyLogoVite` exists but renders nothing in 3.10.0, because the published SVG is missing its gradients. Render `assets/logos/vite.svg?url` in an `<img>`.
 - **GitHub Actions**: render `assets/logos/github-actions.svg?url` in an `<img>`.
 - **VS Code, Atom, WebStorm, Vim, Sublime Text and Emacs**: these come from the iconify `logos` collection today. Add each SVG to `assets/logos` when you port `ChooseExternalEditor.vue`, and render it in an `<img>`.
 - **`mdi/computer` and `mdi/code`**: these generic icons are used in `ChooseExternalEditor.vue` and `ConfigCode.vue`. Choose a registry icon with design when you port each file.
+- **`mdi/check`**: `Select.vue` marks the selected option with it, in jade-400. The closest registry icon is `IconCheckmark` at 16. Check it with design when you port the file.

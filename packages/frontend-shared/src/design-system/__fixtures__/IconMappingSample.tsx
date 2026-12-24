@@ -67,7 +67,7 @@ const icons = {
   'status-download-done_x24': <IconStatusPassedSolid size="24" strokeColor="jade-400" />,
   'status-download-pending_x24': <IconStatusQueuedOutline size="24" strokeColor="gray-300" />,
   'terminal_x16': <IconTechnologyTerminal size="16" strokeColor="gray-500" />,
-  'testing-type-component-solid_x24': <IconTestingTypeComponentSolid size="24" strokeColor="teal-600" fillColor="jade-300" />,
+  'testing-type-component-solid_x24': <IconTestingTypeComponentSolid size="24" strokeColor="jade-600" fillColor="jade-300" />,
 } satisfies Record<string, ReactElement>
 
 export type MappedCyIcon = keyof typeof icons

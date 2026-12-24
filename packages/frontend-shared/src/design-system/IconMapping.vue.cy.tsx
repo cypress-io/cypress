@@ -65,7 +65,7 @@ const samples: Record<MappedCyIcon, Sample> = {
   'status-download-done_x24': { cyIcon: CyStatusDownloadDone, cyClass: '', reactSize: 24 },
   'status-download-pending_x24': { cyIcon: CyStatusDownloadPending, cyClass: '', reactSize: 24 },
   'terminal_x16': { cyIcon: CyTerminal, cyClass: 'icon-dark-gray-500 icon-light-gray-100', reactSize: 16 },
-  'testing-type-component-solid_x24': { cyIcon: CyTestingTypeComponentSolid, cyClass: 'icon-dark-teal-600 icon-light-jade-300', reactSize: 24 },
+  'testing-type-component-solid_x24': { cyIcon: CyTestingTypeComponentSolid, cyClass: 'icon-dark-jade-600 icon-light-jade-300', reactSize: 24 },
 }
 
 function isMappedCyIcon (name: string): name is MappedCyIcon {
