@@ -1,4 +1,4 @@
-/* eslint-disable no-console -- tells the user in the terminal which teardown steps failed or timed out */
+/* eslint-disable no-console -- reports problems during shutdown in the terminal */
 import Debug from 'debug'
 import { randomUUID } from 'crypto'
 import os from 'os'
