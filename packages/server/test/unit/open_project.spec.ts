@@ -163,7 +163,13 @@ describe('lib/open_project', () => {
 
       openProject.getProject().options.onWarning = vi.fn()
 
-      await openProject.launch(browser, spec, { onWarning } as any)
+      await openProject.launch(browser, spec, {
+        projectRoot: todosPath,
+        shouldLaunchNewTab: false,
+        automationMiddleware: {},
+        onError,
+        onWarning,
+      })
 
       expect(browsersOpen().mock.lastCall![1].onWarning).toBe(onWarning)
     })
