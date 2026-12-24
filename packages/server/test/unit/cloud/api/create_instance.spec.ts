@@ -17,6 +17,7 @@ const REQUEST_LABEL = 'request createInstance'
 
 describe('API createInstance', () => {
   let nocked: nock.Interceptor
+  let oldIntervals: string | undefined
   const runId = 'run-id-123'
 
   const instanceRequestData: CreateInstanceRequestBody = {
@@ -41,7 +42,16 @@ describe('API createInstance', () => {
     totalInstances: 0,
   }
 
+  const nockWithHeaders = () => {
+    return nock(API_BASEURL)
+    .matchHeader('x-cypress-run-id', runId)
+    .matchHeader('x-cypress-version', pkg.version)
+  }
+
   beforeEach(() => {
+    oldIntervals = process.env.API_RETRY_INTERVALS
+    process.env.API_RETRY_INTERVALS = '0,0,0'
+
     if (!nock.isActive()) {
       nock.activate()
     }
@@ -49,10 +59,7 @@ describe('API createInstance', () => {
     nock.disableNetConnect()
     nock.enableNetConnect(/localhost/)
 
-    nocked = nock(API_BASEURL)
-    .matchHeader('x-cypress-run-id', runId)
-    .matchHeader('x-cypress-version', pkg.version)
-    .post(`/runs/${runId}/instances`)
+    nocked = nockWithHeaders().post(`/runs/${runId}/instances`)
 
     api.setPreflightResult({ encrypt: false })
   })
@@ -61,6 +68,12 @@ describe('API createInstance', () => {
     nock.cleanAll()
     nock.enableNetConnect()
     api.resetPreflightResult()
+
+    if (oldIntervals === undefined) {
+      delete process.env.API_RETRY_INTERVALS
+    } else {
+      process.env.API_RETRY_INTERVALS = oldIntervals
+    }
   })
 
   ;[
@@ -90,23 +103,12 @@ describe('API createInstance', () => {
 
       describe('when the request times out 4 times', () => {
         const timeout = 10
-        let oldIntervals: string | undefined
 
         beforeEach(() => {
-          oldIntervals = process.env.API_RETRY_INTERVALS
-          process.env.API_RETRY_INTERVALS = '0,0,0'
           nocked
           .times(4)
           .delayConnection(5000)
           .reply(200, instanceResponseData)
-        })
-
-        afterEach(() => {
-          if (oldIntervals === undefined) {
-            delete process.env.API_RETRY_INTERVALS
-          } else {
-            process.env.API_RETRY_INTERVALS = oldIntervals
-          }
         })
 
         // axios throws an AggregateError
@@ -147,15 +149,22 @@ describe('API createInstance', () => {
       })
 
       describe('when the request times out once and then succeeds', () => {
+        let retryScope: nock.Scope
+
         beforeEach(() => {
           nocked.delayConnection(5000).reply(200, instanceResponseData)
-          nocked.delayConnection(0).reply(200, instanceResponseData)
+
+          retryScope = nockWithHeaders()
+          .matchHeader('x-cypress-request-attempt', '1')
+          .post(`/runs/${runId}/instances`)
+          .reply(200, instanceResponseData)
         })
 
         it('returns the instance response data', async () => {
           const data = await createInstance(runId, instanceRequestData, 100)
 
           expect(data).toStrictEqual(instanceResponseData)
+          expect(retryScope.isDone()).toBe(true)
         })
       })
     })
