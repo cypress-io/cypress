@@ -81,7 +81,6 @@ const createCdpSocketServer = () => {
   return cdpSocketServer
 }
 
-// calls onNewWindow the way the window open handler in lib/gui/windows does
 const openNewWindow = ({ onNewWindow }: Windows.WindowOptions, parent: BrowserWindow, url: string) => {
   if (!onNewWindow) {
     throw new Error('The window options have no onNewWindow')
