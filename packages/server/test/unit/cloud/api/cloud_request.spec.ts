@@ -4,6 +4,7 @@ import { agent, strictAgent } from '@packages/network'
 import type { CreateAxiosDefaults, AxiosInstance } from 'axios'
 import axios from 'axios'
 import debugLib from 'debug'
+import type { InspectOptions } from 'util'
 import { stripVTControlCharacters as stripAnsi } from 'util'
 import { CloudRequest, createCloudRequest } from '../../../../lib/cloud/api/cloud_request'
 import cloudApi from '../../../../lib/cloud/api'
@@ -18,6 +19,12 @@ import { PassThrough } from 'stream'
 import fetch from 'cross-fetch'
 import nock from 'nock'
 import fs from 'fs-extra'
+
+declare module 'debug' {
+  interface Debug {
+    inspectOpts: InspectOptions
+  }
+}
 
 // The logging assertions expect debug's TTY format, and a vitest worker's stderr is never a TTY.
 // debug fixes each instance's color mode at creation, so this has to run before the SUT is imported.
@@ -53,6 +60,7 @@ describe('CloudRequest', () => {
   const getCreatedConfig = (): CreateAxiosDefaults => {
     const [config] = vi.mocked(axios.create).mock.calls[0]
 
+    // Safe because createCloudRequest always passes a config to axios.create
     return config as CreateAxiosDefaults
   }
 
@@ -65,7 +73,7 @@ describe('CloudRequest', () => {
   })
 
   describe('Proxy Requests', () => {
-    const prevEnv = {
+    const prevEnv: NodeJS.ProcessEnv = {
       HTTP_PROXY: undefined,
       HTTPS_PROXY: undefined,
       CYPRESS_INTERNAL_ENV: undefined,
@@ -202,7 +210,6 @@ describe('CloudRequest', () => {
       expect(fakeHttpUpstream.requests[0].rawHeaders).not.toContain('Proxy-Authorization')
     })
 
-    //
     for (const adapter of ['Axios', 'Request'] as const) {
       it(`${adapter}: issues requests to the correct location when HTTP -> HTTPS via Proxy`, async () => {
         const result = await executeProxyRequest({ adapter, proxyServer: fakeHttpProxy, targetServer: fakeHttpsUpstream })
@@ -259,16 +266,12 @@ describe('CloudRequest', () => {
           ])
         } else {
           expect(fakeHttpProxy.requests[0].rawHeaders).toStrictEqual([
-            // different from Request Promise (changed):
             'Accept', 'application/json, text/plain, */*',
             'Content-Type', 'application/json',
             'x-os-name', os.platform(),
             'x-cypress-version', pkg.version,
-            // different from Request Promise (added):
             'User-Agent', `cypress/${pkg.version}`,
             'Content-Length', '2',
-            // different from Request Promise (changed):
-            // 'Accept-Encoding', 'gzip, deflate',
             'Accept-Encoding', 'gzip, compress, deflate, br',
             'host', `localhost:${fakeHttpUpstream.port}`,
             'Connection', 'close',
@@ -316,18 +319,13 @@ describe('CloudRequest', () => {
           ])
         } else {
           expect(fakeHttpsUpstreamAuth.requests[0].rawHeaders).toStrictEqual([
-            // different from Request Promise (changed):
             'Accept', 'application/json, text/plain, */*',
             'Content-Type', 'application/json',
             'x-os-name', os.platform(),
             'x-cypress-version', pkg.version,
-            // different from Request Promise (added):
             'User-Agent', `cypress/${pkg.version}`,
             'Content-Length', '2',
-            // different from Request Promise (changed):
-            // 'Accept-Encoding', 'gzip, deflate',
             'Accept-Encoding', 'gzip, compress, deflate, br',
-            // different from Request Promise (changed):
             'Host', `localhost:${fakeHttpsUpstreamAuth.port}`,
             'Authorization', UPSTREAM_AUTH,
             'Connection', 'close',
@@ -390,7 +388,6 @@ describe('CloudRequest', () => {
     it('can skip installing the error transform', async () => {
       const CloudRequest = createCloudRequest({ baseURL: fakeApp.baseUrl })
 
-      // Installed
       try {
         await CloudRequest.get('/error')
         throw new Error('Unreachable')
@@ -407,7 +404,6 @@ describe('CloudRequest', () => {
 
       const CloudRequestNoError = createCloudRequest({ baseURL: fakeApp.baseUrl, enableErrorTransform: false })
 
-      // Not Installed
       try {
         await CloudRequestNoError.get('/error')
         throw new Error('Unreachable')
@@ -508,7 +504,7 @@ describe('CloudRequest', () => {
       const result3 = await fetch('https://cloud.cypress.io/ping', {
         method: 'POST',
         body: '{}',
-        // @ts-expect-error - this is supported
+        // @ts-expect-error - cross-fetch uses node-fetch here, which takes an `agent` that RequestInit doesn't declare
         agent: strictAgent,
       })
 

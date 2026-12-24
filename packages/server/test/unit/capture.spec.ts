@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 import { Console } from 'node:console'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { MockInstance } from 'vitest'
 import * as capture from '../../lib/capture'
 
 describe('lib/capture', () => {
@@ -9,7 +10,7 @@ describe('lib/capture', () => {
   })
 
   describe('process.stdout.write', () => {
-    let write: ReturnType<typeof vi.spyOn>
+    let write: MockInstance<typeof process.stdout.write>
     let captured: ReturnType<typeof capture.stdout>
 
     beforeEach(() => {
@@ -73,8 +74,8 @@ describe('lib/capture', () => {
     })
 
     it('slurps up logs', () => {
-      process.log('foo\n')
-      process.log('bar\n')
+      process.log!('foo\n')
+      process.log!('bar\n')
 
       expect(captured.data).toStrictEqual([
         'foo\n',

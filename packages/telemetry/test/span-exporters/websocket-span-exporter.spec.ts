@@ -122,10 +122,11 @@ describe('ipcSpanExporter', () => {
       })
     })
 
-    it('handles an exception in the ipc send command', () => {
+    it('calls onError with the error the server responds with', async () => {
       const exporter = new OTLPTraceExporter()
+      const error = new Error('Failed to export spans: connect ECONNREFUSED 127.0.0.1:4318')
 
-      return new Promise((resolvePromise) => {
+      const receivedError = await new Promise((resolvePromise, rejectPromise) => {
         // @ts-expect-error - stub convert to return a plain string instead of a trace request
         exporter.convert = (objects) => {
           expect(objects[0].name).toEqual('span')
@@ -139,25 +140,22 @@ describe('ipcSpanExporter', () => {
             expect(subEvent).toEqual('telemetry')
             expect(request).toEqual(JSON.stringify('span'))
             expect(callback).toBeDefined()
-            callback({
-              res: {
-                error: 'this broke',
-              },
-            })
+            callback({ error })
           },
         }
 
         const onSuccess = () => {
-          resolvePromise()
+          rejectPromise('onSuccess should not be called')
         }
 
         const onError = (err) => {
-          expect(err).toEqual('this broke')
-          resolvePromise()
+          resolvePromise(err)
         }
 
         exporter.send([{ name: 'span' }] as ReadableSpan[], onSuccess, onError)
       })
+
+      expect(receivedError).toBe(error)
     })
   })
 })

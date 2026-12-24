@@ -5,6 +5,7 @@ import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint'
 
 import cy from 'eslint-plugin-cypress'
 import chaiFriendly from 'eslint-plugin-chai-friendly'
+import promise from 'eslint-plugin-promise'
 
 import globals from 'globals'
 import vue from 'eslint-plugin-vue'
@@ -131,6 +132,18 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     files: testFiles,
     rules: {
       '@cypress/dev/skip-comment': 'error',
+    },
+  },
+
+  // The plugin's `recommended` preset stays off: `promise/catch-or-return` overlaps
+  // with `@typescript-eslint/no-floating-promises`, and `promise/no-callback-in-promise`
+  // reports mocha's `done` inside `cy.then()`, which isn't a promise
+  {
+    plugins: {
+      promise,
+    },
+    rules: {
+      'promise/no-multiple-resolved': 'error',
     },
   },
 
