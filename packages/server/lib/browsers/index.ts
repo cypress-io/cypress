@@ -138,7 +138,7 @@ const browsers = {
 
   setFocus,
 
-  _setInstance (_instance: BrowserInstance) {
+  _setInstance (_instance: BrowserInstance | null) {
     // for testing
     instance = _instance
   },
