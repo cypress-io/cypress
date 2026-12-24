@@ -12,8 +12,9 @@ interface NormalizedConnectOptions {
 
 declare module 'net' {
   /**
-   * Node's `net` module exposes this internal helper; typings omit it. `net.connect()` passes
-   * `Socket#connect` arguments that are already normalized, which come back nested in an array.
+   * `[80, 'localhost']` becomes `[{ port: 80, host: 'localhost' }, null]`. `net.connect()` normalizes
+   * its arguments before it calls `Socket#connect`, and normalizing those again nests the options in
+   * an array. Node exposes this internal helper, but its typings omit it.
    */
   function _normalizeArgs (args: unknown[]): [options: NormalizedConnectOptions | [NormalizedConnectOptions], callback: unknown]
 }

@@ -112,14 +112,12 @@ function getGitValue<T extends string | number> (
   cwd: string,
   { envVar, gitCmd, transform }: GitCommand<T>,
 ): Promise<T | null> {
-  // Check environment variable first
   const envValue = process.env[envVar]
 
   if (envValue) {
     return Promise.resolve(transform(envValue))
   }
 
-  // Execute git command
   return Promise.resolve(execa('git', gitCmd, { cwd }))
     .then((result) => transform(result.stdout.trim()))
     .catch(() => null)

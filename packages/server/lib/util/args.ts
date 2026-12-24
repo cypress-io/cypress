@@ -538,7 +538,6 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   // be set in configuration
   _.extend(options.config, configValues)
 
-  // remove them from the root options object
   configKeys.forEach((key) => {
     delete options[key]
   })
@@ -546,7 +545,6 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   normalizeBackslashes(options)
   debug('options %o', options)
 
-  // normalize project to projectRoot, only accepting project if it is a string
   if (project && typeof project === 'string') {
     options.projectRoot = path.resolve(String(options.cwd), project)
   }
