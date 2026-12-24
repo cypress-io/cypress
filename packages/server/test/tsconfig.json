@@ -6,7 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/browsers/protocol.spec.ts",
     "unit/browsers/read-response-body.spec.ts",
     "unit/cache.spec.ts",
     "unit/capture.spec.ts",
