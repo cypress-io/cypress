@@ -100,6 +100,7 @@ export default [
       '@typescript-eslint/consistent-type-imports': 'off',
       // these flag the way users write their apps rather than bugs
       '@typescript-eslint/ban-ts-comment': 'off',
+      'import-x/no-duplicates': 'off',
       'no-restricted-properties': 'off',
       'no-restricted-syntax': 'off',
       'prefer-const': 'off',
