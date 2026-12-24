@@ -63,6 +63,7 @@ export interface Data {
   userClip?: Clip
 }
 
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because promisifyAll adds an `Async` version of every fs-extra function, which bluebird's types can't describe
 export const fs = Bluebird.promisifyAll(fsExtra) as PromisifiedFsExtra & typeof fsExtra
 
 const ensureSafePath = async function (withoutExt: string, extension: string | null, overwrite: boolean | undefined, num: number = 0): Promise<string> {

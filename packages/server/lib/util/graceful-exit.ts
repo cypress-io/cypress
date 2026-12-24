@@ -113,7 +113,7 @@ export class GracefulExit {
    * (when `global.IS_TEST` is set by spec_helper).
    */
   static resetForTesting (): void {
-    if (!(globalThis as { IS_TEST?: boolean }).IS_TEST) {
+    if (!('IS_TEST' in globalThis && globalThis.IS_TEST)) {
       console.warn('GracefulExit.resetForTesting is a static harness only for unit tests')
 
       return

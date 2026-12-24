@@ -5,9 +5,17 @@ import os from 'os'
 
 const debug = debugModule('net-profiler')
 
-/** Node's `net` module exposes this internal helper; typings omit it. */
-type NetModuleWithInternals = typeof net & {
-  _normalizeArgs: (args: unknown[]) => unknown[]
+interface NormalizedConnectOptions {
+  host?: string
+  port?: number | string
+}
+
+declare module 'net' {
+  /**
+   * Node's `net` module exposes this internal helper; typings omit it. `net.connect()` passes
+   * `Socket#connect` arguments that are already normalized, which come back nested in an array.
+   */
+  function _normalizeArgs (args: unknown[]): [options: NormalizedConnectOptions | [NormalizedConnectOptions], callback: unknown]
 }
 
 class Connection {
@@ -128,14 +136,10 @@ export class NetProfiler {
     this.originalServerListen = netImpl.Server.prototype.listen
 
     const netSocketPrototypeConnectApply: ProxyHandler<typeof net.Socket.prototype.connect>['apply'] = (target, thisArg, args) => {
-      const client = Reflect.apply(target, thisArg, args) as net.Socket
+      const client: net.Socket = Reflect.apply(target, thisArg, args)
 
-      const normalizeArgs = (netImpl as NetModuleWithInternals)._normalizeArgs(args as unknown[])
-      let options: Record<string, unknown> = normalizeArgs[0] as Record<string, unknown>
-
-      if (Array.isArray(options)) {
-        options = options[0] as Record<string, unknown>
-      }
+      const [normalizedOptions] = netImpl._normalizeArgs(args)
+      const options = Array.isArray(normalizedOptions) ? normalizedOptions[0] : normalizedOptions
 
       options.host = options.host || 'localhost'
 
@@ -151,7 +155,7 @@ export class NetProfiler {
     }
 
     const netServerPrototypeListenApply: ProxyHandler<typeof net.Server.prototype.listen>['apply'] = (target, thisArg, args) => {
-      const server = thisArg as net.Server
+      const server: net.Server = thisArg
 
       server.on('listening', () => {
         const addr = server.address()

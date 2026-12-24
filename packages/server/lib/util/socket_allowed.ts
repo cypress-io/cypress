@@ -26,8 +26,14 @@ export class SocketAllowed {
   add = (socket: net.Socket) => {
     const { localPort } = socket
 
+    if (localPort === undefined) {
+      debug('not allowing a socket that has no local port')
+
+      return
+    }
+
     debug('allowing socket %o', { localPort })
-    this.allowedLocalPorts.push(localPort as number)
+    this.allowedLocalPorts.push(localPort)
 
     socket.once('close', () => {
       debug('allowed socket closed, removing %o', { localPort })

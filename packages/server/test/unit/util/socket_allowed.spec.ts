@@ -43,6 +43,12 @@ describe('lib/util/socket_allowed', function () {
       expect(sw.allowedLocalPorts).toStrictEqual([])
       expect(sw.isRequestAllowed(req)).toBe(false)
     })
+
+    it('ignores a socket that has no local port', () => {
+      sw.add(new EventEmitter() as Socket)
+
+      expect(sw.allowedLocalPorts).toStrictEqual([])
+    })
   })
 
   describe('#isRequestFromTrustedOrigin', () => {
