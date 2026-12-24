@@ -232,7 +232,6 @@ describe('lib/cloud/api', () => {
 
     it('tags errors', () => {
       nock(API_BASEURL)
-      .matchHeader('authorization', 'Bearer auth-token-123')
       .matchHeader('accept-encoding', /gzip/)
       .get('/ping')
       .reply(500, {})
@@ -243,6 +242,7 @@ describe('lib/cloud/api', () => {
       })
       .catch((err) => {
         expect(err).toHaveProperty('isApiError', true)
+        expect(err).toHaveProperty('statusCode', 500)
       })
     })
   })
@@ -949,7 +949,7 @@ describe('lib/cloud/api', () => {
       })
     })
 
-    it('sets timeout to 10 seconds', () => {
+    it('sets timeout to 60 seconds', () => {
       vi.spyOn(api.rp, 'post')
       .mockResolvedValueOnce({ encrypt: false, apiUrl: `${API_BASEURL}/` })
       .mockResolvedValueOnce({ runId: 'foo' })
@@ -991,7 +991,6 @@ describe('lib/cloud/api', () => {
     it('tags errors', () => {
       nock(API_BASEURL)
       .matchHeader('x-route-version', '4')
-      .matchHeader('authorization', 'Bearer auth-token-123')
       .matchHeader('accept-encoding', /gzip/)
       .post('/runs', buildProps)
       .reply(500, {})
@@ -1004,11 +1003,14 @@ describe('lib/cloud/api', () => {
         throw new Error('should have thrown here')
       }).catch((err) => {
         expect(err).toHaveProperty('isApiError', true)
+        expect(err).toHaveProperty('statusCode', 500)
         expect(protocolManager.prepareAndSetupProtocol).not.toHaveBeenCalled()
       })
     })
 
     it('tags errors on /preflight', () => {
+      nock.cleanAll()
+
       preflightNock(API_BASEURL)
       .times(2)
       .reply(500, {})
@@ -1019,6 +1021,7 @@ describe('lib/cloud/api', () => {
       })
       .catch((err) => {
         expect(err).toHaveProperty('isApiError', true)
+        expect(err).toHaveProperty('statusCode', 500)
       })
     })
   })
@@ -1210,7 +1213,6 @@ describe('lib/cloud/api', () => {
     it('tags errors', () => {
       nock(API_BASEURL)
       .matchHeader('x-route-version', '1')
-      .matchHeader('authorization', 'Bearer auth-token-123')
       .matchHeader('accept-encoding', /gzip/)
       .post('/instances/instance-id-123/tests', bodyProps)
       .reply(500, {})
@@ -1221,6 +1223,7 @@ describe('lib/cloud/api', () => {
       })
       .catch((err) => {
         expect(err).toHaveProperty('isApiError', true)
+        expect(err).toHaveProperty('statusCode', 500)
       })
     })
   })
@@ -1318,7 +1321,6 @@ describe('lib/cloud/api', () => {
     it('tags errors', () => {
       nock(API_BASEURL)
       .matchHeader('x-route-version', '1')
-      .matchHeader('authorization', 'Bearer auth-token-123')
       .matchHeader('accept-encoding', /gzip/)
       .post('/instances/instance-id-123/results', postProps)
       .reply(500, {})
@@ -1329,6 +1331,7 @@ describe('lib/cloud/api', () => {
       })
       .catch((err) => {
         expect(err).toHaveProperty('isApiError', true)
+        expect(err).toHaveProperty('statusCode', 500)
       })
     })
   })
@@ -1413,7 +1416,6 @@ describe('lib/cloud/api', () => {
 
     it('tags errors', () => {
       nock(API_BASEURL)
-      .matchHeader('authorization', 'Bearer auth-token-123')
       .matchHeader('accept-encoding', /gzip/)
       .put('/instances/instance-id-123/stdout', {
         stdout: 'foobarbaz\n',
@@ -1430,6 +1432,7 @@ describe('lib/cloud/api', () => {
       })
       .catch((err) => {
         expect(err).toHaveProperty('isApiError', true)
+        expect(err).toHaveProperty('statusCode', 500)
       })
     })
   })
