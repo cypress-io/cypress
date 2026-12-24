@@ -5,7 +5,7 @@ import { last } from 'lodash'
 const pathRe = /'?(?:(?:\/|\\|[a-z]:\\)[^\s']+)+'?/gi
 const pathSepRe = /[/\\]+/
 
-export const stripPath = (text: string) => {
+export const stripPath = (text: string | undefined) => {
   return (text || '').replace(pathRe, (path) => {
     const fileName = last(path.split(pathSepRe)) || ''
 

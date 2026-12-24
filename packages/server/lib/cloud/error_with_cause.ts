@@ -5,13 +5,13 @@
  */
 export const stackWithCause = (error: Error): string => {
   const base = error.stack ?? error.message ?? 'Unknown stack'
-  const cause = (error as Error & { cause?: unknown }).cause
+  const cause = error.cause
 
   if (!cause || typeof cause !== 'object') {
     return base
   }
 
-  const c = cause as {
+  const c: {
     message?: unknown
     stack?: unknown
     code?: unknown
@@ -19,7 +19,7 @@ export const stackWithCause = (error: Error): string => {
     syscall?: unknown
     path?: unknown
     dest?: unknown
-  }
+  } = cause
 
   const lines: string[] = []
 
@@ -46,4 +46,15 @@ export const stackWithCause = (error: Error): string => {
   }
 
   return `${base}\nCaused by: ${lines.join('\n')}`
+}
+
+const stringOrNumber = (value: unknown): string | number | undefined => {
+  return typeof value === 'string' || typeof value === 'number' ? value : undefined
+}
+
+export const codeAndErrno = (error: Error & { code?: unknown, errno?: unknown }) => {
+  return {
+    code: stringOrNumber(error.code),
+    errno: stringOrNumber(error.errno),
+  }
 }

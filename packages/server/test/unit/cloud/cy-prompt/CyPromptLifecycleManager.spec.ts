@@ -241,7 +241,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('test')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
     })
@@ -292,7 +292,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('test')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
 
@@ -349,7 +349,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('test')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
 
@@ -473,7 +473,7 @@ describe('CyPromptLifecycleManager', () => {
         projectId: 'test-project-id',
       })
 
-      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('test')
+      expect(mockCloudDataSource.getCloudUrl).toHaveBeenCalledWith('development')
       expect(mockCloudDataSource.additionalHeaders).toHaveBeenCalled()
       expect(readFileStub).toHaveBeenCalledWith(path.join(os.tmpdir(), 'cypress', 'cy-prompt', 'abc', 'server', 'index.js'), 'utf8')
     })

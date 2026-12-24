@@ -46,8 +46,8 @@ const parseArgs = function (url: URL, args: any[] = []) {
 }
 
 const _makeRoutes = (baseUrl: string, routes: typeof CLOUD_ENDPOINTS) => {
-  return _.reduce(routes, (memo, value, key) => {
-    memo[key] = function (...args: any[]) {
+  return _.mapValues(routes, (value) => {
+    return (...args: any[]): string => {
       let url = new URL(baseUrl)
 
       if (value) {
@@ -60,9 +60,7 @@ const _makeRoutes = (baseUrl: string, routes: typeof CLOUD_ENDPOINTS) => {
 
       return url.toString()
     }
-
-    return memo
-  }, {} as Record<keyof typeof CLOUD_ENDPOINTS, (...args: any[]) => string>)
+  })
 }
 
 export const apiRoutes = _makeRoutes(apiUrl, CLOUD_ENDPOINTS)

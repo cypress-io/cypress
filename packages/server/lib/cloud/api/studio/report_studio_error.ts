@@ -1,7 +1,7 @@
 import type { StudioCloudApi } from '@packages/types/src/studio/studio-server-types'
 import Debug from 'debug'
 import { stripPath } from '../../strip_path'
-import { stackWithCause } from '../../error_with_cause'
+import { codeAndErrno, stackWithCause } from '../../error_with_cause'
 import { isReportingDisabled } from '../../reporting_disabled'
 const debug = Debug('cypress:server:cloud:api:studio:report_studio_errors')
 import { logError } from '@packages/stderr-filtering'
@@ -90,8 +90,7 @@ export function reportStudioError ({
         name: stripPath(errorObject.name ?? `Unknown name`),
         stack: stripPath(stackWithCause(errorObject)),
         message: stripPath(errorObject.message ?? `Unknown message`),
-        code: 'code' in errorObject ? errorObject.code as string | number : undefined,
-        errno: 'errno' in errorObject ? errorObject.errno as string | number : undefined,
+        ...codeAndErrno(errorObject),
         studioMethod,
         studioMethodArgs: studioMethodArgsString ? stripPath(studioMethodArgsString) : undefined,
       }],

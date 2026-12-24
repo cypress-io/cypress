@@ -25,7 +25,7 @@ export default [
     },
   },
   noFloatingPromisesConfig(['lib/**/*.ts']),
-  noTypeAssertionsConfig(['lib/browsers/**']),
+  noTypeAssertionsConfig(['lib/browsers/**', 'lib/cloud/**']),
   {
     ignores: [
       'test/support/fixtures/server/**/*',

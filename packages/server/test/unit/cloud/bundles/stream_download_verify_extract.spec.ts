@@ -286,6 +286,27 @@ describe('streamDownloadVerifyExtract', () => {
     })
   })
 
+  it('rejects a response without a body', async () => {
+    fetchStub.mockResolvedValue({
+      ok: true,
+      status: 204,
+      headers: { get: () => null },
+      body: null,
+    })
+
+    await expect(streamDownloadVerifyExtract({
+      url: 'https://cdn.cypress.io/studio/abc123.tar',
+      staging: path.join(tmp, 'staging'),
+      kind: 'studio',
+    })).rejects.toMatchObject({
+      name: 'BundleError',
+      stage: 'network',
+      message: 'studio bundle response has no readable body',
+    })
+
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+  })
+
   it('extracts the files, skips entries outside staging, and verifies every byte of the body', async () => {
     const pack = new Pack()
       .add(new WriteEntry({ path: 'server/index.js' }, 'module.exports = {}'))

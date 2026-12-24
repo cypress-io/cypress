@@ -486,7 +486,7 @@ export class ProtocolManager implements ProtocolManagerShape {
 
       const body = JSON.stringify(payload)
 
-      await fetch(routes.apiRoutes.captureProtocolErrors() as string, {
+      await fetch(routes.apiRoutes.captureProtocolErrors(), {
         // @ts-expect-error - this is supported
         agent: strictAgent,
         method: 'POST',
