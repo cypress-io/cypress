@@ -23,7 +23,7 @@ const defaultVariables = {
 describe('<DebugContainer />', () => {
   describe('offline', () => {
     it('shows offline message if offline', () => {
-      cy.mount(() => <DebugContainer online={false}/>)
+      cy.mount(() => <DebugContainer online={false} />)
 
       cy.contains('You have no internet connection').should('be.visible')
     })

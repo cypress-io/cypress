@@ -8,7 +8,7 @@ describe('<CreateCloudOrgModal />', () => {
       render (gql) {
         return (
           <div class="h-screen">
-            <CreateCloudOrgModal gql={gql}/>
+            <CreateCloudOrgModal gql={gql} />
           </div>
         )
       },

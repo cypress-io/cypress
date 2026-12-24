@@ -8,7 +8,7 @@ describe('<Config/>', { viewportWidth: 1200, viewportHeight: 1600 }, () => {
       render (gql) {
         return (
           <div class="p-12 resize-x overflow-auto">
-            <Config gql={gql}/>
+            <Config gql={gql} />
           </div>
         )
       },
@@ -39,7 +39,7 @@ describe('<Config/>', { viewportWidth: 1200, viewportHeight: 1600 }, () => {
       render (gql) {
         return (
           <div class="p-12 resize-x overflow-auto">
-            <Config gql={gql}/>
+            <Config gql={gql} />
           </div>
         )
       },

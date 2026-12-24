@@ -34,8 +34,8 @@ const makeDismissibleProps = () => {
 
 const alertRichTitle = () => <><span class="font-bold">Hello</span> world</>
 
-const prefixIcon = () => <CoffeeIcon data-cy="coffee-icon"/>
-const suffixIcon = () => <LoadingIcon data-cy="loading-icon" class="animate-spin"/>
+const prefixIcon = () => <CoffeeIcon data-cy="coffee-icon" />
+const suffixIcon = () => <LoadingIcon data-cy="loading-icon" class="animate-spin" />
 
 describe('<Alert />', () => {
   describe('title', () => {
@@ -132,7 +132,7 @@ describe('<Alert />', () => {
 
       cy.mount(() => (
         <div class="space-y-2 text-center p-4">
-          <Alert title="Alert" status="info" dismissible modelValue={modelValue.value} {...methods}/>
+          <Alert title="Alert" status="info" dismissible modelValue={modelValue.value} {...methods} />
         </div>
       ))
 
@@ -146,7 +146,7 @@ describe('<Alert />', () => {
 
       cy.mount(() => (
         <div class="space-y-2 text-center p-4">
-          <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods}/>
+          <Alert title="Alert" dismissible modelValue={modelValue.value} {...methods} />
         </div>
       ))
 
@@ -158,14 +158,14 @@ describe('<Alert />', () => {
     it('accepts a custom dismiss icon, via slot', () => {
       const { modelValue, methods } = makeDismissibleProps()
 
-      cy.mount(() => <Alert title="Alert" dismissible v-slots={{ suffixIcon }} modelValue={modelValue.value} {...methods}/>)
+      cy.mount(() => <Alert title="Alert" dismissible v-slots={{ suffixIcon }} modelValue={modelValue.value} {...methods} />)
     })
 
     it('can create a dismiss button via the suffixIcons slot props', () => {
       const { modelValue, methods } = makeDismissibleProps()
       const slots = {
         suffixIcon ({ onClick, ariaLabel }) {
-          return <CoffeeIcon onClick={onClick} aria-label={ariaLabel}/>
+          return <CoffeeIcon onClick={onClick} aria-label={ariaLabel} />
         },
       }
 
@@ -201,7 +201,7 @@ describe('<Alert />', () => {
     it('can be dismissed', () => {
       const { modelValue, methods } = makeDismissibleProps()
 
-      cy.mount(<Alert collapsible title={alertTitle} modelValue={modelValue.value} {...methods}/>)
+      cy.mount(<Alert collapsible title={alertTitle} modelValue={modelValue.value} {...methods} />)
       cy.get(alertBodySelector).should('not.exist')
       cy.get(alertHeaderSelector).click()
       cy.get(alertBodySelector).should('not.exist')

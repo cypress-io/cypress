@@ -6,7 +6,7 @@ describe('<DebugTestingProgress />', () => {
   it('renders as expected', () => {
     cy.mount(() => (
       <div class="p-4">
-        <DebugTestingProgress runId="123"/>
+        <DebugTestingProgress runId="123" />
       </div>
     ))
 
@@ -38,7 +38,7 @@ describe('<DebugTestingProgress />', () => {
 
     cy.mount(() => (
       <div class="p-4">
-        <DebugTestingProgress runId="123"/>
+        <DebugTestingProgress runId="123" />
       </div>
     ))
 

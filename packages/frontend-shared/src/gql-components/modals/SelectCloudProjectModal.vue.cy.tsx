@@ -26,7 +26,7 @@ describe('<SelectCloudProjectModal />', () => {
       render (gql) {
         return (
           <div class="h-screen">
-            <SelectCloudProjectModal utmMedium="test" utmContent="A" gql={gql}/>
+            <SelectCloudProjectModal utmMedium="test" utmContent="A" gql={gql} />
           </div>
         )
       },

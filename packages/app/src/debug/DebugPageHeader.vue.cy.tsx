@@ -29,7 +29,7 @@ describe('<DebugPageHeader />', {
       },
       render: (gqlVal) => {
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={2}/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={2} />
         )
       },
     })
@@ -68,7 +68,7 @@ describe('<DebugPageHeader />', {
       },
       render: (gqlVal) => {
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={0}/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={0} />
         )
       },
     })
@@ -92,7 +92,7 @@ describe('<DebugPageHeader />', {
         },
         render: (gqlVal) => {
           return (
-            <DebugPageHeader gql={gqlVal} commitsAhead={0}/>
+            <DebugPageHeader gql={gqlVal} commitsAhead={0} />
           )
         },
       })
@@ -105,7 +105,7 @@ describe('<DebugPageHeader />', {
     cy.mountFragment(DebugPageHeaderFragmentDoc, {
       render: (gqlVal) => {
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={1}/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={1} />
         )
       },
     })
@@ -126,7 +126,7 @@ describe('<DebugPageHeader />', {
         gqlVal.commitInfo.summary = longText
 
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={1} class="overflow-auto resize"/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={1} class="overflow-auto resize" />
         )
       },
     })
@@ -139,7 +139,7 @@ describe('<DebugPageHeader />', {
     cy.mountFragment(DebugPageHeaderFragmentDoc, {
       render: (gqlVal) => {
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={0}/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={0} />
         )
       },
     })
@@ -156,7 +156,7 @@ describe('<DebugPageHeader />', {
       },
       render: (gqlVal) => {
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={0}/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={0} />
         )
       },
     })
@@ -178,7 +178,7 @@ describe('<DebugPageHeader />', {
       },
       render: (gqlVal) => {
         return (
-          <DebugPageHeader gql={gqlVal} commitsAhead={0}/>
+          <DebugPageHeader gql={gqlVal} commitsAhead={0} />
         )
       },
     })

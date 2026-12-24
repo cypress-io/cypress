@@ -4,7 +4,7 @@ import type { ButtonVariants } from './Button.vue'
 import IconCoffee from '~icons/mdi/coffee'
 import { createRouter, createWebHistory } from 'vue-router'
 
-const prefixIcon = () => <IconCoffee data-cy="coffee-icon"/>
+const prefixIcon = () => <IconCoffee data-cy="coffee-icon" />
 
 describe('<Button />', { viewportWidth: 300, viewportHeight: 400 }, () => {
   it('playground', { viewportWidth: 300, viewportHeight: 800 }, () => {

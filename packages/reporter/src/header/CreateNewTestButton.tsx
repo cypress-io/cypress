@@ -14,7 +14,7 @@ export const CreateNewTestButton = ({ suiteId, dataCy }: { suiteId: string, data
   }, [suiteId])
 
   return (
-    <Button data-cy={dataCy} size='20' onClick={_launchStudio} variant='outline-dark' className={cs('launch-studio-button')} >
+    <Button data-cy={dataCy} size='20' onClick={_launchStudio} variant='outline-dark' className={cs('launch-studio-button')}>
       <IconActionAddMedium strokeColor='gray-500' />
       New Test
     </Button>

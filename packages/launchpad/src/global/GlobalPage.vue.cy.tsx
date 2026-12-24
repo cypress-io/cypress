@@ -12,7 +12,7 @@ describe('<GlobalPage />', { viewportHeight: 900, viewportWidth: 1200 }, () => {
     it('renders the empty state', () => {
       cy.mount(() => (
         <div>
-          <GlobalPage gql={{ gql: {} } as unknown as GlobalPageFragment}/>
+          <GlobalPage gql={{ gql: {} } as unknown as GlobalPageFragment} />
         </div>
       ))
 

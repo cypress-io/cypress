@@ -15,7 +15,7 @@ describe('InlineSpecListTree', () => {
 
     cy.mount(() => (
       <div class="bg-gray-1000">
-        <InlineSpecListTree specs={specProp.value}/>
+        <InlineSpecListTree specs={specProp.value} />
       </div>
     ))
 
@@ -57,7 +57,7 @@ describe('InlineSpecListTree', () => {
 
     cy.mount(() => (
       <div class="bg-gray-1000">
-        <InlineSpecListTree specs={specProp.value}/>
+        <InlineSpecListTree specs={specProp.value} />
       </div>
     ))
 
@@ -86,7 +86,7 @@ describe('InlineSpecListTree', () => {
 
     cy.mount(() => (
       <div class="bg-gray-1000">
-        <InlineSpecListTree specs={specProp.value}/>
+        <InlineSpecListTree specs={specProp.value} />
       </div>
     ))
 

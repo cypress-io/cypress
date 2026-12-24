@@ -11,7 +11,7 @@ describe('<Input/>', { viewportWidth: 400, viewportHeight: 80 }, () => {
     const textToType = 'My wonderful input text'
 
     // @ts-expect-error - vModel is v-model in Vue JSX, which the component props do not declare
-    cy.mount(() => <Input vModel={value.value} aria-label="status"/>)
+    cy.mount(() => <Input vModel={value.value} aria-label="status" />)
     cy.get('input').type(textToType, { delay: 0 })
 
     cy.should(() => {
@@ -42,7 +42,7 @@ describe('<Input/>', { viewportWidth: 400, viewportHeight: 80 }, () => {
     const value = ref('')
 
     // @ts-expect-error - vModel is v-model in Vue JSX, which the component props do not declare
-    cy.mount(() => <Input vModel={value.value} aria-label="status"/>)
+    cy.mount(() => <Input vModel={value.value} aria-label="status" />)
     cy.get('input').should('have.attr', 'autocomplete', 'off')
   })
 })

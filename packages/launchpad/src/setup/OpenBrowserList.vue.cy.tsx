@@ -16,7 +16,7 @@ describe('<OpenBrowserList />', () => {
     cy.mountFragment(OpenBrowserListFragmentDoc, {
       render: (gqlVal) => (
         <div class="border-current border resize overflow-auto">
-          <OpenBrowserList gql={gqlVal}/>
+          <OpenBrowserList gql={gqlVal} />
         </div>
       ),
     })
@@ -36,7 +36,7 @@ describe('<OpenBrowserList />', () => {
     cy.mountFragment(OpenBrowserListFragmentDoc, {
       render: (gqlVal) => (
         <div class="border-current border resize overflow-auto">
-          <OpenBrowserList gql={gqlVal}/>
+          <OpenBrowserList gql={gqlVal} />
         </div>
       ),
     })
