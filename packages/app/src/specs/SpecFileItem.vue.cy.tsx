@@ -30,7 +30,8 @@ describe('SpecFileItem', () => {
     cy.mount(() => (
       <div>
         <SpecFileItem fileName={specFileName} extension=".cy.tsx"></SpecFileItem>
-      </div>))
+      </div>
+    ))
 
     // We should be able to see at least the first 20 characters of the spec name
     // It should have a title attribute that is equal to the full file name

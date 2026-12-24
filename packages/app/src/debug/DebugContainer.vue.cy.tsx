@@ -267,12 +267,13 @@ describe('<DebugContainer />', () => {
             } as DebugRun
           }
         },
-        render: (gqlVal) =>
+        render: (gqlVal) => (
           <div class="h-[850px]">
             <DebugContainer
               gql={gqlVal}
             />
-          </div>,
+          </div>
+        ),
       })
 
       cy.findByTestId('debug-header').should('be.visible')

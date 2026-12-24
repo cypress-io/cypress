@@ -52,7 +52,8 @@ const mountSuccess = (viewer: TestCloudViewer = cloudViewer) => {
           gql={gqlVal}
           utmMedium="testing"
         />
-      </div>),
+      </div>
+    ),
   })
 }
 

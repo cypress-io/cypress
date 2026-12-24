@@ -123,7 +123,8 @@ describe('<Collapsible />', { viewportHeight: 450, viewportWidth: 350 }, () => {
                 class={open ? 'open' : 'not-open'}
               >
                 Inner Content
-              </div>),
+              </div>
+            ),
           }}
           />
         ))

@@ -80,7 +80,8 @@ describe('<SpecsListHeader />', { keystrokeDelay: 0 }, () => {
           onShowSpecPatternModal={onShowSpecPatternModal}
           resultCount={0}
         />
-      </div>))
+      </div>
+    ))
 
     cy.contains('button', 'View spec pattern')
     .click()

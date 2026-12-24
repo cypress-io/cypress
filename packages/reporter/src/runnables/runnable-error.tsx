@@ -22,10 +22,11 @@ export const RunnablesError = observer(({ error }: RunnablesErrorProps) => (
   <div className='error'>
     <h2>
       <WarningIcon /> {error.title}
-      {error.link &&
+      {error.link && (
         <a href={error.link} target='_blank' rel='noopener noreferrer'>
           <QuestionMarkIcon />
-        </a>}
+        </a>
+      )}
     </h2>
     {error.callout && <pre>{error.callout}</pre>}
     {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it renders Cypress's own error messages, which embed HTML */}

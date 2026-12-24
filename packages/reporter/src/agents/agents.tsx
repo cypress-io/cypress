@@ -66,7 +66,8 @@ const Agents: React.FC<AgentsProps> = observer(({ model }: AgentsProps) => {
           </li>
         </ul>
       </div>
-    </div>)
+    </div>
+  )
 })
 
 Agents.displayName = 'Agents'

@@ -45,23 +45,25 @@ const StateIcon: React.FC<Props> = observer((props: Props) => {
   if (state === 'processing') {
     return (
       iconSize === '8' ?
-        <IconStatusQueuedSimple {...rest} size='8' strokeColor='gray-700' /> :
+        <IconStatusQueuedSimple {...rest} size='8' strokeColor='gray-700' /> : (
         <IconStatusQueuedOutline
           {...rest}
           size={iconSize || '16'}
           strokeColor="gray-700"
         />
+      )
     )
   }
 
   return (
     iconSize === '8' ?
-      <IconStatusQueuedSimple {...rest} size='8' strokeColor='gray-700' /> :
+      <IconStatusQueuedSimple {...rest} size='8' strokeColor='gray-700' /> : (
       <IconStatusQueuedOutline
         {...rest}
         size={iconSize || '16'}
         strokeColor="gray-700"
       />
+    )
   )
 })
 
