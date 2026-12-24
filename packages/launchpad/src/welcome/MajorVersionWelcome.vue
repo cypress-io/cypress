@@ -27,7 +27,6 @@
             class="p-[16px]"
             data-cy="release-highlights"
           >
-            <!-- eslint-disable vue/multiline-html-element-content-newline -- a line break before a closing link tag would add a space before the period -->
             <h1 class="font-medium text-center mb-[8px] tracking-tighter text-[22px] leading-snug text-gray-1000">
               What's New in Cypress
             </h1>
@@ -99,6 +98,7 @@
               <br>
               Read about the v15.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/changelog#15-0-0">
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 changelog</ExternalLink>.
             </p>
             <br>
@@ -119,6 +119,7 @@
               <br>
               Read about the v14.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/cypress-14-release">
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 blog post</ExternalLink>.
             </p>
             <br>
@@ -141,6 +142,7 @@
               <br>
               Read about the v13.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/cypress-13-release">
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 blog post</ExternalLink>.
             </p>
             <br>
@@ -165,6 +167,7 @@
               <br>
               Read about the v12.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/cypress-12-release">
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 blog post</ExternalLink>.
             </p>
             <br>

@@ -20,11 +20,11 @@
         </span>
       </div>
     </template>
-    <!-- eslint-disable vue/no-v-html -- raw SVG from a third-party component framework definition's `icon` option -->
     <template
       v-if="value"
       #input-prefix="{ value: itemValue }"
     >
+      <!-- eslint-disable vue/no-v-html -- raw SVG from a third-party component framework definition's `icon` option -->
       <component
         :is="FrameworkBundlerLogos[itemValue?.type]"
         v-if="!itemValue?.icon"
@@ -35,6 +35,7 @@
         class="h-[16px] w-[16px]"
         v-html="itemValue.icon"
       />
+      <!-- eslint-enable vue/no-v-html -->
     </template>
 
     <template #selected>
@@ -61,6 +62,7 @@
       >(detected)</span>
     </template>
     <template #item-prefix="{ value: itemValue }">
+      <!-- eslint-disable vue/no-v-html -- raw SVG from a third-party component framework definition's `icon` option -->
       <component
         :is="FrameworkBundlerLogos[itemValue?.type]"
         v-if="!itemValue?.icon"
@@ -71,8 +73,8 @@
         class="h-[16px] w-[16px]"
         v-html="itemValue.icon"
       />
+      <!-- eslint-enable vue/no-v-html -->
     </template>
-    <!-- eslint-enable vue/no-v-html -->
     <template
       v-if="selectorType === 'framework'"
       #footer

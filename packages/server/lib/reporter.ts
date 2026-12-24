@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- the reporter prints test results to the terminal */
 import _ from 'lodash'
 import path from 'path'
 import { stackUtils } from '@packages/errors'
@@ -424,6 +423,7 @@ export class Reporter {
             mochaColor(durationColor, ' (%dms)')
 
           // Log: `✓ test title (300ms)` when a test passes
+          // eslint-disable-next-line no-console -- the reporter prints results to the terminal
           console.log(fmt, test.title, test.duration)
         } else {
           // If there have been no retries and experimental retries is configured,
@@ -437,6 +437,7 @@ export class Reporter {
               mochaColor(lastTestStatus.overallStatusColor, `  ${lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
 
             // or Log: `✓(Attempt 3 of 3) test title` when the overall outerStatus of a test has passed
+            // eslint-disable-next-line no-console -- the reporter prints results to the terminal
             console.log(fmt, test.title)
           }
 
@@ -451,6 +452,7 @@ export class Reporter {
           // Log: ✓`test title` when the overall outerStatus of a test has passed
           // OR
           // Log: ✖`test title` when the overall outerStatus of a test has failed
+          // eslint-disable-next-line no-console -- the reporter prints results to the terminal
           console.log(finalMessaging, test.title, test.duration)
         }
       }
@@ -479,6 +481,7 @@ export class Reporter {
             mochaColor(lastTestStatus.overallStatusColor, `  ${lastTestStatus.overallStatusSymbol}${buildAttemptMessage(attempts, (test.retries ?? 0) + 1)}`)
 
           // Log: `✖(Attempt 3 of 3) test title (300ms)` when a test fails and none of the retries have passed
+          // eslint-disable-next-line no-console -- the reporter prints results to the terminal
           console.log(fmt, test.title)
         }
 
@@ -491,6 +494,7 @@ export class Reporter {
           mochaColor(durationColor, ' (%dms)')
 
         // Log: ✖`test title` when the overall outerStatus of a test has failed
+        // eslint-disable-next-line no-console -- the reporter prints results to the terminal
         console.log(finalMessaging, test.title, test.duration)
       }
 
@@ -608,6 +612,7 @@ export class Reporter {
     // Log: `✓(Attempt 1 of 2) test title` when a test attempt passes with experimentalRetries configured.
     // OR
     // Log: `✖(Attempt 1 of 2) test title` when a test attempt fails with experimentalRetries configured.
+    // eslint-disable-next-line no-console -- the reporter prints results to the terminal
     return console.log(`${padding}${mochaSymbolToDisplay}${attemptMessage} ${test.title}`)
   }
 

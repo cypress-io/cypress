@@ -1,4 +1,3 @@
-/* eslint-disable no-console -- the timings are the output of the performance test */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest'
 import cp from 'child_process'
 import Debug from 'debug'
@@ -962,6 +961,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
         debug(`Done in ${Math.round((Number(new Date()) / 1000) - start)}s`)
         process.stdout.write('Note: All times are in milliseconds.\n')
 
+        // eslint-disable-next-line no-console -- the timings are the output of the performance test
         console.table(testCases)
       })
     })
@@ -979,6 +979,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
     afterAll(() => {
       const testCases = [mitmCase, proxyDisabledCase, proxyDisabledNoH2Case]
 
+      // eslint-disable-next-line no-console -- the timings are the output of the performance test
       console.table(testCases)
     })
 
