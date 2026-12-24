@@ -2,7 +2,10 @@ import nock from 'nock'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import pkg from '@packages/root'
 
-import type { CreateInstanceRequestBody, CreateInstanceResponse } from '../../../../lib/cloud/api/create_instance'
+import type {
+  PostRunInstanceRequest_v2Type as CreateInstanceRequestBody,
+  PostRunInstanceResponse_v2 as CreateInstanceResponse,
+} from '../../../../lib/validations/cloudValidations'
 import { createInstance as axiosCreateInstance } from '../../../../lib/cloud/api/create_instance'
 import api from '../../../../lib/cloud/api'
 
@@ -119,6 +122,7 @@ describe('API createInstance', () => {
 
             expect(thrown, 'should have thrown here').not.toBeUndefined()
 
+            // Safe because the loop throws, failing the test, if `thrown` has no `errors` to iterate
             for (const error of (thrown as AggregateError).errors) {
               expect(error.message).toBe(`timeout of ${timeout}ms exceeded`)
               expect(error.isApiError).toBe(true)
@@ -136,6 +140,7 @@ describe('API createInstance', () => {
             }
 
             expect(thrown).not.toBeUndefined()
+            // Safe because the assertion above rules out undefined, and this one fails if `isApiError` is missing
             expect((thrown as Error & { isApiError?: boolean }).isApiError).toBe(true)
           })
         }
