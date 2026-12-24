@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
+import type { Protocol } from 'devtools-protocol'
 import type { ProtocolManagerShape } from '@packages/types'
 import { REPORTER_FRAME_NAME, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER, SPEC_FRAME_NAME_IDENTIFIER, SPEC_BRIDGE_FRAME_NAME_IDENTIFIER } from '@packages/types'
 import { CdpAutomation } from '../../../lib/browsers/cdp-protocol/cdp_automation'
@@ -107,6 +108,19 @@ const createStub = (defaultImpl?: Impl): Stub => {
   }
 
   return Object.assign(stub, { withArgs })
+}
+
+const createFrame = (frame: Pick<Protocol.Page.Frame, 'id' | 'name' | 'url'>): Protocol.Page.Frame => {
+  return {
+    loaderId: '1347F4E3F334629CB28C64CB07E987E7',
+    domainAndRegistry: '',
+    securityOrigin: 'http://localhost:3500',
+    mimeType: 'text/html',
+    secureContextType: 'SecureLocalhost',
+    crossOriginIsolatedContextType: 'NotIsolated',
+    gatedAPIFeatures: [],
+    ...frame,
+  }
 }
 
 describe('lib/browsers/cdp_automation', () => {
@@ -1347,14 +1361,14 @@ describe('lib/browsers/cdp_automation', () => {
       it('matches the top-level AUT child frame', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut-outer',
                 name: 'Your project: foobar',
                 url: 'http://localhost:3500/',
-              },
+              }),
             },
           ],
         }
@@ -1368,21 +1382,21 @@ describe('lib/browsers/cdp_automation', () => {
 
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut-outer',
                 name: 'Your project: outer',
                 url: 'http://localhost:3000/__/',
-              },
+              }),
               childFrames: [
                 {
-                  frame: {
+                  frame: createFrame({
                     id: 'aut-inner',
                     name: 'Your project: inner',
                     url: 'http://localhost:3500/',
-                  },
+                  }),
                 },
               ],
             },
@@ -1396,21 +1410,21 @@ describe('lib/browsers/cdp_automation', () => {
       it('keeps matching the AUT frame after the AUT overwrites window.name', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'reporter',
                 name: REPORTER_FRAME_NAME,
                 url: 'about:blank',
-              },
+              }),
             },
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut',
                 name: 'Your project: foobar',
                 url: 'about:blank',
-              },
+              }),
             },
           ],
         }
@@ -1419,21 +1433,21 @@ describe('lib/browsers/cdp_automation', () => {
 
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'reporter',
                 name: REPORTER_FRAME_NAME,
                 url: 'about:blank',
-              },
+              }),
             },
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut',
                 name: 'application-window-123',
                 url: 'http://localhost:3500/',
-              },
+              }),
             },
           ],
         }
@@ -1445,14 +1459,14 @@ describe('lib/browsers/cdp_automation', () => {
       it('stops matching the remembered AUT frame once it detaches', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut',
                 name: 'Your project: foobar',
                 url: 'about:blank',
-              },
+              }),
             },
           ],
         }
@@ -1461,7 +1475,7 @@ describe('lib/browsers/cdp_automation', () => {
 
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [],
         }
 
@@ -1473,14 +1487,14 @@ describe('lib/browsers/cdp_automation', () => {
       it('notifies subscribers with the committed URL for AUT frame navigations only', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut-outer',
                 name: 'Your project: foobar',
                 url: 'http://localhost:3500/',
-              },
+              }),
             },
           ],
         }

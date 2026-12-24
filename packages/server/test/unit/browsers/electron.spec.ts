@@ -12,7 +12,9 @@ import * as plugins from '../../../lib/plugins'
 import * as Windows from '../../../lib/gui/windows'
 import electron from '../../../lib/browsers/electron'
 import * as savedState from '../../../lib/saved_state'
-import type { BrowserLaunchOpts } from '@packages/types'
+import type { BrowserLaunchOpts, RunModeVideoApi } from '@packages/types'
+import { CDPSocketServer } from '@packages/socket'
+import type { BrowserWindow } from 'electron'
 import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
 vi.mock('../../../lib/automation/commands/remote_aut_script', async (importOriginal) => {
@@ -69,6 +71,29 @@ const yieldTo = (mock: Mock, ...expected: unknown[]) => {
 // invokes the first callback argument it is called with
 const callsCallbackWith = (...callbackArgs: unknown[]) => {
   return (...args: unknown[]) => findCallback(args)(...callbackArgs)
+}
+
+const createCdpSocketServer = () => {
+  const cdpSocketServer = new CDPSocketServer({ isTrustedOrigin: () => true })
+
+  vi.spyOn(cdpSocketServer, 'attachCDPClient').mockResolvedValue(undefined)
+
+  return cdpSocketServer
+}
+
+const openNewWindow = ({ onNewWindow }: Windows.WindowOptions, parent: BrowserWindow, url: string) => {
+  if (!onNewWindow) {
+    throw new Error('The window options have no onNewWindow')
+  }
+
+  return onNewWindow.call(parent, {
+    url,
+    frameName: '',
+    features: '',
+    disposition: 'foreground-tab',
+    referrer: { url: '', policy: 'strict-origin-when-cross-origin' },
+    postBody: undefined,
+  })
 }
 
 describe('lib/browsers/electron', () => {
@@ -150,7 +175,7 @@ describe('lib/browsers/electron', () => {
       },
     })
 
-    vi.spyOn(Windows, 'installExtension').mockReturnValue(undefined)
+    vi.spyOn(Windows, 'installExtension').mockResolvedValue(undefined)
     vi.spyOn(Windows, 'removeAllExtensions').mockReturnValue(undefined)
     vi.spyOn(electronApp, 'getRemoteDebuggingPort').mockResolvedValue('1234')
     vi.spyOn(utils, 'initializeCDP').mockResolvedValue(undefined)
@@ -537,7 +562,7 @@ describe('lib/browsers/electron', () => {
 
     it('sets menu.set whether or not its in headless mode', () => {
       // @ts-expect-error - partial electron options
-      return electron._launch(win, url, automation, { show: true, onError: () => {} }, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, { show: true, onError: () => {} }, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(menu.set, { withInternalDevTools: true })
       }).then(() => {
@@ -551,19 +576,19 @@ describe('lib/browsers/electron', () => {
     })
 
     it('sets user agent if options.userAgent', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expect(electron._setUserAgent).not.toHaveBeenCalled()
       }).then(() => {
         // @ts-expect-error - partial electron options
-        return electron._launch(win, url, automation, { userAgent: 'foo', onError: () => {} }, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, { userAgent: 'foo', onError: () => {} }, undefined, undefined, createCdpSocketServer())
       }).then(() => {
         expectCalledWith(electron._setUserAgent, win.webContents, 'foo')
       })
     })
 
     it('sets proxy if options.proxyServer', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expect(electron._setProxy).not.toHaveBeenCalled()
       }).then(() => {
@@ -572,21 +597,21 @@ describe('lib/browsers/electron', () => {
           proxyServer: 'foo',
           proxyBypassList: '<-loopback>,example.com',
           onError: () => {},
-        }, undefined, undefined, { attachCDPClient: vi.fn() })
+        }, undefined, undefined, createCdpSocketServer())
       }).then(() => {
         expectCalledWith(electron._setProxy, win.webContents, 'foo', '<-loopback>,example.com')
       })
     })
 
     it('calls win.loadURL with url', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(win.loadURL, url)
       })
     })
 
     it('resolves with win', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then((result) => {
         expect(result).toBe(win)
       })
@@ -594,7 +619,7 @@ describe('lib/browsers/electron', () => {
 
     // https://github.com/cypress-io/cypress/issues/2118
     it('prevents the default beforeunload prompt on will-prevent-unload so navigation is not blocked', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         const call = win.webContents.on.mock.calls.find((c) => c[0] === 'will-prevent-unload')
 
@@ -626,7 +651,7 @@ describe('lib/browsers/electron', () => {
       options.downloadsFolder = 'downloads'
       vi.spyOn(automation, 'push').mockImplementation(() => undefined)
 
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(automation.push, 'create:download', {
           id: '1',
@@ -655,7 +680,7 @@ describe('lib/browsers/electron', () => {
       options.downloadsFolder = 'downloads'
       vi.spyOn(automation, 'push').mockImplementation(() => undefined)
 
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(automation.push, 'complete:download', {
           id: '1',
@@ -681,7 +706,7 @@ describe('lib/browsers/electron', () => {
       options.downloadsFolder = 'downloads'
       vi.spyOn(automation, 'push').mockImplementation(() => undefined)
 
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(automation.push, 'canceled:download', {
           id: '1',
@@ -692,7 +717,7 @@ describe('lib/browsers/electron', () => {
     it('sets download behavior', () => {
       options.downloadsFolder = 'downloads'
 
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(pageCriClient.send, 'Page.setDownloadBehavior', {
           behavior: 'allow',
@@ -702,14 +727,14 @@ describe('lib/browsers/electron', () => {
     })
 
     it('handles download links via cdp', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expectCalledWith(utils.initializeCDP, pageCriClient, automation, false)
       })
     })
 
     it('expects the browser to be reset', () => {
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expect(win.webContents.session.clearStorageData).toHaveBeenCalledWith({
           storages: ['cookies', 'indexdb', 'localstorage', 'shadercache', 'serviceworkers', 'cachestorage'],
@@ -723,13 +748,18 @@ describe('lib/browsers/electron', () => {
 
     it('expects the video to be fully enabled if specified in the config', async () => {
       const mockWriteVideoFrame = vi.fn()
-      const mockVideoApi = {
+      const mockVideoApi: RunModeVideoApi = {
+        onError: vi.fn(),
+        videoName: '/project/cypress/videos/login.cy.ts.mp4',
+        compressedVideoName: '/project/cypress/videos/login.cy.ts-compressed.mp4',
+        useVideoController: vi.fn(),
+        onProjectCaptureVideoFrames: vi.fn(),
         useFfmpegVideoController: vi.fn().mockResolvedValue({
           writeVideoFrame: mockWriteVideoFrame,
         }),
       }
 
-      await electron._launch(win, url, automation, options, mockVideoApi, undefined, { attachCDPClient: vi.fn() })
+      await electron._launch(win, url, automation, options, mockVideoApi, undefined, createCdpSocketServer())
 
       expectCalledWith(mockVideoApi.useFfmpegVideoController, { flushFrames: expect.any(Function) })
       expectCalledWith(pageCriClient.on, 'Page.screencastFrame', expect.any(Function))
@@ -739,7 +769,7 @@ describe('lib/browsers/electron', () => {
     it('starts the screencast but does not capture the frames if video is not enabled but the app is in run mode', async () => {
       options.isTextTerminal = true
 
-      await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
       expectNotCalledWith(pageCriClient.on, 'Page.screencastFrame', expect.any(Function))
       expectCalledWith(pageCriClient.send, 'Page.startScreencast', {
@@ -750,7 +780,7 @@ describe('lib/browsers/electron', () => {
     })
 
     it('does not start the screencast if video is not enabled and the app is not in run mode', async () => {
-      await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
       expectNotCalledWith(pageCriClient.on, 'Page.screencastFrame', expect.any(Function))
       expectNotCalledWith(pageCriClient.send, 'Page.startScreencast', anyArg)
@@ -759,7 +789,7 @@ describe('lib/browsers/electron', () => {
     it('registers onRequest automation middleware and calls show when requesting to be focused', () => {
       vi.spyOn(automation, 'use')
 
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(() => {
         expect(automation.use).toHaveBeenCalled()
         expect(automation.use.mock.lastCall[0].onRequest).toBeTypeOf('function')
@@ -774,7 +804,7 @@ describe('lib/browsers/electron', () => {
       vi.spyOn(automation, 'use')
       options.browser.isHeadless = true
 
-      await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
       automation.use.mock.lastCall[0].onRequest('focus:browser:window')
 
@@ -784,7 +814,7 @@ describe('lib/browsers/electron', () => {
     it('registers onRequest automation middleware and calls destroy when requesting to close the browser tabs', () => {
       vi.spyOn(automation, 'use')
 
-      return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+      return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
       .then(async () => {
         expect(automation.use).toHaveBeenCalled()
         expect(automation.use.mock.lastCall[0].onRequest).toBeTypeOf('function')
@@ -820,7 +850,7 @@ describe('lib/browsers/electron', () => {
       })
 
       it('sends Fetch.enable only for Document ResourceType', async () => {
-        await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
         expectCalledWith(pageCriClient.send, 'Fetch.enable', {
           patterns: [{
@@ -844,7 +874,7 @@ describe('lib/browsers/electron', () => {
           ...options,
           useBrowserNetworkInterception: true,
           onPageCriClientReady,
-        }, undefined, undefined, { attachCDPClient: vi.fn() })
+        }, undefined, undefined, createCdpSocketServer())
 
         expect(onPageCriClientReady).not.toHaveBeenCalled()
 
@@ -858,7 +888,7 @@ describe('lib/browsers/electron', () => {
       })
 
       it('does not add header when not a document', async () => {
-        await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
         yieldTo(pageCriClient.on, 'Fetch.requestPaused')({
           requestId: '1234',
@@ -869,7 +899,7 @@ describe('lib/browsers/electron', () => {
       })
 
       it('does not add header when it is a spec frame request', async () => {
-        await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
         yieldTo(pageCriClient.on, 'Page.frameAttached')()
 
@@ -888,7 +918,7 @@ describe('lib/browsers/electron', () => {
       })
 
       it('appends X-Cypress-Is-AUT-Frame header to AUT iframe request', async () => {
-        await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
         yieldTo(pageCriClient.on, 'Page.frameAttached')()
 
@@ -920,7 +950,7 @@ describe('lib/browsers/electron', () => {
       })
 
       it('gets frame tree on Page.frameAttached', async () => {
-        await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
         yieldTo(pageCriClient.on, 'Page.frameAttached')()
 
@@ -928,7 +958,7 @@ describe('lib/browsers/electron', () => {
       })
 
       it('gets frame tree on Page.frameDetached', async () => {
-        await electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
 
         yieldTo(pageCriClient.on, 'Page.frameDetached')()
 
@@ -940,7 +970,7 @@ describe('lib/browsers/electron', () => {
 
         pageCriClient.clone.mockResolvedValue(mockCurrentlyAttachedProtocolTarget)
 
-        await electron._launch(win, url, automation, options, undefined, protocolManager, { attachCDPClient: vi.fn() })
+        await electron._launch(win, url, automation, options, undefined, protocolManager, createCdpSocketServer())
 
         expectCalledWith(protocolManager.connectToBrowser, mockCurrentlyAttachedProtocolTarget)
       })
@@ -959,7 +989,7 @@ describe('lib/browsers/electron', () => {
       it('does not attempt to replace the user agent', () => {
         options.experimentalModifyObstructiveThirdPartyCode = false
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           expect(win.webContents.session.setUserAgent).not.toHaveBeenCalled()
           expectNotCalledWith(pageCriClient.send, 'Network.setUserAgentOverride', {
@@ -979,7 +1009,7 @@ describe('lib/browsers/electron', () => {
         options.experimentalModifyObstructiveThirdPartyCode = false
         options.userAgent = 'foobar'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           expectCalledWith(win.webContents.session.setUserAgent, 'foobar')
           expectNotCalledWith(win.webContents.session.setUserAgent, 'barbaz')
@@ -992,7 +1022,7 @@ describe('lib/browsers/electron', () => {
       it('versioned cypress', () => {
         userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Cypress/10.0.3 Chrome/100.0.4896.75 Electron/18.0.4 Safari/537.36'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.75 Safari/537.36'
 
@@ -1006,7 +1036,7 @@ describe('lib/browsers/electron', () => {
       it('development cypress', () => {
         userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Cypress/0.0.0-development Chrome/100.0.4896.75 Electron/18.0.4 Safari/537.36'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.75 Safari/537.36'
 
@@ -1020,7 +1050,7 @@ describe('lib/browsers/electron', () => {
       it('older Windows user agent', () => {
         userAgent = 'Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) electron/1.0.0 Chrome/53.0.2785.113 Electron/1.4.3 Safari/537.36'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/53.0.2785.113 Safari/537.36'
 
@@ -1034,7 +1064,7 @@ describe('lib/browsers/electron', () => {
       it('newer Windows user agent', () => {
         userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Teams/1.5.00.4689 Chrome/85.0.4183.121 Electron/10.4.7 Safari/537.36'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Teams/1.5.00.4689 Chrome/85.0.4183.121 Safari/537.36'
 
@@ -1048,7 +1078,7 @@ describe('lib/browsers/electron', () => {
       it('Linux user agent', () => {
         userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Typora/0.9.93 Chrome/83.0.4103.119 Electron/9.0.5 Safari/E7FBAF'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Typora/0.9.93 Chrome/83.0.4103.119 Safari/E7FBAF'
 
@@ -1063,7 +1093,7 @@ describe('lib/browsers/electron', () => {
         // this user agent containing Cypress was actually a common UA found on a website for Electron purposes...
         userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Cypress/8.3.0 Chrome/91.0.4472.124 Electron/13.1.7 Safari/537.36'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
 
@@ -1077,7 +1107,7 @@ describe('lib/browsers/electron', () => {
       it('newer MacOS user agent', () => {
         userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.75 Safari/537.36'
 
-        return electron._launch(win, url, automation, options, undefined, undefined, { attachCDPClient: vi.fn() })
+        return electron._launch(win, url, automation, options, undefined, undefined, createCdpSocketServer())
         .then(() => {
           const expectedUA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.75 Safari/537.36'
 
@@ -1192,7 +1222,7 @@ describe('lib/browsers/electron', () => {
 
       vi.spyOn(menu, 'set').mockImplementation(() => undefined)
       vi.spyOn(electron, '_setProxy').mockResolvedValue(undefined)
-      vi.spyOn(electron, '_launch').mockResolvedValue(undefined)
+      vi.spyOn(electron, '_launch').mockResolvedValue(newWin)
 
       vi.spyOn(Windows, 'create').mockReturnValue(newWin)
     })
@@ -1298,16 +1328,16 @@ describe('lib/browsers/electron', () => {
     })
 
     it('.onFocus', () => {
-      const headlessOpts = electron._defaultOptions('/foo', state, { browser: { isHeadless: false } }, undefined, undefined, { attachCDPClient: vi.fn() })
+      const headlessOpts = electron._defaultOptions('/foo', state, { ...options, browser: { isHeadless: false } }, automation)
 
-      headlessOpts.onFocus()
+      headlessOpts.onFocus!()
       expectCalledWith(menu.set, { withInternalDevTools: true })
 
       vi.mocked(menu.set).mockClear()
 
-      const headedOpts = electron._defaultOptions('/foo', state, { browser: { isHeadless: true } }, undefined, undefined, { attachCDPClient: vi.fn() })
+      const headedOpts = electron._defaultOptions('/foo', state, { ...options, browser: { isHeadless: true } }, automation)
 
-      headedOpts.onFocus()
+      headedOpts.onFocus!()
 
       expect(menu.set).not.toHaveBeenCalled()
     })
@@ -1320,11 +1350,11 @@ describe('lib/browsers/electron', () => {
       it('passes along url, parent window and options', () => {
         const opts = electron._defaultOptions(options.projectRoot, state, options, automation)
 
-        const parentWindow = {
+        const parentWindow: any = {
           on: vi.fn(),
         }
 
-        opts.onNewWindow.call(parentWindow, { url: url })
+        openNewWindow(opts, parentWindow, url)
 
         expectCalledWith(electron._launchChild, url, parentWindow, options.projectRoot, state, options, automation)
       })
@@ -1350,7 +1380,7 @@ describe('lib/browsers/electron', () => {
           // @ts-expect-error - browser passed by name instead of a Browser object
           return electron.open('electron', url, opts, automation)
         }).then((instance) => {
-          return opts.onNewWindow.call(win, {}, url)
+          return openNewWindow(opts, win, url)
           .then(() => {
             expect(instance.allPids).toStrictEqual([ELECTRON_PID, NEW_WINDOW_PID])
           })
@@ -1442,7 +1472,7 @@ describe('lib/browsers/electron', () => {
     it('passes along web security', async () => {
       await launchChild({ ...options, chromeWebSecurity: false })
 
-      expect(childOptions().chromeWebSecurity).toBe(false)
+      expect(childOptions()).toHaveProperty('chromeWebSecurity', false)
     })
 
     it('sets menu with dev tools on creation', async () => {
@@ -1456,7 +1486,7 @@ describe('lib/browsers/electron', () => {
       await launchChild()
 
       vi.mocked(menu.set).mockClear()
-      childOptions().onFocus()
+      childOptions().onFocus!()
 
       expect(menu.set).toHaveBeenCalledOnce()
       expectCalledWith(menu.set, { withInternalDevTools: true })
@@ -1466,7 +1496,7 @@ describe('lib/browsers/electron', () => {
       const openChild = () => {
         const opts = electron._defaultOptions(options.projectRoot, state, options, automation)
 
-        return opts.onNewWindow.call(parentWin, { url: 'https://child.example.com' })
+        return openNewWindow(opts, parentWin, 'https://child.example.com')
       }
 
       // Electron rejects a failed load with this message, errno and code
@@ -1530,7 +1560,7 @@ describe('lib/browsers/electron', () => {
 
         vi.mocked(Windows.create).mockReturnValue(grandchildWin as any)
 
-        await childOptions().onNewWindow.call(childWin, { url: 'https://grandchild.example.com' })
+        await openNewWindow(childOptions(), childWin, 'https://grandchild.example.com')
 
         expect(Windows.create).toHaveBeenCalledTimes(2)
         expect(childOptions().x).toBe(204)
