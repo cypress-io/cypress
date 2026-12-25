@@ -604,8 +604,7 @@ describe('experimental driver: command log snapshots', () => {
       expect(markupOf(doc)).to.include('<span>before</span>')
     })
 
-    // a signal on the page to wait for would itself be a change, which refreshes the copy
-    // eslint-disable-next-line cypress/no-unnecessary-waiting
+    // eslint-disable-next-line cypress/no-unnecessary-waiting -- a signal on the page to wait for would itself be a change, which refreshes the copy
     cy.wait(1500)
     cy.then(() => takeSnapshot()).then(fetchSnapshot).then((doc) => {
       expect(markupOf(doc)).to.include('<span>after</span>')

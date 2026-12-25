@@ -159,8 +159,7 @@ describe('lib/snapshot', () => {
       })
     })
 
-    // Loops and systemTests.it can generate repeated titles that lint never sees
-    // eslint-disable-next-line mocha/no-identical-title
+    // eslint-disable-next-line mocha/no-identical-title -- loops and systemTests.it can generate repeated titles that lint never sees
     it('stores a run summary', () => {
       withEnv({ CI: '1', SNAPSHOT_UPDATE: undefined }, () => {
         expect(() => snapshot(runSummary))

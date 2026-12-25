@@ -26,14 +26,14 @@ const Header: React.FC<ReporterHeaderProps> = observer(({ appState, events = def
 
   return (
     <header>
-      <div className='spec-container'>
-        <Tooltip placement='bottom' title={<p>{appState.isSpecsListOpen ? 'Collapse' : 'Expand'} Specs List <span className='kbd'>F</span></p>} wrapperClassName='toggle-specs-wrapper' className='cy-tooltip'>
+      <div className="spec-container">
+        <Tooltip placement="bottom" title={<p>{appState.isSpecsListOpen ? 'Collapse' : 'Expand'} Specs List <span className="kbd">F</span></p>} wrapperClassName="toggle-specs-wrapper" className="cy-tooltip">
           <div>
             <Button
-              data-cy='toggle-specs-button'
-              size='32'
-              className='toggle-specs-button'
-              variant='outline-dark'
+              data-cy="toggle-specs-button"
+              size="32"
+              className="toggle-specs-button"
+              variant="outline-dark"
               aria-controls="reporter-inline-specs-list"
               aria-expanded={appState.isSpecsListOpen}
               onClick={() => {
@@ -50,7 +50,7 @@ const Header: React.FC<ReporterHeaderProps> = observer(({ appState, events = def
         {spec && <RunnableHeader spec={spec} statsStore={statsStore} runnablesStore={runnablesStore} />}
       </div>
       {!isStudioSingleTest && (
-        <div className='statsAndControls'>
+        <div className="statsAndControls">
           <Stats stats={statsStore} />
           <Controls appState={appState} />
         </div>

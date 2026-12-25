@@ -32,7 +32,7 @@
       </template>
     </Select>
   </div>
-  <!-- eslint-disable vue/multiline-html-element-content-newline -->
+  <!-- eslint-disable vue/multiline-html-element-content-newline -- line breaks inside the paragraph would add spaces around its text -->
   <p
     class="mt-[8px] max-w-[400px] text-sm text-gray-600"
     data-cy="launch-editor-hint"

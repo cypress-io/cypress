@@ -7,7 +7,7 @@
     message="Cannot connect to Cypress Cloud"
     @button-click="emit('reExecuteRunsQuery')"
   >
-    <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
+    <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -- line breaks inside the link would add spaces around its text -->
     The request times out when trying to retrieve the recorded runs from Cypress Cloud. Please refresh the page to try again and visit our <ExternalLink href="https://www.cypressstatus.com/">Support page</ExternalLink> if this behavior continues.
   </RunsError>
   <RunsError

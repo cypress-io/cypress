@@ -30,7 +30,7 @@ export const baseConfig: Cypress.ConfigOptions = {
     setupNodeEvents: (on, config) => {
       on('task', {
         log (message) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the `log` task prints to the terminal
           console.log(message)
 
           return null

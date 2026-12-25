@@ -25,7 +25,7 @@
           class="font-normal p-[24px] text-gray-700"
         >
           <template v-if="!viewer && !error">
-            <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -->
+            <!-- eslint-disable-next-line vue/singleline-html-element-content-newline -- line breaks inside the link would add spaces around its text -->
             Logging in gives you access to <ExternalLink :href="cloudIntroductionUrl">Cypress Cloud</ExternalLink>. You can set up projects to be recorded and see test data from your project.
           </template>
           <template v-else-if="viewer">

@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- prints the `cypress run` output to the terminal */
 import _ from 'lodash'
 import logSymbols from 'log-symbols'
 import chalk from 'chalk'

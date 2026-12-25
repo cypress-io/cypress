@@ -6,7 +6,7 @@ import path from 'path'
 import { resolveDevelopmentCloudWorkspaceUrl } from '../../config/src/developmentCloudWorkspaceUrl'
 
 const log = (message: string) => {
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the script's progress is meant for the terminal
   console.log(message)
 }
 

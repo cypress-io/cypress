@@ -2,8 +2,10 @@ import js from '@eslint/js'
 import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint'
 
+import * as eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
 import cy from 'eslint-plugin-cypress'
 import chaiFriendly from 'eslint-plugin-chai-friendly'
+import promise from 'eslint-plugin-promise'
 
 import globals from 'globals'
 import vue from 'eslint-plugin-vue'
@@ -102,7 +104,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/operator-linebreak': 'off',
       '@stylistic/quote-props': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-quotes': 'off',
     },
   },
 
@@ -126,6 +127,28 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     files: testFiles,
     rules: {
       '@cypress/dev/skip-comment': 'error',
+    },
+  },
+
+  {
+    plugins: {
+      '@eslint-community/eslint-comments': eslintComments,
+    },
+    rules: {
+      // An `eslint-enable` only closes a disable that already gave its reason
+      '@eslint-community/eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
+    },
+  },
+
+  // The plugin's `recommended` preset stays off: `promise/catch-or-return` overlaps
+  // with `@typescript-eslint/no-floating-promises`, and `promise/no-callback-in-promise`
+  // reports mocha's `done` inside `cy.then()`, which isn't a promise
+  {
+    plugins: {
+      promise,
+    },
+    rules: {
+      'promise/no-multiple-resolved': 'error',
     },
   },
 

@@ -21,29 +21,29 @@ const Controls: React.FC<Props> = observer(({ events = defaultEvents, appState }
   const emit = (event: string) => () => events.emit(event)
 
   return (
-    <div className='controls'>
+    <div className="controls">
       {appState.isPaused && (
-        <Tooltip placement='bottom' title={<p>Resume <span className='kbd'>C</span></p>} className='cy-tooltip'>
+        <Tooltip placement="bottom" title={<p>Resume <span className="kbd">C</span></p>} className="cy-tooltip">
           <div>
-            <Button size='20' variant='outline-dark' aria-label='Resume' className='play' onClick={emit('resume')}>
-              <IconActionPlayLarge size='16' strokeColor={iconStrokeColor} fillColor={iconFillColor} />
+            <Button size="20" variant="outline-dark" aria-label="Resume" className="play" onClick={emit('resume')}>
+              <IconActionPlayLarge size="16" strokeColor={iconStrokeColor} fillColor={iconFillColor} />
             </Button>
           </div>
         </Tooltip>
       )}
       {appState.isRunning && !appState.isPaused && (
-        <Tooltip placement='bottom' title={<p>Stop Running <span className='kbd'>S</span></p>} className='cy-tooltip'>
+        <Tooltip placement="bottom" title={<p>Stop Running <span className="kbd">S</span></p>} className="cy-tooltip">
           <div>
-            <Button size='20' variant='outline-dark' aria-label='Stop' className='stop' onClick={emit('stop')}>
-              <IconActionStopCircle size='16' strokeColor={iconStrokeColor} />
+            <Button size="20" variant="outline-dark" aria-label="Stop" className="stop" onClick={emit('stop')}>
+              <IconActionStopCircle size="16" strokeColor={iconStrokeColor} />
             </Button>
           </div>
         </Tooltip>
       )}
       {!appState.isRunning && (
-        <Tooltip placement='bottom' title={<p>{appState.studioSingleTestActive ? 'Run test' : 'Run All Tests'} <span className='kbd'>R</span></p>} className='cy-tooltip'>
+        <Tooltip placement="bottom" title={<p>{appState.studioSingleTestActive ? 'Run test' : 'Run All Tests'} <span className="kbd">R</span></p>} className="cy-tooltip">
           <div>
-            <Button size='20' variant='outline-dark' aria-label={appState.studioSingleTestActive ? 'Run test' : 'Rerun all tests'} className='restart' onClick={emit('restart')}>
+            <Button size="20" variant="outline-dark" aria-label={appState.studioSingleTestActive ? 'Run test' : 'Rerun all tests'} className="restart" onClick={emit('restart')}>
               {appState.studioActive ? (
                 <IconActionRestart transform="scale(-1 1)" strokeColor={iconStrokeColor} />
               ) : (
@@ -55,21 +55,21 @@ const Controls: React.FC<Props> = observer(({ events = defaultEvents, appState }
       )}
       {(appState.isPaused || (appState.isRunning && appState.hasBeenPaused)) && (
         <Tooltip
-          placement='bottom'
-          title={appState.nextCommandName ? <p>Next <span className='kbd'>N</span> : {appState.nextCommandName}</p> : <p>Step (not available)</p>}
-          className='cy-tooltip'
+          placement="bottom"
+          title={appState.nextCommandName ? <p>Next <span className="kbd">N</span> : {appState.nextCommandName}</p> : <p>Step (not available)</p>}
+          className="cy-tooltip"
         >
           <div>
             <Button
-              size='20'
-              variant='outline-dark'
+              size="20"
+              variant="outline-dark"
               aria-label={appState.nextCommandName ? `Next '${appState.nextCommandName}'` : 'Next (not available)'}
-              className='next disabled:hover:border-white/20 disabled:focus:border-white/20'
+              className="next disabled:hover:border-white/20 disabled:focus:border-white/20"
               disabled={!appState.nextCommandName}
               onClick={appState.nextCommandName ? emit('next') : () => { }}
             >
               <IconActionNext
-                size='16'
+                size="16"
                 strokeColor={(appState.nextCommandName) ? iconStrokeColor : 'gray-700'}
                 fillColor={iconFillColor}
               />

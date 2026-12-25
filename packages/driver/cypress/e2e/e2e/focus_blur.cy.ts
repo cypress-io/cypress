@@ -1,5 +1,3 @@
-/* eslint arrow-body-style:'off' */
-
 /**
   * in all browsers...
   *

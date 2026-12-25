@@ -46,7 +46,7 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
         cyPromptMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         'Error in testMethod:',
         error,
@@ -66,7 +66,7 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
         cyPromptMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         'Error in testMethod:',
         error,
@@ -86,7 +86,7 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
         cyPromptMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         'Error in testMethod:',
         error,

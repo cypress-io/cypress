@@ -14,20 +14,20 @@ interface RouteProps {
 
 const Route = observer(({ model }: RouteProps) => (
   <tr className={cs('route-item', { 'no-responses': !model.numResponses })}>
-    <td className='route-method'>{model.method}</td>
-    <td className='route-url'>{model.url}</td>
-    <td className='route-is-stubbed'>{model.isStubbed ? 'Yes' : 'No'}</td>
-    <td className='route-alias'>
+    <td className="route-method">{model.method}</td>
+    <td className="route-url">{model.url}</td>
+    <td className="route-is-stubbed">{model.isStubbed ? 'Yes' : 'No'}</td>
+    <td className="route-alias">
       <Tag
         tooltipMessage={`Aliased this route as: '${model.alias}'`}
-        type='route'
-        customClassName='route-alias-name'
+        type="route"
+        customClassName="route-alias-name"
         // a route's alias is always the string passed to cy.intercept, never
         // one of the object/array shapes the shared Alias type also allows
         content={model.alias as string}
       />
     </td>
-    <td className='route-num-responses'>{model.numResponses || '-'}</td>
+    <td className="route-num-responses">{model.numResponses || '-'}</td>
   </tr>
 ))
 
@@ -62,13 +62,13 @@ const Routes: React.FC<RoutesProps> = observer(({ model }: RoutesProps) => {
         'no-routes': !model.routes.length,
       })}
     >
-      <div className='instruments-container'>
-        <ul className='hooks-container'>
-          <li className='hook-item'>
+      <div className="instruments-container">
+        <ul className="hooks-container">
+          <li className="hook-item">
             <Collapsible
               header={`Routes (${model.routes.length})`}
-              headerClass='hook-header'
-              contentClass='instrument-content'
+              headerClass="hook-header"
+              contentClass="instrument-content"
             >
               <table>
                 <thead>
@@ -78,7 +78,7 @@ const Routes: React.FC<RoutesProps> = observer(({ model }: RoutesProps) => {
                     <th>Stubbed</th>
                     <th>Alias</th>
                     <th>
-                      <Tooltip placement='top' title='Number of responses which matched this route' className='cy-tooltip'>
+                      <Tooltip placement="top" title="Number of responses which matched this route" className="cy-tooltip">
                         <span>#</span>
                       </Tooltip>
                     </th>

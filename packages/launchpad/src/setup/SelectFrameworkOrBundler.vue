@@ -24,8 +24,7 @@
       v-if="value"
       #input-prefix="{ value: itemValue }"
     >
-      <!-- Raw SVG from a third-party component framework definition's `icon` option -->
-      <!-- eslint-disable vue/no-v-html -->
+      <!-- eslint-disable vue/no-v-html -- raw SVG from a third-party component framework definition's `icon` option -->
       <component
         :is="FrameworkBundlerLogos[itemValue?.type]"
         v-if="!itemValue?.icon"
@@ -63,8 +62,7 @@
       >(detected)</span>
     </template>
     <template #item-prefix="{ value: itemValue }">
-      <!-- Raw SVG from a third-party component framework definition's `icon` option -->
-      <!-- eslint-disable vue/no-v-html -->
+      <!-- eslint-disable vue/no-v-html -- raw SVG from a third-party component framework definition's `icon` option -->
       <component
         :is="FrameworkBundlerLogos[itemValue?.type]"
         v-if="!itemValue?.icon"

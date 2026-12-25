@@ -361,8 +361,7 @@ export function loadClientCertificateConfig (config: Config) {
 function loadBinaryFromFile (filepath: string): Buffer {
   debug(`loadCertificateFile: ${filepath}`)
 
-  // TODO: update to async
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line no-restricted-syntax -- TODO: update to async. `loadClientCertificateConfig` loads certificates synchronously
   return fs.readFileSync(filepath)
 }
 
@@ -378,8 +377,7 @@ function isEncryptedPemKey (pem: Buffer): boolean {
 function loadTextFromFile (filepath: string): string {
   debug(`loadPassphraseFile: ${filepath}`)
 
-  // TODO: update to async
-  // eslint-disable-next-line no-restricted-syntax
+  // eslint-disable-next-line no-restricted-syntax -- same as in `loadBinaryFromFile`
   return fs.readFileSync(filepath, 'utf8').toString()
 }
 

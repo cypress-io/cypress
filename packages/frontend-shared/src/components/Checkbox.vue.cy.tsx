@@ -6,7 +6,7 @@ describe('<Checkbox />', () => {
     const reference = ref(true)
     const updateStub = cy.stub()
 
-    cy.mount(<Checkbox label='Welcome guide settings' id="welcome-opt-out" modelValue={reference.value} onUpdate:modelValue={updateStub} />)
+    cy.mount(<Checkbox label="Welcome guide settings" id="welcome-opt-out" modelValue={reference.value} onUpdate:modelValue={updateStub} />)
 
     cy.findByLabelText('Welcome guide settings').click()
     cy.then(() => {

@@ -139,7 +139,7 @@ export class EarlyExitTerminator {
 
     this.exitErrorType = error.type
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a blank line before the error in the terminal
     console.log('')
     log(error)
 

@@ -152,7 +152,7 @@ export function runCypressInCypressMochaEventsTest (snapToCompare: string, done:
     const diff = disparity.unifiedNoColor(JSON.stringify(expected, null, 2), JSON.stringify(snapshot, null, 2), {})
 
     if (diff !== '') {
-      /* eslint-disable no-console */
+      /* eslint-disable no-console -- logs the whole snapshot, since the failure message only has the diff */
       console.info('Received snapshot:', JSON.stringify(snapshot, null, 2))
 
       return cy.fail(new Error(`The captured mocha events did not match the "${String(snapToCompare)}" snapshot. You can automatically update the snapshot by setting the CYPRESS_SNAPSHOT_UPDATE environment variable.\n${diff}`), { async: false })

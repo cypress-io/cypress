@@ -253,7 +253,7 @@ export = {
           const pkg = await require('./modes/pkg')(options)
           const version = pkg.version
 
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the version printed to stdout is what this mode returns
           console.log(version)
           break
         }
@@ -281,7 +281,7 @@ export = {
         case 'returnPkg': {
           const pkg = await require('./modes/pkg')(options)
 
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the package JSON printed to stdout is what this mode returns
           console.log(JSON.stringify(pkg))
           break
         }
@@ -296,7 +296,7 @@ export = {
             isCypressRunResult(results) &&
             (results.runs.filter((run) => run.skippedSpec).length)
           ) {
-              // eslint-disable-next-line no-console
+              // eslint-disable-next-line no-console -- tells the user in the terminal why the exit code is non-zero
               console.log(require('chalk').magenta('\n  Exiting with non-zero exit code because the run was canceled.'))
 
               return GracefulExit.exitGracefully(1)

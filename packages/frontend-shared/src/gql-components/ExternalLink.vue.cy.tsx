@@ -7,7 +7,7 @@ describe('<ExternalLink />', () => {
 
     cy.mount(() => (
       <ExternalLink
-        href='https://on.cypress.io/ci'
+        href="https://on.cypress.io/ci"
         // @ts-expect-error - vue @click isn't represented in JSX
         onClick={onClickSpy}
       >

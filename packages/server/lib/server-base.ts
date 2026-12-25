@@ -165,7 +165,7 @@ export const _forceProxyMiddleware = function (clientRoute, namespace = '__cypre
 
 // Express's own final handler writes the stack into the response body.
 export const _errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
-  console.error(err?.stack || err) // eslint-disable-line no-console
+  console.error(err?.stack || err) // eslint-disable-line no-console -- logs the stack in the terminal, to keep it out of the response
 
   if (res.headersSent) {
     req.socket.destroy()
