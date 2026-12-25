@@ -3048,8 +3048,10 @@ jobs:
       - run: yarn workspace @cypress/grep tags:before
       - run: yarn workspace @cypress/grep tags:config
       - run: yarn workspace @cypress/grep tags:describe
+      - run: yarn workspace @cypress/grep tags:filtered-hooks
       - run: yarn workspace @cypress/grep tags:filter:specs
       - run: yarn workspace @cypress/grep tags:inherit
+      - run: yarn workspace @cypress/grep tags:inverted:filtered-hooks
       - run: yarn workspace @cypress/grep tags:nested-describe
       - run: yarn workspace @cypress/grep tags:omit:specs
       - run: yarn workspace @cypress/grep tags:or
