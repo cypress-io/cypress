@@ -107,7 +107,8 @@ type ComponentMountingOptions<T> = T extends DefineComponent<
   any,
   any
 >
-? MountingOptions<
+  // eslint-disable-next-line @stylistic/indent-binary-ops -- conflicts with @stylistic/indent, which wants this branch indented
+  ? MountingOptions<
   Partial<ExtractDefaultPropTypes<PropsOrPropOptions>> &
   Omit<
     Readonly<ExtractPropTypes<PropsOrPropOptions>> & PublicProps,
