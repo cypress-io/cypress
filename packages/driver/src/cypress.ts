@@ -41,6 +41,7 @@ import type { StateFunc } from './cypress/state'
 
 import * as $Events from './cypress/events'
 import $Keyboard from './cy/keyboard'
+import { logBeforeUnloadDialogAccepted } from './cy/beforeunload_dialog'
 import { PrimaryOriginCommunicator, SpecBridgeCommunicator } from './cross-origin/communicator'
 import { setupAutEventHandlers } from './cypress/aut_event_handlers'
 
@@ -890,6 +891,9 @@ class $Cypress {
 
       case 'app:window:before:unload':
         return this.emit('window:before:unload', args[0])
+
+      case 'app:beforeunload:dialog:accepted':
+        return logBeforeUnloadDialogAccepted(this, this.cy, args[0])
 
       case 'app:window:unload':
         return this.emit('window:unload', args[0])

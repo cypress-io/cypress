@@ -131,6 +131,7 @@ export class BidiAutomation {
     'network.fetchError',
     'browsingContext.contextCreated',
     'browsingContext.contextDestroyed',
+    'browsingContext.userPromptOpened',
   ]
 
   static REMOTE_BIDI_EVENTS = [
@@ -160,6 +161,8 @@ export class BidiAutomation {
   private remoteErrors: RemoteErrorReports
   private evaluateInAut: (expression: string) => Promise<unknown>
   private autContextId: string | undefined = undefined
+  private autDocumentUrl: string | undefined = undefined
+  private answersAutDialogs = false
   private autNavigationId: string | null | undefined = undefined
   // set in firefox-utils when creating the webdriver session initially and in the 'reset:browser:tabs:for:next:spec' automation hook for subsequent tests when the top level context is recreated
   private topLevelContextId: string | undefined = undefined
@@ -257,6 +260,7 @@ export class BidiAutomation {
     this.webDriverClient.on('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.on('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
     this.webDriverClient.on('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.on('browsingContext.userPromptOpened', this.onBeforeUnloadPromptOpened)
     this.webDriverClient.on('script.message', this.onScriptMessage)
     this.webDriverClient.on('browsingContext.navigationStarted', this.onNavigationStarted)
     this.webDriverClient.on('browsingContext.load', this.onNavigationEnded)
@@ -323,9 +327,11 @@ export class BidiAutomation {
     }
   }
 
+  // prompt events are subscribed to for every run, for beforeunload prompts, so this
+  // waits for the experimental driver's script
   private onUserPromptOpened = async ({ context, type, message, handler }: BrowsingContextUserPromptOpenedParameters) => {
     // any other handler means Firefox answers the prompt itself
-    if (handler !== 'ignore') {
+    if (handler !== 'ignore' || !this.answersAutDialogs) {
       return
     }
 
@@ -388,6 +394,42 @@ export class BidiAutomation {
     }))
   }
 
+  // A page with sticky user activation can open a "Leave site?" dialog from a `beforeunload`
+  // handler. Nobody answers it during a run, so navigation would wait on it forever. Accept
+  // the dialog so the navigation goes ahead, as it would if the page had no handler.
+  // `handler` is what the session's prompt handler already does with it: Firefox accepts
+  // `beforeunload` prompts on its own unless that handler is `ignore`. The experimental
+  // driver answers every prompt itself.
+  private onBeforeUnloadPromptOpened = async (params: BrowsingContextUserPromptOpenedParameters) => {
+    if (params.type !== 'beforeunload' || this.answersAutDialogs) {
+      return
+    }
+
+    debug('received beforeunload prompt %o', params)
+
+    // The prompt belongs to the top-level context, whose URL is the runner's. The
+    // dialogs Cypress accepts during a test come from the AUT, so the dialog is
+    // reported with the URL of the AUT page that asked. It's read now, since
+    // accepting lets the navigation go ahead and request the next page.
+    const url = this.autDocumentUrl ?? ''
+
+    if (params.handler === 'ignore') {
+      try {
+        await this.webDriverClient.browsingContextHandleUserPrompt({ context: params.context, accept: true })
+      } catch (err) {
+        debug('failed to accept beforeunload prompt: %s', err?.message)
+
+        return
+      }
+    } else if (params.handler !== 'accept') {
+      return
+    }
+
+    await this.automation.push('beforeunload:dialog:accepted', { message: params.message, url }).catch((err) => {
+      debug('failed to report accepted beforeunload prompt: %s', err?.message)
+    })
+  }
+
   setTopLevelContextId = (contextId?: string) => {
     debug(`setting top level context ID to: ${contextId}`)
     this.topLevelContextId = contextId
@@ -406,6 +448,7 @@ export class BidiAutomation {
 
   private setAndResolveAutContextId (contextId: string) {
     this.autContextId = contextId
+    this.autDocumentUrl = undefined
     this.autContextDeferred?.resolve(contextId)
     this.autContextDeferred = undefined
   }
@@ -620,6 +663,7 @@ export class BidiAutomation {
       debug(`top level browsing context ${params.context} destroyed`)
       // if the top level context is destroyed, we can imply that the AUT context is destroyed along with it
       this.autContextId = undefined
+      this.autDocumentUrl = undefined
       // Fail any requests still waiting on an AUT context: the tab they belong
       // to is gone, and the AUT of a subsequently created tab must not satisfy
       // them.
@@ -646,6 +690,7 @@ export class BidiAutomation {
       debug(`AUT browsing context ${params.context} destroyed within top-level parent context ${params.parent}.`)
 
       this.autContextId = undefined
+      this.autDocumentUrl = undefined
     }
   }
 
@@ -661,6 +706,12 @@ export class BidiAutomation {
     })
 
     const resourceType = normalizeResourceType(params.request.initiatorType)
+
+    // A page's `beforeunload` runs before the next page is requested, so this is
+    // the page that asks to confirm leaving.
+    if (params.context === this.autContextId && params.navigation !== null) {
+      this.autDocumentUrl = url
+    }
 
     const urlWithoutHash = url.includes('#') ? url.substring(0, url.indexOf('#')) : url
 
@@ -882,6 +933,7 @@ export class BidiAutomation {
     this.webDriverClient.off('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.off('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
     this.webDriverClient.off('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.off('browsingContext.userPromptOpened', this.onBeforeUnloadPromptOpened)
     this.webDriverClient.off('script.message', this.onScriptMessage)
     this.webDriverClient.off('browsingContext.navigationStarted', this.onNavigationStarted)
     this.webDriverClient.off('browsingContext.load', this.onNavigationEnded)
@@ -894,6 +946,7 @@ export class BidiAutomation {
 
   // not tied to a context, so it covers every tab of the session
   async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    this.answersAutDialogs = true
     await this.webDriverClient.sessionSubscribe({ events: BidiAutomation.REMOTE_BIDI_EVENTS })
     await Promise.all(BidiAutomation.REMOTE_BIDI_NAVIGATION_EVENTS.map(async (event) => {
       try {
