@@ -4,7 +4,7 @@ class AnyClass {}
 
 export function ensureProp<T> (this: AnyClass, prop: T | undefined, methodSetter): T {
   if (!prop) {
-    const obj = {} as Error
+    const obj: { stack?: string } = {}
 
     Error.captureStackTrace(obj, ensureProp)
     const propertyGetterStackLine = obj.stack!.split('\n')[1]

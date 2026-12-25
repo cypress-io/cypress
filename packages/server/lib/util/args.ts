@@ -75,6 +75,8 @@ export type ParsedCypressArgv = Record<string, unknown> & {
   config: Record<string, unknown>
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => _.isObject(value)
+
 // returns true if the given string has double quote character "
 // only at the last position.
 const hasStrayEndQuote = (s: string): boolean => {
@@ -105,14 +107,18 @@ export const normalizeBackslashes = <T extends Record<string, unknown>>(options:
   // these properties are paths and likely to have backslash on Windows
   const pathProperties = ['runProject', 'project', 'appPath', 'execPath', 'configFile'] as const
 
+  const values: Record<string, unknown> = options
+
   pathProperties.forEach((property) => {
+    const value = values[property]
+
     // sometimes a string parameter might get parsed into a boolean
     // for example "--project ''" will be transformed in "project: true"
     // which we should treat as undefined
-    if (typeof options[property] === 'string') {
-      (options as Record<string, unknown>)[property] = normalizeBackslash(options[property] as string)
+    if (typeof value === 'string') {
+      values[property] = normalizeBackslash(value)
     } else {
-      delete (options as Record<string, unknown>)[property]
+      delete values[property]
     }
   })
 
@@ -134,7 +140,7 @@ const strToArray = (str: string): unknown => {
     return parsed
   }
 
-  return ([] as unknown[]).concat(str.split(','))
+  return str.split(',')
 }
 
 // swap out comma's for bars
@@ -148,16 +154,16 @@ const pipesToCommas = (str: string): string => {
   return str.split('|').join(',')
 }
 
-const tryJSONParse = (str: unknown): unknown | null => {
+const tryJSONParse = (str: string): unknown => {
   try {
     // https://github.com/cypress-io/cypress/issues/6891
-    return JSON.parse(str as string) === Infinity ? null : JSON.parse(str as string)
+    return JSON.parse(str) === Infinity ? null : JSON.parse(str)
   } catch {
     return null
   }
 }
 
-const JSONOrCoerce = (str: unknown): unknown => {
+const JSONOrCoerce = (str: string): unknown => {
   // valid JSON? horray
   const parsed = tryJSONParse(str)
 
@@ -166,7 +172,7 @@ const JSONOrCoerce = (str: unknown): unknown => {
   }
 
   // convert bars back to commas
-  const withCommas = pipesToCommas(str as string)
+  const withCommas = pipesToCommas(str)
 
   // try to parse again?
   const parsed2 = tryJSONParse(withCommas)
@@ -179,20 +185,22 @@ const JSONOrCoerce = (str: unknown): unknown => {
   return coerce(withCommas)
 }
 
-const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<string, unknown> => {
+const sanitizeAndConvertNestedArgs = (arg: unknown, argName: string): unknown => {
   assert(_.isString(argName) && Boolean(argName), 'missing config argName to be parsed')
 
   try {
-    if (typeof str === 'object') {
-      return str as Record<string, unknown>
+    if (typeof arg === 'object') {
+      return arg
     }
+
+    const str = String(arg)
 
     // if this is valid JSON then just
     // parse it and call it a day
     const parsed = tryJSONParse(str)
 
     if (parsed) {
-      return parsed as Record<string, unknown>
+      return parsed
     }
 
     // invalid JSON, so assume mixed usage
@@ -207,17 +215,22 @@ const sanitizeAndConvertNestedArgs = (str: unknown, argName: string): Record<str
     .replace(nestedArraysInSquareBracketsRe, commasToPipes)
     // split only on commas that start a new key=value pair
     .split(/,(?=[^,]*=)/)
-    .map((pair: string) => {
-      return pair.split(everythingAfterFirstEqualRe)
+    .map((pair): [string, unknown] => {
+      const [key, value] = pair.split(everythingAfterFirstEqualRe)
+
+      if (value === undefined) {
+        throw new Error(`expected a key=value pair, got: ${pair}`)
+      }
+
+      return [key, JSONOrCoerce(value)]
     })
     .fromPairs()
-    .mapValues((v) => JSONOrCoerce(v))
-    .value() as Record<string, unknown>
+    .value()
   } catch (err) {
-    debug('could not pass config %s value %s', argName, str)
+    debug('could not pass config %s value %s', argName, arg)
     debug('error %o', err)
 
-    return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', argName, str as string, 'Cannot parse as valid JSON')
+    return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', argName, stringify(arg), 'Cannot parse as valid JSON')
   }
 }
 
@@ -311,8 +324,8 @@ const parseSpecArgv = (pattern: string): string[] => {
 
     return res
   })
-  .filter(Boolean)
-  .map((s) => sanitizeFinalPath(s as string))
+  .filter((s): s is string => Boolean(s))
+  .map(sanitizeFinalPath)
 
   // In the end, carry will be left with the last path that hasn't been cut.
   return [...partial, sanitizeFinalPath(carry)]
@@ -332,11 +345,14 @@ const nestInvalidRootOptions = (config: Record<string, unknown>): void => {
   getBreakingRootKeys().forEach(({ name, testingTypes }) => {
     if (config[name] && testingTypes) {
       testingTypes.forEach((testingType) => {
-        if (!config[testingType]) {
-          config[testingType] = {}
+        const testingTypeConfig = config[testingType] || {}
+
+        if (!isRecord(testingTypeConfig)) {
+          return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', 'config', stringify({ [testingType]: testingTypeConfig }), `${testingType} must be an object`)
         }
 
-        (config[testingType] as Record<string, unknown>)[name] = config[name]
+        testingTypeConfig[name] = config[name]
+        config[testingType] = testingTypeConfig
       })
 
       delete config[name]
@@ -373,21 +389,21 @@ export function toObject (argv: string[]): ParsedCypressArgv {
 
   // takes an array of args and converts
   // to an object
-  let options = minimist(argv, {
+  const parsed = minimist(argv, {
     alias,
     // never cast the following CLI arguments
     string: ['ci-build-id', 'shard'],
-  }) as ParsedCypressArgv
+  })
 
-  debug('parsed argv options %o', { options })
+  debug('parsed argv options %o', { options: parsed })
 
-  const allowed = _.pick(argv, allowList as unknown as string[])
+  const allowed = _.pick(argv, allowList)
 
   // were we invoked from the CLI or directly?
-  const invokedFromCli = Boolean(options.cwd)
+  const invokedFromCli = Boolean(parsed.cwd)
 
-  options = _
-  .chain(options)
+  const coerced: Record<string, unknown> = _
+  .chain(parsed)
   .defaults(allowed)
   .omit(_.keys(alias)) // remove aliases
   .extend({ invokedFromCli })
@@ -397,9 +413,17 @@ export function toObject (argv: string[]): ParsedCypressArgv {
     cwd: process.cwd(),
   })
   .mapValues(coerce)
-  .value() as unknown as ParsedCypressArgv
+  .value()
 
-  debug('argv parsed: %o', options)
+  debug('argv parsed: %o', coerced)
+
+  const options: ParsedCypressArgv = {
+    ...coerced,
+    _: parsed._,
+    cwd: String(coerced.cwd),
+    invokedFromCli,
+    config: {},
+  }
 
   // if we are updating we may have to pluck out the
   // appPath + execPath from the options._ because
@@ -416,13 +440,8 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   }
 
   const { spec } = options
-  const { env, expose, config, reporterOptions, outputPath, tag, autoCancelAfterFailures } = options
-  let project = (options.project || options.runProject) as string | undefined
-
-  // only accept project if it is a string
-  if (typeof project !== 'string') {
-    project = undefined
-  }
+  const { env, expose, reporterOptions, outputPath, tag, autoCancelAfterFailures } = options
+  const project = options.project || options.runProject
 
   // if non-string key has been passed, set it to undefined
   // https://github.com/cypress-io/cypress/issues/14571
@@ -448,19 +467,21 @@ export function toObject (argv: string[]): ParsedCypressArgv {
         }
 
         options.spec = parseSpecArgv(specPattern).map(resolvePath)
+      } else if (Array.isArray(spec)) {
+        options.spec = spec.map(resolvePath)
       } else {
-        options.spec = (spec as string[]).map(resolvePath)
+        throw new TypeError(`expected spec to be a string or an array, got: ${typeof spec}`)
       }
     } catch (err) {
       debug('could not parse config spec value %s', spec)
       debug('error %o', err)
 
-      return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', 'spec', spec as string, 'spec must be a string or comma-separated list')
+      return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', 'spec', stringify(spec), 'spec must be a string or comma-separated list')
     }
   }
 
   if (autoCancelAfterFailures && !((typeof autoCancelAfterFailures === 'number' && Number.isInteger(autoCancelAfterFailures)) || autoCancelAfterFailures === false)) {
-    return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', 'auto-cancel-after-failures', autoCancelAfterFailures as string, 'auto-cancel-after-failures must be an integer or false')
+    return errors.throwErr('COULD_NOT_PARSE_ARGUMENTS', 'auto-cancel-after-failures', stringify(autoCancelAfterFailures), 'auto-cancel-after-failures must be an integer or false')
   }
 
   if (tag) {
@@ -490,14 +511,13 @@ export function toObject (argv: string[]): ParsedCypressArgv {
     options.reporterOptions = sanitizeAndConvertNestedArgs(reporterOptions, 'reporterOptions')
   }
 
-  if (config) {
-    // convert config to an object
-    // and store the config
-    options.config = sanitizeAndConvertNestedArgs(config, 'config')
-  }
+  if (coerced.config) {
+    const config = sanitizeAndConvertNestedArgs(coerced.config, 'config')
 
-  if (options.config == null) {
-    options.config = {}
+    // a JSON primitive such as `--config 5` parses, but holds no config options
+    if (isRecord(config)) {
+      options.config = config
+    }
   }
 
   // A user may pass in config options that are valid for
@@ -518,14 +538,14 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   // be set in configuration
   _.extend(options.config, configValues)
 
-  // remove them from the root options object
-  options = _.omit(options, configKeys) as ParsedCypressArgv
+  configKeys.forEach((key) => {
+    delete options[key]
+  })
 
-  options = normalizeBackslashes(options)
+  normalizeBackslashes(options)
   debug('options %o', options)
 
-  // normalize project to projectRoot
-  if (project) {
+  if (project && typeof project === 'string') {
     options.projectRoot = path.resolve(String(options.cwd), project)
   }
 
@@ -548,11 +568,7 @@ export function toArray (obj: Record<string, unknown> = {}): string[] {
   // and converts to an array by picking
   // only the allowed properties and
   // mapping them to include the argument
-  return _
-  .chain(obj)
-  .pick(...allowList)
-  .mapValues((val, key) => {
+  return _.map(_.pick(obj, allowList), (val, key) => {
     return `--${key}=${stringify(val)}`
-  }).values()
-  .value() as string[]
+  })
 }

@@ -109,16 +109,16 @@ export class File {
     })
   }
 
-  get (...args) {
+  get (key?: string, defaultValue?: unknown) {
     debugVerbose('get values from %s', this.path)
 
-    return this._get(false, ...(args as [string, any]))
+    return this._get(false, key, defaultValue)
   }
 
-  set (...args) {
+  set (key: string | object, value?: unknown) {
     debugVerbose('set values in %s', this.path)
 
-    return this._set(false, ...(args as [string, any]))
+    return this._set(false, key, value)
   }
 
   remove () {
