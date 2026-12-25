@@ -279,7 +279,7 @@ export const uploadArtifacts = async (options: UploadArtifactOptions) => {
       stack: err.stack,
     })
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a blank line before the warning in the terminal
     console.log('')
     errors.warning('CLOUD_CANNOT_CONFIRM_ARTIFACTS', err)
 

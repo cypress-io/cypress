@@ -52,7 +52,7 @@ const startCypress = async () => {
 
     await require('./start-cypress')
   } catch (error) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a startup error has to reach the terminal before the process exits
     console.error(error)
     process.exit(1)
   }

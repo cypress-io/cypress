@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- the tests assert on the stubbed `console.log` */
 
 import { createRequire } from 'module'
 import chalk from 'chalk'

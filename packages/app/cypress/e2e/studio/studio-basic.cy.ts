@@ -102,9 +102,8 @@ describe('studio functionality', () => {
 
     cy.window().then((win) => {
       // calling cy.reload() or win.location.reload() confuses the test runner
-      // and causes it to go to the spec list of the main runner instead of reloading the inner runner,
-      // so we need to navigate to the same url to trigger a reload
-      // eslint-disable-next-line no-self-assign
+      // and causes it to go to the spec list of the main runner instead of reloading the inner runner
+      // eslint-disable-next-line no-self-assign -- navigating to the same url triggers a reload
       win.location.href = win.location.href
     })
 

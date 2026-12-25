@@ -1,5 +1,5 @@
 <template>
-  <!-- eslint-disable vue/multiline-html-element-content-newline  -->
+  <!-- eslint-disable vue/multiline-html-element-content-newline -- line breaks around the slot would add spaces inside the link -->
   <BaseLink
     data-cy="external"
     :href="props.href"

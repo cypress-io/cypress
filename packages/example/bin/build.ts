@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 
-/* eslint-disable no-console */
+/* eslint-disable no-console -- the script's progress and errors are meant for the terminal */
 
 import childProcess from 'child_process'
 import fs from 'fs-extra'

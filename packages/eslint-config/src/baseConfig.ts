@@ -2,6 +2,7 @@ import js from '@eslint/js'
 import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint'
 
+import * as eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
 import cy from 'eslint-plugin-cypress'
 import chaiFriendly from 'eslint-plugin-chai-friendly'
 import promise from 'eslint-plugin-promise'
@@ -126,6 +127,16 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     files: testFiles,
     rules: {
       '@cypress/dev/skip-comment': 'error',
+    },
+  },
+
+  {
+    plugins: {
+      '@eslint-community/eslint-comments': eslintComments,
+    },
+    rules: {
+      // An `eslint-enable` only closes a disable that already gave its reason
+      '@eslint-community/eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
     },
   },
 

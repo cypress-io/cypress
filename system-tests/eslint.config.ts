@@ -99,6 +99,7 @@ export default [
       // compile (NG2003)
       '@typescript-eslint/consistent-type-imports': 'off',
       // these flag the way users write their apps rather than bugs
+      '@eslint-community/eslint-comments/require-description': 'off',
       '@typescript-eslint/ban-ts-comment': 'off',
       'import-x/no-duplicates': 'off',
       'no-restricted-properties': 'off',

@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- `console.assert` is the script's only assertion */
 const add = (a: number, b: number) => {
   return a + b
 }
