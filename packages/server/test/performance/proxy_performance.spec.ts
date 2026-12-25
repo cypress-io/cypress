@@ -818,7 +818,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
     // Unarchiving cypress-fetch-page and rebuilding it did not help. The synthetic latency
     // origin below is localhost, so it stays on.
     // https://github.com/cypress-io/cypress/issues/34530
-    // eslint-disable-next-line vitest/no-disabled-tests
+    // eslint-disable-next-line vitest/no-disabled-tests -- see the note above
     describe.skip(urlUnderTest, {
       // the fixture host does not always serve the fixture, and a load that missed it is
       // rejected in about a second, so retrying freely is what gets a run past a bad patch
@@ -961,7 +961,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
         debug(`Done in ${Math.round((Number(new Date()) / 1000) - start)}s`)
         process.stdout.write('Note: All times are in milliseconds.\n')
 
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- the timings are the output of the performance test
         console.table(testCases)
       })
     })
@@ -979,7 +979,7 @@ describe('Proxy Performance', { timeout: PROXY_PERFORMANCE_TIMEOUT_MS, retry: 3 
     afterAll(() => {
       const testCases = [mitmCase, proxyDisabledCase, proxyDisabledNoH2Case]
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the timings are the output of the performance test
       console.table(testCases)
     })
 

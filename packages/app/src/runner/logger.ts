@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- this logger prints a command's details to the user's browser console */
 import _ from 'lodash'
 
 interface Table {

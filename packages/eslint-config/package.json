@@ -20,6 +20,7 @@
     "jiti": "^2.4.2"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint-react/eslint-plugin": "^5.30.3",
     "@eslint/js": "^10.0.1",
     "@graphql-eslint/eslint-plugin": "^4.4.2",

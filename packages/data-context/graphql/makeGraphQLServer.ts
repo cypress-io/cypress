@@ -124,7 +124,7 @@ export async function makeGraphQLServer () {
     const endpoint = `http://localhost:${port}/__launchpad/graphql`
 
     if (process.env.NODE_ENV === 'development') {
-      /* eslint-disable-next-line no-console */
+      /* eslint-disable-next-line no-console -- gives developers the endpoint in the terminal */
       console.log(`GraphQL server is running at ${endpoint}`)
     }
 

@@ -77,8 +77,7 @@ describe('HtmlDataSource', () => {
       }
 
       const html = ctx.html.fetchAppHtml()
-      // awaited below, once the fake timers have let every retry run
-      // eslint-disable-next-line vitest/valid-expect
+      // eslint-disable-next-line vitest/valid-expect -- awaited below, once the fake timers have let every retry run
       const assertion = expect(html).rejects.toThrow('ENOENT 5')
 
       // 4 waits of 1s between 5 attempts

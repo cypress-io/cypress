@@ -34,7 +34,7 @@ export interface RunStateResult {
 // terminal colors webpack writes into its code frame. Status is a polling
 // payload read by a machine, so keep the part that identifies the failure and
 // drop the compiler's own stack.
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- every ANSI escape starts with the ESC control character
 const ANSI = /\u001b\[[0-9;]*m/g
 
 const buildFailure = (error: string): string => {

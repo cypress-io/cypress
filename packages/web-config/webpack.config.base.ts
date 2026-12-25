@@ -13,7 +13,7 @@ const liveReloadEnabled = process.env.ENABLE_LIVE_RELOAD === '1'
 const watchModeEnabled = args.includes('--watch') || args.includes('-w')
 
 // opt in to livereload with ENABLE_LIVE_RELOAD set to '1'
-// eslint-disable-next-line no-console
+// eslint-disable-next-line no-console -- tells developers in the terminal that live reload is on
 if (liveReloadEnabled && watchModeEnabled) console.log(chalk.gray(`\nLive Reloading is enabled. Unset ${chalk.bold('ENABLE_LIVE_RELOAD')} to disable`))
 
 process.env.NODE_ENV = env

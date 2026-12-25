@@ -492,7 +492,7 @@ describe('lib/tap error rendering catalogue', () => {
     37: 'white',
   }
 
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- every SGR escape starts with the ESC control character
   const SGR = /\u001b\[(\d+)m/g
 
   /**

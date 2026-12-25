@@ -19,7 +19,7 @@
       <div
         class="flex flex-col text-sm text-center max-w-[300px] p-4 items-center"
       >
-        <!-- eslint-disable vue/multiline-html-element-content-newline -->
+        <!-- eslint-disable vue/multiline-html-element-content-newline -- line breaks inside the links would add spaces around their text -->
         <template v-if="props.isGitAvailable">
           <ExternalLink
             :href="docsUrl"

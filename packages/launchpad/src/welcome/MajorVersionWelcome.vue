@@ -98,7 +98,7 @@
               <br>
               Read about the v15.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/changelog#15-0-0">
-                <!--eslint-disable-next-line vue/multiline-html-element-content-newline-->
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 changelog</ExternalLink>.
             </p>
             <br>
@@ -119,7 +119,7 @@
               <br>
               Read about the v14.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/cypress-14-release">
-                <!--eslint-disable-next-line vue/multiline-html-element-content-newline-->
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 blog post</ExternalLink>.
             </p>
             <br>
@@ -136,13 +136,13 @@
             </div>
             <p class="text-[14px] leading-[20px]">
               We introduced <ExternalLink href="https://on.cypress.io/test-replay?utm_source=Binary%3A+App&utm_medium=splash-page&utm_campaign=v13#13-0-0">
-                <!--eslint-disable-next-line vue/multiline-html-element-content-newline-->
-                Test Replay </ExternalLink> and made changes to default values for video configuration.
+                Test Replay
+              </ExternalLink> and made changes to default values for video configuration.
               <br>
               <br>
               Read about the v13.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/cypress-13-release">
-                <!--eslint-disable-next-line vue/multiline-html-element-content-newline-->
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 blog post</ExternalLink>.
             </p>
             <br>
@@ -167,7 +167,7 @@
               <br>
               Read about the v12.0.0 changes in our
               <ExternalLink href="https://on.cypress.io/cypress-12-release">
-                <!--eslint-disable-next-line vue/multiline-html-element-content-newline-->
+                <!--eslint-disable-next-line vue/multiline-html-element-content-newline -- a line break here would add a space before the period-->
                 blog post</ExternalLink>.
             </p>
             <br>
