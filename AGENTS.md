@@ -203,7 +203,7 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 - **No Prettier** — Formatting is enforced entirely through ESLint. The `.prettierignore` excludes all files.
 - **Single quotes** — `'single'` quote style required for all JS/TS strings. JSX attributes use double quotes.
 - **No semicolons** — Enforced via ESLint (`semi: 'never'`).
-- **2-space indentation** — The convention across JS/TS files. ESLint doesn't check it there (`@stylistic/indent` is off), so match the surrounding code.
+- **2-space indentation** — Enforced via ESLint (`@stylistic/indent`). Chained member calls line up with the start of the chain rather than indenting (`MemberExpression: 0`).
 - **Trailing commas** — Required in multiline contexts (`comma-dangle: 'always-multiline'`).
 - **No `var`** — `var` declarations are an ESLint error; use `const` or `let`.
 - **Template literals** — `prefer-template: 'error'` — no string concatenation.
