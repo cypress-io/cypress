@@ -189,7 +189,7 @@ npx cypress run --expose grepTags="@smoke",grepFilterSpecs=true
 
 ### Omit Filtered Tests
 
-By default, filtered tests are marked as pending. To completely omit them:
+By default, filtered tests are marked as pending. A suite whose tests are all filtered out is marked as pending too, so its `before` and `after` hooks do not run. To completely omit filtered tests:
 
 ```shell
 npx cypress run --expose grep="login",grepOmitFiltered=true

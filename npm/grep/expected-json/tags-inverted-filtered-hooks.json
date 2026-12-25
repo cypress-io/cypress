@@ -1,0 +1,19 @@
+[
+  {
+    "name": "filtered-suite-hooks.cy.ts",
+    "tests": [
+      {
+        "name": "Suite filtered out by tag",
+        "state": "pending"
+      },
+      {
+        "name": "Suite with a matching test",
+        "state": "passed"
+      },
+      {
+        "name": "Suite with a matching test",
+        "state": "pending"
+      }
+    ]
+  }
+]
