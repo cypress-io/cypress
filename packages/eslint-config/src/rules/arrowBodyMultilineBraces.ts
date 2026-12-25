@@ -43,11 +43,12 @@ export const arrowBodyMultilineBraces: Rule.RuleModule = {
   create (context) {
     const filteringContext = Object.create(context, {
       report: {
-        // The upstream fixer inserts `{ return … }` without reindenting, and
-        // `@stylistic/indent` is off in this config, so nothing tidies up after
-        // it — an autofix lands the body at column 0. Severity is no protection
-        // either: `--fix` rewrites warnings too, and lint-staged runs it on every
-        // staged file. So the fix is dropped and the author reindents by hand.
+        // The upstream fixer inserts `{ return … }` without reindenting, so an
+        // autofix lands the body at column 0. `@stylistic/indent` only tidies
+        // that up where it is on, and system-tests fixtures turn it off. Severity
+        // is no protection either: `--fix` rewrites warnings too, and lint-staged
+        // runs it on every staged file. So the fix is dropped and the author adds
+        // the braces by hand.
         value ({ fix, ...descriptor }: Rule.ReportDescriptor) {
           const node = (descriptor as { node?: Rule.Node }).node
 
