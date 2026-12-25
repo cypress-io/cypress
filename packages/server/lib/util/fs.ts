@@ -65,15 +65,39 @@ export interface Data {
 
 export const fs = Bluebird.promisifyAll(fsExtra) as PromisifiedFsExtra & typeof fsExtra
 
+// the longest prefix of whole characters that fits in `maxBytes`. cutting the encoded
+// bytes instead can land inside a multi-byte character, and the bytes left of the cut
+// then decode to a replacement character: the name comes out garbled, and since U+FFFD
+// takes three bytes it can even be longer than the limit the cut was meant to keep.
+const truncateToBytes = function (filename: string, maxBytes: number): string {
+  if (Buffer.byteLength(filename) <= maxBytes) {
+    return filename
+  }
+
+  const kept: string[] = []
+  let bytes = 0
+
+  for (const character of filename) {
+    bytes += Buffer.byteLength(character)
+
+    if (bytes > maxBytes) {
+      break
+    }
+
+    kept.push(character)
+  }
+
+  return kept.join('')
+}
+
 const ensureSafePath = async function (withoutExt: string, extension: string | null, overwrite: boolean | undefined, num: number = 0): Promise<string> {
   const suffix = `${(num && !overwrite) ? ` (${num})` : ''}.${extension}`
 
   const maxSafePrefixBytes = maxSafeBytes - suffix.length
-  const filenameBuf = Buffer.from(path.basename(withoutExt))
+  const filename = path.basename(withoutExt)
+  const truncated = truncateToBytes(filename, maxSafePrefixBytes)
 
-  if (filenameBuf.byteLength > maxSafePrefixBytes) {
-    const truncated = filenameBuf.slice(0, maxSafePrefixBytes).toString()
-
+  if (truncated !== filename) {
     withoutExt = path.join(path.dirname(withoutExt), truncated)
   }
 

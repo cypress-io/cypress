@@ -896,6 +896,18 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
       expect(Buffer.from(basename).byteLength).toBeLessThan(255)
     })
 
+    // a name cut inside a multi-byte character would decode to a replacement
+    // character, which also takes more bytes than the character it replaced
+    it('truncates a long name on a character boundary', async () => {
+      const cjk = await screenshots.getPath({ specName: 'foo.js', name: '测试'.repeat(100) }, 'png', '/tmp', false)
+      const emoji = await screenshots.getPath({ specName: 'foo.js', name: '\u{1f389}'.repeat(100) }, 'png', '/tmp', false)
+
+      for (const basename of [path.basename(cjk), path.basename(emoji)]) {
+        expect(basename).not.toContain('\uFFFD')
+        expect(Buffer.from(basename).byteLength).toBeLessThan(255)
+      }
+    })
+
     it('reacts to ENAMETOOLONG errors and tries to shorten the filename', async () => {
       const err: NodeJS.ErrnoException = new Error('enametoolong')
 
