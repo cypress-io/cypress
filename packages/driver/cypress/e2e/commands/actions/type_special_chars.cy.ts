@@ -984,9 +984,9 @@ describe('src/cy/commands/actions/type - #type special chars', () => {
 
     it('up and down arrow on contenteditable', () => {
       cy.$$('[contenteditable]:first').get(0).innerHTML =
-                  '<div>foo</div>' +
-                  '<div>bar</div>' +
-                  '<div>baz</div>'
+        '<div>foo</div>' +
+        '<div>bar</div>' +
+        '<div>baz</div>'
 
       cy.get('[contenteditable]:first')
       .type('{leftarrow}{leftarrow}{uparrow}11{uparrow}22{downarrow}{downarrow}33')
@@ -999,9 +999,9 @@ describe('src/cy/commands/actions/type - #type special chars', () => {
       const ce = cy.$$('[contenteditable]:first').get(0)
 
       ce.innerHTML =
-                  '<div>foo</div>' +
-                  '<div>bar</div>' +
-                  '<div>baz</div>'
+        '<div>foo</div>' +
+        '<div>bar</div>' +
+        '<div>baz</div>'
 
       // select 'bar'
       const line = cy.$$('[contenteditable]:first div:nth-child(1)').get(0)
@@ -1105,9 +1105,9 @@ describe('src/cy/commands/actions/type - #type special chars', () => {
       const ce = cy.$$('[contenteditable]:first').get(0)
 
       ce.innerHTML =
-                  '<div>foo</div>' +
-                  '<div>bar</div>' +
-                  '<div>baz</div>'
+        '<div>foo</div>' +
+        '<div>bar</div>' +
+        '<div>baz</div>'
 
       // select 'foo'
       const line = cy.$$('[contenteditable]:first div:first').get(0)

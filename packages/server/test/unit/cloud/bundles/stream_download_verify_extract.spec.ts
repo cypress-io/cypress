@@ -288,10 +288,10 @@ describe('streamDownloadVerifyExtract', () => {
 
   it('extracts the files, skips entries outside staging, and verifies every byte of the body', async () => {
     const pack = new Pack()
-      .add(new WriteEntry({ path: 'server/index.js' }, 'module.exports = {}'))
-      .add(new WriteEntry({ path: 'manifest.json' }, '{"server/index.js":"5d41402abc4b2a76"}'))
-      .add(new WriteEntry({ path: '../outside.js' }, 'module.exports = {}'))
-      .end()
+    .add(new WriteEntry({ path: 'server/index.js' }, 'module.exports = {}'))
+    .add(new WriteEntry({ path: 'manifest.json' }, '{"server/index.js":"5d41402abc4b2a76"}'))
+    .add(new WriteEntry({ path: '../outside.js' }, 'module.exports = {}'))
+    .end()
 
     const archive: Uint8Array[] = []
 

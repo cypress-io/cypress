@@ -198,28 +198,28 @@ interface Tween extends JQuery.Tween<JQuery.Node> {
 
 // Add special hooks so that window scroll properties can be animated
 $.Tween.propHooks.scrollLeft =
-$.Tween.propHooks.scrollTop = {
-  get (t) {
-    return $(t.elem)[t.prop]()
-  },
-  set (t: Tween) {
-    const curr = this.get(t)
+  $.Tween.propHooks.scrollTop = {
+    get (t) {
+      return $(t.elem)[t.prop]()
+    },
+    set (t: Tween) {
+      const curr = this.get(t)
 
-    // If interrupt is true and user scrolled, stop animating
-    if (t.options.interrupt && t._last && t._last !== curr) {
-      $(t.elem).stop()
+      // If interrupt is true and user scrolled, stop animating
+      if (t.options.interrupt && t._last && t._last !== curr) {
+        $(t.elem).stop()
 
-      return
-    }
+        return
+      }
 
-    const next = Math.round(t.now)
+      const next = Math.round(t.now)
 
-    // Don't waste CPU
-    // Browsers don't render floating point scroll
-    if (curr !== next) {
-      $(t.elem)[t.prop](next)
-      t._last = this.get(t)
-    }
-  },
-}
+      // Don't waste CPU
+      // Browsers don't render floating point scroll
+      if (curr !== next) {
+        $(t.elem)[t.prop](next)
+        t._last = this.get(t)
+      }
+    },
+  }
 /** eslint-enable */

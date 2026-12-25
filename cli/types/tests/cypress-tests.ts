@@ -420,11 +420,11 @@ declare namespace Cypress {
       }
     },
   })
-    .set('$el', Cypress.$('body'))
-    .set({ name: 'MyCommand' })
-    .snapshot()
-    .snapshot('before')
-    .snapshot('before', { next: 'after' })
+  .set('$el', Cypress.$('body'))
+  .set({ name: 'MyCommand' })
+  .snapshot()
+  .snapshot('before')
+  .snapshot('before', { next: 'after' })
 
   log.get() // $ExpectType LogConfig
   log.get('name') // $ExpectType string
@@ -441,17 +441,17 @@ declare namespace Cypress {
 // CypressItsTests
 {
   cy.wrap({ foo: [1, 2, 3] })
-    .its('foo')
-    .each((s: number) => {
-      s
-    })
+  .its('foo')
+  .each((s: number) => {
+    s
+  })
 
   cy.wrap({ foo: 'bar' }).its('foo') // $ExpectType Chainable<string>
   cy.wrap([1, 2]).its(1) // $ExpectType Chainable<number>
   cy.wrap(['foo', 'bar']).its(1) // $ExpectType Chainable<string>
-    .then((s: string) => {
-      s
-    })
+  .then((s: string) => {
+    s
+  })
 
   cy.wrap({ baz: { quux: '2' } }).its('baz.quux') // $ExpectType Chainable<any>
   cy.wrap({ foo: 'bar' }).its('foo', { log: true }) // $ExpectType Chainable<string>
@@ -487,44 +487,44 @@ declare namespace Cypress {
 }
 
 cy.wrap({ foo: ['bar', 'baz'] })
-  .its('foo')
-  .then(([first, second]) => {
-    first // $ExpectType string
-  })
-  .spread((first: string, second: string) => {
-    first // $ExpectType string
-    // return first as string
-  })
-  .each((s: string) => {
-    s // $ExpectType string
-  })
-  .then((s) => {
-    s // $ExpectType string[]
-  })
+.its('foo')
+.then(([first, second]) => {
+  first // $ExpectType string
+})
+.spread((first: string, second: string) => {
+  first // $ExpectType string
+  // return first as string
+})
+.each((s: string) => {
+  s // $ExpectType string
+})
+.then((s) => {
+  s // $ExpectType string[]
+})
 
 cy.get('.someSelector')
-  .each(($el, index, list) => {
-    $el // $ExpectType JQuery<HTMLElement>
-    index // $ExpectType number
-    list // $ExpectType JQuery<HTMLElement>
-    list.first() // $ExpectType JQuery<HTMLElement>
-    list.index($el) // $ExpectType number
-  })
+.each(($el, index, list) => {
+  $el // $ExpectType JQuery<HTMLElement>
+  index // $ExpectType number
+  list // $ExpectType JQuery<HTMLElement>
+  list.first() // $ExpectType JQuery<HTMLElement>
+  list.index($el) // $ExpectType number
+})
 
 cy.get('.someSelector')
-  .each({ timeout: 4000 }, ($el, index, list) => {
-    list // $ExpectType JQuery<HTMLElement>
-    list.filter(':visible') // $ExpectType JQuery<HTMLElement>
-  })
+.each({ timeout: 4000 }, ($el, index, list) => {
+  list // $ExpectType JQuery<HTMLElement>
+  list.filter(':visible') // $ExpectType JQuery<HTMLElement>
+})
 
 cy.wrap([1, 2, 3]).each((num: number, index: number, list: number[]) => {
   list // $ExpectType number[]
 })
 
 cy.wrap(['bar', 'baz'])
-  .spread((first, second) => {
-    first // $ExpectType any
-  })
+.spread((first, second) => {
+  first // $ExpectType any
+})
 
 describe('then', () => {
   // https://github.com/cypress-io/cypress/issues/5575
@@ -552,82 +552,82 @@ describe('then', () => {
 
   it('should have the correct type signature', () => {
     cy.wrap({ foo: 'bar' })
-      .then((s) => {
-        s // $ExpectType { foo: string; }
+    .then((s) => {
+      s // $ExpectType { foo: string; }
 
-        return s
-      })
-      .then((s) => {
-        s // $ExpectType { foo: string; }
-      })
-      .then((s) => s.foo)
-      .then((s) => {
-        s // $ExpectType string
-      })
+      return s
+    })
+    .then((s) => {
+      s // $ExpectType { foo: string; }
+    })
+    .then((s) => s.foo)
+    .then((s) => {
+      s // $ExpectType string
+    })
   })
 
   it('should have the correct type signature with options', () => {
     cy.wrap({ foo: 'bar' })
-      .then({ timeout: 5000 }, (s) => {
-        s // $ExpectType { foo: string; }
+    .then({ timeout: 5000 }, (s) => {
+      s // $ExpectType { foo: string; }
 
-        return s
-      })
-      .then({ timeout: 5000 }, (s) => {
-        s // $ExpectType { foo: string; }
-      })
-      .then({ timeout: 5000 }, (s) => s.foo)
-      .then({ timeout: 5000 }, (s) => {
-        s // $ExpectType string
-      })
+      return s
+    })
+    .then({ timeout: 5000 }, (s) => {
+      s // $ExpectType { foo: string; }
+    })
+    .then({ timeout: 5000 }, (s) => s.foo)
+    .then({ timeout: 5000 }, (s) => {
+      s // $ExpectType string
+    })
   })
 
   it('HTMLElement', () => {
     cy.get('div')
-      .then(($div) => {
-        $div // $ExpectType JQuery<HTMLDivElement>
+    .then(($div) => {
+      $div // $ExpectType JQuery<HTMLDivElement>
 
-        return $div[0]
-      })
-      .then(($div) => {
-        $div // $ExpectType JQuery<HTMLDivElement>
-      })
+      return $div[0]
+    })
+    .then(($div) => {
+      $div // $ExpectType JQuery<HTMLDivElement>
+    })
 
     cy.get('div')
-      .then(($div) => {
-        $div // $ExpectType JQuery<HTMLDivElement>
+    .then(($div) => {
+      $div // $ExpectType JQuery<HTMLDivElement>
 
-        return [$div[0]]
-      })
-      .then(($div) => {
-        $div // $ExpectType JQuery<HTMLDivElement>
-      })
+      return [$div[0]]
+    })
+    .then(($div) => {
+      $div // $ExpectType JQuery<HTMLDivElement>
+    })
 
     cy.get('p')
-      .then(($p) => {
-        $p // $ExpectType JQuery<HTMLParagraphElement>
+    .then(($p) => {
+      $p // $ExpectType JQuery<HTMLParagraphElement>
 
-        return $p[0]
-      })
-      .then({ timeout: 3000 }, ($p) => {
-        $p // $ExpectType JQuery<HTMLParagraphElement>
-      })
+      return $p[0]
+    })
+    .then({ timeout: 3000 }, ($p) => {
+      $p // $ExpectType JQuery<HTMLParagraphElement>
+    })
   })
 
   // https://github.com/cypress-io/cypress/issues/16669
   it('any as default', () => {
     cy.get('body')
-      .then(() => ({} as any))
-      .then((v) => {
-        v // $ExpectType any
-      })
+    .then(() => ({} as any))
+    .then((v) => {
+      v // $ExpectType any
+    })
   })
 })
 
 cy.wait(['@foo', '@bar'])
-  .then(([first, second]) => {
-    first // $ExpectType Interception<any, any>
-  })
+.then(([first, second]) => {
+  first // $ExpectType Interception<any, any>
+})
 
 // eslint-disable-next-line cypress/no-unnecessary-waiting -- checks the type of the numeric overload
 cy.wait(1234) // $ExpectType Chainable<undefined>
@@ -636,21 +636,21 @@ cy.wait(1234) // $ExpectType Chainable<undefined>
 cy.wrap('foo').wait(1234) // $ExpectType Chainable<string>
 
 cy.wrap([{ foo: 'bar' }, { foo: 'baz' }])
-  .then((subject) => {
-    subject // $ExpectType { foo: string; }[]
-  })
-  .then(([first, second]) => {
-    first // $ExpectType { foo: string; }
-  })
-  .then((subject) => {
-    subject // $ExpectType { foo: string; }[]
-  })
-  .then(([first, second]) => {
-    return first.foo + second.foo
-  })
-  .then((subject) => {
-    subject // $ExpectType string
-  })
+.then((subject) => {
+  subject // $ExpectType { foo: string; }[]
+})
+.then(([first, second]) => {
+  first // $ExpectType { foo: string; }
+})
+.then((subject) => {
+  subject // $ExpectType { foo: string; }[]
+})
+.then(([first, second]) => {
+  return first.foo + second.foo
+})
+.then((subject) => {
+  subject // $ExpectType string
+})
 
 cy.wrap([1, 2, 3]).each((num: number, i, array) => {
   return new Cypress.Promise((resolve) => {
@@ -712,13 +712,13 @@ cy.get('body').within(() => {
 })
 
 cy
-  .get('body')
-  .then(() => {
-    return cy.wrap(undefined)
-  })
-  .then((subject) => {
-    subject // $ExpectType undefined
-  })
+.get('body')
+.then(() => {
+  return cy.wrap(undefined)
+})
+.then((subject) => {
+  subject // $ExpectType undefined
+})
 
 // CypressAUTWindowTests
 {
@@ -755,13 +755,13 @@ cy
 
   // you can chain multiple callbacks
   Cypress
-    .on('test:before:run', () => { })
-    .on('test:after:run', () => { })
-    .on('test:before:run:async', () => { })
+  .on('test:before:run', () => { })
+  .on('test:after:run', () => { })
+  .on('test:before:run:async', () => { })
 
   cy
-    .on('window:before:load', () => { })
-    .on('command:start', () => { })
+  .on('window:before:load', () => { })
+  .on('command:start', () => { })
 }
 
 // CypressOnceTests
@@ -793,12 +793,12 @@ cy
 // CypressFilterTests
 {
   cy.get<HTMLDivElement>('#id')
-    .filter((index: number, element: HTMLDivElement) => {
-      index // $ExpectType number
-      element // $ExpectType HTMLDivElement
+  .filter((index: number, element: HTMLDivElement) => {
+    index // $ExpectType number
+    element // $ExpectType HTMLDivElement
 
-      return true
-    })
+    return true
+  })
 }
 
 // CypressScreenshotTests
@@ -834,18 +834,18 @@ cy
 // CypressTriggerTests
 {
   cy.get('something')
-    .trigger('click') // .trigger(eventName)
-    .trigger('click', 'center') // .trigger(eventName, position)
-    .trigger('click', { // .trigger(eventName, options)
-      arbitraryProperty: 0,
-    })
-    .trigger('click', 0, 0) // .trigger(eventName, x, y)
-    .trigger('click', 'center', { // .trigger(eventName, position, options)
-      arbitraryProperty: 0,
-    })
-    .trigger('click', 0, 0, { // .trigger(eventName, x, y, options)
-      arbitraryProperty: 0,
-    })
+  .trigger('click') // .trigger(eventName)
+  .trigger('click', 'center') // .trigger(eventName, position)
+  .trigger('click', { // .trigger(eventName, options)
+    arbitraryProperty: 0,
+  })
+  .trigger('click', 0, 0) // .trigger(eventName, x, y)
+  .trigger('click', 'center', { // .trigger(eventName, position, options)
+    arbitraryProperty: 0,
+  })
+  .trigger('click', 0, 0, { // .trigger(eventName, x, y, options)
+    arbitraryProperty: 0,
+  })
 }
 
 // CypressTriggerEventConstructorTests
@@ -1317,16 +1317,16 @@ cy
 // CypressShadowTests
 {
   cy
-    .get('.foo')
-    .shadow()
-    .find('.bar')
-    .click()
+  .get('.foo')
+  .shadow()
+  .find('.bar')
+  .click()
 
   cy.get('.foo', { includeShadowDom: true }).click()
 
   cy
-    .get('.foo')
-    .find('.bar', { includeShadowDom: true })
+  .get('.foo')
+  .find('.bar', { includeShadowDom: true })
 }
 
 // CypressTaskTests

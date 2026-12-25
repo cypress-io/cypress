@@ -135,8 +135,8 @@ export const StudioTest = observer(({ appState, runnablesStore, statsStore }: St
                     )}
                     wrapperClassName="studio-header__test-tooltip-wrapper"
                     className={cx(
-                    'studio-tooltip cy-tooltip',
-                  )}
+                      'studio-tooltip cy-tooltip',
+                    )}
                   >
                     {testTitle}
                   </Tooltip>

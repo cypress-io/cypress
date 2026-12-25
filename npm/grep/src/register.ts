@@ -91,13 +91,13 @@ export function register (): void {
     }
 
     const nameToGrep = suiteStack
-      .map((item) => item.name)
-      .concat(name)
-      .join(' ')
+    .map((item) => item.name)
+    .concat(name)
+    .join(' ')
     const tagsToGrep = suiteStack
-      .flatMap((item) => item.tags)
-      .concat(configTags)
-      .filter(Boolean)
+    .flatMap((item) => item.tags)
+    .concat(configTags)
+    .filter(Boolean)
 
     const shouldRun = shouldTestRun(
       parsedGrep,
@@ -138,7 +138,7 @@ export function register (): void {
 
   const suiteStack: SuiteStackItem[] = []
 
-    // @ts-expect-error - it is missing only and skip which are overridden below
+  // @ts-expect-error - it is missing only and skip which are overridden below
   // eslint-disable-next-line no-global-assign -- @cypress/grep filters tests by replacing the global describe
   describe = function describeGrep (name: string, options: any, callback?: Func | AsyncFunc): Mocha.Suite {
     if (typeof options === 'function') {

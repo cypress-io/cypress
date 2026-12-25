@@ -4426,44 +4426,44 @@ describe('Routes', () => {
       // due to the reduced keep alive timeout
       it('makes requests to ipv6 when ipv4 fails', () => {
         return new Promise<void>((done, reject) => {
-        dns.lookup('localhost', { all: true }, (err, addresses) => {
-          if (err) {
-            return reject(err)
-          }
+          dns.lookup('localhost', { all: true }, (err, addresses) => {
+            if (err) {
+              return reject(err)
+            }
 
-          // if we dont have multiple addresses aka ipv6 then
-          // just skip this test
-          if (!_.find(addresses, { family: 6 })) {
-            return done()
-          }
+            // if we dont have multiple addresses aka ipv6 then
+            // just skip this test
+            if (!_.find(addresses, { family: 6 })) {
+              return done()
+            }
 
-          // create a server that is only bound to ipv6
-          // and ensure that it is found by localhost dns lookup
-          const server = http.createServer((req, res) => {
-            res.writeHead(200)
+            // create a server that is only bound to ipv6
+            // and ensure that it is found by localhost dns lookup
+            const server = http.createServer((req, res) => {
+              res.writeHead(200)
 
-            return res.end()
-          })
-
-          // reduce this down from 5000ms to 100ms
-          // so that our server closes much faster
-          server.keepAliveTimeout = 100
-
-          // start the server listening on ipv6 only
-          // for demo how to bind to localhost via ipv6 see project
-          // https://github.com/bahmutov/docker-ip6
-          return server.listen(6565, '::', () => {
-            return t.rp('http://localhost:6565/#/foo')
-            .then((res) => {
-              expect(res.statusCode).toBe(200)
-
-              return server.close(() => {
-                return done()
-              })
+              return res.end()
             })
-            .catch(reject)
+
+            // reduce this down from 5000ms to 100ms
+            // so that our server closes much faster
+            server.keepAliveTimeout = 100
+
+            // start the server listening on ipv6 only
+            // for demo how to bind to localhost via ipv6 see project
+            // https://github.com/bahmutov/docker-ip6
+            return server.listen(6565, '::', () => {
+              return t.rp('http://localhost:6565/#/foo')
+              .then((res) => {
+                expect(res.statusCode).toBe(200)
+
+                return server.close(() => {
+                  return done()
+                })
+              })
+              .catch(reject)
+            })
           })
-        })
         })
       }, 1500)
 
@@ -4532,45 +4532,45 @@ describe('Routes', () => {
 
       it('aborts the proxied request', () => {
         return new Promise<void>((done, reject) => {
-        getHugeJsFile()
-        .then((str) => {
-          const server = http.createServer((req, res) => {
+          getHugeJsFile()
+          .then((str) => {
+            const server = http.createServer((req, res) => {
             // when the incoming message to our
             // 3rd party server is aborted then
             // we know we've juggled up the event
             // properly
-            req.on('aborted', () => {
-              return server.close(() => {
-                return done()
+              req.on('aborted', () => {
+                return server.close(() => {
+                  return done()
+                })
               })
+
+              res.writeHead(200, {
+                'Content-Type': 'text/javascript',
+              })
+
+              // write some bytes, causing
+              // the response event to fire
+              // on our request
+              return res.write(str.slice(0, 10000))
             })
 
-            res.writeHead(200, {
-              'Content-Type': 'text/javascript',
-            })
+            return server.listen(6565, () => {
+              let req
 
-            // write some bytes, causing
-            // the response event to fire
-            // on our request
-            return res.write(str.slice(0, 10000))
+              const abort = () => {
+                return req.abort()
+              }
+
+              req = t.r({
+                url: 'http://localhost:6565/app.js',
+              })
+              // abort when we get the
+              // response headers
+              .on('response', abort)
+            })
           })
-
-          return server.listen(6565, () => {
-            let req
-
-            const abort = () => {
-              return req.abort()
-            }
-
-            req = t.r({
-              url: 'http://localhost:6565/app.js',
-            })
-            // abort when we get the
-            // response headers
-            .on('response', abort)
-          })
-        })
-        .catch(reject)
+          .catch(reject)
         })
       })
     })
@@ -4610,51 +4610,51 @@ describe('Routes', () => {
 
       it('receives event source messages through the proxy', () => {
         return new Promise<void>((done, reject) => {
-        onRequest = function (req, res) {
+          onRequest = function (req, res) {
           // when the request is finally
           // aborted then we know we've closed
           // the connection correctly
-          const closed = new Promise((resolve) => {
-            return res.on('close', () => {
-              return resolve()
+            const closed = new Promise((resolve) => {
+              return res.on('close', () => {
+                return resolve()
+              })
             })
-          })
 
-          const aborted = new Promise((resolve) => {
-            return req.on('aborted', () => {
-              return resolve()
+            const aborted = new Promise((resolve) => {
+              return req.on('aborted', () => {
+                return resolve()
+              })
             })
-          })
 
-          return Promise.join(aborted, closed)
-          .then(() => {
-            return done()
-          })
-        }
-
-        const es = new EventSource(`http://localhost:${t.port}/sse`, {
-          proxy: t.proxy,
-        })
-
-        es.onopen = () => {
-          return Promise
-          .delay(100)
-          .then(() => {
-            return t.sseStream.write({
-              data: 'hey',
+            return Promise.join(aborted, closed)
+            .then(() => {
+              return done()
             })
-          })
-        }
-
-        es.onmessage = (m) => {
-          try {
-            expect(m.data).toBe('hey')
-          } catch (err) {
-            reject(err)
           }
 
-          return es.close()
-        }
+          const es = new EventSource(`http://localhost:${t.port}/sse`, {
+            proxy: t.proxy,
+          })
+
+          es.onopen = () => {
+            return Promise
+            .delay(100)
+            .then(() => {
+              return t.sseStream.write({
+                data: 'hey',
+              })
+            })
+          }
+
+          es.onmessage = (m) => {
+            try {
+              expect(m.data).toBe('hey')
+            } catch (err) {
+              reject(err)
+            }
+
+            return es.close()
+          }
         })
       })
     })
@@ -4663,33 +4663,33 @@ describe('Routes', () => {
     describe('when body should be empty', { timeout: 10000 }, function () {
       beforeEach(() => {
         return new Promise<void>((done, reject) => {
-        Fixtures.scaffoldProject('e2e')
-        .then(() => {
-          t.httpSrv = http.createServer((req, res) => {
-            const { query } = url.parse(req.url ?? '', true)
+          Fixtures.scaffoldProject('e2e')
+          .then(() => {
+            t.httpSrv = http.createServer((req, res) => {
+              const { query } = url.parse(req.url ?? '', true)
 
-            if (_.has(query, 'chunked')) {
-              res.setHeader('tranfer-encoding', 'chunked')
-            } else {
-              res.setHeader('content-length', '0')
-            }
+              if (_.has(query, 'chunked')) {
+                res.setHeader('tranfer-encoding', 'chunked')
+              } else {
+                res.setHeader('content-length', '0')
+              }
 
-            res.writeHead(Number(query.status), {
-              'x-foo': 'bar',
+              res.writeHead(Number(query.status), {
+                'x-foo': 'bar',
+              })
+
+              return res.end()
             })
 
-            return res.end()
-          })
+            return t.httpSrv.listen(() => {
+              t.port = t.httpSrv.address().port
 
-          return t.httpSrv.listen(() => {
-            t.port = t.httpSrv.address().port
-
-            return t.setup(`http://localhost:${t.port}`)
-            .then(_.ary(done, 0))
-            .catch(reject)
+              return t.setup(`http://localhost:${t.port}`)
+              .then(_.ary(done, 0))
+              .catch(reject)
+            })
           })
-        })
-        .catch(reject)
+          .catch(reject)
         })
       })
 

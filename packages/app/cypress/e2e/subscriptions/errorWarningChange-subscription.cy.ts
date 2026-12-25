@@ -21,7 +21,7 @@ describe('errorWarningChange subscription', () => {
         cy.contains('Error').should('not.exist')
         cy.withCtx(async (ctx) => {
           await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+            `   
 module.exports = {
   projectId: 'abc123',
   component: {
@@ -34,7 +34,7 @@ module.exports = {
         cy.contains('Expected component.viewportHeight to be a number.').should('be.visible')
         cy.withCtx(async (ctx) => {
           await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+            `   
 module.exports = {
   projectId: 'abc123',
   component: {
@@ -51,7 +51,7 @@ module.exports = {
         cy.contains('h2', 'SyntaxError').should('not.exist')
         cy.withCtx(async (ctx) => {
           await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+            `   
 module.exports = {
   projectId: 'abc123',
   component: {
@@ -66,7 +66,7 @@ module.exports = {
         cy.contains('Unexpected token \',\'').should('be.visible')
         cy.withCtx(async (ctx) => {
           await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+            `   
 module.exports = {
   projectId: 'abc123',
   component: {

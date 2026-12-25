@@ -438,9 +438,9 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
           key={`${groupId}-${i}`}
           className="command-group-block"
           onClick={(e) => {
-          e.stopPropagation()
-          model.toggleOpen()
-        }}
+            e.stopPropagation()
+            model.toggleOpen()
+          }}
         />,
       )
     }
@@ -570,9 +570,9 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
                   <div
                     className={cs('command-expander-column-group', { 'nested-group-expander': model.groupLevel })}
                     onClick={(e) => {
-                    e.stopPropagation()
-                    model.toggleOpen()
-                  }}
+                      e.stopPropagation()
+                      model.toggleOpen()
+                    }}
                   >
                     <ChevronIcon className={cs('command-expander', { 'command-expander-is-open': model.hasChildren && !!model.isOpen })} />
                   </div>

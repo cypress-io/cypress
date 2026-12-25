@@ -40,7 +40,7 @@ for (const project of WEBPACK_REACT) {
       cy.reporter().find('.test-err-code-frame').should('be.visible')
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject(`src/MissingReact.jsx`,
-        `import React from 'react';
+          `import React from 'react';
         ${await ctx.file.readFileInProject('src/MissingReact.jsx')}`)
       })
 

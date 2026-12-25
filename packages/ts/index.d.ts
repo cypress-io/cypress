@@ -8,31 +8,31 @@ declare module 'http' {
   import type { Url } from 'url'
   import type { Duplex } from 'stream'
 
-    type SocketCallback = (err: Optional<Error>, sock: Optional<Socket>) => void
+  type SocketCallback = (err: Optional<Error>, sock: Optional<Socket>) => void
 
-    interface Agent {
-      addRequest(req: ClientRequest, options: RequestOptions): void
-      createSocket(req: ClientRequest, options: RequestOptions, cb: SocketCallback): void
-      createConnection(options: RequestOptions, callback?: ((err: Error | null, stream: Duplex) => void) | undefined): Duplex | null | undefined
-      protocol: 'http:' | 'https:' | string
-    }
+  interface Agent {
+    addRequest(req: ClientRequest, options: RequestOptions): void
+    createSocket(req: ClientRequest, options: RequestOptions, cb: SocketCallback): void
+    createConnection(options: RequestOptions, callback?: ((err: Error | null, stream: Duplex) => void) | undefined): Duplex | null | undefined
+    protocol: 'http:' | 'https:' | string
+  }
 
-    interface ClientRequest {
-      _header?: { [key: string]: string }
-      _implicitHeader: () => void
-      agent: Agent
-    }
+  interface ClientRequest {
+    _header?: { [key: string]: string }
+    _implicitHeader: () => void
+    agent: Agent
+  }
 
-    interface RequestOptions extends ClientRequestArgs {
-      _agentKey: Optional<symbol>
-      host: string
-      href: string
-      port: number
-      proxy: Optional<string>
-      servername: Optional<string>
-      socket: Optional<Socket>
-      uri?: Url
-    }
+  interface RequestOptions extends ClientRequestArgs {
+    _agentKey: Optional<symbol>
+    host: string
+    href: string
+    port: number
+    proxy: Optional<string>
+    servername: Optional<string>
+    socket: Optional<Socket>
+    uri?: Url
+  }
 }
 
 declare module 'https' {

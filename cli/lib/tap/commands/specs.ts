@@ -35,18 +35,18 @@ const toSpecList = (data: TapSpecsQuery): TapSpecEntry[] => {
   const specs = data.currentProject?.specs ?? []
 
   return specs
-    .filter((spec) => typeof spec?.relative === 'string')
-    .map((spec) => {
-      const lastModified = spec.gitInfo?.lastModifiedHumanReadable
-      const lastModifiedTimestamp = spec.gitInfo?.lastModifiedTimestamp
+  .filter((spec) => typeof spec?.relative === 'string')
+  .map((spec) => {
+    const lastModified = spec.gitInfo?.lastModifiedHumanReadable
+    const lastModifiedTimestamp = spec.gitInfo?.lastModifiedTimestamp
 
-      return {
-        relativePath: spec.relative.replace(/\\/g, '/'),
-        ...(typeof lastModified === 'string' ? { lastModified } : {}),
-        ...(typeof lastModifiedTimestamp === 'string' ? { lastModifiedTimestamp } : {}),
-      }
-    })
-    .sort(byMostRecentlyModified)
+    return {
+      relativePath: spec.relative.replace(/\\/g, '/'),
+      ...(typeof lastModified === 'string' ? { lastModified } : {}),
+      ...(typeof lastModifiedTimestamp === 'string' ? { lastModifiedTimestamp } : {}),
+    }
+  })
+  .sort(byMostRecentlyModified)
 }
 
 const listSpecs = async (options: TapCliOptions): Promise<number> => {

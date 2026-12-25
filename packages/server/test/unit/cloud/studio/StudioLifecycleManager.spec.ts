@@ -436,7 +436,7 @@ describe('StudioLifecycleManager', () => {
           retryWithBackoff: api.retryWithBackoff,
           requestPromise: api.rp,
         },
-      projectConfig: {
+        projectConfig: {
           devServerPublicPathRoute: '/__cypress/src',
           namespace: '__cypress',
           port: 8888,

@@ -115,9 +115,9 @@ type ComponentMountingOptions<T> = T extends DefineComponent<
     keyof ExtractDefaultPropTypes<PropsOrPropOptions>
   >,
   D
-> &
-Record<string, any>
-: MountingOptions<any>
+  > &
+  Record<string, any>
+  : MountingOptions<any>
 
 // Class component (without vue-class-component) - no props
 export function mount<V extends {}> (
@@ -215,41 +215,41 @@ export function mount<
 ): Cypress.Chainable<{
 
   wrapper: VueWrapper<
-  InstanceType<
-    DefineComponent<
-      PropsOrPropOptions,
-      RawBindings,
-      D,
-      C,
-      M,
-      Mixin,
-      Extends,
-      EmitsOptions,
-      EE,
-      PP,
-      Props,
-      Defaults
+    InstanceType<
+      DefineComponent<
+        PropsOrPropOptions,
+        RawBindings,
+        D,
+        C,
+        M,
+        Mixin,
+        Extends,
+        EmitsOptions,
+        EE,
+        PP,
+        Props,
+        Defaults
+      >
     >
   >
->
   component: VueWrapper<
-  InstanceType<
-    DefineComponent<
-      PropsOrPropOptions,
-      RawBindings,
-      D,
-      C,
-      M,
-      Mixin,
-      Extends,
-      EmitsOptions,
-      EE,
-      PP,
-      Props,
-      Defaults
+    InstanceType<
+      DefineComponent<
+        PropsOrPropOptions,
+        RawBindings,
+        D,
+        C,
+        M,
+        Mixin,
+        Extends,
+        EmitsOptions,
+        EE,
+        PP,
+        Props,
+        Defaults
+      >
     >
-  >
->['vm']
+  >['vm']
 }>
 
 // component declared by vue-tsc ScriptSetup
@@ -288,14 +288,14 @@ export function mount<
 ): Cypress.Chainable<{
   wrapper: VueWrapper<
 
-  ComponentPublicInstance<Props, RawBindings, D, C, M, E, VNodeProps & Props>
-> &
-Record<string, any>
+    ComponentPublicInstance<Props, RawBindings, D, C, M, E, VNodeProps & Props>
+  > &
+  Record<string, any>
   component: VueWrapper<
 
-  ComponentPublicInstance<Props, RawBindings, D, C, M, E, VNodeProps & Props>
-> &
-Record<string, any>['vm']
+    ComponentPublicInstance<Props, RawBindings, D, C, M, E, VNodeProps & Props>
+  > &
+  Record<string, any>['vm']
 }>
 
 // Component declared with { props: [] }
@@ -359,27 +359,27 @@ export function mount<
   options?: MountingOptions<ExtractPropTypes<PropsOptions> & PublicProps, D>,
 ): Cypress.Chainable<{
   wrapper: VueWrapper<
-  ComponentPublicInstance<
-    ExtractPropTypes<PropsOptions>,
-    RawBindings,
-    D,
-    C,
-    M,
-    E,
-    VNodeProps & ExtractPropTypes<PropsOptions>
+    ComponentPublicInstance<
+      ExtractPropTypes<PropsOptions>,
+      RawBindings,
+      D,
+      C,
+      M,
+      E,
+      VNodeProps & ExtractPropTypes<PropsOptions>
+    >
   >
->
   component: VueWrapper<
-  ComponentPublicInstance<
-    ExtractPropTypes<PropsOptions>,
-    RawBindings,
-    D,
-    C,
-    M,
-    E,
-    VNodeProps & ExtractPropTypes<PropsOptions>
-  >
->['vm']
+    ComponentPublicInstance<
+      ExtractPropTypes<PropsOptions>,
+      RawBindings,
+      D,
+      C,
+      M,
+      E,
+      VNodeProps & ExtractPropTypes<PropsOptions>
+    >
+  >['vm']
 }>
 /* eslint-enable @typescript-eslint/no-empty-object-type */
 

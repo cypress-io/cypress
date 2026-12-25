@@ -214,7 +214,7 @@ describe('setupNodeEvents', () => {
     cy.openProject('pristine')
     cy.withCtx(async (ctx) => {
       await ctx.actions.file.writeFileInProject('cypress.config.js',
-`module.exports = { 
+        `module.exports = { 
   e2e: { 
     supportFile: false, 
     setupNodeEvents(on, config){

@@ -161,7 +161,7 @@ describe('specChange subscription', () => {
 
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+          `   
 module.exports = {
 projectId: 'abc123',
 experimentalInteractiveRunEvents: true,
@@ -309,7 +309,7 @@ e2e: {
 
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+          `   
 module.exports = {
 projectId: 'abc123',
 experimentalInteractiveRunEvents: true,
@@ -433,7 +433,7 @@ e2e: {
 
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+          `   
 module.exports = {
 projectId: 'abc123',
 experimentalInteractiveRunEvents: true,
@@ -458,7 +458,7 @@ e2e: {
       // Regression for https://github.com/cypress-io/cypress/issues/27103
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject('cypress.config.js',
-`   
+          `   
 module.exports = {
   projectId: 'abc123',
   experimentalInteractiveRunEvents: true,

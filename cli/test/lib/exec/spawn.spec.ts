@@ -484,12 +484,12 @@ describe('lib/exec/spawn', function () {
 
     describe('detects kill signal', async () => {
       it('exits with error on SIGKILL', async () => {
-          const startPromise = start('--foo')
+        const startPromise = start('--foo')
 
-          await vi.waitFor(() => expect(spawnedProcess.on).toHaveBeenCalledWith('exit', expect.any(Function)))
-          spawnedProcess.emit('exit', null, 'SIGKILL')
+        await vi.waitFor(() => expect(spawnedProcess.on).toHaveBeenCalledWith('exit', expect.any(Function)))
+        spawnedProcess.emit('exit', null, 'SIGKILL')
 
-          await expect(startPromise).resolves.toEqual(137)
+        await expect(startPromise).resolves.toEqual(137)
       })
     })
 
@@ -1730,8 +1730,8 @@ describe('lib/exec/spawn', function () {
       })
 
       it('throws process.stdin errors code!=EPIPE', async function () {
-          // kick off the mock process
-          // @ts-expect-error - invalid number of arguments for given type
+        // kick off the mock process
+        // @ts-expect-error - invalid number of arguments for given type
         const p = start()
 
         await vi.waitFor(() => {

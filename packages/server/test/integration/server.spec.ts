@@ -424,7 +424,7 @@ describe('Server', () => {
 
                   return res.end()
                 },
-                 Number(ms))
+                Number(ms))
               case 'pause-before-headers':
                 return setTimeout(() => {
                   res.writeHead(200, { 'content-type': 'text/html' })
@@ -432,7 +432,7 @@ describe('Server', () => {
 
                   return res.end()
                 },
-                 Number(ms))
+                Number(ms))
               default:
                 return undefined
             }

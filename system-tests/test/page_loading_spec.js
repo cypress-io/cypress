@@ -23,7 +23,7 @@ const onServer = function (app) {
     return setTimeout(() => {
       return res.send('<html><h1>slow</h1></html>')
     },
-     2000)
+    2000)
   })
 
   app.get('/form', (req, res) => {

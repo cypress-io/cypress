@@ -54,7 +54,7 @@ const onSSEServer = (app) => {
         data: `${i}`,
       })
     },
-     100)
+    100)
   })
 }
 

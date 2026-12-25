@@ -98,9 +98,9 @@ describe('<Tooltip />', () => {
         <div class="flex m-[100px] p-4 w-[150px] gap-[160px]">
           <Tooltip
             v-slots={{
-            popper: () => <Button>Call to Action!</Button>,
-            default: () => <span>Hover Me!</span>,
-          }}
+              popper: () => <Button>Call to Action!</Button>,
+              default: () => <span>Hover Me!</span>,
+            }}
             placement="bottom"
             isInteractive
             color="dark"

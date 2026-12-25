@@ -118,42 +118,42 @@ export interface StudioAppDefaultShape {
 
 export type CypressInternal = Cypress.Cypress &
   CyEventEmitter & {
-  state<V = any>(key: string): V
-  state<V = any>(key: string, value: any): V
-  // The main AUT iframe
-  $autIframe: JQuery<HTMLIFrameElement>
-  // The container for the AUT panel, which contains the frames and snapshots controls
-  $autPanelContainer?: JQuery<HTMLElement>
-  // The container for the AUT panel iframes, which contains the AUT iframe and snapshot iframes
-  $autIframesContainer?: JQuery<HTMLElement>
-  // The individual snapshot iframes rendered by Cypress for studio snapshotrendering
-  $autSnapshotIframes?: JQuery<HTMLIFrameElement>[]
-  mocha: {
-    getRootSuite: () => Suite
-    getRunner: () => {
-      stats: {
-        suites: number
-        tests: number
+    state<V = any>(key: string): V
+    state<V = any>(key: string, value: any): V
+    // The main AUT iframe
+    $autIframe: JQuery<HTMLIFrameElement>
+    // The container for the AUT panel, which contains the frames and snapshots controls
+    $autPanelContainer?: JQuery<HTMLElement>
+    // The container for the AUT panel iframes, which contains the AUT iframe and snapshot iframes
+    $autIframesContainer?: JQuery<HTMLElement>
+    // The individual snapshot iframes rendered by Cypress for studio snapshotrendering
+    $autSnapshotIframes?: JQuery<HTMLIFrameElement>[]
+    mocha: {
+      getRootSuite: () => Suite
+      getRunner: () => {
+        stats: {
+          suites: number
+          tests: number
+        }
       }
     }
-  }
-  areSourceMapsAvailable?: boolean
-  stackUtils?: {
-    getSourceDetailsForFirstLine: (
-      stack: string,
-      projectRoot: string,
-    ) => {
-      line: number
-      column: number
-      file: string
+    areSourceMapsAvailable?: boolean
+    stackUtils?: {
+      getSourceDetailsForFirstLine: (
+        stack: string,
+        projectRoot: string,
+      ) => {
+        line: number
+        column: number
+        file: string
+      }
+    }
+    // External typings do not expose the `getSelectorPriority` function on the ElementSelector object
+    ElementSelector: {
+      defaults(options: Partial<Cypress.ElementSelectorDefaultsOptions>): void
+      getSelectorPriority?: () => Cypress.SelectorPriority[]
     }
   }
-  // External typings do not expose the `getSelectorPriority` function on the ElementSelector object
-  ElementSelector: {
-    defaults(options: Partial<Cypress.ElementSelectorDefaultsOptions>): void
-    getSelectorPriority?: () => Cypress.SelectorPriority[]
-  }
-}
 
 export type LocalRecommendationId = string
 

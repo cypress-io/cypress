@@ -457,8 +457,8 @@ describe('App: Specs', () => {
             let config = await ctx.actions.file.readFileInProject('cypress.config.js')
 
             config = config.replace(
-                `specPattern: 'src/**/*.{cy,spec}.{js,jsx}'`,
-                `specPattern: 'src/e2e/**/*.{js,jsx}'`,
+              `specPattern: 'src/**/*.{cy,spec}.{js,jsx}'`,
+              `specPattern: 'src/e2e/**/*.{js,jsx}'`,
             )
 
             await ctx.actions.file.writeFileInProject('cypress.config.js', config)
@@ -763,8 +763,8 @@ describe('App: Specs', () => {
           let config = await ctx.actions.file.readFileInProject('cypress.config.js')
 
           config = config.replace(
-              `specPattern: 'src/specs-folder/*.cy.{js,jsx}'`,
-              `specPattern: 'src/specs-folder/*.{js,jsx}'`,
+            `specPattern: 'src/specs-folder/*.cy.{js,jsx}'`,
+            `specPattern: 'src/specs-folder/*.{js,jsx}'`,
           )
 
           await ctx.actions.file.writeFileInProject('cypress.config.js', config)

@@ -47,34 +47,34 @@ export const parseTagsGrep = (s?: string): TagGrep[][] => {
   const explicitNotTags: TagGrep[] = []
 
   const ORS = s
-    .split(/[ ,]/)
-    .filter(Boolean)
-    .map((part) => {
-      if (part.startsWith('--')) {
-        explicitNotTags.push({
-          tag: part.slice(2),
-          invert: true,
-        })
-
-        return
-      }
-
-      const parsed = part.split('+').map((tag) => {
-        if (tag.startsWith('-')) {
-          return {
-            tag: tag.slice(1),
-            invert: true,
-          }
-        }
-
-        return {
-          tag,
-          invert: false,
-        }
+  .split(/[ ,]/)
+  .filter(Boolean)
+  .map((part) => {
+    if (part.startsWith('--')) {
+      explicitNotTags.push({
+        tag: part.slice(2),
+        invert: true,
       })
 
-      return parsed
+      return
+    }
+
+    const parsed = part.split('+').map((tag) => {
+      if (tag.startsWith('-')) {
+        return {
+          tag: tag.slice(1),
+          invert: true,
+        }
+      }
+
+      return {
+        tag,
+        invert: false,
+      }
     })
+
+    return parsed
+  })
 
   const ORS_filtered = ORS.filter((x) => x !== undefined)
 

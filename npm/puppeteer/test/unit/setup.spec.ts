@@ -345,7 +345,7 @@ describe('#setup', () => {
       vi.mocked(activateMainTab).mockImplementation((browser) => {
         if (browser === mockBrowser) {
           return Promise.reject()
-         }
+        }
 
         return Promise.resolve()
       })
@@ -494,7 +494,7 @@ describe('#setup', () => {
         on.mockImplementationOnce(async (event, handler) => {
           if (event === 'after:browser:launch') {
             try {
-               handler({ family: 'chromium', isHeaded: true, name: 'chrome', majorVersion: '137' }, { webSocketDebuggerUrl: 'ws://debugger' })
+              handler({ family: 'chromium', isHeaded: true, name: 'chrome', majorVersion: '137' }, { webSocketDebuggerUrl: 'ws://debugger' })
             } catch (error) {
               expect(error).toBeInstanceOf(Error)
               expect(error.message).toEqual('@cypress/puppeteer does not work in Google Chrome v137 and higher in cypress open mode (or headed run mode). If you need to use @cypress/puppeteer in headed mode, please use Electron, Chrome for Testing, Chromium, or another Chrome variant that supports loading extensions.')
@@ -510,7 +510,7 @@ describe('#setup', () => {
         on.mockImplementationOnce(async (event, handler) => {
           if (event === 'after:browser:launch') {
             try {
-               handler({ family: 'chromium', isHeaded: true, name: 'chrome', majorVersion: '141' }, { webSocketDebuggerUrl: 'ws://debugger' })
+              handler({ family: 'chromium', isHeaded: true, name: 'chrome', majorVersion: '141' }, { webSocketDebuggerUrl: 'ws://debugger' })
             } catch (error) {
               expect(error).toBeInstanceOf(Error)
               expect(error.message).toEqual('@cypress/puppeteer does not work in Google Chrome v137 and higher in cypress open mode (or headed run mode). If you need to use @cypress/puppeteer in headed mode, please use Electron, Chrome for Testing, Chromium, or another Chrome variant that supports loading extensions.')

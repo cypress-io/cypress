@@ -188,7 +188,7 @@ const start = async (options: StartOptions = {}): Promise<ListrContext | void> =
     await fs.ensureDir(cacheDir)
   } catch (err: unknown) {
     if (err instanceof Error && 'code' in err && err.code === 'EACCES') {
-        return throwFormErrorText(errors.invalidCacheDirectory)(stripIndent`
+      return throwFormErrorText(errors.invalidCacheDirectory)(stripIndent`
           Failed to access ${chalk.cyan(cacheDir)}:
 
           ${err.message}

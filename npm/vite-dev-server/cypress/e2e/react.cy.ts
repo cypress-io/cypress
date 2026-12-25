@@ -40,7 +40,7 @@ for (const project of VITE_REACT) {
       cy.waitForSpecToFinish({ failCount: 1 })
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject(`src/MissingReact.jsx`,
-            `import React from 'react';
+          `import React from 'react';
             ${await ctx.file.readFileInProject('src/MissingReact.jsx')}`)
       })
 

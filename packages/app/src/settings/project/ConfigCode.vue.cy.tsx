@@ -19,15 +19,15 @@ describe('<ConfigCode />', () => {
           <ConfigCode
             data-cy="code"
             gql={{
-            id: 'project-id',
-            configFile: 'cypress.config.js',
-            configFileAbsolutePath: '/path/to/cypress.config.js',
-            config: [{
-              field: 'emptyObjectTest',
-              value: {},
-              from: 'plugin',
-            }],
-          }}
+              id: 'project-id',
+              configFile: 'cypress.config.js',
+              configFileAbsolutePath: '/path/to/cypress.config.js',
+              config: [{
+                field: 'emptyObjectTest',
+                value: {},
+                from: 'plugin',
+              }],
+            }}
           />
         </div>
       ))
@@ -44,15 +44,15 @@ describe('<ConfigCode />', () => {
           <ConfigCode
             data-cy="code"
             gql={{
-            id: 'project-id',
-            configFile: 'cypress.config.js',
-            configFileAbsolutePath: '/path/to/cypress.config.js',
-            config: [{
-              field: 'arrayTest',
-              value: arrayTest,
-              from: 'plugin',
-            }],
-          }}
+              id: 'project-id',
+              configFile: 'cypress.config.js',
+              configFileAbsolutePath: '/path/to/cypress.config.js',
+              config: [{
+                field: 'arrayTest',
+                value: arrayTest,
+                from: 'plugin',
+              }],
+            }}
           />
         </div>
       ))
@@ -66,15 +66,15 @@ describe('<ConfigCode />', () => {
           <ConfigCode
             data-cy="code"
             gql={{
-            id: 'project-id',
-            configFile: 'cypress.config.js',
-            configFileAbsolutePath: '/path/to/cypress.config.js',
-            config: [{
-              field: 'arrayTest',
-              value: arrayTest,
-              from: 'plugin',
-            }],
-          }}
+              id: 'project-id',
+              configFile: 'cypress.config.js',
+              configFileAbsolutePath: '/path/to/cypress.config.js',
+              config: [{
+                field: 'arrayTest',
+                value: arrayTest,
+                from: 'plugin',
+              }],
+            }}
           />
         </div>
       ))
@@ -94,15 +94,15 @@ describe('<ConfigCode />', () => {
           <ConfigCode
             data-cy="code"
             gql={{
-            id: 'project-id',
-            configFile: 'cypress.config.js',
-            configFileAbsolutePath: '/path/to/cypress.config.js',
-            config: [{
-              field: 'objectTest',
-              value: objectTest,
-              from: 'env',
-            }],
-          }}
+              id: 'project-id',
+              configFile: 'cypress.config.js',
+              configFileAbsolutePath: '/path/to/cypress.config.js',
+              config: [{
+                field: 'objectTest',
+                value: objectTest,
+                from: 'env',
+              }],
+            }}
           />
         </div>
       ))
@@ -118,15 +118,15 @@ describe('<ConfigCode />', () => {
           <ConfigCode
             data-cy="code"
             gql={{
-            id: 'project-id',
-            configFile: 'cypress.config.js',
-            configFileAbsolutePath: '/path/to/cypress.config.js',
-            config: [{
-              field: 'objectTest',
-              value: objectTest,
-              from: 'env',
-            }],
-          }}
+              id: 'project-id',
+              configFile: 'cypress.config.js',
+              configFileAbsolutePath: '/path/to/cypress.config.js',
+              config: [{
+                field: 'objectTest',
+                value: objectTest,
+                from: 'env',
+              }],
+            }}
           />
         </div>
       ))
@@ -149,11 +149,11 @@ describe('<ConfigCode />', () => {
           <ConfigCode
             data-cy="code"
             gql={{
-            id: 'project-id',
-            configFile: 'cypress.config.js',
-            configFileAbsolutePath: '/path/to/cypress.config.js',
-            config,
-          }}
+              id: 'project-id',
+              configFile: 'cypress.config.js',
+              configFileAbsolutePath: '/path/to/cypress.config.js',
+              config,
+            }}
           />
         </div>
       ))

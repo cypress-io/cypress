@@ -17,7 +17,7 @@ const DocumentTest = ({ reportHeight }: DocumentTestProps) => {
           )
         }}
       >
-      Report height
+        Report height
       </button>
     </div>
   )

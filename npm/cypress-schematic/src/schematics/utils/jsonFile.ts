@@ -52,9 +52,9 @@ export class JSONFile {
       const { error, offset } = errors[0]
 
       throw new Error(
-         `Failed to parse "${this.path}" as JSON AST Object. ${printParseErrorCode(
-           error,
-         )} at location: ${offset}.`,
+        `Failed to parse "${this.path}" as JSON AST Object. ${printParseErrorCode(
+          error,
+        )} at location: ${offset}.`,
       )
     }
 

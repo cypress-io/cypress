@@ -567,7 +567,7 @@ describe('http/response-middleware', function () {
 
             await testMiddleware([OmitProblematicHeaders], ctx)
             expect(ctx.res.setHeader).toHaveBeenCalledWith(headerName.toLowerCase(), [
-                `${directive} fake-csp-${directive}-value; fake-csp-directive fake-csp-value`,
+              `${directive} fake-csp-${directive}-value; fake-csp-directive fake-csp-value`,
             ])
           })
 
@@ -580,7 +580,7 @@ describe('http/response-middleware', function () {
 
             await testMiddleware([OmitProblematicHeaders], ctx)
             expect(ctx.res.setHeader).toHaveBeenCalledWith(headerName.toLowerCase(), [
-                `${directive} fake-csp-${directive}-value; fake-csp-directive fake-csp-value; ${otherDirective} fake-csp-${otherDirective}-value`,
+              `${directive} fake-csp-${directive}-value; fake-csp-directive fake-csp-value; ${otherDirective} fake-csp-${otherDirective}-value`,
             ])
           })
         })

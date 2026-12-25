@@ -1618,9 +1618,9 @@ export default {
           The request we sent was:
 
           ${getHttpProps([
-          { key: 'method', value: obj.method },
-          { key: 'URL', value: obj.url },
-        ])}
+            { key: 'method', value: obj.method },
+            { key: 'URL', value: obj.url },
+          ])}
 
           ${divider(60, '-')}
 
@@ -1652,22 +1652,22 @@ export default {
           The request we sent was:
 
           ${getHttpProps([
-          { key: 'method', value: obj.method },
-          { key: 'URL', value: obj.url },
-          { key: 'headers', value: obj.requestHeaders },
-          { key: 'body', value: obj.requestBody },
-          { key: 'redirects', value: obj.redirects },
-        ])}
+            { key: 'method', value: obj.method },
+            { key: 'URL', value: obj.url },
+            { key: 'headers', value: obj.requestHeaders },
+            { key: 'body', value: obj.requestBody },
+            { key: 'redirects', value: obj.redirects },
+          ])}
 
           ${divider(60, '-')}
 
           The response we got was:
 
           ${getHttpProps([
-          { key: 'status', value: `${obj.status} - ${obj.statusText}` },
-          { key: 'headers', value: obj.responseHeaders },
-          { key: 'body', value: obj.responseBody },
-        ])}
+            { key: 'status', value: `${obj.status} - ${obj.statusText}` },
+            { key: 'headers', value: obj.responseHeaders },
+            { key: 'body', value: obj.responseBody },
+          ])}
           `, 10),
         docsUrl: 'https://on.cypress.io/request',
       }
@@ -1680,9 +1680,9 @@ export default {
           The request we sent was:
 
           ${getHttpProps([
-          { key: 'method', value: obj.method },
-          { key: 'URL', value: obj.url },
-        ])}
+            { key: 'method', value: obj.method },
+            { key: 'URL', value: obj.url },
+          ])}
 
           No response was received within the timeout.`, 10),
         docsUrl: 'https://on.cypress.io/request',

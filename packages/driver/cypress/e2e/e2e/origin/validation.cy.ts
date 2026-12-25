@@ -375,7 +375,7 @@ describe('cy.origin - external hosts', { browser: '!webkit' }, () => {
         this.skip()
       }
 
-    // Intercept google to keep our tests independent from google.
+      // Intercept google to keep our tests independent from google.
       cy.on('fail', (err) => {
         expect(err.message).to.include('When `injectDocumentDomain` is configured to true')
         expect(err.message).to.include('`cy.origin()` requires the first argument to be a different superdomain than top.')

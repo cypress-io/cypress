@@ -94,10 +94,10 @@ const props = defineProps<{
 }>()
 
 type ItemType = 'SHOW_FULL' | 'MIDDLE' | 'ELLIPSIS' | 'LAST-PART-START' | 'LAST-PART-END'
-  type MappedTitlePart = {
-    text: string
-    type: ItemType
-  }
+type MappedTitlePart = {
+  text: string
+  type: ItemType
+}
 
 const failedTestData = computed(() => {
   const runInstance = props.failedTestsResult[0].instance

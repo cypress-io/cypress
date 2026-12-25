@@ -270,10 +270,10 @@ const parseSpecArgv = (pattern: string): string[] => {
 
     if (token === ',') {
       const isBreakable =
-          (!opens.length && !closes.length) ||
-          (index > opens[opens.length - 1] &&
-            index > closes[closes.length - 1] &&
-            opens.length === closes.length)
+        (!opens.length && !closes.length) ||
+        (index > opens[opens.length - 1] &&
+          index > closes[closes.length - 1] &&
+          opens.length === closes.length)
 
       if (isBreakable) {
         return {

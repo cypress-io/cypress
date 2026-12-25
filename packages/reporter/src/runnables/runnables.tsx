@@ -64,8 +64,8 @@ const RunnablesEmptyState = ({ spec, studioEnabled, eventManager = events }: Run
             <a
               href="#"
               onClick={(event) => {
-              event.preventDefault()
-            }}
+                event.preventDefault()
+              }}
             >
               <h3><OpenIcon />Open file in IDE</h3>
             </a>

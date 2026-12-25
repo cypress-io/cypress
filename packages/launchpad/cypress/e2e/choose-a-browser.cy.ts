@@ -364,7 +364,7 @@ describe('Choose a browser page', () => {
 
       cy.withCtx(async (ctx) => {
         await ctx.actions.file.writeFileInProject('cypress.config.js',
-`module.exports = {
+          `module.exports = {
   e2e: {
     setupNodeEvents: (on, config) => config,
     supportFile: false,

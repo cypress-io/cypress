@@ -207,7 +207,7 @@ describe('RelevantRunSpecsDataSource', () => {
       })
 
       const firstExpected =
-          dedent`query RelevantRunSpecsDataSource_Specs($ids: [ID!]!) {
+        dedent`query RelevantRunSpecsDataSource_Specs($ids: [ID!]!) {
                 cloudNodesByIds(ids: $ids) {
                   id
                   ... on CloudRun {
@@ -242,7 +242,7 @@ describe('RelevantRunSpecsDataSource', () => {
       })
 
       const secondExpected =
-          dedent`query RelevantRunSpecsDataSource_Specs($ids: [ID!]!) {
+        dedent`query RelevantRunSpecsDataSource_Specs($ids: [ID!]!) {
                 cloudNodesByIds(ids: $ids) {
                   id
                   ... on CloudRun {

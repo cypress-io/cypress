@@ -949,104 +949,104 @@ declare namespace Cypress {
   }
 
   interface Commands {
-      /**
-       * Add a custom command
-       * @see https://on.cypress.io/api/commands
-       */
-      add<T extends keyof Chainable>(name: T, fn: CommandFn<T>): void
+    /**
+     * Add a custom command
+     * @see https://on.cypress.io/api/commands
+     */
+    add<T extends keyof Chainable>(name: T, fn: CommandFn<T>): void
 
-      /**
-       * Add a custom parent command
-       * @see https://on.cypress.io/api/commands#Parent-Commands
-       */
-      add<T extends keyof Chainable>(name: T, options: CommandOptions & { prevSubject: false }, fn: CommandFn<T>): void
+    /**
+     * Add a custom parent command
+     * @see https://on.cypress.io/api/commands#Parent-Commands
+     */
+    add<T extends keyof Chainable>(name: T, options: CommandOptions & { prevSubject: false }, fn: CommandFn<T>): void
 
-      /**
-       * Add a custom child command
-       * @see https://on.cypress.io/api/commands#Child-Commands
-       */
-      add<T extends keyof Chainable, S = any>(name: T, options: CommandOptions & { prevSubject: true }, fn: CommandFnWithSubject<T, S>): void
+    /**
+     * Add a custom child command
+     * @see https://on.cypress.io/api/commands#Child-Commands
+     */
+    add<T extends keyof Chainable, S = any>(name: T, options: CommandOptions & { prevSubject: true }, fn: CommandFnWithSubject<T, S>): void
 
-      /**
-       * Add a custom child or dual command
-       * @see https://on.cypress.io/api/commands#Validations
-       */
-      add<T extends keyof Chainable, S extends PrevSubject>(
-        name: T, options: CommandOptions & { prevSubject: S | ['optional'] }, fn: CommandFnWithSubject<T, PrevSubjectMap[S]>,
-      ): void
+    /**
+     * Add a custom child or dual command
+     * @see https://on.cypress.io/api/commands#Validations
+     */
+    add<T extends keyof Chainable, S extends PrevSubject>(
+      name: T, options: CommandOptions & { prevSubject: S | ['optional'] }, fn: CommandFnWithSubject<T, PrevSubjectMap[S]>,
+    ): void
 
-      /**
-       * Add a custom command that allows multiple types as the prevSubject
-       * @see https://on.cypress.io/api/commands#Validations#Allow-Multiple-Types
-       */
-      add<T extends keyof Chainable, S extends PrevSubject>(
-        name: T, options: CommandOptions & { prevSubject: S[] }, fn: CommandFnWithSubject<T, PrevSubjectMap<void>[S]>,
-      ): void
+    /**
+     * Add a custom command that allows multiple types as the prevSubject
+     * @see https://on.cypress.io/api/commands#Validations#Allow-Multiple-Types
+     */
+    add<T extends keyof Chainable, S extends PrevSubject>(
+      name: T, options: CommandOptions & { prevSubject: S[] }, fn: CommandFnWithSubject<T, PrevSubjectMap<void>[S]>,
+    ): void
 
-      /**
-       * Add one or more custom commands
-       * @see https://on.cypress.io/api/commands
-       */
-      addAll<T extends keyof Chainable>(fns: CommandFns): void
+    /**
+     * Add one or more custom commands
+     * @see https://on.cypress.io/api/commands
+     */
+    addAll<T extends keyof Chainable>(fns: CommandFns): void
 
-      /**
-       * Add one or more custom parent commands
-       * @see https://on.cypress.io/api/commands#Parent-Commands
-       */
-      addAll<T extends keyof Chainable>(options: CommandOptions & { prevSubject: false }, fns: CommandFns): void
+    /**
+     * Add one or more custom parent commands
+     * @see https://on.cypress.io/api/commands#Parent-Commands
+     */
+    addAll<T extends keyof Chainable>(options: CommandOptions & { prevSubject: false }, fns: CommandFns): void
 
-      /**
-       * Add one or more custom child commands
-       * @see https://on.cypress.io/api/commands#Child-Commands
-       */
-      addAll<T extends keyof Chainable, S = any>(options: CommandOptions & { prevSubject: true }, fns: CommandFnsWithSubject<S>): void
+    /**
+     * Add one or more custom child commands
+     * @see https://on.cypress.io/api/commands#Child-Commands
+     */
+    addAll<T extends keyof Chainable, S = any>(options: CommandOptions & { prevSubject: true }, fns: CommandFnsWithSubject<S>): void
 
-      /**
-       * Add one or more custom commands that validate their prevSubject
-       * @see https://on.cypress.io/api/commands#Validations
-       */
-      addAll<T extends keyof Chainable, S extends PrevSubject>(
-        options: CommandOptions & { prevSubject: S | ['optional'] }, fns: CommandFnsWithSubject<PrevSubjectMap[S]>,
-      ): void
+    /**
+     * Add one or more custom commands that validate their prevSubject
+     * @see https://on.cypress.io/api/commands#Validations
+     */
+    addAll<T extends keyof Chainable, S extends PrevSubject>(
+      options: CommandOptions & { prevSubject: S | ['optional'] }, fns: CommandFnsWithSubject<PrevSubjectMap[S]>,
+    ): void
 
-      /**
-       * Add one or more custom commands that allow multiple types as their prevSubject
-       * @see https://on.cypress.io/api/commands#Allow-Multiple-Types
-       */
-      addAll<T extends keyof Chainable, S extends PrevSubject>(
-        options: CommandOptions & { prevSubject: S[] }, fns: CommandFnsWithSubject<PrevSubjectMap<void>[S]>,
-      ): void
+    /**
+     * Add one or more custom commands that allow multiple types as their prevSubject
+     * @see https://on.cypress.io/api/commands#Allow-Multiple-Types
+     */
+    addAll<T extends keyof Chainable, S extends PrevSubject>(
+      options: CommandOptions & { prevSubject: S[] }, fns: CommandFnsWithSubject<PrevSubjectMap<void>[S]>,
+    ): void
 
-      /**
-       * Overwrite an existing Cypress command with a new implementation
-       * @see https://on.cypress.io/api/commands#Overwrite-Existing-Commands
-       */
-      overwrite<T extends keyof Chainable>(name: T, fn: CommandFnWithOriginalFn<T>): void
+    /**
+     * Overwrite an existing Cypress command with a new implementation
+     * @see https://on.cypress.io/api/commands#Overwrite-Existing-Commands
+     */
+    overwrite<T extends keyof Chainable>(name: T, fn: CommandFnWithOriginalFn<T>): void
 
-      /**
-       * Overwrite an existing Cypress command with a new implementation
-       * @see https://on.cypress.io/api/commands#Overwrite-Existing-Commands
-       */
-      overwrite<T extends keyof Chainable, S extends PrevSubject>(name: T, fn: CommandFnWithOriginalFnAndSubject<T, PrevSubjectMap[S]>): void
+    /**
+     * Overwrite an existing Cypress command with a new implementation
+     * @see https://on.cypress.io/api/commands#Overwrite-Existing-Commands
+     */
+    overwrite<T extends keyof Chainable, S extends PrevSubject>(name: T, fn: CommandFnWithOriginalFnAndSubject<T, PrevSubjectMap[S]>): void
 
-      /**
-       * Add a custom query
-       * @see https://on.cypress.io/api/custom-queries
-       */
-      addQuery<T extends keyof Chainable>(name: T, fn: QueryFn<T>): void
+    /**
+     * Add a custom query
+     * @see https://on.cypress.io/api/custom-queries
+     */
+    addQuery<T extends keyof Chainable>(name: T, fn: QueryFn<T>): void
 
-      /**
-       * Overwrite an existing Cypress query with a new implementation
-       * @see https://on.cypress.io/api/custom-queries
-       */
-      overwriteQuery<T extends keyof Chainable>(name: T, fn: QueryFnWithOriginalFn<T>): void
+    /**
+     * Overwrite an existing Cypress query with a new implementation
+     * @see https://on.cypress.io/api/custom-queries
+     */
+    overwriteQuery<T extends keyof Chainable>(name: T, fn: QueryFnWithOriginalFn<T>): void
   }
 
   type CanReturnChainable = void | Chainable | Promise<unknown>
   type ThenReturn<S, R> =
     R extends void ? Chainable<S> :
-    R extends R | undefined ? Chainable<S | Exclude<R, undefined>> :
-    Chainable<S>
+      R extends R | undefined ? Chainable<S | Exclude<R, undefined>> :
+        Chainable<S>
 
   /**
    * Chainable interface for non-array Subjects
@@ -2356,7 +2356,7 @@ declare namespace Cypress {
      */
     shadow(): Chainable<Subject>
 
-      /**
+    /**
      * Traverse into an element's shadow root.
      *
      * @example
@@ -2943,8 +2943,8 @@ declare namespace Cypress {
 
   type ChainableMethods<Subject = any> = {
     [P in keyof Chainable<Subject>]: Chainable<Subject>[P] extends ((...args: any[]) => any)
-    ? Chainable<Subject>[P]
-    : never
+      ? Chainable<Subject>[P]
+      : never
   }
 
   interface SinonSpyAgent<A extends sinon.SinonSpy> {

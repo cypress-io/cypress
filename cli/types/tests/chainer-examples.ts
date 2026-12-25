@@ -519,25 +519,25 @@ cy.get('textarea').should('not.have.value', 'foo bar baz')
 cy.get('#result').should('not.match', ':empty')
 
 cy
-  .get('p')
-  .should(($p) => {
-    expect($p).to.have.length(3)
-    // make sure the first contains some text content
-    // should have found 3 elements
-    expect($p.first()).to.contain('Hello World')
-    // use jquery's map to grab all of their classes
-    // jquery's map returns a new jquery object
-    const classes = $p.map(function (i, el) {
-      return Cypress.$(el).attr('class')
-    })
-
-    // call classes.get() to make this a plain array
-    expect(classes.get()).to.deep.eq([
-      'text-primary',
-      'text-danger',
-      'text-default',
-    ])
+.get('p')
+.should(($p) => {
+  expect($p).to.have.length(3)
+  // make sure the first contains some text content
+  // should have found 3 elements
+  expect($p.first()).to.contain('Hello World')
+  // use jquery's map to grab all of their classes
+  // jquery's map returns a new jquery object
+  const classes = $p.map(function (i, el) {
+    return Cypress.$(el).attr('class')
   })
+
+  // call classes.get() to make this a plain array
+  expect(classes.get()).to.deep.eq([
+    'text-primary',
+    'text-danger',
+    'text-default',
+  ])
+})
 
 cy.get('#result').should('have.text', 'John Doe')
 

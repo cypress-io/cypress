@@ -186,9 +186,9 @@ export const AllCypressErrors = {
         Because you passed the ${fmt.flag(`--parallel`)} flag, this run cannot proceed since it requires a valid response from our servers.
 
         ${fmt.listFlags(arg1.flags, {
-      group: '--group',
-      ciBuildId: '--ciBuildId',
-    })}`
+          group: '--group',
+          ciBuildId: '--ciBuildId',
+        })}`
   },
   CLOUD_CANNOT_PROCEED_IN_PARALLEL_NETWORK: (arg1: { flags: any, response: Error }) => {
     const message = normalizeNetworkErrorMessage(arg1.response)
@@ -201,9 +201,9 @@ export const AllCypressErrors = {
         Because you passed the ${fmt.flag(`--parallel`)} flag, this run cannot proceed since it requires a valid response from our servers.
 
         ${fmt.listFlags(arg1.flags, {
-      group: '--group',
-      ciBuildId: '--ciBuildId',
-    })}`
+          group: '--group',
+          ciBuildId: '--ciBuildId',
+        })}`
   },
   CLOUD_CANNOT_PROCEED_IN_SERIAL: (arg1: { flags: any, response: Error }) => {
     const message = normalizeNetworkErrorMessage(arg1.response)
@@ -216,9 +216,9 @@ export const AllCypressErrors = {
         Because you passed the ${fmt.flag(`--record`)} flag, this run cannot proceed since it requires a valid response from our servers.
 
         ${fmt.listFlags(arg1.flags, {
-      group: '--group',
-      ciBuildId: '--ciBuildId',
-    })}`
+          group: '--group',
+          ciBuildId: '--ciBuildId',
+        })}`
   },
   CLOUD_CANNOT_PROCEED_IN_SERIAL_NETWORK: (arg1: { flags: any, response: Error }) => {
     const message = normalizeNetworkErrorMessage(arg1.response)
@@ -231,9 +231,9 @@ export const AllCypressErrors = {
         Because you passed the ${fmt.flag(`--record`)} flag, this run cannot proceed since it requires a valid response from our servers.
 
         ${fmt.listFlags(arg1.flags, {
-      group: '--group',
-      ciBuildId: '--ciBuildId',
-    })}`
+          group: '--group',
+          ciBuildId: '--ciBuildId',
+        })}`
   },
   CLOUD_UNKNOWN_INVALID_REQUEST: (arg1: { flags: any, response: Error }) => {
     const message = normalizeNetworkErrorMessage(arg1.response)
@@ -246,11 +246,11 @@ export const AllCypressErrors = {
         There is likely something wrong with the request.
 
         ${fmt.listFlags(arg1.flags, {
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-    })}`
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+        })}`
   },
   CLOUD_UNKNOWN_CREATE_RUN_WARNING: (arg1: { props?: any, message: string }) => {
     if (!Object.keys(arg1.props).length) {
@@ -274,11 +274,11 @@ export const AllCypressErrors = {
         You cannot parallelize a run that has been complete for that long.
 
         ${fmt.listFlags(arg1, {
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-    })}
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+        })}
 
         https://on.cypress.io/stale-run`
   },
@@ -291,11 +291,11 @@ export const AllCypressErrors = {
         When a run finishes all of its groups, it waits for a configurable set of time before finally completing. You must add more groups during that time period.
 
         ${fmt.listFlags(props, {
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-    })}
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+        })}
 
         https://on.cypress.io/already-complete`
   },
@@ -306,11 +306,11 @@ export const AllCypressErrors = {
         The existing run is: ${fmt.url(arg1.runUrl)}
 
         ${fmt.listFlags(arg1, {
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-    })}
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+        })}
 
         You must use the --parallel flag with this group.
 
@@ -323,11 +323,11 @@ export const AllCypressErrors = {
         The existing run is: ${fmt.url(arg1.runUrl)}
 
         ${fmt.listFlags(arg1, {
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-    })}
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+        })}
 
         You can not use the --parallel flag with this group.
 
@@ -374,12 +374,12 @@ export const AllCypressErrors = {
         In order to run in parallel mode each machine must send identical environment parameters such as:
 
         ${fmt.listItems([
-      'specs',
-      'osName',
-      'osVersion',
-      'browserName',
-      'browserVersion (major)',
-    ])}
+          'specs',
+          'osName',
+          'osVersion',
+          'browserName',
+          'browserVersion (major)',
+        ])}
 
         This machine sent the following parameters:
 
@@ -394,10 +394,10 @@ export const AllCypressErrors = {
         The existing run is: ${fmt.url(arg1.runUrl)}
 
         ${fmt.listFlags(arg1, {
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-    })}
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+        })}
 
         If you are trying to parallelize this run, then also pass the ${fmt.flag(`--parallel`)} flag, else pass a different group name.
 
@@ -420,12 +420,12 @@ export const AllCypressErrors = {
         The existing run is: ${fmt.url(arg1.runUrl)}
 
         ${fmt.listFlags(arg1, {
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      ciBuildId: '--ciBuildId',
-      autoCancelAfterFailures: '--auto-cancel-after-failures',
-    })}
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          ciBuildId: '--ciBuildId',
+          autoCancelAfterFailures: '--auto-cancel-after-failures',
+        })}
 
         The first setting of --auto-cancel-after-failures for any given run takes precedent.
 
@@ -444,9 +444,9 @@ export const AllCypressErrors = {
         You passed the ${fmt.flag(`--group`)} or ${fmt.flag(`--parallel`)} flag but we could not automatically determine or generate a ciBuildId.
 
         ${fmt.listFlags(arg1, {
-      group: '--group',
-      parallel: '--parallel',
-    })}
+          group: '--group',
+          parallel: '--parallel',
+        })}
 
         In order to use either of these features a ciBuildId must be determined.
 
@@ -463,12 +463,12 @@ export const AllCypressErrors = {
         You passed the ${fmt.flag(`--ci-build-id`)}, ${fmt.flag(`--group`)}, ${fmt.flag(`--tag`)}, ${fmt.flag(`--parallel`)}, or ${fmt.flag(`--auto-cancel-after-failures`)} flag without also passing the ${fmt.flag(`--record`)} flag.
 
         ${fmt.listFlags(arg1, {
-      ciBuildId: '--ci-build-id',
-      tags: '--tag',
-      group: '--group',
-      parallel: '--parallel',
-      autoCancelAfterFailures: '--auto-cancel-after-failures',
-    })}
+          ciBuildId: '--ci-build-id',
+          tags: '--tag',
+          group: '--group',
+          parallel: '--parallel',
+          autoCancelAfterFailures: '--auto-cancel-after-failures',
+        })}
 
         These flags can only be used when recording to Cypress Cloud.
 
@@ -505,8 +505,8 @@ export const AllCypressErrors = {
         You passed the ${fmt.flag(`--ci-build-id`)} flag but did not provide either a ${fmt.flag(`--group`)} or ${fmt.flag(`--parallel`)} flag.
 
         ${fmt.listFlags(arg1, {
-      ciBuildId: '--ci-build-id',
-    })}
+          ciBuildId: '--ci-build-id',
+        })}
 
         The --ci-build-id flag is used to either group or parallelize multiple runs together.
 

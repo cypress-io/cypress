@@ -161,8 +161,8 @@ cy.clearLocalStorage({ log: false })
 // BlobTests
 {
   Cypress.Blob.imgSrcToDataURL('/some/path', undefined, 'anonymous')
-    .then((dateUrl) => {
-      dateUrl // $ExpectType string
+  .then((dateUrl) => {
+    dateUrl // $ExpectType string
   })
 }
 

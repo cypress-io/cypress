@@ -36,7 +36,7 @@ describe('cy.origin', { browser: '!webkit' }, () => {
       this.skip()
     }
 
-  // Intercept google to keep our tests independent from google.
+    // Intercept google to keep our tests independent from google.
     cy.intercept('https://www.google.com', {
       body: '<html><head><title></title></head><body><p>google.com</p></body></html>',
     })
@@ -59,7 +59,7 @@ describe('cy.origin', { browser: '!webkit' }, () => {
       this.skip()
     }
 
-  // Intercept google to keep our tests independent from google.
+    // Intercept google to keep our tests independent from google.
     cy.intercept('https://www.google.com', {
       body: '<html><head><title></title></head><body><p>google.com</p></body></html>',
     })
