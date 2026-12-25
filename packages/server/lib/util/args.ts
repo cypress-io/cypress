@@ -162,7 +162,12 @@ const JSONOrCoerce = (str: unknown): unknown => {
   const parsed = tryJSONParse(str)
 
   if (parsed) {
-    return parsed
+    // a number that does not round-trip back to the exact input text
+    // (for example "1.10", "12e3", or a long id that loses precision)
+    // falls through to coerce, which keeps it as a string
+    if (typeof parsed !== 'number' || String(parsed) === str) {
+      return parsed
+    }
   }
 
   // convert bars back to commas
@@ -172,7 +177,9 @@ const JSONOrCoerce = (str: unknown): unknown => {
   const parsed2 = tryJSONParse(withCommas)
 
   if (parsed2) {
-    return parsed2
+    if (typeof parsed2 !== 'number' || String(parsed2) === withCommas) {
+      return parsed2
+    }
   }
 
   // nupe :-(
