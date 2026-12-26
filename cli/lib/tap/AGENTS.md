@@ -90,14 +90,7 @@ Run the commands the change affects, including their failure cases, and pass `--
 
 Build a second CLI from the base commit and make the same reads with both against one session. The output and exit codes should match.
 
-```bash
-mkdir cli/dist-base
-git archive "$(git merge-base origin/develop HEAD)" cli | tar -x -C cli/dist-base --strip-components=1
-(cd cli/dist-base && ../node_modules/.bin/rollup -c)
-node cli/dist-base/bin/cypress tap status --session <pid>
-```
-
-`git archive` copies committed files without touching the working tree, so uncommitted work is safe. The copy sits inside `cli/` so its dependencies resolve, and git ignores it. It bundles the current `packages/cypress-sessions/dist`, so this comparison doesn't cover changes to that package.
+Extract the base commit's `cli/` with `git archive`, which leaves uncommitted work alone, so that you have `cli/dist-base/bin/cypress`, then run `rollup -c` in `cli/dist-base`. It has to sit inside `cli/` for its dependencies to resolve. It still bundles this checkout's `packages/cypress-sessions`, so the comparison doesn't cover changes to that package.
 
 Compare reads directly. Commands that change state, such as `run` and `pin --clear`, need a fresh start for each CLI, or the second one sees what the first one left behind.
 
