@@ -12,8 +12,6 @@ Mount Svelte components in the open source [Cypress.io](https://www.cypress.io/)
 
 Run `yarn build` to compile and sync packages to the `cypress` cli package.
 
-Run `yarn cy:open` to open Cypress component testing against real-world examples.
-
-Run `yarn test` to execute headless Cypress tests.
+This package has no `cy:open` or `test` script and no specs of its own. Its `mount` is exercised by the Svelte fixture projects under [`system-tests/projects`](../../system-tests/projects), such as `svelte-vite-configured`, which are run from [`system-tests`](../../system-tests).
 
 ## [Changelog](./CHANGELOG.md)
