@@ -37,7 +37,9 @@ const isRecord = (value: TapJsonValue): value is { [key: string]: TapJsonValue }
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const isContainer = (value: TapJsonValue): boolean => typeof value === 'object' && value !== null
+type PropsValue = { [key: string]: TapJsonValue } | TapJsonValue[]
+
+const isContainer = (value: TapJsonValue): value is PropsValue => typeof value === 'object' && value !== null
 
 // The serializer names a value too long to ship by its length rather than
 // returning it (see the driver's `withheld`); color the marker so it doesn't
@@ -135,9 +137,9 @@ const emptyContainerInline = (value: TapJsonValue): InlineValue | undefined => {
 
 // What a collapsed container reads as: its size, so the shape is still legible
 // and the cost of expanding it is known before you do.
-const summaryInline = (value: TapJsonValue): InlineValue => {
+const summaryInline = (value: PropsValue): InlineValue => {
   const isArray = Array.isArray(value)
-  const size = isArray ? value.length : Object.keys(value as object).length
+  const size = isArray ? value.length : Object.keys(value).length
   const unit = isArray ? 'item' : 'key'
   const [open, close] = isArray ? ['[', ']'] : ['{', '}']
 
@@ -191,8 +193,6 @@ const rowsTable = (values: TapJsonValue[], indent: string): string[] | undefined
   .map((line) => `${indent}${line}`)
 }
 
-type PropsValue = { [key: string]: TapJsonValue } | TapJsonValue[]
-
 const entriesOf = (value: PropsValue): Array<[string, TapJsonValue]> => {
   return Array.isArray(value)
     ? value.map((item, index): [string, TapJsonValue] => [String(index + 1), item])
@@ -237,7 +237,7 @@ const createPropsRenderer = (maxDepth: number, rowBudget: number): PropsRenderer
         return [[key, empty]]
       }
 
-      if (level < maxDepth && entriesOf(child as PropsValue).length <= rowBudget) {
+      if (level < maxDepth && entriesOf(child).length <= rowBudget) {
         return []
       }
 
@@ -262,13 +262,14 @@ const createPropsRenderer = (maxDepth: number, rowBudget: number): PropsRenderer
         return [`${indent}${chalk.dim(label(key).padEnd(width))}  ${inline.style ? inline.style(text) : text}`]
       }
 
-      if (isBlock(child)) {
-        return [keyLine, ...block(child, childIndent)]
+      // Any other scalar is inlined, so this one is a string with its own newlines
+      if (!isContainer(child)) {
+        return [keyLine, ...block(String(child), childIndent)]
       }
 
       const table = Array.isArray(child) ? rows(child, indent) : undefined
 
-      return [keyLine, ...(table ?? renderProps(child as PropsValue, level + 1))]
+      return [keyLine, ...(table ?? renderProps(child, level + 1))]
     })
   }
 
@@ -334,7 +335,7 @@ const extraSection = (title: string, value: TapJsonValue, render: PropsRenderer,
   const sectionTitle = tint ? tint.title(title) : heading(title)
 
   if (isContainer(value)) {
-    return emptyContainerInline(value) ? [] : [[sectionTitle, ...render.renderProps(value as PropsValue, 0)]]
+    return emptyContainerInline(value) ? [] : [[sectionTitle, ...render.renderProps(value, 0)]]
   }
 
   const lines = render.block(String(value), '  ')
@@ -361,15 +362,16 @@ const tableSections = (value: TapJsonValue, render: PropsRenderer): string[][] =
 
     const title = (typeof entry.name === 'string' ? entry.name : `table ${slot}`).toUpperCase()
     const data = entry.data
-    const table = Array.isArray(data) ? render.rows(data, '') : undefined
 
-    if (table) {
-      return [[heading(title, (data as TapJsonValue[]).length), ...table]]
+    if (Array.isArray(data)) {
+      const table = render.rows(data, '')
+
+      if (table) {
+        return [[heading(title, data.length), ...table]]
+      }
     }
 
-    const body = isContainer(data) ? data as { [key: string]: TapJsonValue } : entry
-
-    return [[heading(title), ...render.renderProps(body, 0)]]
+    return [[heading(title), ...render.renderProps(isContainer(data) ? data : entry, 0)]]
   })
 }
 

@@ -1,5 +1,5 @@
-import { TAP_TARGET, isTapSupportedBrowser, listLiveSessions, findStartingSession } from '../../cypress-sessions'
-import type { LiveSessionState, ReadySessionState } from '../../cypress-sessions'
+import { TAP_TARGET, hasBrowserAttached, isTapSupportedBrowser, listLiveSessions, findStartingSession } from '../../cypress-sessions'
+import type { LiveSessionState } from '../../cypress-sessions'
 import { renderOutcome, renderResult } from '../output'
 import { withTapConnection } from '../tap-connection'
 import { FIND_SESSION_TIMEOUT_MS, isRendererUnresponsive } from '../cdp-timeout'
@@ -49,12 +49,12 @@ export interface TapSessionSummary {
 // everything else is failing, so an unanswered probe is a reported fact rather
 // than an error. Absent means there was nothing to ask, not that it went unasked.
 const probeRenderer = async (session: LiveSessionState, timeoutMs: number): Promise<boolean | undefined> => {
-  if (session.cdpBrowserWsUrl === null) {
+  if (!hasBrowserAttached(session)) {
     return undefined
   }
 
   try {
-    return await withTapConnection(session as ReadySessionState, async () => true, timeoutMs)
+    return await withTapConnection(session, async () => true, timeoutMs)
   } catch (err) {
     return isRendererUnresponsive(err) ? false : undefined
   }

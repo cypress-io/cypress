@@ -42,7 +42,7 @@ export const extractDom = (
       throw new TapError('FRAME_READ_FAILED', { message: `reading the app-under-test DOM failed: ${exceptionDetails.exception?.description || exceptionDetails.text}` })
     }
 
-    const value = result.value as DomReadResult
+    const value: DomReadResult = result.value
 
     // Only a selector the reader was given can come back rejected.
     if (value.invalidSelector) {

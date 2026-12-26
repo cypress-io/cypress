@@ -1,0 +1,97 @@
+import type { ClearResult, PinnedView, PinResult, ResolveSelectorResult, TapCommandResult, TapReporterSpecView, TapReporterView } from '@packages/cypress-sessions'
+import { throwTapError } from './tap-connection'
+import type { TapRunState } from './types'
+
+// The session can run a different Cypress version than this CLI, so a result is
+// checked before it is read as its contract type. Each guard checks the fields the
+// contract requires. A command row's `state` is left out: a recreated `cy.session`
+// row arrives as `warned`, which the contract doesn't list and the views still show.
+
+type UnknownRecord = Record<string, unknown>
+
+const isRecord = (value: unknown): value is UnknownRecord => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const isListOf = (value: unknown, isItem: (item: UnknownRecord) => boolean): boolean => {
+  return Array.isArray(value) && value.every((item) => isRecord(item) && isItem(item))
+}
+
+const isString = (value: unknown): boolean => typeof value === 'string'
+
+const isNumber = (value: unknown): boolean => typeof value === 'number'
+
+const isOptional = (value: unknown, isType: (value: unknown) => boolean): boolean => value === undefined || isType(value)
+
+const isOneOf = (value: unknown, options: readonly string[]): boolean => typeof value === 'string' && options.includes(value)
+
+const TEST_STATES = ['passed', 'failed', 'pending', 'skipped']
+
+const RUN_STATES = ['loading', 'running', 'passed', 'failed']
+
+const isCounts = (value: unknown): boolean => {
+  return isRecord(value) && TEST_STATES.every((state) => isNumber(value[state]))
+}
+
+const isPinnedView = (value: unknown): value is PinnedView => {
+  return isRecord(value)
+    && isString(value.test)
+    && isRecord(value.command) && isString(value.command.id)
+    && isRecord(value.at) && isNumber(value.at.index) && isNumber(value.at.total)
+}
+
+const isRunState = (value: unknown): value is TapRunState => {
+  return isRecord(value)
+    && (value.spec === null || isString(value.spec))
+    && isNumber(value.totalSpecs)
+    && isOptional(value.state, (state) => isOneOf(state, RUN_STATES))
+    && (value.startedAt === null || isOptional(value.startedAt, isString))
+    && isOptional(value.totalTests, isNumber)
+    && isOptional(value.results, isCounts)
+    && isOptional(value.error, isString)
+    && isOptional(value.pinned, isPinnedView)
+}
+
+export const validateRunState = (value: unknown): TapRunState => {
+  return isRunState(value) ? value : throwTapError('PROTOCOL_MISMATCH', 'run-state returned an unrecognizable result.')
+}
+
+export const isResolveSelectorResult = (value: unknown): value is ResolveSelectorResult => {
+  return isRecord(value) && isListOf(value.selectors, ({ index, selector }) => isNumber(index) && (selector === null || isString(selector)))
+}
+
+export const isReporterView = (value: unknown): value is TapReporterView => {
+  return isRecord(value)
+    && isRecord(value.test) && isString(value.test.id) && isString(value.test.title) && isString(value.test.fullTitle) && isOneOf(value.test.state, TEST_STATES)
+    && isListOf(value.hooks, ({ hookId, hookName }) => isString(hookId) && isString(hookName))
+    && isListOf(value.sessions, ({ name }) => isString(name))
+    && isListOf(value.agents, () => true)
+    && isListOf(value.routes, () => true)
+    && isListOf(value.commands, ({ id }) => isString(id))
+    && isOptional(value.error, isRecord)
+}
+
+const isSpecTest = ({ id, title, state, attempts }: UnknownRecord): boolean => {
+  return isString(id)
+    && isString(title)
+    && isOneOf(state, TEST_STATES)
+    && isOptional(attempts, (list) => isListOf(list, (attempt) => isNumber(attempt.attempt) && isOneOf(attempt.state, TEST_STATES)))
+}
+
+export const isReporterSpecView = (value: unknown): value is TapReporterSpecView => {
+  return isRecord(value)
+    && isCounts(value.stats)
+    && isListOf(value.tests, isSpecTest)
+    && isListOf(value.suites, ({ title, tests }) => isString(title) && isListOf(tests, isSpecTest))
+}
+
+export const isCommandResult = (value: unknown): value is TapCommandResult => {
+  return isRecord(value)
+    && isRecord(value.hook) && isString(value.hook.hookId)
+    && isListOf(value.snapshots, ({ index }) => isNumber(index))
+    && isOptional(value.consoleProps, isRecord)
+}
+
+export const isPinResult = (value: unknown): value is PinResult | ClearResult => {
+  return isRecord(value) && (isPinnedView(value.pinned) || typeof value.cleared === 'boolean')
+}

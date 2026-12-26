@@ -7,6 +7,7 @@ import { withTapConnection } from '../../../lib/tap/tap-connection'
 import { resolveAutFrame, assertFrameReadable, withResolvedAutFrame } from '../../../lib/tap/aut/frame'
 import type { TapConnection } from '../../../lib/tap/tap-connection'
 import type { TapCliOptions } from '../../../lib/tap/types'
+import type { TapNativeResults } from '../../../lib/tap/render'
 
 vi.mock('../../../lib/cypress-sessions', async (importActual) => {
   const actual = await importActual<typeof import('../../../lib/cypress-sessions')>()
@@ -172,6 +173,15 @@ describe('lib/tap/aut/frame assertFrameReadable', () => {
     })
   })
 
+  it('rejects a run state it cannot recognize with PROTOCOL_MISMATCH', async () => {
+    const session = sessionForRunState({ result: { spec: 'login.cy.js', totalSpecs: 1, state: 'paused' } })
+
+    await expect(assertFrameReadable(session)).rejects.toMatchObject({
+      name: 'TapError',
+      code: 'PROTOCOL_MISMATCH',
+    })
+  })
+
   it('surfaces an app-side run-state error envelope as a TapError', async () => {
     const session = sessionForRunState({ error: { code: 'BOOM', detail: 'run-state blew up' } })
 
@@ -202,11 +212,11 @@ describe('lib/tap/aut/frame withResolvedAutFrame', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  const read = async (result: unknown, options: TapCliOptions = { json: true } as TapCliOptions): Promise<number> => {
+  const read = async (result: TapNativeResults['dom'], options: TapCliOptions = { json: true } as TapCliOptions): Promise<number> => {
     return withResolvedAutFrame(options, async () => result, 'dom')
   }
 
-  const ambiguous = {
+  const ambiguous: TapNativeResults['dom'] = {
     ambiguous: true,
     selector: '.item',
     count: 2,

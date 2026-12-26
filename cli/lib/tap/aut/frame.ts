@@ -5,8 +5,10 @@ import { resolveSession } from '../../cypress-sessions'
 import { withTapConnection, validateExecResult } from '../tap-connection'
 import type { TapConnection } from '../tap-connection'
 import { renderOutcome, renderTapFailure } from '../output'
-import type { TapCliOptions, TapRunState } from '../types'
-import type { FrameAmbiguousResult } from './single-match'
+import type { TapCliOptions } from '../types'
+import { validateRunState } from '../session-results'
+import { isAmbiguousResult } from '../render/ambiguous'
+import type { TapNativeResults } from '../render'
 import { TAP_EXEC_METHOD, TapError, InvalidValueTapError, SpecInProgressTapError } from '@packages/cypress-sessions'
 
 const debug = Debug('cypress:cli:tap')
@@ -88,13 +90,13 @@ export const resolveAutFrame = async (client: CRI.Client, sessionId: string): Pr
   // getFrameTree takes no params, so its typed signature is (sessionId?); CRI
   // routes the string arg to sessionId by type, not position.
   const { frameTree } = await client.Page.getFrameTree(sessionId)
-  const found = findFrame(frameTree as FrameNode, AUT_FRAME_NAME_PREFIX)
+  const found = findFrame(frameTree, AUT_FRAME_NAME_PREFIX)
 
   if (!found) {
     throw new TapError('NO_AUT')
   }
 
-  const snapshot = findFrame(frameTree as FrameNode, REMOTE_SNAPSHOT_FRAME_NAME_PREFIX)
+  const snapshot = findFrame(frameTree, REMOTE_SNAPSHOT_FRAME_NAME_PREFIX)
 
   const showsSnapshot = snapshot && await isFrameVisible(client, sessionId, snapshot.id).catch((err) => {
     // the frame can be removed or navigated after the frame tree was read
@@ -133,7 +135,7 @@ export const assertFrameReadable = async (connection: TapConnection): Promise<vo
     throw TapError.fromPayload(outcome.error)
   }
 
-  const { state, spec } = outcome.result as TapRunState
+  const { state, spec } = validateRunState(outcome.result)
 
   if (state === 'running') {
     throw new SpecInProgressTapError(spec)
@@ -151,10 +153,10 @@ export const assertFrameReadable = async (connection: TapConnection): Promise<vo
  * gate's, discovery's, transport's — is a `TapError`, so one catch renders them
  * all the way the schema commands render theirs.
  */
-export const withResolvedAutFrame = async (
+export const withResolvedAutFrame = async <C extends 'dom' | 'aria' | 'inspect'>(
   options: TapCliOptions,
-  read: (connection: TapConnection, frame: AutFrame) => Promise<unknown>,
-  command: string,
+  read: (connection: TapConnection, frame: AutFrame) => Promise<TapNativeResults[C]>,
+  command: C,
 ): Promise<number> => {
   try {
     const selection = await resolveSession({ session: options.session, cwd: process.cwd() })
@@ -171,7 +173,7 @@ export const withResolvedAutFrame = async (
       // The ambiguity answer is still a result — it names the matches to
       // choose between, so it prints on stdout like any other. But it is not
       // the read that was asked for, and the exit code has to say so.
-      return (result as FrameAmbiguousResult).ambiguous ? 1 : 0
+      return isAmbiguousResult(result) ? 1 : 0
     }, options.timeout)
   } catch (err: any) {
     return await renderTapFailure(err)

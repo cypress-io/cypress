@@ -1,10 +1,11 @@
 import Debug from 'debug'
 
-import { resolveLiveSession } from '../cypress-sessions'
-import type { LiveSessionState, ReadySessionState } from '../cypress-sessions'
+import { hasBrowserAttached, resolveLiveSession } from '../cypress-sessions'
+import type { LiveSessionState } from '../cypress-sessions'
 import { isTapError, TAP_EXEC_METHOD, TapError } from '@packages/cypress-sessions'
 import { validateExecResult, withTapConnection } from './tap-connection'
 import type { TapConnection } from './tap-connection'
+import { validateRunState } from './session-results'
 import type { TapRunState } from './types'
 import { posixify } from '../util'
 
@@ -75,7 +76,7 @@ const readRunStateOn = async (connection: TapConnection): Promise<TapRunState> =
     throw TapError.fromPayload(outcome.error)
   }
 
-  return outcome.result as TapRunState
+  return validateRunState(outcome.result)
 }
 
 const isVerdict = (runState: TapRunState): runState is WaitedRun['runState'] => {
@@ -251,11 +252,11 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
     const { session } = await resolveLiveSession({ session: options.session.pid, cwd: process.cwd() })
 
     try {
-      if (session.cdpBrowserWsUrl === null) {
+      if (!hasBrowserAttached(session)) {
         throw new TapError('NO_BROWSER_ATTACHED')
       }
 
-      const runState = await beforeDeadline(withTapConnection(session as ReadySessionState, async (connection) => {
+      const runState = await beforeDeadline(withTapConnection(session, async (connection) => {
         while (true) {
           const verdict = inspect(await readRunStateOn(connection))
 

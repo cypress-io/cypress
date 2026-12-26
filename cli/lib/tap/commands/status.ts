@@ -1,8 +1,8 @@
-import { isTapError, resolveLiveSession, findStartingSession } from '../../cypress-sessions'
-import type { ReadySessionState } from '../../cypress-sessions'
+import { hasBrowserAttached, isTapError, resolveLiveSession, findStartingSession } from '../../cypress-sessions'
 import { withTapConnection, validateExecResult } from '../tap-connection'
 import { renderOutcome, renderTapFailure } from '../output'
 import { TAP_EXEC_METHOD } from '@packages/cypress-sessions'
+import { validateRunState } from '../session-results'
 import { defineNativeCommand } from './definition'
 import type { TapCliOptions, TapRunState, TapStatus } from '../types'
 
@@ -83,7 +83,7 @@ const reportStatus = async (options: TapCliOptions): Promise<number> => {
     return 0
   }
 
-  const browserAttached = session.cdpBrowserWsUrl !== null
+  const browserAttached = hasBrowserAttached(session)
 
   const base: TapStatus = {
     status: 'browser not selected',
@@ -102,7 +102,7 @@ const reportStatus = async (options: TapCliOptions): Promise<number> => {
   }
 
   try {
-    const outcome = await withTapConnection(session as ReadySessionState, async (connection) => {
+    const outcome = await withTapConnection(session, async (connection) => {
       return validateExecResult(await connection.call(TAP_EXEC_METHOD, ['run-state', {}, {}]))
     }, options.timeout)
 
@@ -110,7 +110,7 @@ const reportStatus = async (options: TapCliOptions): Promise<number> => {
       return await renderTapFailure(outcome.error)
     }
 
-    renderOutcome('status', mergeRunState(base, outcome.result as TapRunState), options.json)
+    renderOutcome('status', mergeRunState(base, validateRunState(outcome.result)), options.json)
 
     return 0
   } catch (err: any) {

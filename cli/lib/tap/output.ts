@@ -5,7 +5,8 @@ import Debug from 'debug'
 import logger from '../logger'
 import { docsUrl } from '../errors'
 import util from '../util'
-import { renderingFor } from './render'
+import { nativeRenderings, renderingFor } from './render'
+import type { TapNativeResults } from './render'
 import { noteTapFailure } from './events'
 import type { SessionSelection } from '../cypress-sessions'
 import { isTapError, tapErrorCopy, UnknownCommandTapError, UnknownTapError } from '@packages/cypress-sessions'
@@ -94,14 +95,25 @@ export const renderResult = (result: unknown): void => {
   logger.always(typeof result === 'string' ? result : JSON.stringify(result, null, 2))
 }
 
+/** Print a CLI-native command's result: its human-readable rendering, or the raw JSON when `--json` asks for it. */
+export const renderOutcome = <C extends keyof TapNativeResults>(command: C, result: TapNativeResults[C], json: boolean | undefined): void => {
+  if (json) {
+    renderResult(result)
+
+    return
+  }
+
+  logger.always(nativeRenderings[command](result))
+}
+
 /**
- * Print a command's result: its human-readable rendering when the command
+ * Print the result of a command the session ran: its human-readable rendering when the command
  * defines one (see `./render`), the raw JSON otherwise or when `--json` asks
  * for it explicitly. The invoked options are forwarded because a command's
  * result shape can depend on them (`command --json`) — as can whether a
  * rendering applies at all, which a renderer signals by returning undefined.
  */
-export const renderOutcome = (command: string, result: unknown, json: boolean | undefined, options: Record<string, string> = {}): void => {
+export const renderSessionOutcome = (command: string, result: unknown, json: boolean | undefined, options: Record<string, string>): void => {
   const rendered = json ? undefined : renderingFor(command)?.renderHuman(result, options)
 
   if (rendered !== undefined) {

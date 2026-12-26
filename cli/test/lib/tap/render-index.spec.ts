@@ -35,6 +35,30 @@ describe('lib/tap/render', () => {
     ].join('\n'))
   })
 
+  it('renders a row the driver marked with a state the contract does not list', () => {
+    const recreated = {
+      id: '1',
+      name: 'session',
+      message: 'dana.okafor@example.com',
+      state: 'warned',
+      hook: { hookId: 'h1', hookName: 'before each' },
+      snapshots: [],
+    }
+
+    expect(renderCommand(recreated, {})).toContain('session  dana.okafor@example.com')
+  })
+
+  // Declining prints the raw JSON, so a session on another version stays readable.
+  it.each([
+    ['reporter', { test: { id: 'r2', title: 'logs in' } }],
+    ['reporter', { stats: { passed: 1, failed: 0, pending: 0, skipped: 0 }, tests: [{ id: 'r2', title: 'logs in', state: 'retried' }], suites: [] }],
+    ['command', { id: '3', name: 'get', message: '#user' }],
+    ['pin', { pinned: { test: 'r2' } }],
+    ['pin', 'ok'],
+  ])('declines a %s result of another shape', (command, result) => {
+    expect(renderingFor(command)!.renderHuman(result, {})).to.eq(undefined)
+  })
+
   it('has no rendering for a command that prints JSON', () => {
     expect(renderingFor('run-state')).to.eq(undefined)
   })

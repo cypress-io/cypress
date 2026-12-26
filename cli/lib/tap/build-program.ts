@@ -15,8 +15,24 @@ interface CommandSpec {
   options?: readonly TapCommandOptionSchema[]
 }
 
-// attributeName() exists at runtime in commander 6 but is only typed from v7
-type DeclaredOption = commander.Option & { attributeName(): string }
+// Members commander 6 has at runtime but leaves out of its types. The methods
+// from `unknownOption` down are its answers to a malformed invocation.
+declare module 'commander' {
+  interface Option {
+    attributeName (): string
+  }
+
+  interface Command {
+    options: Option[]
+    option (flags: string, description: string, defaultValue?: string | number): this
+    _allowUnknownOption?: boolean
+    unknownOption (flag: string): void
+    unknownCommand (): void
+    missingArgument (name: string): void
+    optionMissingArgument (option: Option): void
+    missingMandatoryOptionValue (option: Option): void
+  }
+}
 
 const argumentsOf = (params: readonly TapCommandParamSchema[]): string => {
   return params.map(({ name, required }) => required ? `<${name}>` : `[${name}]`).join(' ')
@@ -56,11 +72,11 @@ line. Programmatically run specs, review results, and inspect the
 application-under-test through the full test lifecycle.`
 
 // commander both applies a declared default and appends `(default: …)` to the
-// help it generates, which is the whole reason a schema carries one. Its types
-// cap the value at a string, but it stores and renders whatever it is handed,
-// and a number has to arrive as one to render as 30000 rather than "30000".
+// help it generates, which is the whole reason a schema carries one. It stores and
+// renders whatever it is handed, so a number has to arrive as one to render as
+// 30000 rather than "30000".
 const declareOption = (command: commander.Command, flags: string, description: string, defaultValue?: string | number): void => {
-  command.option(flags, description, defaultValue as string | undefined)
+  command.option(flags, description, defaultValue)
 }
 
 // Every tap command accepts `--session`, `--json` and `--timeout`; all are
@@ -115,17 +131,8 @@ const forwardedArgs = (params: readonly TapCommandParamSchema[], args: readonly 
 // land on the instance, where they take precedence over that patched prototype. The
 // generated help is the remedy for all of them: whatever the reader typed, it names
 // what they could have.
-type InvalidInputHandlers = commander.Command & {
-  _allowUnknownOption?: boolean
-  unknownOption(flag: string): void
-  unknownCommand(): void
-  missingArgument(name: string): void
-  optionMissingArgument(option: commander.Option): void
-  missingMandatoryOptionValue(option: commander.Option): void
-}
-
 const answerUnknownOption = (command: commander.Command): void => {
-  (command as InvalidInputHandlers).unknownOption = function (flag: string): void {
+  command.unknownOption = function (flag: string): void {
     if (this._allowUnknownOption) {
       return
     }
@@ -135,7 +142,7 @@ const answerUnknownOption = (command: commander.Command): void => {
 }
 
 const answerUnknownCommand = (program: commander.Command): void => {
-  (program as InvalidInputHandlers).unknownCommand = function (): void {
+  program.unknownCommand = function (): void {
     throw new UnknownCommandTapError(this.args[0])
   }
 }
@@ -152,19 +159,17 @@ const flagOf = (option: commander.Option): string => option.long || option.flags
  * nothing else can be matched to it.
  */
 const answerMissingInput = (command: commander.Command, name: string, params: readonly TapCommandParamSchema[]): void => {
-  const handlers = command as InvalidInputHandlers
-
-  handlers.missingArgument = function (missing: string): void {
+  command.missingArgument = function (missing: string): void {
     const absent = params.filter(({ required }, index) => required && this.args[index] === undefined).map((param) => param.name)
 
     throw new MissingArgumentsTapError(name, absent.length ? absent : [missing])
   }
 
-  handlers.optionMissingArgument = function (option: commander.Option): void {
+  command.optionMissingArgument = function (option: commander.Option): void {
     throw new TapError('INVALID_OPTIONS', { detail: `"${name}" was given the ${flagOf(option)} option without a value.` })
   }
 
-  handlers.missingMandatoryOptionValue = function (option: commander.Option): void {
+  command.missingMandatoryOptionValue = function (option: commander.Option): void {
     throw new MissingOptionTapError(name, flagOf(option).replace(/^--/, ''))
   }
 }
@@ -182,13 +187,12 @@ const rejectExcessArguments = (name: string, params: readonly TapCommandParamSch
 
 const forwardedOptions = (command: commander.Command, options: readonly TapCommandOptionSchema[]): Record<string, string> => {
   const opts = command.opts()
-  const declared = command.options as DeclaredOption[]
   const forwarded: Record<string, string> = {}
 
   // commander stores `--dry-run` under opts().dryRun, so resolve each schema
   // name to its declared option's attribute key rather than assuming they match
   for (const { name } of options) {
-    const option = declared.find((declaredOption) => declaredOption.long === `--${name}`)
+    const option = command.options.find((declared) => declared.long === `--${name}`)
     const value = option && opts[option.attributeName()]
 
     if (value !== undefined) {

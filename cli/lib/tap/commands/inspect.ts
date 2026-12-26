@@ -77,8 +77,7 @@ const readAriaNode = async (connection: TapConnection, objectId: string): Promis
 
   try {
     const { node } = await client.DOM.describeNode({ objectId }, sessionId)
-    const { nodes } = await client.Accessibility.getPartialAXTree({ backendNodeId: node.backendNodeId, fetchRelatives: false }, sessionId)
-    const axNodes = nodes as AXNode[]
+    const { nodes: axNodes } = await client.Accessibility.getPartialAXTree({ backendNodeId: node.backendNodeId, fetchRelatives: false }, sessionId)
 
     return projectAria(axNodes.find((candidate) => candidate.backendDOMNodeId === node.backendNodeId) ?? axNodes[0])
   } catch (err) {
@@ -120,7 +119,7 @@ export const extractInspect = (
       throw new TapError('FRAME_READ_FAILED', { message: `inspecting the element failed: ${info.exceptionDetails.exception?.description || info.exceptionDetails.text}` })
     }
 
-    const { tag, attributes, styles, box } = info.result.value as ElementInfo
+    const { tag, attributes, styles, box }: ElementInfo = info.result.value
     const aria = await readAriaNode(connection, objectId)
 
     return {
