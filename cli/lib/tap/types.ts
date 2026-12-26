@@ -31,9 +31,12 @@ export interface TapRunState {
   /** Relative path of the selected spec, or `null` before one is selected. */
   spec: string | null
   /** Number of specs the session can run. */
-  totalSpecs: number
-  /** Where the selected spec is in its run; absent until a spec is selected. */
-  state?: 'loading' | 'running' | 'passed' | 'failed'
+  totalSpecs?: number
+  /**
+   * Where the selected spec is in its run: `loading`, `running`, `passed` or `failed`, or
+   * a state only another Cypress version has. Absent until a spec is selected.
+   */
+  state?: string
   /** The run the other fields describe, named by its start time; `null` while loading. */
   startedAt?: string | null
   /** Number of tests the selected spec declares. */

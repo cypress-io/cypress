@@ -17,17 +17,15 @@ const isListOf = (value: unknown, isItem: (item: UnknownRecord) => boolean): boo
   return Array.isArray(value) && value.every((item) => isRecord(item) && isItem(item))
 }
 
-const isString = (value: unknown): boolean => typeof value === 'string'
+const isString = (value: unknown): value is string => typeof value === 'string'
 
-const isNumber = (value: unknown): boolean => typeof value === 'number'
+const isNumber = (value: unknown): value is number => typeof value === 'number'
 
 const isOptional = (value: unknown, isType: (value: unknown) => boolean): boolean => value === undefined || isType(value)
 
 const isOneOf = (value: unknown, options: readonly string[]): boolean => typeof value === 'string' && options.includes(value)
 
 const TEST_STATES = ['passed', 'failed', 'pending', 'skipped']
-
-const RUN_STATES = ['loading', 'running', 'passed', 'failed']
 
 const isCounts = (value: unknown): boolean => {
   return isRecord(value) && TEST_STATES.every((state) => isNumber(value[state]))
@@ -40,20 +38,52 @@ const isPinnedView = (value: unknown): value is PinnedView => {
     && isRecord(value.at) && isNumber(value.at.index) && isNumber(value.at.total)
 }
 
-const isRunState = (value: unknown): value is TapRunState => {
-  return isRecord(value)
-    && (value.spec === null || isString(value.spec))
-    && isNumber(value.totalSpecs)
-    && isOptional(value.state, (state) => isOneOf(state, RUN_STATES))
-    && (value.startedAt === null || isOptional(value.startedAt, isString))
-    && isOptional(value.totalTests, isNumber)
-    && isOptional(value.results, isCounts)
-    && isOptional(value.error, isString)
-    && isOptional(value.pinned, isPinnedView)
+const isStartedAt = (value: unknown): value is string | null => value === null || isString(value)
+
+const isResults = (value: unknown): value is NonNullable<TapRunState['results']> => isCounts(value)
+
+export interface ReadRunState {
+  runState: TapRunState
+  /** The fields left out of `runState` because their shape isn't the contract's, as the session sent them. */
+  unreadable: UnknownRecord
 }
 
-export const validateRunState = (value: unknown): TapRunState => {
-  return isRunState(value) ? value : throwTapError('PROTOCOL_MISMATCH', 'run-state returned an unrecognizable result.')
+/**
+ * Reads a `run-state` result, failing only when it doesn't say which spec is selected
+ * or how far it got. A detail of another shape, such as `pinned: { row: 3 }`, moves to
+ * `unreadable`, so a caller that never uses it still gets its answer.
+ */
+export const readRunState = (value: unknown): ReadRunState => {
+  if (!isRecord(value) || !(value.spec === null || isString(value.spec)) || !(value.state === undefined || isString(value.state))) {
+    return throwTapError('PROTOCOL_MISMATCH', 'run-state returned an unrecognizable result.')
+  }
+
+  const unreadable: UnknownRecord = {}
+
+  const detail = <T>(name: keyof TapRunState, isType: (field: unknown) => field is T): T | undefined => {
+    const field = value[name]
+
+    if (field === undefined || isType(field)) {
+      return field
+    }
+
+    unreadable[name] = field
+
+    return undefined
+  }
+
+  const runState: TapRunState = {
+    spec: value.spec,
+    state: value.state,
+    totalSpecs: detail('totalSpecs', isNumber),
+    startedAt: detail('startedAt', isStartedAt),
+    totalTests: detail('totalTests', isNumber),
+    results: detail('results', isResults),
+    error: detail('error', isString),
+    pinned: detail('pinned', isPinnedView),
+  }
+
+  return { runState, unreadable }
 }
 
 export const isResolveSelectorResult = (value: unknown): value is ResolveSelectorResult => {

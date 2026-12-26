@@ -2,7 +2,7 @@ import { hasBrowserAttached, isTapError, resolveLiveSession, findStartingSession
 import { withTapConnection, validateExecResult } from '../tap-connection'
 import { renderOutcome, renderTapFailure } from '../output'
 import { TAP_EXEC_METHOD } from '@packages/cypress-sessions'
-import { validateRunState } from '../session-results'
+import { readRunState } from '../session-results'
 import { defineNativeCommand } from './definition'
 import type { TapCliOptions, TapRunState, TapStatus } from '../types'
 
@@ -110,7 +110,11 @@ const reportStatus = async (options: TapCliOptions): Promise<number> => {
       return await renderTapFailure(outcome.error)
     }
 
-    renderOutcome('status', mergeRunState(base, validateRunState(outcome.result)), options.json)
+    const { runState, unreadable } = readRunState(outcome.result)
+    const status = mergeRunState(base, runState)
+
+    // `--json` still prints what the session sent for a field the human view can't show
+    renderOutcome('status', options.json ? { ...status, ...unreadable } : status, options.json)
 
     return 0
   } catch (err: any) {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import CRI from 'chrome-remote-interface'
 
 import type { ReadySessionState } from '../../../lib/cypress-sessions'
-import { CdpErrorMessage, withTapConnection } from '../../../lib/tap/tap-connection'
+import { CdpErrorMessage, validateExecResult, withTapConnection } from '../../../lib/tap/tap-connection'
 import { FIND_SESSION_TIMEOUT_MS } from '../../../lib/tap/cdp-timeout'
 
 vi.mock('chrome-remote-interface', () => ({ default: vi.fn() }))
@@ -107,6 +107,26 @@ const expectError = async (promise: Promise<any>, code: string) => {
 
   return err
 }
+
+describe('lib/tap/tap-connection validateExecResult', () => {
+  it.each([
+    ['a result', { result: { spec: null } }],
+    ['a result of nothing', { result: undefined }],
+    ['a failure carrying only its code', { error: { code: 'NO_AUT' } }],
+  ])('passes through %s', (_what, outcome) => {
+    expect(validateExecResult(outcome)).toEqual(outcome)
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['text', 'ok'],
+    ['neither a result nor a failure', { status: 'ok' }],
+    ['a failure without a code', { error: { detail: 'no app under test is loaded' } }],
+    ['a failure that is only text', { error: 'NO_AUT' }],
+  ])('rejects %s with PROTOCOL_MISMATCH', (_what, outcome) => {
+    expect(() => validateExecResult(outcome)).toThrow(expect.objectContaining({ code: 'PROTOCOL_MISMATCH' }))
+  })
+})
 
 describe('lib/tap/tap-connection', () => {
   beforeEach(() => {

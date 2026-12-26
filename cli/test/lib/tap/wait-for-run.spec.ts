@@ -113,6 +113,32 @@ describe('lib/tap/wait-for-run', () => {
     expect(call).toHaveBeenCalledTimes(2)
   })
 
+  it('waits through a state it does not know', async () => {
+    readsInTurn(running(), { ...running(), state: 'paused' }, passed(AFTER_REQUEST))
+
+    const { value } = await settle(waitForRun(options()))
+
+    expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+    expect(call).toHaveBeenCalledTimes(3)
+  })
+
+  it('returns the verdict of a run whose pin has another shape', async () => {
+    call.mockResolvedValueOnce({ result: { ...passed(AFTER_REQUEST), pinned: { test: 'r2', row: 3 } } })
+
+    const { value } = await settle(waitForRun(options()))
+
+    expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+  })
+
+  it('ends at once when the session answers with something other than a run state', async () => {
+    call.mockResolvedValueOnce({ result: 'passed' })
+
+    const { error } = await settle(waitForRun(options()))
+
+    expect(error).toMatchObject({ code: 'PROTOCOL_MISMATCH' })
+    expect(call).toHaveBeenCalledTimes(1)
+  })
+
   it('looks the requested session up by pid', async () => {
     readsInTurn(passed(AFTER_REQUEST))
 

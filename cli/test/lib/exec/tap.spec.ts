@@ -888,6 +888,47 @@ describe('lib/exec/tap', () => {
       expect(JSON.parse(logger.print()).startedAt).toBe(null)
     })
 
+    describe('when the session runs a Cypress version that reports its run differently', () => {
+      const runState = { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 3, state: 'passed', startedAt: null }
+
+      it('shows the spec for a state it does not know, and names that state with --json', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, state: 'paused' } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(stripVTControlCharacters(logger.print())).toContain('● cypress/e2e/login.cy.ts')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'paused', spec: 'cypress/e2e/login.cy.ts' })
+      })
+
+      it('leaves out a pin it cannot read, and prints it as sent with --json', async () => {
+        const pinned = { test: 'r2', row: 3 }
+
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, pinned } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(logger.print()).toContain('cypress/e2e/login.cy.ts')
+        expect(logger.print()).not.toContain('PINNED')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'passed', pinned })
+      })
+
+      it('exits 1 when the answer is not a run state at all', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: 'passed' } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(1)
+        expect(logger.print()).toContain(TAP_ERROR_COPY.PROTOCOL_MISMATCH.description)
+      })
+    })
+
     it('asks the binding for run-state over the connection', async () => {
       mockLiveResolved(liveSession())
       const call = mockConnection(schema, { result: { spec: null, totalSpecs: 0 } } satisfies TapExecResult)

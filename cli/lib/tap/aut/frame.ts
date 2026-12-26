@@ -6,7 +6,7 @@ import { withTapConnection, validateExecResult } from '../tap-connection'
 import type { TapConnection } from '../tap-connection'
 import { renderOutcome, renderTapFailure } from '../output'
 import type { TapCliOptions } from '../types'
-import { validateRunState } from '../session-results'
+import { readRunState } from '../session-results'
 import { isAmbiguousResult } from '../render/ambiguous'
 import type { TapNativeResults } from '../render'
 import { TAP_EXEC_METHOD, TapError, InvalidValueTapError, SpecInProgressTapError } from '@packages/cypress-sessions'
@@ -135,7 +135,7 @@ export const assertFrameReadable = async (connection: TapConnection): Promise<vo
     throw TapError.fromPayload(outcome.error)
   }
 
-  const { state, spec } = validateRunState(outcome.result)
+  const { state, spec } = readRunState(outcome.result).runState
 
   if (state === 'running') {
     throw new SpecInProgressTapError(spec)

@@ -5,7 +5,7 @@ import type { LiveSessionState } from '../cypress-sessions'
 import { isTapError, TAP_EXEC_METHOD, TapError } from '@packages/cypress-sessions'
 import { validateExecResult, withTapConnection } from './tap-connection'
 import type { TapConnection } from './tap-connection'
-import { validateRunState } from './session-results'
+import { readRunState } from './session-results'
 import type { TapRunState } from './types'
 import { posixify } from '../util'
 
@@ -76,7 +76,7 @@ const readRunStateOn = async (connection: TapConnection): Promise<TapRunState> =
     throw TapError.fromPayload(outcome.error)
   }
 
-  return validateRunState(outcome.result)
+  return readRunState(outcome.result).runState
 }
 
 const isVerdict = (runState: TapRunState): runState is WaitedRun['runState'] => {

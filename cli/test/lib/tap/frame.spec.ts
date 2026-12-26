@@ -173,8 +173,20 @@ describe('lib/tap/aut/frame assertFrameReadable', () => {
     })
   })
 
-  it('rejects a run state it cannot recognize with PROTOCOL_MISMATCH', async () => {
+  it('reads the frame of a finished spec whose other details have another shape', async () => {
+    const session = sessionForRunState({ result: { spec: 'login.cy.js', state: 'passed', pinned: { test: 'r2', row: 3 } } })
+
+    await expect(assertFrameReadable(session)).resolves.toBeUndefined()
+  })
+
+  it('rejects a state it does not know with SPEC_NOT_STARTED', async () => {
     const session = sessionForRunState({ result: { spec: 'login.cy.js', totalSpecs: 1, state: 'paused' } })
+
+    await expect(assertFrameReadable(session)).rejects.toMatchObject({ name: 'TapError', code: 'SPEC_NOT_STARTED' })
+  })
+
+  it('rejects a run state that names no spec with PROTOCOL_MISMATCH', async () => {
+    const session = sessionForRunState({ result: { state: 'passed' } })
 
     await expect(assertFrameReadable(session)).rejects.toMatchObject({
       name: 'TapError',
