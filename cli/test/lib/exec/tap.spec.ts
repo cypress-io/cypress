@@ -920,6 +920,29 @@ describe('lib/exec/tap', () => {
         expect(JSON.parse(logger.print())).toMatchObject({ status: 'passed', pinned })
       })
 
+      it('shows the counts it was sent when others are missing', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, state: 'failed', results: { passed: 3, failed: 1 } } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(stripVTControlCharacters(logger.print())).toContain('✓ 3  ✖ 1  ○ --')
+      })
+
+      it('says the spec failed with an error it cannot read, and prints it as sent with --json', async () => {
+        const error = { message: 'Webpack Compilation Error' }
+
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, state: 'failed', error } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(logger.print()).toContain('an error this version of Cypress can\'t read')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'failed', error })
+      })
+
       it('exits 1 when the answer is not a run state at all', async () => {
         mockLiveResolved(liveSession())
         mockConnection(schema, { result: 'passed' } satisfies TapExecResult)
@@ -1405,6 +1428,40 @@ describe('lib/exec/tap', () => {
           startedAt: STARTED_AT,
           error: 'Error: Webpack Compilation Error',
           pluginsError: 'The plugins process exited unexpectedly',
+        })
+      })
+
+      describe('when the session runs a Cypress version that reports its run differently', () => {
+        const error = { message: 'Webpack Compilation Error' }
+
+        it('prints the run details as sent with --json, and none about the session', async () => {
+          mockLiveResolved(liveSession())
+          mockSessionGraphql()
+          mockConnection(schema, finished('failed', { error, totalTests: '4', totalSpecs: '3', pinned: { test: 'r2', row: 3 } }))
+
+          expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(1)
+          expect(JSON.parse(logger.print())).toEqual({
+            spec: 'cypress/e2e/login.cy.ts',
+            status: 'failed',
+            startedAt: STARTED_AT,
+            totalTests: '4',
+            results: { passed: 3, failed: 1, pending: 0, skipped: 0 },
+            error,
+          })
+        })
+
+        it('shows the counts it was sent, and says there was an error it cannot read', async () => {
+          mockLiveResolved(liveSession())
+          mockSessionGraphql()
+          mockConnection(schema, finished('failed', { error, results: { passed: 3, failed: 1 } }))
+
+          expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'])).toBe(1)
+
+          const output = stripVTControlCharacters(logger.print())
+
+          expect(output).toContain('✓ 3  ✖ 1  ○ --')
+          expect(output).toContain('an error this version of Cypress can\'t read')
+          expect(output).not.toContain('[object Object]')
         })
       })
 

@@ -1,6 +1,6 @@
 import type { ClearResult, PinnedView, PinResult, ResolveSelectorResult, TapCommandResult, TapReporterSpecView, TapReporterView } from '@packages/cypress-sessions'
 import { throwTapError } from './tap-connection'
-import type { TapRunState } from './types'
+import type { TapRunCounts, TapRunState } from './types'
 
 // The session can run a different Cypress version than this CLI, so a result is
 // checked before it is read as its contract type. Each guard checks the fields the
@@ -40,7 +40,11 @@ const isPinnedView = (value: unknown): value is PinnedView => {
 
 const isStartedAt = (value: unknown): value is string | null => value === null || isString(value)
 
-const isResults = (value: unknown): value is NonNullable<TapRunState['results']> => isCounts(value)
+const isResults = (value: unknown): value is TapRunCounts => {
+  return isRecord(value)
+    && TEST_STATES.some((state) => state in value)
+    && TEST_STATES.every((state) => isOptional(value[state], isNumber))
+}
 
 export interface ReadRunState {
   runState: TapRunState
@@ -84,6 +88,21 @@ export const readRunState = (value: unknown): ReadRunState => {
   }
 
   return { runState, unreadable }
+}
+
+const UNREADABLE_ERROR = 'The spec failed with an error this version of Cypress can\'t read. Run `cypress tap status --json` to see it.'
+
+/**
+ * Puts a run's unreadable details back into what a command prints: as the session sent
+ * them with `--json`, which leaves reading them to the caller, and otherwise only a note
+ * that there was an error, so a failed run doesn't look like one with no reason.
+ */
+export const withUnreadable = <T extends { error?: string }>(result: T, unreadable: UnknownRecord, json: boolean | undefined): T => {
+  if (json) {
+    return { ...result, ...unreadable }
+  }
+
+  return unreadable.error ? { ...result, error: UNREADABLE_ERROR } : result
 }
 
 export const isResolveSelectorResult = (value: unknown): value is ResolveSelectorResult => {

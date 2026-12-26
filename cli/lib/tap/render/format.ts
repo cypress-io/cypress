@@ -1,4 +1,5 @@
 import chalk from 'chalk'
+import type { TapRunCounts } from '../types'
 
 // The shared formatting vocabulary every tap command's human-readable renderer
 // borrows from, so their output reads as one tool: the reporter's palette, its
@@ -37,25 +38,18 @@ export const stateBadge: Record<RenderState, { icon: string, word: string }> = {
   skipped: { icon: color.muted('-'), word: color.muted('skipped') },
 }
 
-export interface StateCounts {
-  passed: number
-  failed: number
-  pending: number
-  skipped: number
-}
-
 // The app header renders a zero count as `--` (its stats strip's `count`
 // helper); skipped has no strip slot there, so it only appears when non-zero.
-const count = (num: number): string => (num > 0 ? String(num) : '--')
+const count = (num = 0): string => (num > 0 ? String(num) : '--')
 
 // The reporter's per-outcome strip: `✓ 2  ✖ 1  ○ 1  - 3`. Shared by the reporter
 // header and the status command's results line.
-export const countsLine = (counts: StateCounts): string => {
+export const countsLine = (counts: TapRunCounts): string => {
   return [
     `${stateBadge.passed.icon} ${count(counts.passed)}`,
     `${stateBadge.failed.icon} ${count(counts.failed)}`,
     `${stateBadge.pending.icon} ${count(counts.pending)}`,
-    ...(counts.skipped > 0 ? [`${stateBadge.skipped.icon} ${counts.skipped}`] : []),
+    ...(counts.skipped ? [`${stateBadge.skipped.icon} ${counts.skipped}`] : []),
   ].join('  ')
 }
 

@@ -6,6 +6,7 @@ import { isTapError, TAP_EXEC_METHOD, TapError } from '@packages/cypress-session
 import { validateExecResult, withTapConnection } from './tap-connection'
 import type { TapConnection } from './tap-connection'
 import { readRunState } from './session-results'
+import type { ReadRunState } from './session-results'
 import type { TapRunState } from './types'
 import { posixify } from '../util'
 
@@ -64,19 +65,21 @@ export interface WaitForRunOptions {
 
 export interface WaitedRun {
   runState: TapRunState & { state: 'passed' | 'failed' }
+  /** The finished run's details this CLI could not read, as the session sent them. */
+  unreadable: ReadRunState['unreadable']
   /** The session as read once the run finished, so the result reports a plugins error raised during the run. */
   session: LiveSessionState
 }
 
 /** Where the session's selected spec is in its run, read over a connection already open to its runner page. */
-const readRunStateOn = async (connection: TapConnection): Promise<TapRunState> => {
+const readRunStateOn = async (connection: TapConnection): Promise<ReadRunState> => {
   const outcome = validateExecResult(await connection.call(TAP_EXEC_METHOD, ['run-state', {}, {}]))
 
   if ('error' in outcome) {
     throw TapError.fromPayload(outcome.error)
   }
 
-  return readRunState(outcome.result).runState
+  return readRunState(outcome.result)
 }
 
 const isVerdict = (runState: TapRunState): runState is WaitedRun['runState'] => {
@@ -256,23 +259,24 @@ export const waitForRun = async (options: WaitForRunOptions): Promise<WaitedRun>
         throw new TapError('NO_BROWSER_ATTACHED')
       }
 
-      const runState = await beforeDeadline(withTapConnection(session, async (connection) => {
+      const finished = await beforeDeadline(withTapConnection(session, async (connection) => {
         while (true) {
-          const verdict = inspect(await readRunStateOn(connection))
+          const { runState, unreadable } = await readRunStateOn(connection)
+          const verdict = inspect(runState)
 
           settlingSince = undefined
 
           if (verdict) {
             disarmExpiry()
 
-            return verdict
+            return { runState: verdict, unreadable }
           }
 
           await nextPoll()
         }
       }, options.callTimeoutMs))
 
-      return { runState, session: await latestSession(options.session.pid, session) }
+      return { ...finished, session: await latestSession(options.session.pid, session) }
     } catch (err) {
       if (!isSettling(err)) {
         throw err

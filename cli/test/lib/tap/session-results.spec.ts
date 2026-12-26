@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ClearResult, PinnedView, PinResult, ResolveSelectorResult, TapCommandResult, TapReporterSpecView, TapReporterView } from '@packages/cypress-sessions'
 
-import { isCommandResult, isPinResult, isReporterSpecView, isReporterView, isResolveSelectorResult, readRunState } from '../../../lib/tap/session-results'
+import { withUnreadable, isCommandResult, isPinResult, isReporterSpecView, isReporterView, isResolveSelectorResult, readRunState } from '../../../lib/tap/session-results'
 import type { TapRunState } from '../../../lib/tap/types'
 
 const pinned: PinnedView = {
@@ -39,11 +39,19 @@ describe('lib/tap/session-results', () => {
       expect(readRunState({ ...finished, state: 'paused' }).runState.state).toBe('paused')
     })
 
+    it('reads the counts a session sent without the others', () => {
+      const partial: TapRunState = { ...finished, results: { passed: 3, failed: 1 } }
+
+      expect(readRunState(partial)).toEqual({ runState: partial, unreadable: {} })
+    })
+
     it.each<[keyof TapRunState, unknown]>([
       ['totalSpecs', '3'],
       ['startedAt', 1785320100000],
       ['totalTests', null],
-      ['results', { passed: 3, failed: 1 }],
+      ['results', { passed: '3', failed: 1 }],
+      ['results', { ok: 3 }],
+      ['results', [3, 1]],
       ['error', { message: 'Webpack Compilation Error' }],
       ['pinned', { test: 'r3', row: 1 }],
       ['pinned', { ...pinned, command: { name: 'task' } }],
@@ -63,6 +71,23 @@ describe('lib/tap/session-results', () => {
       ['a state that is not a name', { ...finished, state: 2 }],
     ])('rejects %s with PROTOCOL_MISMATCH', (_what, value) => {
       expect(() => readRunState(value)).toThrow(expect.objectContaining({ code: 'PROTOCOL_MISMATCH' }))
+    })
+  })
+
+  describe('withUnreadable', () => {
+    const result: { status: string, error?: string } = { status: 'failed' }
+    const error = { message: 'Webpack Compilation Error' }
+
+    it('adds the fields as they were sent for --json', () => {
+      expect(withUnreadable(result, { error, totalTests: '4' }, true)).toEqual({ status: 'failed', error, totalTests: '4' })
+    })
+
+    it('says there was an error it cannot read, and leaves other fields out, otherwise', () => {
+      expect(withUnreadable(result, { error, totalTests: '4' }, false)).toEqual({ status: 'failed', error: expect.stringContaining('cypress tap status --json') })
+    })
+
+    it.each([[{}], [{ error: null }], [{ totalTests: '4' }]])('leaves the result alone when %j holds no error', (unreadable) => {
+      expect(withUnreadable(result, unreadable, false)).toEqual(result)
     })
   })
 

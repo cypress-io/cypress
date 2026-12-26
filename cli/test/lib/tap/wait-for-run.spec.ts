@@ -128,6 +128,7 @@ describe('lib/tap/wait-for-run', () => {
     const { value } = await settle(waitForRun(options()))
 
     expect(value?.runState).toEqual(passed(AFTER_REQUEST))
+    expect(value?.unreadable).toEqual({ pinned: { test: 'r2', row: 3 } })
   })
 
   it('ends at once when the session answers with something other than a run state', async () => {
