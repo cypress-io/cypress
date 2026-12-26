@@ -61,43 +61,13 @@ While a session is running, help for the commands the app implements comes from 
 
 ### 2. Create a scratch project
 
-Create it outside the repo. Don't use a fixture: Cypress and your edits would change tracked files. A local page keeps the network out of the result.
+Create it outside the repo. Don't use a fixture: Cypress and your edits would change tracked files. It needs:
 
-```bash
-PROJECT="$(mktemp -d)" && echo "$PROJECT" && mkdir -p "$PROJECT/cypress/e2e" && cd "$PROJECT"
-echo '{ "name": "tap-scratch", "private": true }' > package.json
-# A plain object: `cypress` doesn't resolve from here, so the config can't import it.
-echo 'export default { e2e: { supportFile: false } }' > cypress.config.ts
-# Without this file, TypeScript specs fail with TsConfigNotFoundError.
-echo '{ "compilerOptions": { "target": "es2022", "lib": ["es2022", "dom"] } }' > tsconfig.json
-cat > index.html <<'HTML'
-<!doctype html>
-<h1>Orders</h1>
-<button id="add">Add order</button>
-<ul id="orders"></ul>
-<script>
-  document.querySelector('#add').onclick = () => {
-    document.querySelector('#orders').insertAdjacentHTML('beforeend', '<li>Order for Ada Lovelace</li>')
-  }
-</script>
-HTML
-cat > cypress/e2e/orders.cy.ts <<'SPEC'
-it('adds an order', () => {
-  cy.visit('index.html')
-  cy.get('#add').click()
-  cy.get('#orders li').should('have.length', 1)
-})
-
-it('fails after a retry', { retries: 1, defaultCommandTimeout: 200 }, () => {
-  cy.visit('index.html')
-  cy.get('#missing').should('exist')
-})
-
-it.skip('is skipped', () => {})
-SPEC
-```
-
-Add specs that suit the change, such as one that uses `cy.session`, or one that fails to build because it imports a missing file.
+- **`package.json`**
+- **`cypress.config.ts`** that exports a plain object. `cypress` doesn't resolve from outside the repo, so the config can't import it.
+- **`tsconfig.json`**, or TypeScript specs fail with `TsConfigNotFoundError`.
+- **A small local HTML page** for the specs to visit, so nothing depends on the network.
+- **Specs that suit the change**, such as passing, failing, retried or skipped tests, one that uses `cy.session`, or one that fails to build.
 
 ### 3. Launch
 
