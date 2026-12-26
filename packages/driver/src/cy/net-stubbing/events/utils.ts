@@ -1,6 +1,16 @@
 import { find } from 'lodash'
 import type { CyHttpMessages } from '@packages/network-interception'
 
+export function lowercaseHttpHeaderKeys (headers: CyHttpMessages.BaseMessage['headers']) {
+  const normalized: CyHttpMessages.BaseMessage['headers'] = {}
+
+  for (const key of Object.keys(headers)) {
+    normalized[key.toLowerCase()] = headers[key]
+  }
+
+  return normalized
+}
+
 function hasJsonContentType (headers: { [k: string]: string | string[] }) {
   const contentType = find(headers, (v, k) => /^content-type$/i.test(k))
 
