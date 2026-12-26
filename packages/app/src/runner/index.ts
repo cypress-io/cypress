@@ -55,7 +55,7 @@ export function createWebsocket (config: Cypress.Config) {
 
 function initializeEventManager (UnifiedRunner: any) {
   if (!window.ws) {
-    throw Error('Need window.ws to exist before initializing event manager')
+    throw new Error('Need window.ws to exist before initializing event manager')
   }
 
   _eventManager = new EventManager(
@@ -66,7 +66,7 @@ function initializeEventManager (UnifiedRunner: any) {
 
 export function getEventManager () {
   if (!_eventManager) {
-    throw Error(`eventManager is undefined. Make sure you call initializeEventManager before attempting to access it.`)
+    throw new Error(`eventManager is undefined. Make sure you call initializeEventManager before attempting to access it.`)
   }
 
   return _eventManager
@@ -86,7 +86,7 @@ let _autIframeModel: AutIframe | null
  */
 export function getAutIframeModel (): AutIframe {
   if (!_autIframeModel) {
-    throw Error('Must create a new instance of AutIframe before accessing')
+    throw new Error('Must create a new instance of AutIframe before accessing')
   }
 
   return _autIframeModel
@@ -450,7 +450,7 @@ async function executeSpec (spec: SpecFile, isRerun: boolean = false) {
     return runSpecCT(config, spec)
   }
 
-  throw Error('Unknown or undefined testingType on window.__CYPRESS_TESTING_TYPE__')
+  throw new Error('Unknown or undefined testingType on window.__CYPRESS_TESTING_TYPE__')
 }
 
 function getAutomationElementId (): AutomationElementId {

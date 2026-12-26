@@ -76,7 +76,7 @@ const Reporter: React.FC<SingleReporterProps> = observer(({ appState = appStateD
 
   useEffect(() => {
     if (!runnerStore.spec) {
-      throw Error(`Expected runnerStore.spec not to be null.`)
+      throw new Error(`Expected runnerStore.spec not to be null.`)
     }
 
     action('set:scrolling', () => {
@@ -107,7 +107,7 @@ const Reporter: React.FC<SingleReporterProps> = observer(({ appState = appStateD
 
   useEffect(() => {
     if (!runnerStore.spec) {
-      throw Error(`Expected runnerStore.spec not to be null.`)
+      throw new Error(`Expected runnerStore.spec not to be null.`)
     }
 
     runnablesStore.setRunningSpec(runnerStore.spec.relative)

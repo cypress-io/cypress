@@ -60,7 +60,7 @@ export const getPathToExec = () => {
 export const getPathToResources = (...paths: string[]) => {
   const p = resourcesPath[os.platform()] || unknownPlatformErr()
 
-  return getPathToDist(...[p, ...paths])
+  return getPathToDist(p, ...paths)
 }
 
 export const getPathToVersion = () => {

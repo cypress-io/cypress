@@ -349,7 +349,7 @@ describe('<DebugContainer />', () => {
           && gql.currentProject.cloudProject.runByNumber
 
         if (!run) {
-          throw Error('Could not find run')
+          throw new Error('Could not find run')
         }
 
         return run

@@ -31,7 +31,7 @@ export async function isDependencyInstalledByName (packageName: string, projectP
     debug('found package.json %o', pkg)
 
     if (!pkg.version) {
-      throw Error(`${pkg.version} for ${packageName} is not a valid semantic version.`)
+      throw new Error(`${pkg.version} for ${packageName} is not a valid semantic version.`)
     }
 
     detectedVersion = pkg.version
@@ -66,7 +66,7 @@ export async function isDependencyInstalled (dependency: Cypress.CypressComponen
     debug('found package.json %o', pkg)
 
     if (!pkg.version) {
-      throw Error(`${pkg.version} for ${dependency.package} is not a valid semantic version.`)
+      throw new Error(`${pkg.version} for ${dependency.package} is not a valid semantic version.`)
     }
 
     const satisfied = Boolean(pkg.version && semver.satisfies(pkg.version, dependency.minVersion, {
@@ -95,7 +95,7 @@ export function getBundler (bundler: WizardBundler['type']): WizardBundler {
   switch (bundler) {
     case 'vite': return dependencies.WIZARD_DEPENDENCY_VITE
     case 'webpack': return dependencies.WIZARD_DEPENDENCY_WEBPACK
-    default: throw Error(`Unknown bundler ${bundler}`)
+    default: throw new Error(`Unknown bundler ${bundler}`)
   }
 }
 

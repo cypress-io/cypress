@@ -772,6 +772,34 @@ describe('cli', () => {
     })
   })
 
+  describe('parsing a command given as an array', () => {
+    const parsers = [
+      { command: 'run', parse: cli.parseRunCommand },
+      { command: 'open', parse: cli.parseOpenCommand },
+    ]
+
+    for (const { command, parse } of parsers) {
+      it(`parses cypress ${command} with or without the leading "cypress"`, async () => {
+        const args = [command, '--browser', 'chrome', '--port', '7878']
+        const expected = { browser: 'chrome', port: 7878 }
+
+        expect(await parse(['cypress', ...args])).toEqual(expected)
+        expect(await parse(args)).toEqual(expected)
+      })
+
+      it(`leaves the array passed to cypress ${command} unchanged`, async () => {
+        const withPrefix = ['cypress', command, '--browser', 'chrome']
+        const withoutPrefix = [command, '--browser', 'chrome']
+
+        await parse(withPrefix)
+        await parse(withoutPrefix)
+
+        expect(withPrefix).toEqual(['cypress', command, '--browser', 'chrome'])
+        expect(withoutPrefix).toEqual([command, '--browser', 'chrome'])
+      })
+    }
+  })
+
   describe('cypress install', () => {
     beforeEach(() => {
       vi.mocked(install.start).mockResolvedValue(undefined)

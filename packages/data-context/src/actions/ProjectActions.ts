@@ -279,7 +279,7 @@ export class ProjectActions {
 
       return dir
     } catch (exception) {
-      throw Error(`Cannot add ${projectRoot} to projects as it does not exist in the file system`, { cause: exception })
+      throw new Error(`Cannot add ${projectRoot} to projects as it does not exist in the file system`, { cause: exception })
     }
   }
 
@@ -343,7 +343,7 @@ export class ProjectActions {
     const project = this.ctx.currentProject
 
     if (!project) {
-      throw Error(`Cannot create config file without currentProject.`)
+      throw new Error(`Cannot create config file without currentProject.`)
     }
 
     let obj: { [k: string]: object } = {
@@ -362,7 +362,7 @@ export class ProjectActions {
 
   async setProjectIdInConfigFile (projectId: string) {
     return insertValuesInConfigFile(this.ctx.lifecycleManager.configFilePath, { projectId }, { get (id: string) {
-      return Error(id)
+      return new Error(id)
     } })
   }
 
@@ -408,7 +408,7 @@ export class ProjectActions {
 
   setProjectPreferencesInGlobalCache (args: MutationSetProjectPreferencesInGlobalCacheArgs) {
     if (!this.ctx.currentProject) {
-      throw Error(`Cannot save preferences without currentProject.`)
+      throw new Error(`Cannot save preferences without currentProject.`)
     }
 
     this.api.insertProjectPreferencesToCache(this.ctx.lifecycleManager.projectTitle, args)
@@ -426,7 +426,7 @@ export class ProjectActions {
     additionalIgnorePattern = toArray(additionalIgnorePattern) || []
 
     if (!specPattern || !configSpecPattern) {
-      throw Error('could not find pattern to load specs')
+      throw new Error('could not find pattern to load specs')
     }
 
     const specs = await this.ctx.project.findSpecs({

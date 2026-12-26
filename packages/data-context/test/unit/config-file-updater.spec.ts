@@ -359,7 +359,7 @@ describe('lib/util/config-file-updater', () => {
           try {
             await insertValueInJSString(src, { bar: 10 }, errors)
 
-            throw Error('this should not succeed')
+            throw new Error('this should not succeed')
           } catch (err) {
             expect(err).toHaveProperty('type', 'COULD_NOT_UPDATE_CONFIG_FILE')
           }
@@ -376,7 +376,7 @@ describe('lib/util/config-file-updater', () => {
           try {
             await insertValueInJSString(src, { foo: 10 }, errors)
 
-            throw Error('this should not succeed')
+            throw new Error('this should not succeed')
           } catch (err) {
             expect(err).toHaveProperty('type', 'COULD_NOT_UPDATE_CONFIG_FILE')
           }
@@ -393,7 +393,7 @@ describe('lib/util/config-file-updater', () => {
           try {
             await insertValueInJSString(src, { foo: 10 }, errors)
 
-            throw Error('this should not succeed')
+            throw new Error('this should not succeed')
           } catch (err) {
             expect(err).toHaveProperty('type', 'COULD_NOT_UPDATE_CONFIG_FILE')
           }
@@ -411,7 +411,7 @@ describe('lib/util/config-file-updater', () => {
           try {
             await insertValueInJSString(src, { bar: 10 }, errors)
 
-            throw Error('this should not succeed')
+            throw new Error('this should not succeed')
           } catch (err) {
             expect(err).toHaveProperty('type', 'COULD_NOT_UPDATE_CONFIG_FILE')
           }

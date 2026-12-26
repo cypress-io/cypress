@@ -323,6 +323,12 @@ describe('lib/project-base', () => {
   })
 
   describe('#getConfig', () => {
+    it('throws if the config has not been initialized', () => {
+      project._cfg = undefined
+
+      expect(() => project.getConfig()).toThrow('Must call #initializeConfig before accessing config.')
+    })
+
     it('returns the enabled state of the protocol manager if it is defined', () => {
       project.protocolManager = {
         isProtocolEnabled: true,
