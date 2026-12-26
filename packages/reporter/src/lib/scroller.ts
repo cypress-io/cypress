@@ -24,7 +24,16 @@ export class Scroller {
   private _countUserScrollsTimeout?: number
   private _userScrollThresholdMs = SCROLL_THRESHOLD_MS
   private _onUserScroll?: UserScrollCallback
+  private readonly _extraUserScrollListeners = new Set<UserScrollCallback>()
   private _scrollListenerAbort?: AbortController
+
+  addUserScrollListener (onUserScroll: UserScrollCallback) {
+    this._extraUserScrollListeners.add(onUserScroll)
+
+    return () => {
+      this._extraUserScrollListeners.delete(onUserScroll)
+    }
+  }
 
   setContainer (container: Element, onUserScroll?: UserScrollCallback) {
     this._detachScrollListener()
@@ -72,6 +81,10 @@ export class Scroller {
       if (this._onUserScroll) {
         this._onUserScroll()
       }
+
+      this._extraUserScrollListeners.forEach((listener) => {
+        listener()
+      })
 
       clearTimeout(this._countUserScrollsTimeout)
       this._countUserScrollsTimeout = undefined
@@ -148,6 +161,7 @@ export class Scroller {
     this._detachScrollListener()
     this._container = null
     this._onUserScroll = undefined
+    this._extraUserScrollListeners.clear()
     this._userScrollCount = 0
     clearTimeout(this._countUserScrollsTimeout)
     this._countUserScrollsTimeout = undefined
