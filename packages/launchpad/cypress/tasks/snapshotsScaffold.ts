@@ -88,7 +88,7 @@ function removeHyphensAndBrackets (str: string) {
 
 export async function snapshotCypressDirectory ({ currentProject, language, testingType, ctFramework, customDirectory }: SnapshotCypressDirectoryOptions): Promise<SnapshotScaffoldTestResult> {
   if (!currentProject.startsWith(cyTmpDir)) {
-    throw Error(dedent`
+    throw new Error(dedent`
       snapshotCypressDirectory is designed to be used with system-tests infrastructure.
       It should not be used with projects that are not created in a temporary directory
       by the system-tests infrastructure.

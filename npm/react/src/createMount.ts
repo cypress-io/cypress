@@ -26,7 +26,7 @@ export const makeMountFn = (
   internalMountOptions?: InternalMountOptions,
 ): globalThis.Cypress.Chainable<MountReturn> => {
   if (!internalMountOptions) {
-    throw Error('internalMountOptions must be provided with `render` and `reactDom` parameters')
+    throw new Error('internalMountOptions must be provided with `render` and `reactDom` parameters')
   }
 
   mountCleanup = internalMountOptions.cleanup

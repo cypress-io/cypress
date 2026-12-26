@@ -709,7 +709,7 @@ describe('Routes', () => {
         i += 1
 
         if (i > 50) {
-          throw Error(dedent`
+          throw new Error(dedent`
             setupNodeEvents and plugins did not complete after 10 seconds.
             There might be an endless loop or an uncaught exception that isn't bubbling up.`)
         }

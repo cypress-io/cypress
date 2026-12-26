@@ -990,6 +990,14 @@ describe('ProjectDataSource', () => {
     })
   })
 
+  describe('#getCodeGenCandidates', () => {
+    it('rejects without a current project', async () => {
+      ctx.coreData.currentProject = null
+
+      await expect(ctx.project.getCodeGenCandidates('*.vue')).rejects.toThrow('Cannot find components without currentProject.')
+    })
+  })
+
   describe('#getUnmatchedPatterns', () => {
     const makeSpec = (relative: string) => ({ relative } as import('@packages/types').SpecWithRelativeRoot)
 
