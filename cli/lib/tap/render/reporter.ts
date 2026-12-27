@@ -8,7 +8,7 @@ import { aliasSuffix, cleanedSuffix, commandLabel, formatMessage, networkDot, ne
 // The panel's status badge colors: red for a failed session, orange while one
 // is being recreated, the reporter's jade otherwise.
 const sessionStatus = (status: string | undefined): string => {
-  if (status === undefined) {
+  if (status == null) {
     return ''
   }
 

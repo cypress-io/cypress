@@ -123,6 +123,16 @@ describe('lib/exec/tap', () => {
       commands: [{ id: 'log-1', name: 'visit', message: '/', state: 'passed', type: 'parent', hookId: 'r2' }],
     }
 
+    it('prints the raw JSON when a detail of the result has a shape its view cannot draw', async () => {
+      const result = { ...reporterView, agents: [{ type: 'spy-1', aliases: 'onSave' }] }
+
+      mockConnection(reporterSchema, { result })
+
+      expect(await tap.start(['reporter', '--test', 'r2'], {})).toBe(0)
+      expect(JSON.parse(logger.print())).toEqual(result)
+      expect(vi.mocked(console.error)).not.toHaveBeenCalled()
+    })
+
     it('prints a command’s human-readable rendering by default when it defines one', async () => {
       const call = mockConnection(reporterSchema, { result: reporterView })
 

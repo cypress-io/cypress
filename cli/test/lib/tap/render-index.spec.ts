@@ -95,6 +95,20 @@ describe('lib/tap/render', () => {
     ].join('\n'))
   })
 
+  it('reads an optional field sent as null as one left out', () => {
+    const test = { id: 'r2', title: 'logs in', state: 'passed' }
+    const single = { test: { ...test, fullTitle: 'Login > logs in' }, sessions: [{ name: 'dana.okafor@example.com' }], hooks: [{ hookId: 'r2' }], agents: [], routes: [], commands: [{ id: '1', name: 'visit', message: '/login', hookId: 'r2' }] }
+    const overview = { stats: { passed: 1, failed: 0, pending: 0 }, tests: [test], suites: [] }
+    const command = { id: '3', name: 'get', message: '#user', hook: {}, snapshots: [] }
+
+    expect(render('reporter', { ...single, error: null, sessions: [{ name: 'dana.okafor@example.com', status: null }], hooks: [{ hookId: 'r2', hookName: null }] })).toBe(render('reporter', single))
+    expect(render('reporter', { ...overview, stats: { ...overview.stats, skipped: null }, tests: [{ ...test, attempts: null }] })).toBe(render('reporter', overview))
+    expect(render('command', { ...command, hook: { hookId: null, hookName: null }, consoleProps: null })).toBe(render('command', command))
+    expect(render('reporter', single)).toContain('dana.okafor@example.com')
+    expect(render('reporter', overview)).toContain('logs in')
+    expect(render('command', command)).toContain('#user')
+  })
+
   it('renders a command whose hook has no id under the hook name alone', () => {
     const command = { id: '3', name: 'get', message: '#user', state: 'passed', hook: { hookName: 'test body' }, snapshots: [] }
 

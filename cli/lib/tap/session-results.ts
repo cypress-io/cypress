@@ -31,7 +31,8 @@ const isString = (value: unknown): value is string => typeof value === 'string'
 
 const isNumber = (value: unknown): value is number => typeof value === 'number'
 
-const isOptional = (value: unknown, isType: (value: unknown) => boolean): boolean => value === undefined || isType(value)
+// The contract leaves an absent field out, but the renderers read `null` as absent too
+const isOptional = (value: unknown, isType: (value: unknown) => boolean): boolean => value == null || isType(value)
 
 const isOneOf = (value: unknown, options: readonly string[]): boolean => typeof value === 'string' && options.includes(value)
 
@@ -46,7 +47,9 @@ const isCounts = (value: unknown): value is TapRunCounts => {
 const isPinnedView = (value: unknown): value is PinnedView => {
   return isRecord(value)
     && isString(value.test)
+    && isOptional(value.hookName, isString)
     && isRecord(value.command) && isString(value.command.id)
+    && isOptional(value.command.message, isString) && isOptional(value.command.aliases, Array.isArray)
     && isRecord(value.at) && isNumber(value.at.index) && isNumber(value.at.total)
 }
 
@@ -148,5 +151,5 @@ export const isCommandResult = (value: unknown): value is ReadableCommandResult 
 }
 
 export const isPinResult = (value: unknown): value is PinResult | ClearResult => {
-  return isRecord(value) && (isPinnedView(value.pinned) || typeof value.cleared === 'boolean')
+  return isRecord(value) && ('pinned' in value ? isPinnedView(value.pinned) : typeof value.cleared === 'boolean')
 }

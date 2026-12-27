@@ -211,6 +211,10 @@ describe('lib/tap/session-results', () => {
 
     it.each([
       ['a pin of another shape', { pinned: { test: 'r3' } }],
+      ['a clear beside a pin of another shape', { cleared: true, pinned: { test: 'r3' } }],
+      ['a pinned row whose message is not text', { pinned: { ...pinned, command: { ...pinned.command, message: 7 } } }],
+      ['a pinned row whose aliases are not a list', { pinned: { ...pinned, command: { ...pinned.command, aliases: 'user' } } }],
+      ['a pinned row whose hook name is not text', { pinned: { ...pinned, hookName: 7 } }],
       ['a clear that does not say whether it worked', { cleared: 'yes' }],
       ['text', 'ok'],
     ])('rejects %s', (_what, result) => {
