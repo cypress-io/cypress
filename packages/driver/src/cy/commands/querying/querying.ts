@@ -409,7 +409,7 @@ export default (Commands, Cypress, cy, state) => {
     this.set('onFail', (err) => {
       switch (err.type) {
         case 'existence': {
-          const { message, docsUrl, docsUrlTitle, triggerAction } = $errUtils.cypressErrByPath('shadow.no_shadow_root')
+          const { message, docsUrl, docsUrlTitle, triggerAction } = $errUtils.cypressErrByPath(err.negated ? 'shadow.shadow_root_found' : 'shadow.no_shadow_root')
 
           err.message = message
           err.docsUrl = docsUrl

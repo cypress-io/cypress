@@ -172,6 +172,97 @@ describe('src/cy/commands/querying - shadow dom', () => {
       cy.get('#non-shadow-element').shadow({ timeout: 0 })
     })
 
+    describe('existence and length assertions', () => {
+      const attachRoot = (selector: string) => {
+        cy.$$(selector)[0].attachShadow({ mode: 'open' })
+      }
+
+      it('passes exist when the subject hosts a root', () => {
+        cy.get('#shadow-element-1').shadow().should('exist')
+      })
+
+      it('fails not.exist when the subject hosts a root', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.equal('Timed out retrying after 50ms: Expected the subject not to host a shadow root, but continuously found it.')
+          expect(err.docsUrl).to.equal('https://on.cypress.io/shadow')
+
+          done()
+        })
+
+        cy.get('#shadow-element-1').shadow({ timeout: 50 }).should('not.exist')
+      })
+
+      it('fails exist when the subject does not host a root', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.equal('Timed out retrying after 50ms: Expected the subject to host a shadow root, but never found it.')
+
+          done()
+        })
+
+        cy.get('#non-shadow-element').shadow({ timeout: 50 }).should('exist')
+      })
+
+      it('retries exist until a root is attached', () => {
+        cy.on('command:retry', _.after(2, _.once(() => attachRoot('#non-shadow-element'))))
+
+        cy.get('#non-shadow-element').shadow().should('exist')
+      })
+
+      it('has the length of a single root', () => {
+        cy.get('#shadow-element-1').shadow().should('have.length', 1)
+      })
+
+      it('has the length of the roots of several hosts', () => {
+        cy.get('#shadow-element-1, #shadow-element-2, #shadow-element-3').shadow().should('have.length', 3)
+      })
+
+      it('only counts the subjects that host a root', () => {
+        cy.get('#non-shadow-element, #shadow-element-1, #shadow-element-2').shadow()
+        .should('exist')
+        .and('have.length', 2)
+      })
+
+      it('finds a root nested in another root', () => {
+        cy.get('#shadow-element-1').shadow().find('.shadow-div').then(($div) => {
+          $div[0].attachShadow({ mode: 'open' })
+        })
+
+        cy.get('#shadow-element-1').shadow().find('.shadow-div').shadow()
+        .should('exist')
+        .and('have.length', 1)
+      })
+
+      it('passes not.exist once the host is removed from the DOM', () => {
+        cy.get('#shadow-element-1').shadow().then(($root) => {
+          cy.$$('#shadow-element-1').remove()
+
+          cy.wrap($root).should('not.exist')
+        })
+      })
+
+      it('fails exist once the host is removed from the DOM', (done) => {
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('but never found it')
+
+          done()
+        })
+
+        cy.get('#shadow-element-1').shadow().then(($root) => {
+          cy.$$('#shadow-element-1').remove()
+
+          cy.wrap($root, { timeout: 50 }).should('exist')
+        })
+      })
+
+      it('does not count a root whose host is removed from the DOM', () => {
+        cy.get('#shadow-element-1, #shadow-element-2').shadow().then(($roots) => {
+          cy.$$('#shadow-element-1').remove()
+
+          cy.wrap($roots).should('have.length', 1)
+        })
+      })
+    })
+
     describe('.log', () => {
       beforeEach(function () {
         cy.on('log:added', (attrs, log) => {

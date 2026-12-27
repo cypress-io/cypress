@@ -2,6 +2,7 @@ import $window from '../window'
 import $document from '../document'
 import $ from 'jquery'
 import $jquery from '../jquery'
+import { isShadowRoot } from './shadow'
 
 export const isDetached = ($el) => {
   return !isAttached($el)
@@ -34,7 +35,9 @@ export const isAttached = function ($el) {
   // check that every node has an active window
   // and is connected to the dom
   return nodes.every((node) => {
-    const doc = $document.getDocumentFromElement(node)
+    // getDocumentFromElement returns a shadow root itself, as it's a document
+    // fragment, but only the document that owns the root has a window
+    const doc = isShadowRoot(node) ? node.ownerDocument : $document.getDocumentFromElement(node)
 
     if (!$document.hasActiveWindow(doc)) {
       return false

@@ -2274,6 +2274,10 @@ export default {
       message: 'Expected the subject to host a shadow root, but never found it.',
       docsUrl: 'https://on.cypress.io/shadow',
     },
+    shadow_root_found: {
+      message: 'Expected the subject not to host a shadow root, but continuously found it.',
+      docsUrl: 'https://on.cypress.io/shadow',
+    },
     invalid_option_timeout: {
       message: `${cmd('shadow')} only accepts a \`number\` for its \`timeout\` option. You passed: \`{{timeout}}\``,
       docsUrl: 'https://on.cypress.io/shadow',
