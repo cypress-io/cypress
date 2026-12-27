@@ -35,8 +35,8 @@ export const isAttached = function ($el) {
   // check that every node has an active window
   // and is connected to the dom
   return nodes.every((node) => {
-    // getDocumentFromElement returns a shadow root itself, as it's a document
-    // fragment, but only the document that owns the root has a window
+    // getDocumentFromElement returns a shadow root unchanged, and a shadow root
+    // has no window, so check the document that owns it
     const doc = isShadowRoot(node) ? node.ownerDocument : $document.getDocumentFromElement(node)
 
     if (!$document.hasActiveWindow(doc)) {

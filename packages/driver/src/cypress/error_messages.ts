@@ -2275,7 +2275,7 @@ export default {
       docsUrl: 'https://on.cypress.io/shadow',
     },
     shadow_root_found: {
-      message: 'Expected the subject not to host a shadow root, but continuously found it.',
+      message: 'Expected the subject not to host a shadow root, but continuously found one. If the subject should host a shadow root, use `.should(\'exist\')` instead.',
       docsUrl: 'https://on.cypress.io/shadow',
     },
     invalid_option_timeout: {

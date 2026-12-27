@@ -183,7 +183,7 @@ describe('src/cy/commands/querying - shadow dom', () => {
 
       it('fails not.exist when the subject hosts a root', (done) => {
         cy.on('fail', (err) => {
-          expect(err.message).to.equal('Timed out retrying after 50ms: Expected the subject not to host a shadow root, but continuously found it.')
+          expect(err.message).to.equal('Timed out retrying after 50ms: Expected the subject not to host a shadow root, but continuously found one. If the subject should host a shadow root, use `.should(\'exist\')` instead.')
           expect(err.docsUrl).to.equal('https://on.cypress.io/shadow')
 
           done()
