@@ -38,11 +38,7 @@ Use this to check that a tap change really works, or to answer "does this work?"
 
 ### Load the `cypress-tap` skill first
 
-Always load the skill, and follow it for launching, `--session`, polling, pins and cleanup. It comes from the `cypress` plugin that [`.claude/settings.json`](../../../.claude/settings.json) enables, which a cloud session may not have installed. If it isn't available, clone it outside this repo, then read `skills/cypress-tap/SKILL.md` and the references it points to for your task:
-
-```bash
-git clone --depth 1 https://github.com/cypress-io/ai-toolkit "$(mktemp -d)/ai-toolkit"
-```
+Always load the skill, and follow it for launching, `--session`, polling, pins and cleanup. It comes from the `cypress` plugin that [`.claude/settings.json`](../../../.claude/settings.json) enables, which a cloud session may not have installed. If it isn't available, clone https://github.com/cypress-io/ai-toolkit outside this repo, then read `skills/cypress-tap/SKILL.md` and the references it points to for your task.
 
 The steps below cover only what differs when testing this checkout. The checkout can be ahead of the skill, so check a command's `--help` before using it, and trust that where they disagree.
 
@@ -64,7 +60,7 @@ While a session is running, help for the commands the app implements comes from 
 Create it outside the repo. Don't use a fixture: Cypress and your edits would change tracked files. It needs:
 
 - **`package.json`**
-- **`cypress.config.ts`** that exports a plain object. `cypress` doesn't resolve from outside the repo, so the config can't import it.
+- **`cypress.config.ts`** that exports a plain object. `cypress` doesn't resolve from outside the repo, so the config can't import it. Set `e2e.supportFile` to `false`, or add a support file. Without either, the project doesn't load.
 - **`tsconfig.json`**, or TypeScript specs fail with `TsConfigNotFoundError`.
 - **A small local HTML page** for the specs to visit, so nothing depends on the network.
 - **Specs that suit the change**, such as passing, failing, retried or skipped tests, one that uses `cy.session`, or one that fails to build.
@@ -90,19 +86,13 @@ Run the commands the change affects, including their failure cases, and pass `--
 
 Build a second CLI from the base commit and make the same reads with both against one session. The output and exit codes should match.
 
-Extract the base commit's `cli/` with `git archive`, which leaves uncommitted work alone, so that you have `cli/dist-base/bin/cypress`, then run `rollup -c` in `cli/dist-base`. It has to sit inside `cli/` for its dependencies to resolve. It still bundles this checkout's `packages/cypress-sessions`, so the comparison doesn't cover changes to that package.
+Extract the base commit's `cli/` with `git archive`, which leaves uncommitted work alone, so that you have `cli/dist-base/bin/cypress`, then run `../node_modules/.bin/rollup -c` in `cli/dist-base` (`npx rollup` and `yarn rollup` fail there). It has to sit inside `cli/` for its dependencies to resolve. It still bundles this checkout's `packages/cypress-sessions`, so the comparison doesn't cover changes to that package.
 
 Compare reads directly. Commands that change state, such as `run` and `pin --clear`, need a fresh start for each CLI, or the second one sees what the first one left behind.
 
 ### 6. Clean up
 
-Always do this, including after a failure. Stop only the session you started, with the skill's Stop procedure, then delete what you created:
-
-```bash
-rm -rf <scratch project> <log> cli/dist-base
-```
-
-Delete the skill clone too, if you made one.
+Always do this, including after a failure. Stop only the session you started, with the skill's Stop procedure, then delete what you created: the scratch project, the log, `cli/dist-base` and any clone of the skill.
 
 ### 7. Report
 
