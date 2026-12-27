@@ -47,6 +47,8 @@ cheaply. They are a supplement, never a substitute: because they replace the sea
 they cannot catch a Cypress-internals change. Never treat green component tests as
 proof a contract holds.
 
+To try a change in a real session, outside the test suites, follow [Trying a change against a live session](../../../../cli/lib/tap/AGENTS.md#trying-a-change-against-a-live-session).
+
 ## Adding a subcommand
 
 1. Add the command's metadata to `TAP_COMMANDS` in `@packages/cypress-sessions`'s `lib/tap-contract.ts`; `TapCommandName` comes from it, so the registry won't compile without it.
