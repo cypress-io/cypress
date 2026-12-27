@@ -1114,6 +1114,8 @@ cy
   const el = {} as any as HTMLElement
   const jel = {} as any as JQuery
   const doc = {} as any as Document
+  const shadowRoot = document.createElement('div').attachShadow({ mode: 'open' })
+  const jShadowRoot: JQuery<ShadowRoot> = Cypress.$(shadowRoot)
 
   Cypress.dom.wrap((x: number) => 'a') // $ExpectType JQuery<HTMLElement>
   Cypress.dom.query('foo', el) // $ExpectType JQuery<HTMLElement>
@@ -1131,7 +1133,11 @@ cy
   Cypress.dom.isFocused(el) // $ExpectType boolean
   Cypress.dom.isFocused(jel) // $ExpectType boolean
   Cypress.dom.isDetached(el) // $ExpectType boolean
+  Cypress.dom.isDetached(shadowRoot) // $ExpectType boolean
+  Cypress.dom.isDetached(jShadowRoot) // $ExpectType boolean
   Cypress.dom.isAttached(el) // $ExpectType boolean
+  Cypress.dom.isAttached(shadowRoot) // $ExpectType boolean
+  Cypress.dom.isAttached(jShadowRoot) // $ExpectType boolean
   Cypress.dom.isSelector(el, 'foo') // $ExpectType boolean
   Cypress.dom.isSelector(jel, 'foo') // $ExpectType boolean
   Cypress.dom.isDescendent(el, el) // $ExpectType boolean

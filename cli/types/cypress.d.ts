@@ -680,13 +680,19 @@ declare namespace Cypress {
        */
       isFocused(element: JQuery | HTMLElement): boolean
       /**
-       * Returns a boolean indicating whether an element is detached from the DOM.
+       * Returns a boolean indicating whether an element or shadow root is
+       * detached from the DOM: the opposite of `isAttached`. Accepts a DOM
+       * element, a shadow root, or a jQuery object.
        */
-      isDetached(element: JQuery | HTMLElement): boolean
+      isDetached(element: JQuery | JQuery<ShadowRoot> | HTMLElement | ShadowRoot): boolean
       /**
-       * Returns a boolean indicating whether an element is attached to the DOM.
+       * Returns a boolean indicating whether an element or shadow root is
+       * attached to the DOM. A shadow root is attached while its host is.
+       * Accepts the window, the document, a DOM element, a shadow root, or a
+       * jQuery object. For a jQuery object, returns `true` if it holds at least
+       * one element or shadow root and all of them are attached.
        */
-      isAttached(element: JQuery | HTMLElement | Window | Document): boolean
+      isAttached(element: JQuery | JQuery<ShadowRoot> | HTMLElement | ShadowRoot | Window | Document): boolean
       /**
        * Returns a boolean indicating whether an element matches a jQuery selector.
        * For a jQuery object with more than one element, returns `true` if any of
