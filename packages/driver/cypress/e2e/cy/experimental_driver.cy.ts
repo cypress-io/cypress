@@ -65,6 +65,22 @@ describe('driver basics', () => {
   })
 })
 
+describe('shadow roots', () => {
+  beforeEach(() => {
+    cy.visit('/fixtures/shadow-dom.html')
+  })
+
+  it('fails not.exist when the subject hosts a shadow root', (done) => {
+    cy.on('fail', (err) => {
+      expect(err.message).to.equal('Timed out retrying after 200ms: Expected the subject not to host a shadow root, but continuously found one. If the subject should host a shadow root, use `.should(\'exist\')` instead.')
+
+      done()
+    })
+
+    cy.get('#shadow-element-1').shadow({ timeout: 200 }).should('not.exist')
+  })
+})
+
 describe('cross-origin AUT', () => {
   beforeEach(() => {
     cy.visit('http://localhost:3500/fixtures/experimental-driver.html')
