@@ -3,6 +3,7 @@ import { URL } from 'url'
 import debugModule from 'debug'
 import minimatch from 'minimatch'
 import fs from 'fs-extra'
+import path from 'path'
 import { X509Certificate, createPrivateKey } from 'crypto'
 import tls from 'tls'
 
@@ -190,8 +191,8 @@ let latestLoad = 0
  */
 
 type Config = {
-  // not read here, but it keeps `Config` from being a weak type that no caller
-  // structurally matches — every caller passes a full Cypress config
+  // Relative certificate paths resolve against this, not the cwd, which can
+  // change while a load is waiting on its reads
   projectRoot: string
   // optional exactly where the public `ClientCertificate` type is: an entry supplies PEM
   // or PFX, not both, and the loader below guards each field
@@ -208,7 +209,7 @@ type Config = {
 }
 
 export async function loadClientCertificateConfig (config: Config) {
-  const { clientCertificates } = config
+  const { clientCertificates, projectRoot } = config
   const load = ++latestLoad
 
   let index = 0
@@ -229,7 +230,7 @@ export async function loadClientCertificateConfig (config: Config) {
           for (const ca of item.ca) {
             if (ca) {
               debug(`loading CA cert from '${ca}'`)
-              const caRaw = await loadBinaryFromFile(ca)
+              const caRaw = await loadBinaryFromFile(projectRoot, ca)
 
               try {
                 // construct to validate; throws on malformed PEM
@@ -263,7 +264,7 @@ export async function loadClientCertificateConfig (config: Config) {
             )
 
             debug(`loading PEM cert from '${cert.cert}'`)
-            const pemRaw = await loadBinaryFromFile(cert.cert)
+            const pemRaw = await loadBinaryFromFile(projectRoot, cert.cert)
 
             try {
               new X509Certificate(pemRaw)
@@ -277,11 +278,11 @@ export async function loadClientCertificateConfig (config: Config) {
 
             if (cert.passphrase) {
               debug(`loading PEM passphrase from '${cert.passphrase}'`)
-              passphrase = await loadTextFromFile(cert.passphrase)
+              passphrase = await loadTextFromFile(projectRoot, cert.passphrase)
             }
 
             debug(`loading PEM key from '${cert.key}'`)
-            const pemKeyRaw = await loadBinaryFromFile(cert.key)
+            const pemKeyRaw = await loadBinaryFromFile(projectRoot, cert.key)
 
             try {
               createPrivateKey({ key: pemKeyRaw, passphrase })
@@ -324,11 +325,11 @@ export async function loadClientCertificateConfig (config: Config) {
 
             if (cert.passphrase) {
               debug(`loading PFX passphrase from '${cert.passphrase}'`)
-              passphrase = await loadTextFromFile(cert.passphrase)
+              passphrase = await loadTextFromFile(projectRoot, cert.passphrase)
             }
 
             debug(`loading PFX cert from '${cert.pfx}'`)
-            const pfxRaw = await loadBinaryFromFile(cert.pfx)
+            const pfxRaw = await loadBinaryFromFile(projectRoot, cert.pfx)
 
             loadPfx(pfxRaw, passphrase)
 
@@ -379,10 +380,12 @@ export async function loadClientCertificateConfig (config: Config) {
   }
 }
 
-function loadBinaryFromFile (filepath: string): Promise<Buffer> {
-  debug(`loadCertificateFile: ${filepath}`)
+function loadBinaryFromFile (projectRoot: string, filepath: string): Promise<Buffer> {
+  const resolved = path.resolve(projectRoot, filepath)
 
-  return fs.promises.readFile(filepath)
+  debug(`loadCertificateFile: ${resolved}`)
+
+  return fs.promises.readFile(resolved)
 }
 
 function isEncryptedPemKey (pem: Buffer): boolean {
@@ -394,10 +397,12 @@ function isEncryptedPemKey (pem: Buffer): boolean {
     || /Proc-Type:\s*4,ENCRYPTED/i.test(text)
 }
 
-function loadTextFromFile (filepath: string): Promise<string> {
-  debug(`loadPassphraseFile: ${filepath}`)
+function loadTextFromFile (projectRoot: string, filepath: string): Promise<string> {
+  const resolved = path.resolve(projectRoot, filepath)
 
-  return fs.promises.readFile(filepath, 'utf8')
+  debug(`loadPassphraseFile: ${resolved}`)
+
+  return fs.promises.readFile(resolved, 'utf8')
 }
 
 function loadPfx (pfx: Buffer, passphrase: string | undefined): void {

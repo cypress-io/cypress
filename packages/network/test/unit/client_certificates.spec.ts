@@ -983,7 +983,7 @@ describe('lib/client-certificates loadClientCertificateConfig', () => {
       expect(clientCertificateStoreSingleton.getCertCount()).toEqual(0)
     })
 
-    describe('when a reload overlaps an earlier load', () => {
+    describe('while a load is waiting on its reads', () => {
       const slowCertFilepath = path.join(tempDirPath, 'slowpem.crt')
 
       // Holds reads of `slowCertFilepath` until the test opens the gate, so the
@@ -1052,6 +1052,32 @@ describe('lib/client-certificates loadClientCertificateConfig', () => {
 
         expect(hasCertsFor(currentUrl)).toBe(false)
         expect(hasCertsFor(reloadedUrl)).toBe(true)
+      })
+
+      it('reads relative paths from the project root when the cwd changes mid-load', async () => {
+        createPemFiles(pemFilepath, pemKeyFilepath, undefined, undefined)
+        fs.copyFileSync(pemFilepath, slowCertFilepath)
+
+        const url = createUniqueUrl()
+        const config = {
+          ...createSinglePemConfig(url, undefined, path.basename(slowCertFilepath), path.basename(pemKeyFilepath), undefined),
+          projectRoot: tempDirPath,
+        }
+        const originalCwd = process.cwd()
+        const openGate = gateReadsOfSlowCert()
+
+        try {
+          process.chdir(tempDirPath)
+          const load = loadClientCertificateConfig(config)
+
+          process.chdir(__dirname)
+          openGate()
+          await load
+        } finally {
+          process.chdir(originalCwd)
+        }
+
+        expect(hasCertsFor(url)).toBe(true)
       })
 
       it('rejects an earlier load that fails last without clearing the later config', async () => {
