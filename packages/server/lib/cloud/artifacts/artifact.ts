@@ -1,11 +1,10 @@
 import Debug from 'debug'
 import { performance } from 'perf_hooks'
 import type { AfterSpecDurations } from '@packages/types'
-const debug = Debug('cypress:server:cloud:artifact')
+import { errorMessage } from '../../util/error_message'
+import { isAggregateError } from './is_aggregate_error'
 
-const isAggregateError = (err: any): err is AggregateError => {
-  return !!err.errors
-}
+const debug = Debug('cypress:server:cloud:artifact')
 
 export const ArtifactKinds = Object.freeze({
   VIDEO: 'video',
@@ -98,13 +97,13 @@ export class Artifact<T extends ArtifactUploadStrategy<UploadResponse>, UploadRe
   }
 
   protected composeFailureResult<T extends Error> (err: T, uploadDuration: number): ArtifactUploadResult {
-    const errorReport = isAggregateError(err) ? {
-      error: err.errors[err.errors.length - 1].message,
-      errorStack: err.errors[err.errors.length - 1].stack,
-      allErrors: err.errors,
-    } : {
-      error: err.message,
-      errorStack: err.stack,
+    const attemptErrors = isAggregateError(err) && err.errors.length ? err.errors : undefined
+    const lastError = attemptErrors ? attemptErrors[attemptErrors.length - 1] : err
+
+    const errorReport = {
+      error: errorMessage(lastError),
+      errorStack: lastError?.stack,
+      ...(attemptErrors ? { allErrors: attemptErrors } : {}),
     }
 
     return {
