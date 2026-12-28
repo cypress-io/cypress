@@ -302,7 +302,9 @@ export default function (Commands, Cypress, cy, state, config) {
               const onFail = options._log
 
               // Actionability only checks the element's own `disabled` property,
-              // so an input inside a disabled <fieldset> gets this far.
+              // so an input inside a disabled <fieldset> gets this far. Match
+              // `:disabled` rather than any disabled ancestor: an input in the
+              // fieldset's first <legend> stays enabled.
               if ($elToClick.is(':disabled')) {
                 const $disabledFieldset = $elToClick.closest('fieldset[disabled]')
 
