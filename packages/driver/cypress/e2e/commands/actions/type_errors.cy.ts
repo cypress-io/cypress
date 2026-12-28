@@ -163,6 +163,33 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('select[name="foods"]').type('Ramen')
       })
 
+      it('throws a focus error for a contenteditable element whose mousedown is prevented', function (done) {
+        const $editor = cy.$$('<div id="rich-text-editor" contenteditable="true"></div>').prependTo(cy.$$('body'))
+
+        preventMousedown($editor[0])
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+
+          done()
+        })
+
+        cy.get('#rich-text-editor').type('Jane Doe')
+      })
+
+      it('throws a typeable-element error, not a focus error, for a contenteditable="false" element', function (done) {
+        cy.$$('<div id="read-only-note" contenteditable="false">Signed by Jane Doe</div>').prependTo(cy.$$('body'))
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
+          expect(err.message).not.to.include('did not receive focus')
+
+          done()
+        })
+
+        cy.get('#read-only-note').type('Jane Doe')
+      })
+
       it('throws a fieldset error for an input inside a disabled fieldset', function (done) {
         cy.$$('<fieldset id="billing-address" disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
 

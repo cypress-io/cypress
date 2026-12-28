@@ -329,7 +329,7 @@ export default function (Commands, Cypress, cy, state, config) {
                 }
               }
 
-              if (!$elements.isFocusable($elToClick) && !$elements.isContentEditable($elToClick[0])) {
+              if (!$elements.canReceiveFocus(el)) {
                 $errUtils.throwErrByPath('type.not_on_typeable_element', {
                   onFail,
                   args: { node },

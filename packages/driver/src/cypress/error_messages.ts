@@ -2526,7 +2526,7 @@ export default {
 
           > \`{{node}}\`
 
-        This can happen when your application calls \`preventDefault()\` on the \`mousedown\` event, or otherwise blocks or moves focus, for example with the \`inert\` attribute.
+        This can happen when your application calls \`preventDefault()\` on the \`mousedown\` event, or otherwise blocks or moves focus.
 
         To type into the element anyway, do one of the following:
 
