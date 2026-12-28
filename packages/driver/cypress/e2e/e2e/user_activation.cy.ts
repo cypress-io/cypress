@@ -59,10 +59,9 @@ describe('user activation', { browser: '!webkit' }, () => {
     cy.visit('/fixtures/primary-origin.html')
     cy.get('a[data-cy="cross-origin-secondary-link"]').click()
 
+    // a cross-origin page's load doesn't wait on its activation
     cy.origin('http://www.foobar.com:3500', () => {
-      cy.window().then((win) => {
-        expect(win.navigator.userActivation.hasBeenActive, 'navigator.userActivation.hasBeenActive').to.be.true
-      })
+      cy.window().its('navigator.userActivation.hasBeenActive').should('be.true')
     })
   })
 

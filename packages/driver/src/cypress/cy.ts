@@ -1025,11 +1025,12 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   }
 
   // Waits for the activation started when `autWindow`'s document began to load. A
-  // document Cypress didn't see begin to load, such as a cross-origin one, is
-  // activated now. A component testing spec's page that loads before a test starts
-  // is activated once one does.
+  // document Cypress didn't see begin to load is activated now, and a cross-origin
+  // one without waiting. A component testing page that loads before a test starts,
+  // or while a test has `userActivation` off, is activated once a test that wants it
+  // starts.
   private async finishActivatingAut (autWindow: Window) {
-    if (this.Cypress.testingType === 'component' && !this.state('runnable')) {
+    if (this.Cypress.testingType === 'component' && (!this.state('runnable') || !this.Cypress.config('userActivation'))) {
       return deferActivationOfLoadedAut(this.Cypress, autWindow)
     }
 
@@ -1037,15 +1038,20 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     this.autActivation = undefined
 
-    let activating: PromiseLike<void> | undefined
+    let isSameDocument: boolean
 
     try {
-      activating = activation && autWindow.document === activation.document ? activation.activating : undefined
+      isSameDocument = autWindow.document === activation?.document
     } catch {
-      // a cross-origin AUT can't be read from here, so it isn't the document that began loading
+      // A cross-origin AUT can't be read from here, so nothing tells Cypress when it
+      // begins unloading. Its load isn't held up on its activation, since a redirect
+      // could load the next page first.
+      activateAut(this.Cypress, autWindow).catch(_.noop)
+
+      return
     }
 
-    await (activating ?? activateAut(this.Cypress, autWindow))
+    await (isSameDocument && activation ? activation.activating : activateAut(this.Cypress, autWindow))
   }
 
   onUncaughtException ({ handlerType, frameType, err, promise }) {
