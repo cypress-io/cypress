@@ -121,6 +121,62 @@ describe('src/cy/commands/actions/type - #type errors', () => {
       cy.get('input:text:first').type('foo')
     })
 
+    // https://github.com/cypress-io/cypress/issues/5830
+    describe('when the element does not receive focus after the click', () => {
+      const preventMousedown = (el: HTMLElement) => {
+        el.addEventListener('mousedown', (e) => e.preventDefault())
+      }
+
+      it('throws a focus error for a text input whose mousedown is prevented', function (done) {
+        const $input = cy.$$('<input id="full-name" />').prependTo(cy.$$('body'))
+
+        preventMousedown($input[0])
+
+        cy.on('fail', (err) => {
+          expect(this.logs.length).eq(2)
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).to.include('<input id="full-name">')
+          expect(err.message).to.include('when your app calls `preventDefault()` on the `mousedown` event')
+          expect(err.message).to.include('call `.focus()` before `cy.type()`, or pass `{ force: true }`')
+          expect(err.message).not.to.include('disabled')
+          expect(err.docsUrl).to.eq('https://on.cypress.io/type')
+
+          done()
+        })
+
+        cy.get('#full-name').type('Jane Doe')
+      })
+
+      it('throws a focus error for a select whose mousedown is prevented', function (done) {
+        const $select = cy.$$('select[name="foods"]')
+
+        preventMousedown($select[0])
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
+
+          done()
+        })
+
+        cy.get('select[name="foods"]').type('Ramen')
+      })
+
+      it('throws a disabled error for an input inside a disabled fieldset', function (done) {
+        cy.$$('<fieldset disabled><input id="fieldset-disabled-input" /></fieldset>').prependTo(cy.$$('body'))
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because this element is `disabled`:\n')
+          expect(err.message).to.include('<input id="fieldset-disabled-input">')
+          expect(err.docsUrl).to.eq('https://on.cypress.io/element-cannot-be-interacted-with')
+
+          done()
+        })
+
+        cy.get('#fieldset-disabled-input').type('Jane Doe')
+      })
+    })
+
     it('throws when submitting within nested forms')
 
     it('logs once when not dom subject', function (done) {

@@ -301,14 +301,23 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              if ($dom.isTextLike($elToClick[0])) {
-                $errUtils.throwErrByPath('type.not_actionable_textlike', {
+              // Actionability only checks the element's own `disabled` property,
+              // so an input inside a disabled <fieldset> gets this far.
+              if ($elToClick.is(':disabled')) {
+                $errUtils.throwErrByPath('dom.disabled', {
+                  onFail,
+                  args: { cmd: 'type', node },
+                })
+              }
+
+              if (!$elements.isFocusable($elToClick) && !$elements.isContentEditable($elToClick[0])) {
+                $errUtils.throwErrByPath('type.not_on_typeable_element', {
                   onFail,
                   args: { node },
                 })
               }
 
-              $errUtils.throwErrByPath('type.not_on_typeable_element', {
+              $errUtils.throwErrByPath('type.did_not_receive_focus', {
                 onFail,
                 args: { node },
               })

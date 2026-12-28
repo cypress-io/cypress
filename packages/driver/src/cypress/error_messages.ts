@@ -2518,6 +2518,19 @@ export default {
       message: `\`{{key}}\` is not a modifier.`,
       docsUrl: 'https://on.cypress.io/type',
     },
+    did_not_receive_focus: {
+      message: stripIndent`\
+        ${cmd('type')} failed because the element did not receive focus after Cypress clicked it.
+
+        The element typed into was:
+
+          > {{node}}
+
+        This can happen when your app calls \`preventDefault()\` on the \`mousedown\` event, or otherwise blocks or moves focus, for example with the \`inert\` attribute.
+
+        To type into it anyway, call \`.focus()\` before ${cmd('type')}, or pass \`{ force: true }\`.`,
+      docsUrl: 'https://on.cypress.io/type',
+    },
     not_actionable_textlike: {
       message: stripIndent`\
         ${cmd('type')} failed because it targeted a disabled element.
