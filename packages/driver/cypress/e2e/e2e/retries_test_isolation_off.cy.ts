@@ -16,9 +16,11 @@ describe('test retries with testIsolation disabled', { testIsolation: false, ret
   // where a test fails and the runner does not navigate to about:blank between retries
   it('does not navigate to about:blank between retries', () => {
     cy.then(() => {
+      const attempt = Cypress.currentRetry ?? 0
+
       // fail the first attempt to ensure we don't go to about:blank before the second attempt
-      if (Cypress.currentRetry < 2) {
-        throw new Error(`attempt ${Cypress.currentRetry + 1} error`)
+      if (attempt < 2) {
+        throw new Error(`attempt ${attempt + 1} error`)
       }
     })
 

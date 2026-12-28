@@ -1368,6 +1368,12 @@ cy
   Cypress.currentTest() // $ExpectError
 }
 
+// CypressCurrentRetry
+{
+  Cypress.currentRetry // $ExpectType number | null
+  Cypress.currentRetry.toFixed() // $ExpectError
+}
+
 // CypressKeyboardTests
 {
   Cypress.Keyboard.defaults({

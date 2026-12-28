@@ -1064,10 +1064,12 @@ class $Cypress {
     }
   }
 
-  get currentRetry (): number {
-    const ctx = this.cy.state('runnable').ctx
+  get currentRetry (): number | null {
+    const ctx = this.cy.state('runnable')?.ctx
 
-    return ctx?.currentTest?._currentRetry || ctx?.test?._currentRetry
+    // `||` rather than `??`: in a `before()` hook, `currentTest._currentRetry` is `0`
+    // and the attempt is read from the hook's own `ctx.test` instead
+    return (ctx?.currentTest?._currentRetry || ctx?.test?._currentRetry) ?? null
   }
 
   static create (config: Record<string, any>) {

@@ -460,9 +460,12 @@ declare namespace Cypress {
     }
 
     /**
-     * Information about current test retry
+     * The zero-based attempt of the currently running test: `0` on the first
+     * attempt, `1` on the first retry, and so on.
+     * `null` outside a running test or hook, such as at the top level of a
+     * spec file or inside a `describe()` callback.
      */
-    currentRetry: number
+    currentRetry: number | null
 
     /**
      * Information about the browser currently running the tests
