@@ -610,7 +610,7 @@ export class ProjectDataSource {
     const projectRoot = this.ctx.currentProject
 
     if (!projectRoot) {
-      throw Error(`Cannot find components without currentProject.`)
+      throw new Error(`Cannot find components without currentProject.`)
     }
 
     const codeGenCandidates = await this.ctx.file.getFilesByGlob(

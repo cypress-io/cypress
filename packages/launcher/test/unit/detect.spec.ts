@@ -105,6 +105,12 @@ describe('detect', () => {
     })
   })
 
+  it('rejects on a platform without a helper', async () => {
+    vi.spyOn(os, 'platform').mockReturnValue('freebsd')
+
+    await expect(detect()).rejects.toThrow('Could not find helper for freebsd')
+  })
+
   it('checks browser definitions one at a time and keeps their order', async () => {
     let inFlight = 0
     let maxInFlight = 0
@@ -308,7 +314,7 @@ describe('detect', () => {
         // @ts-expect-error - goal fixtures are partial Browser objects
         await detectByPath('/not/a/browser', goalBrowsers)
 
-        throw Error('Should not find a browser')
+        throw new Error('Should not find a browser')
       } catch (err) {
         expect(err.notDetectedAtPath).toBe(true)
         // The caller needs to see what the binary printed to know why it was not recognized
@@ -322,7 +328,7 @@ describe('detect', () => {
         // @ts-expect-error - goal fixtures are partial Browser objects
         await detectByPath('/crashes', goalBrowsers)
 
-        throw Error('Should not find a browser')
+        throw new Error('Should not find a browser')
       } catch (err) {
         expect(err.message).toContain('printed: (nothing)')
         expect(err.message).toContain('wrote to stderr: error while loading shared libraries: libnss3.so')
@@ -334,7 +340,7 @@ describe('detect', () => {
         // @ts-expect-error - goal fixtures are partial Browser objects
         await detectByPath('/very/noisy', goalBrowsers)
 
-        throw Error('Should not find a browser')
+        throw new Error('Should not find a browser')
       } catch (err) {
         expect(err.message.length).toBeLessThan(1500)
         expect(err.message).toContain('...')
@@ -346,7 +352,7 @@ describe('detect', () => {
         // @ts-expect-error - goal fixtures are partial Browser objects
         await detectByPath('/not/a/real/path', goalBrowsers)
 
-        throw Error('Should not find a browser')
+        throw new Error('Should not find a browser')
       } catch (err) {
         expect(err.message).toContain('printed: (nothing)')
       }
@@ -356,7 +362,7 @@ describe('detect', () => {
       try {
         // @ts-expect-error - goal fixtures are partial Browser objects
         await detectByPath('/not/a/real/path', goalBrowsers)
-        throw Error('Should not find a browser')
+        throw new Error('Should not find a browser')
       } catch (err) {
         expect(err.notDetectedAtPath).toBe(true)
       }

@@ -4419,9 +4419,10 @@ declare namespace Cypress {
    */
   interface TypeOptions extends Loggable, Timeoutable, ActionableOptions {
     /**
-     * Delay after each keypress (ms)
+     * Delay after each keypress (ms). Defaults to the `keystrokeDelay` configuration value,
+     * then the value set with `Cypress.Keyboard.defaults()`, falling back to `0`.
      *
-     * @default 10
+     * @default 0
      */
     delay: number
     /**

@@ -95,7 +95,7 @@ const configChangeHandler: SubscriptionHandlerArg<any, any> = (
   next: Runner_ConfigChangeSubscription,
 ) => {
   if (!next.configChange?.serveConfig) {
-    throw Error(`Did not get expected serveConfig from subscription`)
+    throw new Error(`Did not get expected serveConfig from subscription`)
   }
 
   if (!initialLoad && specStore.activeSpec) {
