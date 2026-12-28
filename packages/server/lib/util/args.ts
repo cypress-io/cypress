@@ -452,7 +452,7 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   if (spec) {
     try {
       const resolvePath = (p: string): string => {
-        return path.resolve(String(options.cwd), p)
+        return path.resolve(options.cwd, p)
       }
 
       // https://github.com/cypress-io/cypress/issues/8818
@@ -546,12 +546,12 @@ export function toObject (argv: string[]): ParsedCypressArgv {
   debug('options %o', options)
 
   if (project && typeof project === 'string') {
-    options.projectRoot = path.resolve(String(options.cwd), project)
+    options.projectRoot = path.resolve(options.cwd, project)
   }
 
   // normalize output path from previous current working directory
   if (outputPath) {
-    options.outputPath = path.resolve(String(options.cwd), String(outputPath))
+    options.outputPath = path.resolve(options.cwd, String(outputPath))
   }
 
   if (options.smokeTest) {
