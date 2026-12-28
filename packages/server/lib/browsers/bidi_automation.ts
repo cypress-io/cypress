@@ -161,7 +161,9 @@ export class BidiAutomation {
   private remoteErrors: RemoteErrorReports
   private evaluateInAut: (expression: string) => Promise<unknown>
   private autContextId: string | undefined = undefined
-  private autDocumentUrl: string | undefined = undefined
+  // each context's last document, by context id, so a prompt names the page that asked,
+  // even one requested before Cypress identified its context as the AUT's
+  private documentUrls = new Map<string, string>()
   private answersAutDialogs = false
   private autNavigationId: string | null | undefined = undefined
   // set in firefox-utils when creating the webdriver session initially and in the 'reset:browser:tabs:for:next:spec' automation hook for subsequent tests when the top level context is recreated
@@ -401,19 +403,17 @@ export class BidiAutomation {
   // `beforeunload` prompts on its own unless that handler is `ignore`. The experimental
   // driver answers every prompt itself.
   private onBeforeUnloadPromptOpened = async (params: BrowsingContextUserPromptOpenedParameters) => {
-    // A prompt from another tab the app opened isn't the AUT's, and Firefox answers it,
-    // so it isn't logged, as in Chrome and Electron.
-    if (params.type !== 'beforeunload' || this.answersAutDialogs || params.context !== this.topLevelContextId) {
+    // Firefox reports a prompt on the context of the frame that asked. One from the
+    // runner's own page or from another tab the app opened isn't the AUT's, and Firefox
+    // answers it, so it isn't logged, as in Chrome and Electron.
+    if (params.type !== 'beforeunload' || this.answersAutDialogs || params.context !== this.autContextId) {
       return
     }
 
     debug('received beforeunload prompt %o', params)
 
-    // The prompt belongs to the top-level context, whose URL is the runner's. The
-    // dialogs Cypress accepts during a test come from the AUT, so the dialog is
-    // reported with the URL of the AUT page that asked. It's read now, since
-    // accepting lets the navigation go ahead and request the next page.
-    const url = this.autDocumentUrl ?? ''
+    // read now, since accepting lets the navigation go ahead and request the next page
+    const url = this.documentUrls.get(params.context) ?? ''
 
     if (params.handler === 'ignore') {
       try {
@@ -450,7 +450,6 @@ export class BidiAutomation {
 
   private setAndResolveAutContextId (contextId: string) {
     this.autContextId = contextId
-    this.autDocumentUrl = undefined
     this.autContextDeferred?.resolve(contextId)
     this.autContextDeferred = undefined
   }
@@ -665,7 +664,7 @@ export class BidiAutomation {
       debug(`top level browsing context ${params.context} destroyed`)
       // if the top level context is destroyed, we can imply that the AUT context is destroyed along with it
       this.autContextId = undefined
-      this.autDocumentUrl = undefined
+      this.documentUrls.clear()
       // Fail any requests still waiting on an AUT context: the tab they belong
       // to is gone, and the AUT of a subsequently created tab must not satisfy
       // them.
@@ -692,8 +691,9 @@ export class BidiAutomation {
       debug(`AUT browsing context ${params.context} destroyed within top-level parent context ${params.parent}.`)
 
       this.autContextId = undefined
-      this.autDocumentUrl = undefined
     }
+
+    this.documentUrls.delete(params.context)
   }
 
   private onBeforeRequestSent = async (params: NetworkBeforeRequestSentParametersModified) => {
@@ -711,8 +711,8 @@ export class BidiAutomation {
 
     // A page's `beforeunload` runs before the next page is requested, so this is
     // the page that asks to confirm leaving.
-    if (params.context === this.autContextId && params.navigation !== null) {
-      this.autDocumentUrl = url
+    if (params.context && params.navigation !== null) {
+      this.documentUrls.set(params.context, url)
     }
 
     const urlWithoutHash = url.includes('#') ? url.substring(0, url.indexOf('#')) : url
