@@ -250,6 +250,7 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   private autActivation: { document: Document, activating: PromiseLike<void> } | undefined
   private autLoadsHandled = 0
   private autLoadSettled = 0
+  private deferredUnloadTimer: ReturnType<typeof setTimeout> | undefined = undefined
   private autUnload = createUnloadSignal()
   private commandFns: Record<string, (...args: any[]) => any> = {}
   private queryFns: Record<string, (...args: any[]) => any> = {}
@@ -691,7 +692,9 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
             this.isStable(true, 'load')
 
             if (this.autUnload !== unload) {
-              setTimeout(() => {
+              this.deferredUnloadTimer = setTimeout(() => {
+                this.deferredUnloadTimer = undefined
+
                 if (this.autLoadSettled === load) {
                   this.isStable(false, 'beforeunload')
                 }
@@ -756,6 +759,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   // reset is called before each test
   reset (test) {
     try {
+      // a redirect from the last test's page isn't the next test's to wait for
+      clearTimeout(this.deferredUnloadTimer)
+      this.deferredUnloadTimer = undefined
+
       const s = this.state()
 
       const backup = {
