@@ -24,8 +24,8 @@ export default (Commands, Cypress, cy) => {
 
   _.each(TRAVERSALS, (traversal) => {
     Commands.addQuery(traversal, function traversalFn (arg1, arg2, userOptions: TraversalOptions = {}) {
-      // A DOM element or jQuery object is also an object, but it is a stopping
-      // point or filter, not options: `.nextUntil($el, '.filter', options)`
+      // arg1 can be the stopping element, as in `.nextUntil($el, '.filter', options)`,
+      // so only a plain object counts as options
       if (_.isPlainObject(arg1)) {
         userOptions = arg1
       }
@@ -34,7 +34,8 @@ export default (Commands, Cypress, cy) => {
         userOptions = arg2
       }
 
-      // Omit any null or undefined arguments
+      // The log message shows only selectors and the `eq` index: missing
+      // arguments, functions, elements and options objects are left out
       const selector = _.filter([arg1, arg2], (a) => (a != null && !_.isFunction(a) && !_.isObject(a))).join(', ')
 
       const log = Cypress.log({
@@ -73,8 +74,8 @@ export default (Commands, Cypress, cy) => {
 
         const $el = traverse(cy.$$, traversal, includeShadowDom, cy.$$(subject), arg1, arg2)
 
-        // normalize the selector since jQuery won't have it
-        // or completely borks it
+        // jQuery 3 dropped `.selector`, and assertion messages read it to name
+        // what was queried when nothing matched
         $el.selector = selector || traversal
 
         log && cy.state('current') === this && log.set({
