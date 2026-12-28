@@ -99,7 +99,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private gettingFrameTree: Promise<void> | undefined | null
   private autFrameId: string | undefined
   private topFrameId: string | undefined
-  private runnerPageUrl: URL | undefined
   // Electron accepts `beforeunload` dialogs itself, through `will-prevent-unload`,
   // before they could be accepted here, so they are only reported
   browserAcceptsBeforeUnloadDialogs = false
@@ -255,10 +254,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
     // known before any dialog can open, since an open dialog blocks Page.getFrameTree
     try {
-      const { frame } = (await sendDebuggerCommandFn('Page.getFrameTree')).frameTree
-
-      cdpAutomation.topFrameId = frame.id
-      cdpAutomation.noteRunnerPage(frame.url)
+      cdpAutomation.topFrameId = (await sendDebuggerCommandFn('Page.getFrameTree')).frameTree.frame.id
     } catch (err) {
       debug('failed to get the top frame id: %s', err?.message)
     }
@@ -557,41 +553,13 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     })
   }
 
+  // A tab's top frame keeps its id across navigations, unlike its url, which starts
+  // as about:blank before the runner loads. A dialog Cypress can't tie to the top
+  // frame is accepted as the app's, since leaving the app's dialog open hangs the run.
   private isFromTopFrame (params: Protocol.Page.JavascriptDialogOpeningEvent) {
-    // A tab's top frame keeps its id across navigations, unlike its url, which
-    // starts as about:blank before the runner loads.
     const topFrameId = this.topFrameId ?? this.frameTree?.frame.id
 
-    if (params.frameId !== undefined && topFrameId !== undefined) {
-      return params.frameId === topFrameId
-    }
-
-    // Without both frame ids, the frame's url tells: the runner's page, once Cypress
-    // has seen it, or before that, Cypress's `/__/` route that serves the runner.
-    try {
-      const url = new URL(params.url)
-
-      if (this.runnerPageUrl) {
-        return url.origin === this.runnerPageUrl.origin && url.pathname === this.runnerPageUrl.pathname
-      }
-
-      return url.pathname.startsWith('/__/')
-    } catch {
-      return false
-    }
-  }
-
-  // The top frame is about:blank until the runner loads, which isn't the runner's page.
-  private noteRunnerPage (url: string | undefined) {
-    try {
-      const pageUrl = new URL(url ?? '')
-
-      if (pageUrl.protocol === 'http:' || pageUrl.protocol === 'https:') {
-        this.runnerPageUrl = pageUrl
-      }
-    } catch {
-      debugVerbose('top frame url is not a page url: %s', url)
-    }
+    return params.frameId !== undefined && params.frameId === topFrameId
   }
 
   private getAllCookies = async (filter: CyCookieFilter) => {
@@ -747,7 +715,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     // a frame without a parent is the runner's page, so a failed frame tree lookup doesn't leave it unknown
     if (!params.frame.parentId) {
       this.topFrameId = params.frame.id
-      this.noteRunnerPage(params.frame.url)
     }
 
     if (!this.autFrameNavigatedListener) {
@@ -774,7 +741,6 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       const frameTree = (await this.send('Page.getFrameTree')).frameTree
 
       this.topFrameId = frameTree?.frame?.id ?? this.topFrameId
-      this.noteRunnerPage(frameTree?.frame?.url)
 
       let frame = this._findAutFrame(frameTree)
 

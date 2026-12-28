@@ -401,7 +401,9 @@ export class BidiAutomation {
   // `beforeunload` prompts on its own unless that handler is `ignore`. The experimental
   // driver answers every prompt itself.
   private onBeforeUnloadPromptOpened = async (params: BrowsingContextUserPromptOpenedParameters) => {
-    if (params.type !== 'beforeunload' || this.answersAutDialogs) {
+    // A prompt from another tab the app opened isn't the AUT's, and Firefox answers it,
+    // so it isn't logged, as in Chrome and Electron.
+    if (params.type !== 'beforeunload' || this.answersAutDialogs || params.context !== this.topLevelContextId) {
       return
     }
 

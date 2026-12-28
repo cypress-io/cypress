@@ -1419,40 +1419,6 @@ describe('lib/browsers/cdp_automation', () => {
         expect(automation.push).not.toHaveBeenCalled()
       })
 
-      it('leaves the runner\'s dialog without a frame id when it saw the top frame before the runner loaded', async () => {
-        const send = createStub()
-
-        send.withArgs('Page.getFrameTree').resolves({ frameTree: { frame: { id: 'top', url: 'about:blank' }, childFrames: [] } })
-        send.withArgs('Page.handleJavaScriptDialog').resolves()
-
-        const on = createStub()
-
-        await CdpAutomation.create(send, on, vi.fn(), vi.fn(), automation)
-
-        on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
-
-        await flush()
-
-        expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
-      })
-
-      it('tells the runner\'s dialog by its url when it doesn\'t know the top frame', async () => {
-        const send = createStub()
-
-        send.withArgs('Page.getFrameTree').rejects(new Error('Target closed'))
-        send.withArgs('Page.handleJavaScriptDialog').resolves()
-
-        const on = createStub()
-
-        await CdpAutomation.create(send, on, vi.fn(), vi.fn(), automation)
-
-        on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: 'top', type: 'beforeunload' })
-
-        await flush()
-
-        expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
-      })
-
       describe('when the frame tree lookup at attach failed', () => {
         let send: ReturnType<typeof createStub>
         let on: ReturnType<typeof createStub>
@@ -1468,27 +1434,38 @@ describe('lib/browsers/cdp_automation', () => {
 
           // Safe because _listenForFrameTreeChanges only subscribes with the client's `on` and calls its `send`
           automationWithoutTopFrame._listenForFrameTreeChanges({ on, send } as any)
-          on.withArgs('Page.frameNavigated').yield({ frame: { id: 'top', url: 'http://localhost:3500/__/' } })
         })
 
-        // Firebase Auth serves its sign-in handler under the same path as Cypress's runner
-        it('knows the top frame from the runner page\'s navigation, so an AUT page under `/__/` is accepted', async () => {
-          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: 'aut', type: 'beforeunload' })
+        it('knows the top frame from the runner page\'s navigation', async () => {
+          on.withArgs('Page.frameNavigated').yield({ frame: { id: 'top', url: 'http://localhost:3500/__/' } })
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: 'top', type: 'beforeunload' })
+
+          await flush()
+
+          expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
+        })
+
+        it('accepts a dialog while it doesn\'t know the top frame, rather than leave the app\'s dialog open', async () => {
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, frameId: 'aut', type: 'beforeunload' })
 
           await flush()
 
           expectCalledWith(send, 'Page.handleJavaScriptDialog', { accept: true })
         })
+      })
 
-        it('tells an AUT page under `/__/` from the runner\'s page when the dialog has no frame id', async () => {
-          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
-          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: undefined, type: 'beforeunload' })
+      it('accepts a dialog without a frame id, rather than leave the app\'s dialog open', async () => {
+        // @ts-expect-error - _getAutFrame is private, and looks up the frame tree
+        await cdpAutomation._getAutFrame()
 
-          await flush()
+        const url = 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts'
 
-          expect(send.withArgs('Page.handleJavaScriptDialog').calls).toHaveLength(1)
-          expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: 'https://app.example.com/__/auth/handler' })
-        })
+        onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url, frameId: undefined, type: 'beforeunload' })
+
+        await flush()
+
+        expectCalledWith(sendDebuggerCommand, 'Page.handleJavaScriptDialog', { accept: true })
+        expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url })
       })
 
       it('only reports a dialog the browser accepts itself', async () => {
@@ -1499,16 +1476,6 @@ describe('lib/browsers/cdp_automation', () => {
         await flush()
 
         expectNotCalledWith(sendDebuggerCommand, 'Page.handleJavaScriptDialog')
-        expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: dialog.url })
-      })
-
-      it('tells the runner\'s dialog by its url when the event has no frame id', async () => {
-        onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
-        onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, frameId: undefined, type: 'beforeunload' })
-
-        await flush()
-
-        expect(sendDebuggerCommand.withArgs('Page.handleJavaScriptDialog').calls).toHaveLength(1)
         expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: dialog.url })
       })
 
