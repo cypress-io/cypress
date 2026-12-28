@@ -19,6 +19,7 @@ const describeSkipIfWindows = Cypress.platform === 'win32' ? describe.skip : des
 for (const { projectName, test } of PROJECTS) {
   // Flaky, especially on windows. Issue to improve these tests: https://github.com/cypress-io/cypress/issues/24579
   describeSkipIfWindows(`CT Mount ${projectName}`, { viewportWidth: 1500, defaultCommandTimeout: 30000 }, () => {
+    // eslint-disable-next-line mocha/no-root-hooks -- describeSkipIfWindows is a describe the rule cannot recognize
     beforeEach(() => {
       cy.scaffoldProject(projectName)
       cy.findBrowsers()

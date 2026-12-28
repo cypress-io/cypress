@@ -1,4 +1,3 @@
-/* global Cypress */
 /// <reference types="cypress" />
 
 import debugFn from 'debug'

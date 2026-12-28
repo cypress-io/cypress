@@ -8,12 +8,6 @@ export default [
   ...frontendOverrides,
   frontendReactConfig(),
   ...graphqlConfig(),
-  {
-    files: ['cypress/**', 'src/**/*.cy.{js,jsx,ts,tsx}'],
-    rules: {
-      'cypress/unsafe-to-chain-command': 'error',
-    },
-  },
   // The component specs' `specPattern` also takes in `*.spec.*` files
   ...mochaConfig.map((block) => ({ ...block, files: ['src/**/*.spec.{js,jsx,ts,tsx}'] })),
   {
@@ -46,6 +40,14 @@ export default [
     files: ['src/tap/**/*.cy.ts'],
     rules: {
       'cypress/no-async-tests': 'off',
+    },
+  },
+  {
+    // The `#host/*` specifiers are different modules, but tsconfig.json maps them
+    // all to one `.d.ts`, so the rule reports them as duplicates
+    files: ['src/runner/hostModules.ts'],
+    rules: {
+      'import-x/no-duplicates': 'off',
     },
   },
   {

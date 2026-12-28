@@ -27,7 +27,7 @@ export const endRunOnConfigProcessExit = (err: CypressError) => {
   reported = true
 
   try {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a blank line before the error in the terminal
     console.log('')
     log(err)
   } finally {

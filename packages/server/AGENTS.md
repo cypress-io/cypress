@@ -47,7 +47,7 @@ Read [`.cursor/skills/server-mocha-to-vitest/SKILL.md`](../../.cursor/skills/ser
 - `lib/video_capture.ts` — Video recording via ffmpeg
 - `lib/session.ts` — Session management for `cy.session()`
 - `lib/fixture.ts` — Fixture file loading
-- `lib/config.ts` — Server-side config resolution
+- `lib/config.ts` — Strips the resolved config down to what a Cypress Cloud recording is sent
 - `lib/makeDataContext.ts` — Data context factory for GraphQL layer
 
 **Gotchas / Notes**
@@ -62,8 +62,4 @@ Read [`.cursor/skills/server-mocha-to-vitest/SKILL.md`](../../.cursor/skills/ser
 
 **Integration Points**
 
-- Consumes virtually every other `@packages/*` package in the monorepo.
-- `@packages/proxy` handles all HTTP interception.
-- `@packages/net-stubbing` provides `cy.intercept()` server-side state.
-- `@packages/data-context` provides the GraphQL layer consumed by `@packages/launchpad` and `@packages/app`.
-- `@packages/socket` provides the WebSocket bridge between the server and the browser driver.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/server'` outside this package.

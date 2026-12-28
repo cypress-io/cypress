@@ -30,6 +30,10 @@ cy.visit('https://www.acme.com/', {
 Cypress.spec.name // $ExpectType string
 Cypress.spec.relative // $ExpectType string
 Cypress.spec.absolute // $ExpectType string
+Cypress.spec.fileName // $ExpectType string | undefined
+Cypress.spec.specFileExtension // $ExpectType string | undefined
+Cypress.spec.relativeToCommonRoot // $ExpectType string | undefined
+Cypress.spec.id // $ExpectType string | undefined
 
 Cypress.browser // $ExpectType Browser
 

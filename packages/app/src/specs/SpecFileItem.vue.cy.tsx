@@ -2,19 +2,21 @@ import SpecFileItem from './SpecFileItem.vue'
 
 describe('SpecFileItem', () => {
   it('renders a SpecFileItem with the base filename and extension having different highlights when not selected', () => {
-    cy.mount(() =>
-      (<div class="bg-gray-1000 group">
+    cy.mount(() => (
+      <div class="bg-gray-1000 group">
         <SpecFileItem fileName="Hello" extension=".spec.jsx" selected={false}></SpecFileItem>
-      </div>))
+      </div>
+    ))
 
     cy.contains('Hello.spec.jsx').should('be.visible')
   })
 
   it('renders a SpecFileItem with the base filename and extension when selected', () => {
-    cy.mount(() =>
-      (<div class="bg-gray-1000 group">
+    cy.mount(() => (
+      <div class="bg-gray-1000 group">
         <SpecFileItem fileName="Hello" extension=".spec.jsx" selected={true}></SpecFileItem>
-      </div>))
+      </div>
+    ))
 
     cy.contains('Hello.spec.jsx').should('be.visible')
   })
@@ -28,7 +30,8 @@ describe('SpecFileItem', () => {
     cy.mount(() => (
       <div>
         <SpecFileItem fileName={specFileName} extension=".cy.tsx"></SpecFileItem>
-      </div>))
+      </div>
+    ))
 
     // We should be able to see at least the first 20 characters of the spec name
     // It should have a title attribute that is equal to the full file name

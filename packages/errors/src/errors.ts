@@ -474,6 +474,32 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/record-params-without-recording`
   },
+  INVALID_SHARD: (arg1: unknown) => {
+    return errTemplate`\
+        The ${fmt.flag(`--shard`)} flag must be ${fmt.highlightSecondary(`<index>/<total>`)}, such as ${fmt.highlightSecondary(`2/4`)}, where the index is between 1 and the total.
+
+        You passed: ${fmt.highlight(String(arg1))}`
+  },
+  SHARD_WITH_RECORD: () => {
+    return errTemplate`\
+        The ${fmt.flag(`--shard`)} flag can't be used with ${fmt.flag(`--record`)}.
+
+        Cypress Cloud balances specs across machines in a recorded run. Run the same command on each machine with ${fmt.flag(`--parallel`)} instead.
+
+        https://on.cypress.io/parallelization`
+  },
+  WORKERS_WITH_NO_EXIT: () => {
+    return errTemplate`\
+        The ${fmt.flag(`--workers`)} flag can't be used with ${fmt.flag(`--no-exit`)}.
+
+        ${fmt.flag(`--no-exit`)} keeps the browser open after a spec finishes, which only works when every spec runs in one process. Leave out ${fmt.flag(`--workers`)} to keep the browser open.`
+  },
+  INVALID_WORKERS: (arg1: unknown) => {
+    return errTemplate`\
+        The ${fmt.flag(`--workers`)} flag must be a whole number of 1 or more.
+
+        You passed: ${fmt.highlight(String(arg1))}`
+  },
   INCORRECT_CI_BUILD_ID_USAGE: (arg1: Record<string, string>) => {
     return errTemplate`\
         You passed the ${fmt.flag(`--ci-build-id`)} flag but did not provide either a ${fmt.flag(`--group`)} or ${fmt.flag(`--parallel`)} flag.
@@ -757,12 +783,6 @@ export const AllCypressErrors = {
 
         ${fmt.stackTrace(err)}`
   },
-  ERROR_WRITING_FILE: (filePath: string, err: Error) => {
-    return errTemplate`\
-        Error writing to: ${fmt.path(filePath)}
-
-        ${fmt.stackTrace(err)}`
-  },
   NO_SPECS_FOUND: (folderPath: string, globPattern?: string[] | string | null) => {
     // no glob provided, searched all specs
     if (!globPattern) {
@@ -820,7 +840,7 @@ export const AllCypressErrors = {
 
         https://on.cypress.io/renderer-process-crashed`
   },
-  BROWSER_CRASHED: (browserName: string, code: string | number, signal: string) => {
+  BROWSER_CRASHED: (browserName: string, code: string | number | null, signal: string) => {
     return errTemplate`\
         We detected that the ${fmt.highlight(browserName)} process just crashed with code '${fmt.highlight(code)}' and signal '${fmt.highlight(signal)}'.
 

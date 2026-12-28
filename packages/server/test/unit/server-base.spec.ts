@@ -626,7 +626,7 @@ describe('lib/server-base', () => {
     })
   })
 
-  describe('#createServer', () => {
+  describe('#createServer graphql-ws endpoint', () => {
     it('restricts the graphql-ws endpoint to subscriptions and the mutations the runner sends', async () => {
       const app = server.createExpressApp({ morgan: false })
 
@@ -1586,6 +1586,25 @@ describe('lib/server-base', () => {
       await server.open(config, getOpenOptions())
 
       const dispose = vi.spyOn(server._proxyRuntime.networkProxy, 'dispose')
+
+      await server.close()
+
+      expect(dispose).toHaveBeenCalledTimes(1)
+      expect(server._networkProxy).toBeUndefined()
+      expect(server._proxyRuntime).toBeUndefined()
+    })
+
+    it('disposes the standing MITM NetworkProxy when open failed to listen', async () => {
+      const portInUse = Object.assign(new Error('listen EADDRINUSE: address already in use :::2121'), { code: 'EADDRINUSE' })
+
+      vi.spyOn(server, '_listen').mockRejectedValue(portInUse)
+
+      await expect(server.open(config, getOpenOptions())).rejects.toBe(portInUse)
+
+      expect(server.isListening).toBe(false)
+
+      const runtime = server._proxyRuntime
+      const dispose = vi.spyOn(runtime.networkProxy, 'dispose')
 
       await server.close()
 

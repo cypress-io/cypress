@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- prints each Cypress run's output, so a failure can be read from the CI log */
 
 import { describe, it, expect } from 'vitest'
 import globby from 'globby'

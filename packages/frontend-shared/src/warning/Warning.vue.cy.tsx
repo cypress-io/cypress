@@ -14,11 +14,15 @@ We're going to print out some \`console.log('cool code')\` and see how well it f
 
 describe('<Warning />', () => {
   it('renders with title and message', () => {
-    cy.mount(() => (<div class="p-4"><Warning
-      data-testid="warning"
-      title={title}
-      message={message}
-    /></div>))
+    cy.mount(() => (
+      <div class="p-4">
+        <Warning
+          data-testid="warning"
+          title={title}
+          message={message}
+        />
+      </div>
+    ))
 
     cy.contains(title)
     cy.get('[data-testid=warning]')
@@ -37,12 +41,16 @@ describe('<Warning />', () => {
       },
     }
 
-    cy.mount(() => (<div class="p-4"><Warning
-      title={title}
-      message={message}
-      modelValue={show.value}
-      {...methods}
-    /></div>))
+    cy.mount(() => (
+      <div class="p-4">
+        <Warning
+          title={title}
+          message={message}
+          modelValue={show.value}
+          {...methods}
+        />
+      </div>
+    ))
 
     cy.get('[aria-label=Dismiss]').first().click()
     cy.wrap(onUpdate).should('be.called')
@@ -51,10 +59,14 @@ describe('<Warning />', () => {
   it('renders with a Learn more Link', () => {
     const messagePlusLink = `${message}[Learn more](https://on.cypress.io/git-info)`
 
-    cy.mount(() => (<div class="p-4"><Warning
-      title={title}
-      message={messagePlusLink}
-    /></div>))
+    cy.mount(() => (
+      <div class="p-4">
+        <Warning
+          title={title}
+          message={messagePlusLink}
+        />
+      </div>
+    ))
 
     cy.contains('Learn more').should('have.attr', 'href', 'https://on.cypress.io/git-info')
   })

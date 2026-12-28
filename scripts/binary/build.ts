@@ -122,14 +122,16 @@ export async function buildCypressApp (options: BuildCypressAppOpts) {
 
     const buildConcurrency = String(Math.min(4, os.availableParallelism()))
 
-    await execa('yarn', ['lerna', 'run', 'build', '--concurrency', buildConcurrency], {
+    await execa('lerna', ['run', 'build', '--concurrency', buildConcurrency], {
       stdio: 'inherit',
       cwd: CY_ROOT_DIR,
+      preferLocal: true,
     })
 
-    await execa('yarn', ['lerna', 'run', 'build-prod', '--concurrency', buildConcurrency], {
+    await execa('lerna', ['run', 'build-prod', '--concurrency', buildConcurrency], {
       stdio: 'inherit',
       cwd: CY_ROOT_DIR,
+      preferLocal: true,
     })
   }
 

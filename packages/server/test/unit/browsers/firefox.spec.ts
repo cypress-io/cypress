@@ -717,6 +717,16 @@ describe('lib/browsers/firefox', () => {
     describe('profile removal on exit', () => {
       let rmSyncSpy: MockInstance
 
+      const getLaunchedProfile = () => {
+        const [profile] = vi.mocked(FirefoxProfile.prototype.path).mock.contexts
+
+        if (!(profile instanceof FirefoxProfile)) {
+          throw new Error('Firefox was not launched with a FirefoxProfile')
+        }
+
+        return profile
+      }
+
       beforeEach(() => {
         rmSyncSpy = vi.spyOn(fsExtra, 'rmSync').mockReturnValue(undefined)
 
@@ -768,7 +778,7 @@ describe('lib/browsers/firefox', () => {
       it('leaves firefox-profile\'s own delete-on-exit turned off', async () => {
         await firefox.open(browser as any, 'http://', options as any, automation as any)
 
-        const [profile] = vi.mocked(FirefoxProfile.prototype.path).mock.instances
+        const profile = getLaunchedProfile()
 
         expect(profile.willDeleteOnExit()).toBe(false)
       })
@@ -776,7 +786,7 @@ describe('lib/browsers/firefox', () => {
       it('removes the process listeners firefox-profile adds for each profile', async () => {
         await firefox.open(browser as any, 'http://', options as any, automation as any)
 
-        const [profile] = vi.mocked(FirefoxProfile.prototype.path).mock.instances
+        const profile = getLaunchedProfile()
         const onExit = Reflect.get(profile, 'onExit')
         const onSigInt = Reflect.get(profile, 'onSigInt')
 
@@ -922,6 +932,24 @@ describe('lib/browsers/firefox', () => {
         wdInstance.deleteSession = vi.fn().mockRejectedValue(new Error('session already gone'))
 
         await expect(firefox.open(browser as any, 'http://', options as any, automation as any)).rejects.toMatchObject({ type: 'FIREFOX_COULD_NOT_CONNECT' })
+      })
+    })
+
+    it('throws FIREFOX_COULD_NOT_CONNECT with the reason when the launch rejects with a string', async () => {
+      vi.mocked(webdriver.newSession).mockRejectedValue('session not created')
+
+      await expect(firefox.open(browser as any, 'http://', options as any, automation as any)).rejects.toMatchObject({
+        type: 'FIREFOX_COULD_NOT_CONNECT',
+        details: expect.stringContaining('session not created'),
+      })
+    })
+
+    it('throws FIREFOX_COULD_NOT_CONNECT with the reason when the launch rejects with an error-like object', async () => {
+      vi.mocked(webdriver.newSession).mockRejectedValue({ name: 'WebDriverError', message: 'session not created' })
+
+      await expect(firefox.open(browser as any, 'http://', options as any, automation as any)).rejects.toMatchObject({
+        type: 'FIREFOX_COULD_NOT_CONNECT',
+        details: expect.stringContaining('session not created'),
       })
     })
 
@@ -1079,6 +1107,21 @@ describe('lib/browsers/firefox', () => {
         expectCalledWith(kill, 5678)
         // makes sure the exit event is called to signal to the rest of cypress server that the processes are killed
         expectCalledWith(emit, 'exit')
+      })
+
+      it('kills only firefox and emits the exit event when webdriver reports no driver PID', async () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true)
+
+        delete wdInstance.capabilities['wdio:driverPID']
+
+        const instance = await firefox.open(browser as any, 'http://', options as any, automation as any)
+        const onExit = vi.fn()
+
+        instance.on('exit', onExit)
+        instance.kill()
+
+        expect(kill.mock.calls).toEqual([[1234]])
+        expect(onExit).toHaveBeenCalledOnce()
       })
 
       it('kills geckodriver even if killing firefox throws', async () => {

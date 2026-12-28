@@ -1,4 +1,3 @@
-/* global Cypress, cy */
 import _ from 'lodash'
 import $ from 'jquery'
 import bytes from 'bytes'
@@ -128,7 +127,7 @@ export interface ScreenshotPage {
 }
 
 export const logDomError = (err) => {
-  /* eslint-disable no-console */
+  /* eslint-disable no-console -- shown in the user's browser console, since the screenshot carries on after the error */
   console.error('Failed to modify app dom:')
   console.error(err)
   /* eslint-enable no-console */

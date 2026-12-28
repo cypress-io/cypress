@@ -17,6 +17,8 @@ export type QueryStep =
   | { type: 'role', role: string, name?: JsonMatcher, hidden?: boolean, native?: boolean, includeShadowDom?: boolean }
   // cy.getByText's matches within the elements before it, or the body
   | { type: 'text', text: JsonMatcher, exact?: boolean, includeShadowDom?: boolean }
+  // cy.getByLabelText's matches within the elements before it, or the body
+  | { type: 'label', text: JsonMatcher, exact?: boolean, includeShadowDom?: boolean }
   // enters the document of the iframe the steps before it found
   | { type: 'frame', selector: string }
   // starts the steps in another tab instead of the AUT
@@ -40,7 +42,7 @@ type JsonRegExp = { source: string, flags: string }
 
 export type TabUrl = string | JsonRegExp
 
-// cy.getByRole's name or cy.getByText's text
+// cy.getByRole's name, or cy.getByText's or cy.getByLabelText's text
 type JsonMatcher = string | number | JsonRegExp
 
 // The steps that find one iframe, run in the frame that contains it

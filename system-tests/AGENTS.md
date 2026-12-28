@@ -15,7 +15,7 @@ This workspace (`@tooling/system-tests`) contains Cypress's suite of system (int
 - `test-binary/` — Mocha specs run against the *built* Cypress binary inside Docker containers; used to test node versions, CI environments, and module API behavior
 - `lib/` — Test harness library: `system-tests.ts` (the main `systemTests.it`/`systemTests.setup` wrapper), `fixtures.ts` (project scaffolding), `normalizeStdout.ts` (stdout scrubbing for snapshots), `dep-installer/` (yarn/npm install logic), `protocol-stubs/` (cloud protocol stubs), `docker.ts`
 - `projects/` — Self-contained Cypress project fixtures, one directory per project; each is copied to a temp dir before the test runs
-- `project-fixtures/` — Reusable fixture fragments (React, Angular, runner-specs) copied into projects at scaffold time via `projectFixtureDirectory` in the project's `package.json`
+- `project-fixtures/` — Reusable fixture fragments, such as React and Angular setups, copied into projects at scaffold time via `projectFixtureDirectory` in the project's `package.json`
 - `scripts/` — Internal runner helpers: `run.js` (test runner entry), `scaffold.js` (build step), `projects-yarn-install.js`, `bootstrap-docker-container.sh`
 
 **Gotchas / Notes**

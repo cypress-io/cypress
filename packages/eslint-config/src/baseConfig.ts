@@ -1,9 +1,12 @@
 import js from '@eslint/js'
+import type { ESLint } from 'eslint'
 import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 import { configs as tsConfigs, parser as tsParser } from 'typescript-eslint'
 
+import * as eslintComments from '@eslint-community/eslint-plugin-eslint-comments'
 import cy from 'eslint-plugin-cypress'
 import chaiFriendly from 'eslint-plugin-chai-friendly'
+import promise from 'eslint-plugin-promise'
 
 import globals from 'globals'
 import vue from 'eslint-plugin-vue'
@@ -14,6 +17,11 @@ import { flatConfigs as eslintPluginImportXFlatConfigs } from 'eslint-plugin-imp
 
 import { mochaConfig } from './mochaConfig'
 import { cypressDevPlugin } from './rules'
+
+// The plugin only exposes its types through `exports`, which the `node` module
+// resolution of several workspaces that type-check this file ignores, so load
+// it untyped
+const unicorn: ESLint.Plugin = require('eslint-plugin-unicorn').default
 
 const testFiles = [
   '**/test/**/*.{js,jsx,ts,tsx}',
@@ -101,15 +109,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       '@stylistic/indent': 'off', // ['warn', 2, { MemberExpression: 0 }],
       '@stylistic/operator-linebreak': 'off',
       '@stylistic/quote-props': 'off',
-      '@stylistic/jsx-tag-spacing': 'off',
-      '@stylistic/jsx-wrap-multilines': 'off',
-      '@stylistic/jsx-closing-tag-location': 'off',
-      '@stylistic/jsx-first-prop-new-line': 'off',
-      '@stylistic/jsx-closing-bracket-location': 'off',
       '@stylistic/jsx-one-expression-per-line': 'off',
-      '@stylistic/jsx-max-props-per-line': 'off',
-      '@stylistic/jsx-curly-brace-presence': 'off',
-      '@stylistic/jsx-quotes': 'off',
     },
   },
 
@@ -133,6 +133,40 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     files: testFiles,
     rules: {
       '@cypress/dev/skip-comment': 'error',
+    },
+  },
+
+  {
+    plugins: {
+      '@eslint-community/eslint-comments': eslintComments,
+    },
+    rules: {
+      // An `eslint-enable` only closes a disable that already gave its reason
+      '@eslint-community/eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
+    },
+  },
+
+  // The plugin's `recommended` preset stays off: `promise/catch-or-return` overlaps
+  // with `@typescript-eslint/no-floating-promises`, and `promise/no-callback-in-promise`
+  // reports mocha's `done` inside `cy.then()`, which isn't a promise
+  {
+    plugins: {
+      promise,
+    },
+    rules: {
+      'promise/no-multiple-resolved': 'error',
+    },
+  },
+
+  // Rules are picked one by one: most of the plugin's `recommended` preset would
+  // rewrite working code
+  {
+    plugins: {
+      unicorn,
+    },
+    rules: {
+      'unicorn/no-useless-spread': 'error',
+      'unicorn/throw-new-error': 'error',
     },
   },
 
@@ -241,21 +275,15 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
   },
 
   {
-    // rules that are gold standard, but have many violations. The ones set to
-    // `off` here should be re-enabled once their violations are fixed; that
-    // work is tracked in https://github.com/cypress-io/cypress/issues/35250
+    // rules that are gold standard, but have many violations. They should be
+    // re-enabled once their violations are fixed; that work is tracked in
+    // https://github.com/cypress-io/cypress/issues/35250
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
 
       'vue/multi-word-component-names': 'off',
       'vue/no-dupe-keys': 'off',
-
-      'cypress/unsafe-to-chain-command': 'off',
-
-      // noisy, and not that helpful at this point. Maybe down the line we can
-      // enable it.
-      'import-x/default': 'warn',
     },
   },
 
@@ -267,6 +295,13 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       'cypress/no-async-tests': 'off',
       'cypress/no-assigning-return-values': 'off',
+      'cypress/unsafe-to-chain-command': 'off',
+    },
+  },
+  {
+    files: ['**/*.cy.{js,jsx,ts,tsx}', '**/cypress/**'],
+    rules: {
+      'cypress/no-and': 'error',
     },
   },
 
@@ -274,7 +309,7 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
 
   {
     // the Vue recommended config ships these as warnings, and
-    // flatConfigs.typescript leaves import-x/namespace unset
+    // flatConfigs.typescript leaves these import-x rules unset
     rules: {
       'vue/attribute-hyphenation': 'error',
       'vue/attributes-order': 'error',
@@ -310,7 +345,9 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
       'vue/v-on-style': 'error',
       'vue/v-slot-style': 'error',
 
+      'import-x/default': 'error',
       'import-x/namespace': 'error',
+      'import-x/no-duplicates': 'error',
     },
   },
 
@@ -371,8 +408,6 @@ export const baseConfig = <InfiniteDepthConfigWithExtends[]>[
     rules: {
       '@typescript-eslint/consistent-type-imports': ['error', {
         prefer: 'type-imports',
-        // the fixer must not emit the inline specifiers
-        // `consistent-type-specifier-style` forbids
         fixStyle: 'separate-type-imports',
         // inline `import()` type annotations are erased on emit regardless
         disallowTypeAnnotations: false,

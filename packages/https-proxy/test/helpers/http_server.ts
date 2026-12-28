@@ -1,13 +1,7 @@
-/* eslint-disable
-    no-console,
-*/
 import http from 'http'
 import type { IncomingMessage, ServerResponse } from 'http'
 
 export const srv = http.createServer((req: IncomingMessage, res: ServerResponse) => {
-  console.log('HTTP SERVER REQUEST URL:', req.url)
-  console.log('HTTP SERVER REQUEST HEADERS:', req.headers)
-
   res.setHeader('Content-Type', 'text/html')
   res.writeHead(200)
 
@@ -17,8 +11,6 @@ export const srv = http.createServer((req: IncomingMessage, res: ServerResponse)
 export const start = () => {
   return new Promise<http.Server>((resolve) => {
     srv.listen(8080, () => {
-      console.log('server listening on port: 8080')
-
       resolve(srv)
     })
   })

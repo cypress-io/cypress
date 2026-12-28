@@ -14,7 +14,8 @@ describe('<ResultCounts />', () => {
         totalPassed={2}
         totalPending={3}
         totalSkipped={4}
-      />))
+      />
+    ))
 
     validateResult('skipped', 4)
     validateResult('pending', 3)
@@ -29,7 +30,8 @@ describe('<ResultCounts />', () => {
         totalPassed={0}
         totalPending={0}
         totalSkipped={0}
-      />))
+      />
+    ))
 
     validateResult('skipped', 0)
     validateResult('pending', 0)
@@ -44,7 +46,8 @@ describe('<ResultCounts />', () => {
         totalPassed="2-20"
         totalPending="5-5"
         totalSkipped="10-1"
-      />))
+      />
+    ))
 
     validateResult('skipped', '10-1')
     validateResult('pending', '5-5')
@@ -55,7 +58,7 @@ describe('<ResultCounts />', () => {
   it('changes order of status signs with the order prop', () => {
     cy.mount(() => (
       <ResultCounts
-        data-cy='result-count'
+        data-cy="result-count"
         totalFailed={3}
         totalPassed={4}
         totalPending={5}

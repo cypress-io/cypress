@@ -14,7 +14,7 @@ import type { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base'
 export class ConsoleTraceLinkExporter implements SpanExporter {
   private _traceUrl = ''
   private _uniqueTraces: { [id: string]: string } = {}
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- this exporter prints trace links to the console
   private _log = console.log
 
   constructor ({

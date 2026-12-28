@@ -13,6 +13,7 @@ import type { Pinia } from 'pinia'
 
 let pinia: Pinia
 
+// eslint-disable-next-line mocha/no-root-hooks -- support file: applies to every spec
 beforeEach(() => {
   pinia = createPinia()
   setActivePinia(pinia)

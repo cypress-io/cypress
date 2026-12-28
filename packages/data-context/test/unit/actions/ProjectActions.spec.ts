@@ -1,6 +1,9 @@
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import execa from 'execa'
+import fs from 'fs-extra'
+import os from 'os'
+import path from 'path'
 import type { DataContext } from '../../../src'
 import { ProjectActions } from '../../../src/actions/ProjectActions'
 import { createTestDataContext } from '../helper'
@@ -365,6 +368,70 @@ describe('ProjectActions', () => {
           expect(ctx._apis.projectApi.runSpec).toHaveBeenCalled()
         })
       })
+    })
+  })
+
+  describe('addProject', () => {
+    it('rejects with the cause for a directory that does not exist', async () => {
+      const enoent = Object.assign(new Error(`ENOENT: no such file or directory, stat '/projects/missing'`), { code: 'ENOENT' })
+
+      vi.spyOn(ctx.fs, 'stat').mockRejectedValue(enoent)
+
+      await expect(actions.addProject({ path: '/projects/missing' })).rejects.toMatchObject({
+        message: 'Cannot add /projects/missing to projects as it does not exist in the file system',
+        cause: enoent,
+      })
+
+      expect(ctx._apis.projectApi.insertProjectToCache).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('without a current project', () => {
+    beforeEach(() => {
+      ctx.coreData.currentProject = null
+    })
+
+    it('does not create a config file', async () => {
+      await expect(actions.createConfigFile('e2e')).rejects.toThrow('Cannot create config file without currentProject.')
+    })
+
+    it('does not save preferences', () => {
+      expect(() => actions.setProjectPreferencesInGlobalCache({ testingType: 'e2e' })).toThrow('Cannot save preferences without currentProject.')
+    })
+  })
+
+  describe('setProjectIdInConfigFile', () => {
+    let projectRoot: string
+
+    beforeEach(async () => {
+      projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'set-project-id-'))
+    })
+
+    afterEach(async () => {
+      await fs.rm(projectRoot, { recursive: true })
+    })
+
+    const useConfigFile = async (name: string, contents: string) => {
+      const configFilePath = path.join(projectRoot, name)
+
+      await fs.writeFile(configFilePath, contents)
+      vi.spyOn(ctx.lifecycleManager, 'configFilePath', 'get').mockReturnValue(configFilePath)
+
+      return configFilePath
+    }
+
+    it('writes the project id', async () => {
+      const configFilePath = await useConfigFile('cypress.config.js', 'module.exports = { e2e: {} }')
+
+      await actions.setProjectIdInConfigFile('z9dxah')
+
+      expect(await fs.readFile(configFilePath, 'utf8')).toMatch(/projectId: ["']z9dxah["']/)
+    })
+
+    it('rejects with an Error when the config file cannot be updated', async () => {
+      await useConfigFile('cypress.config.js', `module.exports = { projectId: getProjectId() }`)
+
+      await expect(actions.setProjectIdInConfigFile('z9dxah')).rejects.toStrictEqual(new Error('COULD_NOT_UPDATE_CONFIG_FILE'))
     })
   })
 

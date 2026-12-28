@@ -79,6 +79,16 @@ const AUDIT_CASES: Record<string, Record<string, () => void>> = {
         cy.getByText('Submit').should('have.id', 'submit-button')
       })
     },
+    getByLabelText: () => cy.getByLabelText('Full name').should('have.id', 'text'),
+    'getByLabelText with a RegExp': () => cy.getByLabelText(/^full name$/i).should('have.id', 'text'),
+    'getByLabelText with exact: false': () => cy.getByLabelText('FULL', { exact: false }).should('have.id', 'text'),
+    'getByLabelText with includeShadowDom': () => cy.getByLabelText('Shadow email', { includeShadowDom: true }).should('have.id', 'shadow-email'),
+    'getByLabelText off .shadow()': () => cy.get('#host').shadow().getByLabelText('Shadow email').should('have.id', 'shadow-email'),
+    'getByLabelText within': () => {
+      cy.get('#form').within(() => {
+        cy.getByLabelText('Full name').should('have.id', 'text')
+      })
+    },
     'as and get(@alias)': () => {
       cy.get('#two').as('two')
       cy.get('@two').should('have.text', 'Two')
@@ -555,6 +565,15 @@ describe('experimental driver: commands against a cross-origin AUT', { retries: 
     })
 
     cy.getByText((text) => text === 'Role button')
+  })
+
+  it('fails cy.getByLabelText with a function, which can\'t be sent to the AUT', (done) => {
+    cy.on('fail', (err) => {
+      expect(err.message).to.include('`cy.getByLabelText()` can\'t take a function argument when the experimental driver is enabled')
+      done()
+    })
+
+    cy.getByLabelText((text) => text === 'Full name')
   })
 
   describe('the page\'s document.cookie after cy.clearCookie', () => {

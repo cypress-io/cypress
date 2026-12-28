@@ -4,7 +4,7 @@ describe('<TerminalPrompt />', () => {
   it('renders without overflow', { viewportWidth: 800, viewportHeight: 120 }, () => {
     cy.mount(() => (
       <div class="p-6">
-        <TerminalPrompt command="git add cypress.config.js"/>
+        <TerminalPrompt command="git add cypress.config.js" />
       </div>
     ))
 
@@ -17,7 +17,7 @@ describe('<TerminalPrompt />', () => {
 
     cy.mount(() => (
       <div class="p-6">
-        <TerminalPrompt command={command}/>
+        <TerminalPrompt command={command} />
       </div>
     ))
 

@@ -224,6 +224,14 @@ type ExecOptions = {
    */
   outputPath?: string
   /**
+   * Split the run across this many local Cypress processes.
+   */
+  workers?: number
+  /**
+   * Run one share of the specs, such as `'2/4'`.
+   */
+  shard?: string
+  /**
    * Set a run tag.
    */
   tag?: string
@@ -564,6 +572,14 @@ function appendExecHarnessOptionSuffixes (args: string[], options: ExecOptions) 
     args.push('--pass-with-no-tests')
   }
 
+  if (options.workers != null) {
+    args.push(`--workers=${options.workers}`)
+  }
+
+  if (options.shard != null) {
+    args.push(`--shard=${options.shard}`)
+  }
+
   if (options.posixExitCodes) {
     args.push('--posix-exit-codes')
   }
@@ -832,6 +848,7 @@ const systemTests = {
   snapshot,
 
   setup (options: SetupOptions = {}) {
+    /* eslint-disable mocha/no-root-hooks -- registers its hooks in the describe that calls it */
     beforeEach(async function () {
       Fixtures.remove()
 
@@ -866,6 +883,7 @@ const systemTests = {
         }
       }
     })
+    /* eslint-enable mocha/no-root-hooks */
   },
 
   options (ctx, options: ExecOptions) {

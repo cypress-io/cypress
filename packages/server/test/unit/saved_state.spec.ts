@@ -108,7 +108,7 @@ describe('lib/saved_state', () => {
       .then((state) => {
         return state.set({ foo: 'bar', baz: 'qux' })
       }).then(() => {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- asserts on the spied console
         expect(console.error).toHaveBeenCalledWith(START_TAG, 'WARNING: attempted to save state for non-allowed key(s): foo, baz. All keys must be allowed in server/lib/saved_state.ts', END_TAG)
       })
     })

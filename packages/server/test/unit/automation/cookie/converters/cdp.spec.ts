@@ -15,7 +15,6 @@ const cdpCookie = (props: Partial<Protocol.Network.Cookie> = {}): Protocol.Netwo
     secure: false,
     session: false,
     priority: 'Medium',
-    sameParty: false,
     sourceScheme: 'Secure',
     sourcePort: 443,
     ...props,

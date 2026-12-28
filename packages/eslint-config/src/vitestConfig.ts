@@ -43,8 +43,6 @@ export const vitestConfig: Linter.Config[] = [
       // Style: `toHaveBeenCalledOnce()` plus `toHaveBeenCalledWith()` asserts
       // the same thing
       'vitest/prefer-called-exactly-once-with': 'off',
-      // Off until the existing duplicate titles it reports are renamed
-      'vitest/no-identical-title': 'off',
       // Without type information the rule rejects every title passed as a
       // variable, as table-driven specs do; the rest of its hits are wording
       'vitest/valid-title': 'off',

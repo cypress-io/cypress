@@ -5,7 +5,9 @@ import $elements from '../../../dom/elements'
 import { compareTreeOrder } from '../../../dom/elements/shadow'
 import $errUtils from '../../../cypress/error_utils'
 import $utils from '../../../cypress/utils'
+import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import { AccessibilityCache, isValidMatcher } from '../../../dom/accessibility'
+import type { Matcher } from '../../../dom/accessibility'
 
 export type GetByRoot = Element | ShadowRoot
 
@@ -233,4 +235,64 @@ export const explainMiss = (err, query: GetByQuery<any>, { description, scope, h
 
   err.message = message
   err.docsUrl = docsUrl
+}
+
+// `cy.getByText()` and `cy.getByLabelText()` both take text and an `exact`
+// option, and differ only in which elements they match and how they word a miss.
+export interface TextQuery<TOptions extends { exact?: boolean }> extends GetByQuery<TOptions> {
+  // Shown in the console props, e.g. `Text`.
+  matcherLabel: string
+  selector: string
+  matches: (element: Element, text: Matcher, options: Partial<TOptions>) => boolean
+  describeQuery: (text: Matcher, options: Partial<TOptions>) => string
+  getNotFoundHint: (roots: GetByRoot[], text: Matcher, options: Partial<TOptions>) => string | undefined
+}
+
+function validateText (query: TextQuery<any>, text: unknown): asserts text is Matcher {
+  if (!isValidMatcher(text) || (_.isString(text) && _.isBlank(text))) {
+    return $errUtils.throwErrByPath(`get_by.${query.name}.invalid_text`, {
+      args: { matcher: $utils.stringifyActual(text) },
+    })
+  }
+}
+
+export function setUpTextQuery<TOptions extends { exact?: boolean }> (command, Cypress, cy, query: TextQuery<TOptions>, text: unknown, userOptions: unknown) {
+  validateText(query, text)
+  validateOptions(query, userOptions)
+
+  const options = pickOptions(query, userOptions)
+  const includeShadowDom = resolveShadowDomInclusion(Cypress, userOptions.includeShadowDom)
+  const withinSubject = cy.state('withinSubjectChain')
+  const log = logQuery(command, Cypress, text, options, userOptions)
+
+  return { text, options, includeShadowDom, withinSubject, log }
+}
+
+export const addTextQuery = <TOptions extends { exact?: boolean }>(Commands, Cypress, cy, query: TextQuery<TOptions>) => {
+  Commands.addQuery(query.name, function textQuery (textArg: unknown, userOptions: unknown = {}) {
+    const { text, options, includeShadowDom, withinSubject, log } = setUpTextQuery(this, Cypress, cy, query, textArg, userOptions)
+
+    // Kept from the most recent attempt so a failure can describe it.
+    let lastSearch: Search | undefined
+
+    this.set('onFail', (err) => {
+      explainMiss(err, query, {
+        description: query.describeQuery(text, options),
+        scope: describeScope(lastSearch?.$scope),
+        hint: () => query.getNotFoundHint(lastSearch?.roots ?? [], text, options),
+      })
+    })
+
+    return (subject) => {
+      Cypress.ensure.isType(subject, ['optional', 'element', 'window', 'document'], this.get('name'), cy)
+      Cypress.ensure.commandCanCommunicateWithAUT(cy)
+
+      const search = searchScope(cy, subject, withinSubject, includeShadowDom)
+      const matched = findMatches(search.roots, query.selector, (element) => query.matches(element, text, options))
+
+      lastSearch = search
+
+      return yieldMatches(this, cy, log, matched, { matcherLabel: query.matcherLabel, matcher: text, options, search })
+    }
+  })
 }

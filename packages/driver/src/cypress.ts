@@ -400,7 +400,7 @@ class $Cypress {
   // used mainly by Component Testing
   restartRunner () {
     if (!window.top!.Cypress) {
-      throw Error('Cannot re-run spec without Cypress')
+      throw new Error('Cannot re-run spec without Cypress')
     }
 
     // MobX state is only available on the Runner instance

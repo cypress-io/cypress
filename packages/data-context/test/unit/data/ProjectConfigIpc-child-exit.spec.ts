@@ -49,6 +49,20 @@ describe('config process exit', () => {
   }
 
   describe('ProjectConfigIpc', () => {
+    it('reports a message queued behind a full ipc backlog as sent', () => {
+      child.send.mockReturnValue(false)
+
+      expect(ipc.send('loadConfig')).toBe(true)
+      expect(child.send).toHaveBeenCalledWith({ event: 'loadConfig', args: [] })
+    })
+
+    it('reports a message to a disconnected child as not sent', () => {
+      child.connected = false
+
+      expect(ipc.send('loadConfig')).toBe(false)
+      expect(child.send).not.toHaveBeenCalled()
+    })
+
     it('reports an unexpected exit after setup once, with the signal', async () => {
       await finishSetup()
 

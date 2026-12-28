@@ -244,7 +244,7 @@ const createRun = Promise.method((options: any = {}) => {
     ciBuildId: null,
   })
 
-  const { projectRoot, projectId, platform, git, parallel, group, tags, testingType, autoCancelAfterFailures, project } = options
+  const { projectRoot, projectId, platform, git, parallel, group, tags, testingType, autoCancelAfterFailures, project, workers } = options
   let { recordKey, specPattern, specs, ciBuildId } = options
 
   if (recordKey == null) {
@@ -303,6 +303,7 @@ const createRun = Promise.method((options: any = {}) => {
     commit,
     autoCancelAfterFailures,
     project,
+    workers,
   })
   .then((response: any) => {
     if (!(response && response.warnings && response.warnings.length)) {
@@ -594,6 +595,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
     quiet,
     autoCancelAfterFailures,
     ctx,
+    workers,
   } = options
   const recordKey = options.key
 
@@ -634,6 +636,7 @@ const createRunAndRecordSpecs = (options: any = {}) => {
       configFile: config ? config.configFile : null,
       autoCancelAfterFailures,
       project,
+      workers,
     })
     .then((resp) => {
       telemetry.getSpan('record:createRun')?.end()

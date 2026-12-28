@@ -103,7 +103,7 @@ describe('app/v3/service-worker', () => {
             vi.mocked(port.onMessage.addListener).mockImplementation((callback: (event: MessageEvent) => void) => callback({ message: 'activate:main:tab' } as any))
             await vi.importActual('../../../app/v3/service-worker')
 
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- asserts on the stubbed console
             expect(console.log).toHaveBeenCalledWith('Activating main Cypress tab errored:', err)
           })
         })

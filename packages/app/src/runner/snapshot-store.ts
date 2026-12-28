@@ -61,7 +61,7 @@ export const useSnapshotStore = defineStore({
 
     updateHighlighting (autIframe: AutIframe) {
       if (!this.snapshot) {
-        throw Error('Cannot update highlighting if this.snapshot not defined')
+        throw new Error('Cannot update highlighting if this.snapshot not defined')
       }
 
       if (this.snapshot.showingHighlights && this.snapshotProps) {
@@ -75,13 +75,13 @@ export const useSnapshotStore = defineStore({
 
     changeState (index: number, autIframe: AutIframe) {
       if (!this.snapshot) {
-        throw Error('Cannot change state without first assigning this.snapshot')
+        throw new Error('Cannot change state without first assigning this.snapshot')
       }
 
       const snapshot = this.snapshotProps?.snapshots[index]
 
       if (!snapshot) {
-        throw Error(`Could not find snapshot index ${index}`)
+        throw new Error(`Could not find snapshot index ${index}`)
       }
 
       this.snapshot.stateIndex = index

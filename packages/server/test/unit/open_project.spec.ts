@@ -148,6 +148,32 @@ describe('lib/open_project', () => {
       })
     })
 
+    it('sends launch warnings to the project when the launch has no onWarning of its own', async () => {
+      const onWarning = vi.fn()
+
+      openProject.getProject().options.onWarning = onWarning
+
+      await openProject.launch(browser, spec)
+
+      expect(browsersOpen().mock.lastCall![1].onWarning).toBe(onWarning)
+    })
+
+    it('keeps the onWarning passed to the launch', async () => {
+      const onWarning = vi.fn()
+
+      openProject.getProject().options.onWarning = vi.fn()
+
+      await openProject.launch(browser, spec, {
+        projectRoot: todosPath,
+        shouldLaunchNewTab: false,
+        automationMiddleware: {},
+        onError,
+        onWarning,
+      })
+
+      expect(browsersOpen().mock.lastCall![1].onWarning).toBe(onWarning)
+    })
+
     it('calls project.reset on launch', () => {
       return openProject.launch(browser, spec)
       .then(() => {

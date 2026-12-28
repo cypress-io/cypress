@@ -15,7 +15,7 @@ it('calls callbacks on mount and unmount', () => {
   cy.contains('Component with').should('be.visible')
 
   // mount something else to trigger unmount
-  mount(<div/>)
+  mount(<div />)
 
   cy.then(() => {
     expect(onUnmount).to.have.been.calledOnce

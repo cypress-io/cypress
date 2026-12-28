@@ -1,0 +1,20 @@
+{
+  "dist-tags": {
+    "latest-v15": "15.21.2",
+    "latest": "16.7.0",
+    "dev": "16.7.0"
+  },
+  "versions": [
+    "15.21.0",
+    "15.21.1",
+    "15.21.2",
+    "16.0.0",
+    "16.7.0"
+  ],
+  "buildInfo": {
+    "stable": true,
+    "commitSha": "0bda3cd2805b548dc01e6128dbf4a633d865b3bb",
+    "commitDate": "2026-12-21T21:26:23.000Z",
+    "commitBranch": "develop"
+  }
+}

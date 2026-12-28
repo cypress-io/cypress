@@ -355,7 +355,7 @@ export default (Commands: Cypress.Commands, Cypress: Cypress.Cypress, cy: $Cy, s
             })
           }
 
-          reject(responsesOrErr)
+          return reject(responsesOrErr)
         }
 
         resolve(responsesOrErr)

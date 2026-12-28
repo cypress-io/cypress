@@ -19,7 +19,7 @@ export const baseConfig: Cypress.ConfigOptions = {
     '*.idp.com': '127.0.0.1',
     'localalias': '127.0.0.1',
   },
-  reporter: '../../node_modules/cypress-multi-reporters/index.js',
+  reporter: require.resolve('cypress-multi-reporters'),
   reporterOptions: {
     configFile: '../../mocha-reporter-config.json',
   },
@@ -30,7 +30,7 @@ export const baseConfig: Cypress.ConfigOptions = {
     setupNodeEvents: (on, config) => {
       on('task', {
         log (message) {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the `log` task prints to the terminal
           console.log(message)
 
           return null

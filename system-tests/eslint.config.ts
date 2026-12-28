@@ -99,12 +99,17 @@ export default [
       // compile (NG2003)
       '@typescript-eslint/consistent-type-imports': 'off',
       // these flag the way users write their apps rather than bugs
+      '@eslint-community/eslint-comments/require-description': 'off',
       '@typescript-eslint/ban-ts-comment': 'off',
+      'import-x/no-duplicates': 'off',
       'no-restricted-properties': 'off',
       'no-restricted-syntax': 'off',
       'prefer-const': 'off',
       'prefer-rest-params': 'off',
+      'unicorn/no-useless-spread': 'off',
+      'unicorn/throw-new-error': 'off',
       'vue/require-default-prop': 'off',
+      'cypress/no-and': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait
       // errors that system tests assert on, so their fixed waits are the
       // scenario under test
@@ -114,6 +119,10 @@ export default [
       // patterns are the scenario under test
       'mocha/consistent-structure': 'off',
       'mocha/no-return-and-done': 'off',
+      // Cypress runs each spec in its own mocha run, so a user's root hooks
+      // reach only that spec, and fixture specs exercise how the runner
+      // handles them
+      'mocha/no-root-hooks': 'off',
       // fixture specs chain off actions the way user specs do, and some of
       // those chains build the command logs and errors that system tests
       // assert on

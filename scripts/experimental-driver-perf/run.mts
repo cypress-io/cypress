@@ -52,7 +52,7 @@ const modes = values.modes.split(',')
 const iterations = Number(values.iterations)
 const pauseMs = Number(values.pause) * 1000
 const repoRoot = path.resolve(import.meta.dirname, '../..')
-const cypressBin = path.join(repoRoot, 'node_modules/.bin/cypress')
+const cypressBin = path.join(repoRoot, 'cli/bin/cypress')
 
 const env = { ...process.env }
 

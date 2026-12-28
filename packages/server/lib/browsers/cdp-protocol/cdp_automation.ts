@@ -43,6 +43,11 @@ export type CdpCommand = keyof ProtocolMapping.Commands
 
 export type CdpEvent = keyof ProtocolMapping.Events
 
+// CDPConnection rebroadcasts every event under `${method}.${sessionId}` as well
+// as its bare name, and the per-session form is not in ProtocolMapping. NoInfer
+// because T would otherwise be inferred as the part before the first dot.
+export type CdpEventName<T extends CdpEvent> = T | `${NoInfer<T>}.${string}`
+
 const debug = debugModule('cypress:server:browsers:cdp_automation')
 const debugVerbose = debugModule('cypress-verbose:server:browsers:cdp_automation')
 
@@ -60,9 +65,9 @@ export function screencastOpts (everyNthFrame = Number(process.env.CYPRESS_EVERY
 
 export type SendDebuggerCommand = <T extends CdpCommand>(message: T, data?: ProtocolMapping.Commands[T]['paramsType'][0], sessionId?: string) => Promise<ProtocolMapping.Commands[T]['returnType']>
 
-export type OnFn = <T extends CdpEvent>(eventName: T, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => void
+export type OnFn = <T extends CdpEvent>(eventName: CdpEventName<T>, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => void
 
-export type OffFn = <T extends CdpEvent>(eventName: T, cb: (data: any) => void) => void
+export type OffFn = <T extends CdpEvent>(eventName: CdpEventName<T>, cb: (data: any) => void) => void
 
 type SendCloseCommand = (shouldKeepTabOpen: boolean) => Promise<any> | void
 interface HasFrame {
@@ -281,7 +286,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         // If rejected due to timeout, fall back to bringing the main tab to focus -
         // this will steal window focus, so it is a last resort. If any other error
         // was thrown, re-throw as it was unexpected.
-        if ((e as Error).message === ActivationTimeoutMessage) {
+        if (e instanceof Error && e.message === ActivationTimeoutMessage) {
           await this.sendDebuggerCommandFn('Page.bringToFront')
         } else {
           throw e
@@ -593,11 +598,11 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private _findAutFrame = (frameTree: HasFrame | undefined): HasFrame | undefined => {
     const isAutName = (item: HasFrame) => !!item.frame?.name?.startsWith(AUT_FRAME_NAME_IDENTIFIER)
 
-    let frame = _.find(frameTree?.childFrames || [], isAutName) as HasFrame | undefined
+    let frame = frameTree?.childFrames?.find(isAutName)
 
     // Cy-in-cy nests the real AUT under the outer AUT frame
     if (process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF && frame) {
-      frame = _.find(frame.childFrames || [], isAutName) as HasFrame | undefined
+      frame = frame.childFrames?.find(isAutName)
     }
 
     if (frame) {
@@ -679,9 +684,9 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         // that the runner does not name itself
         debugVerbose('could not identify AUT frame, falling back to the first non-runner child frame %o', { childFrameNames: frameTree?.childFrames?.map((item) => item.frame?.name) })
 
-        frame = _.find(frameTree?.childFrames || [], (item: HasFrame) => {
+        frame = frameTree?.childFrames?.find((item) => {
           return !isRunnerFrameName(item.frame?.name)
-        }) as HasFrame | undefined
+        })
 
         if (!frame) {
           throw new Error('Could not find AUT frame')
@@ -768,7 +773,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
 
       case 'add:cookies':
-        setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie)) as Protocol.Network.SetCookieRequest[]
+        setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie))
 
         return this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
 
@@ -795,9 +800,10 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
 
       case 'clear:cookies': {
+        const filters: CyCookieFilter[] = data
         const clearedCookies: CyCookie[] = []
 
-        for (const cookie of data as CyCookieFilter[]) {
+        for (const cookie of filters) {
           // resolve with the value of the removed cookie
           // also, getting the cookie via CDP first will ensure that we send a cookie `domain` to CDP
           // that matches the cookie domain that is really stored

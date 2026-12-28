@@ -29,7 +29,7 @@ yarn workspace @packages/telemetry check-ts
   - `websocket-span-exporter.ts` — Sends spans via WebSocket from browser to server
   - `console-trace-link-exporter.ts` — Debug exporter that logs a trace link
 - `src/processors/on-start-span-processor.ts` — Hooks span start lifecycle
-- `src/detectors/` — CI environment detectors (CircleCI, GitHub Actions) for resource attribution, and the process detector `node.ts` uses in place of OpenTelemetry's
+- `src/detectors/` — CI environment detectors for resource attribution, and the process detector `node.ts` uses in place of OpenTelemetry's. `node.ts`'s `detectors:` list wires in only the CircleCI one; `githubActionsDetectorSync.ts` is imported only by its spec
 
 **Gotchas / Notes**
 
@@ -44,8 +44,9 @@ yarn workspace @packages/telemetry check-ts
 
 **Integration Points**
 
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/telemetry'` outside this package.
+
 - Initialized by `@packages/server` for the main process and coordinated across the child process and browser via IPC and WebSocket transports.
-- `@packages/proxy` instruments request/response spans (gated behind the verbose flag).
 
 **Auto-Generated Files**
 

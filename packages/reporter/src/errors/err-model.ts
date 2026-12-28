@@ -1,4 +1,3 @@
-/* eslint-disable padding-line-between-statements */
 import _ from 'lodash'
 import { computed, observable, makeObservable } from 'mobx'
 
@@ -77,14 +76,23 @@ export default class Err {
     if (!props) return
 
     if (props.name) this.name = props.name
+
     if (props.message) this.message = props.message
+
     if (props.stack) this.stack = props.stack
+
     if (props.docsUrl) this.docsUrl = props.docsUrl
+
     if (props.parsedStack) this.parsedStack = props.parsedStack
+
     if (props.templateType) this.templateType = props.templateType
+
     if (props.codeFrame) this.codeFrame = props.codeFrame
+
     if (props.docsUrlTitle) this.docsUrlTitle = props.docsUrlTitle
+
     if (props.triggerAction) this.triggerAction = props.triggerAction
+
     this.isRecovered = !!props.isRecovered
   }
 }

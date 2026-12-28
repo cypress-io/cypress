@@ -22,13 +22,15 @@ describe('<PromptContent />', { viewportWidth: 500, viewportHeight: 800 }, () =>
   it('renders with expected content', () => {
     cy.mount({
       render: () => {
-        return (<div class="border w-[486px]">
-          <h2>Configure CI</h2>
-          <PromptContent type="ci1" />
-          <hr class="my-[32px]" />
-          <h2>Run tests faster in CI</h2>
-          <PromptContent type="orchestration1" />
-        </div>)
+        return (
+          <div class="border w-[486px]">
+            <h2>Configure CI</h2>
+            <PromptContent type="ci1" />
+            <hr class="my-[32px]" />
+            <h2>Run tests faster in CI</h2>
+            <PromptContent type="orchestration1" />
+          </div>
+        )
       },
     })
 

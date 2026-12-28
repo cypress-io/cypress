@@ -1214,7 +1214,7 @@ describe('src/cy/commands/connectors', () => {
         cy.wrap(['foo', 'bar']).its(0).should('eq', 'foo')
         cy.wrap({ '0': 'whoa' }).its(0).should('eq', 'whoa')
 
-        // eslint-disable-next-line no-sparse-arrays
+        // eslint-disable-next-line no-sparse-arrays -- the missing element is what the test reads
         cy.wrap([/* empty */, 'spooky']).its(0).should('not.exist')
       })
 

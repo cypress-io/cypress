@@ -18,7 +18,7 @@ yarn workspace @packages/resolve-dist clean
 
 **Architecture**
 
-- `src/` — TypeScript source (compiled to `cjs/` and `esm/`)
+- `lib/` — TypeScript source (compiled to `cjs/` and `esm/`)
   - The package exports a single index that provides path-resolution helpers used by the server to locate bundled frontend assets at runtime.
 
 **Gotchas / Notes**

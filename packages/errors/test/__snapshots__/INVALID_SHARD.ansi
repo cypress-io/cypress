@@ -1,0 +1,3 @@
+[31mThe [95m--shard[39m[31m flag must be [95m<index>/<total>[39m[31m, such as [95m2/4[39m[31m, where the index is between 1 and the total.[39m
+[31m[39m
+[31mYou passed: [33m5/4[39m[31m[39m

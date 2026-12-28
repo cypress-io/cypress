@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-properties */
 import dayjs from 'dayjs'
 import parser from 'cookie-parser'
 import systemTests from '../lib/system-tests'
@@ -145,7 +144,8 @@ foo\
   })
 }
 
-const haveRoot = !process.env.USE_HIGH_PORTS && (process.geteuid() === 0)
+// eslint-disable-next-line no-restricted-properties -- optional call, since geteuid is undefined on Windows
+const haveRoot = !process.env.USE_HIGH_PORTS && (process.geteuid?.() === 0)
 
 if (!haveRoot) {
   console.warn('(e2e tests warning) You are not running as root; therefore, cookies_spec cannot cover the case where the default (80/443) HTTP(s) port is used. Alternate ports (2121/2323) will be used instead.')

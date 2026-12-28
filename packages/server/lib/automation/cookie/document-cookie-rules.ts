@@ -11,8 +11,7 @@ let encoder: TextEncoder | undefined
 
 const byteLength = (value: string) => (encoder ??= new TextEncoder()).encode(value).length
 
-// every control character but a tab
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- matches every control character but a tab
 const CONTROL_CHARACTER = /[\x00-\x08\x0a-\x1f\x7f]/
 
 const hasControlCharacter = (value: string) => CONTROL_CHARACTER.test(value)

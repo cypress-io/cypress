@@ -82,29 +82,6 @@ describe('makeWebpackConfig', () => {
         expect(actual.entry).toEqual(CYPRESS_WEBPACK_ENTRYPOINT)
       })
 
-      it(`removes entrypoint from merged webpackConfig`, async () => {
-        const devServerConfig: WebpackDevServerConfig = {
-          specs: [],
-          cypressConfig: {
-            projectRoot: '.',
-            devServerPublicPathRoute: '/test-public-path',
-          } as Cypress.PluginConfigOptions,
-          webpackConfig: {
-            entry: { main: 'src/index.js' },
-          },
-          devServerEvents: new EventEmitter(),
-        }
-        const actual = await makeWebpackConfig({
-          devServerConfig,
-          sourceWebpackModulesResult: createModuleMatrixResult({
-            webpack: VERSION,
-            webpackDevServer: VERSION,
-          }),
-        })
-
-        expect(actual.entry).toEqual(CYPRESS_WEBPACK_ENTRYPOINT)
-      })
-
       it(`preserves entrypoint from merged webpackConfig if framework = angular`, async () => {
         const devServerConfig: WebpackDevServerConfig = {
           specs: [],

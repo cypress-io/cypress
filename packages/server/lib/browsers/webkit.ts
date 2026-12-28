@@ -1,6 +1,6 @@
 import Debug from 'debug'
 import { EventEmitter } from 'events'
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import type { Browser, BrowserInstance } from './types'
 import type { Automation } from '../automation'
 import { WebKitAutomation } from './webkit-automation'

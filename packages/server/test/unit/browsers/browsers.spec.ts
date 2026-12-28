@@ -21,7 +21,7 @@ import type { BrowserApiShape } from '@packages/data-context/src/sources/Browser
 import type { AppApiShape, AuthApiShape, ElectronApiShape, LocalSettingsApiShape, ProjectApiShape, CohortsApiShape } from '@packages/data-context/src/actions'
 import { GET_MAJOR_VERSION_FOR_CONTENT } from '@packages/types'
 import type { Browser, BrowserInstance } from '../../../lib/browsers/types'
-import type { Automation } from '../../../lib/automation'
+import { Automation } from '../../../lib/automation'
 import type { BrowserLaunchOpts } from '@packages/types'
 import type { FoundBrowser } from '@packages/types/src/browser'
 
@@ -64,8 +64,35 @@ type TestElectronBrowser = {
   family: 'chromium'
 }
 
-// Type for browser options array used in tests
-type BrowserOptionsArray = Array<{ family: 'chromium' } | { url: string, onBrowserOpen?: () => void } | null | DataContext>
+const chromeBrowser: Browser = {
+  name: 'chrome',
+  family: 'chromium',
+  channel: 'stable',
+  displayName: 'Chrome',
+  version: '143.0.7499.109',
+  majorVersion: '143',
+  path: '/usr/bin/google-chrome-stable',
+  isHeadless: false,
+  isHeaded: true,
+}
+
+const createChromeLaunchOptions = (): BrowserLaunchOpts => {
+  return {
+    browser: chromeBrowser,
+    browsers: [chromeBrowser],
+    url: 'http://example.com',
+    isTextTerminal: false,
+    useBrowserNetworkInterception: false,
+    chromeWebSecurity: true,
+    downloadsFolder: 'cypress/downloads',
+    experimentalModifyObstructiveThirdPartyCode: false,
+    experimentalWebKitSupport: false,
+    userAgent: null,
+    onBrowserOpen () {},
+  }
+}
+
+const automation = new Automation({ onServiceWorkerClientEvent: vi.fn() })
 
 const normalizeSnapshot = (str: string) => {
   expect(stripAnsi(str)).toMatchSnapshot()
@@ -296,9 +323,7 @@ describe('lib/browsers/index', () => {
     it('connects browser to cy prompt', async () => {
       vi.spyOn(chrome, 'connectCyPromptToBrowser').mockResolvedValue(undefined)
       await browsers.connectCyPromptToBrowser({
-        browser: {
-          family: 'chromium',
-        },
+        browser: chromeBrowser,
       })
 
       expect(chrome.connectCyPromptToBrowser).toHaveBeenCalled()
@@ -309,9 +334,7 @@ describe('lib/browsers/index', () => {
     it('connects browser to studio', async () => {
       vi.spyOn(chrome, 'connectStudioToBrowser').mockResolvedValue(undefined)
       await browsers.connectStudioToBrowser({
-        browser: {
-          family: 'chromium',
-        },
+        browser: chromeBrowser,
         studioManager: {} as any,
       })
 
@@ -339,7 +362,7 @@ describe('lib/browsers/index', () => {
         family: 'foo-bad',
       } as any, {
         browsers: [],
-      } as any, null)
+      } as any, automation)
       .then((e: any) => {
         throw new Error('should\'ve failed')
       })
@@ -361,7 +384,7 @@ describe('lib/browsers/index', () => {
         family: 'foo-bad',
       } as any, {
         browsers: [],
-      } as any, null, ctx)
+      } as any, automation, ctx)
       .then((e: any) => {
         throw new Error('should\'ve failed')
       })
@@ -377,12 +400,7 @@ describe('lib/browsers/index', () => {
 
     // https://github.com/cypress-io/cypress/issues/24377
     it('terminates orphaned browser if it connects while launching another instance', async () => {
-      const browserOptions: BrowserOptionsArray = [{
-        family: 'chromium',
-      }, {
-        url: 'http://example.com',
-        onBrowserOpen () {},
-      }, null, ctx]
+      const browserOptions: Parameters<typeof browsers.open> = [chromeBrowser, createChromeLaunchOptions(), automation, ctx]
 
       const launchBrowser1 = deferred()
       const browserInstance1 = new EventEmitter() as BrowserInstance
@@ -433,12 +451,7 @@ describe('lib/browsers/index', () => {
 
     // https://github.com/cypress-io/cypress/issues/24377
     it('terminates orphaned browser if it connects after another instance launches', async () => {
-      const browserOptions: BrowserOptionsArray = [{
-        family: 'chromium',
-      }, {
-        url: 'http://example.com',
-        onBrowserOpen () {},
-      }, null, ctx]
+      const browserOptions: Parameters<typeof browsers.open> = [chromeBrowser, createChromeLaunchOptions(), automation, ctx]
 
       const launchBrowser1 = deferred()
       const browserInstance1 = new EventEmitter() as BrowserInstance
@@ -672,7 +685,7 @@ describe('lib/browsers/index', () => {
         family: 'chromium',
       }
 
-      return browsers.open(browserData as any, { url } as any, null, ctx).then(browsers.close).then(() => {
+      return browsers.open(browserData as any, { url } as any, automation, ctx).then(() => browsers.close()).then(() => {
         ['opening', 'open', 'closed'].forEach((status, i) => {
           expect(setBrowserStatus.mock.calls[i][0]).toBe(status)
         })
@@ -700,8 +713,8 @@ describe('lib/browsers/index', () => {
 
       // Safe because `open` reads only `name` and `family` to pick the Electron
       // launcher, whose `open` is stubbed, and reads no other launch option on
-      // this path. Automation is only passed through to that stub.
-      return browsers.open(browser as Browser, options as BrowserLaunchOpts, null as unknown as Automation, ctx)
+      // this path.
+      return browsers.open(browser as Browser, options as BrowserLaunchOpts, automation, ctx)
       .then((instance) => {
         return { instance, browserInstance, onBrowserOpen, setBrowserStatus, delay }
       })
@@ -750,7 +763,7 @@ describe('lib/browsers/index', () => {
       // Stub to speed up test, we don't care about the delay
       vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url } as any, null, ctx).then(browsers.close).then(() => {
+      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url } as any, automation, ctx).then(() => browsers.close()).then(() => {
         expect(ctx.coreData.didBrowserPreviouslyHaveUnexpectedExit).toBe(true)
       })
     })
@@ -767,7 +780,7 @@ describe('lib/browsers/index', () => {
       browsers._setInstance(null)
       vi.spyOn(firefox, 'open').mockRejectedValue(launchError)
 
-      await expect(browsers.open(browser as any, { url: 'http://localhost:3000' } as any, null, ctx)).rejects.toBe(launchError)
+      await expect(browsers.open(browser as any, { url: 'http://localhost:3000' } as any, automation, ctx)).rejects.toBe(launchError)
 
       expect(callsStartingWith(setBrowser, browser)).toHaveLength(0)
     })
@@ -779,7 +792,7 @@ describe('lib/browsers/index', () => {
 
       vi.spyOn(firefox, 'connectToExisting').mockRejectedValue(connectError)
 
-      await expect(browsers.connectToExisting(browser as any, { browsers: [] } as any, null)).rejects.toBe(connectError)
+      await expect(browsers.connectToExisting(browser as any, { browsers: [] } as any, automation)).rejects.toBe(connectError)
 
       expect(callsStartingWith(setBrowser, browser)).toHaveLength(0)
     })
@@ -801,7 +814,7 @@ describe('lib/browsers/index', () => {
 
       const browser = { name: 'firefox', family: 'firefox', displayName: 'Firefox' }
 
-      await browsers.open(browser as any, { url, onBrowserClose: vi.fn() } as any, null, ctx)
+      await browsers.open(browser as any, { url, onBrowserClose: vi.fn() } as any, automation, ctx)
 
       expect(callsStartingWith(setBrowser, browser)).not.toHaveLength(0)
 
@@ -831,7 +844,7 @@ describe('lib/browsers/index', () => {
       // Stub to speed up test, we don't care about the delay
       vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onBrowserClose } as any, null, ctx).then(() => {
+      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onBrowserClose } as any, automation, ctx).then(() => {
         // Simulate browser exit
         browserInstance.emit('exit')
 
@@ -861,7 +874,7 @@ describe('lib/browsers/index', () => {
       // Stub to speed up test, we don't care about the delay
       vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      await browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onError, onBrowserClose: vi.fn() } as any, null, ctx)
+      await browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onError, onBrowserClose: vi.fn() } as any, automation, ctx)
 
       // Simulate a browser *process* crash (exits with SIGTRAP and no code)
       browserInstance.emit('exit', null, 'SIGTRAP')
@@ -897,7 +910,7 @@ describe('lib/browsers/index', () => {
       // Stub to speed up test, we don't care about the delay
       vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      await browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onError, onBrowserClose: vi.fn() } as any, null, ctx)
+      await browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onError, onBrowserClose: vi.fn() } as any, automation, ctx)
 
       // SIGTERM is an intentional/graceful exit, not a crash
       browserInstance.emit('exit', null, 'SIGTERM')
@@ -927,7 +940,7 @@ describe('lib/browsers/index', () => {
       // Stub to speed up test, we don't care about the delay
       vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onBrowserOpen } as any, null, ctx).then(() => {
+      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url, onBrowserOpen } as any, automation, ctx).then(() => {
         expect(onBrowserOpen).toHaveBeenCalled()
       })
     })
@@ -949,7 +962,7 @@ describe('lib/browsers/index', () => {
 
       const delayStub = vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url } as any, null, ctx).then(() => {
+      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url } as any, automation, ctx).then(() => {
         expect(callsStartingWith(delayStub, 1000)).not.toHaveLength(0)
       })
     })
@@ -972,7 +985,7 @@ describe('lib/browsers/index', () => {
       // Stub to speed up test, we don't care about the delay
       vi.spyOn(Promise, 'delay').mockResolvedValue(undefined as any)
 
-      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url } as any, null, ctx).then((returnedInstance: BrowserInstance | null) => {
+      return browsers.open({ name: 'electron', family: 'chromium' } as any, { url } as any, automation, ctx).then((returnedInstance: BrowserInstance | null) => {
         expect(returnedInstance!.kill).toBeTypeOf('function')
         expect(returnedInstance!.removeAllListeners).toBeTypeOf('function')
       })

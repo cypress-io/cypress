@@ -31,7 +31,7 @@ export function testUrqlClient (context: ClientTestContext,
       dedupExchange,
       errorExchange({
         onError (error) {
-          // eslint-disable-next-line
+          // eslint-disable-next-line no-console -- so a component test's GraphQL errors can be debugged from devtools
           console.error(error)
         },
       }),

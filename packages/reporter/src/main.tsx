@@ -1,4 +1,3 @@
-/* global JSX */
 import { action } from 'mobx'
 import { observer } from 'mobx-react'
 import cs from 'classnames'
@@ -77,7 +76,7 @@ const Reporter: React.FC<SingleReporterProps> = observer(({ appState = appStateD
 
   useEffect(() => {
     if (!runnerStore.spec) {
-      throw Error(`Expected runnerStore.spec not to be null.`)
+      throw new Error(`Expected runnerStore.spec not to be null.`)
     }
 
     action('set:scrolling', () => {
@@ -108,7 +107,7 @@ const Reporter: React.FC<SingleReporterProps> = observer(({ appState = appStateD
 
   useEffect(() => {
     if (!runnerStore.spec) {
-      throw Error(`Expected runnerStore.spec not to be null.`)
+      throw new Error(`Expected runnerStore.spec not to be null.`)
     }
 
     runnablesStore.setRunningSpec(runnerStore.spec.relative)
@@ -123,18 +122,21 @@ const Reporter: React.FC<SingleReporterProps> = observer(({ appState = appStateD
   return (
     <div className={cs(className, 'reporter', {
       'mounted': isMounted,
-    })}>
+    })}
+    >
       {renderReporterHeader({ appState, statsStore, runnablesStore, spec: runnerStore.spec })}
       {
-        runnerStore.spec && <Runnables
-          appState={appState}
-          error={error}
-          runnablesStore={runnablesStore}
-          scroller={scroller}
-          spec={runnerStore.spec}
-          statsStore={statsStore}
-          studioEnabled={studioEnabled}
-        />
+        runnerStore.spec && (
+          <Runnables
+            appState={appState}
+            error={error}
+            runnablesStore={runnablesStore}
+            scroller={scroller}
+            spec={runnerStore.spec}
+            statsStore={statsStore}
+            studioEnabled={studioEnabled}
+          />
+        )
       }
     </div>
   )

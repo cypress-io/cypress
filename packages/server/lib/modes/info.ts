@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- `cypress info` prints its report to the terminal */
 import Debug from 'debug'
 import { detect as launcherDetect } from '@packages/launcher'
 import pluralize from 'pluralize'

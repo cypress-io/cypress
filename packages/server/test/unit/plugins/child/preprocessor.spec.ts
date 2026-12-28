@@ -1,12 +1,9 @@
 import EE from 'events'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
-import * as util from '../../../../lib/plugins/util'
-import * as preprocessor from '../../../../lib/plugins/child/preprocessor'
 
-// NOTE: todo come back to this
-// eslint-disable-next-line vitest/no-disabled-tests
-describe.skip('lib/plugins/child/preprocessor', () => {
+describe('lib/plugins/child/preprocessor', () => {
+  let preprocessor: typeof import('../../../../lib/plugins/child/preprocessor')
   let ipc: { send: Mock, on: Mock, removeListener: Mock }
   let invoke: Mock
   let ids
@@ -30,7 +27,15 @@ describe.skip('lib/plugins/child/preprocessor', () => {
     calls.forEach((call) => call[1](...args))
   }
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // The preprocessor registers its 'preprocessor:close' listener only on the
+    // first wrap() in a module's lifetime, so each test needs a fresh module to
+    // see that registration on its own ipc mock.
+    vi.resetModules()
+    const util = await import('../../../../lib/plugins/util')
+
+    preprocessor = await import('../../../../lib/plugins/child/preprocessor')
+
     ipc = {
       send: vi.fn(),
       on: vi.fn(),
