@@ -315,8 +315,8 @@ export default function (Commands, Cypress, cy, state, config) {
                   })
                 }
 
-                // The app disabled the element itself after the actionability
-                // checks passed, for example in a `mousedown` handler.
+                // Usually the app set `disabled` on the element after the
+                // actionability checks passed, for example in a `mousedown` handler.
                 $errUtils.throwErrByPath('dom.disabled', {
                   onFail,
                   args: { cmd: 'type', node },
