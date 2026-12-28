@@ -85,7 +85,7 @@ export const patchRunResultsAfterCrash = (
   }
 }
 
-const defaultStats = (error: Error): BaseReporterResults => {
+export const defaultStats = (error: Error): BaseReporterResults => {
   return {
     error: stripAnsi(error.message),
     stats: {
@@ -139,7 +139,7 @@ export class EarlyExitTerminator {
 
     this.exitErrorType = error.type
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a blank line before the error in the terminal
     console.log('')
     log(error)
 

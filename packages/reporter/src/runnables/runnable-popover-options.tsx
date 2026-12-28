@@ -236,7 +236,7 @@ export const RunnablePopoverOptions: React.FC<Props> = observer(({
           'runnable-options-button-border': !isOpen,
         })}
       >
-        <IconMenuDotsVertical className='runnable-options-button-icon' />
+        <IconMenuDotsVertical className="runnable-options-button-icon" />
       </Button>
     </div>
   )
@@ -246,7 +246,7 @@ export const RunnablePopoverOptions: React.FC<Props> = observer(({
       <div className="runnable-popover-container" ref={buttonContainerRef}>
         {
           isOpen ? buttonComponent() : (
-            <Tooltip placement='bottom' title={<p>Options</p>} className='cy-tooltip'>
+            <Tooltip placement="bottom" title={<p>Options</p>} className="cy-tooltip">
               {buttonComponent()}
             </Tooltip>
           )

@@ -12,7 +12,7 @@ function replaceStringsIn (file: string) {
     fs.writeFile(file, convertExampleContent(str), function (err) {
       if (err) throw err
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- the script's progress is meant for the terminal
       console.log(`Converted ${path.relative(process.cwd(), file)} successfully.`)
     })
   })

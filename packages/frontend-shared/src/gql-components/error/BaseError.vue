@@ -41,8 +41,6 @@
         </div>
       </div>
 
-      <!-- eslint-disable vue/multiline-html-element-content-newline  -->
-
       <slot name="message">
         <Alert
           :title="baseError.errorName"
@@ -103,7 +101,6 @@
           </div>
         </Alert>
       </slot>
-      <!-- eslint-enable vue/multiline-html-element-content-newline  -->
 
       <slot name="stack" />
     </div>

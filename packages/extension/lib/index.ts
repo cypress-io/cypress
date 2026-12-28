@@ -8,7 +8,7 @@ export const getPathToExtension = (...args: string[]) => {
 }
 
 export const getPathToV3Extension = (...args: string[]) => {
-  return path.join(...[__dirname, '..', 'app-dist', 'v3', ...args])
+  return path.join(__dirname, '..', 'app-dist', 'v3', ...args)
 }
 
 export const setHostAndPath = async (host: string, path: string) => {

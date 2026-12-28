@@ -133,16 +133,16 @@ describe('CDPCommandQueue', () => {
 
     describe('when the given search predicate exists in the queue', () => {
       beforeEach(() => {
-        searchCommand = enableAnimation
-        addCommand = enableAnimation
+        searchCommand = removeAttribute
+        addCommand = removeAttribute
       })
 
       it('returns the matching enqueued command, and removes it from the queue', () => {
         queue.add(addCommand.command, addCommand.params)
         const found = queue.extract(searchCommand)
 
-        expect(found.command).toBe(searchCommand.command)
-        expect(found.params).toBe(searchCommand.params)
+        expect(found!.command).toBe(searchCommand.command)
+        expect(found!.params).toBe(searchCommand.params)
         expect(queue.entries).toHaveLength(0)
       })
     })
@@ -172,7 +172,7 @@ describe('CDPCommandQueue', () => {
       queue.add(removeAttribute.command, removeAttribute.params)
       const next = queue.shift()
 
-      expect(next.command).toBe(enableAnimation.command)
+      expect(next!.command).toBe(enableAnimation.command)
       expect(queue.entries).toHaveLength(1)
     })
   })
@@ -185,9 +185,14 @@ describe('CDPCommandQueue', () => {
       const deferred = Promise.withResolvers()
 
       queue.unshift({
-        command: enableAnimation.command,
+        command: removeAttribute.command,
+        params: removeAttribute.params,
         deferred,
       })
+
+      expect(queue.entries.map((entry) => entry.command)).toStrictEqual([removeAttribute.command, enableAnimation.command])
+      expect(queue.entries[0].params).toBe(removeAttribute.params)
+      expect(queue.entries[0].deferred).toBe(deferred)
     })
   })
 })

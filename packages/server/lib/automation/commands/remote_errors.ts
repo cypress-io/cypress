@@ -27,7 +27,7 @@ export class RemoteErrorReports {
       new Promise((resolve) => setTimeout(resolve, FLUSH_ROUND_TRIP_LIMIT_MS)),
     ])
 
-    await Promise.allSettled([...this.inFlight])
+    await Promise.allSettled(this.inFlight)
   }
 }
 

@@ -2,7 +2,6 @@ import Debug from 'debug'
 import _ from 'lodash'
 import path from 'path'
 import { fs } from '../util/fs'
-import * as errors from '../errors'
 
 const debug = Debug('cypress:server:settings')
 
@@ -24,12 +23,4 @@ export function writeForTesting (projectRoot: string, objToWrite = {}) {
 
   return fs.writeFileAsync(file, configCode(objToWrite))
   .then(() => objToWrite)
-  .catch((err) => {
-    const e = errors.get('ERROR_WRITING_FILE', file, err)
-
-    e.code = err.code
-    e.errno = err.errno
-
-    throw e
-  })
 }

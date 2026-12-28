@@ -5,7 +5,6 @@ import { convertBiDiCookieToCyCookie, convertCyCookieToBiDiCookie, convertSameSi
 import { bidiKeyPress } from '../automation/commands/key_press'
 import { AutomationNotImplemented } from '../automation/automation_not_implemented'
 
-import type Protocol from 'devtools-protocol'
 import type { Automation } from '../automation'
 import type { BrowserPreRequest, BrowserResponseReceived, ResourceType } from '@packages/proxy'
 import type { AutomationMiddleware, AutomationCommands, RemoteAutScriptConfig, RemoteNavigation } from '@packages/types'
@@ -22,7 +21,6 @@ import type {
   BrowsingContextNavigationInfo,
   BrowsingContextHistoryUpdatedParameters,
 } from 'webdriver/build/bidi/localTypes'
-import type { CyCookie as CyBaseCookie } from '../automation/cookie/util'
 import type { BidiCyCookie as CyCookie, StoragePartialCookie } from '../automation/cookie/converters/bidi'
 import { bidiGetUrl } from '../automation/commands/get_url'
 import { bidiReloadFrame } from '../automation/commands/reload_frame'
@@ -40,7 +38,6 @@ import { RemoteStubs, parseStubCall } from '../automation/commands/remote_stubs'
 import { getRemoteAutScript, callRemoteAut } from '../automation/commands/remote_aut_script'
 import { RemoteErrorReports } from '../automation/commands/remote_errors'
 import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
-import type { StorageCookieFilter, StoragePartialCookie as BidiStoragePartialCookie } from 'webdriver/build/bidi/remoteTypes'
 
 const BIDI_DEBUG_NAMESPACE = 'cypress:server:browsers:bidi_automation'
 const BIDI_COOKIE_DEBUG_NAMESPACE = `${BIDI_DEBUG_NAMESPACE}:cookies`
@@ -405,7 +402,9 @@ export class BidiAutomation {
   // `beforeunload` prompts on its own unless that handler is `ignore`. The experimental
   // driver answers every prompt itself.
   private onBeforeUnloadPromptOpened = async (params: BrowsingContextUserPromptOpenedParameters) => {
-    if (params.type !== 'beforeunload' || this.answersAutDialogs) {
+    // A prompt from another tab the app opened isn't the AUT's, and Firefox answers it,
+    // so it isn't logged, as in Chrome and Electron.
+    if (params.type !== 'beforeunload' || this.answersAutDialogs || params.context !== this.topLevelContextId) {
       return
     }
 
@@ -727,7 +726,7 @@ export class BidiAutomation {
       headers: parsedHeaders,
       resourceType,
       originalResourceType: params.request.initiatorType || params.request.destination,
-      initiator: params.initiator as Protocol.Network.Initiator,
+      initiator: params.initiator && { ...params.initiator, type: params.initiator.type ?? 'other' },
       // Since we are NOT using CDP, we set the values to 0 to indicate that we do not have this information.
       // This is important when determining pre-request timeout and removal behavior
       cdpRequestWillBeSentTimestamp: 0,
@@ -776,7 +775,7 @@ export class BidiAutomation {
         // if the continueRequest fails for any reason, we need to remove the prerequest from the automation client
         this.automation.onRemoveBrowserPreRequest?.(params.request.request)
         // happens if you kill the Cypress app in the middle of request interception. This error can be ignored
-        if (!(err as Error)?.message.includes('no such request')) {
+        if (!(err instanceof Error && err.message.includes('no such request'))) {
           throw err
         }
       }
@@ -890,7 +889,7 @@ export class BidiAutomation {
     // because of the above comment on the BiDi API, we get ALL cookies not filtering by domain
     // (name filter is safe to reduce the payload coming back)
     // and filter out all cookies that apply to the given domain, path, and name (which should already be done)
-    const filteredCookies = normalizedCookies.filter((cookie) => cookieMatches(cookie as CyBaseCookie, filter))
+    const filteredCookies = normalizedCookies.filter((cookie) => cookieMatches(cookie, filter))
 
     debugCookies(`filtered additional cookies based on domain, path, or name: %o`, filteredCookies)
 
@@ -923,7 +922,7 @@ export class BidiAutomation {
 
     // if it does, convert it to a BiDi cookie filter and delete the cookie
     await this.webDriverClient.storageDeleteCookies({
-      filter: buildBiDiClearCookieFilterFromCyCookie(cookieToBeCleared) as StorageCookieFilter,
+      filter: buildBiDiClearCookieFilterFromCyCookie(cookieToBeCleared),
     })
 
     return cookieToBeCleared
@@ -992,7 +991,7 @@ export class BidiAutomation {
         {
           debugCookies(`set:cookie %o`, data)
           await this.webDriverClient.storageSetCookie({
-            cookie: convertCyCookieToBiDiCookie(data) as BidiStoragePartialCookie,
+            cookie: convertCyCookieToBiDiCookie(data),
           })
 
           const cookies = await this.getAllCookiesMatchingFilter(data)
@@ -1004,7 +1003,7 @@ export class BidiAutomation {
           debugCookies(`add:cookies %o`, data)
           await Promise.all(data.map((cookie) => {
             return this.webDriverClient.storageSetCookie({
-              cookie: convertCyCookieToBiDiCookie(cookie) as BidiStoragePartialCookie,
+              cookie: convertCyCookieToBiDiCookie(cookie),
             })
           }))
 
@@ -1017,7 +1016,7 @@ export class BidiAutomation {
 
           await Promise.all(data.map((cookie) => {
             return this.webDriverClient.storageSetCookie({
-              cookie: convertCyCookieToBiDiCookie(cookie) as BidiStoragePartialCookie,
+              cookie: convertCyCookieToBiDiCookie(cookie),
             })
           }))
 

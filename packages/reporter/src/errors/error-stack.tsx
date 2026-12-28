@@ -43,7 +43,7 @@ const ErrorStack = observer(({ err }: Props) => {
 
   const makeLine = (key: string, content: StringOrElement[]) => {
     return (
-      <div className='err-stack-line' key={key}>{content}</div>
+      <div className="err-stack-line" key={key}>{content}</div>
     )
   }
 

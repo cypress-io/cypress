@@ -448,7 +448,7 @@ describe('lib/routes', () => {
   })
 
   describe('clientRoute guard', () => {
-    function getClientRouteHandler (isBrowserNetworkMode: boolean, { primaryOrigin, remoteRunnerOrigin }: { primaryOrigin?: string, remoteRunnerOrigin?: string } = {}) {
+    function getClientRouteHandler (isBrowserNetworkMode: boolean, { clientRoute = '/__/', primaryOrigin, remoteRunnerOrigin }: { clientRoute?: string, primaryOrigin?: string, remoteRunnerOrigin?: string } = {}) {
       const router = makeRouter()
 
       expressStubs.Router.mockReturnValue(router as any)
@@ -461,7 +461,7 @@ describe('lib/routes', () => {
 
       createCommonRoutes({
         config: {
-          clientRoute: '/__/',
+          clientRoute,
           namespace: '__cypress',
         } as Cfg,
         getSpec: vi.fn().mockReturnValue({}),
@@ -479,7 +479,7 @@ describe('lib/routes', () => {
         testingType: 'e2e',
       })
 
-      const clientRouteCall = router.get.mock.calls.find((args) => args[0] === '/__/')
+      const clientRouteCall = router.get.mock.calls.find((args) => args[0] === clientRoute)
 
       return clientRouteCall?.[1]
     }
@@ -498,6 +498,10 @@ describe('lib/routes', () => {
 
       return appHtml.mock.calls[0]
     }
+
+    it('requires a clientRoute', () => {
+      expect(() => getClientRouteHandler(false, { clientRoute: '' })).toThrow('clientRoute is required.')
+    })
 
     describe('under the HTTP proxy', () => {
       it('serves Whoops for a path-only request', async () => {

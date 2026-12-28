@@ -296,6 +296,7 @@ describe('src/cy/commands/aliasing', () => {
       })
 
       it('sets aliasType to \'dom\'', () => {
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the alias on what click yields
         cy.get('body').find('button:first').click().as('button').then(function () {
           const { lastLog } = this
 

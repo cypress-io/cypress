@@ -1,10 +1,5 @@
 const baseUrl = Cypress.config('baseUrl')
 
-before(async () => {
-  // sessions has logic built in to persists sessions on UI refresh
-  await Cypress.session.clearAllSavedSessions()
-})
-
 const expectCurrentSessionData = async (obj) => {
   return Cypress.session.getCurrentSessionData()
   .then((result) => {
@@ -25,6 +20,11 @@ const clearAllSavedSessions = () => {
 }
 
 describe('cy.session', { retries: 0 }, () => {
+  before(async () => {
+    // sessions persist across UI refreshes, so clear any saved ones first
+    await Cypress.session.clearAllSavedSessions()
+  })
+
   describe('args', () => {
     it('accepts string as id', () => {
       cy.session('session-id', () => {})

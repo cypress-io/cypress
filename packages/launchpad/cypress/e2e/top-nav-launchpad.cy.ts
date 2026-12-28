@@ -6,11 +6,11 @@ const pkg = require('@packages/root')
 
 const headerBarId = 'header-bar-content'
 
-beforeEach(() => {
-  cy.clock(Date.UTC(2021, 9, 30), ['Date'])
-})
-
 describe('Launchpad Top Nav Workflows', () => {
+  beforeEach(() => {
+    cy.clock(Date.UTC(2021, 9, 30), ['Date'])
+  })
+
   context('Page Name', () => {
     it('shows the current page name in the top nav', () => {
       cy.scaffoldProject('launchpad')

@@ -7,7 +7,7 @@ describe('Error handling', () => {
     cy.visitLaunchpad()
 
     cy.get('body')
-    .and('contain.text', 'threw an error from')
+    .should('contain.text', 'threw an error from')
 
     cy.get('[data-cy="collapsible-header"]')
     .should('have.attr', 'aria-expanded', 'true')

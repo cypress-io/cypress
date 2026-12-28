@@ -3,9 +3,9 @@ import SettingsContainer from './SettingsContainer.vue'
 
 const mountSettingsContainer = () => cy.mountFragment(SettingsContainerFragmentDoc, { render: (gql) => <SettingsContainer gql={gql} /> })
 
-beforeEach(() => mountSettingsContainer())
-
 describe('<SettingsContainer />', { viewportHeight: 800, viewportWidth: 900 }, () => {
+  beforeEach(() => mountSettingsContainer())
+
   it('renders sections collapsed by default', () => {
     cy.findByTestId('settings').should('be.visible')
     cy.findByTestId('setting-expanded-container').should('not.exist')

@@ -1,3 +1,5 @@
+import { getAssertionError } from '../../../support/utils'
+
 describe('src/cy/commands/assertions', () => {
   beforeEach(function () {
     cy.visit('/fixtures/jquery.html')
@@ -111,9 +113,7 @@ describe('src/cy/commands/assertions', () => {
       })
 
       cy.get('a:first').then(($a) => {
-        try {
-          expect($a).to.have.attr('href', 'asdf')
-        } catch (error) {} // eslint-disable-line no-empty
+        getAssertionError(() => expect($a).to.have.attr('href', 'asdf'))
       })
     })
 
@@ -237,9 +237,7 @@ describe('src/cy/commands/assertions', () => {
       })
 
       cy.then(() => {
-        try {
-          expect(true).to.be.false
-        } catch (err) {} // eslint-disable-line no-empty
+        getAssertionError(() => expect(true).to.be.false)
       })
     })
 
@@ -434,16 +432,6 @@ describe('src/cy/commands/assertions', () => {
       })
     }
 
-    const getAssertionError = (test) => {
-      try {
-        test()
-      } catch (err) {
-        return err
-      }
-
-      throw new Error('expected the assertion to throw, but it did not')
-    }
-
     // https://github.com/cypress-io/cypress/issues/19116
     it('text with backslashes', (done) => {
       const text = '"<OE_D]dQ\\'
@@ -458,9 +446,7 @@ describe('src/cy/commands/assertions', () => {
     describe('messages with quotation marks', () => {
       it('preserves quotation marks in number strings', (done) => {
         expectMarkdown(() => {
-          try {
-            expect(25).to.eq('25')
-          } catch (error) {} /* eslint-disable-line no-empty */
+          getAssertionError(() => expect(25).to.eq('25'))
         },
         `expected **25** to equal **'25'**`,
         done)
@@ -468,9 +454,7 @@ describe('src/cy/commands/assertions', () => {
 
       it('preserves quotation marks in empty string', (done) => {
         expectMarkdown(() => {
-          try {
-            expect(42).to.eq('')
-          } catch (error) {} /* eslint-disable-line no-empty */
+          getAssertionError(() => expect(42).to.eq(''))
         },
         `expected **42** to equal **''**`,
         done)
@@ -557,9 +541,7 @@ describe('src/cy/commands/assertions', () => {
 
       it('keeps #{exp} in the subject literal in the Command Log', (done) => {
         expectMarkdown(() => {
-          try {
-            expect('#{exp}').to.equal('x')
-          } catch (error) {} /* eslint-disable-line no-empty */
+          getAssertionError(() => expect('#{exp}').to.equal('x'))
         },
         `expected **#{exp}** to equal **x**`,
         done)
@@ -567,9 +549,7 @@ describe('src/cy/commands/assertions', () => {
 
       it('keeps #{this} in the expected value literal in the Command Log', (done) => {
         expectMarkdown(() => {
-          try {
-            expect('x').to.equal('#{this}')
-          } catch (error) {} /* eslint-disable-line no-empty */
+          getAssertionError(() => expect('x').to.equal('#{this}'))
         },
         `expected **x** to equal **#{this}**`,
         done)
@@ -591,9 +571,7 @@ describe('src/cy/commands/assertions', () => {
         })
 
         cy.then(() => {
-          try {
-            expect({ a: '#{exp}' }).to.have.property('a', 'x')
-          } catch (error) {} /* eslint-disable-line no-empty */
+          getAssertionError(() => expect({ a: '#{exp}' }).to.have.property('a', 'x'))
         })
 
         // have.property logs that the property exists before it checks the value

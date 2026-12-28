@@ -109,9 +109,9 @@ const getDependencyPathsToKeep = async (buildAppDir, additionalEntryPoints = [])
     'node_modules/better-sqlite3/lib/index.js',
   ]
 
-  const entryPoints = new Set([
-    ...startingEntryPoints.map((entryPoint) => path.join(unixBuildAppDir, entryPoint)),
-  ])
+  const entryPoints = new Set(
+    startingEntryPoints.map((entryPoint) => path.join(unixBuildAppDir, entryPoint)),
+  )
   let esbuildResult
   let newEntryPointsFound = true
 

@@ -46,6 +46,13 @@ describe('Extension', () => {
 
       expect(path.normalize(result)).toEqual(path.normalize(expected))
     })
+
+    it('returns path to files in app-dist/v3', () => {
+      const result = extension.getPathToV3Extension('manifest.json')
+      const expected = path.join(cwd, 'app-dist', 'v3', 'manifest.json')
+
+      expect(path.normalize(result)).toEqual(path.normalize(expected))
+    })
   })
 
   describe('.setHostAndPath', () => {
@@ -82,7 +89,7 @@ describe('Extension', () => {
       const stdout = await new Promise((resolve, reject) => {
         exec(cmd, (error, stdout) => {
           if (error) {
-            reject(error)
+            return reject(error)
           }
 
           resolve(stdout)

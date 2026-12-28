@@ -18,9 +18,11 @@ describe('useDurationFormat', () => {
     const duration = 1000
     const formatted = useDurationFormat(duration)
 
-    cy.mount(() => (<div>
-      {formatted.value}
-    </div>))
+    cy.mount(() => (
+      <div>
+        {formatted.value}
+      </div>
+    ))
 
     cy.contains('00:01')
   })
@@ -29,9 +31,11 @@ describe('useDurationFormat', () => {
     const duration = ref(1000)
     const formatted = useDurationFormat(duration)
 
-    cy.mount(() => (<div>
-      {formatted.value}
-    </div>))
+    cy.mount(() => (
+      <div>
+        {formatted.value}
+      </div>
+    ))
 
     cy.contains('00:01').then(() => {
       duration.value = 2000

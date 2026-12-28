@@ -1639,7 +1639,7 @@ describe('lib/socket', () => {
             })
           })
 
-          it('calls statAsync on .js file', () => {
+          it('calls statAsync on .js file with a _style suffix', () => {
             return socket.onTestFileChange('foo/bar_style.js').then(() => {
               expectCalledWith(statAsync, 'foo/bar_style.js')
             })

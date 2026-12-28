@@ -14,7 +14,8 @@ yarn test -- "<glob-pattern>"          # run vitest specs matching a glob
 
 ## Architecture
 
-- `src/devServer.ts` — main entry point; resolves framework config and starts the Vite dev server
+- `src/index.ts` — package entry; re-exports `devServer`
+- `src/devServer.ts` — resolves framework config and starts the Vite dev server
 - `src/getVite.ts` — dynamically loads the correct installed version of Vite (8)
 - `src/resolveConfig.ts` — merges user Vite config with Cypress-specific overrides
 - `src/constants.ts` — shared constants
@@ -22,7 +23,6 @@ yarn test -- "<glob-pattern>"          # run vitest specs matching a glob
   - `cypress.ts` — injects the Cypress client runtime
   - `sourcemap.ts` — source map handling
 - `client/` — browser-side runtime code served to the AUT iframe
-- `index.html` — template HTML for the component test runner
 
 ## Gotchas / Notes
 

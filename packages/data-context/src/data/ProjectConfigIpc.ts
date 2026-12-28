@@ -45,7 +45,7 @@ export type PluginIpcHandler = (ipc: ProjectConfigIpc) => void
  * If running as root on Linux, no-sandbox must be passed or Chrome will not start
  */
 const isSandboxNeeded = () => {
-  // eslint-disable-next-line no-restricted-properties
+  // eslint-disable-next-line no-restricted-properties -- the platform check keeps this from running on Windows
   return (os.platform() === 'linux') && (process.geteuid && process.geteuid() === 0)
 }
 
@@ -155,7 +155,10 @@ export class ProjectConfigIpc extends EventEmitter {
 
     debug('sending %s message to child process %s with args %o', event, this._childProcess.pid, args)
 
-    return this._childProcess.send({ event, args })
+    // ChildProcess.send also returns false when the message is only queued behind a full ipc backlog
+    this._childProcess.send({ event, args })
+
+    return true
   }
 
   on (evt: 'childProcess:unhandledError', listener: (err: CypressError) => void): this

@@ -72,7 +72,7 @@ export default class SessionsManager {
     this.setActiveSession({ [data.id]: data })
 
     // persist the session to the server. Only matters in openMode OR if there's a top navigation on a future test.
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a failed save only affects later tests, so log it and let this one continue
     return this.Cypress.backend('save:session', { ...data, setup: data.setup.toString(), validate: data.validate?.toString() }).catch(console.error)
   }
 

@@ -9,8 +9,8 @@ import * as httpsServer from '@packages/https-proxy/test/helpers/https_server'
 import Fixtures from '@tooling/system-tests'
 import * as config from '../../lib/config'
 import { ServerBase } from '../../lib/server-base'
+import type { Cfg } from '../../lib/project-base'
 import { SocketE2E } from '../../lib/socket-e2e'
-import { createRoutes } from '../../lib/routes'
 import { clearCtx, getCtx, makeDataContext, setCtx } from '../../lib/makeDataContext'
 import { GracefulExit } from '../../lib/util/graceful-exit'
 import { configureLongStackTraces } from '../../lib/environment'
@@ -70,7 +70,7 @@ describe('Server', () => {
   })
 
   beforeEach(() => {
-    vi.spyOn(ServerBase.prototype, 'reset').mockImplementation(() => {})
+    vi.spyOn(ServerBase.prototype, 'reset').mockImplementation(() => undefined)
   })
 
   describe('resolving url', () => {
@@ -144,11 +144,12 @@ describe('Server', () => {
             httpsServer.start(8443),
 
             // and open our cypress server
-            (server = new ServerBase(cfg)),
+            // Safe because ProjectBase#initializeConfig builds its Cfg the same way:
+            // the full resolved config plus testingType, cast to Cfg.
+            (server = new ServerBase({ ...cfg, testingType: 'e2e' } as Cfg)),
 
             server.open(cfg, {
               SocketCtor: SocketE2E,
-              createRoutes,
               testingType: 'e2e',
               getCurrentBrowser: () => null,
             })
@@ -412,7 +413,7 @@ describe('Server', () => {
 
         beforeEach(async () => {
           httpServer = http.createServer((req, res) => {
-            const [path, ms] = req.url.split('/').slice(1)
+            const [path, ms] = (req.url ?? '').split('/').slice(1)
 
             switch (path) {
               case 'pause-before-body':
@@ -433,6 +434,7 @@ describe('Server', () => {
                 },
                  Number(ms))
               default:
+                return undefined
             }
           })
 

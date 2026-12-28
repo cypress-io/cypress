@@ -34,7 +34,7 @@ These rules mirror "Code Review of Dependency Updates" in `CONTRIBUTING.md`, whi
 - [ ] **Caching**: Appropriate caching strategies used
 
 ### Cypress-Specific Rules
-- [ ] **Browser compatibility**: Test on Chrome, Firefox, Edge, Safari
+- [ ] **Browser compatibility**: Test on Chrome, Firefox, Edge, WebKit
 - [ ] **Network stubbing**: Proper request/response mocking
 - [ ] **DOM manipulation**: Safe element selection and manipulation
 - [ ] **Test isolation**: Tests don't interfere with each other
@@ -63,6 +63,8 @@ These rules mirror "Code Review of Dependency Updates" in `CONTRIBUTING.md`, whi
 - [ ] **Setup/teardown**: Proper test setup and cleanup
 
 ## Package-Specific Priorities
+
+Workspaces not named below get normal review priority.
 
 ### Critical Packages (Highest Priority)
 - **@packages/server**: The heart of Cypress - changes affect everything

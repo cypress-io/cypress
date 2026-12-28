@@ -22,4 +22,4 @@ yarn lint         # ESLint
 
 ## Integration Points
 
-- Consumed by `@cypress/react`, `@cypress/vue`, `@cypress/angular`, and `@cypress/svelte` as a build-time (`devDependencies`) dependency.
+- For the adapters that consume it, search `npm/*/package.json` for `"@cypress/mount-utils"`.

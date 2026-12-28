@@ -388,9 +388,7 @@ describe('lib/modes/run', () => {
       vi.spyOn(ProjectBase.prototype, 'getConfig').mockImplementation(function (this: ProjectBase) {
         const config = realGetConfig.call(this)
 
-        config.experimentalSingleTabRunMode = true
-
-        return config
+        return Object.assign(config, { experimentalSingleTabRunMode: true })
       })
 
       // component testing starts a dev server to derive config.baseUrl; stub it so the
@@ -427,6 +425,8 @@ describe('lib/modes/run', () => {
 
       vi.spyOn(ServerBase.prototype, 'reset').mockImplementation(() => {
         teardownOrder.push('reset')
+
+        return undefined
       })
 
       options = { ...options, testingType: 'component' }

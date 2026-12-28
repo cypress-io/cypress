@@ -16,6 +16,7 @@
   </ul>
 
   <form id="form">
+    <label for="text">Full name</label>
     <input id="text" name="text" autocomplete="off" />
     <input id="check" type="checkbox" />
     <select id="fruit">
@@ -42,6 +43,8 @@
   <audit-slider id="slider"></audit-slider>
 
   <div role="button" id="role-button">Role button</div>
+  <!-- a <ul> can't be labelled, so this label labels nothing -->
+  <label for="list">Fruit list</label>
   <div id="host"></div>
 
   <div id="scroller" style="height: 50px; overflow: auto">
@@ -86,7 +89,7 @@
     window.addEventListener('scroll', () => { byId('window-scroll').textContent = 'window-scrolled' })
     window.addEventListener('resize', () => status(`width:${window.innerWidth}`))
 
-    byId('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In shadow</button><p>Shadow <b>note</b></p>'
+    byId('host').attachShadow({ mode: 'open' }).innerHTML = '<button id="in-shadow">In shadow</button><p>Shadow <b>note</b></p><label>Shadow email <input id="shadow-email"></label>'
 
     customElements.define('audit-slider', class extends HTMLElement {
       value = 40

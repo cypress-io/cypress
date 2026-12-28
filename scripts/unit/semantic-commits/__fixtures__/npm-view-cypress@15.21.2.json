@@ -1,0 +1,9 @@
+{
+  "version": "15.21.2",
+  "buildInfo": {
+    "stable": true,
+    "commitSha": "e0e8f963e23d845799c62bc1c74642b533ba3fd7",
+    "commitDate": "2026-11-12T22:33:48.000Z",
+    "commitBranch": "v15"
+  }
+}

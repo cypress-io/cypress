@@ -88,7 +88,7 @@ export async function open (
       [
         ...argv,
         debugElectron.enabled ? '--enable-logging' : '',
-        // eslint-disable-next-line no-restricted-properties
+        // eslint-disable-next-line no-restricted-properties -- the platform check and `?.` keep this from throwing on Windows
         os.platform() === 'linux' && (process.geteuid?.() === 0) ? '--no-sandbox' : '',
         inspectArg ?? '',
         getOzonePlatformArg(argv) ?? '',

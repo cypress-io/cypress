@@ -6,7 +6,7 @@ describe('<SpecsRunAllSpecs/>', () => {
       cy.mount(() => {
         return (
           <div class="flex justify-center">
-            <SpecsRunAllSpecs specNumber={25} directory='cypress/e2e' />
+            <SpecsRunAllSpecs specNumber={25} directory="cypress/e2e" />
           </div>
         )
       })

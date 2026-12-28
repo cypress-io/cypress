@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- `logError` prints errors to the terminal */
 import chalk from 'chalk'
 import _ from 'lodash'
 import path from 'path'

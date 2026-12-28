@@ -21,7 +21,7 @@ yarn workspace @packages/scaffold-config check-ts
 - `src/detect.ts` — Auto-detection logic for frameworks and bundlers installed in the user's project
 - `src/frameworks.ts` — Registry of supported frameworks (React, Vue, Angular, Svelte, Next.js, etc.)
 - `src/dependencies.ts` — Dependency definitions and version requirements for each integration
-- `src/commandFile.ts` — Logic for generating `cypress.config.js` command files
+- `src/commandFile.ts` — Body of the scaffolded `support/commands` file
 - `src/supportFile.ts` — Logic for generating support file scaffolding
 - `src/component-index-template.ts` — Template for the component index HTML file
 - `src/ct-detect-third-party.ts` — Detection for third-party CT framework plugins
@@ -31,12 +31,11 @@ yarn workspace @packages/scaffold-config check-ts
 - The `browser/dependencies` output is NOT used in the production binary; it exists for internal testing purposes only.
 - The ESM build is compiled but not currently consumed; production usage is CJS only.
 - When adding a new framework, you must also add a `<name>-configured` and `<name>-unconfigured` system-test project and wire it into `component_testing_spec.ts`.
-- New dependencies must be declared in `src/constants.ts` with descriptions.
+- New dependencies must be declared in `src/dependencies.ts` with descriptions.
 
 **Integration Points**
 
-- Consumed by `@packages/data-context` and `@packages/launchpad` to drive the configuration wizard UI.
-- System-test projects in `system-tests/projects/` exercise the scaffolding end-to-end.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/scaffold-config'` outside this package.
 
 **Auto-Generated Files**
 

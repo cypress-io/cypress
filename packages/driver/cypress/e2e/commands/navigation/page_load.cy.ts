@@ -35,7 +35,9 @@ describe('src/cy/commands/navigation', () => {
       })
       // clicking this anchor navigates us to a new page so
       // we should be setting the initial cookie
-      .get('a:first').click().then(() => {
+      .get('a:first').click()
+
+      cy.then(() => {
         const listeners = cy.listeners('window:load')
 
         // everything should have unbound properly
@@ -304,7 +306,8 @@ describe('src/cy/commands/navigation', () => {
           expect(emit.getCall(2)).to.be.calledWith('page:loading', true)
         })
       }).get('#dimensions').click()
-      .then(() => {
+
+      cy.then(() => {
         expect(expected).to.be.true
         expect(emit.callCount).to.eq(4)
         expect(emit.getCall(3)).to.be.calledWith('page:loading', false)
@@ -333,7 +336,8 @@ describe('src/cy/commands/navigation', () => {
           expect(this.lastLog.get('snapshots')).to.have.length(0)
         })
       }).get('#dimensions').click()
-      .then(function () {
+
+      cy.then(function () {
         expect(expected).to.be.true
         expect(this.lastLog.get('state')).to.eq('passed')
         expect(this.lastLog.get('message')).to.eq('--page loaded--')
@@ -361,6 +365,7 @@ describe('src/cy/commands/navigation', () => {
           expect(this.lastLog.get('snapshots')).to.have.length(0)
         })
 
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- checks the stale element click yields
         cy
         .get('form#click-me')
         .find('input[type=submit]')

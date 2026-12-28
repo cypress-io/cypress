@@ -19,7 +19,7 @@
     "build-assets": "tsx ./scripts/build.ts && tsx ./scripts/ico.ts",
     "build-prod": "yarn build",
     "check-ts": "tsc -p tsconfig.cjs.json --noEmit",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "yarn test-unit",
     "test-unit": "vitest run"
   },
@@ -31,7 +31,7 @@
     "@packages/vitest-setup": "0.0.0-development",
     "@types/mocha": "^8.0.3",
     "@types/to-ico": "^1.1.3",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "fs-extra": "9.1.0",
     "jiti": "^2.4.2",
     "to-ico": "^1.1.5",

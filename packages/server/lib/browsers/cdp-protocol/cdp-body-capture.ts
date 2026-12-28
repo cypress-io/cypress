@@ -3,6 +3,7 @@ import debugModule from 'debug'
 import { PassThrough } from 'stream'
 import type { Readable } from 'stream'
 import type { ICriClient } from './cri-client'
+import { errorMessage } from '../../util/error_message'
 
 const debug = debugModule('cypress:server:browsers:cdp-body-capture')
 
@@ -88,7 +89,7 @@ export class CdpBodyCapture {
     try {
       const sent = this.client.send('Network.streamResourceContent', {
         requestId: networkId,
-      }, sessionId) as Promise<Protocol.Network.StreamResourceContentResponse>
+      }, sessionId)
 
       // a send that settles after the race is over has no reader; swallow a
       // late rejection so it can't surface as an unhandled rejection
@@ -130,7 +131,7 @@ export class CdpBodyCapture {
 
       return stream
     } catch (err) {
-      debug('failed to arm body capture for %s: %s', key, (err as Error).message)
+      debug('failed to arm body capture for %s: %s', key, errorMessage(err))
 
       // The caller treats undefined as uncaptured, so an entry left behind
       // would absorb chunks with no owner — but only tear down the entry THIS

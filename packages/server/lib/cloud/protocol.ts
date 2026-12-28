@@ -216,7 +216,9 @@ export class ProtocolManager implements ProtocolManagerShape {
 
     const db = Database(dbPath, {
       nativeBinding: path.join(path.dirname(require.resolve('better-sqlite3/package.json')), 'build', 'Release', 'better_sqlite3.node'),
-      verbose: debugVerbose,
+      // debugVerbose is a function even while its namespace is disabled, and
+      // better-sqlite3 builds every statement's expanded SQL for any logger
+      verbose: debugVerbose.enabled ? debugVerbose : undefined,
     })
 
     this._db = db

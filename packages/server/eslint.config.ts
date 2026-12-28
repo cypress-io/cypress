@@ -1,4 +1,4 @@
-import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, noTypeAssertionsConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
 import globals from 'globals'
 
 export default [
@@ -25,6 +25,7 @@ export default [
     },
   },
   noFloatingPromisesConfig(['lib/**/*.ts']),
+  noTypeAssertionsConfig(['lib/browsers/**']),
   {
     ignores: [
       'test/support/fixtures/server/**/*',

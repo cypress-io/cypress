@@ -1,5 +1,3 @@
-/* global chrome, window */
-
 // this content script has access to the DOM, but is otherwise isolated from
 // the page running Cypress, so we have to use postMessage to communicate. it
 // also doesn't have direct access to the extension API, so we use the

@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
+import type { Protocol } from 'devtools-protocol'
 import type { ProtocolManagerShape } from '@packages/types'
 import { REPORTER_FRAME_NAME, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER, SPEC_FRAME_NAME_IDENTIFIER, SPEC_BRIDGE_FRAME_NAME_IDENTIFIER } from '@packages/types'
 import { CdpAutomation } from '../../../lib/browsers/cdp-protocol/cdp_automation'
@@ -107,6 +108,19 @@ const createStub = (defaultImpl?: Impl): Stub => {
   }
 
   return Object.assign(stub, { withArgs })
+}
+
+const createFrame = (frame: Pick<Protocol.Page.Frame, 'id' | 'name' | 'url'>): Protocol.Page.Frame => {
+  return {
+    loaderId: '1347F4E3F334629CB28C64CB07E987E7',
+    domainAndRegistry: '',
+    securityOrigin: 'http://localhost:3500',
+    mimeType: 'text/html',
+    secureContextType: 'SecureLocalhost',
+    crossOriginIsolatedContextType: 'NotIsolated',
+    gatedAPIFeatures: [],
+    ...frame,
+  }
 }
 
 describe('lib/browsers/cdp_automation', () => {
@@ -1493,40 +1507,6 @@ describe('lib/browsers/cdp_automation', () => {
         expect(automation.push).not.toHaveBeenCalled()
       })
 
-      it('leaves the runner\'s dialog without a frame id when it saw the top frame before the runner loaded', async () => {
-        const send = createStub()
-
-        send.withArgs('Page.getFrameTree').resolves({ frameTree: { frame: { id: 'top', url: 'about:blank' }, childFrames: [] } })
-        send.withArgs('Page.handleJavaScriptDialog').resolves()
-
-        const on = createStub()
-
-        await CdpAutomation.create(send, on, vi.fn(), vi.fn(), automation)
-
-        on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
-
-        await flush()
-
-        expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
-      })
-
-      it('tells the runner\'s dialog by its url when it doesn\'t know the top frame', async () => {
-        const send = createStub()
-
-        send.withArgs('Page.getFrameTree').rejects(new Error('Target closed'))
-        send.withArgs('Page.handleJavaScriptDialog').resolves()
-
-        const on = createStub()
-
-        await CdpAutomation.create(send, on, vi.fn(), vi.fn(), automation)
-
-        on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: 'top', type: 'beforeunload' })
-
-        await flush()
-
-        expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
-      })
-
       describe('when the frame tree lookup at attach failed', () => {
         let send: ReturnType<typeof createStub>
         let on: ReturnType<typeof createStub>
@@ -1542,27 +1522,38 @@ describe('lib/browsers/cdp_automation', () => {
 
           // Safe because _listenForFrameTreeChanges only subscribes with the client's `on` and calls its `send`
           automationWithoutTopFrame._listenForFrameTreeChanges({ on, send } as any)
-          on.withArgs('Page.frameNavigated').yield({ frame: { id: 'top', url: 'http://localhost:3500/__/' } })
         })
 
-        // Firebase Auth serves its sign-in handler under the same path as Cypress's runner
-        it('knows the top frame from the runner page\'s navigation, so an AUT page under `/__/` is accepted', async () => {
-          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: 'aut', type: 'beforeunload' })
+        it('knows the top frame from the runner page\'s navigation', async () => {
+          on.withArgs('Page.frameNavigated').yield({ frame: { id: 'top', url: 'http://localhost:3500/__/' } })
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: 'top', type: 'beforeunload' })
+
+          await flush()
+
+          expectNotCalledWith(send, 'Page.handleJavaScriptDialog')
+        })
+
+        it('accepts a dialog while it doesn\'t know the top frame, rather than leave the app\'s dialog open', async () => {
+          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, frameId: 'aut', type: 'beforeunload' })
 
           await flush()
 
           expectCalledWith(send, 'Page.handleJavaScriptDialog', { accept: true })
         })
+      })
 
-        it('tells an AUT page under `/__/` from the runner\'s page when the dialog has no frame id', async () => {
-          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
-          on.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'https://app.example.com/__/auth/handler', frameId: undefined, type: 'beforeunload' })
+      it('accepts a dialog without a frame id, rather than leave the app\'s dialog open', async () => {
+        // @ts-expect-error - _getAutFrame is private, and looks up the frame tree
+        await cdpAutomation._getAutFrame()
 
-          await flush()
+        const url = 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts'
 
-          expect(send.withArgs('Page.handleJavaScriptDialog').calls).toHaveLength(1)
-          expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: 'https://app.example.com/__/auth/handler' })
-        })
+        onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url, frameId: undefined, type: 'beforeunload' })
+
+        await flush()
+
+        expectCalledWith(sendDebuggerCommand, 'Page.handleJavaScriptDialog', { accept: true })
+        expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url })
       })
 
       it('only reports a dialog the browser accepts itself', async () => {
@@ -1573,16 +1564,6 @@ describe('lib/browsers/cdp_automation', () => {
         await flush()
 
         expectNotCalledWith(sendDebuggerCommand, 'Page.handleJavaScriptDialog')
-        expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: dialog.url })
-      })
-
-      it('tells the runner\'s dialog by its url when the event has no frame id', async () => {
-        onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, url: 'http://localhost:3500/__/#/specs/runner?file=cypress/e2e/editor.cy.ts', frameId: undefined, type: 'beforeunload' })
-        onFn.withArgs('Page.javascriptDialogOpening').yield({ ...dialog, frameId: undefined, type: 'beforeunload' })
-
-        await flush()
-
-        expect(sendDebuggerCommand.withArgs('Page.handleJavaScriptDialog').calls).toHaveLength(1)
         expectCalledWith(automation.push, 'beforeunload:dialog:accepted', { message: '', url: dialog.url })
       })
 
@@ -1626,14 +1607,14 @@ describe('lib/browsers/cdp_automation', () => {
       it('matches the top-level AUT child frame', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut-outer',
                 name: 'Your project: foobar',
                 url: 'http://localhost:3500/',
-              },
+              }),
             },
           ],
         }
@@ -1647,21 +1628,21 @@ describe('lib/browsers/cdp_automation', () => {
 
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut-outer',
                 name: 'Your project: outer',
                 url: 'http://localhost:3000/__/',
-              },
+              }),
               childFrames: [
                 {
-                  frame: {
+                  frame: createFrame({
                     id: 'aut-inner',
                     name: 'Your project: inner',
                     url: 'http://localhost:3500/',
-                  },
+                  }),
                 },
               ],
             },
@@ -1675,21 +1656,21 @@ describe('lib/browsers/cdp_automation', () => {
       it('keeps matching the AUT frame after the AUT overwrites window.name', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'reporter',
                 name: REPORTER_FRAME_NAME,
                 url: 'about:blank',
-              },
+              }),
             },
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut',
                 name: 'Your project: foobar',
                 url: 'about:blank',
-              },
+              }),
             },
           ],
         }
@@ -1698,21 +1679,21 @@ describe('lib/browsers/cdp_automation', () => {
 
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'reporter',
                 name: REPORTER_FRAME_NAME,
                 url: 'about:blank',
-              },
+              }),
             },
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut',
                 name: 'application-window-123',
                 url: 'http://localhost:3500/',
-              },
+              }),
             },
           ],
         }
@@ -1724,14 +1705,14 @@ describe('lib/browsers/cdp_automation', () => {
       it('stops matching the remembered AUT frame once it detaches', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut',
                 name: 'Your project: foobar',
                 url: 'about:blank',
-              },
+              }),
             },
           ],
         }
@@ -1740,7 +1721,7 @@ describe('lib/browsers/cdp_automation', () => {
 
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [],
         }
 
@@ -1752,14 +1733,14 @@ describe('lib/browsers/cdp_automation', () => {
       it('notifies subscribers with the committed URL for AUT frame navigations only', async () => {
         // @ts-expect-error - private cache used by _isAUTFrame
         cdpAutomation.frameTree = {
-          frame: { id: 'root', url: 'about:blank' },
+          frame: createFrame({ id: 'root', url: 'about:blank' }),
           childFrames: [
             {
-              frame: {
+              frame: createFrame({
                 id: 'aut-outer',
                 name: 'Your project: foobar',
                 url: 'http://localhost:3500/',
-              },
+              }),
             },
           ],
         }

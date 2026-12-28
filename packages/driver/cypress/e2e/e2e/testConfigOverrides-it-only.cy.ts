@@ -22,7 +22,7 @@ describe('second should not run', () => {
 })
 
 describe('correctly applies overrides when valid configuration', { retries: 1 }, () => {
-  // eslint-disable-next-line mocha/no-exclusive-tests
+  // eslint-disable-next-line mocha/no-exclusive-tests -- the spec tests `it.only` with config overrides
   it.only('for it.only', { baseUrl: null }, () => {
     const config = Cypress.config() as ConfigWithTestOverrideInternals
 

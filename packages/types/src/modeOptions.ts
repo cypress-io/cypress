@@ -26,6 +26,9 @@ export interface RunModeOptions extends CommonModeOptions {
   tag?: (string)[] | null
   isBrowserGivenByCli: boolean
   posixExitCodes?: boolean | null
+  workers?: number | null
+  workerIndex?: number | null
+  shard?: string | null
 }
 
 export type TestingType = 'e2e' | 'component'

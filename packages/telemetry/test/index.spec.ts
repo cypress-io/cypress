@@ -479,7 +479,7 @@ describe('setRootContext', () => {
     expect(rootSpanId(tel)).toEqual('4ad8bd26672a01b1')
   })
 
-  it('sets root context', () => {
+  it('keeps the current root context when given no context', () => {
     const exporter = new OTLPTraceExporterCloud()
 
     const tel = new Telemetry({

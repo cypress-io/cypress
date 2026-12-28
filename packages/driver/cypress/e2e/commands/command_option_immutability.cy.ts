@@ -37,6 +37,7 @@ describe('command log', () => {
   describe('All commands preserve options properly', () => {
     describe('A-E', () => {
       testOptions('blur', { force: false }, 2, (options) => {
+        // eslint-disable-next-line cypress/unsafe-to-chain-command -- blur runs on the element focus yields, so its log stays at the order checked
         cy.get('#a').focus().blur(options)
       })
 
@@ -113,7 +114,8 @@ describe('command log', () => {
       })
 
       testOptions('focused', { timeout: 2500 }, 2, (options) => {
-        cy.get('#a').focus().focused(options)
+        cy.get('#a').focus()
+        cy.focused(options)
       })
 
       testOptions('get', { withinSubject: document.forms[0] }, 0, (options) => {
@@ -126,6 +128,10 @@ describe('command log', () => {
 
       testOptions('getByText', { timeout: 1131, exact: false }, 0, (options) => {
         cy.getByText('button', options)
+      })
+
+      testOptions('getByLabelText', { timeout: 1132, exact: false }, 0, (options) => {
+        cy.getByLabelText('Full name', options).should('not.exist')
       })
 
       testOptions('getCookie', { timeout: 1800 }, 0, (options) => {

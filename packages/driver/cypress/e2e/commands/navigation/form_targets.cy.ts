@@ -37,9 +37,9 @@ describe('src/cy/commands/navigation', () => {
           event = e.originalEvent
         })
 
-        cy
-        .get('#click-me').find('input[type=submit]').click()
-        .then(function () {
+        cy.get('#click-me').find('input[type=submit]').click()
+
+        cy.then(function () {
           assertLogLength(this.logs, 1)
 
           expect(this.logs[0].get('message')).to.eq(
@@ -116,13 +116,11 @@ describe('src/cy/commands/navigation', () => {
           })
 
           it('maintains behavior when target=_blank,invalid', () => {
-            cy.get(`${el}.inline_blank`).click().then(() => {
-              cy.url().should('not.include', 'dom.html')
-            })
+            cy.get(`${el}.inline_blank`).click()
+            cy.url().should('not.include', 'dom.html')
 
-            cy.get(`${el}.inline_invalid`).click().then(() => {
-              cy.url().should('not.include', 'dom.html')
-            })
+            cy.get(`${el}.inline_invalid`).click()
+            cy.url().should('not.include', 'dom.html')
           })
         })
       }

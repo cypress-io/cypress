@@ -23,7 +23,7 @@ yarn workspace @packages/socket check-ts
   - `cdp-socket.ts` — CDP (Chrome DevTools Protocol) socket implementation
   - `socket-broadcaster.ts` — Broadcasts events to multiple connected sockets
 - `lib/client/` — Client-side socket implementations
-  - `index.ts` — Browser-compatible socket client
+  - `index.ts` — Client entry point; the Socket.IO client itself is in `browser.ts`
   - `cdp-browser.ts` — CDP client for browser contexts
 - `lib/utils.ts` — Shared utility functions
 
@@ -36,9 +36,7 @@ yarn workspace @packages/socket check-ts
 
 **Integration Points**
 
-- Used by `@packages/server` for all WebSocket communication with the browser.
-- Used by `@packages/proxy` for real-time signaling.
-- Used by `@packages/driver` (browser side) to communicate with the server.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/socket'` outside this package.
 
 **Auto-Generated Files**
 

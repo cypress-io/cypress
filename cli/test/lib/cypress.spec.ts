@@ -255,6 +255,12 @@ describe('cypress', function () {
         })
       })
 
+      it('casts --workers to a number without dropping a fraction or a typo the server should reject', async () => {
+        expect(await cypress.cli.parseRunArguments('cypress run --workers 3'.split(' '))).toEqual({ workers: 3 })
+        expect(await cypress.cli.parseRunArguments('cypress run --workers 2.5'.split(' '))).toEqual({ workers: 2.5 })
+        expect(await cypress.cli.parseRunArguments('cypress run --workers four'.split(' '))).toEqual({ workers: 'four' })
+      })
+
       it('coerces --record and --dev', async () => {
         const args = 'cypress run --record false --dev true'.split(' ')
         const options = await cypress.cli.parseRunArguments(args)

@@ -1,7 +1,7 @@
 // The server appends `({ ...options })` to this file's text, so the arrow
 // function must stay parenthesized: without the parens, the appended call
 // becomes a separate statement and the function never runs.
-// eslint-disable-next-line @typescript-eslint/no-unused-expressions, @stylistic/no-extra-parens
+// eslint-disable-next-line @typescript-eslint/no-unused-expressions, @stylistic/no-extra-parens -- see above
 (({ browserFamily, isSpecBridge, key, namespace, scripts, url, win = window, documentDomainContext }) => {
   /**
    * This file is read as a string in the server and injected into the spec
