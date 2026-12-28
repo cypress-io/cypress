@@ -133,7 +133,12 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         preventMousedown($input[0])
 
         cy.on('fail', (err) => {
-          expect(this.logs.length).eq(2)
+          const { lastLog } = this
+
+          assertLogLength(this.logs, 2)
+          expect(lastLog.get('name')).to.eq('type')
+          expect(lastLog.get('state')).to.eq('failed')
+          expect(lastLog.get('error')).to.eq(err)
           expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
           expect(err.message).to.include('> `<input id="full-name">`')
           expect(err.message).to.include('when your application calls `preventDefault()` on the `mousedown` event')
@@ -161,6 +166,62 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         })
 
         cy.get('select[name="foods"]').type('Ramen')
+      })
+
+      _.each([
+        { html: '<textarea id="shipping-notes"></textarea>', chars: 'Leave at the front desk' },
+        { html: '<input id="contact-email" type="email" />', chars: 'jane.doe@example.com' },
+        { html: '<input id="party-size" type="number" />', chars: '4' },
+        { html: '<input id="delivery-date" type="date" />', chars: '2026-12-28' },
+        { html: '<input id="account-password" type="password" />', chars: 'c0rrect-h0rse-battery' },
+      ], ({ html, chars }) => {
+        it(`throws a focus error for ${html} whose mousedown is prevented`, function (done) {
+          const $el = cy.$$(html).prependTo(cy.$$('body'))
+
+          preventMousedown($el[0])
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+            expect(err.message).not.to.include('targeted a disabled element')
+
+            done()
+          })
+
+          cy.get(`#${$el.attr('id')}`).type(chars)
+        })
+      })
+
+      it('throws a focus error for an element with a tabindex whose mousedown is prevented', function (done) {
+        const $combobox = cy.$$('<div id="size-picker" role="combobox" tabindex="0">Choose a size</div>').prependTo(cy.$$('body'))
+
+        preventMousedown($combobox[0])
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
+
+          done()
+        })
+
+        cy.get('#size-picker').type('{downarrow}')
+      })
+
+      it('throws a focus error for an input inside a shadow root whose mousedown is prevented', function (done) {
+        const host = cy.$$('<div id="address-form"></div>').prependTo(cy.$$('body'))[0]
+        const input = host.ownerDocument.createElement('input')
+
+        input.id = 'postal-code'
+        host.attachShadow({ mode: 'open' }).appendChild(input)
+        preventMousedown(input)
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).to.include('<input id="postal-code">')
+
+          done()
+        })
+
+        cy.get('#address-form').shadow().find('#postal-code').type('94107')
       })
 
       it('throws a focus error for a contenteditable element whose mousedown is prevented', function (done) {
