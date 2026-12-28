@@ -11,7 +11,6 @@ const passThroughProps = [
   'document',
   'inspect',
   'isSinonProxy',
-  '_spreadArray',
   'selector',
 ]
 
