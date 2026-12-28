@@ -41,6 +41,7 @@ import { create as createSnapshots } from '../cy/snapshots'
 import { $Command } from './command'
 import { CommandQueue } from './command_queue'
 import { initVideoRecorder } from '../cy/video-recorder'
+import { activateAut, activateAutLoadedEarly, deferActivationOfLoadedAut } from '../cy/user-activation'
 import { TestConfigOverride } from '../cy/testConfigOverrides'
 import type { IOverrides } from '../cy/overrides'
 import { create as createOverrides } from '../cy/overrides'
@@ -166,6 +167,16 @@ type ICySnapshots = Omit<
   'onCssModified' | 'onBeforeWindowLoad' | 'createSnapshot'
 >
 
+// `begun` settles once the AUT document begins unloading
+const createUnloadSignal = () => {
+  let begin = () => {}
+  const begun = new Promise<void>((resolve) => {
+    begin = resolve
+  })
+
+  return { begun, begin }
+}
+
 // How many times each runnable has started. Hooks are reused across tests and retries,
 // so this tells a completion from an earlier run apart from one for the current run.
 const runnableRuns = new WeakMap<object, number>()
@@ -236,6 +247,11 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   interceptBlur: ReturnType<typeof createFocused>['interceptBlur']
 
   private testConfigOverride: TestConfigOverride
+  private autActivation: { document: Document, activating: PromiseLike<void> } | undefined
+  private autLoadsHandled = 0
+  private autLoadSettled = 0
+  private deferredUnloadTimer: ReturnType<typeof setTimeout> | undefined = undefined
+  private autUnload = createUnloadSignal()
   private commandFns: Record<string, (...args: any[]) => any> = {}
   private queryFns: Record<string, (...args: any[]) => any> = {}
 
@@ -389,6 +405,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     // clears out any extra tabs/windows between tests
     Cypress.on('test:before:run:async', () => {
       return Cypress.backend('close:extra:targets')
+    })
+
+    Cypress.on('test:before:run:async', () => {
+      return activateAutLoadedEarly(Cypress, this.state('window'))
     })
 
     if (!Cypress.isCrossOriginSpecBridge) {
@@ -617,6 +637,13 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
           this.urlNavigationEvent('load')
         }
 
+        const load = ++this.autLoadsHandled
+        const unload = this.autUnload
+
+        // before window:load, so its handlers and the next command see an activated
+        // page, unless the page begins unloading first and no longer needs it
+        await Promise.race([this.finishActivatingAut(autWindow), unload.begun])
+
         // stability is signalled after the window:load event to give event
         // listeners time to be invoked prior to moving on, but not if
         // there is a cross-origin error and the cy.origin API is
@@ -650,9 +677,29 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
           throw err
         } finally {
-          // the next page's load ends the navigation
-          if (loadStatus !== 'navigatedAway') {
+          // A page that redirects as soon as it loads, such as with
+          // `<meta http-equiv="refresh" content="0">`, begins unloading before
+          // this load is signalled. Its beforeunload found the page still
+          // unstable and signalled nothing, so it's signalled in a task of its
+          // own, as the browser would have, once the command waiting on this load
+          // has moved on. Otherwise that command would take the redirect as its
+          // own and leave it out of the Command Log. A later page that has already
+          // settled stability, such as one a cross-origin page navigated to while
+          // it waited, is left alone, as is a page that left while its load
+          // handlers ran, whose next page's load ends the navigation.
+          if (loadStatus !== 'navigatedAway' && this.autLoadSettled < load) {
+            this.autLoadSettled = load
             this.isStable(true, 'load')
+
+            if (this.autUnload !== unload) {
+              this.deferredUnloadTimer = setTimeout(() => {
+                this.deferredUnloadTimer = undefined
+
+                if (this.autLoadSettled === load) {
+                  this.isStable(false, 'beforeunload')
+                }
+              })
+            }
           }
         }
       } catch (err: any) {
@@ -712,6 +759,10 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
   // reset is called before each test
   reset (test) {
     try {
+      // a redirect from the last test's page isn't the next test's to wait for
+      clearTimeout(this.deferredUnloadTimer)
+      this.deferredUnloadTimer = undefined
+
       const s = this.state()
 
       const backup = {
@@ -970,6 +1021,44 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
     this.overrides.wrapNativeMethods(contentWindow)
 
     this.onBeforeWindowLoad()
+
+    // Started as the document begins to load, so the activation has usually
+    // finished by the time the load handler waits on it. A component testing
+    // spec's page is left to the load handler, since no test's `userActivation`
+    // may apply yet, and a spec bridge's cross-origin AUT to the primary origin's.
+    if (this.Cypress.testingType !== 'component' && !this.Cypress.isCrossOriginSpecBridge) {
+      this.autActivation = { document: contentWindow.document, activating: activateAut(this.Cypress, contentWindow) }
+    }
+  }
+
+  // Waits for the activation started when `autWindow`'s document began to load. A
+  // document Cypress didn't see begin to load is activated now, and a cross-origin
+  // one without waiting. A component testing page that loads before a test starts,
+  // or while a test has `userActivation` off, is activated once a test that wants it
+  // starts.
+  private async finishActivatingAut (autWindow: Window) {
+    if (this.Cypress.testingType === 'component' && (!this.state('runnable') || !this.Cypress.config('userActivation'))) {
+      return deferActivationOfLoadedAut(this.Cypress, autWindow)
+    }
+
+    const activation = this.autActivation
+
+    this.autActivation = undefined
+
+    let isSameDocument: boolean
+
+    try {
+      isSameDocument = autWindow.document === activation?.document
+    } catch {
+      // A cross-origin AUT can't be read from here, so nothing tells Cypress when it
+      // begins unloading. Its load isn't held up on its activation, since a redirect
+      // could load the next page first.
+      activateAut(this.Cypress, autWindow).catch(_.noop)
+
+      return
+    }
+
+    await (isSameDocument && activation ? activation.activating : activateAut(this.Cypress, autWindow))
   }
 
   onUncaughtException ({ handlerType, frameType, err, promise }) {
@@ -1236,6 +1325,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
       },
       onLoad: () => { },
       onBeforeUnload: (e) => {
+        this.autUnload.begin()
+        this.autUnload = createUnloadSignal()
         this.isStable(false, 'beforeunload')
 
         this.Cookies.setInitial()

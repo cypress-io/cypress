@@ -1229,6 +1229,7 @@ cy
     responseTimeout: 6000,
     scrollBehavior: 'center',
     taskTimeout: 6000,
+    userActivation: false,
     testTimeout: 30000,
     viewportHeight: 200,
     viewportWidth: 200,
