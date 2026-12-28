@@ -934,6 +934,48 @@ export class BrowserCriClient {
   }
 
   /**
+   * With a launch arg such as `--incognito` or `--inprivate`, the browser opens its
+   * first tab in a private browser context, but `Target.createTarget` opens tabs in
+   * the default one unless it's given a context.
+   *
+   * CDP can't open a tab in the context the browser made at launch ("Failed to find
+   * browser context"), only in contexts made with `Target.createBrowserContext`. So
+   * the first call creates one, and later calls find and reuse it.
+   * @see https://github.com/cypress-io/cypress/issues/29782
+   *
+   * @param targetId the tab whose private mode has to be kept
+   * @returns the context to open the next tab in, or undefined for the default context
+   */
+  private async _getPrivateBrowserContextId (targetId: string): Promise<string | undefined> {
+    try {
+      const [{ targetInfo }, { browserContextIds, defaultBrowserContextId }] = await Promise.all([
+        this.browserClient.send('Target.getTargetInfo', { targetId }),
+        this.browserClient.send('Target.getBrowserContexts'),
+      ])
+
+      // older browsers don't report the default context, so there's nothing to compare with
+      if (!defaultBrowserContextId || !targetInfo.browserContextId || targetInfo.browserContextId === defaultBrowserContextId) {
+        return undefined
+      }
+
+      if (browserContextIds.includes(targetInfo.browserContextId)) {
+        return targetInfo.browserContextId
+      }
+
+      const { browserContextId } = await this.browserClient.send('Target.createBrowserContext')
+
+      debug('created private browser context %s', browserContextId)
+
+      return browserContextId
+    } catch (error) {
+      // the tab may already be gone, which must not prevent the next spec from running
+      debug('error getting the private browser context of %s: %o', targetId, error)
+
+      return undefined
+    }
+  }
+
+  /**
    * Resets the browser's targets optionally keeping a tab open
    *
    * @param shouldKeepTabOpen whether or not to keep the tab open
@@ -965,7 +1007,9 @@ export class BrowserCriClient {
 
     // If we are keeping a tab open, we need to first launch a new default tab prior to closing the existing one
     if (shouldKeepTabOpen) {
-      target = await this.browserClient.send('Target.createTarget', { url: 'about:blank' })
+      const browserContextId = await this._getPrivateBrowserContextId(this.currentlyAttachedTarget.targetId)
+
+      target = await this.browserClient.send('Target.createTarget', { url: 'about:blank', ...(browserContextId && { browserContextId }) })
     }
 
     debug('currently attached targets', this.currentlyAttachedTarget.targetId, this.currentlyAttachedTarget.closed)
