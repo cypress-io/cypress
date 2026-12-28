@@ -301,26 +301,31 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              // Actionability only checks the element's own `disabled` property,
-              // so an input inside a disabled <fieldset> gets this far. Match
-              // `:disabled` rather than any disabled ancestor: an input in the
-              // fieldset's first <legend> stays enabled.
-              if ($elToClick.is(':disabled')) {
-                const $disabledFieldset = $elToClick.closest('fieldset[disabled]')
+              const el = $elToClick[0]
 
-                if ($disabledFieldset.length) {
-                  $errUtils.throwErrByPath('type.in_disabled_fieldset', {
+              if (el.matches(':disabled')) {
+                // Actionability rejects an element that is already `disabled`,
+                // so the app set it during the click, for example in a
+                // `mousedown` handler.
+                if (el.hasAttribute('disabled')) {
+                  $errUtils.throwErrByPath('dom.disabled', {
                     onFail,
-                    args: { node, fieldset: $dom.stringify($disabledFieldset, 'short') },
+                    args: { cmd: 'type', node },
                   })
                 }
 
-                // Usually the app set `disabled` on the element after the
-                // actionability checks passed, for example in a `mousedown` handler.
-                $errUtils.throwErrByPath('dom.disabled', {
-                  onFail,
-                  args: { cmd: 'type', node },
-                })
+                // Actionability doesn't check ancestors, so an input inside a
+                // disabled <fieldset> gets this far. Checking `:disabled` first
+                // keeps an input in the fieldset's first <legend>, which stays
+                // enabled, out of this error.
+                const disabledFieldset = el.closest('fieldset[disabled]')
+
+                if (disabledFieldset) {
+                  $errUtils.throwErrByPath('type.in_disabled_fieldset', {
+                    onFail,
+                    args: { node, fieldset: $dom.stringify(disabledFieldset, 'short') },
+                  })
+                }
               }
 
               if (!$elements.isFocusable($elToClick) && !$elements.isContentEditable($elToClick[0])) {
