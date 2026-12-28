@@ -24,11 +24,13 @@ export default (Commands, Cypress, cy) => {
 
   _.each(TRAVERSALS, (traversal) => {
     Commands.addQuery(traversal, function traversalFn (arg1, arg2, userOptions: TraversalOptions = {}) {
-      if (_.isObject(arg1) && !_.isFunction(arg1)) {
+      // A DOM element or jQuery object is also an object, but it is a stopping
+      // point or filter, not options: `.nextUntil($el, '.filter', options)`
+      if (_.isPlainObject(arg1)) {
         userOptions = arg1
       }
 
-      if (_.isObject(arg2) && !_.isFunction(arg2)) {
+      if (_.isPlainObject(arg2)) {
         userOptions = arg2
       }
 
