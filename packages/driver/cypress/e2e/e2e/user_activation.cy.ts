@@ -192,9 +192,8 @@ describe('user activation', { browser: '!webkit' }, () => {
         return win.navigator.userActivation.isActive
       })
 
-      // an earlier click activated the page, but too long ago to last through the handler
       cy.get('#text').click()
-      // eslint-disable-next-line cypress/no-unnecessary-waiting
+      // eslint-disable-next-line cypress/no-unnecessary-waiting -- the click activated the page, but too long ago to last through the handler
       cy.wait(3000)
 
       cy.get('#button').click()
@@ -293,10 +292,9 @@ describe('user activation', { browser: '!webkit' }, () => {
       cy.origin('http://www.foobar.com:3500', () => {
         const isActive: boolean[] = []
 
-        // Lets the transient activation from the page load run out, so only the click
-        // can give it. showPicker(), which would use it up sooner, throws in a
-        // cross-origin frame.
-        // eslint-disable-next-line cypress/no-unnecessary-waiting
+        // showPicker(), which would use up the page load's transient activation sooner,
+        // throws in a cross-origin frame.
+        // eslint-disable-next-line cypress/no-unnecessary-waiting -- lets the page load's transient activation run out, so only the click can give it
         cy.wait(5500)
         cy.window().then((win) => {
           win.document.body.addEventListener('click', () => isActive.push(win.navigator.userActivation.isActive))

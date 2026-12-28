@@ -2688,7 +2688,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('activate:aut:frame', {})
+          const returnValue = await onRequest(bidiAutomationInstance)('activate:aut:frame', {})
 
           expect(returnValue).toBeUndefined()
           expectCalledWith(mockWebdriverClient.scriptEvaluate, {
@@ -2707,7 +2707,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('activate:aut:frame', {})).rejects.toThrow('Unable to activate the AUT frame: Error: no such frame')
+          await expect(onRequest(bidiAutomationInstance)('activate:aut:frame', {})).rejects.toThrow('Unable to activate the AUT frame: Error: no such frame')
         })
 
         it('fails gracefully if no AUT context is initialized', async () => {
@@ -2718,7 +2718,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = undefined
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('activate:aut:frame', {})).rejects.toThrow('Cannot activate AUT frame: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('activate:aut:frame', {})).rejects.toThrow('Cannot activate AUT frame: no AUT context initialized')
         })
       })
 
