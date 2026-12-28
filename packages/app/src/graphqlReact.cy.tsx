@@ -47,8 +47,7 @@ const ReactProjectBranchIsland = defineReactIsland(ReactProjectBranch)
 const VueProjectBranch = defineComponent({
   name: 'VueProjectBranch',
   setup () {
-    // A Vue composable in a Vue component's setup, not a React hook
-    // eslint-disable-next-line @eslint-react/rules-of-hooks
+    // eslint-disable-next-line @eslint-react/rules-of-hooks -- a Vue composable in a Vue component's setup, not a React hook
     const query = useVueQuery({ query: GraphqlReact_ProjectBranchDocument })
 
     return () => {
