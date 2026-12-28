@@ -2524,11 +2524,29 @@ export default {
 
         The element typed into was:
 
-          > {{node}}
+          > \`{{node}}\`
 
-        This can happen when your app calls \`preventDefault()\` on the \`mousedown\` event, or otherwise blocks or moves focus, for example with the \`inert\` attribute.
+        This can happen when your application calls \`preventDefault()\` on the \`mousedown\` event, or otherwise blocks or moves focus, for example with the \`inert\` attribute.
 
-        To type into it anyway, call \`.focus()\` before ${cmd('type')}, or pass \`{ force: true }\`.`,
+        To type into the element anyway, do one of the following:
+
+          1. Call \`.focus()\` on the element before ${cmd('type')}.
+          2. Pass \`{ force: true }\` to ${cmd('type')}. This also skips the other actionability checks, such as visibility and the \`disabled\` check.`,
+      docsUrl: 'https://on.cypress.io/type',
+    },
+    in_disabled_fieldset: {
+      message: stripIndent`\
+        ${cmd('type')} failed because the element is inside a \`<fieldset>\` that has the \`disabled\` attribute, so it cannot receive focus.
+
+        The element typed into was:
+
+          > \`{{node}}\`
+
+        The disabled \`<fieldset>\` is:
+
+          > \`{{fieldset}}\`
+
+        Remove the \`disabled\` attribute from the \`<fieldset>\` before typing, or pass \`{ force: true }\` to ${cmd('type')} to skip the actionability checks and type into the element anyway.`,
       docsUrl: 'https://on.cypress.io/type',
     },
     not_actionable_textlike: {

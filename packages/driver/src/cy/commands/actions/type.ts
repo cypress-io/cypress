@@ -304,9 +304,11 @@ export default function (Commands, Cypress, cy, state, config) {
               // Actionability only checks the element's own `disabled` property,
               // so an input inside a disabled <fieldset> gets this far.
               if ($elToClick.is(':disabled')) {
-                $errUtils.throwErrByPath('dom.disabled', {
+                const $disabledFieldset = $elToClick.closest('fieldset[disabled]')
+
+                $errUtils.throwErrByPath('type.in_disabled_fieldset', {
                   onFail,
-                  args: { cmd: 'type', node },
+                  args: { node, fieldset: $dom.stringify($disabledFieldset, 'short') },
                 })
               }
 

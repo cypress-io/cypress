@@ -135,10 +135,11 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.on('fail', (err) => {
           expect(this.logs.length).eq(2)
           expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
-          expect(err.message).to.include('<input id="full-name">')
-          expect(err.message).to.include('when your app calls `preventDefault()` on the `mousedown` event')
-          expect(err.message).to.include('call `.focus()` before `cy.type()`, or pass `{ force: true }`')
-          expect(err.message).not.to.include('disabled')
+          expect(err.message).to.include('> `<input id="full-name">`')
+          expect(err.message).to.include('when your application calls `preventDefault()` on the `mousedown` event')
+          expect(err.message).to.include('1. Call `.focus()` on the element before `cy.type()`.')
+          expect(err.message).to.include('2. Pass `{ force: true }` to `cy.type()`. This also skips the other actionability checks')
+          expect(err.message).not.to.include('targeted a disabled element')
           expect(err.docsUrl).to.eq('https://on.cypress.io/type')
 
           done()
@@ -162,18 +163,41 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('select[name="foods"]').type('Ramen')
       })
 
-      it('throws a disabled error for an input inside a disabled fieldset', function (done) {
-        cy.$$('<fieldset disabled><input id="fieldset-disabled-input" /></fieldset>').prependTo(cy.$$('body'))
+      it('throws a fieldset error for an input inside a disabled fieldset', function (done) {
+        cy.$$('<fieldset id="billing-address" disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because this element is `disabled`:\n')
-          expect(err.message).to.include('<input id="fieldset-disabled-input">')
-          expect(err.docsUrl).to.eq('https://on.cypress.io/element-cannot-be-interacted-with')
+          expect(err.message).to.include('`cy.type()` failed because the element is inside a `<fieldset>` that has the `disabled` attribute, so it cannot receive focus.')
+          expect(err.message).to.include('> `<input id="street-address">`')
+          expect(err.message).to.include('> `<fieldset#billing-address>`')
+          expect(err.message).to.include('Remove the `disabled` attribute from the `<fieldset>` before typing, or pass `{ force: true }`')
+          expect(err.docsUrl).to.eq('https://on.cypress.io/type')
 
           done()
         })
 
-        cy.get('#fieldset-disabled-input').type('Jane Doe')
+        cy.get('#street-address').type('742 Evergreen Terrace')
+      })
+
+      it('types into an input inside a disabled fieldset with { force: true }', () => {
+        cy.$$('<fieldset disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
+
+        cy.get('#street-address').type('742 Evergreen Terrace', { force: true })
+        .should('have.value', '742 Evergreen Terrace')
+      })
+
+      it('throws a focus error, not a fieldset error, for an input in the first legend of a disabled fieldset', function (done) {
+        const $fieldset = cy.$$('<fieldset disabled><legend><input id="legend-input" /></legend></fieldset>').prependTo(cy.$$('body'))
+
+        preventMousedown($fieldset.find('#legend-input')[0])
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+
+          done()
+        })
+
+        cy.get('#legend-input').type('Jane Doe')
       })
     })
 
