@@ -179,6 +179,25 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('#street-address').type('742 Evergreen Terrace')
       })
 
+      it('throws a disabled error for an input the app disables on mousedown', function (done) {
+        const $input = cy.$$('<input id="promo-code" />').prependTo(cy.$$('body'))
+
+        $input[0].addEventListener('mousedown', () => {
+          $input.prop('disabled', true)
+        })
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because this element is `disabled`:\n')
+          expect(err.message).to.include('`<input id="promo-code" disabled="">`')
+          expect(err.message).not.to.include('`<fieldset>`')
+          expect(err.docsUrl).to.eq('https://on.cypress.io/element-cannot-be-interacted-with')
+
+          done()
+        })
+
+        cy.get('#promo-code').type('SAVE20')
+      })
+
       it('types into an input inside a disabled fieldset with { force: true }', () => {
         cy.$$('<fieldset disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
 
@@ -352,8 +371,6 @@ If you want to skip parsing special character sequences and type the text exactl
         })
       })
     })
-
-    it('throws when type is canceled by preventingDefault mousedown')
 
     it('throws when element animation exceeds timeout', (done) => {
       // force the animation calculation to think we moving at a huge distance ;-)

@@ -308,9 +308,18 @@ export default function (Commands, Cypress, cy, state, config) {
               if ($elToClick.is(':disabled')) {
                 const $disabledFieldset = $elToClick.closest('fieldset[disabled]')
 
-                $errUtils.throwErrByPath('type.in_disabled_fieldset', {
+                if ($disabledFieldset.length) {
+                  $errUtils.throwErrByPath('type.in_disabled_fieldset', {
+                    onFail,
+                    args: { node, fieldset: $dom.stringify($disabledFieldset, 'short') },
+                  })
+                }
+
+                // The app disabled the element itself after the actionability
+                // checks passed, for example in a `mousedown` handler.
+                $errUtils.throwErrByPath('dom.disabled', {
                   onFail,
-                  args: { node, fieldset: $dom.stringify($disabledFieldset, 'short') },
+                  args: { cmd: 'type', node },
                 })
               }
 
