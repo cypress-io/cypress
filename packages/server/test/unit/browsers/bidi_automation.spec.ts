@@ -251,7 +251,7 @@ describe('lib/browsers/bidi_automation', () => {
       describe('userPromptOpened', () => {
         // Follows the event's format only, not captured from Firefox: the handler
         // passes `message` on unchanged, whatever it says.
-        const prompt = { context: 'top', message: 'This page is asking you to confirm that you want to leave', userContext: 'default' }
+        const prompt = { context: 'aut', message: 'This page is asking you to confirm that you want to leave', userContext: 'default' }
         let bidiAutomationInstance: BidiAutomation
 
         beforeEach(() => {
@@ -259,6 +259,8 @@ describe('lib/browsers/bidi_automation', () => {
           mockWebdriverClient.browsingContextHandleUserPrompt = vi.fn().mockResolvedValue(undefined)
           bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
           bidiAutomationInstance.setTopLevelContextId('top')
+          // @ts-expect-error - autContextId is private
+          bidiAutomationInstance.autContextId = 'aut'
         })
 
         it('reports a beforeunload prompt that the session already accepts', async () => {
@@ -275,13 +277,13 @@ describe('lib/browsers/bidi_automation', () => {
 
           await flushPromises()
 
-          expectCalledWith(mockWebdriverClient.browsingContextHandleUserPrompt, { context: 'top', accept: true })
+          expectCalledWith(mockWebdriverClient.browsingContextHandleUserPrompt, { context: 'aut', accept: true })
           expectCalledWith(mockAutomationClient.push, 'beforeunload:dialog:accepted', { message: prompt.message, url: '' })
         })
 
         it('reports the prompt with the url of the AUT page that asked', async () => {
-          // @ts-expect-error - autDocumentUrl is private
-          bidiAutomationInstance.autDocumentUrl = 'http://localhost:3500/editor'
+          // @ts-expect-error - documentUrls is private
+          bidiAutomationInstance.documentUrls.set('aut', 'http://localhost:3500/editor')
 
           mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'beforeunload', handler: 'accept' })
 
@@ -291,14 +293,14 @@ describe('lib/browsers/bidi_automation', () => {
         })
 
         it('reports the prompt with the url of the page that asked, not the page accepting it navigates to', async () => {
-          // @ts-expect-error - autDocumentUrl is private
-          bidiAutomationInstance.autDocumentUrl = 'http://localhost:3500/editor'
+          // @ts-expect-error - documentUrls is private
+          bidiAutomationInstance.documentUrls.set('aut', 'http://localhost:3500/editor')
 
           // accepting lets the navigation go ahead, so the next page is requested before the accept answers
           mockWebdriverClient.browsingContextHandleUserPrompt = vi.fn(async () => {
             await Promise.resolve()
-            // @ts-expect-error - autDocumentUrl is private
-            bidiAutomationInstance.autDocumentUrl = 'http://localhost:3500/dashboard'
+            // @ts-expect-error - documentUrls is private
+            bidiAutomationInstance.documentUrls.set('aut', 'http://localhost:3500/dashboard')
 
             return {}
           })
@@ -313,6 +315,15 @@ describe('lib/browsers/bidi_automation', () => {
 
         it('leaves other prompts alone without the experimental driver, though it subscribes to them', async () => {
           mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'alert', handler: 'ignore' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expect(mockAutomationClient.push).not.toHaveBeenCalled()
+        })
+
+        it('leaves a prompt from the runner\'s own page alone', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, context: 'top', type: 'beforeunload', handler: 'accept' })
 
           await flushPromises()
 
@@ -570,11 +581,9 @@ describe('lib/browsers/bidi_automation', () => {
           }
         })
 
-        it('remembers the url of the AUT page it last requested, for reporting its beforeunload prompts', async () => {
+        // a frame's first document can be requested before Cypress identifies it as the AUT
+        it('remembers the url of each frame\'s last document, for reporting its beforeunload prompts', async () => {
           const bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
-
-          // @ts-expect-error - autContextId is private
-          bidiAutomationInstance.autContextId = '123'
 
           // recorded for being a navigation, whatever its initiator type
           mockWebdriverClient.emit('network.beforeRequestSent', { ...mockRequest, request: { ...mockRequest.request, url: 'http://localhost:3500/editor', initiatorType: null } })
@@ -583,15 +592,15 @@ describe('lib/browsers/bidi_automation', () => {
 
           await flushPromises()
 
-          // @ts-expect-error - autDocumentUrl is private
-          expect(bidiAutomationInstance.autDocumentUrl).toBe('http://localhost:3500/editor')
+          // @ts-expect-error - documentUrls is private
+          expect(bidiAutomationInstance.documentUrls.get('123')).toBe('http://localhost:3500/editor')
 
           mockWebdriverClient.emit('browsingContext.contextDestroyed', { context: '123', parent: 'top', url: 'http://localhost:3500/editor', userContext: '', children: [] })
 
           await flushPromises()
 
-          // @ts-expect-error - autDocumentUrl is private
-          expect(bidiAutomationInstance.autDocumentUrl).toBeUndefined()
+          // @ts-expect-error - documentUrls is private
+          expect(bidiAutomationInstance.documentUrls.has('123')).toBe(false)
         })
 
         it('correctly pauses the AUT frame to add the X-Cypress-Is-AUT-Frame header (which is later stripped out in the middleware)', async () => {
