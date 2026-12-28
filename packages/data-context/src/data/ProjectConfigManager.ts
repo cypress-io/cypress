@@ -674,9 +674,8 @@ export class ProjectConfigManager {
       this._eventsIpc.expectExit()
 
       debug('sending main:process:will:disconnect message')
-      // send reports false for a child that is gone or whose ipc backlog is full; a gone child has
-      // already emitted exit/disconnect, so the listeners below would never fire and this would
-      // stall for the full timeout. Either way there is no ack coming.
+      // send reports false for a child that is gone; it has already emitted exit/disconnect, so the
+      // listeners below would never fire and this would stall for the full timeout.
       if (!this._eventsIpc.send('main:process:will:disconnect')) {
         debug('could not send to the child process, nothing to wait for')
         resolve()

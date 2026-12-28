@@ -37,4 +37,11 @@ describe('e2e before:browser:launch', () => {
       await exec()
     },
   })
+
+  systemTests.it('warns and runs the spec when an extension cannot be loaded', {
+    browser: 'electron',
+    project: 'electron-extension-not-found',
+    spec: 'spec.cy.ts',
+    snapshot: true,
+  })
 })

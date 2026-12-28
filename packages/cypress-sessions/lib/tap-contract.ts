@@ -271,12 +271,26 @@ Poll the 'status' command for progress. Read status first and keep its
 startedAt: a verdict still carrying that same startedAt describes the spec
 before this one, so wait for a verdict whose startedAt differs.
 
+With --wait it instead blocks until the requested spec finishes, then reports
+its verdict, startedAt, test counts and, when it could not run, the error, the
+same fields status reports. If the spec reruns before it finishes, such as
+when it is saved, the rerun's verdict is reported. It fails instead if the
+spec has not started within a minute, if Cypress switches to another spec, or
+if Cypress stops responding for a minute. Without --wait-timeout it waits for
+as long as the spec takes. It exits 0 when the spec passed, and 1 when it
+failed or the wait could not finish, which prints the reason instead of a
+result.
+
 If the session's plugins process has stopped, the output also carries
 \`pluginsError\`. An end-to-end spec then fails to build with that reason as
 its error. In component testing the dev server stops with the plugins process,
 so the spec may not load at all.`,
   params: [
     { name: 'spec', type: 'string', required: true, description: 'project-relative spec path, as listed by the specs command' },
+  ],
+  options: [
+    { name: 'wait', alias: 'w', type: 'boolean', required: false, description: 'block until the spec finishes and report its result' },
+    { name: 'wait-timeout', type: 'number', required: false, description: 'the longest to wait for the spec to finish, in milliseconds', requires: { option: 'wait', remedy: 'Pass `--wait` to wait for the spec to finish, or omit `--wait-timeout` to return as soon as the spec is requested.' } },
   ],
 } as const satisfies TapNativeCommandSchema
 
@@ -334,7 +348,8 @@ while loading, such as a component spec that fails to compile, also carries
 error, beside the counts of its run.
 
 From loading onwards the output carries \`startedAt\`, the spec every other field
-describes (null while loading). In the event of a rerun the previous spec's
+describes (null while loading; for a spec that failed to build, the time the
+build failed). In the event of a rerun the previous spec's
 verdict remains visible until the new one begins, identical on every other
 field, so use \`startedAt\` to validate whether output describes the previous
 spec or the new one.

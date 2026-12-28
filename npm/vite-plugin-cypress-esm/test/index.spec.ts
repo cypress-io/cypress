@@ -1,6 +1,16 @@
+import fs from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { describe, it, expect } from 'vitest'
+import { fileURLToPath } from 'node:url'
+import type { HtmlTagDescriptor } from 'vite'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { CypressEsm } from '../src'
+
+const MODULE_CACHE_URL = new URL('../client/moduleCache.js', import.meta.url)
+const COMPONENT_INDEX_HTML_URL = new URL('../cypress/support/component-index.html', import.meta.url)
+
+// The debug flag passed to the runtime depends on the DEBUG env var, which is irrelevant here
+const stripDebugFlag = (code: string) => code.replace(/, (?:true|false|undefined)\)/g, ')')
 
 const transform = (code: string, id = '/src/entry.ts'): string | undefined => {
   const plugin = CypressEsm()
@@ -12,8 +22,24 @@ const transform = (code: string, id = '/src/entry.ts'): string | undefined => {
   // Safe because the plugin's transform hook is synchronous and returns either nothing or `{ code }`
   const result = plugin.transform.call({} as any, code, id, { moduleType: extname(id.split('?')[0]).slice(1).toLowerCase(), rawId: id, attributes: {} }) as { code: string } | undefined
 
-  // The debug flag passed to the runtime depends on the DEBUG env var, which is irrelevant here
-  return result?.code.replace(/, (?:true|false|undefined)\)/g, ')')
+  return result && stripDebugFlag(result.code)
+}
+
+const transformIndexHtml = async (html: string): Promise<{ html: string, tags: HtmlTagDescriptor[] }> => {
+  const hook = CypressEsm().transformIndexHtml
+
+  if (!(hook instanceof Function)) {
+    throw new Error('transformIndexHtml is not a function')
+  }
+
+  // Safe because the hook never reads its plugin context
+  const result = await hook.call({} as any, html, { path: '/index.html', filename: '/project/index.html' })
+
+  if (!result || typeof result === 'string' || Array.isArray(result)) {
+    throw new Error('transformIndexHtml did not return { html, tags }')
+  }
+
+  return { html: stripDebugFlag(result.html), tags: result.tags }
 }
 
 describe('CypressEsm', () => {
@@ -105,6 +131,66 @@ describe('CypressEsm', () => {
         'import * as cypress__src_entry_ts_1 from \'./m\';',
         'const {  A,  B: C,} = __cypressModule(\'/src/entry.ts#./m\', cypress__src_entry_ts_1);',
       ].join(''))
+    })
+  })
+
+  describe('transformIndexHtml', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('injects the browser module cache as an inline module script', async () => {
+      const { tags } = await transformIndexHtml(await readFile(COMPONENT_INDEX_HTML_URL, 'utf-8'))
+
+      expect(tags).toEqual([{
+        tag: 'script',
+        attrs: { type: 'module' },
+        children: await readFile(MODULE_CACHE_URL, 'utf-8'),
+      }])
+    })
+
+    it('leaves an index.html without imports unchanged', async () => {
+      const indexHtml = await readFile(COMPONENT_INDEX_HTML_URL, 'utf-8')
+
+      const { html } = await transformIndexHtml(indexHtml)
+
+      expect(html).toEqual(indexHtml)
+    })
+
+    it('remaps static and dynamic imports in inline module scripts', async () => {
+      const { html } = await transformIndexHtml([
+        '<body>',
+        '  <div data-cy-root></div>',
+        '  <script type="module">',
+        '    import { mount } from \'cypress/react\'',
+        '    const routes = import(\'./routes\')',
+        '  </script>',
+        '</body>',
+      ].join('\n'))
+
+      expect(html).toEqual([
+        '<body>',
+        '  <div data-cy-root></div>',
+        '  <script type="module">',
+        '    import * as cypress_index_1 from \'cypress/react\';const { mount } = __cypressModule(\'index#cypress/react\', cypress_index_1);',
+        '    const routes = __cypressDynamicModule(\'index\', import(\'./routes\'))',
+        '  </script>',
+        '</body>',
+      ].join('\n'))
+    })
+
+    // Serving the page without the module cache would leave every remapped
+    // import calling an undefined `__cypressModule`
+    it('rejects with the read error when the module cache cannot be read', async () => {
+      const readError = await readFile('/project/node_modules/@cypress/vite-plugin-cypress-esm/client/moduleCache.js', 'utf-8').catch((err: unknown) => err)
+
+      expect(readError).toMatchObject({ code: 'ENOENT' })
+
+      const indexHtml = await readFile(COMPONENT_INDEX_HTML_URL, 'utf-8')
+      const readFileSpy = vi.spyOn(fs.promises, 'readFile').mockRejectedValueOnce(readError)
+
+      await expect(transformIndexHtml(indexHtml)).rejects.toBe(readError)
+      expect(readFileSpy).toHaveBeenCalledWith(fileURLToPath(MODULE_CACHE_URL), 'utf-8')
     })
   })
 })

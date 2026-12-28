@@ -109,7 +109,6 @@ const setTopOnError = function (Cypress, cy: $Cy) {
     return
   }
 
-  // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
   const onTopError = (handlerType) => (event) => {
     const { originalErr, err, promise } = $errUtils.errorFromUncaughtEvent(handlerType, event) as ErrorFromProjectRejectionEvent
 
@@ -1053,9 +1052,8 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
     runnable.fn = function () {
       // Assigning `args[0]` below leaves an arguments object's length alone, so
-      // the test function gets `done` only when mocha passed one; a rest array
-      // would grow and pass it regardless
-      // eslint-disable-next-line prefer-rest-params
+      // the test function gets `done` only when mocha passed one
+      // eslint-disable-next-line prefer-rest-params -- a rest array would grow and pass `done` regardless
       const args = arguments
 
       restore()
@@ -1212,7 +1210,6 @@ export class $Cy extends EventEmitter2 implements ITimeouts, IStability, IAssert
 
   private contentWindowListeners (contentWindow) {
     bindToListeners(contentWindow, {
-      // eslint-disable-next-line @cypress/dev/arrow-body-multiline-braces
       onError: (handlerType) => (event) => {
         const { originalErr, err, promise } = $errUtils.errorFromUncaughtEvent(handlerType, event) as ErrorFromProjectRejectionEvent
 

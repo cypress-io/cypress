@@ -1,5 +1,5 @@
 import $elements from '../../../src/dom/elements'
-const { getActiveElByDocument, isFocused, elementFromPoint, isFocusedOrInFocused } = $elements
+const { getActiveElByDocument, isAttached, isFocused, elementFromPoint, isFocusedOrInFocused } = $elements
 const $ = window.Cypress.$
 
 describe('src/dom/elements', () => {
@@ -89,6 +89,66 @@ describe('src/dom/elements', () => {
         const win = $doc.get(0).defaultView!
 
         win.location.reload()
+      })
+    })
+
+    it('shadow root', () => {
+      cy.get('span').then(($span) => {
+        const root = $span[0].attachShadow({ mode: 'open' })
+
+        expect(isAttached(root)).to.be.true
+        expect(isAttached($(root))).to.be.true
+
+        $span.remove()
+
+        expect(isAttached(root)).to.be.false
+        expect(isAttached($(root))).to.be.false
+      })
+    })
+
+    it('nested shadow root', () => {
+      cy.get('span').then(($span) => {
+        const root = $span[0].attachShadow({ mode: 'open' })
+        const innerHost = $span[0].ownerDocument.createElement('div')
+        const innerRoot = innerHost.attachShadow({ mode: 'open' })
+
+        expect(isAttached(innerRoot)).to.be.false
+
+        root.appendChild(innerHost)
+
+        expect(isAttached(innerRoot)).to.be.true
+
+        $span.remove()
+
+        expect(isAttached(innerRoot)).to.be.false
+      })
+    })
+
+    it('stale shadow root', (done) => {
+      cy.get('span').then(($span) => {
+        const root = $span[0].attachShadow({ mode: 'open' })
+
+        expect(isAttached(root)).to.be.true
+
+        cy.on('window:load', () => {
+          expect(isAttached(root)).to.be.false
+
+          done()
+        })
+
+        cy.window().then((win) => {
+          win.location.reload()
+        })
+      })
+    })
+
+    it('document fragment', () => {
+      cy.document().then((doc) => {
+        const fragment = doc.createDocumentFragment()
+
+        fragment.appendChild(doc.createElement('div'))
+
+        expect(isAttached(fragment)).to.be.false
       })
     })
   })

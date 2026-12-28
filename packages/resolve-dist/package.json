@@ -18,7 +18,7 @@
     "check-ts": "tsc -p tsconfig.cjs.json --noEmit",
     "clean": "rimraf cjs esm",
     "clean-deps": "rimraf node_modules",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix"
@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@packages/eslint-config": "0.0.0-development",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "jiti": "^2.4.2",
     "rimraf": "^6.1.1",
     "typescript": "~5.4.5"

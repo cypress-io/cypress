@@ -980,13 +980,13 @@ describe('config/src/project/utils', () => {
       await defaults('namespace', '__cypress')
     })
 
-    it('baseUrl=http://localhost:8000/app/', async function () {
+    it('baseUrl=http://localhost:8000/app/ when given three trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/app/', {
         baseUrl: 'http://localhost:8000/app///',
       })
     })
 
-    it('baseUrl=http://localhost:8000/app/', async function () {
+    it('baseUrl=http://localhost:8000/app/ when given two trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/app/', {
         baseUrl: 'http://localhost:8000/app//',
       })
@@ -998,7 +998,7 @@ describe('config/src/project/utils', () => {
       })
     })
 
-    it('baseUrl=http://localhost:8000/', async function () {
+    it('baseUrl=http://localhost:8000/ when given two trailing slashes', async function () {
       await defaults('baseUrl', 'http://localhost:8000/', {
         baseUrl: 'http://localhost:8000//',
       })
@@ -1218,6 +1218,36 @@ describe('config/src/project/utils', () => {
       const cfg = await defaults('isInteractive', false, { projectRoot: '/foo/bar/', supportFile: false }, { isTextTerminal: true })
 
       expect(cfg.resolved.isInteractive).toEqual({ value: false, from: 'default' })
+    })
+
+    it('sets workerIndex to null without --workers', async function () {
+      const cfg = await defaults('workerIndex', null, { projectRoot: '/foo/bar/', supportFile: false }, { isTextTerminal: true })
+
+      expect(cfg.workerIndex).toBeNull()
+    })
+
+    it('sets workerIndex to 0 in the --workers coordinator', async function () {
+      const cfg = await defaults('workerIndex', 0, { projectRoot: '/foo/bar/', supportFile: false }, { isTextTerminal: true, workers: 3 })
+
+      expect(cfg.workerIndex).toBe(0)
+    })
+
+    it('sets workerIndex to a spawned worker\'s index', async function () {
+      const cfg = await defaults('workerIndex', 2, { projectRoot: '/foo/bar/', supportFile: false }, { isTextTerminal: true, workerIndex: 2 })
+
+      expect(cfg.workerIndex).toBe(2)
+    })
+
+    it('keeps downloadsFolder without --workers', async function () {
+      await defaults('downloadsFolder', '/foo/bar/cypress/downloads', {}, { isTextTerminal: true, workers: 1 })
+    })
+
+    it('gives the --workers coordinator its own downloadsFolder', async function () {
+      await defaults('downloadsFolder', '/foo/bar/cypress/downloads/worker-0', {}, { isTextTerminal: true, workers: 3 })
+    })
+
+    it('gives a spawned worker its own downloadsFolder', async function () {
+      await defaults('downloadsFolder', '/foo/bar/custom/worker-2', { downloadsFolder: 'custom' }, { isTextTerminal: true, workerIndex: 2 })
     })
 
     it('can override socketId in options', async function () {

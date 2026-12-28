@@ -1,0 +1,5 @@
+[31mThe [95m--shard[39m[31m flag can't be used with [95m--record[39m[31m.[39m
+[31m[39m
+[31mCypress Cloud balances specs across machines in a recorded run. Run the same command on each machine with [95m--parallel[39m[31m instead.[39m
+[31m[39m
+[31mhttps://on.cypress.io/parallelization[39m

@@ -20,7 +20,10 @@ describe('lib/automation/commands/remote_errors', () => {
 
       const flushed = reports.flush().then(() => order.push('flushed'))
 
-      await vi.waitFor(() => expect(order).toEqual(['evaluated']))
+      // long enough for a flush that doesn't wait on the report to finish first
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      expect(order).toEqual(['evaluated'])
+
       finishReport()
       await flushed
 

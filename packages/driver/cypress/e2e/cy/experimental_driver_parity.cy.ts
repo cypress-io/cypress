@@ -133,6 +133,36 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
     })
   })
 
+  describe('cy.getByLabelText() failure', () => {
+    beforeEach(() => {
+      cy.visit(AUDIT_PAGE)
+    })
+
+    it('says what label it looked for', () => {
+      expectFailure(() => cy.getByLabelText('Email', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the label "Email", but never did.')
+      })
+    })
+
+    it('names its scope', () => {
+      expectFailure(() => cy.get('#list').getByLabelText('Full name', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the label "Full name" within the element: <ul#list>, but never did.')
+      })
+    })
+
+    it('says when the label points at an element that can\'t be labelled', () => {
+      expectFailure(() => cy.getByLabelText('Fruit list', { timeout: 100 }), (message) => {
+        expect(message).to.include('A label with this text was found, but its `for` attribute points at a `<ul>`')
+      })
+    })
+
+    it('says what label it found when it should not exist', () => {
+      expectFailure(() => cy.getByLabelText('Full name', { timeout: 100 }).should('not.exist'), (message) => {
+        expect(message).to.include('Expected not to find an element with the label "Full name", but continuously found it.')
+      })
+    })
+  })
+
   // the audit page's <title> is "Audit Page", text that appears nowhere in its body
   describe('cy.document().getByText()', () => {
     beforeEach(() => {

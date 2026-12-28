@@ -918,6 +918,9 @@
     "packages/driver/src/cy/commands/querying/get_by_text.ts": [
       "exports"
     ],
+    "packages/driver/src/cy/commands/querying/get_by_label_text.ts": [
+      "exports"
+    ],
     "packages/driver/src/cy/commands/querying/querying.ts": [
       "exports"
     ],

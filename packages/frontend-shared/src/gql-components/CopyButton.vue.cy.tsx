@@ -3,9 +3,11 @@ import { Clipboard_CopyToClipboardDocument } from '../generated/graphql'
 
 describe('<CopyButton />', { viewportHeight: 80, viewportWidth: 120 }, () => {
   it('copies text to clipboard', () => {
-    cy.mount(() => (<>
-      <CopyButton text="Foobar" />
-    </>))
+    cy.mount(() => (
+      <>
+        <CopyButton text="Foobar" />
+      </>
+    ))
     .get('button')
     .should('contain.text', 'Copy')
     .get('svg')
@@ -28,9 +30,11 @@ describe('<CopyButton />', { viewportHeight: 80, viewportWidth: 120 }, () => {
   })
 
   it('noIcon hides the icon', () => {
-    cy.mount(() => (<>
-      <CopyButton text="Foobar" noIcon={true} />
-    </>))
+    cy.mount(() => (
+      <>
+        <CopyButton text="Foobar" noIcon={true} />
+      </>
+    ))
     .get('svg')
     .should('not.exist')
   })

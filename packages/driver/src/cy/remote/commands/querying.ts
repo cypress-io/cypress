@@ -4,10 +4,11 @@ import $errUtils from '../../../cypress/error_utils'
 import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import { setUpContains, setUpGet } from '../../commands/querying/querying'
 import type { ContainsOptions, GetOptions } from '../../commands/querying/querying'
-import { explainMiss } from '../../commands/querying/get_by'
-import type { GetByQuery } from '../../commands/querying/get_by'
+import { explainMiss, setUpTextQuery } from '../../commands/querying/get_by'
+import type { GetByQuery, TextQuery } from '../../commands/querying/get_by'
+import { GET_BY_LABEL_TEXT } from '../../commands/querying/get_by_label_text'
 import { GET_BY_ROLE, describeQuery as describeRoleQuery, setUpGetByRole } from '../../commands/querying/get_by_role'
-import { GET_BY_TEXT, describeQuery as describeTextQuery, setUpGetByText } from '../../commands/querying/get_by_text'
+import { GET_BY_TEXT } from '../../commands/querying/get_by_text'
 import type { QuerySearch } from '../../../remote/protocol'
 import { extendRemoteSubject, getRemoteWithinSubject, isRemoteSubject, throwUnsupportedOption } from '..'
 
@@ -22,6 +23,28 @@ const explainLastSearch = (command, query: GetByQuery<any>, description: string)
 
 export default (Commands, Cypress, cy) => {
   const getWithinSubject = (withinSubject, cmd: string) => getRemoteWithinSubject(() => cy.getSubjectFromChain(withinSubject), cmd)
+
+  // the matching runs in the AUT, so the text has to cross as JSON
+  const addRemoteTextQuery = <TOptions extends { exact?: boolean }>(query: TextQuery<TOptions>, type: 'text' | 'label') => {
+    Commands.addQuery(query.name, function textQuery (textArg: unknown, userOptions: unknown = {}) {
+      const { text: matcher, options, includeShadowDom, withinSubject } = setUpTextQuery(this, Cypress, cy, query, textArg, userOptions)
+      const description = query.describeQuery(matcher, options)
+
+      explainLastSearch(this, query, description)
+
+      if (typeof matcher === 'function') {
+        return $errUtils.throwErrByPath('experimental_driver.function_argument', { args: { cmd: query.name } })
+      }
+
+      const text = _.isRegExp(matcher) ? { source: matcher.source, flags: matcher.flags } : matcher
+
+      return (subject) => {
+        const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, query.name) : undefined)
+
+        return extendRemoteSubject(query.name, scope, { type, text, exact: options.exact, includeShadowDom }, description)
+      }
+    })
+  }
 
   Commands.addQuery('get', function get (selector, userOptions: GetOptions = {}) {
     const { aliasQuery } = setUpGet.call(this, Cypress, cy, selector, userOptions)
@@ -104,25 +127,8 @@ export default (Commands, Cypress, cy) => {
     }
   })
 
-  // the matching runs in the AUT, so the text has to cross as JSON
-  Commands.addQuery('getByText', function getByText (textArg: unknown, userOptions: unknown = {}) {
-    const { text: matcher, options, includeShadowDom, withinSubject } = setUpGetByText(this, Cypress, cy, textArg, userOptions)
-    const description = describeTextQuery(matcher, options)
-
-    explainLastSearch(this, GET_BY_TEXT, description)
-
-    if (typeof matcher === 'function') {
-      return $errUtils.throwErrByPath('experimental_driver.function_argument', { args: { cmd: 'getByText' } })
-    }
-
-    const text = _.isRegExp(matcher) ? { source: matcher.source, flags: matcher.flags } : matcher
-
-    return (subject) => {
-      const scope = subject ?? (withinSubject ? getWithinSubject(withinSubject, 'getByText') : undefined)
-
-      return extendRemoteSubject('getByText', scope, { type: 'text', text, exact: options.exact, includeShadowDom }, description)
-    }
-  })
+  addRemoteTextQuery(GET_BY_TEXT, 'text')
+  addRemoteTextQuery(GET_BY_LABEL_TEXT, 'label')
 
   Commands.addQuery('tab', function tab (url?: string | RegExp, userOptions: Partial<Cypress.LogTimeoutOptions> = {}) {
     const displayName = url === undefined ? 'a tab' : `a tab matching ${String(url)}`

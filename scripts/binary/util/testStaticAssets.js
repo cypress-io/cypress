@@ -82,7 +82,7 @@ const testStaticAssets = async (buildResourcePath) => {
         'pack.data = _deconstructPacket(packetData, buffers);',
       ],
       goodStrings: [
-        'pack.data = _deconstructPacket(packetData, buffers, [], new WeakMap());',
+        'pack.data = _deconstructPacket(packetData, buffers, new WeakSet(), new WeakMap());',
       ],
     }),
     testPackageStaticAssets({

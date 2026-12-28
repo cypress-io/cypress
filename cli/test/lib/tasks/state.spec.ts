@@ -444,7 +444,7 @@ describe('lib/tasks/state', function () {
       expect(path).toEqual('/Documents/Cypress')
     })
 
-    it('can parse on darwin', async function () {
+    it('can parse on windows', async function () {
       vi.mocked(os.platform).mockReturnValue('win32')
 
       const path = await state.parseRealPlatformBinaryFolderAsync('/Documents/Cypress/Cypress.exe')

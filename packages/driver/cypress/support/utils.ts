@@ -91,6 +91,16 @@ export const assertLogLength = (logs, expectedLength) => {
   expect(logs.length).to.eq(expectedLength, `received ${logs.length} logs when we expected ${expectedLength}: [${receivedLogs}]`)
 }
 
+export const getAssertionError = (test: () => void) => {
+  try {
+    test()
+  } catch (err) {
+    return err
+  }
+
+  throw new Error('expected the assertion to throw, but it did not')
+}
+
 export const findCrossOriginLogs = (consolePropCommand, logMap, matchingOrigin) => {
   const matchedLogs = Array.from(logMap.values()).filter((log: any) => {
     const props = log.get()

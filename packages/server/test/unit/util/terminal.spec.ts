@@ -12,7 +12,7 @@ const sanitizeSnapshot = (str) => {
 const render = function (...tables) {
   const str = terminal.renderTables(...tables)
 
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- shows how the tables really look in a terminal
   console.log(str)
 
   return str

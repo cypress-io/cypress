@@ -27,38 +27,40 @@ Cypress.on('test:after:run', (attributes) => {
   }
 })
 
-beforeEach(() => {
-  // Set isInteractive to false to ensure that screenshots will be
-  // triggered in both run and open mode
-  // @ts-expect-error - isInteractive is not a test override, but the driver applies it at runtime
-  Cypress.config('isInteractive', false)
-})
+describe('skipping a test from inside a command chain', () => {
+  beforeEach(() => {
+    // Set isInteractive to false to ensure that screenshots will be
+    // triggered in both run and open mode
+    // @ts-expect-error - isInteractive is not a test override, but the driver applies it at runtime
+    Cypress.config('isInteractive', false)
+  })
 
-describe('skipped test', () => {
-  it('does not fail', function () {
-    cy.then(() => {
-      this.skip()
-    }).then(() => {
-      expect(true).to.be.false
+  describe('skipped test', () => {
+    it('does not fail', function () {
+      cy.then(() => {
+        this.skip()
+      }).then(() => {
+        expect(true).to.be.false
+      })
+    })
+
+    it('does not prevent subsequent tests from running', () => {
+      expect(true).to.be.true
     })
   })
 
-  it('does not prevent subsequent tests from running', () => {
-    expect(true).to.be.true
-  })
-})
+  describe('skipped test side effects', () => {
+    it('does not have a screenshot taken', () => {
+      expect(screenshotTaken).to.be.false
+    })
 
-describe('skipped test side effects', () => {
-  it('does not have a screenshot taken', () => {
-    expect(screenshotTaken).to.be.false
-  })
+    it('does not fire failed event', () => {
+      expect(failedEventFired).to.be.false
+    })
 
-  it('does not fire failed event', () => {
-    expect(failedEventFired).to.be.false
-  })
-
-  it('does still mark all tests with the correct state', () => {
-    expect(pendingTests).to.have.length(1)
-    expect(passedTests).to.have.length(3)
+    it('does still mark all tests with the correct state', () => {
+      expect(pendingTests).to.have.length(1)
+      expect(passedTests).to.have.length(3)
+    })
   })
 })

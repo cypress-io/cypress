@@ -15,7 +15,8 @@ yarn test-e2e -- <path-to-spec>             # run a specific vitest e2e spec fil
 
 ## Architecture
 
-- `lib/index.ts` (compiled to `dist/`) — main entry; exports the preprocessor factory function
+- `index.ts` (compiled to `dist/`) — main entry; exports the preprocessor factory function
+- `lib/` — helpers for the entry: TypeScript detection and overrides, shared utilities
 - `test/unit/` — vitest unit tests
 - `test/e2e/` — vitest e2e tests that exercise real webpack compilation
 - `scripts/test-webpack-5.ts` — test runner script invoked by `yarn test`

@@ -26,6 +26,11 @@ interface Frame {
   message: { done?: SendCallback }
 }
 
+// chrome-remote-interface keeps its socket on the undeclared `_ws` field, and ws
+// keeps the TCP socket on `_socket`. A client without one, such as a test double,
+// is left as is.
+type ClientWithSocket = object & { _ws?: WebSocket & { _socket?: Socket } }
+
 // A string stores a character above U+FFFF, such as most emoji, as two UTF-16
 // units, and this range is always the first of them. ws encodes each fragment
 // to UTF-8 on its own, so a fragment ending on this unit would split the pair,
@@ -39,11 +44,8 @@ const byteLength = (data: unknown) => typeof data === 'string' ? Buffer.byteLeng
  * FRAGMENT_CHARS as fragments, and to hold frames back so no more than
  * MAX_QUEUED_BYTES wait to be written. Call once, right after connecting.
  */
-export function sendLargeMessagesInFragments (client: object): void {
-  // Safe because chrome-remote-interface keeps its socket on the undeclared
-  // `_ws` field, and ws keeps the TCP socket on `_socket`. A client without
-  // one, such as a test double, is left as is.
-  const ws = (client as { _ws?: WebSocket & { _socket?: Socket } })._ws
+export function sendLargeMessagesInFragments (client: ClientWithSocket): void {
+  const ws = client._ws
 
   if (!ws) {
     debug('client has no socket, so messages longer than %d characters will not be fragmented', FRAGMENT_CHARS)

@@ -21,7 +21,7 @@ const UNPAIRED_SURROGATE = /\p{Cs}/u
 
 function getUid () {
   try {
-    // eslint-disable-next-line no-restricted-properties
+    // eslint-disable-next-line no-restricted-properties -- the catch below covers `process.geteuid()` throwing
     return process.geteuid?.() ?? 1
   } catch (err) {
     // process.geteuid() can fail, return a constant

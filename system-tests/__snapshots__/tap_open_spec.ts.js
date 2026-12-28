@@ -500,7 +500,7 @@ exports['status with a build failure'] = `
 PID  PROJECT  TYPE  BROWSER
 <pid>  <project>  e2e  Chrome
 
-✖ cypress/e2e/unbuildable.cy.js  (started at <time>)
+✖ cypress/e2e/unbuildable.cy.js  (failed at <time>)
 
 Error: Webpack Compilation Error <compiler detail>
 `

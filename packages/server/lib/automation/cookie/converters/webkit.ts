@@ -1,4 +1,4 @@
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import { isHostOnlyCookie, sameSiteExtensionToProtocolMap } from '../util'
 import type { CyCookie } from '../util'
 

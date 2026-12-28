@@ -13,8 +13,10 @@ import $selection from '../../dom/selection'
 import { traverse } from '../../dom/traversal'
 import { getRoleSelector } from '../../dom/accessibility'
 import { describeScope, findMatches } from '../../cy/commands/querying/get_by'
+import { getNotFoundHint as getLabelNotFoundHint } from '../../cy/commands/querying/get_by_label_text'
 import { getNotFoundHint as getRoleNotFoundHint } from '../../cy/commands/querying/get_by_role'
 import { getNotFoundHint as getTextNotFoundHint } from '../../cy/commands/querying/get_by_text'
+import { LABEL_TEXT_SELECTOR, matchesLabelText } from '../../cy/commands/querying/label_match'
 import { matchesRole } from '../../cy/commands/querying/role_match'
 import { TEXT_SELECTOR, matchesText } from '../../cy/commands/querying/text_match'
 import $LocalStorage from '../../cypress/local_storage'
@@ -125,7 +127,9 @@ const roleOptions = (step: RoleStep) => {
 
 type TextStep = Extract<QueryStep, { type: 'text' }>
 
-const textMatcher = (step: TextStep) => {
+type LabelStep = Extract<QueryStep, { type: 'label' }>
+
+const textMatcher = (step: TextStep | LabelStep) => {
   return typeof step.text === 'object' ? new RegExp(step.text.source, step.text.flags) : step.text
 }
 
@@ -227,6 +231,13 @@ const runSteps = (steps: readonly QueryStep[], $start: JQuery<any> | null = null
         const text = textMatcher(step)
 
         $current = $(findMatches(roots, TEXT_SELECTOR, (el) => matchesText(el, text, { exact: step.exact })))
+        break
+      }
+      case 'label': {
+        const roots = withShadowRoots(searchScope($current).toArray(), step.includeShadowDom)
+        const text = textMatcher(step)
+
+        $current = $(findMatches(roots, LABEL_TEXT_SELECTOR, (el) => matchesLabelText(el, text, { exact: step.exact })))
         break
       }
       case 'contains': {
@@ -334,8 +345,21 @@ const describe = (el: HTMLElement, reads: RemoteReads | undefined, isProtocolEna
   }
 }
 
+const getNotFoundHint = (step: RoleStep | TextStep | LabelStep, scope: Element[]) => {
+  const roots = withShadowRoots(scope, step.includeShadowDom)
+
+  switch (step.type) {
+    case 'role':
+      return getRoleNotFoundHint(roots, step.role, roleOptions(step))
+    case 'text':
+      return getTextNotFoundHint(roots, textMatcher(step), { exact: step.exact })
+    case 'label':
+      return getLabelNotFoundHint(roots, textMatcher(step), { exact: step.exact })
+  }
+}
+
 // Says where a query searched, and when it found nothing, why
-const explainSearch = (step: RoleStep | TextStep, $before: JQuery<any> | null, found: boolean): QuerySearch => {
+const explainSearch = (step: RoleStep | TextStep | LabelStep, $before: JQuery<any> | null, found: boolean): QuerySearch => {
   const $scope = searchScope($before)
   const scope = describeScope($scope)
 
@@ -343,19 +367,14 @@ const explainSearch = (step: RoleStep | TextStep, $before: JQuery<any> | null, f
     return { scope, hint: '' }
   }
 
-  const roots = withShadowRoots($scope.toArray(), step.includeShadowDom)
-  const hint = step.type === 'role'
-    ? getRoleNotFoundHint(roots, step.role, roleOptions(step))
-    : getTextNotFoundHint(roots, textMatcher(step), { exact: step.exact })
-
-  return { scope, hint: hint ?? '' }
+  return { scope, hint: getNotFoundHint(step, $scope.toArray()) ?? '' }
 }
 
 const resolve = (context: AgentContext, { steps, reads }: ResolveArgs): ResolveResult => {
   const step = _.last(steps)
   const describeAll = ($el: JQuery<any>) => $el.toArray().map((el) => describe(el, reads, context.isProtocolEnabled))
 
-  if (step?.type !== 'role' && step?.type !== 'text') {
+  if (step?.type !== 'role' && step?.type !== 'text' && step?.type !== 'label') {
     return { elements: describeAll(runSteps(steps)) }
   }
 

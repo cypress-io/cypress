@@ -18,12 +18,12 @@ yarn workspace @packages/stderr-filtering test -- "<glob-pattern>"
 - `lib/logError.ts` — Primary `logError()` function that wraps messages with `START_TAG`/`END_TAG`
 - `lib/FilterTaggedContent.ts` — Transform stream that filters content between start/end tags
 - `lib/FilterPrefixedContent.ts` — Transform stream that filters lines matching a prefix regex
-- `lib/Filter.ts` — Base filter stream class
-- `lib/TagStream.ts` — Stream that emits tag-delimited content blocks
+- `lib/Filter.ts` — `filter()`, which chains the filters below: debug-prefixed lines and tagged content go to stderr, everything else to a `debug` logger
+- `lib/TagStream.ts` — Transform stream that wraps each chunk in `START_TAG`/`END_TAG`
 - `lib/LineDecoder.ts` — Utility for decoding streaming data line by line
 - `lib/WriteToDebug.ts` — Writable stream that routes data to a `debug` logger instance
-- `lib/constants.ts` — `START_TAG` and `END_TAG` constant values
-- `lib/tagsDisabled.ts` — No-op implementations used when filtering is disabled
+- `lib/constants.ts` — `START_TAG`, `END_TAG`, and `DEBUG_PREFIX`, the regex that matches `debug` output
+- `lib/tagsDisabled.ts` — Whether tagging and tag filtering are off (`ELECTRON_ENABLE_LOGGING=1` or development)
 
 **Gotchas / Notes**
 
@@ -32,7 +32,9 @@ yarn workspace @packages/stderr-filtering test -- "<glob-pattern>"
 
 **Integration Points**
 
-- Used by `@packages/server` to filter stderr from child processes and third-party tools.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/stderr-filtering'` outside this package.
+
+- `filter()` is set up where a Cypress process spawns Electron and pipes its stderr: `cli/lib/exec/spawn.ts` for the binary, and `@packages/electron`'s `src/open.ts` when `@packages/server` starts outside Electron. Both skip it when `ELECTRON_ENABLE_LOGGING=1`, `DEBUG=cypress:electron` or development mode asks for raw stderr. `@packages/data-context`'s `ProjectConfigIpc` wraps the config child's stderr in `TagStream`, so that filter shows it rather than sending it to `debug`.
 
 **Auto-Generated Files**
 

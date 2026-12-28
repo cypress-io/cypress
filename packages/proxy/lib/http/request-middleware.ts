@@ -11,7 +11,7 @@ import { getMetadataHeaderValue } from './util/metadata-header-value'
 
 // do not use a debug namespace in this file - use the per-request `this.debug` instead
 // available as cypress-verbose:proxy:http
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- takes the name, so a stray `debug()` call fails
 const debug = null
 
 export type RequestMiddleware = HttpMiddleware<{

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events'
 import Debug from 'debug'
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import type { CDPSocketBridge, CDPSocketBridgeEvent, CDPSocketBridgeEventPayload } from '@packages/socket'
 
 const debug = Debug('cypress:server:browsers:webkit-cdp-bridge')

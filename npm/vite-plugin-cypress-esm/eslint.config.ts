@@ -26,4 +26,11 @@ export default [
       'no-console': 'off',
     },
   },
+  {
+    // Each import statement is a syntax under test, so merging them would drop coverage
+    files: ['cypress/component/importSyntax.cy.ts'],
+    rules: {
+      'import-x/no-duplicates': 'off',
+    },
+  },
 ]

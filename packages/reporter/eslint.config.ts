@@ -7,12 +7,6 @@ export default [
   ...compatConfig,
   reactConfig(['**/*.{js,jsx,ts,tsx}']),
   {
-    files: ['cypress/**', 'src/**/*.cy.{js,jsx,ts,tsx}'],
-    rules: {
-      'cypress/unsafe-to-chain-command': 'error',
-    },
-  },
-  {
     languageOptions: {
       parserOptions: {
         tsconfigRootDir: __dirname,

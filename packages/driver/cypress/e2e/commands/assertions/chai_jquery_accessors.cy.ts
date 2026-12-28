@@ -1,4 +1,4 @@
-import { assertLogLength } from '../../../support/utils'
+import { assertLogLength, getAssertionError } from '../../../support/utils'
 
 const { $ } = Cypress
 
@@ -47,9 +47,7 @@ describe('src/cy/commands/assertions', () => {
         .to.have.attr('href', 'https://google.com') // 8
         .and.have.text('google') // 9
 
-        try {
-          expect(this.$a).not.to.have.attr('href', 'https://google.com') // 10
-        } catch (error) {} // eslint-disable-line no-empty
+        getAssertionError(() => expect(this.$a).not.to.have.attr('href', 'https://google.com')) // 10
 
         assertLogLength(this.logs, 10)
 
@@ -158,9 +156,7 @@ describe('src/cy/commands/assertions', () => {
         .to.have.prop('href', href) // 8
         .and.have.text('google') // 9
 
-        try {
-          expect(this.$a).not.to.have.prop('href', href) // 10
-        } catch (error) {} // eslint-disable-line no-empty
+        getAssertionError(() => expect(this.$a).not.to.have.prop('href', href)) // 10
 
         assertLogLength(this.logs, 10)
 
@@ -261,9 +257,7 @@ describe('src/cy/commands/assertions', () => {
         expect(this.$div).not.to.have.css('bar', 'baz') // 4
         expect(this.$div).not.to.have.css('display', 'inline') // 5
 
-        try {
-          expect(this.$div).not.to.have.css('display', 'none') // 6
-        } catch (error) {} // eslint-disable-line no-empty
+        getAssertionError(() => expect(this.$div).not.to.have.css('display', 'none')) // 6
 
         assertLogLength(this.logs, 6)
 

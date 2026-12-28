@@ -126,6 +126,8 @@ linux-x64:
           - system-tests-node-modules-install
     - driver-integration-tests-chrome:
         context: test-runner:cypress-record-key
+        resource_class: large.gen2
+        workers: '3'
         requires:
           - build
     - driver-integration-tests-chrome:
@@ -769,6 +771,8 @@ windows:
     - test-binary-against-kitchensink-chrome:
         name: windows-test-binary-against-kitchensink-chrome
         executor: windows
+        resource_class: windows.large
+        workers: '2'
         requires:
           - windows-create-build-artifacts
 

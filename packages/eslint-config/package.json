@@ -11,7 +11,7 @@
     ]
   },
   "scripts": {
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix"
@@ -20,6 +20,7 @@
     "jiti": "^2.4.2"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint-react/eslint-plugin": "^5.30.3",
     "@eslint/js": "^10.0.1",
     "@graphql-eslint/eslint-plugin": "^4.4.2",
@@ -28,7 +29,7 @@
     "@typescript-eslint/parser": "^8.72.2",
     "@vitest/eslint-plugin": "^1.6.28",
     "@vue/compiler-sfc": "^3.5.43",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-chai-friendly": "^1.2.1",
     "eslint-plugin-compat": "^7.0.2",
@@ -38,7 +39,9 @@
     "eslint-plugin-mocha": "^12.0.2",
     "eslint-plugin-n": "^18.5.0",
     "eslint-plugin-package-json": "^1.14.0",
+    "eslint-plugin-promise": "^7.3.0",
     "eslint-plugin-regexp": "^3.3.3",
+    "eslint-plugin-unicorn": "^81.0.2",
     "eslint-plugin-vue": "^10.12.0",
     "globals": "^17.14.0",
     "graphql": "^16.14.2",
@@ -47,6 +50,6 @@
     "vue-eslint-parser": "^10.4.2"
   },
   "peerDependencies": {
-    "eslint": "^10.14.0"
+    "eslint": "^10.17.0"
   }
 }

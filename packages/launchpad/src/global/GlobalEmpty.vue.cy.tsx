@@ -2,10 +2,13 @@ import GlobalEmpty from './GlobalEmpty.vue'
 
 describe('<GlobalEmpty />', () => {
   beforeEach(() => {
-    cy.mount(() => (<div
-      class="p-12 min-w-[280px] max-w-[650px] overflow-auto resize-x">
-      <GlobalEmpty />
-    </div>))
+    cy.mount(() => (
+      <div
+        class="p-12 min-w-[280px] max-w-[650px] overflow-auto resize-x"
+      >
+        <GlobalEmpty />
+      </div>
+    ))
   })
 
   it('renders the empty state', () => {

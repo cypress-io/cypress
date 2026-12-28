@@ -911,7 +911,8 @@ describe('src/cy/commands/querying', () => {
             cy.on('command:retry', retry)
           })
         }).get('#get-json').as('getJsonButton').click()
-        .wait('@getJSON')
+
+        cy.wait('@getJSON')
         .get('getJsonButton')
       })
 

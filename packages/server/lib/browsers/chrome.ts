@@ -124,7 +124,7 @@ const _getChromePreferencesWithDefaults = async (userDir: string): Promise<Chrom
   return _mergeChromePreferences(defaultPrefs, existingPrefs)
 }
 
-const _mergeChromePreferences = (originalPrefs: ChromePreferences, newPrefs: ChromePreferences): ChromePreferences => {
+const _mergeChromePreferences = (originalPrefs: ChromePreferences, newPrefs: Partial<ChromePreferences>): ChromePreferences => {
   return _.mapValues(CHROME_PREFERENCE_PATHS, (_v, prefPath) => {
     const original = _.cloneDeep(originalPrefs[prefPath])
 
@@ -214,7 +214,7 @@ const _normalizeArgExtensions = function (extPath, args, pluginExtensions, brows
     return args
   }
 
-  let userExtensions = []
+  let userExtensions: string[] = []
   const loadExtension = _.find(args, (arg) => {
     return arg.includes(LOAD_EXTENSION)
   })
@@ -237,7 +237,7 @@ const _normalizeArgExtensions = function (extPath, args, pluginExtensions, brows
     userExtensions = userExtensions.concat(pluginExtensions)
   }
 
-  const extensions = ([] as any).concat(userExtensions, extPath)
+  const extensions = userExtensions.concat(extPath)
 
   args.push(LOAD_EXTENSION + _.compact(extensions).join(','))
 
@@ -556,7 +556,7 @@ export = {
   },
 
   _getArgs (browser: Browser, options: BrowserLaunchOpts, port: string) {
-    const args = ([] as string[]).concat(DEFAULT_CHROME_FLAGS)
+    const args: string[] = [...DEFAULT_CHROME_FLAGS]
 
     if (os.platform() === 'linux') {
       args.push('--disable-gpu')
@@ -960,7 +960,7 @@ export = {
     let finalPreferences = _mergeChromePreferences(module.exports._getDefaultChromePreferences(), rawPreferences)
 
     if (launchOptions.preferences) {
-      finalPreferences = _mergeChromePreferences(finalPreferences, launchOptions.preferences as ChromePreferences)
+      finalPreferences = _mergeChromePreferences(finalPreferences, launchOptions.preferences)
     }
 
     // launchOptions.preferences starts as the profile's own preferences, so this runs after merging them
@@ -998,7 +998,7 @@ export = {
     // first allows us to connect the remote interface,
     // start video recording and then
     // we will load the actual page
-    const launchedBrowser = await launch(browser, 'about:blank', port, args, launchOptions.env) as unknown as BrowserInstance & { browserCriClient: BrowserCriClient }
+    const launchedBrowser: BrowserInstance & { browserCriClient?: BrowserCriClient } = await launch(browser, 'about:blank', port, args, launchOptions.env)
 
     assert(launchedBrowser, 'did not get launched browser instance')
 

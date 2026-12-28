@@ -99,8 +99,12 @@ const CYPRESS_ENV_PREFIX_LENGTH = CYPRESS_ENV_PREFIX.length
 const CYPRESS_RESERVED_ENV_VARS = [
   'CYPRESS_INTERNAL_ENV',
   'CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM',
+  'CYPRESS_INTERNAL_SHARED_DEV_SERVER_PORT',
   'CYPRESS_INTERNAL_EXPERIMENTAL_DRIVER',
   'CYPRESS_AGENT_MODE',
+  'CYPRESS_WORKER_INDEX',
+  'CYPRESS_INTERNAL_WORKER_COUNT',
+  'CYPRESS_INTERNAL_WORKER_HOST_ID',
 ]
 
 const CYPRESS_SPECIAL_ENV_VARS = [
@@ -411,6 +415,8 @@ export async function setSupportFileAndFolder (obj: Config, getFilesByGlob: GetF
   return obj
 }
 
+export const workerFolderName = (workerIndex: number) => `worker-${workerIndex}`
+
 export function mergeDefaults (
   config: Config = {},
   options: Record<string, any> = {},
@@ -538,6 +544,11 @@ export function mergeDefaults (
   }
 
   config = setAbsolutePaths(config)
+
+  // concurrent workers downloading the same file name would overwrite each other
+  if (config.downloadsFolder && (options.workerIndex != null || Number(options.workers) > 1)) {
+    config.downloadsFolder = path.join(config.downloadsFolder, workerFolderName(options.workerIndex ?? 0))
+  }
 
   config = setNodeBinary(config, options.userNodePath, options.userNodeVersion)
 

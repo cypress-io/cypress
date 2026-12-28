@@ -123,13 +123,29 @@ foo({
 
 #### Type Assertions
 
-Prefer a runtime check that narrows the type over an `as` assertion, since an assertion silences the compiler without checking anything:
+Don't use type assertions (`value as T` or `<T>value`). An assertion silences the compiler without checking anything, so a wrong one only shows up at runtime. Give values firm types instead:
+
+- Annotate the declaration (`const options: Options = …`).
+- Type the function's parameters and return value, so callers get the right type without casting.
+- Add a generic where the type depends on what the caller passes in.
+- Fix the type where it's declared, rather than correcting it everywhere it's used.
+- For a literal, use an annotation or `satisfies` (`{ … } satisfies Options`), which checks the literal against the type.
+
+Where a value's type really is only known at runtime, narrow it with a check:
 
 - Declare a predicate's return type as a type guard (`(value: unknown): value is ShadowRoot`) so callers narrow without casting.
 - Declare a function that throws on invalid input as an assertion function (`asserts value is Options`), so the code after the call sees the validated type. TypeScript only narrows through an assertion function declared with `function` or given an explicit type, such as a method on a typed interface.
 - Use `'prop' in value` to narrow before reading a property that only some subtypes have.
 
-When an assertion has to stay, such as the `string[]` that `Object.keys` returns, add a one-line comment that starts "Safe because" and says what guarantees the type.
+`as const` is fine: it narrows a literal to its exact value rather than overriding its type.
+
+Only when no type can express what the code guarantees, keep the assertion under a disable that says what guarantees it:
+
+```ts
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because <what guarantees the type>
+```
+
+A workspace has the rule enforced once it adds [`noTypeAssertionsConfig`](../packages/eslint-config/AGENTS.md#notypeassertionsconfig) to its ESLint config.
 
 #### DRY
 

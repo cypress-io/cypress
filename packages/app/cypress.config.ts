@@ -9,7 +9,7 @@ export default defineConfig({
     runMode: 2,
     openMode: 0,
   },
-  reporter: '../../node_modules/cypress-multi-reporters/index.js',
+  reporter: require.resolve('cypress-multi-reporters'),
   reporterOptions: {
     configFile: '../../mocha-reporter-config.json',
   },

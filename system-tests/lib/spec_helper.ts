@@ -84,6 +84,7 @@ mockery.registerSubstitute(
 // stub out electron's original-fs module which is available when running in electron
 mockery.registerMock('original-fs', {})
 
+/* eslint-disable mocha/no-root-hooks -- harness hook: runs around every system test */
 beforeEach(async function () {
   this.originalEnv = originalEnv
 
@@ -103,6 +104,7 @@ afterEach(() => {
 
   process.env = _.clone(env)
 })
+/* eslint-enable mocha/no-root-hooks */
 
 export {
   expect,

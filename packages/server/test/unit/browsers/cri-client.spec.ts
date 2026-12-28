@@ -16,7 +16,10 @@ type CriStub = {
   _notifier: EventEmitter
 }
 
-type CriClientInstance = InstanceType<typeof CriClient>
+type CriClientInstance = CriClient
+
+// CDP sends `params: {}` for an event that the protocol declares without a payload
+type EventParams<T extends keyof ProtocolMapping.Events> = ProtocolMapping.Events[T][0] extends undefined ? Record<string, never> : Partial<ProtocolMapping.Events[T][0]>
 
 // cri-client reaches chrome-remote-interface through cdp-connection, so mocking
 // the leaf module covers both hops without stubbing cdp-connection itself
@@ -96,7 +99,7 @@ describe('lib/browsers/cri-client', () => {
 
   let getClient: (options?: { host?: string, fullyManageTabs?: boolean, protocolManager?: ProtocolManagerShape }) => Promise<CriClientInstance>
 
-  const fireCDPEvent = <T extends keyof ProtocolMapping.Events>(method: T, params: Partial<ProtocolMapping.Events[T][0]>, sessionId?: string) => {
+  const fireCDPEvent = <T extends keyof ProtocolMapping.Events>(method: T, params: EventParams<T>, sessionId?: string) => {
     const listener = onCalls.find((call) => call.args[0] === 'event')?.args[1] as (payload: unknown) => unknown
 
     return listener({
@@ -1531,10 +1534,10 @@ describe('lib/browsers/cri-client', () => {
       })
 
       client.send('Page.enable')
-      client.send('Page.foo')
-      client.send('Page.bar')
+      client.send('Page.getFrameTree')
+      client.send('Page.reload')
       client.send('Network.enable')
-      client.send('Network.baz')
+      client.send('Network.getCookies')
 
       // clear out previous calls before reconnect
       criStub.send.mockReset()

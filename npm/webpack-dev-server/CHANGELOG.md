@@ -1,3 +1,10 @@
+# [@cypress/webpack-dev-server-v6.3.0](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.5...@cypress/webpack-dev-server-v6.3.0) (2026-12-21)
+
+
+### Features
+
+* run specs in parallel without Cypress Cloud with `cypress run --workers` and `--shard` ([#35720](https://github.com/cypress-io/cypress/issues/35720)) ([ff0bba5](https://github.com/cypress-io/cypress/commit/ff0bba51e754b5b2ebf0d74234562b72535c8c7e))
+
 # [@cypress/webpack-dev-server-v6.2.5](https://github.com/cypress-io/cypress/compare/@cypress/webpack-dev-server-v6.2.4...@cypress/webpack-dev-server-v6.2.5) (2026-12-05)
 
 

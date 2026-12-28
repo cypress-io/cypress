@@ -67,7 +67,7 @@ export function toNetworkError (url: string, errorReason: Protocol.Network.Error
     return new Error(`CDP Fetch response failed for ${url}: ${errorReason}`)
   }
 
-  const err = new Error(`${mapped.syscall} ${mapped.code}${formatAddress(url, mapped.address)}`) as Error & { code: string }
+  const err: Error & { code?: string } = new Error(`${mapped.syscall} ${mapped.code}${formatAddress(url, mapped.address)}`)
 
   err.code = mapped.code
 

@@ -127,7 +127,7 @@ export default (Commands, Cypress, cy, state, config) => {
         subject
         ///////////////////////////////////////////////////////
 
-        debugger // eslint-disable-line no-debugger
+        debugger // eslint-disable-line no-debugger -- pausing here is what `cy.debug()` does
       }
 
       return subject

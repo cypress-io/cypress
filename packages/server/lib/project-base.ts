@@ -199,7 +199,8 @@ export class ProjectBase extends EE {
       })
     }
 
-    const [port, warning] = await this._server.open(cfg, {
+    const server = this._server
+    const [port, warning] = await server.open(cfg, {
       getCurrentBrowser: () => this.browser,
       getSpec: () => this.spec,
       onError: this.options.onError,
@@ -207,6 +208,15 @@ export class ProjectBase extends EE {
       shouldCorrelatePreRequests: this.shouldCorrelatePreRequests,
       testingType: this.testingType,
       SocketCtor: this.testingType === 'e2e' ? SocketE2E : SocketCt,
+    }).catch(async (err) => {
+      // close() skips the server until it has opened, so a failed open (for
+      // example a port already in use) would leak what open() had already
+      // started, such as the proxy runtime and its PreRequests sweep timer.
+      await server.close().catch((closeErr) => {
+        debug('closing server after failed open failed: %s', closeErr?.stack || closeErr)
+      })
+
+      throw err
     })
 
     this.ctx.actions.servers.setAppServerPort(port)
@@ -751,7 +761,7 @@ export class ProjectBase extends EE {
   // window width and height, DevTools open or not, etc.
   getConfig (): Cfg {
     if (!this._cfg) {
-      throw Error('Must call #initializeConfig before accessing config.')
+      throw new Error('Must call #initializeConfig before accessing config.')
     }
 
     debug('project has config %o', this._cfg)

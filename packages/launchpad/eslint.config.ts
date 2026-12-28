@@ -8,12 +8,6 @@ export default [
   frontendReactConfig(),
   ...graphqlConfig(),
   {
-    files: ['**/*.cy.{js,jsx,ts,tsx}', 'cypress/**'],
-    rules: {
-      'cypress/unsafe-to-chain-command': 'error',
-    },
-  },
-  {
     languageOptions: {
       parserOptions: {
         tsconfigRootDir: __dirname,
@@ -27,6 +21,13 @@ export default [
       globals: {
         process: 'readonly',
       },
+    },
+  },
+  {
+    // Written by `yarn build`
+    files: ['src/generated/**'],
+    rules: {
+      '@eslint-community/eslint-comments/require-description': 'off',
     },
   },
 ]
