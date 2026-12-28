@@ -303,10 +303,13 @@ export default function (Commands, Cypress, cy, state, config) {
 
               const el = $elToClick[0]
 
+              // Ask the browser whether the element is disabled, instead of
+              // looking for a disabled ancestor ourselves. An input in the first
+              // <legend> of a disabled <fieldset> is still enabled.
               if (el.matches(':disabled')) {
-                // Actionability rejects an element that is already `disabled`,
-                // so the app set it during the click, for example in a
-                // `mousedown` handler.
+                // The element passed the checks Cypress runs before clicking, so
+                // it wasn't disabled then. The app disabled it during the click,
+                // for example in a `mousedown` handler.
                 if (el.hasAttribute('disabled')) {
                   $errUtils.throwErrByPath('dom.disabled', {
                     onFail,
@@ -314,10 +317,8 @@ export default function (Commands, Cypress, cy, state, config) {
                   })
                 }
 
-                // Actionability doesn't check ancestors, so an input inside a
-                // disabled <fieldset> gets this far. Checking `:disabled` first
-                // keeps an input in the fieldset's first <legend>, which stays
-                // enabled, out of this error.
+                // The checks before the click only look at the element itself,
+                // so they miss a disabled <fieldset> around it.
                 const disabledFieldset = el.closest('fieldset[disabled]')
 
                 if (disabledFieldset) {
