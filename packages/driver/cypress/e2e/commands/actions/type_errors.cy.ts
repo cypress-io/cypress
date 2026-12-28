@@ -190,6 +190,23 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('#read-only-note').type('Jane Doe')
       })
 
+      // On mousedown, Cypress focuses the nearest element that `isFocusable`
+      // matches. Its `[contenteditable]` selector matches the
+      // `contenteditable="false"` element itself, which can't take focus, so
+      // the editable region around it never gets focus either.
+      it('throws a typeable-element error for a contenteditable="false" element inside an editable region', function (done) {
+        cy.$$('<div id="rich-text-editor" contenteditable="true">Dear <span id="recipient-chip" contenteditable="false">Jane Doe</span></div>').prependTo(cy.$$('body'))
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
+          expect(err.message).not.to.include('did not receive focus')
+
+          done()
+        })
+
+        cy.get('#recipient-chip').type(',')
+      })
+
       it('throws a fieldset error for an input inside a disabled fieldset', function (done) {
         cy.$$('<fieldset id="billing-address" disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
 
