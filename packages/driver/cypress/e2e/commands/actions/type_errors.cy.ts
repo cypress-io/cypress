@@ -144,7 +144,7 @@ describe('src/cy/commands/actions/type - #type errors', () => {
           expect(err.message).to.include('- the element is disabled, or inside a disabled `<fieldset>`')
           expect(err.message).to.include('- your application calls `preventDefault()` on the `mousedown` event, or moves focus somewhere else')
           expect(err.message).to.include('If your application prevents `mousedown` on purpose, do one of the following to type into the element anyway:')
-          expect(err.message).to.include('1. Call `.focus()` on the element, or on the editable region that contains it, before `cy.type()`.')
+          expect(err.message).to.include('1. Call `.focus()` on the element before `cy.type()`.')
           expect(err.message).to.include('2. Pass `{ force: true }` to `cy.type()`. This also skips the other actionability checks')
           expect(err.message).not.to.include('targeted a disabled element')
           expect(err.docsUrl).to.eq('https://on.cypress.io/type')
@@ -226,33 +226,25 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('#address-form').shadow().find('#postal-code').type('94107')
       })
 
-      it('throws a focus error for a contenteditable element whose mousedown is prevented', function (done) {
-        const $editor = cy.$$('<div id="rich-text-editor" contenteditable="true"></div>').prependTo(cy.$$('body'))
+      _.each([
+        ['a contenteditable element', '<div id="rich-text-editor" contenteditable="true"></div>', '#rich-text-editor', 'targeted a disabled element'],
+        ['an element inside an editable region', '<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>', '#greeting', 'targeted a disabled element'],
+        ['a contenteditable="false" element', '<div id="read-only-note" contenteditable="false">Signed, Jane Doe</div>', '#read-only-note', 'requires a valid typeable element'],
+      ], ([description, html, selector, expected]) => {
+        it(`keeps the existing error for ${description} whose mousedown is prevented`, function (done) {
+          const $el = cy.$$(html).prependTo(cy.$$('body'))
 
-        preventMousedown($editor[0])
+          preventMousedown($el[0])
 
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          cy.on('fail', (err) => {
+            expect(err.message).to.include(expected)
+            expect(err.message).not.to.include('did not receive focus')
 
-          done()
+            done()
+          })
+
+          cy.get(selector).type(' thank you')
         })
-
-        cy.get('#rich-text-editor').type('Jane Doe')
-      })
-
-      it('throws a focus error for an element inside an editable region whose mousedown is prevented', function (done) {
-        const $editor = cy.$$('<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>').prependTo(cy.$$('body'))
-
-        preventMousedown($editor[0])
-
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
-          expect(err.message).not.to.include('requires a valid typeable element')
-
-          done()
-        })
-
-        cy.get('#greeting').type(' thank you')
       })
 
       it('throws a focus error for an input inside a disabled fieldset', function (done) {
