@@ -71,7 +71,6 @@ export default function (Commands, Cypress, cy, state) {
     const target = remoteSubject || subject
     const args = spreadSubject ? target : [target]
 
-    // name could be invoke or its!
     const name = state('current').get('name')
 
     const cleanup = () => {
@@ -110,8 +109,6 @@ export default function (Commands, Cypress, cy, state) {
     .try(getRet)
     .timeout(options.timeout)
     .then((ret) => {
-      // if ret is undefined then
-      // resolve with the existing subject
       if (_.isUndefined(ret)) {
         return subject
       }
@@ -387,7 +384,7 @@ export default function (Commands, Cypress, cy, state) {
 
   Commands.addAll({ prevSubject: true }, {
     spread (subject, options, fn) {
-      // lodash counts strings as array-like, but the docs only accept arrays and array-like objects
+      // `_.isArrayLike()` is true for strings, but `.spread()` takes arrays and array-like objects, not a string's characters
       if (_.isString(subject) || !_.isArrayLike(subject)) {
         $errUtils.throwErrByPath('spread.invalid_type')
       }
