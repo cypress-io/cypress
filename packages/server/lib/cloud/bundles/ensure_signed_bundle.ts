@@ -2,7 +2,7 @@ import { ensureDir, readFile, remove, writeFile } from 'fs-extra'
 import path from 'path'
 import Debug from 'debug'
 import { verifySignature } from '../encryption'
-import { ensureWritableBundleCacheDir, ensureWritableFallbackBundleCacheDir, getFallbackBundleCacheDir, isPermissionError } from './cache_root'
+import { ensureWritableBundleCacheDir, ensureWritableFallbackBundleCacheDir, getFallbackBundleCacheDir, isUnusableDirError } from './cache_root'
 import { parseHashFromBundleUrl } from './parse_hash_from_bundle_url'
 import { sweepOrphanStaging } from './sweep_orphan_staging'
 import { streamDownloadVerifyExtract } from './stream_download_verify_extract'
@@ -31,7 +31,7 @@ const randomSuffix = (): string => Math.random().toString(36).substring(2, 15)
 // EBUSY is what renameAtomicWithRetry gives up on when a Windows antivirus or
 // indexer lock outlasts its short retries.
 const shouldFallBackToTmpDir = (err: unknown): err is NodeJS.ErrnoException => {
-  return isPermissionError(err) || (err instanceof Error && 'code' in err && err.code === 'EBUSY')
+  return isUnusableDirError(err) || (err instanceof Error && 'code' in err && err.code === 'EBUSY')
 }
 
 const ensureSignedBundleIn = async (baseDir: string, {

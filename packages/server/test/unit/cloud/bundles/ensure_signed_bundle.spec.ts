@@ -310,7 +310,7 @@ describe('ensureSignedBundle', () => {
       }
     })
 
-    for (const code of ['EACCES', 'EPERM', 'EROFS', 'EBUSY']) {
+    for (const code of ['EACCES', 'EPERM', 'EROFS', 'ENOENT', 'ENOTDIR', 'EBUSY']) {
       it(`retries once in the OS temp dir on ${code} from a downstream write`, async () => {
         let calls = 0
         const { ensureSignedBundle, streamStub } = setup({
@@ -357,7 +357,7 @@ describe('ensureSignedBundle', () => {
       expect(streamStub).toHaveBeenCalledTimes(2)
     })
 
-    it('does not fall back on errors that are not permission related', async () => {
+    it('does not fall back on errors that do not mean the dir is unusable', async () => {
       const enospc = Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' })
       const { ensureSignedBundle, streamStub } = setup({
         streamImpl: async () => {
