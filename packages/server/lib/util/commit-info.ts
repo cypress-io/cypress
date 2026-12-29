@@ -12,11 +12,15 @@ interface CommitInfo {
   remote: string | null
 }
 
-interface GitCommand {
+interface GitCommand<T extends string | number> {
   envVar: string
   gitCmd: string[]
-  transform?: (result: string) => string | number | null
+  transform: (result: string) => T | null
 }
+
+type GitCommands = { [K in keyof CommitInfo]: GitCommand<NonNullable<CommitInfo[K]>> }
+
+const keepResult = (result: string): string => result
 
 // Strips credentials from remote origin URLs to prevent them from leaking into
 // proxy logs or other storage. For HTTP/HTTPS, any username or password is
@@ -56,7 +60,7 @@ function sanitizeRemoteOrigin (remoteOrigin: string): string {
  * Returns the git command configuration for all commit info properties.
  * Exported for use in tests.
  */
-function getGitCommands (): Record<keyof CommitInfo, GitCommand> {
+function getGitCommands (): GitCommands {
   return {
     branch: {
       envVar: 'COMMIT_INFO_BRANCH',
@@ -66,18 +70,22 @@ function getGitCommands (): Record<keyof CommitInfo, GitCommand> {
     message: {
       envVar: 'COMMIT_INFO_MESSAGE',
       gitCmd: ['show', '-s', '--pretty=%B'],
+      transform: keepResult,
     },
     email: {
       envVar: 'COMMIT_INFO_EMAIL',
       gitCmd: ['log', '-1', '--pretty=format:%ae'],
+      transform: keepResult,
     },
     author: {
       envVar: 'COMMIT_INFO_AUTHOR',
       gitCmd: ['log', '-1', '--pretty=format:%an'],
+      transform: keepResult,
     },
     sha: {
       envVar: 'COMMIT_INFO_SHA',
       gitCmd: ['rev-parse', 'HEAD'],
+      transform: keepResult,
     },
     timestamp: {
       envVar: 'COMMIT_INFO_TIMESTAMP',
@@ -100,32 +108,18 @@ function getGitCommands (): Record<keyof CommitInfo, GitCommand> {
  * Executes a git command or returns value from environment variable.
  * Falls back to null if git command fails.
  */
-function getGitValue (
+function getGitValue<T extends string | number> (
   cwd: string,
-  envVar: string,
-  gitCmd: string[],
-  transform?: (result: string) => string | number | null,
-): Promise<string | number | null> {
-  // Check environment variable first
-  if (process.env[envVar]) {
-    const envValue = process.env[envVar]!
+  { envVar, gitCmd, transform }: GitCommand<T>,
+): Promise<T | null> {
+  const envValue = process.env[envVar]
 
-    if (transform) {
-      const transformed = transform(envValue)
-
-      return Promise.resolve(transformed)
-    }
-
-    return Promise.resolve(envValue)
+  if (envValue) {
+    return Promise.resolve(transform(envValue))
   }
 
-  // Execute git command
   return Promise.resolve(execa('git', gitCmd, { cwd }))
-    .then((result) => {
-      const value = result.stdout.trim()
-
-      return transform ? transform(value) : value
-    })
+    .then((result) => transform(result.stdout.trim()))
     .catch(() => null)
 }
 
@@ -145,14 +139,14 @@ function commitInfo (folder?: string): Promise<CommitInfo> {
 
   // Execute all git commands in parallel
   return Promise.props({
-    branch: getGitValue(cwd, commands.branch.envVar, commands.branch.gitCmd, commands.branch.transform) as Promise<string | null>,
-    message: getGitValue(cwd, commands.message.envVar, commands.message.gitCmd, commands.message.transform) as Promise<string | null>,
-    email: getGitValue(cwd, commands.email.envVar, commands.email.gitCmd, commands.email.transform) as Promise<string | null>,
-    author: getGitValue(cwd, commands.author.envVar, commands.author.gitCmd, commands.author.transform) as Promise<string | null>,
-    sha: getGitValue(cwd, commands.sha.envVar, commands.sha.gitCmd, commands.sha.transform) as Promise<string | null>,
-    timestamp: getGitValue(cwd, commands.timestamp.envVar, commands.timestamp.gitCmd, commands.timestamp.transform) as Promise<number | null>,
-    remote: getGitValue(cwd, commands.remote.envVar, commands.remote.gitCmd, commands.remote.transform) as Promise<string | null>,
-  }) as Promise<CommitInfo>
+    branch: getGitValue(cwd, commands.branch),
+    message: getGitValue(cwd, commands.message),
+    email: getGitValue(cwd, commands.email),
+    author: getGitValue(cwd, commands.author),
+    sha: getGitValue(cwd, commands.sha),
+    timestamp: getGitValue(cwd, commands.timestamp),
+    remote: getGitValue(cwd, commands.remote),
+  })
 }
 
 export = {

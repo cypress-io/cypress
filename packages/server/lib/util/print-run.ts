@@ -220,7 +220,7 @@ export function displayRunStarting (options: { browser: Browser, config: Cfg, gr
   const table = terminal.table({
     colWidths,
     type: 'outsideBorder',
-  }) as Table
+  })
 
   if (!specPattern) throw new Error('No specPattern in displayRunStarting')
 
