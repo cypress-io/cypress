@@ -590,6 +590,66 @@ cy.wrap(['bar', 'baz'])
   cy.getCookies().spread({ timeout: 4000 }, (first) => {}) // $ExpectType Chainable<Cookie[]>
 
   cy.getCookies().spread((first: string) => {}) // $ExpectError
+
+  cy.get('input').spread((first) => {
+    first // $ExpectType HTMLInputElement
+  })
+
+  cy.document().then((doc) => doc.querySelectorAll('li')).spread((first) => {
+    first // $ExpectType HTMLLIElement
+  })
+
+  cy.wrap(['Jane Doe', 1, 2] as [string, ...number[]]).spread((name, first, second) => {
+    name // $ExpectType string
+    first // $ExpectType number
+    second // $ExpectType number
+  })
+
+  cy.wrap(['Jane Doe', 42]).spread((first) => {
+    first // $ExpectType string | number
+  })
+
+  cy.fixture('users.json').spread((first) => {
+    first // $ExpectType any
+  })
+
+  cy.task('getUsers').spread((first, second) => {
+    first // $ExpectType unknown
+  })
+
+  cy.task<string[]>('getUserNames').spread((first) => {
+    first // $ExpectType string
+  })
+
+  cy.get('select[multiple]').invoke('val').spread((first, second) => {
+    first // $ExpectType string
+  })
+
+  cy.get('select[multiple]').invoke('val').spread({ timeout: 4000 }, (first, second) => {
+    first // $ExpectType string
+  })
+
+  cy.wrap(['Jane Doe'] as string[] | number[]).spread((first) => {
+    first // $ExpectType string | number
+  })
+
+  cy.title().spread((first) => {
+    first // $ExpectType never
+  })
+
+  cy.url().spread({ timeout: 4000 }, (first) => {
+    first // $ExpectType never
+  })
+
+  cy.window().spread((first) => {
+    first // $ExpectType Window
+  })
+
+  cy.getCookie('session_id').spread((first) => {
+    first // $ExpectType never
+  })
+
+  cy.wrap({ name: 'Jane Doe' }).spread(() => {}) // $ExpectType Chainable<{ name: string; }>
 }
 
 describe('then', () => {

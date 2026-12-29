@@ -1061,16 +1061,26 @@ declare namespace Cypress {
     Chainable<S>
 
   /**
-   * The parameters `.spread()` passes to its callback: each element of the subject.
+   * The parameters `.spread()` passes to its callback: each element of the subject,
+   * so `Cookie[]` spreads to `Cookie` parameters and a tuple keeps each position's type.
    * A jQuery collection spreads into its raw DOM elements, not jQuery objects.
-   * A subject typed `any` keeps the callback's parameters `any`.
+   * A string is rejected at runtime, so it spreads to no parameters, as other non-array-likes do.
+   * A union subject spreads to the union of its members' elements, since TypeScript
+   * can't fit one callback to a union of parameter lists.
+   * `any` and `unknown` subjects keep the callback's parameters loose.
    */
   type SpreadArgs<T> =
     0 extends 1 & T ? any[] :
-    T extends readonly unknown[] ? T :
-    T extends JQuery<infer E> ? E[] :
-    T extends ArrayLike<infer U> ? U[] :
-    never[]
+    unknown extends T ? unknown[] :
+    [T] extends [readonly unknown[]] ? (true extends SpreadSubjectIsUnion<T> ? Array<SpreadElement<T>> : T) :
+    Array<SpreadElement<T>>
+
+  type SpreadElement<T> =
+    T extends string ? never :
+    T extends ArrayLike<infer E> ? E :
+    never
+
+  type SpreadSubjectIsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : never
 
   /**
    * Chainable interface for non-array Subjects
