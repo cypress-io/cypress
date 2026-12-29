@@ -24,7 +24,7 @@ export default (Commands, Cypress, cy) => {
 
   _.each(TRAVERSALS, (traversal) => {
     Commands.addQuery(traversal, function traversalFn (arg1, arg2, userOptions: TraversalOptions = {}) {
-      // arg1 can be the stopping element, as in `.nextUntil($el, '.filter', options)`,
+      // arg1 can be an element, as in `.find($el)` or `.nextUntil($el, '.filter', options)`,
       // so only a plain object counts as options
       if (_.isPlainObject(arg1)) {
         userOptions = arg1
@@ -34,8 +34,8 @@ export default (Commands, Cypress, cy) => {
         userOptions = arg2
       }
 
-      // The log message shows only selectors and the `eq` index: missing
-      // arguments, functions, elements and options objects are left out
+      // `.nextUntil($el, '.item', { log: false })` logs `.item`: only selectors and
+      // the `eq` index are kept, not functions, elements, options or missing arguments
       const selector = _.filter([arg1, arg2], (a) => (a != null && !_.isFunction(a) && !_.isObject(a))).join(', ')
 
       const log = Cypress.log({
