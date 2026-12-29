@@ -43,7 +43,7 @@ export const WizardFrontendFramework = objectType({
           const b = WIZARD_BUNDLERS.find((b) => b.type === type)
 
           if (!b) {
-            throw Error(`Invalid bundler: ${type}`)
+            throw new Error(`Invalid bundler: ${type}`)
           }
 
           return b

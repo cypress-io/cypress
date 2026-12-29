@@ -186,20 +186,17 @@ export const header = (message: string, options: { color?: string[] | null } = {
   message = `  (${chalk.underline.bold(message)})`
 
   if (options.color) {
-    // @ts-expect-error type is cast incorrectly to never
-    const colors = <string[]>[].concat(options.color)
-
-    message = _.reduce(colors, (memo, color) => {
+    message = _.reduce(options.color, (memo, color) => {
       return chalk[color](memo)
     }, message)
   }
 
-  console.log(message) // eslint-disable-line no-console
+  console.log(message) // eslint-disable-line no-console -- this helper prints to the terminal
 }
 
 export const divider = (symbol, color = 'gray') => {
   const cols = getMaximumColumns()
   const str = symbol.repeat(cols)
 
-  console.log(chalk[color](str)) // eslint-disable-line no-console
+  console.log(chalk[color](str)) // eslint-disable-line no-console -- this helper prints to the terminal
 }

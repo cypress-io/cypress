@@ -47,7 +47,7 @@ describe('lib/cloud/api/studio/report_studio_error', () => {
         studioMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         START_TAG,
         'Error in testMethod:',
@@ -69,7 +69,7 @@ describe('lib/cloud/api/studio/report_studio_error', () => {
         studioMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         START_TAG,
         'Error in testMethod:',
@@ -91,7 +91,7 @@ describe('lib/cloud/api/studio/report_studio_error', () => {
         studioMethod: 'testMethod',
       })
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- asserts on the stubbed console
       expect(console.error).toHaveBeenCalledWith(
         START_TAG,
         'Error in testMethod:',

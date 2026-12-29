@@ -499,7 +499,7 @@ export const createCommonRoutes = ({
   })
 
   if (!clientRoute) {
-    throw Error(`clientRoute is required. Received ${clientRoute}`)
+    throw new Error(`clientRoute is required. Received ${clientRoute}`)
   }
 
   router.get(clientRoute, (req: Request & { proxiedUrl?: string }, res) => {
@@ -624,7 +624,7 @@ export const createCommonRoutes = ({
   // Express dispatches error middleware by arity — the unused `next` keeps
   // this from running as a regular handler on every unmatched request.
   const errorHandlingMiddleware: ErrorRequestHandler = (err, req, res, _next) => {
-    console.log(err.stack) // eslint-disable-line no-console
+    console.log(err.stack) // eslint-disable-line no-console -- logs the stack in the terminal, since the response only has a status
 
     res.sendStatus(500)
   }

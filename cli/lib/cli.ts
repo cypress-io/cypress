@@ -380,7 +380,7 @@ const cliModule = {
       // make a copy of the input arguments array
       // and add placeholders where "node ..." would usually be
       // also remove "cypress" keyword at the start if present
-      const cliArgs = args[0] === 'cypress' ? [...args.slice(1)] : [...args]
+      const cliArgs = args[0] === 'cypress' ? args.slice(1) : [...args]
 
       cliArgs.unshift(null as any, null as any)
 
@@ -421,7 +421,7 @@ const cliModule = {
       // make a copy of the input arguments array
       // and add placeholders where "node ..." would usually be
       // also remove "cypress" keyword at the start if present
-      const cliArgs = args[0] === 'cypress' ? [...args.slice(1)] : [...args]
+      const cliArgs = args[0] === 'cypress' ? args.slice(1) : [...args]
 
       cliArgs.unshift(null as any, null as any)
 

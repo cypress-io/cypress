@@ -58,20 +58,20 @@ const Collapsible: React.FC<CollapsibleProps> = ({ isOpen: isOpenAsProp = false,
       <div className={cs('collapsible-header-wrapper', headerClass)} ref={headerRef}>
         <div
           aria-expanded={isOpen}
-          className='collapsible-header'
+          className="collapsible-header"
           onClick={toggleOpenState}
           onKeyUp={onEnterOrSpace(toggleOpenState)}
-          role='button'
+          role="button"
           tabIndex={0}
         >
           <div
-            className='collapsible-header-inner'
+            className="collapsible-header-inner"
             style={headerStyle}
             tabIndex={-1}
           >
-            {!hideExpander && headerClass === 'hook-header' && <IconChevronDownSmall size='16' strokeColor='gray-800' className='collapsible-indicator' />}
-            {!hideExpander && headerClass !== 'hook-header' && <DocumentBlankIcon className='collapsible-indicator' />}
-            <span className='collapsible-header-text'>
+            {!hideExpander && headerClass === 'hook-header' && <IconChevronDownSmall size="16" strokeColor="gray-800" className="collapsible-indicator" />}
+            {!hideExpander && headerClass !== 'hook-header' && <DocumentBlankIcon className="collapsible-indicator" />}
+            <span className="collapsible-header-text">
               {renderHeader ? renderHeader(isOpen) : header}
             </span>
           </div>

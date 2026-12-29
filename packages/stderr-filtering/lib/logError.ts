@@ -19,10 +19,10 @@ export const logError = (...args: any[]) => {
   // When electron debug is enabled, the output will not be filtered, so
   // these tags are not needed.
   if (tagsDisabled()) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- this function is the wrapper around `console.error`
     console.error(...args)
   } else {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- this function is the wrapper around `console.error`
     console.error(START_TAG, ...args, END_TAG)
   }
 }

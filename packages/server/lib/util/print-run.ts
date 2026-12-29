@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- prints the `cypress run` output to the terminal */
 import _ from 'lodash'
 import logSymbols from 'log-symbols'
 import chalk from 'chalk'
@@ -220,7 +220,7 @@ export function displayRunStarting (options: { browser: Browser, config: Cfg, gr
   const table = terminal.table({
     colWidths,
     type: 'outsideBorder',
-  }) as Table
+  })
 
   if (!specPattern) throw new Error('No specPattern in displayRunStarting')
 

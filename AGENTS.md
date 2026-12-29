@@ -201,7 +201,7 @@ Orientation, not a registry — the directories under `packages/` and `npm/` are
 
 - **TypeScript for all new code** — New source, specs, and test fixtures must be TypeScript, not JavaScript. This includes system-test project fixtures: use `cypress.config.ts` and `.cy.ts` specs (lightweight fixtures without their own `node_modules` should `export default { ... }` a plain object rather than importing `defineConfig` from `cypress`).
 - **No Prettier** — Formatting is enforced entirely through ESLint. The `.prettierignore` excludes all files.
-- **Single quotes** — `'single'` quote style required for all JS/TS.
+- **Single quotes** — `'single'` quote style required for all JS/TS strings. JSX attributes use double quotes.
 - **No semicolons** — Enforced via ESLint (`semi: 'never'`).
 - **2-space indentation** — The convention across JS/TS files. ESLint doesn't check it there (`@stylistic/indent` is off), so match the surrounding code.
 - **Trailing commas** — Required in multiline contexts (`comma-dangle: 'always-multiline'`).

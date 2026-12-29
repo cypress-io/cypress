@@ -34,7 +34,7 @@ export const folder = async (pathToFolder: string): Promise<void> => {
       return trashItem(path.join(pathToFolder, item))
     }))
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (error.code === 'ENOENT') {
       return
     }
 

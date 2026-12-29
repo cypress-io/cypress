@@ -36,7 +36,7 @@ const DocsUrl = ({ url, title }: DocsUrlProps) => {
   const urlArray = _.castArray(url)
 
   return _.map(urlArray, (url) => (
-    <a className='runnable-err-docs-url' href={url} key={url} onClick={openUrl(url)}>
+    <a className="runnable-err-docs-url" href={url} key={url} onClick={openUrl(url)}>
       {title || 'Learn more'}
     </a>
   ))
@@ -50,7 +50,7 @@ const TriggerAction = ({ triggerAction }: { triggerAction: 'loginModal' | 'proje
   }
 
   return (
-    <div className='runnable-err-trigger-action'>
+    <div className="runnable-err-trigger-action">
       <a onClick={openTriggerActionModal}>
         {triggerAction === 'loginModal' ? 'Log in to Cypress Cloud.' : 'Connect project to Cypress Cloud.'}
       </a>
@@ -85,32 +85,32 @@ const TestError: React.FC<TestErrorProps> = ({ err, groupLevel = 0, testId, comm
   if (err.isRecovered) {
     // cap the group nesting to 5 levels to keep the log text legible
     for (let i = 0; i < groupLevel; i++) {
-      groupPlaceholder.push(<span key={`${err.name}-err-${i}`} className='err-group-block' />)
+      groupPlaceholder.push(<span key={`${err.name}-err-${i}`} className="err-group-block" />)
     }
   }
 
   const _header = (
     <>
-      <IconChevronRightMedium className='err-collapsible-indicator' size='16' strokeColor='red-400' />
+      <IconChevronRightMedium className="err-collapsible-indicator" size="16" strokeColor="red-400" />
       Stack trace
     </>
   )
 
   return (
     <div className={cs('runnable-err', { 'recovered-test-err': err.isRecovered })}>
-      <div className='runnable-err-header'>
+      <div className="runnable-err-header">
         {groupPlaceholder}
         <div className={cs('runnable-err-icon', { 'runnable-err-icon-group': groupPlaceholder.length > 0 })}>
           <WarningIcon />
         </div>
-        <div className='runnable-err-name'>
+        <div className="runnable-err-name">
           {err.name}
         </div>
       </div>
-      <div className='runnable-err-body'>
+      <div className="runnable-err-body">
         {groupPlaceholder}
-        <div className='runnable-err-content'>
-          <div className='runnable-err-message'>
+        <div className="runnable-err-content">
+          <div className="runnable-err-message">
             {/* eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it renders the error message with HTML disabled */}
             <span dangerouslySetInnerHTML={{ __html: formattedMessage(err.message) }} />
             <DocsUrl url={err.docsUrl} title={err.docsUrlTitle} />
@@ -121,20 +121,20 @@ const TestError: React.FC<TestErrorProps> = ({ err, groupLevel = 0, testId, comm
             <Collapsible
               header={_header}
               hideExpander={true}
-              headerClass='runnable-err-stack-expander'
+              headerClass="runnable-err-stack-expander"
               headerExtras={(
                 <FlashOnClick onClick={_onPrint} message="Printed output to your console">
                   <div
                     className="runnable-err-print"
                     onKeyDown={onEnterOrSpace(() => events.emit('show:error', { err, groupLevel, testId, commandId }))}
-                    role='button'
+                    role="button"
                     tabIndex={0}
                   >
                     <div tabIndex={-1}><TerminalIcon /> <span>Print to console</span></div>
                   </div>
                 </FlashOnClick>
               )}
-              contentClass='runnable-err-stack-trace'
+              contentClass="runnable-err-stack-trace"
             >
               <ErrorStack err={err} />
             </Collapsible>

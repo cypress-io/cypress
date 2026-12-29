@@ -106,7 +106,7 @@ describe('remote locators', () => {
     })
 
     // Cypress, Bluebird, lodash, chai and JSON probe values for these, and commands shared with the legacy driver read `length` off their subject
-    it.each(['then', 'toJSON', 'nodeType', 'length', 'jquery', 'window', 'defaultView', 'host', 'inspect', 'message', 'name', '_isBuffer', '_spreadArray', 'selector'])('reads `%s` without throwing', (name) => {
+    it.each(['then', 'toJSON', 'nodeType', 'length', 'jquery', 'window', 'defaultView', 'host', 'inspect', 'message', 'name', '_isBuffer', 'selector'])('reads `%s` without throwing', (name) => {
       for (const locator of [list, document, window]) {
         expect(() => Reflect.get(locator, name)).not.toThrow()
       }

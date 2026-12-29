@@ -14,8 +14,8 @@ describe('lib/browsers/protocol', () => {
     it('retries as expected for up to 50 seconds', () => {
       const log = vi.spyOn(console, 'log')
 
-      const delays = []
-      let delay: number
+      const delays: number[] = []
+      let delay: number | undefined
       let i = 0
 
       while ((delay = protocol._getDelayMsForRetry(i, 'foobrowser'))) {
@@ -40,7 +40,7 @@ describe('lib/browsers/protocol', () => {
       const end = vi.fn()
 
       vi.spyOn(connect, 'createRetryingSocket').mockImplementation((_opts, cb) => {
-        cb(null, { end } as any)
+        cb(undefined, { end } as any)
       })
 
       const opts = {

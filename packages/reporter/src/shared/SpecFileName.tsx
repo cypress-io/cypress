@@ -6,7 +6,7 @@ const displayFileName = (spec: Cypress.Cypress['spec']) => {
 
   return (
     <>
-      <span className='spec-name'>{specParts[0]}</span><span className='spec-file-extension'>{specParts[1]}</span>
+      <span className="spec-name">{specParts[0]}</span><span className="spec-file-extension">{specParts[1]}</span>
     </>
   )
 }
@@ -24,7 +24,7 @@ export const SpecFileName = ({ spec }: { spec: Cypress.Cypress['spec'] }) => {
   }
 
   return (
-    <div className='spec-file-name'>
+    <div className="spec-file-name">
       {fileDetails.displayFile || fileDetails.originalFile}{!!fileDetails.line && `:${fileDetails.line}`}{!!fileDetails.column && `:${fileDetails.column}`}
     </div>
   )

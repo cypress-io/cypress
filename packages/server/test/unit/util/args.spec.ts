@@ -520,6 +520,18 @@ describe('lib/util/args', () => {
       expect(options.config.port).toBe(2222)
     })
 
+    it('ignores a value that holds no config options, and keeps the other flags', () => {
+      const options = toObject(['--port', '2222', '--config', '5'])
+
+      expect(options.config).toStrictEqual({ port: 2222 })
+    })
+
+    it('throws if a testing type is not an object', () => {
+      expect(() => {
+        return toObject(['--config', 'e2e=chrome,specPattern=cypress/e2e/**/*.cy.ts'])
+      }).toThrow('e2e must be an object')
+    })
+
     it('throws if config string cannot be parsed', () => {
       expect(() => {
         return toObject(['--config', 'xyz'])
@@ -531,6 +543,12 @@ describe('lib/util/args', () => {
       } catch (err: unknown) {
         expect(stripAnsi((err as Error).message)).toMatchSnapshot('invalid config error')
       }
+    })
+  })
+
+  describe('--cwd', () => {
+    it('stays a string when the folder name is a number', () => {
+      expect(toObject(['--cwd', '2024']).cwd).toBe('2024')
     })
   })
 

@@ -28,7 +28,7 @@ const errorMessage = function (err: PreprocessorError = {} as PreprocessorError)
 }
 
 const clientSideError = function (err: PreprocessorError): string {
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- the terminal shows the bundling error as well as the browser
   console.log(err.message)
 
   const errorString = errorMessage(err)

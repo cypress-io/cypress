@@ -107,7 +107,7 @@ export class AutIframe {
 
   destroy () {
     if (!this.$iframe || !this.$snapshotIframes) {
-      throw Error(`Cannot call #remove without first calling #create`)
+      throw new Error(`Cannot call #remove without first calling #create`)
     }
 
     this.$iframe.remove()

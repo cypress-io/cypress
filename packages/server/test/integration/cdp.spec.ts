@@ -55,7 +55,7 @@ describe('CDP Clients', () => {
           onConnection(ws)
         }
 
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- a server socket error would otherwise be missing from the test output
         ws.on('error', console.error)
         ws.on('message', async (data) => {
           const msg = JSON.parse(data.toString())

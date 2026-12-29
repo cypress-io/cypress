@@ -58,7 +58,7 @@ describe('<ResultCounts />', () => {
   it('changes order of status signs with the order prop', () => {
     cy.mount(() => (
       <ResultCounts
-        data-cy='result-count'
+        data-cy="result-count"
         totalFailed={3}
         totalPassed={4}
         totalPending={5}

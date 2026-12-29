@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- reports problems during shutdown in the terminal */
 import Debug from 'debug'
 import { randomUUID } from 'crypto'
 import os from 'os'
@@ -113,7 +113,7 @@ export class GracefulExit {
    * (when `global.IS_TEST` is set by spec_helper).
    */
   static resetForTesting (): void {
-    if (!(globalThis as { IS_TEST?: boolean }).IS_TEST) {
+    if (!globalThis.IS_TEST) {
       console.warn('GracefulExit.resetForTesting is a static harness only for unit tests')
 
       return

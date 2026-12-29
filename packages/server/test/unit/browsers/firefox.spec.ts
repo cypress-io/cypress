@@ -544,6 +544,7 @@ describe('lib/browsers/firefox', () => {
           'network.fetchError',
           'browsingContext.contextCreated',
           'browsingContext.contextDestroyed',
+          'browsingContext.userPromptOpened',
         ] })
 
         expect(wdInstance.sessionSubscribe).toHaveBeenCalledOnce()
@@ -717,6 +718,16 @@ describe('lib/browsers/firefox', () => {
     describe('profile removal on exit', () => {
       let rmSyncSpy: MockInstance
 
+      const getLaunchedProfile = () => {
+        const [profile] = vi.mocked(FirefoxProfile.prototype.path).mock.contexts
+
+        if (!(profile instanceof FirefoxProfile)) {
+          throw new Error('Firefox was not launched with a FirefoxProfile')
+        }
+
+        return profile
+      }
+
       beforeEach(() => {
         rmSyncSpy = vi.spyOn(fsExtra, 'rmSync').mockReturnValue(undefined)
 
@@ -768,7 +779,7 @@ describe('lib/browsers/firefox', () => {
       it('leaves firefox-profile\'s own delete-on-exit turned off', async () => {
         await firefox.open(browser as any, 'http://', options as any, automation as any)
 
-        const [profile] = vi.mocked(FirefoxProfile.prototype.path).mock.instances
+        const profile = getLaunchedProfile()
 
         expect(profile.willDeleteOnExit()).toBe(false)
       })
@@ -776,7 +787,7 @@ describe('lib/browsers/firefox', () => {
       it('removes the process listeners firefox-profile adds for each profile', async () => {
         await firefox.open(browser as any, 'http://', options as any, automation as any)
 
-        const [profile] = vi.mocked(FirefoxProfile.prototype.path).mock.instances
+        const profile = getLaunchedProfile()
         const onExit = Reflect.get(profile, 'onExit')
         const onSigInt = Reflect.get(profile, 'onSigInt')
 

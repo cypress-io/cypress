@@ -16,7 +16,7 @@ const Agent = observer(({ model }: AgentComponentProps) => (
     <td>{model.name}</td>
     <td>{model.functionName}</td>
     <td>{([] as Array<Alias>).concat(model.alias || []).join(', ')}</td>
-    <td className='call-count'>{model.callCount || '-'}</td>
+    <td className="call-count">{model.callCount || '-'}</td>
   </tr>
 ))
 
@@ -42,14 +42,14 @@ const Agents: React.FC<AgentsProps> = observer(({ model }: AgentsProps) => {
   }
 
   return (
-    <div className='runnable-agents-region'>
-      <div className='instruments-container'>
-        <ul className='hooks-container'>
-          <li className='hook-item'>
+    <div className="runnable-agents-region">
+      <div className="instruments-container">
+        <ul className="hooks-container">
+          <li className="hook-item">
             <Collapsible
               header={`Spies / Stubs (${model.agents.length})`}
-              headerClass='hook-header'
-              contentClass='instrument-content'
+              headerClass="hook-header"
+              contentClass="instrument-content"
             >
               <table>
                 <thead>
@@ -57,7 +57,7 @@ const Agents: React.FC<AgentsProps> = observer(({ model }: AgentsProps) => {
                     <th>Type</th>{/* the spy/stub's name provided by the driver */}
                     <th>Function</th>
                     <th>Alias(es)</th>
-                    <th className='call-count'># Calls</th>
+                    <th className="call-count"># Calls</th>
                   </tr>
                 </thead>
                 <AgentsList model={model} />

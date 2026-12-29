@@ -65,11 +65,11 @@ describe('<StatsMetadata />', () => {
     const testingOrder = ['spec-duration 2:23', 'operating-system Linux Debian', 'browser Chrome 106', 'testing-type Component']
 
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['DURATION', 'OS', 'BROWSER', 'TESTING']}
-          specDuration='2:23'
-          testing='component'
+          specDuration="2:23"
+          testing="component"
           groups={[group_linux_chrome]}
         />
       </div>
@@ -94,11 +94,11 @@ describe('<StatsMetadata />', () => {
     ]
 
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration='2:23-3:40'
-          testing='e2e'
+          specDuration="2:23-3:40"
+          testing="e2e"
           groups={[group_macos_edge, group_linux_chrome, group_windows_webkit]}
         />
       </div>
@@ -123,11 +123,11 @@ describe('<StatsMetadata />', () => {
     ]
 
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration='2:23-3:40'
-          testing='e2e'
+          specDuration="2:23-3:40"
+          testing="e2e"
           groups={[group_linux_chrome, group_windows_chrome]}
         />
       </div>
@@ -150,11 +150,11 @@ describe('<StatsMetadata />', () => {
     ]
 
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration='2:23-3:40'
-          testing='e2e'
+          specDuration="2:23-3:40"
+          testing="e2e"
           groups={[group_windows_webkit, group_windows_chrome]}
         />
       </div>
@@ -169,7 +169,7 @@ describe('<StatsMetadata />', () => {
 
   it('shows the correct groupName', () => {
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['GROUP_NAME', 'OS', 'BROWSER']}
           groups={[group_linux_chrome]}
@@ -184,11 +184,11 @@ describe('<StatsMetadata />', () => {
   // This tests the functionality for arrMapping in StatsMetadata
   it('only displays unique browsers and calculates correct number of OS', () => {
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['DURATION', 'GROUPS', 'G_OS', 'G_BROWSERS', 'TESTING']}
-          specDuration='2:23-3:40'
-          testing='component'
+          specDuration="2:23-3:40"
+          testing="component"
           groups={[group_macos_edge, group_linux_chrome, group_macos_edge]}
         />
       </div>
@@ -215,11 +215,11 @@ describe('<StatsMetadata />', () => {
     }
 
     cy.mount(() => (
-      <div class='flex bg-gray-50 gap-x-3'>
+      <div class="flex bg-gray-50 gap-x-3">
         <StatsMetadata
           order={['DURATION', 'OS', 'BROWSER', 'TESTING']}
-          specDuration='2:23'
-          testing='component'
+          specDuration="2:23"
+          testing="component"
           groups={[group_linux_chrome]}
           v-slots={slots}
         />

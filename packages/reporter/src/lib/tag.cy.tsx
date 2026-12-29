@@ -90,8 +90,8 @@ describe('Tag', () => {
       <MockCommandContainer>
         <Tag
           content={<span>Alias</span>}
-          type='primitive'
-          tooltipMessage='Alias was referenced!'
+          type="primitive"
+          tooltipMessage="Alias was referenced!"
         />
       </MockCommandContainer>,
     )
@@ -107,7 +107,7 @@ describe('Tag', () => {
       <MockCommandContainer>
         <Tag
           content="Alias"
-          type='primitive'
+          type="primitive"
           count={3}
           customClassName="command-alias"
         />

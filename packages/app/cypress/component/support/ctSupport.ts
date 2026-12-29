@@ -4,14 +4,14 @@ import type { Socket } from '@packages/socket/browser/client'
 
 export const StubWebsocket = new Proxy<Socket>(Object.create(null), {
   get: (obj, prop) => {
-    throw Error(`Cannot access ${String(prop)} on StubWebsocket!`)
+    throw new Error(`Cannot access ${String(prop)} on StubWebsocket!`)
   },
 })
 
 // eslint-disable-next-line mocha/no-root-hooks -- support file: applies to every spec
 beforeEach(() => {
   if (!window.top?.getEventManager) {
-    throw Error('Could not find `window.top.getEventManager`. Expected `getEventManager` to be defined.')
+    throw new Error('Could not find `window.top.getEventManager`. Expected `getEventManager` to be defined.')
   }
 
   // this is always undefined, since we only define it when

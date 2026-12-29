@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- the script's progress is meant for the terminal */
 import { colors } from '@cypress-design/css'
 import * as fs from 'fs'
 

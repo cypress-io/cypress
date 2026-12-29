@@ -26,11 +26,14 @@ export default [
   },
   {
     // autobarrel prefixes every barrel it writes with a padding-line disable, which
-    // a barrel with a single export never uses
+    // a barrel with a single export never uses, and gives no reason
     files: ['src/**/index.ts', 'graphql/**/index.ts'],
     ignores: ['src/index.ts', 'graphql/index.ts'],
     linterOptions: {
       reportUnusedDisableDirectives: 'off',
+    },
+    rules: {
+      '@eslint-community/eslint-comments/require-description': 'off',
     },
   },
   {

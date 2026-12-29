@@ -385,7 +385,7 @@ export class StudioLifecycleManager {
         debugData,
         getProjectOptions,
       }).then((studioManager) => {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- tells a Studio developer that the watched bundle reloaded
         console.log('Studio manager reloaded')
 
         return studioManager

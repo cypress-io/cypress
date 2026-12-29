@@ -47,10 +47,10 @@ const SuiteHeaderIcon = ({ isOpen, state }: { isOpen: boolean, state: SuiteModel
       headerIcon = <IconObjectStackRunning {...headerIconDefaultProps} style={headerIconStyle} />
       break
     case 'passed':
-      headerIcon = <IconObjectStackPassed {...headerIconDefaultProps} secondaryStrokeColor='jade-400' style={headerIconStyle} />
+      headerIcon = <IconObjectStackPassed {...headerIconDefaultProps} secondaryStrokeColor="jade-400" style={headerIconStyle} />
       break
     case 'failed':
-      headerIcon = <IconObjectStackFailed {...headerIconDefaultProps} secondaryStrokeColor='red-400' style={headerIconStyle} />
+      headerIcon = <IconObjectStackFailed {...headerIconDefaultProps} secondaryStrokeColor="red-400" style={headerIconStyle} />
       break
     case 'pending':
       headerIcon = <IconObjectStackSkipped {...headerIconDefaultProps} style={headerIconStyle} />
@@ -65,7 +65,7 @@ const SuiteHeaderIcon = ({ isOpen, state }: { isOpen: boolean, state: SuiteModel
 
   return (
     <>
-      {isOpen ? <IconChevronDownMedium className='header-collapsible-indicator' strokeColor='gray-700' style={headerIconStyle} /> : <IconChevronRightMedium size='16' className='header-collapsible-indicator' strokeColor='gray-700' style={headerIconStyle} />}
+      {isOpen ? <IconChevronDownMedium className="header-collapsible-indicator" strokeColor="gray-700" style={headerIconStyle} /> : <IconChevronRightMedium size="16" className="header-collapsible-indicator" strokeColor="gray-700" style={headerIconStyle} />}
       {headerIcon}
     </>
   )
@@ -82,14 +82,14 @@ interface SuiteHeaderProps {
 const SuiteHeader: React.FC<SuiteHeaderProps> = observer(({ isOpen, model, studioEnabled, spec }) => {
   return (
     <>
-      <div className='runnable-and-suite-header-icon'>
+      <div className="runnable-and-suite-header-icon">
         <SuiteHeaderIcon isOpen={isOpen} state={model.state} />
       </div>
-      <span className='runnable-title'>{model.title}</span>
+      <span className="runnable-title">{model.title}</span>
       {(studioEnabled && !appState.studioActive && spec?.relative !== '__all') && (
         <>
-          <CreateNewTestButton suiteId={model.id} dataCy='create-new-test-from-suite' />
-          <span className='button-hover-shadow' />
+          <CreateNewTestButton suiteId={model.id} dataCy="create-new-test-from-suite" />
+          <span className="button-hover-shadow" />
         </>
       )}
     </>
@@ -102,7 +102,7 @@ const Suite: React.FC<SuiteProps> = observer(({ eventManager = events, model, st
   const renderHeader = (isOpen: boolean) => <SuiteHeader isOpen={isOpen} model={model} studioEnabled={studioEnabled} spec={spec} />
 
   const runnablesList = useMemo(() => (
-    <ul className='runnables'>
+    <ul className="runnables">
       {_.map(model.children, (runnable, index) => {
         return (
           <Runnable
@@ -122,10 +122,10 @@ const Suite: React.FC<SuiteProps> = observer(({ eventManager = events, model, st
     model.children && !model.children.some((c) => c.type === 'test') ? runnablesList : (
       <Collapsible
         renderHeader={renderHeader}
-        headerClass='runnable-wrapper'
+        headerClass="runnable-wrapper"
         headerStyle={{}}
         hideExpander
-        contentClass='runnables-region'
+        contentClass="runnables-region"
         isOpen
       >
         {runnablesList}
@@ -167,7 +167,7 @@ const Runnable: React.FC<RunnableComponentProps> = observer(({ model, studioEnab
             />
           )}
       </li>
-      {shouldShowConnectingDots && <div className='runnable-dotted-line' />}
+      {shouldShowConnectingDots && <div className="runnable-dotted-line" />}
     </>
   )
 })

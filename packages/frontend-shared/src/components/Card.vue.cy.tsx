@@ -28,7 +28,7 @@ describe('Card', { viewportHeight: 400 }, () => {
             hoverIcon={IconE2ESolid}
             iconSize={64}
             onClick={clickSpy}
-            variant='jade'
+            variant="jade"
           />
           <Card
             title={ctTitle}
@@ -38,7 +38,7 @@ describe('Card', { viewportHeight: 400 }, () => {
             icon={IconComponent}
             hoverIcon={IconComponentSolid}
             onClick={clickSpy}
-            variant='jade'
+            variant="jade"
           />
         </div>
       )
@@ -95,7 +95,7 @@ describe('Card', { viewportHeight: 400 }, () => {
             iconSize={64}
             disabled
             onClick={clickSpy}
-            variant='jade'
+            variant="jade"
           />
         </div>
       )

@@ -5,7 +5,7 @@ describe('<EnvironmentSetup />', { viewportWidth: 800 }, () => {
   it('displays framework options and links to community defined frameworks', () => {
     cy.mountFragment(EnvironmentSetupFragmentDoc, {
       render: (gqlVal) => (
-        <div class='m-10'>
+        <div class="m-10">
           <EnvironmentSetup
             gql={gqlVal}
             nextFn={cy.stub()}
@@ -47,7 +47,7 @@ describe('<EnvironmentSetup />', { viewportWidth: 800 }, () => {
         res.frameworks[0].isDetected = true
       },
       render: (gqlVal) => (
-        <div class='m-10'>
+        <div class="m-10">
           <EnvironmentSetup
             gql={gqlVal}
             nextFn={cy.stub()}
@@ -72,7 +72,7 @@ describe('<EnvironmentSetup />', { viewportWidth: 800 }, () => {
         }
       },
       render: (gqlVal) => (
-        <div class='m-10'>
+        <div class="m-10">
           <EnvironmentSetup
             gql={gqlVal}
             nextFn={cy.stub()}
@@ -115,7 +115,7 @@ describe('<EnvironmentSetup />', { viewportWidth: 800 }, () => {
         ]
       },
       render: (gqlVal) => (
-        <div class='m-10'>
+        <div class="m-10">
           <EnvironmentSetup
             gql={gqlVal}
             nextFn={cy.stub()}
@@ -155,7 +155,7 @@ describe('<EnvironmentSetup />', { viewportWidth: 800 }, () => {
         ]
       },
       render: (gqlVal) => (
-        <div class='m-10'>
+        <div class="m-10">
           <EnvironmentSetup
             gql={gqlVal}
             nextFn={cy.stub()}

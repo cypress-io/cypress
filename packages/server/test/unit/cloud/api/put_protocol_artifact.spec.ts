@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { putProtocolArtifact } from '../../../../lib/cloud/api/put_protocol_artifact'
 import { HttpError } from '../../../../lib/cloud/network/http_error'
+import type { asyncRetry } from '../../../../lib/util/async_retry'
 
 const stubs = vi.hoisted(() => {
   return {
@@ -10,7 +11,7 @@ const stubs = vi.hoisted(() => {
     stat: vi.fn(),
     putFetch: vi.fn(),
     // asyncRetry is already unit tested, no need to test retry behavior: identity stub
-    asyncRetry: vi.fn((fn: (...args: any[]) => any) => fn),
+    asyncRetry: vi.fn((fn: (...args: any[]) => any, options: Parameters<typeof asyncRetry>[1]) => fn),
     StreamActivityMonitor: vi.fn(),
   }
 })
@@ -71,11 +72,7 @@ describe('putProtocolArtifact', () => {
 
   // `putProtocolArtifact` is built by calling `asyncRetry` at module load, so this
   // call record is captured once and must outlive the per-test mock resets below.
-  const retryOptions = stubs.asyncRetry.mock.calls[0][1] as {
-    maxAttempts: number
-    retryDelay?: (attempt: number) => number
-    shouldRetry?: (err?: any) => boolean
-  }
+  const retryOptions = stubs.asyncRetry.mock.calls[0][1]
 
   beforeEach(() => {
     maxFileSize = 20000
@@ -84,6 +81,7 @@ describe('putProtocolArtifact', () => {
     destinationUrl = 'https://some/destination/url'
     uploadMonitorSamplingRate = 10000
 
+    // Safe because the stream is only handed to the stubbed `monitor`, which never reads it
     mockReadStream = {} as ReadStream
     stubs.createReadStream.mockReset().mockReturnValue(mockReadStream)
 
@@ -220,7 +218,7 @@ describe('putProtocolArtifact', () => {
         try {
           await putArtifact(filePath, maxFileSize, destinationUrl, uploadMonitorSamplingRate)
         } catch (e) {
-          error = e as Error
+          error = e
         }
 
         expect(error).toBe(httpErr)

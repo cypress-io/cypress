@@ -10,7 +10,7 @@ describe('<NeedManualUpdateModal />', () => {
       render (gql) {
         return (
           <div class="h-screen">
-            <NeedManualUpdateModal gql={gql} newProjectId='123456' />
+            <NeedManualUpdateModal gql={gql} newProjectId="123456" />
           </div>
         )
       },

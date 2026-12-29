@@ -70,7 +70,7 @@ export default defineConfig({
         app.use(express.static(path.join(__dirname)))
 
         app.listen(serverPort, () => {
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- tells whoever runs the project where its server is
           console.log(`Express server listening on http://localhost:${serverPort}`)
 
           resolve()

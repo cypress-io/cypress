@@ -23,4 +23,11 @@ export default [
       },
     },
   },
+  {
+    // Written by `yarn build`
+    files: ['src/generated/**'],
+    rules: {
+      '@eslint-community/eslint-comments/require-description': 'off',
+    },
+  },
 ]

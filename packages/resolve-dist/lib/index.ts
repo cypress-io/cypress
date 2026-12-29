@@ -4,7 +4,7 @@ import fs from 'fs-extra'
 type FoldersWithDist = 'static' | 'driver' | 'app' | 'runner' | 'launchpad'
 
 export const resolveFromPackages = (...args: string[]) => {
-  return path.join(...[__dirname, '..', '..', ...args])
+  return path.join(__dirname, '..', '..', ...args)
 }
 
 const getRunnerContents = (filename: string) => {
@@ -12,7 +12,7 @@ const getRunnerContents = (filename: string) => {
 }
 
 export const getPathToDist = (folder: FoldersWithDist, ...args: string[]) => {
-  return path.join(...[__dirname, '..', '..', folder, 'dist', ...args])
+  return path.join(__dirname, '..', '..', folder, 'dist', ...args)
 }
 
 export const getRunnerInjectionContents = () => {

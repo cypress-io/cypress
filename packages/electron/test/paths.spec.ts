@@ -113,6 +113,12 @@ describe('paths', () => {
         expect(getPathToResources()).to.eq(expected)
       })
     }
+
+    it('appends path segments to the resources directory', () => {
+      vi.mocked(os.platform).mockReturnValue('linux')
+
+      expect(getPathToResources('app', 'package.json')).to.eq('/package/dist/Cypress/resources/app/package.json')
+    })
   })
 
   describe('pkgRoot', () => {

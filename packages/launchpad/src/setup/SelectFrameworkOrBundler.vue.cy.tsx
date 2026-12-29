@@ -73,7 +73,7 @@ describe('<SelectFrameworkOrBundler />', () => {
             supportStatus: 'community',
           },
         ]}
-        value='cypress-ct-solid-js'
+        value="cypress-ct-solid-js"
       />
     ))
 

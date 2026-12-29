@@ -1,5 +1,8 @@
 import type { Protocol } from 'devtools-protocol'
+import type { ProtocolMapping } from 'devtools-protocol/types/protocol-mapping'
 import { describe, expect, it, vi } from 'vitest'
+import type { CdpCommand } from '../../../lib/browsers/cdp-protocol/cdp_automation'
+import type { ICriClient } from '../../../lib/browsers/cdp-protocol/cri-client'
 import {
   BODY_READ_CHUNK_BYTES,
   READ_WHOLE_BODY_MAX_BYTES,
@@ -21,19 +24,27 @@ const responsePause = (responseHeaders?: Protocol.Fetch.HeaderEntry[]): Protocol
   } as Protocol.Fetch.RequestPausedEvent
 }
 
+type CdpAnswers = {
+  [TCmd in CdpCommand]?: () => ProtocolMapping.Commands[TCmd]['returnType']
+}
+
 // Answers each CDP command from the map; a command missing from it rejects.
-const createClient = (answers: Record<string, (params: any) => unknown>) => {
-  return {
-    send: vi.fn(async (command: string, params?: any) => {
-      const answer = answers[command]
+const createClient = (answers: CdpAnswers) => {
+  const client: Pick<ICriClient, 'send'> = {
+    send: async <TCmd extends CdpCommand>(command: TCmd) => {
+      const answer: CdpAnswers[TCmd] = answers[command]
 
       if (!answer) {
         throw new Error(`unexpected ${command}`)
       }
 
-      return answer(params)
-    }),
+      return answer()
+    },
   }
+
+  vi.spyOn(client, 'send')
+
+  return client
 }
 
 describe('lib/browsers/cdp-protocol/read-response-body', () => {
@@ -113,7 +124,15 @@ describe('lib/browsers/cdp-protocol/read-response-body', () => {
       ]
       const client = createClient({
         'Fetch.takeResponseBodyAsStream': () => ({ stream: 'stream-7' }),
-        'IO.read': () => reads.shift(),
+        'IO.read': () => {
+          const read = reads.shift()
+
+          if (!read) {
+            throw new Error('IO.read was sent after eof')
+          }
+
+          return read
+        },
         'IO.close': () => ({}),
       })
 
@@ -122,7 +141,7 @@ describe('lib/browsers/cdp-protocol/read-response-body', () => {
       expect(result).toEqual({ body: Buffer.from(scriptBody), taken: true })
       expect(client.send).toHaveBeenCalledWith('Fetch.takeResponseBodyAsStream', { requestId: 'interception-job-71.0' }, 'session-1')
       expect(client.send).toHaveBeenCalledWith('IO.read', { handle: 'stream-7', size: BODY_READ_CHUNK_BYTES }, 'session-1')
-      expect(client.send.mock.calls.filter(([command]) => command === 'IO.read')).toHaveLength(3)
+      expect(vi.mocked(client.send).mock.calls.filter(([command]) => command === 'IO.read')).toHaveLength(3)
       expect(client.send).toHaveBeenLastCalledWith('IO.close', { handle: 'stream-7' }, 'session-1')
     })
 

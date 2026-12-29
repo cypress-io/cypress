@@ -128,13 +128,13 @@ interface NavColumnsProps {
  */
 const NavColumns: React.FC<NavColumnsProps> = observer(({ model, isPinned, toggleColumnPin }) => (
   <>
-    <div className='command-number-column' onClick={toggleColumnPin}>
-      {model._isPending() && <RunningIcon data-cy="reporter-running-icon" className='command-running-icon' />}
-      {(!model._isPending() && isPinned) && <PinIcon className='command-pin' />}
+    <div className="command-number-column" onClick={toggleColumnPin}>
+      {model._isPending() && <RunningIcon data-cy="reporter-running-icon" className="command-running-icon" />}
+      {(!model._isPending() && isPinned) && <PinIcon className="command-pin" />}
       {(!model._isPending() && !isPinned) && model.number}
     </div>
     {model.hasChildren && !model.group && (
-      <div className='command-expander-column' onClick={() => model.toggleOpen()}>
+      <div className="command-expander-column" onClick={() => model.toggleOpen()}>
         <ChevronIcon className={cs('command-expander', { 'command-expander-is-open': model.hasChildren && !!model.isOpen })} />
       </div>
     )}
@@ -159,7 +159,7 @@ const AliasReference: React.FC<AliasReferenceProps> = observer(({ aliasObj, mode
       type={model.aliasType}
       count={showCount ? aliasObj.cardinal : undefined}
       tooltipMessage={toolTipMessage}
-      customClassName='command-alias'
+      customClassName="command-alias"
     />
   )
 })
@@ -179,7 +179,7 @@ const AliasesReferences: React.FC<AliasesReferencesProps> = observer(({ model, a
   }
 
   return (
-    <span className='command-aliases'>
+    <span className="command-aliases">
       {aliases.map((aliasObj) => (
         <AliasReference
           key={aliasObj.name + aliasObj.cardinal}
@@ -220,14 +220,14 @@ const Interceptions: React.FC<RenderProps> = observer(({ interceptions, wentToOr
     <Tag
       content={(
         <>
-          {status && <span className='status'>{status} </span>}
-          {displayAlias || <em className='no-alias'>no alias</em>}
+          {status && <span className="status">{status} </span>}
+          {displayAlias || <em className="no-alias">no alias</em>}
         </>
       )}
       count={count > 1 ? count : undefined}
-      type='route'
+      type="route"
       tooltipMessage={interceptsTitle}
-      customClassName='command-interceptions'
+      customClassName="command-interceptions"
     />
   )
 })
@@ -257,7 +257,7 @@ const Aliases: React.FC<AliasesProps> = observer(({ model }: AliasesProps) => {
             content={aliases.join(', ')}
             type={model.aliasType}
             tooltipMessage={`${model.displayMessage} aliased as: ${aliases.map((alias) => `'${alias}'`).join(', ')}`}
-            customClassName='command-alias'
+            customClassName="command-alias"
           />
         )
       })}
@@ -278,19 +278,19 @@ interface MessageProps {
 }
 
 const Message: React.FC<MessageProps> = observer(({ model }: MessageProps) => (
-  <span className='command-message'>
+  <span className="command-message">
     {!!model.renderProps.indicator && (
       <MessageIndicator indicator={model.renderProps.indicator} wentToOrigin={model.renderProps.wentToOrigin} />
     )}
     {!!model.displayMessage && (
       <span
-        className='command-message-text'
+        className="command-message-text"
         // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- markdown-it renders the command message, except for visit, request and origin, whose URL passes through unescaped
         dangerouslySetInnerHTML={{ __html: formattedMessage(model.displayMessage, model.name) }}
       />
     )}
     {model.isSelfHealed && (
-      <SelfHealedBadge source='command' />
+      <SelfHealedBadge source="command" />
     )}
   </span>
 ))
@@ -312,7 +312,7 @@ const Progress: React.FC<ProgressProps> = observer(({ model }: ProgressProps) =>
 
   // we add a key to the span to ensure a rerender and restart of the animation on change
   return (
-    <div className='command-progress'>
+    <div className="command-progress">
       <span style={{ animationDuration: `${timeRemaining}ms`, transform: `scaleX(${percentageRemaining})` }} key={timeRemaining} />
     </div>
   )
@@ -345,7 +345,7 @@ const CommandDetails: React.FC<CommandDetailsProps> = observer(({ model, groupId
         {model.event && model.type !== 'system' ? `(${displayName(model)})` : displayName(model)}
       </span>
     </span>
-    {!!groupId && model.type === 'system' && model.state === 'failed' && <StateIcon data-cy='failed-icon-indicator' aria-hidden state={model.state} iconSize='12' />}
+    {!!groupId && model.type === 'system' && model.state === 'failed' && <StateIcon data-cy="failed-icon-indicator" aria-hidden state={model.state} iconSize="12" />}
     {model.referencesAlias ?
       <AliasesReferences model={model} aliasesWithDuplicates={aliasesWithDuplicates} />
       : <Message model={model} />}
@@ -361,7 +361,7 @@ const CommandControls: React.FC<CommandControlsProps> = observer(({ model, comma
   const displayNumOfChildren = !isSystemEvent && !isSessionCommand && model.hasChildren && !model.isOpen
 
   return (
-    <span className='command-controls'>
+    <span className="command-controls">
       {isSessionCommand && (
         <Tag
           content={model.sessionInfo?.status}
@@ -369,29 +369,29 @@ const CommandControls: React.FC<CommandControlsProps> = observer(({ model, comma
         />
       )}
       {(!model.visible || model.numElements > MAX_VISIBILITY_CHECK_ELEMENTS) && (
-        <Tooltip placement='top' title={invisibleMessage(model)} className='cy-tooltip'>
+        <Tooltip placement="top" title={invisibleMessage(model)} className="cy-tooltip">
           <span>
-            <HiddenIcon className='command-invisible' />
+            <HiddenIcon className="command-invisible" />
           </span>
         </Tooltip>
       )}
       {displayNumOfElements && (
         <Tag
           content={model.numElements.toString()}
-          type='count'
+          type="count"
           tooltipMessage={`${model.numElements} matched elements`}
-          customClassName='num-elements'
+          customClassName="num-elements"
         />
       )}
-      <span className='alias-container'>
+      <span className="alias-container">
         <Interceptions {...model.renderProps} />
         <Aliases model={model} />
         {displayNumOfChildren && (
           <Tag
             content={model.numChildren}
-            type='count'
+            type="count"
             tooltipMessage={numberOfChildrenMessage(model.numChildren, model.event)}
-            customClassName='num-children'
+            customClassName="num-children"
           />
         )}
       </span>
@@ -436,7 +436,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
       groupPlaceholder.push(
         <span
           key={`${groupId}-${i}`}
-          className='command-group-block'
+          className="command-group-block"
           onClick={(e) => {
           e.stopPropagation()
           model.toggleOpen()
@@ -550,12 +550,12 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
         >
           <NavColumns model={model} isPinned={_isPinned()} toggleColumnPin={_toggleColumnPin} />
           <FlashOnClick
-            message='Printed output to your console'
+            message="Printed output to your console"
             onClick={_toggleColumnPin}
             shouldShowMessage={_shouldShowClickMessage}
             wrapperClassName={cs('command-pin-target', { 'command-group': !!groupId, 'command-group-no-children': !model.hasChildren && model.group })}
           >
-            <div className='command-wrapper-container'>
+            <div className="command-wrapper-container">
               <div
                 className={cs('command-wrapper-text', {
                   'command-wrapper-text-group': model.hasChildren && groupId,
@@ -582,7 +582,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
               </div>
               {model.isCyPrompt && appState.cyPromptActionsEnabled && (
                 <div
-                  className='command-prompt-get-code-feedback-container'
+                  className="command-prompt-get-code-feedback-container"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <Button
@@ -599,8 +599,8 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
                     <IconGeneralChatBubble
                       strokeColor="purple-400"
                       fillColor="purple-900"
-                      size='16'
-                      className='pr-1'
+                      size="16"
+                      className="pr-1"
                     />
                     <span>Feedback</span>
                   </Button>
@@ -615,9 +615,9 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
                       className="command-prompt-get-code mr-1 whitespace-nowrap"
                     >
                       <IconTechnologyAngleBrackets
-                        className='command-prompt-get-code-indicator pr-1'
-                        size='16'
-                        strokeColor='white'
+                        className="command-prompt-get-code-indicator pr-1"
+                        size="16"
+                        strokeColor="white"
                       />
                       <span>Code</span>
                     </Button>
@@ -629,7 +629,7 @@ const Command: React.FC<CommandProps> = observer(({ model, aliasesWithDuplicates
         </div>
         <Progress model={model} />
         {model.hasChildren && model.isOpen && (
-          <ul className='command-child-container'>
+          <ul className="command-child-container">
             {model.children.map((child) => (
               <Command
                 key={child.id}

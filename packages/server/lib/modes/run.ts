@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- `cypress run` reports to the terminal */
 import _ from 'lodash'
 import pkg from '@packages/root'
 import path from 'path'

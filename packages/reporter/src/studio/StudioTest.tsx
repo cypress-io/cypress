@@ -19,7 +19,7 @@ const getConnectors = (num: number) => {
 
   for (let i = 0; i < num; i++) {
     connectors.push(
-      <span key={`connector-${i}`} className='studio-tooltip__breadcrumb-connector' style={{ left: `${(i * 16) + 8}px`, paddingRight: `${i * 8}px` }} />,
+      <span key={`connector-${i}`} className="studio-tooltip__breadcrumb-connector" style={{ left: `${(i * 16) + 8}px`, paddingRight: `${i * 8}px` }} />,
     )
   }
 
@@ -28,9 +28,9 @@ const getConnectors = (num: number) => {
 
 const getParentTitlesListElements = (parentTitles: string[]) => {
   return parentTitles.map((title, i) => (
-    <li key={`${title}-${i}`} className='studio-tooltip__breadcrumb-item' style={{ paddingLeft: `${i * 16}px` }}>
+    <li key={`${title}-${i}`} className="studio-tooltip__breadcrumb-item" style={{ paddingLeft: `${i * 16}px` }}>
       {getConnectors(i)}
-      <IconChevronDownSmall strokeColor='gray-300' />
+      <IconChevronDownSmall strokeColor="gray-300" />
       <span>{title}</span>
     </li>
   ))
@@ -40,19 +40,19 @@ const StatusIcon = ({ test }: { test: Test }) => {
   const className = 'state-icon'
 
   if (test.state === 'active') {
-    return <IconStatusRunningOutline className={className} data-cy='running-icon' size='16' fillColor='gray-700' strokeColor='indigo-400' />
+    return <IconStatusRunningOutline className={className} data-cy="running-icon" size="16" fillColor="gray-700" strokeColor="indigo-400" />
   }
 
   if (test.state === 'failed') {
-    return <IconStatusFailedSolid className={className} data-cy='failed-icon' size='16' strokeColor='red-400' />
+    return <IconStatusFailedSolid className={className} data-cy="failed-icon" size="16" strokeColor="red-400" />
   }
 
   if (test.state === 'passed') {
-    return <IconStatusPassedSolid className={className} data-cy='passed-icon' size='16' strokeColor='jade-400' />
+    return <IconStatusPassedSolid className={className} data-cy="passed-icon" size="16" strokeColor="jade-400" />
   }
 
   // processing state or default state
-  return <IconStatusQueuedOutline className={className} data-cy='queued-icon' size='16' strokeColor="gray-700" />
+  return <IconStatusQueuedOutline className={className} data-cy="queued-icon" size="16" strokeColor="gray-700" />
 }
 
 interface StudioTestProps {
@@ -89,7 +89,7 @@ export const StudioTest = observer(({ appState, runnablesStore, statsStore }: St
 
   const parentTitles = useMemo(() => currentTest?.parentTitle ? currentTest.parentTitle.split(' > ') : [], [currentTest])
 
-  const testTitle = currentTest ? <span data-cy='studio-single-test-title' className='studio-header__test-title'>{currentTest.title}</span> : null
+  const testTitle = currentTest ? <span data-cy="studio-single-test-title" className="studio-header__test-title">{currentTest.title}</span> : null
 
   const toggleHeaderShadow = (entries) => {
     const [entry] = entries
@@ -112,28 +112,28 @@ export const StudioTest = observer(({ appState, runnablesStore, statsStore }: St
       <>
         {/* This empty div acts as an intersection observer target to toggle the header shadow based on scroll position */}
         <div ref={fixedElementRef} />
-        <div className='studio-single-test-container'>
-          <div className='studio-header__test-section' ref={testSectionRef}>
-            <div className='studio-header__test-section-left'>
+        <div className="studio-single-test-container">
+          <div className="studio-header__test-section" ref={testSectionRef}>
+            <div className="studio-header__test-section-left">
 
-              <Tooltip placement='bottom' title={<p>All tests</p>} className='cy-tooltip'>
+              <Tooltip placement="bottom" title={<p>All tests</p>} className="cy-tooltip">
                 <div>
-                  <Button data-cy='studio-back-button' size='32' variant='outline-indigo' className='studio-header__back-button' onClick={handleBackButton}>
-                    <IconArrowLeft size='16' strokeColor='indigo-400' />
+                  <Button data-cy="studio-back-button" size="32" variant="outline-indigo" className="studio-header__back-button" onClick={handleBackButton}>
+                    <IconArrowLeft size="16" strokeColor="indigo-400" />
                   </Button>
                 </div>
               </Tooltip>
 
-              <div className='studio-header__test-section-left-content'>
+              <div className="studio-header__test-section-left-content">
                 <StatusIcon test={currentTest} />
                 {parentTitles.length > 0 ? (
                   <Tooltip
                     title={(
-                      <ul className='studio-tooltip__breadcrumb-list' ref={tooltipRef}>
+                      <ul className="studio-tooltip__breadcrumb-list" ref={tooltipRef}>
                         {getParentTitlesListElements(parentTitles)}
                       </ul>
                     )}
-                    wrapperClassName='studio-header__test-tooltip-wrapper'
+                    wrapperClassName="studio-header__test-tooltip-wrapper"
                     className={cx(
                     'studio-tooltip cy-tooltip',
                   )}
@@ -143,12 +143,12 @@ export const StudioTest = observer(({ appState, runnablesStore, statsStore }: St
                 ) : testTitle}
               </div>
             </div>
-            <div className='studio-header__test-section-right'>
+            <div className="studio-header__test-section-right">
               <Duration duration={statsStore.duration} />
               <Controls appState={appState} />
             </div>
           </div>
-          <div className='studio-single-test-attempts' ref={containerRef}>
+          <div className="studio-single-test-attempts" ref={containerRef}>
             <Attempts isSingleStudioTest test={currentTest} scrollIntoView={scrollIntoView} />
           </div>
         </div>

@@ -2,13 +2,16 @@
 // the exports object, so it is loaded with the ts require hook to keep those stubs effective
 import '@packages/ts/register'
 import { createRequire } from 'module'
+import { EventEmitter } from 'events'
 import _ from 'lodash'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock, MockInstance } from 'vitest'
 import type osModule from 'os'
 import type siModule from 'systeminformation'
+import type { Systeminformation } from 'systeminformation'
 import type fsModule from 'fs-extra'
 import type browsersModule from '../../../../lib/browsers'
+import type { BrowserInstance } from '../../../../lib/browsers/types'
 
 type MemoryModule = typeof import('../../../../lib/browsers/memory')
 
@@ -88,6 +91,41 @@ const argMatcher = (mock: AnyMock) => {
 const callsWith = (mock: AnyMock, ...expected: unknown[]) => mock.mock.calls.filter((args) => matchesLeadingArgs(args, expected))
 
 const createAutomation = () => ({ request: vi.fn() }) as any
+
+const createBrowserInstance = (pid: number): BrowserInstance => Object.assign(new EventEmitter(), { pid, kill: vi.fn() })
+
+const createProcessesData = (processes: Partial<Systeminformation.ProcessesProcessData>[]): Systeminformation.ProcessesData => {
+  return {
+    all: processes.length,
+    running: 0,
+    blocked: 0,
+    sleeping: processes.length,
+    unknown: 0,
+    list: processes.map((proc) => {
+      return {
+        pid: 0,
+        parentPid: 1,
+        name: '',
+        cpu: 0,
+        cpuu: 0,
+        cpus: 0,
+        mem: 0,
+        priority: 19,
+        memVsz: 0,
+        memRss: 0,
+        nice: 0,
+        started: '2026-12-24 05:27:22',
+        state: 'sleeping',
+        tty: '',
+        user: 'root',
+        command: '',
+        params: '',
+        path: '',
+        ...proc,
+      }
+    }),
+  }
+}
 
 const originalEnv = { ...process.env }
 
@@ -562,9 +600,9 @@ describe('lib/browsers/memory', () => {
         getTotalMemoryLimit: vi.fn().mockResolvedValue(2000),
       }
 
-      vi.spyOn(si, 'processes').mockResolvedValue({ list: [
+      vi.spyOn(si, 'processes').mockResolvedValue(createProcessesData([
         { name: 'foo', pid: process.pid },
-      ] })
+      ]))
 
       vi.spyOn(memory, 'getJsHeapSizeLimit').mockResolvedValue(100)
       vi.spyOn(memory, 'getMemoryHandler').mockResolvedValue(mockHandler)
@@ -601,17 +639,13 @@ describe('lib/browsers/memory', () => {
         getTotalMemoryLimit: vi.fn().mockResolvedValue(3000),
       }
 
-      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue({ list: [
+      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue(createProcessesData([
         { name: 'cypress', pid: process.pid },
         { name: 'browser', pid: 1234, parentPid: process.pid, command: 'browser.exe' },
         { name: 'renderer', pid: 12345, parentPid: 1234, command: '--type=renderer', memRss: 1 },
-      ] })
+      ]))
 
-      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue({
-        pid: 1234,
-        once: vi.fn().mockResolvedValue(undefined),
-        removeListener: vi.fn(),
-      })
+      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue(createBrowserInstance(1234))
 
       vi.spyOn(memory, 'getJsHeapSizeLimit').mockResolvedValue(2000)
       vi.spyOn(memory, 'getMemoryHandler').mockResolvedValue(mockHandler)
@@ -658,17 +692,13 @@ describe('lib/browsers/memory', () => {
         getTotalMemoryLimit: vi.fn().mockResolvedValue(3000),
       }
 
-      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue({ list: [
+      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue(createProcessesData([
         { name: 'cypress', pid: process.pid },
         { name: 'browser', pid: 1234, parentPid: process.pid, command: 'browser.exe' },
         { name: 'renderer', pid: 12345, parentPid: 1234, command: 'browser.exe', params: '--type=renderer', memRss: 1 },
-      ] })
+      ]))
 
-      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue({
-        pid: 1234,
-        once: vi.fn().mockResolvedValue(undefined),
-        removeListener: vi.fn(),
-      })
+      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue(createBrowserInstance(1234))
 
       vi.spyOn(memory, 'getJsHeapSizeLimit').mockResolvedValue(2000)
       vi.spyOn(memory, 'getMemoryHandler').mockResolvedValue(mockHandler)
@@ -715,18 +745,14 @@ describe('lib/browsers/memory', () => {
         getTotalMemoryLimit: vi.fn().mockResolvedValue(20000),
       }
 
-      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue({ list: [
+      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue(createProcessesData([
         { name: 'cypress', pid: process.pid },
         { name: 'browser', pid: 1234, parentPid: process.pid, command: 'browser.exe' },
         { name: 'renderer', pid: 12345, parentPid: 1234, command: '--type=renderer', memRss: 1 },
         { name: 'max-renderer', pid: 123456, parentPid: 1234, command: '--type=renderer', memRss: 5 },
-      ] })
+      ]))
 
-      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue({
-        pid: 1234,
-        once: vi.fn().mockResolvedValue(undefined),
-        removeListener: vi.fn(),
-      })
+      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue(createBrowserInstance(1234))
 
       vi.spyOn(memory, 'getJsHeapSizeLimit').mockResolvedValue(10000)
       vi.spyOn(memory, 'getMemoryHandler').mockResolvedValue(mockHandler)
@@ -779,17 +805,13 @@ describe('lib/browsers/memory', () => {
         getTotalMemoryLimit: vi.fn().mockResolvedValue(4000),
       }
 
-      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue({ list: [
+      const processesMock = vi.spyOn(si, 'processes').mockResolvedValue(createProcessesData([
         { name: 'cypress', pid: process.pid },
         { name: 'browser', pid: 1234, parentPid: process.pid, command: 'browser.exe' },
         { name: 'renderer', pid: 12345, parentPid: 1234, command: '--type=renderer', memRss: 1 },
-      ] })
+      ]))
 
-      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue({
-        pid: 1234,
-        once: vi.fn().mockResolvedValue(undefined),
-        removeListener: vi.fn(),
-      })
+      vi.spyOn(browsers, 'getBrowserInstance').mockReturnValue(createBrowserInstance(1234))
 
       vi.spyOn(memory, 'getJsHeapSizeLimit').mockResolvedValue(3000)
       vi.spyOn(memory, 'getMemoryHandler').mockResolvedValue(mockHandler)

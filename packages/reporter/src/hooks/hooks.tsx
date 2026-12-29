@@ -16,9 +16,9 @@ interface HookHeaderProps {
 }
 
 const HookHeader = ({ model, number }: HookHeaderProps) => (
-  <span className='hook-name' data-cy={`hook-name-${model.hookName}`}>
+  <span className="hook-name" data-cy={`hook-name-${model.hookName}`}>
     {model.hookName} {number && `(${number})`}
-    {model.failed && <span className='hook-failed-message'> (failed)</span>}
+    {model.failed && <span className="hook-failed-message"> (failed)</span>}
   </span>
 )
 
@@ -36,15 +36,15 @@ const Hook: React.FC<HookComponentProps> = observer(({ model, showNumber, scroll
           <HookHeader model={model} number={showNumber ? model.hookNumber : undefined} />
           {model.invocationDetails && Cypress.testingType !== 'component' && (
             <span onClick={(e) => e.stopPropagation()}>
-              <OpenFileInIDEButton fileDetails={model.invocationDetails} className='hook-open-in-ide' />
+              <OpenFileInIDEButton fileDetails={model.invocationDetails} className="hook-open-in-ide" />
             </span>
           )}
         </>
       )}
-      headerClass='hook-header'
+      headerClass="hook-header"
       isOpen
     >
-      <ul className='commands-container'>
+      <ul className="commands-container">
         {_.map(model.commands, (command) => <Command key={command.id} model={command} aliasesWithDuplicates={model.aliasesWithDuplicates} scrollIntoView={scrollIntoView} />)}
       </ul>
     </Collapsible>
@@ -66,7 +66,7 @@ interface HooksProps {
 }
 
 const Hooks: React.FC<HooksProps> = observer(({ state = appState, model, scrollIntoView }: HooksProps) => (
-  <ul className='hooks-container'>
+  <ul className="hooks-container">
     {_.map(model.hooks, (hook) => {
       if (hook.commands.length && hook.hookName !== 'studio commands') {
         return <Hook key={hook.hookId} model={hook} scrollIntoView={scrollIntoView} showNumber={model.hookCount[hook.hookName] > 1} />

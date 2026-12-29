@@ -15,20 +15,20 @@ const StateIcon: React.FC<Props> = observer((props: Props) => {
   if (state === 'active') {
     return (
       iconSize === '8' ?
-        <IconStatusRunningSimple {...rest} size='8' fillColor='gray-700' strokeColor='indigo-400' /> :
-        <IconStatusRunningOutline {...rest} size={iconSize || '16'} fillColor='gray-700' strokeColor='indigo-400' />
+        <IconStatusRunningSimple {...rest} size="8" fillColor="gray-700" strokeColor="indigo-400" /> :
+        <IconStatusRunningOutline {...rest} size={iconSize || '16'} fillColor="gray-700" strokeColor="indigo-400" />
     )
   }
 
   if (state === 'failed') {
     return (
-      <IconStatusFailedSimple {...rest} size={iconSize || '16'} strokeColor='red-400' />
+      <IconStatusFailedSimple {...rest} size={iconSize || '16'} strokeColor="red-400" />
     )
   }
 
   if (state === 'passed') {
     return (
-      <IconStatusPassedSimple {...rest} size={iconSize || '16'} strokeColor='jade-400' />
+      <IconStatusPassedSimple {...rest} size={iconSize || '16'} strokeColor="jade-400" />
     )
   }
 
@@ -36,8 +36,8 @@ const StateIcon: React.FC<Props> = observer((props: Props) => {
   if (state === 'pending') {
     return (
       iconSize === '8' ?
-        <IconStatusSkippedSimple {...rest} size='8' strokeColor='gray-700' /> :
-        <IconStatusSkippedOutline {...rest} size={iconSize || '16'} strokeColor='gray-700' />
+        <IconStatusSkippedSimple {...rest} size="8" strokeColor="gray-700" /> :
+        <IconStatusSkippedOutline {...rest} size={iconSize || '16'} strokeColor="gray-700" />
     )
   }
 
@@ -45,7 +45,7 @@ const StateIcon: React.FC<Props> = observer((props: Props) => {
   if (state === 'processing') {
     return (
       iconSize === '8'
-        ? <IconStatusQueuedSimple {...rest} size='8' strokeColor='gray-700' />
+        ? <IconStatusQueuedSimple {...rest} size="8" strokeColor="gray-700" />
         : (
           <IconStatusQueuedOutline
             {...rest}
@@ -58,7 +58,7 @@ const StateIcon: React.FC<Props> = observer((props: Props) => {
 
   return (
     iconSize === '8'
-      ? <IconStatusQueuedSimple {...rest} size='8' strokeColor='gray-700' />
+      ? <IconStatusQueuedSimple {...rest} size="8" strokeColor="gray-700" />
       : (
         <IconStatusQueuedOutline
           {...rest}
