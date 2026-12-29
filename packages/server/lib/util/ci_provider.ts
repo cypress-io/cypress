@@ -821,9 +821,9 @@ export const commitDefaults = (existingInfo: Record<string, string | null | unde
   // merge in the commitParams if null or undefined
   // defaulting back to null if all fails
   // NOTE: only properties defined in "existingInfo" will be returned
-  const combined = _.transform(existingInfo, (memo: Record<string, string | null | undefined>, value, key) => {
+  const combined = _.transform<string | null | undefined, Record<string, string | null | undefined>>(existingInfo, (memo, value, key) => {
     memo[key] = _.defaultTo(value || resolvedCommitParamsObj[key], null)
-  }, {} as Record<string, string | null | undefined>)
+  }, {})
 
   debug('combined git and environment variables from provider')
   debug(combined)

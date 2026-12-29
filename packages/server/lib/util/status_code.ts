@@ -3,7 +3,7 @@ import http from 'http'
 const isOkStatusCodeRe = /^[2|3]\d+$/
 
 export const isOk = (code: number | string): boolean => {
-  return !!code && isOkStatusCodeRe.test(code as string)
+  return !!code && isOkStatusCodeRe.test(String(code))
 }
 
 export const getText = (code: number | string): string => {

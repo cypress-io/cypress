@@ -289,15 +289,21 @@ declare namespace Cypress {
    * A Cypress spec.
    */
   interface Spec {
-    name: string // "config_passing_spec.js"
+    name: string // "config_passing_spec.cy.js"
     relative: string // "cypress/e2e/config_passing_spec.cy.js" or "__all" if clicked all specs button
     absolute: string // "/Users/janelane/app/cypress/e2e/config_passing_spec.cy.js"
     specFilter?: string // optional spec filter used by the user
     specType?: CypressSpecType
     baseName?: string // "config_passing_spec.cy.js"
     fileExtension?: string // ".js"
-    fileName?: string // "config_passing_spec.cy"
-    id?: string // "U3BlYzovVXNlcnMvamFuZWxhbmUvYXBwL2N5cHJlc3MvZTJlL2NvbmZpZ19wYXNzaW5nX3NwZWMuY3kuanM="
+    fileName?: string // "config_passing_spec"
+    specFileExtension?: string // ".cy.js"
+    // Relative to the directory all found specs share, e.g. "config_passing_spec.cy.js".
+    // Not set on `Cypress.spec` in open mode.
+    relativeToCommonRoot?: string
+    // Only set in open mode, where the spec comes from the app's GraphQL `Spec` node:
+    // base64 of "Spec:" plus the absolute path, e.g. "U3BlYzovVXNlcnMvamFuZWxhbmUvYXBwL2N5cHJlc3MvZTJlL2NvbmZpZ19wYXNzaW5nX3NwZWMuY3kuanM="
+    id?: string
   }
 
   /**
@@ -440,12 +446,18 @@ declare namespace Cypress {
      * Currently executing spec file.
      * @example
      * ```
+     * // in `cypress run`
      * Cypress.spec
      * // {
-     * //  name: "config_passing.cy.ts",
-     * //  relative: "cypress/e2e/config_passing.cy.ts",
-     * //  absolute: "/users/smith/projects/web/cypress/e2e/config_passing.cy.ts"
-     * //  specType: "integration"
+     * //   name: "config_passing.cy.ts",
+     * //   relative: "cypress/e2e/config_passing.cy.ts",
+     * //   absolute: "/users/smith/projects/web/cypress/e2e/config_passing.cy.ts",
+     * //   specType: "integration",
+     * //   baseName: "config_passing.cy.ts",
+     * //   fileName: "config_passing",
+     * //   fileExtension: ".ts",
+     * //   specFileExtension: ".cy.ts",
+     * //   relativeToCommonRoot: "config_passing.cy.ts",
      * // }
      * ```
      */
