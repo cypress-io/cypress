@@ -1,5 +1,6 @@
 // Commands that behave as the legacy driver's do against a cross-origin AUT, run with the experimental driver
 const AUDIT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-audit.html'
+const ROLES_PAGE = 'http://www.foobar.com:3500/fixtures/a11y/roles.html'
 const SHADOW_DOM_PAGE = 'http://www.foobar.com:3500/fixtures/shadow-dom.html'
 
 const expectStatus = (text: string) => cy.get('#status').should('have.text', text)
@@ -75,6 +76,22 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
     it('names its scope when it should not exist', () => {
       expectFailure(() => cy.get('#form').getByRole('checkbox', { timeout: 100 }).should('not.exist'), (message) => {
         expect(message).to.include('Expected not to find an accessible native element with the role "checkbox" within the element: <form#form>, but continuously found it.')
+      })
+    })
+  })
+
+  describe('cy.getByRole() with an svg', () => {
+    beforeEach(() => {
+      cy.visit(ROLES_PAGE)
+    })
+
+    it('counts an svg with role="img" as native', () => {
+      cy.getByRole('img', { name: 'Search' }).should('have.id', 'svg-title')
+    })
+
+    it('suggests role="img" when an svg without a role has the name', () => {
+      expectFailure(() => cy.getByRole('img', { name: 'Settings', timeout: 100 }), (message) => {
+        expect(message).to.include('An `<svg>` is named "Settings"')
       })
     })
   })

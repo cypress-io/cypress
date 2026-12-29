@@ -181,6 +181,14 @@ describe('dom/accessibility/roles', () => {
       expect(hasNativeRole($('#el'), 'gridcell')).toBe(true)
       expect(hasNativeRole($('#div'), 'gridcell')).toBe(false)
     })
+
+    it('counts an svg with a role attribute as native for img only', () => {
+      render('<svg id="el" role="img"></svg><svg id="button" role="button"></svg><div id="div" role="img"></div>')
+
+      expect(hasNativeRole($('#el'), 'img')).toBe(true)
+      expect(hasNativeRole($('#button'), 'button')).toBe(false)
+      expect(hasNativeRole($('#div'), 'img')).toBe(false)
+    })
   })
 
   describe('getRoleSelector', () => {
