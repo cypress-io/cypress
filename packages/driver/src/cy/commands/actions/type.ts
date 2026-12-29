@@ -301,7 +301,7 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              if (!$elements.isFocusableWhenNotDisabled($elToClick)) {
+              if (!$elements.isFocusableWhenNotDisabled($elToClick) && !$elements.isContentEditable($elToClick[0])) {
                 $errUtils.throwErrByPath('type.not_on_typeable_element', {
                   onFail,
                   args: { node },

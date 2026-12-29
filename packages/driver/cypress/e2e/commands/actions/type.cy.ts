@@ -262,6 +262,17 @@ describe('src/cy/commands/actions/type - #type', () => {
         cy.get('#full-name').type('Jane Doe', { force: true })
         .should('have.value', 'Jane Doe')
       })
+
+      it('types into an element inside an editable region after the region is focused with .focus()', () => {
+        cy.$$('<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>')
+        .prependTo(cy.$$('body'))
+        .get(0)
+        .addEventListener('mousedown', (e) => e.preventDefault())
+
+        cy.get('#rich-text-editor').focus()
+        cy.get('#greeting').type(' thank you')
+        .should('contain.text', 'thank you')
+      })
     })
 
     it('can forcibly type + click even when being covered by another element', () => {

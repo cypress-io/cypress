@@ -2538,7 +2538,7 @@ export default {
 
         If your application prevents \`mousedown\` on purpose, do one of the following to type into the element anyway:
 
-          1. Call \`.focus()\` on the element before ${cmd('type')}.
+          1. Call \`.focus()\` on the element, or on the editable region that contains it, before ${cmd('type')}.
           2. Pass \`{ force: true }\` to ${cmd('type')}. This also skips the other actionability checks, such as visibility and the \`disabled\` check.`,
       docsUrl: 'https://on.cypress.io/type',
     },

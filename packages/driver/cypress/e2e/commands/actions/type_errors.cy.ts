@@ -144,7 +144,7 @@ describe('src/cy/commands/actions/type - #type errors', () => {
           expect(err.message).to.include('- the element is disabled, or inside a disabled `<fieldset>`')
           expect(err.message).to.include('- your application calls `preventDefault()` on the `mousedown` event, or moves focus somewhere else')
           expect(err.message).to.include('If your application prevents `mousedown` on purpose, do one of the following to type into the element anyway:')
-          expect(err.message).to.include('1. Call `.focus()` on the element before `cy.type()`.')
+          expect(err.message).to.include('1. Call `.focus()` on the element, or on the editable region that contains it, before `cy.type()`.')
           expect(err.message).to.include('2. Pass `{ force: true }` to `cy.type()`. This also skips the other actionability checks')
           expect(err.message).not.to.include('targeted a disabled element')
           expect(err.docsUrl).to.eq('https://on.cypress.io/type')
@@ -240,14 +240,14 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('#rich-text-editor').type('Jane Doe')
       })
 
-      it('throws a typeable-element error for an element inside an editable region whose mousedown is prevented', function (done) {
+      it('throws a focus error for an element inside an editable region whose mousedown is prevented', function (done) {
         const $editor = cy.$$('<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>').prependTo(cy.$$('body'))
 
         preventMousedown($editor[0])
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
-          expect(err.message).not.to.include('Call `.focus()`')
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
 
           done()
         })
