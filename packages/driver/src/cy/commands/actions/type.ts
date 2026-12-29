@@ -306,14 +306,19 @@ export default function (Commands, Cypress, cy, state, config) {
               // The focus error's workarounds don't work for editable content:
               // `.focus()` on the editor leaves the caret where it was, and
               // `{ force: true }` types nothing. Editable content keeps these errors.
-              if ($elements.isContentEditable(el) || el.hasAttribute('contenteditable')) {
+              if ($elements.isContentEditable(el)) {
                 $errUtils.throwErrByPath($dom.isTextLike(el) ? 'type.not_actionable_textlike' : 'type.not_on_typeable_element', {
                   onFail,
                   args: { node },
                 })
               }
 
-              if (!$elements.isFocusableWhenNotDisabled($elToClick)) {
+              // `isFocusableWhenNotDisabled` matches any `[contenteditable]`, but an element
+              // that isn't editable, such as `<div contenteditable="false">`, only takes
+              // focus if it's focusable on its own, as an input or a `tabindex` element is.
+              const focusableOnlyByAttr = el.hasAttribute('contenteditable') && el.tabIndex < 0 && !el.hasAttribute('tabindex')
+
+              if (focusableOnlyByAttr || !$elements.isFocusableWhenNotDisabled($elToClick)) {
                 $errUtils.throwErrByPath('type.not_on_typeable_element', {
                   onFail,
                   args: { node },

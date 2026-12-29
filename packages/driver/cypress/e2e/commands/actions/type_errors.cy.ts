@@ -247,6 +247,25 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         })
       })
 
+      _.each([
+        '<input id="coupon-code" contenteditable="false" />',
+        '<div id="size-picker" role="combobox" tabindex="0" contenteditable="false">Medium</div>',
+      ], (html) => {
+        it(`throws a focus error for ${html} whose mousedown is prevented`, function (done) {
+          const $el = cy.$$(html).prependTo(cy.$$('body'))
+
+          preventMousedown($el[0])
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+
+            done()
+          })
+
+          cy.get(`#${$el.attr('id')}`).type('SPRING25')
+        })
+      })
+
       it('throws a focus error for an input inside a disabled fieldset', function (done) {
         cy.$$('<fieldset disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
 
