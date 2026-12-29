@@ -26,27 +26,39 @@ type MethodlessFetchOptions = MethodlessFetchInit & {
   parse: ParseKind
 }
 
-export function putFetch<
-  TReturn,
-> (input: RequestInfo | URL, options: MethodlessFetchOptions): Promise<TReturn> {
+type ParseJson = { parse: typeof ParseKinds.JSON }
+
+type ParseText = { parse: typeof ParseKinds.TEXT }
+
+export function putFetch<TReturn> (input: RequestInfo | URL, options: MethodlessFetchInit & ParseJson): Promise<TReturn>
+
+export function putFetch (input: RequestInfo | URL, options: MethodlessFetchInit & ParseText): Promise<string>
+
+export function putFetch (input: RequestInfo | URL, options: MethodlessFetchOptions): Promise<unknown> {
   return fetch(input, {
     ...options,
     method: 'PUT',
   })
 }
 
-export function postFetch<
-  TReturn,
-> (input: RequestInfo | URL, options: MethodlessFetchOptions): Promise<TReturn> {
+export function postFetch<TReturn> (input: RequestInfo | URL, options: MethodlessFetchInit & ParseJson): Promise<TReturn>
+
+export function postFetch (input: RequestInfo | URL, options: MethodlessFetchInit & ParseText): Promise<string>
+
+export function postFetch (input: RequestInfo | URL, options: MethodlessFetchOptions): Promise<unknown> {
   return fetch(input, {
     ...options,
     method: 'POST',
   })
 }
 
-export async function fetch<
-  TReturn,
-> (input: RequestInfo | URL, options: FetchOptions): Promise<TReturn> {
+export function fetch<TReturn> (input: RequestInfo | URL, options: FetchInit & ParseJson): Promise<TReturn>
+
+export function fetch (input: RequestInfo | URL, options: FetchInit & ParseText): Promise<string>
+
+export function fetch (input: RequestInfo | URL, options: FetchOptions): Promise<unknown>
+
+export async function fetch (input: RequestInfo | URL, options: FetchOptions): Promise<unknown> {
   const {
     parse,
     method,
@@ -74,11 +86,11 @@ export async function fetch<
     try {
       switch (parse) {
         case ParseKinds.JSON:
-          return await response.json() as TReturn
+          return await response.json()
         case ParseKinds.TEXT:
-          return await response.text() as TReturn
+          return await response.text()
         default:
-          return response.body as any
+          return response.body
       }
     } catch (e) {
       const parseError = new ParseError(e, e.message)

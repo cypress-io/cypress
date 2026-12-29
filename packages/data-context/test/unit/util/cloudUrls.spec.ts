@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { resolveCloudEnv, resolveCloudUrl } from '../../../src/util/cloudUrls'
+import { isCloudEnv, resolveCloudEnv, resolveCloudUrl } from '../../../src/util/cloudUrls'
 
 describe('resolveCloudUrl', () => {
   it.each([0, 1, 2, 3, 4, 5])('targets development workspace %s', (workspace) => {
@@ -32,6 +32,16 @@ describe('resolveCloudUrl', () => {
 
   it('does not apply the workspace to production', () => {
     expect(resolveCloudUrl('production', { CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM: '4' })).toBe('https://cloud.cypress.io')
+  })
+})
+
+describe('isCloudEnv', () => {
+  it.each(['development', 'staging', 'production'])('accepts %s', (env) => {
+    expect(isCloudEnv(env)).toBe(true)
+  })
+
+  it.each(['test', '', 'toString'])('rejects "%s"', (env) => {
+    expect(isCloudEnv(env)).toBe(false)
   })
 })
 

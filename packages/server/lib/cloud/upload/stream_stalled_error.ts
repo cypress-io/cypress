@@ -11,6 +11,6 @@ export class StreamStalledError extends Error {
   }
 
   public static isStreamStalledError (error: Error & { kind?: any }): error is StreamStalledError {
-    return error.kind === StreamStalledErrorKind
+    return error?.kind === StreamStalledErrorKind
   }
 }

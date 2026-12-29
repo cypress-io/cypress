@@ -108,9 +108,7 @@ export class CyPromptLifecycleManager {
     }).catch(async (error) => {
       debug('Error during cy prompt manager setup: %o', error)
 
-      const cloudEnv = (process.env.CYPRESS_CONFIG_ENV || process.env.CYPRESS_INTERNAL_ENV || 'production') as 'development' | 'staging' | 'production'
-      const cloudUrl = ctx.cloud.getCloudUrl(cloudEnv)
-      const cloudHeaders = await ctx.cloud.additionalHeaders()
+      const { cloudUrl, cloudHeaders } = await getCloudMetadata(ctx.cloud)
 
       let projectSlug: string | undefined
 
