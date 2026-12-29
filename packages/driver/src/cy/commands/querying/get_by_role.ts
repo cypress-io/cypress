@@ -57,13 +57,17 @@ const getSvgHint = (roots: GetByRoot[], role: string, options: GetByRoleOptions,
     return ''
   }
 
-  const svg = roots
-  .flatMap((root) => Array.from(root.querySelectorAll('svg:not([role])')))
-  .find((candidate) => matchesNameAndVisibility(candidate, options, cache))
+  const svgs = roots.flatMap((root) => Array.from(root.querySelectorAll('svg:not([role])')))
 
-  const name = svg && getAccessibleName(svg, cache)
+  for (const svg of svgs) {
+    const name = matchesNameAndVisibility(svg, options, cache) && getAccessibleName(svg, cache)
 
-  return name ? `${$errUtils.errByPath('get_by.getByRole.svg_hint', { name }).message}\n\n` : ''
+    if (name) {
+      return `${$errUtils.errByPath('get_by.getByRole.svg_hint', { name }).message}\n\n`
+    }
+  }
+
+  return ''
 }
 
 export const GET_BY_ROLE: GetByQuery<GetByRoleOptions> = {

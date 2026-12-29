@@ -563,6 +563,12 @@ describe('src/cy/commands/querying/get_by_role', () => {
       cy.getByRole('img', { name: /^sett/i })
     })
 
+    it('suggests role="img" for a named svg after an unnamed one', (done) => {
+      expectError('An `<svg>` is named "Settings"', done)
+
+      cy.get('#plain-graphics').getByRole('img', { name: /.*/ })
+    })
+
     it('suggests role="img" for a hidden svg only when hidden is true', (done) => {
       expectError('An `<svg>` is named "Archive"', done)
 
