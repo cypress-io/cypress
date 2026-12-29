@@ -806,8 +806,8 @@ describe('src/cy/commands/waiting', () => {
         })
 
         cy.wait(['@getUsers', '@get.posts']).spread((xhr1, xhr2) => {
-          expect(xhr1.response.body).to.deep.eq(resp1)
-          expect(xhr2.response.body).to.deep.eq(resp2)
+          expect(xhr1.response?.body).to.deep.eq(resp1)
+          expect(xhr2.response?.body).to.deep.eq(resp2)
         })
       })
 
@@ -939,7 +939,7 @@ describe('src/cy/commands/waiting', () => {
         .intercept(/users/, resp).as('getUsers')
         .wait(['@getUsers', '@getUsers', '@getUsers']).spread((xhr1, xhr2, xhr3) => {
           expect(xhr1.request.url).to.include('/users?num=1')
-          expect(xhr2.url).to.include('/users?num=2')
+          expect(xhr2.request.url).to.include('/users?num=2')
 
           expect(xhr3.request.url).to.include('/users?num=3')
         })

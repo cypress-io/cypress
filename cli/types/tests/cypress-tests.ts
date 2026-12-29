@@ -523,8 +523,74 @@ cy.wrap([1, 2, 3]).each((num: number, index: number, list: number[]) => {
 
 cy.wrap(['bar', 'baz'])
   .spread((first, second) => {
-    first // $ExpectType any
+    first // $ExpectType string
   })
+
+// CypressSpreadTests
+{
+  cy.getCookies().spread((first, second) => {
+    first // $ExpectType Cookie
+    second // $ExpectType Cookie
+  })
+
+  cy.getCookies().spread({ timeout: 4000 }, (first, second) => {
+    first // $ExpectType Cookie
+    second // $ExpectType Cookie
+  })
+
+  cy.get('.list-item').spread((first, second) => {
+    first // $ExpectType HTMLElement
+    first.addClass('active') // $ExpectError
+  })
+
+  cy.get('.list-item').spread({ timeout: 4000 }, (first) => {
+    first // $ExpectType HTMLElement
+    first.addClass('active') // $ExpectError
+  })
+
+  cy.get('li').spread((first) => {
+    first // $ExpectType HTMLLIElement
+  })
+
+  cy.wait(['@getUser', '@getOrders']).spread((user, orders) => {
+    user // $ExpectType Interception<any, any>
+    orders // $ExpectType Interception<any, any>
+  })
+
+  cy.wait(['@getUser', '@getOrders'], { timeout: 4000 }).spread({ timeout: 4000 }, (user) => {
+    user // $ExpectType Interception<any, any>
+  })
+
+  cy.wrap([1, 'x'] as const).spread((num, str) => {
+    num // $ExpectType 1
+    str // $ExpectType "x"
+  })
+
+  cy.wrap([1, 'x'] as const).spread({ timeout: 4000 }, (num, str) => {
+    num // $ExpectType 1
+    str // $ExpectType "x"
+  })
+
+  const anySubject: any = ['Jane Doe', 42]
+
+  cy.wrap(anySubject).spread((name: string, age: number) => {
+    name // $ExpectType string
+    age // $ExpectType number
+  })
+
+  cy.wrap(anySubject).spread({ timeout: 4000 }, (name: string, age: number) => {
+    name // $ExpectType string
+    age // $ExpectType number
+  })
+
+  cy.wrap([2, 3]).spread((width, height) => width * height) // $ExpectType Chainable<number>
+  cy.wrap([2, 3]).spread({ timeout: 4000 }, (width, height) => width * height) // $ExpectType Chainable<number>
+
+  cy.getCookies().spread((first) => {}) // $ExpectType Chainable<Cookie[]>
+  cy.getCookies().spread({ timeout: 4000 }, (first) => {}) // $ExpectType Chainable<Cookie[]>
+
+  cy.getCookies().spread((first: string) => {}) // $ExpectError
+}
 
 describe('then', () => {
   // https://github.com/cypress-io/cypress/issues/5575

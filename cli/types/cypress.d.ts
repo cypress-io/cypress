@@ -1061,6 +1061,18 @@ declare namespace Cypress {
     Chainable<S>
 
   /**
+   * The parameters `.spread()` passes to its callback: each element of the subject.
+   * A jQuery collection spreads into its raw DOM elements, not jQuery objects.
+   * A subject typed `any` keeps the callback's parameters `any`.
+   */
+  type SpreadArgs<T> =
+    0 extends 1 & T ? any[] :
+    T extends readonly unknown[] ? T :
+    T extends JQuery<infer E> ? E[] :
+    T extends ArrayLike<infer U> ? U[] :
+    never[]
+
+  /**
    * Chainable interface for non-array Subjects
    */
   interface Chainable<Subject = any> {
@@ -2507,7 +2519,7 @@ declare namespace Cypress {
      *      // each cookie is now an individual argument
      *    })
      */
-    spread<S extends object | any[] | string | number | boolean>(fn: (...args: any[]) => S): Chainable<S>
+    spread<S extends object | any[] | string | number | boolean>(fn: (...args: SpreadArgs<Subject>) => S): Chainable<S>
     /**
      * Expand an array into multiple arguments.
      * @see https://on.cypress.io/spread
@@ -2516,7 +2528,7 @@ declare namespace Cypress {
      *      // each cookie is now an individual argument
      *    })
      */
-    spread(fn: (...args: any[]) => void): Chainable<Subject>
+    spread(fn: (...args: SpreadArgs<Subject>) => void): Chainable<Subject>
     /**
      * Expand an array into multiple arguments.
      * @see https://on.cypress.io/spread
@@ -2525,8 +2537,8 @@ declare namespace Cypress {
      *      // each cookie is now an individual argument
      *    })
      */
-    spread<S extends object | any[] | string | number | boolean>(options: Partial<Timeoutable>, fn: (...args: any[]) => S): Chainable<S>
-    spread(options: Partial<Timeoutable>, fn: (...args: any[]) => void): Chainable<Subject>
+    spread<S extends object | any[] | string | number | boolean>(options: Partial<Timeoutable>, fn: (...args: SpreadArgs<Subject>) => S): Chainable<S>
+    spread(options: Partial<Timeoutable>, fn: (...args: SpreadArgs<Subject>) => void): Chainable<Subject>
 
     /**
      * Run a task in Node via the plugins file.
