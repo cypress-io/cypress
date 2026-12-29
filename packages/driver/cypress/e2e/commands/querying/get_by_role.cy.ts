@@ -38,7 +38,7 @@ describe('src/cy/commands/querying/get_by_role', () => {
       cy.getByRole('navigation').should('match', 'nav')
       cy.getByRole('main').should('match', 'main')
       cy.getByRole('contentinfo').should('match', 'footer')
-      cy.getByRole('region').should('have.length', 6)
+      cy.getByRole('region').should('have.length', 7)
     })
 
     it('finds elements by an explicit role', () => {
@@ -65,6 +65,7 @@ describe('src/cy/commands/querying/get_by_role', () => {
           'Implicit roles',
           'Explicit roles',
           'Div heading',
+          'Graphics',
           'Accessible names',
           'Visibility',
           'Shadow DOM',
@@ -183,6 +184,28 @@ describe('src/cy/commands/querying/get_by_role', () => {
     it('matches role attributes for a role that HTML has no element for', () => {
       cy.getByRole('tab').should('have.id', 'tab-button')
       cy.getByRole('tab', { native: false }).should('have.id', 'tab-button')
+    })
+
+    it('counts an svg with role="img" as native', () => {
+      cy.getByRole('img', { name: 'Search' }).should('have.id', 'svg-title')
+      cy.getByRole('img', { name: 'Notifications' }).should('have.id', 'svg-aria-label')
+      cy.getByRole('img', { name: 'Search', native: true }).should('have.id', 'svg-title')
+    })
+
+    it('names an svg by its aria-label over its title', () => {
+      cy.getByRole('img', { name: 'Dismiss' }).should('have.id', 'svg-both')
+      cy.getByRole('img', { name: 'Close' }).should('not.exist')
+    })
+
+    it('skips an svg that is hidden, has another role, or has no role', () => {
+      cy.get('#graphics').getByRole('img').then(($el) => {
+        expect(ids($el)).to.deep.eq(['svg-title', 'svg-aria-label', 'svg-both'])
+      })
+    })
+
+    it('still needs native: false for other elements with role="img"', () => {
+      cy.getByRole('img', { name: 'Sales chart' }).should('not.exist')
+      cy.getByRole('img', { name: 'Sales chart', native: false }).should('have.id', 'div-img')
     })
   })
 
@@ -524,6 +547,43 @@ describe('src/cy/commands/querying/get_by_role', () => {
       expectError('Some elements have the role "button" only through a `role` attribute, so they were skipped.', done)
 
       cy.get('#explicit').getByRole('button', { name: 'Div button' })
+    })
+
+    it('lists an svg with role="img" as a native element for the img role', (done) => {
+      expectError('The native elements for this role are: `<img>`, `<svg role="img">`.', done)
+
+      cy.getByRole('img', { name: 'Sales chart' })
+    })
+
+    const SVG_HINT = 'browsers disagree on the role of an `<svg>`'
+
+    it('suggests role="img" when an svg without a role has the name', (done) => {
+      expectError('An `<svg>` is named "Settings", but browsers disagree on the role of an `<svg>` without a `role` attribute. Add `role="img"` to it.', done)
+
+      cy.getByRole('img', { name: /^sett/i })
+    })
+
+    it('suggests role="img" for a hidden svg only when hidden is true', (done) => {
+      expectError('An `<svg>` is named "Archive"', done)
+
+      cy.getByRole('img', { name: 'Archive', hidden: true })
+    })
+
+    const queriesWithoutSvgHint: [string, () => void][] = [
+      ['no svg has the name', () => cy.getByRole('img', { name: 'Missing' })],
+      ['the svg with the name is hidden', () => cy.getByRole('img', { name: 'Archive' })],
+      ['the query has no name', () => cy.get('#plain-graphics').getByRole('img')],
+      ['the query is for another role', () => cy.getByRole('button', { name: 'Settings' })],
+    ]
+
+    queriesWithoutSvgHint.forEach(([reason, query]) => {
+      it(`does not suggest role="img" when ${reason}`, (done) => {
+        expectError('but never did.', done, (err) => {
+          expect(err.message).not.to.include(SVG_HINT)
+        })
+
+        query()
+      })
     })
 
     it('uses "a" for a native element that may be hidden', (done) => {

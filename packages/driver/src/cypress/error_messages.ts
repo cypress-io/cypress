@@ -759,6 +759,7 @@ export default {
       role_with_whitespace: `${cmd('getByRole')} was passed the role \`{{role}}\`, but a role is a single word with no spaces, such as \`'button'\`. Query one role at a time.`,
       no_native_element: `${cmd('getByRole')} was passed \`native: true\`, but HTML has no native element with the role \`{{role}}\`, so only a \`role\` attribute can give an element that role. Remove \`native: true\` to find it.`,
       native_hint: 'Some elements have the role "{{role}}" only through a `role` attribute, so they were skipped. The native elements for this role are: {{tags}}. To include elements with a `role` attribute, pass `{ native: false }`.',
+      svg_hint: 'An `<svg>` is named "{{name}}", but browsers disagree on the role of an `<svg>` without a `role` attribute. Add `role="img"` to it.',
     },
 
     getByText: {

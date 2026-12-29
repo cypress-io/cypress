@@ -6,13 +6,14 @@ import { resolveShadowDomInclusion } from '../../../cypress/shadow_dom_utils'
 import {
   AccessibilityCache,
   describeMatcher,
+  getAccessibleName,
   getNativeTagNames,
   getRoleSelector,
   hasNativeRole,
   summarizeRoles,
 } from '../../../dom/accessibility'
 import { describeScope, explainMiss, findMatches, logQuery, pickOptions, searchScope, validateOptions, yieldMatches } from './get_by'
-import { isNativeOnly, matchesRole } from './role_match'
+import { isNativeOnly, matchesNameAndVisibility, matchesRole } from './role_match'
 import type { GetByRoleOptions } from './role_match'
 import type { GetByQuery, GetByRoot, Search } from './get_by'
 
@@ -40,9 +41,29 @@ const getNativeHint = (roots: GetByRoot[], role: string, options: GetByRoleOptio
     return ''
   }
 
-  const tags = getNativeTagNames(role).map((tag) => `\`<${tag}>\``).join(', ')
+  const tags = getNativeTagNames(role).map((tag) => `\`<${tag}>\``)
 
-  return `${$errUtils.errByPath('get_by.getByRole.native_hint', { role, tags }).message}\n\n`
+  if (role === 'img') {
+    tags.push('`<svg role="img">`')
+  }
+
+  return `${$errUtils.errByPath('get_by.getByRole.native_hint', { role, tags: tags.join(', ') }).message}\n\n`
+}
+
+// Browsers disagree on the role of an `<svg>` with no `role` attribute, so it
+// never matches. Its name shows that it's likely the element the query meant.
+const getSvgHint = (roots: GetByRoot[], role: string, options: GetByRoleOptions, cache: AccessibilityCache) => {
+  if (role !== 'img' || options.name === undefined) {
+    return ''
+  }
+
+  const name = roots
+  .flatMap((root) => Array.from(root.querySelectorAll('svg:not([role])')))
+  .filter((svg) => matchesNameAndVisibility(svg, options, cache))
+  .map((svg) => getAccessibleName(svg, cache))
+  .find(Boolean)
+
+  return name ? `${$errUtils.errByPath('get_by.getByRole.svg_hint', { name }).message}\n\n` : ''
 }
 
 export const GET_BY_ROLE: GetByQuery<GetByRoleOptions> = {
@@ -100,10 +121,11 @@ export const getNotFoundHint = (roots: GetByRoot[], role: string, options: GetBy
   const cache = new AccessibilityCache()
   const { hidden = false, native } = options
   const nativeHint = isNativeOnly(role, native) ? getNativeHint(roots, role, options, cache) : ''
+  const hints = nativeHint + getSvgHint(roots, role, options, cache)
   const roles = summarizeRoles(roots, { hidden }, cache)
 
   if (!roles.length) {
-    return nativeHint + $errUtils.errByPath(`get_by.getByRole.${hidden ? 'no_roles' : 'no_accessible_roles'}`).message
+    return hints + $errUtils.errByPath(`get_by.getByRole.${hidden ? 'no_roles' : 'no_accessible_roles'}`).message
   }
 
   const shown = roles.slice(0, MAX_ROLES_IN_HINT)
@@ -113,7 +135,7 @@ export const getNotFoundHint = (roots: GetByRoot[], role: string, options: GetBy
     lines.push(`  - and ${roles.length - shown.length} more roles`)
   }
 
-  return nativeHint + $errUtils.errByPath('get_by.getByRole.roles_hint', {
+  return hints + $errUtils.errByPath('get_by.getByRole.roles_hint', {
     accessible: hidden ? '' : 'accessible ',
     roles: lines.join('\n'),
   }).message
