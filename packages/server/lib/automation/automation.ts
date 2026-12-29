@@ -245,6 +245,7 @@ export class Automation {
         case 'create:download':
         case 'canceled:download':
         case 'complete:download':
+        case 'beforeunload:dialog:accepted':
         case 'remote:uncaught:exception':
         case 'remote:window:before:load':
         case 'remote:page:hook:errors':
