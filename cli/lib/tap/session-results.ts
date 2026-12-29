@@ -101,17 +101,30 @@ export const readRunState = (value: unknown): ReadRunState => {
 
 const UNREADABLE_ERROR = 'The session reported an error this version of Cypress can\'t read. Run `cypress tap status --json` to see it.'
 
+// `1765380601204` becomes `'2025-12-10T15:30:01.204Z'`, so the run's line can still say
+// when it started. Anything else, including a number past the range a date can hold, gives none.
+const startedAtFromMilliseconds = (value: unknown): { startedAt?: string } => {
+  const date = new Date(typeof value === 'number' ? value : NaN)
+
+  return Number.isNaN(date.getTime()) ? {} : { startedAt: date.toISOString() }
+}
+
 /**
  * Puts a run's unreadable details back into what a command prints: as the session sent
- * them with `--json`, which leaves reading them to the caller, and otherwise only a note
- * that there was an error, so a failed run doesn't look like one with no reason.
+ * them with `--json`, which leaves reading them to the caller. Otherwise only what the
+ * run's line can show: a note that there was an error, so a failed run doesn't look like
+ * one with no reason, and a start time sent as milliseconds.
  */
-export const withUnreadable = <T extends { error?: string }>(result: T, unreadable: UnknownRecord, json: boolean | undefined): T => {
+export const withUnreadable = <T extends { error?: string, startedAt?: string | null }>(result: T, unreadable: UnknownRecord, json: boolean | undefined): T => {
   if (json) {
     return { ...result, ...unreadable }
   }
 
-  return unreadable.error ? { ...result, error: UNREADABLE_ERROR } : result
+  return {
+    ...result,
+    ...startedAtFromMilliseconds(unreadable.startedAt),
+    ...(unreadable.error ? { error: UNREADABLE_ERROR } : {}),
+  }
 }
 
 export const isResolveSelectorResult = (value: unknown): value is ResolveSelectorResult => {

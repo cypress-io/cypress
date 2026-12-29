@@ -980,6 +980,19 @@ describe('lib/exec/tap', () => {
         expect(JSON.parse(logger.print())).toMatchObject({ status: 'passed', pinned })
       })
 
+      it('shows a start time sent as milliseconds, and prints it as sent with --json', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, startedAt: Date.parse('2026-07-29T10:15:00.000Z') } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(stripVTControlCharacters(logger.print())).toContain('✓ cypress/e2e/login.cy.ts  (started at ')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print()).startedAt).toBe(Date.parse('2026-07-29T10:15:00.000Z'))
+      })
+
       it('shows the counts it was sent when others are missing', async () => {
         mockLiveResolved(liveSession())
         mockConnection(schema, { result: { ...runState, state: 'failed', results: { passed: 3, failed: 1 } } } satisfies TapExecResult)

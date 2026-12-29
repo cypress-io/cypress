@@ -75,7 +75,7 @@ describe('lib/tap/session-results', () => {
   })
 
   describe('withUnreadable', () => {
-    const result: { status: string, error?: string } = { status: 'failed' }
+    const result: { status: string, error?: string, startedAt?: string | null } = { status: 'failed' }
     const error = { message: 'Webpack Compilation Error' }
 
     it('adds the fields as they were sent for --json', () => {
@@ -86,7 +86,12 @@ describe('lib/tap/session-results', () => {
       expect(withUnreadable(result, { error, totalTests: '4' }, false)).toEqual({ status: 'failed', error: expect.stringContaining('cypress tap status --json') })
     })
 
-    it.each([[{}], [{ error: null }], [{ totalTests: '4' }]])('leaves the result alone when %j holds no error', (unreadable) => {
+    it('shows a start time sent as milliseconds, and leaves it as sent for --json', () => {
+      expect(withUnreadable(result, { startedAt: 1765380601204 }, false)).toEqual({ status: 'failed', startedAt: '2025-12-10T15:30:01.204Z' })
+      expect(withUnreadable(result, { startedAt: 1765380601204 }, true)).toEqual({ status: 'failed', startedAt: 1765380601204 })
+    })
+
+    it.each([[{}], [{ error: null }], [{ totalTests: '4' }], [{ startedAt: 8.64e15 + 1 }], [{ startedAt: { ms: 1765380601204 } }]])('leaves the result alone when %j holds no error or start time it can show', (unreadable) => {
       expect(withUnreadable(result, unreadable, false)).toEqual(result)
     })
   })
