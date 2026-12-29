@@ -130,18 +130,6 @@ export const isFocusable = (elOrJquery: HTMLElement | JQuery<HTMLElement>) => {
   )
 }
 
-/**
- * Like `isFocusable`, but `contenteditable="false"` doesn't count: the
- * `[contenteditable]` selector matches it, though the element isn't editable
- * and a click doesn't focus it. The browser decides what is editable.
- */
-export const canReceiveFocus = (el: HTMLElement) => {
-  return (
-    isContentEditable(el) ||
-    _.some(focusableSelectors, (sel) => sel !== '[contenteditable]' && el.matches(sel))
-  )
-}
-
 export const isFocusedOrInFocused = (el: HTMLElement) => {
   debug('isFocusedOrInFocus', el)
   const doc = $document.getDocumentFromElement(el)

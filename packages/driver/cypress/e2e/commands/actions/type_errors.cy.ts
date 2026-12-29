@@ -141,7 +141,9 @@ describe('src/cy/commands/actions/type - #type errors', () => {
           expect(lastLog.get('error')).to.eq(err)
           expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
           expect(err.message).to.include('> `<input id="full-name">`')
-          expect(err.message).to.include('when your application calls `preventDefault()` on the `mousedown` event')
+          expect(err.message).to.include('- the element is disabled, or inside a disabled `<fieldset>`')
+          expect(err.message).to.include('- your application calls `preventDefault()` on the `mousedown` event, or moves focus somewhere else')
+          expect(err.message).to.include('If your application prevents `mousedown` on purpose, do one of the following to type into the element anyway:')
           expect(err.message).to.include('1. Call `.focus()` on the element before `cy.type()`.')
           expect(err.message).to.include('2. Pass `{ force: true }` to `cy.type()`. This also skips the other actionability checks')
           expect(err.message).not.to.include('targeted a disabled element')
@@ -238,45 +240,27 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('#rich-text-editor').type('Jane Doe')
       })
 
-      it('throws a typeable-element error, not a focus error, for a contenteditable="false" element', function (done) {
-        cy.$$('<div id="read-only-note" contenteditable="false">Signed by Jane Doe</div>').prependTo(cy.$$('body'))
+      it('throws a typeable-element error for an element inside an editable region whose mousedown is prevented', function (done) {
+        const $editor = cy.$$('<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>').prependTo(cy.$$('body'))
+
+        preventMousedown($editor[0])
 
         cy.on('fail', (err) => {
           expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
-          expect(err.message).not.to.include('did not receive focus')
+          expect(err.message).not.to.include('Call `.focus()`')
 
           done()
         })
 
-        cy.get('#read-only-note').type('Jane Doe')
+        cy.get('#greeting').type(' thank you')
       })
 
-      // On mousedown, Cypress focuses the nearest element that `isFocusable`
-      // matches. Its `[contenteditable]` selector matches the
-      // `contenteditable="false"` element itself, which can't take focus, so
-      // the editable region around it never gets focus either.
-      it('throws a typeable-element error for a contenteditable="false" element inside an editable region', function (done) {
-        cy.$$('<div id="rich-text-editor" contenteditable="true">Dear <span id="recipient-chip" contenteditable="false">Jane Doe</span></div>').prependTo(cy.$$('body'))
+      it('throws a focus error for an input inside a disabled fieldset', function (done) {
+        cy.$$('<fieldset disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because it requires a valid typeable element.')
-          expect(err.message).not.to.include('did not receive focus')
-
-          done()
-        })
-
-        cy.get('#recipient-chip').type(',')
-      })
-
-      it('throws a fieldset error for an input inside a disabled fieldset', function (done) {
-        cy.$$('<fieldset id="billing-address" disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
-
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because the element is inside a `<fieldset>` that has the `disabled` attribute, so it cannot receive focus.')
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
           expect(err.message).to.include('> `<input id="street-address">`')
-          expect(err.message).to.include('> `<fieldset#billing-address>`')
-          expect(err.message).to.include('Remove the `disabled` attribute from the `<fieldset>` before typing, or pass `{ force: true }`')
-          expect(err.docsUrl).to.eq('https://on.cypress.io/type')
 
           done()
         })
@@ -284,7 +268,7 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         cy.get('#street-address').type('742 Evergreen Terrace')
       })
 
-      it('throws a disabled error for an input the app disables on mousedown', function (done) {
+      it('throws a focus error for an input the app disables on mousedown', function (done) {
         const $input = cy.$$('<input id="promo-code" />').prependTo(cy.$$('body'))
 
         $input[0].addEventListener('mousedown', () => {
@@ -292,10 +276,8 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         })
 
         cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because this element is `disabled`:\n')
-          expect(err.message).to.include('`<input id="promo-code" disabled="">`')
-          expect(err.message).not.to.include('`<fieldset>`')
-          expect(err.docsUrl).to.eq('https://on.cypress.io/element-cannot-be-interacted-with')
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
 
           done()
         })
@@ -308,20 +290,6 @@ describe('src/cy/commands/actions/type - #type errors', () => {
 
         cy.get('#street-address').type('742 Evergreen Terrace', { force: true })
         .should('have.value', '742 Evergreen Terrace')
-      })
-
-      it('throws a focus error, not a fieldset error, for an input in the first legend of a disabled fieldset', function (done) {
-        const $fieldset = cy.$$('<fieldset disabled><legend><input id="legend-input" /></legend></fieldset>').prependTo(cy.$$('body'))
-
-        preventMousedown($fieldset.find('#legend-input')[0])
-
-        cy.on('fail', (err) => {
-          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
-
-          done()
-        })
-
-        cy.get('#legend-input').type('Jane Doe')
       })
     })
 
