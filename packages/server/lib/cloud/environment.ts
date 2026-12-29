@@ -140,7 +140,7 @@ const getEnvInformationForProjectRoot = async (projectRoot: string, pid: string)
   let checkProcessTree
 
   if (envDependencies) {
-    const envDependenciesInformation = JSON.parse(Buffer.from(envDependencies, 'base64url').toString('utf8')) as DependencyInformation
+    const envDependenciesInformation: DependencyInformation = JSON.parse(Buffer.from(envDependencies, 'base64url').toString('utf8'))
 
     const packageToJsonMapping: Record<string, string> = {}
 

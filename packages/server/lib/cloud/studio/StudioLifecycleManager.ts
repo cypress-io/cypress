@@ -471,7 +471,7 @@ export class StudioLifecycleManager {
     this.lastStatus = status
 
     if (error instanceof AggregateError) {
-      const errors = (error as AggregateError).errors
+      const errors = error.errors
 
       this.lastErrorCode = errors[errors.length - 1]?.code ?? undefined
     } else {

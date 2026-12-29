@@ -17,5 +17,5 @@ export const requireScript = <T>(script: string): T => {
     module.children.splice(module.children.indexOf(mod), 1)
   }
 
-  return mod.exports as T
+  return mod.exports
 }

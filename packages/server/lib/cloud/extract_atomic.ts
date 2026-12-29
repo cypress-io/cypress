@@ -5,7 +5,7 @@ const RETRY_DELAY_MS = 100
 
 function isRetryableError (err: unknown): err is NodeJS.ErrnoException {
   const code = typeof err === 'object' && err !== null && 'code' in err
-    ? (err as NodeJS.ErrnoException).code
+    ? err.code
     : undefined
 
   return code === 'EPERM' || code === 'EACCES' || code === 'EBUSY'

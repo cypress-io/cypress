@@ -20,9 +20,9 @@ const IDEMPOTENT_RETRYABLE_STATUSES = [500]
 
 export const isRetryableError = (error: any, method?: string) => {
   debug('is retryable error? system error: %s, httperror: %s, status: %d, method: %s',
-    error && SystemError.isSystemError(error as any),
-    error && HttpError.isHttpError(error as any),
-    (error as HttpError)?.status,
+    error && SystemError.isSystemError(error),
+    error && HttpError.isHttpError(error),
+    error?.status,
     method)
 
   if (SystemError.isSystemError(error)) {

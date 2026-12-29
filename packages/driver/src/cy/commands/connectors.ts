@@ -48,7 +48,7 @@ export default function (Commands, Cypress, cy, state) {
   // thens can return more "thenables" which are not resolved
   // until they're 'really' resolved, so naturally this API
   // supports nesting promises
-  const thenFn = function (subject, userOptions, fn) {
+  const thenFn = function (subject, userOptions, fn, spreadSubject = false) {
     const ctx = state('ctx')
 
     if (_.isFunction(userOptions)) {
@@ -68,20 +68,9 @@ export default function (Commands, Cypress, cy, state) {
 
     const remoteSubject = cy.getRemotejQueryInstance(subject)
 
-    let hasSpreadArray
+    const target = remoteSubject || subject
+    const args = spreadSubject ? target : [target]
 
-    try {
-      hasSpreadArray = subject && subject._spreadArray
-    } catch (error) {
-      // Reading a property of a cross-origin window throws a SecurityError,
-      // and such a subject is never a spread array.
-    }
-
-    let args = remoteSubject || subject
-
-    args = hasSpreadArray ? args : [args]
-
-    // name could be invoke or its!
     const name = state('current').get('name')
 
     const cleanup = () => {
@@ -120,8 +109,6 @@ export default function (Commands, Cypress, cy, state) {
     .try(getRet)
     .timeout(options.timeout)
     .then((ret) => {
-      // if ret is undefined then
-      // resolve with the existing subject
       if (_.isUndefined(ret)) {
         return subject
       }
@@ -397,14 +384,12 @@ export default function (Commands, Cypress, cy, state) {
 
   Commands.addAll({ prevSubject: true }, {
     spread (subject, options, fn) {
-      // if this isnt an array-like blow up right here
-      if (!_.isArrayLike(subject)) {
+      // `_.isArrayLike()` is true for strings, but `.spread()` takes arrays and array-like objects, not a string's characters
+      if (_.isString(subject) || !_.isArrayLike(subject)) {
         $errUtils.throwErrByPath('spread.invalid_type')
       }
 
-      subject._spreadArray = true
-
-      return thenFn(subject, options, fn)
+      return thenFn(subject, options, fn, true)
     },
 
     each (subject, options, fn) {
