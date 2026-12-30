@@ -1064,14 +1064,14 @@ declare namespace Cypress {
    * The parameters `.spread()` passes to its callback: each element of the subject,
    * so `Cookie[]` spreads to `Cookie` parameters and a tuple keeps each position's type.
    * A jQuery collection spreads into its raw DOM elements, not jQuery objects.
-   * A string is rejected at runtime, so it spreads to no parameters, as other non-array-likes do.
+   * A string is rejected at runtime, so its parameters are `never`, as for other non-array-likes.
    * A union subject spreads to the union of its members' elements, since TypeScript
    * can't fit one callback to a union of parameter lists.
-   * `any` and `unknown` subjects keep the callback's parameters loose.
+   * `any` and `unknown` subjects, such as `cy.task()` without a type argument, keep the
+   * callback's parameters `any`, so annotated callbacks still compile.
    */
   type SpreadArgs<T> =
-    0 extends 1 & T ? any[] :
-    unknown extends T ? unknown[] :
+    unknown extends T ? any[] :
     [T] extends [readonly unknown[]] ? (true extends SpreadSubjectIsUnion<T> ? Array<SpreadElement<T>> : T) :
     Array<SpreadElement<T>>
 

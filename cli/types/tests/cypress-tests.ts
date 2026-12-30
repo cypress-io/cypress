@@ -614,8 +614,10 @@ cy.wrap(['bar', 'baz'])
   })
 
   cy.task('getUsers').spread((first, second) => {
-    first // $ExpectType unknown
+    first // $ExpectType any
   })
+
+  cy.task('getUsers').spread((first: { email: string }) => first.email) // $ExpectType Chainable<string>
 
   cy.task<string[]>('getUserNames').spread((first) => {
     first // $ExpectType string
