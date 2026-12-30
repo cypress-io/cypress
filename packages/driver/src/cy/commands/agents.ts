@@ -574,12 +574,68 @@ export default function (Commands, Cypress, cy, state) {
     return obj === undefined ? makeAssignable('spy', wrapped) : wrapped
   }
 
+  // `{ load () {} }` gives `['load']`: the object's own and inherited methods, as sinon's `stub(obj)` finds them,
+  // without `constructor` or `Object.prototype`'s methods. Sinon only skips its own realm's `Object.prototype`,
+  // and an object from the spec or the AUT comes from another realm, so the chain's last prototype is skipped here.
+  const methodsOf = (obj: object) => {
+    const seen = new Set<string>()
+    const methods: string[] = []
+
+    for (let owner: object | null = obj; owner && (owner === obj || Object.getPrototypeOf(owner) !== null); owner = Object.getPrototypeOf(owner)) {
+      for (const name of Object.getOwnPropertyNames(owner)) {
+        if (seen.has(name)) {
+          continue
+        }
+
+        seen.add(name)
+
+        if (name !== 'constructor' && typeof Object.getOwnPropertyDescriptor(owner, name)?.value === 'function') {
+          methods.push(name)
+        }
+      }
+    }
+
+    return methods
+  }
+
+  // `cy.stub(obj)` stubs every method, so each method's stub is wrapped and logged on its own, and the object
+  // gets nothing added to it: a method named `log` or `as` is stubbed like any other.
+  const stubEveryMethod = function (ctx, obj: Record<string, unknown>) {
+    const methods = methodsOf(obj)
+
+    if (!methods.length) {
+      $errUtils.throwErrByPath('stub.object_without_methods')
+    }
+
+    for (const name of methods) {
+      wrap(ctx, 'stub', sandbox.stub(obj, name), obj, name)
+    }
+
+    // The object is returned through a proxy so `cy.stub(obj).as()`, which can't name one stub, explains that
+    // rather than failing with `as is not a function`. Everything the object has is read from it unchanged.
+    return new Proxy(obj, {
+      get (target, prop, receiver) {
+        if (prop === 'as' && !(prop in target)) {
+          return (alias: unknown) => {
+            $errUtils.throwErrByPath('stub.object_alias', { args: { alias, method: methods[0] } })
+          }
+        }
+
+        return Reflect.get(target, prop, receiver)
+      },
+    })
+  }
+
   const stub = function (obj, method: string) {
     if (isWindowLocator(obj)) {
       return remoteAgent(this, 'stub', [...obj.path, method])
     }
 
     ensureReachable('stub', obj)
+
+    if (method === undefined && obj !== null && typeof obj === 'object') {
+      return stubEveryMethod(this, obj)
+    }
 
     // TODO: make the code below work with `packages/runner` type check without casting to `never`.
     const theStub = sandbox.stub.call(sandbox, obj, method as never)

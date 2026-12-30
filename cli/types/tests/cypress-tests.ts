@@ -21,6 +21,27 @@
   expect(stub2).to.have.been.calledWith(Cypress.sinon.match.number, Cypress.sinon.match('foo'))
 }
 
+// CypressStubObjectTests
+{
+  const util = {
+    theme: 'light',
+    loadConfig: (name: string) => ({ theme: name }),
+  }
+
+  const stubbed = cy.stub(util)
+
+  stubbed // $ExpectType StubbedObject<{ theme: string; loadConfig: (name: string) => { theme: string; }; }>
+  stubbed.theme // $ExpectType string
+  stubbed.loadConfig.returns({ theme: 'dark' })
+  stubbed.loadConfig.as('loadConfig').log(false)
+  stubbed.loadConfig.as('loadConfig').returns({ theme: 'dark' })
+  stubbed.loadConfig.callCount // $ExpectType number
+  // @ts-expect-error a stubbed method keeps the method's return type
+  stubbed.loadConfig.returns(42)
+  // @ts-expect-error the returned object is not itself a stub
+  stubbed.as('util')
+}
+
 // CypressJqueryTests
 {
   Cypress.$ // $ExpectType JQueryStatic

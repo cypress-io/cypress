@@ -2310,6 +2310,23 @@ export default {
     },
   },
 
+  stub: {
+    object_alias: {
+      message: stripIndent`\
+        ${cmd('stub', 'obj')} stubs every method on the object and returns the object, so it can't be aliased as \`{{alias}}\`.
+
+        Alias each method's stub instead:
+
+        \`cy.stub(obj)\`
+        \`obj.{{method}}.as('{{method}}')\``,
+      docsUrl: 'https://on.cypress.io/stub',
+    },
+    object_without_methods: {
+      message: `${cmd('stub', 'obj')} found no methods on the object to stub. Pass the method to stub as well: ${cmd('stub', 'obj, \'method\'')}`,
+      docsUrl: 'https://on.cypress.io/stub',
+    },
+  },
+
   subject: {
     detached_during_actionability (obj) {
       return {

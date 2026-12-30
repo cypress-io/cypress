@@ -62,6 +62,184 @@ describe('src/cy/commands/agents', () => {
       })
     })
 
+    describe('.stub(obj)', () => {
+      beforeEach(function () {
+        this.logs = []
+        this.agentLogs = []
+
+        cy.on('log:added', (attrs, log) => {
+          if (attrs.instrument === 'agent') {
+            this.agentLogs.push(log)
+          }
+
+          this.logs.push(log)
+        })
+
+        this.originals = {
+          loadConfig () {
+            return { theme: 'light' }
+          },
+          saveConfig (_config: object) {
+            return true
+          },
+        }
+
+        this.util = { ...this.originals }
+      })
+
+      it('replaces every method with a stub that returns undefined', function () {
+        cy.stub(this.util)
+
+        expect(this.util.loadConfig).not.to.eq(this.originals.loadConfig)
+        expect(this.util.saveConfig).not.to.eq(this.originals.saveConfig)
+        expect(this.util.loadConfig()).to.be.undefined
+        expect(this.util.saveConfig({ theme: 'dark' })).to.be.undefined
+        expect(this.util.loadConfig).to.have.been.calledOnce
+        expect(this.util.saveConfig).to.have.been.calledOnceWith({ theme: 'dark' })
+      })
+
+      it('lets each method be given its own behavior', function () {
+        cy.stub(this.util)
+
+        this.util.loadConfig.returns({ theme: 'dark' })
+
+        expect(this.util.loadConfig()).to.deep.eq({ theme: 'dark' })
+        expect(this.util.saveConfig()).to.be.undefined
+      })
+
+      it('stubs methods the object inherits from its prototype', () => {
+        class Logger {
+          info (_message: string) {
+            return 'Signed in as Ada Lovelace'
+          }
+        }
+
+        const logger = new Logger()
+
+        cy.stub(logger)
+
+        expect(logger.info('Signed in')).to.be.undefined
+        expect(logger.info).to.have.been.calledWith('Signed in')
+        expect(Logger.prototype.info('Signed in')).to.eq('Signed in as Ada Lovelace')
+      })
+
+      it('leaves the methods every object inherits from Object.prototype alone', function () {
+        cy.stub(this.util)
+
+        for (const method of ['hasOwnProperty', 'toString', 'valueOf', 'isPrototypeOf']) {
+          expect(Object.getOwnPropertyNames(this.util), method).not.to.include(method)
+        }
+
+        expect(this.util.hasOwnProperty).to.eq(Object.prototype.hasOwnProperty)
+      })
+
+      it('stubs an object\'s own toString', () => {
+        const user = {
+          toString () {
+            return 'Ada Lovelace <ada@example.com>'
+          },
+        }
+
+        cy.stub(user)
+
+        expect(user.toString()).to.be.undefined
+        expect(user.toString).to.have.been.calledOnce
+      })
+
+      it('throws a Cypress error when the object has no methods', () => {
+        expect(() => {
+          cy.stub({ name: 'Ada Lovelace' })
+        }).to.throw('`cy.stub(obj)` found no methods on the object to stub.')
+      })
+
+      it('returns the object with nothing added to it', function () {
+        const keys = Object.getOwnPropertyNames(this.util)
+        const stubbed = cy.stub(this.util)
+
+        expect(stubbed.loadConfig).to.eq(this.util.loadConfig)
+        expect(Object.getOwnPropertyNames(this.util)).to.deep.eq(keys)
+
+        for (const prop of ['_cyCount', '_cyLog', '_cyName', '_cyType', 'invoke', 'log', 'snapshot', 'as', 'withArgs']) {
+          expect(this.util).not.to.have.property(prop)
+        }
+      })
+
+      it('stubs methods whose names Cypress uses for its own agent API', () => {
+        const logger = {
+          log (_message: string) {},
+          as (_name: string) {},
+          snapshot () {},
+          withArgs () {},
+        }
+
+        cy.stub(logger)
+
+        for (const method of ['log', 'as', 'snapshot', 'withArgs']) {
+          expect(logger[method]('Payment form shown'), method).to.be.undefined
+          expect(logger[method], method).to.have.been.calledOnceWith('Payment form shown')
+        }
+      })
+
+      it('logs an agent for each method, with its function name', function () {
+        cy.stub(this.util)
+
+        expect(this.agentLogs.map((log) => log.get('name'))).to.deep.eq(['stub-1', 'stub-2'])
+        expect(this.agentLogs.map((log) => log.get('functionName'))).to.deep.eq(['loadConfig', 'saveConfig'])
+      })
+
+      it('logs each call to a stubbed method', function () {
+        cy.stub(this.util)
+
+        this.util.saveConfig({ theme: 'dark' })
+
+        const callLog = this.logs.find((log) => log.get('event'))
+
+        expect(callLog.get('name')).to.eq('stub-2')
+        expect(callLog.get('message')).to.eq('saveConfig({theme: dark})')
+        expect(callLog.get('consoleProps')().props['Stubbed Obj']).to.eq(this.util)
+        expect(this.agentLogs[1].get('callCount')).to.eq(1)
+      })
+
+      it('supports .as(), .log() and .snapshot() on each method', function () {
+        cy.stub(this.util)
+
+        this.util.loadConfig.as('loadConfig').log(false).snapshot(false)
+        this.util.loadConfig()
+
+        expect(this.loadConfig).to.eq(this.util.loadConfig)
+        expect(this.logs.filter((log) => log.get('event'))).to.have.length(0)
+
+        cy.get('@loadConfig').should('have.been.calledOnce')
+      })
+
+      it('throws a Cypress error when the object is aliased', function () {
+        expect(() => {
+          cy.stub(this.util).as('util')
+        }).to.throw('`cy.stub(obj)` stubs every method on the object and returns the object, so it can\'t be aliased as `util`.')
+        .and.to.have.property('docsUrl', 'https://on.cypress.io/stub')
+      })
+
+      context('restoring', () => {
+        const session = {
+          getUser () {
+            return 'Ada Lovelace'
+          },
+        }
+        const { getUser } = session
+
+        it('stubs the methods for one test', () => {
+          cy.stub(session).getUser.returns('Grace Hopper')
+
+          expect(session.getUser()).to.eq('Grace Hopper')
+        })
+
+        it('restores every method before the next test', () => {
+          expect(session.getUser).to.eq(getUser)
+          expect(session.getUser()).to.eq('Ada Lovelace')
+        })
+      })
+    })
+
     describe('.resolves', () => {
       beforeEach(function () {
         this.obj = { foo () {} }

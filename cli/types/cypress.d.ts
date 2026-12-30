@@ -2463,7 +2463,8 @@ declare namespace Cypress {
      */
     stub(): Agent<sinon.SinonStub>
     /**
-     * Stubs all the object's methods.
+     * Stubs all the object's methods and returns the object. Each method's stub
+     * is configured, aliased and logged on its own.
      *
      * @see https://on.cypress.io/stub
      * @example
@@ -2473,12 +2474,13 @@ declare namespace Cypress {
      *  }
      * }
      * expect(o.toString()).to.equal('foo')
-     * cy.stub(o)
+     * const stubbed = cy.stub(o)
      * // because stub does not call original function
      * expect(o.toString()).to.equal(undefined)
      * expect(o.toString).to.have.been.calledOnce
+     * stubbed.toString.as('toString').returns('bar')
      */
-    stub(obj: any): Agent<sinon.SinonStub>
+    stub<T extends object>(obj: T): StubbedObject<T>
     /**
      * Stubs single method of an object.
      *
@@ -2988,6 +2990,13 @@ declare namespace Cypress {
   }
 
   type Agent<T extends sinon.SinonSpy> = SinonSpyAgent<T> & T
+
+  /**
+   * An object returned by `cy.stub(obj)`, with each of its methods replaced by a stub.
+   */
+  type StubbedObject<T> = {
+    [K in keyof T]: T[K] extends (...args: infer A) => infer R ? Agent<sinon.SinonStub<A, R>> : T[K]
+  }
 
   interface Failable {
     /**
