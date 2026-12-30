@@ -689,4 +689,76 @@ describe('src/cy/commands/agents', () => {
       })
     })
   })
+
+  context('assertion messages of an aliased agent', () => {
+    beforeEach(function () {
+      this.checkout = {
+        submitOrder (_orderId: string) {},
+      }
+    })
+
+    it('names a called spy by its alias when a negated assertion fails', function (done) {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('expected submitOrderSpy to not have been called at least once')
+
+        done()
+      })
+
+      cy.spy(this.checkout, 'submitOrder').as('submitOrderSpy')
+      cy.then(() => this.checkout.submitOrder('ORD-20481'))
+      cy.get('@submitOrderSpy', { timeout: 100 }).should('not.have.been.called')
+    })
+
+    it('names a called stub by its alias when a negated assertion fails', function (done) {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('expected submitOrderStub to not have been called with arguments "ORD-20481"')
+
+        done()
+      })
+
+      cy.stub(this.checkout, 'submitOrder').as('submitOrderStub')
+      cy.then(() => this.checkout.submitOrder('ORD-20481'))
+      cy.get('@submitOrderStub', { timeout: 100 }).should('not.have.been.calledWith', 'ORD-20481')
+    })
+
+    it('names a spy on a native method by its alias when a negated assertion fails', (done) => {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('expected consoleError to not have been called at least once')
+
+        done()
+      })
+
+      cy.window().then((win) => {
+        cy.spy(win.console, 'error').as('consoleError')
+        win.console.error('Failed to load resource: the server responded with a status of 500')
+      })
+
+      cy.get('@consoleError', { timeout: 100 }).should('not.have.been.called')
+    })
+
+    it('names a called spy by its alias in a passing assertion', function () {
+      cy.on('log:added', (attrs, log) => {
+        this.lastLog = log
+      })
+
+      cy.spy(this.checkout, 'submitOrder').as('submitOrderSpy')
+      cy.then(() => this.checkout.submitOrder('ORD-20481'))
+      cy.get('@submitOrderSpy').should('have.been.called').then(() => {
+        expect(this.lastLog.get('message')).to.eq('expected submitOrderSpy to have been called at least once')
+      })
+    })
+
+    it('names the calls of an aliased spy by its alias when an assertion fails', function (done) {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('expected submitOrderSpy to have been called with arguments "ORD-77310"')
+        expect(err.message).to.include('submitOrderSpy("ORD-20481")')
+
+        done()
+      })
+
+      cy.spy(this.checkout, 'submitOrder').as('submitOrderSpy')
+      cy.then(() => this.checkout.submitOrder('ORD-20481'))
+      cy.get('@submitOrderSpy', { timeout: 100 }).should('have.been.calledWith', 'ORD-77310')
+    })
+  })
 })

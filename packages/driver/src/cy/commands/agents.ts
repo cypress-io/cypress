@@ -482,6 +482,9 @@ export default function (Commands, Cypress, cy, state) {
       })
 
       agent.named(alias)
+      // Sinon's toString, which names the agent in assertion messages, returns the
+      // property a called spy is stored on (`foo`) instead of the name set by named()
+      agent.toString = () => alias
 
       return agent
     }
