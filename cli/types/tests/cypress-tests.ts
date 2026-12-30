@@ -666,21 +666,6 @@ cy.stub().withArgs('').log(false).as('foo')
 
 cy.spy().withArgs('').log(false).as('foo')
 
-// CypressAgentSnapshotTests
-{
-  const greeter = {
-    greet: (name: string) => `Hello, ${name}`,
-  }
-
-  cy.spy(greeter, 'greet').snapshot(false).as('greetSpy')
-  cy.spy().snapshot()
-  cy.stub(greeter, 'greet').snapshot(false).returns('Hello, Jane Doe')
-  cy.stub().snapshot(true).log(false).as('greetStub')
-  cy.spy().withArgs('Jane Doe').snapshot(false)
-
-  cy.spy().snapshot('false') // $ExpectError
-}
-
 cy.get('something').as('foo', { type: 'static' })
 
 // Alias typing: cy.get('@alias') returns Chainable<any> by default

@@ -2963,15 +2963,6 @@ declare namespace Cypress {
     log(shouldOutput?: boolean): Omit<A, 'withArgs'> & Agent<A>
 
     /**
-     * Controls whether the Command Log takes a DOM snapshot each time the spy / stub is called.
-     * Calls are still logged; pass `false` to log them without a snapshot. Defaults to `true`.
-     * @see https://on.cypress.io/stubs-spies-and-clocks
-     * @example
-     *    cy.spy(win, 'fetch').snapshot(false) // Log each 'window.fetch' call without a DOM snapshot
-     */
-    snapshot(shouldSnapshot?: boolean): Omit<A, 'withArgs'> & Agent<A>
-
-    /**
      * Saves current spy / stub under an alias.
      * @see https://on.cypress.io/stubs-spies-and-clocks
      * @see https://on.cypress.io/as
