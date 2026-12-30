@@ -1750,6 +1750,6 @@ cy
   cy.viewport('macbook-15', 'portrait')
   cy.viewport('macbook-15', 'landscape', { log: false })
   cy.viewport(550, 750, { log: false })
-  // @ts-expect-error -- Argument of type '"sideways"' is not assignable.
+  // @ts-expect-error -- 'sideways' is not a ViewportOrientation
   cy.viewport('macbook-15', 'sideways')
 }
