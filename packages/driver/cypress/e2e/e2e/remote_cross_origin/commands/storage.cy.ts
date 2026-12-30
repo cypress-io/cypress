@@ -59,4 +59,22 @@ describe('experimental driver: storage in a cross-origin AUT', () => {
     cy.clearLocalStorage()
     cy.document().invoke('defaultView.localStorage.getItem', 'foo').should('be.null')
   })
+
+  it('.clearLocalStorage() matches a string key literally and a RegExp key anywhere in the name', () => {
+    ['cart[items]', 'carti', 'app.theme', 'app-theme', 'themeColor'].forEach((key) => {
+      cy.document().invoke('defaultView.localStorage.setItem', key, 'true')
+    })
+
+    cy.clearLocalStorage('cart[items]')
+    cy.clearLocalStorage('app.theme')
+    cy.document().invoke('defaultView.localStorage.getItem', 'cart[items]').should('be.null')
+    cy.document().invoke('defaultView.localStorage.getItem', 'carti').should('equal', 'true')
+    cy.document().invoke('defaultView.localStorage.getItem', 'app.theme').should('be.null')
+    cy.document().invoke('defaultView.localStorage.getItem', 'app-theme').should('equal', 'true')
+
+    cy.clearLocalStorage(/theme/)
+    cy.document().invoke('defaultView.localStorage.getItem', 'app-theme').should('be.null')
+    cy.document().invoke('defaultView.localStorage.getItem', 'themeColor').should('be.null')
+    cy.document().invoke('defaultView.localStorage.getItem', 'carti').should('equal', 'true')
+  })
 })
