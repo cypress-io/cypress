@@ -760,6 +760,18 @@ describe('src/cy/commands/agents', () => {
       cy.get('@submitOrderStub', { timeout: 100 }).should('not.have.been.called')
     })
 
+    it('names an aliased stub by its alias when a later .named() clears its name', function (done) {
+      cy.on('fail', (err) => {
+        expect(err.message).to.include('expected submitOrderStub to not have been called at least once')
+
+        done()
+      })
+
+      cy.stub(this.checkout, 'submitOrder').as('submitOrderStub').named('')
+      cy.then(() => this.checkout.submitOrder('ORD-20481'))
+      cy.get('@submitOrderStub', { timeout: 100 }).should('not.have.been.called')
+    })
+
     it('names the calls of an aliased spy by its alias when an assertion fails', function (done) {
       cy.on('fail', (err) => {
         expect(err.message).to.include('expected submitOrderSpy to have been called with arguments "ORD-77310"')
