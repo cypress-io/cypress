@@ -652,6 +652,12 @@ cy.wrap(['bar', 'baz'])
   })
 
   cy.wrap({ name: 'Jane Doe' }).spread(() => {}) // $ExpectType Chainable<{ name: string; }>
+
+  function spreadFirst<T> (chainable: Cypress.Chainable<T[]>) {
+    chainable.spread((first) => {
+      first // $ExpectType T
+    })
+  }
 }
 
 describe('then', () => {
