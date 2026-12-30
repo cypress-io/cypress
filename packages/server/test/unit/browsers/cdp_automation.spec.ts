@@ -226,6 +226,7 @@ describe('lib/browsers/cdp_automation', () => {
         onRemoveBrowserPreRequest: vi.fn(),
         onServiceWorkerRegistrationUpdated: vi.fn(),
         onServiceWorkerVersionUpdated: vi.fn(),
+        push: vi.fn().mockResolvedValue(undefined),
       }
 
       cdpAutomation = await CdpAutomation.create(sendDebuggerCommand, onFn, offFn, sendCloseTargetCommand, automation)
@@ -580,6 +581,20 @@ describe('lib/browsers/cdp_automation', () => {
         })
       })
 
+      it('reports the cookie it set for Cypress.Cookies.debug()', async () => {
+        const cookie = await onRequest('set:cookie', { domain: 'google.com', name: 'session', value: 'key', path: '/' })
+
+        expect(automation.push).toHaveBeenCalledOnce()
+        expect(automation.push).toHaveBeenCalledWith('change:cookie', { cookie, removed: false, cause: 'explicit' })
+      })
+
+      it('still resolves with the cookie when reporting it fails', async () => {
+        automation.push.mockRejectedValue(new Error('socket closed'))
+
+        await expect(onRequest('set:cookie', { domain: 'google.com', name: 'session', value: 'key', path: '/' }))
+        .resolves.toMatchObject({ name: 'session', value: 'key' })
+      })
+
       it('resolves with the cookie props (host only)', () => {
         sendDebuggerCommand
         .withArgs('Network.setCookie', { domain: 'google.com', name: 'session', value: 'key', path: '/' })
@@ -603,7 +618,40 @@ describe('lib/browsers/cdp_automation', () => {
           throw new Error('should have failed')
         }).catch((err) => {
           expect(err.message).toBe('some error')
+          expect(automation.push).not.toHaveBeenCalled()
         })
+      })
+    })
+
+    describe('add:cookies', () => {
+      it('reports each cookie it added for Cypress.Cookies.debug()', async () => {
+        sendDebuggerCommand.withArgs('Network.setCookies').resolves({})
+
+        const cookies = [
+          { domain: 'www.example.com', name: 'sessionId', value: 'f3c9a2b7e1d84c6a', path: '/', hostOnly: true },
+          { domain: 'www.example.com', name: 'locale', value: 'en-US', path: '/', hostOnly: true },
+        ]
+
+        await onRequest('add:cookies', cookies)
+
+        expect(automation.push.mock.calls).toEqual([
+          ['change:cookie', { cookie: cookies[0], removed: false, cause: 'explicit' }],
+          ['change:cookie', { cookie: cookies[1], removed: false, cause: 'explicit' }],
+        ])
+      })
+    })
+
+    describe('set:cookies', () => {
+      it('reports each cookie it set for Cypress.Cookies.debug()', async () => {
+        sendDebuggerCommand.withArgs('Network.clearBrowserCookies').resolves({})
+        sendDebuggerCommand.withArgs('Network.setCookies').resolves({})
+
+        const cookies = [{ domain: 'www.example.com', name: 'sessionId', value: 'f3c9a2b7e1d84c6a', path: '/', hostOnly: true }]
+
+        await onRequest('set:cookies', cookies)
+
+        expect(automation.push).toHaveBeenCalledOnce()
+        expect(automation.push).toHaveBeenCalledWith('change:cookie', { cookie: cookies[0], removed: false, cause: 'explicit' })
       })
     })
 
@@ -632,10 +680,18 @@ describe('lib/browsers/cdp_automation', () => {
         })
       })
 
+      it('reports the cookie it removed for Cypress.Cookies.debug()', async () => {
+        const cookie = await onRequest('clear:cookie', { domain: 'google.com', name: 'session' })
+
+        expect(automation.push).toHaveBeenCalledOnce()
+        expect(automation.push).toHaveBeenCalledWith('change:cookie', { cookie, removed: true, cause: 'explicit' })
+      })
+
       it('returns null when no cookie by name is found', () => {
         return onRequest('clear:cookie', { domain: 'google.com', name: 'doesNotExist' })
         .then((resp) => {
           expect(resp).toBeNull()
+          expect(automation.push).not.toHaveBeenCalled()
         })
       })
 
@@ -646,6 +702,32 @@ describe('lib/browsers/cdp_automation', () => {
         }).catch((err) => {
           expect(err.message).toBe('some error')
         })
+      })
+    })
+
+    describe('clear:cookies', () => {
+      it('reports each cookie it removed for Cypress.Cookies.debug()', async () => {
+        sendDebuggerCommand.withArgs('Network.getAllCookies')
+        .resolves({
+          cookies: [
+            { name: 'sessionId', value: 'f3c9a2b7e1d84c6a', path: '/', domain: 'www.example.com', secure: true, httpOnly: true, expires: 1798675200 },
+            { name: 'locale', value: 'en-US', path: '/', domain: 'www.example.com', secure: false, httpOnly: false, expires: 1798675200 },
+          ],
+        })
+        .withArgs('Network.deleteCookies')
+        .resolves()
+
+        const cleared = await onRequest('clear:cookies', [
+          { domain: 'www.example.com', name: 'sessionId' },
+          { domain: 'www.example.com', name: 'doesNotExist' },
+          { domain: 'www.example.com', name: 'locale' },
+        ])
+
+        expect(cleared).toHaveLength(2)
+        expect(automation.push.mock.calls).toEqual([
+          ['change:cookie', { cookie: cleared[0], removed: true, cause: 'explicit' }],
+          ['change:cookie', { cookie: cleared[1], removed: true, cause: 'explicit' }],
+        ])
       })
     })
 

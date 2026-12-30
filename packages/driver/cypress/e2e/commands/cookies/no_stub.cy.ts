@@ -593,4 +593,58 @@ describe('src/cy/commands/cookies - no stub', () => {
       })
     })
   })
+
+  // NOTE: WebKit's automation doesn't report cookie changes yet
+  context('Cypress.Cookies.debug()', { browser: '!webkit' }, () => {
+    afterEach(() => {
+      Cypress.Cookies.debug(false)
+    })
+
+    const isGlobalWindow = (win: Window | null): win is Window & typeof globalThis => {
+      return !!win && 'console' in win
+    }
+
+    // the driver runs in the top runner frame, so it logs to that frame's console
+    const spyOnConsole = () => {
+      const top = window.top
+
+      if (!isGlobalWindow(top)) throw new Error('expected the spec to run inside the Cypress runner')
+
+      cy.spy(top.console, 'info').as('info')
+      cy.spy(top.console, 'warn').as('warn')
+    }
+
+    it('logs the cookie object after each message by default', () => {
+      cy.visit('http://www.foobar.com:3500/fixtures/generic.html')
+      spyOnConsole()
+      Cypress.Cookies.debug(true)
+
+      cy.setCookie('sessionId', 'f3c9a2b7e1d84c6a')
+      cy.get('@info').should('have.been.calledWithMatch', `Cookie Set: 'sessionId'`, { name: 'sessionId', value: 'f3c9a2b7e1d84c6a' })
+
+      cy.clearCookie('sessionId')
+      cy.get('@warn').should('have.been.calledWithMatch', `Cookie Removed: 'sessionId'`, { name: 'sessionId' })
+    })
+
+    it('logs each cookie cy.clearCookies() removes', () => {
+      cy.visit('http://www.foobar.com:3500/fixtures/generic.html')
+      cy.setCookie('sessionId', 'f3c9a2b7e1d84c6a')
+      cy.setCookie('locale', 'en-US')
+      spyOnConsole()
+      Cypress.Cookies.debug(true)
+
+      cy.clearCookies()
+      cy.get('@warn').should('have.been.calledWithMatch', `Cookie Removed: 'sessionId'`)
+      cy.get('@warn').should('have.been.calledWithMatch', `Cookie Removed: 'locale'`)
+    })
+
+    it('logs the message alone with { verbose: false }', () => {
+      cy.visit('http://www.foobar.com:3500/fixtures/generic.html')
+      spyOnConsole()
+      Cypress.Cookies.debug(true, { verbose: false })
+
+      cy.setCookie('locale', 'en-US')
+      cy.get('@info').should('have.been.calledWithExactly', `Cookie Set: 'locale'`)
+    })
+  })
 })

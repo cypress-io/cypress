@@ -812,6 +812,16 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     await this._updateFrameTree(client, 'seedFrameTree')()
   }
 
+  // CDP has no cookie-change event, so `Cypress.Cookies.debug()` only learns of the
+  // changes Cypress makes through these commands. Cookies the app sets aren't reported.
+  private async reportCookieChanges (cookies: CyCookie[], removed: boolean) {
+    for (const cookie of cookies) {
+      await this.automation.push('change:cookie', { cookie, removed, cause: 'explicit' }).catch((err) => {
+        debug('failed to report cookie change: %s', err?.message)
+      })
+    }
+  }
+
   onRequest = async <T extends keyof AutomationCommands>(message: T, data: AutomationCommands[T]['dataType']): Promise<AutomationCommands[T]['returnType']> => {
     let setCookie
 
@@ -835,20 +845,36 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
           throw new Error(`Network.setCookie failed to set cookie: ${JSON.stringify(setCookie)}`)
         }
 
-        return this.getCookie(data)
+        const cookie = await this.getCookie(data)
+
+        if (cookie) {
+          await this.reportCookieChanges([cookie], false)
+        }
+
+        return cookie
       }
 
-      case 'add:cookies':
+      case 'add:cookies': {
         setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie))
 
-        return this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
+        const result = await this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
 
-      case 'set:cookies':
+        await this.reportCookieChanges(data, false)
+
+        return result
+      }
+
+      case 'set:cookies': {
         setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie))
 
         await this.sendDebuggerCommandFn('Network.clearBrowserCookies')
 
-        return this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
+        const result = await this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
+
+        await this.reportCookieChanges(data, false)
+
+        return result
+      }
 
       case 'clear:cookie': {
         // always resolve with the value of the removed cookie. also, getting
@@ -861,6 +887,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         }
 
         await this.sendDebuggerCommandFn('Network.deleteCookies', _.pick(cookieToBeCleared, 'name', 'domain'))
+
+        await this.reportCookieChanges([cookieToBeCleared], true)
 
         return cookieToBeCleared
       }
@@ -884,6 +912,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
           clearedCookies.push(cookieToBeCleared)
         }
+
+        await this.reportCookieChanges(clearedCookies, true)
 
         return clearedCookies
       }
