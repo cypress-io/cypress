@@ -21,7 +21,7 @@ export const getFallbackBundleCacheDir = (kind: 'cy-prompt' | 'studio'): string 
 }
 
 export const isPermissionError = (err: unknown): err is NodeJS.ErrnoException => {
-  const code = (err as NodeJS.ErrnoException | null)?.code
+  const code = typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined
 
   return code === 'EACCES' || code === 'EPERM' || code === 'EROFS'
 }

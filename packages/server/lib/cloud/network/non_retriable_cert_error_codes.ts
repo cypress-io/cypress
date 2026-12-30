@@ -14,5 +14,7 @@ const NON_RETRIABLE_CERT_ERROR_CODES = Object.freeze({
 type NonRetriableCertErrorCode = typeof NON_RETRIABLE_CERT_ERROR_CODES[keyof typeof NON_RETRIABLE_CERT_ERROR_CODES]
 
 export const isNonRetriableCertErrorCode = (errorCode: string | number): errorCode is NonRetriableCertErrorCode => {
-  return Object.values(NON_RETRIABLE_CERT_ERROR_CODES).includes(errorCode as NonRetriableCertErrorCode)
+  const codes: (string | number)[] = Object.values(NON_RETRIABLE_CERT_ERROR_CODES)
+
+  return codes.includes(errorCode)
 }

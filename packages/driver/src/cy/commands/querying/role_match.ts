@@ -19,13 +19,7 @@ export type GetByRoleOptions = Partial<Pick<Cypress.GetByRoleOptions, 'name' | '
 // matching nothing.
 export const isNativeOnly = (role: string, native?: boolean) => native ?? getNativeTagNames(role).length > 0
 
-// Cheapest check first: most candidates are ruled out by role alone, and
-// computing a name walks the element's whole subtree.
-export const matchesRole = (element: Element, role: string, { name, hidden = false, native }: GetByRoleOptions, cache: AccessibilityCache) => {
-  if (!hasRole(element, role, cache) || (isNativeOnly(role, native) && !hasNativeRole(element, role))) {
-    return false
-  }
-
+export const matchesNameAndVisibility = (element: Element, { name, hidden = false }: GetByRoleOptions, cache: AccessibilityCache) => {
   if (!hidden && isInaccessible(element, cache)) {
     return false
   }
@@ -33,4 +27,14 @@ export const matchesRole = (element: Element, role: string, { name, hidden = fal
   // The name computation already trims the name and collapses runs of
   // whitespace, so it's matched as computed, as Testing Library does.
   return name === undefined || matches(getAccessibleName(element, cache), element, name, { normalizer: identityNormalizer })
+}
+
+// Cheapest check first: most candidates are ruled out by role alone, and
+// computing a name walks the element's whole subtree.
+export const matchesRole = (element: Element, role: string, options: GetByRoleOptions, cache: AccessibilityCache) => {
+  if (!hasRole(element, role, cache) || (isNativeOnly(role, options.native) && !hasNativeRole(element, role))) {
+    return false
+  }
+
+  return matchesNameAndVisibility(element, options, cache)
 }

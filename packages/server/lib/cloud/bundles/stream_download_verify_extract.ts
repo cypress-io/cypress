@@ -1,7 +1,7 @@
 import { createWriteStream } from 'fs'
 import { ensureDir, remove } from 'fs-extra'
 import { pipeline } from 'stream/promises'
-import type { Readable } from 'stream'
+import { Readable } from 'stream'
 import path from 'path'
 import os from 'os'
 import { entries } from 'tar'
@@ -194,8 +194,12 @@ const runDownloadAttempt = async ({ url, staging, kind }: StreamDownloadVerifyEx
     bundleSig = response.headers.get('x-cypress-signature')
     manifestSig = response.headers.get('x-cypress-manifest-signature')
 
-    // Safe because cross-fetch's Node runtime returns a Node Readable as the body.
-    const body = response.body as unknown as Readable
+    // cross-fetch types the body as a web ReadableStream, but node-fetch returns a Node Readable.
+    const body: unknown = response.body
+
+    if (!(body instanceof Readable)) {
+      throw new BundleError({ kind, stage: 'network', message: `${kind} bundle response has no readable body` })
+    }
 
     try {
       const reader = verifyingReader(body, verifier)
@@ -246,9 +250,7 @@ const runDownloadAttempt = async ({ url, staging, kind }: StreamDownloadVerifyEx
 // retries HTTP 500 in addition to the always-retryable statuses.
 const shouldRetryBundleError = (err: unknown): boolean => {
   if (BundleError.isBundleError(err)) {
-    const cause = (err as Error & { cause?: unknown }).cause
-
-    return cause !== undefined && isRetryableError(cause, 'GET')
+    return err.cause !== undefined && isRetryableError(err.cause, 'GET')
   }
 
   return isRetryableError(err, 'GET')

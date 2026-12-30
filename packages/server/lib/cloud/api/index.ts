@@ -182,7 +182,7 @@ const rp = request.defaults((params, callback) => {
     }
 
     // @ts-expect-error - we're hoping that the method is valid here
-    return request[method](params, callback).promise() as RequestPromise<any>
+    return request[method](params, callback).promise()
   })
   .then((resp) => {
     if (params.cacheable) {
@@ -501,7 +501,7 @@ export default {
       })
       .catch(RequestErrors.StatusCodeError, transformError)
       .catch(tagError)
-    }) as Bluebird<CreateInstanceResponse>
+    })
   },
 
   postInstanceTests (options: { instanceId: string, runId: string, timeout?: number, config?: any, [key: string]: any }): Bluebird<PostInstanceTestsResponseType> {

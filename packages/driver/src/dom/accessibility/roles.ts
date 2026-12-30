@@ -164,9 +164,12 @@ export const getNativeTagNames = (role: string): string[] => {
 // Whether `element` has `role` because of its tag, like `<button>`, rather than
 // only through a `role` attribute, like `<div role="button">`. Every native
 // element for the role counts, not just the element's implicit role: a `<td>`
-// is a `cell` by default but a `gridcell` inside a grid.
+// is a `cell` by default but a `gridcell` inside a grid. `<svg role="img">`
+// counts too, since it's the standard way to expose an inline graphic.
 export const hasNativeRole = (element: Element, role: string) => {
-  return !element.hasAttribute('role') || getImplicitRoleRules().some((rule) => rule.roles.includes(role) && rule.match(element))
+  return !element.hasAttribute('role')
+    || (role === 'img' && element.localName === 'svg')
+    || getImplicitRoleRules().some((rule) => rule.roles.includes(role) && rule.match(element))
 }
 
 // Over-matches, since a tag that can imply a role doesn't always, so every

@@ -3084,10 +3084,9 @@ declare namespace Cypress {
      * skipping elements that only have it through a `role` attribute, like
      * `<div role="button">`. Set it to `false` to match both.
      *
-     * Some widely used patterns get their role from a `role` attribute even
-     * though HTML has an element for it, so they need `native: false`: an
-     * `<input role="combobox">` (the native combobox is a `<select>` or an
-     * `<input list>`) and an `<svg role="img">` (the native one is an `<img>`).
+     * An `<svg role="img">` counts as native, since that's the standard way to
+     * expose an inline graphic. Other common patterns, such as an
+     * `<input role="combobox">`, still need `native: false`.
      *
      * Roles that HTML has no element for, such as `tab` or `menuitem`, can
      * only come from a `role` attribute, so they are always matched that way.
