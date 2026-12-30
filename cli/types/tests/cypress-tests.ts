@@ -40,6 +40,24 @@
   stubbed.loadConfig.returns(42)
   // @ts-expect-error the returned object is not itself a stub
   stubbed.as('util')
+  stubbed.log(false).snapshot(false).loadConfig.callCount // $ExpectType number
+
+  const logger = {
+    log: (message: string) => message.length,
+  }
+
+  cy.stub(logger).log // $ExpectType Agent<SinonStub<[message: string], number>>
+
+  class ApiClient {
+    baseUrl = 'https://api.example.com'
+
+    static fetchUser (id: string) {
+      return { id, name: 'Ada Lovelace' }
+    }
+  }
+
+  cy.stub(ApiClient) // $ExpectType Agent<SinonStub<any[], any>>
+  cy.stub(() => 'Grace Hopper') // $ExpectType Agent<SinonStub<any[], any>>
 }
 
 // CypressJqueryTests

@@ -212,6 +212,61 @@ describe('src/cy/commands/agents', () => {
         cy.get('@loadConfig').should('have.been.calledOnce')
       })
 
+      it('turns off logging every method\'s calls with .log(false) on the object', function () {
+        const stubbed = cy.stub(this.util).log(false)
+
+        this.util.loadConfig()
+        this.util.saveConfig({ theme: 'dark' })
+
+        expect(stubbed.loadConfig).to.eq(this.util.loadConfig)
+        expect(this.logs.filter((log) => log.get('event'))).to.have.length(0)
+        expect(this.util.saveConfig).to.have.been.calledOnce
+      })
+
+      it('turns off snapshots of every method\'s calls with .snapshot(false) on the object', function () {
+        cy.stub(this.util).snapshot(false)
+
+        this.util.loadConfig()
+        this.util.saveConfig({ theme: 'dark' })
+
+        const callLogs = this.logs.filter((log) => log.get('event'))
+
+        expect(callLogs.map((log) => log.get('snapshot'))).to.deep.eq([false, false])
+      })
+
+      it('returns an object\'s own log, snapshot and as methods rather than its agent settings', () => {
+        const logger = {
+          log (_message: string) {},
+          snapshot () {},
+          as (_name: string) {},
+        }
+
+        const stubbed = cy.stub(logger)
+
+        expect(stubbed.log).to.eq(logger.log)
+        expect(stubbed.snapshot).to.eq(logger.snapshot)
+        expect(stubbed.as).to.eq(logger.as)
+      })
+
+      it('reads getters through the returned object, including ones that use private fields', () => {
+        class Cart {
+          #items = ['Mechanical keyboard', 'USB-C cable']
+
+          get count () {
+            return this.#items.length
+          }
+
+          checkout () {
+            return 'order-8f2c1a'
+          }
+        }
+
+        const map = new Map([['ada@example.com', 'Ada Lovelace']])
+
+        expect(cy.stub(new Cart()).count).to.eq(2)
+        expect(cy.stub(map).size).to.eq(1)
+      })
+
       it('throws a Cypress error when the object is aliased', function () {
         expect(() => {
           cy.stub(this.util).as('util')

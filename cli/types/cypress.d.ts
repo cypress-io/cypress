@@ -2463,8 +2463,15 @@ declare namespace Cypress {
      */
     stub(): Agent<sinon.SinonStub>
     /**
+     * Stubs the methods of a function or class.
+     *
+     * @see https://on.cypress.io/stub
+     */
+    stub(obj: ((...args: any[]) => any) | (abstract new (...args: any[]) => any)): Agent<sinon.SinonStub>
+    /**
      * Stubs all the object's methods and returns the object. Each method's stub
-     * is configured, aliased and logged on its own.
+     * is configured, aliased and logged on its own. Call the methods on the object
+     * itself: a call through the returned value records it as `this`, not the object.
      *
      * @see https://on.cypress.io/stub
      * @example
@@ -2996,6 +3003,20 @@ declare namespace Cypress {
    */
   type StubbedObject<T> = {
     [K in keyof T]: T[K] extends (...args: infer A) => infer R ? Agent<sinon.SinonStub<A, R>> : T[K]
+  } & Pick<StubbedObjectAgents<T>, Exclude<keyof StubbedObjectAgents<T>, keyof T>>
+
+  /**
+   * Settings for every method's stub, which `cy.stub(obj)` adds unless the object has a method of the same name.
+   */
+  interface StubbedObjectAgents<T> {
+    /**
+     * Turns logging every method's calls in the Command Log on or off.
+     */
+    log(shouldOutput?: boolean): StubbedObject<T>
+    /**
+     * Turns DOM snapshots of every method's calls on or off.
+     */
+    snapshot(shouldSnapshot?: boolean): StubbedObject<T>
   }
 
   interface Failable {

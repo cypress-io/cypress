@@ -607,23 +607,37 @@ export default function (Commands, Cypress, cy, state) {
       $errUtils.throwErrByPath('stub.object_without_methods')
     }
 
-    for (const name of methods) {
-      wrap(ctx, 'stub', sandbox.stub(obj, name), obj, name)
-    }
+    const agents = methods.map((name) => wrap(ctx, 'stub', sandbox.stub(obj, name), obj, name))
 
-    // The object is returned through a proxy so `cy.stub(obj).as()`, which can't name one stub, explains that
-    // rather than failing with `as is not a function`. Everything the object has is read from it unchanged.
-    return new Proxy(obj, {
-      get (target, prop, receiver) {
-        if (prop === 'as' && !(prop in target)) {
+    // The object is returned through a proxy that adds `.log()` and `.snapshot()` for every method's stub, and an
+    // `.as()` that explains it can't name one stub, unless the object has its own. The rest is read from the
+    // object itself, with it as the receiver, since a getter that reads a private field or a built-in's
+    // internal slot, such as a Map's `size`, throws when it runs on a proxy.
+    const proxy = new Proxy(obj, {
+      get (target, prop) {
+        if (prop in target) {
+          return Reflect.get(target, prop, target)
+        }
+
+        if (prop === 'as') {
           return (alias: unknown) => {
             $errUtils.throwErrByPath('stub.object_alias', { args: { alias, method: methods[0] } })
           }
         }
 
-        return Reflect.get(target, prop, receiver)
+        if (prop === 'log' || prop === 'snapshot') {
+          return (bool = true) => {
+            agents.forEach((agent) => agent[prop](bool))
+
+            return proxy
+          }
+        }
+
+        return undefined
       },
     })
+
+    return proxy
   }
 
   const stub = function (obj, method: string) {
