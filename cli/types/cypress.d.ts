@@ -2791,6 +2791,15 @@ declare namespace Cypress {
      */
     viewport(preset: ViewportPreset, orientation?: ViewportOrientation, options?: Partial<Loggable>): Chainable<null>
     /**
+     * Set viewport to the given preset, passing options without an orientation.
+     *
+     * @see https://on.cypress.io/viewport
+     * @example
+     *    // Set viewport to 1440px x 900px without logging the command
+     *    cy.viewport('macbook-15', { log: false })
+     */
+    viewport(preset: ViewportPreset, options?: Partial<Loggable>): Chainable<null>
+    /**
      * Set viewport to the given resolution.
      *
      * @see https://on.cypress.io/viewport
