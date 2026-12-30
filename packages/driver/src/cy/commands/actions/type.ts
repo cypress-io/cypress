@@ -313,12 +313,7 @@ export default function (Commands, Cypress, cy, state, config) {
                 })
               }
 
-              // `isFocusableWhenNotDisabled` matches any `[contenteditable]`, but an element
-              // that isn't editable, such as `<div contenteditable="false">`, only takes
-              // focus if it's focusable on its own, as an input or a `tabindex` element is.
-              const focusableOnlyByAttr = el.hasAttribute('contenteditable') && el.tabIndex < 0 && !el.hasAttribute('tabindex')
-
-              if (focusableOnlyByAttr || !$elements.isFocusableWhenNotDisabled($elToClick)) {
+              if (!$elements.isFocusableWhenNotDisabled($elToClick)) {
                 $errUtils.throwErrByPath('type.not_on_typeable_element', {
                   onFail,
                   args: { node },

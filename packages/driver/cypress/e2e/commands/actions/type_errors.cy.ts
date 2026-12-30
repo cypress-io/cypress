@@ -230,6 +230,7 @@ describe('src/cy/commands/actions/type - #type errors', () => {
         ['a contenteditable element', '<div id="rich-text-editor" contenteditable="true"></div>', '#rich-text-editor', 'targeted a disabled element'],
         ['an element inside an editable region', '<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>', '#greeting', 'targeted a disabled element'],
         ['a contenteditable="false" element', '<div id="read-only-note" contenteditable="false">Signed, Jane Doe</div>', '#read-only-note', 'requires a valid typeable element'],
+        ['a link without href marked contenteditable="false"', '<a id="terms-link" contenteditable="false">Terms of service</a>', '#terms-link', 'requires a valid typeable element'],
       ], ([description, html, selector, expected]) => {
         it(`keeps the existing error for ${description} whose mousedown is prevented`, function (done) {
           const $el = cy.$$(html).prependTo(cy.$$('body'))
