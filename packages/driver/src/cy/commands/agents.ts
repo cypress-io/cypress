@@ -482,9 +482,10 @@ export default function (Commands, Cypress, cy, state) {
       })
 
       agent.named(alias)
-      // Makes assertion messages name a called agent by its alias, not the property it
-      // is stored on (`foo`), which sinon's toString prefers over the name set by named().
-      // Reading displayName lets a later named() win; an empty one falls back to the alias.
+      // For cy.spy(console, 'error').as('consoleError'), makes assertion messages say
+      // `consoleError` rather than `error`: once the agent is called, sinon's toString returns
+      // the property holding it instead of the name set by named(). Reading displayName lets
+      // a later named() win; an empty one falls back to the alias.
       agent.toString = () => agent.displayName || alias
 
       return agent
