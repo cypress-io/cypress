@@ -3,6 +3,8 @@ import Debug from 'debug'
 import { stripPath } from '../../strip_path'
 import { codeAndErrno, stackWithCause } from '../../error_with_cause'
 import { isReportingDisabled } from '../../reporting_disabled'
+import type { BundleCacheContext } from '../../bundles/bundle_cache_context'
+import { getBundleCacheContext } from '../../bundles/bundle_cache_context'
 const debug = Debug('cypress:server:cloud:api:studio:report_studio_errors')
 import { logError } from '@packages/stderr-filtering'
 import exception from '../../exception'
@@ -16,7 +18,7 @@ export interface ReportStudioErrorOptions {
   studioMethodArgs?: unknown[]
 }
 
-interface StudioError {
+interface StudioError extends Partial<BundleCacheContext> {
   name: string
   stack: string
   message: string
@@ -91,6 +93,7 @@ export function reportStudioError ({
         stack: stripPath(stackWithCause(errorObject)),
         message: stripPath(errorObject.message ?? `Unknown message`),
         ...codeAndErrno(errorObject),
+        ...getBundleCacheContext(error),
         studioMethod,
         studioMethodArgs: studioMethodArgsString ? stripPath(studioMethodArgsString) : undefined,
       }],

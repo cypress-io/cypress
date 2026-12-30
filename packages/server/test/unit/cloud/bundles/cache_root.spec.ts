@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import path from 'path'
 import os from 'os'
 
+import { getBundleCacheContext } from '../../../../lib/cloud/bundles/bundle_cache_context'
 import { ensureWritableBundleCacheDir, getBundleCacheDir } from '../../../../lib/cloud/bundles/cache_root'
+import { hasCustomCacheFolder } from '../../../../lib/util/cypress-cache'
 
 const stubs = vi.hoisted(() => {
   return {
@@ -84,6 +86,26 @@ describe('getBundleCacheDir', () => {
     // cachedir('Cypress') varies by OS; just assert the bundles/<kind> tail.
     expect(getBundleCacheDir('studio')).toMatch(/[/\\]bundles[/\\]studio$/)
     expect(getBundleCacheDir('studio')).not.toBe(path.resolve('bundles/studio'))
+  })
+
+  describe('hasCustomCacheFolder', () => {
+    for (const key of ENV_KEYS) {
+      it(`is true when ${key} is set`, () => {
+        process.env[key] = '/tmp/cypress-cache-test'
+
+        expect(hasCustomCacheFolder()).toBe(true)
+      })
+    }
+
+    it('is false when no override is set', () => {
+      expect(hasCustomCacheFolder()).toBe(false)
+    })
+
+    it('is false for a whitespace-only override, which the cache root ignores', () => {
+      process.env.CYPRESS_CACHE_FOLDER = '   '
+
+      expect(hasCustomCacheFolder()).toBe(false)
+    })
   })
 
   describe('ensureWritableBundleCacheDir', () => {
@@ -175,6 +197,7 @@ describe('getBundleCacheDir', () => {
         })
 
         await expect(ensureWritableBundleCacheDir('cy-prompt')).rejects.toBe(fallbackError)
+        expect(getBundleCacheContext(fallbackError)).toStrictEqual({ bundleCacheLocation: 'tmp-fallback', hasCustomCacheFolder: true })
         expect(stubs.ensureDir.mock.calls).toStrictEqual([[primary], [fallback]])
       })
     }
@@ -193,7 +216,6 @@ describe('getBundleCacheDir', () => {
     })
 
     it('rethrows errors that do not mean the dir is unusable', async () => {
-      process.env.CYPRESS_CACHE_FOLDER = '/tmp/cypress-cache-test'
       stubs.ensureDir.mockRejectedValue(Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' }))
 
       let caught: any
@@ -205,6 +227,7 @@ describe('getBundleCacheDir', () => {
       }
 
       expect(caught?.code).toBe('ENOSPC')
+      expect(getBundleCacheContext(caught)).toStrictEqual({ bundleCacheLocation: 'primary-cache', hasCustomCacheFolder: false })
     })
   })
 })

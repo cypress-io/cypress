@@ -3,6 +3,7 @@ import os from 'os'
 import { ensureDir, remove } from 'fs-extra'
 import Debug from 'debug'
 import { resolveCypressCacheRoot } from '../../util/cypress-cache'
+import { withBundleCacheContext } from './bundle_cache_context'
 
 const debug = Debug('cypress:server:cloud:bundles:cache-root')
 
@@ -51,7 +52,7 @@ const ensureDirWritable = async (dir: string): Promise<void> => {
 export const ensureWritableFallbackBundleCacheDir = async (kind: 'cy-prompt' | 'studio'): Promise<string> => {
   const fallback = getFallbackBundleCacheDir(kind)
 
-  await ensureDirWritable(fallback)
+  await withBundleCacheContext('tmp-fallback', () => ensureDirWritable(fallback))
 
   return fallback
 }
@@ -64,7 +65,7 @@ export const ensureWritableBundleCacheDir = async (kind: 'cy-prompt' | 'studio')
   const primary = getBundleCacheDir(kind)
 
   try {
-    await ensureDirWritable(primary)
+    await withBundleCacheContext('primary-cache', () => ensureDirWritable(primary))
 
     return primary
   } catch (err) {

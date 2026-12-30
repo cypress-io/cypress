@@ -1,6 +1,7 @@
 import type { Mock } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reportCyPromptError } from '@packages/server/lib/cloud/api/cy-prompt/report_cy_prompt_error'
+import { withBundleCacheContext } from '@packages/server/lib/cloud/bundles/bundle_cache_context'
 
 describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
   let cloudRequestStub: Mock
@@ -336,6 +337,58 @@ describe('lib/cloud/api/cy-prompt/report_cy_prompt_error', () => {
       expect(stack).toContain('code=EPERM')
       expect(stack).toContain('errno=-4048')
       expect(stack).toContain('syscall=rename')
+    })
+
+    describe('bundle cache context', () => {
+      afterEach(() => {
+        vi.unstubAllEnvs()
+      })
+
+      const report = async (error: Error) => {
+        vi.stubEnv('CYPRESS_CACHE_FOLDER', '/home/ci/cypress-cache')
+
+        await withBundleCacheContext('tmp-fallback', async () => {
+          throw error
+        }).catch(() => {})
+
+        reportCyPromptError({
+          cloudApi,
+          cyPromptHash: 'abc123',
+          projectSlug: 'test-project',
+          error,
+          cyPromptMethod: 'testMethod',
+        })
+
+        return cloudRequestStub.mock.calls[0][1]
+      }
+
+      it('reports the cache location and custom folder flag without the raw path', async () => {
+        const payload = await report(new Error(`ENOENT: no such file or directory, mkdir '/home/ci/cypress-cache/bundles'`))
+
+        expect(payload.errors[0]).toMatchObject({ bundleCacheLocation: 'tmp-fallback', hasCustomCacheFolder: true })
+        expect(JSON.stringify(payload)).not.toContain('/home/ci')
+      })
+
+      it('reports the context of an AggregateError alongside its last error', async () => {
+        const payload = await report(new AggregateError([new Error('First error'), new Error('Second error')]))
+
+        expect(payload.errors[0]).toMatchObject({ message: 'Second error', bundleCacheLocation: 'tmp-fallback' })
+      })
+
+      it('omits the context for errors from outside the bundle cache', () => {
+        reportCyPromptError({
+          cloudApi,
+          cyPromptHash: 'abc123',
+          projectSlug: 'test-project',
+          error: new Error('test error'),
+          cyPromptMethod: 'testMethod',
+        })
+
+        const [reported] = cloudRequestStub.mock.calls[0][1].errors
+
+        expect(reported).not.toHaveProperty('bundleCacheLocation')
+        expect(reported).not.toHaveProperty('hasCustomCacheFolder')
+      })
     })
 
     it('extracts last error from AggregateError', () => {

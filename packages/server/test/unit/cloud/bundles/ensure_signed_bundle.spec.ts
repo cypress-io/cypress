@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ensureDir, mkdtemp, pathExists, readdir, readFile, remove, writeFile } from 'fs-extra'
 import os from 'os'
 import path from 'path'
+import { getBundleCacheContext } from '../../../../lib/cloud/bundles/bundle_cache_context'
 import { BundleError } from '../../../../lib/cloud/bundles/bundle_error'
 import { ensureSignedBundle as realEnsureSignedBundle } from '../../../../lib/cloud/bundles/ensure_signed_bundle'
 
@@ -374,6 +375,7 @@ describe('ensureSignedBundle', () => {
       }
 
       expect(caught).toBe(enospc)
+      expect(getBundleCacheContext(caught)).toStrictEqual({ bundleCacheLocation: 'primary-cache', hasCustomCacheFolder: true })
       expect(streamStub).toHaveBeenCalledOnce()
     })
 
@@ -395,6 +397,7 @@ describe('ensureSignedBundle', () => {
       }
 
       expect(caught).toBe(second)
+      expect(getBundleCacheContext(caught)).toStrictEqual({ bundleCacheLocation: 'tmp-fallback', hasCustomCacheFolder: true })
       expect(streamStub).toHaveBeenCalledTimes(2)
     })
 
