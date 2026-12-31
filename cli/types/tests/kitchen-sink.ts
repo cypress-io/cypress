@@ -180,8 +180,24 @@ cy.clearLocalStorage(42, { log: false })
 {
   const buffer = Cypress.Buffer.from('sometext')
 
-  Cypress.Buffer.isBuffer(buffer)
-  buffer.length
+  buffer // $ExpectType Buffer
+  Cypress.Buffer.isBuffer(buffer) // $ExpectType boolean
+  buffer.length // $ExpectType number
+
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+
+  Cypress.Buffer.from(bytes) // $ExpectType Buffer
+  Cypress.Buffer.concat([buffer, bytes]) // $ExpectType Buffer
+  Cypress.Buffer.compare(buffer, bytes) // $ExpectType number
+  buffer.compare(bytes) // $ExpectType number
+
+  buffer.readBigUInt64LE(0) // $ExpectType BigInt
+  buffer.readBigUInt64BE(0) // $ExpectType BigInt
+  buffer.readBigInt64LE(0) // $ExpectType BigInt
+  buffer.readBigInt64BE(0) // $ExpectType BigInt
+
+  // $ExpectError
+  Cypress.Buffer.from(42)
 }
 
 cy.window().then((window) => {
