@@ -308,14 +308,6 @@ export class ProtocolManager implements ProtocolManagerShape {
     this.invokeSync('responseStreamTimedOut', { isEssential: false }, options)
   }
 
-  canUpload (): boolean {
-    return !!this._protocol && !!this._archivePath && !!this._db
-  }
-
-  hasErrors (): boolean {
-    return !!this._errors.length
-  }
-
   addFatalError (captureMethod: ProtocolCaptureMethod, error: Error, args?: any) {
     this.captureError({
       fatal: true,
@@ -324,38 +316,6 @@ export class ProtocolManager implements ProtocolManagerShape {
       runnableId: this._runnableId || undefined,
       args,
     })
-  }
-
-  hasFatalError (): boolean {
-    debug(this._errors)
-
-    return !!this._errors.filter((e) => e.fatal).length
-  }
-
-  getFatalError (): ProtocolError | undefined {
-    return this._errors.find((e) => e.fatal)
-  }
-
-  getNonFatalErrors (): ProtocolError[] {
-    return this._errors.filter((e) => !e.fatal)
-  }
-
-  getArchivePath (): string | undefined {
-    return this._archivePath
-  }
-
-  async getArchiveInfo (): Promise<{ filePath: string, fileSize: number } | void> {
-    const archivePath = this._archivePath
-
-    debug('reading archive from', archivePath)
-    if (!archivePath) {
-      return
-    }
-
-    return {
-      filePath: archivePath,
-      fileSize: (await fs.stat(archivePath)).size,
-    }
   }
 
   /**
@@ -367,21 +327,20 @@ export class ProtocolManager implements ProtocolManagerShape {
     const protocol = this._protocol
     const canUpload = !!protocol && !!this._db
     let dbMetadata: DbMetadata | undefined
-    let dbMetadataError: unknown
     let uploadStallSamplingInterval: number | undefined
-    let uploadStallSamplingIntervalError: unknown
+    let snapshotError: unknown
 
     if (canUpload) {
       try {
-        uploadStallSamplingInterval = protocol.uploadStallSamplingInterval?.()
-      } catch (error) {
-        uploadStallSamplingIntervalError = error
-      }
+        const environmentSuppliedInterval = parseInt(process.env.CYPRESS_TEST_REPLAY_UPLOAD_SAMPLING_INTERVAL || '', 10)
 
-      try {
+        uploadStallSamplingInterval = !Number.isNaN(environmentSuppliedInterval) ?
+          environmentSuppliedInterval :
+          protocol.uploadStallSamplingInterval?.() ?? DEFAULT_STREAM_SAMPLING_INTERVAL
+
         dbMetadata = protocol.getDbMetadata()
       } catch (error) {
-        dbMetadataError = error
+        snapshotError = error
       }
     }
 
@@ -397,13 +356,14 @@ export class ProtocolManager implements ProtocolManagerShape {
         instanceId: this._instanceId,
         captureHash: this._captureHash,
       },
-      archivePath: this._archivePath,
+      // once the protocol is disabled, _archivePath still names an earlier
+      // spec's archive, which may not have finished uploading
+      archivePath: canUpload ? this._archivePath : undefined,
       canUpload,
       dbMetadata,
-      dbMetadataError,
       afterSpecDurations: this._afterSpecDurations,
       uploadStallSamplingInterval,
-      uploadStallSamplingIntervalError,
+      snapshotError,
       errors,
     })
   }
@@ -584,10 +544,10 @@ export class ProtocolSpecSnapshot {
     archivePath?: string
     canUpload: boolean
     dbMetadata?: DbMetadata
-    dbMetadataError?: unknown
     afterSpecDurations?: AfterSpecDurations & { afterSpecTotal: number }
     uploadStallSamplingInterval?: number
-    uploadStallSamplingIntervalError?: unknown
+    /** What `getDbMetadata` or the protocol's sampling interval threw when the snapshot was taken. */
+    snapshotError?: unknown
     errors: ProtocolError[]
   }) {
     this.errors = state.errors
@@ -639,21 +599,11 @@ export class ProtocolSpecSnapshot {
     debug(`uploading %s to %s with a file size of %s`, filePath, uploadUrl, fileSize)
 
     try {
-      const environmentSuppliedInterval = parseInt(process.env.CYPRESS_TEST_REPLAY_UPLOAD_SAMPLING_INTERVAL || '', 10)
-
-      if (Number.isNaN(environmentSuppliedInterval) && this.state.uploadStallSamplingIntervalError) {
-        throw this.state.uploadStallSamplingIntervalError
+      if (this.state.snapshotError) {
+        throw this.state.snapshotError
       }
 
-      const samplingInterval = !Number.isNaN(environmentSuppliedInterval) ?
-        environmentSuppliedInterval :
-        this.state.uploadStallSamplingInterval ?? DEFAULT_STREAM_SAMPLING_INTERVAL
-
-      await putProtocolArtifact(filePath, dbSizeLimit(), uploadUrl, samplingInterval)
-
-      if (this.state.dbMetadataError) {
-        throw this.state.dbMetadataError
-      }
+      await putProtocolArtifact(filePath, dbSizeLimit(), uploadUrl, this.state.uploadStallSamplingInterval ?? DEFAULT_STREAM_SAMPLING_INTERVAL)
 
       return {
         fileSize,

@@ -831,7 +831,7 @@ describe('lib/cloud/protocol', () => {
 
       expect(fs.unlink).toHaveBeenCalledWith(archiveN)
       expect(snapshot.hasErrors()).toBe(false)
-      expect(protocolManager.getArchivePath()).toBe(path.join(os.tmpdir(), 'cypress', 'protocol', `${specNext.instanceId}.tar`))
+      expect(protocolManager['_archivePath']).toBe(path.join(os.tmpdir(), 'cypress', 'protocol', `${specNext.instanceId}.tar`))
     })
 
     it('keeps a failed upload\'s error with spec N, not with spec N+1', async () => {
@@ -846,7 +846,7 @@ describe('lib/cloud/protocol', () => {
       await expect(snapshot.uploadCaptureArtifact({ uploadUrl, filePath: snapshot.getArchivePath(), fileSize: 20480 })).rejects.toBe(uploadError)
 
       expect(snapshot.getFatalError()).toMatchObject({ captureMethod: 'uploadCaptureArtifact', isUploadError: true, error: uploadError })
-      expect(protocolManager.hasErrors()).toBe(false)
+      expect(protocolManager['_errors']).toEqual([])
     })
 
     it('reports spec N\'s fatal protocol error after spec N+1 resets the manager\'s errors', () => {
@@ -858,12 +858,12 @@ describe('lib/cloud/protocol', () => {
 
       protocolManager.beforeSpec(specNext)
 
-      expect(protocolManager.hasFatalError()).toBe(false)
+      expect(protocolManager['_errors']).toEqual([])
       expect(snapshot.hasFatalError()).toBe(true)
       expect(snapshot.getFatalError()?.error).toBe(captureError)
     })
 
-    it('fails the upload with the error getDbMetadata threw when the snapshot was taken', async () => {
+    it('fails the upload without sending the archive when getDbMetadata threw as the snapshot was taken', async () => {
       const metadataError = new Error('database connection is not open')
 
       vi.mocked(protocol.getDbMetadata).mockImplementation(() => {
@@ -875,6 +875,7 @@ describe('lib/cloud/protocol', () => {
       const snapshot = protocolManager.snapshotSpec()
 
       await expect(snapshot.uploadCaptureArtifact({ uploadUrl, filePath: snapshot.getArchivePath(), fileSize: 20480 })).rejects.toBe(metadataError)
+      expect(mockPutProtocolArtifact).not.toHaveBeenCalled()
       expect(snapshot.getFatalError()).toMatchObject({ captureMethod: 'uploadCaptureArtifact', error: metadataError })
     })
 
@@ -919,7 +920,6 @@ describe('lib/cloud/protocol', () => {
 
       const snapshotNext = protocolManager.snapshotSpec()
 
-      expect(protocolManager.canUpload()).toBe(false)
       expect(snapshotNext.getFatalError()).toMatchObject({ captureMethod: 'beforeSpec', error: beforeSpecError })
 
       protocolManager.beforeSpec(specAfterNext)
@@ -931,6 +931,37 @@ describe('lib/cloud/protocol', () => {
       await snapshotAfterNext.reportNonFatalErrors({ osName: 'linux', projectSlug: 'nu7bh6', specName: specAfterNext.name, mode: 'record' })
 
       expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('leaves an earlier spec\'s archive off every snapshot taken after a failed beforeSpec disables the protocol', async () => {
+      const specAfterNext = { ...specNext, instanceId: 'e1f3a9c2-0b4d-4a6e-9f8c-7d2b5e3a1c90', absolute: '/home/jordan/app/cypress/e2e/profile.cy.ts', relative: 'cypress/e2e/profile.cy.ts', baseName: 'profile.cy.ts', name: 'profile.cy.ts', fileName: 'profile' }
+      let finishUpload: () => void = () => {}
+
+      mockPutProtocolArtifact.mockImplementation(() => new Promise<void>((resolve) => finishUpload = resolve))
+
+      const snapshotN = protocolManager.snapshotSpec()
+      const uploadN = snapshotN.uploadCaptureArtifact({ uploadUrl, filePath: snapshotN.getArchivePath(), fileSize: 20480 })
+
+      mockDatabase.mockImplementationOnce(() => {
+        throw new Error('SQLITE_CANTOPEN: unable to open database file')
+      })
+
+      protocolManager.beforeSpec(specNext)
+
+      const snapshotNext = protocolManager.snapshotSpec()
+
+      protocolManager.beforeSpec(specAfterNext)
+
+      const snapshotAfterNext = protocolManager.snapshotSpec()
+
+      expect(snapshotN.getArchivePath()).toBe(archiveN)
+      expect(snapshotNext.getArchivePath()).toBeUndefined()
+      expect(snapshotAfterNext.getArchivePath()).toBeUndefined()
+
+      finishUpload()
+
+      await expect(uploadN).resolves.toMatchObject({ success: true })
+      expect(mockPutProtocolArtifact).toHaveBeenCalledOnce()
     })
   })
 
