@@ -491,9 +491,9 @@ TEST BODY · r3
   e2    (spy-1) greet()  greeter
   e3    (stub-1) shout()  shouter
    2  get      @greeter
-   3  -assert  expected greet to have been called exactly twice
+   3  -assert  expected greeter to have been called exactly twice
    4  get      @shouter
-   5  -assert  expected shout to have been called exactly once
+   5  -assert  expected shouter to have been called exactly once
 `
 
 exports['status with a build failure'] = `

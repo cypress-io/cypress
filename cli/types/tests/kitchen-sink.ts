@@ -161,6 +161,12 @@ cy.clearLocalStorage()
 cy.clearLocalStorage('todos')
 cy.clearLocalStorage('todos', { log: false })
 cy.clearLocalStorage({ log: false })
+cy.clearLocalStorage(/app-/)
+cy.clearLocalStorage(/app-/, { log: false }) // $ExpectType Chainable<Storage>
+// $ExpectError
+cy.clearLocalStorage(42)
+// $ExpectError
+cy.clearLocalStorage(42, { log: false })
 
 // BlobTests
 {

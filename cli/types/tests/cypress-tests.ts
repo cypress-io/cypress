@@ -1742,3 +1742,14 @@ cy
   globalThis.expect // $ExpectType ExpectStatic
   globalThis.assert // $ExpectType AssertStatic
 }
+
+// CypressViewportTests
+{
+  cy.viewport('macbook-15', { log: false }) // $ExpectType Chainable<null>
+  cy.viewport('macbook-15')
+  cy.viewport('macbook-15', 'portrait')
+  cy.viewport('macbook-15', 'landscape', { log: false })
+  cy.viewport(550, 750, { log: false })
+  // @ts-expect-error -- 'sideways' is not a ViewportOrientation
+  cy.viewport('macbook-15', 'sideways')
+}

@@ -1273,6 +1273,24 @@ declare namespace Cypress {
        ```
       */
     clearLocalStorage(key: string, options: Partial<Loggable>): Chainable<Storage>
+    /**
+      * Clear keys in local storage that match given regular expression.
+      * Cypress automatically clears all local storage _before_ each test to
+      * prevent state from being shared across tests when test isolation
+      * is enabled. You shouldn't need to use this command unless you're using it
+      * to clear localStorage inside a single test or test isolation is disabled.
+      * Yields `localStorage` object.
+      *
+      * @see https://on.cypress.io/clearlocalstorage
+      * @param {RegExp} re - regular expression tested against each key name.
+      * @param {object} options - pass `{ log: false }` to hide the command from the Command Log.
+      * @example
+       ```
+       // Removes every key that contains "app-", such as "app-theme" and "my-app-user", without logging
+       cy.clearLocalStorage(/app-/, { log: false })
+       ```
+      */
+    clearLocalStorage(re: RegExp, options: Partial<Loggable>): Chainable<Storage>
 
     /**
      * Click a DOM element.
@@ -2790,6 +2808,15 @@ declare namespace Cypress {
      *    cy.viewport('iphone-6')
      */
     viewport(preset: ViewportPreset, orientation?: ViewportOrientation, options?: Partial<Loggable>): Chainable<null>
+    /**
+     * Set viewport to the given preset, passing options without an orientation.
+     *
+     * @see https://on.cypress.io/viewport
+     * @example
+     *    // Set viewport to 1440px x 900px without logging the command
+     *    cy.viewport('macbook-15', { log: false })
+     */
+    viewport(preset: ViewportPreset, options?: Partial<Loggable>): Chainable<null>
     /**
      * Set viewport to the given resolution.
      *
