@@ -6,8 +6,8 @@ import sinon from 'sinon'
 import fakeTimers from '@sinonjs/fake-timers'
 import debugFn from 'debug'
 
+import * as blobUtil from './cypress/blob'
 import browserInfo from './cypress/browser'
-import * as blobUtil from './util/blob'
 import $scriptUtils from './cypress/script_utils'
 import $sourceMapUtils from './cypress/source_map_utils'
 

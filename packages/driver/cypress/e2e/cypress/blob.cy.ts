@@ -1,4 +1,4 @@
-describe('Cypress.Blob with Bluebird', () => {
+describe('Cypress.Blob synchronous results are not mistaken for promises', () => {
   const { Blob, Promise } = Cypress
 
   // https://github.com/cypress-io/cypress/issues/8365
@@ -44,6 +44,7 @@ describe('Cypress.Blob conversions', () => {
     expect(fromString.type).to.eq('text/plain')
     expect(fromBag.type).to.eq('text/csv')
     expect(Cypress.Blob.createBlob().size).to.eq(0)
+    expect(Cypress.Blob.createBlob(null).size).to.eq(0)
 
     return fromString.text().then((text) => {
       expect(text).to.eq('Jane Doe <jane.doe@example.com>')
@@ -59,6 +60,10 @@ describe('Cypress.Blob conversions', () => {
       expect(text).to.eq('hello world')
       expect(base64).to.eq('aGVsbG8gd29ybGQ=')
     })
+  })
+
+  it('base64StringToBlob leaves the type empty when none is given', () => {
+    expect(Cypress.Blob.base64StringToBlob('aGVsbG8=').type).to.eq('')
   })
 
   it('converts between binary strings and Blobs', () => {
@@ -85,9 +90,25 @@ describe('Cypress.Blob conversions', () => {
     })
   })
 
-  it('dataURLToBlob throws a TypeError on a string that is not a data URL', () => {
-    // The driver runs in another frame, so its TypeError isn't this frame's
-    expect(() => Cypress.Blob.dataURLToBlob('report.pdf')).to.throw('expected a data URL').with.property('name', 'TypeError')
+  it('dataURLToBlob reads the content type from a header with parameters', () => {
+    const blob = Cypress.Blob.dataURLToBlob('data:text/plain;charset=utf-8;base64,aGVsbG8=')
+
+    expect(blob.type).to.eq('text/plain')
+
+    return blob.text().then((text) => {
+      expect(text).to.eq('hello')
+    })
+  })
+
+  ;[
+    ['has no comma', 'report.pdf'],
+    ['does not start with data:', 'https://example.com/files/a,b.png'],
+    ['has no content type', 'data:;base64,aGVsbG8='],
+  ].forEach(([description, value]) => {
+    it(`dataURLToBlob throws a TypeError on a string that ${description}`, () => {
+      // The driver runs in another frame, so its TypeError isn't this frame's
+      expect(() => Cypress.Blob.dataURLToBlob(value)).to.throw('expected a data URL').with.property('name', 'TypeError')
+    })
   })
 
   it('round-trips a buffer too large to convert in a single call', () => {
@@ -112,11 +133,24 @@ describe('Cypress.Blob conversions', () => {
     })
   })
 
-  it('creates and revokes object URLs', () => {
-    const url = Cypress.Blob.createObjectURL(Cypress.Blob.createBlob(['x']))
+  it('creates object URLs that stop resolving once revoked', () => {
+    const url = Cypress.Blob.createObjectURL(Cypress.Blob.createBlob(['Jane Doe']))
 
     expect(url).to.match(/^blob:/)
-    Cypress.Blob.revokeObjectURL(url)
+
+    return fetch(url)
+    .then((res) => res.text())
+    .then((text) => {
+      expect(text).to.eq('Jane Doe')
+      Cypress.Blob.revokeObjectURL(url)
+
+      return fetch(url).then(
+        () => {
+          throw new Error('expected fetch of a revoked object URL to fail')
+        },
+        () => {},
+      )
+    })
   })
 
   it('paints an image to a Blob or data URL in the requested type', () => {
@@ -129,10 +163,39 @@ describe('Cypress.Blob conversions', () => {
     .then((bitmap) => {
       expect([bitmap.width, bitmap.height]).to.deep.eq([5, 5])
 
-      return Cypress.Blob.imgSrcToDataURL(png, 'image/jpeg', 'anonymous', 0.9)
+      return Cypress.Blob.imgSrcToDataURL(png, 'image/jpeg', undefined, 0.9)
     })
     .then((dataURL) => {
       expect(dataURL).to.match(/^data:image\/jpeg;base64,/)
+
+      return Cypress.Blob.imgSrcToDataURL(png)
+    })
+    .then((dataURL) => {
+      expect(dataURL).to.match(/^data:image\/png;base64,/)
+    })
+  })
+
+  describe('an image on another origin', () => {
+    // The test server sends Access-Control-Allow-Origin on every response
+    const crossOriginImage = 'http://localhost:3501/fixtures/media/cypress.png'
+
+    it('can be painted when crossOrigin is set', () => {
+      return Cypress.Blob.imgSrcToBlob(crossOriginImage, 'image/png', 'anonymous')
+      .then((blob) => createImageBitmap(blob))
+      .then((bitmap) => {
+        expect([bitmap.width, bitmap.height]).to.deep.eq([403, 135])
+      })
+    })
+
+    it('taints the canvas when crossOrigin is not set', () => {
+      return Cypress.Blob.imgSrcToDataURL(crossOriginImage).then(
+        () => {
+          throw new Error('expected imgSrcToDataURL to reject for a tainted canvas')
+        },
+        (err) => {
+          expect(err.name).to.eq('SecurityError')
+        },
+      )
     })
   })
 
@@ -143,6 +206,23 @@ describe('Cypress.Blob conversions', () => {
       },
       () => {},
     )
+  })
+
+  it('canvasToBlob encodes a canvas in the requested type', () => {
+    const canvas = document.createElement('canvas')
+
+    canvas.width = 2
+    canvas.height = 3
+
+    return Cypress.Blob.canvasToBlob(canvas, 'image/jpeg', 0.5)
+    .then((blob) => {
+      expect(blob.type).to.eq('image/jpeg')
+
+      return createImageBitmap(blob)
+    })
+    .then((bitmap) => {
+      expect([bitmap.width, bitmap.height]).to.deep.eq([2, 3])
+    })
   })
 
   it('canvasToBlob resolves with null for a canvas with no pixels', () => {

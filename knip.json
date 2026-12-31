@@ -812,7 +812,7 @@
     "npm/react/cypress/component/advanced/lazy-loaded-suspense/Dog.tsx": [
       "exports"
     ],
-    "packages/driver/src/util/blob.ts": [
+    "packages/driver/src/cypress/blob.ts": [
       "exports"
     ],
     "packages/driver/src/cypress/events.ts": [

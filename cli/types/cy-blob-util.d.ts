@@ -11,7 +11,7 @@ declare namespace BlobUtil {
      * Creates a `Blob` from its parts. `properties` is usually `{ type: contentType }`, or just the content type as a string.
      * @example Cypress.Blob.createBlob(['hello world'], 'text/plain')
      */
-    createBlob(parts?: BlobPart[], properties?: BlobPropertyBag | string): Blob
+    createBlob(parts?: BlobPart[] | null, properties?: BlobPropertyBag | string): Blob
     /** Creates an object URL for a `Blob`, like `URL.createObjectURL()`. */
     createObjectURL(blob: Blob): string
     /** Releases an object URL made by `createObjectURL()`, like `URL.revokeObjectURL()`. */

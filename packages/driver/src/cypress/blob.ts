@@ -30,8 +30,8 @@ const imgToCanvas = (img: HTMLImageElement): HTMLCanvasElement => {
   return canvas
 }
 
-export function createBlob (parts: BlobPart[] = [], properties: BlobPropertyBag | string = {}): Blob {
-  return new Blob(parts, typeof properties === 'string' ? { type: properties } : properties)
+export function createBlob (parts?: BlobPart[] | null, properties: BlobPropertyBag | string = {}): Blob {
+  return new Blob(parts ?? [], typeof properties === 'string' ? { type: properties } : properties)
 }
 
 export function createObjectURL (blob: Blob): string {

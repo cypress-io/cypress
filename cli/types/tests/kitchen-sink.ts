@@ -174,6 +174,33 @@ cy.clearLocalStorage(42, { log: false })
     .then((dateUrl) => {
       dateUrl // $ExpectType string
   })
+
+  const blob = Cypress.Blob.createBlob(['Jane Doe'], 'text/plain') // $ExpectType Blob
+  const buffer = new ArrayBuffer(8)
+  const canvas = document.createElement('canvas')
+
+  Cypress.Blob.createBlob() // $ExpectType Blob
+  Cypress.Blob.createBlob(null, { type: 'text/csv' }) // $ExpectType Blob
+  Cypress.Blob.createObjectURL(blob) // $ExpectType string
+  Cypress.Blob.revokeObjectURL('blob:http://localhost:3500/9e8a2f4c') // $ExpectType void
+  Cypress.Blob.blobToBinaryString(blob) // $ExpectType Promise<string>
+  Cypress.Blob.base64StringToBlob('aGVsbG8=', 'text/plain') // $ExpectType Blob
+  Cypress.Blob.binaryStringToBlob('\x00\xff') // $ExpectType Blob
+  Cypress.Blob.blobToBase64String(blob) // $ExpectType Promise<string>
+  Cypress.Blob.dataURLToBlob('data:text/plain;base64,aGVsbG8=') // $ExpectType Blob
+  Cypress.Blob.blobToDataURL(blob) // $ExpectType Promise<string>
+  Cypress.Blob.imgSrcToDataURL('/images/avatar.png', 'image/jpeg', 'anonymous', 0.9) // $ExpectType Promise<string>
+  Cypress.Blob.canvasToBlob(canvas, 'image/webp', 0.8) // $ExpectType Promise<Blob>
+  Cypress.Blob.imgSrcToBlob('/images/avatar.png') // $ExpectType Promise<Blob>
+  Cypress.Blob.arrayBufferToBlob(buffer, 'audio/mpeg') // $ExpectType Blob
+  Cypress.Blob.blobToArrayBuffer(blob) // $ExpectType Promise<ArrayBuffer>
+  Cypress.Blob.arrayBufferToBinaryString(buffer) // $ExpectType string
+  Cypress.Blob.binaryStringToArrayBuffer('\x00\xff') // $ExpectType ArrayBuffer
+
+  // $ExpectError
+  Cypress.Blob.base64StringToBlob(blob)
+  // $ExpectError
+  Cypress.Blob.dataURLToBlob()
 }
 
 // BufferTests
