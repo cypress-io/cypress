@@ -158,6 +158,16 @@ describe('src/cy/commands/storage', () => {
       cy.getAllLocalStorage().should('deep.equal', {})
     })
 
+    it('clears keys that contain "debug"', () => {
+      cy.window().then((win) => {
+        win.localStorage.setItem('debug', 'cypress:driver:*')
+        win.localStorage.setItem('app-debug-mode', 'verbose')
+      })
+
+      cy.clearAllLocalStorage()
+      cy.getAllLocalStorage().should('deep.equal', {})
+    })
+
     it('logs once', () => {
       cy.clearAllLocalStorage().then(() => {
         assertLogLength(logs, 2)
@@ -449,6 +459,36 @@ describe('src/cy/commands/storage', () => {
 
       cy.clearLocalStorage().then((remote) => {
         expect(remote).to.eq(ls)
+      })
+    })
+
+    describe('keys that contain "debug"', () => {
+      beforeEach(() => {
+        cy.visit('/fixtures/generic.html')
+        cy.window().then((win) => {
+          win.localStorage.setItem('debug', 'cypress:driver:*')
+          win.localStorage.setItem('app-debug-mode', 'verbose')
+          win.localStorage.setItem('myDebugFlag', 'true')
+          win.localStorage.setItem('authToken', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfOGYzYTJjNzEifQ.JaVsgIApSBU0bEGfl0rHAJoU2ao8VW3nks_QEma_Y50')
+        })
+      })
+
+      it('clears them along with every other key when called without keys', () => {
+        cy.clearLocalStorage().then((remote) => {
+          expect(Object.keys(remote)).to.deep.equal([])
+        })
+      })
+
+      it('clears the "debug" key when it is named', () => {
+        cy.clearLocalStorage('debug').then((remote) => {
+          expect(Object.keys(remote).sort()).to.deep.equal(['app-debug-mode', 'authToken', 'myDebugFlag'])
+        })
+      })
+
+      it('clears every key a RegExp matches', () => {
+        cy.clearLocalStorage(/debug/).then((remote) => {
+          expect(Object.keys(remote).sort()).to.deep.equal(['authToken', 'myDebugFlag'])
+        })
       })
     })
 
