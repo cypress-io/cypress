@@ -62,12 +62,13 @@ export function isSupportedKey (key: string | number): key is SupportedKey {
     return false
   }
 
-  // Normalize the string to combine combining characters
+  // Accepts a key that is one code point after NFC normalization: 'é' written
+  // as 'e' plus a combining accent passes, but an emoji with a skin tone
+  // modifier such as '👍🏽' is two code points and is rejected. This counts
+  // code points, not grapheme clusters.
   const normalizedKey = key.normalize('NFC')
 
   return (
-    // Check if it's a single grapheme cluster (user-perceived character)
-    // This handles multi-codepoint characters like emoji with modifiers
     [...normalizedKey].length === 1 ||
     isSupportedNamedKey(key)
   )
