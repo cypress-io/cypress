@@ -62,25 +62,19 @@ const $LocalStorage = {
     return specialKeywords.test(item)
   },
 
-  _normalizeRegExpOrString (key) {
+  // a string key names exactly one item, so `a.b` matches `a.b` but not `aXb`;
+  // a RegExp key matches anywhere in the item's name
+  _itemMatchesKey (item, key) {
     if (_.isRegExp(key)) {
-      return key
+      return key.test(item)
     }
 
-    if (_.isString(key)) {
-      return new RegExp(`^${key}$`)
-    }
-
-    return null
+    return item === key
   },
 
-  // if item matches by string or regex
-  // any key in our keys then callback
   _ifItemMatchesAnyKey (item, keys, fn) {
     for (const key of keys) {
-      const re = this._normalizeRegExpOrString(key)
-
-      if (re?.test(item)) {
+      if (this._itemMatchesKey(item, key)) {
         return fn(item)
       }
     }

@@ -452,6 +452,52 @@ describe('src/cy/commands/storage', () => {
       })
     })
 
+    describe('matching keys', () => {
+      const setItems = (keys: string[]) => {
+        cy.window().then((win) => {
+          keys.forEach((key) => win.localStorage.setItem(key, 'true'))
+        })
+      }
+
+      const remainingKeys = () => {
+        return cy.window().then((win) => Object.keys(win.localStorage).sort())
+      }
+
+      beforeEach(() => {
+        cy.visit('/fixtures/generic.html')
+      })
+
+      it('clears only the key whose name equals a string key', () => {
+        setItems(['app.theme', 'app-theme', 'app.theme.v2'])
+
+        cy.clearLocalStorage('app.theme')
+        remainingKeys().should('deep.equal', ['app-theme', 'app.theme.v2'])
+      })
+
+      it('matches regex characters in a string key literally', () => {
+        setItems(['cart[items]', 'carti', 'todos+', 'todoss', 'filters(v2)', 'filtersv2'])
+
+        cy.clearLocalStorage('cart[items]')
+        cy.clearLocalStorage('todos+')
+        cy.clearLocalStorage('filters(v2)')
+        remainingKeys().should('deep.equal', ['carti', 'filtersv2', 'todoss'])
+      })
+
+      it('clears a string key that is not a valid regular expression', () => {
+        setItems(['search[', 'searchHistory'])
+
+        cy.clearLocalStorage('search[')
+        remainingKeys().should('deep.equal', ['searchHistory'])
+      })
+
+      it('clears every key a RegExp key matches anywhere in its name', () => {
+        setItems(['app.theme', 'themeColor', 'authToken'])
+
+        cy.clearLocalStorage(/theme/)
+        remainingKeys().should('deep.equal', ['authToken'])
+      })
+    })
+
     describe('test:before:run', () => {
       it('clears localStorage before each test run', () => {
         const clear = cy.spy(Cypress.LocalStorage, 'clear')
