@@ -191,10 +191,21 @@ cy.clearLocalStorage(42, { log: false })
   Cypress.Buffer.compare(buffer, bytes) // $ExpectType number
   buffer.compare(bytes) // $ExpectType number
 
-  buffer.readBigUInt64LE(0) // $ExpectType BigInt
-  buffer.readBigUInt64BE(0) // $ExpectType BigInt
-  buffer.readBigInt64LE(0) // $ExpectType BigInt
-  buffer.readBigInt64BE(0) // $ExpectType BigInt
+  buffer.readBigUInt64LE() // $ExpectType bigint
+  buffer.readBigUInt64LE(0) // $ExpectType bigint
+  buffer.readBigUInt64BE(0) // $ExpectType bigint
+  buffer.readBigInt64LE(0) // $ExpectType bigint
+  buffer.readBigInt64BE(0) // $ExpectType bigint
+
+  const recordId: bigint = buffer.readBigUInt64LE(0)
+
+  recordId + buffer.readBigInt64BE(0) // $ExpectType bigint
+
+  buffer.writeBigUInt64LE(recordId) // $ExpectType number
+  buffer.writeBigUInt64LE(recordId, 8) // $ExpectType number
+  buffer.writeBigUInt64BE(recordId, 8) // $ExpectType number
+  buffer.writeBigInt64LE(recordId, 8) // $ExpectType number
+  buffer.writeBigInt64BE(recordId, 8) // $ExpectType number
 
   // $ExpectError
   Cypress.Buffer.from(42)

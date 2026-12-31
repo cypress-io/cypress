@@ -3,7 +3,7 @@
     "module": "commonjs",
     "lib": [
       "dom",
-      "es2020"
+      "es6"
     ],
     "exactOptionalPropertyTypes": true,
     "noImplicitAny": true,

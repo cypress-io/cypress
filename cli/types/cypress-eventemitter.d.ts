@@ -1,3 +1,5 @@
+/// <reference path="./cy-buffer.d.ts" />
+
 // Cypress, cy, Log inherits EventEmitter.
 type EventEmitter2 = import('eventemitter2').EventEmitter2
 
@@ -31,3 +33,9 @@ interface NodeEventEmitter {
 // We use the Buffer class for dealing with binary data, especially around the
 // selectFile interface.
 type BufferType = typeof import('buffer/').Buffer
+
+// buffer@6's typings name `BigInt`, which TypeScript only declares from the
+// es2020 lib on. Declaring it empty lets projects on an older `lib` compile
+// them, and merges into the full interface for everyone else.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Safe because it only merges with the lib's BigInt and is never used as a type here
+interface BigInt {} // tslint:disable-line no-empty-interface
