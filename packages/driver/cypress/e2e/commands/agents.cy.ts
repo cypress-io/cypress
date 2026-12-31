@@ -882,7 +882,7 @@ describe('src/cy/commands/agents', () => {
       expect(String(send)).to.eq('send')
     })
 
-    // patches/@sinonjs+samsam+5.3.1.dev.patch keeps symbol keys out of object matching
+    // Differs from upstream sinon 10, see patches/@sinonjs+samsam+5.3.1.dev.patch
     it('ignores symbol keys when matching an object', () => {
       const requestId = Symbol('requestId')
       const track = cy.stub()
@@ -892,7 +892,7 @@ describe('src/cy/commands/agents', () => {
       expect(track).to.be.calledWithMatch({ event: 'checkout', [requestId]: 'req-5c09e7' })
     })
 
-    // patches/sinon+10.0.0.dev.patch keeps sinon from quoting the recorded args to build its diff
+    // Differs from upstream sinon 10, see patches/sinon+10.0.0.dev.patch
     context('when a Cypress.sinon.assert fails', () => {
       beforeEach(function () {
         this.submitOrder = cy.stub().named('submitOrder')

@@ -1,14 +1,16 @@
 diff --git a/node_modules/@sinonjs/samsam/lib/create-matcher/match-object.js b/node_modules/@sinonjs/samsam/lib/create-matcher/match-object.js
-index 0aea6c3..60f6b27 100644
+index 0aea6c3..65ce169 100644
 --- a/node_modules/@sinonjs/samsam/lib/create-matcher/match-object.js
 +++ b/node_modules/@sinonjs/samsam/lib/create-matcher/match-object.js
-@@ -26,11 +26,10 @@ function matchObject(actual, expectation, matcher) {
+@@ -26,11 +26,12 @@ function matchObject(actual, expectation, matcher) {
          return false;
      }
  
-+    // Cypress: match on string keys only, as samsam 4 did, so a
-+    // `sinon.match({...})` that passed before the sinon 10 upgrade still passes.
-+    // Reverts https://github.com/sinonjs/samsam/pull/206
++    // Cypress: match on string keys only, so
++    // `sinon.match({ event: 'checkout', [requestId]: 'req-5c09e7' })` matches
++    // any value whose `event` is `checkout`. Comparing symbol keys would fail
++    // existing matchers whose objects carry symbol-keyed data the actual
++    // value doesn't share. Reverts https://github.com/sinonjs/samsam/pull/206
      var expectedKeys = keys(expectation);
 -    /* istanbul ignore else: cannot collect coverage for engine that doesn't support Symbol */
 -    if (typeOf(getOwnPropertySymbols) === "function") {

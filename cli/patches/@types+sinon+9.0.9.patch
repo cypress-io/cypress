@@ -1,5 +1,5 @@
 diff --git a/node_modules/@types/sinon/index.d.ts b/node_modules/@types/sinon/index.d.ts
-index 07ba706..28346d9 100644
+index 07ba706..b903731 100644
 --- a/node_modules/@types/sinon/index.d.ts
 +++ b/node_modules/@types/sinon/index.d.ts
 @@ -12,7 +12,9 @@
@@ -35,19 +35,18 @@ index 07ba706..28346d9 100644
          /**
           * Returns true if the spy/stub was never called with the provided arguments.
           * @param args
-@@ -1419,6 +1427,11 @@ declare namespace Sinon {
+@@ -1419,6 +1427,10 @@ declare namespace Sinon {
           * Requires any element of an Array, Set or Map, or alternatively any value of an Object to match the given matcher.
           */
          some(matcher: SinonMatcher): SinonMatcher;
 +        /**
-+         * Requires the value to be a string that parses as JSON and deeply equals the given value.
-+         * The value can contain other matchers.
++         * Requires the value to be a string whose parsed JSON deeply equals `value`, which can contain other matchers.
 +         */
 +        json(value: any): SinonMatcher;
      }
  
      interface SinonSandboxConfig {
-@@ -1469,47 +1482,54 @@ declare namespace Sinon {
+@@ -1469,47 +1481,54 @@ declare namespace Sinon {
          ? SinonStub<TArgs, TReturnValue>
          : T;
  
