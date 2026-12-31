@@ -69,5 +69,6 @@ Verify an arch or platform mock is load-bearing rather than decorative: flip its
   - `no-single-declare-module` is off because the Cypress npm module API is kept in its own file on purpose.
   - `no-unnecessary-qualifier` is off because it flags qualifiers the types need.
   - `linterOptions.exclude` lists the bundled third-party typings (lodash, chai, sinon and so on), which don't follow our rules. It also lists `net-stubbing.d.ts`, which is copied in from `@packages/network-interception` and renamed, so it was never written as a declaration file.
+- Other packages' specs type-check against `cli/types`, so a change there can break their `check-ts` without touching their files, for example by leaving a `@ts-expect-error` in `packages/driver/cypress` unused. Run the root `yarn check-ts` unscoped after changing `cli/types`.
 - The `CYPRESS_INSTALL_BINARY` environment variable can be set to a path or URL to override the binary downloaded during `postinstall`.
 - The `cypress` package sets `"private": true` in its monorepo `package.json` — publishing is handled by CI scripts that prepare a separate `package.json`.
