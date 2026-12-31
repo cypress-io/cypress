@@ -86,7 +86,8 @@
 </template>
 
 <script lang="ts" setup>
-import { compact, groupBy } from 'lodash'
+import compact from 'lodash/compact'
+import groupBy from 'lodash/groupBy'
 import { computed, h } from 'vue'
 import type { FunctionalComponent } from 'vue'
 import RunCard from './RunCard.vue'

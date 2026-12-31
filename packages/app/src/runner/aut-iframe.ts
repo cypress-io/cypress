@@ -2,7 +2,10 @@ import { AUT_FRAME_NAME_IDENTIFIER, AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER } from '@
 import { useSelectorPlaygroundStore } from '../store/selector-playground-store'
 import { blankContents } from '../components/Blank'
 import { logger } from './logger'
-import _ from 'lodash'
+import debounce from 'lodash/debounce'
+import each from 'lodash/each'
+import map from 'lodash/map'
+import times from 'lodash/times'
 import type { DebouncedFunc } from 'lodash'
 import { useStudioStore } from '../store/studio-store'
 import { getElementDimensions, setOffset } from './dimensions'
@@ -50,7 +53,7 @@ export class AutIframe {
     private eventManager: any,
     private $: $CypressJQuery,
   ) {
-    this.debouncedToggleSelectorPlayground = _.debounce(this.toggleSelectorPlayground, 300)
+    this.debouncedToggleSelectorPlayground = debounce(this.toggleSelectorPlayground, 300)
   }
 
   create (): { autIframe: JQuery<HTMLIFrameElement>, autSnapshotIframes: JQuery<HTMLIFrameElement>[], remoteSnapshotIframe?: JQuery<HTMLIFrameElement> } {
@@ -82,7 +85,7 @@ export class AutIframe {
 
     // Create two iframes to facilitate before/after snapshot
     // rendering with a double buffer.
-    this.$snapshotIframes = _.times(2, (index) => {
+    this.$snapshotIframes = times(2, (index) => {
       const snapshotName = `${AUT_SNAPSHOT_FRAME_NAME_IDENTIFIER} - ${index}: '${this.projectName}'`
 
       const $snapshotIframe = this.$('<iframe>', {
@@ -289,17 +292,17 @@ export class AutIframe {
 
     // remove all attributes
     if ($html[0]) {
-      oldAttrs = _.map($html[0].attributes, (attr) => {
+      oldAttrs = map($html[0].attributes, (attr) => {
         return attr.name
       })
     }
 
-    _.each(oldAttrs, (attr) => {
+    each(oldAttrs, (attr) => {
       $html.removeAttr(attr)
     })
 
     // set the ones specified
-    _.each(htmlAttrs, (value, key) => {
+    each(htmlAttrs, (value, key) => {
       $html.attr(key, value)
     })
   }
@@ -312,7 +315,7 @@ export class AutIframe {
 
     const existingStyles = $head?.find('link[rel="stylesheet"],style')
 
-    _.each(styles, (style, index) => {
+    each(styles, (style, index) => {
       if (style.href) {
         // make a best effort at not disturbing <link> stylesheets
         // if possible by checking to see if the existing head has a
@@ -361,7 +364,7 @@ export class AutIframe {
   }
 
   _insertBodyStyles ($body, styles: Record<string, any> = {}) {
-    _.each(styles, (style) => {
+    each(styles, (style) => {
       $body.append(style.href ? this._linkTag(style) : this._styleTag(style))
     })
   }
@@ -852,7 +855,7 @@ export class AutIframe {
     }
 
     // create the margin / bottom / padding layers
-    _.each(layers, (color, attr) => {
+    each(layers, (color, attr) => {
       let obj
 
       switch (attr) {

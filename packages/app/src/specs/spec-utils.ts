@@ -2,7 +2,7 @@ import fuzzySort from 'fuzzysort'
 import type { FoundSpec } from '@packages/types'
 import { ref, watch } from 'vue'
 import type { ComputedRef, Ref } from 'vue'
-import _ from 'lodash'
+import isEqual from 'lodash/isEqual'
 import { getPlatform } from './tree/useCollapsibleTree'
 import type { FuzzyFoundSpec } from './tree/useCollapsibleTree'
 
@@ -53,7 +53,7 @@ export function useCachedSpecs<S extends { absolute: string }> (
   const cachedSpecs: Ref<Readonly<S[]>> = ref([])
 
   watch(specs, (currentSpecs, prevSpecs = []) => {
-    if (!_.isEqual(currentSpecs, prevSpecs)) {
+    if (!isEqual(currentSpecs, prevSpecs)) {
       cachedSpecs.value = currentSpecs
     }
   }, { immediate: true })

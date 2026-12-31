@@ -1,4 +1,4 @@
-import { keyBy } from 'lodash'
+import keyBy from 'lodash/keyBy'
 import { computed } from 'vue'
 import type { SpecGenerator, GeneratorId } from './types'
 import { ScaffoldGenerator } from './scaffold'

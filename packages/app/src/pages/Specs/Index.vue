@@ -43,7 +43,7 @@ import SpecsListRunWatcher from '../../specs/SpecsListRunWatcher.vue'
 import { SpecsPageContainerDocument, SpecsPageContainer_SpecsChangeDocument } from '../../generated/graphql'
 import { useSubscription } from '../../graphql'
 import { useRelevantRun } from '../../composables/useRelevantRun'
-import { isEmpty } from 'lodash'
+import isEmpty from 'lodash/isEmpty'
 
 gql`
 query SpecsPageContainer_BranchInfo {

@@ -10,7 +10,9 @@ import MarkdownItClass from '@toycode/markdown-it-class'
 import { useEventListener, whenever } from '@vueuse/core'
 import type { MaybeRef } from '@vueuse/core'
 import { useExternalLink } from '../gql-components/useExternalLink'
-import { mapValues, isArray, flatten } from 'lodash'
+import mapValues from 'lodash/mapValues'
+import isArray from 'lodash/isArray'
+import flatten from 'lodash/flatten'
 
 export interface UseMarkdownOptions {
   openExternal?: boolean

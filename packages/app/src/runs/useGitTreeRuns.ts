@@ -1,5 +1,5 @@
 import { gql, useQuery } from '@urql/vue'
-import { isEqual } from 'lodash'
+import isEqual from 'lodash/isEqual'
 import { computed, watch } from 'vue'
 import type { Ref } from 'vue'
 import { RunsGitTreeDocument } from '../generated/graphql'

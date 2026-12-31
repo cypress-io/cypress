@@ -9,7 +9,7 @@ import type { SpecFile } from '@packages/types/src'
 import { useRoute } from 'vue-router'
 import type { LocationQuery } from 'vue-router'
 import { getPathForPlatform, posixify } from '../paths'
-import { isEqual } from 'lodash'
+import isEqual from 'lodash/isEqual'
 import { gql, useMutation } from '@urql/vue'
 import { TestsForRunDocument } from '../generated/graphql'
 

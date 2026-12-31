@@ -23,7 +23,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { computed } from 'vue'
-import { uniqBy } from 'lodash'
+import uniqBy from 'lodash/uniqBy'
 
 const routes = computed(() => {
   return uniqBy(useRouter().getRoutes(), 'path').filter((r) => r.meta?.layout !== 'error' && !r.meta?.error)

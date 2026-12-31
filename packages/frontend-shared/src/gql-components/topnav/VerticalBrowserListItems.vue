@@ -89,7 +89,7 @@ import { allBrowsersIcons } from '@packages/frontend-shared/src/assets/browserLo
 import Tooltip from '../../components/Tooltip.vue'
 import Badge from '../../components/Badge.vue'
 import { sortBrowsersByDeprecation } from '../../utils/sortBrowsersByDeprecation'
-import _ from 'lodash'
+import remove from 'lodash/remove'
 
 gql`
 fragment VerticalBrowserListItems on CurrentProject {
@@ -132,7 +132,7 @@ const props = withDefaults(defineProps <{
 const browsers = computed(() => {
   const sortedBrowsers = sortBrowsersByDeprecation(props.gql.browsers ?? [])
 
-  const [selectedBrowser] = _.remove(sortedBrowsers, (browser) => browser.isSelected)
+  const [selectedBrowser] = remove(sortedBrowsers, (browser) => browser.isSelected)
 
   // move the selected browser to the top to easily see selected browser version at the top when opening the dropdown
   sortedBrowsers.unshift(selectedBrowser)
