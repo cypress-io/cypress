@@ -225,6 +225,16 @@ export function matchesAnySpecPattern (relativeSpecPath: string, specPattern: st
   return specPattern.some((s) => minimatch(posixPath, toPosix(s, sep)))
 }
 
+/**
+ * Whether `specFile` matches a `specPattern` and no `excludeSpecPattern`. Patterns
+ * are normalized for the same reason as in `matchesAnySpecPattern`.
+ */
+export function matchesSpecPatterns (specFile: string, { specPattern = [], excludeSpecPattern = [] }: SpecPatterns, sep: string = path.sep): boolean {
+  const matches = (pattern: string) => minimatch(specFile, toPosix(pattern, sep), { dot: true, matchBase: true })
+
+  return !excludeSpecPattern.some(matches) && specPattern.some(matches)
+}
+
 export class ProjectDataSource {
   private _specWatcher: FSWatcher | null = null
   private _specs: SpecWithRelativeRoot[] = []
@@ -517,23 +527,7 @@ export class ProjectDataSource {
       return false
     }
 
-    const MINIMATCH_OPTIONS = { dot: true, matchBase: true }
-
-    const { specPattern = [], excludeSpecPattern = [] } = await this.ctx.project.specPatternsByTestingType(targetTestingType)
-
-    for (const pattern of excludeSpecPattern) {
-      if (minimatch(specFile, toPosix(pattern), MINIMATCH_OPTIONS)) {
-        return false
-      }
-    }
-
-    for (const pattern of specPattern) {
-      if (minimatch(specFile, toPosix(pattern), MINIMATCH_OPTIONS)) {
-        return true
-      }
-    }
-
-    return false
+    return matchesSpecPatterns(specFile, await this.ctx.project.specPatternsByTestingType(targetTestingType))
   }
 
   async destroy () {
