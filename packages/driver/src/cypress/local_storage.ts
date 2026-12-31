@@ -1,7 +1,5 @@
 import _ from 'lodash'
 
-const specialKeywords = /debug/
-
 const $LocalStorage = {
   localStorage: null,
   remoteStorage: null,
@@ -26,7 +24,6 @@ const $LocalStorage = {
       return _
       .chain(storage)
       .keys()
-      .reject(this._isSpecialKeyword)
       .each((item) => {
         if (keys.length) {
           return this._ifItemMatchesAnyKey(item, keys, (key) => {
@@ -56,10 +53,6 @@ const $LocalStorage = {
 
   _removeItem (storage, item) {
     return storage.removeItem(item)
-  },
-
-  _isSpecialKeyword (item) {
-    return specialKeywords.test(item)
   },
 
   _normalizeRegExpOrString (key) {
