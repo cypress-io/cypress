@@ -333,7 +333,18 @@ describe('lib/util/args', () => {
       const options = toObject(['--env', 'foo="[bar1,bar2,bar3]"'])
 
       expect(options.config.env).toStrictEqual({
-        foo: '[bar1|bar2|bar3]',
+        foo: '[bar1,bar2,bar3]',
+      })
+    })
+
+    // https://github.com/cypress-io/cypress/issues/30027
+    it('keeps pipes that are part of a value', () => {
+      const options = toObject(['--env', 'ENV=pro,CREDPASS=pass|word,list=["a|b","c"]'])
+
+      expect(options.config.env).toStrictEqual({
+        ENV: 'pro',
+        CREDPASS: 'pass|word',
+        list: ['a|b', 'c'],
       })
     })
 
