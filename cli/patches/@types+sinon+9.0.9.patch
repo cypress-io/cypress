@@ -1,19 +1,19 @@
 diff --git a/node_modules/@types/sinon/index.d.ts b/node_modules/@types/sinon/index.d.ts
-index 07ba706..fd32cbe 100644
+index 07ba706..28346d9 100644
 --- a/node_modules/@types/sinon/index.d.ts
 +++ b/node_modules/@types/sinon/index.d.ts
 @@ -12,7 +12,9 @@
  //                 Roey Berman <https://github.com/bergundy>
  // Definitions: https://github.com/DefinitelyTyped/DefinitelyTyped
-
+ 
 -import * as FakeTimers from '@sinonjs/fake-timers';
 +// Import via the @types name so TS resolves to the bundled
 +// @types/sinonjs__fake-timers (cypress-io/cypress#33829).
 +import * as FakeTimers from 'sinonjs__fake-timers';
-
+ 
  // sinon uses DOM dependencies which are absent in browser-less environment like node.js
  // to avoid compiler errors this monkey patch is used
-@@ -45,7 +45,7 @@ declare namespace Sinon {
+@@ -45,7 +47,7 @@ declare namespace Sinon {
           * so a call that received the provided arguments (in the same spots) and possibly others as well will return true.
           * @param args
           */
@@ -22,3 +22,91 @@ index 07ba706..fd32cbe 100644
          /**
           * Returns true if spy was called at least once with the provided arguments and no others.
           */
+@@ -288,6 +290,12 @@ declare namespace Sinon {
+          * @param args
+          */
+         alwaysCalledWithMatch(...args: TArgs): boolean;
++        /**
++         * Returns true if spy was called exactly once in total and that one call was with matching arguments (and possibly others).
++         * This behaves the same as spy.calledOnceWith(sinon.match(arg1), sinon.match(arg2), ...).
++         * @param args
++         */
++        calledOnceWithMatch(...args: TArgs): boolean;
+         /**
+          * Returns true if the spy/stub was never called with the provided arguments.
+          * @param args
+@@ -1419,6 +1427,11 @@ declare namespace Sinon {
+          * Requires any element of an Array, Set or Map, or alternatively any value of an Object to match the given matcher.
+          */
+         some(matcher: SinonMatcher): SinonMatcher;
++        /**
++         * Requires the value to be a string that parses as JSON and deeply equals the given value.
++         * The value can contain other matchers.
++         */
++        json(value: any): SinonMatcher;
+     }
+ 
+     interface SinonSandboxConfig {
+@@ -1469,47 +1482,54 @@ declare namespace Sinon {
+         ? SinonStub<TArgs, TReturnValue>
+         : T;
+ 
++    interface SinonFakeSpy extends SinonSpy {
++        /**
++         * The first argument of the fake's last call, or null before it is called.
++         */
++        firstArg: any;
++    }
++
+     interface SinonFake {
+         /**
+          * Creates a basic fake, with no behavior
+          */
+-        (): SinonSpy;
++        (): SinonFakeSpy;
+         /**
+          * Wraps an existing Function to record all interactions, while leaving it up to the func to provide the behavior.
+          * This is useful when complex behavior not covered by the sinon.fake.* methods is required or when wrapping an existing function or method.
+          */
+-        (fn: Function): SinonSpy;
++        (fn: Function): SinonFakeSpy;
+         /**
+          * Creates a fake that returns the val argument
+          * @param val Returned value
+          */
+-        returns(val: any): SinonSpy;
++        returns(val: any): SinonFakeSpy;
+         /**
+          * Creates a fake that throws an Error with the provided value as the message property.
+          * If an Error is passed as the val argument, then that will be the thrown value. If any other value is passed, then that will be used for the message property of the thrown Error.
+          * @param val Returned value or throw value if an Error
+          */
+-        throws(val: Error | string): SinonSpy;
++        throws(val: Error | string): SinonFakeSpy;
+         /**
+          * Creates a fake that returns a resolved Promise for the passed value.
+          * @param val Resolved promise
+          */
+-        resolves(val: any): SinonSpy;
++        resolves(val: any): SinonFakeSpy;
+         /**
+          * Creates a fake that returns a rejected Promise for the passed value.
+          * If an Error is passed as the value argument, then that will be the value of the promise.
+          * If any other value is passed, then that will be used for the message property of the Error returned by the promise.
+          * @param val Rejected promise
+          */
+-        rejects(val: any): SinonSpy;
++        rejects(val: any): SinonFakeSpy;
+         /**
+          * fake expects the last argument to be a callback and will invoke it with the given arguments.
+          */
+-        yields(...args: any[]): SinonSpy;
++        yields(...args: any[]): SinonFakeSpy;
+         /**
+          * fake expects the last argument to be a callback and will invoke it asynchronously with the given arguments.
+          */
+-        yieldsAsync(...args: any[]): SinonSpy;
++        yieldsAsync(...args: any[]): SinonFakeSpy;
+     }
+ 
+     interface SinonSandbox {

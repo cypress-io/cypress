@@ -802,7 +802,6 @@ describe('src/cy/commands/agents', () => {
         onInvite('jane.doe@example.com', { role: 'editor' })
         onInvite('sam.lee@example.com', { role: 'viewer' })
 
-        // @ts-expect-error -- @types/sinon 9.0.9 declares firstArg on calls but not on fakes
         expect(onInvite.firstArg).to.eq('sam.lee@example.com')
       })
     })
@@ -824,13 +823,17 @@ describe('src/cy/commands/agents', () => {
         .to.throw('expected saveProfile to be called once and with match')
       })
 
-      it('answers on the stub whether it was called once with a match', function () {
-        expect(this.saveProfile.calledOnceWithMatch({ id: 4182 })).to.be.true
-        expect(this.saveProfile.calledOnceWithMatch({ id: 9921 })).to.be.false
+      it('answers on the stub whether it was called once with a match', () => {
+        const updateEmail = cy.stub()
 
-        this.saveProfile({ id: 4182, name: 'Jane Doe', email: 'jane.doe@example.com' })
+        updateEmail({ id: 4182, email: 'jane.doe@example.com' })
 
-        expect(this.saveProfile.calledOnceWithMatch({ id: 4182 })).to.be.false
+        expect(updateEmail.calledOnceWithMatch({ id: 4182 })).to.be.true
+        expect(updateEmail.calledOnceWithMatch({ id: 9921 })).to.be.false
+
+        updateEmail({ id: 4182, email: 'jane.doe@example.com' })
+
+        expect(updateEmail.calledOnceWithMatch({ id: 4182 })).to.be.false
       })
     })
 
@@ -842,7 +845,6 @@ describe('src/cy/commands/agents', () => {
       it('matches a string argument by its parsed JSON', function () {
         this.setItem('cart', JSON.stringify({ items: [{ sku: 'SKU-1042', quantity: 2 }], total: 59.98 }))
 
-        // @ts-expect-error -- @types/sinon 9.0.9 doesn't declare match.json
         expect(this.setItem).to.be.calledWith('cart', Cypress.sinon.match.json({
           items: [{ sku: 'SKU-1042', quantity: 2 }],
           total: Cypress.sinon.match.number,
@@ -852,14 +854,12 @@ describe('src/cy/commands/agents', () => {
       it('does not match a value that only part of the JSON equals', function () {
         this.setItem('cart', JSON.stringify({ items: [{ sku: 'SKU-1042', quantity: 2 }], total: 59.98 }))
 
-        // @ts-expect-error -- @types/sinon 9.0.9 doesn't declare match.json
         expect(this.setItem).not.to.be.calledWith('cart', Cypress.sinon.match.json({ total: 59.98 }))
       })
 
       it('does not match a string that is not JSON', function () {
         this.setItem('cart', String({ items: [] }))
 
-        // @ts-expect-error -- @types/sinon 9.0.9 doesn't declare match.json
         expect(this.setItem).not.to.be.calledWith('cart', Cypress.sinon.match.json({ items: [] }))
       })
     })
