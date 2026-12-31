@@ -469,7 +469,7 @@ describe('src/cy/commands/storage', () => {
           win.localStorage.setItem('debug', 'cypress:driver:*')
           win.localStorage.setItem('app-debug-mode', 'verbose')
           win.localStorage.setItem('myDebugFlag', 'true')
-          win.localStorage.setItem('authToken', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfOGYzYTJjNzEifQ.JaVsgIApSBU0bEGfl0rHAJoU2ao8VW3nks_QEma_Y50')
+          win.localStorage.setItem('cartItems', '[{"sku":"TSHIRT-BLK-M","quantity":2}]')
         })
       })
 
@@ -481,13 +481,13 @@ describe('src/cy/commands/storage', () => {
 
       it('clears the "debug" key when it is named', () => {
         cy.clearLocalStorage('debug').then((remote) => {
-          expect(Object.keys(remote).sort()).to.deep.equal(['app-debug-mode', 'authToken', 'myDebugFlag'])
+          expect(Object.keys(remote).sort()).to.deep.equal(['app-debug-mode', 'cartItems', 'myDebugFlag'])
         })
       })
 
       it('clears every key a RegExp matches', () => {
         cy.clearLocalStorage(/debug/).then((remote) => {
-          expect(Object.keys(remote).sort()).to.deep.equal(['authToken', 'myDebugFlag'])
+          expect(Object.keys(remote).sort()).to.deep.equal(['cartItems', 'myDebugFlag'])
         })
       })
     })
