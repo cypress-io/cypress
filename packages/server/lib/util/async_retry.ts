@@ -11,7 +11,7 @@ export function asyncRetry<
 > (fn: (...args: TArgs) => Promise<TResult>, options: RetryOptions) {
   return async (...args: TArgs): Promise<TResult> => {
     let attempt = 0
-    const errors: Error[] = []
+    const errors: unknown[] = []
 
     const shouldRetry = options.shouldRetry ?? (() => true)
 
@@ -20,7 +20,7 @@ export function asyncRetry<
         return await fn(...args)
       } catch (e) {
         attempt++
-        errors.push(e as Error)
+        errors.push(e)
 
         if (!shouldRetry(e)) {
           if (errors.length === 1) {

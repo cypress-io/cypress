@@ -289,15 +289,21 @@ declare namespace Cypress {
    * A Cypress spec.
    */
   interface Spec {
-    name: string // "config_passing_spec.js"
+    name: string // "config_passing_spec.cy.js"
     relative: string // "cypress/e2e/config_passing_spec.cy.js" or "__all" if clicked all specs button
     absolute: string // "/Users/janelane/app/cypress/e2e/config_passing_spec.cy.js"
     specFilter?: string // optional spec filter used by the user
     specType?: CypressSpecType
     baseName?: string // "config_passing_spec.cy.js"
     fileExtension?: string // ".js"
-    fileName?: string // "config_passing_spec.cy"
-    id?: string // "U3BlYzovVXNlcnMvamFuZWxhbmUvYXBwL2N5cHJlc3MvZTJlL2NvbmZpZ19wYXNzaW5nX3NwZWMuY3kuanM="
+    fileName?: string // "config_passing_spec"
+    specFileExtension?: string // ".cy.js"
+    // Relative to the directory all found specs share, e.g. "config_passing_spec.cy.js".
+    // Not set on `Cypress.spec` in open mode.
+    relativeToCommonRoot?: string
+    // Only set in open mode, where the spec comes from the app's GraphQL `Spec` node:
+    // base64 of "Spec:" plus the absolute path, e.g. "U3BlYzovVXNlcnMvamFuZWxhbmUvYXBwL2N5cHJlc3MvZTJlL2NvbmZpZ19wYXNzaW5nX3NwZWMuY3kuanM="
+    id?: string
   }
 
   /**
@@ -440,12 +446,18 @@ declare namespace Cypress {
      * Currently executing spec file.
      * @example
      * ```
+     * // in `cypress run`
      * Cypress.spec
      * // {
-     * //  name: "config_passing.cy.ts",
-     * //  relative: "cypress/e2e/config_passing.cy.ts",
-     * //  absolute: "/users/smith/projects/web/cypress/e2e/config_passing.cy.ts"
-     * //  specType: "integration"
+     * //   name: "config_passing.cy.ts",
+     * //   relative: "cypress/e2e/config_passing.cy.ts",
+     * //   absolute: "/users/smith/projects/web/cypress/e2e/config_passing.cy.ts",
+     * //   specType: "integration",
+     * //   baseName: "config_passing.cy.ts",
+     * //   fileName: "config_passing",
+     * //   fileExtension: ".ts",
+     * //   specFileExtension: ".cy.ts",
+     * //   relativeToCommonRoot: "config_passing.cy.ts",
      * // }
      * ```
      */
@@ -1261,6 +1273,24 @@ declare namespace Cypress {
        ```
       */
     clearLocalStorage(key: string, options: Partial<Loggable>): Chainable<Storage>
+    /**
+      * Clear keys in local storage that match given regular expression.
+      * Cypress automatically clears all local storage _before_ each test to
+      * prevent state from being shared across tests when test isolation
+      * is enabled. You shouldn't need to use this command unless you're using it
+      * to clear localStorage inside a single test or test isolation is disabled.
+      * Yields `localStorage` object.
+      *
+      * @see https://on.cypress.io/clearlocalstorage
+      * @param {RegExp} re - regular expression tested against each key name.
+      * @param {object} options - pass `{ log: false }` to hide the command from the Command Log.
+      * @example
+       ```
+       // Removes every key that contains "app-", such as "app-theme" and "my-app-user", without logging
+       cy.clearLocalStorage(/app-/, { log: false })
+       ```
+      */
+    clearLocalStorage(re: RegExp, options: Partial<Loggable>): Chainable<Storage>
 
     /**
      * Click a DOM element.
@@ -1714,6 +1744,30 @@ declare namespace Cypress {
      *    cy.get('[role=dialog]').getByText('delete', { exact: false })
      */
     getByText<E extends Node = HTMLElement>(text: string | number | RegExp | ((text: string, element: Element | null) => boolean), options?: Partial<GetByTextOptions>): Chainable<JQuery<E>>
+
+    /**
+     * Get every element whose label matches `text`. An element's label can come
+     * from a `<label>` with a `for` attribute, a `<label>` around it,
+     * `aria-labelledby`, or `aria-label`. A `<label>`'s text leaves out the
+     * text of the controls inside it, so `<label>Country <select>…</select></label>`
+     * has the label "Country". A `<label>` labels one control: the element its
+     * `for` names, or else the first control inside it. An element with more
+     * than one label matches their text joined with spaces, or any one of them.
+     *
+     * A string must match the whole label, after trimming and collapsing
+     * whitespace, unless `exact` is `false`. A regular expression is tested
+     * against the label, and a function is called with the label and the element.
+     *
+     * Chained off an element, it searches that element's descendants, not the
+     * element itself. Otherwise it searches the `.within()` scope or the `<body>`.
+     *
+     * @see https://on.cypress.io/getbylabeltext
+     * @example
+     *    cy.getByLabelText('Email').type('ada@example.com')
+     *    cy.getByLabelText(/^remember me$/i).check()
+     *    cy.get('form').getByLabelText('Bio').filter('textarea')
+     */
+    getByLabelText<E extends Node = HTMLElement>(text: string | number | RegExp | ((text: string, element: Element | null) => boolean), options?: Partial<GetByLabelTextOptions>): Chainable<JQuery<E>>
 
     /**
      * Get a browser cookie by its name.
@@ -2755,6 +2809,15 @@ declare namespace Cypress {
      */
     viewport(preset: ViewportPreset, orientation?: ViewportOrientation, options?: Partial<Loggable>): Chainable<null>
     /**
+     * Set viewport to the given preset, passing options without an orientation.
+     *
+     * @see https://on.cypress.io/viewport
+     * @example
+     *    // Set viewport to 1440px x 900px without logging the command
+     *    cy.viewport('macbook-15', { log: false })
+     */
+    viewport(preset: ViewportPreset, options?: Partial<Loggable>): Chainable<null>
+    /**
      * Set viewport to the given resolution.
      *
      * @see https://on.cypress.io/viewport
@@ -3048,10 +3111,9 @@ declare namespace Cypress {
      * skipping elements that only have it through a `role` attribute, like
      * `<div role="button">`. Set it to `false` to match both.
      *
-     * Some widely used patterns get their role from a `role` attribute even
-     * though HTML has an element for it, so they need `native: false`: an
-     * `<input role="combobox">` (the native combobox is a `<select>` or an
-     * `<input list>`) and an `<svg role="img">` (the native one is an `<img>`).
+     * An `<svg role="img">` counts as native, since that's the standard way to
+     * expose an inline graphic. Other common patterns, such as an
+     * `<input role="combobox">`, still need `native: false`.
      *
      * Roles that HTML has no element for, such as `tab` or `menuitem`, can
      * only come from a `role` attribute, so they are always matched that way.
@@ -3066,6 +3128,17 @@ declare namespace Cypress {
     /**
      * Whether a string must match the whole text, with the same case. Set it
      * to `false` to match text that contains the string, ignoring case. Has
+     * no effect on a regular expression or a function.
+     *
+     * @default true
+     */
+    exact: boolean
+  }
+
+  interface GetByLabelTextOptions extends Loggable, Timeoutable, Shadow {
+    /**
+     * Whether a string must match the whole label, with the same case. Set it
+     * to `false` to match a label that contains the string, ignoring case. Has
      * no effect on a regular expression or a function.
      *
      * @default true
@@ -3784,6 +3857,11 @@ declare namespace Cypress {
      */
     isInteractive: boolean
     /**
+     * With `--workers`, the index of the worker this process runs specs in, starting at 0. `null` without `--workers`.
+     * Plugins that write files shared across specs can use it to keep each worker's output apart.
+     */
+    workerIndex: number | null
+    /**
      * The platform Cypress is running on.
      */
     platform: 'linux' | 'darwin' | 'win32'
@@ -4379,9 +4457,10 @@ declare namespace Cypress {
    */
   interface TypeOptions extends Loggable, Timeoutable, ActionableOptions {
     /**
-     * Delay after each keypress (ms)
+     * Delay after each keypress (ms). Defaults to the `keystrokeDelay` configuration value,
+     * then the value set with `Cypress.Keyboard.defaults()`, falling back to `0`.
      *
-     * @default 10
+     * @default 0
      */
     delay: number
     /**

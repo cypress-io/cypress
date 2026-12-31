@@ -43,7 +43,7 @@ describe('<ListRowHeader />', () => {
     cy.mount(() => (
       <div class="text-center p-4" data-testid="list-row-header">
         <ListRowHeader
-          icon={() => <IconFileChangesAdded data-testid="file-added-icon"/>}
+          icon={() => <IconFileChangesAdded data-testid="file-added-icon" />}
           description={description}
           // @ts-expect-error - vSlots is a Vue JSX prop the component props do not declare
           vSlots={{

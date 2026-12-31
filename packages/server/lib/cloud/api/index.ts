@@ -33,6 +33,7 @@ import { transformError } from './axios_middleware/transform_error'
 import { DecryptionError } from './cloud_request_errors'
 import { isNonRetriableCertErrorCode } from '../network/non_retriable_cert_error_codes'
 import { filterRuntimeConfigForRecording } from '../../config'
+import type { CloudWorkerDetails } from '../../modes/run-workers'
 
 // Import cloud validation types for better type safety
 import type {
@@ -181,7 +182,7 @@ const rp = request.defaults((params, callback) => {
     }
 
     // @ts-expect-error - we're hoping that the method is valid here
-    return request[method](params, callback).promise() as RequestPromise<any>
+    return request[method](params, callback).promise()
   })
   .then((resp) => {
     if (params.cacheable) {
@@ -288,6 +289,7 @@ type CreateRunOptions = CreateRunRequestType & {
   projectRoot: string
   project: ProjectBase
   timeout?: number
+  workers?: CloudWorkerDetails
 }
 
 // Use cloud validation types for better type safety
@@ -404,6 +406,7 @@ export default {
             'specPattern',
             'tags',
             'testingType',
+            'workers',
           ]),
           runnerCapabilities,
         }
@@ -498,7 +501,7 @@ export default {
       })
       .catch(RequestErrors.StatusCodeError, transformError)
       .catch(tagError)
-    }) as Bluebird<CreateInstanceResponse>
+    })
   },
 
   postInstanceTests (options: { instanceId: string, runId: string, timeout?: number, config?: any, [key: string]: any }): Bluebird<PostInstanceTestsResponseType> {

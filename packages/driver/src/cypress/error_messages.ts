@@ -759,6 +759,7 @@ export default {
       role_with_whitespace: `${cmd('getByRole')} was passed the role \`{{role}}\`, but a role is a single word with no spaces, such as \`'button'\`. Query one role at a time.`,
       no_native_element: `${cmd('getByRole')} was passed \`native: true\`, but HTML has no native element with the role \`{{role}}\`, so only a \`role\` attribute can give an element that role. Remove \`native: true\` to find it.`,
       native_hint: 'Some elements have the role "{{role}}" only through a `role` attribute, so they were skipped. The native elements for this role are: {{tags}}. To include elements with a `role` attribute, pass `{ native: false }`.',
+      svg_hint: 'An `<svg>` is named "{{name}}", but browsers disagree on the role of an `<svg>` without a `role` attribute. Add `role="img"` to it.',
     },
 
     getByText: {
@@ -766,6 +767,14 @@ export default {
       invalid_text: `${cmd('getByText')} requires the text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
       option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
       split_text_hint: 'The text is on the page, but split across more than one element, such as a `<b>` inside a `<button>`. `cy.getByText()` matches the text of one element at a time, not counting the text of its children. To match text across elements, use `cy.contains()`.',
+    },
+    getByLabelText: {
+      docsUrl: 'https://on.cypress.io/getbylabeltext',
+      invalid_text: `${cmd('getByLabelText')} requires the label text to find as its first argument: a string, number, regular expression, or function. You passed: \`{{matcher}}\``,
+      option_hint: ' Instead of `{{option}}`, use {{alternative}}.',
+      non_labelable_hint: 'A label with this text was found, but its `for` attribute points at a `<{{tag}}>`, which a label can\'t label. Only `<button>`, `<input>`, `<meter>`, `<output>`, `<progress>`, `<select>`, and `<textarea>` elements can have a label. To label a `<{{tag}}>`, give it an `aria-label` or `aria-labelledby` attribute instead.',
+      hidden_input_hint: 'A label with this text was found, but its `for` attribute points at an `<input type="hidden">`. A label works with every type of `<input>` except `hidden`. Point the label\'s `for` at the control the user interacts with instead. If that control isn\'t a form element, such as a `<div role="combobox">`, give it an `aria-labelledby` attribute with the label\'s `id`.',
+      no_control_hint: 'A label with this text was found, but it isn\'t tied to a form control. Give the label a `for` attribute with the control\'s `id`, put the control inside the label, or point the control\'s `aria-labelledby` at the label\'s `id`.',
     },
   },
 
@@ -2264,6 +2273,10 @@ export default {
   shadow: {
     no_shadow_root: {
       message: 'Expected the subject to host a shadow root, but never found it.',
+      docsUrl: 'https://on.cypress.io/shadow',
+    },
+    shadow_root_found: {
+      message: 'Expected the subject not to host a shadow root, but continuously found one. If the subject should host a shadow root, use `.should(\'exist\')` instead.',
       docsUrl: 'https://on.cypress.io/shadow',
     },
     invalid_option_timeout: {

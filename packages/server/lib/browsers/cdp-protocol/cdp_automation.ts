@@ -43,6 +43,11 @@ export type CdpCommand = keyof ProtocolMapping.Commands
 
 export type CdpEvent = keyof ProtocolMapping.Events
 
+// CDPConnection rebroadcasts every event under `${method}.${sessionId}` as well
+// as its bare name, and the per-session form is not in ProtocolMapping. NoInfer
+// because T would otherwise be inferred as the part before the first dot.
+export type CdpEventName<T extends CdpEvent> = T | `${NoInfer<T>}.${string}`
+
 const debug = debugModule('cypress:server:browsers:cdp_automation')
 const debugVerbose = debugModule('cypress-verbose:server:browsers:cdp_automation')
 
@@ -60,9 +65,9 @@ export function screencastOpts (everyNthFrame = Number(process.env.CYPRESS_EVERY
 
 export type SendDebuggerCommand = <T extends CdpCommand>(message: T, data?: ProtocolMapping.Commands[T]['paramsType'][0], sessionId?: string) => Promise<ProtocolMapping.Commands[T]['returnType']>
 
-export type OnFn = <T extends CdpEvent>(eventName: T, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => void
+export type OnFn = <T extends CdpEvent>(eventName: CdpEventName<T>, cb: (data: ProtocolMapping.Events[T][0], sessionId?: string) => void) => void
 
-export type OffFn = <T extends CdpEvent>(eventName: T, cb: (data: any) => void) => void
+export type OffFn = <T extends CdpEvent>(eventName: CdpEventName<T>, cb: (data: any) => void) => void
 
 type SendCloseCommand = (shouldKeepTabOpen: boolean) => Promise<any> | void
 interface HasFrame {
@@ -93,6 +98,11 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private frameTree: Protocol.Page.FrameTree | undefined
   private gettingFrameTree: Promise<void> | undefined | null
   private autFrameId: string | undefined
+  private topFrameId: string | undefined
+  // Electron accepts `beforeunload` dialogs itself, through `will-prevent-unload`,
+  // before they could be accepted here, so they are only reported
+  browserAcceptsBeforeUnloadDialogs = false
+  private answersAutDialogs = false
   private autFrameNavigatedListener: ((url: string) => void) | undefined
   private cachedDataUrlRequestIds: Set<string> = new Set()
   private executionContexts: Map<Protocol.Runtime.ExecutionContextId, Protocol.Runtime.ExecutionContextDescription> = new Map()
@@ -115,6 +125,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
     onFn('Runtime.executionContextCreated', this.onExecutionContextCreated)
     onFn('Runtime.executionContextDestroyed', this.onExecutionContextDestroyed)
+
+    onFn('Page.javascriptDialogOpening', this.onBeforeUnloadDialogOpening)
 
     this.on = onFn
     this.off = offFn
@@ -188,6 +200,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
   // only the experimental driver adds the script, so these stay off for the legacy driver
   async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    this.answersAutDialogs = true
     this.onFn('Network.requestWillBeSent', this.onAutDocumentRequest)
     this.onFn('Runtime.exceptionThrown', this.onExceptionThrown)
     this.onFn('Page.javascriptDialogOpening', this.onJavascriptDialogOpening)
@@ -239,6 +252,13 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
     await sendDebuggerCommandFn('Network.enable', protocolManager?.networkEnableOptions ?? DEFAULT_NETWORK_ENABLE_OPTIONS)
 
+    // known before any dialog can open, since an open dialog blocks Page.getFrameTree
+    try {
+      cdpAutomation.topFrameId = (await sendDebuggerCommandFn('Page.getFrameTree')).frameTree.frame.id
+    } catch (err) {
+      debug('failed to get the top frame id: %s', err?.message)
+    }
+
     return cdpAutomation
   }
 
@@ -281,7 +301,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         // If rejected due to timeout, fall back to bringing the main tab to focus -
         // this will steal window focus, so it is a last resort. If any other error
         // was thrown, re-throw as it was unexpected.
-        if ((e as Error).message === ActivationTimeoutMessage) {
+        if (e instanceof Error && e.message === ActivationTimeoutMessage) {
           await this.sendDebuggerCommandFn('Page.bringToFront')
         } else {
           throw e
@@ -498,6 +518,50 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
     }
   }
 
+  // A page with sticky user activation can open a "Leave site?" dialog from a `beforeunload`
+  // handler. Nobody answers it during a run, so navigation would wait on it forever. Accept
+  // the dialog so the navigation goes ahead, as it would if the page had no handler.
+  // Other dialog types come from the AUT's alert/confirm/prompt, which the driver stubs.
+  // A dialog from the top frame is the runner's own, such as Studio's unsaved changes
+  // warning, and is left for the user to answer. The experimental driver answers every
+  // dialog itself.
+  private onBeforeUnloadDialogOpening = async (params: Protocol.Page.JavascriptDialogOpeningEvent) => {
+    if (params.type !== 'beforeunload' || this.answersAutDialogs) {
+      return
+    }
+
+    if (this.isFromTopFrame(params)) {
+      debug('leaving beforeunload dialog from the top frame %o', { url: params.url })
+
+      return
+    }
+
+    debug('accepting beforeunload dialog %o', { url: params.url, frameId: params.frameId })
+
+    if (!this.browserAcceptsBeforeUnloadDialogs) {
+      try {
+        await this.sendDebuggerCommandFn('Page.handleJavaScriptDialog', { accept: true })
+      } catch (err) {
+        debug('failed to accept beforeunload dialog: %s', err?.message)
+
+        return
+      }
+    }
+
+    await this.automation.push('beforeunload:dialog:accepted', { message: params.message, url: params.url }).catch((err) => {
+      debug('failed to report accepted beforeunload dialog: %s', err?.message)
+    })
+  }
+
+  // A tab's top frame keeps its id across navigations, unlike its url, which starts
+  // as about:blank before the runner loads. A dialog Cypress can't tie to the top
+  // frame is accepted as the app's, since leaving the app's dialog open hangs the run.
+  private isFromTopFrame (params: Protocol.Page.JavascriptDialogOpeningEvent) {
+    const topFrameId = this.topFrameId ?? this.frameTree?.frame.id
+
+    return params.frameId !== undefined && params.frameId === topFrameId
+  }
+
   private getAllCookies = async (filter: CyCookieFilter) => {
     const result: Protocol.Network.GetAllCookiesResponse = await this.sendDebuggerCommandFn('Network.getAllCookies')
 
@@ -593,11 +657,11 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   private _findAutFrame = (frameTree: HasFrame | undefined): HasFrame | undefined => {
     const isAutName = (item: HasFrame) => !!item.frame?.name?.startsWith(AUT_FRAME_NAME_IDENTIFIER)
 
-    let frame = _.find(frameTree?.childFrames || [], isAutName) as HasFrame | undefined
+    let frame = frameTree?.childFrames?.find(isAutName)
 
     // Cy-in-cy nests the real AUT under the outer AUT frame
     if (process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF && frame) {
-      frame = _.find(frame.childFrames || [], isAutName) as HasFrame | undefined
+      frame = frame.childFrames?.find(isAutName)
     }
 
     if (frame) {
@@ -648,6 +712,11 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
   }
 
   private _onFrameNavigated = async (params: Protocol.Page.FrameNavigatedEvent) => {
+    // a frame without a parent is the runner's page, so a failed frame tree lookup doesn't leave it unknown
+    if (!params.frame.parentId) {
+      this.topFrameId = params.frame.id
+    }
+
     if (!this.autFrameNavigatedListener) {
       return
     }
@@ -671,6 +740,8 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
 
       const frameTree = (await this.send('Page.getFrameTree')).frameTree
 
+      this.topFrameId = frameTree?.frame?.id ?? this.topFrameId
+
       let frame = this._findAutFrame(frameTree)
 
       if (!frame) {
@@ -679,9 +750,9 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
         // that the runner does not name itself
         debugVerbose('could not identify AUT frame, falling back to the first non-runner child frame %o', { childFrameNames: frameTree?.childFrames?.map((item) => item.frame?.name) })
 
-        frame = _.find(frameTree?.childFrames || [], (item: HasFrame) => {
+        frame = frameTree?.childFrames?.find((item) => {
           return !isRunnerFrameName(item.frame?.name)
-        }) as HasFrame | undefined
+        })
 
         if (!frame) {
           throw new Error('Could not find AUT frame')
@@ -768,7 +839,7 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
 
       case 'add:cookies':
-        setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie)) as Protocol.Network.SetCookieRequest[]
+        setCookie = data.map((cookie) => convertCyCookieToCdpCookie(cookie))
 
         return this.sendDebuggerCommandFn('Network.setCookies', { cookies: setCookie })
 
@@ -795,9 +866,10 @@ export class CdpAutomation implements CDPClient, AutomationMiddleware {
       }
 
       case 'clear:cookies': {
+        const filters: CyCookieFilter[] = data
         const clearedCookies: CyCookie[] = []
 
-        for (const cookie of data as CyCookieFilter[]) {
+        for (const cookie of filters) {
           // resolve with the value of the removed cookie
           // also, getting the cookie via CDP first will ensure that we send a cookie `domain` to CDP
           // that matches the cookie domain that is really stored

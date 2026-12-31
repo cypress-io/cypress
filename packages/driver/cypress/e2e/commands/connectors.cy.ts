@@ -26,6 +26,23 @@ describe('src/cy/commands/connectors', () => {
         })
       })
 
+      it('spreads a frozen array into individual arguments', () => {
+        cy.noop(Object.freeze(['Ada Lovelace', 'ada@example.com'])).spread((name, email) => {
+          expect(name).to.eq('Ada Lovelace')
+          expect(email).to.eq('ada@example.com')
+        })
+      })
+
+      it('does not add a property to the subject', () => {
+        const users = ['Grace Hopper', 'Alan Turing']
+
+        cy.noop(users).spread(() => {})
+        cy.then(() => {
+          expect(Object.keys(users)).to.deep.eq(['0', '1'])
+          expect(users).not.to.have.property('_spreadArray')
+        })
+      })
+
       it('passes timeout option to spread', () => {
         cy.timeout(50)
 
@@ -46,6 +63,28 @@ describe('src/cy/commands/connectors', () => {
           })
 
           cy.noop({}).spread(() => {})
+        })
+
+        it('throws when subject is a string', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.message).to.eq('`cy.spread()` requires the existing subject be array-like.')
+            expect(err.docsUrl).to.eq('https://on.cypress.io/spread')
+
+            done()
+          })
+
+          cy.noop('ab').spread(() => {})
+        })
+
+        it('throws when subject is an empty string', (done) => {
+          cy.on('fail', (err) => {
+            expect(err.message).to.eq('`cy.spread()` requires the existing subject be array-like.')
+            expect(err.docsUrl).to.eq('https://on.cypress.io/spread')
+
+            done()
+          })
+
+          cy.noop('').spread(() => {})
         })
 
         it('throws when promise timeout', (done) => {
@@ -1214,7 +1253,7 @@ describe('src/cy/commands/connectors', () => {
         cy.wrap(['foo', 'bar']).its(0).should('eq', 'foo')
         cy.wrap({ '0': 'whoa' }).its(0).should('eq', 'whoa')
 
-        // eslint-disable-next-line no-sparse-arrays
+        // eslint-disable-next-line no-sparse-arrays -- the missing element is what the test reads
         cy.wrap([/* empty */, 'spooky']).its(0).should('not.exist')
       })
 

@@ -211,7 +211,7 @@ export const _printGroupedProcesses = (groupTotals) => {
     debug(String(buf).trim())
   })
 
-  // eslint-disable-next-line no-console
+  // eslint-disable-next-line no-console -- this console writes to a buffer for `debug`, not to the terminal
   const buffedConsole = new console.Console(consoleBuffer)
 
   buffedConsole.log('current & mean memory and CPU usage by process group:')

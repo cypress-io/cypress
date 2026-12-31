@@ -28,7 +28,7 @@
     "build": "rollup -c rollup.config.mjs",
     "postbuild": "node ../../scripts/sync-exported-npm-with-cli.js",
     "check-ts": "tsc --noEmit",
-    "lint": "eslint"
+    "lint": "eslint --cache --cache-strategy content"
   },
   "lint-staged": {
     "**/*.{js,jsx,ts,tsx,json}": "eslint --fix"
@@ -36,7 +36,7 @@
   "devDependencies": {
     "@cypress/mount-utils": "0.0.0-development",
     "@packages/eslint-config": "0.0.0-development",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "jiti": "^2.4.2",
     "rollup": "^4.60.2",
     "svelte": "^5.4.0",

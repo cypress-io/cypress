@@ -17,6 +17,7 @@ import { normalizeResourceType } from './normalize-resource-type'
 import type { CookiesBeforeIntercept } from './cdp-set-cookie-sync'
 import { planSetCookieSync } from './cdp-set-cookie-sync'
 import { isTakenBodyReadError, readResponseBody } from './read-response-body'
+import { errorMessage } from '../../util/error_message'
 
 const debug = debugModule('cypress:server:browsers:cdp-fetch-transport')
 
@@ -224,6 +225,12 @@ type ResponsePauseDeferred = PromiseWithResolvers<CdpFetchTransportResponse> & {
   // requests a cy.intercept route matched. Resolves to undefined when the read
   // failed.
   cookieStoreWhenContinued?: Promise<Protocol.Network.Cookie[] | undefined>
+}
+
+// net-stubbing sets this flag on the error it throws for `forceNetworkError`, and the
+// proxy copies it to the error it raises when that closes the browser connection
+const isForcedNetworkError = (err: unknown): boolean => {
+  return err instanceof Error && 'isForceNetworkError' in err && err.isForceNetworkError === true
 }
 
 export class CdpFetchTransport {
@@ -548,7 +555,7 @@ export class CdpFetchTransport {
     } catch (err) {
       // A resolver failure must not strand the pause — fall through to the
       // normal interception flow.
-      debug('resolveOriginRedirect failed for %s: %s', event.request.url, (err as Error).message)
+      debug('resolveOriginRedirect failed for %s: %s', event.request.url, errorMessage(err))
     }
 
     // Without networkId there will never be a matching browser pre-request.
@@ -582,7 +589,7 @@ export class CdpFetchTransport {
         // Releasing the pause untouched would send an internal route to the
         // site under test, which cannot serve it. The normal flow answers it
         // through the middleware onion instead.
-        debug('origin-redirect continueRequest failed for %s, intercepting instead: %s', event.request.url, (err as Error).message)
+        debug('origin-redirect continueRequest failed for %s, intercepting instead: %s', event.request.url, errorMessage(err))
 
         this.originRedirectedRequests.delete(event.requestId)
       }
@@ -782,7 +789,7 @@ export class CdpFetchTransport {
       this.cleanup(fetchRequestId, deferred)
     } catch (err) {
       if (requestContinued) {
-        deferred?.reject(err as Error)
+        deferred?.reject(err)
       }
 
       this.cleanup(fetchRequestId, deferred)
@@ -797,7 +804,7 @@ export class CdpFetchTransport {
         // A requested network error (cy.intercept forceNetworkError) must
         // reach the page as one — MITM resets the connection; here the pause
         // is failed. Everything else releases untouched as before.
-        if ((err as Error & { isForceNetworkError?: boolean })?.isForceNetworkError) {
+        if (isForcedNetworkError(err)) {
           await this.safeSend('Fetch.failRequest', {
             requestId: event.requestId,
             errorReason: 'Failed',
@@ -807,7 +814,7 @@ export class CdpFetchTransport {
             requestId: event.requestId,
           }, sessionId)
         }
-      } else if ((err as Error & { isForceNetworkError?: boolean })?.isForceNetworkError) {
+      } else if (isForcedNetworkError(err)) {
         // A network error requested from a response handler
         // (res.send({ forceNetworkError: true })) must reach the page as one
         // too. The request stage already continued, so the pause in hand is the
@@ -828,7 +835,7 @@ export class CdpFetchTransport {
         }
       }
 
-      debug('CDP Fetch transport error: %s', (err as Error).stack || (err as Error).message)
+      debug('CDP Fetch transport error: %s', (err instanceof Error && err.stack) || errorMessage(err))
     }
   }
 
@@ -964,7 +971,7 @@ export class CdpFetchTransport {
       try {
         ({ body: originalBody, taken: bodyTaken } = await this.fetchResponseBody(event, redirectPause, sessionId))
       } catch (err) {
-        deferred.reject(new Error(`CDP Fetch response body unavailable for ${event.request.url}: ${(err as Error).message}`))
+        deferred.reject(new Error(`CDP Fetch response body unavailable for ${event.request.url}: ${errorMessage(err)}`))
 
         if (isTakenBodyReadError(err)) {
           await this.safeSend('Fetch.failRequest', {
@@ -1115,7 +1122,7 @@ export class CdpFetchTransport {
         } catch (err) {
           // an empty store makes the planner skip every write and removal it would
           // need the store to verify
-          debug('set-cookie sync for %s skipped, could not read Chrome\'s cookie store (only cookies the origin expired are restored): %s', url, (err as Error).message)
+          debug('set-cookie sync for %s skipped, could not read Chrome\'s cookie store (only cookies the origin expired are restored): %s', url, errorMessage(err))
 
           return []
         }
@@ -1133,7 +1140,7 @@ export class CdpFetchTransport {
   // ahead of the caller's continueRequest.
   private readCookieStore (sessionId?: string): Promise<Protocol.Network.Cookie[] | undefined> {
     return this.client.send('Network.getAllCookies', undefined, sessionId).then(({ cookies }) => cookies, (err) => {
-      debug('could not read Chrome\'s cookie store when continuing the request: %s', (err as Error).message)
+      debug('could not read Chrome\'s cookie store when continuing the request: %s', errorMessage(err))
 
       return undefined
     })
@@ -1205,7 +1212,7 @@ export class CdpFetchTransport {
     try {
       await this.client.send(...args)
     } catch (err) {
-      debug('CDP Fetch send failed: %s', (err as Error).message)
+      debug('CDP Fetch send failed: %s', errorMessage(err))
     }
   }
 

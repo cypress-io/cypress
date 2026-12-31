@@ -21,7 +21,7 @@
     "check-ts": "tsc --noEmit && tsc -p test/tsconfig.json",
     "cypress:open": "node ../../scripts/cypress.mts open --project . --component",
     "cypress:run": "node ../../scripts/cypress.mts run --project . --component",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "test": "npm run test-unit && npm run cypress:run",
     "test-unit": "vitest run",
     "watch": "tsc -w"
@@ -39,7 +39,7 @@
     "@tanstack/react-query": "4.36.1",
     "@types/picomatch": "2.3.0",
     "@vitejs/plugin-react": "4.6.0",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "jiti": "^2.4.2",
     "react": "18.3.1",
     "react-dom": "18.3.1",

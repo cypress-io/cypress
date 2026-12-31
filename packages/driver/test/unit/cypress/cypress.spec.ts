@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { vi, describe, it, expect, beforeEach } from 'vitest'
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import $Cypress from '../../../src/cypress'
 
 describe('$Cypress', () => {
@@ -10,6 +10,31 @@ describe('$Cypress', () => {
   beforeEach(() => {
     Cypress = new $Cypress()
     vi.resetAllMocks()
+  })
+
+  describe('restartRunner', () => {
+    afterEach(() => {
+      Reflect.deleteProperty(window, 'Cypress')
+      Reflect.deleteProperty(window, 'Runner')
+    })
+
+    it('throws if the top window has no Cypress', () => {
+      expect(() => Cypress.restartRunner()).toThrow('Cannot re-run spec without Cypress')
+    })
+
+    it('restarts unless the runner is still loading', () => {
+      const emit = vi.fn()
+      const state = { isLoading: true }
+
+      Object.assign(window, { Cypress, Runner: { state, emit } })
+
+      Cypress.restartRunner()
+      expect(emit).not.toHaveBeenCalled()
+
+      state.isLoading = false
+      Cypress.restartRunner()
+      expect(emit).toHaveBeenCalledExactlyOnceWith('restart')
+    })
   })
 
   describe('initialize', () => {

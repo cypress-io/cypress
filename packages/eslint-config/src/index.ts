@@ -14,6 +14,8 @@ export * from './mochaConfig'
 
 export * from './nodeConfig'
 
+export * from './noTypeAssertionsConfig'
+
 export * from './reactConfig'
 
 export * from './regexpConfig'

@@ -52,5 +52,4 @@ lib/
 
 ## Integration Points
 
-- Consumed by **@packages/server**, **@packages/proxy**, **@packages/net-stubbing**, **@packages/https-proxy**, and **@packages/data-context** for all Node.js HTTP networking.
-- Depends on **@packages/network-tools** for `stripProtocolAndDefaultPorts`, used by `blocked.ts`.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/network'` outside this package.

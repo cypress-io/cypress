@@ -15,7 +15,8 @@ describe('SpecItem', () => {
           file: () => <span>File Name</span>,
           'git-info': () => <span>Git Info</span>,
         }}
-      />))
+      />
+    ))
 
     // Clicking directly on file name section should trigger row
     cy.get('[data-cy="specs-list-row-file"]').click()
@@ -42,7 +43,8 @@ describe('SpecItem', () => {
         vSlots={{
           file: () => <span>Directory Name</span>,
         }}
-      />))
+      />
+    ))
 
     // Clicking directly on file name section should trigger row
     cy.get('[data-cy="specs-list-row-file"]').click()

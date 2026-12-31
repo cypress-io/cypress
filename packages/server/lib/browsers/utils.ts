@@ -56,12 +56,14 @@ const getMajorVersion = (version) => {
   return parseFloat(version.split('.')[0]) || version
 }
 
-const defaultLaunchOptions: {
+type LaunchOptions = {
   preferences: { [key: string]: any }
   extensions: string[]
   args: string[]
   env: { [key: string]: any }
-} = {
+}
+
+const defaultLaunchOptions: LaunchOptions = {
   preferences: {},
   extensions: [],
   args: [],
@@ -70,7 +72,7 @@ const defaultLaunchOptions: {
 
 const KNOWN_LAUNCH_OPTION_PROPERTIES = _.keys(defaultLaunchOptions)
 
-const getDefaultLaunchOptions = (options) => {
+const getDefaultLaunchOptions = (options: Partial<LaunchOptions>): LaunchOptions => {
   return _.defaultsDeep(options, defaultLaunchOptions)
 }
 
@@ -164,7 +166,7 @@ const removeOldProfiles = function (browser) {
 
 const pathToExtension = extension.getPathToExtension()
 
-async function executeBeforeBrowserLaunch (browser, launchOptions: typeof defaultLaunchOptions, options) {
+async function executeBeforeBrowserLaunch (browser, launchOptions: LaunchOptions, options) {
   if (plugins.has('before:browser:launch')) {
     const span = telemetry.startSpan({ name: 'lifecycle:before:browser:launch' })
 
@@ -263,7 +265,7 @@ const getWebKitBrowserVersion = async (pwWebkitModulePath?: string) => {
 async function getWebKitBrowser () {
   try {
     const modulePath = require.resolve('playwright-webkit', { paths: [process.cwd()] })
-    const mod = await import(modulePath) as typeof import('playwright-webkit')
+    const mod: typeof import('playwright-webkit') = await import(modulePath)
     const version = await getWebKitBrowserVersion(modulePath)
 
     const browser: FoundBrowser = {

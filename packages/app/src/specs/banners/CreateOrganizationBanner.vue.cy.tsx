@@ -13,7 +13,7 @@ describe('<CreateOrganizationBanner />', () => {
       cloudOrganizationsUrl: linkHref,
     } as any
 
-    cy.mount({ render: () => <CreateOrganizationBanner hasBannerBeenShown={true} cohortOption={cohortOption}/> })
+    cy.mount({ render: () => <CreateOrganizationBanner hasBannerBeenShown={true} cohortOption={cohortOption} /> })
 
     cy.contains('Finish setting up Cypress Cloud').should('be.visible')
     cy.contains('Join or create an organization in Cypress Cloud to access your projects and recorded test runs.').should('be.visible')
@@ -38,7 +38,7 @@ describe('<CreateOrganizationBanner />', () => {
     })
 
     it('should record expected event on mount', () => {
-      cy.mount({ render: () => <CreateOrganizationBanner hasBannerBeenShown={false} cohortOption={cohortOption}/> })
+      cy.mount({ render: () => <CreateOrganizationBanner hasBannerBeenShown={false} cohortOption={cohortOption} /> })
 
       cy.get('@recordEvent').should('have.been.calledWith', {
         campaign: 'Set up your organization',
@@ -50,7 +50,7 @@ describe('<CreateOrganizationBanner />', () => {
     })
 
     it('should not record event on mount if already shown', () => {
-      cy.mount({ render: () => <CreateOrganizationBanner hasBannerBeenShown={true} cohortOption={cohortOption}/> })
+      cy.mount({ render: () => <CreateOrganizationBanner hasBannerBeenShown={true} cohortOption={cohortOption} /> })
 
       cy.get('@recordEvent').should('not.have.been.called')
     })

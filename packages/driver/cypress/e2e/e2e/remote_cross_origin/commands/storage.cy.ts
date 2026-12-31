@@ -59,4 +59,16 @@ describe('experimental driver: storage in a cross-origin AUT', () => {
     cy.clearLocalStorage()
     cy.document().invoke('defaultView.localStorage.getItem', 'foo').should('be.null')
   })
+
+  it('.clearLocalStorage() clears keys that contain "debug"', () => {
+    cy.document().invoke('defaultView.localStorage.setItem', 'debug', 'cypress:driver:*')
+    cy.document().invoke('defaultView.localStorage.setItem', 'app-debug-mode', 'verbose')
+
+    cy.clearLocalStorage('debug')
+    cy.document().invoke('defaultView.localStorage.getItem', 'debug').should('be.null')
+    cy.document().invoke('defaultView.localStorage.getItem', 'app-debug-mode').should('equal', 'verbose')
+
+    cy.clearLocalStorage()
+    cy.document().invoke('defaultView.localStorage.getItem', 'app-debug-mode').should('be.null')
+  })
 })

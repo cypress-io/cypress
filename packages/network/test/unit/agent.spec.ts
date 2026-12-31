@@ -71,7 +71,7 @@ describe('lib/agent', function () {
 
     try {
       if (os.platform() === 'linux' && process.geteuid && process.geteuid() !== 0) {
-        // eslint-disable-next-line no-console
+        // eslint-disable-next-line no-console -- tells whoever runs the tests why they're about to fail
         console.error('You must be a root user to run these tests since we specifically test hosting a server at 443 which requires root access')
       }
     } catch (error) {

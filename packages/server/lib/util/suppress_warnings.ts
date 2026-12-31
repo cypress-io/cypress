@@ -14,12 +14,12 @@ export const suppress = ({ showTlsWarning = false }: { showTlsWarning?: boolean 
 
   const originalEmitWarning = process.emitWarning
 
-  process.emitWarning = ((
+  process.emitWarning = (
     warning: string | Error,
-    type?: string,
-    code?: string,
+    type?: unknown,
+    code?: unknown,
     ...args: unknown[]
-  ) => {
+  ): void => {
     /**
      * Don't emit the NODE_TLS_REJECT_UNAUTHORIZED warning while
      * we work on proper SSL verification.
@@ -45,6 +45,6 @@ export const suppress = ({ showTlsWarning = false }: { showTlsWarning?: boolean 
       return
     }
 
-    return (originalEmitWarning as (warning: string | Error, type?: string, code?: string, ...args: unknown[]) => void).call(process, warning, type, code, ...args)
-  }) as typeof process.emitWarning
+    Reflect.apply(originalEmitWarning, process, [warning, type, code, ...args])
+  }
 }

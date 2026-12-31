@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MockInstance } from 'vitest'
+import type { Preferences } from '@packages/types'
 import { cache } from '../../lib/cache'
 import { fs } from '../../lib/util/fs'
 
@@ -115,7 +116,7 @@ describe('lib/cache', () => {
 describe('project preferences', () => {
   it('should insert a projects preferences into the cache', async () => {
     const testProjectTitle = 'launchpad'
-    const testPreferences = { testingType: 'e2e', browserPath: '/some/test/path' }
+    const testPreferences: Preferences = { testingType: 'e2e', lastBrowser: { name: 'chrome', channel: 'stable' } }
 
     await cache.insertProjectPreferences(testProjectTitle, testPreferences)
     const preferences = await cache.__get('PROJECT_PREFERENCES')
@@ -125,21 +126,21 @@ describe('project preferences', () => {
 
   it('should insert multiple projects preferences into the cache', async () => {
     const testProjectTitle = 'launchpad'
-    const testPreferences = { testingType: 'e2e', browserPath: '/some/test/path' }
-    const anotherTestProjectTitle = 'launchpad'
-    const anotherTestPreferene = { testingType: 'e2e', browserPath: '/some/test/path' }
+    const testPreferences: Preferences = { testingType: 'e2e', lastBrowser: { name: 'chrome', channel: 'stable' } }
+    const anotherTestProjectTitle = 'design-system'
+    const anotherTestPreferences: Preferences = { testingType: 'component', lastBrowser: { name: 'firefox', channel: 'stable' } }
 
     await cache.insertProjectPreferences(testProjectTitle, testPreferences)
-    await cache.insertProjectPreferences(anotherTestProjectTitle, anotherTestPreferene)
+    await cache.insertProjectPreferences(anotherTestProjectTitle, anotherTestPreferences)
     const preferences = await cache.__get('PROJECT_PREFERENCES')
 
-    expect(preferences).toHaveProperty(testProjectTitle)
-    expect(preferences).toHaveProperty(anotherTestProjectTitle)
+    expect(preferences).toHaveProperty(testProjectTitle, testPreferences)
+    expect(preferences).toHaveProperty(anotherTestProjectTitle, anotherTestPreferences)
   })
 
   it('should clear the projects preferred preferences', async () => {
     const testProjectTitle = 'launchpad'
-    const testPreferences = { testingType: 'e2e', browserPath: '/some/test/path' }
+    const testPreferences: Preferences = { testingType: 'e2e', lastBrowser: { name: 'chrome', channel: 'stable' } }
 
     await cache.insertProjectPreferences(testProjectTitle, testPreferences)
     await cache.removeProjectPreferences(testProjectTitle)
@@ -182,7 +183,7 @@ describe('#removeUser', () => {
 describe('queues public methods', () => {
   it('is able to write both values', async () => {
     await Promise.all([
-      cache.setUser({ name: 'brian', authToken: 'auth-token-123' }),
+      cache.setUser({ name: 'brian', email: 'brian@example.com', authToken: 'auth-token-123' }),
       cache.insertProject('foo'),
     ])
 
@@ -191,6 +192,7 @@ describe('queues public methods', () => {
     expect(json).toStrictEqual({
       USER: {
         name: 'brian',
+        email: 'brian@example.com',
         authToken: 'auth-token-123',
       },
       PROJECTS: ['foo'],

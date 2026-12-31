@@ -7,7 +7,9 @@ export const InputAccumulator = ({ input }: { input: string }) => {
     setStore((prev) => [...prev, input])
   }, [input])
 
-  return (<ul>
-    {store.map((v) => <li key={v}>{v}</li>)}
-  </ul>)
+  return (
+    <ul>
+      {store.map((v) => <li key={v}>{v}</li>)}
+    </ul>
+  )
 }

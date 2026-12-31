@@ -3,8 +3,8 @@ import type { ChildProcess,
 import {
   exec,
   fork,
-  spawn,
 } from 'child_process'
+import { spawn } from 'cross-spawn'
 import { Transform } from 'node:stream'
 import type { TransformOptions } from 'node:stream'
 import util from 'util'
@@ -267,19 +267,16 @@ function streamHandler (cp: ChildProcess, config: StreamHandlerConfig) {
   return dfd.promise
 }
 
-const isWin = process.platform === 'win32'
-
 /**
- * Pretreat commands to make them compatible with windows
- * @param command
- * @returns
+ * On Windows, `vite` or `./node_modules/.bin/vite` runs its `vite.cmd` shim
+ * through `cmd.exe` with the arguments escaped, finding the shim through
+ * `PATHEXT` in `opts.cwd` or on `PATH`. Node refuses to spawn `.cmd` and `.bat`
+ * files without a shell. Other platforms get a plain `child_process.spawn()`.
  */
 export function universalSpawn (
   command: string,
   args: string[],
   opts?: any,
 ): ChildProcessWithoutNullStreams {
-  const uCommand = isWin ? `${(command).replace(/\//g, '\\')}.cmd` : command
-
-  return spawn(uCommand, args, opts)
+  return spawn(command, args, opts)
 }

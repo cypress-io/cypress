@@ -571,7 +571,7 @@ export const startServers = async (basePort: number) => {
   }
 
   servers.forEach(({ port, label }) => {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- shows in the terminal which test servers are up
     console.log('Express server listening on port', port, label)
   })
 }

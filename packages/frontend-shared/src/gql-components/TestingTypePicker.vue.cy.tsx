@@ -13,7 +13,7 @@ describe('TestingTypePicker', () => {
         }
       },
       render: (gql) => {
-        return <TestingTypePicker gql={gql} onPick={pick}/>
+        return <TestingTypePicker gql={gql} onPick={pick} />
       },
     })
 
@@ -40,7 +40,7 @@ describe('TestingTypePicker', () => {
         result.invokedFromCli = false
       },
       render: (gql) => {
-        return <TestingTypePicker gql={gql} onPick={cy.spy().as('pick')}/>
+        return <TestingTypePicker gql={gql} onPick={cy.spy().as('pick')} />
       },
     })
 

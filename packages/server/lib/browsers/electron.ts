@@ -87,6 +87,8 @@ const _getAutomation = async function (win, options: BrowserLaunchOpts, parent) 
 
   const automation = await CdpAutomation.create(pageCriClient.send, pageCriClient.on, pageCriClient.off, sendClose, parent, undefined, false, false, storageOrigins)
 
+  automation.browserAcceptsBeforeUnloadDialogs = true
+
   if (options.remoteAutScript) {
     await automation.addRemoteAutScript(options.remoteAutScript)
   }
@@ -161,9 +163,9 @@ const _getAutomation = async function (win, options: BrowserLaunchOpts, parent) 
 function _installExtensions (win: BrowserWindow, extensionPaths: string[], options) {
   Windows.removeAllExtensions(win)
 
-  return Promise.all(extensionPaths.map((extensionPath) => {
+  return Promise.all(extensionPaths.map(async (extensionPath) => {
     try {
-      return Windows.installExtension(win, extensionPath)
+      return await Windows.installExtension(win, extensionPath)
     } catch (error) {
       return options.onWarning(errors.get('EXTENSION_NOT_LOADED', 'Electron', extensionPath))
     }
@@ -714,7 +716,7 @@ export = {
       removeAllListeners () {
         return tryToCall(win, 'removeAllListeners')
       },
-    }) as BrowserInstance
+    })
 
     await utils.executeAfterBrowserLaunch(browser, {
       webSocketDebuggerUrl: browserCriClient!.getWebSocketDebuggerUrl(),

@@ -13,8 +13,10 @@ Each kind of snapshot below has its own update mechanism — using the wrong one
 
 - **`system-tests` `.js`** (`system-tests/__snapshots__/`, compared by
   `system-tests/lib/snapshot.ts`) — `SNAPSHOT_UPDATE=1 yarn test <name-fragment>`
-- **vitest `.snap`** (`cli`, `@packages/{config,launcher}`, `npm/webpack-dev-server`) —
-  `yarn test -u` in that workspace
+- **vitest `.snap`** (find them with `git ls-files '*.snap'`) — pass `-u` to the
+  workspace script that runs that spec: `yarn test -u` where `test` runs vitest, or the
+  suite's own script where there is no `test` (`@packages/server` has `test-unit` and
+  `test-integration`). The exceptions below don't follow this
 - **`scripts` vitest `.snap`** — `yarn test-scripts -u` from the repo root.
   `internal-scripts` has no `test` script
 - **`npm/webpack-preprocessor` `.snap`** — `yarn test-e2e -u`. Its `test` script is the

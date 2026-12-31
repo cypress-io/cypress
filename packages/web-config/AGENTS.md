@@ -8,10 +8,10 @@ This package centralizes web-related build configuration for the Cypress monorep
 
 **Gotchas / Notes**
 
-- This package has no `scripts` of its own and no tests; it is a pure configuration utility.
+- This package has no scripts besides `lint` and no tests of its own; it is a pure configuration utility.
 - It is installed implicitly via the top-level `yarn install`; there is no separate install step.
 - All significant Babel presets and webpack loaders are declared here as `devDependencies` so they are available to any package that extends the base config.
 
 **Integration Points**
 
-- Extended by `@packages/reporter` and `@packages/runner` in their respective `webpack.config.ts` files.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`; for what imports it, search the repo for `'@packages/web-config'` outside this package.

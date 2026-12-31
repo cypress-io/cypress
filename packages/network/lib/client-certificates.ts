@@ -3,6 +3,7 @@ import { URL } from 'url'
 import debugModule from 'debug'
 import minimatch from 'minimatch'
 import fs from 'fs-extra'
+import path from 'path'
 import { X509Certificate, createPrivateKey } from 'crypto'
 import tls from 'tls'
 
@@ -180,6 +181,8 @@ export class ClientCertificateStore {
 
 export const clientCertificateStoreSingleton = new ClientCertificateStore()
 
+let latestLoad = 0
+
 /**
  * Load and parse the client certificate configuration.  The structure and content of this
  * has already been validated; this function reads cert content from file and adds it to the
@@ -188,8 +191,8 @@ export const clientCertificateStoreSingleton = new ClientCertificateStore()
  */
 
 type Config = {
-  // not read here, but it keeps `Config` from being a weak type that no caller
-  // structurally matches — every caller passes a full Cypress config
+  // Relative certificate paths resolve against this, not the cwd, which can
+  // change while a load is waiting on its reads
   projectRoot: string
   // optional exactly where the public `ClientCertificate` type is: an entry supplies PEM
   // or PFX, not both, and the loader below guards each field
@@ -205,27 +208,29 @@ type Config = {
   }>
 }
 
-export function loadClientCertificateConfig (config: Config) {
-  const { clientCertificates } = config
+export async function loadClientCertificateConfig (config: Config) {
+  const { clientCertificates, projectRoot } = config
+  const load = ++latestLoad
 
   let index = 0
+  const loaded: UrlClientCertificates[] = []
+  // Rejects a URL listed twice while `index` still names the entry that repeats it
+  const staging = new ClientCertificateStore()
 
   try {
-    clientCertificateStoreSingleton.clear()
-
     // The basic validation of the certificate configuration has already been done by this point
     // within the 'isValidClientCertificatesSet' function within packages/config/src/validation.js
     if (clientCertificates) {
-      clientCertificates.forEach((item) => {
+      for (const item of clientCertificates) {
         debug(`loading client cert at index ${index}`)
 
         const urlClientCertificates = new UrlClientCertificates(item.url)
 
         if (item.ca) {
-          item.ca.forEach((ca: string) => {
+          for (const ca of item.ca) {
             if (ca) {
               debug(`loading CA cert from '${ca}'`)
-              const caRaw = loadBinaryFromFile(ca)
+              const caRaw = await loadBinaryFromFile(projectRoot, ca)
 
               try {
                 // construct to validate; throws on malformed PEM
@@ -237,14 +242,14 @@ export function loadClientCertificateConfig (config: Config) {
 
               urlClientCertificates.clientCertificates.ca.push(caRaw)
             }
-          })
+          }
         }
 
         if (!item.certs || item.certs.length === 0) {
           throw new Error('Either PEM or PFX must be supplied')
         }
 
-        item.certs.forEach((cert) => {
+        for (const cert of item.certs) {
           if (!cert || (!cert.cert && !cert.pfx)) {
             throw new Error('Either PEM or PFX must be supplied')
           }
@@ -259,7 +264,7 @@ export function loadClientCertificateConfig (config: Config) {
             )
 
             debug(`loading PEM cert from '${cert.cert}'`)
-            const pemRaw = loadBinaryFromFile(cert.cert)
+            const pemRaw = await loadBinaryFromFile(projectRoot, cert.cert)
 
             try {
               new X509Certificate(pemRaw)
@@ -273,11 +278,11 @@ export function loadClientCertificateConfig (config: Config) {
 
             if (cert.passphrase) {
               debug(`loading PEM passphrase from '${cert.passphrase}'`)
-              passphrase = loadTextFromFile(cert.passphrase)
+              passphrase = await loadTextFromFile(projectRoot, cert.passphrase)
             }
 
             debug(`loading PEM key from '${cert.key}'`)
-            const pemKeyRaw = loadBinaryFromFile(cert.key)
+            const pemKeyRaw = await loadBinaryFromFile(projectRoot, cert.key)
 
             try {
               createPrivateKey({ key: pemKeyRaw, passphrase })
@@ -320,11 +325,11 @@ export function loadClientCertificateConfig (config: Config) {
 
             if (cert.passphrase) {
               debug(`loading PFX passphrase from '${cert.passphrase}'`)
-              passphrase = loadTextFromFile(cert.passphrase)
+              passphrase = await loadTextFromFile(projectRoot, cert.passphrase)
             }
 
             debug(`loading PFX cert from '${cert.pfx}'`)
-            const pfxRaw = loadBinaryFromFile(cert.pfx)
+            const pfxRaw = await loadBinaryFromFile(projectRoot, cert.pfx)
 
             loadPfx(pfxRaw, passphrase)
 
@@ -336,20 +341,37 @@ export function loadClientCertificateConfig (config: Config) {
               `loaded client PFX certificate for url: ${urlClientCertificates.url}`,
             )
           }
-        })
+        }
 
-        clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates)
+        staging.addClientCertificatesForUrl(urlClientCertificates)
+        loaded.push(urlClientCertificates)
         index++
-      })
-
-      debug(
-        `loaded client certificates for ${clientCertificateStoreSingleton.getCertCount()} URL(s)`,
-      )
+      }
     }
+
+    // The reads above yield, so a later call can start before this one ends. Only
+    // the latest call changes the shared store, and only in one synchronous step,
+    // so readers never see it emptied mid-load or overwritten by an older config.
+    if (load !== latestLoad) {
+      debug('client certificate load superseded by a later load, leaving the store unchanged')
+
+      return
+    }
+
+    clientCertificateStoreSingleton.clear()
+    loaded.forEach((urlClientCertificates) => clientCertificateStoreSingleton.addClientCertificatesForUrl(urlClientCertificates))
+
+    debug(
+      `loaded client certificates for ${clientCertificateStoreSingleton.getCertCount()} URL(s)`,
+    )
   } catch (e: any) {
     debug(
       `Failed to load client certificate for clientCertificates[${index}]: ${e.message} ${e.stack}`,
     )
+
+    if (load === latestLoad) {
+      clientCertificateStoreSingleton.clear()
+    }
 
     throw new Error(
       `Failed to load client certificates for clientCertificates[${index}]: ${e.message}.  For more debug details run Cypress with DEBUG=cypress:server:client-certificates*`,
@@ -358,12 +380,12 @@ export function loadClientCertificateConfig (config: Config) {
   }
 }
 
-function loadBinaryFromFile (filepath: string): Buffer {
-  debug(`loadCertificateFile: ${filepath}`)
+function loadBinaryFromFile (projectRoot: string, filepath: string): Promise<Buffer> {
+  const resolved = path.resolve(projectRoot, filepath)
 
-  // TODO: update to async
-  // eslint-disable-next-line no-restricted-syntax
-  return fs.readFileSync(filepath)
+  debug(`loadCertificateFile: ${resolved}`)
+
+  return fs.promises.readFile(resolved)
 }
 
 function isEncryptedPemKey (pem: Buffer): boolean {
@@ -375,12 +397,12 @@ function isEncryptedPemKey (pem: Buffer): boolean {
     || /Proc-Type:\s*4,ENCRYPTED/i.test(text)
 }
 
-function loadTextFromFile (filepath: string): string {
-  debug(`loadPassphraseFile: ${filepath}`)
+function loadTextFromFile (projectRoot: string, filepath: string): Promise<string> {
+  const resolved = path.resolve(projectRoot, filepath)
 
-  // TODO: update to async
-  // eslint-disable-next-line no-restricted-syntax
-  return fs.readFileSync(filepath, 'utf8').toString()
+  debug(`loadPassphraseFile: ${resolved}`)
+
+  return fs.promises.readFile(resolved, 'utf8')
 }
 
 function loadPfx (pfx: Buffer, passphrase: string | undefined): void {

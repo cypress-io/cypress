@@ -31,16 +31,17 @@ is not covered; you already know it. Parent issue: cypress-io/cypress#34846.
   used them for real work.
 - Never weaken a test: no `.skip`, no dropped or loosened assertion, no `vitest -u` to make a
   snapshot agree. If a test cannot be made green, leave it failing and say why in the PR.
-- Do not touch `.circleci/`, `vitest.config.ts`, or `cloud/environment_spec.ts`. The last one
-  is named in four CI workflows and migrates in its own human PR.
+- Do not touch `.circleci/`, `vitest.config.ts`, or `test/unit/cloud/environment.spec.ts`. CI
+  runs the last one on its own by path (search `.circleci/src/pipeline/@pipeline.yml` for it),
+  so renaming or moving it breaks that job.
 - Specs never connect to a non-loopback address. Tests must pass on a sandboxed host.
 
 ## `spec_helper.js` is not ported. Inline what the file needs.
 
-`test/spec_helper.js` installs root hooks for the whole mocha process. A mocha spec depends
-on them even when it never imports `spec_helper`, because some other spec in the same run
-did. Under vitest each file is on its own, so read `spec_helper.js` and inline only the
-hooks this file actually relies on:
+The server's mocha `test/spec_helper.js` installed root hooks for the whole mocha process. A
+mocha spec depended on them even when it never imported `spec_helper`, because some other spec
+in the same run did. Under vitest each file is on its own, so inline only the hooks the file
+actually relies on. The file no longer exists; these are the hooks it installed:
 
 | Original behavior | Inline as |
 |---|---|
@@ -108,10 +109,6 @@ patches what `server-base.ts` sees. It keeps the real implementation unless you 
 
 ## Assertions that flip meaning
 
-**chai `deep.equal` is `toStrictEqual`, not `toEqual`.** `toEqual` ignores keys whose value is
-`undefined`, so an expected `{ envUrl: undefined }` also matches an object with no `envUrl` key,
-which chai rejects (`cloud/environment.spec.ts`).
-
 **sinon `calledWith` is a prefix match. vitest `toHaveBeenCalledWith` is exact-arity.**
 `client.send('Network.enable', opts, sessionId)` satisfies `calledWith('Network.enable')` but
 fails `toHaveBeenCalledWith('Network.enable')`. Worse, `not.toHaveBeenCalledWith('Fetch.disable')`
@@ -120,7 +117,8 @@ passes vacuously against a 3-argument call. Either assert the full argument list
 `callsFor` in `server-base.spec.ts`.
 
 **chai `deep.equal` / `eql` maps to `toStrictEqual`, not `toEqual`.** `toEqual` ignores keys whose
-value is `undefined`, which chai does not. `toStrictEqual` is stricter than chai mainly about
+value is `undefined`, so an expected `{ envUrl: undefined }` also matches an object with no
+`envUrl` key, which chai rejects (`cloud/environment.spec.ts`). `toStrictEqual` is stricter than chai mainly about
 prototypes: Node's header objects have a null prototype, so spread them into a plain object
 before asserting (`request.spec.ts`).
 
@@ -179,14 +177,12 @@ spec; it stays in the pool.
 ```bash
 yarn workspace @packages/server test-unit -- test/unit/<dir>/foo.spec.ts
 yarn workspace @packages/server test-integration -- test/integration/foo.spec.ts
-yarn workspace @packages/server test-unit          # from a real terminal
+yarn workspace @packages/server test-unit
 yarn lint --scope @packages/server
 yarn workspace @packages/server check-ts
 ```
 
-Run the converted spec at least twice. Run `test-unit` from a terminal, not with stdout piped
-to a file: `util/tty_spec` needs `process.stdout.getWindowSize`, which only exists on a TTY,
-and fails on develop too when piped. Count `it(` in the mocha original and in the vitest file;
+Run the converted spec at least twice. Count `it(` in the mocha original and in the vitest file;
 they must match (loops that generate tests expand at runtime, so compare the static count).
 
 ## Style

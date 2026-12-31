@@ -19,8 +19,8 @@ import type { NetStubbingState } from '@packages/net-stubbing'
 import { DriverInterceptRegistrationAdapter, netStubbingState } from '@packages/net-stubbing'
 import { get as fixtureGet } from './fixture'
 import { agent, clientCertificates, httpUtils, concatStream } from '@packages/network'
-import { DocumentDomainInjection, getPath, getRemoteRunnerOrigin, getSupportedAcceptEncoding, parseUrlIntoHostProtocolDomainTldPort, removeDefaultPort } from '@packages/network-tools'
-import type { NetworkProxy, BrowserPreRequest } from '@packages/proxy'
+import { DocumentDomainInjection, getPath, getRemoteRunnerOrigin, getSupportedAcceptEncoding, parseUrlIntoHostProtocolDomainTldPort, removeDefaultPort, RemoteStates } from '@packages/network-tools'
+import type { NetworkProxy, BrowserPreRequest, ResourceType, RequestCredentialLevel } from '@packages/proxy'
 import type { SocketCt } from './socket-ct'
 import * as errors from './errors'
 import { Request } from './request'
@@ -38,7 +38,6 @@ import { createCommonRoutes, isNetworkProxyResponse } from './routes'
 import { SESSIONS_ROUTE_PREFIX, TAP_GRAPHQL_ROUTE_PREFIX } from '@packages/cypress-sessions'
 import { cypressSessions } from './cypress-sessions'
 import type { FoundSpec, ProtocolManagerShape, TestingType, ExtraTargetDetach } from '@packages/types'
-import { RemoteStates } from '@packages/network-tools'
 import type { RemoteState } from '@packages/network-tools'
 import type { SerializableAutomationCookie } from './automation/cookie/jar'
 import { cookieJar } from './automation/cookie/jar'
@@ -57,7 +56,6 @@ import type Protocol from 'devtools-protocol'
 import type { ServiceWorkerClientEvent } from '@packages/proxy/lib/http/util/service-worker-manager'
 import type { Automation } from './automation'
 import type { AutomationCookie } from './automation/cookie/automation'
-import type { ResourceType, RequestCredentialLevel } from '@packages/proxy'
 import { stripCypressCookies } from '@packages/proxy'
 import { GracefulExit } from './util/graceful-exit'
 import { RequestEventFilter } from './util/request-event-filter'
@@ -167,7 +165,7 @@ export const _forceProxyMiddleware = function (clientRoute, namespace = '__cypre
 
 // Express's own final handler writes the stack into the response body.
 export const _errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
-  console.error(err?.stack || err) // eslint-disable-line no-console
+  console.error(err?.stack || err) // eslint-disable-line no-console -- logs the stack in the terminal, to keep it out of the response
 
   if (res.headersSent) {
     req.socket.destroy()
@@ -503,67 +501,68 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
 
     this._socket = new SocketCtor(config) as TSocket
 
-    clientCertificates.loadClientCertificateConfig(config)
+    // Bluebird rather than a native promise: callers chain Bluebird-only methods
+    // such as `.spread()` on the result.
+    return Bluebird.resolve(clientCertificates.loadClientCertificateConfig(config)).then(() => {
+      // Owned by the server for its whole lifetime: DriverInterceptRegistrationAdapter
+      // binds to this object at open and every network runtime must share it, or
+      // cy.intercept() stops matching.
+      this._netStubbingState = netStubbingState()
 
-    // Owned by the server for its whole lifetime: DriverInterceptRegistrationAdapter
-    // binds to this object at open and every network runtime must share it, or
-    // cy.intercept() stops matching.
-    this._netStubbingState = netStubbingState()
+      // The standing MITM proxy runtime is deliberately eager: constructing it costs
+      // little retained heap in this process plus one sweep interval disposed at
+      // close, and binds no port and opens no file descriptor. That buys a
+      // Firefox/WebKit launch — or a Chrome→Firefox switch in open mode — a proxy
+      // that is already built. The expensive part, the https/SNI proxy and its root
+      // CA, stays behind ensureHttpsProxy().
+      this.createNetworkProxy({
+        config,
+        remoteStates: this._remoteStates,
+        shouldCorrelatePreRequests,
+        getCurrentBrowser,
+      })
 
-    // The standing MITM proxy runtime is deliberately eager: constructing it costs
-    // ~6 KiB of retained heap in this process plus one sweep interval disposed at
-    // close, and binds no port and opens no file descriptor. That buys a
-    // Firefox/WebKit launch — or a Chrome→Firefox switch in open mode — a proxy
-    // that is already built. The expensive part, the https/SNI proxy and its root
-    // CA, stays behind ensureHttpsProxy().
-    this.createNetworkProxy({
-      config,
-      remoteStates: this._remoteStates,
-      shouldCorrelatePreRequests,
-      getCurrentBrowser,
+      this.createHosts(config.hosts)
+
+      const routeOptions: InitializeRoutes = {
+        config,
+        remoteStates: this._remoteStates,
+        socketAllowed: this.socketAllowed,
+        getRemoteRunnerOrigin: () => this._remoteRunnerOrigin(),
+        nodeProxy: this.nodeProxy,
+        // Lazy: the CDP Fetch runtime swaps NetworkProxy at each launch, so the
+        // routes must read whichever instance is current rather than capture one.
+        getNetworkProxy: () => this._networkProxy,
+        isBrowserNetworkMode: this.isBrowserNetworkMode,
+        onError,
+        getSpec,
+        testingType,
+        reportAutError: async (uncaught) => this._automation?.push('remote:uncaught:exception', uncaught),
+        reportBeforeLoad: async (url) => this._automation?.push('remote:window:before:load', { url }),
+        reportPageHookErrors: async (errors) => this._automation?.push('remote:page:hook:errors', { errors }),
+        // the browsers the experimental driver supports handle cookies in automation middleware, so nothing goes to an automation client
+        browserCookies: {
+          getCookies: async (filter) => {
+            return this._automation?.request('get:cookies', filter, () => {
+              throw new Error('get:cookies is not handled by automation middleware')
+            }) ?? []
+          },
+          setCookie: async (cookie) => {
+            return this._automation?.request('set:cookie', cookie, () => {
+              throw new Error('set:cookie is not handled by automation middleware')
+            })
+          },
+        },
+      }
+
+      this.getCurrentBrowser = getCurrentBrowser
+
+      this.setupCrossOriginRequestHandling()
+
+      app.use(createCommonRoutes(routeOptions))
+
+      return this.createServer(app, config, onWarning)
     })
-
-    this.createHosts(config.hosts)
-
-    const routeOptions: InitializeRoutes = {
-      config,
-      remoteStates: this._remoteStates,
-      socketAllowed: this.socketAllowed,
-      getRemoteRunnerOrigin: () => this._remoteRunnerOrigin(),
-      nodeProxy: this.nodeProxy,
-      // Lazy: the CDP Fetch runtime swaps NetworkProxy at each launch, so the
-      // routes must read whichever instance is current rather than capture one.
-      getNetworkProxy: () => this._networkProxy,
-      isBrowserNetworkMode: this.isBrowserNetworkMode,
-      onError,
-      getSpec,
-      testingType,
-      reportAutError: async (uncaught) => this._automation?.push('remote:uncaught:exception', uncaught),
-      reportBeforeLoad: async (url) => this._automation?.push('remote:window:before:load', { url }),
-      reportPageHookErrors: async (errors) => this._automation?.push('remote:page:hook:errors', { errors }),
-      // the browsers the experimental driver supports handle cookies in automation middleware, so nothing goes to an automation client
-      browserCookies: {
-        getCookies: async (filter) => {
-          return this._automation?.request('get:cookies', filter, () => {
-            throw new Error('get:cookies is not handled by automation middleware')
-          }) ?? []
-        },
-        setCookie: async (cookie) => {
-          return this._automation?.request('set:cookie', cookie, () => {
-            throw new Error('set:cookie is not handled by automation middleware')
-          })
-        },
-      },
-    }
-
-    this.getCurrentBrowser = getCurrentBrowser
-
-    this.setupCrossOriginRequestHandling()
-
-    app.use(createCommonRoutes(routeOptions))
-
-    // Preserve Bluebird-typed return value.
-    return Bluebird.resolve(this.createServer(app, config, onWarning))
   }
 
   isBrowserNetworkMode = (): boolean => {
@@ -1184,9 +1183,11 @@ export class ServerBase<TSocket extends SocketE2E | SocketCt> {
   }
 
   _close () {
-    // bail early we dont have a server or we're not
-    // currently listening
+    // open() builds the proxy runtime before it listens, so a failed open (for
+    // example a port already in use) still leaves one to dispose.
     if (!this._server || !this.isListening) {
+      this.disposeProxyRuntime()
+
       return Promise.resolve(true)
     }
 

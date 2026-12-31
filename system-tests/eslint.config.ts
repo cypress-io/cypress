@@ -99,12 +99,17 @@ export default [
       // compile (NG2003)
       '@typescript-eslint/consistent-type-imports': 'off',
       // these flag the way users write their apps rather than bugs
+      '@eslint-community/eslint-comments/require-description': 'off',
       '@typescript-eslint/ban-ts-comment': 'off',
+      'import-x/no-duplicates': 'off',
       'no-restricted-properties': 'off',
       'no-restricted-syntax': 'off',
       'prefer-const': 'off',
       'prefer-rest-params': 'off',
+      'unicorn/no-useless-spread': 'off',
+      'unicorn/throw-new-error': 'off',
       'vue/require-default-prop': 'off',
+      'cypress/no-and': 'off',
       // fixture specs produce the timings, videos, command logs and mid-wait
       // errors that system tests assert on, so their fixed waits are the
       // scenario under test

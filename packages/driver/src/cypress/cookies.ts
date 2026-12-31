@@ -35,7 +35,7 @@ export const $Cookies = (namespace, domain) => {
         args.push(cookie)
       }
 
-      // eslint-disable-next-line no-console
+      // eslint-disable-next-line no-console -- `Cypress.Cookies.debug()` prints to the browser console
       return console[m](...args)
     },
 

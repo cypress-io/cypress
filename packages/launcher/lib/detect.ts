@@ -71,7 +71,7 @@ function getHelper (platform?: NodeJS.Platform): PlatformHelper {
   const helper = helpers[platform || os.platform()]
 
   if (!helper) {
-    throw Error(`Could not find helper for ${platform}`)
+    throw new Error(`Could not find helper for ${platform}`)
   }
 
   return helper

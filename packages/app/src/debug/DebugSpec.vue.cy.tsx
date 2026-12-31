@@ -183,10 +183,11 @@ describe('<DebugSpec/> with multiple test results', () => {
   it('mounts correctly for single groups', () => {
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec}
+        <DebugSpec
+          spec={spec}
           testResults={testResultSingleGroup}
           groups={singleGroup}
-          testingType={'e2e'}
+          testingType="e2e"
           foundLocally={true}
           matchesCurrentTestingType={true}
         />
@@ -242,7 +243,7 @@ describe('<DebugSpec/> responsive UI', () => {
 
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec} testResults={testResultSingleGroup} groups={singleGroup} testingType={'component'} foundLocally={true} matchesCurrentTestingType={true}/>
+        <DebugSpec spec={spec} testResults={testResultSingleGroup} groups={singleGroup} testingType="component" foundLocally={true} matchesCurrentTestingType={true} />
       </div>
     ))
 
@@ -313,7 +314,7 @@ describe('<DebugSpec/> responsive UI', () => {
 
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec} testResults={testResult} groups={singleGroup} testingType={'e2e'} matchesCurrentTestingType={true} foundLocally={true}/>
+        <DebugSpec spec={spec} testResults={testResult} groups={singleGroup} testingType="e2e" matchesCurrentTestingType={true} foundLocally={true} />
       </div>
     ))
 
@@ -343,7 +344,7 @@ describe('testing groupings', () => {
 
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec} testResults={testResultMultipleGroups} groups={multipleGroups} foundLocally={true} testingType={'e2e'} matchesCurrentTestingType={true}/>
+        <DebugSpec spec={spec} testResults={testResultMultipleGroups} groups={multipleGroups} foundLocally={true} testingType="e2e" matchesCurrentTestingType={true} />
       </div>
     ))
 
@@ -450,7 +451,7 @@ describe('testing groupings', () => {
 
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec} testResults={tests} groups={repeatedValueGroups} foundLocally={true} testingType={'component'} matchesCurrentTestingType={true}/>
+        <DebugSpec spec={spec} testResults={tests} groups={repeatedValueGroups} foundLocally={true} testingType="component" matchesCurrentTestingType={true} />
       </div>
     ))
 
@@ -488,7 +489,7 @@ describe('Run Failures button', () => {
   it('is disabled if spec is not found locally', () => {
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec} testResults={testResultSingleGroup} groups={singleGroup} foundLocally={false} testingType={'e2e'} matchesCurrentTestingType={true}/>
+        <DebugSpec spec={spec} testResults={testResultSingleGroup} groups={singleGroup} foundLocally={false} testingType="e2e" matchesCurrentTestingType={true} />
       </div>
     ))
 
@@ -509,7 +510,7 @@ describe('Run Failures button', () => {
           testResults={testResultSingleGroup}
           groups={singleGroup}
           foundLocally={true}
-          testingType='e2e'
+          testingType="e2e"
           matchesCurrentTestingType={false}
           onSwitchTestingType={cy.spy().as('switchTestingType')}
         />
@@ -533,7 +534,7 @@ describe('Run Failures button', () => {
   it('is enabled if found locally and same testing type', () => {
     cy.mount(() => (
       <div class="p-[24px]">
-        <DebugSpec spec={spec} testResults={testResultSingleGroup} groups={singleGroup} foundLocally={true} testingType={'e2e'} matchesCurrentTestingType={true}/>
+        <DebugSpec spec={spec} testResults={testResultSingleGroup} groups={singleGroup} foundLocally={true} testingType="e2e" matchesCurrentTestingType={true} />
       </div>
     ))
 
@@ -559,16 +560,18 @@ describe('Open in IDE', () => {
     },
   }
 
-  const renderDebugSpec = ({ foundLocally } = { foundLocally: true }) => cy.mount(() =>
+  const renderDebugSpec = ({ foundLocally } = { foundLocally: true }) => cy.mount(() => (
     <div class="p-[24px]">
-      <DebugSpec spec={spec}
+      <DebugSpec
+        spec={spec}
         testResults={testResultSingleGroup}
         groups={singleGroup}
-        testingType={'e2e'}
+        testingType="e2e"
         foundLocally={foundLocally}
         matchesCurrentTestingType={true}
       />
-    </div>)
+    </div>
+  ))
 
   it('shows openInIDE if file is found locally', () => {
     renderDebugSpec()

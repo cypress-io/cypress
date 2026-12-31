@@ -17,22 +17,22 @@ import ExpandIcon from '@packages/frontend-shared/src/assets/icons/expand_x16.sv
 import StateIcon from '../lib/state-icon'
 
 const NoCommands = () => (
-  <ul className='hooks-container'>
-    <li className='no-commands'>
+  <ul className="hooks-container">
+    <li className="no-commands">
       No commands were issued in this test.
     </li>
   </ul>
 )
 
 const AttemptHeader = ({ index, state }: { index: number, state: TestState }) => (
-  <span className='attempt-tag'>
-    <StateIcon state={state} className="attempt-state" iconSize='8' />
-    <span className='attempt-tag-text'>
+  <span className="attempt-tag">
+    <StateIcon state={state} className="attempt-state" iconSize="8" />
+    <span className="attempt-tag-text">
       Attempt {index + 1}
     </span>
-    <span className='open-close-indicator'>
-      <CollapseIcon className='collapse-icon' />
-      <ExpandIcon className='expand-icon' />
+    <span className="open-close-indicator">
+      <CollapseIcon className="collapse-icon" />
+      <ExpandIcon className="expand-icon" />
     </span>
   </span>
 )
@@ -62,8 +62,8 @@ const Attempt: React.FC<AttemptProps> = observer(({ model, scrollIntoView }) => 
       <Collapsible
         header={<AttemptHeader index={model.id} state={model.state} />}
         hideExpander
-        headerClass='attempt-name'
-        contentClass='attempt-content'
+        headerClass="attempt-name"
+        contentClass="attempt-content"
         isOpen={model.isOpen}
         onOpenStateChangeRequested={(isOpen: boolean) => model.setIsOpen(isOpen)}
       >
@@ -71,11 +71,11 @@ const Attempt: React.FC<AttemptProps> = observer(({ model, scrollIntoView }) => 
           <Sessions model={model.sessions} />
           <Agents model={model} />
           <Routes model={model} />
-          <div className='runnable-commands-region'>
+          <div className="runnable-commands-region">
             {model.hasCommands ? <Hooks model={model} scrollIntoView={scrollIntoView} /> : <NoCommands />}
           </div>
           {model.state === 'failed' && (
-            <div className='attempt-error-region'>
+            <div className="attempt-error-region">
               <TestError {...model.error} />
             </div>
           )}
@@ -94,20 +94,23 @@ interface AttemptsProps {
 }
 
 const Attempts: React.FC<AttemptsProps> = observer(({ test, isSingleStudioTest, scrollIntoView }: AttemptsProps) => {
-  return (<ul className={cs('attempts', {
-    'has-multiple-attempts': test.hasMultipleAttempts,
-    'single-studio-test': Boolean(isSingleStudioTest),
-  })}>
-    {test.attempts.map((attempt) => {
-      return (
-        <Attempt
-          key={attempt.id}
-          scrollIntoView={scrollIntoView}
-          model={attempt}
-        />
-      )
+  return (
+    <ul className={cs('attempts', {
+      'has-multiple-attempts': test.hasMultipleAttempts,
+      'single-studio-test': Boolean(isSingleStudioTest),
     })}
-  </ul>)
+    >
+      {test.attempts.map((attempt) => {
+        return (
+          <Attempt
+            key={attempt.id}
+            scrollIntoView={scrollIntoView}
+            model={attempt}
+          />
+        )
+      })}
+    </ul>
+  )
 })
 
 Attempts.displayName = 'Attempts'

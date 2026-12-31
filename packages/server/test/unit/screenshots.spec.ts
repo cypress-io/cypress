@@ -610,12 +610,6 @@ describe('lib/screenshots', { timeout: 1000 }, () => {
       expect(jimpImage.crop).toHaveBeenCalledWith({ x: 0, y: 0, w: 10, h: 10 })
     })
 
-    it('crops to dimension size if less than the image size', () => {
-      screenshots.crop(jimpImage, dimensions())
-
-      expect(jimpImage.crop).toHaveBeenCalledWith({ x: 0, y: 0, w: 10, h: 10 })
-    })
-
     it('crops to one less than width if dimensions x is more than the image width', () => {
       screenshots.crop(jimpImage, dimensions({ x: 50 }))
 

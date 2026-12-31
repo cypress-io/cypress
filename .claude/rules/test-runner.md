@@ -8,8 +8,8 @@ paths:
 # Picking the right test command
 
 Read the package's own scripts before running anything — the runner is per package,
-and assuming vitest is wrong often enough to matter (several are on mocha, several run
-Cypress itself):
+and assuming vitest is wrong often enough to matter (`system-tests` runs its specs
+through mocha via `scripts/run.js`, and several suites run Cypress itself):
 
 ```bash
 node -e "console.log(require('./packages/server/package.json').scripts)"
@@ -22,13 +22,14 @@ yarn workspace @packages/server test-unit -- <path-to-spec>
 yarn workspace @packages/server test-unit -- -t "<pattern>"
 ```
 
-Name filters are runner-specific: vitest takes `-t`, mocha takes `--grep`.
+Name filters are runner-specific: vitest takes `-t`; `system-tests`' `scripts/run.js`
+forwards only `--fgrep` to mocha.
 
 ## Never use `yarn test --scope`
 
-The root `test` script already hardcodes ~20 `--scope` flags, and lerna **unions**
-scopes rather than narrowing them — so `yarn test --scope @packages/server` runs the
-entire default suite *plus* server. `yarn lint --scope` and `yarn check-ts --scope`
+The root `test` script in `package.json` already hardcodes its own `--scope` flags, and lerna **unions**
+scopes rather than narrowing them — so `yarn test --scope <pkg>` runs the
+entire default suite *plus* that package. `yarn lint --scope` and `yarn check-ts --scope`
 do narrow correctly; those root scripts carry no pre-set scope.
 
 ## Green runs that prove nothing

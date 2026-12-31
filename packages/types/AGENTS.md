@@ -18,7 +18,7 @@ yarn workspace @packages/types check-ts
 
 **Architecture**
 
-All source lives in `src/` as individual domain-scoped files:
+Key files in `src/`, one per domain:
 
 - `src/browser.ts` — Browser launch and info types
 - `src/config.ts` — Cypress configuration types
@@ -26,13 +26,13 @@ All source lives in `src/` as individual domain-scoped files:
 - `src/automation.ts` — Browser automation message types
 - `src/proxy.ts` — HTTP proxy-related types
 - `src/server.ts` — Server-side types
-- `src/driver.ts` — Driver protocol types
+- `src/driver.ts` — Driver run state, serialized test and command log types
 - `src/reporter.ts` — Reporter event types
-- `src/protocol.ts` — Protocol types for CDP/BiDi
+- `src/protocol.ts` — Test Replay capture protocol types (`ProtocolManagerShape`, `AppCaptureProtocolInterface`) and the CDP client they use
 - `src/auth.ts` — Authentication types
 - `src/git.ts` — Git info types
 - `src/keyboard-layout.ts` — US keyboard key definitions (`key`, `code`, `keyCode`, …), used by the driver keyboard (`packages/driver/src/cy/keyboard.ts`)
-- `src/index.ts` — Barrel re-export of all types
+- `src/index.ts` — Barrel re-export; files it leaves out, such as `host-modules.ts`, are imported by path
 
 **Gotchas / Notes**
 

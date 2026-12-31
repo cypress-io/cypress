@@ -5,7 +5,6 @@ import { convertBiDiCookieToCyCookie, convertCyCookieToBiDiCookie, convertSameSi
 import { bidiKeyPress } from '../automation/commands/key_press'
 import { AutomationNotImplemented } from '../automation/automation_not_implemented'
 
-import type Protocol from 'devtools-protocol'
 import type { Automation } from '../automation'
 import type { BrowserPreRequest, BrowserResponseReceived, ResourceType } from '@packages/proxy'
 import type { AutomationMiddleware, AutomationCommands, RemoteAutScriptConfig, RemoteNavigation } from '@packages/types'
@@ -22,7 +21,6 @@ import type {
   BrowsingContextNavigationInfo,
   BrowsingContextHistoryUpdatedParameters,
 } from 'webdriver/build/bidi/localTypes'
-import type { CyCookie as CyBaseCookie } from '../automation/cookie/util'
 import type { BidiCyCookie as CyCookie, StoragePartialCookie } from '../automation/cookie/converters/bidi'
 import { bidiGetUrl } from '../automation/commands/get_url'
 import { bidiReloadFrame } from '../automation/commands/reload_frame'
@@ -39,7 +37,6 @@ import { RemoteStubs, parseStubCall } from '../automation/commands/remote_stubs'
 import { getRemoteAutScript, callRemoteAut } from '../automation/commands/remote_aut_script'
 import { RemoteErrorReports } from '../automation/commands/remote_errors'
 import { AUT_FRAME_HEADER, getMetadataHeaderValue } from './constants'
-import type { StorageCookieFilter, StoragePartialCookie as BidiStoragePartialCookie } from 'webdriver/build/bidi/remoteTypes'
 
 const BIDI_DEBUG_NAMESPACE = 'cypress:server:browsers:bidi_automation'
 const BIDI_COOKIE_DEBUG_NAMESPACE = `${BIDI_DEBUG_NAMESPACE}:cookies`
@@ -134,6 +131,7 @@ export class BidiAutomation {
     'network.fetchError',
     'browsingContext.contextCreated',
     'browsingContext.contextDestroyed',
+    'browsingContext.userPromptOpened',
   ]
 
   static REMOTE_BIDI_EVENTS = [
@@ -163,6 +161,10 @@ export class BidiAutomation {
   private remoteErrors: RemoteErrorReports
   private evaluateInAut: (expression: string) => Promise<unknown>
   private autContextId: string | undefined = undefined
+  // each context's last document, by context id, so a prompt names the page that asked,
+  // even one requested before Cypress identified its context as the AUT's
+  private documentUrls = new Map<string, string>()
+  private answersAutDialogs = false
   private autNavigationId: string | null | undefined = undefined
   // set in firefox-utils when creating the webdriver session initially and in the 'reset:browser:tabs:for:next:spec' automation hook for subsequent tests when the top level context is recreated
   private topLevelContextId: string | undefined = undefined
@@ -260,6 +262,7 @@ export class BidiAutomation {
     this.webDriverClient.on('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.on('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
     this.webDriverClient.on('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.on('browsingContext.userPromptOpened', this.onBeforeUnloadPromptOpened)
     this.webDriverClient.on('script.message', this.onScriptMessage)
     this.webDriverClient.on('browsingContext.navigationStarted', this.onNavigationStarted)
     this.webDriverClient.on('browsingContext.load', this.onNavigationEnded)
@@ -326,9 +329,11 @@ export class BidiAutomation {
     }
   }
 
+  // prompt events are subscribed to for every run, for beforeunload prompts, so this
+  // waits for the experimental driver's script
   private onUserPromptOpened = async ({ context, type, message, handler }: BrowsingContextUserPromptOpenedParameters) => {
     // any other handler means Firefox answers the prompt itself
-    if (handler !== 'ignore') {
+    if (handler !== 'ignore' || !this.answersAutDialogs) {
       return
     }
 
@@ -389,6 +394,42 @@ export class BidiAutomation {
 
       return this.withinCloseExtraTabsTimeout(this.webDriverClient.browsingContextClose({ context }), `closing extra tab ${context}`)
     }))
+  }
+
+  // A page with sticky user activation can open a "Leave site?" dialog from a `beforeunload`
+  // handler. Nobody answers it during a run, so navigation would wait on it forever. Accept
+  // the dialog so the navigation goes ahead, as it would if the page had no handler.
+  // `handler` is what the session's prompt handler already does with it: Firefox accepts
+  // `beforeunload` prompts on its own unless that handler is `ignore`. The experimental
+  // driver answers every prompt itself.
+  private onBeforeUnloadPromptOpened = async (params: BrowsingContextUserPromptOpenedParameters) => {
+    // Firefox reports a prompt on the context of the frame that asked. One from the
+    // runner's own page or from another tab the app opened isn't the AUT's, and Firefox
+    // answers it, so it isn't logged, as in Chrome and Electron.
+    if (params.type !== 'beforeunload' || this.answersAutDialogs || params.context !== this.autContextId) {
+      return
+    }
+
+    debug('received beforeunload prompt %o', params)
+
+    // read now, since accepting lets the navigation go ahead and request the next page
+    const url = this.documentUrls.get(params.context) ?? ''
+
+    if (params.handler === 'ignore') {
+      try {
+        await this.webDriverClient.browsingContextHandleUserPrompt({ context: params.context, accept: true })
+      } catch (err) {
+        debug('failed to accept beforeunload prompt: %s', err?.message)
+
+        return
+      }
+    } else if (params.handler !== 'accept') {
+      return
+    }
+
+    await this.automation.push('beforeunload:dialog:accepted', { message: params.message, url }).catch((err) => {
+      debug('failed to report accepted beforeunload prompt: %s', err?.message)
+    })
   }
 
   setTopLevelContextId = (contextId?: string) => {
@@ -623,6 +664,7 @@ export class BidiAutomation {
       debug(`top level browsing context ${params.context} destroyed`)
       // if the top level context is destroyed, we can imply that the AUT context is destroyed along with it
       this.autContextId = undefined
+      this.documentUrls.clear()
       // Fail any requests still waiting on an AUT context: the tab they belong
       // to is gone, and the AUT of a subsequently created tab must not satisfy
       // them.
@@ -650,6 +692,8 @@ export class BidiAutomation {
 
       this.autContextId = undefined
     }
+
+    this.documentUrls.delete(params.context)
   }
 
   private onBeforeRequestSent = async (params: NetworkBeforeRequestSentParametersModified) => {
@@ -665,6 +709,12 @@ export class BidiAutomation {
 
     const resourceType = normalizeResourceType(params.request.initiatorType)
 
+    // A page's `beforeunload` runs before the next page is requested, so this is
+    // the page that asks to confirm leaving.
+    if (params.context && params.navigation !== null) {
+      this.documentUrls.set(params.context, url)
+    }
+
     const urlWithoutHash = url.includes('#') ? url.substring(0, url.indexOf('#')) : url
 
     const browserPreRequest: BrowserPreRequest = {
@@ -675,7 +725,7 @@ export class BidiAutomation {
       headers: parsedHeaders,
       resourceType,
       originalResourceType: params.request.initiatorType || params.request.destination,
-      initiator: params.initiator as Protocol.Network.Initiator,
+      initiator: params.initiator && { ...params.initiator, type: params.initiator.type ?? 'other' },
       // Since we are NOT using CDP, we set the values to 0 to indicate that we do not have this information.
       // This is important when determining pre-request timeout and removal behavior
       cdpRequestWillBeSentTimestamp: 0,
@@ -724,7 +774,7 @@ export class BidiAutomation {
         // if the continueRequest fails for any reason, we need to remove the prerequest from the automation client
         this.automation.onRemoveBrowserPreRequest?.(params.request.request)
         // happens if you kill the Cypress app in the middle of request interception. This error can be ignored
-        if (!(err as Error)?.message.includes('no such request')) {
+        if (!(err instanceof Error && err.message.includes('no such request'))) {
           throw err
         }
       }
@@ -838,7 +888,7 @@ export class BidiAutomation {
     // because of the above comment on the BiDi API, we get ALL cookies not filtering by domain
     // (name filter is safe to reduce the payload coming back)
     // and filter out all cookies that apply to the given domain, path, and name (which should already be done)
-    const filteredCookies = normalizedCookies.filter((cookie) => cookieMatches(cookie as CyBaseCookie, filter))
+    const filteredCookies = normalizedCookies.filter((cookie) => cookieMatches(cookie, filter))
 
     debugCookies(`filtered additional cookies based on domain, path, or name: %o`, filteredCookies)
 
@@ -871,7 +921,7 @@ export class BidiAutomation {
 
     // if it does, convert it to a BiDi cookie filter and delete the cookie
     await this.webDriverClient.storageDeleteCookies({
-      filter: buildBiDiClearCookieFilterFromCyCookie(cookieToBeCleared) as StorageCookieFilter,
+      filter: buildBiDiClearCookieFilterFromCyCookie(cookieToBeCleared),
     })
 
     return cookieToBeCleared
@@ -885,6 +935,7 @@ export class BidiAutomation {
     this.webDriverClient.off('browsingContext.contextCreated', this.onBrowsingContextCreated)
     this.webDriverClient.off('browsingContext.contextDestroyed', this.onBrowsingContextDestroyed)
     this.webDriverClient.off('browsingContext.userPromptOpened', this.onUserPromptOpened)
+    this.webDriverClient.off('browsingContext.userPromptOpened', this.onBeforeUnloadPromptOpened)
     this.webDriverClient.off('script.message', this.onScriptMessage)
     this.webDriverClient.off('browsingContext.navigationStarted', this.onNavigationStarted)
     this.webDriverClient.off('browsingContext.load', this.onNavigationEnded)
@@ -897,6 +948,7 @@ export class BidiAutomation {
 
   // not tied to a context, so it covers every tab of the session
   async addRemoteAutScript (config: RemoteAutScriptConfig) {
+    this.answersAutDialogs = true
     await this.webDriverClient.sessionSubscribe({ events: BidiAutomation.REMOTE_BIDI_EVENTS })
     await Promise.all(BidiAutomation.REMOTE_BIDI_NAVIGATION_EVENTS.map(async (event) => {
       try {
@@ -938,7 +990,7 @@ export class BidiAutomation {
         {
           debugCookies(`set:cookie %o`, data)
           await this.webDriverClient.storageSetCookie({
-            cookie: convertCyCookieToBiDiCookie(data) as BidiStoragePartialCookie,
+            cookie: convertCyCookieToBiDiCookie(data),
           })
 
           const cookies = await this.getAllCookiesMatchingFilter(data)
@@ -950,7 +1002,7 @@ export class BidiAutomation {
           debugCookies(`add:cookies %o`, data)
           await Promise.all(data.map((cookie) => {
             return this.webDriverClient.storageSetCookie({
-              cookie: convertCyCookieToBiDiCookie(cookie) as BidiStoragePartialCookie,
+              cookie: convertCyCookieToBiDiCookie(cookie),
             })
           }))
 
@@ -963,7 +1015,7 @@ export class BidiAutomation {
 
           await Promise.all(data.map((cookie) => {
             return this.webDriverClient.storageSetCookie({
-              cookie: convertCyCookieToBiDiCookie(cookie) as BidiStoragePartialCookie,
+              cookie: convertCyCookieToBiDiCookie(cookie),
             })
           }))
 

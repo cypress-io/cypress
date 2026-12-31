@@ -72,7 +72,8 @@ describe('<SpecHeaderCloudDataTooltip />', () => {
               mode={mode as any}
               onShowLoginConnect={showLoginConnectSpy}
             />
-          </div>)
+          </div>
+        )
       },
     })
   }

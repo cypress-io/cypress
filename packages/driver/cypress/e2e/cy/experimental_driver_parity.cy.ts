@@ -1,5 +1,6 @@
 // Commands that behave as the legacy driver's do against a cross-origin AUT, run with the experimental driver
 const AUDIT_PAGE = 'http://www.foobar.com:3500/fixtures/experimental-driver-audit.html'
+const ROLES_PAGE = 'http://www.foobar.com:3500/fixtures/a11y/roles.html'
 const SHADOW_DOM_PAGE = 'http://www.foobar.com:3500/fixtures/shadow-dom.html'
 
 const expectStatus = (text: string) => cy.get('#status').should('have.text', text)
@@ -79,6 +80,22 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
     })
   })
 
+  describe('cy.getByRole() with an svg', () => {
+    beforeEach(() => {
+      cy.visit(ROLES_PAGE)
+    })
+
+    it('counts an svg with role="img" as native', () => {
+      cy.getByRole('img', { name: 'Search' }).should('have.id', 'svg-title')
+    })
+
+    it('suggests role="img" when an svg without a role has the name', () => {
+      expectFailure(() => cy.getByRole('img', { name: 'Settings', timeout: 100 }), (message) => {
+        expect(message).to.include('An `<svg>` is named "Settings"')
+      })
+    })
+  })
+
   describe('cy.getByText() failure', () => {
     beforeEach(() => {
       cy.visit(AUDIT_PAGE)
@@ -129,6 +146,36 @@ describe('experimental driver: parity with the legacy driver', { retries: 0, def
     it('names its scope when it should not exist', () => {
       expectFailure(() => cy.get('#form').getByText('Submit', { timeout: 100 }).should('not.exist'), (message) => {
         expect(message).to.include('Expected not to find an element with the text "Submit" within the element: <form#form>, but continuously found it.')
+      })
+    })
+  })
+
+  describe('cy.getByLabelText() failure', () => {
+    beforeEach(() => {
+      cy.visit(AUDIT_PAGE)
+    })
+
+    it('says what label it looked for', () => {
+      expectFailure(() => cy.getByLabelText('Email', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the label "Email", but never did.')
+      })
+    })
+
+    it('names its scope', () => {
+      expectFailure(() => cy.get('#list').getByLabelText('Full name', { timeout: 100 }), (message) => {
+        expect(message).to.include('Expected to find an element with the label "Full name" within the element: <ul#list>, but never did.')
+      })
+    })
+
+    it('says when the label points at an element that can\'t be labelled', () => {
+      expectFailure(() => cy.getByLabelText('Fruit list', { timeout: 100 }), (message) => {
+        expect(message).to.include('A label with this text was found, but its `for` attribute points at a `<ul>`')
+      })
+    })
+
+    it('says what label it found when it should not exist', () => {
+      expectFailure(() => cy.getByLabelText('Full name', { timeout: 100 }).should('not.exist'), (message) => {
+        expect(message).to.include('Expected not to find an element with the label "Full name", but continuously found it.')
       })
     })
   })

@@ -326,6 +326,52 @@ describe('src/cy/commands/traversals', () => {
     })
   })
 
+  describe('*Until(element, filter, options)', () => {
+    const untilCases = [
+      { name: 'nextUntil', subject: '#list li:first', stop: '#list li:last', filter: '.item' },
+      { name: 'prevUntil', subject: '#list li:last', stop: '#list li:first', filter: '.item' },
+      { name: 'parentsUntil', subject: '#list li:first', stop: 'body', filter: '#list' },
+    ]
+
+    const stopKinds = [
+      { kind: 'a DOM element', toStop: ($stop: JQuery) => $stop[0] },
+      { kind: 'a jQuery object', toStop: ($stop: JQuery) => $stop },
+    ]
+
+    untilCases.forEach(({ name, subject, stop, filter }) => {
+      stopKinds.forEach(({ kind, toStop }) => {
+        describe(`${name} with ${kind} as the stopping point`, () => {
+          it('honors options.timeout', (done) => {
+            cy.on('fail', (err) => {
+              expect(err.message).to.include('Timed out retrying after 300ms')
+
+              done()
+            })
+
+            cy.get(stop).then(($stop) => {
+              cy.get(subject)[name](toStop($stop), '.no-class-like-this-exists', { timeout: 300 })
+            })
+          })
+
+          it('honors options.log', () => {
+            const names: string[] = []
+
+            cy.on('log:added', (attrs) => {
+              names.push(attrs.name)
+            })
+
+            cy.get(stop).then(($stop) => {
+              cy.get(subject)[name](toStop($stop), filter, { log: false }).then(($el) => {
+                expect($el).to.have.length.greaterThan(0)
+                expect(names).not.to.include(name)
+              })
+            })
+          })
+        })
+      })
+    })
+  })
+
   describe('errors', {
     defaultCommandTimeout: 100,
   }, () => {

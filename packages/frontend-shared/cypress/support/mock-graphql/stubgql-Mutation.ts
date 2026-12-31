@@ -77,7 +77,7 @@ export const stubMutation: MaybeResolver<Mutation> = {
   },
   generateSpecFromSource (source, args, ctx) {
     if (!ctx.currentProject) {
-      throw Error('Cannot set currentSpec without active project')
+      throw new Error('Cannot set currentSpec without active project')
     }
 
     return {

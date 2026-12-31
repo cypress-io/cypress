@@ -1,7 +1,7 @@
 import type { CyPromptCloudApi } from '@packages/types/src/cy-prompt/cy-prompt-server-types'
 import Debug from 'debug'
 import { stripPath } from '../../strip_path'
-import { stackWithCause } from '../../error_with_cause'
+import { codeAndErrno, stackWithCause } from '../../error_with_cause'
 import { isReportingDisabled } from '../../reporting_disabled'
 const debug = Debug('cypress:server:cloud:api:cy-prompt:report_cy_prompt_error')
 
@@ -54,7 +54,7 @@ export function reportCyPromptError ({
     process.env.NODE_ENV === 'development' ||
     process.env.CYPRESS_INTERNAL_E2E_TESTING_SELF
   ) {
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- see above
     console.error(`Error in ${cyPromptMethod}:`, errorToReport)
 
     return
@@ -88,8 +88,7 @@ export function reportCyPromptError ({
         name: stripPath(errorObject.name ?? `Unknown name`),
         stack: stripPath(stackWithCause(errorObject)),
         message: stripPath(errorObject.message ?? `Unknown message`),
-        code: 'code' in errorObject ? errorObject.code as string : undefined,
-        errno: 'errno' in errorObject ? errorObject.errno as number : undefined,
+        ...codeAndErrno(errorObject),
         cyPromptMethod,
         cyPromptMethodArgs: cyPromptMethodArgsString ? stripPath(cyPromptMethodArgsString) : undefined,
       }],

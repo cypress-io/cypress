@@ -1042,6 +1042,32 @@ cy
   cy.getByText('save', options)
 }
 
+// CypressGetByLabelTextTests
+{
+  cy.getByLabelText('Email') // $ExpectType Chainable<JQuery<HTMLElement>>
+  cy.getByLabelText<HTMLInputElement>('Email') // $ExpectType Chainable<JQuery<HTMLInputElement>>
+  cy.getByLabelText(/email/i)
+  cy.getByLabelText(42)
+  cy.getByLabelText((text, element) => {
+    text // $ExpectType string
+    element // $ExpectType Element | null
+
+    return text.startsWith('Email')
+  })
+
+  cy.getByLabelText('email', { exact: false, log: false, timeout: 100, includeShadowDom: true })
+  cy.get('form').getByLabelText('Email').type('ada@example.com')
+  cy.getByLabelText() // $ExpectError
+  cy.getByLabelText({}) // $ExpectError
+  cy.getByLabelText('Email', { exact: 'no' }) // $ExpectError
+  cy.getByLabelText('Email', { selector: 'input' }) // $ExpectError
+  cy.getByLabelText('Email', { normalizer: (text: string) => text }) // $ExpectError
+
+  const options: Partial<Cypress.GetByLabelTextOptions> = { exact: false }
+
+  cy.getByLabelText('bio', options)
+}
+
 // https://github.com/cypress-io/cypress/pull/5574
 // CypressLocationTests
 {
@@ -1715,4 +1741,15 @@ cy
   globalThis.cy // $ExpectType cy & CyEventEmitter
   globalThis.expect // $ExpectType ExpectStatic
   globalThis.assert // $ExpectType AssertStatic
+}
+
+// CypressViewportTests
+{
+  cy.viewport('macbook-15', { log: false }) // $ExpectType Chainable<null>
+  cy.viewport('macbook-15')
+  cy.viewport('macbook-15', 'portrait')
+  cy.viewport('macbook-15', 'landscape', { log: false })
+  cy.viewport(550, 750, { log: false })
+  // @ts-expect-error -- 'sideways' is not a ViewportOrientation
+  cy.viewport('macbook-15', 'sideways')
 }

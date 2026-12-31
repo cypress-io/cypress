@@ -1090,7 +1090,6 @@ describe('src/cy/commands/window', () => {
           this.hiddenLog = log
         })
 
-        // @ts-expect-error - the types require an orientation before options, but the driver also accepts options in its place
         cy.viewport('macbook-15', { log: false }).then(function () {
           const { lastLog, hiddenLog } = this
 

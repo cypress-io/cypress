@@ -38,7 +38,7 @@ describe('<SpecPatterns />', () => {
         res.currentTestingType = 'component'
         res.specs = res.specs.slice(0, 50) || []
       },
-      render: (gql) => <div class="p-[16px]"><SpecPatterns gql={gql} variant='info' /></div>,
+      render: (gql) => <div class="p-[16px]"><SpecPatterns gql={gql} variant="info" /></div>,
     })
 
     cy.get('[data-cy="spec-pattern"]').contains('**/*.cy.{js,jsx,ts,tsx}')
@@ -55,7 +55,7 @@ describe('<SpecPatterns />', () => {
         res.currentTestingType = 'component'
         res.specs = []
       },
-      render: (gql) => <div class="p-[16px]"><SpecPatterns gql={gql}/></div>,
+      render: (gql) => <div class="p-[16px]"><SpecPatterns gql={gql} /></div>,
     })
 
     cy.get('[data-cy="file-match-indicator"]').contains('No matches')
@@ -71,7 +71,7 @@ describe('<SpecPatterns />', () => {
         res.currentTestingType = 'component'
         res.specs = res.specs.slice(0, 1) || []
       },
-      render: (gql) => <div class="p-[16px]"><SpecPatterns gql={gql}/></div>,
+      render: (gql) => <div class="p-[16px]"><SpecPatterns gql={gql} /></div>,
     })
 
     cy.get('[data-cy="file-match-indicator"]').contains('1 match')

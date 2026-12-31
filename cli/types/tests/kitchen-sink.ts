@@ -30,6 +30,10 @@ cy.visit('https://www.acme.com/', {
 Cypress.spec.name // $ExpectType string
 Cypress.spec.relative // $ExpectType string
 Cypress.spec.absolute // $ExpectType string
+Cypress.spec.fileName // $ExpectType string | undefined
+Cypress.spec.specFileExtension // $ExpectType string | undefined
+Cypress.spec.relativeToCommonRoot // $ExpectType string | undefined
+Cypress.spec.id // $ExpectType string | undefined
 
 Cypress.browser // $ExpectType Browser
 
@@ -157,6 +161,12 @@ cy.clearLocalStorage()
 cy.clearLocalStorage('todos')
 cy.clearLocalStorage('todos', { log: false })
 cy.clearLocalStorage({ log: false })
+cy.clearLocalStorage(/app-/)
+cy.clearLocalStorage(/app-/, { log: false }) // $ExpectType Chainable<Storage>
+// $ExpectError
+cy.clearLocalStorage(42)
+// $ExpectError
+cy.clearLocalStorage(42, { log: false })
 
 // BlobTests
 {

@@ -5,9 +5,13 @@ import Debug from 'debug'
 
 const debug = Debug('cypress:util:crash_handling')
 
+interface FatalError extends Error {
+  codeFrame?: ReporterTestError['codeFrame']
+}
+
 /** Matches attempt `error` shape from `reporter.js` `normalizeTest` for Cypress Cloud. */
-export const fatalErrorToAttemptError = (error: Error): ReporterTestError => {
-  const codeFrame = (error as { codeFrame?: ReporterTestError['codeFrame'] }).codeFrame
+export const fatalErrorToAttemptError = (error: FatalError): ReporterTestError => {
+  const { codeFrame } = error
   const stackLines = error.stack ? stackUtils.stackWithoutMessage(error.stack) : undefined
 
   return {
@@ -31,7 +35,7 @@ const parseReporterTimestamp = (value?: Date | string): number | undefined => {
 }
 
 export const patchRunResultsAfterCrash = (
-  error: Error,
+  error: FatalError,
   reporterResults: ReporterResults,
   mostRecentRunnable: { id?: string } | undefined,
 ): ReporterResults => {
@@ -85,7 +89,7 @@ export const patchRunResultsAfterCrash = (
   }
 }
 
-const defaultStats = (error: Error): BaseReporterResults => {
+export const defaultStats = (error: Error): BaseReporterResults => {
   return {
     error: stripAnsi(error.message),
     stats: {
@@ -103,7 +107,7 @@ const defaultStats = (error: Error): BaseReporterResults => {
 }
 
 export class EarlyExitTerminator {
-  private terminator: PromiseWithResolvers<BaseReporterResults>
+  private terminator: PromiseWithResolvers<BaseReporterResults | ReporterResults>
 
   private pendingRunnable: any
   private intermediateStats: ReporterResults | undefined
@@ -111,7 +115,7 @@ export class EarlyExitTerminator {
   exitErrorType: string | undefined
 
   constructor () {
-    this.terminator = Promise.withResolvers<BaseReporterResults>()
+    this.terminator = Promise.withResolvers<BaseReporterResults | ReporterResults>()
   }
 
   waitForEarlyExit (project: ProjectBase) {
@@ -139,7 +143,7 @@ export class EarlyExitTerminator {
 
     this.exitErrorType = error.type
 
-    // eslint-disable-next-line no-console
+    // eslint-disable-next-line no-console -- a blank line before the error in the terminal
     console.log('')
     log(error)
 
@@ -147,6 +151,6 @@ export class EarlyExitTerminator {
       patchRunResultsAfterCrash(error, this.intermediateStats, this.pendingRunnable) :
       defaultStats(error)
 
-    this.terminator.resolve(runResults as BaseReporterResults)
+    this.terminator.resolve(runResults)
   }
 }

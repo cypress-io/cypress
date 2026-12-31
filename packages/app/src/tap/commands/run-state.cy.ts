@@ -60,7 +60,11 @@ describe('tap/commands/run-state', () => {
   }
   const stubNoRunner = () => cy.stub(tapManagerDataSource, 'getRunner').returns(undefined)
   const stubActiveSpec = (relative: string | undefined) => cy.stub(tapManagerDataSource, 'getActiveSpecRelative').returns(relative)
-  const stubScriptError = (error: string) => cy.stub(tapManagerDataSource, 'getScriptError').returns(error)
+  const FAILED_AT = '2026-12-10T15:30:02.418Z'
+  const stubScriptError = (error: string) => {
+    cy.stub(tapManagerDataSource, 'getScriptError').returns(error)
+    cy.stub(tapManagerDataSource, 'getScriptErrorTime').returns(FAILED_AT)
+  }
 
   beforeEach(() => {
     window.__RUN_MODE_SPECS__ = RUN_MODE_SPECS
@@ -109,7 +113,7 @@ describe('tap/commands/run-state', () => {
     })
   })
 
-  it('reports a spec that failed to build as failed, carrying the failure instead of counts', async () => {
+  it('reports a spec that failed to build as failed, carrying the failure instead of counts, named by when it failed', async () => {
     // The runner is settled and empty — the shape a passing run of nothing has.
     stubRunner(runnerFacade({}, () => true))
     stubActiveSpec('cypress/e2e/login.cy.ts')
@@ -122,7 +126,8 @@ describe('tap/commands/run-state', () => {
         spec: 'cypress/e2e/login.cy.ts',
         totalSpecs: 2,
         state: 'failed',
-        startedAt: STARTED_AT,
+        // Not the start time of the runner still on the page, which belongs to an earlier run
+        startedAt: FAILED_AT,
         // No results to read as a clean sweep, and the compiler's own stack is
         // dropped — what identifies the failure is kept.
         error: 'Error: Webpack Compilation Error\nSyntaxError: Unexpected token (4:2)',
@@ -139,7 +144,7 @@ describe('tap/commands/run-state', () => {
 
     // Terminal, not loading: this spec is never going to start.
     expect(await manager.exec('run-state')).to.deep.eq({
-      result: { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 2, state: 'failed', startedAt: null, error: 'Error: Webpack Compilation Error' },
+      result: { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 2, state: 'failed', startedAt: FAILED_AT, error: 'Error: Webpack Compilation Error' },
     })
   })
 

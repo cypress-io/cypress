@@ -496,8 +496,7 @@ interface WaitOptions {
 
 declare global {
   namespace Cypress {
-    // TODO: Why is Subject unused?
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- a merged declaration must repeat the original's type parameters
     interface Chainable<Subject = any> {
       /**
        * Use `cy.intercept()` to stub and intercept HTTP requests and responses.

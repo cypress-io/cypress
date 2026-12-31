@@ -19,7 +19,7 @@
     "check-ts": "tsc --noEmit && yarn -s tslint",
     "clean": "rimraf --glob \"./{src,test,graphql}/**/*.js\"",
     "clean-deps": "rimraf node_modules",
-    "lint": "eslint",
+    "lint": "eslint --cache --cache-strategy content",
     "nexus-build": "ts-node ./scripts/nexus-build.ts",
     "test": "yarn test-unit",
     "test-debug": "vitest --inspect-brk --no-file-parallelism --test-timeout=0",
@@ -114,7 +114,7 @@
     "@types/server-destroy": "^1.0.4",
     "@types/stringify-object": "^3.0.0",
     "@urql/introspection": "^0.3.3",
-    "eslint": "^10.14.0",
+    "eslint": "^10.17.0",
     "jiti": "^2.4.2",
     "tslint": "^6.1.3",
     "vitest": "^3.2.4"

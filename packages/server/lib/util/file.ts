@@ -21,7 +21,7 @@ const UNPAIRED_SURROGATE = /\p{Cs}/u
 
 function getUid () {
   try {
-    // eslint-disable-next-line no-restricted-properties
+    // eslint-disable-next-line no-restricted-properties -- the catch below covers `process.geteuid()` throwing
     return process.geteuid?.() ?? 1
   } catch (err) {
     // process.geteuid() can fail, return a constant
@@ -109,16 +109,16 @@ export class File {
     })
   }
 
-  get (...args) {
+  get (key?: string, defaultValue?: unknown) {
     debugVerbose('get values from %s', this.path)
 
-    return this._get(false, ...(args as [string, any]))
+    return this._get(false, key, defaultValue)
   }
 
-  set (...args) {
+  set (key: string | object, value?: unknown) {
     debugVerbose('set values in %s', this.path)
 
-    return this._set(false, ...(args as [string, any]))
+    return this._set(false, key, value)
   }
 
   remove () {

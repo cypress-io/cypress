@@ -23,7 +23,7 @@ const spec = (name: string): Cypress.Spec => {
   }
 }
 
-const createPlugin = (files: Cypress.Spec[]) => {
+const createPlugin = (files: Cypress.Spec[], { watching }: { watching?: { invalidate: () => void } } = {}) => {
   const devServerEvents = new EventEmitter()
   let beforeCompile!: (params: object, callback: () => void) => Promise<void>
   let onCompilation!: (compilation: object) => void
@@ -43,6 +43,7 @@ const createPlugin = (files: Cypress.Spec[]) => {
   })
 
   plugin.apply({
+    watching,
     hooks: {
       beforeCompile: { tapAsync: (_name: string, cb: typeof beforeCompile) => beforeCompile = cb },
       compilation: { tap: (_name: string, cb: typeof onCompilation) => onCompilation = cb },
@@ -51,7 +52,7 @@ const createPlugin = (files: Cypress.Spec[]) => {
   })
 
   // beforeCompile skips filtering until webpack has created its first compilation
-  onCompilation({ inputFileSystem: { utimesSync: vi.fn() } })
+  onCompilation({})
 
   return {
     devServerEvents,
@@ -113,5 +114,17 @@ describe('CypressCTWebpackPlugin beforeCompile', () => {
 
       expect(loadedFiles()).toEqual([newSpec])
     })
+  })
+})
+
+describe('CypressCTWebpackPlugin spec changes', () => {
+  it('marks the watched build out of date before the spec change event returns', () => {
+    const watching = { invalidate: vi.fn() }
+    const { devServerEvents, loadedFiles } = createPlugin([spec('Old.cy.js')], { watching })
+
+    devServerEvents.emit('dev-server:specs:changed', { specs: [spec('New.cy.js')], options: { neededForJustInTimeCompile: true } })
+
+    expect(watching.invalidate).toHaveBeenCalledOnce()
+    expect(loadedFiles()).toEqual([spec('New.cy.js')])
   })
 })

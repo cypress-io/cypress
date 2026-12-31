@@ -9,6 +9,7 @@ import type { NetworkBeforeRequestSentParametersModified } from '../../../lib/br
 import type { Automation } from '../../../lib/automation'
 import type { NetworkFetchErrorParameters, NetworkResponseCompletedParameters, NetworkResponseStartedParameters } from 'webdriver/build/bidi/localTypes'
 import { AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
+import type { OnRequestEvent } from '@packages/types'
 import { getMetadataHeaderValue } from '../../../lib/browsers/constants'
 
 vi.mock('../../../lib/automation/commands/remote_aut_script', async (importOriginal) => {
@@ -55,6 +56,26 @@ const routedStub = () => {
       routes.push({ matches, respond })
     },
   })
+}
+
+// `automationMiddleware` is typed as the shared interface, where every hook is optional and nullable
+const onRequest = (bidiAutomation: BidiAutomation): OnRequestEvent => {
+  const { onRequest } = bidiAutomation.automationMiddleware
+
+  if (!onRequest) {
+    throw new Error('BidiAutomation has no onRequest middleware')
+  }
+
+  return onRequest
+}
+
+// Firefox 149 sends `tlsEnd`, which webdriver's `NetworkFetchTimingInfo` leaves
+// out, so these captures sit outside the request literals, where the
+// excess-property check would reject it.
+const firefoxTimings = {
+  beforeRequestSent: { timeOrigin: 0, requestTime: 1797820606324.957, redirectStart: 0, redirectEnd: 0, fetchStart: 0, dnsStart: 0, dnsEnd: 0, connectStart: 0, connectEnd: 0, tlsStart: 0, tlsEnd: 0, requestStart: 0, responseStart: 0, responseEnd: 0 },
+  responseCompleted: { timeOrigin: 0, requestTime: 1797820606194.604, redirectStart: 0, redirectEnd: 0, fetchStart: 1797820606212.563, dnsStart: 1797820606212.563, dnsEnd: 1797820606212.635, connectStart: 1797820606212.762, connectEnd: 1797820606214.662, tlsStart: 0, tlsEnd: 1797820606214.662, requestStart: 1797820606221.027, responseStart: 1797820606223.35, responseEnd: 1797820606223.535 },
+  fetchError: { timeOrigin: 0, requestTime: 1797820621771.948, redirectStart: 0, redirectEnd: 0, fetchStart: 1797820621776.066, dnsStart: 1797820621776.066, dnsEnd: 1797820621776.094, connectStart: 1797820621776.129, connectEnd: 0, tlsStart: 0, tlsEnd: 0, requestStart: 0, responseStart: 0, responseEnd: 0 },
 }
 
 describe('lib/browsers/bidi_automation', () => {
@@ -132,6 +153,8 @@ describe('lib/browsers/bidi_automation', () => {
         bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
         // @ts-expect-error - autContextId is private
         bidiAutomationInstance.autContextId = 'aut'
+        // @ts-expect-error - answersAutDialogs is private, and set by addRemoteAutScript
+        bidiAutomationInstance.answersAutDialogs = true
       })
 
       it('answers a prompt Firefox left for it, then reports it', async () => {
@@ -142,6 +165,15 @@ describe('lib/browsers/bidi_automation', () => {
 
         expect(mockWebdriverClient.browsingContextHandleUserPrompt).toHaveBeenCalledExactlyOnceWith({ context: 'top', accept: true })
         expect(mockAutomationClient.push).toHaveBeenCalledExactlyOnceWith('remote:dialog', { type: 'alert', message: 'hi', accepted: true })
+      })
+
+      it('answers a beforeunload prompt as any other dialog, leaving it out of the legacy driver\'s log', async () => {
+        mockWebdriverClient.emit('browsingContext.userPromptOpened', { context: 'top', type: 'beforeunload', message: 'This page is asking you to confirm that you want to leave', handler: 'ignore' })
+
+        await flushPromises()
+
+        expect(mockWebdriverClient.browsingContextHandleUserPrompt).toHaveBeenCalledExactlyOnceWith({ context: 'top', accept: true })
+        expect(mockAutomationClient.push).toHaveBeenCalledExactlyOnceWith('remote:dialog', { type: 'beforeunload', message: 'This page is asking you to confirm that you want to leave', accepted: true })
       })
 
       it('pushes a stub call sent on its channel from the AUT', async () => {
@@ -176,7 +208,7 @@ describe('lib/browsers/bidi_automation', () => {
         mockWebdriverClient.emit('browsingContext.load', info({}))
         await flushPromises()
 
-        expect(mockAutomationClient.push.mock.calls).toEqual([
+        expect(vi.mocked(mockAutomationClient.push).mock.calls).toEqual([
           ['remote:navigation', { event: 'started' }],
           ['remote:navigation', { event: 'stopped' }],
         ])
@@ -206,7 +238,7 @@ describe('lib/browsers/bidi_automation', () => {
         mockWebdriverClient.emit('browsingContext.historyUpdated', { context: 'runner', timestamp: 0, url: 'http://localhost/b' })
         await flushPromises()
 
-        expect(mockAutomationClient.push.mock.calls).toEqual([
+        expect(vi.mocked(mockAutomationClient.push).mock.calls).toEqual([
           ['remote:navigation', { event: 'started' }],
           ['remote:navigation', { event: 'stopped' }],
           ['remote:navigation', { event: 'withinDocument', source: 'hashchange' }],
@@ -216,6 +248,117 @@ describe('lib/browsers/bidi_automation', () => {
     })
 
     describe('BrowsingContext', () => {
+      describe('userPromptOpened', () => {
+        // Follows the event's format only, not captured from Firefox: the handler
+        // passes `message` on unchanged, whatever it says.
+        const prompt = { context: 'aut', message: 'This page is asking you to confirm that you want to leave', userContext: 'default' }
+        let bidiAutomationInstance: BidiAutomation
+
+        beforeEach(() => {
+          mockAutomationClient.push = vi.fn().mockResolvedValue(undefined)
+          mockWebdriverClient.browsingContextHandleUserPrompt = vi.fn().mockResolvedValue(undefined)
+          bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
+          bidiAutomationInstance.setTopLevelContextId('top')
+          // @ts-expect-error - autContextId is private
+          bidiAutomationInstance.autContextId = 'aut'
+        })
+
+        it('reports a beforeunload prompt that the session already accepts', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'beforeunload', handler: 'accept' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expectCalledWith(mockAutomationClient.push, 'beforeunload:dialog:accepted', { message: prompt.message, url: '' })
+        })
+
+        it('accepts and reports a beforeunload prompt that the session ignores', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'beforeunload', handler: 'ignore' })
+
+          await flushPromises()
+
+          expectCalledWith(mockWebdriverClient.browsingContextHandleUserPrompt, { context: 'aut', accept: true })
+          expectCalledWith(mockAutomationClient.push, 'beforeunload:dialog:accepted', { message: prompt.message, url: '' })
+        })
+
+        it('reports the prompt with the url of the AUT page that asked', async () => {
+          // @ts-expect-error - documentUrls is private
+          bidiAutomationInstance.documentUrls.set('aut', 'http://localhost:3500/editor')
+
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'beforeunload', handler: 'accept' })
+
+          await flushPromises()
+
+          expectCalledWith(mockAutomationClient.push, 'beforeunload:dialog:accepted', { message: prompt.message, url: 'http://localhost:3500/editor' })
+        })
+
+        it('reports the prompt with the url of the page that asked, not the page accepting it navigates to', async () => {
+          // @ts-expect-error - documentUrls is private
+          bidiAutomationInstance.documentUrls.set('aut', 'http://localhost:3500/editor')
+
+          // accepting lets the navigation go ahead, so the next page is requested before the accept answers
+          mockWebdriverClient.browsingContextHandleUserPrompt = vi.fn(async () => {
+            await Promise.resolve()
+            // @ts-expect-error - documentUrls is private
+            bidiAutomationInstance.documentUrls.set('aut', 'http://localhost:3500/dashboard')
+
+            return {}
+          })
+
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'beforeunload', handler: 'ignore' })
+
+          await flushPromises()
+
+          expectCalledWith(mockAutomationClient.push, 'beforeunload:dialog:accepted', { message: prompt.message, url: 'http://localhost:3500/editor' })
+          expect(mockAutomationClient.push).not.toHaveBeenCalledWith('beforeunload:dialog:accepted', { message: prompt.message, url: 'http://localhost:3500/dashboard' })
+        })
+
+        it('leaves other prompts alone without the experimental driver, though it subscribes to them', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'alert', handler: 'ignore' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expect(mockAutomationClient.push).not.toHaveBeenCalled()
+        })
+
+        it('leaves a prompt from the runner\'s own page alone', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, context: 'top', type: 'beforeunload', handler: 'accept' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expect(mockAutomationClient.push).not.toHaveBeenCalled()
+        })
+
+        it('leaves a prompt from another tab the app opened alone', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, context: 'popup', type: 'beforeunload', handler: 'accept' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expect(mockAutomationClient.push).not.toHaveBeenCalled()
+        })
+
+        it('does not report a beforeunload prompt the session dismisses', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'beforeunload', handler: 'dismiss' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expect(mockAutomationClient.push).not.toHaveBeenCalled()
+        })
+
+        it('leaves other prompt types alone', async () => {
+          mockWebdriverClient.emit('browsingContext.userPromptOpened', { ...prompt, type: 'confirm', handler: 'ignore' })
+
+          await flushPromises()
+
+          expect(mockWebdriverClient.browsingContextHandleUserPrompt).not.toHaveBeenCalled()
+          expect(mockAutomationClient.push).not.toHaveBeenCalled()
+        })
+      })
+
       describe('contextCreated / contextDestroyed', () => {
         beforeEach(() => {
           mockWebdriverClient.networkAddIntercept = vi.fn().mockResolvedValue({ intercept: 'mockInterceptId' })
@@ -426,7 +569,7 @@ describe('lib/browsers/bidi_automation', () => {
               ],
               headersSize: 5,
               bodySize: 10,
-              timings: null,
+              timings: firefoxTimings.beforeRequestSent,
               destination: 'script',
               initiatorType: 'xmlhttprequest',
             },
@@ -436,6 +579,28 @@ describe('lib/browsers/bidi_automation', () => {
               type: 'preflight',
             },
           }
+        })
+
+        // a frame's first document can be requested before Cypress identifies it as the AUT
+        it('remembers the url of each frame\'s last document, for reporting its beforeunload prompts', async () => {
+          const bidiAutomationInstance = BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
+
+          // recorded for being a navigation, whatever its initiator type
+          mockWebdriverClient.emit('network.beforeRequestSent', { ...mockRequest, request: { ...mockRequest.request, url: 'http://localhost:3500/editor', initiatorType: null } })
+
+          mockWebdriverClient.emit('network.beforeRequestSent', { ...mockRequest, navigation: null, request: { ...mockRequest.request, url: 'http://localhost:3500/editor.js', initiatorType: 'script' } })
+
+          await flushPromises()
+
+          // @ts-expect-error - documentUrls is private
+          expect(bidiAutomationInstance.documentUrls.get('123')).toBe('http://localhost:3500/editor')
+
+          mockWebdriverClient.emit('browsingContext.contextDestroyed', { context: '123', parent: 'top', url: 'http://localhost:3500/editor', userContext: '', children: [] })
+
+          await flushPromises()
+
+          // @ts-expect-error - documentUrls is private
+          expect(bidiAutomationInstance.documentUrls.has('123')).toBe(false)
         })
 
         it('correctly pauses the AUT frame to add the X-Cypress-Is-AUT-Frame header (which is later stripped out in the middleware)', async () => {
@@ -460,7 +625,7 @@ describe('lib/browsers/bidi_automation', () => {
           mockRequest.context = '456'
           mockRequest.request.destination = 'iframe'
           mockRequest.request.initiatorType = 'iframe'
-          mockRequest.initiator.type = 'other'
+          mockRequest.initiator = { type: 'other' }
 
           mockWebdriverClient.emit('network.beforeRequestSent', mockRequest)
 
@@ -500,6 +665,20 @@ describe('lib/browsers/bidi_automation', () => {
             ],
             cookies: [],
           })
+        })
+
+        it('reports the initiator type as other when BiDi leaves it out', async () => {
+          BidiAutomation.create(mockWebdriverClient, mockAutomationClient)
+
+          mockRequest.initiator = { lineNumber: 12, columnNumber: 4 }
+
+          mockWebdriverClient.emit('network.beforeRequestSent', mockRequest)
+
+          await flushPromises()
+
+          expect(mockAutomationClient.onBrowserPreRequest).toHaveBeenCalledWith(expect.objectContaining({
+            initiator: { type: 'other', lineNumber: 12, columnNumber: 4 },
+          }))
         })
 
         it('correctly calculates the browser pre-request for the middleware', async () => {
@@ -645,7 +824,9 @@ describe('lib/browsers/bidi_automation', () => {
               ],
               headersSize: 5,
               bodySize: 10,
-              timings: null,
+              destination: 'document',
+              initiatorType: null,
+              timings: firefoxTimings.responseCompleted,
             },
             timestamp: 1234567,
             intercepts: ['mockIntercept'],
@@ -738,7 +919,9 @@ describe('lib/browsers/bidi_automation', () => {
               ],
               headersSize: 5,
               bodySize: 10,
-              timings: null,
+              destination: '',
+              initiatorType: 'fetch',
+              timings: firefoxTimings.fetchError,
             },
             timestamp: 1234567,
             intercepts: ['mockIntercept'],
@@ -802,7 +985,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 url: 'http://www.foobar.com:3500/index.html',
               })
 
@@ -859,7 +1042,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 url: 'http://localhost:3500/index.html',
               })
 
@@ -950,7 +1133,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 url: 'http://app.www.foobar.com:3500/foo/bar/index.html',
               })
 
@@ -1023,7 +1206,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 name: 'key1',
               })
 
@@ -1087,7 +1270,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 path: '/',
               })
 
@@ -1149,7 +1332,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 url: 'https://www.foobar.com',
               })
 
@@ -1210,7 +1393,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {
+              const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {
                 url: 'https://foobar.com',
               })
 
@@ -1235,7 +1418,7 @@ describe('lib/browsers/bidi_automation', () => {
               cookies: [],
             })
 
-            const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', undefined)
+            const cookies = await onRequest(bidiAutomationInstance)('get:cookies', undefined)
 
             expect(cookies).toStrictEqual([])
             expectCalledWith(mockWebdriverClient.storageGetCookies, { filter: {} })
@@ -1272,7 +1455,7 @@ describe('lib/browsers/bidi_automation', () => {
               }],
             })
 
-            const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {})
+            const cookies = await onRequest(bidiAutomationInstance)('get:cookies', {})
 
             expect(cookies).toStrictEqual([{
               domain: '.www.foobar.com',
@@ -1305,7 +1488,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageGetCookies = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:cookies', {})).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('get:cookies', {})).rejects.toBe(mockError)
           })
         })
 
@@ -1329,7 +1512,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookie', {
+              const cookie = await onRequest(bidiAutomationInstance)('get:cookie', {
                 name: 'key1',
               })
 
@@ -1370,7 +1553,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookie', {
+              const cookie = await onRequest(bidiAutomationInstance)('get:cookie', {
                 path: '/foobar',
               })
 
@@ -1421,7 +1604,7 @@ describe('lib/browsers/bidi_automation', () => {
               }],
             })
 
-            const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookie', {
+            const cookie = await onRequest(bidiAutomationInstance)('get:cookie', {
               path: '/foobar',
             })
 
@@ -1445,7 +1628,7 @@ describe('lib/browsers/bidi_automation', () => {
               cookies: [],
             })
 
-            const cookies = await bidiAutomationInstance.automationMiddleware.onRequest('get:cookie', {})
+            const cookies = await onRequest(bidiAutomationInstance)('get:cookie', {})
 
             expect(cookies).toBe(null)
 
@@ -1458,7 +1641,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageGetCookies = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:cookie', {})).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('get:cookie', {})).rejects.toBe(mockError)
           })
         })
 
@@ -1494,7 +1677,7 @@ describe('lib/browsers/bidi_automation', () => {
               }],
             })
 
-            const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+            const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
             expectCalledWith(mockWebdriverClient.storageSetCookie, {
               cookie: {
@@ -1538,7 +1721,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageSetCookie = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cookie)).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('set:cookie', cookie)).rejects.toBe(mockError)
           })
 
           describe('parsing', () => {
@@ -1572,7 +1755,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+              const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
               expectCalledWith(mockWebdriverClient.storageSetCookie, {
                 cookie: {
@@ -1631,7 +1814,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+              const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
               expectCalledWith(mockWebdriverClient.storageSetCookie, {
                 cookie: {
@@ -1690,7 +1873,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+              const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
               expectCalledWith(mockWebdriverClient.storageSetCookie, {
                 cookie: {
@@ -1749,7 +1932,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+              const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
               expectCalledWith(mockWebdriverClient.storageSetCookie, {
                 cookie: {
@@ -1808,7 +1991,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+              const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
               expectCalledWith(mockWebdriverClient.storageSetCookie, {
                 cookie: {
@@ -1867,7 +2050,7 @@ describe('lib/browsers/bidi_automation', () => {
                 }],
               })
 
-              const cookie = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookie', cyCookie)
+              const cookie = await onRequest(bidiAutomationInstance)('set:cookie', cyCookie)
 
               expectCalledWith(mockWebdriverClient.storageSetCookie, {
                 cookie: {
@@ -1924,7 +2107,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageSetCookie = vi.fn().mockResolvedValue(undefined)
 
-            const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('add:cookies', cookies)
+            const returnValue = await onRequest(bidiAutomationInstance)('add:cookies', cookies)
 
             expect(returnValue).toBeUndefined()
 
@@ -1983,7 +2166,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageSetCookie = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('add:cookies', cookies)).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('add:cookies', cookies)).rejects.toBe(mockError)
           })
         })
 
@@ -2016,7 +2199,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageSetCookie = vi.fn().mockResolvedValue(undefined)
 
-            const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('set:cookies', cookies)
+            const returnValue = await onRequest(bidiAutomationInstance)('set:cookies', cookies)
 
             expect(returnValue).toBeUndefined()
 
@@ -2080,7 +2263,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageSetCookie = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('set:cookies', cookies)).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('set:cookies', cookies)).rejects.toBe(mockError)
 
             expectCalledWith(mockWebdriverClient.storageDeleteCookies, {})
           })
@@ -2116,7 +2299,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageDeleteCookies = vi.fn().mockResolvedValue(undefined)
 
-            const clearedCookie = await bidiAutomationInstance.automationMiddleware.onRequest('clear:cookie', cookieToClear)
+            const clearedCookie = await onRequest(bidiAutomationInstance)('clear:cookie', cookieToClear)
 
             expectCalledWith(mockWebdriverClient.storageDeleteCookies, {
               filter: {
@@ -2161,7 +2344,7 @@ describe('lib/browsers/bidi_automation', () => {
               cookies: [],
             })
 
-            const result = await bidiAutomationInstance.automationMiddleware.onRequest('clear:cookie', cookie)
+            const result = await onRequest(bidiAutomationInstance)('clear:cookie', cookie)
 
             expect(result).toBeUndefined()
           })
@@ -2181,7 +2364,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageGetCookies = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('clear:cookie', cookie)).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('clear:cookie', cookie)).rejects.toBe(mockError)
           })
         })
 
@@ -2193,9 +2376,9 @@ describe('lib/browsers/bidi_automation', () => {
             mockWebdriverClient.storageGetCookies = vi.fn().mockResolvedValue({ cookies: [browserCookieAt('/'), browserCookieAt('/fixtures')] })
             mockWebdriverClient.storageDeleteCookies = vi.fn().mockResolvedValue(undefined)
 
-            await bidiAutomationInstance.automationMiddleware.onRequest('clear:cookies', [cookieAt('/'), cookieAt('/fixtures')])
+            await onRequest(bidiAutomationInstance)('clear:cookies', [cookieAt('/'), cookieAt('/fixtures')])
 
-            const clearedPaths = mockWebdriverClient.storageDeleteCookies.mock.calls.map(([{ filter }]) => filter.path)
+            const clearedPaths = vi.mocked(mockWebdriverClient.storageDeleteCookies).mock.calls.map(([{ filter }]) => filter?.path)
 
             expect(clearedPaths.sort()).toEqual(['/', '/fixtures'])
           })
@@ -2249,7 +2432,7 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageDeleteCookies = vi.fn().mockResolvedValue(undefined)
 
-            const clearedCookie = await bidiAutomationInstance.automationMiddleware.onRequest('clear:cookies', cookiesToClear)
+            const clearedCookie = await onRequest(bidiAutomationInstance)('clear:cookies', cookiesToClear)
 
             expectCalledWith(mockWebdriverClient.storageDeleteCookies, {
               filter: {
@@ -2322,7 +2505,7 @@ describe('lib/browsers/bidi_automation', () => {
               cookies: [],
             })
 
-            const result = await bidiAutomationInstance.automationMiddleware.onRequest('clear:cookies', cookies)
+            const result = await onRequest(bidiAutomationInstance)('clear:cookies', cookies)
 
             expect(result).toStrictEqual([])
           })
@@ -2342,13 +2525,13 @@ describe('lib/browsers/bidi_automation', () => {
 
             mockWebdriverClient.storageGetCookies = vi.fn().mockRejectedValue(mockError)
 
-            await expect(bidiAutomationInstance.automationMiddleware.onRequest('clear:cookies', cookies)).rejects.toBe(mockError)
+            await expect(onRequest(bidiAutomationInstance)('clear:cookies', cookies)).rejects.toBe(mockError)
           })
         })
       })
 
       it('returns "true" when "is:automation:client:connected"', async () => {
-        const isAutomationClientConnected = await bidiAutomationInstance.automationMiddleware.onRequest('is:automation:client:connected', undefined)
+        const isAutomationClientConnected = await onRequest(bidiAutomationInstance)('is:automation:client:connected', undefined)
 
         expect(isAutomationClientConnected).toBe(true)
       })
@@ -2364,7 +2547,7 @@ describe('lib/browsers/bidi_automation', () => {
             data: 'iVBORw0KGgoAAAANSUhEUgAAAAUA',
           })
 
-          const screenshot = await bidiAutomationInstance.automationMiddleware.onRequest('take:screenshot', {})
+          const screenshot = await onRequest(bidiAutomationInstance)('take:screenshot', {})
 
           expect(screenshot).toBe('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAUA')
           expectCalledWith(mockWebdriverClient.browsingContextGetTree, {})
@@ -2389,12 +2572,12 @@ describe('lib/browsers/bidi_automation', () => {
           mockWebdriverClient.browsingContextActivate = vi.fn().mockResolvedValue(undefined)
           mockWebdriverClient.browsingContextCaptureScreenshot = vi.fn().mockRejectedValue(mockError)
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('take:screenshot', {})).rejects.toBe(mockError)
+          await expect(onRequest(bidiAutomationInstance)('take:screenshot', {})).rejects.toBe(mockError)
         })
       })
 
       it('throws a AutomationNotImplemented error when "reset:browser:state" is emitted to inform the default automation client (web extension) to handle it', async () => {
-        await expect(bidiAutomationInstance.automationMiddleware.onRequest('reset:browser:state', {})).rejects.toThrow(`Automation command 'reset:browser:state' not implemented by BiDiAutomation`)
+        await expect(onRequest(bidiAutomationInstance)('reset:browser:state', {})).rejects.toThrow(`Automation command 'reset:browser:state' not implemented by BiDiAutomation`)
       })
 
       describe('reset:browser:tabs:for:next:spec', () => {
@@ -2409,7 +2592,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           mockWebdriverClient.browsingContextClose = vi.fn().mockResolvedValue(undefined)
 
-          const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('reset:browser:tabs:for:next:spec', {
+          const returnValue = await onRequest(bidiAutomationInstance)('reset:browser:tabs:for:next:spec', {
             shouldKeepTabOpen: true,
           })
 
@@ -2433,7 +2616,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           mockWebdriverClient.browsingContextClose = vi.fn().mockResolvedValue(undefined)
 
-          const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('reset:browser:tabs:for:next:spec', {
+          const returnValue = await onRequest(bidiAutomationInstance)('reset:browser:tabs:for:next:spec', {
             shouldKeepTabOpen: false,
           })
 
@@ -2456,7 +2639,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           mockWebdriverClient.browsingContextActivate = vi.fn().mockResolvedValue(undefined)
 
-          const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('focus:browser:window', {})
+          const returnValue = await onRequest(bidiAutomationInstance)('focus:browser:window', {})
 
           expect(returnValue).toBeUndefined()
           expectCalledWith(mockWebdriverClient.browsingContextGetTree, {})
@@ -2473,7 +2656,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           bidiAutomationInstance.setTopLevelContextId('123')
 
-          const returnValue = await bidiAutomationInstance.automationMiddleware.onRequest('perform:user:gesture', {})
+          const returnValue = await onRequest(bidiAutomationInstance)('perform:user:gesture', {})
 
           expect(returnValue).toBeUndefined()
           expect(mockWebdriverClient.inputPerformActions).toHaveBeenCalledOnce()
@@ -2502,7 +2685,7 @@ describe('lib/browsers/bidi_automation', () => {
         it('fails gracefully if no top-level context is initialized', async () => {
           bidiAutomationInstance.setTopLevelContextId(undefined)
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('perform:user:gesture', {})).rejects.toThrow('Cannot perform user gesture: no top-level context initialized')
+          await expect(onRequest(bidiAutomationInstance)('perform:user:gesture', {})).rejects.toThrow('Cannot perform user gesture: no top-level context initialized')
         })
       })
 
@@ -2515,7 +2698,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          const url = await bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)
+          const url = await onRequest(bidiAutomationInstance)('get:aut:url', undefined)
 
           expectCalledWith(mockWebdriverClient.browsingContextGetTree, {
             root: '123',
@@ -2528,7 +2711,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = undefined
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
         })
       })
 
@@ -2539,7 +2722,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          await bidiAutomationInstance.automationMiddleware.onRequest('reload:aut:frame', { forceReload: false })
+          await onRequest(bidiAutomationInstance)('reload:aut:frame', { forceReload: false })
 
           expectCalledWith(mockWebdriverClient.scriptEvaluate, {
             expression: `window.location.reload(false)`,
@@ -2556,7 +2739,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          await bidiAutomationInstance.automationMiddleware.onRequest('reload:aut:frame', { forceReload: true })
+          await onRequest(bidiAutomationInstance)('reload:aut:frame', { forceReload: true })
 
           expectCalledWith(mockWebdriverClient.scriptEvaluate, {
             expression: `window.location.reload(true)`,
@@ -2571,7 +2754,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = undefined
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('reload:aut:frame', undefined)).rejects.toThrow('Cannot reload AUT frame: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('reload:aut:frame', { forceReload: false })).rejects.toThrow('Cannot reload AUT frame: no AUT context initialized')
         })
       })
 
@@ -2582,7 +2765,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          await bidiAutomationInstance.automationMiddleware.onRequest('navigate:aut:history', { historyNumber: -1 })
+          await onRequest(bidiAutomationInstance)('navigate:aut:history', { historyNumber: -1 })
 
           expectCalledWith(mockWebdriverClient.scriptEvaluate, {
             expression: `window.history.go(-1)`,
@@ -2597,7 +2780,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = undefined
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('navigate:aut:history', undefined)).rejects.toThrow('Cannot navigate AUT frame history: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('navigate:aut:history', { historyNumber: -1 })).rejects.toThrow('Cannot navigate AUT frame history: no AUT context initialized')
         })
       })
 
@@ -2617,7 +2800,7 @@ describe('lib/browsers/bidi_automation', () => {
         it('runs the remote agent in the matching tab', async () => {
           mockWebdriverClient.scriptEvaluate = vi.fn().mockResolvedValue({ type: 'success', result: { type: 'string', value: JSON.stringify({ ok: true, value: { coords: { x: 1, y: 2 } } }) } })
 
-          const response = await bidiAutomationInstance.automationMiddleware.onRequest('remote:agent', { method: 'click', context: {}, args: {}, tab: { url: 'idp' } })
+          const response = await onRequest(bidiAutomationInstance)('remote:agent', { method: 'click', context: {}, args: {}, tab: { url: 'idp' } })
 
           expect(response).toEqual({ ok: true, value: { coords: { x: 1, y: 2 } } })
           expectCalledWith(mockWebdriverClient.browsingContextGetTree, { maxDepth: 0 })
@@ -2713,7 +2896,7 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = '123'
 
-          const title = await bidiAutomationInstance.automationMiddleware.onRequest('get:aut:title', undefined)
+          const title = await onRequest(bidiAutomationInstance)('get:aut:title', undefined)
 
           expectCalledWith(mockWebdriverClient.scriptEvaluate, {
             expression: `window.document.title`,
@@ -2730,13 +2913,13 @@ describe('lib/browsers/bidi_automation', () => {
           // @ts-expect-error - autContextId is private
           bidiAutomationInstance.autContextId = undefined
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:aut:title', undefined)).rejects.toThrow('Cannot get AUT title no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('get:aut:title', undefined)).rejects.toThrow('Cannot get AUT title no AUT context initialized')
         })
       })
 
       it('throws an error if an event passed in does not exist', async () => {
         // @ts-expect-error - unknown automation command
-        await expect(bidiAutomationInstance.automationMiddleware.onRequest('foo:bar:baz', {})).rejects.toThrow('Automation command \'foo:bar:baz\' not implemented by BiDiAutomation')
+        await expect(onRequest(bidiAutomationInstance)('foo:bar:baz', {})).rejects.toThrow('Automation command \'foo:bar:baz\' not implemented by BiDiAutomation')
       })
 
       describe('AUT context resolution', () => {
@@ -2759,7 +2942,7 @@ describe('lib/browsers/bidi_automation', () => {
           mockWebdriverClient.scriptEvaluate = vi.fn().mockResolvedValue({ result: { value: AUT_NAME } })
           mockWebdriverClient.networkAddIntercept = vi.fn().mockResolvedValue({ intercept: 'intercept-1' })
 
-          const request = bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)
+          const request = onRequest(bidiAutomationInstance)('get:aut:url', undefined)
 
           setTimeout(() => {
             mockWebdriverClient.emit('browsingContext.contextCreated', { context: 'aut', parent: 'top' })
@@ -2782,7 +2965,7 @@ describe('lib/browsers/bidi_automation', () => {
           mockWebdriverClient.scriptEvaluate = scriptEvaluate
           mockWebdriverClient.networkAddIntercept = vi.fn().mockResolvedValue({ intercept: 'intercept-1' })
 
-          const url = await bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)
+          const url = await onRequest(bidiAutomationInstance)('get:aut:url', undefined)
 
           expect(url).toBe('http://localhost:3500/healed.html')
           // the healed AUT still needs the top-level request intercept
@@ -2804,7 +2987,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           mockWebdriverClient.emit('browsingContext.contextDestroyed', { context: 'old-aut', parent: 'top' })
 
-          const request = bidiAutomationInstance.automationMiddleware.onRequest('reload:aut:frame', { forceReload: false })
+          const request = onRequest(bidiAutomationInstance)('reload:aut:frame', { forceReload: false })
 
           setTimeout(() => {
             mockWebdriverClient.emit('browsingContext.contextCreated', { context: 'new-aut', parent: 'top' })
@@ -2824,7 +3007,7 @@ describe('lib/browsers/bidi_automation', () => {
         it('fails with the original error when the AUT context never resolves within the bounded wait', async () => {
           mockWebdriverClient.browsingContextGetTree = vi.fn().mockResolvedValue({ contexts: [{ context: 'top', children: [] }] })
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
         })
 
         it('stays bounded by the timeout when the tree query hangs', async () => {
@@ -2832,7 +3015,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           const start = Date.now()
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
           expect(Date.now() - start).toBeLessThan(1000)
         })
 
@@ -2846,7 +3029,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           mockWebdriverClient.networkAddIntercept = vi.fn().mockResolvedValue({ intercept: 'intercept-1' })
 
-          const request = bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)
+          const request = onRequest(bidiAutomationInstance)('get:aut:url', undefined)
 
           setTimeout(() => {
             mockWebdriverClient.emit('browsingContext.contextDestroyed', { context: 'top' })
@@ -2881,7 +3064,7 @@ describe('lib/browsers/bidi_automation', () => {
           mockWebdriverClient.scriptEvaluate = scriptEvaluate
           mockWebdriverClient.networkAddIntercept = vi.fn().mockResolvedValue({ intercept: 'intercept-1' })
 
-          const request = bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)
+          const request = onRequest(bidiAutomationInstance)('get:aut:url', undefined)
 
           setTimeout(() => {
             // the frame is torn down while its window.name read is in flight;
@@ -2904,7 +3087,7 @@ describe('lib/browsers/bidi_automation', () => {
           mockWebdriverClient.browsingContextGetTree = vi.fn().mockResolvedValue({ contexts: [{ context: 'top', children: [] }] })
 
           const start = Date.now()
-          const request = bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)
+          const request = onRequest(bidiAutomationInstance)('get:aut:url', undefined)
 
           setTimeout(() => {
             mockWebdriverClient.emit('browsingContext.contextDestroyed', { context: 'top' })
@@ -2919,7 +3102,7 @@ describe('lib/browsers/bidi_automation', () => {
 
           const start = Date.now()
 
-          await expect(bidiAutomationInstance.automationMiddleware.onRequest('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
+          await expect(onRequest(bidiAutomationInstance)('get:aut:url', undefined)).rejects.toThrow('Cannot get AUT url: no AUT context initialized')
           expect(Date.now() - start).toBeLessThan(100)
         })
       })

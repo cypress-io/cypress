@@ -1,3 +1,6 @@
+import fs from 'fs-extra'
+import path from 'path'
+
 // The fixture server listens on four consecutive ports: two HTTP, then two HTTPS.
 // Specs and fixtures are written against the default block, 3500-3503.
 export const DEFAULT_BASE_PORT = 3500
@@ -67,4 +70,26 @@ export const startOnFreeBlock = async (start: (basePort: number) => Promise<void
   }
 
   throw new Error(`No free block of ${PORT_COUNT} ports found from ${DEFAULT_BASE_PORT}; set DRIVER_BASE_PORT`)
+}
+
+// `cypress run --workers` serves every worker the specs its coordinator bundled, with the
+// coordinator's ports written into them, so the workers have to use the coordinator's servers.
+// Workers start once the coordinator's config has loaded, so the file is current by then.
+const COORDINATOR_BASE_PORT_FILE = path.join(__dirname, '..', '_test-output', 'coordinator-base-port')
+
+export const isSpawnedWorker = () => (process.env.CYPRESS_WORKER_INDEX ?? '0') !== '0'
+
+export const recordCoordinatorBasePort = (basePort: number) => {
+  return fs.outputFile(COORDINATOR_BASE_PORT_FILE, String(basePort))
+}
+
+export const readCoordinatorBasePort = async () => {
+  const value = (await fs.readFile(COORDINATOR_BASE_PORT_FILE, 'utf8')).trim()
+  const port = Number(value)
+
+  if (!Number.isInteger(port) || port < 1 || port > 65535 - PORT_COUNT) {
+    throw new Error(`${COORDINATOR_BASE_PORT_FILE} must hold the coordinator's base port, but it held '${value}'`)
+  }
+
+  return port
 }

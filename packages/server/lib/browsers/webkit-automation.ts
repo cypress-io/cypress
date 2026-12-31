@@ -1,5 +1,5 @@
 import Debug from 'debug'
-import type playwright from 'playwright-webkit'
+import type * as playwright from 'playwright-webkit'
 import type { Automation } from '../automation'
 import { normalizeResourceType } from './cdp-protocol/normalize-resource-type'
 import os from 'os'

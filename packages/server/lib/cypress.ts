@@ -7,6 +7,7 @@
 // essentially do it all again when we boot the correct
 // mode.
 import type { ChildProcess } from 'child_process'
+import { WORKER_INDEX_ENV } from './util/worker_index'
 import Debug from 'debug'
 import { getPublicConfigKeys } from '@packages/config'
 import { toObject } from './util/args'
@@ -16,9 +17,10 @@ import { getCwd } from './cwd'
 import type { CypressError } from '@packages/errors'
 import { toNumber } from 'lodash'
 import { GracefulExit, getTeardownTimeoutMs } from './util/graceful-exit'
+import os from 'os'
 import type { BrowserWindow } from 'electron'
 import type { CypressRunResult } from './modes/results'
-import { isRunning, scale, setRemoteDebuggingPort } from './util/electron-app'
+import { isRunning, isRunningAsElectronProcess, scale, setRemoteDebuggingPort } from './util/electron-app'
 import * as appData from './util/app_data'
 const debug = Debug('cypress:server:cypress')
 
@@ -166,6 +168,22 @@ export = {
 
     debug('from argv %o got options %o', argv, options)
 
+    // the plugins child is forked before run mode starts and inherits this
+    if (options.workers != null && options.workerIndex == null) {
+      process.env[WORKER_INDEX_ENV] = '0'
+    }
+
+    if (options.workerIndex != null) {
+      // the IPC channel closes when the coordinator exits, even from SIGKILL. Signalling ourselves
+      // would skip teardown on Windows, where process.kill ends the process outright
+      process.once('disconnect', () => GracefulExit.exitGracefully(128 + os.constants.signals.SIGTERM))
+
+      // each Electron process gets its own Dock icon on macOS; one per run is enough
+      if (process.platform === 'darwin' && process.versions.electron && isRunningAsElectronProcess()) {
+        require('electron').app.setActivationPolicy('accessory')
+      }
+    }
+
     // `cypress open` takes no --key, so open mode can only get a record key from the environment
     // @ts-expect-error TODO: Fix type that says attachRecordKey is not a function
     telemetry.exporter()?.attachRecordKey(options.key ?? process.env.CYPRESS_RECORD_KEY)
@@ -235,7 +253,7 @@ export = {
           const pkg = await require('./modes/pkg')(options)
           const version = pkg.version
 
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the version printed to stdout is what this mode returns
           console.log(version)
           break
         }
@@ -263,7 +281,7 @@ export = {
         case 'returnPkg': {
           const pkg = await require('./modes/pkg')(options)
 
-          // eslint-disable-next-line no-console
+          // eslint-disable-next-line no-console -- the package JSON printed to stdout is what this mode returns
           console.log(JSON.stringify(pkg))
           break
         }
@@ -278,7 +296,7 @@ export = {
             isCypressRunResult(results) &&
             (results.runs.filter((run) => run.skippedSpec).length)
           ) {
-              // eslint-disable-next-line no-console
+              // eslint-disable-next-line no-console -- tells the user in the terminal why the exit code is non-zero
               console.log(require('chalk').magenta('\n  Exiting with non-zero exit code because the run was canceled.'))
 
               return GracefulExit.exitGracefully(1)

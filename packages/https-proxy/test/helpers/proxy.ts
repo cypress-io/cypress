@@ -1,4 +1,4 @@
-/* eslint-disable no-console */
+/* eslint-disable no-console -- request logging for debugging a failed test */
 import request from '@cypress/request-promise'
 import { allowDestroy } from '@packages/network'
 import http from 'http'

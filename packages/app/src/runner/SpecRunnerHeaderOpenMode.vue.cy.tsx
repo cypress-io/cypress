@@ -11,15 +11,17 @@ function renderWithGql (gqlVal: SpecRunnerHeaderFragment, shouldShowStudioButton
   const eventManager = createEventManager()
   const autIframe = createTestAutIframe()
 
-  return (<SpecRunnerHeaderOpenMode
-    gql={{
-      ...gqlVal,
-      configFile: gqlVal.configFile || 'cypress.config.ts',
-    }}
-    eventManager={eventManager}
-    getAutIframe={() => autIframe}
-    shouldShowStudioButton={shouldShowStudioButton}
-  />)
+  return (
+    <SpecRunnerHeaderOpenMode
+      gql={{
+        ...gqlVal,
+        configFile: gqlVal.configFile || 'cypress.config.ts',
+      }}
+      eventManager={eventManager}
+      getAutIframe={() => autIframe}
+      shouldShowStudioButton={shouldShowStudioButton}
+    />
+  )
 }
 
 describe('SpecRunnerHeaderOpenMode', { viewportHeight: 500 }, () => {

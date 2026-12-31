@@ -23,6 +23,9 @@ so someone who knows the reporter panel recognizes the terminal output instantly
 
 ## The shared vocabulary (`format.ts`)
 
+The primitives most renderers reach for. Read the exports of `format.ts` for the rest
+before adding a helper.
+
 - `layout(blocks)` — assembles `string[][]` blocks into the final string: lines
   within a block on their own rows, blocks separated by a blank line, trailing
   whitespace trimmed. Every renderer ends by returning `layout([...])`.
@@ -48,7 +51,8 @@ command log entries share — `reporter`'s full log and `command`'s single entry
 so a row reads identically whichever one printed it. `formatMessage` (assert
 state colors, `**emphasis**`, `@alias` tinting), `commandLabel` (the `-` prefix on
 a chained command), `networkDot`, and the `aliasSuffix` / `networkSuffix` /
-`cleanedSuffix` trailing badges. They take the structural `RenderableCommand`, so
+`cleanedSuffix` trailing badges, among others (read the exports of `command-row.ts`
+for the rest). They take the structural `RenderableCommand`, so
 a renderer reuses them without widening its own result type. Domain-shaped
 helpers like these belong here rather than in `format.ts`, which stays free of
 contract types.
@@ -101,14 +105,16 @@ result whose depth the CLI does not control.
 
 ## Adding a command renderer
 
-1. Write `renderX.ts` exporting `renderXHuman(result: <TypedResult>): string`
-   that returns `layout([...blocks])` built from `format.ts` primitives.
+1. Write `x.ts`, named after the command, exporting
+   `renderXHuman(result: <TypedResult>): string` that returns `layout([...blocks])` built from `format.ts` primitives.
 2. Register it in [`index.ts`](./index.ts) under the command name. Declaring
    `renderHuman` makes the command print the rendering by default; `--json`
    bypasses it. A command with no entry keeps printing JSON, and a `renderHuman`
    that returns undefined declines for the options it was invoked with, printing
    the raw JSON instead — a per-option escape hatch for a result no view can
    honestly render.
-3. The `result` shape is the command's typed interface from the shared
-   `@packages/cypress-sessions` contract — render from that, and let anything
+3. The `result` shape is the command's typed interface: from the shared
+   `@packages/cypress-sessions` contract for binding commands, or from the CLI
+   side (`commands/*.ts`, `types.ts`) for commands the CLI answers itself, as
+   the imports at the top of `index.ts` show — render from that, and let anything
    machine-facing stay reachable through `--json`.

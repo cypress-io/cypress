@@ -1,5 +1,4 @@
-// Pulls the eslint-plugin-mocha declaration into every program that includes this file
-// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- pulls the eslint-plugin-mocha declaration into every program that includes this file
 /// <reference path="./eslint-plugin-mocha.d.ts" />
 import type { Linter } from 'eslint'
 import mocha from 'eslint-plugin-mocha'

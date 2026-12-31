@@ -91,6 +91,35 @@ describe('lib/plugins/child/run_plugins', () => {
         expect(webpackPreprocessorFn, 'webpackPreprocessor').toHaveBeenCalled()
       })
 
+      it('does not register default preprocessor in a spawned --workers process', async () => {
+        const webpackPreprocessor = vi.fn()
+
+        registerWebpackPreprocessorMock(webpackPreprocessor)
+
+        await runPlugins.runSetupNodeEvents({ ...config, workerIndex: 2 }, setupNodeEventsFn)
+
+        const registrations = sentPayload('setupTestingType:reply').registrations
+
+        expect(webpackPreprocessor).not.toHaveBeenCalled()
+        expect(registrations.map(({ event }) => event)).not.toContain('file:preprocessor')
+      })
+
+      it('registers default preprocessor for a Cypress started from a worker, which inherits the worker\'s env', async () => {
+        const webpackPreprocessor = vi.fn().mockReturnValue(vi.fn())
+
+        vi.spyOn(resolve, 'typescript').mockReturnValue('/path/to/typescript.js')
+        vi.stubEnv('CYPRESS_WORKER_INDEX', '2')
+        registerWebpackPreprocessorMock(webpackPreprocessor)
+
+        try {
+          await runPlugins.runSetupNodeEvents(config, setupNodeEventsFn)
+
+          expect(sentPayload('setupTestingType:reply').registrations.map(({ event }) => event)).toContain('file:preprocessor')
+        } finally {
+          vi.unstubAllEnvs()
+        }
+      })
+
       it('does not register default preprocessor if registered by user', async () => {
         const userPreprocessorFn = vi.fn()
         const webpackPreprocessor = vi.fn()

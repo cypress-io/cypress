@@ -30,11 +30,11 @@ yarn workspace @packages/launchpad lint
 src/
   components/    Launchpad-specific Vue components (project picker, browser selector, etc.)
   generated/     Auto-generated GraphQL query and fragment types
-  global/        App-wide utilities (error boundary, global styles)
+  global/        Global-mode project list (project cards, file dropzone)
   images/        Launchpad illustration assets
   setup/         Onboarding wizard steps (framework detection, config scaffolding, etc.)
   warning/       Deprecation and compatibility warning views
-  welcome/       Welcome screen and initial project creation flow
+  welcome/       "What's New" screen shown after upgrading to a new major version
   App.vue        Root application component
   main.ts        Vite entry point
   Main.vue       Top-level layout with router-view
@@ -44,12 +44,11 @@ src/
 
 - Like `@packages/app`, `start` and `watch` scripts intentionally error — always run from the repo root with `yarn watch`.
 - Tests use the **cypress-in-cypress** self-testing pattern (same `CYPRESS_INTERNAL_E2E_TESTING_SELF_PARENT_PROJECT=1` env var as `app`).
-- The `test` script runs component tests only (`cypress:run:ct`). E2E system tests live in `@tooling/system-tests`.
+- The `test` script runs component tests only (`cypress:run:ct`). The E2E specs in `cypress/e2e/` run through `cypress:run:e2e`.
 - `nx.implicitDependencies` on `@packages/frontend-shared` and `@packages/data-context` means any change in those packages invalidates the launchpad build cache.
 
 ## Integration Points
 
-- Depends on **@packages/frontend-shared** for shared Vue components, composables, and TailwindCSS config.
-- Depends on **@packages/data-context** for the GraphQL backend (project state, Cloud data, onboarding actions).
-- Depends on **@packages/scaffold-config** for framework detection and config file generation during onboarding.
-- Consumed by **@packages/electron** which loads the built `dist/` as the Electron renderer.
+For what this package depends on, read `dependencies`, `devDependencies` and `nx.implicitDependencies` in its `package.json`. Nothing imports it: other code reaches only its built `dist/`.
+
+- `@packages/data-context`'s GraphQL server serves the built `dist/` under `/__launchpad/` (`graphql/makeGraphQLServer.ts`, through `getPathToDist('launchpad')` from `@packages/resolve-dist`), and `@packages/server`'s `lib/modes/interactive.ts` points the Electron window at that URL with `getPathToDesktopIndex`.
