@@ -36,7 +36,7 @@
     "debug": "^4.3.4",
     "grapheme-splitter": "1.0.4",
     "iconv-lite": "0.6.2",
-    "lodash": "^4.17.19",
+    "lodash": "^4.18.1",
     "pumpify": "1.5.1",
     "qs": "6.16.2",
     "through": "2.3.8",

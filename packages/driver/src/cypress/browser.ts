@@ -59,7 +59,7 @@ const isBrowser = (config, obj: Cypress.IsBrowserMatcher = '', errPrefix: string
     }
   }, null)
   .thru((result) => {
-    return Boolean(result) && result.isMatch
+    return Boolean(result?.isMatch)
   })
   .value()
 }

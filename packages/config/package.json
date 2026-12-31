@@ -41,7 +41,7 @@
     "debug": "^4.3.4",
     "dedent": "^0.7.0",
     "fs-extra": "^9.1.0",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.1",
     "prettier": "^2.8.8",
     "recast": "0.23.11",
     "return-deep-diff": "0.4.0",
