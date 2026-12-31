@@ -1,7 +1,7 @@
 import os from 'os'
 import chokidar from 'chokidar'
 import type { ResolvedFromConfig, TestingType, SpecWithRelativeRoot } from '@packages/types'
-import minimatch from 'minimatch'
+import { minimatch } from 'minimatch'
 import _ from 'lodash'
 import path from 'path'
 import Debug from 'debug'
@@ -215,12 +215,14 @@ export function getPathFromSpecPattern ({
 /**
  * `minimatch` only understands posix separators, but `path.relative` emits `\` on
  * Windows, so the relative path has to be normalized or a specPattern containing a
- * directory segment (like the `cypress/e2e/**` default) can never match.
+ * directory segment (like the `cypress/e2e/**` default) can never match. The
+ * patterns get the same treatment because `minimatch` reads `\` as an escape, while
+ * spec discovery (`getFilesByGlob`) accepts `cypress\e2e\**` on Windows.
  */
 export function matchesAnySpecPattern (relativeSpecPath: string, specPattern: string[], sep: string = path.sep): boolean {
   const posixPath = toPosix(relativeSpecPath, sep)
 
-  return specPattern.some((s) => minimatch(posixPath, s))
+  return specPattern.some((s) => minimatch(posixPath, toPosix(s, sep)))
 }
 
 export class ProjectDataSource {
@@ -520,13 +522,13 @@ export class ProjectDataSource {
     const { specPattern = [], excludeSpecPattern = [] } = await this.ctx.project.specPatternsByTestingType(targetTestingType)
 
     for (const pattern of excludeSpecPattern) {
-      if (minimatch(specFile, pattern, MINIMATCH_OPTIONS)) {
+      if (minimatch(specFile, toPosix(pattern), MINIMATCH_OPTIONS)) {
         return false
       }
     }
 
     for (const pattern of specPattern) {
-      if (minimatch(specFile, pattern, MINIMATCH_OPTIONS)) {
+      if (minimatch(specFile, toPosix(pattern), MINIMATCH_OPTIONS)) {
         return true
       }
     }

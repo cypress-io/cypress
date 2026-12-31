@@ -497,6 +497,11 @@ describe('matchesAnySpecPattern', () => {
     expect(matchesAnySpecPattern('cypress\\support\\e2e.ts', e2ePattern, '\\')).toBe(false)
   })
 
+  it('matches a windows path against a pattern written with windows separators', () => {
+    expect(matchesAnySpecPattern('cypress\\e2e\\nested\\foo.cy.ts', ['cypress\\e2e\\**\\*.cy.ts'], '\\')).toBe(true)
+    expect(matchesAnySpecPattern('cypress\\support\\e2e.ts', ['cypress\\e2e\\**\\*.cy.ts'], '\\')).toBe(false)
+  })
+
   it('matches a windows path against a pattern without directory segments', () => {
     expect(matchesAnySpecPattern('src\\components\\Foo.cy.tsx', componentPattern, '\\')).toBe(true)
     expect(matchesAnySpecPattern('src\\components\\Foo.tsx', componentPattern, '\\')).toBe(false)

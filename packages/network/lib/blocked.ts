@@ -1,5 +1,5 @@
 import _ from 'lodash'
-import minimatch from 'minimatch'
+import { minimatch } from 'minimatch'
 import { stripProtocolAndDefaultPorts } from '@packages/network-tools'
 
 export function matches (urlToCheck: string, blockHosts: string[] | string) {
