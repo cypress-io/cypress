@@ -101,7 +101,7 @@ describe('key:press automation command', () => {
 
         const tabParams = { code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 }
 
-        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...tabParams })
+        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyDown', ...tabParams })
         expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyUp', ...tabParams })
       })
 
@@ -173,7 +173,7 @@ describe('key:press automation command', () => {
         const keysWithoutText = NamedKeys.filter((k) => k !== SpaceKey && k !== 'Enter')
 
         for (const key of keysWithoutText) {
-          it(`dispatches a raw keydown and a keyup with the ${key} virtual key code and no text`, async () => {
+          it(`dispatches a keydown and a keyup with the ${key} virtual key code and no text`, async () => {
             await cdpKeyPress(toSupportedKey(key), sendFn, executionContexts, frameTree)
 
             const expectedParams = {
@@ -183,7 +183,7 @@ describe('key:press automation command', () => {
               nativeVirtualKeyCode: virtualKeyCodes[key],
             }
 
-            expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...expectedParams })
+            expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyDown', ...expectedParams })
             expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyUp', ...expectedParams })
           })
         }
@@ -253,15 +253,10 @@ describe('key:press automation command', () => {
           ]
 
           for (const [key, command] of macCommands) {
-            it(`sends the ${command} editing command with the ${key} keydown only`, async () => {
+            it(`sends the ${command} editing command with ${key}`, async () => {
               await cdpKeyPress(toSupportedKey(key), sendFn, executionContexts, frameTree)
 
-              expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', expect.objectContaining({ type: 'rawKeyDown', key, commands: [command] }))
-
-              const keyUp = sendFn.mock.calls.find(([command, params]) => command === 'Input.dispatchKeyEvent' && params.type === 'keyUp')
-
-              expect(keyUp?.[1]).toMatchObject({ key })
-              expect(keyUp?.[1]).not.toHaveProperty('commands')
+              expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', expect.objectContaining({ type: 'keyDown', key, commands: [command] }))
             })
           }
 

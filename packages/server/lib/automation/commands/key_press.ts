@@ -5,7 +5,7 @@ import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automa
 import type { Client } from 'webdriver'
 import Debug from 'debug'
 import os from 'os'
-import { isEqual, omit } from 'lodash'
+import { isEqual } from 'lodash'
 import { evaluateInFrameContext } from '../helpers/evaluate_in_frame_context'
 
 const debug = Debug('cypress:server:automation:command:keypress')
@@ -20,8 +20,7 @@ type InputKeySourceAction = Parameters<Client['inputPerformActions']>[0]['action
 type CdpKeyParams = Pick<Protocol.Input.DispatchKeyEventRequest, 'key' | 'code' | 'text' | 'unmodifiedText' | 'windowsVirtualKeyCode' | 'nativeVirtualKeyCode' | 'commands'>
 
 // On macOS, Chromium takes editing actions from the Cocoa commands the OS
-// would bind to the key, which a synthetic CDP event has to name itself.
-// These are the commands macOS binds to each unmodified key.
+// binds to a key, and a synthetic CDP event has to name them itself.
 const MacEditingCommands: Partial<Record<SupportedNamedKey, string>> = {
   'Backspace': 'deleteBackward',
   'Delete': 'deleteForward',
@@ -58,7 +57,7 @@ function getKeyParams (key: SupportedKey): CdpKeyParams {
   // so Enter neither activates a button nor submits a form.
   const namedKey: SupportedNamedKey = key
   const description: { key: string, code: string, keyCode: number, text?: string } = USKeyboard[namedKey]
-  // a key whose value is one character (Space's ' ') types that character
+  // USKeyboard gives Space no text, but its key is the character it types
   const text = description.text ?? (description.key.length === 1 ? description.key : undefined)
   const macCommand = os.platform() === 'darwin' ? MacEditingCommands[namedKey] : undefined
 
@@ -112,19 +111,14 @@ export async function cdpKeyPress (
       debug('dispatching keydown', params)
 
       await send('Input.dispatchKeyEvent', {
-        // a keydown without text must be raw, or Chromium treats it as a
-        // keypress that produced no character
-        type: params.text ? 'keyDown' : 'rawKeyDown',
+        type: 'keyDown',
         ...params,
       })
 
-      // a command on keyUp too would run the edit a second time
-      const keyUpParams = omit(params, 'commands')
-
-      debug('dispatching keyup', keyUpParams)
+      debug('dispatching keyup', params)
       await send('Input.dispatchKeyEvent', {
         type: 'keyUp',
-        ...keyUpParams,
+        ...params,
       })
     }
   } catch (e) {
