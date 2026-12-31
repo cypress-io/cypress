@@ -1,14 +1,16 @@
 diff --git a/node_modules/sinon/lib/sinon/spy-formatters.js b/node_modules/sinon/lib/sinon/spy-formatters.js
-index f39b2a9..07a9ffa 100644
+index f39b2a9..d48476f 100644
 --- a/node_modules/sinon/lib/sinon/spy-formatters.js
 +++ b/node_modules/sinon/lib/sinon/spy-formatters.js
-@@ -39,10 +39,10 @@ function colorDiffText(diff) {
+@@ -39,10 +39,12 @@ function colorDiffText(diff) {
      return join(objects, "");
  }
  
-+// Cypress: leave strings unquoted in `%D` call diffs, as sinon 8 did, so
-+// assertion failures read the same after the upgrade. Reverts
-+// https://github.com/sinonjs/sinon/pull/2303
++// Cypress: leave strings unquoted in `%D` call diffs, as sinon 8 did. Sinon 9
++// to 11 write the quoted strings back into the spy's recorded call args, so a
++// failed assertion would change them (fixed upstream in
++// https://github.com/sinonjs/sinon/pull/2407), and Cypress's formatter would
++// quote them a second time. Reverts https://github.com/sinonjs/sinon/pull/2303
  function quoteStringValue(value) {
 -    if (typeof value === "string") {
 -        return JSON.stringify(value);
