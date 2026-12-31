@@ -58,7 +58,7 @@ function getKeyParams (key: SupportedKey): CdpKeyParams {
   // so Enter neither activates a button nor submits a form.
   const namedKey: SupportedNamedKey = key
   const description: { key: string, code: string, keyCode: number, text?: string } = USKeyboard[namedKey]
-  // as in Puppeteer, a key whose value is one character (Space's ' ') types it
+  // a key whose value is one character (Space's ' ') types that character
   const text = description.text ?? (description.key.length === 1 ? description.key : undefined)
   const macCommand = os.platform() === 'darwin' ? MacEditingCommands[namedKey] : undefined
 

@@ -151,7 +151,7 @@ describe('key:press automation command', () => {
       })
 
       describe('when supplied a valid named key', () => {
-        // Virtual key codes from the US layout that Puppeteer and Playwright use
+        // Virtual key codes from the US keyboard layout
         const virtualKeyCodes: Record<SupportedNamedKey, number> = {
           Backspace: 8,
           Tab: 9,
