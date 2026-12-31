@@ -55,6 +55,11 @@ export const redirect = <T>(buffer: OutputBuffer, fn: () => T): T => {
 }
 
 /**
+ * Whether the caller runs inside `redirect` with a buffer that is still open.
+ */
+export const isRedirected = () => openRedirect() != null
+
+/**
  * Writes to the terminal without passing through any capture.
  */
 export const writeToTerminal = (str: string) => {
