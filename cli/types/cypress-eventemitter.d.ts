@@ -37,5 +37,5 @@ type BufferType = typeof import('buffer/').Buffer
 // buffer@6's typings name `BigInt`, which TypeScript only declares from the
 // es2020 lib on. Declaring it empty lets projects on an older `lib` compile
 // them, and merges into the full interface for everyone else.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Safe because it only merges with the lib's BigInt and is never used as a type here
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- Must be empty to merge with the lib's BigInt
 interface BigInt {} // tslint:disable-line no-empty-interface

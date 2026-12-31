@@ -1,9 +1,8 @@
-// `buf.readBigUInt64LE(0)` is typed by buffer@6 as the `BigInt` wrapper
-// interface, so `buf.readBigUInt64LE(0) + 1n` fails to compile, and
-// `buf.writeBigUInt64LE(1n)` is rejected because it types `value` as a number.
-// At runtime the reads return a `bigint`, the writes take one and return the
-// next offset, and `offset` defaults to 0. These overloads are resolved before
-// buffer's own.
+// buffer@6 types these methods with the `BigInt` wrapper interface and a
+// `number` value, so `buf.readBigUInt64LE(0) + 1n` and
+// `buf.writeBigUInt64LE(1n)` fail to compile. At runtime they read and write
+// `bigint`s, and the writes return the next offset. TypeScript resolves these
+// overloads before buffer's own.
 export {}
 
 declare module 'buffer/' {
