@@ -1,11 +1,12 @@
 /**
  * @vitest-environment jsdom
  */
-import { vi, describe, it, expect, beforeEach } from 'vitest'
+import { vi, describe, it, expect, beforeAll, beforeEach } from 'vitest'
 import sinon from 'sinon'
 
 import source_map_utils from '../../../src/cypress/source_map_utils'
 import stack_utils from '../../../src/cypress/stack_utils'
+import $utils from '../../../src/cypress/utils'
 import stackFrameFixture from './__fixtures__/getInvocationDetails_spec_stackframes.json'
 import userInvocationStackFixture from './__fixtures__/getUserInvocationStack_stackFrames.json'
 import webkitStackFixture from './__fixtures__/webkit_stackframes.json'
@@ -384,7 +385,12 @@ describe('stack_utils', () => {
     })
 
     describe('on failed spy assertions', () => {
-      // the message @cypress/sinon-chai builds for a failed `calledWith`
+      beforeAll(() => {
+        sinon.setFormatter($utils.stringifyArg.bind($utils))
+      })
+
+      // the message @cypress/sinon-chai builds for a failed `calledWith`,
+      // with the argument formatter the driver gives sinon
       const calledWithFailure = (arg: string) => {
         const beacon = { send (_url: string, _body: string) {} }
         const spy = sinon.spy(beacon, 'send')
@@ -415,13 +421,13 @@ describe('stack_utils', () => {
         const message = calledWithFailure(arg)
         const stack = `AssertionError: ${message}\n    at Context.eval (http://localhost:54823/__cypress/tests?p=cypress/spec.cy.js:14:16)`
 
-        expect(message).toContain(`send(/log, ${arg}) at `)
+        expect(message).toContain(`send("/log", ${JSON.stringify(arg)}) at `)
 
         const start = performance.now()
         const { parsed } = stack_utils.getSourceStack(stack)
 
         expect(performance.now() - start).toBeLessThan(200)
-        expect(parsed?.[0]).toHaveProperty('message', 'AssertionError: expected send to have been called with arguments /log, flush')
+        expect(parsed?.[0]).toHaveProperty('message', 'AssertionError: expected send to have been called with arguments "/log", "flush"')
         expect(parsed?.[parsed.length - 1]).toMatchObject({ function: 'Context.eval', line: 14, column: 16 })
       })
     })
