@@ -364,10 +364,9 @@ declare namespace Cypress {
      */
     $: JQueryStatic
     /**
-     * Cypress automatically includes a Blob library and exposes it as Cypress.Blob.
+     * Cypress includes utilities for converting Blobs and exposes them as Cypress.Blob.
      *
      * @see https://on.cypress.io/blob
-     * @see https://github.com/nolanlawson/blob-util
      * @example
      *    Cypress.Blob.method()
      */

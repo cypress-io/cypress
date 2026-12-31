@@ -62,7 +62,6 @@
     "@types/sinonjs__fake-timers": "8.1.1",
     "aria-query": "5.3.0",
     "basic-auth": "2.0.1",
-    "blob-util": "2.0.2",
     "bluebird": "3.5.3",
     "body-parser": "1.20.3",
     "bytes": "3.1.2",

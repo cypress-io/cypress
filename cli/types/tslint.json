@@ -26,7 +26,6 @@
   "linterOptions": {
     "exclude": [
       "./aria-query/*",
-      "./blob-util/*",
       "./bluebird/*",
       "./chai/*",
       "./chai-jquery/*",
