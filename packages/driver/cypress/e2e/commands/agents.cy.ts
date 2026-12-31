@@ -62,6 +62,152 @@ describe('src/cy/commands/agents', () => {
       })
     })
 
+    describe('.stub(obj)', () => {
+      const methodNames = ['log', 'as', 'invoke', 'warn']
+
+      // typed as any because the methods' agent helpers (as, log, withArgs) aren't on the object's type
+      const createLogger = (): any => {
+        return {
+          log () {
+            return 'real log'
+          },
+          as () {
+            return 'real as'
+          },
+          invoke () {
+            return 'real invoke'
+          },
+          warn () {
+            return 'real warn'
+          },
+        }
+      }
+
+      it('returns the object', () => {
+        const logger = createLogger()
+
+        expect(cy.stub(logger)).to.eq(logger)
+      })
+
+      it('stubs every method, including ones named like Cypress agent helpers', () => {
+        const logger = createLogger()
+
+        cy.stub(logger)
+
+        methodNames.forEach((name) => {
+          expect(logger[name](), name).to.be.undefined
+          expect(logger[name].callCount, name).to.eq(1)
+        })
+      })
+
+      it('leaves the object\'s own keys unchanged', () => {
+        const logger = createLogger()
+        const keysBefore = Object.getOwnPropertyNames(logger)
+
+        cy.stub(logger)
+
+        expect(Object.getOwnPropertyNames(logger)).to.deep.eq(keysBefore)
+      })
+
+      context('after the test that stubbed the object ends', () => {
+        const logger = {
+          log () {
+            return 'real log'
+          },
+          warn () {},
+          as () {},
+        }
+        const originals = { ...logger }
+        let stubbedInPreviousTest = false
+
+        it('stubs the object', () => {
+          cy.stub(logger)
+          stubbedInPreviousTest = true
+
+          expect(logger.log).not.to.eq(originals.log)
+        })
+
+        it('restores the original methods and leaves no Cypress helpers on the object', () => {
+          expect(stubbedInPreviousTest, 'the previous test stubbed the object').to.be.true
+
+          expect(Object.getOwnPropertyNames(logger)).to.deep.eq(['log', 'warn', 'as'])
+          _.each(originals, (original, name) => {
+            expect(logger[name], name).to.eq(original)
+          })
+
+          expect(logger.log()).to.eq('real log')
+        })
+      })
+
+      it('can alias a stubbed method', () => {
+        const logger = createLogger()
+
+        cy.stub(logger)
+        logger.warn.as('warn')
+        logger.warn('disk almost full')
+
+        cy.get('@warn').should('be.calledWith', 'disk almost full')
+      })
+
+      it('supports withArgs on a stubbed method', () => {
+        const logger = createLogger()
+
+        cy.stub(logger)
+        logger.warn.withArgs('disk almost full').returns(true).as('diskWarning')
+
+        expect(logger.warn('disk almost full')).to.be.true
+        expect(logger.warn('cpu hot')).to.be.undefined
+
+        cy.get('@diskWarning').should('be.calledOnce')
+      })
+
+      describe('logging', () => {
+        beforeEach(function () {
+          this.agentLogs = []
+          this.stubLogs = []
+
+          cy.on('log:added', (attrs, log) => {
+            if (attrs.instrument === 'agent') {
+              this.agentLogs.push(log)
+            }
+
+            if (attrs.event) {
+              this.stubLogs.push(log)
+            }
+          })
+        })
+
+        it('logs an agent for each method under its own name', function () {
+          cy.stub(createLogger())
+
+          expect(this.agentLogs.map((log) => log.get('functionName'))).to.deep.eq(methodNames)
+          expect(this.agentLogs.map((log) => log.get('name'))).to.deep.eq(['stub-1', 'stub-2', 'stub-3', 'stub-4'])
+        })
+
+        it('logs each call of a stubbed method', function () {
+          const logger = createLogger()
+
+          cy.stub(logger)
+          logger.warn('disk almost full')
+          logger.log('started')
+
+          expect(this.stubLogs.map((log) => log.get('message'))).to.deep.eq(['warn("disk almost full")', 'log("started")'])
+          expect(this.stubLogs.map((log) => log.get('name'))).to.deep.eq(['stub-4', 'stub-1'])
+        })
+
+        it('does not log calls of a method with log(false)', function () {
+          const logger = createLogger()
+
+          cy.stub(logger)
+          logger.warn.log(false)
+          logger.warn('disk almost full')
+          logger.log('started')
+
+          expect(this.stubLogs.map((log) => log.get('message'))).to.deep.eq(['log("started")'])
+        })
+      })
+    })
+
     describe('.resolves', () => {
       beforeEach(function () {
         this.obj = { foo () {} }
@@ -578,6 +724,52 @@ describe('src/cy/commands/agents', () => {
           expect(this.consoleProps.props['Returned']).to.eq('return value')
         })
       })
+    })
+  })
+
+  context('.spy(obj)', () => {
+    // typed as any because cy.spy(obj) has no typed overload
+    const createLogger = (): any => {
+      return {
+        log (message: string) {
+          return `real log: ${message}`
+        },
+        as () {
+          return 'real as'
+        },
+      }
+    }
+
+    it('returns the object with every method spied and calling through', () => {
+      const logger = createLogger()
+      const keysBefore = Object.getOwnPropertyNames(logger)
+
+      expect(cy.spy(logger)).to.eq(logger)
+      expect(Object.getOwnPropertyNames(logger)).to.deep.eq(keysBefore)
+
+      expect(logger.log('started')).to.eq('real log: started')
+      expect(logger.as()).to.eq('real as')
+      expect(logger.log).to.be.calledOnceWith('started')
+      expect(logger.as).to.be.calledOnce
+    })
+
+    it('logs each call of a spied method under its own name', () => {
+      const logs: Cypress.Log[] = []
+
+      cy.on('log:added', (attrs, log) => {
+        if (attrs.event) {
+          logs.push(log)
+        }
+      })
+
+      const logger = createLogger()
+
+      cy.spy(logger)
+      logger.log.as('log')
+      logger.log('started')
+
+      expect(logs.map((log) => log.get('message'))).to.deep.eq(['log("started")'])
+      cy.get('@log').should('be.calledOnce')
     })
   })
 

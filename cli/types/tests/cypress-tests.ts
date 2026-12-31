@@ -19,6 +19,19 @@
 
   stub2(2, 'foo')
   expect(stub2).to.have.been.calledWith(Cypress.sinon.match.number, Cypress.sinon.match('foo'))
+
+  const logger = {
+    level: 'warn',
+    log (message: string) {
+      return message.length
+    },
+  }
+  const stubbedLogger = cy.stub(logger)
+
+  stubbedLogger // $ExpectType SinonStubbedInstance<{ level: string; log(message: string): number; }>
+  stubbedLogger.log // $ExpectType SinonStub<[message: string], number>
+  stubbedLogger.level // $ExpectType string
+  stubbedLogger.log.returns(42)
 }
 
 // CypressJqueryTests

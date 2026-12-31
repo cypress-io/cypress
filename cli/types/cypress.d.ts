@@ -2481,7 +2481,7 @@ declare namespace Cypress {
      */
     stub(): Agent<sinon.SinonStub>
     /**
-     * Stubs all the object's methods.
+     * Stubs all the object's methods and returns the object.
      *
      * @see https://on.cypress.io/stub
      * @example
@@ -2496,7 +2496,7 @@ declare namespace Cypress {
      * expect(o.toString()).to.equal(undefined)
      * expect(o.toString).to.have.been.calledOnce
      */
-    stub(obj: any): Agent<sinon.SinonStub>
+    stub<T extends object>(obj: T): sinon.SinonStubbedInstance<T>
     /**
      * Stubs single method of an object.
      *

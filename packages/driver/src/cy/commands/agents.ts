@@ -566,12 +566,59 @@ export default function (Commands, Cypress, cy, state) {
     return agent
   }
 
+  // True for Object.prototype from any realm, such as the spec iframe's, which isn't the driver's
+  const isObjectPrototype = (value: object) => {
+    return Object.getPrototypeOf(value) === null && value.constructor?.prototype === value
+  }
+
+  // `{ log () {}, as () {} }` gives `['log', 'as']`: its methods and inherited ones, the way sinon
+  // picks them for sinon.stub(obj), except that Object.prototype is skipped whichever realm it
+  // comes from. Sinon only skips its own, so a spec's object would get toString, hasOwnProperty
+  // and the rest stubbed too.
+  const methodsOf = (obj: object): string[] => {
+    const methods: string[] = []
+    const seen = new Set<string>()
+
+    for (let owner: object | null = obj; owner && !isObjectPrototype(owner); owner = Object.getPrototypeOf(owner)) {
+      const props = Object.getOwnPropertyDescriptors(owner)
+
+      Object.keys(props).forEach((key) => {
+        if (!seen.has(key) && key !== 'constructor' && typeof props[key].value === 'function') {
+          methods.push(key)
+        }
+
+        seen.add(key)
+      })
+    }
+
+    return methods
+  }
+
+  // Each method gets its own agent, as cy.stub(obj, method) would give it, rather than sinon's
+  // sinon.stub(obj), which returns obj for Cypress to wrap as a single agent and so writes
+  // Cypress's helpers (log, as, invoke, ...) onto obj over any methods of the same name.
+  const agentEachMethod = function (ctx, type: 'spy' | 'stub', obj: object) {
+    const methods = methodsOf(obj)
+
+    if (!methods.length) {
+      throw new Error(`Expected to ${type} methods on object but found none`)
+    }
+
+    methods.forEach((method) => (type === 'spy' ? spy : stub).call(ctx, obj, method))
+
+    return obj
+  }
+
   const spy = function (obj, method) {
     if (isWindowLocator(obj)) {
       return remoteAgent(this, 'spy', [...obj.path, method])
     }
 
     ensureReachable('spy', obj)
+
+    if (method === undefined && typeof obj === 'object' && obj !== null) {
+      return agentEachMethod(this, 'spy', obj)
+    }
 
     const theSpy = sandbox.spy(obj, method)
     const wrapped = wrap(this, 'spy', theSpy, obj, method)
@@ -585,6 +632,10 @@ export default function (Commands, Cypress, cy, state) {
     }
 
     ensureReachable('stub', obj)
+
+    if (method === undefined && (typeof obj === 'object' || typeof obj === 'function') && obj !== null) {
+      return agentEachMethod(this, 'stub', obj)
+    }
 
     // TODO: make the code below work with `packages/runner` type check without casting to `never`.
     const theStub = sandbox.stub.call(sandbox, obj, method as never)
