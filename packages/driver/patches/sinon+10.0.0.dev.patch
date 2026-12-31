@@ -1,0 +1,18 @@
+diff --git a/node_modules/sinon/lib/sinon/spy-formatters.js b/node_modules/sinon/lib/sinon/spy-formatters.js
+index f39b2a9..07a9ffa 100644
+--- a/node_modules/sinon/lib/sinon/spy-formatters.js
++++ b/node_modules/sinon/lib/sinon/spy-formatters.js
+@@ -39,10 +39,10 @@ function colorDiffText(diff) {
+     return join(objects, "");
+ }
+ 
++// Cypress: leave strings unquoted in `%D` call diffs, as sinon 8 did, so
++// assertion failures read the same after the upgrade. Reverts
++// https://github.com/sinonjs/sinon/pull/2303
+ function quoteStringValue(value) {
+-    if (typeof value === "string") {
+-        return JSON.stringify(value);
+-    }
+     return value;
+ }
+ 

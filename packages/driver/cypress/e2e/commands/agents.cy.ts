@@ -785,4 +785,62 @@ describe('src/cy/commands/agents', () => {
       cy.get('@submitOrderSpy', { timeout: 100 }).should('have.been.calledWith', 'ORD-77310')
     })
   })
+
+  context('Cypress.sinon', () => {
+    it('gives each call its first argument as firstArg', () => {
+      const sendInvite = cy.stub()
+
+      sendInvite('jane.doe@example.com', { role: 'editor' })
+
+      expect(sendInvite.firstCall.firstArg).to.eq('jane.doe@example.com')
+    })
+
+    it('passes calledOnceWithMatch for a single matching call', () => {
+      const saveProfile = cy.stub()
+
+      saveProfile({ id: 4182, name: 'Jane Doe', email: 'jane.doe@example.com' })
+
+      Cypress.sinon.assert.calledOnceWithMatch(saveProfile, { id: 4182 })
+    })
+
+    // patches/@sinonjs+samsam+5.3.1.dev.patch keeps symbol keys out of object matching
+    it('ignores symbol keys when matching an object', () => {
+      const requestId = Symbol('requestId')
+      const track = cy.stub()
+
+      track({ event: 'checkout', [requestId]: 'req-8d41f2' })
+
+      expect(track).to.be.calledWithMatch({ event: 'checkout', [requestId]: 'req-5c09e7' })
+    })
+
+    // patches/sinon+10.0.0.dev.patch leaves the quoting to Cypress's formatter
+    it('quotes a string once in the call diff of a failed assertion', () => {
+      const submitOrder = cy.stub().named('submitOrder')
+
+      submitOrder('ORD-20481')
+
+      expect(() => Cypress.sinon.assert.calledWith(submitOrder, 'ORD-77310'))
+      .to.throw('expected submitOrder to be called with arguments')
+      .with.property('message')
+      .that.includes('"ORD-20481"')
+      .and.not.includes('\\"ORD-20481\\"')
+    })
+
+    it('removes a stubbed getter from the instance when restored', () => {
+      class Account {
+        get plan () {
+          return 'free'
+        }
+      }
+      const account = new Account()
+      const planStub = cy.stub(account, 'plan').get(() => 'enterprise')
+
+      expect(account.plan).to.eq('enterprise')
+
+      planStub.restore()
+
+      expect(account.plan).to.eq('free')
+      expect(account).not.to.have.ownProperty('plan')
+    })
+  })
 })

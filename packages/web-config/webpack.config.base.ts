@@ -128,6 +128,7 @@ export const getCommonConfig = () => {
         stream: require.resolve('stream-browserify'),
         tls: false,
         url: require.resolve('url/'),
+        util: require.resolve('util/'),
       },
     },
 
