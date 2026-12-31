@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Key default actions</title>
+</head>
+<body>
+  <form id="subscribe">
+    <input name="email" value="ada.lovelace@example.com" />
+    <button type="submit">Subscribe</button>
+  </form>
+  <p data-cy="success" hidden>Thanks for subscribing</p>
+
+  <input data-cy="search" />
+  <textarea data-cy="notes">Order #4821
+Ship to Ada Lovelace</textarea>
+
+  <div data-cy="scroller" tabindex="0" style="height: 100px; overflow: auto">
+    <div style="height: 2000px"></div>
+  </div>
+
+  <input data-cy="volume" type="range" min="0" max="10" value="5" />
+  <button data-cy="toggle" type="button">Toggle</button>
+  <input data-cy="toggled" type="checkbox" />
+
+  <dialog data-cy="confirm"><p>Delete invoice INV-2024-0193?</p></dialog>
+
+  <script>
+    document.addEventListener('keydown', (e) => {
+      document.body.dataset.lastKeyCode = e.keyCode
+    })
+    document.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault()
+      document.querySelector('[data-cy="success"]').hidden = false
+    })
+    document.querySelector('[data-cy="toggle"]').addEventListener('click', () => {
+      const checkbox = document.querySelector('[data-cy="toggled"]')
+      checkbox.checked = !checkbox.checked
+    })
+  </script>
+</body>
+</html>

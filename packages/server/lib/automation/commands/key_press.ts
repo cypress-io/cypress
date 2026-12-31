@@ -1,10 +1,11 @@
 import type { Protocol } from 'devtools-protocol'
 import type { SupportedKey, SupportedNamedKey } from '@packages/types'
-import { NamedKeys, toSupportedKey, isSupportedKey, SpaceKey, AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
+import { NamedKeys, toSupportedKey, isSupportedKey, USKeyboard, AUT_FRAME_NAME_IDENTIFIER } from '@packages/types'
 import type { SendDebuggerCommand } from '../../browsers/cdp-protocol/cdp_automation'
 import type { Client } from 'webdriver'
 import Debug from 'debug'
-import { isEqual } from 'lodash'
+import os from 'os'
+import { isEqual, omit } from 'lodash'
 import { evaluateInFrameContext } from '../helpers/evaluate_in_frame_context'
 
 const debug = Debug('cypress:server:automation:command:keypress')
@@ -16,30 +17,58 @@ type InputKeySourceAction = Parameters<Client['inputPerformActions']>[0]['action
     : never
   : never
 
-function getKeyParams (key: SupportedKey): { text?: string, key: string, code?: string } {
+type CdpKeyParams = Pick<Protocol.Input.DispatchKeyEventRequest, 'key' | 'code' | 'text' | 'unmodifiedText' | 'windowsVirtualKeyCode' | 'nativeVirtualKeyCode' | 'commands'>
+
+// On macOS, Chromium takes editing actions from the Cocoa commands the OS
+// would bind to the key, which a synthetic CDP event has to name itself.
+// These are the commands macOS binds to each unmodified key.
+const MacEditingCommands: Partial<Record<SupportedNamedKey, string>> = {
+  'Backspace': 'deleteBackward',
+  'Delete': 'deleteForward',
+  'Escape': 'cancelOperation',
+  'ArrowUp': 'moveUp',
+  'ArrowDown': 'moveDown',
+  'ArrowLeft': 'moveLeft',
+  'ArrowRight': 'moveRight',
+  'Home': 'scrollToBeginningOfDocument',
+  'End': 'scrollToEndOfDocument',
+  'PageUp': 'scrollPageUp',
+  'PageDown': 'scrollPageDown',
+}
+
+function isNamedKey (key: SupportedKey): key is SupportedKey & SupportedNamedKey {
+  return NamedKeys.includes(key)
+}
+
+function getKeyParams (key: SupportedKey): CdpKeyParams {
   if (!isSupportedKey(key)) {
     throw new Error(`Invalid key: ${key}`)
   }
 
-  if (key === SpaceKey) {
-    return {
-      text: ' ',
-      key: ' ',
-    }
-  }
-
-  const isNamedKey = NamedKeys.includes(key)
-
-  if (isNamedKey) {
+  if (!isNamedKey(key)) {
     return {
       key,
-      code: key,
+      text: key,
     }
   }
 
+  // Chromium decides a key's default action (deleting text, moving the caret,
+  // submitting a form, scrolling) from its virtual key code, not from `key`.
+  // Enter needs its '\r' text too: without text Chromium fires no keypress,
+  // so Enter neither activates a button nor submits a form.
+  const namedKey: SupportedNamedKey = key
+  const description: { key: string, code: string, keyCode: number, text?: string } = USKeyboard[namedKey]
+  // as in Puppeteer, a key whose value is one character (Space's ' ') types it
+  const text = description.text ?? (description.key.length === 1 ? description.key : undefined)
+  const macCommand = os.platform() === 'darwin' ? MacEditingCommands[namedKey] : undefined
+
   return {
-    key,
-    text: key,
+    key: description.key,
+    code: description.code,
+    windowsVirtualKeyCode: description.keyCode,
+    nativeVirtualKeyCode: description.keyCode,
+    ...(text ? { text, unmodifiedText: text } : {}),
+    ...(macCommand ? { commands: [macCommand] } : {}),
   }
 }
 
@@ -83,14 +112,19 @@ export async function cdpKeyPress (
       debug('dispatching keydown', params)
 
       await send('Input.dispatchKeyEvent', {
-        type: 'keyDown',
+        // a keydown without text must be raw, or Chromium treats it as a
+        // keypress that produced no character
+        type: params.text ? 'keyDown' : 'rawKeyDown',
         ...params,
       })
 
-      debug('dispatching keyup', params)
+      // a command on keyUp too would run the edit a second time
+      const keyUpParams = omit(params, 'commands')
+
+      debug('dispatching keyup', keyUpParams)
       await send('Input.dispatchKeyEvent', {
         type: 'keyUp',
-        ...params,
+        ...keyUpParams,
       })
     }
   } catch (e) {

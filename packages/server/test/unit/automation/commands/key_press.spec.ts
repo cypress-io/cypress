@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import os from 'os'
 import type { Mock } from 'vitest'
-import type { SupportedKey } from '@packages/types'
+import type { SupportedKey, SupportedNamedKey } from '@packages/types'
 import { NamedKeys, toSupportedKey, SpaceKey } from '@packages/types'
 import type { SendDebuggerCommand } from '../../../../lib/browsers/cdp-protocol/cdp_automation'
 import { cdpKeyPress, bidiKeyPress, BidiOverrideCodepoints } from '../../../../lib/automation/commands/key_press'
@@ -75,6 +76,10 @@ describe('key:press automation command', () => {
       executionContexts.set(autExecutionContext.id, autExecutionContext)
     })
 
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
     describe('when the aut frame does not have focus', () => {
       const topActiveElement: Protocol.Runtime.EvaluateResponse = {
         result: {
@@ -94,17 +99,10 @@ describe('key:press automation command', () => {
           contextId: autExecutionContext.id,
         })
 
-        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          code: 'Tab',
-          key: 'Tab',
-        })
+        const tabParams = { code: 'Tab', key: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9 }
 
-        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-          type: 'keyUp',
-          code: 'Tab',
-          key: 'Tab',
-        })
+        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...tabParams })
+        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyUp', ...tabParams })
       })
 
       describe('when there are invalid execution contexts associated with the top frame', () => {
@@ -152,55 +150,130 @@ describe('key:press automation command', () => {
         activeElementResponses.set(topExecutionContext.id, () => topActiveElement)
       })
 
-      it('dispatches a keydown followed by a keyup event to the provided send fn with the tab keycode', async () => {
-        await cdpKeyPress(tab, sendFn, executionContexts, frameTree)
-
-        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-          type: 'keyDown',
-          key: 'Tab',
-          code: 'Tab',
-        })
-
-        expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-          type: 'keyUp',
-          key: 'Tab',
-          code: 'Tab',
-        })
-      })
-
       describe('when supplied a valid named key', () => {
-        for (const key of NamedKeys.filter((k) => k !== SpaceKey)) {
-          it(`dispatches a keydown followed by a keyup event to the provided send fn with the ${key} keycode`, async () => {
-            await cdpKeyPress(key as SupportedKey, sendFn, executionContexts, frameTree)
+        // Virtual key codes from the US layout that Puppeteer and Playwright use
+        const virtualKeyCodes: Record<SupportedNamedKey, number> = {
+          Backspace: 8,
+          Tab: 9,
+          Enter: 13,
+          Escape: 27,
+          Space: 32,
+          PageUp: 33,
+          PageDown: 34,
+          End: 35,
+          Home: 36,
+          ArrowLeft: 37,
+          ArrowUp: 38,
+          ArrowRight: 39,
+          ArrowDown: 40,
+          Insert: 45,
+          Delete: 46,
+        }
 
-            expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-              type: 'keyDown',
+        const keysWithoutText = NamedKeys.filter((k) => k !== SpaceKey && k !== 'Enter')
+
+        for (const key of keysWithoutText) {
+          it(`dispatches a raw keydown and a keyup with the ${key} virtual key code and no text`, async () => {
+            await cdpKeyPress(toSupportedKey(key), sendFn, executionContexts, frameTree)
+
+            const expectedParams = {
               key,
               code: key,
-            })
+              windowsVirtualKeyCode: virtualKeyCodes[key],
+              nativeVirtualKeyCode: virtualKeyCodes[key],
+            }
 
-            expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-              type: 'keyUp',
-              key,
-              code: key,
-            })
+            expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...expectedParams })
+            expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyUp', ...expectedParams })
           })
         }
 
-        it(`dispatches ' ' as text and key, with no code, when the named Space key is pressed`, async () => {
+        it(`dispatches '\\r' as text with the Enter key, so Chromium fires keypress and submits forms`, async () => {
+          await cdpKeyPress(toSupportedKey('Enter'), sendFn, executionContexts, frameTree)
+
+          const expectedParams = {
+            key: 'Enter',
+            code: 'Enter',
+            windowsVirtualKeyCode: 13,
+            nativeVirtualKeyCode: 13,
+            text: '\r',
+            unmodifiedText: '\r',
+          }
+
+          expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyDown', ...expectedParams })
+          expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyUp', ...expectedParams })
+        })
+
+        it(`dispatches ' ' as key and text, with the Space code, when the named Space key is pressed`, async () => {
           await cdpKeyPress(toSupportedKey(SpaceKey), sendFn, executionContexts, frameTree)
 
-          expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-            type: 'keyDown',
+          const expectedParams = {
             key: ' ',
+            code: 'Space',
+            windowsVirtualKeyCode: 32,
+            nativeVirtualKeyCode: 32,
             text: ' ',
+            unmodifiedText: ' ',
+          }
+
+          expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyDown', ...expectedParams })
+          expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', { type: 'keyUp', ...expectedParams })
+        })
+
+        it('sends no editing commands outside macOS', async () => {
+          vi.spyOn(os, 'platform').mockReturnValue('linux')
+
+          for (const key of NamedKeys) {
+            await cdpKeyPress(toSupportedKey(key), sendFn, executionContexts, frameTree)
+          }
+
+          const dispatched = sendFn.mock.calls.filter(([command]) => command === 'Input.dispatchKeyEvent')
+
+          expect(dispatched).toHaveLength(NamedKeys.length * 2)
+          dispatched.forEach(([, params]) => expect(params).not.toHaveProperty('commands'))
+        })
+
+        describe('on macOS', () => {
+          beforeEach(() => {
+            vi.spyOn(os, 'platform').mockReturnValue('darwin')
           })
 
-          expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', {
-            type: 'keyUp',
-            key: ' ',
-            text: ' ',
-          })
+          const macCommands: [SupportedNamedKey, string][] = [
+            ['Backspace', 'deleteBackward'],
+            ['Delete', 'deleteForward'],
+            ['Escape', 'cancelOperation'],
+            ['ArrowUp', 'moveUp'],
+            ['ArrowDown', 'moveDown'],
+            ['ArrowLeft', 'moveLeft'],
+            ['ArrowRight', 'moveRight'],
+            ['Home', 'scrollToBeginningOfDocument'],
+            ['End', 'scrollToEndOfDocument'],
+            ['PageUp', 'scrollPageUp'],
+            ['PageDown', 'scrollPageDown'],
+          ]
+
+          for (const [key, command] of macCommands) {
+            it(`sends the ${command} editing command with the ${key} keydown only`, async () => {
+              await cdpKeyPress(toSupportedKey(key), sendFn, executionContexts, frameTree)
+
+              expect(sendFn).toHaveBeenCalledWith('Input.dispatchKeyEvent', expect.objectContaining({ type: 'rawKeyDown', key, commands: [command] }))
+
+              const keyUp = sendFn.mock.calls.find(([command, params]) => command === 'Input.dispatchKeyEvent' && params.type === 'keyUp')
+
+              expect(keyUp?.[1]).toMatchObject({ key })
+              expect(keyUp?.[1]).not.toHaveProperty('commands')
+            })
+          }
+
+          for (const key of ['Tab', 'Enter', SpaceKey, 'Insert'] as const) {
+            it(`sends no editing command with ${key}`, async () => {
+              await cdpKeyPress(toSupportedKey(key), sendFn, executionContexts, frameTree)
+
+              sendFn.mock.calls
+              .filter(([command]) => command === 'Input.dispatchKeyEvent')
+              .forEach(([, params]) => expect(params).not.toHaveProperty('commands'))
+            })
+          }
         })
       })
 
