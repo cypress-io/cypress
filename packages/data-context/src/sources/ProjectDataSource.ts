@@ -213,11 +213,10 @@ export function getPathFromSpecPattern ({
 }
 
 /**
- * `minimatch` only understands posix separators, but `path.relative` emits `\` on
- * Windows, so the relative path has to be normalized or a specPattern containing a
- * directory segment (like the `cypress/e2e/**` default) can never match. The
- * patterns get the same treatment because `minimatch` reads `\` as an escape, while
- * spec discovery (`getFilesByGlob`) accepts `cypress\e2e\**` on Windows.
+ * Converts the spec path and each pattern to posix separators before matching, so on
+ * Windows `cypress\e2e\foo.cy.ts` matches both the `cypress/e2e/**` default and
+ * `cypress\e2e\**\*.cy.ts`. Spec discovery (`getFilesByGlob`) works with posix paths
+ * and patterns too, and `minimatch` would otherwise read `\` in a pattern as an escape.
  */
 export function matchesAnySpecPattern (relativeSpecPath: string, specPattern: string[], sep: string = path.sep): boolean {
   const posixPath = toPosix(relativeSpecPath, sep)
@@ -225,12 +224,10 @@ export function matchesAnySpecPattern (relativeSpecPath: string, specPattern: st
   return specPattern.some((s) => minimatch(posixPath, toPosix(s, sep)))
 }
 
-/**
- * Whether `specFile` matches a `specPattern` and no `excludeSpecPattern`. Patterns
- * are normalized for the same reason as in `matchesAnySpecPattern`.
- */
+// Converts separators as `matchesAnySpecPattern` does, for the reason given there.
 export function matchesSpecPatterns (specFile: string, { specPattern = [], excludeSpecPattern = [] }: SpecPatterns, sep: string = path.sep): boolean {
-  const matches = (pattern: string) => minimatch(specFile, toPosix(pattern, sep), { dot: true, matchBase: true })
+  const posixPath = toPosix(specFile, sep)
+  const matches = (pattern: string) => minimatch(posixPath, toPosix(pattern, sep), { dot: true, matchBase: true })
 
   return !excludeSpecPattern.some(matches) && specPattern.some(matches)
 }

@@ -547,6 +547,11 @@ describe('matchesSpecPatterns', () => {
     expect(matchesSpecPatterns('cypress/e2e/legacy/payment.cy.ts', patterns, '\\')).toBe(false)
   })
 
+  it('matches a windows path on windows', () => {
+    expect(matchesSpecPatterns('cypress\\e2e\\checkout\\payment.cy.ts', e2ePatterns, '\\')).toBe(true)
+    expect(matchesSpecPatterns('cypress\\support\\e2e.ts', e2ePatterns, '\\')).toBe(false)
+  })
+
   it('reads backslashes in patterns as escapes on posix', () => {
     expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', { specPattern: ['cypress\\e2e\\**\\*.cy.ts'] }, '/')).toBe(false)
   })
