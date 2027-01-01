@@ -288,6 +288,24 @@ declare namespace CypressCommandLine {
   }
 
   /**
+   * The share of the specs a `cypress run --shard <index>/<total>` run was given.
+   */
+  interface RunShard {
+    /**
+     * Which shard this is, counted from 1, as passed to `--shard`
+     */
+    index: number
+    /**
+     * How many shards the specs are split across
+     */
+    total: number
+    /**
+     * How many specs all the shards share between them
+     */
+    of: number
+  }
+
+  /**
    * Results returned by the test run.
    * @see https://on.cypress.io/module-api
    */
@@ -306,6 +324,10 @@ declare namespace CypressCommandLine {
      * @see https://on.cypress.io/cloud-introduction
      */
     runUrl?: string
+    /**
+     * Present only when the run was started with `--shard`.
+     */
+    shard?: RunShard
     startedTestsAt: dateTimeISO
     totalDuration: number
     totalFailed: number

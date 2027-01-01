@@ -952,6 +952,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
     group,
     parallel,
     runUrl,
+    ...(shard && { shard }),
     specs,
     specPattern,
     system: _.pick(sys, 'osName', 'osVersion'),
@@ -1012,6 +1013,7 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
     cypressVersion: pkg.version,
     runUrl,
     config,
+    shard,
   }
 
   const afterRunSpan = telemetry.startSpan({ name: 'lifecycle:after:run' })

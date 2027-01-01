@@ -16,6 +16,13 @@ cypress.run().then((results) => {
   results // $ExpectType CypressRunResult | CypressFailedRunResult
   if ('runs' in results) { // results is CypressRunResult
     results.runUrl // $ExpectType string | undefined
+    results.shard // $ExpectType RunShard | undefined
+    results.shard.index // $ExpectError
+    if (results.shard) {
+      results.shard.index // $ExpectType number
+      results.shard.total // $ExpectType number
+      results.shard.of // $ExpectType number
+    }
   } else {
     results.failures // $ExpectType number
     results.message // $ExpectType string

@@ -6787,6 +6787,10 @@ declare namespace Cypress {
     group?: string
     parallel?: boolean
     runUrl?: string
+    /**
+     * Present only when the run was started with `--shard`.
+     */
+    shard?: CypressCommandLine.RunShard
     specs?: Spec[]
     specPattern?: string[]
     system: SystemDetails

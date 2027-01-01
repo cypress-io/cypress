@@ -37,6 +37,10 @@ const normalizeBrowsers = (browsers) => {
 
 const stringify = (obj) => JSON.stringify(obj, null, 2)
 
+const readShard = (projectPath: string, event: 'before-run' | 'after-run') => {
+  return fs.readJson(path.join(projectPath, '_results', `shard-${event}.json`))
+}
+
 describe('module api, after:spec, and after:run results', () => {
   systemTests.setup()
 
@@ -59,6 +63,9 @@ describe('module api, after:spec, and after:run results', () => {
       const afterSpecResults = await fs.readJson(path.join(projectPath, '_results', 'results-after-spec.json'))
 
       expect(moduleResults).to.deep.equal(afterRunResults)
+      expect(moduleResults).not.to.have.property('shard')
+      expect(await readShard(projectPath, 'before-run')).to.deep.equal({ hasShard: false })
+      expect(await readShard(projectPath, 'after-run')).to.deep.equal({ hasShard: false })
 
       moduleResults.config.browsers = normalizeBrowsers(moduleResults.config.browsers)
       moduleResults.config.env = {}
@@ -68,6 +75,28 @@ describe('module api, after:spec, and after:run results', () => {
 
       systemTests.snapshot('module api and after:run results', normalizeResults(moduleResultsString))
       systemTests.snapshot('after:spec results', normalizeResults(afterSpecResultsString))
+    },
+  })
+
+  systemTests.it('carries the shard in before:run, after:run and the module api with --shard', {
+    project: 'results',
+    browser: 'electron',
+    outputPath,
+    shard: '1/2',
+    snapshot: false,
+    expectedExitCode: 1,
+    async onRun (execFn) {
+      await execFn()
+
+      const shard = { index: 1, total: 2, of: 2 }
+      const moduleResults = await fs.readJson(outputPath)
+      const afterRunResults = await fs.readJson(path.join(projectPath, '_results', 'results-after-run.json'))
+
+      expect(moduleResults.runs.map((run) => run.spec.relative)).to.deep.equal(['cypress/e2e/spec-1.cy.js'])
+      expect(moduleResults.shard).to.deep.equal(shard)
+      expect(moduleResults).to.deep.equal(afterRunResults)
+      expect(await readShard(projectPath, 'before-run')).to.deep.equal({ hasShard: true, shard })
+      expect(await readShard(projectPath, 'after-run')).to.deep.equal({ hasShard: true, shard })
     },
   })
 })

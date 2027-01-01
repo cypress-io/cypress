@@ -22,6 +22,20 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     details.config.configFile // $ExpectType string
     details.config.testingType // $ExpectType TestingType
     details.config.browsers // $ExpectType Browser[]
+    details.shard // $ExpectType RunShard | undefined
+    details.shard.index // $ExpectError
+    if (details.shard) {
+      details.shard.index // $ExpectType number
+      details.shard.total // $ExpectType number
+      details.shard.of // $ExpectType number
+    }
+  })
+
+  on('after:run', (results) => {
+    if ('runs' in results) {
+      results.shard // $ExpectType RunShard | undefined
+      results.shard.index // $ExpectError
+    }
   })
 
   on('before:browser:launch', (browser, options) => {

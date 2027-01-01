@@ -3,6 +3,7 @@ import type { FoundBrowser, SpecWithRelativeRoot } from '@packages/types'
 import path from 'path'
 
 import type { Cfg } from '../project-base'
+import type { ShardSummary } from '../util/print-run'
 import type { ScreenshotMetadata } from './run'
 
 type dateTimeISO = string
@@ -81,6 +82,7 @@ export interface CypressRunResult {
   osVersion: string
   runs: RunResult[]
   runUrl?: string
+  shard?: ShardSummary
   startedTestsAt: dateTimeISO
   status: 'finished'
   totalDuration: ms
@@ -212,6 +214,7 @@ export const createPublicRunResults = (results: CypressRunResult): CypressComman
     osVersion: results.osVersion,
     runs: _.map(results.runs, createPublicRun),
     runUrl: results.runUrl,
+    ...(results.shard && { shard: results.shard }),
     startedTestsAt: results.startedTestsAt,
     totalDuration: results.totalDuration,
     totalFailed: results.totalFailed,
